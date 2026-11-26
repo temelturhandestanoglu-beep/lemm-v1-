@@ -263,6 +263,9 @@ Timeline* FgTimeline(State& s, ID3D12CommandQueue* q, IUnknown* identity, ID3D12
 }
 bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, bool owned, Submit submit, void* data)
 {
+    // Owned, direct and unarmed callbacks share the physical ingress order:
+    // submission gate first, then this provider's metadata/timeline mutex.
+    std::lock_guard submitLock(DlssNr::Submission::g_submissionMutex104);
     auto& s = Get();
     if (!s.armed.load(std::memory_order_acquire) || !q || !lists || !n) { submit(data); return true; }
     struct Forwarding
@@ -273,7 +276,10 @@ bool OrderBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists, 
         ID3D12CommandList* const* lists;
         bool SameBatch(UINT size, ID3D12CommandList* const* batch) const
         {
-            if (size != count && !(Dx12SceneDepth::physicalDepth && size == count + 1)) return false;
+            // Callers prove pointer or canonical queue identity first. The
+            // depth producer's receipt stays on this outer queue interface.
+            if (size != count && !(size == count + 1 &&
+                DlssNr::Submission::PhysicalSubmissionScope104::HasDepthSnapshotSuffix(queue,size,batch))) return false;
             for (UINT i = 0; i < count; ++i) if (lists[i] != batch[i]) return false;
             if (size != count)
             {

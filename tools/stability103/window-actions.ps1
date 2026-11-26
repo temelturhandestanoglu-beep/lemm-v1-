@@ -1,6 +1,7 @@
 #requires -Version 7.0
 # Built-in G12 window input. The capture must independently observe each actual effect.
-param([ValidateSet('lifecycle','quit')][string]$Action='lifecycle')
+param([ValidateSet('lifecycle','quit')][string]$Action='lifecycle',
+      [ValidateRange(1,100)][int]$Cycles=50)
 $ErrorActionPreference='Stop'
 if(-not $IsWindows){throw 'Windows masaüstü gerekir.'}
 $id=[int]$env:LEMMYLEVNI_PID
@@ -39,12 +40,13 @@ function ShowGame {
 function MeasureAction([string]$key,[scriptblock]$run) {
     $begin=[Diagnostics.Stopwatch]::GetTimestamp()
     & $run
-    @{request=$key;pid=$id;qpc_start=$begin;qpc_end=[Diagnostics.Stopwatch]::GetTimestamp()} | ConvertTo-Json -Compress
+    @{request=$key;cycle=$cycle;pid=$id;qpc_start=$begin;qpc_end=[Diagnostics.Stopwatch]::GetTimestamp()} | ConvertTo-Json -Compress
 }
 ShowGame
 $r=[GameWindow103+Rect]::new()
 if(-not [GameWindow103]::GetWindowRect($window,[ref]$r)){throw 'Pencere boyutu okunamadı.'}
 $width=$r.right-$r.left;$height=$r.bottom-$r.top
+for($cycle=1;$cycle -le $Cycles;$cycle++){
 MeasureAction 'resize' {
     if(-not [GameWindow103]::SetWindowPos($window,[IntPtr]::Zero,$r.left,$r.top,[Math]::Max(400,$width-113),[Math]::Max(300,$height-67),4)){throw 'Resize isteği başarısız.'}
     [Threading.Thread]::Sleep(1000)
@@ -58,4 +60,5 @@ MeasureAction 'alt-tab' {
 MeasureAction 'fullscreen' {
     ShowGame;[GameWindow103]::Alt(13);[Threading.Thread]::Sleep(1000)
     ShowGame;[GameWindow103]::Alt(13);[Threading.Thread]::Sleep(1000)
+}
 }

@@ -344,7 +344,7 @@ int main()
         raw->Release();
         qh->Release();
         a->Release();
-        // An open statistics query is ended before the cut and begun again after it.
+        // An open statistics query retains its application Begin/End pair.
         ID3D12CommandAllocator *sa = nullptr;
         Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&sa)), "stats_q_a");
         ID3D12GraphicsCommandList *sraw = nullptr;
@@ -358,9 +358,10 @@ int main()
         sqhd.Count = 1;
         Check(device->CreateQueryHeap(&sqhd, IID_PPV_ARGS(&sqh)), "statistics query heap");
         spx->BeginQuery(sqh, D3D12_QUERY_TYPE_PIPELINE_STATISTICS, 0);
-        Require(!spx->IsSplitIneligible(), "open statistics query permits split");
-        Check(spx->SplitSegments(), "split during statistics query");
+        Require(spx->IsSplitIneligible(), "open statistics query blocks split");
+        Require(FAILED(spx->SplitSegments()), "split refused during statistics query");
         spx->EndQuery(sqh, D3D12_QUERY_TYPE_PIPELINE_STATISTICS, 0);
+        Check(spx->SplitSegments(), "split after statistics query ends");
         Check(spx->ExecuteOn(queue), "execute statistics query split");
         WaitIdle(device, queue);
         spx->Release();

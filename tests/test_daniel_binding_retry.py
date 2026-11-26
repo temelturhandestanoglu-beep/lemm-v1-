@@ -95,8 +95,9 @@ struct WrappedIDXGISwapChain4 {
     bool _retired=false;
     OwnedMutex _localMutex;
     WrappedIDXGISwapChain4()=default;
-    WrappedIDXGISwapChain4(IDXGISwapChain* native,IUnknown* device,HWND handle,UINT,bool uwp)
+    WrappedIDXGISwapChain4(IDXGISwapChain* native,IUnknown* device,HWND handle,UINT,bool uwp,bool=false)
         :_real(native),_real1(native),_device(device),_handle(handle),_uwp(uwp){}
+    // @TRANSFER_CREATION@
     HRESULT PresentImpl(UINT,UINT);
     HRESULT Present1Impl(UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
 };
@@ -589,6 +590,7 @@ def main():
         'selector_api':'OptiScaler/dlssnr/backend/Selector.h',
         'selector':'OptiScaler/dlssnr/backend/Selector.cpp',
         'wrapper':'OptiScaler/wrapped/wrapped_swapchain.cpp',
+        'wrapper_api':'OptiScaler/wrapped/wrapped_swapchain.h',
         'factory':'OptiScaler/hooks/DxgiFactory_Hooks.cpp',
         'mutex':'OptiScaler/OwnedMutex.h',
         'bridge':'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp',
@@ -619,6 +621,7 @@ struct IDXGISwapChain: IUnknown {
         'SELECTOR':re.sub(r'^\s*#include[^\n]*\n','',source['selector'],flags=re.M),
         'INTEROP':re.sub(r'^\s*#include[^\n]*\n','',source['interop'],flags=re.M),
         'MUTEX':source['mutex'][source['mutex'].index('class OwnedMutex'):],
+        'TRANSFER_CREATION':function(source['wrapper_api'],'static WrappedIDXGISwapChain4* WrapCreationReference('),
         'PRESENT':function(source['wrapper'],'HRESULT WrappedIDXGISwapChain4::PresentImpl('),
         'PRESENT1':function(source['wrapper'],'HRESULT WrappedIDXGISwapChain4::Present1Impl('),
         'FACTORY':enclosing(source['factory'],'result = o_CreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);'),
@@ -637,7 +640,7 @@ struct IDXGISwapChain: IUnknown {
         start=source['factory'].index('IDXGISwapChain',pos+len(needle))
         end=source['factory'].index(device_var+' = pDevice;',start)+len(device_var+' = pDevice;')
         unwrap=source['factory'][start:end]
-        start=source['factory'].index('new WrappedIDXGISwapChain4(',end)
+        start=source['factory'].index('WrappedIDXGISwapChain4::WrapCreationReference(',end)
         constructor=source['factory'][start:source['factory'].index(';',start)]
         factory_parts.append('if(name=="factory-'+path+'-proxy"){'+call+
                              '\nCheck(result==S_OK && created,"native factory success");\n'+unwrap+

@@ -27,6 +27,7 @@ template<class T> const GUID& Id(){static GUID id{++nextId,0,0,{}};return id;}
 template<class T> const GUID& PointerId(T**){return Id<T>();}
 using REFIID=const GUID&;
 #define STDMETHODCALLTYPE
+#define WINAPI
 #define IID_PPV_ARGS(pp) PointerId(pp),reinterpret_cast<void**>(pp)
 #define LOG_WARN(...) ((void)0)
 #define LOG_INFO(...) ((void)0)
@@ -130,12 +131,12 @@ struct ID3D12Resource: IUnknown { ID3D12Device* device; explicit ID3D12Resource(
     HRESULT GetDevice(const GUID& iid,void** out){return device->QueryInterface(iid,out);} };
 inline HRESULT ID3D12CommandQueue::GetDevice(const GUID& iid,void** out){return device->QueryInterface(iid,out);}
 inline HRESULT ID3D12CommandList::GetDevice(const GUID& iid,void** out){return device->QueryInterface(iid,out);}
+#include "../OptiScaler/dlssnr/submission/SubmissionTls.h"
 namespace Dx12SceneDepth {
 using RawExecute=void(*)(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*);
 using RecordingObserver=void(*)(ID3D12GraphicsCommandList*);
 inline std::atomic<RecordingObserver> recordingResetObserver{};
 inline thread_local unsigned forwardingNative=0;
-inline thread_local unsigned physicalDepth=0;
 inline ComPtr<IUnknown> Identity(IUnknown* value){ComPtr<IUnknown> result;if(value)value->QueryInterface(IID_PPV_ARGS(&result));return result;}
 inline bool NativeQueue(ID3D12CommandQueue* q){return q&&q->native;}
 inline std::function<void(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*)> interceptRaw;
@@ -151,6 +152,7 @@ struct SubmissionBook {
     void Execute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists,RawExecute raw){raw(q,n,lists);}
 };
 inline void Physical(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists){
+    DlssNr::Submission::PhysicalSubmissionScope104 scope(q,n,lists);
     if(auto order=SubmissionBook::physicalOrder.load())order(q,n,lists,Raw);else Raw(q,n,lists);
 }
 }

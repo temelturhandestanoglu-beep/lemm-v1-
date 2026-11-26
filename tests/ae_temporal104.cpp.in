@@ -1,0 +1,315 @@
+// Driver descriptor writes are the boundary. Selection/admission/destruction
+// above are the actual production methods, including FrameDescriptorHeap.
+#include <type_traits>
+#include <cstdlib>
+#include <new>
+static thread_local bool denyTemporalAllocation104=false;
+static thread_local unsigned temporalAllocationAttempts104=0;
+void* operator new(std::size_t size){if(denyTemporalAllocation104){++temporalAllocationAttempts104;throw std::bad_alloc();}if(void* p=std::malloc(size?size:1))return p;throw std::bad_alloc();}
+void operator delete(void* p)noexcept{std::free(p);}
+void operator delete(void* p,std::size_t)noexcept{std::free(p);}
+void* operator new[](std::size_t size){return ::operator new(size);}
+void operator delete[](void* p)noexcept{::operator delete(p);}
+void operator delete[](void* p,std::size_t)noexcept{::operator delete(p);}
+
+static ID3D12RootSignature root;
+static ID3D12PipelineState pipeline;
+static ID3D12RootSignature flipRoot;
+static ID3D12PipelineState flipPipeline;
+static ID3D12Resource flipConstants;
+static ID3D12RootSignature compareRoot;
+static ID3D12PipelineState comparePipeline;
+static ID3D12Resource compareConstants;
+static ID3D12RootSignature exposureRoot;
+static ID3D12PipelineState exposurePipeline;
+static ID3D12Resource exposureOutput;
+static ID3D12PipelineState fallbackPipeline104;
+static void AdoptCreatedBoundaryObject(IUnknown* object)
+{
+#ifdef TEST_HAS_GPU_OWNER103
+    auto token=FrameLifecycle::Dx12::Uses().ReserveOwner();assert(token);
+    assert(FrameLifecycle::Dx12::Uses().AdoptOwner(token,object));
+#else
+    (void)object;
+#endif
+}
+FT_Dx12::FT_Dx12(std::string name,ID3D12Device* device,DXGI_FORMAT f):Shader_Dx12(name,device),format(f)
+{
+    AdoptCreatedBoundaryObject(&root);AdoptCreatedBoundaryObject(&pipeline);
+    _rootSignature=&root;_pipelineState=&pipeline;
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,1,1,0));
+    _init=true;
+}
+RF_Dx12::RF_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
+{
+    AdoptCreatedBoundaryObject(&flipRoot);AdoptCreatedBoundaryObject(&flipPipeline);AdoptCreatedBoundaryObject(&flipConstants);
+    _rootSignature=&flipRoot;_pipelineState=&flipPipeline;_constantBuffer=&flipConstants;
+    flipConstants.desc.Width=sizeof(RFConstants);
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,1,1,1));
+    _init=true;
+}
+HCC_Dx12::HCC_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
+{
+    AdoptCreatedBoundaryObject(&compareRoot);AdoptCreatedBoundaryObject(&comparePipeline);AdoptCreatedBoundaryObject(&compareConstants);
+    _rootSignature=&compareRoot;_pipelineState=&comparePipeline;_constantBuffer=&compareConstants;
+    compareConstants.desc.Width=256;
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,2,1,1));_init=true;
+}
+HudCopy_Dx12::HudCopy_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
+{
+    AdoptCreatedBoundaryObject(&compareRoot);AdoptCreatedBoundaryObject(&comparePipeline);AdoptCreatedBoundaryObject(&compareConstants);
+    _rootSignature=&compareRoot;_pipelineState=&comparePipeline;_constantBuffer=&compareConstants;
+    compareConstants.desc.Width=256;
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,2,1,1));_init=true;
+}
+AE_Dx12::AE_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
+{
+    AdoptCreatedBoundaryObject(&exposureRoot);AdoptCreatedBoundaryObject(&exposurePipeline);
+#ifndef TEST_HAS_AE_TEMPORAL104
+    AdoptCreatedBoundaryObject(&exposureOutput);
+#endif
+    _rootSignature=&exposureRoot;_pipelineState=&exposurePipeline;
+#ifndef TEST_HAS_AE_TEMPORAL104
+    _exposure=&exposureOutput;
+#endif
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,1,2,0));_init=true;
+#ifdef TEST_HAS_AE_TEMPORAL104
+    AdoptCreatedBoundaryObject(&fallbackPipeline104);_fallbackPipeline104=&fallbackPipeline104;
+    for(auto& heap:_fallbackHeaps104)assert(heap.Initialize(device,1,2,0));
+#endif
+}
+void Shader_Dx12::CreateShaderResourceView(ID3D12Device* d,ID3D12Resource* r,D3D12_CPU_DESCRIPTOR_HANDLE h,DXGI_FORMAT,bool)
+{++d->descriptorWrites;d->descriptors[h.ptr]=r;}
+void Shader_Dx12::CreateUnorderedAccessView(ID3D12Device* d,ID3D12Resource* r,D3D12_CPU_DESCRIPTOR_HANDLE h,uint32_t,bool)
+{++d->descriptorWrites;d->descriptors[h.ptr]=r;}
+struct StateProbe103:Shader_Dx12 {using Shader_Dx12::Shader_Dx12;using Shader_Dx12::SetBufferState;};
+
+
+struct AeFixture104
+{
+ ID3D12Device device;
+ std::array<ID3D12GraphicsCommandList,5> lists;
+ std::array<ID3D12Resource,5> colors;
+ ID3D12CommandQueue queue{&device},other{&device};
+ std::unique_ptr<AE_Dx12> ae;
+ std::vector<std::vector<std::function<void()>>> deferred;
+ unsigned forwarded=0,lastNativeCount=0;bool autoComplete=true;
+ AeFixture104():ae(std::make_unique<AE_Dx12>("temporal ordering",&device)){
+  for(unsigned i=0;i<lists.size();++i){lists[i].device=&device;Open(i);colors[i].gpuState=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;}
+ }
+ void Open(unsigned i){assert(FrameLifecycle::Dx12::Uses().Open(reinterpret_cast<std::uintptr_t>(&lists[i])));}
+ void Complete(){for(auto& f:device.fences)f->completed=1000000;FrameLifecycle::Dx12::Uses().Collect();assert(FrameLifecycle::Dx12::Uses().WaitForRetirement(1000));}
+ void Reset(unsigned i){
+  FrameLifecycle::Dx12::Uses().Reset(reinterpret_cast<std::uintptr_t>(&lists[i]));
+#ifdef TEST_HAS_AE_TEMPORAL104
+  lists[i].SetPrivateDataInterface(FrameLifecycle::Dx12::TemporalRecordingGuid104,nullptr);
+#endif
+  lists[i].commands.clear();lists[i].aeDispatch=false;lists[i].boundHeaps.clear();Complete();Open(i);
+ }
+ bool Record(unsigned i,bool reset=false){return ae->Dispatch(&lists[i],&colors[i],64,32,1,1,reset);}
+ bool Execute(ID3D12CommandQueue& q,std::initializer_list<unsigned> indices,bool defer=false){
+  std::vector<ID3D12CommandList*> batch;for(auto i:indices)batch.push_back(&lists[i]);auto& uses=FrameLifecycle::Dx12::Uses();
+  auto receipt=uses.Before(batch.size(),[&](std::size_t i){return reinterpret_cast<std::uintptr_t>(batch[i]);},false,&q);
+  auto raw=[&](ID3D12CommandQueue*,UINT n,ID3D12CommandList* const* native){
+   ++forwarded;lastNativeCount=n;std::vector<std::function<void()>> operations;
+   for(UINT i=0;i<n;++i)operations.insert(operations.end(),native[i]->commands.begin(),native[i]->commands.end());
+   if(defer)deferred.push_back(std::move(operations));else for(auto& op:operations)op();
+  };
+#ifdef TEST_HAS_AE_TEMPORAL104
+  const bool ok=FrameLifecycle::Dx12::ExecuteTemporal104(&q,static_cast<UINT>(batch.size()),batch.data(),raw);
+#else
+  raw(&q,static_cast<UINT>(batch.size()),batch.data());const bool ok=true;
+#endif
+  auto point=FrameLifecycle::Dx12::Timelines().Signal(&q);if(ok)uses.Submitted(receipt,point);else uses.Unproven(receipt);
+  if(!defer&&autoComplete)Complete();return ok;
+ }
+ ~AeFixture104(){
+  ae.reset();auto& uses=FrameLifecycle::Dx12::Uses();
+  for(auto& list:lists){uses.Released(reinterpret_cast<std::uintptr_t>(&list));
+#ifdef TEST_HAS_AE_TEMPORAL104
+   list.SetPrivateDataInterface(FrameLifecycle::Dx12::TemporalRecordingGuid104,nullptr);
+#endif
+  }
+  uses.Collect();assert(uses.WaitForRetirement(1000));
+ }
+};
+static float ReadExposure104(ID3D12Resource* r){float v;std::memcpy(&v,r->memory.data(),4);return v;}
+static void Near104(float got,float expected){if(!(std::isfinite(got)&&std::abs(got-expected)<0.00001f)){std::fprintf(stderr,"got=%g expected=%g\n",got,expected);assert(false);}}
+int main(int argc,char** argv){
+ (void)&CleanupRenderTargetDx12;assert(argc==2);const std::string name=argv[1];AeFixture104 h;auto& uses=FrameLifecycle::Dx12::Uses();
+ if(name.starts_with("progress")){
+  const unsigned count=name.back()-'0';std::vector<ID3D12Resource*> outputs;
+  for(unsigned i=0;i<count;++i){assert(h.Record(i)&&"normal independent recording must make AE progress");auto* out=h.ae->Exposure();assert(out);for(auto* old:outputs)assert(old!=out);outputs.push_back(out);}
+  for(unsigned i=0;i<count;++i)assert(h.Execute(h.queue,{i}));
+  for(auto* out:outputs)Near104(ReadExposure104(out),0.104166667f);
+  const auto nativeAllocations=h.device.commands.size();
+  for(unsigned n=0;n<3000;++n){auto i=n%count;h.Reset(i);assert(h.Record(i));assert(h.Execute(h.queue,{i}));Near104(ReadExposure104(h.ae->Exposure()),0.104166667f);}
+  assert(h.device.commands.size()==nativeAllocations);
+  assert(h.forwarded==count+3000);std::puts("PASS: 3000 normal evaluations with independent physical outputs and continuous history");
+ }
+ else if(name=="replay"||name=="cross-queue"||name=="delayed"){
+  assert(h.Record(0));auto* first=h.ae->Exposure();h.colors[1].logLuma=1;assert(h.Record(1));auto* second=h.ae->Exposure();
+  if(name=="delayed"){
+   assert(h.Execute(h.queue,{0},true));assert(h.Execute(h.other,{1},true));assert(h.other.waits==1);assert(h.deferred.size()==2);Near104(ReadExposure104(second),0);
+   for(auto& op:h.deferred[0])op();h.Complete();for(auto& op:h.deferred[1])op();h.Complete();
+  }else{assert(h.Execute(h.queue,{0}));assert(h.Execute(name=="cross-queue"?h.other:h.queue,{1}));}
+  Near104(ReadExposure104(first),0.104166667f);Near104(ReadExposure104(second),0.05535910f);
+  h.colors[0].logLuma=2;assert(h.Execute(h.queue,{0}));Near104(ReadExposure104(first),0.02331710f);Near104(ReadExposure104(second),0.05535910f);
+  if(name=="cross-queue")assert(h.other.waits==1&&h.queue.waits==2);
+  std::puts("PASS: actual Execute order and replay preserve recurrence and other recording output");
+ }
+ else if(name=="reordered"){
+  assert(h.Record(0));auto* zero=h.ae->Exposure();h.colors[1].logLuma=1;assert(h.Record(1));auto* one=h.ae->Exposure();
+  assert(h.Execute(h.queue,{1,0}));Near104(ReadExposure104(one),0.038320775f);Near104(ReadExposure104(zero),0.072104232f);
+  std::puts("PASS: history follows actual submission order, not Evaluate order");
+ }
+#ifdef TEST_HAS_AE_TEMPORAL104
+ else if(name.starts_with("nested-")&&name.find("marker")==std::string::npos&&name.find("multicontext")==std::string::npos){
+  const bool after=name.find("after")!=std::string::npos;
+  const bool cross=name.find("cross")!=std::string::npos;
+  const bool sameSlot=name.find("slot")!=std::string::npos;
+  assert(h.Record(0));auto* outerExposure=h.ae->Exposure();
+  if(!sameSlot){h.colors[1].logLuma=1;assert(h.Record(1));}
+  auto* innerExposure=sameSlot?outerExposure:h.ae->Exposure();
+  ID3D12CommandList* outer=&h.lists[0];
+  auto receipt=uses.Before(1,[&](std::size_t){return reinterpret_cast<std::uintptr_t>(outer);},false,&h.queue);
+  unsigned outerForwards=0;
+  const bool result=FrameLifecycle::Dx12::ExecuteTemporal104(&h.queue,1,&outer,
+   [&](ID3D12CommandQueue*,UINT n,ID3D12CommandList* const* native){
+    auto inner=[&]{if(sameSlot)h.colors[0].logLuma=1;assert(h.Execute(cross?h.other:h.queue,{sameSlot?0u:1u}));};
+    if(!after)inner();++outerForwards;
+    for(UINT i=0;i<n;++i)for(auto& command:native[i]->commands)command();
+    if(after)inner();
+   });
+  auto point=FrameLifecycle::Dx12::Timelines().Signal(&h.queue);if(result)uses.Submitted(receipt,point);else uses.Unproven(receipt);h.Complete();
+  assert(result&&outerForwards==1&&h.forwarded==1);
+  if(cross)assert(h.other.waits>0&&h.queue.waits>0);
+  if(sameSlot)Near104(ReadExposure104(outerExposure),after?0.05535910f:0.038320775f);
+  else{Near104(ReadExposure104(outerExposure),after?0.104166667f:0.072104232f);Near104(ReadExposure104(innerExposure),after?0.05535910f:0.038320775f);}
+  std::puts("PASS: reentrant actual native order preserves history and forwards each game batch once");
+ }
+#endif
+ else if(name=="signal-failure"||name=="signal-recovery"){
+  assert(h.Record(0));h.colors[1].logLuma=1;assert(h.Record(1));auto* output=h.ae->Exposure();h.queue.fail=true;
+  assert(!h.Execute(h.queue,{0}));if(name=="signal-recovery")h.queue.fail=false;
+  const bool restored=h.Execute(h.other,{1});assert(restored==(name=="signal-recovery"));
+  Near104(ReadExposure104(output),0.05535910f);assert(h.forwarded==2);assert(!h.Record(2));
+  std::puts("PASS: failed Signal never fabricates a receipt; only a real old-queue marker recovers the proof");
+ }
+ else if(name=="pending-reset"){
+  assert(h.Record(0));auto* old=h.ae->Exposure();assert(h.Execute(h.queue,{0},true));
+  uses.Reset(reinterpret_cast<std::uintptr_t>(&h.lists[0]));h.lists[0].commands.clear();h.Open(0);
+  assert(h.Record(0));assert(h.ae->Exposure()!=old&&old->refs>0);
+  for(auto& op:h.deferred[0])op();h.Complete();assert(h.Execute(h.queue,{0}));
+  std::puts("PASS: Reset while a producer is pending retains the old physical output");
+ }
+ else if(name=="device-removed"){
+  h.device.removed=true;assert(!h.Record(0)&&!h.ae->Exposure());assert(h.lists[0].dispatches==0);h.device.removed=false;
+  assert(h.Record(0));assert(h.Execute(h.queue,{0}));std::puts("PASS: removed device is not a valid AE recording");
+ }
+ else if(name=="same-batch"){
+  assert(h.Record(0));h.colors[1].logLuma=1;assert(h.Record(1));auto* second=h.ae->Exposure();assert(h.Execute(h.queue,{0,1}));assert(h.forwarded==1&&h.lastNativeCount==2);Near104(ReadExposure104(second),0.05535910f);
+  std::puts("PASS: original native Execute array is forwarded unchanged");
+ }
+ else if(name=="same-recording"){
+  assert(h.Record(0));h.colors[1].logLuma=1;assert(h.ae->Dispatch(&h.lists[0],&h.colors[1],64,32,1,1,false));auto* out=h.ae->Exposure();assert(h.Execute(h.queue,{0}));Near104(ReadExposure104(out),0.05535910f);
+  std::puts("PASS: same recording evaluations retain locally ordered history");
+ }
+ else if(name=="allocation"||name=="helper-allocation"||name=="close-failure"||name=="tag-failure"){
+  h.device.failAllocation=name=="allocation";h.device.failCommand=name=="helper-allocation";h.device.failTag=name=="tag-failure";h.device.failClose=name=="close-failure";
+  assert(!h.Record(0));assert(!h.ae->Exposure());assert(h.lists[0].dispatches==0&&h.lists[0].commands.empty());
+  h.device.failAllocation=h.device.failCommand=h.device.failTag=h.device.failClose=false;h.Reset(0);assert(h.Record(0));assert(h.Execute(h.queue,{0}));
+  std::puts("PASS: failed allocation or tag emits no partial AE and cleanly retries");
+ }
+ else if(name=="unsubmitted-reset"){
+  h.colors[0].logLuma=9;assert(h.Record(0));h.Reset(0);assert(h.Record(1));auto* out=h.ae->Exposure();assert(h.Execute(h.queue,{1}));Near104(ReadExposure104(out),0.104166667f);
+  std::puts("PASS: discarded recording never publishes its evaluated history");
+ }
+ else if(name=="pool-pressure"){
+  for(unsigned i=0;i<4;++i)assert(h.Record(i));assert(!h.Record(4)&&!h.ae->Exposure());for(unsigned i=0;i<4;++i)assert(h.Execute(h.queue,{i}));h.Reset(0);assert(h.Record(4));
+  std::puts("PASS: bounded pool retains live outputs then resumes after exact retirement");
+ }
+ else if(name=="wait-failure"){
+  assert(h.Record(0));h.colors[1].logLuma=1;assert(h.Record(1));auto* out=h.ae->Exposure();assert(h.Execute(h.queue,{0}));h.other.failWait=true;assert(h.Execute(h.other,{1}));
+  Near104(ReadExposure104(out),0.05535910f);assert(h.forwarded==2);assert(!h.Record(2)&&!h.ae->Exposure());
+  std::puts("PASS: failed Wait is recovered only by actual completed fence proof");
+ }
+#ifdef TEST_HAS_AE_TEMPORAL104
+ else if(name=="wait-cpu-recovery"||name=="wait-pending-unproven"){
+  h.autoComplete=false;assert(h.Record(0));auto* output=h.ae->Exposure();assert(h.Execute(h.queue,{0},true));
+  auto tag=FrameLifecycle::Dx12::TemporalTag104(&h.lists[0]);auto& context=*tag->context;
+  auto* fence=context.preceding.Fence();const auto marker=context.preceding.value;assert(!context.preceding.Complete());
+  h.other.failWait=true;fence->trackCpuWait=true;const bool recovered=name=="wait-cpu-recovery";
+  if(recovered){fence->cpuCompletes=true;fence->onCpuWait=[&]{for(auto& op:h.deferred[0])op();h.colors[0].logLuma=1;};}
+  assert(h.Execute(h.other,{0})==recovered);assert(h.forwarded==2&&fence->cpuWaits>=1);
+  if(recovered)Near104(ReadExposure104(output),0.05535910f);
+  else{assert(context.broken&&fence->lastSignaled==marker&&fence->completed<marker);for(auto& op:h.deferred[0])op();}
+  fence->onCpuWait={};assert(!h.Record(1));h.Complete();
+  std::puts("PASS: pending same-slot replay needs real completion; timeout freezes proof and retains one forwarded submission");
+ }
+ else if(name=="nested-marker-entry-failure"||name=="nested-marker-exit-failure"){
+  assert(h.Record(0));assert(h.Record(1));auto tag=FrameLifecycle::Dx12::TemporalTag104(&h.lists[0]);
+  auto* fence=tag->context->preceding.Fence();const auto seed=fence->lastSignaled;
+  ID3D12CommandList* outer=&h.lists[0];unsigned count=0;
+  const bool good=FrameLifecycle::Dx12::ExecuteTemporal104(&h.queue,1,&outer,[&](ID3D12CommandQueue*,UINT n,ID3D12CommandList* const* lists){
+   if(name=="nested-marker-entry-failure")h.queue.fail=true;else h.other.fail=true;
+   assert(!h.Execute(h.other,{1}));++count;for(UINT i=0;i<n;++i)for(auto& op:lists[i]->commands)op();
+  });
+  assert(!good&&tag->context->broken&&count==1&&h.forwarded==1);assert(fence->lastSignaled==seed+(name=="nested-marker-exit-failure"?1:0));assert(!h.Record(2));h.Complete();
+  std::puts("PASS: nested marker failure is terminal unproven; no later fence value can fabricate completion");
+ }
+ else if(name=="nested-multicontext"){
+  assert(h.Record(0));auto* firstA=h.ae->Exposure();h.colors[2].logLuma=1;assert(h.Record(2));
+  // The constructor boundary shares fake static pipeline objects; a second
+  // created owner needs its own native reference, as real creation supplies.
+  exposureRoot.AddRef();exposurePipeline.AddRef();fallbackPipeline104.AddRef();
+  AE_Dx12 second("independent context",&h.device);assert(second.Dispatch(&h.lists[1],&h.colors[1],64,32,1,1,false));auto* firstB=second.Exposure();
+  h.colors[3].logLuma=1;assert(second.Dispatch(&h.lists[3],&h.colors[3],64,32,1,1,false));
+  auto a=FrameLifecycle::Dx12::TemporalTag104(&h.lists[0]);auto b=FrameLifecycle::Dx12::TemporalTag104(&h.lists[1]);assert(a->context!=b->context);
+  ID3D12CommandList* outer[2]={&h.lists[0],&h.lists[1]};unsigned forwards=0;
+  assert(FrameLifecycle::Dx12::ExecuteTemporal104(&h.queue,2,outer,[&](ID3D12CommandQueue*,UINT n,ID3D12CommandList* const* original){
+   assert(h.Execute(h.other,{3,2}));assert(n==2&&original==outer);++forwards;for(UINT i=0;i<n;++i)for(auto& op:original[i]->commands)op();
+  }));
+  assert(forwards==1&&h.forwarded==1&&h.queue.waits==4&&h.other.waits==2);Near104(ReadExposure104(firstA),0.072104232f);Near104(ReadExposure104(firstB),0.072104232f);h.Complete();
+  std::puts("PASS: two contexts and reversed nested native lists keep independent ordered histories");
+ }
+ else if(name=="context-capacity"){
+  std::array<std::shared_ptr<FrameLifecycle::Dx12::TemporalContext104>,FrameLifecycle::Dx12::TemporalContextCapacity104> held;
+  for(auto& c:held){c=std::make_shared<FrameLifecycle::Dx12::TemporalContext104>();assert(c->admitted);}
+  assert(!h.Record(0)&&h.lists[0].commands.empty());held[0].reset();assert(h.Record(0));assert(h.Execute(h.queue,{0}));
+  std::puts("PASS: Execute scratch capacity is guaranteed by Evaluate context admission");
+ }
+ else if(name=="seed-queue-failure"||name=="seed-signal-failure"){
+  h.device.failQueue=name=="seed-queue-failure";h.device.failSeedSignal=name=="seed-signal-failure";
+  assert(!h.Record(0)&&!h.ae->Exposure()&&h.lists[0].commands.empty()&&h.forwarded==0);
+  h.device.failQueue=h.device.failSeedSignal=false;h.Reset(0);assert(h.Record(0));assert(h.Execute(h.queue,{0}));
+  std::puts("PASS: seed setup failure precedes all game AE commands and can use current-frame fallback");
+ }
+ else if(name=="metadata-oom"||name=="metadata-large"){
+  assert(h.Record(0));auto* out=h.ae->Exposure();std::vector<ID3D12CommandList*> batch(name=="metadata-large"?8193:1,&h.lists[1]);batch[0]=&h.lists[0];unsigned forwards=0;bool good=false;
+  denyTemporalAllocation104=true;
+  try{good=FrameLifecycle::Dx12::ExecuteTemporal104(&h.queue,static_cast<UINT>(batch.size()),batch.data(),[&](ID3D12CommandQueue*,UINT n,ID3D12CommandList* const* original){assert(n==batch.size()&&original==batch.data());++forwards;for(UINT i=0;i<n;++i)for(auto& op:original[i]->commands)op();});}
+  catch(...){denyTemporalAllocation104=false;throw;}
+  denyTemporalAllocation104=false;assert(good&&forwards==1&&temporalAllocationAttempts104==0);Near104(ReadExposure104(out),0.104166667f);h.Complete();
+  std::puts("PASS: actual ExecuteTemporal body forwards original batch with all calling-thread allocations denied");
+ }
+ else if(name=="malformed-tag"){
+  auto* invalid=reinterpret_cast<IUnknown*>(static_cast<std::uintptr_t>(1));h.lists[0].SetPrivateData(FrameLifecycle::Dx12::TemporalRecordingGuid104,sizeof(invalid),&invalid);
+  assert(h.Execute(h.queue,{0}));assert(h.lastNativeCount==1);h.lists[0].SetPrivateData(FrameLifecycle::Dx12::TemporalRecordingGuid104,0,nullptr);
+  std::puts("PASS: arbitrary raw private-data bytes are quarantined without any virtual call");
+ }
+ else if(name.starts_with("fallback")){
+  ID3D12Resource output;output.desc.Width=output.desc.Height=4;output.desc.Flags=D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;output.gpuState=D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+  h.colors[0].desc.Width=h.colors[0].desc.Height=4;auto* pixels=reinterpret_cast<float*>(h.colors[0].memory.data());for(unsigned i=0;i<64;++i)pixels[i]=99;
+  for(unsigned y=0;y<2;++y)for(unsigned x=0;x<2;++x)for(unsigned c=0;c<4;++c)pixels[(y*4+x)*4+c]=1.0f+y*2+x;
+  if(name=="fallback-format")h.device.failFormat=true;const bool good=h.ae->Fallback(&h.lists[0],&h.colors[0],&output,2,2);
+  if(name=="fallback-format"){assert(!good&&h.lists[0].dispatches==0);}else{
+   assert(good);assert(h.Execute(h.queue,{0}));const float want[16]={1,1.25,1.75,2,1.5,1.75,2.25,2.5,2.5,2.75,3.25,3.5,3,3.25,3.75,4};auto* actual=reinterpret_cast<const float*>(output.memory.data());
+   for(unsigned i=0;i<16;++i)for(unsigned c=0;c<4;++c)Near104(actual[i*4+c],want[i]);
+  }
+  uses.Released(reinterpret_cast<std::uintptr_t>(&h.lists[0]));uses.Collect();assert(uses.WaitForRetirement(1000));
+  std::puts("PASS: fallback uses current active rectangle; unsupported output is not success");
+ }
+#endif
+ else return 2;
+}

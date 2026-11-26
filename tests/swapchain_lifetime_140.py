@@ -19,7 +19,8 @@ def safe_release_macro():
 
 def nr_retirement_stubs():
     """Only source metadata/NR boundary spies; the final Release body is production code."""
-    return (ROOT/'OptiScaler/dlssnr/backend/LegacyFrameHistory.h').read_text().replace('#pragma once','')+r'''
+    return (f'#include "{ROOT / "OptiScaler/framegen/lifecycle/FrameBundle.h"}"\n'
+            f'#include "{ROOT / "OptiScaler/dlssnr/backend/LegacyFrameHistory.h"}"\n')+r'''
 #include <map>
 #include <vector>
 namespace DlssNr::LegacyFrame {
@@ -78,7 +79,7 @@ struct Real { int count=1; ULONG Release(){
  using namespace Lemmylevni::Diagnostics::Stage103;const auto timing=Read(Kind::SwapchainRelease);
  assert(timing.phase==Phase::Running && !timing.hasResult && timing.domain==Domain::ComRefcount && timing.owner==reinterpret_cast<std::uintptr_t>(this));
  return --count;} };
-struct WrappedIDXGISwapChain4 { LONG _refcount=2; OwnedMutex _localMutex; int _handle=0; Real* _real; Real* _real1=nullptr,*_real2=nullptr,*_real3=nullptr,*_real4=nullptr; struct Idle{void Add(void*){}} _idleQueues; bool _isD3D11=false; bool _retired=false; void* _fgAtRetirement=nullptr; std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;bool _menuCaptured=false; DlssNr::LegacyFrame::SourceStamp _nrAtRetirement{};bool _nrCaptured=false; int idle=0; int WaitForGPUIdle(int=5000){return idle;} static inline int destroyed=0; WrappedIDXGISwapChain4(Real* r):_real(r){} ~WrappedIDXGISwapChain4(){++destroyed;} ULONG Release(); };
+struct WrappedIDXGISwapChain4 { LONG _refcount=2; OwnedMutex _localMutex; int _handle=0; Real* _real; Real* _real1=nullptr,*_real2=nullptr,*_real3=nullptr,*_real4=nullptr; struct Idle{void Add(void*){}} _idleQueues; bool _isD3D11=false; bool _retired=false; void* _fgAtRetirement=nullptr; std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;bool _menuCaptured=false; DlssNr::LegacyFrame::SourceStamp _nrAtRetirement{};bool _nrCaptured=false; bool _lifecycleRegistration=false;std::uintptr_t _lifecycleNative=0; int idle=0; int WaitForGPUIdle(int=5000){return idle;} static inline int destroyed=0; WrappedIDXGISwapChain4(Real* r):_real(r){} ~WrappedIDXGISwapChain4(){++destroyed;} ULONG Release(); };
 '''
     run(prelude+safe_release_macro()+guard+nr_retirement_stubs()+stubs+body+r'''
 int main(){
@@ -185,6 +186,7 @@ struct WrappedIDXGISwapChain4 {LONG _refcount=1;OwnedMutex _localMutex;int _hand
  struct Idle{void Add(void*){}} _idleQueues;bool _isD3D11=false,_retired=false;void* _fgAtRetirement=nullptr;
  std::shared_ptr<MenuOverlayDx::RenderTargetGeneration> _menuAtRetirement;bool _menuCaptured=false;
  DlssNr::LegacyFrame::SourceStamp _nrAtRetirement{};bool _nrCaptured=false;
+ bool _lifecycleRegistration=false;std::uintptr_t _lifecycleNative=0;
  int idle=0;int WaitForGPUIdle(int=5000){return idle;}static inline int destroyed=0;
  WrappedIDXGISwapChain4(Real* r):_real(r){}~WrappedIDXGISwapChain4(){++destroyed;}ULONG Release();};
 """

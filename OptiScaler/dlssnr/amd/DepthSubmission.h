@@ -2,6 +2,7 @@
 #include "DepthProvenance.h"
 #include "../submission/SubmissionTls.h"
 #include <framegen/lifecycle/FrameLifecycleDx12.h>
+#include <framegen/lifecycle/TemporalSubmission104.h>
 #include <dxgi.h>
 #include <wrl/client.h>
 #include <array>
@@ -16,7 +17,7 @@ namespace Dx12SceneDepth
 {
 using Microsoft::WRL::ComPtr;
 using RawExecute = DlssNr::Submission::PFN_RawExecuteCommandLists;
-inline thread_local unsigned internalDepth = 0, physicalDepth = 0;
+inline thread_local unsigned internalDepth = 0;
 inline std::atomic<uint64_t> recordingEpoch{};
 using RecordingObserver = void (*)(ID3D12GraphicsCommandList*);
 inline std::atomic<RecordingObserver> recordingObserver{};
@@ -406,7 +407,7 @@ class SubmissionBook
         }
     }
     void Execute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists,RawExecute raw) {
-        if(internalDepth || physicalDepth || !lists || !n ||
+        if(internalDepth || !lists || !n ||
            (!recordingEpoch.load(std::memory_order_acquire) && !taggedCount.load())) {
             raw(q,n,lists); return;
         }
@@ -482,12 +483,15 @@ class SubmissionBook
             }
         } catch(...) { snap.reset(); }
         // No optional allocation or callback after raw that can cause the game work to be resubmitted.
-        struct PhysicalScope { PhysicalScope(){++physicalDepth;} ~PhysicalScope(){--physicalDepth;} };
         bool accepted=false;
         if(suffix) ++pending;
         try {
-            PhysicalScope scope;
-            raw(q,suffix?n+1:n,suffix?snap->batch.data():lists);
+            const UINT count=suffix?n+1:n;
+            auto native=suffix?snap->batch.data():lists;
+            // The depth snapshot suffix is part of this submission. A second
+            // hook forwarding the expanded array must not stamp it again.
+            DlssNr::Submission::PhysicalSubmissionScope104 forwarded(q,count,native,suffix);
+            raw(q,count,native);
             if(suffix) accepted=snap->proof.Signal();
         } catch(...) {
             finish(false,{});
@@ -498,16 +502,54 @@ class SubmissionBook
         if(occupied!=UINT_MAX) Put(occupied,std::move(snap));
     }
 };
+// Adapt the existing raw-function-pointer ABI without presenting AE helper
+// lists to the depth/Daniel metadata readers. Their analysis sees the original
+// game recording; temporal expansion happens only at the final native call.
+class TemporalPhysicalScope104
+{
+    inline static thread_local TemporalPhysicalScope104* current=nullptr;
+    TemporalPhysicalScope104* previous;
+    RawExecute raw;
+    bool proven=true;
+  public:
+    explicit TemporalPhysicalScope104(RawExecute execute)
+        : previous(current),raw(execute==Forward && current?current->raw:execute)
+    {current=this;}
+    ~TemporalPhysicalScope104(){current=previous;}
+    TemporalPhysicalScope104(const TemporalPhysicalScope104&)=delete;
+    TemporalPhysicalScope104& operator=(const TemporalPhysicalScope104&)=delete;
+    bool Proven() const{return proven;}
+    static void WINAPI Forward(ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* native)
+    {
+        auto* held=current;
+        const bool result=FrameLifecycle::Dx12::ExecuteTemporal104(queue,count,native,
+            [held](ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists) {
+                DlssNr::Submission::PhysicalSubmissionScope104 forwarded(q,n,lists);
+                held->raw(q,n,lists);
+            });
+        held->proven=held->proven && result;
+    }
+};
 inline void PhysicalExecute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists,RawExecute raw) {
+    // Direct/passive entries must take the same gate as logical expansion
+    // before any Daniel ordering mutex or reentrant native callback.
+    std::lock_guard submitLock(DlssNr::Submission::g_submissionMutex104);
+    if(DlssNr::Submission::PhysicalSubmissionScope104::Contains(q,n,lists)) {
+        raw(q,n,lists);return;
+    }
+    DlssNr::Submission::PhysicalSubmissionScope104 physical(q,n,lists);
     // The logical proxy is stamped by its caller; physical native lists are
     // stamped here, including helper lists and arbitrarily large batches.
     auto& uses=FrameLifecycle::Dx12::Uses();
-    const auto batch=(!physicalDepth && q && lists && raw)?
+    const auto batch=(q && lists && raw)?
         uses.Before(n,[&](std::size_t i){return reinterpret_cast<std::uintptr_t>(lists[i]);},false,q):
         FrameLifecycle::Dx12::GpuUseTracker103::Submission{};
     try {
-        if (auto order = SubmissionBook::physicalOrder.load(std::memory_order_acquire)) order(q, n, lists, raw);
-        else SubmissionBook::Instance().Execute(q,n,lists,raw);
+        TemporalPhysicalScope104 temporal(raw);
+        if (auto order=SubmissionBook::physicalOrder.load(std::memory_order_acquire))
+            order(q,n,lists,TemporalPhysicalScope104::Forward);
+        else SubmissionBook::Instance().Execute(q,n,lists,TemporalPhysicalScope104::Forward);
+        if(!temporal.Proven()){uses.Unproven(batch);return;}
     } catch(...) {uses.Unproven(batch);throw;}
     if(batch)uses.Submitted(batch,FrameLifecycle::Dx12::Timelines().Signal(q));
 }

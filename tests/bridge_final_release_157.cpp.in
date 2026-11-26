@@ -69,7 +69,8 @@ struct Dx11DepthCrossing {static bool BridgeHost(){return hostMode;}};
 namespace FGHooks {void ClearDx12InteropPresentSC(Ref*){}}
 static Ref *shownMotion=nullptr,*shownDepth=nullptr;
 namespace DlssNr::LegacyFrame {
-SourceStamp SwapchainSource(Ref* chain){return chain?SourceStamp{reinterpret_cast<std::uintptr_t>(chain),1,Transfer::Sdr}:SourceStamp{};}
+inline std::uint64_t sourceGeneration=1;inline unsigned sourceReads=0;
+SourceStamp SwapchainSource(Ref* chain){++sourceReads;return chain?SourceStamp{reinterpret_cast<std::uintptr_t>(chain),sourceGeneration,Transfer::Sdr}:SourceStamp{};}
 }
 namespace AmdPresentExperimental {
 struct Guides{Ref* motion=nullptr,*depth=nullptr;~Guides(){}};
@@ -166,7 +167,7 @@ int main(int argc,char** argv){if(argc!=2)return 2;const std::string name=argv[1
  }
  else if(name=="removed"){fence.completed=UINT64_MAX;copyPending=false;}
  else if(name=="replacement-provider"){waitCompletes=true;fence.completed=8;copyPending=false;state.currentFG=&replacement;state.currentFGSwapchain=&otherChain;finalImageEnabled=true;}
- else if(name=="creation-in-progress"||name=="creation-publishes-new-chain"){waitCompletes=true;fence.completed=8;copyPending=false;require(Dx11wDx12SC::BeginFGCreation(),"initial creation gate unavailable");}
+ else if(name=="creation-in-progress"||name=="creation-publishes-new-chain"||name=="creation-generation"){waitCompletes=true;fence.completed=8;copyPending=false;require(Dx11wDx12SC::BeginFGCreation(),"initial creation gate unavailable");}
  else if(name=="reentrant-sdk-creation"){waitCompletes=true;fence.completed=8;copyPending=false;sdkCallback=[] {require(!Dx11wDx12SC::BeginFGCreation(),"SDK teardown callback reentered provider creation");};}
  else if(name=="owner-change-during-wait"){
   waitCompletes=true;chain.refs=1;
@@ -179,10 +180,22 @@ int main(int argc,char** argv){if(argc!=2)return 2;const std::string name=argv[1
  else if(name=="sdk-release-failure"){waitCompletes=true;fence.completed=8;copyPending=false;sdkSucceeds=false;}
  else if(name=="final-image-pending"){finalImageEnabled=true;}
  else if(name=="unavailable-fence"){wrapper->_copyFence=nullptr;}
- else if(name!="timeout-retains"&&name!="timeout-then-completed"&&name!="outer-factory-busy")return 2;
+ else if(name!="timeout-retains"&&name!="timeout-then-completed"&&name!="outer-factory-busy"&&name!="retry-generation")return 2;
  Ref guideMotion,guideDepth;shownMotion=&guideMotion;shownDepth=&guideDepth;
  Ref device;device.refs=2;wrapper->_dx11Device=&device;state.currentD3D11Device=&device;
  require(wrapper->Release()==0,"final Release must report zero external references");
+ if(name=="retry-generation"||name=="creation-generation"){
+  require(DlssNr::LegacyFrame::sourceReads==1,"final Release did not capture source before deferral");
+  require(destroyed==0&&chain.refs==2&&AmdPresentExperimental::retireCalls==0,"pending source released GPU owners");
+  DlssNr::LegacyFrame::sourceGeneration=2;
+  fence.completed=8;copyPending=false;
+  if(name=="creation-generation")Dx11wDx12SC::EndFGCreation();
+  require(Dx11wDx12SC::RetirePendingReleases(),"completed original source did not retire");
+  require(destroyed==1&&chain.refs==0&&AmdPresentExperimental::retireCalls==1,"original source did not release once");
+  require(DlssNr::LegacyFrame::sourceReads==1&&AmdPresentExperimental::retiredSource.generation==1,
+          "deferred source retirement captured/revoked the replacement generation");
+  std::cout<<"PASS "<<name<<'\n';return 0;
+ }
  if(name=="creation-publishes-new-chain"){
   // Actual FGHooks creation retires the old SDK context, then SetFGSwapchain
   // publishes the new chain on the same reusable provider before ending scope.

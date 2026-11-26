@@ -1,6 +1,7 @@
 // Full production ACO file selection/import/cache flow, with the Vulkan driver boundary substituted.
 #include "mochizuki_pal20_fixtures.hpp"
 #include "third_party/mochizuki/windows/src/core/nrvk.hpp"
+#include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiCompilerFallback.h"
 #include "mochizuki_kindof_actual.hpp"
 #include "mochizuki_vit_graph_actual.hpp"
 #include <barrier>
@@ -270,6 +271,26 @@ int main(int argc, char** argv) {
         expect(rejected_by_adapter && !captures && !imports && shell_seen.empty(),
                "malformed instruction must not select a referenced record or reach the driver");
     });
+    run("invalid_push_range_is_rejected_before_driver", [&] {
+        for (const auto [host, record] : {std::pair{8u, 12u}, {6u, 4u}, {132u, 8u}}) {
+            const auto dir = root / ("push-range-" + std::to_string(host));
+            configure(dir); const auto w = spirv();
+            put_record(dir, hash(w.data(), w.size() * 4), record);
+            write_file(dir / "generic/g_probe.spv", w.data(), w.size() * 4);
+            VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+            ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
+            ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT; ci.stage.pName = "main";
+            VkPipeline out{}; std::optional<uint32_t> layout = 999;
+            bool rejected = false;
+            try {
+                nr::binary::create_or_default(device, VK_NULL_HANDLE, ci,
+                    (dir / "bundle/shaders/g_probe.spv").string(), w.data(), w.size() * 4,
+                    &out, host, &layout);
+            } catch (const nr::binary::Error&) { rejected = true; }
+            expect(rejected && !out && !layout && !captures && !imports && shell_seen.empty(),
+                   "invalid host/record push layout reached the driver or exposed metadata");
+        }
+    });
     run("local_experimental_and_optimized_paths_survive", [&] {
         const auto dir = root / "paths"; configure(dir);
         std::map<std::string, std::string> cfg{{"NR_EXPERIMENTAL", "1"}};
@@ -278,6 +299,130 @@ int main(int argc, char** argv) {
         { nr::BuildCfgScope scope(&cfg); expect(nr::binary::directory() == (dir / "bundle/optimized").string(), "optimized route changed"); }
         cfg = {{"NR_I4_WEIGHTS", "model.bin"}};
         { nr::BuildCfgScope scope(&cfg); expect(nr::binary::directory() == (dir / "bundle/int4").string(), "int4 route changed"); }
+    });
+    run("whole_build_retry_unwinds_and_pins_native_compiler", [&] {
+        const auto dir = root / "whole-retry"; configure(dir);
+        const auto first = dir / "bundle/shaders/g_first.spv";
+        const auto second = dir / "bundle/shaders/g_missing.spv";
+        const auto later = dir / "bundle/shaders/g_later.spv";
+        auto a = spirv(), b = a, c = a; b[2] = 2; c[2] = 3;
+        for (const auto& [path, words] : {std::pair{first, a}, {second, b}, {later, c}})
+            write_file(path, words.data(), words.size() * 4);
+        put_record(dir, hash(a.data(), a.size() * 4));
+        write_file(dir / "generic/g_first.spv", a.data(), a.size() * 4);
+        nr::RuntimeConfig config;
+        config.network = 1; config.int4_mixed = 0; config.width = 1920; config.height = 1080;
+        config.model_scale = 0.75f; config.max_passes = 4; config.accumulation = "fp32";
+        config.native_compose = true; config.preprocess = true;
+        unsigned attempts = 0, reports = 0, live = 0;
+        struct Graph {
+            unsigned& live;
+            nrvk::Context ctx;
+            nrvk::Kernel first, second;
+            explicit Graph(unsigned& count) : live(count) { ++live; }
+            ~Graph() { first.destroy(); second.destroy(); --live; }
+        };
+        auto build = [&] {
+            ++attempts;
+            expect(live == 0, "failed graph survived into retry");
+            expect(config.network == 1 && config.int4_mixed == 0 && config.width == 1920 &&
+                   config.height == 1080 && config.model_scale == 0.75f && config.max_passes == 4 &&
+                   config.accumulation == "fp32" && config.native_compose && config.preprocess,
+                   "compiler recovery changed a selected network setting");
+            auto graph = std::make_unique<Graph>(live);
+            graph->ctx.device = device;
+            graph->ctx.aco_record_directory = nr::binary::directory();
+            graph->first.create(graph->ctx, first.string(), {handle<VkBuffer>(50)}, 8);
+            graph->second.create(graph->ctx, second.string(), {handle<VkBuffer>(50)}, 8);
+            return graph;
+        };
+        auto graph = mzcompiler::BuildWithCompilerFallback(config, true, build, [] { return false; },
+            [&](const char* error) { ++reports; expect(live == 0 && error && *error, "retry before unwind/without error"); });
+        expect(graph && attempts == 2 && reports == 1 && live == 1 && captures == 1 && imports == 1,
+               "missing second ACO record did not rebuild exactly once");
+        expect(graph->ctx.aco_record_directory && graph->ctx.aco_record_directory->empty() &&
+               nr::binary::directory() == (dir / "bundle").string() && nr::binary::disabled_why().empty(),
+               "retry did not retain its private native compiler choice");
+        nrvk::Kernel lazy;
+        lazy.create(graph->ctx, later.string(), {handle<VkBuffer>(50)}, 8);
+        expect(!lazy.shared->record_push_bytes && captures == 1 && imports == 1,
+               "lazy native kernel fell back into ACO after constructor returned");
+        lazy.destroy(); graph.reset(); expect(live == 0, "successful graph was leaked");
+        nrvk::Context independent; independent.device = device;
+        bool rejected = false;
+        try { nrvk::Kernel k; k.create(independent, later.string(), {handle<VkBuffer>(50)}, 8); }
+        catch (const nr::binary::Error&) { rejected = true; }
+        expect(rejected, "native retry disabled ACO in another runtime");
+    });
+    run("compiler_retry_rejects_model_downgrade_and_shared_builds", [&] {
+        for (unsigned variant = 0; variant < 12; ++variant) {
+            nr::RuntimeConfig config; config.network = 0; config.int4_mixed = 0;
+            bool active = true, cancelled = false;
+            switch (variant) {
+                case 0: config.network = -1; break;
+                case 1: config.network = 2; break;
+                case 2: config.network = 3; break;
+                case 3: config.int4_mixed = -1; break;
+                case 4: config.int4_mixed = 1; break;
+                case 5: config.rdna3 = true; break;
+                case 6: config.deferred = true; break;
+                case 7: config.plan_only = true; break;
+                case 8: config.share = std::shared_ptr<const nr::RuntimeCore>(
+                    reinterpret_cast<const nr::RuntimeCore*>(1), [](const nr::RuntimeCore*) {}); break;
+                case 9: config.act_arena = std::shared_ptr<nr::ActArenaRef>(
+                    reinterpret_cast<nr::ActArenaRef*>(1), [](nr::ActArenaRef*) {}); break;
+                case 10: active = false; break;
+                case 11: cancelled = true; break;
+            }
+            unsigned attempts = 0, reports = 0; bool caught = false;
+            try {
+                mzcompiler::BuildWithCompilerFallback(config, active,
+                    [&]() -> int { ++attempts; throw nr::binary::Error("controlled incompatible record"); },
+                    [&] { return cancelled; }, [&](const char*) { ++reports; });
+            } catch (const nr::binary::Error&) { caught = true; }
+            expect(caught && attempts == 1 && reports == 0, "incompatible selection was silently retried");
+        }
+    });
+    run("compiler_retry_preserves_fatal_errors_and_is_bounded", [&] {
+        const auto dir = root / "retry-errors"; configure(dir);
+        nr::RuntimeConfig config; config.network = 0; config.int4_mixed = 0;
+        for (const auto result : {VK_ERROR_OUT_OF_HOST_MEMORY, VK_ERROR_OUT_OF_DEVICE_MEMORY, VK_ERROR_DEVICE_LOST}) {
+            unsigned attempts = 0, reports = 0; bool caught = false;
+            try {
+                mzcompiler::BuildWithCompilerFallback(config, true,
+                    [&]() -> int { ++attempts; nr::binary::check(result, "controlled runtime build"); return 0; },
+                    [] { return false; }, [&](const char*) { ++reports; });
+            } catch (const nr::binary::VkFailure& error) { caught = error.result == result; }
+            expect(caught && attempts == 1 && reports == 0, "fatal build retried or changed its VkResult");
+        }
+        unsigned attempts = 0, reports = 0; bool caught = false;
+        try {
+            mzcompiler::BuildWithCompilerFallback(config, true,
+                [&]() -> int { ++attempts; throw nr::binary::Error("both compilers fail"); },
+                [] { return false; }, [&](const char*) { ++reports; });
+        } catch (const nr::binary::Error&) { caught = true; }
+        expect(caught && attempts == 2 && reports == 1 && !nr::binary::directory().empty(),
+               "compiler retry repeated or leaked thread state after failure");
+        attempts = reports = 0; caught = false;
+        try {
+            mzcompiler::BuildWithCompilerFallback(config, true,
+                [&]() -> int { ++attempts; throw std::bad_alloc(); },
+                [] { return false; }, [&](const char*) { ++reports; });
+        } catch (const std::bad_alloc&) { caught = true; }
+        expect(caught && attempts == 1 && reports == 0, "host allocation failure triggered compiler retry");
+    });
+    run("native_compiler_scope_is_thread_local_and_nested", [&] {
+        const auto dir = root / "thread-scope"; configure(dir);
+        const auto selected = nr::binary::directory();
+        { nr::binary::DriverCompilerScope scope;
+          expect(nr::binary::directory().empty(), "scope did not select driver compiler");
+          { nr::binary::DriverCompilerScope nested(false);
+            expect(nr::binary::directory().empty(), "nested scope erased outer selection"); }
+          std::string other;
+          std::thread reader([&] { other = nr::binary::directory(); }); reader.join();
+          expect(other == selected, "native selection leaked to another build thread");
+        }
+        expect(nr::binary::directory() == selected, "scope did not restore previous compiler");
     });
     // Keep the shader path identical across record directories to exercise in-process pipeline reuse.
     const auto words = spirv();

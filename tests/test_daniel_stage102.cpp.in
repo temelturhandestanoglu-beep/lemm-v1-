@@ -117,7 +117,7 @@ struct DanielNrBackend {
         std::unique_ptr<AmdPreSr::ColorEncoding> convert;
         struct Fast{ID3D12Resource* Target(){return nullptr;}void Release(){}
             template<class... T>ID3D12Resource* Record(T...){return nullptr;}}fast;
-        ffxContext context=this;uint64_t contextId=37;
+        ffxContext context=this;uint64_t contextId=37;bool contextDispatchObserved=false;
         @POLL@
         @RELEASE@
         bool OwnsList(ID3D12CommandList* list){return list && recording.Get()==list;} void Publish(){last=pending;}
@@ -188,6 +188,7 @@ int main(int argc,char** argv) try {
     auto* output=backend.RecordOwned(&list,f,{});
     using namespace Lemmylevni::Diagnostics::Stage103;
     const auto timing=Read(Kind::HostSdk);
+    if(dispatched)Need(timing.use==Use::First,"first dispatch was not explicitly classified");
     if(!dispatched)Need(timing.phase==Phase::Unseen,"SDK timer invented for a pre-dispatch refusal");
     else if(scenario=="dispatch-throw" || scenario=="foreign-exception" || scenario=="long-message")
         Need(timing.phase==Phase::Exception && !timing.hasResult,"dispatch exception invented a returned result");

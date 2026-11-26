@@ -137,6 +137,9 @@ inline static HRESULT hkCreateDXGIFactory(REFIID riid, IDXGIFactory** ppFactory)
         if (State::Instance().activeFgOutput != FGOutput::DLSSG &&
             Util::CheckForRealObject(__FUNCTION__, *ppFactory, (IUnknown**) &real))
         {
+            // The probe returns a borrowed alias; preserve the creation reference.
+            real->AddRef();
+            (*ppFactory)->Release();
             *ppFactory = real;
         }
 
@@ -202,6 +205,9 @@ inline static HRESULT hkCreateDXGIFactory1(REFIID riid, IDXGIFactory1** ppFactor
         if (State::Instance().activeFgOutput != FGOutput::DLSSG &&
             Util::CheckForRealObject(__FUNCTION__, *ppFactory, (IUnknown**) &real))
         {
+            // The probe returns a borrowed alias; preserve the creation reference.
+            real->AddRef();
+            (*ppFactory)->Release();
             *ppFactory = real;
         }
 
@@ -269,6 +275,9 @@ inline static HRESULT hkCreateDXGIFactory2(UINT Flags, REFIID riid, IDXGIFactory
         if (State::Instance().activeFgOutput != FGOutput::DLSSG &&
             Util::CheckForRealObject(__FUNCTION__, *ppFactory, (IUnknown**) &real))
         {
+            // The probe returns a borrowed alias; preserve the creation reference.
+            real->AddRef();
+            (*ppFactory)->Release();
             *ppFactory = real;
         }
 

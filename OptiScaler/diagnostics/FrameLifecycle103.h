@@ -1,5 +1,6 @@
 #pragma once
 #include <framegen/lifecycle/FrameBundle.h>
+#include <misc/GpuCopyRetirement103.h>
 #include "../../external/nlohmann/json.hpp"
 #include <windows.h>
 #include <d3d12.h>
@@ -35,6 +36,7 @@ inline nlohmann::ordered_json Json(const Sample& s)
     using J=nlohmann::ordered_json;
     const auto& f=s.bundle.identity;const auto& u=s.bundle.upstreamIdentity;
     const auto& r=s.bundle.Get(FrameLifecycle::ResourceRole::Motion);
+    const auto copies=GpuCopyRetirement103::Status();
     return J{{"schema",1},{"pid",GetCurrentProcessId()},{"qpcStart",s.start},{"qpcEnd",s.end},
         {"sessionGeneration",f.sessionGeneration},{"swapchainGeneration",f.swapchainGeneration},
         {"renderFrameId",f.renderFrameId},{"presentId",f.presentId},{"viewportId",f.viewportId},
@@ -50,7 +52,12 @@ inline nlohmann::ordered_json Json(const Sample& s)
         {"resetReason",static_cast<unsigned>(s.bundle.resetReason)},
         {"generatedRequested",s.requested},{"generatedCompleted",nullptr},
         {"displayedGenerated",nullptr},{"displayedReal",nullptr},{"etwPresentId",nullptr},
-        {"presentResult",s.result},{"presentDurationUs",s.durationUs}};
+        {"presentResult",s.result},{"presentDurationUs",s.durationUs},
+        {"copyMemory",J{{"scope","process-owned-copies"},{"bytes",copies.bytes},
+            {"activeBytes",copies.activeBytes},{"retiredBytes",copies.retiredBytes},
+            {"peakBytes",copies.peakBytes},{"peakRetiredBytes",copies.peakRetiredBytes},
+            {"resourcesObserved",copies.resourcesObserved},{"replacementsPublished",copies.replacementsPublished},
+            {"refusals",copies.refusals}}}};
 }
 inline Sample Read(){std::lock_guard lock(snapshotMutex);return snapshot;}
 inline void Observe(const FrameLifecycle::FrameBundle& bundle,bool exact,bool stateValid,bool ordered,bool completed,

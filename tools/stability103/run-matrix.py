@@ -17,6 +17,8 @@ HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location("metrics",HERE.parent/"analyze-stability103.py")
 metrics=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(metrics)
+VERSIONS=json.loads((HERE/"matrix.json").read_text())["versions"]
+CURRENT_VERSION=VERSIONS[-1]
 def digest(path):
     with Path(path).open("rb") as stream:return hashlib.file_digest(stream,"sha256").hexdigest()
 def save(path,obj):path.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
@@ -43,6 +45,8 @@ def launch(row,profile,settings,out):
     if package_id!=config["package_sha256"]:raise ValueError("Release archive identity mismatch")
     if row["version"]=="1.02" and package_id!="1e723261b5bb9a8b8bc4c2104478db9f529c10ff14918a7c2cde961c9c277af3":
         raise ValueError("Wrong historical 1.02 release archive")
+    if row["version"]=="1.03" and package_id!="f9c607f2e757451d92c5ea6fbab2a7d97617f838e9608b6c98de5f43b5a31090":
+        raise ValueError("Wrong historical 1.03 release archive")
     if not config.get("modules"):raise ValueError("No installed mod module identities")
     with zipfile.ZipFile(package) as archive:
         for filename,member in config["modules"].items():
@@ -168,6 +172,14 @@ def main():
     print(gates["decision"],"capture count",sum(r["status"]=="CAPTURED" for r in rows),"of",len(rows))
     return 0 if gates["decision"]=="GO" else 2
 
+def lifecycle_cycles(scope):
+    counts=scope.get("completedActionCounts")
+    if counts is None:return None
+    required={"resize","format-only-resize","alt-tab","fullscreen"}
+    if not isinstance(counts,dict) or any(type(counts.get(k)) is not int or counts[k]<0 for k in required):
+        raise ValueError("Invalid independently observed lifecycle action counts")
+    return required<=set(scope.get("completedActions",[])) and all(counts[k]>=50 for k in required)
+
 def judge(root,rows):
     # Only close directly testable gates. Absence of scope witnesses is unknown even for zero counts.
     values={f"K{i:02d}":[] for i in range(1,15)}
@@ -187,7 +199,7 @@ def judge(root,rows):
             file=root/part["capture"]/"capture"
             result=metrics.analyze(file)
             if result["manifest_sha256"]!=part["manifest"]:raise ValueError("Capture changed")
-            if r["version"]!="1.03":continue
+            if r["version"]!=CURRENT_VERSION:continue
             # Per-game evidence must identify an actual presentation chain; never select by FPS.
             actionable=[c for c in result["swapchains"] if c["scope"]]
             if len(actionable)!=1:continue
@@ -230,13 +242,14 @@ def judge(root,rows):
                 values["K10"].append(None if s.get("normalTimingCoverage")!="complete" or any(not x for x in stats) else
                                      s.get("dredBeforeDevice") is False and all(x["max"]<100 for x in stats))
             if r["case"]=="G12":
-                values["K12"].append(None if s.get("completedActions") is None else
-                    {"resize","format-only-resize","alt-tab","fullscreen"}<=set(s["completedActions"]) and counts["resizeCrash"]==0 and counts["deadlock"]==0)
+                cycles=lifecycle_cycles(s)
+                values["K12"].append(None if cycles is None or counts["resizeCrash"] is None or counts["deadlock"] is None
+                    else cycles and counts["resizeCrash"]==0 and counts["deadlock"]==0)
             if r["case"]=="G13":
                 values["K13"].append(None if counts["deadlock"] is None or counts["tdr"] is None else
                     c["observed_seconds"]>=3600 and result["capture_continuous"] is True and counts["deadlock"]==counts["tdr"]==0)
     for group in controls.values():
-        values["K14"].append(None if set(group)!={"1.0","1.02","1.03"} else group["1.0"]==group["1.02"]==group["1.03"])
+        values["K14"].append(None if set(group)!=set(VERSIONS) else all(group[v]==group[VERSIONS[0]] for v in VERSIONS))
     identities_ok=(len(release_ids)==3 and all(len(ids)==1 for ids in release_ids.values())
                    and len(set.union(*release_ids.values()))==3)
     full=(len(rows)==len(metrics.matrix_plan()) and identities_ok and all(r["status"]=="CAPTURED" for r in rows))
@@ -244,7 +257,7 @@ def judge(root,rows):
     # G10 includes an extra restart session; every applicable candidate part needs a witness.
     need=dict.fromkeys(values,0)
     for r in metrics.matrix_plan():
-        if r["version"]!="1.03":continue
+        if r["version"]!=CURRENT_VERSION:continue
         n=2 if r["case"]=="G10" else 1
         gates=["K01","K03","K04","K05","K11"]
         if r["case"] in ("G01","G02","G03"):gates+=["K02"]

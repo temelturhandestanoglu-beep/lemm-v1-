@@ -119,6 +119,7 @@ struct DanielNrBackend::Impl
     bool broken = false, reset = true, stopped = false, destroyFailed = false, recreate = false;
     std::atomic<bool> active{false};
     bool recordDeferred=false, submissionStarted=false;
+    bool contextDispatchObserved=false;
     struct Workspace { ComPtr<ID3D12Resource> output, staging; DanielFast::Dx12 fast; };
     NrWorkspaceCache<Workspace,2> inactive{96ull*1024*1024};
     std::optional<WorkspaceKey> prepared;
@@ -323,7 +324,14 @@ struct DanielNrBackend::Impl
         upscale.header.pNext = &backend.header; upscale.maxRenderSize = {w, h}; upscale.maxUpscaleSize = {w, h};
         upscale.flags = flags;
         LemmyFfxCopyObservation observation;
-        const auto created = create(&context, &upscale.header, nullptr);
+        const auto created = [&] {
+            using namespace Lemmylevni::Diagnostics::Stage103;
+            NativeScope timing(Kind::HostSdk,"DanielNR.ffxCreateContext",
+                reinterpret_cast<std::uintptr_t>(&context),Domain::FFX,Use::First);
+            const auto result=create(&context,&upscale.header,nullptr);
+            timing.Returned(result,result==FFX_API_RETURN_OK && context);
+            return result;
+        }();
         const bool canObserve = created == FFX_API_RETURN_OK && context;
         const auto observed = canObserve ? observe(&context, &observation) : NrFrameReceipt::NotCalled;
         if (!canObserve || observed != FFX_API_RETURN_OK || observation.moduleId != 1 || !observation.contextId)
@@ -340,6 +348,7 @@ struct DanielNrBackend::Impl
         }
         retired=false;
         contextId = observation.contextId;
+        contextDispatchObserved=false;
         DanielRuntime::SetNrRetirementObserver([]{
             // Called under ApiMutex by the model settings worker, including when
             // the old presentation source has stopped producing frames.
@@ -678,7 +687,9 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         {
             namespace Stage = Lemmylevni::Diagnostics::Stage103;
             Stage::NativeScope timing(Stage::Kind::HostSdk, "DanielNR.ffxDispatch",
-                                      reinterpret_cast<std::uintptr_t>(&s.context), Stage::Domain::FFX);
+                                      reinterpret_cast<std::uintptr_t>(&s.context), Stage::Domain::FFX,
+                                      s.contextDispatchObserved?Stage::Use::Subsequent:Stage::Use::First);
+            s.contextDispatchObserved=true;
             dispatchResult = s.dispatch(&s.context, &d.header);
             timing.Returned(dispatchResult, dispatchResult == FFX_API_RETURN_OK);
         }

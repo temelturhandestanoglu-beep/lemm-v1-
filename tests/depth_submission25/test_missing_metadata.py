@@ -27,6 +27,12 @@ CASES = (
     "unknown_before_writer",
     "unknown_after_writer",
     "disabled_idle",
+    "snapshot_suffix_forward",
+    "nested_unknown_invalidates",
+    "nested_writer_overlap",
+    "temporal_helpers_preserve_depth",
+    "temporal_suffix_forward",
+    "temporal_unproven",
 )
 
 
@@ -46,8 +52,9 @@ def main():
     submission_path = "OptiScaler/dlssnr/amd/DepthSubmission.h"
     tracker_path = "OptiScaler/dlssnr/amd/Dx12SceneDepth.h"
     provenance_path = "OptiScaler/dlssnr/amd/DepthProvenance.h"
+    identity_path = "OptiScaler/dlssnr/submission/SubmissionTls.h"
     sources = {path: (repo / path).read_bytes()
-               for path in (submission_path, tracker_path, provenance_path)}
+               for path in (submission_path, tracker_path, provenance_path, identity_path)}
     ranges = []
 
     def body(path, marker, semicolon=False):
@@ -59,10 +66,13 @@ def main():
         return selected.decode() + (";" if semicolon else "")
 
     replacements = {
+        "@SUBMISSION_IDENTITY@": "namespace DlssNr::Submission {\n" + next(line for line in sources[identity_path].decode().splitlines() if line.startswith('inline ') and 'g_submissionMutex104;' in line) + "\n" + body(identity_path,
+            b"class PhysicalSubmissionScope104", True) + "\n}",
         "@NATIVE_RECORD@": body(submission_path,
             b'struct __declspec(uuid("140b80b8-f103-4f4b-b1a1-90771366bef0")) NativeRecord', True),
         "@SELECTION@": body(submission_path, b"struct Selection\n", True),
         "@SUBMISSION_BOOK@": body(submission_path, b"class SubmissionBook\n", True),
+        "@TEMPORAL_PHYSICAL_SCOPE@": body(submission_path, b"class TemporalPhysicalScope104", True),
         "@PHYSICAL_EXECUTE@": body(submission_path, b"inline void PhysicalExecute("),
         "@LIST_STATE@": body(tracker_path, b"struct ListState\n", True),
         "@ON_BARRIER@": body(tracker_path, b"void OnBarrier("),
@@ -94,10 +104,10 @@ def main():
         "fixture_sha256": hashlib.sha256(fixture_path.read_bytes()).hexdigest(),
         "generated_sha256": hashlib.sha256(fixture.encode()).hexdigest(),
         "native_gpu_execution": False,
-        "real": ["NativeRecord", "SubmissionBook", "PhysicalExecute", "Tracker::ListState",
+        "real": ["NativeRecord", "SubmissionBook", "PhysicalExecute", "PhysicalSubmissionScope104", "TemporalPhysicalScope104", "Tracker::ListState",
                  "Tracker::OnBarrier", "RecordingStamp", "Freshness"],
         "controlled": ["D3D private-data attachment/read responses", "Tracker::Lookup refusal",
-                       "snapshot GPU recording/proof completion", "raw submission callback",
+                       "snapshot GPU recording/proof completion", "raw submission callback", "optional temporal helper expansion/proof result",
                        "shared use-book entry/return observer and queue signal call marker"],
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

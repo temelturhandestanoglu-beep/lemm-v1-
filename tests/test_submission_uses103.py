@@ -16,6 +16,7 @@ bodies='\n'.join(function(h,sig) for sig in ['inline slxefg::RecordingBook::Batc
 bodies=bodies.replace('inline void ExecuteExpanded(',function(h,'struct LogicalUseSubmission103')+';\ninline void ExecuteExpanded(',1)
 prefix=(root/'tests/xefg_streamline_input_140_submission.inc').read_text().split('int main(){',1)[0]
 prefix=prefix.replace('PRODUCTION_BODIES',bodies).replace('PRODUCTION_PHYSICAL_EXECUTE',function(d,'inline void PhysicalExecute('))
+prefix=prefix.replace('PRODUCTION_TEMPORAL_PHYSICAL_SCOPE',function(d,'class TemporalPhysicalScope104')+';')
 cases=r'''
 std::function<void()> insideRaw;
 void rawUse(ID3D12CommandQueue* q,UINT n,ID3D12CommandList*const* lists){original(q,n,lists);if(insideRaw)insideRaw();}

@@ -192,7 +192,7 @@ struct OwnerSnapshot
     std::uintptr_t native=0, owner=0;
     std::uint64_t session=0, generation=0;
     std::uint32_t provider=0;
-    bool presenting=false,maintenance=false;
+    bool presenting=false,maintenance=false,retired=false;
 };
 inline std::uint64_t NewSession()
 {
@@ -220,7 +220,7 @@ template<std::size_t Capacity> class OwnerRegistry
     {
         if(!alias || !native)return false;
         std::lock_guard lock(mutex);
-        auto* target=Find(native);if(!target)return false;
+        auto* target=Find(native);if(!target || target->retired)return false;
         if(auto* old=Find(alias))return old==target;
         for(auto& a:aliases)if(!a.alias){a={alias,target->native};return true;}
         return false;
@@ -234,26 +234,31 @@ template<std::size_t Capacity> class OwnerRegistry
     {
         if(!native || !owner)return {};
         std::lock_guard lock(mutex);
-        if(auto* s=Find(native))return s->owner==owner && s->provider==provider?std::optional(*s):std::nullopt;
+        if(auto* s=Find(native))return !s->retired && s->owner==owner && s->provider==provider?std::optional(*s):std::nullopt;
         for(auto& s:slots)if(!s.native){const auto session=NewSession();if(!session)return {};s={native,owner,session,1,provider,false};return s;}
         return {};
     }
     std::optional<OwnerSnapshot> Snapshot(std::uintptr_t native)
     {std::lock_guard lock(mutex);auto* s=Find(native);return s?std::optional(*s):std::nullopt;}
     std::optional<FrameIdentity> Frame(std::uintptr_t native,std::uint64_t frame,std::uint64_t present=0,std::uint32_t viewport=0)
-    {auto s=Snapshot(native);return s && !s->maintenance && frame?std::optional(FrameIdentity{s->session,frame,present,s->generation,viewport}):std::nullopt;}
+    {auto s=Snapshot(native);return s && !s->maintenance && !s->retired && frame?std::optional(FrameIdentity{s->session,frame,present,s->generation,viewport}):std::nullopt;}
     bool EnterPresent(std::uintptr_t native,std::uintptr_t owner)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->presenting || s->maintenance)return false;s->presenting=true;return true;}
+    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->retired || s->presenting || s->maintenance)return false;s->presenting=true;return true;}
     void LeavePresent(std::uintptr_t native,std::uintptr_t owner)
     {std::lock_guard lock(mutex);if(auto* s=Find(native);s && s->owner==owner)s->presenting=false;}
     // allowOwnedPresent is issued only by the native adapter after proving an
     // explicit same-thread SDK forwarding scope for this exact native owner.
     bool EnterMaintenance(std::uintptr_t native,std::uintptr_t owner,bool allowOwnedPresent=false)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || (s->presenting && !allowOwnedPresent) || s->maintenance)return false;s->maintenance=true;return true;}
+    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->retired || (s->presenting && !allowOwnedPresent) || s->maintenance)return false;s->maintenance=true;return true;}
     void LeaveMaintenance(std::uintptr_t native,std::uintptr_t owner)
     {std::lock_guard lock(mutex);if(auto* s=Find(native);s && s->owner==owner)s->maintenance=false;}
     bool Renew(std::uintptr_t native,std::uintptr_t owner)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || (s->presenting && !s->maintenance) || s->generation==UINT64_MAX)return false;++s->generation;return true;}
+    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->retired || (s->presenting && !s->maintenance) || s->generation==UINT64_MAX)return false;++s->generation;return true;}
+    // Stop new work at final public Release, before any GPU wait or COM callback.
+    // Keep the identity/aliases as a tombstone until the native owner can safely
+    // release its pending work; retaining memory must never revive admission.
+    bool Retire(std::uintptr_t native,std::uintptr_t owner)
+    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner)return false;s->retired=true;return true;}
     bool Remove(std::uintptr_t native,std::uintptr_t owner)
     {
         std::lock_guard lock(mutex);auto* s=Find(native);

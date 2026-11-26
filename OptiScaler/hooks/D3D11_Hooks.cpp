@@ -441,8 +441,9 @@ static HRESULT hkD3D11CreateDeviceAndSwapChain(IDXGIAdapter* pAdapter, D3D_DRIVE
         }
         else
         {
-            *ppSwapChain = new WrappedIDXGISwapChain4(realSC, realDevice, pSwapChainDesc->OutputWindow,
-                                                      pSwapChainDesc->Flags, false);
+            *ppSwapChain = WrappedIDXGISwapChain4::WrapCreationReference(
+                *ppSwapChain, realSC, realDevice,
+                pSwapChainDesc->OutputWindow, pSwapChainDesc->Flags, false);
 
             State::Instance().currentSwapchain = *ppSwapChain;
             State::Instance().currentWrappedSwapchain = *ppSwapChain;

@@ -30,7 +30,7 @@ def matrix_plan():
                 versions=spec["versions"]
                 for version in versions[i%3:]+versions[:i%3]:
                     result.append(dict(case=case,game=entry,nr=nr,motion=motion,fg=fg,multiplier=multiple,
-                                       version=version,mode=mode,seconds=3600 if case=="G13" else 120))
+                                       version=version,mode=mode,seconds=3600 if case=="G13" else 600 if case=="G12" else 120))
     return result
 
 def one_frame(rows):
@@ -67,7 +67,9 @@ def stage_record(spans, obj, file, start, end):
     thread=integer(obj["threadId"],"stage threadId",1)
     key=(file,integer(obj["spanId"],"stage spanId",1))
     owner=int(str(obj["owner"]),0);require(owner>=0,"Invalid stage owner")
-    signature=(obj["pid"],thread,obj["metric"],obj["site"],owner,qpc,obj["resultDomain"])
+    first=obj.get("firstUse")
+    require(first is None or type(first) is bool,"Invalid first-use classification")
+    signature=(obj["pid"],thread,obj["metric"],obj["site"],owner,qpc,obj["resultDomain"],first)
     require(obj["resultDomain"] in {"XeFG","FFX","NGX","Win32Wait","COM-refcount","HRESULT"},"Unknown native result domain")
     row=spans.setdefault(key,dict(signature=signature,begin=None,finish=None))
     require(row["signature"]==signature,"Conflicting stage span")
@@ -91,26 +93,54 @@ def stage_record(spans, obj, file, start, end):
 def summarize_stages(spans):
     groups={}
     for (file,_),span in spans.items():
-        pid,thread,metric,site,owner,_,domain=span["signature"]
+        pid,thread,metric,site,owner,_,domain,first=span["signature"]
         key=(file,pid,thread,metric,site,owner,domain)
         row=groups.setdefault(key,dict(file=file,pid=pid,thread_id=thread,metric=metric,site=site,owner=hex(owner),
             result_domain=domain,spans=0,open_at_capture_end=0,missing_begin=0,returned_failures=0,
-            phases=Counter(),native_results=Counter(),durations=[]))
+            phases=Counter(),native_results=Counter(),durations=[],first_use=[],subsequent_use=[],use_unknown_spans=0))
         row["spans"]+=1
         row["missing_begin"]+=span["begin"] is None
+        row["use_unknown_spans"]+=first is None
         finish=span["finish"]
         if finish is None:
             row["open_at_capture_end"]+=1;row["phases"]["running"]+=1
         else:
             row["phases"][finish["phase"]]+=1;row["durations"].append(float(finish["durationMs"]))
+            if first is True:row["first_use"].append(float(finish["durationMs"]))
+            elif first is False:row["subsequent_use"].append(float(finish["durationMs"]))
             if finish["phase"]=="returned":
                 row["returned_failures"]+=not finish["success"]
                 row["native_results"][str(finish["nativeResult"])]+=1
     for row in groups.values():
         row["duration_ms"]=distribution(row.pop("durations"))
+        row["first_use_duration_ms"]=distribution(row.pop("first_use"))
+        row["subsequent_use_duration_ms"]=distribution(row.pop("subsequent_use"))
         row["phases"]=dict(row["phases"]);row["native_results"]=dict(row["native_results"])
         row["scope"]="native-call; no inferred swapchain or render-frame attribution"
     return list(groups.values())
+
+def summarize_copy_memory(frames):
+    """Observed owned copies only; never a total-VRAM or proprietary-model estimate."""
+    samples=[]
+    fields="bytes activeBytes retiredBytes peakBytes peakRetiredBytes resourcesObserved replacementsPublished refusals".split()
+    for chain in frames.values():
+        for frame in chain.values():
+            value=frame.get("copyMemory")
+            if value is None:continue
+            require(isinstance(value,dict) and value.get("scope")=="process-owned-copies","Invalid memory scope")
+            row={key:integer(value[key],key) for key in fields}
+            require(row["bytes"]==row["activeBytes"]+row["retiredBytes"] and
+                    row["peakBytes"]>=row["bytes"] and row["peakRetiredBytes"]>=row["retiredBytes"] and
+                    row["peakBytes"]>=row["peakRetiredBytes"] and
+                    row["resourcesObserved"]>=row["replacementsPublished"],"Inconsistent copy memory snapshot")
+            samples.append(row)
+    if not samples:return None
+    return dict(scope="process-owned-copies; excludes vendor caches, model weights and untracked allocations",
+        samples=len(samples),max_observed_bytes=max(x["bytes"] for x in samples),
+        lifetime_peak_bytes=max(x["peakBytes"] for x in samples),
+        lifetime_retired_peak_bytes=max(x["peakRetiredBytes"] for x in samples),
+        counters={key:dict(min=min(x[key] for x in samples),max=max(x[key] for x in samples))
+                  for key in ("resourcesObserved","replacementsPublished","refusals")})
 
 def parse_log_records(root, meta, target, start, end):
     logs=meta.get("logs",[])
@@ -296,7 +326,7 @@ def analyze(root, minimum=300):
                 total_samples=total,swapchains=rows,manifest_sha256=hashlib.sha256(manifest.read_bytes()).hexdigest(),
                 internal_logs_complete=logs_complete,diagnostic_lines=dict(diagnostics),presentmon_loss_diagnostics=pm_warnings,
                 legacy_timing_by_log=[dict(file=f,metric=k,ms=distribution(v)) for (f,k),v in legacy.items()],
-                stage_timings=stages,
+                stage_timings=stages,copy_memory=summarize_copy_memory(frames),
                 collector_mode=m.get("mode"),capture_continuous=m.get("process_continuous"),
                 physical_gpu_identity_verified=False,product_stability_verified=False)
 

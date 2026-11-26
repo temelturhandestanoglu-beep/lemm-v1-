@@ -11,12 +11,20 @@
 
 struct ILogicalCommandList;
 struct ID3D12CommandList{ILogicalCommandList* logical=nullptr;int QueryInterface(int,void** out){*out=logical;return logical?0:-1;}};
+#include "OptiScaler/dlssnr/submission/SubmissionTls.h"
+using DlssNr::Submission::PhysicalSubmissionScope104;
+// These lists have no AE private tag. The optional temporal adapter is an
+// identity boundary here; its real tag/prologue/fault paths have AE104 tests.
+namespace FrameLifecycle::Dx12 {
+template<class Forward>bool ExecuteTemporal104(ID3D12CommandQueue* q,UINT n,ID3D12CommandList*const* lists,Forward&& forward)
+{forward(q,n,lists);return true;}
+}
 using BetweenCallback=void(*)(ID3D12CommandQueue*,void*);
 struct ILogicalCommandList{ID3D12CommandList* native=nullptr;bool fail=false;int executed=0;ID3D12CommandList* UnsplitNativeList(){return native;}HRESULT ExecuteOnWithBetween(ID3D12CommandQueue* q,BetweenCallback cb,void* c){++executed;if(cb)cb(q,c);return fail?-1:0;}void Release(){}};
 using PFN_ExecuteCommandLists=void(*)(ID3D12CommandQueue*,UINT,ID3D12CommandList*const*);
 using BetweenFn=void(*)(ID3D12CommandQueue*,ID3D12CommandList*,void*);
 struct BatchNotifications{void(*before)(ID3D12CommandQueue*,UINT,ID3D12CommandList*const*);void(*after)(ID3D12CommandQueue*,UINT,ID3D12CommandList*const*);};
-std::mutex g_executeMu;std::atomic<unsigned> g_unsplitProxySubmissions{0},g_submissionFailures{0};
+std::recursive_mutex& g_executeMu = DlssNr::Submission::g_submissionMutex104;std::atomic<unsigned> g_unsplitProxySubmissions{0},g_submissionFailures{0};
 int realCalls=0,listCount=0;ID3D12CommandQueue* lastQueue=nullptr;std::vector<ID3D12CommandList*> lastLists;
 std::vector<int> events;
 void original(ID3D12CommandQueue* q,UINT n,ID3D12CommandList*const* lists){++realCalls;listCount+=n;lastQueue=q;lastLists.assign(lists,lists+n);events.push_back(2);}
@@ -31,6 +39,7 @@ struct SubmissionBook {
  static SubmissionBook& Instance(){static SubmissionBook value;return value;}
  void Execute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList*const* lists,RawExecute raw){events.push_back(1);raw(q,n,lists);}
 };
+PRODUCTION_TEMPORAL_PHYSICAL_SCOPE
 PRODUCTION_PHYSICAL_EXECUTE
 }
 struct ExecuteObserver{UINT64(*before)(ID3D12CommandQueue*,UINT,ID3D12CommandList*const*);void(*after)(ID3D12CommandQueue*,UINT64);};
@@ -48,7 +57,7 @@ int main(){
  static int before=0,after=0;static ExecuteObserver observer{[](ID3D12CommandQueue*,UINT,ID3D12CommandList*const*)->UINT64{++before;events.push_back(3);return 7;},[](ID3D12CommandQueue*,UINT64 t){assert(t==7);++after;events.push_back(4);}};
  g_executeObserver=&observer;g_fastExecuteObserver=&observer;book.Open(id);stamp=book.Snapshot(id);book.Close(id);realCalls=0;events.clear();hkExecuteCommandLists(&queue,1,lists);assert(realCalls==1&&before==2&&after==2&&book.Submitted(*stamp,qid));assert(g_executeObserver==&observer&&g_fastExecuteObserver==&observer);
  assert(lastQueue==&queue&&lastLists==std::vector<ID3D12CommandList*>{&proxy});assert((events==std::vector<int>{3,3,1,2,4,4}));
- for(auto* guard:{&Dx12SceneDepth::internalDepth,&Dx12SceneDepth::physicalDepth,&Dx12SceneDepth::forwardingNative}){
+ for(auto* guard:{&Dx12SceneDepth::internalDepth,&Dx12SceneDepth::forwardingNative}){
   book.Open(id);stamp=book.Snapshot(id);book.Close(id);realCalls=0;events.clear();*guard=1;
   hkExecuteCommandLists(&queue,1,lists);*guard=0;
   assert(realCalls==1&&before==2&&after==2&&!book.Submitted(*stamp,qid));

@@ -21,6 +21,7 @@ PATHS = (
     "OptiScaler/dlssnr/amd/DepthGuideLease.h",
     "OptiScaler/dlssnr/amd/Dx12SceneDepth.h",
     "OptiScaler/menu/menu_overlay_dx.cpp",
+    "OptiScaler/dlssnr/submission/SubmissionTls.h",
 )
 CASES = (
     "continuous", "off-on", "null-queue", "new-queue", "new-size", "signal-recovery", "still-disabled",
@@ -71,7 +72,7 @@ def native_unit(repo):
         ('struct __declspec(uuid("3356bbde-d7a1-41cc-be4d-4015c18aa85e")) Capture', True),
         ('struct __declspec(uuid("140b80b8-f103-4f4b-b1a1-90771366bef0")) NativeRecord', True),
         ("struct Proof\n", True), ("struct Snapshot\n", True), ("struct Selection\n", True),
-        ("class SubmissionBook\n", True), ("inline void PhysicalExecute(", False),
+        ("class SubmissionBook\n", True), ("class TemporalPhysicalScope104", True), ("inline void PhysicalExecute(", False),
     )
     tracker_source = sources[PATHS[3]].decode()
     # Only test visibility changes. Setup, allocation, dispatch, collection and
@@ -99,6 +100,7 @@ def native_unit(repo):
     caller_fixture = substitute_once(caller_fixture, "// @NATIVE_CALLER@", caller)
     caller_fixture += "\n"
     inserts = {
+        "SUBMISSION_IDENTITY": "namespace DlssNr::Submission {\n" + next(line for line in sources[PATHS[5]].decode().splitlines() if line.startswith('inline ') and 'g_submissionMutex104;' in line) + "\n" + body(PATHS[5], "class PhysicalSubmissionScope104", True) + "\n}",
         "SHADER": shader,
         "SHADER_OPERATION": "Shader::" + operation,
         "PROVENANCE": without_includes(sources[PATHS[0]].decode()),
@@ -116,10 +118,10 @@ def native_unit(repo):
         "contract": "physical snapshot and guide lease",
         "sources_sha256": {path: hashlib.sha256(raw).hexdigest() for path, raw in sources.items()},
         "spans": spans, "native_gpu_execution": False,
-        "real": ["Plane", "Capture", "NativeRecord", "Proof", "Snapshot", "SubmissionBook", "PhysicalExecute",
+        "real": ["Plane", "Capture", "NativeRecord", "Proof", "Snapshot", "SubmissionBook", "PhysicalExecute", "PhysicalSubmissionScope104",
                  "Output", "GuideLease", "Conversion", "Tracker", "native caller guards", "shader arithmetic"],
         "controlled": ["D3D API and COM storage", "native implementation qualification",
-                       "command execution/fence completion", "one shader sample per dispatch"],
+                       "command execution/fence completion", "untagged temporal adapter passthrough", "one shader sample per dispatch"],
         "legacy_mapping": "tests/depth_perf25_contracts.md",
     }
     return unit, manifest

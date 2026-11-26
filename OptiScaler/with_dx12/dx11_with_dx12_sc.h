@@ -3,6 +3,7 @@
 #include "LegacyUpscaleBlit.h"
 #include "BridgeCopyPolicy.h"
 #include <telemetry/FrameDropTrace.h>
+#include <dlssnr/backend/LegacyFrameHistory.h>
 #include <memory>
 #include "SysUtils.h"
 #include <Config.h>
@@ -89,6 +90,7 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     bool _finalReleasePrepared = false;
     bool _finalReleaseDetached = false;
     bool _finalReleaseImage = false;
+    DlssNr::LegacyFrame::SourceStamp _finalReleaseSource {};
     Dx11wDx12SC* _nextFinalRelease = nullptr;
     ComPtr<ID3D12Resource> _finalReleaseMotion, _finalReleaseDepth;
     bool _PrepareHostNativeFallback();

@@ -269,13 +269,11 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
             MarkSplitIneligible(why ? why : "resource_state");
             return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
         }
-        queryBook.EndOpen(Cur());
         const HRESULT hr = logical.Split();
         if (FAILED(hr))
             return hr;
         // Seed continuation with captured producer bindings (IA/SO/VRS included).
         contState.ApplyTo(logical.Current());
-        queryBook.BeginOpen(logical.Current());
         // Producer Execute introduces a promotion/decay boundary: keep tracked
         // resources but apply Microsoft decay so continuation starts from the
         // post-Execute expectation (plan D / M3), not a wipe.
@@ -290,7 +288,7 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
     }
     bool STDMETHODCALLTYPE IsSplitIneligible() override
     {
-        return rawInterfaceEscaped || splitIneligible || logical.WasSplit() || !queryBook.CanSplit() ||
+        return rawInterfaceEscaped || splitIneligible || logical.WasSplit() || contState.hasPredication || !queryBook.CanSplit() ||
                !resBook.CanSplit(nullptr);
     }
     ID3D12CommandList* STDMETHODCALLTYPE UnsplitNativeList() override
@@ -305,6 +303,8 @@ class CommandListProxy final : public ID3D12GraphicsCommandList10, public ILogic
             return "already_split";
         if (splitIneligibleReason)
             return splitIneligibleReason;
+        if (contState.hasPredication)
+            return "predication";
         if (!queryBook.CanSplit())
         {
             queryBook.Describe(openQueryReason, sizeof(openQueryReason));

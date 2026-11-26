@@ -30,8 +30,8 @@ int main(){
  const auto previousEvents=events.size();
  {Scope failed(Kind::FenceWait,"fixture.wait",456,Domain::Win32Wait);failed.Returned(258,false);failed.Returned(0,true);}
  assert(events.size()==previousEvents+2);auto fail=Read(Kind::FenceWait);assert(fail.result==258&&!fail.success);
- try{Scope throwing(Kind::HostSdk,"fixture.throw",789,Domain::NGX);throw 9;}catch(int){}
- auto threw=Read(Kind::HostSdk);assert(threw.phase==Phase::Exception&&!threw.hasResult);
+ try{Scope throwing(Kind::HostSdk,"fixture.throw",789,Domain::NGX,Use::First);throw 9;}catch(int){}
+ auto threw=Read(Kind::HostSdk);assert(threw.phase==Phase::Exception&&!threw.hasResult&&threw.use==Use::First);
  {Scope notReturned(Kind::SwapchainRelease,"fixture.unreturned",123,Domain::ComRefcount);}
  assert(Read(Kind::SwapchainRelease).phase==Phase::NotReturned&&!Read(Kind::SwapchainRelease).hasResult);
  std::mutex mutex;std::condition_variable changed;bool entered=false,finish=false;
@@ -42,9 +42,9 @@ int main(){
  {std::unique_lock lock(mutex);changed.wait(lock,[&]{return entered;});}
  assert(Read(Kind::HostSdk).phase==Phase::Running&&!Read(Kind::HostSdk).hasResult);
  std::uint64_t current=0;
- {Scope newer(Kind::HostSdk,"fixture.newer",222,Domain::FFX);newer.Returned(7,false);current=Read(Kind::HostSdk).serial;}
+ {Scope newer(Kind::HostSdk,"fixture.newer",222,Domain::FFX,Use::Subsequent);newer.Returned(7,false);current=Read(Kind::HostSdk).serial;}
  {std::lock_guard lock(mutex);finish=true;}changed.notify_all();older.join();
- const auto newest=Read(Kind::HostSdk);assert(newest.serial==current&&newest.owner==222&&newest.result==7);
+ const auto newest=Read(Kind::HostSdk);assert(newest.serial==current&&newest.owner==222&&newest.result==7&&newest.use==Use::Subsequent);
  const auto stats=Statistics(Kind::HostSdk);assert(stats.entered==3&&stats.returned==2&&stats.failed==1&&stats.exceptions==1);
  for(int i=0;i<1000;++i){Scope bounded(Kind::FenceWait,"fixture.bounded",1,Domain::Win32Wait);bounded.Returned(0,true);}
  assert(ReadAll().size()==static_cast<std::size_t>(Kind::Count));
@@ -90,7 +90,7 @@ void Capture(const char* text){std::puts(text);SetLastError(77);}
 int main(){
  using namespace Lemmylevni::Diagnostics::Stage103;
  {
-  NativeScope scope(Kind::ProviderDestroy,"fixture.\"\\\n",123,Domain::XeFG);
+  NativeScope scope(Kind::ProviderDestroy,"fixture.\"\\\n",123,Domain::XeFG,Use::First);
   assert(GetLastError()==7);
   SetLastError(19);scope.Returned(0,true);assert(GetLastError()==19);
  }
@@ -115,6 +115,7 @@ for flag in ('0','1'):
   assert end['phase']=='returned' and end['qpcEnd']==18 and end['durationMs']>=0 and end['nativeResult']==0 and end['success'] is True
   assert start['spanId']==end['spanId'] and start['pid']==23 and start['threadId']==34
   assert start['site']=='fixture."\\' and start['owner']=='0x7b'
+  assert start['firstUse'] is True and end['firstUse'] is True
 print('PASS Windows adapter with injected OS/logger boundary: opt-in start/end JSON, escaped site, platform QPC/PID/thread and preserved last-error')
 (a.out/'results.json').write_text(json.dumps(dict(passed=True,compile_command=command,native_adapter_compile=wincommand,
  physical_gpu=False,windows_executed=False,native_adapter='production formatter/platform adapter with injected OS boundary'),indent=2)+'\n')

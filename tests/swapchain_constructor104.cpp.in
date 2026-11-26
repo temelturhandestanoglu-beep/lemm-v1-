@@ -1,0 +1,155 @@
+#include "OptiScaler/framegen/lifecycle/FrameBundle.h"
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <new>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <vector>
+using HRESULT=int;using UINT=unsigned;using UINT64=std::uint64_t;using HWND=void*;
+constexpr HRESULT S_OK=0;
+#define SUCCEEDED(hr) ((hr)>=0)
+#define LOG_ERROR(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+void check(bool value,const char* reason){if(!value)throw std::runtime_error(reason);}
+inline int failAllocation=0;
+void* operator new(std::size_t n){
+    if(failAllocation && !--failAllocation)throw std::bad_alloc();
+    if(auto* p=std::malloc(n))return p;throw std::bad_alloc();
+}
+void operator delete(void* p)noexcept{std::free(p);}
+void operator delete(void* p,std::size_t)noexcept{std::free(p);}
+struct IUnknown {
+    unsigned refs=1;bool alive=true,asQueue=true;IUnknown* owns=nullptr;
+    virtual ~IUnknown()=default;
+    void AddRef(){check(alive,"AddRef after final Release");++refs;}
+    unsigned Release(){
+        check(alive&&refs,"Release without ownership");
+        if(!--refs){alive=false;if(owns)owns->Release();}return refs;
+    }
+    HRESULT QueryInterface(int iid,void** out){
+        check(alive,"QI on released object");*out=nullptr;
+        if((iid==1&&!asQueue)||(iid==2&&asQueue))return -1;
+        AddRef();*out=this;return S_OK;
+    }
+};
+struct ID3D12CommandQueue: IUnknown {};
+struct ID3D11Device: IUnknown {};
+struct IDXGISwapChain: IUnknown {};
+struct IDXGISwapChain1: IDXGISwapChain {};
+struct IDXGISwapChain2: IDXGISwapChain1 {};
+struct IDXGISwapChain3: IDXGISwapChain2 {};
+struct IDXGISwapChain4: IDXGISwapChain3 {};
+template<class T>int iid(){return std::is_same_v<T,ID3D12CommandQueue>?1:std::is_same_v<T,ID3D11Device>?2:3;}
+#define IID_PPV_ARGS(pp) iid<std::remove_pointer_t<std::remove_reference_t<decltype(*(pp))>>>(),reinterpret_cast<void**>(pp)
+template<class T>struct ComPtr {
+    T* p=nullptr;
+    ComPtr()=default;
+    ComPtr(T* value):p(value){if(p)p->AddRef();}
+    ~ComPtr(){if(p)p->Release();}
+    T* Get()const{return p;}
+    T** GetAddressOf(){return &p;}
+    T* Detach(){return std::exchange(p,nullptr);}
+    T* operator->()const{return p;}
+    explicit operator bool()const{return p!=nullptr;}
+};
+struct QueueIdle {
+    ID3D12CommandQueue* queue;
+    explicit QueueIdle(ID3D12CommandQueue* p):queue(p){queue->AddRef();}
+    ~QueueIdle(){queue->Release();}
+    ID3D12CommandQueue* Queue()const{return queue;}
+};
+struct QueueIdleSet {
+    std::vector<std::unique_ptr<QueueIdle>> queues_;
+@ADD@
+};
+struct State { unsigned activeFgOutput=0;static State& Instance(){static State value;return value;} };
+namespace FrameLifecycle::Dx12 {
+    inline std::uintptr_t Identity(IUnknown* p){return reinterpret_cast<std::uintptr_t>(p);}
+    inline bool RegisterOwner(IUnknown* p,std::uintptr_t owner,std::uint32_t provider){
+        const auto native=Identity(p);
+        return Owners().Claim(native,owner,provider).has_value()&&Owners().AddAlias(native,native);
+    }
+}
+inline bool failAfterRegistration=false,failHook=false;
+namespace DlssNr::LegacyFrame {
+    inline void CreatedColor(IDXGISwapChain*){if(failAfterRegistration)throw std::bad_alloc();}
+}
+namespace DlssNr::Backend {inline bool SubmissionHooksWanted(){return failHook;}}
+namespace DlssNr::Submission::Hooks {
+    inline bool IsArmed(){return true;}
+    inline bool ProxyWrapEnabled(){return false;}
+    inline void SetProxyWrap(bool){}
+    inline std::atomic_uint64_t g_earlyWrappedLists=0;
+}
+namespace DlssNr::AmdBridge {
+    inline bool EnsureSubmissionHook(ID3D12CommandQueue*){if(failHook)throw std::bad_alloc();return true;}
+}
+inline int scCount=0;
+struct WrappedIDXGISwapChain4: IDXGISwapChain4 {
+    static inline std::uintptr_t lastAllocation=0;
+    static void* operator new(std::size_t bytes){
+        auto* p=::operator new(bytes);lastAllocation=reinterpret_cast<std::uintptr_t>(p);return p;
+    }
+    static void operator delete(void* p){::operator delete(p);}
+    IDXGISwapChain* _real=nullptr;
+    IDXGISwapChain1* _real1=nullptr;IDXGISwapChain2* _real2=nullptr;
+    IDXGISwapChain3* _real3=nullptr;IDXGISwapChain4* _real4=nullptr;
+    IUnknown* _device=nullptr;HWND _handle=nullptr;int _refcount=1,_id=0;
+    bool _uwp=false,_composition=false,_isD3D11=false,_lifecycleRegistration=false;
+    UINT _lastFlags=0;std::uintptr_t _lifecycleNative=0,_lifecycleOwner=0;
+    QueueIdleSet _idleQueues;
+    WrappedIDXGISwapChain4(IDXGISwapChain*,IUnknown*,HWND,UINT,bool,bool=false);
+    ~WrappedIDXGISwapChain4();
+    void CheckForHdrOutput(){}
+@WRAP@
+    void ReleaseInterfaces(){
+        if(_real4)_real4->Release();if(_real3)_real3->Release();
+        if(_real2)_real2->Release();if(_real1)_real1->Release();
+        _real->Release();
+    }
+};
+@CTOR@
+@DTOR@
+int main(int argc,char** argv){
+    if(argc!=2)return 2;
+    try{
+        const std::string mode=argv[1];
+        IDXGISwapChain4 native,proxy;proxy.owns=&native;
+        ID3D12CommandQueue device;device.asQueue=mode!="d3d11-late";
+        auto& owners=FrameLifecycle::Owners();
+        const auto key=reinterpret_cast<std::uintptr_t>(&native);
+        const std::uintptr_t priorOwner=42;
+        const bool existing=mode=="existing-owner-late";
+        if(existing){check(owners.Claim(key,priorOwner,0).has_value(),"existing owner setup");owners.AddAlias(key,key);}
+        if(mode=="queue-owner-alloc")failAllocation=2; // wrapper then QueueIdle
+        if(mode=="queue-vector-alloc")failAllocation=3; // wrapper, QueueIdle, vector
+        failAfterRegistration=mode=="new-owner-late"||existing||mode=="d3d11-late";
+        failHook=mode=="hook-late";
+        IDXGISwapChain* output=mode=="success-native"?&native:&proxy;
+        auto* original=output;bool threw=false;
+        try{output=WrappedIDXGISwapChain4::WrapCreationReference(output,&native,&device,nullptr,0,false);}
+        catch(const std::bad_alloc&){threw=true;}
+        failAllocation=0;
+        if(mode.starts_with("success")){
+            check(!threw,"valid construction threw");
+            auto* wrapper=static_cast<WrappedIDXGISwapChain4*>(output);
+            check(native.refs==5&&device.refs==3,"successful ownership changed");
+            check(owners.Snapshot(key).has_value(),"successful owner missing");
+            wrapper->ReleaseInterfaces();delete wrapper;
+            check(!native.alive&&device.refs==1&&!owners.Snapshot(key),"successful cleanup changed");
+        }else{
+            check(threw,"controlled fault not reached");
+            check(output==original&&output->alive&&output->refs==1,"caller owner changed on ctor failure");
+            check(native.alive&&native.refs==1,"partial native interfaces leaked");
+            check(device.refs==1,"partial device or queue QI references leaked");
+            auto retained=owners.Snapshot(key);
+            check(existing?retained&&retained->owner==priorOwner:!retained,"constructor owner registration leaked/removed foreign owner");
+            check(!owners.Snapshot(WrappedIDXGISwapChain4::lastAllocation),"failed facade alias remained registered");
+            if(existing)owners.Remove(key,priorOwner);
+            output->Release();check(!native.alive,"failed ctor caller release did not settle native");
+        }
+        device.Release();std::cout<<"PASS "<<mode<<"\n";return 0;
+    }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
+}

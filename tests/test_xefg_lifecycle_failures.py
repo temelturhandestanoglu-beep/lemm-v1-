@@ -77,7 +77,7 @@ namespace FG_Flags{constexpr unsigned InvertedDepth=1,JitteredMVs=2,DisplayResol
 struct xefg_swapchain_properties_t{unsigned maxSupportedInterpolations=5;};
 struct xefg_swapchain_d3d12_init_params_t{unsigned maxInterpolatedFrames=0,initFlags=0;};
 int createCalls=0,acquireCalls=0,attachCalls=0,destroyCalls=0,releaseCalls=0,objectsCalls=0,initCalls=0,published=0,enableCalls=0;
-int attachResult=0,destroyResult=0,initResult=0,ptrResult=0,menuCleanupResult=0,menuCleanupCalls=0;bool noXell=false,providerReady=true,destroyAvailable=true;
+int createResult=0,attachResult=0,destroyResult=0,initResult=0,ptrResult=0,menuCleanupResult=0,menuCleanupCalls=0;bool nullCreate=false,noXell=false,providerReady=true,destroyAvailable=true;
 std::vector<std::string> events;
 std::function<void()> insideDestroy;
 template<class T>struct Option{T current{};T value_or_default()const{return current;}void set_volatile_value(T v){current=v;}};
@@ -93,7 +93,7 @@ struct State{
 bool fgChanged=false,isShuttingDown=false,skipHeapCapture=false;IDXGISwapChain* currentFGSwapchain=nullptr;IDXGISwapChain* currentSwapchain=nullptr;XeFG_Dx12* currentFG=nullptr;ID3D12Device* currentD3D12Device=nullptr;DXGI_SWAP_CHAIN_DESC currentSwapchainDesc;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;static State& Instance(){static State s;return s;}};
 namespace XeFGProxy{
 void* Module(){return providerReady?reinterpret_cast<void*>(1):nullptr;}bool InitXeFG(){return providerReady;}
-int Create(ID3D12Device*,void** out){++createCalls;events.push_back("create");*out=reinterpret_cast<void*>(10+createCalls);return 0;}auto D3D12CreateContext(){return &Create;}
+int Create(ID3D12Device*,void** out){++createCalls;events.push_back("create");*out=nullCreate?nullptr:reinterpret_cast<void*>(10+createCalls);return createResult;}auto D3D12CreateContext(){return &Create;}
 int Log(void*,int,void*,void*){return 0;}auto SetLoggingCallback(){return &Log;}
 int Attach(void*,void*){++attachCalls;events.push_back("attach");return attachResult;}auto SetLatencyReduction(){return &Attach;}
 int DestroyImpl(void*){++destroyCalls;events.push_back("destroy");if(insideDestroy)insideDestroy();return destroyResult;}auto Destroy(){return destroyAvailable?&DestroyImpl:nullptr;}
@@ -107,7 +107,7 @@ namespace InputCommon{void* acquire_xefg_xell(ID3D12Device*){++acquireCalls;retu
 namespace MenuOverlayDx{int CleanupRenderTarget(bool,void*){++menuCleanupCalls;return menuCleanupResult;}}
 class XeFG_Dx12{public:
  StreamlineInputGeneration streamlineInputGeneration;
- void* _swapChainContext=nullptr;void* _fgContext=nullptr;std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
+ void* _swapChainContext=nullptr;void* _fgContext=nullptr;std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=false,_xefgXellAcquired=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
  bool _capacityReady=false;std::atomic<int> _requestedInterpolations{0},_publishedCapacity{0},_acceptedInterpolations{0};std::atomic<unsigned> _lastPresentedFrames{0};ID3D12CommandQueue* _gameCommandQueue=nullptr;void* _swapChain=nullptr;HWND _hwnd=nullptr;
  // Actual initialization retains this queue alias; this lifecycle fixture records no GPU inputs.
  ID3D12CommandQueue* _applicationCommandQueue103=nullptr;
@@ -334,9 +334,21 @@ int main(int argc,char**argv){
  }else if(mode.starts_with("success")){
   assert(start());assert(start());assert(createCalls==1&&attachCalls==1&&initCalls==2&&published==2);
   assert(fg.Shutdown());assert(!fg._swapChainContext&&releaseCalls==1);
+ }else if(mode=="create-failed"||mode=="create-null"){
+  createResult=mode=="create-failed"?-1:0;nullCreate=mode=="create-null";
+  assert(!fg.CreateSwapchainContext(&device));
+  assert(!fg._swapChainContext&&!fg._swapChainContextReady&&acquireCalls==0&&attachCalls==0&&destroyCalls==0&&releaseCalls==0);
+  createResult=0;nullCreate=false;assert(fg.CreateSwapchainContext(&device));
+  assert(createCalls==2&&attachCalls==1);assert(fg.DestroySwapchainContext()&&releaseCalls==1);
+ }else if(mode=="acquire-cleanup-failed"){
+  noXell=true;destroyResult=-1;assert(!fg.CreateSwapchainContext(&device));
+  assert(fg._swapChainContext&&destroyCalls==1&&releaseCalls==0);
+  destroyResult=0;noXell=false;assert(fg.CreateSwapchainContext(&device));
+  assert(createCalls==2&&releaseCalls==0&&attachCalls==1);
+  assert(fg.DestroySwapchainContext()&&releaseCalls==1);
  }else if(mode.starts_with("acquire")||mode.starts_with("attach")){
   noXell=mode.starts_with("acquire");attachResult=noXell?0:1;
-  assert(!start());assert(initCalls==0&&published==0);assert(!fg._swapChainContext);assert(destroyCalls==1&&releaseCalls==1);
+  assert(!start());assert(initCalls==0&&published==0);assert(!fg._swapChainContext);assert(destroyCalls==1&&releaseCalls==(noXell?0:1));
   const auto diagnostic=Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).Read(1);
   assert(diagnostic.issue==Lemmylevni::Telemetry::Issue::XeLlInitialization);
   assert(diagnostic.xell==Lemmylevni::Telemetry::Health::Failed&&!diagnostic.accepted&&!diagnostic.capacity);
@@ -389,7 +401,7 @@ int main(int argc,char**argv){
 }
 '''
 unit=a.out/'lifecycle.cpp';binary=a.out/'lifecycle';unit.write_text(stub+bodies+main)
-commands=[('compile',['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-include', str(a.repo/'OptiScaler/misc/StageTiming103.h'),'-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['public-window-quarantined','public-window-inflight','public-preserve','public-native0','public-native1','public-inflight','restore-alias','destroy-during-startup','uncertain-direct','uncertain-factory0','uncertain-factory1','uncertain-binding','pre-destroy-rejected','pre-destroy-skipped','pre-destroy-menu','destroy-warning','destroy-error-sticky','status-generation-reset','status-generation-create','success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','shutdown-menu-timeout','shutdown-menu-device-removed','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
+commands=[('compile',['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-include', str(a.repo/'OptiScaler/misc/StageTiming103.h'),'-std=c++20','-O0','-g','-fsanitize=undefined',str(unit),'-o',str(binary)])]+[(s,[str(binary),s]) for s in ['create-failed','create-null','acquire-cleanup-failed','public-window-quarantined','public-window-inflight','public-preserve','public-native0','public-native1','public-inflight','restore-alias','destroy-during-startup','uncertain-direct','uncertain-factory0','uncertain-factory1','uncertain-binding','pre-destroy-rejected','pre-destroy-skipped','pre-destroy-menu','destroy-warning','destroy-error-sticky','status-generation-reset','status-generation-create','success0','success1','acquire0','acquire1','attach0','attach1','cleanup-fail0','cleanup-fail1','cleanup-shutdown0','cleanup-shutdown1','shutdown','shutdown-menu-timeout','shutdown-menu-device-removed','provider-failed','init-failed0','init-failed1','pointer-failed0','pointer-failed1','failure-survives-cleanup']]
 records=[]
 for name,cmd in commands:
  r=subprocess.run(cmd,capture_output=True,text=True);(a.out/(name+'.log')).write_text(r.stdout+r.stderr);records.append({'name':name,'exit_code':r.returncode});print(name,r.returncode,flush=True)

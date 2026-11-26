@@ -59,7 +59,21 @@ inline std::string cache_dir() {
     if(const char* p=std::getenv("NR_ACO_CACHE")) if(*p) return p;
     auto& s=mode();std::lock_guard<std::mutex> l(s.m);return s.cache;
 }
+// A failed ACO build may retry the same supported network with the driver compiler.
+// Keep that choice local to this construction: disabling process-wide ACO would
+// also change unrelated sessions and ACO-only model selections.
+inline thread_local bool driver_compiler_only = false;
+struct DriverCompilerScope {
+    bool previous;
+    explicit DriverCompilerScope(bool enable = true) : previous(driver_compiler_only) {
+        driver_compiler_only = previous || enable;
+    }
+    ~DriverCompilerScope() { driver_compiler_only = previous; }
+    DriverCompilerScope(const DriverCompilerScope&) = delete;
+    DriverCompilerScope& operator=(const DriverCompilerScope&) = delete;
+};
 inline std::string directory() {
+    if(driver_compiler_only)return "";
     auto& s=mode();std::lock_guard<std::mutex> l(s.m);
     if(s.disabled)return "";
     std::string dir;
@@ -98,7 +112,7 @@ inline std::optional<uint64_t> identity(VkDevice d) {
 }
 inline bool enabled(VkDevice d) {return identity(d).has_value();}
 // A failure of ACO's machine code itself (no record for the SPIR-V, its template, the driver refusing the import):
-// the build that met it turns ACO Mode off for the process and builds again with the driver's compiler. What is not
+// a compatible build may retry once in a DriverCompilerScope, without changing the selected model. What is not
 // one - the device or the host out of memory, a lost device - stays the error it is: that build fails as it would
 // without ACO, and the next one tries ACO's machine code again.
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
@@ -115,9 +129,16 @@ struct Features {
     VkPhysicalDeviceMaintenance5FeaturesKHR m5{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR};
     bool active=false;
     uint64_t driver_identity=0; // Saved with this logical device after vkCreateDevice succeeds.
+    std::string unavailable_reason;
+    void CommitFailure() const { if(!unavailable_reason.empty())disable(unavailable_reason); }
     // A GPU, driver or device chain that cannot take the ACO network turns it off for the process
     // (disable): the device is created as it would be without it, never refused.
-    void prepare(VkPhysicalDevice physical,VkDeviceCreateInfo& ci,std::vector<const char*>& extensions) {
+    void prepare(VkPhysicalDevice physical,VkDeviceCreateInfo& ci,std::vector<const char*>& extensions,
+                 bool commit_failure=true) {
+        unavailable_reason.clear();
+        // Candidate probing must not change another device/session's compiler
+        // mode before this candidate has successfully created its logical device.
+        auto reject=[&](const char* reason){unavailable_reason=reason;if(commit_failure)CommitFailure();};
         if(directory().empty())return;
         VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
         VkPhysicalDeviceProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,&drv};
@@ -131,17 +152,17 @@ struct Features {
                 nr::logf("[nr] ACO network: the loader reports %s, and no AMD driver in the process lists this GPU",said.c_str());
         }
         if(props.properties.vendorID!=0x1002 || drv.driverID!=VK_DRIVER_ID_AMD_PROPRIETARY)
-            return disable("the ACO network needs AMD's own Windows Vulkan driver");
+            return reject("the ACO network needs AMD's own Windows Vulkan driver");
         uint32_t n=0;
-        if(vkEnumerateDeviceExtensionProperties(physical,nullptr,&n,nullptr)!=VK_SUCCESS)return disable("cannot list the device extensions");
+        if(vkEnumerateDeviceExtensionProperties(physical,nullptr,&n,nullptr)!=VK_SUCCESS)return reject("cannot list the device extensions");
         std::vector<VkExtensionProperties> have(n);
-        if(vkEnumerateDeviceExtensionProperties(physical,nullptr,&n,have.data())!=VK_SUCCESS)return disable("cannot list the device extensions");
+        if(vkEnumerateDeviceExtensionProperties(physical,nullptr,&n,have.data())!=VK_SUCCESS)return reject("cannot list the device extensions");
         auto listed=[&](const char* name){for(uint32_t i=0;i<n;++i)if(!std::strcmp(have[i].extensionName,name))return true;return false;};
         if(!listed(VK_KHR_PIPELINE_BINARY_EXTENSION_NAME) || !listed(VK_KHR_MAINTENANCE_5_EXTENSION_NAME))
-            return disable("the driver has no VK_KHR_pipeline_binary / VK_KHR_maintenance5");
+            return reject("the driver has no VK_KHR_pipeline_binary / VK_KHR_maintenance5");
         pb.pNext=&m5;VkPhysicalDeviceFeatures2 q{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,&pb};
         vkGetPhysicalDeviceFeatures2(physical,&q);
-        if(!pb.pipelineBinaries || !m5.maintenance5)return disable("the driver offers no pipelineBinaries / maintenance5");
+        if(!pb.pipelineBinaries || !m5.maintenance5)return reject("the driver offers no pipelineBinaries / maintenance5");
         // The chain is ours (our own device's, or the copy of a game's that vkdevice::augment makes): a structure that
         // leaves the two features off has them turned on here rather than ACO Mode turned off for the whole process
         // (a game's VkPhysicalDeviceVulkan14Features commonly says maintenance5 = false for nothing).
@@ -362,6 +383,10 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
     const auto record_bytes=pal::load(dir+"/records/"+keyname(h));
     auto record=pal::Record::parse(record_bytes);
     pal::require(record.spv_hash==h,"SPIR-V record mismatch");
+    // Validate before either a cache import or any driver template compilation.
+    // splice() checks this too, but a cache hit does not call splice().
+    pal::require(push_bytes<=128 && push_bytes%4==0 && record.push_bytes<=push_bytes,
+                 "unsupported pipeline push range");
     std::array<uint32_t,3> workgroup{};
     for(size_t p=5;p<bytes/4;) {
         auto n=code[p]>>16,op=code[p]&65535u;

@@ -506,11 +506,15 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
         }
         else
         {
+            _aeFallbackGap104 = true;
             static std::atomic<bool> reported {false};
             if (!reported.exchange(true))
-                LOG_WARN("Custom auto exposure is busy or unavailable; deferring FSR evaluation without changing settings");
+                LOG_WARN("Custom auto exposure is unavailable; attempting a current real-frame output without changing settings");
+            const bool outputReady = _autoExposure->Fallback(InCommandList, paramColor, paramOutput,
+                                                             params.renderSize.width, params.renderSize.height);
             restoreResourceStates103();
-            return false;
+            if (outputReady) ++_frameCount;
+            return outputReady;
         }
     }
 
@@ -525,6 +529,9 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
                  params.motionVectors.resource, params.depth.resource, params.renderSize.width,
                  params.renderSize.height, params.jitterOffset.x, params.jitterOffset.y, static_cast<int>(probe.mode),
                  probe.epoch, probe.age, probe.sourceSequence, probe.priming);
+    // Apply the gap only after AE consumed the game's reset flag. Its exposure
+    // recurrence remains continuous while the skipped SDK history is restarted.
+    params.reset = params.reset || _aeFallbackGap104;
     auto result = FfxApiProxy::D3D12_Dispatch(&_context, &params.header);
     if (probe.sampled && probe.list == InCommandList)
     {
@@ -545,6 +552,7 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
         return false;
     }
 
+    _aeFallbackGap104 = false; // Only a successful SDK dispatch consumes the gap.
     restoreResourceStates103();
 
     _frameCount++;

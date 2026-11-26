@@ -2351,6 +2351,7 @@ struct RuntimeCore {
     std::vector<std::string> arguments;
     NetworkModel network{};
     identity::LoadedModel loaded_model;
+    bool driver_compiler = false;
     uint32_t work_w{}, work_h{}, source_w{}, source_h{};
 };
 
@@ -2485,6 +2486,17 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     // development tree has build/ and artifacts/ at its root instead.
     const auto data = std::filesystem::is_directory(root / "dlssnr-amd") ? root / "dlssnr-amd" : root;
     const bool installed = data != root;
+    // A resized runtime sharing a native retry must use that same compiler and
+    // shader directory. Restrict inheritance to the matching base model so an
+    // unrelated ACO-only selection can never be changed by a previous runtime.
+    const bool inherit_driver = config.share && config.share->driver_compiler && !config.rdna3 &&
+        ((config.network == 0 && config.share->network == NetworkModel::Original) ||
+         (config.network == 1 && config.share->network == NetworkModel::Small))
+#if NR_INT4
+        && config.int4_mixed == 0
+#endif
+        ;
+    const nr::binary::DriverCompilerScope compiler_scope(inherit_driver);
     // The ACO network (nr_pipeline_binary.hpp) needs a device created with pipeline binaries; one that
     // was not (a game's device made before we could add them) builds with the driver's compiler.
     if (!nr::binary::directory().empty() && !nr::binary::enabled(host.device))
@@ -2898,6 +2910,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
 #else
     const nr::BuildCfgScope cfg_scope(installed ? &exp_cfg : nullptr);
 #endif
+    s.ctx.aco_record_directory = nr::binary::directory();
     s.plan_only = config.plan_only;
     s.capacity = config.capacity;
     s.given_act = config.act_arena ? config.act_arena->act : nullptr;
@@ -3580,6 +3593,7 @@ std::shared_ptr<const RuntimeCore> Runtime::share_for(uint32_t width, uint32_t h
     auto c = std::make_shared<RuntimeCore>();
     c->graph = s.core; c->slot = s.arenas; c->arguments = impl_->share_arguments; c->network = impl_->network;
     c->loaded_model = impl_->loaded_model;
+    c->driver_compiler = s.ctx.aco_record_directory && s.ctx.aco_record_directory->empty();
     c->work_w = impl_->work_w; c->work_h = impl_->work_h;
     c->source_w = s.core->source_w; c->source_h = s.core->source_h;
     return c;
@@ -3613,6 +3627,7 @@ std::shared_ptr<const RuntimeCore> Runtime::plan() const {
     auto c = std::make_shared<RuntimeCore>();
     c->graph = s.core; c->arguments = impl_->share_arguments; c->network = impl_->network;
     c->loaded_model = impl_->loaded_model;
+    c->driver_compiler = s.ctx.aco_record_directory && s.ctx.aco_record_directory->empty();
     c->work_w = impl_->work_w; c->work_h = impl_->work_h;
     c->source_w = s.core->source_w; c->source_h = s.core->source_h;
     return c;

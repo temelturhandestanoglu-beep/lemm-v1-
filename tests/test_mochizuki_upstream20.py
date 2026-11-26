@@ -127,6 +127,7 @@ inline nrvk::Kernel create_vit_graph_kernel(nrvk::Context& ctx, const std::strin
     constexpr bool NR_TCHAIN_TILES=true;
 """ + select + branch + '\nreturn std::move(kern.at(d.kern));\n}\n')
         headers.extend([host, graph])
+        headers.append(ROOT / 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiCompilerFallback.h')
     rows = []
     for stamp in (['build-a', 'build-b'] if args.group == 'aco' else ['pal']):
         exe = out / stamp
@@ -134,6 +135,7 @@ inline nrvk::Kernel create_vit_graph_kernel(nrvk::Context& ctx, const std::strin
                    '-Wno-missing-field-initializers', '-Wno-misleading-indentation',
                    '-fsanitize=undefined', '-fno-sanitize-recover=all', '-DNR_INT4=1',
                    '-DNR_BUILD_STAMP="' + stamp + '"', '-I' + str(ROOT), '-I' + str(out),
+                   '-I' + str(ROOT / 'third_party/mochizuki/windows/src/core'),
                    '-I' + str(ROOT / 'external/vulkan/include'), str(source), '-o', str(exe)]
         if args.group == 'aco':
             command.insert(1, '-pthread')

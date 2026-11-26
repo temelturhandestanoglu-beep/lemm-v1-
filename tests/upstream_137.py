@@ -43,11 +43,37 @@ COMMON = r'''
 #define LOG_ERROR(...)
 #define LOG_DEBUG(...)
 #define LOG_TRACE_LOWLATENCY(...)
-#define __uuidof(T) 0
+#define __uuidof(T) IID_##T
+constexpr int IID_ID3D12Device=0,IID_IUnknown=1;
 using HRESULT=int; constexpr int S_OK=0;
 std::vector<std::string> events;
-struct ID3D12Device { int refs=1; void Release(){ assert(refs>1); --refs; events.push_back("release"); } };
-struct IUnknown { ID3D12Device* device; bool qi=true; HRESULT QueryInterface(int,void** out){ if(!qi) return -1; ++device->refs; *out=device; return 0; } };
+struct GUID { uint32_t Data1; uint16_t Data2,Data3; uint8_t Data4[8]; };
+inline void* reshadeModule=nullptr;
+struct ID3D12Device;
+struct IUnknown {
+ ID3D12Device* device; bool qi=true;
+ HRESULT QueryInterface(int,void**); void AddRef(); void Release();
+ HRESULT QueryInterface(const GUID&,void** out){*out=nullptr;return -1;}
+};
+struct ID3D12Device: IUnknown {
+ int refs=1; ID3D12Device():IUnknown{this}{}
+ void AddRef(){++refs;}
+ void Release(){assert(refs>1);--refs;events.push_back("release");}
+};
+void IUnknown::AddRef(){device->AddRef();}
+void IUnknown::Release(){device->Release();}
+HRESULT IUnknown::QueryInterface(int iid,void** out){
+ *out=nullptr;if(!qi)return -1;device->AddRef();
+ *out=iid==IID_IUnknown?static_cast<void*>(static_cast<IUnknown*>(device)):static_cast<void*>(device);return 0;
+}
+namespace Microsoft::WRL {
+template<class T>struct ComPtr {
+ T* p=nullptr;~ComPtr(){if(p)p->Release();}
+ T* Get()const{return p;}T** GetAddressOf(){return &p;}T* operator->()const{return p;}
+ T* Detach(){return std::exchange(p,nullptr);}void Attach(T* v){Reset();p=v;}
+ void Reset(){if(p)p->Release();p=nullptr;}bool operator!=(std::nullptr_t)const{return p!=nullptr;}
+};
+}
 '''
 
 class Native(unittest.TestCase):
@@ -75,6 +101,7 @@ struct XeLL {
  decltype(&destroy) o_xellDestroyContext=destroy; decltype(&marker) o_xellAddMarkerData=marker;
  decltype(&sleeper) o_xellSleep=sleeper; bool o_xellD3D12CreateContext=true;
  bool is_enabled(){return enabled;} bool init(IUnknown*); void deinit(); bool TryDeinit();
+ static bool ResolveDevice(IUnknown*,ID3D12Device**);bool MatchesDevice(IUnknown*);
  void InvalidateCheckedMode(){} // Checked evidence is exercised by xell_checked_140.py.
  void xell_sleep(uint32_t); void add_marker(uint32_t,int);
 };
@@ -107,13 +134,15 @@ struct AntiLag2 {
 };
 '''
         code += '\n'.join(method(x,s) for s in ['bool XeLL::init(', 'void XeLL::deinit(', 'void XeLL::add_marker(', 'void XeLL::xell_sleep('])
+        for signature in ['bool XeLL::ResolveDevice(', 'bool XeLL::MatchesDevice(']:
+            if signature in x: code += '\n' + method(x,signature)
         if 'bool XeLL::TryDeinit(' in x:
             code += '\n' + method(x,'bool XeLL::TryDeinit(')
         code += '\n' + '\n'.join(method(a,s) for s in ['bool AntiLag2::init(', 'void AntiLag2::deinit('])
         code += r'''
 int main(int argc,char** argv){
  std::string test=argv[1]; ID3D12Device dev; IUnknown unknown{&dev};
- if(test=="xell_success") {XeLL x;assert(x.init(&unknown));assert(dev.refs==2);assert(x.init(&unknown));assert(creates==1);x.deinit();assert(dev.refs==1);assert(events==std::vector<std::string>({"destroy","release"}));x.deinit();assert(destroys==1);}
+ if(test=="xell_success") {XeLL x;assert(x.init(&unknown));assert(dev.refs==2);assert(x.init(&unknown));assert(creates==1&&dev.refs==2);events.clear();x.deinit();assert(dev.refs==1);assert(events==std::vector<std::string>({"destroy","release"}));x.deinit();assert(destroys==1);}
  if(test=="xell_fail_retry") {XeLL x;create_result=-1;assert(!x.init(&unknown));assert(dev.refs==1);x.deinit();assert(!destroys);create_result=0;assert(x.init(&unknown));x.deinit();assert(dev.refs==1);}
  if(test=="xell_invalid") {XeLL x;assert(!x.init(nullptr));unknown.qi=false;assert(!x.init(&unknown));x.deinit();assert(!destroys);assert(dev.refs==1);}
  if(test=="marker_without_sleep") {XeLL x;assert(x.init(&unknown));x.add_marker(1,0);x.add_marker(65,1);assert(markers==2);assert(!sleeps);x.forced_mode=true;x.add_marker(2,0);assert(markers==2);x.markers_only=true;x.add_marker(3,0);x.xell_sleep(3);assert(markers==3 && !sleeps);x.deinit();}

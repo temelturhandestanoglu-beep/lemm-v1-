@@ -14,6 +14,7 @@ namespace Lemmylevni::Diagnostics::Stage103
 enum class Kind : unsigned { ProviderDestroy,HostSdk,FenceWait,SwapchainRelease,Count };
 enum class Phase : unsigned { Unseen,Running,Returned,Exception,NotReturned };
 enum class Domain : unsigned { XeFG,FFX,NGX,Win32Wait,ComRefcount,HResult };
+enum class Use : unsigned { Unknown,First,Subsequent };
 inline const char* Name(Kind kind)
 {
     constexpr const char* names[]={"providerDestroyMs","hostSdkCallMs","fenceWaitMs","swapchainReleaseMs"};
@@ -37,6 +38,7 @@ struct Sample {
     std::uint32_t pid=0,threadId=0;
     std::uintptr_t owner=0;
     bool hasResult=false,success=false;
+    Use use=Use::Unknown;
     double durationMs=0,elapsedMs=0;
     Clock::time_point started{};
 };
@@ -101,10 +103,10 @@ class Scope
         Emit(sample);
     }
   public:
-    Scope(Kind kind,const char* site,std::uintptr_t owner,Domain domain)
+    Scope(Kind kind,const char* site,std::uintptr_t owner,Domain domain,Use use=Use::Unknown)
     {
         const auto i=static_cast<unsigned>(kind);if(i>=latest.size())return;
-        sample.kind=kind;sample.domain=domain;sample.owner=owner;sample.phase=Phase::Running;
+        sample.kind=kind;sample.domain=domain;sample.owner=owner;sample.phase=Phase::Running;sample.use=use;
         std::snprintf(sample.site.data(),sample.site.size(),"%s",site?site:"");
         const auto context=ReadPlatform();sample.pid=context.pid;sample.threadId=context.threadId;sample.qpcStart=context.qpc;
         sample.started=Clock::now();
@@ -143,9 +145,10 @@ inline void NativeEmit(const Sample& sample)
     if(sample.hasResult){std::snprintf(code,sizeof(code),"%llu",static_cast<unsigned long long>(sample.result));std::snprintf(success,sizeof(success),"%s",sample.success?"true":"false");}
     if(sample.phase!=Phase::Running){std::snprintf(end,sizeof(end),"%llu",static_cast<unsigned long long>(sample.qpcEnd));std::snprintf(duration,sizeof(duration),"%.6f",sample.durationMs);}
     char json[1024]{};
-    std::snprintf(json,sizeof(json),"{\"schema\":1,\"pid\":%u,\"threadId\":%u,\"spanId\":%llu,\"metric\":\"%s\",\"site\":\"%s\",\"owner\":\"0x%llx\",\"phase\":\"%s\",\"qpcStart\":%llu,\"qpcEnd\":%s,\"durationMs\":%s,\"resultDomain\":\"%s\",\"nativeResult\":%s,\"success\":%s}",
+    std::snprintf(json,sizeof(json),"{\"schema\":1,\"pid\":%u,\"threadId\":%u,\"spanId\":%llu,\"metric\":\"%s\",\"site\":\"%s\",\"owner\":\"0x%llx\",\"phase\":\"%s\",\"qpcStart\":%llu,\"qpcEnd\":%s,\"durationMs\":%s,\"resultDomain\":\"%s\",\"nativeResult\":%s,\"success\":%s,\"firstUse\":%s}",
         sample.pid,sample.threadId,static_cast<unsigned long long>(sample.serial),Name(sample.kind),site,
-        static_cast<unsigned long long>(sample.owner),Name(sample.phase),static_cast<unsigned long long>(sample.qpcStart),end,duration,Name(sample.domain),code,success);
+        static_cast<unsigned long long>(sample.owner),Name(sample.phase),static_cast<unsigned long long>(sample.qpcStart),end,duration,Name(sample.domain),code,success,
+        sample.use==Use::First?"true":sample.use==Use::Subsequent?"false":"null");
     LOG_INFO("LEMMYLEVNI_STAGE103 {}",json);
 }
 inline Kind Install(Kind kind)
@@ -153,7 +156,7 @@ inline Kind Install(Kind kind)
 class NativeScope : public Scope
 {
   public:
-    NativeScope(Kind kind,const char* site,std::uintptr_t owner,Domain domain):Scope(Install(kind),site,owner,domain){}
+    NativeScope(Kind kind,const char* site,std::uintptr_t owner,Domain domain,Use use=Use::Unknown):Scope(Install(kind),site,owner,domain,use){}
     void Returned(std::uint64_t result,bool success){LastErrorScope error;Scope::Returned(result,success);}
 };
 }

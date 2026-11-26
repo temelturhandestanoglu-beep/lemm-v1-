@@ -3,6 +3,7 @@
 
 #include <magic_enum.hpp>
 #include <utility>
+#include <wrl/client.h>
 #include <proxies/XeLL_Proxy.h>
 #include <nvapi/fakenvapi/log.h>
 
@@ -26,39 +27,84 @@ void XeLL::add_marker(uint32_t frame_id, xell_latency_marker_type_t marker)
         o_xellAddMarkerData(xell_context, frame_id, marker);
 }
 
+bool XeLL::ResolveDevice(IUnknown* source, ID3D12Device** selected)
+{
+    *selected = nullptr;
+    if (!source) return false;
+    // OptiScaler upstream 14f8e39a (GPL-3.0): use the same ReShade layer as
+    // Streamline/FG queues. ReShade 6.7+ returns an owned original via this IID.
+    static constexpr GUID unwrappedObject = {
+        0x7f2c9a11, 0x3b4e, 0x4d6a, { 0x81, 0x2f, 0x5e, 0x9c, 0xd3, 0x7a, 0x1b, 0x42 }
+    };
+    Microsoft::WRL::ComPtr<IUnknown> originalDevice;
+    if (reshadeModule == nullptr &&
+        source->QueryInterface(unwrappedObject, reinterpret_cast<void**>(originalDevice.GetAddressOf())) != S_OK)
+        originalDevice.Reset();
+
+    auto device = originalDevice != nullptr ? originalDevice.Get() : source;
+    Microsoft::WRL::ComPtr<ID3D12Device> selectedDevice;
+    HRESULT hr = device->QueryInterface(__uuidof(ID3D12Device),
+                                         reinterpret_cast<void**>(selectedDevice.GetAddressOf()));
+    if (hr != S_OK || selectedDevice.Get() == nullptr)
+        return false;
+    *selected = selectedDevice.Detach();
+    return true;
+}
+
+bool XeLL::MatchesDevice(IUnknown* device)
+{
+    Microsoft::WRL::ComPtr<ID3D12Device> current;
+    {
+        std::scoped_lock lock(checked_mutex);
+        if (retirement_pending.load() || !xell_context || !dx12_device)
+            return false;
+        dx12_device->AddRef();
+        current.Attach(dx12_device);
+    }
+    Microsoft::WRL::ComPtr<ID3D12Device> requested;
+    if (!ResolveDevice(device, requested.GetAddressOf()))
+        return false;
+    // Different interface pointers can name the same COM device. Compare its
+    // canonical identity after the same layer selection used during init.
+    Microsoft::WRL::ComPtr<IUnknown> currentIdentity, requestedIdentity;
+    return current->QueryInterface(__uuidof(IUnknown),
+               reinterpret_cast<void**>(currentIdentity.GetAddressOf())) == S_OK &&
+           requested->QueryInterface(__uuidof(IUnknown),
+               reinterpret_cast<void**>(requestedIdentity.GetAddressOf())) == S_OK &&
+           currentIdentity.Get() != nullptr && currentIdentity.Get() == requestedIdentity.Get();
+}
+
 bool XeLL::init(IUnknown* pDevice)
 {
     if (xell_context != nullptr)
-        return !retirement_pending.load();
+        return MatchesDevice(pDevice);
 
     if (!pDevice)
     {
         LOG_ERROR("Invalid pointer");
         return false;
     }
-
     if (!o_xellD3D12CreateContext)
-    {
         return false;
-    }
-
-    HRESULT hr = pDevice->QueryInterface(__uuidof(ID3D12Device), reinterpret_cast<void**>(&dx12_device));
-    if (hr != S_OK)
+    Microsoft::WRL::ComPtr<ID3D12Device> selectedDevice;
+    if (!ResolveDevice(pDevice, selectedDevice.GetAddressOf()))
         return false;
 
     // Created as OptiScaler's own, it goes straight to the real XeLL. Opti's XeFG gets it too.
-    auto result = InputXeLL::D3D12CreateLocalContext(dx12_device, (InputXeLL::xell_input_handle_t*) &xell_context) ==
-                  XELL_RESULT_SUCCESS;
+    auto result = InputXeLL::D3D12CreateLocalContext(selectedDevice.Get(),
+                                                  (InputXeLL::xell_input_handle_t*) &xell_context) ==
+                      XELL_RESULT_SUCCESS && xell_context != nullptr;
 
     if (!result)
     {
         // Failed creation does not transfer ownership of a valid context.
         xell_context = nullptr;
-        dx12_device->Release();
-        dx12_device = nullptr;
     }
     else
+    {
+        dx12_device = selectedDevice.Detach();
         retirement_pending = false;
+    }
 
     return result;
 }

@@ -591,47 +591,85 @@ WrappedIDXGISwapChain4::WrappedIDXGISwapChain4(IDXGISwapChain* real, IUnknown* p
                                                bool isUWP, bool isComposition)
     : _real(real), _device(pDevice), _handle(hWnd), _refcount(1), _uwp(isUWP), _composition(isComposition)
 {
-    if (_device) _device->AddRef();
-    ID3D12CommandQueue* ownerQueue = nullptr;
-    if (_device && SUCCEEDED(_device->QueryInterface(IID_PPV_ARGS(&ownerQueue))))
+    // A failed constructor has no class destructor. Keep every new reference
+    // local until the whole body succeeds; the caller still owns _real on failure.
+    ComPtr<IUnknown> deviceOwner(_device);
+    ComPtr<IDXGISwapChain1> real1;
+    ComPtr<IDXGISwapChain2> real2;
+    ComPtr<IDXGISwapChain3> real3;
+    ComPtr<IDXGISwapChain4> real4;
+    struct RegistrationRollback
     {
-        _idleQueues.Add(ownerQueue);
-        ownerQueue->Release();
+        FrameLifecycle::OwnerRegistry<128>* registry = nullptr;
+        std::uintptr_t native = 0, owner = 0;
+        std::array<std::uintptr_t, 6> aliases {};
+        bool committed = false;
+        ~RegistrationRollback()
+        {
+            if (!registry || committed) return;
+            // Remove only this facade's claim and aliases added by this body.
+            // An existing provider's immutable owner remains registered.
+            registry->Remove(native, owner);
+            for (const auto alias : aliases)
+                if (alias) registry->RemoveAlias(alias, native);
+        }
+    } registration;
+    registration.owner = reinterpret_cast<std::uintptr_t>(this);
+
+    ComPtr<ID3D12CommandQueue> ownerQueue;
+    if (_device && SUCCEEDED(_device->QueryInterface(IID_PPV_ARGS(ownerQueue.GetAddressOf()))))
+    {
+        _idleQueues.Add(ownerQueue.Get());
     }
     else if (_device)
     {
-        ID3D11Device* device11 = nullptr;
-        _isD3D11 = SUCCEEDED(_device->QueryInterface(IID_PPV_ARGS(&device11)));
-        if (device11) device11->Release();
+        ComPtr<ID3D11Device> device11;
+        _isD3D11 = SUCCEEDED(_device->QueryInterface(IID_PPV_ARGS(device11.GetAddressOf())));
     }
     _id = ++scCount;
     _lastFlags = flags;
 
-    _real->QueryInterface(IID_PPV_ARGS(&_real1));
-    _real->QueryInterface(IID_PPV_ARGS(&_real2));
-    _real->QueryInterface(IID_PPV_ARGS(&_real3));
-    _real->QueryInterface(IID_PPV_ARGS(&_real4));
+    _real->QueryInterface(IID_PPV_ARGS(real1.GetAddressOf()));
+    _real->QueryInterface(IID_PPV_ARGS(real2.GetAddressOf()));
+    _real->QueryInterface(IID_PPV_ARGS(real3.GetAddressOf()));
+    _real->QueryInterface(IID_PPV_ARGS(real4.GetAddressOf()));
+    _real1 = real1.Get();
+    _real2 = real2.Get();
+    _real3 = real3.Get();
+    _real4 = real4.Get();
 
     // The first facade owns the native chain. A wrapper created around an
     // already registered provider delegates to that same immutable owner.
     _lifecycleNative = FrameLifecycle::Dx12::Identity(_real);
+    registration.native = _lifecycleNative;
+    registration.registry = &FrameLifecycle::Owners();
     auto owner = FrameLifecycle::Owners().Snapshot(_lifecycleNative);
-    if (!owner && FrameLifecycle::Dx12::RegisterOwner(_real, reinterpret_cast<std::uintptr_t>(this),
-                                                     static_cast<std::uint32_t>(State::Instance().activeFgOutput)))
+    if (!owner)
     {
+        FrameLifecycle::Dx12::RegisterOwner(_real, reinterpret_cast<std::uintptr_t>(this),
+                                           static_cast<std::uint32_t>(State::Instance().activeFgOutput));
         owner = FrameLifecycle::Owners().Snapshot(_lifecycleNative);
-        _lifecycleRegistration = true;
+        // Claim may succeed even when the optional native alias table is full.
+        _lifecycleRegistration = owner && owner->owner == reinterpret_cast<std::uintptr_t>(this);
     }
     if (owner)
     {
         _lifecycleNative = owner->native;
         _lifecycleOwner = owner->owner;
+        registration.native = _lifecycleNative;
         bool aliases = true;
+        std::size_t addedAliases = 0;
         for (const auto* alias : {static_cast<IUnknown*>(this), static_cast<IUnknown*>(_real),
                                  static_cast<IUnknown*>(_real1), static_cast<IUnknown*>(_real2),
                                  static_cast<IUnknown*>(_real3), static_cast<IUnknown*>(_real4)})
-            if (alias) aliases = FrameLifecycle::Owners().AddAlias(reinterpret_cast<std::uintptr_t>(alias),
-                                                                  _lifecycleNative) && aliases;
+            if (alias)
+            {
+                const auto key = reinterpret_cast<std::uintptr_t>(alias);
+                const bool known = FrameLifecycle::Owners().Snapshot(key).has_value();
+                const bool added = FrameLifecycle::Owners().AddAlias(key, _lifecycleNative);
+                if (added && !known) registration.aliases[addedAliases++] = key;
+                aliases = added && aliases;
+            }
         if (!aliases) _lifecycleOwner = 0;
     }
     if (!_lifecycleOwner) LOG_ERROR("Swapchain lifecycle owner could not be registered; admission disabled");
@@ -650,15 +688,21 @@ WrappedIDXGISwapChain4::WrappedIDXGISwapChain4(IDXGISwapChain* real, IUnknown* p
     if (DlssNr::Backend::SubmissionHooksWanted() && DlssNr::Submission::Hooks::IsArmed() &&
         !DlssNr::Submission::Hooks::ProxyWrapEnabled())
     {
-        ID3D12CommandQueue* queue = nullptr;
+        ComPtr<ID3D12CommandQueue> queue;
         const bool ready =
-            SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(&queue))) && DlssNr::AmdBridge::EnsureSubmissionHook(queue);
-        if (queue)
-            queue->Release();
+            pDevice && SUCCEEDED(pDevice->QueryInterface(IID_PPV_ARGS(queue.GetAddressOf()))) &&
+            DlssNr::AmdBridge::EnsureSubmissionHook(queue.Get());
         DlssNr::Submission::Hooks::SetProxyWrap(ready);
         LOG_INFO("lmxxf ProxyWrap after swapchain {}: {} (early game lists wrapped: {})", _id, ready,
                  DlssNr::Submission::Hooks::g_earlyWrappedLists.load(std::memory_order_relaxed));
     }
+
+    deviceOwner.Detach();
+    real1.Detach();
+    real2.Detach();
+    real3.Detach();
+    real4.Detach();
+    registration.committed = true;
 }
 
 
@@ -786,6 +830,12 @@ ULONG STDMETHODCALLTYPE WrappedIDXGISwapChain4::Release()
 {
     const ULONG ret = InterlockedDecrement(&_refcount);
     if (ret != 0) return ret;
+    // A deferred native release still owns GPU memory, but no longer owns a
+    // game-facing generation. Other aliases must not admit work during cleanup.
+    if (_lifecycleRegistration)
+        FrameLifecycle::Owners().Retire(_lifecycleNative, reinterpret_cast<std::uintptr_t>(this));
+    else
+        FrameLifecycle::Owners().RemoveAlias(reinterpret_cast<std::uintptr_t>(this), _lifecycleNative);
     {
 #ifdef USE_LOCAL_MUTEX
         OwnedLockGuard lock(_localMutex, 999);

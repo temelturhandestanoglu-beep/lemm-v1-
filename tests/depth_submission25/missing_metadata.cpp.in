@@ -15,6 +15,7 @@
 #include <vector>
 
 #define __declspec(x)
+#define WINAPI
 #define __uuidof(x) 0
 using UINT = unsigned;
 using UINT64 = std::uint64_t;
@@ -85,11 +86,26 @@ struct D3D12_RESOURCE_BARRIER {
     } Transition;
 };
 
+@SUBMISSION_IDENTITY@
 // This fixture exercises native-depth metadata decisions. The shared use-book
 // is an observed API boundary here; its actual retention, fence and replay
 // behavior is exercised by test_submission_uses103 and test_gpu_uses103.
 // A signal below is only a returned call marker, never a GPU completion proof.
 namespace FrameLifecycle::Dx12 {
+// The AE adapter is a controlled boundary here: optional opaque helpers model
+// the physical expansion without claiming AE shader/temporal correctness.
+inline bool temporalHelpers=false;
+inline bool temporalProven=true;
+inline unsigned temporalCalls=0;
+inline ID3D12CommandList temporalBefore,temporalAfter;
+template<class Forward>bool ExecuteTemporal104(ID3D12CommandQueue* q,UINT n,ID3D12CommandList*const* lists,Forward&& forward)
+{
+    ++temporalCalls;
+    if(!temporalHelpers){forward(q,n,lists);return temporalProven;}
+    std::vector<ID3D12CommandList*> expanded{&temporalBefore,lists[0],&temporalAfter};
+    expanded.insert(expanded.end(),lists+1,lists+n);
+    forward(q,UINT(expanded.size()),expanded.data());return temporalProven;
+}
 struct GpuUseTracker103 {
     struct Submission {
         ID3D12CommandQueue* queue=nullptr;
@@ -181,6 +197,8 @@ struct Snapshot {
 
 @SUBMISSION_BOOK@
 
+@TEMPORAL_PHYSICAL_SCOPE@
+
 @PHYSICAL_EXECUTE@
 
 struct Tracker {
@@ -215,6 +233,18 @@ static unsigned rawCalls=0,rawCount=0;
 static std::vector<ID3D12CommandList*> rawLists;
 static void Raw(ID3D12CommandQueue*,UINT count,ID3D12CommandList* const* lists) {
     ++rawCalls; rawCount=count; rawLists.assign(lists,lists+count);
+}
+static bool forwardThroughHook=false;
+static void ForwardRaw(ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* lists) {
+    std::vector<ID3D12CommandList*> copied(lists,lists+count);
+    if(count==2&&!DlssNr::Submission::PhysicalSubmissionScope104::HasDepthSnapshotSuffix(queue,count,copied.data()))
+        throw std::runtime_error("actual depth suffix lacks exact provenance");
+    PhysicalExecute(queue,count,copied.data(),Raw);
+}
+static ID3D12CommandList* nestedList=nullptr;
+static void NestedRaw(ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* lists) {
+    Raw(queue,count,lists);
+    PhysicalExecute(queue,1,&nestedList,Raw);
 }
 static void Barrier(ID3D12GraphicsCommandList*,UINT,const D3D12_RESOURCE_BARRIER*) {}
 struct Checks {
@@ -252,7 +282,7 @@ struct Fixture {
         const unsigned before=rawCalls;
         const auto observedBefore=FrameLifecycle::Dx12::Uses().beforeCalls;
         const auto submittedBefore=FrameLifecycle::Dx12::Uses().submittedCalls;
-        PhysicalExecute(&queue,UINT(submitted.size()),submitted.data(),Raw);
+        PhysicalExecute(&queue,UINT(submitted.size()),submitted.data(),forwardThroughHook?ForwardRaw:Raw);
         check.Expect(rawCalls==before+1,"raw submission must be forwarded exactly once");
         check.Expect(FrameLifecycle::Dx12::Uses().beforeCalls==observedBefore+1,
                      "native-depth metadata must not bypass the use-book entry");
@@ -428,6 +458,47 @@ static void DisabledIdle(Checks& check) {
     std::printf("disabled_idle private_reads=%u raw_count=%u\n",privateReads-before,rawCount);
 }
 
+static void NestedSubmission(Checks& check,bool knownWriter) {
+    Fixture f;ID3D12GraphicsCommandList outer,inner;
+    f.Known(outer);f.ExitDepth(outer);
+    if(knownWriter){f.Known(inner);f.ExitDepth(inner);}
+    nestedList=&inner;ID3D12CommandList* first=&outer;
+    PhysicalExecute(&f.queue,1,&first,NestedRaw);
+    check.Expect(rawCalls==2,"distinct nested batch must reach the native queue exactly once");
+    check.Expect(FrameLifecycle::Dx12::Uses().beforeCalls==2&&FrameLifecycle::Dx12::Uses().submittedCalls==2,
+                 "distinct nested batch must retain its own use-book receipt");
+    const auto accepted=f.book.Take();
+    if(knownWriter) {
+        check.Expect(snapshotRecords==2,"distinct nested writer lost its depth snapshot suffix");
+        // Hook callbacks may submit before or after the outer native call.
+        // Freshness deliberately rejects the overlap without a physical-order proof.
+        check.Expect(!accepted,"overlapping writers accepted an unproven depth snapshot");
+    } else {
+        check.Expect(snapshotRecords==1,"unknown nested batch must not invent a snapshot");
+        check.Expect(!accepted,"unknown nested batch left the outer depth snapshot fresh");
+    }
+    f.Submit(check,{&outer},2);
+    check.Expect(bool(f.book.Take()),"known sequential submission failed to recover after overlap");
+}
+
+static void TemporalHelpers(Checks& check,bool forwarded) {
+    Fixture f;ID3D12GraphicsCommandList writer;
+    f.Known(writer);f.ExitDepth(writer);
+    FrameLifecycle::Dx12::temporalHelpers=true;
+    ID3D12CommandList* list=&writer;
+    PhysicalExecute(&f.queue,1,&list,forwarded?ForwardRaw:Raw);
+    const auto accepted=f.book.Take();
+    check.Expect(rawCalls==1&&FrameLifecycle::Dx12::temporalCalls==1,
+                 "temporal helper expansion must reach native execution exactly once");
+    check.Expect(FrameLifecycle::Dx12::Uses().beforeCalls==1&&FrameLifecycle::Dx12::Uses().submittedCalls==1,
+                 "temporal/depth expansion duplicated the use-book receipt");
+    check.Expect(snapshotRecords==1&&accepted&&rawCount==4,
+                 "temporal helpers invalidated original depth provenance or lost the snapshot suffix");
+    check.Expect(rawLists.size()>=3&&rawLists[0]==&FrameLifecycle::Dx12::temporalBefore&&
+                 rawLists[1]==&writer&&rawLists[2]==&FrameLifecycle::Dx12::temporalAfter,
+                 "native helper/game-list ordering changed");
+}
+
 int main(int argc,char** argv) {
     if(argc!=2) return 2;
     Checks check{argv[1]};
@@ -445,6 +516,22 @@ int main(int argc,char** argv) {
         else if(check.name=="unknown_before_writer") MixedUnknown(check,true);
         else if(check.name=="unknown_after_writer") MixedUnknown(check,false);
         else if(check.name=="disabled_idle") DisabledIdle(check);
+        else if(check.name=="snapshot_suffix_forward") {
+            Fixture f; ID3D12GraphicsCommandList writer;forwardThroughHook=true;
+            f.Seed(check,writer);check.Expect(bool(f.book.Take()),"forwarding lost the selected snapshot");
+        }
+        else if(check.name=="nested_unknown_invalidates") NestedSubmission(check,false);
+        else if(check.name=="nested_writer_overlap") NestedSubmission(check,true);
+        else if(check.name=="temporal_helpers_preserve_depth") TemporalHelpers(check,false);
+        else if(check.name=="temporal_suffix_forward") TemporalHelpers(check,true);
+        else if(check.name=="temporal_unproven") {
+            Fixture f;ID3D12GraphicsCommandList writer;f.Known(writer);f.ExitDepth(writer);
+            FrameLifecycle::Dx12::temporalProven=false;ID3D12CommandList* list=&writer;
+            PhysicalExecute(&f.queue,1,&list,Raw);
+            const auto& uses=FrameLifecycle::Dx12::Uses();
+            check.Expect(rawCalls==1&&uses.beforeCalls==1&&uses.submittedCalls==0&&uses.unprovenCalls==1,
+                         "unproven temporal submission retried work or reported a proved use receipt");
+        }
         else throw std::runtime_error("unknown case");
     } catch(const std::exception& error) {
         std::fprintf(stderr,"ERROR %s: %s\n",check.name.c_str(),error.what()); return 2;

@@ -398,7 +398,7 @@ void Dx11wDx12SC::EndFGCreation()
 bool Dx11wDx12SC::_FinishFinalRelease()
 {
     if (_finalReleaseFailed) return false;
-    const auto retiringSource=DlssNr::LegacyFrame::SwapchainSource(_fgSwapChain);
+    const auto retiringSource=_finalReleaseSource;
     auto& state = State::Instance();
     const bool ownsProvider = (!_fg || state.currentFG == _fg) &&
                               (!state.currentFGSwapchain || state.currentFGSwapchain == _fgSwapChain);
@@ -518,6 +518,9 @@ ULONG STDMETHODCALLTYPE Dx11wDx12SC::Release()
     const ULONG ret = InterlockedDecrement(&_refcount);
     LOG_TRACE("Count: {}, caller: {}", ret, Util::WhoIsTheCaller(_ReturnAddress()));
     if (ret != 0) return ret;
+    // Capture before either a pending copy or concurrent provider creation can
+    // defer cleanup. A retry must not retire a newer source at the same address.
+    _finalReleaseSource = DlssNr::LegacyFrame::SwapchainSource(_fgSwapChain);
     {
         std::lock_guard lock(finalReleaseMutex);
         // A concurrent creation already owns the provider. Do not enter SDK
@@ -2426,9 +2429,13 @@ bool Dx11wDx12SC::_WaitForInteropCopyOnPresentQueue()
     if (_lastInteropCopyFenceValue == 0)
         return true;
 
-    auto presentQueue = _fg != nullptr ? _fg->GetCommandQueue() : nullptr;
+    auto presentQueue = _fg != nullptr ? _fg->GetCommandQueue() : _dx12CommandQueue;
 
-    if (presentQueue == nullptr || presentQueue == _dx12CommandQueue)
+    // A provider without a queue has not proved ordering with the copy. The
+    // plain presenter explicitly uses the bridge queue and needs no extra wait.
+    if (presentQueue == nullptr)
+        return false;
+    if (presentQueue == _dx12CommandQueue)
         return true;
 
     auto result = presentQueue->Wait(_copyFence, _lastInteropCopyFenceValue);

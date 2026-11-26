@@ -64,6 +64,7 @@
 #include "nr_pipeline_binary.hpp"
 #include "nr_renodx.hpp"
 #include "nr_runtime.hpp"
+#include "MochizukiCompilerFallback.h"
 #include "nr_gpu_completion.hpp"
 
 #include <algorithm>
@@ -294,8 +295,8 @@ std::vector<std::wstring> Rdna3PipelineFiles(std::string& key)
     return files;
 }
 
-// Adapters the network cannot run on: a Start that threw "[unsupported] ..." (a missing extension or feature, or
-// no Vulkan device for the adapter). That does not change while the process lives, so a later PrepareSession on the
+// Adapters the network cannot run on: a Start that threw "[unsupported] ..." (a missing extension or feature).
+// Temporary absence from enumeration is not cached here. A later PrepareSession on the
 // same adapter fails at once, without a VkInstance, and the reason is logged once.
 std::atomic<bool> g_unsupported { false };
 std::mutex g_unsupportedMutex;
@@ -786,6 +787,12 @@ SessionControls Sanitise(const MochizukiNrControls& c)
     return out;
 }
 
+bool RetryVulkanCandidate(VkResult result)
+{
+    return result == VK_ERROR_INITIALIZATION_FAILED || result == VK_ERROR_INCOMPATIBLE_DRIVER ||
+           result == VK_ERROR_FEATURE_NOT_PRESENT || result == VK_ERROR_EXTENSION_NOT_PRESENT;
+}
+
 struct Vulkan
 {
     VkInstance instance {};
@@ -803,8 +810,8 @@ struct Vulkan
     PFN_vkImportSemaphoreWin32HandleKHR importSemaphore {};
     std::string name;
 
-    // Throws "[unsupported] ..." for what cannot change while the process lives (no Vulkan 1.3 driver, no device
-    // for the adapter, a missing extension or feature), anything else for a failure that may pass. What is absent is
+    // Throws "[unsupported] ..." for a missing Vulkan version, extension or feature;
+    // adapter absence and create failures remain retryable. What is absent is
     // decided only from lists that were read in full (VkEnumerate); a failed enumeration throws a plain error.
     void Create(LUID luid, const TestHooks& hooks)
     {
@@ -865,7 +872,7 @@ struct Vulkan
         {
             char text[112];
             std::snprintf(text, sizeof text,
-                          "[unsupported] no Vulkan device matches the game's D3D12 adapter (%zu Vulkan devices)",
+                          "no Vulkan device currently matches the game's D3D12 adapter (%zu Vulkan devices)",
                           all.size());
             throw std::runtime_error(text);
         }
@@ -1045,7 +1052,7 @@ struct Vulkan
             return {};
         };
         std::string refused;
-        const Candidate* chosen = nullptr;
+        std::vector<const Candidate*> usable;
         for (Candidate& c : matches)
         {
             const std::string reason = check(c.device);
@@ -1058,12 +1065,10 @@ struct Vulkan
                 if (refused.empty())
                     refused = reason;
             }
-            // FP8 before the RDNA3 network, then the newest driver.
-            else if (!chosen || (chosen->rdna3 && !c.rdna3) ||
-                     (chosen->rdna3 == c.rdna3 && c.driverVersion > chosen->driverVersion))
-                chosen = &c;
+            else
+                usable.push_back(&c);
         }
-        if (!chosen)
+        if (usable.empty())
         {
             if (matches.size() > 1)
                 refused += " (" + std::to_string(matches.size()) +
@@ -1071,71 +1076,96 @@ struct Vulkan
                            "installed)";
             throw std::runtime_error(refused);
         }
-        physical = chosen->device;
-        name = chosen->name;
-        if (matches.size() > 1)
+        // Keep the existing preference, then try the next verified ICD for this
+        // exact LUID if logical-device creation rejects the preferred one.
+        std::stable_sort(usable.begin(), usable.end(), [](const Candidate* a, const Candidate* b)
+                         { return a->rdna3 != b->rdna3 ? !a->rdna3 : a->driverVersion > b->driverVersion; });
+        VkResult lastCreateFailure = VK_ERROR_INITIALIZATION_FAILED;
+        for (const Candidate* chosen : usable)
         {
-            // The check runs again on the one taken, so the queue families and extensions below are its own.
-            nr::logf("[mochizuki] %zu Vulkan devices share this adapter (a duplicate driver); using device %zu",
-                     matches.size(), size_t(chosen - matches.data()));
-            check(physical);
-        }
-        rdna3 = chosen->rdna3;
-        if (rdna3)
-        {
-            // Not offered or not asked for: off, out of the device's chain and extension list.
-            coop.pNext = &f11;
-            nr::logf("[mochizuki] the RDNA3 network, on FP16 matrices: %s", rdna3Why.c_str());
-            Rdna3Aco();
-        }
-        else
-            nr::logf("[mochizuki] the FP8 network (VK_EXT_shader_float8)");
-        // Optional: without it the network takes its descriptor reads.
-        bufferDeviceAddress = deviceAddress;
-        f12.bufferDeviceAddress = bufferDeviceAddress ? VK_TRUE : VK_FALSE;
-        // MZ_PROBE_PIPELINE_BINARY=1 only (mz_interpose.h): two more extensions, and their features after wml.
-        std::vector<const char*> enabled(std::begin(extensions), std::end(extensions));
-        if (rdna3)
-            enabled.erase(std::find(enabled.begin(), enabled.end(), VK_EXT_SHADER_FLOAT8_EXTENSION_NAME));
-        mzi::BinaryProbe probe;
-        wml.pNext = probe.Prepare(physical, offered, enabled, wml.pNext);
+            physical = chosen->device;
+            name = chosen->name;
+            // Rebuild mutable queue/extension/feature state for every candidate.
+            // No pNext pointer may survive the previous attempt's local objects.
+            if (const auto reason = check(physical); !reason.empty())
+            {
+                nr::logf("[mochizuki] Vulkan device %zu no longer passes: %s",
+                         size_t(chosen - matches.data()), reason.c_str());
+                continue;
+            }
+            nr::logf("[mochizuki] trying Vulkan device %zu on the game's adapter", size_t(chosen - matches.data()));
+            rdna3 = candidateRdna3;
+            coop.pNext = rdna3 ? static_cast<void*>(&f11) : &fp8;
+            wml.pNext = nullptr;
+            const auto rdna3Selection = rdna3 ? PrepareRdna3Aco() : Rdna3AcoSelection {};
+            if (rdna3)
+                nr::logf("[mochizuki] the RDNA3 network, on FP16 matrices: %s", rdna3Why.c_str());
+            else
+                nr::logf("[mochizuki] the FP8 network (VK_EXT_shader_float8)");
+            // Optional: without it the network takes its descriptor reads.
+            bufferDeviceAddress = deviceAddress;
+            f12.bufferDeviceAddress = bufferDeviceAddress ? VK_TRUE : VK_FALSE;
+            // MZ_PROBE_PIPELINE_BINARY=1 only (mz_interpose.h): two more extensions, and their features after wml.
+            std::vector<const char*> enabled(std::begin(extensions), std::end(extensions));
+            if (rdna3)
+                enabled.erase(std::find(enabled.begin(), enabled.end(), VK_EXT_SHADER_FLOAT8_EXTENSION_NAME));
+            mzi::BinaryProbe probe;
+            wml.pNext = probe.Prepare(physical, offered, enabled, wml.pNext);
 
-        // A second queue, when the family has one, takes the network builds (the core submits only while it is
-        // constructed), so a build never holds the frames' queue; the frames keep the higher priority.
-        const float priorities[] = { 1.0f, 0.5f };
-        VkDeviceQueueCreateInfo qi { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
-        qi.queueFamilyIndex = family;
-        qi.queueCount = std::min<uint32_t>(families[family].queueCount, uint32_t(std::size(priorities)));
-        // MZ_ONE_QUEUE=1 (diagnostic, the RX 7000 kit 4): no second queue, the builds share the frames' one.
-        if (const char* one = std::getenv("MZ_ONE_QUEUE"); one && std::atoi(one)) qi.queueCount = 1;
-        qi.pQueuePriorities = priorities;
-        VkDeviceCreateInfo di { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &coop };
-        di.queueCreateInfoCount = 1;
-        di.pQueueCreateInfos = &qi;
-        di.enabledExtensionCount = uint32_t(enabled.size());
-        di.ppEnabledExtensionNames = enabled.data();
-        // ACO's network (ConfigureAco): pipeline binaries and maintenance5 on this device, when the driver has them.
-        nr::binary::Features binaryFeatures;
-        binaryFeatures.prepare(physical, di, enabled);
-        VkDevice createdDevice {};
-        VkCheck(vkCreateDevice(physical, &di, nullptr, &createdDevice), "vkCreateDevice");
-        device = createdDevice;
-        if (binaryFeatures.active)
-            nr::binary::mark(device, binaryFeatures.driver_identity);
-        probe.Report(device, physical);
-        vkGetDeviceQueue(device, family, 0, &queue);
-        buildQueue = queue;
-        if (qi.queueCount > 1)
-            vkGetDeviceQueue(device, family, 1, &buildQueue);
-        vkGetPhysicalDeviceMemoryProperties(physical, &memory);
-        memoryHandleProperties = reinterpret_cast<PFN_vkGetMemoryWin32HandlePropertiesKHR>(
-            vkGetDeviceProcAddr(device, "vkGetMemoryWin32HandlePropertiesKHR"));
-        importSemaphore = reinterpret_cast<PFN_vkImportSemaphoreWin32HandleKHR>(
-            vkGetDeviceProcAddr(device, "vkImportSemaphoreWin32HandleKHR"));
-        if (!memoryHandleProperties || !importSemaphore)
-            throw std::runtime_error("the Win32 external memory entry points are missing");
-        if (rdna3)
-            Rdna3Layout();
+            // A second queue, when the family has one, takes the network builds (the core submits only while it is
+            // constructed), so a build never holds the frames' queue; the frames keep the higher priority.
+            const float priorities[] = { 1.0f, 0.5f };
+            VkDeviceQueueCreateInfo qi { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
+            qi.queueFamilyIndex = family;
+            qi.queueCount = std::min<uint32_t>(families[family].queueCount, uint32_t(std::size(priorities)));
+            // MZ_ONE_QUEUE=1 (diagnostic, the RX 7000 kit 4): no second queue, the builds share the frames' one.
+            if (const char* one = std::getenv("MZ_ONE_QUEUE"); one && std::atoi(one)) qi.queueCount = 1;
+            qi.pQueuePriorities = priorities;
+            VkDeviceCreateInfo di { VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &coop };
+            di.queueCreateInfoCount = 1;
+            di.pQueueCreateInfos = &qi;
+            di.enabledExtensionCount = uint32_t(enabled.size());
+            di.ppEnabledExtensionNames = enabled.data();
+            // ACO's network (ConfigureAco): pipeline binaries and maintenance5 on this device, when the driver has them.
+            nr::binary::Features binaryFeatures;
+            if (!rdna3 || rdna3Selection.enabled)
+                binaryFeatures.prepare(physical, di, enabled, false);
+            VkDevice createdDevice {};
+            const VkResult createResult = vkCreateDevice(physical, &di, nullptr, &createdDevice);
+            if (createResult != VK_SUCCESS)
+            {
+                lastCreateFailure = createResult;
+                nr::logf("[mochizuki] Vulkan device %zu create failed: VkResult %d",
+                         size_t(chosen - matches.data()), int(createResult));
+                if (RetryVulkanCandidate(createResult))
+                    continue;
+                VkCheck(createResult, "vkCreateDevice");
+            }
+            device = createdDevice;
+            // Only a successfully created candidate commits capability decisions.
+            // A rejected/stale ICD cannot disable ACO or reconfigure another session.
+            if (rdna3)
+                ApplyRdna3Aco(rdna3Selection);
+            binaryFeatures.CommitFailure();
+            if (binaryFeatures.active)
+                nr::binary::mark(device, binaryFeatures.driver_identity);
+            probe.Report(device, physical);
+            vkGetDeviceQueue(device, family, 0, &queue);
+            buildQueue = queue;
+            if (qi.queueCount > 1)
+                vkGetDeviceQueue(device, family, 1, &buildQueue);
+            vkGetPhysicalDeviceMemoryProperties(physical, &memory);
+            memoryHandleProperties = reinterpret_cast<PFN_vkGetMemoryWin32HandlePropertiesKHR>(
+                vkGetDeviceProcAddr(device, "vkGetMemoryWin32HandlePropertiesKHR"));
+            importSemaphore = reinterpret_cast<PFN_vkImportSemaphoreWin32HandleKHR>(
+                vkGetDeviceProcAddr(device, "vkImportSemaphoreWin32HandleKHR"));
+            if (!memoryHandleProperties || !importSemaphore)
+                throw std::runtime_error("the Win32 external memory entry points are missing");
+            if (rdna3)
+                Rdna3Layout();
+            return;
+        }
+        VkCheck(lastCreateFailure, "vkCreateDevice (all matching candidates failed)");
     }
 
     // ACO for the RDNA3 network, when it was asked for (ConfigureAco set dlssnr-amd\aco up): mochizuki0323 plans
@@ -1143,13 +1173,20 @@ struct Vulkan
     // (records\ named by the hash of the SPIR-V in shaders\, which linux\build\build_network.py rdna3 makes). It is
     // taken when its records are there and the PAL adapter takes this GPU's code objects (nr::pal::takes_machine);
     // otherwise the driver compiles the network from shaders-rdna3. Neither is so yet: the adapter is gfx12 only.
-    void Rdna3Aco()
+    struct Rdna3AcoSelection
     {
+        bool enabled = false;
+        std::string bundle, nativeShaders, cache, reason;
+    };
+
+    Rdna3AcoSelection PrepareRdna3Aco()
+    {
+        Rdna3AcoSelection selection;
         const std::string asked = nr::binary::directory();
         if (asked.empty())
         {
-            nr::binary::disable("the RDNA3 network has no ACO records");
-            return;
+            selection.reason = "the RDNA3 network has no ACO records";
+            return selection;
         }
         const std::string bundle = RootUtf8(DataDirectory()) + "\\dlssnr-amd\\aco-gfx11";
         // gfx1100 (Navi 31), gfx1101 (Navi 32), gfx1102 (Navi 33): their code objects' ELF e_flags.
@@ -1162,15 +1199,30 @@ struct Vulkan
                               : nullptr;
         if (why)
         {
-            nr::logf("[mochizuki] ACO off for the RDNA3 network: %s; the driver compiles it", why);
-            nr::binary::disable(std::string("the RDNA3 network: ") + why);
+            selection.reason = std::string("the RDNA3 network: ") + why;
+            return selection;
+        }
+        selection.enabled = true;
+        selection.bundle = bundle;
+        selection.nativeShaders = RootUtf8(DataDirectory()) + "\\dlssnr-amd\\shaders-rdna3";
+        selection.cache = nr::binary::cache_dir();
+        return selection;
+    }
+
+    void ApplyRdna3Aco(const Rdna3AcoSelection& selection)
+    {
+        if (!selection.enabled)
+        {
+            nr::logf("[mochizuki] ACO off for the RDNA3 network: %s; the driver compiles it", selection.reason.c_str());
+            nr::binary::disable(selection.reason);
             return;
         }
-        nr::binary::configure(bundle, { bundle + "\\shell", RootUtf8(DataDirectory()) + "\\dlssnr-amd\\shaders-rdna3",
-                                        RootUtf8(DataDirectory()) + "\\dlssnr-amd\\shaders-rdna3\\temporal" },
-                              nr::binary::cache_dir(), {});
+        nr::binary::configure(selection.bundle,
+                              { selection.bundle + "\\shell", selection.nativeShaders,
+                                selection.nativeShaders + "\\temporal" },
+                              selection.cache, {});
         rdna3Aco = true;
-        nr::logf("[mochizuki] ACO: the RDNA3 network runs ACO's gfx11 machine code from %s", bundle.c_str());
+        nr::logf("[mochizuki] ACO: the RDNA3 network runs ACO's gfx11 machine code from %s", selection.bundle.c_str());
     }
 
     // The RDNA3 network's fragment layout on this device (mzr3::LayoutCheck), once a driver, and the pipeline check's
@@ -3776,7 +3828,15 @@ struct Session
                 throw std::runtime_error("stopped: the session is being destroyed");
             {
                 const nr::BuildCancelScope cancel(&abandon);
-                made = std::make_unique<ProductRuntime>(host, config, temporal, key, vk);
+                made = mzcompiler::BuildWithCompilerFallback(
+                    config, !nr::binary::directory().empty() && nr::binary::enabled(host.device),
+                    [&] { return std::make_unique<ProductRuntime>(host, config, temporal, key, vk); },
+                    [&] { return abandon.load(); },
+                    [&](const char* why) {
+                        nr::logf("[mochizuki] ACO build rejected (%s); retrying the same model %d at %ux%u, "
+                                 "scale %.3f, max passes %u once with the driver compiler", why, config.network,
+                                 config.width, config.height, double(config.model_scale), config.max_passes);
+                    });
             }
             pipelines.Finish();
         }

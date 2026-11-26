@@ -66,9 +66,12 @@ int main(){
  using namespace GpuCopyRetirement103;
  ID3D12Device device;ID3D12Resource texture;texture.device=&device;
  Book b;assert(b.Track(&texture)&&texture.refs==2);assert(b.Track(&texture)&&texture.refs==2);
+ assert(b.Status().resourcesObserved==1&&b.Status().peakBytes==1024&&b.Status().replacementsPublished==0);
  ID3D12Resource* current=&texture;assert(b.Retire(current)&&!current&&texture.refs==1);
+ assert(b.Status().peakRetiredBytes==1024);
  for(int i=0;i<10000;++i)b.Collect();assert(texture.refs==1&&b.Status().retired==1);
  device.removed=true;collect(b);assert(texture.released&&b.Status().bytes==0&&device.refs==1);device.removed=false;
+ assert(b.Status().peakBytes==1024&&b.Status().peakRetiredBytes==1024&&b.Status().resourcesObserved==1);
 
  {
   Book cap;std::array<ID3D12Resource,MaxObjects+1> values;
@@ -82,6 +85,7 @@ int main(){
   Book cap;std::array<ID3D12Resource,9> values;
   for(auto& value:values){value.device=&device;value.desc={3840,2160,16,0};assert(cap.Track(&value));}
   assert(cap.Status().activeBytes>MaxBytes&&cap.Status().retiredBytes==0);
+  assert(cap.Status().peakBytes==9ull*3840*2160*8&&cap.Status().resourcesObserved==9);
   for(size_t i=0;i<8;++i){auto* value=&values[i];assert(cap.Retire(value));}
   auto* held=&values.back();assert(!cap.Retire(held)&&held==&values.back());
   assert(cap.Status().retiredBytes==8ull*3840*2160*8&&cap.Status().retiredBytes<=MaxBytes&&cap.Status().active==1);
@@ -106,6 +110,8 @@ int main(){
  assert(!CreateBufferResource(&device,&source,D3D12_RESOURCE_STATE_COMMON,&target));assert(target==&old&&old.refs==2);
  device.allocationFails=false;assert(fg.CreateBufferResourceWithSize(&device,&source,D3D12_RESOURCE_STATE_COMMON,&target,1920,1080,false,false));
  assert(target!=&old&&old.refs==1&&Status().retired==1&&Status().active==1);
+ assert(Status().resourcesObserved==2&&Status().replacementsPublished==1&&
+        Status().peakBytes==1280ull*720*4+1920ull*1080*4&&Status().peakRetiredBytes==1280ull*720*4);
  Nvngx_DllProxy proxy;proxy.depthCopy[0]=target;
  proxy._DLSSG_D3D12_ReleaseFeature=[&](int*){assert(proxy.depthCopy[0]==target);return NVSDK_NGX_Result_Fail;};
  assert(proxy.D3D12_ReleaseFeature(nullptr)==NVSDK_NGX_Result_Fail&&proxy.depthCopy[0]==target);

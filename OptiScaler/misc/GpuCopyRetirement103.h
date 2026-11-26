@@ -24,6 +24,7 @@ struct Snapshot {
     std::uint64_t bytes=0,activeBytes=0,retiredBytes=0,reservedBytes=0;
     std::size_t active=0,retired=0,reserved=0;
     std::uint64_t refusals=0;
+    std::uint64_t peakBytes=0,peakRetiredBytes=0,resourcesObserved=0,replacementsPublished=0;
     bool pressure=false;
 };
 class Book
@@ -41,17 +42,26 @@ class Book
     std::array<Pending,MaxObjects> pending{};
     std::mutex mutex,collectionMutex;
     std::uint64_t refusals=0,next=1;
+    std::uint64_t peakBytes=0,peakRetiredBytes=0,resourcesObserved=0,replacementsPublished=0;
     bool capacityPressure=false;
     Entry* Find(ID3D12Resource* resource)
     {for(auto& e:entries)if(e.identity==resource)return &e;return nullptr;}
     Snapshot Read()
     {
         Snapshot result;result.refusals=refusals;result.pressure=capacityPressure;
+        result.peakBytes=peakBytes;result.peakRetiredBytes=peakRetiredBytes;
+        result.resourcesObserved=resourcesObserved;result.replacementsPublished=replacementsPublished;
         for(auto& e:entries){result.bytes+=e.bytes;result.pressure|=e.blocked;
             if(e.retired){++result.retired;result.retiredBytes+=e.bytes;}
             else{++result.active;result.activeBytes+=e.bytes;}}
         for(auto& p:pending)if(p.id && p.old){++result.reserved;result.reservedBytes+=p.oldBytes;}
         return result;
+    }
+    void UpdatePeaks()
+    {
+        const auto status=Read();
+        peakBytes=std::max(peakBytes,status.bytes);
+        peakRetiredBytes=std::max(peakRetiredBytes,status.retiredBytes);
     }
     bool Fits(std::uint64_t size)
     {
@@ -120,6 +130,7 @@ class Book
                 // The worker may reenter any caller lock. Do not wait here and
                 // do not return the original quota before native Release ends.
                 found->retired=true;found->blocked=false;found->reservation=0;
+                UpdatePeaks();
                 for(auto& p:pending)if(p.id && p.old==found->identity)p={};
             }
         }
@@ -159,7 +170,7 @@ class Book
         if(auto* e=Find(resource))return !e->retired;
         if(Read().pressure){++refusals;return false;}
         Entry entry;entry.identity=resource;entry.resource=resource;entry.device=std::move(device);entry.bytes=size;
-        entries.push_back(std::move(entry));return true;
+        entries.push_back(std::move(entry));++resourcesObserved;UpdatePeaks();return true;
     }
     std::uint64_t Reserve(ID3D12Resource* old,ID3D12Device* device,const D3D12_RESOURCE_DESC& desc)
     {
@@ -213,6 +224,7 @@ class Book
             entries.push_back(std::move(entry));old=Find(reservation->old);
             if(old){old->retired=true;old->blocked=false;old->reservation=0;previous=reservation->old;}
             *reservation={};target=replacement;
+            ++resourcesObserved;++replacementsPublished;UpdatePeaks();
         }
         if(previous)previous->Release();
         return true;
@@ -227,6 +239,7 @@ class Book
             if(!e || e->reservation)return false;
             if(!e->retired && !Fits(e->bytes)){e->blocked=true;++refusals;return false;}
             e->retired=true;e->blocked=false;
+            UpdatePeaks();
         }
         auto* released=resource;resource=nullptr;released->Release();return true;
     }

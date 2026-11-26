@@ -151,10 +151,20 @@ class XeLLProxy
         return std::filesystem::path(dllPath);
     }
 
+    static bool HasRequiredExports()
+    {
+        // A loaded image is usable only when every context operation we forward
+        // is present. Newer XeFG-only exports and version reporting stay optional.
+        return _xellD3D12CreateContext != nullptr && _xellDestroyContext != nullptr &&
+               _xellSetSleepMode != nullptr && _xellGetSleepMode != nullptr &&
+               _xellSleep != nullptr && _xellAddMarkerData != nullptr &&
+               _xellSetLoggingCallback != nullptr && _xellGetFramesReports != nullptr;
+    }
+
     static bool InitXeLLProper()
     {
         if (_dll != nullptr)
-            return true;
+            return HasRequiredExports();
 
         HMODULE mainModule = nullptr;
 
@@ -294,7 +304,7 @@ class XeLLProxy
         return _dll != nullptr && _dll != dllModule ? (PVOID) KernelBaseProxy::GetProcAddress_()(_dll, name) : nullptr;
     }
 
-    static HMODULE Module() { return _dll; }
+    static HMODULE Module() { return HasRequiredExports() ? _dll : nullptr; }
     static std::wstring Module_Path() { return _dllPath; }
 
     static bool InitXeLL() { return InitXeLLProper() && InitXeLLInput(); }
@@ -302,8 +312,8 @@ class XeLLProxy
     static bool HookXeLL(HMODULE libxellModule)
     {
         // if dll already loaded
-        if (_dll != nullptr && _xellDestroyContext != nullptr)
-            return true;
+        if (_dll != nullptr)
+            return HasRequiredExports();
 
         spdlog::info("");
 
@@ -359,7 +369,7 @@ class XeLLProxy
             }
         }
 
-        bool loadResult = _xellDestroyContext != nullptr;
+        bool loadResult = HasRequiredExports();
         LOG_INFO("LoadResult: {}", loadResult);
         return loadResult;
     }

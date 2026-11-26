@@ -6,10 +6,10 @@
 
 namespace DlssNr::Submission
 {
-// A non-timestamp BeginQuery/EndQuery pair must stay on one native command list.
-// Completed queries and timestamp EndQuery calls do not prevent a later cut. An open statistics query does not
-// either: it is ended before the cut and begun again after it, so it counts only the part after the cut (a profiler
-// or HUD number, not something the image depends on). An open occlusion query still refuses the cut.
+// Every non-timestamp BeginQuery/EndQuery pair stays on one native command list.
+// Statistics results can drive application decisions too; ending/restarting a
+// query at a cut would replace its result. Completed queries and one-shot
+// timestamp EndQuery calls permit a later cut without changing the recording.
 class QueryStateBook
 {
     struct Key
@@ -77,34 +77,18 @@ class QueryStateBook
 
     bool CanSplit() const
     {
-        for (const Key& key : open)
-            if (!Statistics(key.type))
-                return false;
-        return true;
-    }
-
-    // Around a cut: end the open statistics queries on the list before it, begin them again on the one after.
-    void EndOpen(ID3D12GraphicsCommandList* list) const
-    {
-        for (const Key& key : open)
-            list->EndQuery(key.heap, key.type, key.index);
-    }
-    void BeginOpen(ID3D12GraphicsCommandList* list) const
-    {
-        for (const Key& key : open)
-            list->BeginQuery(key.heap, key.type, key.index);
+        return open.empty();
     }
 
     // "open_query(OCCLUSION index 3, 2 open)": the first query that refuses the cut.
     void Describe(char* out, size_t size) const
     {
         for (const Key& key : open)
-            if (!Statistics(key.type))
-            {
-                std::snprintf(out, size, "open_query(%s index %u, %zu open)", Name(key.type), key.index,
-                              open.size());
-                return;
-            }
+        {
+            std::snprintf(out, size, "open_query(%s index %u, %zu open)", Name(key.type), key.index,
+                          open.size());
+            return;
+        }
         std::snprintf(out, size, "open_query");
     }
 };

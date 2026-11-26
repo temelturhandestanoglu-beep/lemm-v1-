@@ -244,6 +244,9 @@ static void DrawFrameLifecycle103()
     constexpr double mib=1024.0*1024.0;
     ImGui::Text("Kopya belleği: etkin %.1f MiB | bekletilen %.1f MiB | ayrılan %.1f MiB",
         copies.activeBytes/mib,copies.retiredBytes/mib,copies.reservedBytes/mib);
+    ImGui::Text("İzlenen kopya tepe belleği: %.1f MiB | bekletilen tepe: %.1f MiB | kaynak yenileme: %llu",
+        copies.peakBytes/mib,copies.peakRetiredBytes/mib,
+        static_cast<unsigned long long>(copies.replacementsPublished));
     ImGui::Text("Bekletilen kaynak: %llu / %llu | sınır: %.0f MiB | ertelenen yenileme: %llu",
         static_cast<unsigned long long>(copies.retired),
         static_cast<unsigned long long>(GpuCopyRetirement103::MaxObjects),

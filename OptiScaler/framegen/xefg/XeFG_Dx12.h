@@ -31,6 +31,8 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     xefg_swapchain_handle_t _swapChainContext = nullptr;
     // A retained handle after failed cleanup is not a completed XeLL attachment.
     bool _swapChainContextReady = false;
+    // Only this context's successful acquire may release the shared XeLL owner.
+    bool _xefgXellAcquired = false;
     std::atomic<bool> _destroyCallInProgress { false };
     // A failed SDK Destroy does not certify that the retained context still works.
     std::atomic<bool> _swapchainDestroyUncertain { false };

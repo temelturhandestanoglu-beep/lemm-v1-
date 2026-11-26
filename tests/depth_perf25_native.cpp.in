@@ -22,6 +22,7 @@
 using UINT=unsigned;using UINT64=uint64_t;using ULONG=unsigned;using HRESULT=int;
 using DXGI_FORMAT=int;using D3D12_RESOURCE_STATES=int;using D3D12_HEAP_TYPE=int;
 #define STDMETHODCALLTYPE
+#define WINAPI
 #define __declspec(x)
 #define __uuidof(T) typeid(T).hash_code()
 #define IID_PPV_ARGS(x) x
@@ -209,9 +210,13 @@ struct ID3D12CommandQueue:IUnknown {
  HRESULT Wait(ID3D12Fence*,UINT64){++counts.waits;throw std::runtime_error("game queue must never wait for optional depth");}
  void CompleteAll(){for(auto& [f,v]:issued)f->Complete(v);issued.clear();}
 };
+// @SUBMISSION_IDENTITY@
 // This suite owns the production depth journal/lease oracle. Generic helper
 // use tracking has an independent actual physical/logical-hook fixture.
 namespace FrameLifecycle::Dx12 {
+// No temporal-AE tags on this fixture's native depth recordings.
+template<class Forward>bool ExecuteTemporal104(ID3D12CommandQueue* q,UINT n,ID3D12CommandList*const* lists,Forward&& forward)
+{forward(q,n,lists);return true;}
 struct FencePoint{};
 struct GpuUseTracker103 {
  struct Submission{explicit operator bool()const{return false;}};

@@ -81,6 +81,7 @@ bodies=bodies.replace('inline void ExecuteExpanded(',function(submission,'struct
 fixture=(ROOT/'tests/xefg_streamline_input_140_submission.inc').read_text().replace('PRODUCTION_BODIES',bodies)
 depth_submission=(ROOT/'OptiScaler/dlssnr/amd/DepthSubmission.h').read_text()
 fixture=fixture.replace('PRODUCTION_PHYSICAL_EXECUTE',function(depth_submission,'inline void PhysicalExecute('))
+fixture=fixture.replace('PRODUCTION_TEMPORAL_PHYSICAL_SCOPE',function(depth_submission,'class TemporalPhysicalScope104')+';')
 rc=run(fixture)
 if rc:sys.exit(rc)
 print('PASS actual existing execute seams: unsplit forwarding once, split success/failure, direct queue, passive observer owners retained')

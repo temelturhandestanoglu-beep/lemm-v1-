@@ -13,7 +13,7 @@ CASES = ['interop-quarantines-blit', 'completed', 'removed', 'timeout-retains', 
          'creation-publishes-new-chain', 'reentrant-sdk-creation', 'outer-factory-busy',
          'final-image-pending', 'unavailable-fence', 'owner-change-during-wait',
          'host-retirement-during-wait', 'poison-incidental-complete', 'poison-removed',
-         'host-stale-selection', 'host-restart-selection']
+         'host-stale-selection', 'host-restart-selection', 'retry-generation', 'creation-generation']
 
 
 def block(text, marker):

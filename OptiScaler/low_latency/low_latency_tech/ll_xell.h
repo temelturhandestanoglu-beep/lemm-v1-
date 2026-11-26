@@ -45,6 +45,7 @@ class XeLL : public LowLatencyTech
 
     void xell_sleep(uint32_t frame_id);
     void add_marker(uint32_t frame_id, xell_latency_marker_type_t marker);
+    static bool ResolveDevice(IUnknown* source, ID3D12Device** selected);
 
   public:
     XeLL() : LowLatencyTech()
@@ -79,6 +80,7 @@ class XeLL : public LowLatencyTech
     bool HasAcceptedInterval(uint32_t interval);
     bool TryDeinit();
     bool RetirementPending() const { return retirement_pending.load(); }
+    bool MatchesDevice(IUnknown* device);
 
     // From LowLatencyTech
     bool init(IUnknown* pDevice) override;

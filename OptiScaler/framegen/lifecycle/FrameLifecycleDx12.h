@@ -409,7 +409,7 @@ class PresentScope
     PresentScope(IUnknown* source,std::uintptr_t expectedOwner)
     {
         const auto owner=OwnerOf(source);
-        if(!owner || owner->owner!=expectedOwner)return;
+        if(!owner || owner->owner!=expectedOwner || owner->retired)return;
         if(const auto* held=OwnerScopes::Find(owner->native,owner->owner))
         {
             entered=held->nativeForward && (held->kind==OwnerScopes::Kind::Maintenance || !owner->maintenance);
@@ -434,7 +434,7 @@ class MaintenanceScope
     MaintenanceScope(IUnknown* source,std::uintptr_t expectedOwner,bool internalResize=false)
     {
         const auto owner=OwnerOf(source);
-        if(!owner || owner->owner!=expectedOwner)return;
+        if(!owner || owner->owner!=expectedOwner || owner->retired)return;
         bool upgrade=false;
         if(auto* existing=OwnerScopes::Find(owner->native,owner->owner))
         {
@@ -452,6 +452,8 @@ class MaintenanceScope
     bool Renew()
     {
         if(!held)return false;
+        const auto owner=Owners().Snapshot(held->native);
+        if(!owner || owner->owner!=held->owner || owner->retired)return false;
         if(!held->renewed)held->renewed=Owners().Renew(held->native,held->owner);
         return held->renewed;
     }

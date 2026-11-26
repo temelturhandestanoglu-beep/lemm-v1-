@@ -34,7 +34,7 @@ inline std::atomic<bool> g_earlyExeWrap { false };
 inline std::atomic<HMODULE> g_deviceModule { nullptr };
 inline std::atomic<uint32_t> g_earlyWrappedLists { 0 };
 inline std::atomic<bool> g_wrapOpenLists { false };
-inline std::mutex g_executeMu;
+inline std::recursive_mutex& g_executeMu = DlssNr::Submission::g_submissionMutex104;
 inline BetweenFn g_between = nullptr;
 inline void* g_betweenCtx = nullptr;
 // g_onListRecycled, which a proxy calls once its recording can never be executed (a successful Reset, its final
@@ -323,9 +323,14 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
 {
     if (!queue || !lists || !rawExec)
         return;
+    if (PhysicalSubmissionScope104::Contains(queue,num,lists))
+    {
+        rawExec(queue,num,lists);
+        return;
+    }
     // Keep all ordinary/unsplit lists in their original contiguous batch. Splitting
     // every unsplit proxy into separate Executes would itself change resource decay.
-    std::lock_guard<std::mutex> submitLock(g_executeMu);
+    std::lock_guard<std::recursive_mutex> submitLock(g_executeMu);
     if(notifications && notifications->before)notifications->before(queue,num,lists);
     std::vector<ID3D12CommandList*> run;
     std::vector<ID3D12CommandList*> slRun;
@@ -385,7 +390,7 @@ inline void ExecuteExpanded(ID3D12CommandQueue* queue, UINT num, ID3D12CommandLi
 
 inline void WINAPI hkExecuteCommandLists(ID3D12CommandQueue* queue, UINT num, ID3D12CommandList* const* lists)
 {
-    if(Dx12SceneDepth::internalDepth || Dx12SceneDepth::physicalDepth || Dx12SceneDepth::forwardingNative) {
+    if(Dx12SceneDepth::internalDepth || PhysicalSubmissionScope104::Contains(queue,num,lists) || Dx12SceneDepth::forwardingNative) {
         Dx12SceneDepth::PhysicalExecute(queue,num,lists,o_ExecuteCommandLists);
         return;
     }

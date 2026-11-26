@@ -206,7 +206,7 @@ public:
     void* _swapChainContext = reinterpret_cast<void*>(1);
     void* _fgContext = reinterpret_cast<void*>(2);
     void* _swapChain = reinterpret_cast<void*>(3);
-    std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady = true, _isActive = true;
+    std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady = true, _xefgXellAcquired = true, _isActive = true;
     bool _generationOff = false, _waitingNewFrameData = false;
     int _framesToInterpolate = 2;
     std::atomic<bool> _shutdownInProgress{false};
@@ -264,6 +264,7 @@ public:
     HWND _handle = reinterpret_cast<HWND>(4);
     bool _finalReleaseFailed = false, _finalReleasePrepared = false;
     bool _finalReleaseImage = false, _finalReleaseDetached = false;
+    DlssNr::LegacyFrame::SourceStamp _finalReleaseSource {};
     ComPtr<Ref> _finalReleaseMotion, _finalReleaseDepth;
     Dx11wDx12SC* _nextFinalRelease = nullptr;
     UINT64 _lastInteropCopyFenceValue = 0, _copyFenceValue = 0;
@@ -286,6 +287,7 @@ int TestCaller(const std::string& mode) {
     auto* wrapper = new Dx11wDx12SC;
     wrapper->_fg = plain ? nullptr : &fg;
     wrapper->_fgSwapChain = &chain;
+    wrapper->_finalReleaseSource = DlssNr::LegacyFrame::SwapchainSource(&chain);
     auto& state = State::Instance();
     state.currentFG = plain ? nullptr : &fg;
     state.currentFGSwapchain = &chain;

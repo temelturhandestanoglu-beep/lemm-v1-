@@ -320,7 +320,7 @@ void ExecuteBatch(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
 }
 void STDMETHODCALLTYPE Execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* c)
 {
-    if (Dx12SceneDepth::physicalDepth || Dx12SceneDepth::forwardingNative || Dx12SceneDepth::internalDepth || (!amdNotifications.load() && !DlssNr::Submission::Hooks::ExpandEnabled())) {
+    if (DlssNr::Submission::PhysicalSubmissionScope104::Contains(q,n,c) || Dx12SceneDepth::forwardingNative || Dx12SceneDepth::internalDepth || (!amdNotifications.load() && !DlssNr::Submission::Hooks::ExpandEnabled())) {
         Dx12SceneDepth::PhysicalExecute(q,n,c,executeOriginal);
         return;
     }

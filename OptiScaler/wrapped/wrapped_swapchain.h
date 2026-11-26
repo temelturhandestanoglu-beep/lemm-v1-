@@ -22,6 +22,30 @@ class DECLSPEC_UUID("3af622a3-82d0-49cd-994f-cce05122c222") WrappedIDXGISwapChai
                            bool isComposition = false);
     virtual ~WrappedIDXGISwapChain4();
 
+    // The constructor consumes one native creation reference. Keep the caller's
+    // original owner intact until allocation and construction both succeed.
+    static WrappedIDXGISwapChain4* WrapCreationReference(IDXGISwapChain* created, IDXGISwapChain* native,
+                                                          IUnknown* device, HWND window, UINT flags, bool isUWP,
+                                                          bool isComposition = false)
+    {
+        if (created != native)
+            native->AddRef();
+        WrappedIDXGISwapChain4* wrapper;
+        try
+        {
+            wrapper = new WrappedIDXGISwapChain4(native, device, window, flags, isUWP, isComposition);
+        }
+        catch (...)
+        {
+            if (created != native)
+                native->Release();
+            throw;
+        }
+        if (created != native)
+            created->Release();
+        return wrapper;
+    }
+
     // implement IUnknown
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) override;
     ULONG STDMETHODCALLTYPE AddRef() override;

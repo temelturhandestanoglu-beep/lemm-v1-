@@ -13,6 +13,7 @@ static ID3D12Resource compareConstants;
 static ID3D12RootSignature exposureRoot;
 static ID3D12PipelineState exposurePipeline;
 static ID3D12Resource exposureOutput;
+static ID3D12PipelineState fallbackPipeline104;
 static void AdoptCreatedBoundaryObject(IUnknown* object)
 {
 #ifdef TEST_HAS_GPU_OWNER103
@@ -53,14 +54,24 @@ HudCopy_Dx12::HudCopy_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(na
 }
 AE_Dx12::AE_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
 {
-    AdoptCreatedBoundaryObject(&exposureRoot);AdoptCreatedBoundaryObject(&exposurePipeline);AdoptCreatedBoundaryObject(&exposureOutput);
-    _rootSignature=&exposureRoot;_pipelineState=&exposurePipeline;_exposure=&exposureOutput;
+    AdoptCreatedBoundaryObject(&exposureRoot);AdoptCreatedBoundaryObject(&exposurePipeline);
+#ifndef TEST_HAS_AE_TEMPORAL104
+    AdoptCreatedBoundaryObject(&exposureOutput);
+#endif
+    _rootSignature=&exposureRoot;_pipelineState=&exposurePipeline;
+#ifndef TEST_HAS_AE_TEMPORAL104
+    _exposure=&exposureOutput;
+#endif
     for(auto& heap:_frameHeaps)assert(heap.Initialize(device,1,2,0));_init=true;
+#ifdef TEST_HAS_AE_TEMPORAL104
+    AdoptCreatedBoundaryObject(&fallbackPipeline104);_fallbackPipeline104=&fallbackPipeline104;
+    for(auto& heap:_fallbackHeaps104)assert(heap.Initialize(device,1,2,0));
+#endif
 }
-void Shader_Dx12::CreateShaderResourceView(ID3D12Device* d,ID3D12Resource*,D3D12_CPU_DESCRIPTOR_HANDLE,DXGI_FORMAT,bool)
-{++d->descriptorWrites;}
-void Shader_Dx12::CreateUnorderedAccessView(ID3D12Device* d,ID3D12Resource*,D3D12_CPU_DESCRIPTOR_HANDLE,uint32_t,bool)
-{++d->descriptorWrites;}
+void Shader_Dx12::CreateShaderResourceView(ID3D12Device* d,ID3D12Resource* r,D3D12_CPU_DESCRIPTOR_HANDLE h,DXGI_FORMAT,bool)
+{++d->descriptorWrites;d->descriptors[h.ptr]=r;}
+void Shader_Dx12::CreateUnorderedAccessView(ID3D12Device* d,ID3D12Resource* r,D3D12_CPU_DESCRIPTOR_HANDLE h,uint32_t,bool)
+{++d->descriptorWrites;d->descriptors[h.ptr]=r;}
 struct StateProbe103:Shader_Dx12 {using Shader_Dx12::Shader_Dx12;using Shader_Dx12::SetBufferState;};
 
 int main(int argc,char** argv)
@@ -160,18 +171,30 @@ int main(int argc,char** argv)
         auto& uses=FrameLifecycle::Dx12::Uses();auto a=reinterpret_cast<std::uintptr_t>(&second),b=reinterpret_cast<std::uintptr_t>(&third);
         assert(uses.Open(a));assert(uses.Open(b));auto ae=std::make_unique<AE_Dx12>("history ownership",&device);
         assert(ae->Dispatch(&list,&input,64,32,1.0f,0.016f,false));
-        assert(list.historyResets.size()==2 && list.historyResets[0]==1);
-        const auto writes=device.descriptorWrites;
-        assert(!ae->Dispatch(&second,&input,64,32,1.0f,0.016f,false));
-        assert(!ae->Dispatch(&third,&input,64,32,1.0f,0.016f,false));
-        assert(second.dispatches==0 && third.dispatches==0 && device.descriptorWrites==writes);
+#ifdef TEST_HAS_AE_TEMPORAL104
+        auto* first=ae->Exposure();
+        assert(list.historyResets.size()==2 && list.historyResets[0]==0);
+        assert(ae->Dispatch(&second,&input,64,32,1.0f,0.016f,false));auto* next=ae->Exposure();
+        assert(ae->Dispatch(&third,&input,64,32,1.0f,0.016f,false));
+        assert(first!=next && first!=ae->Exposure() && next!=ae->Exposure());
+        assert(second.dispatches==2 && third.dispatches==2);
         auto submitted=uses.Before(1,[&](std::size_t){return id;},false);
         auto point=FrameLifecycle::Dx12::Timelines().Signal(&queue);assert(point);uses.Submitted(submitted,point);
         point.Fence()->completed=point.value;uses.Reset(id);uses.Collect();assert(uses.WaitForRetirement(1000));
-        assert(ae->Dispatch(&second,&input,64,32,1.0f,0.016f,false));
-        assert(second.historyResets.size()==2 && second.historyResets[0]==0);
-        ae.reset();uses.Released(a);uses.Released(b);uses.Collect();assert(uses.WaitForRetirement(1000));
-        std::puts("PASS: temporal AE refuses two foreign replayable lists and resumes unchanged history only after completion/reset");
+        assert(uses.Open(id));assert(ae->Dispatch(&list,&input,64,32,1.0f,0.016f,false));
+        assert(ae->Exposure()==first);
+        ae.reset();uses.Released(id);uses.Released(a);uses.Released(b);
+        list.SetPrivateDataInterface(FrameLifecycle::Dx12::TemporalRecordingGuid104,nullptr);
+        second.SetPrivateDataInterface(FrameLifecycle::Dx12::TemporalRecordingGuid104,nullptr);
+        third.SetPrivateDataInterface(FrameLifecycle::Dx12::TemporalRecordingGuid104,nullptr);
+        uses.Collect();assert(uses.WaitForRetirement(1000));
+        std::puts("PASS: physical AE slots preserve three recordings and reuse only after completion and reset");
+#else
+        assert(list.historyResets.size()==2 && list.historyResets[0]==1);
+        assert(!ae->Dispatch(&second,&input,64,32,1.0f,0.016f,false));
+        assert(!ae->Dispatch(&third,&input,64,32,1.0f,0.016f,false));
+        ae.reset();uses.Released(id);uses.Released(a);uses.Released(b);uses.Collect();assert(uses.WaitForRetirement(1000));
+#endif
     }
     else if(std::string(argv[1]).starts_with("hcc_") || std::string(argv[1]).starts_with("hudcopy_"))
     {

@@ -24,19 +24,53 @@
 #define LOG_TRACE(...) ((void)0)
 #define LOG_WARN(...) ((void)0)
 #define LOG_TRACE_LOWLATENCY(...) ((void)0)
-#define __uuidof(T) 0
+#define __uuidof(T) IID_##T
+constexpr int IID_ID3D12Device=0,IID_IUnknown=1;
 using HRESULT=int;
 constexpr HRESULT S_OK=0;
+using HMODULE=void*;
+inline HMODULE reshadeModule=nullptr;
+struct GUID { uint32_t Data1; uint16_t Data2,Data3; uint8_t Data4[8]; };
 void check(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
 
 // Storage stays allocated after logical final COM Release, allowing safe lifetime observation.
 struct ID3D12Device {
     int refs=1, releases=0;
     bool alive=true;
-    HRESULT QueryInterface(int,void** out) { check(alive,"QueryInterface on released device"); ++refs; *out=this; return S_OK; }
+    ID3D12Device* original=nullptr;
+    ID3D12Device* canonical=nullptr;
+    bool supportsD3D12=true;
+    int unwrapQueries=0;
+    void AddRef(){check(alive,"AddRef on released device");++refs;}
+    HRESULT QueryInterface(int iid,void** out) {
+        check(alive,"QueryInterface on released device");*out=nullptr;
+        if(iid==IID_ID3D12Device&&!supportsD3D12)return -1;
+        auto* target=iid==IID_IUnknown&&canonical?canonical:this;
+        target->AddRef();*out=target;return S_OK;
+    }
+    HRESULT QueryInterface(const GUID& iid,void** out) {
+        check(alive,"unwrap on released device"); ++unwrapQueries; *out=nullptr;
+        check(iid.Data1==0x7f2c9a11 && iid.Data2==0x3b4e && iid.Data3==0x4d6a,
+              "unexpected ReShade public unwrap interface");
+        if(!original)return -1;
+        check(original->alive,"unwrap returned released original"); ++original->refs; *out=original; return S_OK;
+    }
     void Release() { check(refs>0,"duplicate device Release"); ++releases; if (--refs==0) alive=false; }
 };
 using IUnknown=ID3D12Device;
+namespace Microsoft::WRL {
+template<class T> struct ComPtr {
+    T* p=nullptr;
+    ~ComPtr(){ if(p)p->Release(); }
+    T* Get()const{return p;}
+    T** GetAddressOf(){return &p;}
+    T* Detach(){return std::exchange(p,nullptr);}
+    void Attach(T* v){if(p)p->Release();p=v;}
+    void Reset(){if(p)p->Release();p=nullptr;}
+    bool operator!=(std::nullptr_t)const{return p!=nullptr;}
+    T* operator->()const{return p;}
+};
+}
 struct ID3D12CommandQueue : ID3D12Device {
     int refs=1,releases=0;
     void Release() { check(refs>0,"duplicate queue Release"); ++releases; --refs; }
@@ -437,11 +471,107 @@ void gameScenario(const std::string& scenario) {
     check(InputXeLL::DestroyContext(previous)==XELL_RESULT_SUCCESS && contexts.empty() &&
           Vendor::live.empty(),"game contexts not retired");
 }
+void deviceScenario(const std::string& scenario) {
+    ID3D12Device wrapped,native;
+    wrapped.original=&native;
+    if(scenario=="device-native")wrapped.original=nullptr;
+    if(scenario=="device-owned-reshade")reshadeModule=reinterpret_cast<void*>(1);
+    if(scenario=="device-wrapper-no-d3d12")wrapped.supportsD3D12=false;
+    if(scenario=="device-original-no-d3d12")native.supportsD3D12=false;
+    Vendor::failCreate=scenario=="device-create-failure";
+    XeLL tech;
+    const bool want= scenario!="device-original-no-d3d12" && !Vendor::failCreate;
+    check(tech.init(&wrapped)==want,"XeLL initialization did not honor selected device/result");
+    if(!want){
+        check(!tech.get_tech_context()&&wrapped.refs==1&&native.refs==1&&Vendor::live.empty(),
+              "failed device selection/create retained context or owned QI reference");
+        if(scenario=="device-original-no-d3d12"){
+            check(Vendor::creates==0,"failed native QI still called vendor create");return;
+        }
+        Vendor::failCreate=false;check(tech.init(&wrapped),"failed create prevented clean device retry");
+    }
+    auto* expected= scenario=="device-native" || scenario=="device-owned-reshade" ? &wrapped:&native;
+    auto* input=wrapper(tech.get_tech_context());
+    check(input&&input->device==expected&&Vendor::live.at(input->real)==expected,
+          "XeLL used a different device layer from the requested render owner");
+    check(wrapped.refs==(expected==&wrapped?2:1)&&native.refs==(expected==&native?2:1),
+          "XeLL selected-device ownership is not exactly one retained reference");
+    check(wrapped.unwrapQueries==(scenario=="device-owned-reshade"?0:Vendor::creates),
+          "ReShade ownership policy selected the wrong unwrap branch");
+    if(scenario=="device-two-instances"){
+        ID3D12Device wrapped2,native2;wrapped2.original=&native2;XeLL other;
+        check(other.init(&wrapped2),"second-device init failed");
+        check(wrapper(other.get_tech_context())->device==&native2&&input->device==&native,
+              "independent device contexts were mixed");
+        other.deinit();check(native2.refs==1&&wrapped2.refs==1,"second-device refs leaked");
+    }
+    tech.deinit();check(wrapped.refs==1&&native.refs==1&&Vendor::live.empty()&&contexts.empty(),
+                        "selected device/context was not retired exactly once");
+}
+void managerDevice104(const std::string& scenario) {
+    ID3D12Device first,second,alias1,alias2,canonical;
+    alias1.original=&first;alias2.original=&first;
+    if(scenario=="manager-same-com-identity"){first.canonical=&canonical;second.canonical=&canonical;}
+    const bool privateOwner=scenario=="manager-private-borrowed";
+    Config::Instance()->LowLatencyOutput.value=privateOwner?LowLatencyMode::Reflex:LowLatencyMode::XeLL;
+    auto firstContext=InputCommon::acquire_xefg_xell(scenario=="manager-same-native-alias"?&alias1:&first);
+    check(firstContext&&wrapper(firstContext)->device==&first,"first manager context did not use first native device");
+    bool correct=false;std::string why;
+    if(scenario=="manager-same-native-alias"||scenario=="manager-same-com-identity"){
+        auto sameContext=InputCommon::acquire_xefg_xell(scenario=="manager-same-com-identity"?&second:&alias2);
+        correct=sameContext==firstContext&&Vendor::creates==1&&Vendor::destroys==0&&Vendor::live.size()==1;
+        why="same native device through two ReShade aliases must reuse context without retirement";
+    }else if(scenario=="manager-output-borrowed"||privateOwner){
+        auto refused=InputCommon::acquire_xefg_xell(&second);
+        const bool preserved=!refused&&Vendor::creates==1&&Vendor::destroys==0&&Vendor::live.size()==1;
+        auto stillFirst=InputCommon::acquire_xefg_xell(&first);
+        correct=preserved&&stillFirst==firstContext&&wrapper(stillFirst)->device==&first;
+        why="different device must not receive or retire a still-borrowed XeLL context";
+    }else{
+        InputCommon::release_xefg_xell();
+        check(Vendor::live.size()==1,"public low-latency context unexpectedly retired with XeFG");
+        if(scenario=="manager-output-destroy-failure"){
+            Vendor::failDestroy=true;
+            auto refused=InputCommon::acquire_xefg_xell(&second);
+            const bool pending=!refused&&Vendor::creates==1&&Vendor::live.size()==1&&first.refs==2;
+            Vendor::failDestroy=false;
+            auto replaced=InputCommon::acquire_xefg_xell(&second);
+            correct=pending&&replaced&&wrapper(replaced)->device==&second&&Vendor::creates==2&&Vendor::live.size()==1&&first.refs==1;
+            why="failed old-device destroy must block new create and retain exact owner until successful retry";
+        }else{
+            auto secondContext=InputCommon::acquire_xefg_xell(&second);
+            std::cerr<<"second context returned="<<bool(secondContext)<<" same-context="<<(firstContext==secondContext)<<" wrong-device="<<(secondContext&&wrapper(secondContext)->device!=&second)<<" vendor-creates="<<Vendor::creates<<"\n";
+            correct=secondContext&&wrapper(secondContext)->device==&second&&Vendor::creates==2&&Vendor::live.size()==1&&first.refs==1;
+            why="released XeFG using a new device must get a newly selected matching public XeLL context";
+        }
+    }
+    std::cerr<<scenario<<" expected-contract="<<correct<<" vendor-creates="<<Vendor::creates<<" vendor-destroys="<<Vendor::destroys<<"\n";
+    Vendor::failDestroy=false;Vendor::missingDestroy=false;
+    InputCommon::release_xefg_xell();
+    if(InputCommon::currently_active_tech.load())check(InputCommon::deinit_current_tech(),"cleanup failed");
+    check(first.refs==1&&second.refs==1&&alias1.refs==1&&alias2.refs==1&&canonical.refs==1&&Vendor::live.empty()&&contexts.empty(),"manager probe did not clean exact refs");
+    check(correct,why.c_str());
+}
+void identityScenario(const std::string& scenario){
+    ID3D12Device first,second,canonical;
+    const bool same=scenario=="identity-direct-same";
+    if(same){first.canonical=&canonical;second.canonical=&canonical;}
+    XeLL tech;check(tech.init(&first),"direct identity setup");
+    const auto original=tech.get_tech_context();
+    const bool reused=tech.init(&second);
+    const bool intact=tech.get_tech_context()==original&&Vendor::creates==1&&Vendor::destroys==0;
+    tech.deinit();
+    check(first.refs==1&&second.refs==1&&canonical.refs==1&&Vendor::live.empty()&&contexts.empty(),"identity queries leaked refs");
+    check(reused==same&&intact,"direct init reused a different device or rejected the same canonical device");
+}
 int main(int argc,char** argv) {
     if (argc!=2) return 2;
     try {
         std::string scenario=argv[1];
-        if (scenario.rfind("game-",0)==0) gameScenario(scenario);
+        if (scenario.rfind("manager-",0)==0) managerDevice104(scenario);
+        else if (scenario.rfind("identity-",0)==0) identityScenario(scenario);
+        else if (scenario.rfind("device-",0)==0) deviceScenario(scenario);
+        else if (scenario.rfind("game-",0)==0) gameScenario(scenario);
         else if (scenario.rfind("output-",0)==0) outputScenario(scenario);
         else if (scenario.rfind("xefg-",0)==0) xefgScenario(scenario);
         else directScenario(scenario);

@@ -769,6 +769,10 @@ struct Context {
     std::vector<VkImageMemoryBarrier> pending;
     // Inside a recording: a pipeline not made yet (SharedPipeline) throws instead of compiling.
     bool registry_only = false;
+    // A runtime pins its compiler/record selection after applying its build
+    // configuration. Lazy kernels and resize reuse must retain that selection
+    // after the construction thread's DriverCompilerScope has ended.
+    std::optional<std::string> aco_record_directory;
     // Device memory every image made so far asked for.
     uint64_t image_bytes = 0;
     // Kept alive here as well as by the kernels (a network memory keeps every pipeline its runtimes used, so one built
@@ -1088,7 +1092,7 @@ struct Kernel {
         for (uint32_t i = 0; i < na; ++i)
             lb[nb + ni + i] = {aliases[i].first, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
         // The shared part: found by device, file, binding types, push range and robustness, or made here.
-        const auto record_dir = nr::binary::directory();
+        const auto record_dir = ctx.aco_record_directory ? *ctx.aco_record_directory : nr::binary::directory();
         const bool diagnostic_native = !record_dir.empty() && nr::binary::network_path(spirv_path) &&
                                        nr::binary::native_shell(spirv_path);
         std::string key = std::to_string(reinterpret_cast<uintptr_t>(device)) + "|" + spirv_path + "|" +

@@ -19,8 +19,8 @@ CASES = ["cold-output-receipt","fg-independent", "nr-admission", "nr-submit-race
          "same-queue", "malformed-tag", "recording-reset", "fg-pending", "nr-discard",
          "wrong-queue-device", "wrong-queue-type", "malformed-length", "device-removed",
          "reset-inflight", "fg-destruction", "schedule-replay", "nested-cross-queue", "nested-same-queue",
-         "native-chain", "native-chain-depth-suffix", "nested-alias-queue", "nr-during-forward",
-         "malformed-pointer-sized", "unknown-interface", "nested-before-native", "nr-reentry-wait-target"]
+         "native-chain", "native-chain-depth-suffix", "native-chain-depth-suffix-alias", "nested-alias-queue", "nr-during-forward",
+         "malformed-pointer-sized", "unknown-interface", "nested-before-native", "nr-reentry-wait-target", "nested-prefix-extra-list"]
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -38,7 +38,7 @@ def main():
     binary = out/'daniel_gpu_order2381'
     command = ['c++', '-std=c++20', '-g', '-O1', '-Wall', '-Wextra', '-Werror',
                '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
-               '-fno-pie', '-no-pie', '-pthread', '-I'+str(root/'tests'), str(unit), '-o', str(binary)]
+               '-fno-pie', '-no-pie', '-pthread', '-I'+str(root/'tests'), '-I'+str(root/'tests/sl_native103_shims'), str(unit), '-o', str(binary)]
     built = subprocess.run(command, capture_output=True, text=True)
     (out/'compile.log').write_text(built.stdout+built.stderr)
     rows=[]

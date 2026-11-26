@@ -14,7 +14,7 @@ cbuffer Params : register(b0)
 };
 
 Texture2D<float4> Color : register(t0);
-// [0] smoothed log luma carried between frames, [1..] per group log luma sums
+// [0] smoothed log luma, [1] initialized flag, [2..] per-group log luma sums
 RWStructuredBuffer<float> Data : register(u0);
 RWTexture2D<float> Exposure : register(u1);
 
@@ -88,14 +88,14 @@ void CSMain(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID, uint tid : SV
         const float total = GroupSum(sum, tid);
 
         if (tid == 0)
-            Data[1 + gid.y * GroupCountX + gid.x] = total;
+            Data[2 + gid.y * GroupCountX + gid.x] = total;
     }
     else
     {
         float sum = 0.0f;
 
         for (uint i = tid; i < GroupCount; i += THREADS)
-            sum += Data[1 + i];
+            sum += Data[2 + i];
 
         const float total = GroupSum(sum, tid);
 
@@ -103,13 +103,14 @@ void CSMain(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID, uint tid : SV
         {
             float logLuma = total / (float(RenderSize.x) * float(RenderSize.y));
 
-            if (Reset == 0)
+            if (Reset == 0 && Data[1] != 0.0f)
             {
                 const float prevLogLuma = Data[0];
                 logLuma = prevLogLuma + (logLuma - prevLogLuma) * (1.0f - exp(-DeltaTime));
             }
 
             Data[0] = logLuma;
+            Data[1] = 1.0f;
             Exposure[uint2(0, 0)] = ComputeAutoExposureFromLavg(logLuma);
         }
     }

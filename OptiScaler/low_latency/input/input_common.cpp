@@ -306,6 +306,13 @@ static bool XeLLRetirementPending(const std::shared_ptr<LowLatencyTech>& tech)
     return xell != nullptr && xell->RetirementPending();
 }
 
+static bool OutputMatchesDevice(const std::shared_ptr<LowLatencyTech>& tech, IUnknown* device)
+{
+    if (!tech) return false;
+    auto xell = dynamic_cast<XeLL*>(tech.get());
+    return xell == nullptr || xell->MatchesDevice(device);
+}
+
 // private
 bool InputCommon::deinit_current_tech()
 {
@@ -731,7 +738,8 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
     if (mode.has_value())
         desiredMode = mode.value();
 
-    if (desiredMode != LowLatencyMode::None && desiredMode == activeOutput && api == output_api)
+    if (desiredMode != LowLatencyMode::None && desiredMode == activeOutput && api == output_api &&
+        OutputMatchesDevice(currently_active_tech.load(), pDevice))
     {
         // No need to do anything
         return true;
@@ -825,6 +833,12 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
         return true;
     }
 
+    // The SDK still borrows this exact context until XeFG releases it. A new
+    // device cannot reuse it or initiate its retirement behind that borrower.
+    if (xefg_uses_output_xell && activeOutput == LowLatencyMode::XeLL && api == output_api &&
+        !OutputMatchesDevice(currently_active_tech.load(), pDevice))
+        return false;
+
     // An output that couldn't start keeps its fallback instead of being retried every call
     if (desiredMode == failed_output && currently_active_tech.load() != nullptr &&
         std::chrono::steady_clock::now() - failed_time < std::chrono::seconds(10))
@@ -832,7 +846,8 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
         desiredMode = activeOutput;
     }
 
-    if (activeOutput == desiredMode && api == output_api)
+    if (activeOutput == desiredMode && api == output_api &&
+        OutputMatchesDevice(currently_active_tech.load(), pDevice))
     {
         delay_deinit = 0;
         return true;
@@ -844,8 +859,13 @@ bool InputCommon::update_low_latency_tech(IUnknown* pDevice, API api, std::optio
     if (!retry_xell_retirement())
         return false;
 
+    if (xefg_uses_output_xell && activeOutput == LowLatencyMode::XeLL &&
+        !OutputMatchesDevice(currently_active_tech.load(), pDevice))
+        return false;
+
     // Another caller may have installed this output while we waited for the lock.
-    if (activeOutput == desiredMode && api == output_api && currently_active_tech.load() != nullptr)
+    if (activeOutput == desiredMode && api == output_api &&
+        OutputMatchesDevice(currently_active_tech.load(), pDevice))
     {
         delay_deinit = 0;
         return true;
@@ -1977,6 +1997,8 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
         std::scoped_lock lock(create_tech_mutex);
         if (!retry_xell_retirement())
             return nullptr;
+        if (const auto own = xefg_xell.load(); own && !OutputMatchesDevice(own, pDevice))
+            return nullptr;
     }
 
     auto output = xefg_output(Config::Instance()->LowLatencyOutput.value_or_default());
@@ -1988,12 +2010,15 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
         if (set_low_latency_tech(pDevice, LowLatencyMode::XeLL) != InputResult::Ok)
             return nullptr;
 
-        auto context = xell_output_context();
-        xefg_uses_output_xell = context != nullptr;
-
-        if (context != nullptr)
-            xefg_started_output = output;
-
+        std::scoped_lock lock(create_tech_mutex);
+        const auto current = currently_active_tech.load();
+        auto xell = dynamic_cast<XeLL*>(current.get());
+        if (!xell || !xell->MatchesDevice(pDevice))
+            return nullptr;
+        auto context = static_cast<xell_context_handle_t>(xell->get_tech_context());
+        if (!context) return nullptr;
+        xefg_uses_output_xell = true;
+        xefg_started_output = output;
         return context;
     }
 
@@ -2002,9 +2027,12 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
     std::scoped_lock lock(create_tech_mutex);
     if (!retry_xell_retirement())
         return nullptr;
-    xefg_uses_output_xell = false;
+    if (xefg_uses_output_xell)
+        return nullptr;
 
     auto own = xefg_xell.load();
+    if (own && !OutputMatchesDevice(own, pDevice))
+        return nullptr;
 
     if (own == nullptr)
     {
@@ -2029,9 +2057,11 @@ xell_context_handle_t InputCommon::acquire_xefg_xell(IUnknown* pDevice)
         LOG_INFO("XeFG paces with its own XeLL context, the low latency output is {}", magic_enum::enum_name(output));
     }
 
+    auto context = static_cast<xell_context_handle_t>(own->get_tech_context());
+    if (!context) return nullptr;
+    xefg_uses_output_xell = false;
     xefg_started_output = output;
-
-    return (xell_context_handle_t) own->get_tech_context();
+    return context;
 }
 
 bool InputCommon::retire_xefg_xell()
@@ -2073,10 +2103,9 @@ bool InputCommon::retry_xell_retirement()
 void InputCommon::release_xefg_xell()
 {
     reset_tv_cadence();
+    std::scoped_lock lock(create_tech_mutex);
     xefg_uses_output_xell = false;
     xefg_started_output = LowLatencyMode::None;
-
-    std::scoped_lock lock(create_tech_mutex);
     // XeFG has already acknowledged its own destruction. A failed XeLL destroy
     // leaves only an inactive owner for the next checked retirement attempt.
     retire_xefg_xell();

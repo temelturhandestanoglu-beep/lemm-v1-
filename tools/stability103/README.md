@@ -33,9 +33,9 @@ python tools/stability103/run-matrix.py --out D:\Runs\103 --lab D:\Lab\site.json
 python tools/analyze-stability103.py --capture D:\Runs\103\G02-Warhammer-stability-1.03\single\capture
 ```
 
-`--lab` olmadan kapasite envanteri üretilir. Linux'ta 102 hücre NOT_RUN ve K01–K14 UNMEASURED olur. NO_GO çıkış kodu 2'dir. G01–G11 teknik yapılandırmaları, G12 ve G13 her üç oyun için, 1.0/1.02/1.03 sürümlerinde DRED'li stabilite ve DRED'siz performans oturumlarında çalışır. G13 için her hücrede en az 3600 saniye gözlenmiş chain zaman çizgisi gerekir. 120 saniyelik diğer oturumlara ve 3600 saniyelik soak'a başlatma/kapanış payı eklenir. Performans/stabilite ve farklı sürüm verileri ayrı tutulur. G10'da 1.0 aynı süreçte canlı geçiş, yeni sürümler iki ayrı süreç ve normal kapanışla çalışır. G11 soğuk başlatmadır.
+`--lab` olmadan kapasite envanteri üretilir. Linux'ta 102 hücre NOT_RUN ve K01–K14 UNMEASURED olur. NO_GO çıkış kodu 2'dir. G01–G11 teknik yapılandırmaları, G12 ve G13 her üç oyun için, 1.0/1.03/1.04 sürümlerinde DRED'li stabilite ve DRED'siz performans oturumlarında çalışır. G13 için her hücrede en az 3600 saniye gözlenmiş chain zaman çizgisi gerekir. 600 saniyelik G12 ve 120 saniyelik diğer oturumlara ve 3600 saniyelik soak'a başlatma/kapanış payı eklenir. Performans/stabilite ve farklı sürüm verileri ayrı tutulur. G10'da 1.0 aynı süreçte canlı geçiş, yeni sürümler iki ayrı süreç ve normal kapanışla çalışır. G11 soğuk başlatmadır.
 
-Laboratuvar profili üç gerçek oyun, lisanslı save/scene, etkileşimli masaüstü ve aynı Windows/sürücü ayarlarını gerektirir. `builds[version][game]` altında `exe`, `exe_sha256`, `args`, `package`, `package_sha256` ve `modules` bulunur. `modules`, kurulu dosya yolunu orijinal sürüm ZIP üyesine eşler. AC IV ayrıca `host_exe` ve `host_sha256` ister. `presentmon` ve isteğe bağlı `pwsh` profilin kök alanlarıdır. 1.02 ZIP özeti bilinen teslimle karşılaştırılır. Üç sürümün paket kimliği birbirinden farklı olmalıdır.
+Laboratuvar profili üç gerçek oyun, lisanslı save/scene, etkileşimli masaüstü ve aynı Windows/sürücü ayarlarını gerektirir. `builds[version][game]` altında `exe`, `exe_sha256`, `args`, `package`, `package_sha256` ve `modules` bulunur. `modules`, kurulu dosya yolunu orijinal sürüm ZIP üyesine eşler. AC IV ayrıca `host_exe` ve `host_sha256` ister. `presentmon` ve isteğe bağlı `pwsh` profilin kök alanlarıdır. 1.03 ZIP özeti bilinen teslimle karşılaştırılır. Üç sürümün paket kimliği birbirinden farklı olmalıdır.
 
 `scenarios[Gxx][game]` kaydında `logs` mutlak log yolu dizisi, `prepare`, `drive`, `observe`, `quit` shell içermeyen komut/argüman dizileridir. Bunlar belirtilen kurulumun gerçek save/scene/replay adımlarını çalıştırır. Laboratuvar sürücüsüne `LEMMYLEVNI_CASE`, `LEMMYLEVNI_VERSION`, `LEMMYLEVNI_MODE`, `LEMMYLEVNI_PHASE`, `LEMMYLEVNI_EVIDENCE` ve oyun başladıktan sonra `LEMMYLEVNI_PID` verilir.
 
@@ -58,3 +58,11 @@ PresentMon'un güncel display metadata, FrameType, DisplayedTime ve CPUStartQPC 
 `LEMMYLEVNI_STAGE103` kayıtları gerçek SDK, Destroy, fence bekleme ve native Release çağrılarının girişini ve çıkışını ayrı verir. Her kayıt PID, thread, çağrı kimliği, owner pointer, gerçek QPC ve gerçek sonuç alanını taşır. Henüz dönmeyen veya exception ile biten çağrıda dönüş kodu/success uydurulmaz. Analiz bunları `stage_timings` altında kendi çağrı kapsamıyla özetler; yakın timestamp veya eşit sayaçtan swapchain/render karesi bağı kurulmaz. Capture sonunda açık kalan çağrı ayrı sayılır; tamamlanmış bir süre gibi dağılıma katılmaz.
 
 Kaynak sözleşmeleri ve sürüm ayrıntıları `docs/superpowers/specs/2026-11-26-v103-primary-contracts.md` ve `tools/presentation-observer/README.md` içindedir.
+
+## 1.04 ölçüm ekleri
+
+G12 sürücüsü varsayılan 50 resize/alt-tab/fullscreen istek döngüsü kullanır. Format-only resize, oyuna özel replay sürücüsünün sorumluluğundadır. K12 yalnız ham gözlem kapsamındaki `completedActionCounts` her dört eylem için en az 50 ise kapanabilir; istek logları tamamlanma tanığı değildir.
+
+`LEMMYLEVNI_STAGE103.firstUse` açıkça biliniyorsa true/false, diğer durumlarda null olur. Daniel NR context oluşturma ve ilk gerçek public dispatch bu ayrımı üretir. Analiz ilk ve sonraki çağrı sürelerini ayrı verir; capture dosyasındaki ilk satırı soğuk başlangıç diye saymaz. Kapalı hostun iç Present hazırlığını bağımsız ölçtüğünü iddia etmez.
+
+`LEMMYLEVNI_FRAME103.copyMemory`, gözlenen ve uygulamanın sahip olduğu GPU kopyalarının etkin/bekletilen byte sayıları, süreç ömrü tepe değerleri, gözlenen kaynak/yenileme ve ret sayaçlarını içerir. Model weight, toplam adapter VRAM ve proprietary vendor cache kapsamı değildir. Analiz çoklu swapchain değerlerini toplayıp çifte saymaz.

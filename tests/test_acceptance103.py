@@ -122,6 +122,37 @@ class Acceptance(unittest.TestCase):
             root=self.capture();self.add_events(root,lambda events:events.extend(changes))
             with self.assertRaises(ValueError):analysis.analyze(root,2)
 
+    def test_explicit_first_use_is_separate_from_unknown_capture_start(self):
+        root=self.capture()
+        self.add_events(root,lambda events:events.extend([
+            self.stage(firstUse=True),self.stage(firstUse=True,phase="returned",qpcEnd=1015,durationMs=10,nativeResult=0,success=True),
+            self.stage(2,qpcStart=1020,firstUse=False),
+            self.stage(2,qpcStart=1020,firstUse=False,phase="returned",qpcEnd=1021,durationMs=1,nativeResult=0,success=True),
+            self.stage(3,qpcStart=1030),self.stage(3,qpcStart=1030,phase="exception",qpcEnd=1032,durationMs=2)]))
+        stage=analysis.analyze(root,2)["stage_timings"][0]
+        self.assertEqual(stage["first_use_duration_ms"]["max"],10)
+        self.assertEqual(stage["subsequent_use_duration_ms"]["max"],1)
+        self.assertEqual(stage["use_unknown_spans"],1)
+        for changes in ([self.stage(firstUse="true")],
+                        [self.stage(firstUse=True),self.stage(firstUse=False,phase="returned",qpcEnd=1015,
+                                                            durationMs=10,nativeResult=0,success=True)]):
+            root=self.capture();self.add_events(root,lambda events:events.extend(changes))
+            with self.assertRaises(ValueError):analysis.analyze(root,2)
+
+    def test_copy_high_water_and_churn_keep_their_observed_scope(self):
+        root=self.capture();self.assertIsNone(analysis.analyze(root,2)["copy_memory"])
+        memory=dict(scope="process-owned-copies",bytes=300,activeBytes=100,retiredBytes=200,
+                    peakBytes=500,peakRetiredBytes=250,resourcesObserved=8,replacementsPublished=6,refusals=2)
+        self.add_events(root,lambda events:events[0][1].update(copyMemory=memory))
+        result=analysis.analyze(root,2)["copy_memory"]
+        self.assertEqual((result["samples"],result["max_observed_bytes"],result["lifetime_peak_bytes"]),(1,300,500))
+        self.assertEqual(result["counters"]["replacementsPublished"],dict(min=6,max=6))
+        self.assertIn("excludes vendor caches",result["scope"])
+        for change in (dict(peakBytes=299),dict(bytes=0),dict(replacementsPublished=9),dict(scope="total-vram")):
+            root=self.capture();bad=dict(memory,**change)
+            self.add_events(root,lambda events:events[0][1].update(copyMemory=bad))
+            with self.assertRaises(ValueError):analysis.analyze(root,2)
+
     def test_unobserved_runtime_identity_remains_unknown(self):
         root=self.capture()
         self.add_events(root,lambda e:e[0][1].update(exact=False,renderFrameId=0,
@@ -154,10 +185,24 @@ class Acceptance(unittest.TestCase):
         self.assertEqual(set(result["gates"].values()),{"UNMEASURED"})
         self.assertEqual(len(result["gates"]),14)
 
+    def test_lifecycle_requires_fifty_observed_cycles(self):
+        spec=importlib.util.spec_from_file_location("matrix104_cycles",ROOT/"tools/stability103/run-matrix.py")
+        runner=importlib.util.module_from_spec(spec);spec.loader.exec_module(runner)
+        actions=["resize","format-only-resize","alt-tab","fullscreen"]
+        self.assertIsNone(runner.lifecycle_cycles(dict(completedActions=actions)))
+        for count in (0,1,49):
+            self.assertFalse(runner.lifecycle_cycles(dict(completedActions=actions,
+                completedActionCounts=dict.fromkeys(actions,count))))
+        self.assertTrue(runner.lifecycle_cycles(dict(completedActions=actions,
+            completedActionCounts=dict.fromkeys(actions,50))))
+        with self.assertRaises(ValueError):runner.lifecycle_cycles(dict(completedActions=actions,
+            completedActionCounts=dict.fromkeys(actions,True)))
+        self.assertEqual(runner.CURRENT_VERSION,"1.04")
+
     def test_matrix(self):
         plan = analysis.matrix_plan()
         self.assertEqual(len(plan), 102)
-        for version in ("1.0", "1.02", "1.03"):
+        for version in ("1.0", "1.03", "1.04"):
             rows = [x for x in plan if x["version"] == version]
             self.assertEqual({x["case"] for x in rows}, {"G%02d"%i for i in range(1,14)})
             self.assertEqual(sum(x["case"]=="G13" and x["seconds"]>=3600 for x in rows), 6)

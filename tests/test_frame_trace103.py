@@ -7,6 +7,7 @@ root=Path(__file__).resolve().parents[1];out=a.out.resolve();out.mkdir(parents=T
 path=root/'OptiScaler/diagnostics/FrameLifecycle103.h'
 source=path.read_text().replace('#pragma once','').replace('#include <windows.h>','').replace('#include <d3d12.h>','')
 source=source.replace('#include "../../external/nlohmann/json.hpp"','#include "external/nlohmann/json.hpp"')
+source=source.replace('#include <misc/GpuCopyRetirement103.h>','')
 fixture=r'''
 #include <cassert>
 #include <cstdint>
@@ -14,6 +15,13 @@ fixture=r'''
 #include <vector>
 using HRESULT=std::int32_t;
 struct ID3D12CommandQueue{};
+// Copy-book locking/accounting is tested in test_gpu_copy_quarantine103;
+// this fixture supplies its snapshot at the observer boundary only.
+namespace GpuCopyRetirement103 {
+struct Snapshot {std::uint64_t bytes=300,activeBytes=100,retiredBytes=200,peakBytes=500,peakRetiredBytes=250,
+ resourcesObserved=8,replacementsPublished=6,refusals=2;};
+Snapshot Status(){return {};}
+}
 struct LARGE_INTEGER {std::int64_t QuadPart=0;};
 std::uint64_t fakeQpc=100;
 bool QueryPerformanceCounter(LARGE_INTEGER* q){q->QuadPart=fakeQpc;return true;}
@@ -49,6 +57,8 @@ int main(){
  auto event=nlohmann::json::parse(events.back());
  assert(event["generatedRequested"]==2 && event["generatedCompleted"].is_null() && event["displayedGenerated"].is_null());
  assert(event["displayedReal"].is_null() && event["etwPresentId"].is_null() && event["stateEvidence"]=="adapter-contract");
+ assert(event["copyMemory"]["scope"]=="process-owned-copies" && event["copyMemory"]["bytes"]==300 &&
+        event["copyMemory"]["peakBytes"]==500 && event["copyMemory"]["replacementsPublished"]==6);
  {F::Call probe(0x123,true,"probe");probe.Finish(0);}assert(events.size()==1);
  assert(BeginImportedFrame({9,8,7,6,0}));fakeQpc=200;
  {F::Call unknown(0x123,false,"unknown");fakeQpc=210;unknown.Finish(static_cast<HRESULT>(0x887a0001u));}

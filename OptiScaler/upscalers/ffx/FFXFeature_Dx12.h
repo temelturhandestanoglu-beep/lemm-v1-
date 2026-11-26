@@ -11,6 +11,8 @@ class FFXFeatureDx12 : public FFXFeature, public IFeature_Dx12
   private:
     std::unique_ptr<AE_Dx12> _autoExposure;
     bool _customAutoExposure = false;
+    // A skipped SDK dispatch needs its history reset; AE keeps its own recurrence.
+    bool _aeFallbackGap104 = false;
 
     NVSDK_NGX_Parameter* SetParameters(NVSDK_NGX_Parameter* InParameters);
 

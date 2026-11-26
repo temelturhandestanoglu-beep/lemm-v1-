@@ -192,9 +192,11 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
     {
         auto result = XeFGProxy::D3D12CreateContext()(device, &_swapChainContext);
 
-        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+        if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS || _swapChainContext == nullptr)
         {
             LOG_ERROR("D3D12CreateContext error: {} ({})", magic_enum::enum_name(result), (UINT) result);
+            // A rejected create has not transferred a valid SDK handle.
+            _swapChainContext = nullptr;
             PublishTelemetryFailure(Lemmylevni::Telemetry::Issue::XeFgInitialization);
             return false;
         }
@@ -221,6 +223,7 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
         // AntiLag 2 output. Either stays valid until this context is destroyed.
         if (auto xellContext = InputCommon::acquire_xefg_xell(device); xellContext != nullptr)
         {
+            _xefgXellAcquired = true;
             result = XeFGProxy::SetLatencyReduction()(_swapChainContext, xellContext);
 
             if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
@@ -326,8 +329,13 @@ bool XeFG_Dx12::DestroySwapchainContext()
         if (Config::Instance()->DlssNrPresent.value_or_default() ||
             State::Instance().swapchainInteropApi == SwapchainInteropApi::Dx9wDx12)
             _framesToInterpolate = -1;
-        // XeLL stays alive through failed/skipped destruction.
-        InputCommon::release_xefg_xell();
+        // XeLL stays alive through failed/skipped destruction. A failed acquire
+        // owns no XeLL reference and must not retire another retained owner.
+        if (_xefgXellAcquired)
+        {
+            InputCommon::release_xefg_xell();
+            _xefgXellAcquired = false;
+        }
         _swapchainDestroyUncertain = false;
     }
     else

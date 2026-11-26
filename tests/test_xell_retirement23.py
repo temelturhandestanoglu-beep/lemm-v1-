@@ -55,6 +55,8 @@ def run(source, out):
     common = (source / 'OptiScaler/low_latency/input/input_common.cpp').read_text(encoding='utf-8-sig')
     if 'static bool XeLLRetirementPending(' in common:
         groups['MANAGER'][1].insert(0, 'static bool XeLLRetirementPending(')
+    if 'static bool OutputMatchesDevice(' in common:
+        groups['MANAGER'][1].insert(0, 'static bool OutputMatchesDevice(')
     for signature in ['bool InputCommon::retire_xefg_xell(', 'bool InputCommon::retry_xell_retirement(']:
         if signature in common:
             groups['MANAGER'][1].append(signature)
@@ -95,6 +97,11 @@ def run(source, out):
     env['ASAN_OPTIONS'] = 'detect_leaks=0:abort_on_error=1'
     env['UBSAN_OPTIONS'] = 'halt_on_error=1:print_stacktrace=1'
     scenarios = [
+        'manager-device-switch', 'manager-same-native-alias', 'manager-same-com-identity', 'manager-output-borrowed',
+        'manager-output-destroy-failure', 'manager-private-borrowed',
+        'identity-direct-different', 'identity-direct-same',
+        'device-reshade', 'device-native', 'device-owned-reshade', 'device-wrapper-no-d3d12',
+        'device-original-no-d3d12', 'device-create-failure', 'device-two-instances',
         'game-failure', 'game-missing', 'game-null-handle', 'game-success', 'game-local',
         'output-success', 'output-failure', 'output-missing', 'output-same-mode-retry',
         'output-null-device', 'output-private-switch', 'output-native-transition',
