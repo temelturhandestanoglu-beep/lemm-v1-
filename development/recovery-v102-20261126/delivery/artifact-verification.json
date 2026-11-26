@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "passed": true,
+  "product_revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+  "source_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+  "archive": {
+    "path": "Lemmylevni-1.02-NR-Dahil.zip",
+    "bytes": 517615908,
+    "sha256": "1e723261b5bb9a8b8bc4c2104478db9f529c10ff14918a7c2cde961c9c277af3"
+  },
+  "delivery_receipt_sha256": "bbc7311d1f9103263ec0338b2475c5a30cb41c3a309a519f8a0dfc8f95712a80",
+  "package_execution_sha256": "4ce1e902f3a6ea10929134cf43d541011b86345f8118ba3060f49e5466e3f752",
+  "audit": {
+    "independent_standard_library_verifier": true,
+    "source_spec": {
+      "path": "/workspace/scratch/060bb6e30d54/release-work/source-build-spec-v102.json",
+      "bytes": 1707,
+      "sha256": "30d5131c18d18db54ad821340dec0f142bbae202677b05eb4d12022bbbd23fe4"
+    },
+    "build_acceptance": {
+      "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/build-acceptance.json",
+      "bytes": 1301,
+      "sha256": "05fd93199f52de1a1bd7758534b95dea67584c402c2050c0846f6a556ae3f246"
+    },
+    "zip_crc_verified": true,
+    "duplicate_paths": false,
+    "traversal_paths": false,
+    "symlinks": false,
+    "root": "Lemmylevni-1.02-NR-Dahil",
+    "package_identity": {
+      "source_revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+      "source_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+      "manifest_sha256": "c5c54e30c9e66b04ebf2910d78914be771c7cd7d183ab2c2411fa439d5d97879",
+      "critical_sha256": "6efcabb5c62f2ecc4359f4dff23c4d2fefbdffa149d5ab09335358de0e18abe2",
+      "file_inventory_sha256": "c0cad4e8e147554bb8b83e679657c9c262aec18d73096ed1e1b4d9a2b3ccc1c0",
+      "files": 1969,
+      "bytes": 859863689
+    },
+    "previous_package_identity": {
+      "source_revision": "caadef6a691b1e7758b3612127760f76db24d363",
+      "source_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+      "manifest_sha256": "a9abc9e23b2d0873c1d9356eb781fdea9648932dfcf5e29c38c0390df7115468",
+      "critical_sha256": "f72fb0e24183295373b28f71410642a940056984c2831cde11e72dd74038ba0e",
+      "file_inventory_sha256": "a763765b935297447ba77d73bf8ce17839d990c185461a2819d8561e6f2b9a0c",
+      "files": 1963,
+      "bytes": 859811391
+    },
+    "roles": {
+      "core": {
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/build/core/OptiScaler.dll",
+        "bytes": 36360704,
+        "sha256": "e17a17bf31a8d9bf41c2f80d93bdf4a02c8cfabd25d1eb64bc633470f00b7cc3",
+        "archive_path": "opennr/OptiScaler.dll",
+        "info_role": "core",
+        "machine": "0x8664",
+        "architecture": "x64",
+        "kind": "dll"
+      },
+      "nr": {
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/build/nr/MochizukiNrRuntime.dll",
+        "bytes": 2596864,
+        "sha256": "5d3de55a109ac2bd6360c8308acc07aeba45ab437db73a1809ce0390d8715d0a",
+        "archive_path": "opennr/MochizukiNrRuntime.dll",
+        "info_role": "nr-runtime",
+        "machine": "0x8664",
+        "architecture": "x64",
+        "kind": "dll"
+      },
+      "host": {
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/build/host/OptiScalerDx9Host.exe",
+        "bytes": 189440,
+        "sha256": "d71f69efe635dfb4ebedeb691eda6a44f5b6aed8917aae4a2a7714e9e5b7e980",
+        "archive_path": "opennr/x86/OptiScalerDx9Host.exe",
+        "info_role": "host",
+        "machine": "0x8664",
+        "architecture": "x64",
+        "kind": "exe"
+      },
+      "dxgi": {
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/build/dxgi/dxgi.dll",
+        "bytes": 271872,
+        "sha256": "4bd482fd3f9df495ea1eb075a87e4e5f0626a9844c621312135077fb5a78664d",
+        "archive_path": "opennr/x86/dxgi.dll",
+        "info_role": "dxgi",
+        "machine": "0x014c",
+        "architecture": "x86",
+        "kind": "dll"
+      },
+      "d3d9": {
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/build/d3d9/d3d9.dll",
+        "bytes": 204288,
+        "sha256": "ab3fc7cee6a03e290baa4f5e0f6547881def9b78c49e094d13de2c1b850de372",
+        "archive_path": "opennr/x86/d3d9.dll",
+        "info_role": "d3d9",
+        "machine": "0x014c",
+        "architecture": "x86",
+        "kind": "dll"
+      },
+      "opengl32": {
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/build/opengl32/opengl32.dll",
+        "bytes": 208384,
+        "sha256": "5370f4336b3d9f6de94cf7aeb15a7054150a9bd6ebcae8ec50b870aae34555ec",
+        "archive_path": "opennr/x86/opengl32.dll",
+        "info_role": "opengl32",
+        "machine": "0x014c",
+        "architecture": "x86",
+        "kind": "dll"
+      },
+      "daniel-carrier": {
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/build/daniel-carrier/amd_fidelityfx_dx12.dll",
+        "bytes": 139264,
+        "sha256": "87dc451933c2a69847304cc262135fe59ef82ab14881433dfe9ec3e48d81acba",
+        "archive_path": "opennr/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll",
+        "info_role": "daniel-carrier",
+        "machine": "0x8664",
+        "architecture": "x64",
+        "kind": "dll"
+      }
+    },
+    "source_bound_files": {
+      "RAPOR-KAPSAMI.md": {
+        "source": "docs/releases/1.02/RAPOR-KAPSAMI.md",
+        "bytes": 6093,
+        "sha256": "88568b0c233316e37568aaacafcb05f6822e73b2629c57e1789dbe4dad9d328c"
+      },
+      "tanilama/capture-stability102.ps1": {
+        "source": "tools/capture-stability102.ps1",
+        "bytes": 6281,
+        "sha256": "f9b403434573c1dc6a5fd81eee214a03f89cba9fff82f206a862cea52b687441"
+      },
+      "tanilama/analyze-stability102.py": {
+        "source": "tools/analyze-stability102.py",
+        "bytes": 7601,
+        "sha256": "5ec6cc7d20da8c2eaffba3462309fb70a6fc6db87d655aa2bfd6cb42e5b28603"
+      },
+      "tanilama/OKU.md": {
+        "source": "docs/releases/1.02/TANILAMA.md",
+        "bytes": 2006,
+        "sha256": "a53a79248902bd8dcc89d55b630029240751b74d7f9021c9ff042ead6d35177b"
+      }
+    },
+    "main_installers": {
+      "KUR.bat": {
+        "bytes": 161,
+        "sha256": "027900cf70aef5b7c41717750995abe8cfb2d7c3fa187f9b8258c6c412a2aa56"
+      },
+      "GERI-AL.bat": {
+        "bytes": 178,
+        "sha256": "ab39ea8ca65bbe70b6588aabf8e80e566511f903ae53bcf9bab7ba953519143b"
+      },
+      "KALDIR.bat": {
+        "bytes": 179,
+        "sha256": "834ebbdd493671d8a8f0409c7d48b0ec3bc7b86a3d9349c4e6531a43cd111f10"
+      }
+    },
+    "runtime_routes": 1182,
+    "source_files": 9454,
+    "windows_os_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false,
+    "fps_gain_verified": false,
+    "stable_release_accepted": false
+  }
+}

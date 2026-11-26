@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "product_version": "1.02",
+  "source": {
+    "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+    "tree": "d8719bb7e3c48ef01113f8f797af9cf32abc675f",
+    "tracked_files": 9454,
+    "file_content_bytes": 492876044,
+    "canonical_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+    "history_shallow": false,
+    "reachable_commits": 270
+  },
+  "source_checkpoint_commit": "c9334a9c33f9140161c22cc6ec2795f03cabb1bb",
+  "build": {
+    "execution_kind": "local",
+    "roles": {
+      "core": {
+        "architecture": "x64",
+        "bytes": 36360704,
+        "sha256": "e17a17bf31a8d9bf41c2f80d93bdf4a02c8cfabd25d1eb64bc633470f00b7cc3"
+      },
+      "d3d9": {
+        "architecture": "x86",
+        "bytes": 204288,
+        "sha256": "ab3fc7cee6a03e290baa4f5e0f6547881def9b78c49e094d13de2c1b850de372"
+      },
+      "daniel-carrier": {
+        "architecture": "x64",
+        "bytes": 139264,
+        "sha256": "87dc451933c2a69847304cc262135fe59ef82ab14881433dfe9ec3e48d81acba"
+      },
+      "dxgi": {
+        "architecture": "x86",
+        "bytes": 271872,
+        "sha256": "4bd482fd3f9df495ea1eb075a87e4e5f0626a9844c621312135077fb5a78664d"
+      },
+      "host": {
+        "architecture": "x64",
+        "bytes": 189440,
+        "sha256": "d71f69efe635dfb4ebedeb691eda6a44f5b6aed8917aae4a2a7714e9e5b7e980"
+      },
+      "nr": {
+        "architecture": "x64",
+        "bytes": 2596864,
+        "sha256": "5d3de55a109ac2bd6360c8308acc07aeba45ab437db73a1809ce0390d8715d0a"
+      },
+      "opengl32": {
+        "architecture": "x86",
+        "bytes": 208384,
+        "sha256": "5370f4336b3d9f6de94cf7aeb15a7054150a9bd6ebcae8ec50b870aae34555ec"
+      }
+    },
+    "status_sha256": "df0fc8e20f4ede25e74196d190b63c706c8eecdac101fc48937127d981899149",
+    "acceptance_sha256": "05fd93199f52de1a1bd7758534b95dea67584c402c2050c0846f6a556ae3f246"
+  },
+  "counts": {
+    "windows_pe_roles": 7,
+    "workflow_groups": 43,
+    "powershell_source_parses": 16,
+    "installer_cases": 34,
+    "installer_commands": 86,
+    "lifecycle_commands": {
+      "x64": 9,
+      "x86": 5
+    },
+    "settings_retry_commands": {
+      "x64": 4,
+      "x86": 4
+    }
+  },
+  "files": {
+    "Lemmylevni-1.02-NR-Dahil.zip": {
+      "bytes": 517615908,
+      "sha256": "1e723261b5bb9a8b8bc4c2104478db9f529c10ff14918a7c2cde961c9c277af3",
+      "library_file_id": "libfile_fde3_f-3e3136814d8081919f1dd630fcac4ca1_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-3e3136814d8081919f1dd630fcac4ca1_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    "Lemmylevni-1.02-Dogrulama.zip": {
+      "bytes": 11882856,
+      "sha256": "2a70cf46292df18abfbe959f234b658d88be83feea2ab886b6d1a47c276d3cad",
+      "library_file_id": "libfile_fde3_f-0da2c17d28908191bf732dbb992a185d_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-0da2c17d28908191bf732dbb992a185d_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    "Lemmylevni-1.02-Surum-Raporu.md": {
+      "bytes": 28920,
+      "sha256": "06873dfa13b350b18c0c54435bc72fb7ecd137813a6014261e7561aa07b94a51",
+      "library_file_id": "libfile_fde3_f-78d8a8809a488191bc54ce0c41c82407_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-78d8a8809a488191bc54ce0c41c82407_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    "Lemmylevni-1.02-SHA256.txt": {
+      "bytes": 289,
+      "sha256": "a7a74674031ac41efc6dc2d0abbc46fa105f0bf74107b8fc4c02e2f14048902c",
+      "library_file_id": "libfile_fde3_f-55645bb879b48191802454329d47a8d1_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-55645bb879b48191802454329d47a8d1_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    }
+  },
+  "powershell_executed": true,
+  "physical_gpu_executed": false,
+  "windows_os_executed": false,
+  "game_executed": false,
+  "github_actions_executed": false
+}

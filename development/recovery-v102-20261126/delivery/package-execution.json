@@ -1,0 +1,310 @@
+{
+  "archive": {
+    "bytes": 517615908,
+    "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/delivery/Lemmylevni-1.02-NR-Dahil.zip",
+    "sha256": "1e723261b5bb9a8b8bc4c2104478db9f529c10ff14918a7c2cde961c9c277af3"
+  },
+  "concurrency_scope": "Only independent matrix fixtures may run concurrently; all 34 cases and acceptance gates are unchanged",
+  "delivery_receipt": {
+    "bytes": 9247,
+    "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/delivery/delivery-receipt.json",
+    "sha256": "bbc7311d1f9103263ec0338b2475c5a30cb41c3a309a519f8a0dfc8f95712a80"
+  },
+  "driver": {
+    "bytes": 21422,
+    "path": "/workspace/scratch/060bb6e30d54/release-work/run_package_v102.py",
+    "sha256": "1af8a0436fe60fca54734ef18f2f9d6a0b46316e792071e7f1e67e27f745484d"
+  },
+  "execution_kind": "local",
+  "free_disk_bytes_after": 8724443136,
+  "free_disk_bytes_before": 9244037120,
+  "game_executed": false,
+  "github_actions_executed": false,
+  "inputs": {
+    "base_zip": {
+      "bytes": 347284192,
+      "path": "/workspace/scratch/e10ddb10c52d/recovery-assets/Lemmylevni-2.3.1-final.zip",
+      "sha256": "e64bfb5a10e6c6c5aae0b528ce7d4463093fa1a7b6ef02eda9e31f9fdc7d4dde"
+    },
+    "build_acceptance": {
+      "bytes": 1301,
+      "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/build-acceptance.json",
+      "sha256": "05fd93199f52de1a1bd7758534b95dea67584c402c2050c0846f6a556ae3f246"
+    },
+    "build_spec": {
+      "bytes": 1707,
+      "path": "/workspace/scratch/060bb6e30d54/release-work/source-build-spec-v102.json",
+      "sha256": "30d5131c18d18db54ad821340dec0f142bbae202677b05eb4d12022bbbd23fe4"
+    },
+    "build_status": {
+      "bytes": 3197,
+      "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/build-run-02/status.json",
+      "sha256": "df0fc8e20f4ede25e74196d190b63c706c8eecdac101fc48937127d981899149"
+    },
+    "controls": {
+      "advance.py": {
+        "bytes": 5588,
+        "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/advance.py",
+        "sha256": "0f25d5fb1ccd55d04c13766c55c039b80f3f976a5f9b731a5879f18abfcab60b"
+      },
+      "common.py": {
+        "bytes": 10977,
+        "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/common.py",
+        "sha256": "ed54cb933ea979a3b4ff16cc7b95aef00f0b73da19b6542ef3e3195db34c32f5"
+      },
+      "package_sources.ps1": {
+        "bytes": 1947,
+        "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/package_sources.ps1",
+        "sha256": "b5e6bdd97470d73ca521c165ed616479ae9307639c5451339eef65a868bcdafc"
+      },
+      "pipeline.py": {
+        "bytes": 9751,
+        "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/pipeline.py",
+        "sha256": "d1a46257c56ddb4d1818d90658c95c204e5cefe50e37fb140d7ac4e753f872a4"
+      },
+      "source.json": {
+        "bytes": 4388,
+        "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/source.json",
+        "sha256": "5330e385e59a23e8f6fe1b8cc1f9621e88cb1b451e04bb1e701c48dd2b44a431"
+      }
+    },
+    "host_fixture": {
+      "bytes": 15724544,
+      "path": "/workspace/scratch/e10ddb10c52d/recovery-assets/fixtures/neuralhub_host.dll",
+      "sha256": "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89"
+    },
+    "original_package_script": {
+      "bytes": 2357,
+      "path": "/workspace/scratch/060bb6e30d54/source/packaging/v102/package-product.sh",
+      "sha256": "a954279203be87f04ff34ba59e072c82f2730f97f5c690b0214e802b0d836254"
+    },
+    "previous_manifest": {
+      "bytes": 765269,
+      "path": "/workspace/library-files/lemmylevni-v100-a6603569f7b9/Lemmylevni-1.0-NR-Dahil/installer/release-manifest.json",
+      "sha256": "a9abc9e23b2d0873c1d9356eb781fdea9648932dfcf5e29c38c0390df7115468"
+    },
+    "previous_zip": {
+      "bytes": 517590435,
+      "path": "/workspace/scratch/a6603569f7b9/delivery-v100/Lemmylevni-1.0-NR-Dahil.zip",
+      "sha256": "530a5cc047f62800e7becc496bb2ee840de2e563da8a1779825ab08c9029d116"
+    },
+    "pwsh": {
+      "bytes": 72520,
+      "path": "/workspace/scratch/e10ddb10c52d/packaging-inputs/tools/pwsh-7.4.6/pwsh",
+      "sha256": "827b5d8ed210a85bf06214e500a955f5ad72bd0afd90127de727eb7d5d70187e"
+    },
+    "recipe": {
+      "bytes": 6271,
+      "path": "/workspace/scratch/060bb6e30d54/source/packaging/v102/recipe.py",
+      "sha256": "483dac94cd897b0f1270fb1b39ff72d960f1e960d3a215bf5c6db759fa4199c0"
+    }
+  },
+  "lifecycle_processes": 1,
+  "matrix_jobs": 1,
+  "original_gates_unchanged": true,
+  "passed": true,
+  "physical_gpu_executed": false,
+  "product_version": "1.02",
+  "reused_assembly": {
+    "bytes": 9947,
+    "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/package-execution.json",
+    "sha256": "09d34650fce1688c45243022cf139ca123aa81e87f411ebb952b1536e05a417b"
+  },
+  "schema": 1,
+  "seconds": 2434.576,
+  "source": {
+    "canonical_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+    "file_content_bytes": 492876044,
+    "history_shallow": false,
+    "reachable_commits": 270,
+    "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+    "tracked_files": 9454,
+    "tree": "d8719bb7e3c48ef01113f8f797af9cf32abc675f"
+  },
+  "source_after": {
+    "canonical_manifest_sha256": "35dd9f65d154e47480050dd92c48568d319269ecf173615b107a63b39a2c1231",
+    "file_content_bytes": 492876044,
+    "history_shallow": false,
+    "reachable_commits": 270,
+    "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df",
+    "tracked_files": 9454,
+    "tree": "d8719bb7e3c48ef01113f8f797af9cf32abc675f"
+  },
+  "stages": [
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/060bb6e30d54/source/packaging/v102/recipe.py",
+        "verify",
+        "--standard",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/standard/Lemmylevni-1.02-final",
+        "--package",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/Lemmylevni-1.02-NR-Dahil"
+      ],
+      "cwd": "/workspace/scratch/060bb6e30d54/source",
+      "exit_code": 0,
+      "log": "verify-existing-assembly.log",
+      "log_identity": {
+        "bytes": 602,
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/verify-existing-assembly.log",
+        "sha256": "4a51af9e00ff4caa51b23a262595cc6023d274216440cee7fd68e5a763a9ed61"
+      },
+      "name": "verify-existing-assembly",
+      "seconds": 14.713,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "/workspace/scratch/e10ddb10c52d/packaging-inputs/tools/pwsh-7.4.6/pwsh",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "/workspace/scratch/060bb6e30d54/source/packaging/v238/test_int4_arguments.ps1",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/Lemmylevni-1.02-NR-Dahil"
+      ],
+      "cwd": "/workspace/scratch/060bb6e30d54/source",
+      "exit_code": 0,
+      "log": "int4-arguments.log",
+      "log_identity": {
+        "bytes": 874,
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/int4-arguments.log",
+        "sha256": "72fdf5fd7c0b2018b84a70bf72c28b8b0231c343082fe99d9b0041081a8450fd"
+      },
+      "name": "int4-arguments",
+      "seconds": 0.517,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/060bb6e30d54/source/packaging/v102/recipe.py",
+        "matrix",
+        "--standard",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/standard/Lemmylevni-1.02-final",
+        "--package",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/Lemmylevni-1.02-NR-Dahil",
+        "--base",
+        "/workspace/scratch/e10ddb10c52d/packaging-inputs/base/Lemmylevni-2.3.1-final",
+        "--pwsh",
+        "/workspace/scratch/e10ddb10c52d/packaging-inputs/tools/pwsh-7.4.6/pwsh",
+        "--verified-host-fixture",
+        "/workspace/scratch/e10ddb10c52d/recovery-assets/fixtures/neuralhub_host.dll",
+        "--out",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/installer-evidence",
+        "--jobs",
+        "1"
+      ],
+      "cwd": "/workspace/scratch/060bb6e30d54/source",
+      "exit_code": 0,
+      "log": "matrix.log",
+      "log_identity": {
+        "bytes": 86,
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/matrix.log",
+        "sha256": "dc2240ccf148277407f299f1a5fc7b974ff1c33f1b800e4ad42c174d3f3f3943"
+      },
+      "name": "matrix",
+      "seconds": 1633.192,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/060bb6e30d54/source/packaging/v102/recipe.py",
+        "lifecycle",
+        "--standard",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/standard/Lemmylevni-1.02-final",
+        "--package",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/Lemmylevni-1.02-NR-Dahil",
+        "--previous",
+        "/workspace/library-files/lemmylevni-v100-a6603569f7b9/Lemmylevni-1.0-NR-Dahil",
+        "--pwsh",
+        "/workspace/scratch/e10ddb10c52d/packaging-inputs/tools/pwsh-7.4.6/pwsh",
+        "--verified-host-fixture",
+        "/workspace/scratch/e10ddb10c52d/recovery-assets/fixtures/neuralhub_host.dll",
+        "--out",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/x64-evidence",
+        "--arch",
+        "x64"
+      ],
+      "cwd": "/workspace/scratch/060bb6e30d54/source",
+      "exit_code": 0,
+      "log": "x64.log",
+      "log_identity": {
+        "bytes": 381,
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/x64.log",
+        "sha256": "3920a315b82cda9740be5789924747b275d934f436d06d125bcb4cb09513f72a"
+      },
+      "name": "x64",
+      "seconds": 331.768,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/060bb6e30d54/source/packaging/v102/recipe.py",
+        "lifecycle",
+        "--standard",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/standard/Lemmylevni-1.02-final",
+        "--package",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/Lemmylevni-1.02-NR-Dahil",
+        "--previous",
+        "/workspace/library-files/lemmylevni-v100-a6603569f7b9/Lemmylevni-1.0-NR-Dahil",
+        "--pwsh",
+        "/workspace/scratch/e10ddb10c52d/packaging-inputs/tools/pwsh-7.4.6/pwsh",
+        "--verified-host-fixture",
+        "/workspace/scratch/e10ddb10c52d/recovery-assets/fixtures/neuralhub_host.dll",
+        "--out",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/x86-evidence",
+        "--arch",
+        "x86"
+      ],
+      "cwd": "/workspace/scratch/060bb6e30d54/source",
+      "exit_code": 0,
+      "log": "x86.log",
+      "log_identity": {
+        "bytes": 295,
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/x86.log",
+        "sha256": "34c5f598e78748ac04613679ea91bf25d5b04399e3e909376d3c47b7a460fe45"
+      },
+      "name": "x86",
+      "seconds": 284.56,
+      "status": "passed"
+    },
+    {
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/060bb6e30d54/source/packaging/v102/recipe.py",
+        "finalize",
+        "--standard",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/standard/Lemmylevni-1.02-final",
+        "--package",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run/Lemmylevni-1.02-NR-Dahil",
+        "--installer-evidence",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/installer-evidence",
+        "--x64-evidence",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/x64-evidence",
+        "--x86-evidence",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/x86-evidence",
+        "--out",
+        "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/delivery"
+      ],
+      "cwd": "/workspace/scratch/060bb6e30d54/source",
+      "exit_code": 0,
+      "log": "finalize.log",
+      "log_identity": {
+        "bytes": 8347,
+        "path": "/workspace/library-files/lemmylevni-102-060bb6e30d54/package-run-02/finalize.log",
+        "sha256": "a9ad489fe19e7806a51e7db131ad95e8eee6c4e4d9cdea14e5f1cfa75fe9131e"
+      },
+      "name": "finalize",
+      "seconds": 166.839,
+      "status": "passed"
+    }
+  ],
+  "windows_os_executed": false
+}
