@@ -1,0 +1,420 @@
+0001 Lemmylevni 1.02 Stabilite Değerlendirmesi: Sorunları Gerçekten Çözüyor mu?
+0002 Sonuç
+0003 1.02’de yapılan değişiklikler rastgele yamalar değil; 1.0 araştırmasının işaret ettiği gerçek hata sınıflarının önemli bir bölümüne doğrudan temas ediyor. Özellikle Streamline tarafındaki exact frame eşleştirmesi, Daniel NR hata aşamalarının ayrılması, x86 IPC’nin sınırlanması, provider değişiminin restart’a ertelenmesi ve F5’in tek confidence sıçramasıyla global reset üretmesinin engellenmesi teknik olarak doğru yönler. Intel, NVIDIA, AMD ve Microsoft belgeleri de bu yaklaşımın temel prensiplerini destekliyor: kare kimliği açık olmalı, kaynak ömrü GPU işi tamamlanana kadar korunmalı, queue/fence sahipliği doğru kurulmalı ve FG swapchain/present yaşam döngüsü gelişi güzel değiştirilmemeli. [1]
+0004 Fakat 1.02’yi şu anda “problemler çözüldü” diye sınıflandırmak teknik olarak mümkün değil. En önemli sebep testlerin başarısız olması değil; test edilen katmanın, önceki gerçek oyun hatalarının oluştuğu katman olmaması. 7/7 çapraz derleme, 43/43 test grubu ve kurucu testleri yazılım mantığının nominal yollarını güçlü biçimde doğrular; fakat COM refcount, gerçek D3D12 queue sıralaması, async GPU işi, descriptor reuse, proxy swapchain backbuffer sahipliği, vendor pacer thread’i, TDR ve Present/Destroy yarışlarını kanıtlamaz. 1.0 raporu bunu açık biçimde ayırıyordu ve gerçek RX 9070 XT + D3D12 entegrasyonu + DRED + PresentMon testini kabul kriteri yapıyordu. fileciteturn1file2L1-L45 Microsoft da DRED’in özellikle deleted-object, stale descriptor ve GPU page-fault gibi yalnız gerçek GPU yürütmesinde ortaya çıkan sınıfları teşhis ettiğini belirtiyor. [2]
+0005 Bu yüzden değerlendirmem şöyle:
+0006 Problem
+0007 1.02 değerlendirmesi
+0008 Karar
+0009 Resynced missing exact PCL/constants/resource record
+0010 Doğrudan doğru mekanizmaya müdahale ediyor
+0011 Çözme ihtimali güçlü, doğrulanmamış
+0012 Daniel NR apiResult=0 / apiAccepted=false
+0013 Teşhisi ciddi biçimde düzeltiyor; temel GPU hatasını otomatik çözmüyor
+0014 Kısmen çözüm
+0015 AC IV x86 30 sn donma
+0016 200 ms IPC sınırı büyük ilerleme
+0017 IPC donmasını büyük ölçüde hedefliyor; vendor/GPU wait için eksik
+0018 ANR→XeFG canlı geçiş
+0019 Restart zorunluluğu tehlikeli canlı geçişi devreden çıkarıyor
+0020 Pratik olarak doğru çözüm
+0021 Warhammer F5 / TOO_FEW_FRAMES
+0022 Reset fırtınasını azaltabilir
+0023 Semptomu azaltıyor; temel motion/lifetime sebebi henüz dışlanmadı
+0024 Daniel NR canlı model geçişi
+0025 FG provider restart politikası bunu çözmüyor
+0026 Çözülmüş sayılmaz
+0027 Daniel MFG cold-start
+0028 Doğrudan hedeflenmiş değil
+0029 Çözülmüş sayılmaz
+0030 Queue/fence/resource lifetime
+0031 Parçalı iyileştirmeler var
+0032 Merkezi mimari hâlâ eksik
+0033 Ortak FrameBundle
+0034 Yapılmadı
+0035 Ana mimari borç devam ediyor
+0036 Tek Present/swapchain sahibi
+0037 Tam yapılmadı
+0038 Ana lifecycle riski devam ediyor
+0039 Dolayısıyla 1.02’yi “stabilite adayı” olarak görürüm; “stabil sürüm” olarak değil. En kritik fark, 1.0’daki bazı tehlikeli davranışların artık kontrollü fallback’e çevrilmiş olması. Ancak bu, altta kalan queue/resource/swapchain hatasının ortadan kalktığını tek başına göstermez.
+0040 Bir önceki rapora karşı 1.02 ne kadar ilerledi?
+0041 1.0 araştırmasının merkezi teşhisi şuydu: farklı alt sistemler aynı fiziksel kareyi _frameCount, Streamline token, PCL frame, presentId, NR frame ID, IPC request ID ve swapchain generation gibi farklı kimliklerle takip ediyordu. Öneri tek bir FrameIdentity, buna bağlı FrameResource metadata’sı ve bunların birleştiği FrameBundle idi. Ayrıca resource metadata’sına producer queue, completion fence ve fence value eklenmesi isteniyordu. fileciteturn1file7L1-L47
+0042 1.02’nin Streamline değişikliği bunun daraltılmış ve hedeflenmiş bir uygulaması. Token + viewport + generation üzerinden exact record aramak ve UNTIL_PRESENT ömrünü gerçek present sonrasında geçersiz saymak, özellikle Resynced hatası için doğru. Streamline’ın güncel API’si de artık global slSetTag yerine slSetTagForFrame ile belirli FrameToken + Viewport çiftine tagging öneriyor. NVIDIA ayrıca resource’u üreten GPU işinin tagging command buffer’ından önce yürütülmüş olmasını host uygulamanın garanti etmesini istiyor. [3]
+0043 Burada önemli ayrım şu: exact lookup ile exact ownership aynı şey değildir.
+0044 1.02 şu soruya daha iyi cevap veriyor:
+0045 “Bu depth/MV/constants kaydı hangi kareye ait?”
+0046 Ama henüz bütün kodda tek bir model olmadığı için şu sorular tamamen çözülmüş olmayabilir:
+0047 “Bu resource’u hangi queue üretti?”“Fence değeri gerçekten tamamlandı mı?”“Descriptor bu frame bitmeden reuse edildi mi?”“Resource state tagging anındaki state mi, Present anındaki state mi?”“Başka provider veya bridge hâlâ COM reference tutuyor mu?”
+0048 Bunlar önemlidir çünkü Streamline eValidUntilPresent için resource’un present’e kadar değiştirilmemesini ister; eOnlyValidNow seçilirse kendi kopyasını alabilir ama bunun VRAM maliyeti vardır. NVIDIA ayrıca FG girişleri başka queue’lardan değiştirilecek veya yok edilecekse completion fence’lerinin takip edilmesini açıkça tarif ediyor. [4]
+0049 1.0 raporunun “tam FrameBundle” önerisinin hâlâ geçerli olmasının nedeni budur. Mevcut 1.02 düzeltmesi Resynced gibi belirli exact-record hatasına karşı yeterli olabilir, fakat Daniel, F5, x86 bridge ve XeFG aynı metadata katmanından beslenmediği sürece başka bir oyunda aynı sınıfın farklı yüzü çıkabilir.
+0050 ReScaleFrame’in güncel mimarisi burada güçlü bir bağımsız karşılaştırma sunuyor: frame kimliğini input boundary’de atıyor, ayrı resource_generation tutuyor, present_indexi FG vendor’larının ihtiyacına göre kullanıyor, resize’da tam fence drain yapıyor ve yüzeyleri generation-stamp ile yeniden kuruyor. Hatta FG owner’ını swapchain creation anında sabitliyor; owner değişimini NEEDS_RESTART yapıyor. Bu, 1.02’nin restart yönünün doğru olduğunu destekliyor fakat Lemmylevni’nin henüz tam aynı bütünlüğe ulaşmadığını da gösteriyor. [5]
+0051 1.0 araştırmasındaki yapılacakların 1.02 karşılığı
+0052 1.0 önerisi
+0053 1.02
+0054 Ortak FrameIdentity
+0055 Kısmi: Streamline/x86 tarafında güçlendirildi
+0056 Tek FrameBundle
+0057 Yok
+0058 Queue/fence ownership resource metadata
+0059 Tam değil
+0060 Streamline exact FrameToken
+0061 Büyük ölçüde yapıldı
+0062 Daniel stage telemetry
+0063 Yapıldı
+0064 DRED device öncesi
+0065 Yapıldı
+0066 x86 bounded fail-open
+0067 Yapıldı, fakat 200 ms hedef tartışmalı
+0068 Provider full teardown/recreate
+0069 Canlı geçiş kaldırılarak risk bypass edildi
+0070 F5 global reset ayrımı
+0071 Kısmen yapıldı
+0072 F5 debug views
+0073 Yok
+0074 Tek DXGI/Present/swapchain sahibi
+0075 Yok
+0076 PresentMon otomasyonu
+0077 Araç eklendi; gerçek GPU ölçümü yok
+0078 cache/budget manager
+0079 Yok
+0080 Bu tablo bence 1.02’nin karakterini iyi özetliyor: yüksek riskli semptom yollarının bir kısmı kapatılmış, fakat 1.0 araştırmasının önerdiği merkezi mimari henüz kurulmamış.
+0081 Belirti bazında teknik değerlendirme
+0082 Warhammer: F5, tek kare düşüşleri ve TOO_FEW_FRAMES
+0083 1.0 verisinde 2470 present’in 694’ünün tek kareye düşmesi küçümsenecek bir oran değildi; yaklaşık her dört present’ten biri FG üretimini kaybediyordu. Rapor bu düşüşleri TOO_FEW_FRAMES ile ilişkilendiriyor ve confidence threshold’un global XeFG history reset’e dönüşmesini temel mekanizma olarak gösteriyordu. fileciteturn1file1L1-L33
+0084 1.02’nin %15 giriş / %10 çıkış + üç ardışık örnek hysteresis’i bu noktada mantıksal olarak doğru bir değişiklik. Tek bir kötü frame artık reset fırtınası yaratmıyor. Hysteresis’in kendisi de raporda önerilmişti; önerilen deney aralığı %15–20 giriş, %8–12 çıkış ve 2–4 kareydi. Dolayısıyla 15/10/3 seçimi raporun önerdiği tuning aralığının içinde. fileciteturn1file1L27-L44
+0085 Ama burada kritik bir tehlike var: hysteresis kök nedeni değil, karar filtresidir.
+0086 Şu iki farklı durumu aynı log sonucuyla görebiliriz:
+0087 A. Gerçek confidence gürültüsü: Motion aslında kullanılabilir, yalnız eşik civarında dalgalanıyor. Hysteresis bunu gerçekten düzeltir.
+0088 B. F5 çıktısı geç geliyor / yanlış frame’e ait / producer queue hâlâ çalışıyor / resource tekrar kullanılmış: Confidence kötüleşmesi sadece downstream belirtidir. Hysteresis bu durumda birkaç kare boyunca kötü motion’ı kabul ederek sorunu gizleyebilir.
+0089 Janblade’in 2026 Kasım sürüm notları B senaryosunun gerçek olduğunu bağımsız biçimde gösteriyor: Optical F5Low işinin iki GPU queue üzerinde aynı anda çalışabilmesi GPU hang üretiyordu; çözüm önceki frame’in GPU işinin bitmesini beklemek oldu. Aynı fork ayrıca geç kalmış generated frame’i atma, timeout sonrası gerçek kare gösterme ve GPU toparlanınca FG’yi tekrar devreye alma davranışlarını ekledi. [6]
+0090 Bu yüzden 1.03’te hysteresis’e dokunmadan önce F5’in producer fence’i kayda alınmalı:
+0091 struct MotionEstimate {    FrameIdentity frame;    ID3D12Resource* vectors;    ID3D12CommandQueue* producerQueue;    ID3D12Fence* completionFence;    uint64_t completionValue;    MotionSource source;    ConfidenceMetadata confidence;};
+0092 XeFG’ye giden motion yalnız completionFence >= completionValue ve frame == currentBundle.frame ise kabul edilmeli. Timeout halinde stale motion yerine gerçek frame sunulmalı.
+0093 İkinci konu %98 anında fallback. Bu güvenlik açısından doğru; neredeyse tamamen güvenilmez bir frame’i interpolasyona vermek yerine real-frame fallback yapılması daha iyi. Fakat bunun FG oranını düşürmesi beklenen davranıştır. Yani 1.02 sonrasında Warhammer’ın donması azalabilir ama displayed generated-frame oranı düşük kalabilir. Bu durumda “stabilite düzeldi” ile “FG performansı düzeldi” aynı şey değildir.
+0094 NVIDIA da gerçek FG sistemlerinde interpolated frame’in timing bozulduğunda drop edilebileceğini açıkça söylüyor. Bu nedenle yalnız oyun içi FPS sayacıyla ölçmek yanıltıcı olabilir. [4]
+0095 Burada ölçülmesi gereken:
+0096 generated requested, generated completed, generated displayed, real displayed, F5 degraded, confidence fallback, history reset, late drop.
+0097 Go kriteri: scene cut ve bilinçli fallback hariç beklenmeyen tek-kare oranı <1%. Bu eşik zaten 1.0 raporunda tanımlanmıştı. fileciteturn1file2L28-L44
+0098 Native MV + gerçek depth varsa F5 kullanılmamalı. AMD’nin optical-flow mimarisinde OF zaten game MV ile birleştirilen tamamlayıcı sinyaldir; saf görüntü tabanlı optical flow, engine motion bilgisinin semantik doğruluğuna eşit değildir. [7] Bu nedenle güvenilirlik sırası hâlâ:
+0099 native MV + native depth → FFX OF → F5 → gerçek-frame fallback.
+0100 Bu “F5 kötü” demek değil; veri kaynağının güven seviyesini doğru belirlemek demek.
+0101 Resynced: Daniel NR + Streamline + XeFG
+0102 Burada 1.02’nin başarı şansı en yüksek.
+0103 1.0 logunda iki ayrı şey vardı:
+0104 Daniel: apiResult=0, apiAccepted=false.
+0105 XeFG: missing exact PCL/constants/resource record.
+0106 Rapor bunların ortak ekseninin “bu kaynak hangi kareye ait ve ne zamana kadar geçerli?” olduğunu doğru teşhis etmişti. fileciteturn1file5L1-L21
+0107 Streamline’ın resmi sözleşmesi 1.02 yaklaşımını destekliyor. slSetTagForFrame belirli FrameToken ve viewport ile tagging yapıyor ve host’un GPU producer ordering’i garanti etmesini istiyor. [8]
+0108 Dolayısıyla token + viewport + generation exact match düzeltmesi, _lastDispatchedFrame benzeri gevşek son-kayıt mantığına göre ciddi bir doğruluk artışı.
+0109 Ancak testte dört sonuç ayrı sayılmalı:
+0110 Exact record bulundu.
+0111 Record’un kaynakları doğru D3D12 state’te.
+0112 Producer GPU işi tamamlanmış.
+0113 XeFG gerçekten generated frame sundu.
+0114 1.02 yalnız ilk maddeyi güçlü biçimde düzeltmiş olabilir. İkinci ve üçüncü madde için merkezi state/fence metadata’sı lazım.
+0115 Özellikle D3D12_RESOURCE_STATE_PRESENT ve buffer state önemlidir; Microsoft Present anında back buffer’ın PRESENT state’inde olması gerektiğini açıkça belirtiyor. [9] Streamline da tag sırasında doğru resource state’i host’tan bekliyor. [10]
+0116 Bu nedenle Resynced için 1.03’te StreamlineXeFGFrame kaydına şu alanları eklemek gerekir:
+0117 resourceGenerationproducerQueueIdproducerFenceproducerFenceValuetrackedStateAtTagexpectedStateAtPresentdescriptorGenerationtagQpcpresentQpc
+0118 TakePresent(X) tam bundle yoksa stale X-1 kullanmamalı; real frame’e düşmeli. Bu raporun zaten önerdiği davranıştı. fileciteturn1file6L30-L48
+0119 Ayırt edici deney: Resynced’de Daniel kapalı + XeFG açık koş. missing exact devam ederse Daniel suçlu değildir. Ardından XeFG kapalı + Daniel açık koş. Daniel yine fail ederse FrameToken problemi Daniel hatasını açıklamıyordur. 1.0 oyun matrisi bu izolasyonu özellikle öneriyordu. fileciteturn1file4L1-L18
+0120 Daniel NR: stage ayrımı iyi, fakat bu esas çözüm değil
+0121 NotCalled / Entered / Returned ayrımı kesinlikle gerekliydi. apiResult=0 değerinin API’ye hiç girilmeden S_OK gibi görünmesi teşhisi bozuyordu. 1.0 raporundaki öneri de DanielResult::NotCalled sentinel’i ve stage-by-stage logging idi. fileciteturn1file6L1-L29
+0122 1.02 bu noktada rapora cevap veriyor.
+0123 Fakat telemetri düzeltmesi Daniel NR problemini çözmez; onu teşhis edilebilir hale getirir.
+0124 Bir sonraki gerçek hatada örneğin:
+0125 stage=TransitionInputs, HRESULT=...
+0126 çıktığında ancak o zaman temel sebep belirlenmiş olur.
+0127 Özellikle şu hipotezler açık:
+0128 stale veya freed resource;
+0129 yanlış tracked state;
+0130 descriptor heap lifetime;
+0131 command allocator erken reset;
+0132 yanlış queue üzerinde resource üretimi;
+0133 producer fence beklenmeden Daniel dispatch;
+0134 NR output’un consumer başlamadan tekrar kullanılması.
+0135 Microsoft’a göre stale descriptor ve silinmiş object referansı GPU page fault’un başlıca nedenleri arasında. DRED bunun için doğru araçtır. [2]
+0136 1.02’nin DRED’i device yaratılmadan önce etkinleştirmesi doğru; Microsoft açıkça ayarların D3D12 device creation’dan önce yapılması gerektiğini söylüyor. [11]
+0137 Daniel için 1.03’te telemetry’nin yanına resource receipt koymalıyız:
+0138 DispatchReceipt {    FrameIdentity frame;    CommandQueueId queue;    CommandListId list;    FenceValue submitFence;    OutputResourceId output;    DescriptorGeneration descriptors;    DispatchStage finalStage;}
+0139 PublishOutput() ancak Returned && receipt.valid && frame == expected ise yapılmalı.
+0140 Özgün AC IV x86: 200 ms iyi ama yeterli garanti değil
+0141 30 saniyelik ACK kilitlenmesinden 200 ms toplam IPC budget’a geçmek çok büyük bir iyileştirme. Ayrıca partial read/write’ta sürenin yeniden başlamaması doğru; aksi halde bir “200 ms timeout” teorik olarak saniyelere uzayabilir.
+0142 Session + frame + generation + timestamp ACK doğrulaması da stale-response kabulünü ciddi ölçüde azaltır.
+0143 Fakat raporun kabul hedefi normal gameplay Present beklemesi <100 ms idi. fileciteturn1file2L20-L40
+0144 Bu nedenle 200 ms bir üst hata bütçesi olabilir; normal çalışma hedefi değildir.
+0145 Normal akışta 200 ms beklemeyi sık sık tüketiyorsak kullanıcı hâlâ ağır stutter hisseder. 60 FPS’de bir frame yaklaşık 16,7 ms, 30 FPS’de 33,3 ms. 200 ms, birkaç gerçek render frame’inin kaybıdır.
+0146 Ben 1.03 protokolünü iki deadline’a bölerdim:
+0147 softDeadline = 50–75 mshardDeadline = 200 ms
+0148 Soft deadline aşılınca ilgili generated frame drop edilir ve real frame gösterilir. Host hemen öldürülmez.
+0149 Hard deadline aşılınca host unhealthy/quarantine olur ve yeni iş verilmez.
+0150 Bu şekilde IPC reliability ile frame pacing ayrılır.
+0151 Daha kritik nokta: 200 ms IPC timeout yalnız pipe/host iletişimini sınırlıyor. Eğer oyun thread’i x86 host çağrısından çıktıktan sonra vendor Destroy, queue Wait, fence veya proxy swapchain call içinde bloklanıyorsa timeout işe yaramaz.
+0152 AMD’nin belgeleri Present ile FG destroy/dispatch’in eşzamanlı kullanımının access violation, artifact veya Dx12CommandPool destructor içinde infinite wait üretebildiğini açıkça söylüyor. [12] DXGI de farklı thread’lerde message-pump + Present/Resize etkileşiminde klasik deadlock olabileceğini belgeliyor. [13]
+0153 Dolayısıyla AC IV testinde şu süreler ayrı kaydedilmeli:
+0154 ipcSendMsipcWaitMshostSdkCallMsqueueDrainMsproviderDestroyMsswapchainReleaseMspresentMs
+0155 Böylece 200 ms’ye ulaşmadan oyun 30 saniye kilitlenirse gerçek fail noktası anında görünür.
+0156 ANR → XeFG provider değişimi
+0157 Burada 1.02’de alınan karar bence en temiz kararlardan biri: canlı geçişi yapmamak.
+0158 Intel resmi XeSS-FG dokümanı açık: XeSS-FG başka 3rd-party FG yazılımıyla aynı swapchain’i paylaşamaz. Başka FG’den XeFG’ye geçilecekse önce eski FG tamamen shutdown edilmeli, sonra XeFG initialization swapchain creation’dan itibaren yeniden yapılmalı. XeFG’den çıkılırken de tam shutdown gerekiyor. [14]
+0159 Bu nedenle “ayar değişsin ama oyun yeniden başlatılınca uygulansın” davranışı teknik borçtan kaçış değil; vendor sözleşmesine uygun güvenli politika.
+0160 OptiScaler’ın güncel sürüm notlarında da XeFG için restart gerektiği ve bazı değişimlerde restart yapılmazsa ghosting olabileceği belirtiliyor. [15]
+0161 Dolayısıyla AC IV ANR→XeFG 30 saniye kilitlenmesi provider değiştirme anında oluyorsa 1.02 bunu büyük ölçüde ortadan kaldırmalıdır, çünkü tehlikeli kod yolu artık çalışmıyor.
+0162 Fakat şunu karıştırmamak lazım: canlı NR değiştirme ayrı problem.
+0163 FG provider sabit kalırken Daniel NR backend/model değiştirmek hâlâ:
+0164 farklı command list;
+0165 farklı model resources;
+0166 pipeline object;
+0167 descriptor heap;
+0168 history texture;
+0169 host process;
+0170 output texture;
+0171 yaşam döngüsünü değiştirebilir.
+0172 Dolayısıyla Daniel NR model geçişi kilitlenmesi için 1.02 provider restart düzeltmesini başarı kanıtı sayamam.
+0173 Resize, descriptor ve swapchain lifetime
+0174 Burası 1.02’nin en büyük açık risklerinden biri.
+0175 OptiScaler’da Mart 2026’da XeFG ResizeBuffers sırasında “outstanding back buffer references” nedeniyle başarısız olan gerçek bir vaka var. Başlangıçta DSR çözünürlük farkından şüphelenilmiş, fakat native çözünürlükte yalnız format değişiminde de aynı hata tekrarlanmış. [16]
+0176 Daha yeni bir DLSS-NR/XeFG interop issue’sunda swapchain rebuild sonrası eski allocator/fence cache’inin geçerliymiş gibi kalması E_FAIL ve hatta device-hung TDR’a kadar gidiyor. Bu, swapchain generation değişirken yalnız backbuffer’ı değil ona bağlı allocator/fence/interop metadata’sını da invalidate etmek gerektiğini gösteren bağımsız bir örnek. [17]
+0177 Bu yüzden 1.03’te generation++ yalnız lookup key olmamalı. Generation değişiminde:
+0178 backbuffer references;
+0179 RTV/SRV/UAV descriptor handles;
+0180 command allocators;
+0181 command lists;
+0182 per-frame fences;
+0183 shared resources;
+0184 host mappings;
+0185 Streamline tags;
+0186 NR output receipts;
+0187 atomik olarak eski nesil sayılmalı.
+0188 Eski generation’dan herhangi bir object bir sonraki generation’da kullanılırsa debug build hard-fail vermeli.
+0189 Eksik mimari: 1.03’te ne değiştirmek gerekir?
+0190 En önemli iş hâlâ 1.0 raporundaki ortak FrameBundle + Resource Lifetime katmanıdır. Bunu artık “ileride güzel olur” seviyesinde değil, 1.03 P0 olarak görürüm.
+0191 Merkez yapı şu mantığa gelmeli:
+0192 struct FrameIdentity {    uint64_t sessionGeneration;    uint64_t renderFrameId;    uint64_t presentId;    uint64_t swapchainGeneration;    uint32_t viewportId;};struct ResourceReceipt {    ID3D12Resource* resource;    D3D12_RESOURCE_STATES trackedState;    ID3D12CommandQueue* producerQueue;    ID3D12Fence* completionFence;    uint64_t completionValue;    uint64_t descriptorGeneration;    ResourceLifetime lifetime;};struct FrameBundle {    FrameIdentity identity;    ResourceReceipt color;    ResourceReceipt depth;    ResourceReceipt motion;    ResourceReceipt hudless;    ResourceReceipt ui;    ResourceReceipt exposure;    ConstantsRecord constants;    PclRecord pcl;    MotionSource motionSource;    ConfidenceMetadata confidence;    ResetReason resetReason;};
+0193 1.0 raporu zaten bunun temelini tarif etmişti. fileciteturn1file7L1-L27
+0194 En önemli kural:
+0195 “latest valid resource” diye global bir kavram olmamalı.
+0196 Sadece:
+0197 “current FrameBundle için valid resource”
+0198 olmalı.
+0199 Bu değişiklik Daniel, F5, Streamline, x86 ve XeFG sorunlarını tek tek yamalamak yerine aynı invariant’a bağlar.
+0200 İkinci P0 iş tek Present/swapchain owner. Raporda bu yapılmamış iş olarak kalmış. Birden fazla interceptor/proxy/provider aynı DXGI nesnesinin lifetime’ını bağımsız yönetiyorsa exact frame ID çözülse bile teardown hataları yaşayabiliriz.
+0201 ReScaleFrame’in owner’ı creation’da sabitleyip provider değişimini restart’a bırakması bu yüzden değerli. [18]
+0202 Üçüncü P0 resource retirement queue:
+0203 resource kullanımı bitti        ↓fence signal        ↓retirement list        ↓GetCompletedValue >= value        ↓descriptor/resource/allocator release
+0204 Release() veya descriptor reuse “Present döndü” diye yapılmamalı. GPU asenkron çalışır.
+0205 vkd3d-proton’un swapchain cleanup kodunda da pending blit/present synchronization drain edildikten sonra resource ve sync object cleanup yapılması aynı genel prensibi gösteriyor. [19]
+0206 Dördüncü P1 NR live switch state machine:
+0207 RunningOldNR↓StopAcceptingNRFrames↓RealFramePassthrough↓DrainOldNRProducerFence↓RetireOldNRResources↓CreateNewNR↓Warmup↓PublishGeneration++↓RunningNewNR
+0208 Burada model/kalite/çözünürlük/pass/Reset Warm-up/Fast ayarlarının hiçbiri azaltılmıyor. Sadece resource ownership açık hale geliyor.
+0209 Daniel MFG cold-start da aynı state machine’den faydalanır. Cold-start’ta SDK/model init’in ilk Present thread’inde yapılmasına izin vermemek gerekir. Init/warmup tamamlanana kadar gerçek kare devam etmeli; ilk geçerli receipt’ten sonra MFG aktif edilmelidir.
+0210 Beşinci P1 F5’i provider hakemi olmaktan çıkarma. F5 yalnız:
+0211 MotionEstimateConfidenceMaskSceneCutSignal
+0212 üretsin.
+0213 Global reset kararı central temporal controller’da verilsin.
+0214 ResetReason enum’u en az:
+0215 SceneCutSwapchainGenerationChangedFrameIdentityDiscontinuityResourceInvalidProviderReinitLowMotionConfidenceUserRequest
+0216 olmalı.
+0217 LowMotionConfidence tek başına provider history reset üretmemeli; önce motion source degrade edilmeli.
+0218 Altıncı P1 7 debug view:
+0219 native MV;
+0220 FFX/F5 MV;
+0221 confidence;
+0222 rejection mask;
+0223 depth;
+0224 scene-cut;
+0225 frame identity/generation overlay.
+0226 Bunlar kalite özelliği değil, teşhis özelliği. Warhammer sorununun hysteresis mi, motion mı, depth mi, stale frame mi olduğunu gözle görmek için gerekiyor.
+0227 Gerçek doğrulama planı
+0228 Burada 1.02 ile 1.0 arasında kontrollü A/B yapılmadan hiçbir stabilite sonucu kabul edilmemeli.
+0229 PresentMon bunu yapmak için doğru harici ölçüm aracı; CSV’de her presented frame için swapchain, present mode ve display interval metrikleri veriyor. Capture uygulaması ayrıca 95/99 yüzdelik gibi özetler üretebiliyor. [20]
+0230 DRED stability build’de açık olmalı; fakat benchmark build’de kapatılmalı çünkü Microsoft auto-breadcrumb’ların tipik bir AAA D3D12 uygulamasında yaklaşık %2–5 overhead oluşturabileceğini belirtiyor. [2]
+0231 Testleri şu şekilde yürütürdüm:
+0232 Test
+0233 1.0
+0234 1.02
+0235 Ölçüm
+0236 Warhammer Mochizuki + FFX OF + XeFG 2×
+0237 A
+0238 B
+0239 baz çizgisi
+0240 Warhammer Mochizuki + F5 + XeFG 2×
+0241 A
+0242 B
+0243 F5 etkisi
+0244 Warhammer NR off + F5 + XeFG
+0245 A
+0246 B
+0247 NR izolasyonu
+0248 Resynced Daniel + native SL + XeFG
+0249 A
+0250 B
+0251 exact bundle
+0252 Resynced NR off + native SL + XeFG
+0253 A
+0254 B
+0255 Daniel izolasyonu
+0256 Resynced Daniel + FG off
+0257 A
+0258 B
+0259 NR saf testi
+0260 AC IV x86 Daniel + XeFG 2×
+0261 A
+0262 B
+0263 IPC
+0264 AC IV x86 Daniel + XeFG 3×
+0265 A
+0266 B
+0267 queue/budget
+0268 AC IV NR off + ANR
+0269 A
+0270 B
+0271 provider baz
+0272 AC IV ANR→XeFG
+0273 1.0 live
+0274 1.02 restart
+0275 lifecycle
+0276 AC IV Daniel MFG cold
+0277 A
+0278 B
+0279 cold-start
+0280 Her oyun resize/alt-tab/fullscreen
+0281 A
+0282 B
+0283 swapchain
+0284 Her oyun 60 dk soak
+0285 A
+0286 B
+0287 lifetime leak/race
+0288 Bu, 1.0 raporundaki oyun matrisinin genişletilmiş hali. fileciteturn1file4L1-L37
+0289 Her koşuda aynı:
+0290 oyun save/scene;
+0291 çözünürlük;
+0292 model;
+0293 NR kalite;
+0294 pass sayısı;
+0295 Fast ayarları;
+0296 Warm-up;
+0297 FG multiplier;
+0298 driver;
+0299 HAGS;
+0300 VSync/VRR;
+0301 kullanılmalı.
+0302 Ölçülecek ana değerler:
+0303 frametime p50 / p95 / p99 / max
+0304 real frames displayed
+0305 generated frames requested
+0306 generated frames completed
+0307 generated frames displayed
+0308 generated-frame drop ratio
+0309 unexpected one-frame ratio
+0310 history-reset count + reason
+0311 F5 degraded duration
+0312 IPC p50 / p95 / p99 / max
+0313 Present duration
+0314 provider destroy duration
+0315 fence wait duration
+0316 frame identity mismatch
+0317 stale generation rejection
+0318 device removed/TDR
+0319 DRED breadcrumb
+0320 DRED page fault
+0321 Yalnız FPS ortalaması kullanılmamalı.
+0322 Fault injection
+0323 Gerçek oyun testinin yanında sentetik fault injection gerekli.
+0324 Şunları zorla:
+0325 her 500 karede depth’i bir kare geciktir;
+0326 motion’ın frame ID’sini N-1 yap;
+0327 duplicate present ID gönder;
+0328 swapchain generation’ı frame ortasında artır;
+0329 producer fence’i 50 / 100 / 250 / 1000 ms geciktir;
+0330 descriptor generation’ı stale yap;
+0331 host ACK’ını parçalı gönder;
+0332 yanlış session ACK gönder;
+0333 host’u request sonrası öldür;
+0334 provider destroy’u 2 saniye uyut;
+0335 ResizeBuffers sırasında backbuffer COM reference tut;
+0336 command allocator resetini fence’den önce dene.
+0337 Beklenen davranış:
+0338 crash/hang değil; reject + real-frame fallback + kesin telemetry.
+0339 Bu testler başarılı olmazsa 1.02’nin unit test başarısı stabilite için yeterli değildir.
+0340 1.03 önceliklendirilmiş yol haritası ve go/no-go
+0341 P0 — Ortak FrameIdentity/FrameBundle ledger. En yüksek öncelik. Streamline exact-cache çözümünü modun tamamına genelle. Daniel, F5, AmdBridge, x86 host ve FG aynı kimliği tüketmeli. Etki çok yüksek, risk orta.
+0342 P0 — Queue/fence/resource/descriptor ownership. Her resource receipt’e producer queue + fence + value + state + descriptor generation ekle. GPU bitmeden release/reuse yasak. Etki çok yüksek, risk orta.
+0343 P0 — Tek Present/swapchain owner. Hook zincirini merkezi facade altında topla. Provider swapchain’i sadece owner yönetsin. Etki çok yüksek, uygulama riski yüksek.
+0344 P1 — NR live-switch state machine. Daniel model/backend değişimini FG provider değişiminden bağımsız ama aynı lifecycle disipliniyle yönet. Real-frame passthrough + drain + retire + init + warmup. Etki yüksek.
+0345 P1 — F5 producer fence + debug views. Hysteresis korunabilir; fakat F5 motion’ının gerçekten zamanında ve doğru frame’den geldiği kanıtlanmalı. Native MV varsa öncelik native’de. Etki yüksek.
+0346 P1 — x86 soft/hard deadline. 50–75 ms frame-level fail-open, 200 ms host-level quarantine. Böylece “200 ms timeout var” diye düzenli 200 ms stutter normalleştirilmez.
+0347 P1 — PresentMon + DRED + fault injection harness. Release adayının zorunlu kapısı. Cross-compile sonucu tek başına release gate olmamalı.
+0348 P2 — Pipeline cache/budget manager. Daniel MFG ve NR cold-start’a odaklan. Önceden hazırlanmış pipeline/model resources, bounded VRAM budget ve generation-aware eviction.
+0349 P2 — Provider lifecycle debug overlay. Current owner, session generation, swapchain generation, frame token, present ID, queue/fence, F5 source, fallback reason tek ekranda.
+0350 P3 — Gerçek canlı FG provider switch. Şu anda gerek yok. Restart çözümü vendor sözleşmesine daha uygun ve daha güvenli. Intel zaten XeFG için full swapchain reinitialization istiyor. [14]
+0351 Go/no-go eşiğini şöyle koyarım:
+0352 Kriter
+0353 GO
+0354 RX 9070 XT gerçek Windows testi
+0355 Zorunlu
+0356 Warhammer beklenmeyen tek-frame
+0357 <1%
+0358 Unexpected global reset
+0359 0
+0360 Frame identity mismatch aktif FG
+0361 0
+0362 Stale resource/generation kullanımı
+0363 0
+0364 IPC timeout sonrası oyun hang
+0365 0
+0366 Device removed / TDR
+0367 0
+0368 Resynced tam input mevcutken missing exact...
+0369 0
+0370 Daniel failure
+0371 Her olayda kesin stage + gerçek HRESULT/exception
+0372 Normal Present/IPC wait
+0373 <100 ms, p99 ayrıca izlenecek
+0374 Saniyelik Present/Destroy wait
+0375 0
+0376 resize/alt-tab/fullscreen
+0377 crash/hang 0
+0378 60 dk soak
+0379 crash/TDR/deadlock 0
+0380 Model/kalite/çözünürlük/pass/Warm-up/Fast
+0381 1.02 ile aynı
+0382 Bu kriterler 1.0 raporundaki kabul çizgisiyle uyumlu. fileciteturn1file2L20-L44
+0383 1.02 için bugün vereceğim karar: NO-GO “stabil final”, GO “gerçek GPU release candidate”.
+0384 Sebebi özellikle üç açık dosya/mimari konusu: ortak FrameBundle yok, queue/fence ownership merkezi değil, NR canlı geçiş/cold-start gerçek GPU’da doğrulanmadı.
+0385 GitHub’daki verdiğin Surum-Raporu.md, recovery tree ve 11e61de0e013d894f4ff7e43965a00a2bd48b2df commit’i bu araştırma oturumunda doğrudan açılamadı; GitHub fetch’i raporda 404, tree’de restricted URL döndürdü. Bu nedenle 1.02’nin kaynak kod diff’lerini satır satır bağımsız doğrulayamadım ve “uygulandı” diye verilen değişiklikleri kod seviyesinde kanıtlanmış kabul etmedim. [21] Bağlı Notion içeriğine de bu oturumda erişebilen bir kaynak aracı yoktu. Buna karşılık Intel XeSS-FG, AMD FidelityFX, NVIDIA Streamline, Microsoft D3D12/DXGI/DRED, PresentMon, OptiScaler, janblade F5 ve ReScaleFrame kaynaklarıyla mimari iddiaları bağımsız çapraz kontrol ettim. Sonuç, 1.02’nin yönünün büyük ölçüde doğru olduğunu; fakat problemlerin “çözüldüğünü” göstermek için eksik kalan şeyin artık daha fazla heuristik değil, merkezi lifetime sözleşmesi ve gerçek RX 9070 XT doğrulaması olduğunu gösteriyor.
+0387 [1] [14] Intel® XeSS Frame Generation (XeSS-FG) Developer Guide
+0388 https://www.intel.com/content/www/us/en/developer/articles/technical/xess-fg-developer-guide.html?utm_source=chatgpt.com
+0389 [2] Use DRED to diagnose GPU faults - Win32 apps | Microsoft Learn
+0390 https://learn.microsoft.com/th-th/windows/win32/direct3d12/use-dred?utm_source=chatgpt.com
+0391 [3] [8] Streamline/docs/ProgrammingGuide.md at main · NVIDIA-RTX/Streamline · GitHub
+0392 https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuide.md?utm_source=chatgpt.com
+0393 [4] Streamline/docs/ProgrammingGuideDLSS_G.md at main · NVIDIA-RTX/Streamline · GitHub
+0394 https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS_G.md?utm_source=chatgpt.com
+0395 [5] [18] ReScaleFrame/docs/representation-plan.md at main · KillerPixelCrew/ReScaleFrame · GitHub
+0396 https://github.com/KillerPixelCrew/ReScaleFrame/blob/main/docs/representation-plan.md?utm_source=chatgpt.com
+0397 [6] Releases · janblade/OptiScaler-F5-DLSSNR-Multipass · GitHub
+0398 https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass/releases?utm_source=chatgpt.com
+0399 [7] FidelityFX-SDK/docs/techniques/optical-flow.md at main · GPGPU-Design-Agent/FidelityFX-SDK · GitHub
+0400 https://github.com/GPGPU-Design-Agent/FidelityFX-SDK/blob/main/docs/techniques/optical-flow.md?utm_source=chatgpt.com
+0401 [9] Swap Chains - Win32 apps | Microsoft Learn
+0402 https://learn.microsoft.com/en-us/windows/win32/direct3d12/swap-chains?utm_source=chatgpt.com
+0403 [10] Streamline/docs/ProgrammingGuide.md at main · NVIDIA-RTX/Streamline · GitHub
+0404 https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuide.md?plain=1&utm_source=chatgpt.com
+0405 [11] ID3D12DeviceRemovedExtendedDataSettings interface - Win32 apps | Microsoft Learn
+0406 https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nn-d3d12-id3d12deviceremovedextendeddatasettings?utm_source=chatgpt.com
+0407 [12] FidelityFX-SDK/Kits/FidelityFX/docs/techniques/frame-interpolation-api.md at main · GPUOpen-LibrariesAndSDKs/FidelityFX-SDK · GitHub
+0408 https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/main/Kits/FidelityFX/docs/techniques/frame-interpolation-api.md?utm_source=chatgpt.com
+0409 [13] DirectX Graphics Infrastructure (DXGI) Best Practices - Win32 apps | Microsoft Learn
+0410 https://learn.microsoft.com/en-us/windows/win32/direct3darticles/dxgi-best-practices?utm_source=chatgpt.com
+0411 [15] Releases · optiscaler/OptiScaler · GitHub
+0412 https://github.com/optiscaler/OptiScaler/releases?utm_source=chatgpt.com
+0413 [16] XeFG ResizeBuffers fails with 0x8000000A due to outstanding back buffer references (AC Shadows) · Issue #898 · optiscaler/OptiScaler
+0414 https://github.com/optiscaler/OptiScaler/issues/898?utm_source=chatgpt.com
+0415 [17] [Bug] Dx11wDx12: XeFG Deactivate/Activate while DLSS-NR is active leaves interop copy resources dangling (allocator fence never signals) · Issue #121 · wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass · GitHub
+0416 https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass/issues/121?utm_source=chatgpt.com
+0417 [19] vkd3d-proton/libs/vkd3d/swapchain.c at master · HansKristian-Work/vkd3d-proton · GitHub
+0418 https://github.com/HansKristian-Work/vkd3d-proton/blob/master/libs/vkd3d/swapchain.c?utm_source=chatgpt.com
+0419 [20] PresentMon/README-ConsoleApplication.md at main · GameTechDev/PresentMon · GitHub
+0420 https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md?utm_source=chatgpt.com
+0421 [21] Internal Error
