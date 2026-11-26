@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -22,7 +23,15 @@ enum class Kind{Frame};enum class Result{Failed,DeviceLost,Presented,Deferred};
 struct Device{HRESULT GetDeviceRemovedReason(){return -99;}};
 struct Swap{HRESULT result=DXGI_ERROR_WAS_STILL_DRAWING;ID3D11Texture2D back;HRESULT GetBuffer(UINT,ID3D11Texture2D** p){*p=&back;return S_OK;}HRESULT Present(UINT,UINT){return result;}};
 struct Context{HRESULT done=S_OK;unsigned queryReads=0;void CopyResource(ID3D11Texture2D*,ID3D11Texture2D*){}void UpdateSubresource(ID3D11Texture2D*,int,void*,void*,UINT,int){}void End(void*){}void OMSetRenderTargets(int,void*,ID3D11DepthStencilView*){}HRESULT GetData(void*,void*,int,int){++queryReads;return done;}};
+using Clock=std::chrono::steady_clock;
+double ElapsedMs(Clock::time_point begin){return std::chrono::duration<double,std::milli>(Clock::now()-begin).count();}
+unsigned Remaining(uint64_t deadline){return deadline>tick?deadline-tick:0;}
+constexpr unsigned GameplaySoftMs=75;
+struct{} nativePresentKey;
+template<class Fn> auto TimedNativePresent(Fn fn){return fn();}
 struct Host {
+ struct Life {uint64_t softDeadline;struct{uint64_t present;unsigned viewport;}key;};
+ Life* lifecycle=nullptr;uint64_t session=0;
  bool built=true,depthBound=false,tearing=false;struct{uint64_t generation=3;UINT pitch=0;}build;
  void (*addText)(wchar_t const*,size_t)=nullptr;void (*presentBoundary)(Swap*,uint64_t)=nullptr;uint32_t(*overlayState)()=nullptr;
  ComPtr<Swap>swap;ComPtr<Device>device;ComPtr<Context>context;ComPtr<ID3D11Texture2D>shared,depthShared,depthTexture;ComPtr<ID3D11DepthStencilView>depthView;

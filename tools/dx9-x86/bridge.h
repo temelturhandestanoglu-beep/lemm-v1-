@@ -1219,7 +1219,7 @@ template <class Api> struct Bridge
         // Keep first frames, new stages/devices/windows and synchronous mode on the old order.
         bool preparedOk = true;
         if constexpr (requires { stage.PrepareReadback(game, back, source, dest, window); })
-            if (pipelined && pending && built && game == device && now == window &&
+            if (pipelined && pending && !exchange.discarded && built && game == device && now == window &&
                 surface && IsWindow(surface) && stage.width == width && stage.height == height &&
                 stage.format == format && !Api::Lost(game))
                 preparedOk = stage.PrepareReadback(game, back, source, dest, window);

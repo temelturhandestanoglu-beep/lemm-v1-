@@ -29,7 +29,9 @@ int main(int argc, char** argv)
     if (test == "duplicate") --reply.ack.frame;
     if (test == "early") reply.completedAt = 999;
     if (test == "future") reply.completedAt = 1001;
-    if (test == "201") reply.completedAt = 1201;
+    if (test == "201") finalAt = reply.completedAt = 1201;
+    if (test == "late-transport") {reply.completedAt=1074; finalAt=1090;}
+    if (test == "startup-slow") finalAt=reply.completedAt=1450;
     if (test == "74" || test == "76" || test == "199"){
         reply.completedAt = 1000+std::stoul(test);
         finalAt=reply.completedAt;
@@ -38,7 +40,8 @@ int main(int argc, char** argv)
     std::memcpy(input.data(), &reply, sizeof(reply));
     if (slow) pauseAt = test=="partial-write" ? 3 : 10;
     death = test == "death"; hang = test=="hang";
-    if (!exchange.Begin(&Fixture::pipe,&Fixture::peer,Kind::LifecycleFrame,&request,sizeof(request),1000,1075,1200)) return 1;
+    const uint64_t soft=test=="startup-slow"?31000:1075, hard=test=="startup-slow"?31000:1200;
+    if (!exchange.Begin(&Fixture::pipe,&Fixture::peer,Kind::LifecycleFrame,&request,sizeof(request),1000,soft,hard)) return 1;
     if (slow){
         WaitPark();
         if(exchange.Poll(1075)!=Exchange::State::Pending || now!=1075 || !exchange.discarded ||
@@ -50,10 +53,10 @@ int main(int argc, char** argv)
     }else worker.join();
     const auto result=exchange.Poll(1250);
     bool valid=test=="exact" || test=="partial-read" || test=="partial-write" ||
-               test=="74" || test=="76" || test=="199";
+               test=="74" || test=="76" || test=="199" || test=="startup-slow" || test=="late-transport";
     if((result==Exchange::State::Ready)!=valid) return 4;
     if(valid && (exchange.active || !(reply.key.Identity()==identity) ||
-                 exchange.discarded!=(slow || reply.completedAt>1075))) return 5;
+                 exchange.discarded!=(slow || reply.completedAt>soft || test=="late-transport"))) return 5;
     if(killCount!=unsigned(!valid && !death) || (slow && cancelCount!=unsigned(hang || death)))return 6;
     if(valid && (output.size()!=sizeof(Header)+sizeof(request) ||
                  std::memcmp(output.data()+sizeof(Header),&request,sizeof(request)) || cursor!=sizeof(reply)))return 7;

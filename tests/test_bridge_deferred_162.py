@@ -27,6 +27,12 @@ struct Probe {
  uint64_t pending=7,generation=4,sinceStart=0,pacingReportedAt=0,pendingDeadline=1200,pendingStartedAt=1000;
  unsigned ackSamples=0,currentWaitSamples=0;double ackWaitSumMs=0,ackWaitMaxMs=0,ackAgeSumMs=0,ackAgeMaxMs=0;
  Clock::time_point pendingPosted=Clock::now();
+ struct{Ack ack;bool discarded=false;}exchange;uint64_t activeIpcDeadline=0;bool localIpcSkipped=false;
+ void NativeSurface(bool){}
+ bool Receipt(uint64_t deadline){
+  if(CollectFrame(1,1,123,generation,pending,exchange.ack,deadline,pendingStartedAt))return true;
+  Fault("wire receipt");return false;
+ }
  void Fault(const char*){++faults;}void MenuChanged(bool){}
  // METHOD
 };
@@ -45,5 +51,5 @@ int main(){try{
  }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}
 '''.replace('// METHOD',method)
 cpp=a.out/'deferred.cpp';cpp.write_text(unit);exe=a.out/'deferred'
-subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',str(cpp),'-o',str(exe)],check=True)
+subprocess.run(['c++','-std=c++20','-Wall','-Wextra','-Werror','-fno-pie','-no-pie','-fsanitize=address,undefined',str(cpp),'-o',str(exe)],check=True)
 raise SystemExit(subprocess.run([str(exe)],env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'}).returncode)

@@ -27,6 +27,8 @@ def function(source, start):
 
 HARNESS = r"""
 #include <algorithm>
+#include <chrono>
+#include <framegen/lifecycle/FrameBundle.h>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -67,6 +69,9 @@ HWND GetAncestor(HWND, UINT) { return reinterpret_cast<HWND>(1); }
 void CloseHandle(HANDLE) {}
 void UnmapViewOfFile(const void*) {}
 ULONGLONG GetTickCount64() { return 0; }
+using Clock=std::chrono::steady_clock;
+double ElapsedMs(Clock::time_point begin){return std::chrono::duration<double,std::milli>(Clock::now()-begin).count();}
+unsigned Remaining(uint64_t deadline){return deadline>GetTickCount64()?deadline-GetTickCount64():0;}
 void YieldProcessor() {}
 void Log(const char*, ...) {}
 
@@ -469,7 +474,7 @@ def main():
         subprocess.run([
             os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-g", "-fshort-wchar",
             "-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-no-pie",
-            str(temp / "harness.cpp"), "-o", str(exe),
+            "-I"+str(ROOT/"OptiScaler"), str(temp / "harness.cpp"), "-o", str(exe),
         ], check=True)
         return subprocess.run([exe], check=False).returncode
 

@@ -6,10 +6,10 @@ from pathlib import Path
 import subprocess,tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'tools/dx9-x86/bridge.h').read_text()
-a=s.index('    bool Present(Device* game, Back* back, const RECT* source, const RECT* dest)')
+a=s.index('    bool Present(Device* game, Back* back, const RECT* source, const RECT* dest,')
 b=s.index('\n    // Collects the answer',a)
 body=s[a:b]
-deadline_begin=s.index('    uint64_t IpcDeadline()');deadline_end=s.index('\n    void Drop()',deadline_begin)
+deadline_begin=s.index('    uint64_t IpcDeadline()');deadline_end=s.index('\n    void NativeSurface(',deadline_begin)
 deadline=s[deadline_begin:deadline_end]
 head=r'''
 #include <cassert>
@@ -28,7 +28,8 @@ using Clock=std::chrono::steady_clock;
 std::vector<std::string> events; bool lostDevice=false,validSurface=true;
 ULONGLONG now=2000,lastPostedDeadline=0,seenEnsureDeadline=0,captureDelay=0,prefetchDelay=0;
 ULONGLONG GetTickCount64(){return now;}
-constexpr UINT GameplayAnswerTimeoutMs=200,AnswerTimeoutMs=30000;
+constexpr UINT GameplayAnswerTimeoutMs=200,GameplaySoftMs=75,AnswerTimeoutMs=30000;
+uint64_t captureLimit=0;
 uint64_t Deadline(UINT timeout){return now+timeout;}
 UINT Remaining(uint64_t deadline){return deadline>now?UINT(deadline-now):0;}
 bool IsWindow(HWND h){return h&&validSurface;}bool IsWindowVisible(HWND){return true;}
@@ -53,10 +54,21 @@ struct Api {
  };
 };
 namespace dx9wire {struct Frame{uint64_t generation=0,id=0;UINT syncInterval=0,textCount=0;wchar_t text[32]{};};}
-constexpr UINT FrameDepth=256,HostDeferred=4,FrameDeferredAck=512;enum class Kind{Frame};
+constexpr UINT FrameDepth=256,HostDeferred=4,FrameDeferredAck=512;enum class Kind{Frame,LifecycleFrame};
+namespace FrameLifecycle{struct FrameIdentity{uint64_t session,render,present,generation;unsigned viewport;};}
+struct FrameKey{uint64_t session,render,present,generation;unsigned viewport;
+ static FrameKey From(const FrameLifecycle::FrameIdentity& i){return {i.session,i.render,i.present,i.generation,i.viewport};}
+} nativePresentKey;
+struct LifecycleFrame{dx9wire::Frame request;FrameKey key;uint64_t soft;};
 template<class T> concept DepthStage=false;
 struct H{int value=1;};struct Host{H pipe,process;unsigned capabilities=0;uint64_t session=123;};
-bool PostFrame(int,int,uint64_t,const dx9wire::Frame&,uint64_t deadline,bool* issued){*issued=now<deadline;lastPostedDeadline=deadline;events.push_back("post");return now<deadline;}
+struct Exchange {
+ bool discarded=false;
+ bool Begin(int,int,Kind,const void*,size_t,uint64_t,uint64_t soft,uint64_t hard){
+  lastPostedDeadline=hard;events.push_back("post");return now<soft;
+ }
+ bool Posted(){return true;}
+};
 std::mutex typedLock;std::wstring typed;
 struct Probe {
  using Device=::Device;using Back=::Back;
@@ -64,6 +76,9 @@ struct Probe {
  Api::Stage stage;Host host;Device* device=nullptr;HWND window=reinterpret_cast<HWND>(1),surface=reinterpret_cast<HWND>(2);
  bool deferred=false,disabled=false,built=true,pipelined=true,lost=false,ackOk=true,pendingWaitCurrent=false,quarantined=false,frameAcknowledged=true,localIpcSkipped=false;
  uint64_t pending=1,generation=1,frame=1,retryAt=0,windowPresentedAt=0,activeIpcDeadline=0,pendingDeadline=0,pendingStartedAt=0;
+ Exchange exchange;bool dropRequested=false, childHidden=false;uint64_t presentAttempt=0;
+ bool DrainControl(uint64_t){return true;}
+ void NativeSurface(bool hide){childHidden=hide;}
  Clock::time_point pendingPosted;
  struct{bool WaitForCurrentFrame(bool){return false;}} sourcePacing;
  struct{UINT typed=0;}status;
@@ -91,7 +106,7 @@ int main(){
  assert(before("ack","publish-shared")&&before("publish-shared","post"));
  assert(!has("late-readback"));
  assert(seenEnsureDeadline==2200&&lastPostedDeadline==2200&&p.activeIpcDeadline==0);
- for(int mode=0;mode<9;++mode){
+ for(int mode=0;mode<10;++mode){
   p=make();
   if(mode==0)p.pipelined=false;
   if(mode==1)p.pending=0;
@@ -101,6 +116,7 @@ int main(){
   if(mode==5)p.stage.shared=true;
   if(mode==6)p.stage.depth=true;
   if(mode==7)lostDevice=true;
+  if(mode==9)p.exchange.discarded=true;
   if(mode==8)p.window=reinterpret_cast<HWND>(3);
   p.Present(&dev,&back,nullptr,nullptr);
   assert(!has("private-readback"));
@@ -115,6 +131,9 @@ int main(){
  assert(has("ack")&&has("fault")&&!has("publish-shared")&&!has("post"));
  p=make();p.quarantined=true;assert(!p.Present(&dev,&back,nullptr,nullptr));
  assert(has("drop")&&!has("private-readback")&&!has("publish-shared")&&!has("post"));
+ // The stage command used 60 ms; another 16 ms of local copy cannot renew the 75 ms cut-off.
+ p=make();captureDelay=16;assert(!p.Present(&dev,&back,nullptr,nullptr));
+ assert(!has("post")&&!has("fault")&&p.childHidden&&now==2076);
  p=make();captureDelay=250;typed=L"x";
  assert(!p.Present(&dev,&back,nullptr,nullptr));
  assert(!has("fault")&&!has("post")&&p.pending==0&&p.frame==1&&typed==L"x"&&p.status.typed==0);

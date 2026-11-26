@@ -55,7 +55,8 @@ def main():
                     '-fno-pie','-no-pie','-I'+str(fixtures),'-I'+str(ROOT/'tools/dx9-x86'),
                     str(fixtures/'exchange.cpp'),'-o',str(binary)],check=True)
     for name in ('exact','partial-write','partial-read','hang','death','session','generation',
-                 'viewport','present','render','duplicate','early','future','74','76','199','201'):
+                 'viewport','present','render','duplicate','early','future','74','76','199','201',
+                 'late-transport','startup-slow'):
         run_case(binary,name)
     (output/'results.json').write_text(json.dumps({'cases':records,'windows_executed':False,
                               'gpu_executed':False},indent=2)+'\n')
