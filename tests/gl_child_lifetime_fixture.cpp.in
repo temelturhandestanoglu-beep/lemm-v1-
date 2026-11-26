@@ -42,6 +42,7 @@ namespace DlssNr::AmdBridge {
     Settings SettingsFromConfig(Config&,int){return {};}
 }
 namespace Util {std::filesystem::path DllPath(){return {};}}
+namespace native::motion_debug {int Selected(){return -1;}}
 namespace AmdPreSr {using Settings=DlssNr::AmdBridge::Settings;}
 namespace AmdPresentExperimental {
     using FgPresenter = OpenGlPresenter;
@@ -77,6 +78,7 @@ namespace AmdPresentExperimental {
         unsigned width=1280,height=720, resets=0;
         std::atomic_bool guidesLeased=false;
         bool guideResizePending=false,resizeMissed=false,pipelined=false,stopped=false,lastFlowValid=true;
+        bool guideResetPending=false,frameSubmissionUnconfirmed=false;
         bool lastReset=false,lastMfgEligible=true,lastGuideDepthReversed=false,lastBridgeReset=false;
         bool lastUsesF5=false;
         LegacyGuideSafety::FrameStamp lastGuideFrame{},submittedGuideFrame{};
@@ -86,7 +88,10 @@ namespace AmdPresentExperimental {
             device=d;queue=q;motion=&::motion;depth=&::depth;fence=&fenceStorage;
         }
         bool ObserveGuideLayout(bool,unsigned,unsigned,unsigned,unsigned){return false;}
-        bool WaitForFrame(){return true;}
+        // The host Frame below completes immediately; the independent SDK/child
+        // copy and its guide lease are still controlled by the existing faults.
+        bool WaitForFrame(unsigned=0){return true;}
+        FrameLifecycle::FrameIdentity CurrentFrameIdentity()const{return submittedGuideFrame.identity;}
         bool Resume(){return true;}
         void TimedOut(const char*){stopped=true;}
         void ReleaseBackBuffer(){}
@@ -94,7 +99,8 @@ namespace AmdPresentExperimental {
         @PRODUCER_RESIZE@
         void Frame(ID3D12Resource*,int,const std::filesystem::path&,AmdPreSr::Settings,void*,bool,bool,
                    DlssNr::LegacyFrame::Transport,bool,DlssNr::LegacyFrame::SourceStamp s,DlssNr::LegacyFrame::FrameUse){
-            ++renders;motion->payload=depth->payload=s.identity;
+            ++renders;++serial;motion->payload=depth->payload=s.identity;
+            submittedGuideFrame={s,1,serial,width,height};lastGuideFrame=submittedGuideFrame;
         }
     };
     Context* context=nullptr;
@@ -104,8 +110,12 @@ namespace AmdPresentExperimental {
     inline bool canvasReady=true;
     inline std::vector<DlssNr::LegacyFrame::SourceStamp> retiredSources;
     bool CanvasReadyForWrite(ID3D12Resource*,DWORD&){return canvasReady;}
+    bool SharedImageWritable(ID3D12Resource*){return canvasReady;}
     void RetireSource(DlssNr::LegacyFrame::SourceStamp source){retiredSources.push_back(source);}
     @FOLLOW@
+    // Source-owner isolation runs in test_nr_source_ownership103. This child
+    // fixture controls that lookup while executing the actual queue/lease gate.
+    bool FollowSource(ID3D12Device* d,ID3D12CommandQueue* q,DlssNr::LegacyFrame::SourceStamp){return Follow(d,q);}
     @RENDER_RESOURCE@
     void BeforeResize(){++resizes;if(context)context->BeforeResize();}
     void BeforeResize(DlssNr::LegacyFrame::SourceStamp){BeforeResize();}

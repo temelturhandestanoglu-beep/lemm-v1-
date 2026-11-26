@@ -71,6 +71,10 @@ struct DanielNrBackend{
     void SetActive(bool value){active=value;}
 };
 }
+struct Context;
+inline Context* danielSourceOwner=nullptr;
+inline bool ClaimDanielSource(Context*);
+inline void ReleaseDanielSource(Context*);
 struct Context{
     Device actualDevice;Queue actualQueue;
     Ptr<Device> device{&actualDevice};Ptr<Queue> queue{&actualQueue},danielQueue;
@@ -80,6 +84,9 @@ struct Context{
     B::LmxxfBackend* mochizuki=nullptr;B::DanielNrBackend* daniel=nullptr;
     B::Live::Owner nrOwner;std::atomic<bool> guidesLeased{false};
     bool gpuDone=true,nrRetirementPending=false,nrFirstFramePending=false;
+    bool danielSourceBlocked=false,danielReleasePending=false;
+    unsigned danielPrepareCooldown=0;
+    B::Live::Request danielFailedRequest{};
     std::uint64_t nrRetirementEpoch=0,danielCookie=0;
     unsigned histories=0,sourceEpoch=0;
     bool WaitForFrame(unsigned){return gpuDone;}
@@ -91,6 +98,7 @@ struct Context{
     bool Demand()const{const auto it=DanielRuntime::demand.find(reinterpret_cast<std::uintptr_t>(this));
         return it!=DanielRuntime::demand.end()&&it->second.enabled;}
 };
+// @SOURCE_REGISTRY@
 void Choose(B::Kind kind){Need(Config::Instance()->QueueNrEngine(kind,kind!=B::Kind::Off),"profile request failed");}
 int main(int argc,char** argv){try{
     Need(argc==2,"case required");const std::string name=argv[1];auto* cfg=Config::Instance();
@@ -125,7 +133,8 @@ int main(int argc,char** argv){try{
         Need(old && !owner.Step() && !owner.daniel,"unready candidate admitted neural work");
         Need(owner.danielSession->preparations==0,"carrier preparation ran before public INI delivery");
         DanielRuntime::delivered=true;owner.danielSession->ready=false;
-        Need(!owner.Step()&&owner.Demand(),"failed preparation did not preserve real-frame bypass");
+        Need(!owner.Step()&&!owner.Demand()&&owner.danielPrepareCooldown,
+             "safely retired failed preparation retained demand or skipped its cooldown");
         Choose(B::Kind::Mochizuki);Need(owner.Step()&&!owner.Demand(),"cancelled Daniel target retained demand");
     }else if(name=="fence-drain"){
         Context owner;Choose(B::Kind::Mochizuki);owner.Step();Choose(B::Kind::Daniel);owner.gpuDone=false;
@@ -139,6 +148,7 @@ int main(int argc,char** argv){try{
         owner.danielSession->rebind=true;owner.danielSession->deferred=false;owner.danielSession->ready=false;
         Need(!owner.Step(),"failed target exposed model work");
         owner.danielSession->ready=true;
+        B::ModelChanged(B::Kind::Daniel); // a changed model bypasses the failed-input cooldown.
         Need(owner.Step() && owner.daniel && !owner.mochizuki,"proved drain did not admit warmup");
         Need(owner.nrOwner.PublishedKind()==B::Kind::Off,"preparation published model success");
         Need(owner.nrOwner.SubmittedOutput(owner.nrOwner.Epoch(),B::RequestedSelection()) &&

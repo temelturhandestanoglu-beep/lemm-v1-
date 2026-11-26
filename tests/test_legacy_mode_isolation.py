@@ -83,7 +83,9 @@ struct Context {
  void TimedOut(const char*){stopped=true;}
 };
 Context c;Context* context=&c;std::string status;bool follow=true;
-bool Follow(ID3D12Device*,ID3D12CommandQueue*){return follow;}
+// Source selection is the controlled boundary here; test_nr_source_ownership103
+// separately executes both production Render call expressions and that selector.
+bool FollowSource(ID3D12Device*,ID3D12CommandQueue*,DlssNr::LegacyFrame::SourceStamp){return follow;}
 '''
 main = r'''
 int main(){

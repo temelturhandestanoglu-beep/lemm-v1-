@@ -9,10 +9,12 @@ struct VulkanProducerCall {
     bool knownSdr=true,stopped=false;
     DlssNr::LegacyFrame::SourceStamp nrSource{71,1};
     AmdPresentExperimental::Guides fgGuides;
-    void Produce(bool wantFg=true){
+    bool Produce(bool wantFg=true){
         AmdPreSr::Settings settings{};
         bool neural=false;
+        bool copyBackPending=false;
         @VULKAN_CALL@
+        return true;
     }
 };
 

@@ -19,8 +19,11 @@ def main():
     selected=re.sub(r'^\s*#include.*$','',bodies[selector],flags=re.M)
     settings='\n'.join(function(bodies[config],name) for name in ('bool Config::QueueNrEngine(', 'DlssNr::Backend::Profiles::Shared Config::NrProfile('))
     owner='\n'.join(function(bodies[present],name) for name in ('bool UpdateNr(', 'bool RetireNrSource(', 'void PollNrRetirement('))
+    registry='\n'.join(function(bodies[present],name+'\n{') for name in
+        ('inline bool ClaimDanielSource(Context* owner)', 'inline void ReleaseDanielSource(Context* owner)'))
     source=out/'live-adapter.cpp';source.write_text((ROOT/'tests/nr_live_adapter2381.cpp.in').read_text()
-        .replace('// @CONFIG@',settings).replace('// @SELECTOR@',selected).replace('// @OWNER_METHODS@',owner))
+        .replace('// @CONFIG@',settings).replace('// @SELECTOR@',selected).replace('// @OWNER_METHODS@',owner)
+        .replace('// @SOURCE_REGISTRY@',registry))
     binary=out/'live-adapter';command=['c++','-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',
         '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(ROOT/'OptiScaler'),str(source),'-o',str(binary)]
     built=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(built.stdout+built.stderr);records=[]

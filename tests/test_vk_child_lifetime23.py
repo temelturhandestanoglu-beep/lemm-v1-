@@ -24,6 +24,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(root / 'tests'))
     from child_presenter_fixture import method, render
+    from test_lmxxf_own_submit import function
     directory = root / 'OptiScaler/dlssnr/amd'
     paths = {k: directory / v for k, v in {
         'SETTINGS': 'ChildFgSettings.h', 'GL': 'FgChildPresenter.h',
@@ -114,9 +115,7 @@ def main():
     extras=(root/'tests/gl_child_lifetime_fixture.cpp.in').read_text().split('static HWND parent')[0]
     extras=extras.replace('Transport {OpenGL,Unknown}', 'Transport {OpenGL,Vulkan,Unknown}')
     extras=extras.replace('@PRODUCER_RESIZE@',method(sources['PRODUCER'],'void BeforeResize'))
-    follow_start=sources['PRODUCER'].index('inline bool Follow(')
-    follow_end=sources['PRODUCER'].index('// Called before the bridge writes',follow_start)
-    extras=extras.replace('@FOLLOW@',sources['PRODUCER'][follow_start:follow_end])
+    extras=extras.replace('@FOLLOW@',function(sources['PRODUCER'],'inline bool Follow('))
     extras=extras.replace('@RENDER_RESOURCE@',sources['PRODUCER'][sources['PRODUCER'].index('inline bool RenderResource('):
         sources['PRODUCER'].index('// The D3D11 colour crossing')])
     call_start=vk.index('        if (!AmdPresentExperimental::RenderResource(')

@@ -113,6 +113,8 @@ inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RE
     c->ResourceBarrier(1, &v);
 }
 struct Context;
+inline bool ClaimDanielSource(Context* owner);
+inline void ReleaseDanielSource(Context* owner);
 // Includes actual borrowers from every route, including Bridge11's separately allocated Context.
 inline std::vector<Context*> canvasOwners;
 struct Context
@@ -121,6 +123,10 @@ struct Context
     bool guideResizePending = false;
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;
+    // A device can present independent swapchains. Their preparation epochs,
+    // temporal history and outstanding lists must never follow each other.
+    DlssNr::LegacyFrame::SourceStamp boundSource{};
+    bool sourceRetired=false,sourceReleased=false;
     ComPtr<ID3D12CommandAllocator> allocator;
     ComPtr<ID3D12GraphicsCommandList> cmd;
     ComPtr<ID3D12Fence> fence;
@@ -222,6 +228,9 @@ struct Context
     bool nrRetirementPending=false;
     std::uint64_t nrRetirementEpoch=0;
     bool nrFirstFramePending=false;
+    bool danielSourceBlocked=false,danielReleasePending=false;
+    unsigned danielPrepareCooldown=0;
+    DlssNr::Backend::Live::Request danielFailedRequest{};
     ComPtr<ID3D12CommandQueue> danielQueue;
     std::filesystem::path danielDirectory;
     std::uint64_t danielCookie = 0;
@@ -506,10 +515,21 @@ struct Context
         if(!source.identity || !source.generation)return false;
         if(nrOwner.Follow({source.identity,source.generation})){
             InvalidateNeuralHistory();InvalidateResidualHistory();
+            danielPrepareCooldown=0;danielFailedRequest={};
         }
+        PollNrRetirement();
         auto request=B::RequestedSelection();
         const auto target=Config::Instance()->NrProfile(request.kind);
         if(!target.enabled || !target.present)request.kind=B::Kind::Off;
+        danielSourceBlocked=false;
+        if(request!=danielFailedRequest)danielPrepareCooldown=0;
+        if(danielPrepareCooldown)--danielPrepareCooldown;
+        if(request.kind==B::Kind::Daniel){
+            if(danielPrepareCooldown || danielReleasePending)request.kind=B::Kind::Off;
+            else if(!ClaimDanielSource(this)){
+                danielSourceBlocked=true;request.kind=B::Kind::Off;
+            }
+        }
         if(request.kind==B::Kind::Mochizuki && !mochiSession)
             mochiSession=std::make_unique<B::LmxxfBackend>(device.Get(),queue.Get(),directory,L"MochizukiNrRuntime.dll",true);
         if(request.kind==B::Kind::Daniel && !danielSession && DanielRuntime::NrReady()){
@@ -519,22 +539,38 @@ struct Context
         if(mochiSession)mochiSession->SetLiveDemand(nrOwner.Active()==B::Kind::Mochizuki || request.kind==B::Kind::Mochizuki);
         const bool safe=WaitForFrame(0) && !guidesLeased.load() &&
             (!mochizuki || mochizuki->Quiescent()) && (!daniel || daniel->Quiescent());
+        bool failedDaniel=false;
         const bool changed=nrOwner.Advance(request,safe,[&](B::Kind kind){
             using Result=B::Live::Preparation;auto ready=Result::Failed;
             if(kind==B::Kind::Daniel){
                 if(!DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),true))
                     ready=DanielRuntime::NrDemandWriteFailed()?Result::Failed:Result::Deferred;
-                else if(!danielSession || !danielSession->Rebind(queue.Get()))ready=Result::Failed;
+                else if(!danielSession)ready=Result::Failed;
+                // Rebind also returns false while an async prepare/retire owns
+                // its mutex. That is pending work, not a failed candidate.
+                else if(!danielSession->Rebind(queue.Get()))ready=Result::Deferred;
                 else ready=danielSession->PrepareAsync(frame,nrOwner.Epoch());
+                failedDaniel=ready==Result::Failed;
             }
             else if(mochiSession)ready=mochiSession->PrepareAsync(frame,settings,nrOwner.Epoch());
             auto latest=B::RequestedSelection();const auto profile=Config::Instance()->NrProfile(latest.kind);
             if(!profile.enabled || !profile.present)latest.kind=B::Kind::Off;
             nrOwner.RequestChanged(latest);return ready;
         },[&](B::Kind old){
+            // A same-source model handoff keeps the first-source claim. Release
+            // only when it actually stops requesting Daniel or is retired.
             return old==B::Kind::Daniel?(!danielSession || danielSession->RetireGeneration()):
                                          (!mochiSession || mochiSession->RetireGeneration());
         });
+        if(failedDaniel){
+            // A failed candidate has no output to preserve. Drain/retire it and
+            // let another source try, without retry/eviction on every Present.
+            // Source/model changes retry immediately; unchanged input retries
+            // after at most 120 attempts from this source, preserving settings.
+            danielFailedRequest=request;danielPrepareCooldown=120;
+            danielReleasePending=true;request.kind=B::Kind::Off;
+            nrOwner.RequestChanged(request);
+        }
         if(changed){
             InvalidateNeuralHistory();InvalidateResidualHistory();danielCookie=0;
             nrFirstFramePending=nrOwner.Active()!=B::Kind::Off;
@@ -545,8 +581,9 @@ struct Context
         daniel=active==B::Kind::Daniel?danielSession.get():nullptr;
         if(danielSession)danielSession->SetActive(daniel!=nullptr);
         if(daniel)DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),true);
-        if(!daniel && request.kind!=B::Kind::Daniel && (!danielSession || danielSession->Quiescent()))
-            DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),false);
+        if(!daniel && request.kind!=B::Kind::Daniel){
+            danielReleasePending=true;PollNrRetirement();
+        }
         const auto profile=Config::Instance()->NrProfile(active);
         if(mochiSession)mochiSession->SetLiveDemand((mochizuki&&profile.enabled&&profile.present) || request.kind==B::Kind::Mochizuki);
         const bool retiring=(request.kind!=B::Kind::Daniel && !daniel && danielSession&&!danielSession->Quiescent()) ||
@@ -572,12 +609,40 @@ struct Context
     }
     void PollNrRetirement()
     {
+        if(danielReleasePending && !guidesLeased.load() && WaitForFrame(0) &&
+           (!danielSession || (danielSession->Quiescent() && danielSession->RetireGeneration()))){
+            DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),false);
+            ReleaseDanielSource(this);danielReleasePending=false;
+        }
         if(!nrRetirementPending || nrRetirementEpoch!=nrOwner.Epoch())return;
         if(guidesLeased.load() || !WaitForFrame(0) || (danielSession&&!danielSession->Quiescent()) ||
             (mochiSession&&!mochiSession->Quiescent()))return;
         if((danielSession && !danielSession->RetireGeneration()) || (mochiSession && !mochiSession->RetireGeneration()))return;
         DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrRetirementEpoch,false);
+        ReleaseDanielSource(this);danielReleasePending=false;
         nrRetirementPending=false;
+    }
+    bool RetireSourceBinding(DlssNr::LegacyFrame::SourceStamp source)
+    {
+        if(!source.identity || boundSource.identity!=source.identity || boundSource.generation>source.generation)
+            return false;
+        sourceRetired=true;
+        RetireNrSource(source);
+        PollSourceRetirement();
+        return true;
+    }
+    void PollSourceRetirement()
+    {
+        PollNrRetirement();
+        if(!sourceRetired || sourceReleased || nrRetirementPending || guidesLeased.load() || !WaitForFrame(0))return;
+        if((danielSession && (!danielSession->Quiescent() || !danielSession->RetireGeneration())) ||
+           (mochiSession && (!mochiSession->Quiescent() || !mochiSession->RetireGeneration())))return;
+        // Context/device/pass addresses stay stable for outstanding external
+        // observers. Only a proved-complete source slot becomes reusable.
+        BeforeResize();
+        if(resizeMissed)return;
+        ReleaseDanielSource(this);danielReleasePending=false;
+        sourceReleased=true;
     }
     bool resizeMissed = false;
     void AdvanceSourceEpoch()
@@ -2169,7 +2234,9 @@ struct Context
                                             : std::string("Optical Flow warming up"))) +
                      (lastDepthReal ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
                      ", stabilized): " +
-                     (!neural     ? std::string("NR off, guides only")
+                     (danielSourceBlocked ? std::string("Daniel NR: süreçte başka bir canlı kaynak etkin; gerçek kare kullanılıyor")
+                      : danielPrepareCooldown ? std::string("Daniel NR: başarısız hazırlık emekli ediliyor; yeniden deneme bekleniyor")
+                      : !neural     ? std::string("NR off, guides only")
                       : mochizuki ? mochizuki->Status()
                       : daniel ? daniel->Status()
                                   : std::string("NR target is awaiting source preparation"));
@@ -2297,8 +2364,26 @@ struct Context
     }
 };
 inline Context* context = nullptr;
-// One per D3D12 device the game presented from, kept for the process like the runtime.
+inline constexpr std::size_t MaxSourceContexts=16;
+// Bounded process-retained slots. Each Context holds its device COM identity;
+// a drained source can reuse a slot on that same device without address reuse.
 inline std::vector<Context*> contexts;
+// The closed carrier exposes one process-wide context, including preparation.
+// Its first source owns this claim until real retirement; Context retains the
+// COM device identity for the full claim lifetime, even across device changes.
+inline Context* danielSourceOwner=nullptr;
+inline bool ClaimDanielSource(Context* owner)
+{
+    // Bridge11 owns a separate retained Context outside `contexts`; a closed
+    // source must still progress retirement when only another route Presents.
+    if(danielSourceOwner && danielSourceOwner!=owner)danielSourceOwner->PollNrRetirement();
+    if(!danielSourceOwner)danielSourceOwner=owner;
+    return danielSourceOwner==owner;
+}
+inline void ReleaseDanielSource(Context* owner)
+{
+    if(danielSourceOwner==owner)danielSourceOwner=nullptr;
+}
 // A game can present from another queue or device than before, as Red Dead Redemption does when its frame
 // generation swapchain replaces the first one. Poll the outgoing queue before switching ownership.
 // An unsignaled queue can depend on this Present returning.
@@ -2340,6 +2425,38 @@ inline bool Follow(ID3D12Device* device, ID3D12CommandQueue* queue)
     if (++moves <= 3 || moves % 300 == 0)
         LOG_INFO("NR without upscaling: the game presents from another D3D12 queue ({})", moves);
     return true;
+}
+inline bool FollowSource(ID3D12Device* device,ID3D12CommandQueue* queue,DlssNr::LegacyFrame::SourceStamp source)
+{
+    for(auto* owner:contexts)owner->PollSourceRetirement();
+    context=nullptr;
+    if(!device || !queue || !source.identity || !source.generation)return false;
+    for(auto* owner:contexts){
+        if(owner->device.Get()!=device || owner->boundSource.identity!=source.identity)continue;
+        context=owner;
+        if(source.generation<owner->boundSource.generation ||
+           (source.generation==owner->boundSource.generation && owner->sourceRetired))return false;
+        if(source.generation!=owner->boundSource.generation){
+            owner->RetireSourceBinding(owner->boundSource);
+            if(!owner->sourceReleased)return false;
+            owner->boundSource=source;owner->sourceRetired=owner->sourceReleased=false;
+        }
+        return Follow(device,queue);
+    }
+    for(auto* owner:contexts){
+        if(owner->device.Get()==device && (!owner->boundSource.identity || owner->sourceReleased)){
+            context=owner;break;
+        }
+    }
+    if(!context){
+        if(contexts.size()>=MaxSourceContexts){
+            status="NR: 16 kaynak yuvası dolu; GPU işi/rehber emekliliği bekleniyor, gerçek kare kullanılıyor";
+            return false;
+        }
+        context=contexts.emplace_back(new Context(device,queue));
+    }
+    context->boundSource=source;context->sourceRetired=context->sourceReleased=false;
+    return Follow(device,queue);
 }
 // Called before the bridge writes or replaces its canvas, not after that write in Render. A previous device or
 // queue can still own it: inspect every process-retained Context, rather than only the current global Context.
@@ -2511,7 +2628,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         ComPtr<ID3D12Device> d;
         Check(queue->GetDevice(IID_PPV_ARGS(&d)));
         stage = GuideStage::Follow;
-        if (!Follow(d.Get(), queue))
+        if (!FollowSource(d.Get(), queue, attempt.source))
             return false;
         // Without the runtime on this device only frame generation's guides are left to make.
         stage = GuideStage::BackBuffer;
@@ -2662,7 +2779,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             if(copyBackPending)*copyBackPending=true;
             return false;
         }
-        if(!Follow(device,queue)){
+        if(!FollowSource(device,queue,source)){
             // The outgoing queue or its SDK reader may be waiting for this Present to return.
             if(copyBackPending && context && !context->stopped && !context->frameSubmissionUnconfirmed &&
                context->fence->GetCompletedValue()!=UINT64_MAX &&
@@ -3121,7 +3238,7 @@ inline void BypassSource(DlssNr::LegacyFrame::SourceStamp source)
 inline void RetireSource(DlssNr::LegacyFrame::SourceStamp source)
 {
     Lock g;
-    for(auto* owner:contexts)owner->RetireNrSource(source);
+    for(auto* owner:contexts)owner->RetireSourceBinding(source);
     if(bridge11 && bridge11->engine)bridge11->engine->RetireNrSource(source);
 }
 // For cross-API owners outside the NR lock: a failed/skipped crossing must not
