@@ -23,6 +23,9 @@ ID3D12Resource* CM_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, int InIn
                                   D3D12_RESOURCE_STATES InVelocityState, ID3D12Resource* InDepth,
                                   D3D12_RESOURCE_STATES InDepthState, const CMConstants& InConstants)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return nullptr;
     if (!_init || InCmdList == nullptr || InVelocity == nullptr || InDepth == nullptr || InIndex < 0 ||
         InIndex >= BUFFER_COUNT)
     {
@@ -42,15 +45,17 @@ ID3D12Resource* CM_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, int InIn
     if (buffer != previous)
         buffer->SetName(L"CameraMotion_Output");
 
-    ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), InCmdList);
-
     FrameDescriptorHeap& currentHeap = _frameHeaps[InIndex];
+    if (!KeepShaderRecording(InCmdList, currentHeap, {InVelocity, InDepth, buffer}, {buffer},
+                             _constantBuffers[InIndex]))
+        return nullptr;
+    ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), InCmdList);
 
     CreateShaderResourceView(_device, InVelocity, currentHeap.GetSrvCPU(0));
     CreateShaderResourceView(_device, InDepth, currentHeap.GetSrvCPU(1));
     CreateUnorderedAccessView(_device, buffer, currentHeap.GetUavCPU(0), 0);
 
-    if (!CreateConstantsBuffer(_device, _constantBuffers[InIndex], InConstants, currentHeap.GetCbvCPU(0)))
+    if (!CreateConstantsBuffer(_device, currentHeap.Constants(), InConstants, currentHeap.GetCbvCPU(0)))
     {
         LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
         return nullptr;
@@ -104,9 +109,9 @@ CM_Dx12::CM_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx12(InNam
 
     for (auto& constantBuffer : _constantBuffers)
     {
-        auto result = InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
+        auto result = CreateShaderOwned(&constantBuffer, [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
                                                         D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                                        IID_PPV_ARGS(&constantBuffer));
+                                                        IID_PPV_ARGS(&constantBuffer)); });
 
         if (result != S_OK)
         {
@@ -132,7 +137,7 @@ CM_Dx12::~CM_Dx12()
     for (int i = 0; i < BUFFER_COUNT; i++)
     {
         _frameHeaps[i].ReleaseHeaps();
-        DeferredRelease::Release(_constantBuffers[i]);
-        DeferredRelease::Release(_buffers[i]);
+        ReleaseShaderOwned(_constantBuffers[i]);
+        ReleaseShaderOwned(_buffers[i]);
     }
 }

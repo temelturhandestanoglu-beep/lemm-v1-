@@ -31,7 +31,7 @@ bool RCAS_Dx12::DispatchRCAS(ID3D12GraphicsCommandList* InCmdList, ID3D12Resourc
 
     FillMotionConstants(constants, InConstants);
 
-    if (!CreateConstantsBuffer(_device, _constantBuffer, constants, currentHeap.GetCbvCPU(0)))
+    if (!CreateConstantsBuffer(_device, currentHeap.Constants(), constants, currentHeap.GetCbvCPU(0)))
     {
         LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
         return false;
@@ -79,7 +79,7 @@ bool RCAS_Dx12::DispatchDepthAdaptive(ID3D12PipelineState* pipelineState, ID3D12
 
     FillMotionConstants(constants, InConstants);
 
-    if (!CreateConstantsBuffer(_device, _constantBuffer, constants, currentHeap.GetCbvCPU(0)))
+    if (!CreateConstantsBuffer(_device, currentHeap.Constants(), constants, currentHeap.GetCbvCPU(0)))
     {
         LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
         return false;
@@ -100,14 +100,16 @@ bool RCAS_Dx12::DispatchDepthAdaptive(ID3D12PipelineState* pipelineState, ID3D12
 
 bool RCAS_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InSource, D3D12_RESOURCE_STATES InState)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
-    auto result = Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer, resourceFlags);
+    auto result = PrepareOutputBuffer103(InDevice, InSource, InState, &_buffer, resourceFlags, 0, 0, DXGI_FORMAT_UNKNOWN, &_bufferState);
 
     if (result)
     {
         _buffer->SetName(L"RCAS_DA_Buffer");
-        _bufferState = InState;
     }
 
     return result;
@@ -122,17 +124,21 @@ bool RCAS_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* I
                          ID3D12Resource* InMotionVectors, RcasConstants InConstants, ID3D12Resource* OutResource,
                          ID3D12Resource* InDepth)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || _device == nullptr || InCmdList == nullptr || InResource == nullptr || OutResource == nullptr ||
         InMotionVectors == nullptr)
         return false;
 
     LOG_DEBUG("[{0}] Start!", _name);
 
+    auto* acquired = AcquireShaderHeap(InCmdList, _frameHeaps, RCAS_NUM_OF_HEAPS,
+                                      {InResource, InMotionVectors, InDepth, OutResource, _pipelineStateDA, _pipelineStateDASDA}, {OutResource}, _constantBuffer);
+    if (!acquired)
+        return false;
+    FrameDescriptorHeap& currentHeap = *acquired;
     ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), InCmdList);
-
-    _counter++;
-    _counter = _counter % RCAS_NUM_OF_HEAPS;
-    FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
 
     auto sharpnessShader = Config::Instance()->SharpnessShader.value_or_default();
 
@@ -176,8 +182,8 @@ RCAS_Dx12::RCAS_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx12(I
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
 
     auto result =
-        InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                          nullptr, IID_PPV_ARGS(&_constantBuffer));
+        CreateShaderOwned(&_constantBuffer, [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                          nullptr, IID_PPV_ARGS(&_constantBuffer)); });
 
     if (result != S_OK)
     {
@@ -213,13 +219,13 @@ RCAS_Dx12::~RCAS_Dx12()
     if (State::Instance().isShuttingDown)
         return;
 
-    DeferredRelease::Release(_pipelineStateDA);
-    DeferredRelease::Release(_pipelineStateDASDA);
+    ReleaseShaderOwned(_pipelineStateDA);
+    ReleaseShaderOwned(_pipelineStateDASDA);
 
     for (int i = 0; i < RCAS_NUM_OF_HEAPS; i++)
     {
         _frameHeaps[i].ReleaseHeaps();
     }
 
-    DeferredRelease::Release(_buffer);
+    _buffer = nullptr; // The base owns the bounded output slots.
 }

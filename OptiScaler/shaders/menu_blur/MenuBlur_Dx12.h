@@ -31,6 +31,7 @@ class MenuBlur_Dx12 : public Shader_Dx12, public MenuBlur_Common
     DescriptorHeapAllocator* _imguiHeapAlloc = nullptr;
     D3D12_CPU_DESCRIPTOR_HANDLE _imguiSrvCpu {};
     D3D12_GPU_DESCRIPTOR_HANDLE _imguiSrvGpu {};
+    bool _imguiDescriptorAllocated = false;
 
     // Part of the blurred texture covered by the back buffer
     ImVec2 _uvScale { 1.0f, 1.0f };

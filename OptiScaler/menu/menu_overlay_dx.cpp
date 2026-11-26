@@ -73,6 +73,8 @@ static ID3D12CommandQueue* g_menuUntrackedQueue = nullptr;
 static UINT64 g_menuRecoveryFenceValue = 0;
 static bool g_menuCleanupPending = false;
 static bool g_menuCleanupClearQueue = false;
+static FrameLifecycle::Dx12::RecordingUse103 g_menuCleanupRecording103;
+static bool g_menuRecordingEnded103 = false;
 
 static HRESULT WaitForMenuFence(UINT64 value, bool waitForCompletion)
 {
@@ -105,6 +107,7 @@ static bool RetireUntrackedMenuSubmission(bool waitForCompletion = false)
 
     if (g_menuRecoveryFenceValue == 0)
     {
+        FrameLifecycle::Dx12::Uses().RecoverQueue(g_menuUntrackedQueue);
         const auto result = g_menuUntrackedQueue->Signal(g_menuFence, ++g_menuFenceValue);
         if (result != S_OK)
             return false;
@@ -124,6 +127,8 @@ static bool RetireUntrackedMenuSubmission(bool waitForCompletion = false)
 
 static HRESULT PrepareMenuCleanup(bool clearQueue, bool waitForCompletion)
 {
+    if (g_pd3dCommandQueue)
+        FrameLifecycle::Dx12::Uses().RecoverQueue(g_pd3dCommandQueue);
     const HRESULT tracked = WaitForMenuFence(g_menuLastSubmittedValue, false);
     if (g_menuUntrackedQueue != nullptr || g_menuCleanupPending || FAILED(tracked))
     {
@@ -447,6 +452,61 @@ static HRESULT CleanupRenderTargetDx12(bool clearQueue)
 
     clearQueue |= g_menuCleanupClearQueue;
 
+    // Completed GPU work does not revoke a closed list's ability to replay its
+    // old backbuffer references. Revoke the owned recording before surrendering
+    // any resource or returning its descriptors to ImGui.
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    if (!g_menuRecordingEnded103 && g_pd3dCommandList != nullptr)
+    {
+        const auto identity = reinterpret_cast<std::uintptr_t>(g_pd3dCommandList);
+        if (!g_menuCleanupRecording103)
+            g_menuCleanupRecording103 = uses.CaptureRecording(identity, uses.Generation(identity));
+        if (clearQueue)
+        {
+            SAFE_RELEASE(g_pd3dCommandList);
+            g_menuRecordingEnded103 = true;
+        }
+        else
+        {
+            if (g_menuSlot >= NUM_BACK_BUFFERS || g_commandAllocators[g_menuSlot] == nullptr)
+            {
+                g_menuCleanupPending = true;
+                g_menuCleanupClearQueue = true;
+                return DXGI_ERROR_WAS_STILL_DRAWING;
+            }
+            auto discarded = g_pd3dCommandList->Reset(g_commandAllocators[g_menuSlot], nullptr);
+            if (SUCCEEDED(discarded))
+            {
+                g_menuRecordingEnded103 = true;
+                discarded = g_pd3dCommandList->Close();
+            }
+            if (FAILED(discarded))
+            {
+                g_menuCleanupPending = true;
+                g_menuCleanupClearQueue = true;
+                return discarded;
+            }
+        }
+    }
+    uses.Collect();
+    // GPU/replay retirement precedes native COM release on the bounded worker.
+    // DXGI Resize needs those actual backbuffer refs gone, not merely eligible.
+    if (!uses.NativeReleasesComplete(g_menuCleanupRecording103))
+    {
+        g_menuCleanupPending = true;
+        g_menuCleanupClearQueue |= clearQueue;
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    for (auto* backbuffer : g_mainRenderTargetResource)
+    {
+        if (backbuffer && !uses.CanReuse(backbuffer))
+        {
+            g_menuCleanupPending = true;
+            g_menuCleanupClearQueue |= clearQueue;
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+        }
+    }
+
     for (UINT i = 0; i < NUM_BACK_BUFFERS; ++i)
     {
         SAFE_RELEASE(g_mainRenderTargetResource[i]);
@@ -504,6 +564,8 @@ static HRESULT CleanupRenderTargetDx12(bool clearQueue)
 
     g_menuCleanupPending = false;
     g_menuCleanupClearQueue = false;
+    g_menuCleanupRecording103.reset();
+    g_menuRecordingEnded103 = false;
     return S_OK;
 }
 
@@ -982,12 +1044,33 @@ static void RenderImGui_DX12(IDXGISwapChain* pSwapChainPlain)
                     return;
                 }
 
+                auto& uses = FrameLifecycle::Dx12::Uses();
+                const auto recording = reinterpret_cast<std::uintptr_t>(g_pd3dCommandList);
+                const auto generation = uses.Generation(recording);
+                if (!generation || !uses.KeepBatch(recording, generation,
+                        {g_mainRenderTargetResource[backBufferIdx], g_pd3dRtvDescHeap, g_pd3dSrvDescHeap,
+                         commandAllocator}))
+                {
+                    g_pd3dCommandList->Close();
+                    overlay_diag::Mark("dx12: menu recording ownership unavailable");
+                    pSwapChain->Release();
+                    return;
+                }
+
                 if (blurMenu)
                 {
                     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
                     g_pd3dCommandList->ResourceBarrier(1, &barrier);
 
-                    g_menuBlur->Dispatch(g_pd3dCommandList, g_mainRenderTargetResource[backBufferIdx], g_menuSlot);
+                    if (!g_menuBlur->Dispatch(g_pd3dCommandList, g_mainRenderTargetResource[backBufferIdx], g_menuSlot))
+                    {
+                        // This list was never submitted. Discard the frame's
+                        // menu commands instead of sampling stale blur output.
+                        g_pd3dCommandList->Close();
+                        overlay_diag::Mark("dx12: menu blur recording declined");
+                        pSwapChain->Release();
+                        return;
+                    }
 
                     barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
                     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;

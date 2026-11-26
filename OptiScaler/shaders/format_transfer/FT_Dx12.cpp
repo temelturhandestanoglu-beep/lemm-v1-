@@ -31,6 +31,9 @@ static DXGI_FORMAT GetCreateFormat(DXGI_FORMAT fmt)
 
 bool FT_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InSource, D3D12_RESOURCE_STATES InState)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     DXGI_FORMAT createFormat;
     if (InSource != nullptr)
     {
@@ -47,12 +50,12 @@ bool FT_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InSou
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
     auto result =
-        Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer, resourceFlags, 0, 0, createFormat);
+        PrepareOutputBuffer103(InDevice, InSource, InState, &_buffer, resourceFlags, 0, 0, createFormat,
+                               &_bufferState);
 
     if (result)
     {
         _buffer->SetName(L"FT_Buffer");
-        _bufferState = InState;
     }
 
     return result;
@@ -65,16 +68,20 @@ void FT_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RES
 
 bool FT_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InResource, ID3D12Resource* OutResource)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || _device == nullptr || InCmdList == nullptr || InResource == nullptr || OutResource == nullptr)
         return false;
 
     LOG_DEBUG("[{0}] Start!", _name);
 
+    auto* acquired = AcquireShaderHeap(InCmdList, _frameHeaps, FT_NUM_OF_HEAPS,
+                                      {InResource, OutResource}, {OutResource});
+    if (!acquired)
+        return false;
+    FrameDescriptorHeap& currentHeap = *acquired;
     ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), InCmdList);
-
-    _counter++;
-    _counter = _counter % FT_NUM_OF_HEAPS;
-    FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
 
     CreateShaderResourceView(_device, InResource, currentHeap.GetSrvCPU(0));
     CreateUnorderedAccessView(_device, OutResource, currentHeap.GetUavCPU(0), 0);
@@ -141,5 +148,5 @@ FT_Dx12::~FT_Dx12()
         _frameHeaps[i].ReleaseHeaps();
     }
 
-    DeferredRelease::Release(_buffer);
+    _buffer = nullptr; // The base owns the bounded output slots.
 }

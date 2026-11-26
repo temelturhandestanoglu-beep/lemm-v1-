@@ -120,13 +120,13 @@ bool RUI_Dx12::EnsurePipeline(DXGI_FORMAT format)
     graphicsPsoDesc.SampleDesc = { 1, 0 };
 
     ID3D12PipelineState* replacement = nullptr;
-    auto result = _device->CreateGraphicsPipelineState(&graphicsPsoDesc, IID_PPV_ARGS(&replacement));
+    auto result = CreateShaderOwned(&replacement, [&] { return _device->CreateGraphicsPipelineState(&graphicsPsoDesc, IID_PPV_ARGS(&replacement)); });
     if (result != S_OK)
     {
         LOG_ERROR("CreateGraphicsPipelineState error: {:X}", (unsigned long) result);
         return false;
     }
-    DeferredRelease::Release(_pipelineState);
+    ReleaseShaderOwned(_pipelineState);
     _pipelineState = replacement;
     _pipelineFormat = format;
     return true;
@@ -158,6 +158,9 @@ void CopyRegion(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* destination,
 bool RUI_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList, ID3D12Resource* ui,
                         D3D12_RESOURCE_STATES state, UINT recordingSlot, RuiRegion region, PresentDrawResources& resources)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!sc || !cmdList || !ui || !_init || recordingSlot >= BUFFER_COUNT)
         return false;
 
@@ -204,6 +207,13 @@ bool RUI_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList,
                                                       D3D12_RESOURCE_FLAG_NONE, width, height)))
         return false;
 
+    FrameDescriptorHeap& currentHeap = _frameHeaps[recordingSlot];
+    // SCRecording owns the native backbuffer's queue order and allocator fence.
+    // The mutable private copies still need their exact recording admission.
+    if (!KeepShaderRecording(cmdList, currentHeap, {background, ui, copyUi ? croppedUi : nullptr, scBuffer.Get()},
+                             {background, copyUi ? croppedUi : nullptr}))
+        return false;
+
     ResourceBarrier(cmdList, scBuffer.Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_SOURCE);
     if (backDesc.Width == width && backDesc.Height == height)
         cmdList->CopyResource(background, scBuffer.Get());
@@ -222,15 +232,7 @@ bool RUI_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cmdList,
     else
         ResourceBarrier(cmdList, ui, state, sampleState);
 
-    FrameDescriptorHeap& currentHeap = _frameHeaps[recordingSlot];
-    resources.Keep(_rootSignature);
-    resources.Keep(_pipelineState);
-    resources.Keep(currentHeap.GetHeapCSU());
-    resources.Keep(currentHeap.GetHeapRtv());
-    resources.Keep(background);
-    resources.Keep(ui);
-    if (copyUi)
-        resources.Keep(croppedUi);
+    // All draw resources were atomically retained by KeepShaderRecording above.
 
     // A float4 shader samples the normalized view of typeless RGB10A2 colour.
     const auto uiFormat = uiDesc.Format == DXGI_FORMAT_R10G10B10A2_TYPELESS ? DXGI_FORMAT_R10G10B10A2_UNORM
@@ -286,13 +288,13 @@ RUI_Dx12::~RUI_Dx12()
     if (State::Instance().isShuttingDown)
         return;
 
-    DeferredRelease::Release(_rootSignature);
-    DeferredRelease::Release(_constantBuffer);
+    ReleaseShaderOwned(_rootSignature);
+    ReleaseShaderOwned(_constantBuffer);
 
     for (int i = 0; i < BUFFER_COUNT; i++)
     {
         _frameHeaps[i].ReleaseHeaps();
-        DeferredRelease::Release(_buffer[i]);
-        DeferredRelease::Release(_uiBuffer[i]);
+        ReleaseShaderOwned(_buffer[i]);
+        ReleaseShaderOwned(_uiBuffer[i]);
     }
 }

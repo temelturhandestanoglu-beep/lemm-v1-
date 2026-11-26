@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <vector>
 using UINT=unsigned; using UINT64=std::uint64_t; using LONG=int; using FLOAT=float;
@@ -70,6 +71,10 @@ struct PresentDrawResources {
  std::vector<const void*> objects; void Keep(const void* p){if(p)objects.push_back(p);}
  void Keep(int p){Keep(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(p)));}
 };
+// Base-shader ownership policy is exercised against the actual registry in
+// test_shader_helper_lifetime103.py. This excluded-base boundary observes the
+// actual compositor's complete resource set while retaining its pixel checks.
+static PresentDrawResources* observedOwnership=nullptr;
 struct RuiRegion {UINT left=0,top=0; UINT64 width=0;UINT height=0,targetLeft=0,targetTop=0;};
 #define IID_PPV_ARGS(x) x
 #define _countof(a) (sizeof(a)/sizeof(a[0]))
@@ -88,11 +93,20 @@ struct Shader_Dx12{
  static int TranslateTypelessFormats(int f){return f==23?25:f;}
 };
 struct RUI_Dx12:Shader_Dx12 {
+ std::mutex _recordingMutex;
  bool _init=true;int _counter=0;void* _device=this;std::unique_ptr<int> GpuTime;
  void* _rootSignature=this;int _pipelineState=28;FrameDescriptorHeap _frameHeaps[4]{};
  ID3D12Resource* _buffer[4]{},*_uiBuffer[4]{};int _bufferState[4]{},_uiBufferState[4]{};
  ~RUI_Dx12(){for(auto p:_buffer)delete p;for(auto p:_uiBuffer)delete p;}
  bool EnsurePipeline(DXGI_FORMAT format){_pipelineState=format;return true;}
+ bool KeepShaderRecording(ID3D12GraphicsCommandList*,FrameDescriptorHeap& heap,
+                          std::initializer_list<ID3D12Resource*> objects,
+                          std::initializer_list<ID3D12Resource*>) {
+  if(observedOwnership){observedOwnership->Keep(_rootSignature);observedOwnership->Keep(_pipelineState);
+   observedOwnership->Keep(heap.GetHeapCSU());observedOwnership->Keep(heap.GetHeapRtv());
+   for(auto object:objects)observedOwnership->Keep(object);}
+  return true;
+ }
  bool CreateBufferResource(UINT i,void* dev,ID3D12Resource* src,int s){return Shader_Dx12::CreateBufferResource(dev,src,s,&_buffer[i],1,0,0,0,&_bufferState[i]);}
  void SetBufferState(UINT i,ID3D12GraphicsCommandList*,int s){_bufferState[i]=s;}
  static void ResourceBarrier(ID3D12GraphicsCommandList* cmd,ID3D12Resource* r,int before,int after){
@@ -109,7 +123,7 @@ int main(){
  int cases=0,errors=0;auto check=[&](bool value,const char* name){++cases;if(!value){++errors;std::printf("failed %s\n",name);}};
  PresentDrawResources resources;
  auto draw=[&](RUI_Dx12& r,IDXGISwapChain3& sc,ID3D12GraphicsCommandList& cmd,ID3D12Resource& ui,UINT slot,RuiRegion region){
-  resources.objects.clear();return CALL_DISPATCH;};
+  resources.objects.clear();observedOwnership=&resources;return CALL_DISPATCH;};
  for(int test=0;test<9;++test){
   bool valid=test<7; RUI_Dx12 renderer;IDXGISwapChain3 sc;
   if(test==6)sc.back.desc.Format=24;

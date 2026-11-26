@@ -31,15 +31,17 @@ static UpscaleShaderConstants fsr1Constants {};
 bool OS_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InSource, uint32_t InWidth,
                                    uint32_t InHeight, D3D12_RESOURCE_STATES InState)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
     auto result =
-        Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer, resourceFlags, InWidth, InHeight);
+        PrepareOutputBuffer103(InDevice, InSource, InState, &_buffer, resourceFlags, InWidth, InHeight, DXGI_FORMAT_UNKNOWN, &_bufferState);
 
     if (result)
     {
         _buffer->SetName(L"OS_Buffer");
-        _bufferState = InState;
     }
 
     return result;
@@ -52,16 +54,20 @@ void OS_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RES
 
 bool OS_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InResource, ID3D12Resource* OutResource)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || _device == nullptr || InCmdList == nullptr || InResource == nullptr || OutResource == nullptr)
         return false;
 
     LOG_DEBUG("[{0}] Start!", _name);
 
+    auto* acquired = AcquireShaderHeap(InCmdList, _frameHeaps, OS_NUM_OF_HEAPS,
+                                      {InResource, OutResource}, {OutResource}, _constantBuffer);
+    if (!acquired)
+        return false;
+    FrameDescriptorHeap& currentHeap = *acquired;
     ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), InCmdList);
-
-    _counter++;
-    _counter = _counter % OS_NUM_OF_HEAPS;
-    FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
 
     CreateShaderResourceView(_device, InResource, currentHeap.GetSrvCPU(0));
     CreateUnorderedAccessView(_device, OutResource, currentHeap.GetUavCPU(0), 0);
@@ -89,11 +95,11 @@ bool OS_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InR
     if (ActiveScaler() == Scaler::FSR1)
     {
         createdConstantsBuffer =
-            CreateConstantsBuffer(_device, _constantBuffer, fsr1Constants, currentHeap.GetCbvCPU(0));
+            CreateConstantsBuffer(_device, currentHeap.Constants(), fsr1Constants, currentHeap.GetCbvCPU(0));
     }
     else
     {
-        createdConstantsBuffer = CreateConstantsBuffer(_device, _constantBuffer, constants, currentHeap.GetCbvCPU(0));
+        createdConstantsBuffer = CreateConstantsBuffer(_device, currentHeap.Constants(), constants, currentHeap.GetCbvCPU(0));
     }
 
     if (!createdConstantsBuffer)
@@ -158,8 +164,8 @@ OS_Dx12::OS_Dx12(std::string InName, ID3D12Device* InDevice, bool InUpsample, Sc
 
     D3D12_RESOURCE_DESC desc = CD3DX12_RESOURCE_DESC::Buffer(sizeof(Constants));
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
-    InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                      nullptr, IID_PPV_ARGS(&_constantBuffer));
+    CreateShaderOwned(&_constantBuffer, [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                      nullptr, IID_PPV_ARGS(&_constantBuffer)); });
 
     auto downscalerConfig = ActiveScaler();
 
@@ -257,5 +263,5 @@ OS_Dx12::~OS_Dx12()
         _frameHeaps[i].ReleaseHeaps();
     }
 
-    DeferredRelease::Release(_buffer);
+    _buffer = nullptr; // The base owns the bounded output slots.
 }

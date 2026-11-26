@@ -10,18 +10,20 @@
 bool DI_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* InSource, uint64_t InWidth,
                                    uint32_t InHeight, D3D12_RESOURCE_STATES InState)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS |
                          D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
 
     auto resourceFormat = DXGI_FORMAT_R32_FLOAT;
 
-    auto result = Shader_Dx12::CreateBufferResource(InDevice, InSource, InState, &_buffer, resourceFlags, InWidth,
-                                                    InHeight, resourceFormat);
+    auto result = PrepareOutputBuffer103(InDevice, InSource, InState, &_buffer, resourceFlags, InWidth,
+                                                    InHeight, resourceFormat, &_bufferState);
 
     if (result)
     {
         _buffer->SetName(L"DI_Buffer");
-        _bufferState = InState;
     }
 
     return result;
@@ -34,16 +36,20 @@ void DI_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RES
 
 bool DI_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InResource, ID3D12Resource* OutResource)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || _device == nullptr || InCmdList == nullptr || InResource == nullptr || OutResource == nullptr)
         return false;
 
     LOG_DEBUG("[{0}] Start!", _name);
 
+    auto* acquired = AcquireShaderHeap(InCmdList, _frameHeaps, DI_NUM_OF_HEAPS,
+                                      {InResource, OutResource}, {OutResource});
+    if (!acquired)
+        return false;
+    FrameDescriptorHeap& currentHeap = *acquired;
     ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), InCmdList);
-
-    _counter++;
-    _counter = _counter % DI_NUM_OF_HEAPS;
-    FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
 
     CreateShaderResourceView(_device, InResource, currentHeap.GetSrvCPU(0));
     CreateUnorderedAccessView(_device, OutResource, currentHeap.GetUavCPU(0), 0);
@@ -103,5 +109,5 @@ DI_Dx12::~DI_Dx12()
         _frameHeaps[i].ReleaseHeaps();
     }
 
-    DeferredRelease::Release(_buffer);
+    _buffer = nullptr; // The base owns the bounded output slots.
 }

@@ -6,9 +6,14 @@
 #include <Config.h>
 
 #include <framegen/IFGFeature_Dx12.h>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
+#include <dlssnr/amd/GraphicsTracker.h>
+#include <dlssnr/amd/GraphicsRestoreDx12.h>
+#include <hooks/D3D12_Hooks.h>
 #include <resource_tracking/ResTrack_dx12.h>
 #include <misc/DeferredRelease.h>
 #include <wrl/client.h>
+#include <optional>
 
 namespace
 {
@@ -17,6 +22,52 @@ struct ScopedBoolFlag
     bool& flag;
     explicit ScopedBoolFlag(bool& value) : flag(value) { flag = true; }
     ~ScopedBoolFlag() { flag = false; }
+};
+
+// Copy and conversion must be ordered on the actual producer recording. This
+// shader may run inside a game draw hook, so it is admitted only with a complete
+// observed graphics state that can be restored on every exit.
+class ScopedHudlessConversion103
+{
+    ID3D12GraphicsCommandList* _list = nullptr;
+    bool _ready = false, _recorded = false;
+    bool _previousTracking = false, _previousArmed = false;
+    AmdPreSr::GraphicsSnap::GraphicsSnapshot _snapshot {};
+    AmdPreSr::GraphicsSnap::RestorePlan _restore {};
+    std::optional<ScopedSkipHeapCapture> _skipHeap;
+    std::optional<AmdPreSr::GraphicsSnap::ScopedCaptureSuppression> _suppression;
+
+  public:
+    explicit ScopedHudlessConversion103(ID3D12GraphicsCommandList* list) : _list(list)
+    {
+        using namespace AmdPreSr::GraphicsSnap;
+        if (!list || list->GetType() != D3D12_COMMAND_LIST_TYPE_DIRECT ||
+            !GraphicsTracker().TryFreeze(reinterpret_cast<std::uint64_t>(list), _snapshot))
+            return;
+        Microsoft::WRL::ComPtr<ID3D12Device> device;
+        if (FAILED(list->GetDevice(IID_PPV_ARGS(&device))) || !device ||
+            FAILED(device->GetDeviceRemovedReason()) || !PinOmForRestore(device.Get(), _snapshot) ||
+            !BuildRestorePlan(_snapshot, _restore))
+            return;
+        _previousTracking = D3D12Hooks::IsRootSignatureTrackingEnabled();
+        _previousArmed = RestoreArmed();
+        _skipHeap.emplace();
+        _suppression.emplace(reinterpret_cast<std::uint64_t>(list));
+        D3D12Hooks::SetRootSignatureTracking(false);
+        g_restoreArmed = true;
+        _ready = true;
+    }
+    ~ScopedHudlessConversion103()
+    {
+        if (!_ready)
+            return;
+        if (_recorded)
+            AmdPreSr::GraphicsSnap::ApplyRestorePlan(_list, _snapshot, _restore);
+        AmdPreSr::GraphicsSnap::g_restoreArmed = _previousArmed;
+        D3D12Hooks::SetRootSignatureTracking(_previousTracking);
+    }
+    bool Ready() const { return _ready; }
+    void Recorded() { _recorded = true; }
 };
 
 // The source owns the capture's device, even when the caller has another interface
@@ -142,8 +193,8 @@ void Hudfix_Dx12::RemoveCaptureBuffer(ID3D12Resource** resource)
 
     LOG_DEBUG("Capture buffer removed: {:X}", (size_t) *resource);
 
-    // FG can still be reading it
-    DeferredRelease::Release(*resource);
+    // Recording/vendor leases retain every exposed use independently.
+    ReleaseShaderOwned(*resource);
 }
 
 void Hudfix_Dx12::ReleaseBuffers()
@@ -209,8 +260,8 @@ bool Hudfix_Dx12::CreateBufferResource(ID3D12Device* InDevice, ResourceInfo* InS
     }
 
 
-    hr = owner->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &texDesc, InState, nullptr,
-                                           IID_PPV_ARGS(OutResource));
+    hr = CreateShaderOwned(OutResource, [&] { return owner->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &texDesc, InState, nullptr,
+                                           IID_PPV_ARGS(OutResource)); });
 
     if (hr != S_OK)
     {
@@ -273,8 +324,8 @@ bool Hudfix_Dx12::CreateBufferResourceWithSize(ID3D12Device* InDevice, ResourceI
 
 
 
-    hr = owner->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &texDesc, InState, nullptr,
-                                           IID_PPV_ARGS(OutResource));
+    hr = CreateShaderOwned(OutResource, [&] { return owner->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &texDesc, InState, nullptr,
+                                           IID_PPV_ARGS(OutResource)); });
 
     if (hr != S_OK)
     {
@@ -307,7 +358,13 @@ bool Hudfix_Dx12::PrepareCaptureBuffer(ID3D12Device* device, ID3D12GraphicsComma
         delete _formatTransfer[index];
         _formatTransfer[index] = nullptr;
     }
-    return ready;
+    if (!ready)
+        return false;
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto recording = reinterpret_cast<std::uintptr_t>(cmdList);
+    const auto generation = uses.Generation(recording);
+    return generation && uses.KeepBatch(recording, generation, {source->buffer, _captureBuffer[index]}, {},
+                                        {_captureBuffer[index]});
 }
 
 void Hudfix_Dx12::ResourceBarrier(ID3D12GraphicsCommandList* InCommandList, ID3D12Resource* InResource,
@@ -898,20 +955,40 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
 
             if (_formatTransfer[fIndex] != nullptr)
             {
-                auto buffer = _formatTransfer[fIndex]->Buffer();
                 if (!_formatTransfer[fIndex]->CreateBufferResource(s.currentD3D12Device, _captureBuffer[fIndex],
                                                                    D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
                 {
                     break;
                 }
 
-                if (buffer != _formatTransfer[fIndex]->Buffer())
-                    break;
-
-                auto fgCmdList = s.currentFG->GetUICommandList();
+                auto* fgCmdList = cmdList;
                 if (!CaptureObjectMatchesDevice(s.currentD3D12Device, fgCmdList))
                 {
-                    LOG_ERROR("HUD format transfer skipped: UI command list unavailable or on another device");
+                    static std::atomic<bool> reported {false};
+                    if (!reported.exchange(true))
+                        LOG_ERROR("HUD format transfer skipped: producer command list unavailable or on another device");
+                    break;
+                }
+
+                ScopedHudlessConversion103 conversionState(fgCmdList);
+                if (!conversionState.Ready())
+                {
+                    static std::atomic<bool> reported {false};
+                    if (!reported.exchange(true))
+                        LOG_WARN("HUD format transfer skipped: complete producer graphics state is unavailable");
+                    break;
+                }
+
+                auto& uses = FrameLifecycle::Dx12::Uses();
+                const auto recording = reinterpret_cast<std::uintptr_t>(fgCmdList);
+                const auto generation = uses.Generation(recording);
+                if (!generation || !uses.KeepBatch(recording, generation,
+                        {_captureBuffer[fIndex], _formatTransfer[fIndex]->Buffer()}, {},
+                        {_formatTransfer[fIndex]->Buffer()}))
+                {
+                    static std::atomic<bool> reported {false};
+                    if (!reported.exchange(true))
+                        LOG_WARN("HUD format transfer skipped: source/output recording is busy or unobserved");
                     break;
                 }
 
@@ -922,10 +999,21 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                 ResourceBarrier(fgCmdList, _captureBuffer[fIndex], D3D12_RESOURCE_STATE_COPY_DEST,
                                 D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-                _formatTransfer[fIndex]->Dispatch(fgCmdList, _captureBuffer[fIndex], _formatTransfer[fIndex]->Buffer());
+                const bool converted = _formatTransfer[fIndex]->Dispatch(
+                    fgCmdList, _captureBuffer[fIndex], _formatTransfer[fIndex]->Buffer());
+                if (converted)
+                    conversionState.Recorded();
 
                 ResourceBarrier(fgCmdList, _captureBuffer[fIndex], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                                 D3D12_RESOURCE_STATE_COPY_DEST);
+
+                if (!converted)
+                {
+                    static std::atomic<bool> reported {false};
+                    if (!reported.exchange(true))
+                        LOG_WARN("HUD format transfer skipped: no current helper output");
+                    break;
+                }
 
                 LOG_TRACE("Using _formatTransfer->Buffer()");
 
@@ -933,7 +1021,7 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                 {
                     Dx12Resource setResource {};
                     setResource.type = FG_ResourceType::HudlessColor;
-                    setResource.cmdList = cmdList;
+                    setResource.cmdList = fgCmdList;
                     setResource.resource = _formatTransfer[fIndex]->Buffer();
                     setResource.left = 0;
                     setResource.top = 0;
@@ -943,7 +1031,8 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                     setResource.validity = FG_ResourceValidity::UntilPresent;
                     setResource.frameIndex = fg->GetIndexWillBeDispatched();
 
-                    fg->SetResource(&setResource);
+                    if (!fg->SetResource(&setResource))
+                        break;
                 }
             }
             else
@@ -973,7 +1062,8 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
                 setResource.validity = FG_ResourceValidity::UntilPresent;
                 setResource.frameIndex = fg->GetIndexWillBeDispatched();
 
-                fg->SetResource(&setResource);
+                if (!fg->SetResource(&setResource))
+                    break;
             }
         }
 
@@ -991,12 +1081,15 @@ bool Hudfix_Dx12::CheckForHudless(ID3D12GraphicsCommandList* cmdList, ResourceIn
         _skipHudlessChecks.store(true, std::memory_order_release);
         HudlessFound(upscaleCounter);
 
-        if (capturedHudlessInfo != nullptr)
+        // COM releases during ownership collection can erase/move another
+        // dense-map entry through the resource-destruction callback.
+        auto currentInfo = s.capturedHudlesses.find(resource->buffer);
+        if (currentInfo != s.capturedHudlesses.end())
         {
-            capturedHudlessInfo->usageCount++;
-            capturedHudlessInfo->captureInfo = resource->captureInfo;
-            LOG_DEBUG("Updated hudless info, count: {}, enabled: {}", capturedHudlessInfo->usageCount,
-                      capturedHudlessInfo->enabled);
+            currentInfo->second.usageCount++;
+            currentInfo->second.captureInfo = resource->captureInfo;
+            LOG_DEBUG("Updated hudless info, count: {}, enabled: {}", currentInfo->second.usageCount,
+                      currentInfo->second.enabled);
         }
         else
         {

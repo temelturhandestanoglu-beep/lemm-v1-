@@ -321,6 +321,13 @@ struct NrState
     // Where the edit lands when the pass runs before the upscaler. Matches the game's colour buffer in
     // size and format; the upscaler is pointed at this instead for the frame it was produced from.
     ID3D12Resource* preOut = nullptr;
+    struct PreOutputSlot103
+    {
+        ID3D12Resource* resource = nullptr;
+        D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        IUnknown* device = nullptr; // The resource keeps this canonical device alive.
+    };
+    std::array<PreOutputSlot103, 4> preOutputs103 {};
     unsigned int preWidth = 0;
     unsigned int preHeight = 0;
     DXGI_FORMAT preFormat = DXGI_FORMAT_UNKNOWN;
@@ -1320,8 +1327,8 @@ ID3D12Resource* CreateScratch(ID3D12Device* device, DXGI_FORMAT format, unsigned
     desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
     ID3D12Resource* res = nullptr;
-    device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr,
-                                    IID_PPV_ARGS(&res));
+    CreateShaderOwned(&res, [&] { return device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr,
+                                    IID_PPV_ARGS(&res)); });
     return res;
 }
 
@@ -1348,28 +1355,66 @@ void Barrier(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* res, D3D12_RESO
 ID3D12Resource* EnsurePreUpscaleSurface(ID3D12Device* device, ID3D12GraphicsCommandList* cmdList,
                                         ID3D12Resource* colour, D3D12_RESOURCE_STATES idle)
 {
+    if (!device || !cmdList || !colour || FAILED(device->GetDeviceRemovedReason()))
+        return nullptr;
+    Microsoft::WRL::ComPtr<IUnknown> deviceIdentity;
+    if (FAILED(device->QueryInterface(IID_PPV_ARGS(&deviceIdentity))) || !deviceIdentity)
+        return nullptr;
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto list = reinterpret_cast<std::uintptr_t>(cmdList);
+    const auto generation = uses.Generation(list);
+    if (!generation)
+        return nullptr;
     const D3D12_RESOURCE_DESC desc = colour->GetDesc();
+    if (desc.Width > std::numeric_limits<unsigned int>::max())
+        return nullptr;
     const auto width = (unsigned int) desc.Width;
     const auto height = desc.Height;
-
-    if (g_nr.preOut != nullptr && g_nr.preWidth == width && g_nr.preHeight == height && g_nr.preFormat == desc.Format)
-        return g_nr.preOut;
-
-    ParkNrResource(g_nr.preOut);
-
-    g_nr.preOut = CreateScratch(device, desc.Format, width, height);
+    const auto matches = [&](const auto& slot)
+    {
+        if (!slot.resource || slot.device != deviceIdentity.Get()) return false;
+        const auto have = slot.resource->GetDesc();
+        return have.Width == width && have.Height == height && have.Format == desc.Format;
+    };
+    auto* selected = &g_nr.preOutputs103[0];
+    bool found = false;
+    for (auto& slot : g_nr.preOutputs103)
+        if (matches(slot) && uses.CanReuse(slot.resource, list, generation))
+        {
+            selected = &slot; found = true;
+            if (slot.resource == g_nr.preOut) break;
+        }
+    if (!found)
+        for (auto& slot : g_nr.preOutputs103)
+            if (!slot.resource || uses.CanReuse(slot.resource)) { selected = &slot; found = true; break; }
+    if (!found)
+    {
+        static bool reported = false;
+        if (!reported) { reported = true; LOG_WARN("NR stage output slots are busy; current frame uses its fallback"); }
+        return nullptr;
+    }
+    if (!matches(*selected))
+    {
+        auto* replacement = CreateScratch(device, desc.Format, width, height);
+        if (!replacement)
+            return nullptr;
+        if (!ReleaseShaderOwned(selected->resource))
+        {
+            ReleaseShaderOwned(replacement);
+            return nullptr;
+        }
+        selected->resource = replacement;
+        selected->state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+        selected->device = deviceIdentity.Get();
+    }
+    if (!uses.KeepBatch(list, generation, {selected->resource}, {}, {selected->resource}))
+        return nullptr;
+    Barrier(cmdList, selected->resource, selected->state, idle);
+    selected->state = idle;
+    g_nr.preOut = selected->resource;
     g_nr.preWidth = width;
     g_nr.preHeight = height;
     g_nr.preFormat = desc.Format;
-
-    if (g_nr.preOut != nullptr)
-    {
-        // CreateScratch builds every surface in UNORDERED_ACCESS. This one stands in for the game's
-        // colour buffer, so it rests where the pass expects to find it on entry.
-        Barrier(cmdList, g_nr.preOut, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, idle);
-        LOG_INFO("DLSS-NR pre-upscale surface {}x{} format {}", width, height, (int) desc.Format);
-    }
-
     return g_nr.preOut;
 }
 
@@ -1414,8 +1459,8 @@ ID3D12Resource* CreateGuideClone(ID3D12Device* device, ID3D12Resource* source)
     heap.Type = D3D12_HEAP_TYPE_DEFAULT;
 
     ID3D12Resource* res = nullptr;
-    device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                                    IID_PPV_ARGS(&res));
+    CreateShaderOwned(&res, [&] { return device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                    IID_PPV_ARGS(&res)); });
     return res;
 }
 
@@ -1903,9 +1948,9 @@ DlssNr_Dx12::DlssNr_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx
 
     for (uint32_t i = 0; i < DLSSNR_NUM_OF_HEAPS; ++i)
     {
-        auto result = InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
+        auto result = CreateShaderOwned(&_constantBuffers[i], [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
                                                         D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
-                                                        IID_PPV_ARGS(&_constantBuffers[i]));
+                                                        IID_PPV_ARGS(&_constantBuffers[i])); });
 
         if (result != S_OK)
         {
@@ -1931,6 +1976,9 @@ bool DlssNr_Dx12::DispatchPass(ID3D12GraphicsCommandList* InCmdList, const DlssN
                                ID3D12Resource* InMotion, ID3D12Resource* InPrevEdit, ID3D12Resource* OutTarget,
                                ID3D12Resource* OutKeep)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || InCmdList == nullptr || _device == nullptr || InSource == nullptr || OutTarget == nullptr)
         return false;
 
@@ -1938,6 +1986,10 @@ bool DlssNr_Dx12::DispatchPass(ID3D12GraphicsCommandList* InCmdList, const DlssN
     _heapIndex = (_heapIndex + 1) % DLSSNR_NUM_OF_HEAPS;
 
     FrameDescriptorHeap& currentHeap = _frameHeaps[slot];
+    if (!KeepShaderRecording(InCmdList, currentHeap,
+                             {InSource, InModel, InOriginal, InMotion, InPrevEdit, OutTarget, OutKeep},
+                             {OutTarget, OutKeep}, _constantBuffers[slot]))
+        return false;
 
     // Every slot in the table gets a view, whether the mode reads it or not. An unbound descriptor is
     // not an empty read; it is a read from nothing, and the source stands in wherever a mode has
@@ -1961,7 +2013,7 @@ bool DlssNr_Dx12::DispatchPass(ID3D12GraphicsCommandList* InCmdList, const DlssN
     for (uint32_t i = 0; i < kUavCount; ++i)
         CreateUnorderedAccessView(_device, uavs[i], currentHeap.GetUavCPU(i), 0);
 
-    if (!CreateConstantsBuffer(_device, _constantBuffers[slot], InConstants, currentHeap.GetCbvCPU(0)))
+    if (!CreateConstantsBuffer(_device, currentHeap.Constants(), InConstants, currentHeap.GetCbvCPU(0)))
     {
         LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
         return false;
@@ -1988,8 +2040,7 @@ DlssNr_Dx12::~DlssNr_Dx12()
     {
         if (buffer != nullptr)
         {
-            buffer->Release();
-            buffer = nullptr;
+            ReleaseShaderOwned(buffer);
         }
     }
 }
@@ -2378,8 +2429,8 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
 
         for (auto& rb : g_nr.meterReadback)
         {
-            if (FAILED(device->CreateCommittedResource(&readback, D3D12_HEAP_FLAG_NONE, &bufferDesc,
-                                                       D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&rb))))
+            if (FAILED(CreateShaderOwned(&rb, [&] { return device->CreateCommittedResource(&readback, D3D12_HEAP_FLAG_NONE, &bufferDesc,
+                                                       D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&rb)); })))
             {
                 rb = nullptr;
                 LOG_WARN("DLSS-NR: the white point meter could not allocate its readback; falling back "
@@ -2918,15 +2969,19 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
         if (exposure != nullptr)
             Barrier(cmdList, exposure, exposureArrival, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-        DispatchPass(cmdList, meterParams, source, nullptr, nullptr, exposure, nullptr, g_nr.meter, nullptr);
+        const bool metered =
+            DispatchPass(cmdList, meterParams, source, nullptr, nullptr, exposure, nullptr, g_nr.meter, nullptr);
 
         if (exposure != nullptr)
             Barrier(cmdList, exposure, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, exposureArrival);
 
         Barrier(cmdList, source, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, sourceIdle);
 
-        CopyMeterToReadback(cmdList, device, true);
-        ConsumeMeterReadback();
+        if (metered)
+        {
+            CopyMeterToReadback(cmdList, device, true);
+            ConsumeMeterReadback();
+        }
     }
 
     g_nr.gamePreExposure = frame.PreExposure;
@@ -3030,7 +3085,15 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
     encodeParams.Height = height;
 
     TransitionTarget(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-    DispatchPass(cmdList, encodeParams, target, nullptr, nullptr, nullptr, exposureTex, g_nr.colorCopy, g_nr.hdrCopy);
+    if (!DispatchPass(cmdList, encodeParams, target, nullptr, nullptr, nullptr, exposureTex, g_nr.colorCopy,
+                      g_nr.hdrCopy))
+    {
+        FinishColor(false);
+        if (g_gpuTime != nullptr)
+            g_gpuTime->End(cmdList);
+        device->Release();
+        return;
+    }
 
     if (targetSupportsUav)
         TransitionTarget(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -3109,7 +3172,18 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
             down.Mode = DlssNrMode_Downsample;
             down.Width = workWidth;
             down.Height = workHeight;
-            DispatchPass(cmdList, down, modelInput, nullptr, nullptr, nullptr, nullptr, g_nr.colorSmall, nullptr);
+            if (!DispatchPass(cmdList, down, modelInput, nullptr, nullptr, nullptr, nullptr, g_nr.colorSmall, nullptr))
+            {
+                Barrier(cmdList, g_nr.colorCopy, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+                Barrier(cmdList, g_nr.hdrCopy, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+                FinishColor(false);
+                if (g_gpuTime != nullptr)
+                    g_gpuTime->End(cmdList);
+                device->Release();
+                return;
+            }
             Barrier(cmdList, g_nr.colorSmall, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                     D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         }
@@ -3481,10 +3555,10 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
                     D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         }
 
-        DispatchPass(cmdList, resolveParams, resolveProxy, resolveAnswer, resolveOriginal, motionIn, exposureTex,
-                     resolveTarget, nullptr);
+        const bool resolved = DispatchPass(cmdList, resolveParams, resolveProxy, resolveAnswer, resolveOriginal,
+                                           motionIn, exposureTex, resolveTarget, nullptr);
 
-        if (!targetSupportsUav)
+        if (resolved && !targetSupportsUav)
         {
             Barrier(cmdList, g_nr.hdrCopy, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
             const D3D12_RESOURCE_STATES priorTargetState = targetState;
@@ -3492,6 +3566,11 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
             cmdList->CopyResource(target, g_nr.hdrCopy);
             TransitionTarget(priorTargetState);
             Barrier(cmdList, g_nr.hdrCopy, D3D12_RESOURCE_STATE_COPY_SOURCE,
+                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        }
+        else if (!targetSupportsUav)
+        {
+            Barrier(cmdList, g_nr.hdrCopy, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
                     D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         }
 
@@ -3505,13 +3584,13 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
 
         // The edit reached the target. PreUpscaleResult() and EvaluateStage() answer from this, so the
         // pre-SR and dual-feature arrangements read "nothing was written" without it.
-        g_nr.wroteTarget = true;
+        g_nr.wroteTarget = resolved;
 
         // On-demand capture works in this path too: the staging copy still holds the frame as the
         // upscaler produced it, and the edited frame is the output itself. The write happens a few
         // frames later, once the GPU is certainly past these copies -- this path has no fence of its
         // own.
-        if (g_capture.isActive())
+        if (resolved && g_capture.isActive())
         {
             g_capture.record(cmdList, device, g_nr.colorCopy, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, target,
                              targetState);
@@ -3539,7 +3618,7 @@ void DlssNr_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* c
 
     // Failed evaluations leave the game's original image intact. A successful copy-back writes
     // only the active rectangle and restores both resources before DLSS consumes the image.
-    FinishColor(result == NVSDK_NGX_Result_Success);
+    FinishColor(g_nr.wroteTarget);
 
     if (g_gpuTime != nullptr)
     {
@@ -3821,6 +3900,7 @@ bool StageCarriesTheModel() { return g_nr.stageEverRan && Config::Instance()->Dl
 
 ID3D12Resource* StageInputSurface(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* like)
 {
+    std::lock_guard<std::mutex> nrLock(g_nrMutex);
     if (cmdList == nullptr || like == nullptr)
         return nullptr;
 
@@ -3935,6 +4015,11 @@ bool CaptureInProgress() { return g_capture.isActive(); }
 void Shutdown()
 {
     std::lock_guard<std::mutex> nrLock(g_nrMutex);
+
+    for (auto& slot : g_nr.preOutputs103)
+        ReleaseShaderOwned(slot.resource);
+    g_nr.preOut = nullptr;
+    g_nr.preWidth = g_nr.preHeight = 0;
 
     for (auto& r : g_nrRetired)
     {

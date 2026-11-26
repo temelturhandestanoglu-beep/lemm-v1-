@@ -67,8 +67,8 @@ bool MenuBlur_Dx12::CreateRootSignature(ID3D12Device* InDevice)
         return false;
     }
 
-    hr = InDevice->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-                                       IID_PPV_ARGS(&_rootSignature));
+    hr = CreateShaderOwned(&_rootSignature, [&] { return InDevice->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
+                                       IID_PPV_ARGS(&_rootSignature)); });
 
     if (FAILED(hr))
     {
@@ -81,12 +81,15 @@ bool MenuBlur_Dx12::CreateRootSignature(ID3D12Device* InDevice)
 
 void MenuBlur_Dx12::ReleaseTextures()
 {
-    SAFE_RELEASE(_blurA);
-    SAFE_RELEASE(_blurB);
+    ReleaseShaderOwned(_blurA);
+    ReleaseShaderOwned(_blurB);
 }
 
 bool MenuBlur_Dx12::Prepare(ID3D12Resource* InBackBuffer)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || InBackBuffer == nullptr)
         return false;
 
@@ -108,7 +111,10 @@ bool MenuBlur_Dx12::Prepare(ID3D12Resource* InBackBuffer)
         if (blurDesc.Width == width && blurDesc.Height == height)
             return true;
 
-        // Back buffer size only changes after ResizeBuffers so these are not in use anymore
+        if (!FrameLifecycle::Dx12::Uses().CanReuse(_heap) ||
+            !FrameLifecycle::Dx12::Uses().CanReuse(_blurA) ||
+            !FrameLifecycle::Dx12::Uses().CanReuse(_blurB))
+            return false;
         ReleaseTextures();
     }
 
@@ -119,8 +125,8 @@ bool MenuBlur_Dx12::Prepare(ID3D12Resource* InBackBuffer)
     for (auto texture : { &_blurA, &_blurB })
     {
         auto hr =
-            _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &texDesc,
-                                             D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(texture));
+            CreateShaderOwned(texture, [&] { return _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &texDesc,
+                                             D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(texture)); });
 
         if (hr != S_OK)
         {
@@ -167,13 +173,25 @@ void MenuBlur_Dx12::DispatchPass(ID3D12GraphicsCommandList* InCmdList, UINT InTa
 
 bool MenuBlur_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InBackBuffer, UINT InBackBufferIndex)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || _blurA == nullptr || InCmdList == nullptr || InBackBuffer == nullptr ||
         InBackBufferIndex >= MaxBackBuffers)
     {
         return false;
     }
 
-    // Each back buffer has its own slot so the descriptor isn't changed while a previous frame uses it
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto list = reinterpret_cast<std::uintptr_t>(InCmdList);
+    const auto generation = uses.Generation(list);
+    if (!generation || !uses.KeepBatch(list, generation,
+            {_rootSignature, _pipelineState, _heap, _blurA, _blurB, InBackBuffer,
+             _imguiHeapAlloc ? _imguiHeapAlloc->Heap : nullptr}, {_heap}, {_blurA, _blurB}))
+        return false;
+
+    // A closed command list can be replayed. The physical heap remains
+    // immutable until its recording and all actual submissions are retired.
     CreateShaderResourceView(_device, InBackBuffer, CpuHandle(InBackBufferIndex * 2),
                              BackBufferSrvFormat(InBackBuffer->GetDesc().Format), false);
 
@@ -230,7 +248,7 @@ MenuBlur_Dx12::MenuBlur_Dx12(std::string InName, ID3D12Device* InDevice, Descrip
     if (!CreateComputePipeline(InDevice, &_pipelineState, MenuBlur_cso, sizeof(MenuBlur_cso), shaderCode.c_str()))
     {
         LOG_ERROR("[{0}] Failed to create compute pipeline", _name);
-        SAFE_RELEASE(_rootSignature);
+        ReleaseShaderOwned(_rootSignature);
         return;
     }
 
@@ -241,31 +259,38 @@ MenuBlur_Dx12::MenuBlur_Dx12(std::string InName, ID3D12Device* InDevice, Descrip
         desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
 
         ScopedSkipHeapCapture skipHeapCapture {};
-        auto hr = InDevice->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&_heap));
+        auto hr = CreateShaderOwned(&_heap, [&] { return InDevice->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&_heap)); });
 
         if (hr != S_OK)
         {
             LOG_ERROR("[{0}] CreateDescriptorHeap error {1:x}", _name, (unsigned int) hr);
-            SAFE_RELEASE(_pipelineState);
-            SAFE_RELEASE(_rootSignature);
+            ReleaseShaderOwned(_pipelineState);
+            ReleaseShaderOwned(_rootSignature);
             return;
         }
     }
 
     _descriptorSize = InDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     _imguiHeapAlloc->Alloc(&_imguiSrvCpu, &_imguiSrvGpu);
+    _imguiDescriptorAllocated = true;
 
     _init = true;
 }
 
 MenuBlur_Dx12::~MenuBlur_Dx12()
 {
-    if (!_init || State::Instance().isShuttingDown)
+    if (State::Instance().isShuttingDown)
         return;
 
-    if (_imguiHeapAlloc->Heap != nullptr)
-        _imguiHeapAlloc->Free(_imguiSrvCpu, _imguiSrvGpu);
+    if (_imguiDescriptorAllocated && _imguiHeapAlloc && _imguiHeapAlloc->Heap != nullptr)
+    {
+        auto& uses = FrameLifecycle::Dx12::Uses();
+        if ((!_heap || uses.CanReuse(_heap)) && (!_blurA || uses.CanReuse(_blurA)))
+            _imguiHeapAlloc->Free(_imguiSrvCpu, _imguiSrvGpu);
+        else
+            LOG_WARN("[{}] Blur descriptor kept reserved until its owning ImGui heap is retired", _name);
+    }
 
     ReleaseTextures();
-    SAFE_RELEASE(_heap);
+    ReleaseShaderOwned(_heap);
 }

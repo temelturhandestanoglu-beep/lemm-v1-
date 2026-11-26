@@ -24,24 +24,39 @@ void HCC_Dx12::ResourceBarrier(ID3D12GraphicsCommandList* cmdList, ID3D12Resourc
 bool HCC_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* hudless, ID3D12Resource* present,
                         D3D12_RESOURCE_STATES hudlessState, D3D12_RESOURCE_STATES presentState)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || _device == nullptr || hudless == nullptr || present == nullptr || cmdList == nullptr)
         return false;
-
-    ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), cmdList);
-
-    _counter++;
-    _counter = _counter % HCC_NUM_OF_HEAPS;
-    FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
 
     // Follows the present size and format, kept in COPY_DEST between dispatches
     auto previousBuffer = _buffer;
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
 
-    if (!Shader_Dx12::CreateBufferResource(_device, present, D3D12_RESOURCE_STATE_COPY_DEST, &_buffer, resourceFlags))
+    if (!PrepareOutputBuffer103(_device, present, D3D12_RESOURCE_STATE_COPY_DEST, &_buffer, resourceFlags))
         return false;
 
     if (_buffer != previousBuffer)
         _buffer->SetName(L"HCC_Buffer");
+
+    auto* acquired = AcquireShaderHeap(cmdList, _frameHeaps, HCC_NUM_OF_HEAPS,
+                                      {hudless, present, _buffer}, {_buffer}, _constantBuffer);
+    if (!acquired)
+        return false;
+    FrameDescriptorHeap& currentHeap = *acquired;
+    ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), cmdList);
+
+    InternalCompareParams constants {};
+    constants.DiffThreshold = 0.003f;
+    constants.PinkAmount = 0.6f;
+
+    if (!CreateConstantsBuffer(_device, currentHeap.Constants(), constants, currentHeap.GetCbvCPU(0)))
+    {
+        LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
+        return false;
+    }
+
 
     ResourceBarrier(cmdList, present, presentState, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
@@ -60,15 +75,6 @@ bool HCC_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* hudl
     CreateShaderResourceView(_device, present, currentHeap.GetSrvCPU(1));
     CreateUnorderedAccessView(_device, _buffer, currentHeap.GetUavCPU(0), 0);
 
-    InternalCompareParams constants {};
-    constants.DiffThreshold = 0.003f;
-    constants.PinkAmount = 0.6f;
-
-    if (!CreateConstantsBuffer(_device, _constantBuffer, constants, currentHeap.GetCbvCPU(0)))
-    {
-        LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
-        return false;
-    }
 
     ID3D12DescriptorHeap* heaps[] = { currentHeap.GetHeapCSU() };
     cmdList->SetDescriptorHeaps(_countof(heaps), heaps);
@@ -117,8 +123,8 @@ HCC_Dx12::HCC_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx12(InN
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
 
     auto result =
-        InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                          nullptr, IID_PPV_ARGS(&_constantBuffer));
+        CreateShaderOwned(&_constantBuffer, [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                          nullptr, IID_PPV_ARGS(&_constantBuffer)); });
 
     if (result != S_OK)
     {
@@ -145,5 +151,5 @@ HCC_Dx12::~HCC_Dx12()
         _frameHeaps[i].ReleaseHeaps();
     }
 
-    DeferredRelease::Release(_buffer);
+    _buffer = nullptr; // The base owns the bounded output slots.
 }

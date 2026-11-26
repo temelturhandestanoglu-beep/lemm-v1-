@@ -15,10 +15,101 @@ Shader_Dx12::~Shader_Dx12()
     if (State::Instance().isShuttingDown)
         return;
 
-    // Command lists in flight can still reference these
-    DeferredRelease::Release(_pipelineState);
-    DeferredRelease::Release(_rootSignature);
-    DeferredRelease::Release(_constantBuffer);
+    ReleaseShaderOwned(_pipelineState);
+    ReleaseShaderOwned(_rootSignature);
+    ReleaseShaderOwned(_constantBuffer);
+    for (auto& slot : _outputBuffers103)
+        ReleaseShaderOwned(slot.resource);
+}
+
+bool Shader_Dx12::PrepareOutputBuffer103(ID3D12Device* device, ID3D12Resource* source,
+                                          D3D12_RESOURCE_STATES initial, ID3D12Resource** output,
+                                          D3D12_RESOURCE_FLAGS flags, uint64_t width, uint32_t height,
+                                          DXGI_FORMAT format, D3D12_RESOURCE_STATES* actualState)
+{
+    if (!device || !source || !output || FAILED(device->GetDeviceRemovedReason()))
+        return false;
+    Microsoft::WRL::ComPtr<IUnknown> expectedDevice, incomingDevice;
+    if (!_device || FAILED(_device->QueryInterface(IID_PPV_ARGS(&expectedDevice))) || !expectedDevice ||
+        FAILED(device->QueryInterface(IID_PPV_ARGS(&incomingDevice))) || !incomingDevice ||
+        expectedDevice.Get() != incomingDevice.Get())
+        return false;
+    auto want = source->GetDesc();
+    if (width && height) { want.Width = width; want.Height = height; }
+    if (format != DXGI_FORMAT_UNKNOWN) want.Format = format;
+    const auto matches = [&](ID3D12Resource* resource)
+    {
+        if (!resource) return false;
+        const auto have = resource->GetDesc();
+        return have.Width == want.Width && have.Height == want.Height && have.Format == want.Format &&
+               have.Flags == flags;
+    };
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    OutputSlot103* selected = nullptr;
+    // Prefer an existing same-shape allocation. A busy closed recording keeps
+    // its own immutable output; another physical slot carries the current frame.
+    for (auto& slot : _outputBuffers103)
+        if (matches(slot.resource) && uses.CanReuse(slot.resource))
+        {
+            selected = &slot;
+            if (slot.resource == *output) break;
+        }
+    if (!selected)
+        for (auto& slot : _outputBuffers103)
+            if (!slot.resource || uses.CanReuse(slot.resource)) { selected = &slot; break; }
+    if (!selected)
+    {
+        if (!_reportedOutputBusy103)
+        {
+            _reportedOutputBusy103 = true;
+            LOG_WARN("[{}] Output recording slots are busy; keeping the prior allocations", _name);
+        }
+        return false;
+    }
+    if (!CreateBufferResource(device, source, initial, &selected->resource, flags, width, height, format,
+                              &selected->state))
+        return false;
+    *output = selected->resource; // Borrowed alias; the bounded slot owns the ref.
+    if (actualState) *actualState = selected->state;
+    return true;
+}
+
+bool Shader_Dx12::KeepShaderRecording(ID3D12GraphicsCommandList* list, FrameDescriptorHeap& heap,
+                                       std::initializer_list<IUnknown*> objects,
+                                       std::initializer_list<IUnknown*> writes, ID3D12Resource* constantsTemplate)
+{
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    if (!_device || FAILED(_device->GetDeviceRemovedReason()))
+        return false;
+    const auto identity = reinterpret_cast<std::uintptr_t>(list);
+    const auto generation = uses.Generation(identity);
+    if (!generation || !heap.CanRewrite() || !heap.PrepareConstants(_device, constantsTemplate))
+        return false;
+    std::vector<IUnknown*> held(objects);
+    held.insert(held.end(), {_rootSignature, _pipelineState, heap.GetHeapCSU(), heap.GetHeapRtv(), heap.Constants()});
+    const std::vector<IUnknown*> exclusive {heap.GetHeapCSU(), heap.GetHeapRtv(), heap.Constants()};
+    return uses.KeepBatch(identity, generation, held, exclusive, std::vector<IUnknown*>(writes));
+}
+
+FrameDescriptorHeap* Shader_Dx12::AcquireShaderHeap(ID3D12GraphicsCommandList* list, FrameDescriptorHeap* heaps,
+                                                    size_t count, std::initializer_list<IUnknown*> objects,
+                                                    std::initializer_list<IUnknown*> writes,
+                                                    ID3D12Resource* constantsTemplate)
+{
+    for (size_t offset = 1; offset <= count; ++offset)
+    {
+        const auto index = (static_cast<size_t>(_counter) + offset) % count;
+        if (!KeepShaderRecording(list, heaps[index], objects, writes, constantsTemplate))
+            continue;
+        _counter = static_cast<int>(index);
+        return &heaps[index];
+    }
+    if (!_reportedRecordingBusy103)
+    {
+        _reportedRecordingBusy103 = true;
+        LOG_WARN("[{}] Shader recording declined: pending/replayable resource, unknown recording or ownership capacity", _name);
+    }
+    return nullptr;
 }
 
 DXGI_FORMAT Shader_Dx12::TranslateTypelessFormats(DXGI_FORMAT format)
@@ -83,7 +174,7 @@ bool Shader_Dx12::CreateComputeShader(ID3D12Device* device, ID3D12RootSignature*
     else
         psoDesc.CS = byteCode;
 
-    HRESULT hr = device->CreateComputePipelineState(&psoDesc, __uuidof(ID3D12PipelineState*), (void**) pipelineState);
+    HRESULT hr = CreateShaderOwned(pipelineState, [&] { return device->CreateComputePipelineState(&psoDesc, __uuidof(ID3D12PipelineState*), (void**) pipelineState); });
 
     if (FAILED(hr))
     {
@@ -151,8 +242,8 @@ bool Shader_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* I
     inDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
 
     ID3D12Resource* replacement = nullptr;
-    hr = InDevice->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &inDesc, InState, nullptr,
-                                           IID_PPV_ARGS(&replacement));
+    hr = CreateShaderOwned(&replacement, [&] { return InDevice->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &inDesc, InState, nullptr,
+                                           IID_PPV_ARGS(&replacement)); });
 
     if (hr != S_OK)
     {
@@ -160,7 +251,11 @@ bool Shader_Dx12::CreateBufferResource(ID3D12Device* InDevice, ID3D12Resource* I
         return false;
     }
 
-    DeferredRelease::Release(*OutResource);
+    if (!ReleaseShaderOwned(*OutResource))
+    {
+        ReleaseShaderOwned(replacement);
+        return false;
+    }
     *OutResource = replacement;
     if (createdState != nullptr)
         *createdState = InState;
@@ -175,6 +270,19 @@ void Shader_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12
     if (BufferState == nullptr || *BufferState == InState)
         return;
 
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto identity = reinterpret_cast<std::uintptr_t>(InCommandList);
+    const auto generation = uses.Generation(identity);
+    if (!generation || !uses.KeepBatch(identity, generation, {Buffer}))
+    {
+        if (!_reportedRecordingBusy103)
+        {
+            _reportedRecordingBusy103 = true;
+            LOG_WARN("[{}] Shader resource transition declined: unobserved or busy recording", _name);
+        }
+        return;
+    }
+
     D3D12_RESOURCE_BARRIER barrier = {};
     barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
     barrier.Transition.pResource = Buffer;
@@ -184,6 +292,8 @@ void Shader_Dx12::SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12
     InCommandList->ResourceBarrier(1, &barrier);
 
     *BufferState = InState;
+    for (auto& slot : _outputBuffers103)
+        if (slot.resource == Buffer) { slot.state = InState; break; }
 }
 
 // From DirectXHelpers.cpp licensed under MIT
@@ -466,8 +576,8 @@ bool Shader_Dx12::SetupRootSignature(ID3D12Device* InDevice, uint32_t srcCount, 
             break;
         }
 
-        hr = InDevice->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-                                           IID_PPV_ARGS(&_rootSignature));
+        hr = CreateShaderOwned(&_rootSignature, [&] { return InDevice->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
+                                           IID_PPV_ARGS(&_rootSignature)); });
 
         if (FAILED(hr))
         {

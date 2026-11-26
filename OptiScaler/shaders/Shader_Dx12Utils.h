@@ -2,12 +2,16 @@
 #include <d3dx/d3dx12.h>
 #include <vector>
 #include <stdexcept>
+#include <utility>
 #include <misc/DeferredRelease.h>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
+#include <misc/GpuOwnedObject103.h>
 
 class FrameDescriptorHeap
 {
     ID3D12DescriptorHeap* heapCSU = nullptr; // Cbv + Srv + Uav
     ID3D12DescriptorHeap* heapRtv = nullptr;
+    ID3D12Resource* constants = nullptr;
 
     UINT descriptorSizeCSU = 0;
     UINT descriptorSizeRtv = 0;
@@ -26,6 +30,42 @@ class FrameDescriptorHeap
     }
 
   public:
+    FrameDescriptorHeap() = default;
+    FrameDescriptorHeap(const FrameDescriptorHeap&) = delete;
+    FrameDescriptorHeap& operator=(const FrameDescriptorHeap&) = delete;
+
+    bool CanRewrite() const
+    {
+        auto& uses = FrameLifecycle::Dx12::Uses();
+        return (!heapCSU || uses.CanReuse(heapCSU)) && (!heapRtv || uses.CanReuse(heapRtv)) &&
+               (!constants || uses.CanReuse(constants));
+    }
+
+    // Each physical descriptor slot owns its own upload snapshot.
+    bool PrepareConstants(ID3D12Device* device, ID3D12Resource* source)
+    {
+        if (!source)
+            return true;
+        if (!device)
+            return false;
+        const auto desc = source->GetDesc();
+        if (constants && constants->GetDesc().Width == desc.Width)
+            return true;
+        D3D12_HEAP_PROPERTIES properties {};
+        D3D12_HEAP_FLAGS flags {};
+        if (FAILED(source->GetHeapProperties(&properties, &flags)))
+            return false;
+        ID3D12Resource* replacement = nullptr;
+        if (FAILED(CreateShaderOwned(&replacement, [&] { return device->CreateCommittedResource(&properties, flags, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                                   nullptr, IID_PPV_ARGS(&replacement)); })))
+            return false;
+        ReleaseShaderOwned(constants);
+        constants = replacement;
+        return true;
+    }
+
+    ID3D12Resource* Constants() const { return constants; }
+
     // Initialize the heap based on counts
     bool Initialize(ID3D12Device* device, UINT numSrv, UINT numUav, UINT numCbv, UINT numRtv = 0)
     {
@@ -45,7 +85,7 @@ class FrameDescriptorHeap
             desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
             desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
 
-            if (FAILED(device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&heapCSU))))
+            if (FAILED(CreateShaderOwned(&heapCSU, [&] { return device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&heapCSU)); })))
                 return false;
         }
 
@@ -58,7 +98,7 @@ class FrameDescriptorHeap
             desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
             desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
 
-            if (FAILED(device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&heapRtv))))
+            if (FAILED(CreateShaderOwned(&heapRtv, [&] { return device->CreateDescriptorHeap(&desc, IID_PPV_ARGS(&heapRtv)); })))
                 return false;
         }
 
@@ -117,9 +157,9 @@ class FrameDescriptorHeap
 
     void ReleaseHeaps()
     {
-        // Command lists in flight can still reference these
-        DeferredRelease::Release(heapCSU);
-        DeferredRelease::Release(heapRtv);
+        ReleaseShaderOwned(heapCSU);
+        ReleaseShaderOwned(heapRtv);
+        ReleaseShaderOwned(constants);
     }
 
     ~FrameDescriptorHeap() { ReleaseHeaps(); }

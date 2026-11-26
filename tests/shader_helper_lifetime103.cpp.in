@@ -1,0 +1,289 @@
+// Driver descriptor writes are the boundary. Selection/admission/destruction
+// above are the actual production methods, including FrameDescriptorHeap.
+static ID3D12RootSignature root;
+static ID3D12PipelineState pipeline;
+static ID3D12RootSignature flipRoot;
+static ID3D12PipelineState flipPipeline;
+static ID3D12Resource flipConstants;
+static void AdoptCreatedBoundaryObject(IUnknown* object)
+{
+#ifdef TEST_HAS_GPU_OWNER103
+    auto token=FrameLifecycle::Dx12::Uses().ReserveOwner();assert(token);
+    assert(FrameLifecycle::Dx12::Uses().AdoptOwner(token,object));
+#else
+    (void)object;
+#endif
+}
+FT_Dx12::FT_Dx12(std::string name,ID3D12Device* device,DXGI_FORMAT f):Shader_Dx12(name,device),format(f)
+{
+    AdoptCreatedBoundaryObject(&root);AdoptCreatedBoundaryObject(&pipeline);
+    _rootSignature=&root;_pipelineState=&pipeline;
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,1,1,0));
+    _init=true;
+}
+RF_Dx12::RF_Dx12(std::string name,ID3D12Device* device):Shader_Dx12(name,device)
+{
+    AdoptCreatedBoundaryObject(&flipRoot);AdoptCreatedBoundaryObject(&flipPipeline);AdoptCreatedBoundaryObject(&flipConstants);
+    _rootSignature=&flipRoot;_pipelineState=&flipPipeline;_constantBuffer=&flipConstants;
+    flipConstants.desc.Width=sizeof(RFConstants);
+    for(auto& heap:_frameHeaps)assert(heap.Initialize(device,1,1,1));
+    _init=true;
+}
+void Shader_Dx12::CreateShaderResourceView(ID3D12Device* d,ID3D12Resource*,D3D12_CPU_DESCRIPTOR_HANDLE,DXGI_FORMAT,bool)
+{++d->descriptorWrites;}
+void Shader_Dx12::CreateUnorderedAccessView(ID3D12Device* d,ID3D12Resource*,D3D12_CPU_DESCRIPTOR_HANDLE,uint32_t,bool)
+{++d->descriptorWrites;}
+
+int main(int argc,char** argv)
+{
+    assert(argc==2);
+    ID3D12Device device;ID3D12GraphicsCommandList list;ID3D12Resource input,output;
+    const auto id=reinterpret_cast<std::uintptr_t>(&list);
+    slxefg::Recordings().Open(id);
+#ifdef TEST_HAS_GPU_USES103
+    assert(FrameLifecycle::Dx12::Uses().Open(id));
+#endif
+    auto helper=std::make_unique<FT_Dx12>("lifetime probe",&device,1);
+    if(std::string(argv[1])!="output_pool")assert(helper->Dispatch(&list,&input,&output));
+    if(std::string(argv[1])=="descriptor_reuse")
+    {
+        for(unsigned i=1;i<FT_NUM_OF_HEAPS;++i)assert(helper->Dispatch(&list,&input,&output));
+        const auto writes=device.descriptorWrites,dispatches=list.dispatches;
+        // Two physical slots hold two immutable command recordings. Reusing
+        // either slot in this still replayable recording must decline work.
+        assert(!helper->Dispatch(&list,&input,&output));
+        assert(device.descriptorWrites==writes && list.dispatches==dispatches);
+        std::puts("PASS: replayable descriptor slot cannot be overwritten");
+    }
+    else if(std::string(argv[1])=="recorded_retention")
+    {
+        helper.reset();
+        for(auto& entry:entries)entry.time-=std::chrono::seconds(10);
+        DeferredRelease::Collect();
+        // The game has not submitted or reset this list. CPU wall time and
+        // destruction of the shader owner cannot revoke that future GPU use.
+        assert(!root.released && !pipeline.released);
+        assert(input.refs>1 && output.refs>1);
+        assert(!list.boundHeaps.empty());
+        for(auto* heap:list.boundHeaps)assert(!heap->released);
+        std::puts("PASS: unsubmitted helper recording retains all objects");
+    }
+    else if(std::string(argv[1])=="immutable_constants")
+    {
+        RF_Dx12 flip("constant snapshot probe",&device);
+        assert(flip.Dispatch(&list,&input,&output,64,32,false));
+        assert(device.cbvResources.size()==1);
+        auto* first=device.cbvResources[0];
+        const auto recordedWidth=[](ID3D12Resource* resource){UINT width;std::memcpy(&width,resource->memory.data(),sizeof(width));return width;};
+        assert(recordedWidth(first)==63);
+        assert(flip.Dispatch(&list,&input,&output,80,32,false));
+        assert(device.cbvResources.size()==2);
+        assert(first!=device.cbvResources[1]);
+        assert(recordedWidth(first)==63);
+        assert(recordedWidth(device.cbvResources[1])==79);
+        std::puts("PASS: actual RF Dispatch preserves both recorded constant snapshots");
+    }
+    else if(std::string(argv[1])=="timer_unknown")
+    {
+        ID3D12GraphicsCommandList unknown;
+        GpuTime_Dx12 timer(&device);
+        timer.Start(&unknown);timer.End(&unknown);
+        assert(unknown.queryWrites==0 && unknown.resolves==0);
+        std::puts("PASS: optional GPU timing does not record into an unobserved list");
+    }
+    else if(std::string(argv[1])=="timer_pending_readback")
+    {
+        GpuTime_Dx12 timer(&device);
+        for(unsigned i=0;i<3;++i){timer.Start(&list);timer.End(&list);}
+        ID3D12CommandQueue queue(&device);
+        assert(!timer.ReadGpuTime(&queue).has_value());
+        std::puts("PASS: unsubmitted/replayable timing readback is not published");
+    }
+#ifdef TEST_HAS_GPU_USES103
+    else if(std::string(argv[1])=="nr_stage_device")
+    {
+        using namespace FrameLifecycle::Dx12;
+        auto* first=NrSurfaceProbe::EnsurePreUpscaleSurface(&device,&list,&input,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        assert(first);
+        Uses().Reset(id);assert(Uses().Open(id));Uses().Collect();assert(Uses().WaitForRetirement(1000));
+        ID3D12Device second;
+        auto* next=NrSurfaceProbe::EnsurePreUpscaleSurface(&second,&list,&input,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        assert(next && next!=first && second.resources.size()==1);
+        Uses().Released(id);Uses().Collect();assert(Uses().WaitForRetirement(1000));
+        for(auto& slot:NrSurfaceProbe::g_nr.preOutputs103)ReleaseShaderOwned(slot.resource);
+        assert(Uses().WaitForRetirement(1000));
+        std::puts("PASS: pre-SR slots never cross canonical device ownership");
+    }
+    else if(std::string(argv[1])=="owner_active_footprint")
+    {
+        std::array<FrameDescriptorHeap,128> active;
+        ID3D12Resource constantsTemplate;constantsTemplate.desc.Width=256;
+        for(auto& heap:active)
+        {
+            assert(heap.Initialize(&device,1,1,1,1));
+            assert(heap.PrepareConstants(&device,&constantsTemplate));
+        }
+        assert(ShaderOwned103::Status().allocationRefusals==0);
+        for(auto& heap:active)heap.ReleaseHeaps();
+        assert(FrameLifecycle::Dx12::Uses().WaitForRetirement(1000));
+        std::puts("PASS: 384 simultaneous heap/constant owners fit alongside live helper recordings");
+    }
+    else if(std::string(argv[1])=="nr_stage_outputs")
+    {
+        using namespace FrameLifecycle::Dx12;
+        ID3D12GraphicsCommandList producers[5];ID3D12Resource* held[4]{};
+        for(unsigned i=0;i<5;++i)assert(Uses().Open(reinterpret_cast<std::uintptr_t>(&producers[i])));
+        for(unsigned i=0;i<4;++i)
+        {
+            held[i]=NrSurfaceProbe::EnsurePreUpscaleSurface(&device,&producers[i],&input,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            assert(held[i] && !Uses().CanReuse(held[i]));
+            for(unsigned j=0;j<i;++j)assert(held[j]!=held[i]);
+        }
+        const auto allocations=device.resources.size();
+        assert(!NrSurfaceProbe::EnsurePreUpscaleSurface(&device,&producers[4],&input,D3D12_RESOURCE_STATE_UNORDERED_ACCESS));
+        assert(device.resources.size()==allocations && NrSurfaceProbe::g_nr.preOut==held[3]);
+        Uses().Released(reinterpret_cast<std::uintptr_t>(&producers[0]));Uses().Collect();assert(Uses().WaitForRetirement(1000));
+        auto* reused=NrSurfaceProbe::EnsurePreUpscaleSurface(&device,&producers[4],&input,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        assert(reused==held[0] && device.resources.size()==allocations);
+        for(auto& producer:producers)Uses().Released(reinterpret_cast<std::uintptr_t>(&producer));
+        Uses().Collect();assert(Uses().WaitForRetirement(1000));
+        for(auto& slot:NrSurfaceProbe::g_nr.preOutputs103)ReleaseShaderOwned(slot.resource);
+        assert(Uses().WaitForRetirement(1000));
+        std::puts("PASS: actual pre-SR stage reserves current outputs and bounds unreadied recordings");
+    }
+    else if(std::string(argv[1])=="owner_admission")
+    {
+        using namespace FrameLifecycle::Dx12;
+        std::vector<RecordingUse103> reservations;
+        while(auto token=Uses().ReserveOwner())reservations.push_back(std::move(token));
+        const auto allocations=device.heaps.size();
+        FrameDescriptorHeap heap;
+        assert(!heap.Initialize(&device,1,1,1));
+        assert(device.heaps.size()==allocations);
+        for(auto& token:reservations)assert(Uses().CancelOwner(token));
+        assert(Uses().WaitForRetirement(1000));
+        std::puts("PASS: native allocation is refused before bounded owner capacity is exceeded");
+    }
+    else if(std::string(argv[1])=="owner_release_thread")
+    {
+        FrameDescriptorHeap heap;assert(heap.Initialize(&device,1,1,0));
+        auto* physical=heap.GetHeapCSU();
+        const auto caller=std::this_thread::get_id();std::atomic<bool> released{false};
+        physical->onRelease=[&]{assert(std::this_thread::get_id()!=caller);released=true;};
+        heap.ReleaseHeaps();assert(FrameLifecycle::Dx12::Uses().WaitForRetirement(1000));
+        assert(released && physical->released);physical->onRelease={};
+        std::puts("PASS: original native owner ref is released outside caller locks");
+    }
+    else if(std::string(argv[1])=="output_pool")
+    {
+        using namespace FrameLifecycle::Dx12;
+        ID3D12GraphicsCommandList recordings[4];
+        ID3D12Resource* held[4]{};
+        for(unsigned i=0;i<4;++i)
+        {
+            const auto identity=reinterpret_cast<std::uintptr_t>(&recordings[i]);
+            assert(Uses().Open(identity));
+            assert(helper->CreateBufferResource(&device,&input,D3D12_RESOURCE_STATE_COMMON));
+            held[i]=helper->Buffer();
+            for(unsigned j=0;j<i;++j)assert(held[j]!=held[i]);
+            assert(helper->Dispatch(&recordings[i],&input,held[i]));
+        }
+        const auto allocations=device.resources.size();
+        auto* previous=helper->Buffer();
+        assert(!helper->CreateBufferResource(&device,&input,D3D12_RESOURCE_STATE_COMMON));
+        assert(helper->Buffer()==previous && device.resources.size()==allocations);
+        const auto first=reinterpret_cast<std::uintptr_t>(&recordings[0]);
+        ID3D12CommandQueue queue(&device);
+        auto submit=Uses().Before(1,[&](std::size_t){return first;},false);
+        const auto point=Timelines().Signal(&queue);Uses().Submitted(submit,point);point.Fence()->completed=point.value;
+        Uses().Reset(first);assert(Uses().Open(first));Uses().Collect();assert(Uses().WaitForRetirement(1000));
+        assert(helper->CreateBufferResource(&device,&input,D3D12_RESOURCE_STATE_COMMON));
+        assert(helper->Buffer()==held[0] && device.resources.size()==allocations);
+        assert(helper->Dispatch(&recordings[0],&input,helper->Buffer()));
+        for(auto& recording:recordings)Uses().Released(reinterpret_cast<std::uintptr_t>(&recording));
+        Uses().Collect();assert(Uses().WaitForRetirement(1000));
+        std::puts("PASS: four independent current outputs, bounded rejection, and proof-backed reuse");
+    }
+    else if(std::string(argv[1]).starts_with("timer_"))
+    {
+        using namespace FrameLifecycle::Dx12;
+        const std::string name=argv[1];
+        GpuTime_Dx12 timer(&device);
+        timer.Start(&list);timer.End(&list);
+        ID3D12CommandQueue queue(&device),other(&device);
+        if(name!="timer_discarded")
+        {
+            auto batch=Uses().Before(1,[&](std::size_t){return id;},false);
+            assert(batch);
+            auto point=Timelines().Signal(&queue);Uses().Submitted(batch,point);
+            point.Fence()->completed=point.value;
+            if(name=="timer_multiqueue")
+            {
+                auto replay=Uses().Before(1,[&](std::size_t){return id;},false);
+                auto second=Timelines().Signal(&other);Uses().Submitted(replay,second);
+                second.Fence()->completed=second.value;
+            }
+        }
+        assert(!timer.ReadGpuTime(&queue).has_value());
+        Uses().Reset(id);assert(Uses().Open(id));Uses().Collect();assert(Uses().WaitForRetirement(1000));
+        auto measured=timer.ReadGpuTime(&queue);
+        if(name=="timer_completed")assert(measured && *measured==1.0);
+        else assert(!measured.has_value());
+        assert(!timer.ReadGpuTime(&queue).has_value());
+        std::puts("PASS: timing requires actual completed execution with an unambiguous queue");
+    }
+    else if(std::string(argv[1]).starts_with("menu_"))
+    {
+        using namespace FrameLifecycle::Dx12;
+        const std::string name=argv[1];
+        ID3D12CommandQueue queue(&device);
+        auto batch=Uses().Before(1,[&](std::size_t){return id;},false);
+        assert(batch);
+        const auto point=Timelines().Signal(&queue);Uses().Submitted(batch,point);
+        point.Fence()->completed=point.value;
+        g_mainRenderTargetResource[0]=&output;
+        ID3D12CommandAllocator allocator;
+        g_commandAllocators[0]=&allocator;g_pd3dCommandList=&list;
+        g_menuBlur=std::make_unique<DummyMenuBlur>(list.boundHeaps.front());
+        helper.reset();
+        if(name=="menu_cleanup_pending")
+        {
+            menuPrepareResult=E_FAIL;
+            assert(FAILED(CleanupRenderTargetDx12(false)));
+            assert(list.resets==0 && g_mainRenderTargetResource[0]==&output && !output.released);
+        }
+        else if(name=="menu_reset_failure")
+        {
+            list.resetResult=E_FAIL;
+            assert(FAILED(CleanupRenderTargetDx12(false)));
+            assert(g_mainRenderTargetResource[0]==&output && !output.released);
+        }
+        else
+        {
+            const bool full=name=="menu_full_cleanup";
+            std::atomic<bool> releaseAllowed{name!="menu_native_release"};
+            if(name=="menu_native_release")input.onRelease=[&]{while(!releaseAllowed.load())std::this_thread::yield();};
+            const auto cleanup=CleanupRenderTargetDx12(full);
+            if(name=="menu_native_release")
+            {
+                assert(FAILED(cleanup) && g_mainRenderTargetResource[0]==&output && !output.released);
+                releaseAllowed=true;
+            }
+            assert(Uses().WaitForRetirement(1000));
+            if(FAILED(cleanup))assert(SUCCEEDED(CleanupRenderTargetDx12(full)));
+            input.onRelease={};
+            assert(output.released);
+            if(full)assert(blurReleasedAfterRecording);
+            else assert(list.resets==1 && list.closes==1);
+        }
+        Uses().Released(id);Uses().Collect();assert(Uses().WaitForRetirement(1000));g_menuBlur.reset();
+        std::puts("PASS: actual menu cleanup respects recording and queue retirement");
+    }
+#endif
+    else return 2;
+    helper.reset();
+#ifdef TEST_HAS_GPU_USES103
+    FrameLifecycle::Dx12::Uses().Released(id);FrameLifecycle::Dx12::Uses().Collect();
+    assert(FrameLifecycle::Dx12::Uses().WaitForRetirement(1000));
+#endif
+}

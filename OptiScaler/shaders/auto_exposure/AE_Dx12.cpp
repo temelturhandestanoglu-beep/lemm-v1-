@@ -36,8 +36,8 @@ bool AE_Dx12::CreateRootSignature(ID3D12Device* InDevice)
         return false;
     }
 
-    hr = InDevice->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
-                                       IID_PPV_ARGS(&_rootSignature));
+    hr = CreateShaderOwned(&_rootSignature, [&] { return InDevice->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
+                                       IID_PPV_ARGS(&_rootSignature)); });
 
     if (FAILED(hr))
     {
@@ -54,15 +54,15 @@ bool AE_Dx12::EnsureDataBuffer(uint32_t InElements)
         return true;
 
     // Previous frames can still be using it
-    DeferredRelease::Release(_data);
+    ReleaseShaderOwned(_data);
     _dataElements = 0;
     _historyValid = false;
 
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_DEFAULT);
     auto desc = CD3DX12_RESOURCE_DESC::Buffer(InElements * sizeof(float), D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
-    auto hr = _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-                                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(&_data));
+    auto hr = CreateShaderOwned(&_data, [&] { return _device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
+                                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(&_data)); });
 
     if (hr != S_OK)
     {
@@ -79,6 +79,9 @@ bool AE_Dx12::EnsureDataBuffer(uint32_t InElements)
 bool AE_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InColor, uint32_t InRenderWidth,
                        uint32_t InRenderHeight, float InPreExposure, float InDeltaTimeSeconds, bool InReset)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || _device == nullptr || InCmdList == nullptr || InColor == nullptr || InRenderWidth == 0 ||
         InRenderHeight == 0)
         return false;
@@ -92,11 +95,12 @@ bool AE_Dx12::Dispatch(ID3D12GraphicsCommandList* InCmdList, ID3D12Resource* InC
     if (!EnsureDataBuffer(groupCount + 1))
         return false;
 
+    auto* acquired = AcquireShaderHeap(InCmdList, _frameHeaps, AE_NUM_OF_HEAPS,
+                                      {InColor, _data, _exposure}, {_data, _exposure});
+    if (!acquired)
+        return false;
+    FrameDescriptorHeap& currentHeap = *acquired;
     ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), InCmdList);
-
-    _counter++;
-    _counter = _counter % AE_NUM_OF_HEAPS;
-    FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
 
     CreateShaderResourceView(_device, InColor, currentHeap.GetSrvCPU(0));
 
@@ -177,8 +181,8 @@ AE_Dx12::AE_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_Dx12(InNam
     auto desc = CD3DX12_RESOURCE_DESC::Tex2D(DXGI_FORMAT_R32_FLOAT, 1, 1, 1, 1, 1, 0,
                                              D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
-    auto hr = InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, _exposureState, nullptr,
-                                                IID_PPV_ARGS(&_exposure));
+    auto hr = CreateShaderOwned(&_exposure, [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, _exposureState, nullptr,
+                                                IID_PPV_ARGS(&_exposure)); });
 
     if (hr != S_OK)
     {
@@ -210,6 +214,6 @@ AE_Dx12::~AE_Dx12()
     for (int i = 0; i < AE_NUM_OF_HEAPS; i++)
         _frameHeaps[i].ReleaseHeaps();
 
-    DeferredRelease::Release(_data);
-    DeferredRelease::Release(_exposure);
+    ReleaseShaderOwned(_data);
+    ReleaseShaderOwned(_exposure);
 }

@@ -30,6 +30,10 @@ template<class T>struct ComPtr{T* p=nullptr;~ComPtr(){if(p)p->Release();}void At
  bool operator!=(std::nullptr_t)const{return p!=nullptr;}};
 struct Pso{void Release(){delete this;}};
 namespace DeferredRelease{void Release(Pso*& p){if(p)p->Release();p=nullptr;}}
+// The isolated PSO/compiler fixture excludes the separately tested native
+// ownership registry; native HRESULT and original-ref transfer stay observable.
+template<class T,class Create>int CreateShaderOwned(T**,Create create){return create();}
+template<class T>bool ReleaseShaderOwned(T*& p){if(p)p->Release();p=nullptr;return true;}
 struct Bytecode{const void* p;size_t size;};using CD3DX12_SHADER_BYTECODE=Bytecode;
 struct Depth{bool DepthEnable;Depth(int){}};using CD3DX12_DEPTH_STENCIL_DESC=Depth;
 using CD3DX12_BLEND_DESC=int;using CD3DX12_RASTERIZER_DESC=int;

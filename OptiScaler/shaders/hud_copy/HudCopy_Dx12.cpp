@@ -25,24 +25,38 @@ bool HudCopy_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* 
                             D3D12_RESOURCE_STATES hudlessState, D3D12_RESOURCE_STATES presentState,
                             float hudDetectionThreshold)
 {
+    std::unique_lock recordingLock(_recordingMutex, std::try_to_lock);
+    if (!recordingLock)
+        return false;
     if (!_init || _device == nullptr || hudless == nullptr || present == nullptr || cmdList == nullptr)
         return false;
-
-    ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), cmdList);
-
-    _counter++;
-    _counter = _counter % HudCopy_NUM_OF_HEAPS;
-    FrameDescriptorHeap& currentHeap = _frameHeaps[_counter];
 
     // Follows the present size and format, kept in COPY_DEST between dispatches
     auto previousBuffer = _buffer;
     auto resourceFlags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS | D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
 
-    if (!Shader_Dx12::CreateBufferResource(_device, present, D3D12_RESOURCE_STATE_COPY_DEST, &_buffer, resourceFlags))
+    if (!PrepareOutputBuffer103(_device, present, D3D12_RESOURCE_STATE_COPY_DEST, &_buffer, resourceFlags))
         return false;
 
     if (_buffer != previousBuffer)
         _buffer->SetName(L"HudCopy_Buffer");
+
+    auto* acquired = AcquireShaderHeap(cmdList, _frameHeaps, HudCopy_NUM_OF_HEAPS,
+                                      {hudless, present, _buffer}, {_buffer}, _constantBuffer);
+    if (!acquired)
+        return false;
+    FrameDescriptorHeap& currentHeap = *acquired;
+    ScopedGpuTime_Dx12 scopedGpuTime(GpuTime.get(), cmdList);
+
+    InternalHudCopyParams constants {};
+    constants.DiffThreshold = hudDetectionThreshold;
+
+    if (!CreateConstantsBuffer(_device, currentHeap.Constants(), constants, currentHeap.GetCbvCPU(0)))
+    {
+        LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
+        return false;
+    }
+
 
     ResourceBarrier(cmdList, present, presentState, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
@@ -59,14 +73,6 @@ bool HudCopy_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* 
     CreateShaderResourceView(_device, present, currentHeap.GetSrvCPU(1));
     CreateUnorderedAccessView(_device, _buffer, currentHeap.GetUavCPU(0), 0);
 
-    InternalHudCopyParams constants {};
-    constants.DiffThreshold = hudDetectionThreshold;
-
-    if (!CreateConstantsBuffer(_device, _constantBuffer, constants, currentHeap.GetCbvCPU(0)))
-    {
-        LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
-        return false;
-    }
 
     ID3D12DescriptorHeap* heaps[] = { currentHeap.GetHeapCSU() };
     cmdList->SetDescriptorHeaps(_countof(heaps), heaps);
@@ -115,8 +121,8 @@ HudCopy_Dx12::HudCopy_Dx12(std::string InName, ID3D12Device* InDevice) : Shader_
     auto heapProps = CD3DX12_HEAP_PROPERTIES(D3D12_HEAP_TYPE_UPLOAD);
 
     auto result =
-        InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                          nullptr, IID_PPV_ARGS(&_constantBuffer));
+        CreateShaderOwned(&_constantBuffer, [&] { return InDevice->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                          nullptr, IID_PPV_ARGS(&_constantBuffer)); });
 
     if (result != S_OK)
     {
@@ -143,5 +149,5 @@ HudCopy_Dx12::~HudCopy_Dx12()
         _frameHeaps[i].ReleaseHeaps();
     }
 
-    DeferredRelease::Release(_buffer);
+    _buffer = nullptr; // The base owns the bounded output slots.
 }

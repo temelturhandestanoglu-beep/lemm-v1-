@@ -49,6 +49,10 @@ struct ID3D12Device{int CreateCommittedResource(D3D12_HEAP_PROPERTIES*,int,Desc*
  if(failAlloc){*out=nullptr;return 1;}*out=new ID3D12Resource{int(d->Width),state};return S_OK;}};
 struct ID3D12GraphicsCommandList{};
 namespace DeferredRelease{void Release(ID3D12Resource*& r){delete r;r=nullptr;}}
+// Native owner reservation/release is exercised with the real registry in
+// test_shader_helper_lifetime103.py; this boundary preserves allocation failures.
+template<class T,class Create>int CreateShaderOwned(T**,Create create){return create();}
+template<class T>bool ReleaseShaderOwned(T*& r){if(r)r->Release();r=nullptr;return true;}
 // This fixture tests transactional allocation and presentation, not GPU retirement.
 // The real quarantine body and its retained COM references have a separate test.
 namespace GpuCopyRetirement103{bool CanReuse(ID3D12Resource*){return true;}bool Retire(ID3D12Resource*& r){DeferredRelease::Release(r);return true;}struct Replacement{Replacement(ID3D12Resource*,ID3D12Device*,const Desc&){}explicit operator bool()const{return true;}bool Publish(ID3D12Resource*& target,ID3D12Resource* value){Retire(target);target=value;return true;}};}

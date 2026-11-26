@@ -1,126 +1,138 @@
 #include "pch.h"
 #include "GpuTime_Dx12.h"
 
-#include <State.h>
-#include <misc/DeferredRelease.h>
-
 #include <include/d3dx/d3dx12.h>
+#include <utility>
+#include <misc/GpuOwnedObject103.h>
 
 GpuTime_Dx12::GpuTime_Dx12(ID3D12Device* device)
 {
     if (device == nullptr)
-    {
-        LOG_ERROR("GpuTime_Dx12 created with nullptr device");
         return;
-    }
 
-    // Create query heap for Start and End timestamps per buffer
-    D3D12_QUERY_HEAP_DESC queryHeapDesc = {};
-    queryHeapDesc.Count = QUERY_BUFFER_COUNT * 2;
-    queryHeapDesc.NodeMask = 0;
-    queryHeapDesc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
-
-    auto result = device->CreateQueryHeap(&queryHeapDesc, IID_PPV_ARGS(&_queryHeap));
-
-    if (result != S_OK)
+    // Independent physical slots keep optional timing from overwriting an
+    // earlier recording's query or readback storage.
+    for (auto& slot : _slots)
     {
-        LOG_ERROR("CreateQueryHeap error: {:X}", (UINT) result);
-        return;
+        D3D12_QUERY_HEAP_DESC queryDesc {};
+        queryDesc.Count = 2;
+        queryDesc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
+        if (FAILED(CreateShaderOwned(&slot.query, [&] { return device->CreateQueryHeap(&queryDesc, IID_PPV_ARGS(&slot.query)); })))
+            return;
+
+        const auto desc = CD3DX12_RESOURCE_DESC::Buffer(2 * sizeof(UINT64));
+        D3D12_HEAP_PROPERTIES heap {};
+        heap.Type = D3D12_HEAP_TYPE_READBACK;
+        if (FAILED(CreateShaderOwned(&slot.readback, [&] { return device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
+                                                   D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                                   IID_PPV_ARGS(&slot.readback)); })))
+            return;
     }
-
-    // Create a readback buffer large enough for all frames
-    D3D12_RESOURCE_DESC bufferDesc = CD3DX12_RESOURCE_DESC::Buffer(QUERY_BUFFER_COUNT * 2 * sizeof(UINT64));
-    D3D12_HEAP_PROPERTIES heapProps = {};
-    heapProps.Type = D3D12_HEAP_TYPE_READBACK;
-
-    result = device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &bufferDesc,
-                                             D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&_readbackBuffer));
-
-    if (result != S_OK)
-    {
-        LOG_ERROR("CreateCommittedResource error: {:X}", (UINT) result);
-        return;
-    }
-
+    _device = device;
     _init = true;
 }
 
 GpuTime_Dx12::~GpuTime_Dx12()
 {
-    DeferredRelease::Release(_queryHeap);
-    DeferredRelease::Release(_readbackBuffer);
+    // Uses() owns every recorded use through Reset/final Release and all real
+    // submissions. There is no wall-clock retirement policy here.
+    for (auto& slot : _slots)
+    {
+        ReleaseShaderOwned(slot.query);
+        ReleaseShaderOwned(slot.readback);
+    }
 }
 
 void GpuTime_Dx12::Start(ID3D12GraphicsCommandList* cmdList)
 {
-    if (_init && _queryHeap != nullptr)
-    {
-        _currentFrameIndex = (_currentFrameIndex + 1) % QUERY_BUFFER_COUNT;
+    std::unique_lock lock(_mutex, std::try_to_lock);
+    if (!lock || !_init || !cmdList || !_device || FAILED(_device->GetDeviceRemovedReason()))
+        return;
+    const auto list = reinterpret_cast<std::uintptr_t>(cmdList);
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto generation = uses.Generation(list);
+    if (!generation)
+        return;
+    for (const auto& slot : _slots)
+        if (slot.active && slot.list == list)
+            return;
 
-        cmdList->EndQuery(_queryHeap, D3D12_QUERY_TYPE_TIMESTAMP, _currentFrameIndex * 2);
+    for (int offset = 1; offset <= QUERY_BUFFER_COUNT; ++offset)
+    {
+        const int index = (_currentFrameIndex + offset) % QUERY_BUFFER_COUNT;
+        auto& slot = _slots[index];
+        if (slot.active || !uses.CanReuse(slot.query) || !uses.CanReuse(slot.readback) ||
+            !uses.KeepBatch(list, generation, {slot.query, slot.readback}, {}, {slot.query, slot.readback}))
+            continue;
+        slot.recording = uses.CaptureRecording(list, generation);
+        if (!slot.recording)
+            continue;
+        _currentFrameIndex = index;
+        slot.list = list;
+        slot.generation = generation;
+        slot.active = true;
+        slot.trigger = false;
+        cmdList->EndQuery(slot.query, D3D12_QUERY_TYPE_TIMESTAMP, 0);
+        return;
     }
+    // Timing is optional. A busy or unobserved slot never blocks the shader.
 }
 
 void GpuTime_Dx12::End(ID3D12GraphicsCommandList* cmdList)
 {
-    if (_init && _queryHeap != nullptr)
+    std::unique_lock lock(_mutex, std::try_to_lock);
+    if (!lock || !_init || !cmdList)
+        return;
+    const auto list = reinterpret_cast<std::uintptr_t>(cmdList);
+    const auto generation = FrameLifecycle::Dx12::Uses().Generation(list);
+    for (auto& slot : _slots)
     {
-        cmdList->EndQuery(_queryHeap, D3D12_QUERY_TYPE_TIMESTAMP, _currentFrameIndex * 2 + 1);
-
-        cmdList->ResolveQueryData(_queryHeap, D3D12_QUERY_TYPE_TIMESTAMP, _currentFrameIndex * 2, 2, _readbackBuffer,
-                                  _currentFrameIndex * 2 * sizeof(UINT64));
-
-        _trigger[_currentFrameIndex] = true;
+        if (!slot.active || slot.list != list)
+            continue;
+        slot.active = false;
+        if (!generation || slot.generation != generation || FAILED(_device->GetDeviceRemovedReason()))
+            return;
+        cmdList->EndQuery(slot.query, D3D12_QUERY_TYPE_TIMESTAMP, 1);
+        cmdList->ResolveQueryData(slot.query, D3D12_QUERY_TYPE_TIMESTAMP, 0, 2, slot.readback, 0);
+        slot.trigger = true;
+        return;
     }
 }
 
 std::optional<double> GpuTime_Dx12::ReadGpuTime(ID3D12CommandQueue* commandQueue)
 {
-    std::optional<double> elapsedTimeMs = std::nullopt;
-
-    if (!_init || _queryHeap == nullptr || _readbackBuffer == nullptr)
-        return elapsedTimeMs;
-
-    // Try to read the previous frame's timestamps
-    uint32_t previousFrameIndex = (_currentFrameIndex + 1) % QUERY_BUFFER_COUNT;
-
-    if (!_trigger[previousFrameIndex])
-        return elapsedTimeMs;
-
-    UINT64* timestampData {};
-
-    // Tell it which timestamps we will be reading
-    D3D12_RANGE readRange = { previousFrameIndex * 2 * sizeof(UINT64), (previousFrameIndex * 2 + 2) * sizeof(UINT64) };
-    _readbackBuffer->Map(0, &readRange, reinterpret_cast<void**>(&timestampData));
-
-    // CPU doesn't write anything
-    D3D12_RANGE writeRange = { 0, 0 };
-
-    if (timestampData != nullptr)
+    std::unique_lock lock(_mutex, std::try_to_lock);
+    if (!lock || !_init || !commandQueue || !_device || FAILED(_device->GetDeviceRemovedReason()))
+        return std::nullopt;
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    for (int offset = 1; offset <= QUERY_BUFFER_COUNT; ++offset)
     {
-        // Get the GPU timestamp frequency (ticks per second)
-        UINT64 gpuFrequency;
-        commandQueue->GetTimestampFrequency(&gpuFrequency);
-
-        // Calculate elapsed time in milliseconds
-        UINT64 startTime = timestampData[previousFrameIndex * 2];
-        UINT64 endTime = timestampData[previousFrameIndex * 2 + 1];
-
-        if (endTime < startTime)
-        {
-            _readbackBuffer->Unmap(0, &writeRange);
-            return elapsedTimeMs;
-        }
-
-        elapsedTimeMs = (endTime - startTime) / static_cast<double>(gpuFrequency) * 1000.0;
+        auto& slot = _slots[(_currentFrameIndex + offset) % QUERY_BUFFER_COUNT];
+        // CPU reads are safe only after future replays have been revoked and
+        // all submitted writes completed. A frame count is not that proof.
+        if (!slot.trigger || slot.active || !uses.CompletedExecution(slot.recording) ||
+            !uses.CanReuse(slot.query) || !uses.CanReuse(slot.readback))
+            continue;
+        // A replay on another queue can use a different timestamp clock. The
+        // actual single submission supplies its queue; the caller's current
+        // queue is not evidence that it executed this recording.
+        const auto execution = uses.SingleExecutionPoint(slot.recording);
+        if (!execution || !execution->Queue())
+            continue;
+        UINT64 frequency = 0;
+        if (FAILED(execution->Queue()->GetTimestampFrequency(&frequency)) || frequency == 0)
+            return std::nullopt;
+        UINT64* data = nullptr;
+        const D3D12_RANGE readRange {0, 2 * sizeof(UINT64)};
+        if (FAILED(slot.readback->Map(0, &readRange, reinterpret_cast<void**>(&data))) || !data)
+            return std::nullopt;
+        const UINT64 start = data[0], end = data[1];
+        const D3D12_RANGE noWrite {0, 0};
+        slot.readback->Unmap(0, &noWrite);
+        slot.trigger = false;
+        if (end < start)
+            return std::nullopt;
+        return (end - start) / static_cast<double>(frequency) * 1000.0;
     }
-    else
-    {
-        LOG_WARN("timestampData is null!");
-    }
-
-    _readbackBuffer->Unmap(0, &writeRange);
-    _trigger[previousFrameIndex] = false;
-
-    return elapsedTimeMs;
+    return std::nullopt;
 }

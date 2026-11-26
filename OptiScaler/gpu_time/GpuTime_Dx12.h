@@ -2,14 +2,25 @@
 #include "SysUtils.h"
 #include <d3d12.h>
 #include <misc/PresentDrawResources.h>
+#include <framegen/lifecycle/FrameLifecycleDx12.h>
+#include <mutex>
 
 class GpuTime_Dx12
 {
     static constexpr int QUERY_BUFFER_COUNT = 3;
 
-    ID3D12QueryHeap* _queryHeap = nullptr;
-    ID3D12Resource* _readbackBuffer = nullptr;
-    std::array<bool, QUERY_BUFFER_COUNT> _trigger {};
+    struct Slot
+    {
+        ID3D12QueryHeap* query = nullptr;
+        ID3D12Resource* readback = nullptr;
+        std::uintptr_t list = 0;
+        std::uint64_t generation = 0;
+        FrameLifecycle::Dx12::RecordingUse103 recording;
+        bool active = false, trigger = false;
+    };
+    std::array<Slot, QUERY_BUFFER_COUNT> _slots {};
+    Microsoft::WRL::ComPtr<ID3D12Device> _device;
+    std::mutex _mutex;
 
     int _currentFrameIndex = 0;
     bool _init = false;
@@ -20,8 +31,11 @@ class GpuTime_Dx12
 
     void KeepResources(PresentDrawResources& resources) const
     {
-        resources.Keep(_queryHeap);
-        resources.Keep(_readbackBuffer);
+        for (const auto& slot : _slots)
+        {
+            resources.Keep(slot.query);
+            resources.Keep(slot.readback);
+        }
     }
 
     void Start(ID3D12GraphicsCommandList* cmdList);

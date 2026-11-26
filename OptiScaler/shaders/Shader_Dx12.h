@@ -3,6 +3,9 @@
 #include "Shader_Common.h"
 #include <gpu_time/GpuTime_Dx12.h>
 #include <misc/DeferredRelease.h>
+#include <initializer_list>
+#include <mutex>
+#include <array>
 
 class Shader_Dx12
 {
@@ -17,6 +20,15 @@ class Shader_Dx12
     std::string _name = "";
     bool _init = false;
     int _counter = 0;
+    std::mutex _recordingMutex;
+    bool _reportedRecordingBusy103 = false, _reportedOutputBusy103 = false;
+    static constexpr std::size_t OutputSlots103 = 4;
+    struct OutputSlot103
+    {
+        ID3D12Resource* resource = nullptr;
+        D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COMMON;
+    };
+    std::array<OutputSlot103, OutputSlots103> _outputBuffers103 {};
 
     std::unique_ptr<GpuTime_Dx12> GpuTime = nullptr;
 
@@ -39,7 +51,11 @@ class Shader_Dx12
                                      uint64_t InWidth = 0, uint32_t InHeight = 0,
                                      DXGI_FORMAT InFormat = DXGI_FORMAT_UNKNOWN,
                                      D3D12_RESOURCE_STATES* createdState = nullptr);
-    static void SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState,
+    bool PrepareOutputBuffer103(ID3D12Device* device, ID3D12Resource* source, D3D12_RESOURCE_STATES initial,
+                                ID3D12Resource** output, D3D12_RESOURCE_FLAGS flags,
+                                uint64_t width = 0, uint32_t height = 0, DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN,
+                                D3D12_RESOURCE_STATES* actualState = nullptr);
+    void SetBufferState(ID3D12GraphicsCommandList* InCommandList, D3D12_RESOURCE_STATES InState,
                                ID3D12Resource* Buffer, D3D12_RESOURCE_STATES* BufferState);
 
     void CreateShaderResourceView(ID3D12Device* device, ID3D12Resource* tex, D3D12_CPU_DESCRIPTOR_HANDLE srvDescriptor,
@@ -57,6 +73,14 @@ class Shader_Dx12
                             D3D12_ROOT_SIGNATURE_FLAGS flags = D3D12_ROOT_SIGNATURE_FLAG_NONE);
 
     bool InitHeaps(ID3D12Device* InDevice, FrameDescriptorHeap* pHeaps, size_t numOFHeaps);
+
+    bool KeepShaderRecording(ID3D12GraphicsCommandList* list, FrameDescriptorHeap& heap,
+                             std::initializer_list<IUnknown*> objects,
+                             std::initializer_list<IUnknown*> writes = {}, ID3D12Resource* constantsTemplate = nullptr);
+    FrameDescriptorHeap* AcquireShaderHeap(ID3D12GraphicsCommandList* list, FrameDescriptorHeap* heaps,
+                                           size_t count, std::initializer_list<IUnknown*> objects,
+                                           std::initializer_list<IUnknown*> writes = {},
+                                           ID3D12Resource* constantsTemplate = nullptr);
 
   public:
     bool IsInit() const { return _init; }
