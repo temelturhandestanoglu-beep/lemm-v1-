@@ -1,0 +1,248 @@
+{
+  "build_script": "packaging/v104/build-product.sh",
+  "build_script_sha256": "74b874e3614b6e8ae096f06365b5ddf86a283a98e34a0915b06a7bfd2776ee22",
+  "checkpoint_branch": "checkpoint/lemmylevni-1.04-20261126-42c8426",
+  "common_helper_sha256": "ed54cb933ea979a3b4ff16cc7b95aef00f0b73da19b6542ef3e3195db34c32f5",
+  "control_path": "development/recovery-v104-20261126",
+  "cpu_workflow": ".github/workflows/birim-testleri.yml",
+  "cpu_workflow_sha256": "1edcd128ad9d4a0700f2f8fd503c92d7f80ae2e627b374316bf1973568ef42cb",
+  "delta": {
+    "bytes": 146702,
+    "name": "target-1.04-after-v103.bundle",
+    "parts": [
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "c6c263b7dfa3b4a0e8bd2d96670833ffdc4a787d036cf829244b3d4b129b8667"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "9e9476b8ab3c409ee82804b69573cabc1575273f95674c6f85064ca752e2735a"
+        },
+        "path": "part-000.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "69c121b3c8c8107d05eddfbd09b6a8235ef98017e7670297a215c29cb4770489"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "2c1a225e699235b55e6df6469cdd373fdf843854bbba51b981c240e25951105e"
+        },
+        "path": "part-001.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "208a3bc620e466e2d550f99ff3dddf3faa7fb52caec703f8014de2840b5cc343"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "72c3ea8fa2438e40e230d0ccb1fa87fcd0504037cead68b6d4324bd380ff3f91"
+        },
+        "path": "part-002.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "168089b121ddf3f48d4af6b7449b9d1c1da6b0584a91bb69726b573e4d31041c"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "424ab5c62d58b71d9ac845dd3e3276a5613f1f2204c5c33dcd14fbb14ba96205"
+        },
+        "path": "part-003.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "3deb25510f80294cdf60fd9afce3d6641bf470046896d8ffd1949a04c97c52aa"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "1c90aeb05c6f8deb5e3a61b489c64ae1a3ce37205e89b9aef293aed622c98a09"
+        },
+        "path": "part-004.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "85871dee772698842282d225f8922cb6cd3aeaee58d95333928a86bde17d570f"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "cec9a52cd0906f475ab13ec97c2dbc928487916790240982593536c22e729f87"
+        },
+        "path": "part-005.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "37c5b8a358a1a6eb035ed26d9f787863e5143498aa7593c92be0dfae5da68faf"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "015bcce7314eb18b87e67c98ed841e22b32ab6802b9dba53cb5977a4319575f6"
+        },
+        "path": "part-006.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "f0135afca6f67ecf6a9b76ffbec1f12e75a75d80bd3cad606c3d7e471d9ab3c5"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "378431cab6640aa0205c0096ed79b85160470905610ec920f4cda46e32f9cbe9"
+        },
+        "path": "part-007.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "b80265044840f1ab3542c1dcbbda79f64432a11a017e493930451b94302f4d3d"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "752408c554caa256260fc8913373a2c48aa20662cf11f85941ec262b37c91dc5"
+        },
+        "path": "part-008.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "c8cd63ce8f24229a8a9b9fee3392393e3db51dbf1f144a7a2819771dfe0a271e"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "1eae2e325084be5b1bd4e420aa4aa4130ce4a81cbead3bc96ff5a102bad16dbb"
+        },
+        "path": "part-009.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "ae51ab080bb21e185f068b4fdfe3a432ca91e51d5f3b824f4f33974ffa82dfa3"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "604d95a0d11152240ccfee1d7e0be1c4e1eaa405f395418a9dbb25185e6bbd52"
+        },
+        "path": "part-010.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "6fa1d2afd70125cf56ab3816a6ef6f28e766a86257a004d3194cec64a4003483"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "b2c647b3be014b50f123055143b30c34a87d1095cd5ab2783975baaf21b1af71"
+        },
+        "path": "part-011.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "5ef1fd7cc83673071d9cce69e792f50fb0f22f87f651fb16c84b1e4a4c10bbcc"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "8398494173d6ca82509d82d4bd91109fe7c1f3772ad3273d3e2f4db6e878b64a"
+        },
+        "path": "part-012.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "55f30aa7cca3bb1f5a73f429f9395c94d6cb8415b90b68cac1322f7434cd4ee3"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "c035b063e22f8222e39ce6c748c5d566f4b3dd21f940b08b1202590a452ffa2d"
+        },
+        "path": "part-013.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "55f05435a626990a4081e0874cc5b399a172a56ea30f244b7c7f7448966b3047"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "ed33751dff6f50878c506b2e2571a62f370060f0f7dbcef075b65d42011b19b9"
+        },
+        "path": "part-014.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "fcba88bac97f4388e1a1b3dca2d3daa52eda8b5d6d932a84275d7ee119f6de27"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "5c9589e2b9ce52daedbf96f1d4e8f0a5aa6506bddc3d563183635788f2cbc7e3"
+        },
+        "path": "part-015.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 8192,
+          "sha256": "1a7bfe8db88e5262e070138eae4e12cfcd6a0f7443f0724175dc2ad83a487a4a"
+        },
+        "encoded": {
+          "bytes": 10924,
+          "sha256": "45b28d3905585e72a3dbe18ca3c771e72ff963479deed202abff79cb82c69cf1"
+        },
+        "path": "part-016.b64"
+      },
+      {
+        "decoded": {
+          "bytes": 7438,
+          "sha256": "9bd6f0ed6c29722ea3c6f576d961de0e38a31cb213865ec2b077bec7ed606937"
+        },
+        "encoded": {
+          "bytes": 9920,
+          "sha256": "bde66755c44d6615d5ab9e200598a224ea03e7c0da80c75b8f1af960ec4628ed"
+        },
+        "path": "part-017.b64"
+      }
+    ],
+    "raw_part_bytes": 8192,
+    "ref": "HEAD",
+    "sha256": "4cbaf8ebafe44039f2f8a45e2272c938f54bebc97ad046989bcfd4fe34b28c1d"
+  },
+  "delta_prerequisites": [
+    "82267b8a0402b99c930b62a4b70336cfeccb5040"
+  ],
+  "execution_scope": "Source preservation only. Build, installer, Windows and physical GPU evidence remain separate.",
+  "expected_cpu_groups": 45,
+  "finalized": true,
+  "parent_control_commit": "31ed1f6aacc3de7a4d51da5277e48cec6b79d717",
+  "parent_control_tree": "1c98083a835e3fb6573535da0f88a45431434104",
+  "preserve_parent_control_tree": true,
+  "previous_product": {
+    "canonical_manifest_sha256": "e87797f4686d0fbf6e14250a4d5fc5513bd6fef7aaf45bf3d6ece7303470fdfa",
+    "file_content_bytes": 494096593,
+    "history_shallow": false,
+    "reachable_commits": 329,
+    "revision": "82267b8a0402b99c930b62a4b70336cfeccb5040",
+    "tracked_files": 9586,
+    "tree": "5efd6ef8bf1f2701c0c9345b718e6df9afd56c4c"
+  },
+  "previous_recovery_control": "5e16e1d0b8cd4b05ef18faae39e0e6ca77f849ac",
+  "product": {
+    "canonical_manifest_sha256": "e0b98526e6895ad487796b1027d17a5924ce0fdc5f9efa2ff3313a87fbcd31fa",
+    "file_content_bytes": 494427322,
+    "history_shallow": false,
+    "reachable_commits": 331,
+    "revision": "42c8426e67d284563d34caf5f509704d78780c00",
+    "tracked_files": 9632,
+    "tree": "afbb2bd91ab3b7a674b8061ab4f257efdc7f7bfb"
+  },
+  "product_version": "1.04",
+  "release_build": "rc1",
+  "release_channel": "candidate",
+  "schema": 1
+}
