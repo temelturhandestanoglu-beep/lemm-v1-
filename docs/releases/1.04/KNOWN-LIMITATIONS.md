@@ -1,6 +1,14 @@
 # 1.04 rc1 açık sınırları
 
-**Yayınlanmamış geliştirme kaynağı; kullanıcı talimatıyla teslim engelli.** Son teslim 1.03 rc1'dir. İkinci günlük incelemesindeki düzeltmeler ve kapanmamış nedenler `UNRELEASED-LOG-FIXES.md` içinde tutulur. Yerel test veya derleme başarısı bu engeli kaldırmaz.
+**Yayınlanmamış geliştirme kaynağı; kullanıcı talimatıyla teslim engelli.** Son teslim 1.03 rc1'dir. Güncel düzeltmeler ve kapanmamış nedenler `UNRELEASED-LOG-FIXES.md` içinde tutulur. Yerel test veya derleme başarısı bu engeli kaldırmaz.
+
+## 27 Kasım kullanıcı düzeltmesi ve yeni günlükler
+
+Mochi'nin hazır olmaması artık ana açık sorun değildir. Yeni birleşik günlükte üç ayrı oturum 16,5 / 14,4 / 1,7 saniyede `ready` durumuna ulaşır. Son Space Marine oturumu ANR / DLSSG replacement yolundadır; 23 özet penceresinde 6138/6138 NR-modified input kaydı vardır. Bunlar modelin ve giriş yolunun çalıştığını destekler; fiziksel görüntülenen FPS ölçümü değildir. Aşağıdaki eski kısa Mochi oturumu tarihsel gözlemdir.
+
+XeMFG açılınca ağır sunum hızı düşüşü ve Black Flag'de Daniel'in çalışmaması açık kalır. Yeni Black Flag oturumundaki 1996 XeFG Present kaydının tamamı unprepared/unmatched, üretilmiş kare ve SDK iç sunum hata sayısı sıfırdır; Daniel Dispatch hataları buna rağmen sürer. Dolayısıyla Daniel arızasını XeFG'nin iç sunum hatasının sonucu saymak için kanıt yoktur. Eski dosya önekleri ve birebir tekrarlar yeni hata diye ikinci kez sayılmaz.
+
+Kullanıcı F5 akıcılığını öncelikten çıkarmıştır. Model/kalite/çözünürlük/pass/Fast/Reset Warm-up seçenekleri ve INI dosyaları değiştirilmez. Ürün/evidence arşivi yayımlama engeli sürer.
 
 Bu dağıtım stabil final kabulü taşımaz. Raporda istenen Windows/RX 9070 XT, üç oyundaki karşılaştırma, gerçek ekran sınıflandırması, her oyunda 60 dakika koşu ve sürücü/TDR denetimi burada çalıştırılmadı. Fiziksel FPS kazancı, ghosting giderilmesi, beklenmeyen tek kare oranının %1 altında olması ve her normal Present'in 100 ms altında kalması doğrulanmış değildir.
 

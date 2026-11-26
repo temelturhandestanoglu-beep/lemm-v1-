@@ -1367,7 +1367,7 @@ try {
     if(D::Selected()<0 || !modernRoute() || !fg || !chain || fg->Mutex.getOwner()!=2 ||
        !Config::Instance()->FGUseMutexForSwapchain.value_or_default() || !_modern->Sync(fg))return false;
     const auto owner=FrameLifecycle::Dx12::OwnerOf(chain);
-    if(!owner || !owner->presenting || owner->maintenance)return false;
+    if(!owner || !owner->PresentActive() || owner->maintenance)return false;
     D::Frame103 frame;
     std::optional<slxefg::SlFrameRecord> record;
     {

@@ -28,6 +28,9 @@ struct HookOwner : XeFG_Dx12 {
     xefg::NativePresentKey NativeKey(PresentSource source) const {
         return {this, source.owner, source.epoch, contextGeneration};
     }
+    // This collector fixture has a physical owner, but no vendor SDK entry.
+    xefg::NativePresentKey SdkPresentKey(Swap*) const { return {}; }
+    bool IsSdkPresentEntry(Swap*, const PresentSource&, const xefg::NativePresentKey&) const { return false; }
     void SkipPresentAdmission() { ++skipped; }
 };
 struct DLSSG_Dx12 : HookOwner { bool HostGuidePresentSafe() const { assert(false); return false; } };
@@ -38,6 +41,7 @@ struct HookState {
     HookInterop swapchainInteropApi = HookInterop::None;
     FGInput activeFgInput = FGInput::DLSSG;
     HookOwner* currentFG = nullptr;
+    Swap* currentFGSwapchain = nullptr;
     bool isShuttingDown = false;
     Sl_Inputs slFGInputs;
     static HookState& Instance() { static HookState state; return state; }
@@ -90,7 +94,7 @@ int main(int argc, char** argv) {
     const std::string name = argv[1]; const bool present1 = std::atoi(argv[2]);
     HookOwner owner; Swap own, foreign;
     State::Instance().currentFG = &owner; State::Instance().currentFGSwapchain = &own;
-    auto& hook = HookState::Instance(); hook.currentFG = &owner;
+    auto& hook = HookState::Instance(); hook.currentFG = &owner; hook.currentFGSwapchain = &own;
     auto& input = hook.slFGInputs;
     ID3D12Resource depth, motion; motion.desc.Format = DXGI_FORMAT_R16G16_FLOAT;
     sl::Resource d{}, m{}; d.native = &depth; m.native = &motion;

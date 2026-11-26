@@ -1,0 +1,226 @@
+@PRESENTIDENTITY@
+@QUALIFY@
+@FGREGISTER@
+template<class Forward>
+@NESTED@
+@HKPRESENT@
+@HKPRESENT1@
+@FGPRESENT@
+
+struct SdkChain:IDXGISwapChain4 {
+ std::function<HRESULT(UINT,UINT,const DXGI_PRESENT_PARAMETERS*)> callback;
+ std::function<void()> onIdentity;bool identityCallback=false;
+ bool delegatePresent=false;DXGI_PRESENT_PARAMETERS delegatedParameters;
+ HRESULT QueryInterface(int id,void** out)override{
+  if(id==0&&onIdentity&&!identityCallback){
+   identityCallback=true;onIdentity();identityCallback=false;
+  }
+  if(id==0||(id>=3&&id<=7))return IDXGISwapChain4::QueryInterface(id,out);
+  return canonical?canonical->QueryInterface(id,out):E_NOINTERFACE;
+ }
+ HRESULT Present(UINT sync,UINT flags)override{
+  // Exact SDK vtable topology: its public Present calls its own slot 22.
+  if(delegatePresent)return FGHooks::hkFGPresent1(this,sync,flags,&delegatedParameters);
+  return callback(sync,flags,nullptr);
+ }
+ HRESULT Present1(UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* parameters)override{return callback(sync,flags,parameters);}
+};
+int main(int argc,char** argv){
+ if(argc!=2)return 2;const std::string test=argv[1];
+ try {
+  IDXGISwapChain4 native;SdkChain sdkOuter;ID3D12CommandQueue queue;XeFG_Dx12 fg;
+  State::Instance().currentFG=&fg;State::Instance().currentFGSwapchain=&sdkOuter;
+  WrappedIDXGISwapChain4 inner(&native,&queue,nullptr,0,false);
+  const auto innerOwner=FrameLifecycle::Dx12::OwnerOf(&inner);
+  check(innerOwner.has_value(),"inner registration");
+  const bool shared=!test.starts_with("distinct");
+  // Real SDK QI(IUnknown) delegates to its native chain. Its native chain is
+  // this actual wrapper, which returns itself for that QI and aliases native.
+  sdkOuter.canonical=shared?static_cast<IUnknown*>(&inner):nullptr;
+  fg._swapChain=&sdkOuter;fg._presentOwnerIdentity=XeFG_Dx12::PresentOwnerIdentity(&sdkOuter);
+  check(RegisterFGLifecycleOwner(&sdkOuter),"full production outer registration");
+  const auto outerOwner=FrameLifecycle::Dx12::OwnerOf(&sdkOuter);
+  check(outerOwner.has_value(),"outer lookup");
+  _fgSpacingUntilMs=0;
+  DXGI_PRESENT_PARAMETERS parameters;
+  const bool one=test.find("present1")!=std::string::npos;
+  const bool nested=test.find("nested")!=std::string::npos;
+  const UINT flags=test.find("nonblocking")!=std::string::npos?DXGI_PRESENT_DO_NOT_WAIT:
+                   test.find("probe")!=std::string::npos?DXGI_PRESENT_TEST:0;
+  const auto* nativeParameters=nested?&sdkOuter.delegatedParameters:one?&parameters:nullptr;
+  sdkOuter.delegatePresent=nested;
+  std::atomic<unsigned> sdkCalls=0;HRESULT secondary=S_OK;
+  bool guardPassed=true,dualRoleObserved=false;
+  const auto callInner=[&](UINT sync,UINT callFlags,const DXGI_PRESENT_PARAMETERS* args){
+   return args?inner.Present1(sync,callFlags,args):inner.Present(sync,callFlags);
+  };
+  const auto callSdk=[&]{return one?FGHooks::hkFGPresent1(&sdkOuter,0,flags,&parameters):
+                                  FGHooks::hkFGPresent(&sdkOuter,0,flags);};
+  sdkOuter.callback=[&](UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* args){
+   ++sdkCalls;
+   check(sync==0&&args==nativeParameters,"outer arguments changed");
+   const auto present=[&]{return callInner(sync,flags,args);};
+   if(test.find("same-thread")!=std::string::npos)return present();
+   auto worker=std::async(std::launch::async,[&]{actor=2;return present();});
+   return worker.get();
+  };
+  HRESULT expected=S_OK,result=S_OK;unsigned expectedNative=1;
+#ifdef XEFG_SHARED_ROLES_104
+  namespace Life=FrameLifecycle::Dx12;
+  using Role=FrameLifecycle::PresentRole;
+  beforeNative=[&]{
+   const auto current=Life::OwnerOf(&inner);
+   dualRoleObserved=current&&current->presenting&&current->sdkPresenting;
+  };
+  if(test=="shared-native-first-present1"){
+   blockNative=true;
+   auto worker=std::async(std::launch::async,[&]{actor=2;return callInner(0,flags,&parameters);});
+   nativeGate.Reached();
+   sdkOuter.callback=[&](UINT,UINT,const DXGI_PRESENT_PARAMETERS*){
+    ++sdkCalls;const auto current=Life::OwnerOf(&inner);
+    guardPassed=current&&current->presenting&&current->sdkPresenting;
+    return S_OK;
+   };
+   result=callSdk();nativeGate.Release();secondary=worker.get();
+   guardPassed=guardPassed&&secondary==S_OK&&sdkCalls==1;
+  }else if(test=="shared-second-sdk-present1"){
+   sdkOuter.callback=[&](UINT s,UINT f,const DXGI_PRESENT_PARAMETERS* args){
+    if(++sdkCalls!=1)return S_OK;
+    auto second=std::async(std::launch::async,[&]{actor=3;return callSdk();});
+    secondary=second.get();guardPassed=secondary==DXGI_ERROR_WAS_STILL_DRAWING;
+    return callInner(s,f,args);
+   };
+   result=callSdk();guardPassed=guardPassed&&sdkCalls==1;
+  }else if(test=="shared-second-physical-present1"){
+   native.AddRef();WrappedIDXGISwapChain4 peer(&native,&queue,nullptr,0,false);
+   bool callback=false;
+   beforeNative=[&]{
+    if(callback)return;callback=true;
+    auto second=std::async(std::launch::async,[&]{actor=3;return peer.Present1(0,DXGI_PRESENT_DO_NOT_WAIT,&parameters);});
+    secondary=second.get();guardPassed=secondary==DXGI_ERROR_WAS_STILL_DRAWING;
+   };
+   sdkOuter.callback=[&](UINT s,UINT f,const DXGI_PRESENT_PARAMETERS* args){++sdkCalls;return callInner(s,f,args);};
+   result=callSdk();peer.DropInterfaces();
+  }else if(test=="shared-mixed-maintenance-present1"){
+   sdkOuter.callback=[&](UINT s,UINT f,const DXGI_PRESENT_PARAMETERS* args){
+    ++sdkCalls;blockNative=true;
+    auto worker=std::async(std::launch::async,[&]{actor=2;return callInner(s,f,args);});
+    nativeGate.Reached();
+    {Life::MaintenanceScope maintenance(&sdkOuter,outerOwner->owner,true);guardPassed=!maintenance;}
+    guardPassed=guardPassed&&!FrameLifecycle::Owners().Renew(outerOwner->native,outerOwner->owner)&&
+                !FrameLifecycle::Owners().Remove(outerOwner->native,outerOwner->owner);
+    nativeGate.Release();return worker.get();
+   };
+   result=callSdk();
+  }else if(test=="shared-worker-maintenance-present1"){
+   beforeNative=[&]{Life::MaintenanceScope maintenance(&inner,innerOwner->owner,true);guardPassed=!maintenance;};
+   result=callSdk();
+  }else if(test=="shared-same-thread-maintenance-present1"){
+   beforeNative=[&]{
+    Life::MaintenanceScope maintenance(&inner,innerOwner->owner,true);
+    guardPassed=bool(maintenance)&&maintenance.Renew();
+    if(maintenance){const auto current=Life::OwnerOf(&inner);guardPassed=guardPassed&&
+     current->presenting&&current->sdkPresenting&&current->maintenance;}
+   };
+   result=callSdk();
+  }else if(test=="shared-sdk-grant-only-present1"){
+   expectedNative=0;
+   sdkOuter.callback=[&](UINT,UINT,const DXGI_PRESENT_PARAMETERS*){
+    ++sdkCalls;Life::PresentScope physical(&inner,innerOwner->owner);check(bool(physical),"separate physical lease");
+    Life::MaintenanceScope maintenance(&inner,innerOwner->owner,true);guardPassed=!maintenance;
+    auto second=std::async(std::launch::async,[&]{actor=3;Life::PresentScope held(&inner,innerOwner->owner);return bool(held);});
+    guardPassed=guardPassed&&!second.get();return S_OK;
+   };
+   result=callSdk();
+  }else if(test=="shared-physical-grant-only-present1"){
+   expectedNative=0;
+   Life::PresentScope sdk(&sdkOuter,outerOwner->owner,Role::SdkTransaction);check(bool(sdk),"SDK lease");
+   std::optional<Life::PresentScope> physical;
+   {Life::NativeForwardScope sdkForward(&sdkOuter,false,Role::SdkTransaction);
+    physical.emplace(&inner,innerOwner->owner);check(bool(*physical),"physical lease");}
+   {Life::NativeForwardScope physicalForward(&inner);
+    Life::MaintenanceScope maintenance(&inner,innerOwner->owner,true);guardPassed=!maintenance;
+    const auto* sdkState=Life::OwnerScopes::Find(innerOwner->native,innerOwner->owner,Life::OwnerScopes::Kind::SdkTransaction);
+    const auto* physicalState=Life::OwnerScopes::Find(innerOwner->native,innerOwner->owner,Life::OwnerScopes::Kind::Present);
+    guardPassed=guardPassed&&sdkState&&!sdkState->nativeForward&&physicalState&&physicalState->nativeForward;}
+  }else if(test=="shared-maintenance-continuation-present1"){
+   Life::MaintenanceScope maintenance(&sdkOuter,outerOwner->owner);check(bool(maintenance),"maintenance lease");
+   sdkOuter.callback=[&](UINT s,UINT f,const DXGI_PRESENT_PARAMETERS* args){++sdkCalls;return callInner(s,f,args);};
+   inner._localMutex.lock(9);
+   {Life::NativeForwardScope nativeForward(&sdkOuter,true);result=callSdk();}
+   inner._localMutex.unlockThis(9);
+   guardPassed=State::Instance().fgLastFrame==0&&localCalls==0;
+  }else if(test=="shared-retire-in-qi-present1"){
+   expected=DXGI_ERROR_WAS_STILL_DRAWING;expectedNative=0;
+   sdkOuter.onIdentity=[&]{guardPassed=FrameLifecycle::Owners().Retire(outerOwner->native,outerOwner->owner);};
+   result=callSdk();guardPassed=guardPassed&&sdkCalls==0;
+  }else if(test=="shared-stale-context-present1"||test=="shared-stale-epoch-present1"){
+   expected=DXGI_ERROR_WAS_STILL_DRAWING;expectedNative=0;
+   sdkOuter.onIdentity=[&]{if(test=="shared-stale-context-present1")++fg._sdkContextGeneration;else ++fg._admissionEpoch;};
+   result=callSdk();guardPassed=sdkCalls==0;
+  }else if(test.starts_with("shared-qi-reentry")){
+   sdkOuter.onIdentity=[&]{
+    const auto before=nativeCalls.load();
+    secondary=callInner(0,flags,one?&parameters:nullptr);
+    guardPassed=guardPassed&&secondary==DXGI_ERROR_WAS_STILL_DRAWING&&nativeCalls==before;
+   };
+   result=callSdk();
+  }else if(test=="shared-qi-maintenance-present1"){
+   sdkOuter.onIdentity=[&]{
+    Life::MaintenanceScope maintenance(&inner,innerOwner->owner,true);
+    guardPassed=guardPassed&&!maintenance&&!FrameLifecycle::Owners().Renew(outerOwner->native,outerOwner->owner)&&
+     !FrameLifecycle::Owners().Remove(outerOwner->native,outerOwner->owner);
+   };
+   result=callSdk();
+  }else if(test=="shared-unregistered-entry-present1"){
+   expected=DXGI_ERROR_WAS_STILL_DRAWING;expectedNative=0;
+   FrameLifecycle::Owners().RemoveAlias(reinterpret_cast<std::uintptr_t>(&sdkOuter),outerOwner->native);
+   sdkOuter.onIdentity=[&]{guardPassed=false;};
+   result=callSdk();guardPassed=guardPassed&&sdkCalls==0;
+  }else if(test=="shared-plain-alias-present1"){
+   SdkChain alias;alias.canonical=&inner;alias.callback=sdkOuter.callback;
+   check(RegisterFGLifecycleOwner(&alias),"plain alias registration");
+   State::Instance().currentFGSwapchain=&alias;
+   expected=DXGI_ERROR_WAS_STILL_DRAWING;expectedNative=0;
+   result=FGHooks::hkFGPresent1(&alias,0,flags,&parameters);
+   guardPassed=sdkCalls==1;
+   State::Instance().currentFGSwapchain=&sdkOuter;
+   FrameLifecycle::Owners().RemoveAlias(reinterpret_cast<std::uintptr_t>(&alias),outerOwner->native);
+  }else if(test=="shared-entry-qualification-present1"){
+   expectedNative=0;
+   const auto source=fg.QualifyPresentSource(&sdkOuter);const auto key=fg.SdkPresentKey(&sdkOuter);
+   guardPassed=bool(key)&&fg.IsSdkPresentEntry(&sdkOuter,source,key)&&!fg.SdkPresentKey(&inner);
+   ++fg._sdkContextGeneration;guardPassed=guardPassed&&!fg.IsSdkPresentEntry(&sdkOuter,source,key);--fg._sdkContextGeneration;
+   ++fg._admissionEpoch;guardPassed=guardPassed&&!fg.IsSdkPresentEntry(&sdkOuter,source,key);--fg._admissionEpoch;
+   auto* context=fg._swapChainContext;fg._swapChainContext=nullptr;
+   guardPassed=guardPassed&&!fg.SdkPresentKey(&sdkOuter);fg._swapChainContext=context;
+   fg._swapChainContextReady=false;guardPassed=guardPassed&&!fg.SdkPresentKey(&sdkOuter);fg._swapChainContextReady=true;
+   fg._swapchainDestroyUncertain=true;guardPassed=guardPassed&&!fg.SdkPresentKey(&sdkOuter);fg._swapchainDestroyUncertain=false;
+  }else{
+   if(test=="shared-native-busy-present1")expected=nativeResult=DXGI_ERROR_WAS_STILL_DRAWING;
+   if(test=="shared-native-removed-present1")expected=nativeResult=DXGI_ERROR_DEVICE_REMOVED;
+   result=callSdk();
+  }
+#else
+  result=callSdk();
+#endif
+#ifdef XEFG_SHARED_ROLES_104
+  const auto released=Life::OwnerOf(&inner);
+  guardPassed=guardPassed&&released&&!released->PresentActive()&&!released->maintenance;
+#endif
+  const bool helperOnly=test=="shared-physical-grant-only-present1"||test=="shared-entry-qualification-present1";
+  const bool passed=result==expected&&nativeCalls==expectedNative&&guardPassed&&
+   (!nativeCalls||(lastNativeSync==0&&lastNativeFlags==flags&&lastNativeParameters==nativeParameters));
+  std::cout<<"{\"case\":\""<<test<<"\",\"same_owner\":"<<(innerOwner->native==outerOwner->native?"true":"false")
+    <<",\"full_fg_present_body_included\":true,\"public_hook_entry_exercised\":"<<(helperOnly?"false":"true")
+    <<",\"requested_flags\":"<<flags
+    <<",\"worker_hresult\":"<<static_cast<std::uint32_t>(result)<<",\"expected_hresult\":"<<static_cast<std::uint32_t>(expected)
+    <<",\"secondary_hresult\":"<<static_cast<std::uint32_t>(secondary)<<",\"native_calls\":"<<nativeCalls.load()
+    <<",\"sdk_calls\":"<<sdkCalls.load()<<",\"guards_passed\":"<<(guardPassed?"true":"false")
+    <<",\"dual_role_observed\":"<<(dualRoleObserved?"true":"false")<<",\"passed\":"<<(passed?"true":"false")<<"}\n";
+  if(!shared)FrameLifecycle::Owners().Remove(outerOwner->native,outerOwner->owner);
+  else FrameLifecycle::Owners().RemoveAlias(reinterpret_cast<std::uintptr_t>(&sdkOuter),innerOwner->native);
+  inner.DropInterfaces();State::Instance().currentFG=nullptr;State::Instance().currentFGSwapchain=nullptr;
+  return passed?0:1;
+ }catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 2;}
+}

@@ -6,10 +6,13 @@ int main(int argc,char** argv){
  IDXGISwapChain chain(&device),other(&device),alias(&device);
  assert(RegisterOwner(&chain,77,1)&&RegisterOwner(&other,88,1));
  assert(FrameLifecycle::Owners().AddAlias(reinterpret_cast<uintptr_t>(&alias),Identity(&chain)));
- const auto draw=[&]{PresentScope present(&chain,77);assert(present);return D::RenderNative103(&chain,&queue,{});};
+ const auto draw=[&](FrameLifecycle::PresentRole role=FrameLifecycle::PresentRole::Physical){PresentScope present(&chain,77,role);assert(present);return D::RenderNative103(&chain,&queue,{});};
  const auto complete=[&]{for(auto& fence:device.fences)fence->completed=queue.signaled;};
  D::Set(0);
- if(name=="debug-off-unaffected"){
+ if(name=="sdk-transaction-owner-draws"){
+  assert(draw(FrameLifecycle::PresentRole::SdkTransaction)&&queue.executions==1&&chain.back.refs==2);
+  complete();assert(WrapperResize0(&chain)==S_OK&&nativeResizeCalls103==1);
+ }else if(name=="debug-off-unaffected"){
   D::Set(-1);assert(!draw()&&queue.executions==0);
   assert(WrapperResize0(&chain)==S_OK&&nativeResizeCalls103==1);
  }else if(name=="pre-submit-failure-releases"){

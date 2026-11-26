@@ -15,8 +15,8 @@ def between(src, start, end):
     begin=src.index(start)
     return src[begin:src.index(end,begin)]
 timing = between(menu,'    // Frames without guides are not frame generation frames.', '    if (!usable && !cutOwner')
-gates = (between(hook,'    const auto forwardOriginal =','    if (lifecyclePresent') +
-         between(hook,'    // Probes never advance NR','    bool mutexUsed = false;'))
+present_entry=hook[hook.index('HRESULT FGHooks::FGPresent('):]
+gates = between(present_entry,'    auto* xefgOwner =','    bool mutexUsed = false;')
 selection = between(provider,'    auto frameRenderTime = XeFGPacing::RenderTimeMs();','    // Report what the provider')
 # Compile the returned-Present branch before the worker wake and the actual hook return dispatch.
 arrival = (between(menu,'void MenuOverlayDx::FrameGenerationPresent(bool returned)', '    const double returnedAt')+'}') if 'FrameGenerationPresent(bool returned)' in menu else ''
@@ -79,10 +79,12 @@ struct Feature{virtual ~Feature()=default;};
 struct XeFG_Dx12:Feature{
  xefg::GenerationAccess access;auto GenerationAccess(){return &access;} xefg::PresentObservation observation;auto Observation(){return &observation;} bool PresentSafe(bool)const{return true;}
  struct PresentSource{bool match=false,foreign=false;explicit operator bool()const{return match;}};
+ xefg::NativePresentKey SdkPresentKey(IDXGISwapChain*)const{return {};}
+ bool IsSdkPresentEntry(IDXGISwapChain*,const PresentSource&,const xefg::NativePresentKey&)const{return false;}
  bool matches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {matches,!matches};}
  OwnedMutex Mutex;void SkipPresentAdmission(){}
 };
-struct{struct SL {template<class T>void modernSkipPresent(T*){}} slFGInputs;bool isShuttingDown=false;int activeFgOutput=FGOutput::XeFG;Feature* currentFG=nullptr;} state;
+struct{struct SL {template<class T>void modernSkipPresent(T*){}} slFGInputs;bool isShuttingDown=false;int activeFgOutput=FGOutput::XeFG;Feature* currentFG=nullptr;IDXGISwapChain* currentFGSwapchain=nullptr;} state;
 struct Config{struct{bool value_or_default()const{return true;}}FGUseMutexForSwapchain;};
 int originalResult=0,forwards=0;
 int o_FGSCPresent(IDXGISwapChain*,UINT,UINT){++forwards;return originalResult;}

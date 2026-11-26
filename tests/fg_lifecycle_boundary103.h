@@ -6,6 +6,7 @@
 #include "../OptiScaler/framegen/lifecycle/FrameBundle.h"
 namespace FrameLifecycle::Dx12 {
 template<class T> std::optional<OwnerSnapshot> OwnerOf(T* source){
+    (void)source;
 #ifdef TEST_WRAPPER_OWNER103
     // Wrapper-only replays opt into the stable owner declared by their fake.
     // No owner/grant behavior is inferred from this external-boundary fixture.
@@ -14,16 +15,16 @@ template<class T> std::optional<OwnerSnapshot> OwnerOf(T* source){
     return {};
 }
 namespace OwnerScopes {
-enum class Kind { Present, Maintenance };
+enum class Kind { Present, SdkTransaction, Maintenance };
 struct State { unsigned nativeForward=0;Kind kind=Kind::Present; };
 inline State* Find(std::uintptr_t,std::uintptr_t){return nullptr;}
 }
 struct PresentScope {
-    template<class T> PresentScope(T*,std::uintptr_t){}
+    template<class T> PresentScope(T*,std::uintptr_t,PresentRole=PresentRole::Physical){}
     explicit operator bool()const{return true;}
     bool MaintenanceContinuation()const{return false;}
 };
-struct NativeForwardScope {template<class T> explicit NativeForwardScope(T*,bool=false){}};
+struct NativeForwardScope {template<class T> explicit NativeForwardScope(T*,bool=false,PresentRole=PresentRole::Physical){}};
 using ResizeForwardScope=NativeForwardScope;
 }
 // No native debug renderer or retained debug backbuffer exists in these legacy

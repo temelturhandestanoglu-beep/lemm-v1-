@@ -1,6 +1,6 @@
 # Lemmylevni 1.04 — yayınlanmamış çalışma
 
-**Teslim engelli.** Kullanıcının “bunları çözmeden bir şey çıkarma” talimatı geçerlidir. Son teslim edilen sürüm 1.03 rc1'dir. Bu kaynak dalındaki düzeltmeler yeni bir ürün teslimi veya sürüm adayı onayı oluşturmaz. Daniel Dispatch istisnasının kesin nedeni ve Space Marine'de optimized Mochizuki'nin hazır çıktıya ulaşmaması açık kalır. Güncel durum `UNRELEASED-LOG-FIXES.md` içindedir.
+**Teslim engelli.** Kullanıcının “bunları çözmeden bir şey çıkarma” talimatı geçerlidir. Son teslim edilen sürüm 1.03 rc1'dir. Bu kaynak dalındaki düzeltmeler yeni bir ürün teslimi veya sürüm adayı onayı oluşturmaz. Güncel öncelikler XeMFG açılınca yaşanan sunum hızı düşüşü ve Black Flag Resynced'de Daniel Dispatch istisnasıdır. 27 Kasım yeni günlükleri Mochi'nin hazır çalıştığını ve Space Marine'de ANR yolunun girdileri işlediğini gösterir. F5 akıcılığı kullanıcının isteğiyle öncelikten çıkarılmıştır. Güncel durum `UNRELEASED-LOG-FIXES.md` içindedir.
 
 Bu çalışma, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve derleyici hata yollarını düzeltir. Tam NR paketi ve tek KUR girişi korunur. Fiziksel Windows/RX 9070 XT oyun kabulü tamamlanmamıştır. Aşağıdaki kurulum bilgileri paket sözleşmesini açıklar; bu dal için yeni paket yayımlandığı anlamına gelmez.
 

@@ -166,33 +166,53 @@ static HRESULT ForwardDlssgDisplay(IDXGISwapChain* source, Forward forward,
 template<class Forward>
 static HRESULT ForwardNestedPresent(IDXGISwapChain* source, UINT flags, Forward forward)
 {
-    const auto registeredOwner = FrameLifecycle::Dx12::OwnerOf(source);
-    std::optional<FrameLifecycle::Dx12::PresentScope> ownerScope;
-    if (registeredOwner)
-    {
-        ownerScope.emplace(source, registeredOwner->owner);
-        if (!static_cast<bool>(*ownerScope)) return DXGI_ERROR_WAS_STILL_DRAWING;
-    }
-    // Mask the caller's grant before COM qualification or any other callback.
-    // Restore it only inside an actual same-context native continuation.
+    // Mask inherited SDK grants before any COM qualification can call back.
     xefg::NativeForwardScope inherited({});
     GuideFormatState::NativeMask inheritedGuide;
     auto& state = State::Instance();
+    auto* owner = state.activeFgOutput == FGOutput::XeFG ? dynamic_cast<XeFG_Dx12*>(state.currentFG) : nullptr;
+    const auto entryKey = owner && source == state.currentFGSwapchain
+        ? owner->SdkPresentKey(source) : xefg::NativePresentKey{};
+    const auto role = entryKey ? FrameLifecycle::PresentRole::SdkTransaction : FrameLifecycle::PresentRole::Physical;
+    const auto registeredOwner = entryKey
+        ? FrameLifecycle::Owners().Snapshot(reinterpret_cast<std::uintptr_t>(source))
+        : FrameLifecycle::Dx12::OwnerOf(source);
+    std::optional<FrameLifecycle::Dx12::PresentScope> ownerScope;
+    if (registeredOwner)
+    {
+        ownerScope.emplace(source, registeredOwner->owner, role);
+        if (!static_cast<bool>(*ownerScope)) return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    else if (entryKey) return DXGI_ERROR_WAS_STILL_DRAWING;
+    const auto forwardNative = [&] {
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(source, false, role);
+        return forward();
+    };
     if (state.activeFgOutput == FGOutput::DLSSG && !(flags & DXGI_PRESENT_TEST))
     {
-        return ForwardDlssgDisplay(source, forward, &inheritedGuide);
+        return ForwardDlssgDisplay(source, forwardNative, &inheritedGuide);
     }
-    auto* owner = state.activeFgOutput == FGOutput::XeFG ? dynamic_cast<XeFG_Dx12*>(state.currentFG) : nullptr;
     const auto qualified = owner ? owner->QualifyPresentSource(source) : XeFG_Dx12::PresentSource{};
+    if (registeredOwner)
+    {
+        const auto admitted = FrameLifecycle::Dx12::OwnerOf(source);
+        if (!admitted || admitted->retired || admitted->native != registeredOwner->native ||
+            admitted->owner != registeredOwner->owner || admitted->session != registeredOwner->session ||
+            admitted->generation != registeredOwner->generation)
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    if (entryKey && (owner != state.currentFG || state.activeFgOutput != FGOutput::XeFG ||
+                     source != state.currentFGSwapchain || !owner->IsSdkPresentEntry(source, qualified, entryKey)))
+        return DXGI_ERROR_WAS_STILL_DRAWING;
     const bool probe = (flags & DXGI_PRESENT_TEST) != 0;
     const bool nonblocking = (flags & DXGI_PRESENT_DO_NOT_WAIT) != 0;
     const auto key = owner ? owner->NativeKey(qualified) : xefg::NativePresentKey{};
     const bool continuation = !probe && !nonblocking && inherited.Inherited(key);
-    if (!owner || qualified.foreign) return forward();
+    if (!owner || qualified.foreign) return forwardNative();
     if (probe)
     {
         xefg::PresentObservation::Scope observation(owner->Observation());
-        return forward();
+        return forwardNative();
     }
     xefg::GenerationAccess::Lease forwarding(owner->GenerationAccess(), xefg::GenerationAccess::Operation::Display);
     if (!forwarding || !owner->PresentSafe(continuation)) return DXGI_ERROR_WAS_STILL_DRAWING;
@@ -200,7 +220,7 @@ static HRESULT ForwardNestedPresent(IDXGISwapChain* source, UINT flags, Forward 
     xefg::NativeForwardScope native(continuation ? key : xefg::NativePresentKey{});
     if (qualified && !continuation)
         state.slFGInputs.modernSkipPresent(owner);
-    return forward();
+    return forwardNative();
 }
 
 static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain)
@@ -1443,16 +1463,24 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     auto& state = State::Instance();
     auto config = Config::Instance();
 
-    const auto lifecycleOwner = FrameLifecycle::Dx12::OwnerOf(This);
+    auto* xefgOwner = state.activeFgOutput == FGOutput::XeFG ? dynamic_cast<XeFG_Dx12*>(state.currentFG) : nullptr;
+    const auto xefgEntryKey = xefgOwner && This == state.currentFGSwapchain
+        ? xefgOwner->SdkPresentKey(This) : xefg::NativePresentKey{};
+    const bool sdkEntry = static_cast<bool>(xefgEntryKey);
+    const auto lifecycleRole = sdkEntry ? FrameLifecycle::PresentRole::SdkTransaction
+                                       : FrameLifecycle::PresentRole::Physical;
+    const auto lifecycleOwner = sdkEntry
+        ? FrameLifecycle::Owners().Snapshot(reinterpret_cast<std::uintptr_t>(This))
+        : FrameLifecycle::Dx12::OwnerOf(This);
     std::optional<FrameLifecycle::Dx12::PresentScope> lifecyclePresent;
     if (lifecycleOwner)
     {
-        lifecyclePresent.emplace(This, lifecycleOwner->owner);
+        lifecyclePresent.emplace(This, lifecycleOwner->owner, lifecycleRole);
         if (!static_cast<bool>(*lifecyclePresent)) return DXGI_ERROR_WAS_STILL_DRAWING;
     }
     else if (IsActiveFGSwapchain(This)) return DXGI_ERROR_WAS_STILL_DRAWING;
     const auto forwardOriginal = [&]() {
-        FrameLifecycle::Dx12::NativeForwardScope ownerForward(This);
+        FrameLifecycle::Dx12::NativeForwardScope ownerForward(This, false, lifecycleRole);
         if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
         return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     };
@@ -1460,8 +1488,19 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     if (lifecyclePresent && lifecyclePresent->MaintenanceContinuation()) return forwardOriginal();
 
     // Probes never advance NR, source/cut history, latency or SDK observations.
-    auto* xefgOwner = state.activeFgOutput == FGOutput::XeFG ? dynamic_cast<XeFG_Dx12*>(state.currentFG) : nullptr;
     const auto xefgSource = xefgOwner ? xefgOwner->QualifyPresentSource(This) : XeFG_Dx12::PresentSource{};
+    if (lifecycleOwner)
+    {
+        const auto admitted = FrameLifecycle::Dx12::OwnerOf(This);
+        if (!admitted || admitted->retired || admitted->native != lifecycleOwner->native ||
+            admitted->owner != lifecycleOwner->owner || admitted->session != lifecycleOwner->session ||
+            admitted->generation != lifecycleOwner->generation)
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
+    if (sdkEntry && (xefgOwner != state.currentFG || state.activeFgOutput != FGOutput::XeFG ||
+                    This != state.currentFGSwapchain ||
+                    !xefgOwner->IsSdkPresentEntry(This, xefgSource, xefgEntryKey)))
+        return DXGI_ERROR_WAS_STILL_DRAWING;
     const bool probe = (Flags & DXGI_PRESENT_TEST) != 0;
     const bool passthrough = state.isShuttingDown || (state.activeFgOutput == FGOutput::XeFG && !xefgSource);
     // An unidentified alias might use this SDK context. Only a proven foreign
@@ -1900,7 +1939,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     else
     {
         const auto forward = [&] {
-            FrameLifecycle::Dx12::NativeForwardScope ownerForward(This);
+            FrameLifecycle::Dx12::NativeForwardScope ownerForward(This, false, lifecycleRole);
             nativeForwarded=true;
             xefg::NativeForwardScope native(canLendPrepared ? nativeKey : xefg::NativePresentKey{});
             if(willPresent && xefgOwner)

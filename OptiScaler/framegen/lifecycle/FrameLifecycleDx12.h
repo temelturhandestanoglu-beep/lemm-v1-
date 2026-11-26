@@ -358,7 +358,9 @@ inline std::optional<OwnerSnapshot> OwnerOf(IUnknown* source)
 }
 namespace OwnerScopes
 {
-enum class Kind { Present, Maintenance };
+enum class Kind { Present, SdkTransaction, Maintenance };
+inline Kind PresentKind(PresentRole role)
+{return role==PresentRole::SdkTransaction?Kind::SdkTransaction:Kind::Present;}
 struct State
 {
     std::uintptr_t native=0,owner=0;
@@ -370,6 +372,8 @@ struct State
 inline thread_local State* current=nullptr;
 inline State* Find(std::uintptr_t native,std::uintptr_t owner)
 {for(auto* s=current;s;s=s->previous)if(s->native==native && s->owner==owner)return s;return nullptr;}
+inline State* Find(std::uintptr_t native,std::uintptr_t owner,Kind kind)
+{for(auto* s=current;s;s=s->previous)if(s->native==native && s->owner==owner && s->kind==kind)return s;return nullptr;}
 }
 // A nested public call is not a continuation merely because it is reentrant.
 // Only the exact, same-thread call to the original native entry lends this
@@ -378,12 +382,18 @@ class NativeForwardScope
 {
     OwnerScopes::State* state=nullptr;
   public:
-    explicit NativeForwardScope(IUnknown* source,bool maintenancePresent=false)
+    explicit NativeForwardScope(IUnknown* source,bool maintenancePresent=false,
+                                PresentRole role=PresentRole::Physical)
     {
         if(const auto owner=OwnerOf(source))
-            if(auto* s=OwnerScopes::Find(owner->native,owner->owner);s &&
-               (s->kind==OwnerScopes::Kind::Present || maintenancePresent))
-            {state=s;++state->nativeForward;}
+        {
+            auto* s=OwnerScopes::Find(owner->native,owner->owner);
+            if(s && s->kind==OwnerScopes::Kind::Maintenance)
+            {if(maintenancePresent)state=s;}
+            else
+                state=OwnerScopes::Find(owner->native,owner->owner,OwnerScopes::PresentKind(role));
+            if(state)++state->nativeForward;
+        }
     }
     ~NativeForwardScope(){if(state)--state->nativeForward;}
     NativeForwardScope(const NativeForwardScope&)=delete;
@@ -404,23 +414,30 @@ class ResizeForwardScope
 class PresentScope
 {
     OwnerScopes::State state;
+    PresentRole role;
     bool entered=false,owned=false,maintenanceContinuation=false;
   public:
-    PresentScope(IUnknown* source,std::uintptr_t expectedOwner)
+    PresentScope(IUnknown* source,std::uintptr_t expectedOwner,PresentRole admissionRole=PresentRole::Physical)
+        : role(admissionRole)
     {
         const auto owner=OwnerOf(source);
         if(!owner || owner->owner!=expectedOwner || owner->retired)return;
         if(const auto* held=OwnerScopes::Find(owner->native,owner->owner))
         {
-            entered=held->nativeForward && (held->kind==OwnerScopes::Kind::Maintenance || !owner->maintenance);
-            maintenanceContinuation=entered && held->kind==OwnerScopes::Kind::Maintenance;
-            return;
+            if(held->kind==OwnerScopes::Kind::Maintenance)
+            {entered=maintenanceContinuation=held->nativeForward!=0;return;}
+            if(owner->maintenance || !held->nativeForward)return;
+            if(const auto* same=OwnerScopes::Find(owner->native,owner->owner,OwnerScopes::PresentKind(role)))
+            {entered=same->nativeForward!=0;return;}
+            // SDK IUnknown may alias the inner native chain. Even on this
+            // thread its physical Present needs a separate exclusive lease.
         }
-        if(!Owners().EnterPresent(owner->native,owner->owner))return;
-        state.native=owner->native;state.owner=owner->owner;state.previous=OwnerScopes::current;
+        if(!Owners().EnterPresent(owner->native,owner->owner,role))return;
+        state.native=owner->native;state.owner=owner->owner;state.kind=OwnerScopes::PresentKind(role);
+        state.previous=OwnerScopes::current;
         OwnerScopes::current=&state;entered=owned=true;
     }
-    ~PresentScope(){if(owned){OwnerScopes::current=state.previous;Owners().LeavePresent(state.native,state.owner);}}
+    ~PresentScope(){if(owned){OwnerScopes::current=state.previous;Owners().LeavePresent(state.native,state.owner,role);}}
     explicit operator bool()const{return entered;}
     bool MaintenanceContinuation()const{return maintenanceContinuation;}
     PresentScope(const PresentScope&)=delete;
@@ -435,15 +452,14 @@ class MaintenanceScope
     {
         const auto owner=OwnerOf(source);
         if(!owner || owner->owner!=expectedOwner || owner->retired)return;
-        bool upgrade=false;
-        if(auto* existing=OwnerScopes::Find(owner->native,owner->owner))
-        {
-            if(existing->kind==OwnerScopes::Kind::Maintenance)
-            {if(existing->resizeForward)held=existing;return;}
-            upgrade=internalResize && existing->nativeForward;
-            if(!upgrade)return;
-        }
-        if(!Owners().EnterMaintenance(owner->native,owner->owner,upgrade))return;
+        if(auto* existing=OwnerScopes::Find(owner->native,owner->owner,OwnerScopes::Kind::Maintenance))
+        {if(existing->resizeForward)held=existing;return;}
+        const auto* physical=OwnerScopes::Find(owner->native,owner->owner,OwnerScopes::Kind::Present);
+        const auto* sdk=OwnerScopes::Find(owner->native,owner->owner,OwnerScopes::Kind::SdkTransaction);
+        const bool allowPhysical=internalResize && physical && physical->nativeForward;
+        const bool allowSdk=internalResize && sdk && sdk->nativeForward;
+        if((physical && !allowPhysical) || (sdk && !allowSdk))return;
+        if(!Owners().EnterMaintenance(owner->native,owner->owner,allowPhysical,allowSdk))return;
         state.native=owner->native;state.owner=owner->owner;state.kind=OwnerScopes::Kind::Maintenance;
         state.previous=OwnerScopes::current;OwnerScopes::current=&state;held=&state;owned=true;
     }

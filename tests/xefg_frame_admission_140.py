@@ -609,11 +609,9 @@ int main(){
     run(unit,'actual XeFG depth state admission / dispatch failure / restore failure / no receipt')
 
 def forwarding_fixture():
-    src=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();a=src.index('    // Probes never advance NR');b=src.index('    bool xefgPreparationRejected',a)
+    src=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();entry=src.index('HRESULT FGHooks::FGPresent(');a=src.index('    auto* xefgOwner =',entry);b=src.index('    bool xefgPreparationRejected',a)
     owned=(ROOT/'OptiScaler/OwnedMutex.h').read_text().split('class OwnedMutex',1)[1]
     early=src[a:b]
-    original_a=src.index('    const auto forwardOriginal = ',src.index('HRESULT hkFGSCPresent')) if 'HRESULT hkFGSCPresent' in src else src.index('    const auto forwardOriginal = ')
-    original=src[original_a:src.index('\n    };',original_a)+7]
     a=src.index('        const bool prepared = ',b)
     preparation=src[a:src.index('\n    }\n    else if (willPresent',a)]
     a=src.index('    const auto* hostGuideOwner = ',b)
@@ -640,7 +638,7 @@ struct Generation{uint64_t Get()const{assert(false);return 0;}}streamlineInputGe
 using IFGFeature=FG;
 // These cases run with XeFG selected. The bridge-only DLSSG path must stay idle.
 struct DLSSG_Dx12:FG{bool HostGuidePresentSafe()const{assert(false);return false;}bool DanielPresentSafe()const{assert(false);return false;}bool PresentWithToken(void*){assert(false);return false;}};
-struct XeFG_Dx12:FG{xefg::GenerationAccess access;auto GenerationAccess(){return &access;}auto Observation(){return &observation;} xefg::PresentObservation observation;bool PresentSafe(bool)const{return true;}struct PresentSource{std::uintptr_t owner=0;bool foreign=false;explicit operator bool()const{return owner!=0;}};xefg::NativePresentKey NativeKey(PresentSource s)const{return {this,s.owner,1,1};}bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u,!sourceMatches};}int suppress=0,skip=0;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
+struct XeFG_Dx12:FG{xefg::GenerationAccess access;auto GenerationAccess(){return &access;}auto Observation(){return &observation;} xefg::PresentObservation observation;bool PresentSafe(bool)const{return true;}struct PresentSource{std::uintptr_t owner=0;bool foreign=false;explicit operator bool()const{return owner!=0;}};xefg::NativePresentKey NativeKey(PresentSource s)const{return {this,s.owner,1,1};}xefg::NativePresentKey SdkPresentKey(IDXGISwapChain*)const{return {};}bool IsSdkPresentEntry(IDXGISwapChain*,const PresentSource&,const xefg::NativePresentKey&)const{return false;}bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u,!sourceMatches};}int suppress=0,skip=0;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
 struct State{bool isShuttingDown=false;FGInput activeFgInput=FGInput::Upscaler;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;IDXGISwapChain* currentFGSwapchain=nullptr;struct SL{bool modern=false;int calls=0;void modernSkipPresent(XeFG_Dx12*){}bool modernRoute(){return modern;}bool modernPresent(XeFG_Dx12* f){++calls;return f->Present();}void modernDebugPresent(XeFG_Dx12*,IDXGISwapChain*,bool){}void modernEndPresent(XeFG_Dx12*,bool){}}slFGInputs;}state;
 enum class DlssgSourceMatch{Foreign};
 template<class Current> DlssgSourceMatch MatchDlssgSource(IDXGISwapChain*,IDXGISwapChain*,Current){assert(false);return DlssgSourceMatch::Foreign;}
@@ -652,7 +650,7 @@ HRESULT o_FGSCPresent1(IDXGISwapChain1*,UINT sync,UINT flags,const DXGI_PRESENT_
 HRESULT hook(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
  DLSSG_Dx12* bridgeDlssg=nullptr;void* localToken=nullptr;
 '''
-    body=original+early+'(void)mutexUsed;(void)mutexOwner;(void)nativeSourceLease;bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;bool nativeForwarded=false,fgFeatureActive=true;HRESULT result;'+forward+'\n    return result;\n}\n'
+    body=early+'(void)mutexUsed;(void)mutexOwner;(void)nativeSourceLease;bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;bool nativeForwarded=false,fgFeatureActive=true;HRESULT result;'+forward+'\n    return result;\n}\n'
     run('#include <initializer_list>\n'+prelude+body+r'''int main(){
  IDXGISwapChain chain;DXGI_PRESENT_PARAMETERS params;static XeFG_Dx12 fg;state.currentFG=&fg;
  for(bool modern:{false,true})for(bool matched:{false,true})for(UINT flags:{0u,DXGI_PRESENT_TEST,DXGI_PRESENT_DO_NOT_WAIT})for(bool present1:{false,true}){

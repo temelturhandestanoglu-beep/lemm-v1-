@@ -109,7 +109,7 @@ public:
         ComPtr<IDXGISwapChain3> swap;ComPtr<ID3D12Device> device,backDevice;
         std::unique_lock lock(mutex,std::try_to_lock);if(!lock.owns_lock())return false;
         const auto scope=FrameLifecycle::Dx12::OwnerOf(chain);
-        if(!scope || !scope->presenting || scope->maintenance)return false;
+        if(!scope || !scope->PresentActive() || scope->maintenance)return false;
         if(frame.identity.Valid() && (frame.identity.sessionGeneration!=scope->session ||
             frame.identity.swapchainGeneration!=scope->generation))return false;
         if(FAILED(chain->QueryInterface(IID_PPV_ARGS(&swap))) || FAILED(queue->GetDevice(IID_PPV_ARGS(&device))) ||

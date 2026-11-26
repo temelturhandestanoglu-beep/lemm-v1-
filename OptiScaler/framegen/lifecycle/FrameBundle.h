@@ -187,12 +187,15 @@ template<std::size_t Capacity> class Ledger
     void Clear(){frames={};}
 };
 
+enum class PresentRole { Physical, SdkTransaction };
 struct OwnerSnapshot
 {
     std::uintptr_t native=0, owner=0;
     std::uint64_t session=0, generation=0;
     std::uint32_t provider=0;
-    bool presenting=false,maintenance=false,retired=false;
+    bool presenting=false,maintenance=false,retired=false,sdkPresenting=false;
+    // Observation only. Admission and maintenance use the two roles separately.
+    bool PresentActive()const{return presenting || sdkPresenting;}
 };
 inline std::uint64_t NewSession()
 {
@@ -242,18 +245,35 @@ template<std::size_t Capacity> class OwnerRegistry
     {std::lock_guard lock(mutex);auto* s=Find(native);return s?std::optional(*s):std::nullopt;}
     std::optional<FrameIdentity> Frame(std::uintptr_t native,std::uint64_t frame,std::uint64_t present=0,std::uint32_t viewport=0)
     {auto s=Snapshot(native);return s && !s->maintenance && !s->retired && frame?std::optional(FrameIdentity{s->session,frame,present,s->generation,viewport}):std::nullopt;}
-    bool EnterPresent(std::uintptr_t native,std::uintptr_t owner)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->retired || s->presenting || s->maintenance)return false;s->presenting=true;return true;}
-    void LeavePresent(std::uintptr_t native,std::uintptr_t owner)
-    {std::lock_guard lock(mutex);if(auto* s=Find(native);s && s->owner==owner)s->presenting=false;}
-    // allowOwnedPresent is issued only by the native adapter after proving an
-    // explicit same-thread SDK forwarding scope for this exact native owner.
-    bool EnterMaintenance(std::uintptr_t native,std::uintptr_t owner,bool allowOwnedPresent=false)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->retired || (s->presenting && !allowOwnedPresent) || s->maintenance)return false;s->maintenance=true;return true;}
+    bool EnterPresent(std::uintptr_t native,std::uintptr_t owner,PresentRole role=PresentRole::Physical)
+    {
+        std::lock_guard lock(mutex);auto* s=Find(native);
+        if(!s || s->owner!=owner || s->retired || s->maintenance)return false;
+        auto& active=role==PresentRole::SdkTransaction?s->sdkPresenting:s->presenting;
+        if(active)return false;
+        active=true;
+        return true;
+    }
+    void LeavePresent(std::uintptr_t native,std::uintptr_t owner,PresentRole role=PresentRole::Physical)
+    {
+        std::lock_guard lock(mutex);
+        if(auto* s=Find(native);s && s->owner==owner)
+            (role==PresentRole::SdkTransaction?s->sdkPresenting:s->presenting)=false;
+    }
+    // Each permission requires its own same-thread native-forward proof. An
+    // SDK transaction must not authorize maintenance over a worker's Present.
+    bool EnterMaintenance(std::uintptr_t native,std::uintptr_t owner,bool allowOwnedPresent=false,
+                          bool allowOwnedSdkPresent=false)
+    {
+        std::lock_guard lock(mutex);auto* s=Find(native);
+        if(!s || s->owner!=owner || s->retired || s->maintenance ||
+           (s->presenting && !allowOwnedPresent) || (s->sdkPresenting && !allowOwnedSdkPresent))return false;
+        s->maintenance=true;return true;
+    }
     void LeaveMaintenance(std::uintptr_t native,std::uintptr_t owner)
     {std::lock_guard lock(mutex);if(auto* s=Find(native);s && s->owner==owner)s->maintenance=false;}
     bool Renew(std::uintptr_t native,std::uintptr_t owner)
-    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->retired || (s->presenting && !s->maintenance) || s->generation==UINT64_MAX)return false;++s->generation;return true;}
+    {std::lock_guard lock(mutex);auto* s=Find(native);if(!s || s->owner!=owner || s->retired || (s->PresentActive() && !s->maintenance) || s->generation==UINT64_MAX)return false;++s->generation;return true;}
     // Stop new work at final public Release, before any GPU wait or COM callback.
     // Keep the identity/aliases as a tombstone until the native owner can safely
     // release its pending work; retaining memory must never revive admission.
@@ -262,7 +282,7 @@ template<std::size_t Capacity> class OwnerRegistry
     bool Remove(std::uintptr_t native,std::uintptr_t owner)
     {
         std::lock_guard lock(mutex);auto* s=Find(native);
-        if(!s || s->owner!=owner || s->presenting || s->maintenance)return false;
+        if(!s || s->owner!=owner || s->PresentActive() || s->maintenance)return false;
         for(auto& a:aliases)if(a.native==s->native)a={};
         *s={};return true;
     }

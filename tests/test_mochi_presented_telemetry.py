@@ -57,12 +57,12 @@ present = block(sources['present'], '// How many frames XeFG sends to its presen
 wrappers = '\n'.join(block(sources['present'], signature) for signature in [
     'template<class Forward>\nstatic HRESULT ForwardNestedPresent(', 'HRESULT FGHooks::hkFGPresent(', 'HRESULT FGHooks::hkFGPresent1('])
 native_scope = next(line for line in sources['present'].splitlines() if '::Scope xefgObservation(' in line)
-start = sources['present'].index('    // Probes never advance NR')
+entry = sources['present'].index('HRESULT FGHooks::FGPresent(')
+start = sources['present'].index('    auto* xefgOwner = ', entry)
 fast = sources['present'][start:sources['present'].index('    bool mutexUsed = false;', start)]
 mutex = (repo / 'OptiScaler/OwnedMutex.h').read_text()
 mutex = mutex[mutex.index('class OwnedMutex'):]
-forward_original=block(sources['present'],'    const auto forwardOriginal =')+';'
-fast_fixture = (repo / 'tests/xefg_overlap22.inc').read_text().replace('// @fast@', forward_original+'\n'+fast)
+fast_fixture = (repo / 'tests/xefg_overlap22.inc').read_text().replace('// @fast@', fast)
 finish_trace = block(sources['bridge'], '    const auto finishTrace =') + ';'
 current_fg = block(sources['state'], 'IFGFeature* CurrentFG() const')
 streamline = '\n'.join(block(sources['streamline'], signature) for signature in [
@@ -141,6 +141,9 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     auto Observation(){return &observation;} auto GenerationAccess(){return &access;}
     bool requirePrepared=false; bool PresentSafe(bool prepared)const{return !requirePrepared || prepared;} void SkipPresentAdmission(){}
     struct PresentSource {uintptr_t owner=0;uint64_t epoch=0;bool foreign=false;explicit operator bool()const{return owner&&epoch;}};
+    // The publication boundary owns no SDK swapchain entry/lifecycle record.
+    xefg::NativePresentKey SdkPresentKey(IDXGISwapChain*)const{return {};}
+    bool IsSdkPresentEntry(IDXGISwapChain*,const PresentSource&,const xefg::NativePresentKey&)const{return false;}
     xefg::NativePresentKey NativeKey(PresentSource source)const{return {this,source.owner,source.epoch,1};}
     PresentSource QualifyPresentSource(IDXGISwapChain*)const;
     struct PresentTicket {xefg::PresentTicket sample{};xefg::FrameKey frame{};uintptr_t sourceOwner=0;bool prepared=false;};
@@ -426,7 +429,7 @@ int main(int argc, char** argv) {
     return passed ? 0 : 1;
 }
 '''
-production = fg_bodies + xefg_bodies + native_scope + forward_original + fast + present + finish_trace + current_fg + streamline
+production = fg_bodies + xefg_bodies + native_scope + fast + present + finish_trace + current_fg + streamline
 unit, binary = out / 'presented-telemetry.cpp', out / 'presented-telemetry'
 unit.write_text(fixture.replace("// @mutex@",mutex) + current_fg + '\n};\n' + provider + fast_fixture + wrappers + fg_bodies + xefg_bodies +
                 '\nvoid CompletePresent(XeFG_Dx12* fg, HRESULT result=S_OK, '

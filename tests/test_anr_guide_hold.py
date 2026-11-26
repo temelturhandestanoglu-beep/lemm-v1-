@@ -276,6 +276,7 @@ int ProviderPresent(DLSSG_Dx12& f,bool present1=false,bool owned=true,void* sour
 #endif
  auto& state=State::Instance();state.currentFG=&f;state.currentFGSwapchain=&f;DLSSG_Common* fg=&f;
  // Lifecycle tracing is an external sink; no XeFG owner exists in these cases.
+ const auto lifecycleRole=FrameLifecycle::PresentRole::Physical;
  const int frameMultiplier=1;auto* gameQueue=f._gameCommandQueue;const bool fgFeatureActive=f._isActive;
  [[maybe_unused]] const void* finalImageChain=state.currentFGSwapchain;
  bool willPresent=true,finalImageOwned=owned;int result=0;static int foreign;void* This=source?source:(owned?static_cast<void*>(&f):static_cast<void*>(&foreign));unsigned SyncInterval=0,Flags=0;
@@ -626,6 +627,10 @@ if not baseline and (a.format_review or 'ForwardWithGuideSafety(' in hooks):
     nested_body=fn(hooks,nested) if nested in hooks else ''
     if 'GuideFormatState::NativeMask inheritedGuide;' in hooks:
         nested_body='GuideFormatState::NativeMask inheritedGuide;\n'+nested_body
+    if 'return ForwardDlssgDisplay(source, forwardNative,' in nested_body:
+        # DLSSG-only route: retain the new real native-forward adapter without
+        # modeling a XeFG SDK entry or its lifecycle admission in this suite.
+        nested_body='const auto role=FrameLifecycle::PresentRole::Physical;\n'+fn(hooks,'const auto forwardNative = [&]')+';\n'+nested_body
     out+=r'''
 template<class Forward> int Nested(DLSSG_Dx12& f,void* source,unsigned flags,Forward forward){
     struct { FGOutput activeFgOutput; DLSSG_Common* currentFG; void* currentFGSwapchain; } state {FGOutput::DLSSG,&f,&f};
@@ -641,6 +646,7 @@ int ShutdownPresent(DLSSG_Dx12& f,void* This,bool p1,bool probe=false){
     auto& state=State::Instance();state.currentFG=&f;state.currentFGSwapchain=&f;
     unsigned SyncInterval=0,Flags=probe?DXGI_PRESENT_TEST:0;
     void* pPresentParameters=p1?&f:nullptr;
+    const auto lifecycleRole=FrameLifecycle::PresentRole::Physical;
 '''+original_forward+'\n'+probe_body+'\n'+early_body+r'''
     if(!pPresentParameters)return o_FGSCPresent(This,SyncInterval,Flags);
     return o_FGSCPresent1(This,SyncInterval,Flags,pPresentParameters);

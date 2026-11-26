@@ -1,5 +1,5 @@
-static bool Debug103(Case103& c,bool attempted){
-    FrameLifecycle::Dx12::PresentScope present(&c.chain,77);assert(present);
+static bool Debug103(Case103& c,bool attempted,FrameLifecycle::PresentRole role=FrameLifecycle::PresentRole::Physical){
+    FrameLifecycle::Dx12::PresentScope present(&c.chain,77,role);assert(present);
     c.fg.Mutex.lock(2);const bool ok=c.input.modernDebugPresent(&c.fg,&c.chain,attempted);c.fg.Mutex.unlockThis(2);return ok;
 }
 int main(int argc,char** argv){
@@ -65,6 +65,11 @@ int main(int argc,char** argv){
         c.Feed();assert(c.Prepare());assert(Debug103(c,true));assert(D::debugFrame103->identity.Valid());
         c.NativeEnd(true);CompleteTestGpu103();c.input.modernSkipPresent(&c.fg);
         assert(Debug103(c,false));assert(!D::debugFrame103->identity.Valid());
+    }else if(which=="sdk-transaction-owner-draws"){
+        c.Feed();assert(Debug103(c,false,FrameLifecycle::PresentRole::SdkTransaction));
+        assert(D::debugFrame103&&D::debugFrame103->identity.renderFrameId==100);
+        const auto owner=FrameLifecycle::Dx12::OwnerOf(&c.chain);
+        assert(owner&&!owner->PresentActive());
     }else if(which=="no-present-owner-no-draw"){
         c.Feed();c.fg.Mutex.lock(2);assert(!c.input.modernDebugPresent(&c.fg,&c.chain,false));c.fg.Mutex.unlockThis(2);
         assert(!D::debugFrame103);

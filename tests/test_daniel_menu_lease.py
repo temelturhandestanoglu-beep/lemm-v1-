@@ -70,6 +70,8 @@ int Run(const std::string& name){
  config->FGUseMutexForSwapchain=true;state.fgChanged=true;
  const unsigned Flags=preleased?DXGI_PRESENT_DO_NOT_WAIT:0;
  bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;
+ // This composition selects only DLSSG; it has no SDK transaction entry.
+ const auto lifecycleRole=FrameLifecycle::PresentRole::Physical;
 '''+function(hook,'    const auto forwardOriginal =')+';\n'+early+r'''
  struct LeaseCleanup{IFGFeature*& owner;~LeaseCleanup(){if(owner && owner->Mutex.isOwnedByCurrentThread())owner->Mutex.unlockThis(2);}}cleanup{mutexOwner};
 '''+next(line.strip() for line in hook.splitlines() if 'MenuOverlayDx::FinalImageFrameGen(This,nativeSourceLease);' in line)+r'''

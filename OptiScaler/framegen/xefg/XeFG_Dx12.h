@@ -142,6 +142,20 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
         if (!source || source.owner != _presentOwnerIdentity || source.epoch != _admissionEpoch) return {};
         return { this, source.owner, source.epoch, _sdkContextGeneration };
     }
+    xefg::NativePresentKey SdkPresentKey(IDXGISwapChain* entry) const
+    {
+        // Canonical identity also matches the native inner wrapper on XeFG.
+        // Select the producer role without COM callbacks before its lifecycle
+        // lease. The canonical source is qualified only inside that lease.
+        if (!entry || entry != _swapChain || !_swapChainContext || !_swapChainContextReady ||
+            _swapchainDestroyUncertain) return {};
+        return { this, _presentOwnerIdentity, _admissionEpoch, _sdkContextGeneration };
+    }
+    bool IsSdkPresentEntry(IDXGISwapChain* entry, const PresentSource& source,
+                           const xefg::NativePresentKey& key) const
+    {
+        return key && key == SdkPresentKey(entry) && key == NativeKey(source);
+    }
     bool PresentSafe(bool prepared) const;
     xefg::GenerationAccess* GenerationAccess() { return &_generationAccess; }
     xefg::PresentObservation* Observation() { return &_presentObservation; }

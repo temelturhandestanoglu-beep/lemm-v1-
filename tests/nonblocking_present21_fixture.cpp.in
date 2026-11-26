@@ -190,6 +190,9 @@ struct StreamlineProxy {
 struct XeFG_Dx12:IFGFeature {
     xefg::GenerationAccess access; auto GenerationAccess(){return &access;} xefg::PresentObservation observation; auto Observation(){return &observation;} bool PresentSafe(bool)const{return true;}
     struct PresentSource {bool foreign=false;explicit operator bool()const{return true;}};
+    // No SDK entry is registered in this provider/limiter boundary fixture.
+    xefg::NativePresentKey SdkPresentKey(IDXGISwapChain*)const{return {};}
+    bool IsSdkPresentEntry(IDXGISwapChain*,const PresentSource&,const xefg::NativePresentKey&)const{return false;}
     xefg::NativePresentKey NativeKey(PresentSource)const{return {this,1,1,1};}
     PresentSource QualifyPresentSource(IDXGISwapChain*){return {};}
     void SkipPresentAdmission(){}

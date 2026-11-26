@@ -31,6 +31,9 @@ def block(text, marker):
     return text[start:end]
 
 hooks = (root/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
+start_present = hooks.index('HRESULT FGHooks::FGPresent(')
+present_entry = hooks[hooks.index('    auto* xefgOwner = ', start_present):
+                      hooks.index('    const bool probe = ', start_present)]
 common = (root/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp').read_text()
 common_h = (root/'OptiScaler/framegen/dlssg/DLSSG_Common.h').read_text()
 owned = (root/'OptiScaler/OwnedMutex.h').read_text()
@@ -57,7 +60,7 @@ fragments = {
     'gate': block(hooks, '    if (state.activeFgOutput == FGOutput::DLSSG && finalImageOwned'),
     'unlock': block(hooks, '    if (mutexUsed && mutexOwner != nullptr)'),
     'probe': block(hooks, '    if ((Flags & DXGI_PRESENT_TEST) != 0)'),
-    'forward_original': block(hooks,'    const auto forwardOriginal =')+';',
+    'present_entry': present_entry,
     'nested': block(hooks,'template<class Forward>\nstatic HRESULT ForwardNestedPresent('),
     'wrapper': block(hooks, 'HRESULT FGHooks::hkFGPresent('),
     'wrapper1': block(hooks, 'HRESULT FGHooks::hkFGPresent1('),
@@ -209,6 +212,9 @@ constexpr unsigned DXGI_PRESENT_DO_NOT_WAIT=8;constexpr int DXGI_ERROR_WAS_STILL
 struct XeFG_Dx12 : IFGFeature {
     struct PresentSource{bool foreign=false;explicit operator bool()const{std::abort();}}; PresentSource QualifyPresentSource(void*){std::abort();}
     xefg::NativePresentKey NativeKey(PresentSource)const{std::abort();}
+    // This DLSSG interval fixture does not register a vendor SDK entry.
+    xefg::NativePresentKey SdkPresentKey(void*)const{return {};}
+    bool IsSdkPresentEntry(void*,const PresentSource&,const xefg::NativePresentKey&)const{return false;}
     xefg::PresentObservation* Observation(){std::abort();} xefg::GenerationAccess* GenerationAccess(){std::abort();}
     bool PresentSafe(bool)const{std::abort();}
 };
@@ -216,7 +222,7 @@ struct XeFG_Dx12 : IFGFeature {
 // @wrapper@
 // @wrapper1@
 HRESULT FGHooks::FGPresent(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
-    // @forward_original@
+    // @present_entry@
     // @probe@
     bool willPresent=true,mutexUsed=false;
     IFGFeature* fg=state.currentFG;IFGFeature* mutexOwner=nullptr;

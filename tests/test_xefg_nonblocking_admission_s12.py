@@ -92,6 +92,10 @@ struct State {
 namespace MenuOverlayDx {unsigned discarded=0;void DiscardFrameGenerationTiming(){++discarded;}}
 struct XeFG_Dx12:IFGFeature {
     struct PresentSource {std::uintptr_t owner=0;std::uint64_t epoch=0;bool foreign=false;explicit operator bool()const{return owner && epoch;}};
+    // This admission fixture has no registered SDK swapchain entry. Its native
+    // owner/role boundary is tested by test_xefg_shared_owner104 instead.
+    xefg::NativePresentKey SdkPresentKey(IDXGISwapChain*)const{return {};}
+    bool IsSdkPresentEntry(IDXGISwapChain*,const PresentSource&,const xefg::NativePresentKey&)const{return false;}
     std::uintptr_t _presentOwnerIdentity=0;std::uint64_t _admissionEpoch=1;
     static std::uintptr_t PresentOwnerIdentity(IUnknown*);
     struct Slot {struct Key{std::uint64_t sourceSerial=0;}key;};

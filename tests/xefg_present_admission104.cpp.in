@@ -97,17 +97,21 @@ extern "C" int __wrap_pthread_rwlock_wrlock(pthread_rwlock_t* lock){
 }
 inline std::atomic<double> clockMs=100.;
 inline std::atomic<unsigned> nativeCalls=0,spacingCalls=0,localCalls=0;
+inline std::atomic<HRESULT> nativeResult=S_OK;
+inline std::atomic<UINT> lastNativeSync=0,lastNativeFlags=0;
+inline std::atomic<const DXGI_PRESENT_PARAMETERS*> lastNativeParameters=nullptr;
 inline Gate timerGate,nativeGate;inline std::atomic<bool> blockNative=false,waitTimer=false;
 inline std::function<void()> beforeNative;
 struct IDXGISwapChain: IDXGIDeviceSubObject {
- virtual HRESULT Present(UINT,UINT){
+ virtual HRESULT Present(UINT sync,UINT flags){
+  lastNativeSync=sync;lastNativeFlags=flags;
   ++nativeCalls;if(beforeNative)beforeNative();
   if(blockNative.load()&&actor==2)nativeGate.Wait();
-  return S_OK;
+  return nativeResult.load();
  }
 };
 struct IDXGISwapChain1: IDXGISwapChain {
- virtual HRESULT Present1(UINT s,UINT f,const DXGI_PRESENT_PARAMETERS*){return Present(s,f);}
+ virtual HRESULT Present1(UINT s,UINT f,const DXGI_PRESENT_PARAMETERS* parameters){lastNativeParameters=parameters;return Present(s,f);}
 };
 struct IDXGISwapChain2: IDXGISwapChain1{};
 struct IDXGISwapChain3: IDXGISwapChain2{};

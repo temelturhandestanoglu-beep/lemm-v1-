@@ -131,12 +131,13 @@ if build.returncode == 0:
     for name in ('completed-wrapper-resize', 'completed-wrapper-resize1', 'completed-hook-resize',
                  'completed-hook-resize1', 'pending-blocks-native-resize', 'failed-signal-retains',
                  'alias-retires-native-owner', 'foreign-chain-unaffected', 'debug-off-unaffected',
-                 'release-outside-renderer-lock', 'pre-submit-failure-releases', 'completed-render-reuse'):
+                 'release-outside-renderer-lock', 'pre-submit-failure-releases', 'completed-render-reuse',
+                 'sdk-transaction-owner-draws'):
         result = subprocess.run([str(exe), name], capture_output=True, text=True, timeout=15)
         (out / (name + '.log')).write_text(result.stdout + result.stderr)
         print(name, result.returncode, result.stdout + result.stderr, flush=True)
         results.append(dict(case=name, exit_code=result.returncode))
-passed = build.returncode == 0 and len(results) == 12 and all(not r['exit_code'] for r in results)
+passed = build.returncode == 0 and len(results) == 13 and all(not r['exit_code'] for r in results)
 (out / 'results.json').write_text(json.dumps(dict(passed=passed, build_exit=build.returncode, command=command,
     production_renderer_sha256=hashlib.sha256(renderer_path.read_bytes()).hexdigest(), cases=results,
     actual_render_and_maintenance=True, native_factory_and_draw_doubles=True,

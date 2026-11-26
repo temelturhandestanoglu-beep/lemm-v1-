@@ -135,6 +135,8 @@ HRESULT Outer(XeFG_Dx12& object,bool present1=false){
  bool nativeForwarded=false;const bool fgFeatureActive=object.IsActive();
 '''+lease+r'''
  auto* fg=state.currentFG;auto* xefgOwner=fg;int xefgSource=1;const bool finalImageOwned=true,finalImagePrepared=true;
+ // Lifecycle admission is outside this cut-history boundary composition.
+ const auto lifecycleRole=FrameLifecycle::PresentRole::Physical;
  FinalImage(&object,nativeSourceLease,true);
  originalOwner=&object;expectOuter=mutexUsed;
  IDXGISwapChain chain;auto* This=&chain;DXGI_PRESENT_PARAMETERS parameters;
