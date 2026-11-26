@@ -46,7 +46,7 @@ fixture=r"""
 LOCK
 struct Token:sl::FrameToken{unsigned id{};operator uint32_t()const override{return id;}};
 std::array<Token,4> tokens;
-std::atomic<unsigned> wrong{},calls{},tags{},paused{};
+std::atomic<unsigned> wrong{},calls{},tags{},paused{},prepared{};
 std::mutex gateMutex;std::condition_variable gate;
 bool firstReady=false,releaseFirst=false;
 thread_local unsigned target;
@@ -67,6 +67,10 @@ struct DLSSG_Vk{
  bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
  GUIDE_PUBLICATION
  GuideFormatState _guideFormat;std::atomic<bool> _danielOffConfirmed{};
+ // Token handoff observes this independent D3D12 input-book boundary. Its
+ // actual lifetime implementation runs in test_ifg_copy_consumers103.
+ struct InputUsesBoundary{void Prepared(uint64_t frame){++prepared;wrong+=frame!=target;}} _inputUses103;
+ uint64_t InputOwner103(uint64_t frame)const{return frame;}
  bool TrySetOptions(bool,uint64_t=0){return true;}
  // This fixture isolates token handoff under healthy admission. The complete
  // production owner/options admission is exercised by test_native_vk_admission23.
@@ -91,7 +95,7 @@ int main(int argc,char**){
  bool nullCase=argc>1;
  int failures=0;
  for(bool vk:{false,true}){
-   DLSSG_Vk fg; firstReady=releaseFirst=false;wrong=0;calls=0;tags=0;
+   DLSSG_Vk fg; firstReady=releaseFirst=false;wrong=0;calls=0;tags=0;prepared=0;
    std::thread a([&]{target=1;vk?fg.Present():fg.dx();});
    {std::unique_lock g(gateMutex);gate.wait(g,[]{return firstReady;});}
    if(vk){
@@ -102,10 +106,11 @@ int main(int argc,char**){
    a.join();
    if(vk){target=2;fg.Present();}
    failures+=wrong.load()+unsigned(calls!=2)+unsigned(tags!=(vk?2u:0u));
+   failures+=unsigned(prepared!=(vk?0u:2u));
    std::printf("%s calls=%u wrong_frame=%u tags=%u\n",vk?"vulkan_locked":"dx_overlapping",calls.load(),wrong.load(),tags.load());
  }
  // No SDK token issued: under UBSan the old path would bind a reference to nullptr.
- if(nullCase){DLSSG_Vk fg;target=3;calls=0;paused=0;bool ok=fg.dx();failures+=ok||calls||paused!=1;}
+ if(nullCase){DLSSG_Vk fg;target=3;calls=0;paused=0;prepared=0;bool ok=fg.dx();failures+=ok||calls||paused!=1||prepared!=0;}
  std::printf("failures=%d\n",failures);
  return failures!=0;
 }
@@ -121,7 +126,7 @@ for key,val in [('LOCK',lock),('OUTPUT',',sl::FrameToken*& frameToken' if has_ou
 with tempfile.TemporaryDirectory() as tmp:
     src=Path(tmp)/'token.cpp';exe=src.with_suffix('')
     src.write_text(fixture)
-    subprocess.run(['g++','-std=c++20','-O1','-pthread','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(root),str(src),'-o',str(exe)],check=True)
+    subprocess.run(['g++','-std=c++20','-O1','-pthread','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I',str(root),str(src),'-o',str(exe)],check=True)
     dispatch=subprocess.run([str(exe)]).returncode
     null=subprocess.run([str(exe),'--null'],capture_output=True,text=True)
     print(f'null_token_ubsan={null.returncode} {null.stderr.strip()}')

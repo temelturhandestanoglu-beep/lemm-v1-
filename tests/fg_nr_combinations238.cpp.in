@@ -65,6 +65,10 @@ struct CountDispatch {
     std::atomic<int> _acceptedInterpolations{1};
     bool _admissionFailed=false,_interpolationFailed=false,active=true, dynamicChange=false;
     void* _swapChainContext=this;
+    // Producer admission is an explicit input to this count/routing fixture.
+    // Actual queue/fence joining is covered by test_provider_consumers103.
+    bool inputsReady=true;
+    bool InputProducersReady103(const xefg::FrameKey&)const{return inputsReady;}
     bool IsActive()const{return active;} bool IsPaused()const{return false;}
     bool WaitingExecution(unsigned)const{return false;}
     void Deactivate(){active=false;} void UpdateTarget(){}
@@ -89,6 +93,9 @@ void XeCountTransitions() {
     constexpr unsigned pair=xefg::Depth|xefg::Motion;
     CountDispatch f;f._capacity.Initialized(4,3,true); // queried and created device limits differ
     auto old=f.Frame(pair);assert(f.Dispatch(old,2) && CountSdk::argument==2 && CountSdk::calls==1);
+    f.inputsReady=false;
+    assert(!f.Dispatch(f.Frame(pair),3) && CountSdk::calls==1);
+    f.inputsReady=true;
     assert(!f.Dispatch(f.Frame(xefg::Depth),3) && CountSdk::calls==1);
     auto key=f.Frame(pair);f._admissionSlots[key.ringIndex].key=old;
     assert(!f.Dispatch(key,3) && CountSdk::calls==1);

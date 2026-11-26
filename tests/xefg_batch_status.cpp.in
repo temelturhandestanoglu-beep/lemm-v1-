@@ -88,6 +88,14 @@ struct XeFG_Dx12:IFGFeature_Dx12 {
     xefg_swapchain_handle_t _swapChainContext=reinterpret_cast<xefg_swapchain_handle_t>(1);
     void* _hwnd=reinterpret_cast<void*>(2);
     uint64_t _admissionEpoch=1,_successfulPresents=0;
+    uint64_t _sdkContextGeneration=1;
+    // Preserve the actual ObserveInputPresent103 body; native use/fence
+    // completion is a separate boundary tested by test_provider_consumers103.
+    struct InputUsesBoundary {
+        struct Key {uintptr_t context=0,owner=0;uint64_t generation=0;xefg::FrameKey frame{};};
+        std::vector<Key> presented;
+        void Presented(const Key& key){presented.push_back(key);}
+    } _inputUses103;
     uintptr_t _presentOwnerIdentity=42;
     xefg::FrameKey _preparedFrame{};
     bool _presentPrepared=true,_generationOff=false,_admissionSuppressed=false,_swapChainContextReady=true;
@@ -102,6 +110,7 @@ struct XeFG_Dx12:IFGFeature_Dx12 {
     PresentTicket CapturePresentTicket(const PresentSource&);
     bool QualifyPresentReceipt(const PresentTicket&,HRESULT)const;
     bool PublishPresentStatus(const PresentTicket&,HRESULT,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
+    void ObserveInputPresent103(const PresentTicket&,bool);
     void PublishTelemetryPresent(const PresentTicket&,HRESULT,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
 #ifdef HAS_RESET_SEEDS
     xefg::CutContinuity _finalImageContinuity;

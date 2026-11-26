@@ -148,6 +148,14 @@ bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
 /* GUIDE_PRESENT_PUBLICATION */
 uint32_t _guideHoldSince=0,_guideFreeAttempt=0;
 UINT64 _lastDispatchedFrame=29;
+// This legacy lifecycle fixture observes input publication as an independent
+// boundary; actual input leases/fences run in test_ifg_copy_consumers103.
+struct InputUsesBoundary {
+ std::optional<UINT64> prepared;
+ void ClearPrepared(){prepared.reset();}
+ void Prepared(UINT64 frame){prepared=frame;}
+} _inputUses103;
+UINT64 InputOwner103(UINT64 frame)const{return frame;}
 DummyMutex Mutex;Queue ownedQueue;Queue* _gameCommandQueue=&ownedQueue;void *_swapChain=this,*_device=this;
  HWND _hwnd=this;bool ReleaseSwapchain(HWND);Fence* dlssgFence[4]{};std::unique_ptr<Probe> _renderUI,_hudlessCompare,_mvFlip,_depthFlip,_reproject;
  void ReleasePresentCommandLists(){++sim::released;}void ReleaseObjects();bool TryReleaseObjects(bool);void DestroyFGContext();bool TryDestroyFGContext();bool Shutdown();~DLSSG_Dx12();

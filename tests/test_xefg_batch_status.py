@@ -120,6 +120,9 @@ bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket,uint32_t coun
         production_order += ['capture_api']
     production_order += ['consumer', 'provider_capture', 'provider_receipt',
                          'provider_publication', 'provider_telemetry']
+    if 'void XeFG_Dx12::ObserveInputPresent103(' in source['provider']:
+        fragments['provider_inputs'] = block(source['provider'], 'void XeFG_Dx12::ObserveInputPresent103(')
+        production_order += ['provider_inputs']
     if seed_support:
         production_order += ['provider_ack']
     fixture_path = repo / 'tests/xefg_batch_status.cpp.in'

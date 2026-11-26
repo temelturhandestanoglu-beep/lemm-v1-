@@ -108,6 +108,14 @@ public:
     bool _noHudless[4]={true,true,true,true};
     bool _noDistortionField[4]={true,true,true,true};
     unsigned constantsAccepted=0;
+    // Dispatch option admission is under test. The input lifetime book is an
+    // independent boundary, exercised with actual fences by test_ifg_copy_consumers103.
+    struct InputUsesBoundary {
+        std::optional<UINT64> prepared;
+        void ClearPrepared(){prepared.reset();}
+        void Prepared(UINT64 frame){prepared=frame;}
+    } _inputUses103;
+    UINT64 InputOwner103(UINT64 frame)const{return frame;}
     TestResource mv;
     DLSSG_Dx12(){_resourceReady[0][FG_ResourceType::Depth]=true;_resourceReady[0][FG_ResourceType::Velocity]=true;}
     int GetDispatchIndex(UINT64& frame){frame=_frameCount;return 0;}
@@ -210,6 +218,10 @@ static void Run(const std::string& name) {
         <<" sdk_on="<<StreamlineProxy::sdkOn
         <<" sdk_calls="<<StreamlineProxy::options.size()
         <<" present_safe="<<presenter.DanielPresentSafe()<<'\n';
+    Check(presenter._inputUses103.prepared.has_value()==actual,
+          "rejected dispatch published stale input preparation");
+    if(actual)Check(*presenter._inputUses103.prepared==presenter._frameCount,
+                    "accepted dispatch published another input frame");
     Check(provider.D3D12_ReleaseFeature(handle)==Success,"fixture release failed");
     Check(provider.D3D12_Shutdown()==Success,"fixture shutdown failed");
     Check(actual==expected,"Dispatch reported success after a required option transaction was refused");

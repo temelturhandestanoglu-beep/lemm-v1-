@@ -85,6 +85,33 @@ struct D3D12_RESOURCE_BARRIER {
     } Transition;
 };
 
+// This fixture exercises native-depth metadata decisions. The shared use-book
+// is an observed API boundary here; its actual retention, fence and replay
+// behavior is exercised by test_submission_uses103 and test_gpu_uses103.
+// A signal below is only a returned call marker, never a GPU completion proof.
+namespace FrameLifecycle::Dx12 {
+struct GpuUseTracker103 {
+    struct Submission {
+        ID3D12CommandQueue* queue=nullptr;
+        explicit operator bool() const { return queue!=nullptr; }
+    };
+    unsigned beforeCalls=0,submittedCalls=0,unprovenCalls=0;
+    template<class ListAt> Submission Before(UINT count,ListAt at,bool,ID3D12CommandQueue* queue) {
+        ++beforeCalls;
+        for(UINT i=0;i<count;++i) (void)at(i);
+        return {queue};
+    }
+    void Submitted(const Submission& batch,ID3D12CommandQueue* signalQueue) {
+        if(batch.queue!=signalQueue) throw std::runtime_error("wrong use-book queue boundary");
+        ++submittedCalls;
+    }
+    void Unproven(const Submission&) { ++unprovenCalls; }
+};
+inline GpuUseTracker103& Uses(){static GpuUseTracker103 book;return book;}
+struct TimelineBoundary {ID3D12CommandQueue* Signal(ID3D12CommandQueue* queue){return queue;}};
+inline TimelineBoundary& Timelines(){static TimelineBoundary timeline;return timeline;}
+}
+
 namespace Dx12SceneDepth {
 inline thread_local unsigned internalDepth=0,physicalDepth=0;
 inline std::atomic<uint64_t> recordingEpoch{1};
@@ -223,8 +250,14 @@ struct Fixture {
     void Submit(Checks& check,std::initializer_list<ID3D12CommandList*> lists,UINT expectedCount) {
         std::vector<ID3D12CommandList*> submitted(lists);
         const unsigned before=rawCalls;
+        const auto observedBefore=FrameLifecycle::Dx12::Uses().beforeCalls;
+        const auto submittedBefore=FrameLifecycle::Dx12::Uses().submittedCalls;
         PhysicalExecute(&queue,UINT(submitted.size()),submitted.data(),Raw);
         check.Expect(rawCalls==before+1,"raw submission must be forwarded exactly once");
+        check.Expect(FrameLifecycle::Dx12::Uses().beforeCalls==observedBefore+1,
+                     "native-depth metadata must not bypass the use-book entry");
+        check.Expect(FrameLifecycle::Dx12::Uses().submittedCalls==submittedBefore+1,
+                     "returned native execution must reach the use-book return boundary");
         check.Expect(rawCount==expectedCount,"raw batch has wrong count (unexpected/missing snapshot suffix)");
         bool order=rawLists.size()>=submitted.size();
         for(unsigned i=0;i<submitted.size() && order;++i) order=rawLists[i]==submitted[i];

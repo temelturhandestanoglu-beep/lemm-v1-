@@ -97,11 +97,12 @@ def main():
         "real": ["NativeRecord", "SubmissionBook", "PhysicalExecute", "Tracker::ListState",
                  "Tracker::OnBarrier", "RecordingStamp", "Freshness"],
         "controlled": ["D3D private-data attachment/read responses", "Tracker::Lookup refusal",
-                       "snapshot GPU recording/proof completion", "raw submission callback"],
+                       "snapshot GPU recording/proof completion", "raw submission callback",
+                       "shared use-book entry/return observer and queue signal call marker"],
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     build_command = [args.cxx, "-std=c++20", "-O1", "-Wall", "-Wextra", "-Werror",
-                     "-fsanitize=undefined", "-fno-sanitize-recover=all", "-pthread",
+                     "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-no-pie", "-pthread",
                      str(out / "missing_metadata.cpp"), "-o", str(out / "missing_metadata")]
     built = subprocess.run(build_command, capture_output=True, text=True)
     (out / "build.log").write_text(built.stdout + built.stderr)

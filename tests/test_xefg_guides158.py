@@ -95,5 +95,5 @@ with tempfile.TemporaryDirectory() as temp:
     exe = Path(temp) / 'guides'
     src.write_text(runtime.replace('#pragma once','',1) + '\n' + source + '\n' + fixture)
     subprocess.run(['g++','-std=c++20','-O2','-ffast-math','-pthread','-fsanitize=undefined',
-                    '-fno-sanitize-recover=all','-I',str(root/'tests/sl_native103_shims'),'-I',str(root),str(src),'-o',str(exe)],check=True)
+                    '-fno-sanitize-recover=all','-I',str(root/'tests/sl_native103_shims'),'-I',str(root/'OptiScaler'),'-I',str(root),str(src),'-o',str(exe)],check=True)
     raise SystemExit(subprocess.run([str(exe)]).returncode)
