@@ -6,7 +6,7 @@ struct GpuUseState103
     static constexpr std::size_t ObjectCapacity=256,TimelineCapacity=64;
     std::uintptr_t list=0;
     std::uint64_t generation=0,version=0;
-    bool logical=false,vendor=false,ended=false,issued=false,unknown=false,exposed=false;
+    bool logical=false,vendor=false,owner=false,ended=false,issued=false,unknown=false,exposed=false;
     bool retiring=false,releasing=false,retired=false;
     unsigned pending=0;
     std::uint64_t executions=0;
@@ -186,7 +186,7 @@ class GpuUseTracker103
         std::size_t additional=0;
         for(const auto& object:objects)if(!state->Contains(object.Get()))++additional;
         if(additional>state->objects.size()-state->objectCount)return false;
-        for(const auto& other:states)if(other && !other->retiring)
+        for(const auto& other:states)if(other && !other->owner && !other->retiring)
         {
             // CPU descriptor/upload writes are not ordered by command-list
             // position. Even an earlier use in this same recording forbids one.
@@ -205,7 +205,7 @@ class GpuUseTracker103
         if(!canonical)return false;
         Collect();
         std::lock_guard lock(mutex);
-        for(const auto& state:states)if(state && !state->retiring && state->Contains(canonical.Get()))
+        for(const auto& state:states)if(state && !state->owner && !state->retiring && state->Contains(canonical.Get()))
         {
             if(orderedList && orderedGeneration && !state->vendor && !state->ended && !state->issued &&
                !state->pending && !state->unknown && !state->signalUnknownCount &&
@@ -414,6 +414,49 @@ class GpuUseTracker103
         token=std::move(created);
         wake.notify_one();return true;
     }
+    // Reserve before native allocation, so destruction never needs a new
+    // retirement slot. The book adopts the original ownership reference; the
+    // helper keeps a raw alias and sends ReleaseOwner instead of native Release.
+    RecordingUse103 ReserveOwner()
+    {
+        Collect();
+        auto created=std::make_shared<GpuUseState103>();created->vendor=created->owner=true;
+        std::lock_guard lock(mutex);
+        if(serial==UINT64_MAX)return {};
+        for(auto& slot:states)if(!slot)
+        {created->generation=++serial;slot=created;return created;}
+        return {};
+    }
+    bool AdoptOwner(const RecordingUse103& reservation,IUnknown* original)
+    {
+        if(!reservation || !original)return false;
+        std::lock_guard lock(mutex);
+        if(!IsRegistered(reservation) || !reservation->owner || reservation->ended || reservation->objectCount)return false;
+        reservation->objects[0].Attach(original);reservation->objectCount=1;++reservation->version;return true;
+    }
+    bool CancelOwner(const RecordingUse103& reservation)
+    {
+        if(!reservation)return false;
+        {
+            std::lock_guard lock(mutex);
+            if(!IsRegistered(reservation) || !reservation->owner || reservation->ended || reservation->objectCount)return false;
+            reservation->ended=reservation->retiring=true;++reservation->version;
+        }
+        wake.notify_one();return true;
+    }
+    bool ReleaseOwner(IUnknown* original)
+    {
+        if(!original)return false;
+        bool found=false;
+        {
+            std::lock_guard lock(mutex);
+            for(const auto& state:states)
+                if(state && state->owner && !state->ended && state->objectCount==1 && state->objects[0].Get()==original)
+                {state->ended=state->retiring=true;++state->version;found=true;break;}
+        }
+        if(found)wake.notify_one();
+        return found;
+    }
     VendorUse103 ReserveVendor(const std::vector<IUnknown*>& input)
     {
         std::vector<ComPtr<IUnknown>> objects;
@@ -432,7 +475,7 @@ class GpuUseTracker103
     {
         if(!use)return false;
         std::lock_guard lock(mutex);
-        if(!use->vendor || use->ended || !IsRegistered(use))return false;
+        if(!use->vendor || use->owner || use->ended || !IsRegistered(use))return false;
         use->exposed=true;++use->version;return true;
     }
     bool CompleteVendor(const VendorUse103& use,ID3D12Fence* fence,std::uint64_t value)
@@ -442,7 +485,7 @@ class GpuUseTracker103
         timeline->fence=fence;
         {
             std::lock_guard lock(mutex);
-            if(!use->vendor || use->ended || !IsRegistered(use))return false;
+            if(!use->vendor || use->owner || use->ended || !IsRegistered(use))return false;
             use->issued=true;use->ended=true;Join(*use,{std::move(timeline),value});++use->version;
         }
         return true;
@@ -452,7 +495,7 @@ class GpuUseTracker103
         if(!use)return false;
         {
             std::lock_guard lock(mutex);
-            if(!use->vendor || use->issued || use->exposed || use->ended || !IsRegistered(use))return false;
+            if(!use->vendor || use->owner || use->issued || use->exposed || use->ended || !IsRegistered(use))return false;
             use->ended=true;++use->version;
         }
         Collect();return true;
@@ -463,7 +506,7 @@ class GpuUseTracker103
         {
             std::lock_guard lock(mutex);
             const auto recording=Find(list,generation);
-            if(!IsRegistered(use) || !use->vendor || use->issued || use->ended ||
+            if(!IsRegistered(use) || !use->vendor || use->owner || use->issued || use->ended ||
                !recording || recording->issued || recording->pending || recording->unknown)return false;
             std::size_t additional=0;
             for(std::size_t i=0;i<use->objectCount;++i)

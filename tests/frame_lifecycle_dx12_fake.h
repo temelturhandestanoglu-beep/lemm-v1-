@@ -55,6 +55,7 @@ template<class T>class ComPtr
     ComPtr& operator=(ComPtr&& v)noexcept{if(p)p->Release();p=v.p;v.p=nullptr;return *this;}
     ComPtr& operator=(T* v){if(v)v->AddRef();if(p)p->Release();p=v;return *this;}
     T* Get()const{return p;} T* operator->()const{return p;}
+    void Attach(T* v){assert(!p);p=v;}
     explicit operator bool()const{return p!=nullptr;}
     T** operator&(){assert(!p);return &p;}
 };

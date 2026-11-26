@@ -211,6 +211,32 @@ int main(int argc,char** argv)
         auto original=token;objects[0]=ComPtr<IUnknown>(&image);
         assert(!book.DeferOwnedRelease(objects,token));assert(objects[0] && token==original);
     }
+    else if(mode=="owner-reservation")
+    {
+        auto owner=book.ReserveOwner();assert(owner);assert(book.AdoptOwner(owner,&image));
+        assert(image.refs==1 && !book.AdoptOwner(owner,&other));
+        assert(!book.CancelOwner(owner) && !book.MarkVendorExposed(owner));
+        assert(book.CanReuse(&image));assert(book.KeepBatch(10,gen,{&image},{},{&image}));
+        assert(image.refs==2 && !book.CanReuse(&image));
+        assert(book.ReleaseOwner(&image) && !book.ReleaseOwner(&image));
+        assert(book.WaitForRetirement(1000) && image.refs==1); // recording is still replayable
+        reset(10);assert(image.refs==0 && image.released);
+    }
+    else if(mode=="owner-capacity")
+    {
+        std::vector<RecordingUse103> held;
+        for(unsigned i=1;i<GpuUseTracker103::Capacity;++i){auto owner=book.ReserveOwner();assert(owner);held.push_back(owner);}
+        assert(!book.ReserveOwner());auto returned=held.back();held.pop_back();assert(book.CancelOwner(returned));
+        assert(book.WaitForRetirement(1000));assert(book.ReserveOwner()); // exactly one slot recovered
+    }
+    else if(mode=="owner-release-lock")
+    {
+        auto owner=book.ReserveOwner();assert(book.AdoptOwner(owner,&image));
+        std::mutex provider;std::unique_lock lock(provider);std::atomic_bool entered=false;
+        image.onRelease=[&]{entered=true;std::lock_guard lock(provider);};
+        assert(book.ReleaseOwner(&image)); // final native Release never runs on this locked caller
+        lock.unlock();assert(book.WaitForRetirement(1000));assert(entered&&image.refs==0);image.onRelease={};
+    }
     else if(mode=="producer-execution")
     {
         assert(book.KeepBatch(10,gen,{&image}));auto token=book.CaptureRecording(10,gen);
