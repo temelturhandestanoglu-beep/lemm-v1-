@@ -5,6 +5,7 @@
 #include <cstring>
 #include <functional>
 #include <iostream>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -284,6 +285,10 @@ struct FSRFG_Dx12
     feature_version Version() const { return version; }
     FakeMutex Mutex;
     ID3D12CommandQueue* _gameCommandQueue = nullptr;
+    // Actual SDK-operation exclusion; no GPU input/callback objects exist in
+    // this pacing fixture. The queue is the real creation body's stored alias.
+    std::recursive_mutex _sdkInputMutex103;
+    ID3D12CommandQueue* _applicationCommandQueue103 = nullptr;
     IDXGISwapChain* _swapChain = nullptr;
     HWND _hwnd = nullptr;
 
