@@ -234,6 +234,29 @@ void Barrier(ID3D12GraphicsCommandList*,ID3D12Resource*,D3D12_RESOURCE_STATES,D3
 '''
     code += production_function(nr_path,'ID3D12Resource* CreateScratch(')
     code += '\n'+production_function(nr_path,'ID3D12Resource* EnsurePreUpscaleSurface(')+'\n}\n'
+    stats_path='OptiScaler/shaders/reproject/Reproject_Dx12.cpp'
+    stats_base='OptiScaler/shaders/reproject/Reproject.cpp'
+    production_paths += [stats_path,stats_base]
+    stats_body=production_function(stats_base,'void Reproject::FilloutStruct(')
+    stats_body=stats_body[stats_body.index('{')+1:stats_body.index('    auto negate =')]
+    code += '''\nstruct ReprojectStatsProbe {
+static constexpr unsigned StatsLatency=8;
+ID3D12Resource* _statsReadback[StatsLatency]{};
+FrameLifecycle::Dx12::RecordingUse103 _statsRecordings103[StatsLatency]{};
+unsigned _statsSlot=0,processed=0;
+bool _statsWritten[StatsLatency]{};
+const uint32_t* _statsMapped[StatsLatency]{};
+int _statsOrbit[StatsLatency]{},_statsFlip[StatsLatency]{};
+void ProcessStats(const uint32_t*,int,int){++processed;}
+bool StatsReady(uint32_t slot) const;
+bool RecordStatsReadback103(ID3D12GraphicsCommandList* list,uint32_t slot);
+void Read(){''' + stats_body + '\n}\n};\n'
+    for sig, fallback in [
+        ('bool Reproject_Dx12::StatsReady(', 'bool ReprojectStatsProbe::StatsReady(uint32_t)const{return true;}'),
+        ('bool Reproject_Dx12::RecordStatsReadback103(', 'bool ReprojectStatsProbe::RecordStatsReadback103(ID3D12GraphicsCommandList*,uint32_t){return true;}'),
+    ]:
+        code += '\n'+(production_function(stats_path,sig).replace('Reproject_Dx12::','ReprojectStatsProbe::')
+                      if sig in source(stats_path) else fallback)
 code += '\n' + (ROOT/'tests/shader_helper_lifetime103.cpp.in').read_text()
 cpp = a.out/'probe.cpp'
 exe = a.out/'probe'
@@ -251,7 +274,8 @@ if build.returncode:
 else:
     names=['descriptor_reuse','recorded_retention','immutable_constants','timer_unknown','timer_pending_readback']
     if has_uses:
-        names+=['nr_stage_device','owner_active_footprint','nr_stage_outputs','owner_admission','owner_release_thread','output_pool','timer_discarded','timer_completed','timer_multiqueue',
+        names+=['stats_pending','stats_discarded','stats_closed','stats_unknown','stats_removed','stats_completed',
+                'nr_stage_device','owner_active_footprint','nr_stage_outputs','owner_admission','owner_release_thread','output_pool','timer_discarded','timer_completed','timer_multiqueue',
                 'menu_cleanup','menu_cleanup_pending','menu_reset_failure','menu_full_cleanup','menu_native_release']
     for name in names:
         env=os.environ.copy()
@@ -260,7 +284,7 @@ else:
         (a.out/(name+'.log')).write_text(result.stdout+result.stderr)
         print(name,result.returncode,result.stdout+result.stderr,flush=True)
         cases.append({'name':name,'exit_code':result.returncode})
-passed=build.returncode==0 and len(cases)==(19 if has_uses else 5) and all(x['exit_code']==0 for x in cases)
+passed=build.returncode==0 and len(cases)==(25 if has_uses else 5) and all(x['exit_code']==0 for x in cases)
 (a.out/'results.json').write_text(json.dumps({
     'passed':passed,'build_exit':build.returncode,'command':command,'cases':cases,
     'physical_gpu':False,'source_ref':a.source_ref,

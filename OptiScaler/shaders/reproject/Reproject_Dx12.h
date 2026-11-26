@@ -37,6 +37,9 @@ class Reproject_Dx12 : public Shader_Dx12, public Reproject
     ID3D12PipelineState* _statsPipeline = nullptr;
     ID3D12Resource* _statsOutput = nullptr; // kept in D3D12_RESOURCE_STATE_UNORDERED_ACCESS
     ID3D12Resource* _statsReadback[StatsLatency] = {};
+    FrameLifecycle::Dx12::RecordingUse103 _statsRecordings103[StatsLatency] = {};
+    bool StatsReady(uint32_t slot) const override;
+    bool RecordStatsReadback103(ID3D12GraphicsCommandList* cmdList, uint32_t slot);
 
     // Direction cache, ping-ponged cubemaps, color + (distance, confidence)
     // Kept in D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE between dispatches

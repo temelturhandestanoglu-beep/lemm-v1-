@@ -469,6 +469,9 @@ bool Reproject_Dx12::Dispatch(ID3D12GraphicsCommandList* cmdList, ReprojectionPa
              plan.cacheUpdate ? _cacheGeo[plan.newestCache] : nullptr}, _constantBuffers[_counter]))
         return false;
 
+    if (plan.statsUpdate && !RecordStatsReadback103(cmdList, plan.statsSlot))
+        return false;
+
     if (!CreateConstantsBuffer(_device, currentHeap.Constants(), params, currentHeap.GetCbvCPU(0)))
     {
         LOG_ERROR("[{0}] Failed to create a constants buffer", _name);
@@ -711,6 +714,26 @@ bool Reproject_Dx12::Dispatch(IDXGISwapChain3* sc, ID3D12GraphicsCommandList* cm
 }
 
 ID3D12Resource* Reproject_Dx12::GetCurrentBuffer() { return _buffer[_counter]; }
+
+bool Reproject_Dx12::StatsReady(uint32_t slot) const
+{
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    return slot < StatsLatency && _statsReadback[slot] != nullptr && _statsRecordings103[slot] &&
+           uses.CompletedExecution(_statsRecordings103[slot]) && uses.CanReuse(_statsReadback[slot]);
+}
+
+bool Reproject_Dx12::RecordStatsReadback103(ID3D12GraphicsCommandList* cmdList, uint32_t slot)
+{
+    if (slot >= StatsLatency || !cmdList || !_statsReadback[slot])
+        return false;
+    auto& uses = FrameLifecycle::Dx12::Uses();
+    const auto list = reinterpret_cast<std::uintptr_t>(cmdList);
+    auto recording = uses.CaptureRecording(list, uses.Generation(list));
+    if (!recording)
+        return false;
+    _statsRecordings103[slot] = std::move(recording);
+    return true;
+}
 
 Reproject_Dx12::~Reproject_Dx12()
 {

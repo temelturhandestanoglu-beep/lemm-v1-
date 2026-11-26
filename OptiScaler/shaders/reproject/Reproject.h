@@ -189,7 +189,7 @@ class Reproject
 {
   protected:
     // Motion vector statistics, once per rendered frame, see reproject_stats.hlsl
-    // The results are read back StatsLatency rendered frames later, by then the GPU is long done with them
+    // The ring provides latency; API-specific completion decides when CPU reads are valid.
     static constexpr uint32_t StatsBins = 128;
     static constexpr uint32_t StatsCounters = 12;
     static constexpr uint32_t StatsCount = StatsBins + StatsCounters;
@@ -199,6 +199,7 @@ class Reproject
 
     // Persistently mapped readback of each slot, set up by the API side
     const uint32_t* _statsMapped[StatsLatency] = {};
+    virtual bool StatsReady(uint32_t slot) const { return true; }
 
     bool _cacheValid = false;
 

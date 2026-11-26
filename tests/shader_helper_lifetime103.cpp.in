@@ -45,6 +45,38 @@ int main(int argc,char** argv)
 #endif
     auto helper=std::make_unique<FT_Dx12>("lifetime probe",&device,1);
     if(std::string(argv[1])!="output_pool")assert(helper->Dispatch(&list,&input,&output));
+#ifdef TEST_HAS_GPU_USES103
+    if(std::string(argv[1]).starts_with("stats_"))
+    {
+        auto& uses=FrameLifecycle::Dx12::Uses();
+        ReprojectStatsProbe stats;stats._statsReadback[0]=&output;stats._statsWritten[0]=true;
+        assert(uses.KeepBatch(id,uses.Generation(id),{&output},{},{&output}));
+        assert(stats.RecordStatsReadback103(&list,0));
+        const std::string mode=argv[1];
+        ID3D12CommandQueue queue(&device);
+        if(mode=="stats_discarded")uses.Reset(id);
+        else if(mode!="stats_pending")
+        {
+            auto submitted=uses.Before(1,[&](std::size_t){return id;},false);
+            if(mode=="stats_unknown")uses.Unproven(submitted);
+            else
+            {
+                auto marker=FrameLifecycle::Dx12::Timelines().Signal(&queue);
+                assert(marker);uses.Submitted(submitted,marker);
+                marker.Fence()->completed=mode=="stats_removed"?UINT64_MAX:marker.value;
+            }
+            if(mode!="stats_closed")uses.Reset(id);
+        }
+        stats.Read();
+        const bool complete=mode=="stats_completed";
+        assert(stats.processed==(complete?1u:0u));
+        assert(stats._statsWritten[0]!=complete);
+        stats.Read();assert(stats.processed==(complete?1u:0u));
+        uses.Released(id);uses.Collect();assert(uses.WaitForRetirement(1000));
+        std::puts("PASS: actual camera stats read requires completed execution and ended replay");
+    }
+    else
+#endif
     if(std::string(argv[1])=="descriptor_reuse")
     {
         for(unsigned i=1;i<FT_NUM_OF_HEAPS;++i)assert(helper->Dispatch(&list,&input,&output));
