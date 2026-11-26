@@ -88,7 +88,8 @@ struct Dx12Resource{
  bool nativeGameHudless=false;unsigned nativeHudlessFrame=0,nativeHudlessGeneration=0;uintptr_t nativeHudlessSource=0;
  std::optional<uint32_t> streamlineDepthType;FG_ResourceType type{};int frameIndex=-1;unsigned state=0;FG_ResourceValidity validity{};
  ID3D12Resource *resource=nullptr,*copy=nullptr;unsigned top=0,left=0,width=0,height=0;void* cmdList=nullptr;
- ID3D12Resource* GetResource(){return copy?copy:resource;}};
+ ID3D12Resource* GetResource(){return copy?copy:resource;}
+ void RecordCopyReceipt(void*,std::uint64_t){}};
 namespace std{inline wstring format(const wchar_t*,int,unsigned){return L"copy";}}
 struct Sent{unsigned token;sl::BufferType type;void* resource;unsigned state;sl::ResourceLifecycle lifetime;sl::Extent extent;};
 struct TestToken : sl::FrameToken{unsigned id{};operator uint32_t() const override{return id;}};
@@ -100,6 +101,26 @@ struct StreamlineProxy{ static bool LoadStreamline(){return true;}
  static auto SetTagForFrame(){return [](unsigned frame,unsigned,sl::ResourceTag* t,unsigned,void*){
  sent.push_back({frame,t->type,t->resource->native,t->resource->state,t->lifecycle,t->extent});return sl::Result::eOk;};}
 };
+
+// This fixture owns the real guide/frame/format bodies. Native recording and
+// private input consumers are separate explicit boundaries, whose real registry
+// and adapters are covered by test_ifg_copy_consumers103.py.
+struct DLSSGInputUses103 {
+ using Use=std::shared_ptr<int>;
+ struct Key {std::uintptr_t source=0;std::uint64_t generation=0,frame=0;std::uint32_t viewport=0;};
+ Use ReserveTag(const Key&,void*){return std::make_shared<int>(1);}
+ void Accepted(const Use&){} void Forget(const Use&){} void ClearPrepared(){} void Prepared(const Key&){}
+};
+namespace FrameLifecycle::Dx12 {
+ struct InputUseBoundary {
+  std::uint64_t Generation(std::uintptr_t){return 1;}
+  bool KeepBatch(std::uintptr_t,std::uint64_t,std::initializer_list<void*>){return true;}
+  bool MarkVendorExposed(const DLSSGInputUses103::Use&){return true;}
+    bool CancelVendorUnexposed(const DLSSGInputUses103::Use&){return true;}
+ };
+ inline InputUseBoundary& Uses(){static InputUseBoundary boundary;return boundary;}
+}
+namespace GpuCopyRetirement103 {inline void ObserveUses(void*){}}
 bool failCopy=false;
 struct DLSSG_Common {
  bool _isActive=true, _waitingNewFrameData=false;
@@ -118,6 +139,10 @@ OWNED_MUTEX
 struct DLSSG_Dx12 : DLSSG_Common {
  OwnedMutex Mutex; GuideFormatState _guideFormat; std::atomic<unsigned> _pendingDisable{};std::atomic<bool> _danielOffConfirmed{};
  StreamlineInputGeneration streamlineInputGeneration;
+ DLSSGInputUses103 _inputUses103;
+ DLSSGInputUses103::Key InputOwner103(std::uint64_t frame=0)const {
+  return {reinterpret_cast<std::uintptr_t>(State::Instance().currentFGSwapchain),streamlineInputGeneration.Get(),frame,_viewport};
+ }
  FORMAT_MEMBERS
  FG_Constants _constants;
  void* _swapChain=this;
@@ -172,7 +197,7 @@ struct DLSSG_Dx12 : DLSSG_Common {
  }
  bool _noUi[4]={true,true,true,true},_noHudless[4]={true,true,true,true},_noDistortionField[4]={true,true,true,true};
  void* _device=this;int GetIndex(){return _frameCount%4;}bool IsActive(){return _isActive || _waitingNewFrameData;}bool IsPaused(){return _targetFrame && _targetFrame>=_frameCount;}
- void FlipResource(Dx12Resource*){}void PauseAfterError(){}void SetResourceReady(FG_ResourceType t,int i){_resourceReady[i][t]=true;}
+ bool FlipResource(Dx12Resource*){return false;}void PauseAfterError(){}void SetResourceReady(FG_ResourceType t,int i){_resourceReady[i][t]=true;}
  ID3D12Resource owned;
  bool CopyResource(void*,ID3D12Resource*,ID3D12Resource** out,unsigned){if(failCopy)return false;*out=&owned;return true;}
  bool SetResource(Dx12Resource*);

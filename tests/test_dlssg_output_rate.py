@@ -31,6 +31,7 @@ code = r'''
 #include <utility>
 #include <atomic>
 #include <framegen/dlssg/GuideFormatState.h>
+#include <framegen/dlssg/DLSSGStateQuery103.h>
 #include <format>
 #include <string>
 #if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
@@ -84,6 +85,13 @@ struct DLSSG_Common: Fg {
     sl::ViewportHandle _viewport{0};
     bool IsPaused(){return paused;}
     PresentedRate _presentedRate;
+    // Input ownership is an independent boundary in this telemetry fixture;
+    // actual tag/Present/fence joins run in test_ifg_copy_consumers103.py.
+    void BeginInputPresent103(std::uint64_t) {}
+    bool NeedsInputPresent103(std::uint64_t) const { return false; }
+    void CaptureInputPresent103(std::uint64_t, const sl::DLSSGState&) {}
+    void EndInputPresent103(std::uint64_t, bool) {}
+
     std::atomic<bool> _danielOffConfirmed{false};
     std::atomic<bool> _optionsBusy{false};
     std::atomic<unsigned> _pendingDisable{0};

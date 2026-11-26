@@ -444,8 +444,9 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InCm
     if (!InParameters)
         return NVSDK_NGX_Result_FAIL_InvalidParameter;
 
-    bool applyHudCutoff = Config::Instance()->FGHudCutoff.value_or_default() > 0.0f ||
-                          State::Instance().gameQuirks & GameQuirk::FSRFGHudlessMismatchFixup;
+    bool applyHudCutoff = !Config::Instance()->NvngxFGDisableHudless.value_or_default() &&
+                         (Config::Instance()->FGHudCutoff.value_or_default() > 0.0f ||
+                          State::Instance().gameQuirks & GameQuirk::FSRFGHudlessMismatchFixup);
 
     uint32_t frameIndex = 1;
     InParameters->Get("DLSSG.MultiFrameIndex", &frameIndex);
@@ -480,8 +481,9 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_EvaluateFeature(ID3D12GraphicsCommandList* InCm
                 if (Config::Instance()->FGHudCutoff.value_or_default() > 0.0f)
                     hudDetectionThreshold = Config::Instance()->FGHudCutoff.value_or_default() / 10.0f;
 
-                hudCopy->Dispatch(InCmdList, hudlessResource, presentWithHud, hudlessState, presentWithHudState,
-                                  hudDetectionThreshold);
+                if (!hudCopy->Dispatch(InCmdList, hudlessResource, presentWithHud, hudlessState, presentWithHudState,
+                                       hudDetectionThreshold))
+                    return NVSDK_NGX_Result_Fail;
             }
         }
         else

@@ -15,12 +15,14 @@ fixture=r"""
 #include <cstdint>
 #include <cstdio>
 #include <map>
+#include <memory>
 #include <optional>
 #include <mutex>
 #include <shared_mutex>
 #include <vector>
 #include "external/streamline/sl_core_types.h"
 #define LOG_ERROR(...) ((void)0)
+#define LOG_WARN(...) ((void)0)
 #define LOG_DEBUG(...) ((void)0)
 #define LOG_TRACE(...) ((void)0)
 #define BUFFER_COUNT 4
@@ -37,7 +39,8 @@ struct State{void* currentFG=nullptr;void* currentFGSwapchain=nullptr;FGInput ac
 struct ID3D12Resource{struct Desc{int Format=1;}; Desc GetDesc(){return {};}void SetName(const wchar_t*){}};
 struct Dx12Resource{std::optional<uint32_t> streamlineDepthType;FG_ResourceType type{};int frameIndex=-1;unsigned state=0;FG_ResourceValidity validity{};
  ID3D12Resource *resource=nullptr,*copy=nullptr;unsigned top=0,left=0,width=0,height=0;void* cmdList=nullptr;
- ID3D12Resource* GetResource(){return copy?copy:resource;}};
+ ID3D12Resource* GetResource(){return copy?copy:resource;}
+ void RecordCopyReceipt(void*,std::uint64_t){}};
 namespace std{inline wstring format(const wchar_t*,int,unsigned){return L"copy";}}
 struct Sent{unsigned token;sl::BufferType type;void* resource;unsigned state;sl::ResourceLifecycle lifetime;sl::Extent extent;};
 struct TestToken : sl::FrameToken{unsigned id{};operator uint32_t() const override{return id;}};
@@ -56,16 +59,36 @@ struct OwnedTryLockGuard {
  ~OwnedTryLockGuard(){if(owns)mutex.busy.clear();}
  explicit operator bool() const{return owns;}
 };
+// This fixture owns the real guide/frame/format bodies. Native recording and
+// private input consumers are separate explicit boundaries, whose real registry
+// and adapters are covered by test_ifg_copy_consumers103.py.
+struct DLSSGInputUses103 {
+ using Use=std::shared_ptr<int>;
+ struct Key {std::uintptr_t source=0;std::uint64_t generation=0,frame=0;std::uint32_t viewport=0;};
+ Use ReserveTag(const Key&,void*){return std::make_shared<int>(1);}
+ void Accepted(const Use&){} void Forget(const Use&){} void ClearPrepared(){} void Prepared(const Key&){}
+};
+namespace FrameLifecycle::Dx12 {
+ struct InputUseBoundary {
+  std::uint64_t Generation(std::uintptr_t){return 1;}
+  bool KeepBatch(std::uintptr_t,std::uint64_t,std::initializer_list<void*>){return true;}
+  bool MarkVendorExposed(const DLSSGInputUses103::Use&){return true;}
+    bool CancelVendorUnexposed(const DLSSGInputUses103::Use&){return true;}
+ };
+ inline InputUseBoundary& Uses(){static InputUseBoundary boundary;return boundary;}
+}
+namespace GpuCopyRetirement103 {inline void ObserveUses(void*){}}
 bool failCopy=false;
 struct DLSSG_Dx12{
  StreamlineInputGeneration streamlineInputGeneration;
+ DLSSGInputUses103 _inputUses103;
  OwnedMutex _hudlessWrite;DXGI_FORMAT _hudlessFormat=DXGI_FORMAT_UNKNOWN;GuideFormatState _guideFormat; std::atomic<unsigned> _pendingDisable{};
 
  std::shared_mutex _resourceMutex[4];std::map<FG_ResourceType,Dx12Resource> _frameResources[4];
  std::map<FG_ResourceType,ID3D12Resource*> _resourceCopy[4];sl::FrameToken* _frameToken=nullptr;
  unsigned _frameCount=19,_viewport=0;bool _noUi[4]={true,true,true,true},_noHudless[4]={true,true,true,true},_noDistortionField[4]={true,true,true,true};
  void* _device=nullptr;int GetIndex(){return _frameCount%4;}bool IsActive(){return true;}bool IsPaused(){return false;}
- void FlipResource(Dx12Resource*){}void PauseAfterError(){}void SetResourceReady(FG_ResourceType,int){}
+ bool FlipResource(Dx12Resource*){return false;}void PauseAfterError(){}void SetResourceReady(FG_ResourceType,int){}
  ID3D12Resource owned;
  bool CopyResource(void*,ID3D12Resource*,ID3D12Resource** out,unsigned){if(failCopy)return false;*out=&owned;return true;}
  bool SetResource(Dx12Resource*);

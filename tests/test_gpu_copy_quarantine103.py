@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Actual bounded copy quarantine and transactional production allocators."""
-import argparse,json,subprocess
+import argparse,json,os,subprocess
 from pathlib import Path
 from swapchain_lifetime_140 import function
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);a=p.parse_args()
 a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
 fake=(ROOT/'tests/frame_lifecycle_dx12_fake.h').read_text()
+fake=fake.replace('void Attach(T* v){assert(!p);p=v;}', 'void Attach(T* v){assert(!p);p=v;} T* Detach(){auto* result=p;p=nullptr;return result;}')
 fake=fake.replace('struct ID3D12Resource:IUnknown{};',r'''
 struct ID3D12Device;
 struct D3D12_RESOURCE_DESC{UINT64 Width=16;UINT Height=16;int Format=7,Flags=0;};
@@ -36,7 +37,10 @@ fake+='\nHRESULT ID3D12Resource::GetDevice(void*,void** out){if(!device)return E
 (a.out/'fake.h').write_text(fake)
 header=(ROOT/'OptiScaler/misc/GpuCopyRetirement103.h').read_text()
 header=header[header.index('namespace GpuCopyRetirement103'):]
+lifecycle=(ROOT/'OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h').read_text()
+header=lifecycle[lifecycle.index('namespace FrameLifecycle::Dx12'):]+'\n'+header
 code=r'''#include "fake.h"
+#include <algorithm>
 #define LOG_ERROR(...) ((void)0)
 #define LOG_WARN(...) ((void)0)
 #define LOG_DEBUG(...) ((void)0)
@@ -54,13 +58,17 @@ for name,sig in [('IFGFeature_Dx12.cpp','bool IFGFeature_Dx12::CreateBufferResou
                  ('nvngx/Nvngx_DllProxy.cpp','NVSDK_NGX_Result Nvngx_DllProxy::D3D12_ReleaseFeature(')]:
     code+='\n'+function('OptiScaler/framegen/'+name,sig)
 code+=r'''
+void collect(GpuCopyRetirement103::Book& book){
+ auto& uses=FrameLifecycle::Dx12::Uses();uses.Collect();assert(uses.WaitForRetirement(2000));
+ book.Collect();assert(uses.WaitForRetirement(2000));book.Collect();
+}
 int main(){
  using namespace GpuCopyRetirement103;
  ID3D12Device device;ID3D12Resource texture;texture.device=&device;
  Book b;assert(b.Track(&texture)&&texture.refs==2);assert(b.Track(&texture)&&texture.refs==2);
  ID3D12Resource* current=&texture;assert(b.Retire(current)&&!current&&texture.refs==1);
  for(int i=0;i<10000;++i)b.Collect();assert(texture.refs==1&&b.Status().retired==1);
- device.removed=true;b.Collect();assert(texture.released&&b.Status().bytes==0&&device.refs==1);device.removed=false;
+ device.removed=true;collect(b);assert(texture.released&&b.Status().bytes==0&&device.refs==1);device.removed=false;
 
  {
   Book cap;std::array<ID3D12Resource,MaxObjects+1> values;
@@ -68,7 +76,7 @@ int main(){
   for(size_t i=0;i<MaxObjects;++i){auto* value=&values[i];assert(cap.Retire(value)&&!value);}
   auto* held=&values.back();assert(!cap.Retire(held));
   assert(held==&values.back()&&held->refs==2&&cap.Status().retired==MaxObjects&&cap.Status().pressure);
-  device.removed=true;cap.Collect();device.removed=false;assert(cap.Status().bytes==0);
+  device.removed=true;collect(cap);device.removed=false;assert(cap.Status().bytes==0);
  }
  {
   Book cap;std::array<ID3D12Resource,9> values;
@@ -78,7 +86,7 @@ int main(){
   auto* held=&values.back();assert(!cap.Retire(held)&&held==&values.back());
   assert(cap.Status().retiredBytes==8ull*3840*2160*8&&cap.Status().retiredBytes<=MaxBytes&&cap.Status().active==1);
   Replacement denied(nullptr,&device,values[0].desc,cap);assert(!denied);
-  device.removed=true;cap.Collect();device.removed=false;
+  device.removed=true;collect(cap);device.removed=false;
  }
  {
   Book cap;ID3D12Resource first,second,third;
@@ -88,7 +96,7 @@ int main(){
   assert(!cap.Reserve(&third,&device,third.desc));
   cap.Cancel(one);const auto three=cap.Reserve(&third,&device,third.desc);assert(three);
   cap.Cancel(two);cap.Cancel(three);assert(cap.Status().reservedBytes==0);
-  device.removed=true;cap.Collect();device.removed=false;
+  device.removed=true;collect(cap);device.removed=false;
  }
 
  ID3D12Resource source,old;source.device=old.device=&device;source.desc={1920,1080,7,0};old.desc={1280,720,7,0};
@@ -104,19 +112,19 @@ int main(){
  proxy._DLSSG_D3D12_ReleaseFeature=[&](int*){assert(proxy.depthCopy[0]==target);return NVSDK_NGX_Result_Success;};
  assert(proxy.D3D12_ReleaseFeature(nullptr)==NVSDK_NGX_Result_Success&&!proxy.depthCopy[0]);
  assert(target->refs==1&&!target->released&&Status().retired==2);
- device.removed=true;Copies().Collect();assert(target->released&&old.released&&Status().bytes==0);
+ device.removed=true;collect(Copies());assert(target->released&&old.released&&Status().bytes==0);
  device.removed=false;std::array<ID3D12Resource,MaxObjects> full;
  for(auto& value:full){value.device=&device;assert(Copies().Track(&value));auto* p=&value;assert(Copies().Retire(p));}
  const int before=device.allocations;ID3D12Resource* none=nullptr;
  assert(!fg.CreateBufferResource(&device,&source,D3D12_RESOURCE_STATE_COMMON,&none,false,false));
- assert(!none&&device.allocations==before);device.removed=true;Copies().Collect();
+ assert(!none&&device.allocations==before);device.removed=true;collect(Copies());
  std::puts("PASS actual quarantine: indefinite pending ownership, dead-device release, 64-object/512MiB retired-only caps, active HDR footprint above512MiB, atomic reservations, allocation failure and failed vendor release retain old copies");
 }
 '''
 cpp=a.out/'probe.cpp';exe=a.out/'probe';cpp.write_text(code)
-cmd=['g++','-std=c++20','-Wall','-Wextra','-Werror','-Wno-misleading-indentation','-I'+str(ROOT),'-I'+str(a.out),str(cpp),'-o',str(exe)]
+cmd=['g++','-std=c++20','-O1','-g','-pthread','-fno-pie','-no-pie','-fsanitize=address,undefined','-fno-sanitize-recover=all','-Wall','-Wextra','-Werror','-Wno-misleading-indentation','-I'+str(ROOT),'-I'+str(ROOT/'OptiScaler'),'-I'+str(a.out),str(cpp),'-o',str(exe)]
 compile=subprocess.run(cmd,capture_output=True,text=True);(a.out/'compile.log').write_text(compile.stdout+compile.stderr)
-r=compile if compile.returncode else subprocess.run([str(exe)],capture_output=True,text=True,timeout=10)
+r=compile if compile.returncode else subprocess.run([str(exe)],capture_output=True,text=True,timeout=10,env=dict(os.environ,ASAN_OPTIONS='detect_leaks=0',LSAN_OPTIONS='detect_leaks=0'))
 (a.out/'run.log').write_text(r.stdout+r.stderr);print(r.stdout+r.stderr)
 (a.out/'results.json').write_text(json.dumps(dict(passed=r.returncode==0,compiled=compile.returncode==0,physical_gpu=False,command=cmd),indent=2)+'\n')
 raise SystemExit(r.returncode)

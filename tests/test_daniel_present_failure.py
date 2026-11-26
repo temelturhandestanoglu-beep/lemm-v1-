@@ -72,6 +72,7 @@ def main():
     fixture = r'''
 #include <framegen/dlssg/PresentedRate.h>
 #include <framegen/dlssg/GuideFormatState.h>
+#include <framegen/dlssg/DLSSGStateQuery103.h>
 #if __has_include(<framegen/nvngx/DanielEvaluationHealth.h>)
 #include <framegen/nvngx/DanielEvaluationHealth.h>
 #endif
@@ -145,6 +146,13 @@ class DLSSG_Common {
 public:
     sl::ViewportHandle _viewport{0};
     PresentedRate _presentedRate;
+    // Input ownership is an independent boundary in this telemetry fixture;
+    // actual tag/Present/fence joins run in test_ifg_copy_consumers103.py.
+    void BeginInputPresent103(std::uint64_t) {}
+    bool NeedsInputPresent103(std::uint64_t) const { return false; }
+    void CaptureInputPresent103(std::uint64_t, const sl::DLSSGState&) {}
+    void EndInputPresent103(std::uint64_t, bool) {}
+
     bool _isActive=true;
     bool _waitingNewFrameData=true;
     bool paused=false;
@@ -170,7 +178,7 @@ public:
     bool DanielPresentSafe()const;
     bool CanObservePresentedRate()const;
     PresentedRate::PresentScope BeginPresentObservation();
-    void ObservePresent(bool,PresentedRate::PresentScope* = nullptr);
+    void ObservePresent(bool,PresentedRate::PresentScope* = nullptr,bool = true);
     std::optional<double> PresentedFps(double now)const;
     PresentedRate::Observation PresentedSample(double now)const;
 };

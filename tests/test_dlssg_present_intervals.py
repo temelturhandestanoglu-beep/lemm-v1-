@@ -77,6 +77,7 @@ code = r'''
 #include "tests/fg_lifecycle_boundary103.h"
 #include <atomic>
 #include <framegen/dlssg/GuideFormatState.h>
+#include <framegen/dlssg/DLSSGStateQuery103.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -153,6 +154,13 @@ State& State::Instance(){return state;}
 struct DLSSG_Common:IFGFeature {
     sl::ViewportHandle _viewport{0};
     PresentedRate _presentedRate;
+    // Input ownership is an independent boundary in this telemetry fixture;
+    // actual tag/Present/fence joins run in test_ifg_copy_consumers103.py.
+    void BeginInputPresent103(std::uint64_t) {}
+    bool NeedsInputPresent103(std::uint64_t) const { return false; }
+    void CaptureInputPresent103(std::uint64_t, const sl::DLSSGState&) {}
+    void EndInputPresent103(std::uint64_t, bool) {}
+
     std::atomic<bool> _danielOffConfirmed{false};
     std::atomic<bool> _optionsBusy{false};
     std::atomic<unsigned> _pendingDisable{0};

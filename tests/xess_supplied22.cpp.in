@@ -135,8 +135,9 @@ struct NVSDK_NGX_Parameter {
         if constexpr(std::is_pointer_v<T>) resources[k]=v; else values[k]=v;
     }
     template<class T> NVSDK_NGX_Result Get(const char* k,T* out){
-        if (!values.contains(k)) return NVSDK_NGX_Result_Fail;
-        if constexpr(std::is_pointer_v<T>)*out=static_cast<T>(resources[k]);else *out=static_cast<T>(values.at(k));return NVSDK_NGX_Result_Success;
+        if constexpr(std::is_pointer_v<T>){if(!resources.contains(k))return NVSDK_NGX_Result_Fail;*out=static_cast<T>(resources.at(k));}
+        else {if(!values.contains(k))return NVSDK_NGX_Result_Fail;*out=static_cast<T>(values.at(k));}
+        return NVSDK_NGX_Result_Success;
     }
 };
 struct NVNGX_Parameters:NVSDK_NGX_Parameter{
@@ -184,8 +185,9 @@ void SetNGXParamAllocType(NVSDK_NGX_Parameter& p,unsigned t){p.Set("alloc",t);}
 static constexpr unsigned DLSS_MOD_ID_OFFSET=1000000,NVNGX_PROVIDER_ID_OFFSET=2000000;
 enum { D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST };
 struct HudCopy_Dx12{
-    HudCopy_Dx12(const char*,ID3D12Device*){}bool IsInit(){return false;}
-    template<class... T>void Dispatch(T...){assert(false);}
+    inline static bool success=false;inline static unsigned dispatches=0;
+    HudCopy_Dx12(const char*,ID3D12Device*){}bool IsInit(){return true;}
+    template<class... T>bool Dispatch(T...){++dispatches;return success;}
 };
 struct FgSdk {
     NVSDK_NGX_Handle deviceHandle{71};
@@ -334,7 +336,23 @@ struct Game {
 };
 int main(int argc,char** argv){
     assert(argc==2);std::string_view name=argv[1];Game g;
-    if(name=="capability"){
+    if(name=="fg-required-hud"){
+        State::Instance().currentD3D12Device=&g.device;
+        Config::Instance()->FGHudCutoff.on=true;
+        NVNGX_Parameters parameters;NVSDK_NGX_Handle* handle=nullptr;
+        ID3D12Resource hudless,color;
+        parameters.Set("DLSSG.Backbuffer",&color);parameters.Set("DLSSG.HUDLess",&hudless);
+        assert(Nvngx_FG::D3D12_CreateFeature(&g.list,NVSDK_NGX_Feature_FrameGeneration,&parameters,&handle)==NVSDK_NGX_Result_Success);
+        assert(Nvngx_FG::D3D12_EvaluateFeature(&g.list,handle,&parameters,nullptr)==NVSDK_NGX_Result_Fail);
+        assert(HudCopy_Dx12::dispatches==1 && fgSdk.evals==0);
+        HudCopy_Dx12::success=true;
+        assert(Nvngx_FG::D3D12_EvaluateFeature(&g.list,handle,&parameters,nullptr)==NVSDK_NGX_Result_Success);
+        assert(HudCopy_Dx12::dispatches==2 && fgSdk.evals==1 && Config::Instance()->FGHudCutoff.on);
+        HudCopy_Dx12::success=false;Config::Instance()->NvngxFGDisableHudless.on=true;
+        assert(Nvngx_FG::D3D12_EvaluateFeature(&g.list,handle,&parameters,nullptr)==NVSDK_NGX_Result_Success);
+        assert(HudCopy_Dx12::dispatches==2 && fgSdk.evals==2 && parameters.resources.at("DLSSG.HUDLess")==nullptr);
+        assert(Nvngx_FG::D3D12_ReleaseFeature(handle)==NVSDK_NGX_Result_Success);
+    }else if(name=="capability"){
         capFails=true;g.Open();g.Close(); // A native failure falls back to the actual Opti table.
         capFails=false;capNull=true;assert(hk_xessD3D12CreateContext(&g.device,&g.h)!=XESS_RESULT_SUCCESS && !g.h);
     }else if(name=="nulls"){

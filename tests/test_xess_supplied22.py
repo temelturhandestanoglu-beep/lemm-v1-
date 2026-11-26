@@ -83,7 +83,7 @@ def main():
     env.setdefault('ASAN_OPTIONS', 'detect_leaks=0')
     failed = []
     cases = []
-    for name in ['capability', 'nulls', 'uninitialized', 'release', 'closing', 'recreate',
+    for name in ['fg-required-hud', 'capability', 'nulls', 'uninitialized', 'release', 'closing', 'recreate',
                  'supplied', 'fallbacks', 'two-contexts', 'contention', 'owners', 'nvfree', 'mixed-api',
                  'resource-flags', 'producer-lifetime', 'collision-fg-first', 'collision-local-first',
                  'borrowed-create-reentry', 'owned-create-publication']:
