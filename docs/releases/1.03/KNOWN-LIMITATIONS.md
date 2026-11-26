@@ -16,6 +16,8 @@ Sınırlı havuzlar bütün oyunların kuyruk derinliğine sınırsız yetişme 
 
 Reddedilen her işlem yalnız bir ek FG karesinin atlanması anlamına gelmez. Zorunlu upscaler büyütme/çıktı geçişinde tam boyut, format, cihaz ve state eşleşmesi varsa güncel gerçek girdi kopyalanabilir. Boyut değiştiren zorunlu dönüşüm yapılamıyorsa tam çıktı başarıyla üretildi denmez; NGX hata sonucu oluşabilir. Geçici ret, kullanıcının OutputScaling veya RCAS ayarını kendiliğinden kapatmaz.
 
+Canlı selector'da inşası/Dispatch çağıranı bulunmayan eski `DlssNr_Dx12` private NGX yolu, kaynak yaratmadan ve tarihsel yaşa göre bırakma koduna ulaşmadan açık nedenle reddedilir. Bu eski sınıfın özel tüketim sözleşmesi tamamlandı sayılmamıştır. Aktif pre-SR StageInputSurface, AmdBridge ve Daniel/Mochizuki NR yolları bu retle kapatılmaz.
+
 Yerel oyun motion/depth görünümü yalnız gerçek kaynak, exact kimlik, doğru lifetime ve kullanılabilir biçim kanıtıyla çizilebilir. ONLY_NOW kaynağına callback bittikten sonra yalnız AddRef tutuldu diye yeniden erişilemez. Kaynağı olmayan veya geçersiz görünüm eksik veri olarak kalır.
 
 100/250/1000 ms sentetik gecikmeler, düşük güven ve host ölümü CPU sınırlarında test edilir. Bu testlerden fiziksel sürücü davranışı çıkarsanmaz. WARP aracı derlenmiş olması Windows'ta çalıştığı anlamına gelmez.
