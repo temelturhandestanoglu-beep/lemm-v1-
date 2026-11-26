@@ -50,7 +50,7 @@ class RecordingBook {
  std::optional<RecordingStamp> Snapshot(uintptr_t p){std::lock_guard lock(mutex);auto* e=Find(p);if(!e||!e->open||e->ambiguous)return {};return RecordingStamp{p,e->generation};}
  bool Current(RecordingStamp s){auto now=Snapshot(s.listIdentity);return now && now->listIdentity==s.listIdentity && now->recordingGeneration==s.recordingGeneration;}
  Batch Before(uintptr_t q,const std::vector<uintptr_t>& lists){std::lock_guard lock(mutex);Batch b;b.queue=q;
-  for(auto p:lists)if(auto* e=Find(p);e && !e->open && !e->ambiguous){
+  for(auto p:lists)if(auto* e=Find(p);e && !e->open){
    if(e->inFlight || e->submitted)e->ambiguous=true;
    e->inFlight=true;b.stamps.push_back({p,e->generation});}
   return b;}

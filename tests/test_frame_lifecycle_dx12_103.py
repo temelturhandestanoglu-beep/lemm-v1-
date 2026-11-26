@@ -8,7 +8,7 @@ production=(root/'OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h').read_text
 body=production[production.index('namespace FrameLifecycle::Dx12'):]
 cpp=a.out.resolve()/'native.cpp';exe=cpp.with_suffix('')
 cpp.write_text('#include "tests/frame_lifecycle_dx12_fake.h"\n'+body+'\n'+(root/'tests/frame_lifecycle_dx12_test.inc').read_text())
-commands=[['g++','-std=c++20','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),str(cpp),'-o',str(exe)],[str(exe)]]
+commands=[['g++','-std=c++20','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),'-I'+str(root/'OptiScaler'),str(cpp),'-o',str(exe)],[str(exe)]]
 results=[]
 for n,cmd in enumerate(commands):
     r=subprocess.run(cmd,cwd=root,capture_output=True,text=True)

@@ -16,9 +16,11 @@ constexpr int D3D12_FENCE_FLAG_NONE=0;
 struct IUnknown
 {
     int refs=1;bool released=false;
+    IUnknown* canonical=nullptr;
+    std::function<void()> onRelease;
     ULONG AddRef(){return ++refs;}
-    ULONG Release(){assert(refs>0);if(!--refs)released=true;return refs;}
-    HRESULT QueryInterface(void*,void** out){*out=this;AddRef();return S_OK;}
+    ULONG Release(){assert(refs>0);if(!--refs)released=true;if(onRelease)onRelease();return refs;}
+    HRESULT QueryInterface(void*,void** out){auto* value=canonical?canonical:this;*out=value;value->AddRef();return S_OK;}
 };
 struct ID3D12Resource:IUnknown{};
 struct ID3D12Fence:IUnknown{UINT64 completed=0;UINT64 GetCompletedValue(){return completed;}};

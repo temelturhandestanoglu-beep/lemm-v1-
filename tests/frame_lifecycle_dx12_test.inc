@@ -44,8 +44,11 @@ int main()
     assert(copies.Keep(100,2,&copied));
     auto copyPoint=timelines.Signal(&b);
     copies.Submitted(100,2,copyPoint);
+    copyPoint.Fence()->completed=copyPoint.value;
+    DeferredRelease::Collect();
+    assert(copied.refs==2 && "first completion cannot retire a replayable command list");
     copies.Cancel(100); // Reset after Execute cannot revoke a queued copy
-    assert(copies.Read(100,2) && copied.refs==2);
+    assert(copies.Read(100,2) && copied.refs==1); // Reset plus actual completion now permits release
     assert(!copies.Read(100,3));
     copyPoint.Fence()->completed=copyPoint.value;
     DeferredRelease::Collect();
@@ -57,6 +60,8 @@ int main()
     copies.Submitted(101,1,copyPoint);
     copies.Submitted(101,1,copyPoint);
     assert(!copies.Read(101,1)); // ambiguous multiple execution is not exact input
+    copies.Cancel(101);
+    DeferredRelease::Collect();
     {
         // An endless stream of distinct, completed recordings must not consume
         // the bounded receipt archive forever. Pending copies stay addressable.
@@ -71,12 +76,14 @@ int main()
             auto done=timelines.Signal(&b);
             archive.Submitted(1000+i,1,done);
             done.Fence()->completed=done.value;
+            archive.Cancel(1000+i); // closed recordings remain replayable until Reset/release
             DeferredRelease::Collect();
             assert(archive.Read(1000+i,1));
             assert(archive.Read(900,1) && waiting.refs==2);
             assert(completed.refs==1);
         }
         waitingPoint.Fence()->completed=waitingPoint.value;
+        archive.Cancel(900);
         DeferredRelease::Collect();
         assert(waiting.refs==1);
     }

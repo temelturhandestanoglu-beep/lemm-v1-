@@ -89,6 +89,8 @@ class TimelineBook
 };
 inline TimelineBook& Timelines(){static auto* book=new TimelineBook;return *book;}
 
+#include <framegen/lifecycle/GpuUseTracker103.inc>
+
 inline ResourceReceipt Receipt(const FrameIdentity& identity,ID3D12Resource* resource,
                                D3D12_RESOURCE_STATES state,const FencePoint& producer,
                                std::uint64_t generation,std::uint64_t descriptorGeneration,
@@ -124,7 +126,7 @@ class ResourceLease
         std::vector<ComPtr<IUnknown>> objects;
         std::vector<FencePoint> producers;
         FencePoint consumer;
-        bool sealed=false;
+        bool sealed=false,producerUnknown=false;
         bool admitted=false;
         State()
         {
@@ -136,7 +138,7 @@ class ResourceLease
         ~State(){if(admitted)active.fetch_sub(1,std::memory_order_release);}
         bool Ready()const
         {
-            if(!sealed || !consumer || !consumer.CanRelease())return false;
+            if(producerUnknown || !sealed || !consumer || !consumer.CanRelease())return false;
             for(const auto& producer:producers)if(!producer || !producer.CanRelease())return false;
             return true;
         }
@@ -156,7 +158,14 @@ class ResourceLease
         state->objects.emplace_back(object);return true;
     }
     void Producer(const FencePoint& point)
-    {if(point && !state->sealed)state->producers.push_back(point);}
+    {
+        if(state->sealed)return;
+        if(!point){state->producerUnknown=true;return;}
+        for(auto& prior:state->producers)if(prior.timeline==point.timeline)
+        {if(point.value>prior.value)prior=point;return;}
+        if(state->producers.size()>=64){state->producerUnknown=true;return;}
+        state->producers.push_back(point);
+    }
     bool Seal(const FencePoint& consumer)
     {
         if(!Admitted() || state->sealed)return false;
@@ -167,7 +176,7 @@ class ResourceLease
     bool Complete()const{return state->Ready();}
     bool Empty()const{return state->objects.empty();}
     void CancelUnsubmitted()
-    {if(!state->sealed && state->producers.empty())state->objects.clear();}
+    {if(!state->sealed && !state->producerUnknown && state->producers.empty())state->objects.clear();}
     void Retire()
     {
         if(!state || state->objects.empty())return;
@@ -192,7 +201,8 @@ class RecordingRetention
         std::uint64_t generation=0;
         std::unique_ptr<ResourceLease> lease;
         FencePoint producer;
-        bool submitted=false, poisoned=false;
+        bool submitted=false, poisoned=false,ended=false,unknown=false;
+        unsigned pending=0;
     };
     std::array<Entry,256> entries{};
     std::size_t recycleCursor=0;
@@ -223,7 +233,8 @@ class RecordingRetention
                 {
                     const auto index=(recycleCursor+n)%entries.size();
                     auto& candidate=entries[index];
-                    if(!candidate.submitted || !candidate.producer.Complete())continue;
+                    if(!candidate.ended || candidate.pending || candidate.lease ||
+                       !candidate.submitted || !candidate.producer.Complete())continue;
                     candidate={};e=&candidate;recycleCursor=(index+1)%entries.size();break;
                 }
             }
@@ -233,20 +244,40 @@ class RecordingRetention
                 e->lease=std::make_unique<ResourceLease>();created=true;
             }
         }
-        const bool kept=e && !e->submitted && !e->poisoned && e->lease && e->lease->Keep(object);
+        const bool kept=e && !e->ended && !e->pending && !e->submitted && !e->poisoned && e->lease && e->lease->Keep(object);
         // An allocation rejection before any SDK tag must not occupy an empty
         // archive slot forever. Existing recordings still retain prior tags.
         if(!kept && created)*e={};
         return kept;
     }
-    void Submitted(std::uintptr_t list,std::uint64_t generation,const FencePoint& producer)
+    void Submitting(std::uintptr_t list,std::uint64_t generation)
     {
         std::lock_guard lock(mutex);
         auto* e=Find(list,generation);
         if(!e)return;
-        if(e->submitted){e->poisoned=true;return;}
-        e->submitted=true;e->producer=producer;e->poisoned=!producer;
-        if(e->lease){e->lease->Seal(producer);e->lease.reset();}
+        if(e->ended || e->pending==std::numeric_limits<unsigned>::max())
+        {e->unknown=e->poisoned=true;return;}
+        ++e->pending;
+    }
+    void Submitted(std::uintptr_t list,std::uint64_t generation,const FencePoint& producer)
+    {
+        std::unique_ptr<ResourceLease> retired;
+        FencePoint last;
+        {
+            std::lock_guard lock(mutex);
+            auto* e=Find(list,generation);
+            if(!e)return;
+            if(e->pending)--e->pending;
+            if(e->submitted)e->poisoned=true;
+            e->submitted=true;e->producer=producer;
+            e->unknown=e->unknown || !producer;e->poisoned=e->poisoned || !producer;
+            if(e->lease)e->lease->Producer(producer);
+            // A Reset can follow the real Execute before its Signal is observed.
+            // The before-submit reservation keeps this exact recording alive.
+            if(e->ended && !e->pending)
+            {retired=std::move(e->lease);if(!e->unknown)last=e->producer;}
+        }
+        if(retired)retired->Seal(last);
     }
     std::optional<FencePoint> Read(std::uintptr_t list,std::uint64_t generation)
     {
@@ -256,14 +287,28 @@ class RecordingRetention
     }
     void Cancel(std::uintptr_t list)
     {
-        std::lock_guard lock(mutex);
-        for(auto& e:entries)if(e.list==list && !e.submitted)
-        {if(e.lease)e.lease->CancelUnsubmitted();e={};}
+        struct Retirement {std::unique_ptr<ResourceLease> lease;FencePoint last;bool unsubmitted=false;};
+        std::vector<Retirement> retired;retired.reserve(entries.size());
+        {
+            std::lock_guard lock(mutex);
+            for(auto& e:entries)if(e.list==list && !e.ended)
+            {
+                e.ended=true;
+                if(e.pending)continue;
+                Retirement row;row.lease=std::move(e.lease);
+                row.unsubmitted=!e.submitted && !e.unknown;
+                if(!e.unknown)row.last=e.producer;
+                retired.push_back(std::move(row));
+                if(!e.submitted && !e.unknown)e={};
+            }
+        }
+        for(auto& row:retired)if(row.lease)
+        {if(row.unsubmitted)row.lease->CancelUnsubmitted();else row.lease->Seal(row.last);}
     }
     void Forget(std::uintptr_t list,std::uint64_t generation)
     {
         std::lock_guard lock(mutex);
-        if(auto* e=Find(list,generation);e && e->submitted)*e={};
+        if(auto* e=Find(list,generation);e && e->ended && !e->pending && !e->lease)*e={};
     }
 };
 inline RecordingRetention& Recordings(){static auto* value=new RecordingRetention;return *value;}
