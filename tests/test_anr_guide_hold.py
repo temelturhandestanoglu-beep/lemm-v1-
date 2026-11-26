@@ -101,7 +101,11 @@ struct DLSSG_Common;
 struct State{
 // The shared hook includes XeFG retirement, but these cases own only DLSSG.
 // Keep that production call intact and fail if it reaches this unrelated owner.
-struct SL {template<class T>void modernSkipPresent(T*){assert(false && "DLSSG must not expire XeFG input");}} slFGInputs;
+struct SL {
+template<class T>void modernSkipPresent(T*){assert(false && "DLSSG must not expire XeFG input");}
+template<class T,class U>void modernDebugPresent(T*,U*,bool){assert(false && "DLSSG must not draw XeFG debug input");}
+template<class T>void modernEndPresent(T*,bool){assert(false && "DLSSG must not publish XeFG consumption");}
+} slFGInputs;
 bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;void*currentFGSwapchain=this; DLSSG_Common* currentFG=nullptr;FGOutput activeFgOutput=FGOutput::DLSSG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Custom;std::string activeFgNvngxCustom="Apex Neural Rendering FG";SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;int fgLastFrame=0,dlssgDetectedInterpolationCount=0; FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
 template<class T>struct Opt{T x;T value_or_default(){return x;} void operator=(T b){x=b;}};
 struct Config{bool enabled=true;Opt<unsigned> FGAllowedFrameAhead{4};Opt<int> FGDLSSGInterpolationCount{2},FGDLSSGFramerateTargetDMFG{144};Opt<bool>FGDLSSGForceDMFG{false},FGEnabled{true},FGUseMutexForSwapchain{false};int FGInterpolationCount(int i){if(sim::beforeOptions){auto cb=std::exchange(sim::beforeOptions,{});cb();}return i;}bool IsFGEnabled(){return enabled;}static Config*Instance(){static Config c;return &c;}};
@@ -168,6 +172,9 @@ bool SetConstants(int,UINT64 frameId,unsigned,unsigned,sl::FrameToken*& frameTok
 void EvaluateState(ID3D12Device*,FG_Constants&);void EvaluateStateUnderLock(ID3D12Device*,FG_Constants&);bool Dispatch(sl::FrameToken*&);
 };
 '''
+# Other lifecycle fixtures reuse only the literal above through compose().
+# Keep these full-hook-only boundaries local to this executable.
+out='#include "fg_lifecycle_boundary103.h"\nconstexpr int S_OK=0;\n'+out
 generic=(root/'OptiScaler/framegen/IFGFeature.cpp').read_text()
 owned_mutex=(root/'OptiScaler/OwnedMutex.h').read_text()
 out=out.replace('/* OWNED_MUTEX */',owned_mutex[owned_mutex.index('class OwnedMutex'):])
@@ -260,6 +267,8 @@ int ProviderPresent(DLSSG_Dx12& f,bool present1=false,bool owned=true,void* sour
  XeOff* xefgOwner=nullptr; [[maybe_unused]] int xefgSource=0; bool finalImagePrepared=false;
 #endif
  auto& state=State::Instance();state.currentFG=&f;state.currentFGSwapchain=&f;DLSSG_Common* fg=&f;
+ // Lifecycle tracing is an external sink; no XeFG owner exists in these cases.
+ const int frameMultiplier=1;auto* gameQueue=f._gameCommandQueue;const bool fgFeatureActive=f._isActive;
  [[maybe_unused]] const void* finalImageChain=state.currentFGSwapchain;
  bool willPresent=true,finalImageOwned=owned;int result=0;static int foreign;void* This=source?source:(owned?static_cast<void*>(&f):static_cast<void*>(&foreign));unsigned SyncInterval=0,Flags=0;
  void* pPresentParameters=present1?&f:nullptr;
@@ -618,12 +627,13 @@ template<class Forward> int Nested(DLSSG_Dx12& f,void* source,unsigned flags,For
     passthrough=fn(hooks,'if (passthrough)') if 'if (passthrough)' in hooks else ''
     early='if (state.activeFgOutput == FGOutput::DLSSG)'
     early_body=fn(passthrough,early) if early in passthrough else ''
+    original_forward=fn(hooks,'const auto forwardOriginal = [&]()')+';' if 'const auto forwardOriginal = [&]()' in hooks else ''
     out+=r'''
 int ShutdownPresent(DLSSG_Dx12& f,void* This,bool p1,bool probe=false){
     auto& state=State::Instance();state.currentFG=&f;state.currentFGSwapchain=&f;
     unsigned SyncInterval=0,Flags=probe?DXGI_PRESENT_TEST:0;
     void* pPresentParameters=p1?&f:nullptr;
-'''+probe_body+'\n'+early_body+r'''
+'''+original_forward+'\n'+probe_body+'\n'+early_body+r'''
     if(!pPresentParameters)return o_FGSCPresent(This,SyncInterval,Flags);
     return o_FGSCPresent1(This,SyncInterval,Flags,pPresentParameters);
 }
@@ -673,7 +683,7 @@ with context as tmp:
     # Trace types are fixture support; an old --repo baseline need not contain
     # the new recorder header to exercise its original lifecycle behavior.
     fixture_root=Path(__file__).resolve().parents[1]
-    command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),'-I',str(fixture_root/'external/streamline'),'-I',str(fixture_root/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
+    command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),'-I',str(fixture_root/'tests'),'-I',str(fixture_root/'external/streamline'),'-I',str(fixture_root/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
     if a.hooks: command[1:1]=['-I',str(a.hooks.resolve().parents[1])]
     compile_result=subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     run_result=subprocess.run([str(binary)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) if compile_result.returncode==0 else None
@@ -693,7 +703,8 @@ with context as tmp:
                       gpu_executed=False,fps_gain_verified=False,compile_command=command,
                       production_sha256={name:hashlib.sha256((root/name).read_bytes()).hexdigest() for name in production},
                       fixture_support_sha256={name:hashlib.sha256((fixture_root/name).read_bytes()).hexdigest() for name in
-                          ['OptiScaler/telemetry/FrameDropTrace.h','OptiScaler/telemetry/GpuTimingPlan.h']},
+                          ['OptiScaler/telemetry/FrameDropTrace.h','OptiScaler/telemetry/GpuTimingPlan.h',
+                           'tests/fg_lifecycle_boundary103.h']},
                       fixture_sha256=hashlib.sha256(source.read_bytes()).hexdigest())
         if a.hooks:
             evidence['production_sha256']['OptiScaler/hooks/FG_Hooks.cpp']=hashlib.sha256(a.hooks.read_bytes()).hexdigest()

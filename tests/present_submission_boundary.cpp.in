@@ -33,6 +33,8 @@ using Queue=ID3D12CommandQueue;
 struct DanielBackendBoundary {
  void Submitting(Queue*,unsigned,ID3D12CommandList* const*){throw std::logic_error("unexpected Daniel recording");}
  void Submitted(Queue*,unsigned,ID3D12CommandList* const*){throw std::logic_error("unexpected Daniel submission");}
+ void SubmissionDeclined(Cmd*){throw std::logic_error("unexpected Daniel submission refusal");}
+ const DlssNr::Backend::NrFrameReceipt& LastReceipt(){throw std::logic_error("unexpected Daniel receipt");}
  std::string Status(){throw std::logic_error("unexpected Daniel status");}
 };
 namespace DanielRuntime::Gpu {
@@ -94,6 +96,11 @@ struct Context{
   struct {uint64_t submitUs=0,at=1,resultFrame=0,resultInputAt=0;bool resultKnown=false;NC::Outcome outcome=NC::Outcome::SubmittedUnknown;} observation;
   std::string observationDetail;bool neural=true,submissionInfoValid=false,modified=false;MochizukiNrInfo submissionInfo{};
   DanielBackendBoundary* daniel=nullptr;
+  // This fixture covers Mochizuki/direct submissions. Daniel's actual receipt
+  // publication is tested separately; any call to that inactive backend fails.
+  struct {FrameLifecycle::FrameIdentity identity{};std::uint64_t nrEpoch=0;} neuralInput;
+  std::uintptr_t recordedDanielImage=0;
+  Ptr<Queue> danielQueue{};
   struct {bool escaped=false;} danielRecording;
   bool publicOutputAdmitted=false;
   DlssNr::Backend::NrFrameReceipt publicReceipt{};
@@ -108,6 +115,8 @@ struct Context{
   if(!producer)finishConsumer(nullptr);
   // @PRODUCTION_BEGIN@
   // @PRODUCTION_SIGNAL@
+  // The following F5 publication branch is outside this submission fixture.
+  (void)guideList;(void)motionSubmissionProven;
   guideAccepted=guideSubmissionProven;
   (void)neuralEnqueued;
   return true;

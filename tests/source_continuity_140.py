@@ -111,6 +111,7 @@ with tempfile.TemporaryDirectory() as temporary:
     subprocess.run([
         os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-g", "-fsanitize=address,undefined",
         "-fno-omit-frame-pointer", "-no-pie", "-I", str(tmp), "-I", str(AMD),
+        "-I", str(ROOT / "OptiScaler"),
         str(ROOT / "tests/source_continuity_140.cpp"), "-o", str(exe),
     ], check=True)
     subprocess.run([exe], check=True)

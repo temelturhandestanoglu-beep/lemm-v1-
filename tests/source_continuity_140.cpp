@@ -123,6 +123,9 @@ struct {
     uint64_t observedTick = 0;
 } guideSafetyReport;
 struct Guides {
+    // Native-pair admission is tested separately; this fixture follows owned
+    // estimated-motion copies and the game's common-state depth input.
+    static constexpr bool usingNative = false;
 #ifndef LEGACY_RESIDUAL
     AmdPresentExperimental::ResidualContinuity residualHistory;
 #endif
@@ -151,6 +154,7 @@ struct Guides {
     void ResetGuideHistory(bool = false) { ++resets; guideSource={}; guideResetPending=false; }
 #include "guide.inc"
     void Frame(SourceStamp source, Resource* realDepth) {
+        const auto inputDepthState = D3D12_RESOURCE_STATE_COMMON;
         auto* lease=&depthRecording;const auto previousRecordings=depthRecording.calls;
         FollowGuideSource(source);
 #include "depth.inc"
@@ -209,6 +213,7 @@ struct XeFG_Dx12:Feature {
 };
 namespace DlssNr::Backend { bool PresentRuntimeSupported() { return true; } }
 struct State {
+    struct { bool modernRoute() const { return false; } } slFGInputs;
     Swap* currentFGSwapchain = &a;
     void* currentFeature = nullptr;
     float screenWidth = 0, screenHeight = 0;
@@ -220,6 +225,8 @@ struct State {
     FGOutput activeFgOutput = FGOutput::XeFG;
     static State& Instance() { static State state; return state; }
 };
+// No native debug view is requested in this source-history fixture.
+namespace native::motion_debug { int Selected() { return -1; } }
 namespace FGHooks { bool IsDx12InteropPresentSC(Swap*) { return false; } }
 namespace Hudfix_Dx11 { void PresentEnd() {} }
 namespace Dx12SceneDepth {

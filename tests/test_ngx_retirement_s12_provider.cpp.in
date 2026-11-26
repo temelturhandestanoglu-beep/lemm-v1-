@@ -53,6 +53,11 @@ void RunProviderValidation(const std::string& name){
     FakeHost host;
     CallerParameters caller;host.expectedCaller=&caller;
     ID3D12Device other;
+    // The fake COM device is stack-backed. Destroy/join the actual provider
+    // before the host/device on both success and assertion unwinding.
+    struct ResetProvider {
+        ~ResetProvider(){Nvngx_FG::_provider.reset();}
+    } resetProvider;
     if(name=="provider-unstarted"){
         const void* absent=&other;
         Check(Nvngx_FG::D3D12_ValidateDanielShutdown(nullptr,&absent)==Success && !absent,
@@ -72,6 +77,13 @@ void RunProviderValidation(const std::string& name){
     DanielRuntime::started=!pending;firstPresent=true;
     const auto init=provider->D3D12_Init(host.expectedAppId,host.expectedPath,&host.device,&host.commonInfo,host.expectedVersion);
     Check(init==(pending?NotReady:Success),"provider fixture Init result changed");
+    if(pending){
+        // Wait only in the test harness for the already-started worker to reach
+        // the injected runtime boundary. Validation must not start another one.
+        std::unique_lock lock(DanielRuntime::waitMutex);
+        Check(DanielRuntime::waitCv.wait_for(lock,std::chrono::seconds(3),[]{return DanielRuntime::ensureEntered;}),
+              "deferred worker did not reach the runtime boundary");
+    }
     const auto initCalls=host.calls.size();const int refs=host.device.references;
     const int ensures=DanielRuntime::ensures,exports=DanielRuntime::exports;
     const void* sessionIdentity=nullptr;
@@ -88,6 +100,11 @@ void RunProviderValidation(const std::string& name){
           DanielRuntime::exports==exports,"provider validation changed pending Init/device/native state");
     if(pending){
         DanielRuntime::started=true;size_t bytes=0;
+        DanielRuntime::waitCv.notify_all();
+        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(3);
+        while(provider->getMaxFakeFramesCount()==0 && std::chrono::steady_clock::now()<deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        Check(provider->getMaxFakeFramesCount()>0,"deferred worker did not publish readiness");
         Check(provider->D3D12_GetScratchBufferSize(NVSDK_NGX_Feature_FrameGeneration,&caller,&bytes)==Success,
               "preflight canceled deferred Init");
         Check(host.Count("Init")==1,"deferred Init did not complete once");

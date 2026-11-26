@@ -39,6 +39,7 @@ code=r'''
 #include <iostream>
 #include <format>
 #include <string_view>
+#include "tests/fg_lifecycle_boundary103.h"
 #define LOG_FUNC(...)
 #define LOG_DEBUG(...)
 #define LOG_TRACE(...)
@@ -70,7 +71,13 @@ struct Config{Option DlssNrPresent,FGUseMutexForSwapchain;bool enabled=true;bool
 // path remains the original trigger under test.
 namespace DlssNr::Backend {bool PresentWorkRequested(){return false;}}
 struct State{
- struct SL {template<class T>void modernSkipPresent(T*){}} slFGInputs;
+ // Streamline publication/debug drawing are external sinks in this native
+ // provider mutex fixture, covered by separate actual modern-owner tests.
+ struct SL {
+  template<class T>void modernSkipPresent(T*){}
+  template<class T,class U>void modernDebugPresent(T*,U*,bool){}
+  template<class T>void modernEndPresent(T*,bool){}
+ } slFGInputs;
  IFGFeature* currentFG=nullptr;void* currentFeature=nullptr;void* currentFGSwapchain=this;
  bool isShuttingDown=false,fgChanged=false,scChanged=false,clearCapturedHudlesses=false;
  FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;
@@ -112,7 +119,7 @@ void FinalImage(IFGFeature* fg,IFGFeature* sourceLease,bool scoped,bool usable=t
  if(scoped){assert(fg->Mutex.held && fg->Mutex.owner==2 && "fgChanged released the caller's outer ownership");++fg->tags;}
  else assert(!fg->Mutex.held && "standalone wrapper must release only its own lease");
 }
-using HRESULT=long;using UINT=unsigned;constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING=-14;struct IDXGISwapChain{};using IDXGISwapChain1=IDXGISwapChain;struct DXGI_PRESENT_PARAMETERS{};
+using HRESULT=long;using UINT=unsigned;constexpr HRESULT S_OK=0,DXGI_ERROR_WAS_STILL_DRAWING=-14;struct IDXGISwapChain{};using IDXGISwapChain1=IDXGISwapChain;struct DXGI_PRESENT_PARAMETERS{};
 IFGFeature* originalOwner=nullptr;bool expectOuter=false;unsigned originals=0;HRESULT expectedResult=0;
 HRESULT o_FGSCPresent(IDXGISwapChain*,UINT sync,UINT flags){
  assert(sync==3 && flags==17);assert(originalOwner->Mutex.held==expectOuter);++originals;return expectedResult;
@@ -125,6 +132,7 @@ template<class Forward> HRESULT ForwardDlssgDisplay(IDXGISwapChain*,Forward forw
 }
 HRESULT Outer(XeFG_Dx12& object,bool present1=false){
  auto& state=State::Instance();state.currentFG=&object;auto* config=Config::Instance();bool willPresent=true;
+ bool nativeForwarded=false;const bool fgFeatureActive=object.IsActive();
 '''+lease+r'''
  auto* fg=state.currentFG;auto* xefgOwner=fg;int xefgSource=1;const bool finalImageOwned=true,finalImagePrepared=true;
  FinalImage(&object,nativeSourceLease,true);

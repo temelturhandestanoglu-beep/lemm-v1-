@@ -43,6 +43,7 @@ FIXTURE = r'''
 #include <condition_variable>
 #include <mutex>
 #include <limits>
+#include "fg_lifecycle_boundary103.h"
 // @BOUNDARY@
 // @API@
 // @KIND@
@@ -89,6 +90,9 @@ struct WrappedIDXGISwapChain4 {
     IUnknown* _device=nullptr;
     HWND _handle=nullptr;
     bool _composition=false,_uwp=false;
+    // Native owner admission is an external boundary in this binding fixture.
+    std::uintptr_t _lifecycleOwner=1;
+    bool _retired=false;
     OwnedMutex _localMutex;
     WrappedIDXGISwapChain4()=default;
     WrappedIDXGISwapChain4(IDXGISwapChain* native,IUnknown* device,HWND handle,UINT,bool uwp)
@@ -621,7 +625,7 @@ struct IDXGISwapChain: IUnknown {
         'FACTORY_BIND_HELPER':function(source['factory'],'static void BindDanielNativeResult(')
                               if 'static void BindDanielNativeResult(' in source['factory'] else '',
         'RESIZE_OUTCOME':resize[resize.index('    DanielSwapchainInterop::ResizeReceipt queueReceipt;'):
-                                resize.index('    if (SUCCEEDED(result)) DlssNr::LegacyFrame::ResizeColor')],
+                                resize.index('    if (SUCCEEDED(result))')],
     }
     factory_parts=[]
     for path,needle,device_var in [
@@ -646,7 +650,8 @@ struct IDXGISwapChain: IUnknown {
     for key,value in replacements.items():unit=unit.replace('// @'+key+'@',value)
     cpp=out/'binding_retry.cpp';cpp.write_text(unit);binary=out/'binding_retry'
     command=['c++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-Wno-unused-parameter',
-             '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-pthread',str(cpp),'-o',str(binary)]
+             '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-pthread',
+             '-I'+str(root/'tests'),str(cpp),'-o',str(binary)]
     build=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(build.stdout+build.stderr)
     records=[]
     if build.returncode:print(build.stdout+build.stderr)

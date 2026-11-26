@@ -26,5 +26,10 @@ struct MaintenanceScope
 struct NativeForwardScope{template<class T>explicit NativeForwardScope(T*,bool=false){}};
 struct ResizeForwardScope{template<class T>explicit ResizeForwardScope(T*){}};
 }
+// Native debug rendering is outside these provider/queue/OwnedMutex fixtures;
+// no debug backbuffer is retained. Actual resize retirement has its own test.
+namespace native::motion_debug {
+template<class T> bool BeforeNativeResize103(T*){return true;}
+}
 template<class T> bool RegisterFGLifecycleOwner(T*){return true;}
 template<class T> bool IsActiveFGSwapchain(T*){return false;}
