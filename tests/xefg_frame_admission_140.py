@@ -289,6 +289,9 @@ using D3D12_RESOURCE_STATES=int;
 constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0,D3D12_RESOURCE_STATE_COMMON=0,D3D12_RESOURCE_STATE_COPY_SOURCE=1,D3D12_RESOURCE_STATE_COPY_DEST=2,D3D12_RESOURCE_STATE_UNORDERED_ACCESS=3;
 struct ID3D12GraphicsCommandList{int Close(){return 0;}};using ID3D12CommandList=ID3D12GraphicsCommandList;struct IDXGISwapChain3{};constexpr int S_OK=0;
 struct Queue{int submits=0;void ExecuteCommandLists(int,ID3D12CommandList**) {++submits;}int Signal(void*,std::uint64_t){return 0;}};
+// Actual copy lifetime is covered by test_ifg_copy_consumers103; this fixture
+// owns source-admission transactions and uses its explicit native-copy boundary.
+namespace FrameLifecycle::Dx12 {struct CopyBoundary {std::uint64_t Generation(std::uintptr_t){return 1;}};inline CopyBoundary& Uses(){static CopyBoundary b;return b;}}
 struct ID3D12Resource{int image=0;struct Desc{unsigned Width=1920,Height=1080;};Desc GetDesc(){return {};}void SetName(const wchar_t*){}};
 namespace std{template<class... T>wstring format(const wchar_t* f,T...){return f;}}
 enum class FG_ResourceType{Depth,Velocity,HudlessColor,UIColor,Distortion};
@@ -335,7 +338,7 @@ struct HC_Dx12{HC_Dx12(const char*,void*){}bool IsInit(){return true;}void Dispa
  std::unique_ptr<DI_Dx12> _depthInvert;std::vector<std::unique_ptr<ID3D12Resource>> copies;int copyCalls=0;bool copyFails=false,clearCopyOnFailure=false;
  bool IsActive(){return true;}bool IsPaused(){return false;}bool WaitingExecution(unsigned){return false;}void Deactivate(){}
  int GetIndex(){return _frameCount%4;}bool OpenAdmissionSlot(int index){return index>=0&&index<4&&_admissionSlots[index].key.sourceSerial==_frameCount;}
- feature_version Version(){return {1,3,1};}void ResourceBarrier(void*,void*,int,int){}void FlipResource(Dx12Resource*){assert(false);}
+ feature_version Version(){return {1,3,1};}void ResourceBarrier(void*,void*,int,int){}bool FlipResource(Dx12Resource*){assert(false);return false;}
  ID3D12GraphicsCommandList* GetUICommandList(int){return nullptr;}
  bool CopyResource(ID3D12GraphicsCommandList*,ID3D12Resource* source,ID3D12Resource** target,int){++copyCalls;if(copyHook)copyHook();if(copyFails){if(clearCopyOnFailure)*target=nullptr;return false;}if(!*target){copies.emplace_back(std::make_unique<ID3D12Resource>());*target=copies.back().get();}(*target)->image=source->image;return true;}
  Data GetResourceData(FG_ResourceType type,unsigned index){auto& r=_frameResources[index].at(type);return {r.GetResource(),{unsigned(r.width),r.height},r.state};}
