@@ -147,6 +147,9 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();
     PresentTicket CapturePresentTicket(const PresentSource&);
     bool QualifyPresentReceipt(const PresentTicket&,HRESULT) const;
+    // No tagged GPU inputs exist here. Their retirement is covered by the
+    // actual provider-consumer suite; publication and telemetry stay real.
+    void ObserveInputPresent103(const PresentTicket&,bool) {}
     bool PublishPresentStatus(const PresentTicket&,HRESULT,xefg_swapchain_result_t, const xefg_swapchain_present_status_t&);
     void PublishTelemetryPresent(const PresentTicket&,HRESULT,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
     int RequestedInterpolationCount()const{return _requestedInterpolations.load();}

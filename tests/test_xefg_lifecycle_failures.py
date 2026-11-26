@@ -109,6 +109,8 @@ class XeFG_Dx12{public:
  StreamlineInputGeneration streamlineInputGeneration;
  void* _swapChainContext=nullptr;void* _fgContext=nullptr;std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
  bool _capacityReady=false;std::atomic<int> _requestedInterpolations{0},_publishedCapacity{0},_acceptedInterpolations{0};std::atomic<unsigned> _lastPresentedFrames{0};ID3D12CommandQueue* _gameCommandQueue=nullptr;void* _swapChain=nullptr;HWND _hwnd=nullptr;
+ // Actual initialization retains this queue alias; this lifecycle fixture records no GPU inputs.
+ ID3D12CommandQueue* _applicationCommandQueue103=nullptr;
  xefg::DynamicSamples _dynamicSamples;
  std::atomic<uint64_t> _streamlineStatusGeneration{1};
  uint64_t _admissionEpoch=1,_suppressedThrough=0,_successfulPresents=0,_probeCompleteSerial=0,_sdkContextGeneration=0;uint32_t _sdkIdHighWatermark=0;

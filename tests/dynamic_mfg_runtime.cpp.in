@@ -71,6 +71,9 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12 {
     void SetGenerationOff(bool off){_generationOff=off;}
     PresentTicket CapturePresentTicket(const PresentSource&);
     bool QualifyPresentReceipt(const PresentTicket&,int) const;
+    // No tagged GPU inputs exist here. Their retirement is covered by the
+    // actual provider-consumer suite; publication and sample control stay real.
+    void ObserveInputPresent103(const PresentTicket&,bool) {}
     bool PublishPresentStatus(const PresentTicket&,int,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
     void PublishTelemetryPresent(const PresentTicket&,int,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
     void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();

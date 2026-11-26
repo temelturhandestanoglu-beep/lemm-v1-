@@ -94,6 +94,13 @@ struct Queue {
     HRESULT Signal(Fence*, UINT64) { return E_FAIL; }
     void Release() {}
 };
+// No use-ledger objects exist in this menu-fence fixture. Recovery issuance is
+// an external boundary; the production menu fence policy below remains real.
+namespace FrameLifecycle::Dx12 {
+    struct UseBoundary { void RecoverQueue(Queue*) {} };
+    UseBoundary& Uses() { static UseBoundary value; return value; }
+}
+Queue* g_pd3dCommandQueue = nullptr;
 Fence* g_menuFence = &menuFence;
 HANDLE g_menuFenceEvent = reinterpret_cast<HANDLE>(1);
 UINT64 g_menuFenceValue = 7, g_menuLastSubmittedValue = 7, g_menuRecoveryFenceValue = 0;
@@ -396,6 +403,6 @@ for name, command in commands:
     'windows_executed': False,
     'gpu_executed': False,
     'sdk_executed': False,
-    'modeled_boundaries': ['Windows event/fence completion', 'XeFG SDK Off/Destroy', 'local resource release accounting', 'success-only menu cleanup helpers', 'NR BeforeResize counter and exact-chain source retirement accounting', 'OwnedLockGuard disabled config', 'bridge transport copy already retired', 'bridge destructor counter', 'bridge COM and discovery notifications'],
+    'modeled_boundaries': ['Windows event/fence completion', 'use-ledger recovery issuance without native GPU objects', 'XeFG SDK Off/Destroy', 'local resource release accounting', 'success-only menu cleanup helpers', 'NR BeforeResize counter and exact-chain source retirement accounting', 'OwnedLockGuard disabled config', 'bridge transport copy already retired', 'bridge destructor counter', 'bridge COM and discovery notifications'],
 }, indent=2) + '\n')
 raise SystemExit(int(any(x['exit_code'] for x in records)))
