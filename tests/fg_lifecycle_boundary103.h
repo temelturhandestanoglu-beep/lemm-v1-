@@ -5,7 +5,19 @@
 // evidence for ownership, GPU completion or physical presentation.
 #include "../OptiScaler/framegen/lifecycle/FrameBundle.h"
 namespace FrameLifecycle::Dx12 {
-template<class T> std::optional<OwnerSnapshot> OwnerOf(T*){return {};}
+template<class T> std::optional<OwnerSnapshot> OwnerOf(T* source){
+#ifdef TEST_WRAPPER_OWNER103
+    // Wrapper-only replays opt into the stable owner declared by their fake.
+    // No owner/grant behavior is inferred from this external-boundary fixture.
+    if(source)return OwnerSnapshot{reinterpret_cast<std::uintptr_t>(source),1,1,1,0,false,false};
+#endif
+    return {};
+}
+namespace OwnerScopes {
+enum class Kind { Present, Maintenance };
+struct State { unsigned nativeForward=0;Kind kind=Kind::Present; };
+inline State* Find(std::uintptr_t,std::uintptr_t){return nullptr;}
+}
 struct PresentScope {
     template<class T> PresentScope(T*,std::uintptr_t){}
     explicit operator bool()const{return true;}

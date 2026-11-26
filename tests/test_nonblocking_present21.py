@@ -71,7 +71,7 @@ def compose(repo):
         "limiter_target": function(limiter, "float FrameLimit::targetFps()"),
         "limiter_sleep": function(limiter, "void FrameLimit::sleep(bool fgActive)"),
     }
-    source = '#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n'+(repo / "tests/nonblocking_present21_fixture.cpp.in").read_text()
+    source = '#define TEST_WRAPPER_OWNER103\n#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n'+(repo / "tests/nonblocking_present21_fixture.cpp.in").read_text()
     for name, body in bodies.items():
         source = source.replace("// @" + name + "@", body)
     return source, bodies

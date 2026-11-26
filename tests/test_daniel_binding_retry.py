@@ -43,6 +43,7 @@ FIXTURE = r'''
 #include <condition_variable>
 #include <mutex>
 #include <limits>
+#define TEST_WRAPPER_OWNER103
 #include "fg_lifecycle_boundary103.h"
 // @BOUNDARY@
 // @API@

@@ -959,10 +959,17 @@ HRESULT WrappedIDXGISwapChain4::PresentImpl(UINT SyncInterval, UINT Flags)
 {
     if (_real == nullptr)
         return DXGI_ERROR_DEVICE_REMOVED;
-    FrameLifecycle::Dx12::PresentScope lifecyclePresent(_real, _lifecycleOwner);
-    if (!lifecyclePresent || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
-    if (lifecyclePresent.MaintenanceContinuation())
+    const auto expected = FrameLifecycle::Dx12::OwnerOf(_real);
+    if (!expected || expected->owner != _lifecycleOwner || expected->retired || _retired)
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    const auto* held = FrameLifecycle::Dx12::OwnerScopes::Find(expected->native, expected->owner);
+    if (held && !held->nativeForward) return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (expected->maintenance && (!held || held->kind != FrameLifecycle::Dx12::OwnerScopes::Kind::Maintenance))
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (held && held->kind == FrameLifecycle::Dx12::OwnerScopes::Kind::Maintenance)
     {
+        FrameLifecycle::Dx12::PresentScope continuation(_real, _lifecycleOwner);
+        if (!continuation || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
         FrameLifecycle::Dx12::NativeForwardScope ownerForward(_real, true);
         return _real->Present(SyncInterval, Flags);
     }
@@ -988,6 +995,17 @@ HRESULT WrappedIDXGISwapChain4::PresentImpl(UINT SyncInterval, UINT Flags)
     else
         blockingLock.emplace(_localMutex, 4);
 #endif
+
+    // Spacing owns no native presentation. Reserve the owner only after the
+    // local mutex has serialized blocking calls; otherwise a paced SDK worker
+    // rejects the application's real frame before either reaches DXGI.
+    FrameLifecycle::Dx12::PresentScope lifecyclePresent(_real, _lifecycleOwner);
+    if (!lifecyclePresent || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
+    const auto admitted = FrameLifecycle::Dx12::OwnerOf(_real);
+    if (!admitted || admitted->retired || admitted->native != expected->native ||
+        admitted->owner != expected->owner || admitted->session != expected->session ||
+        admitted->generation != expected->generation)
+        return DXGI_ERROR_WAS_STILL_DRAWING;
 
     if (_composition && !IsCompositionWindow(_handle))
         _handle = FindCompositionWindow();
@@ -1349,10 +1367,17 @@ HRESULT WrappedIDXGISwapChain4::Present1Impl(UINT SyncInterval, UINT Flags,
 {
     if (_real1 == nullptr)
         return DXGI_ERROR_DEVICE_REMOVED;
-    FrameLifecycle::Dx12::PresentScope lifecyclePresent(_real, _lifecycleOwner);
-    if (!lifecyclePresent || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
-    if (lifecyclePresent.MaintenanceContinuation())
+    const auto expected = FrameLifecycle::Dx12::OwnerOf(_real);
+    if (!expected || expected->owner != _lifecycleOwner || expected->retired || _retired)
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    const auto* held = FrameLifecycle::Dx12::OwnerScopes::Find(expected->native, expected->owner);
+    if (held && !held->nativeForward) return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (expected->maintenance && (!held || held->kind != FrameLifecycle::Dx12::OwnerScopes::Kind::Maintenance))
+        return DXGI_ERROR_WAS_STILL_DRAWING;
+    if (held && held->kind == FrameLifecycle::Dx12::OwnerScopes::Kind::Maintenance)
     {
+        FrameLifecycle::Dx12::PresentScope continuation(_real, _lifecycleOwner);
+        if (!continuation || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
         FrameLifecycle::Dx12::NativeForwardScope ownerForward(_real, true);
         return _real1->Present1(SyncInterval, Flags, pPresentParameters);
     }
@@ -1375,6 +1400,16 @@ HRESULT WrappedIDXGISwapChain4::Present1Impl(UINT SyncInterval, UINT Flags,
     else
         blockingLock.emplace(_localMutex, 5);
 #endif
+
+    // A worker may wait for spacing or the native mutex while resize/retirement
+    // changes this owner. Admit after both waits and reject a changed generation.
+    FrameLifecycle::Dx12::PresentScope lifecyclePresent(_real, _lifecycleOwner);
+    if (!lifecyclePresent || _retired) return DXGI_ERROR_WAS_STILL_DRAWING;
+    const auto admitted = FrameLifecycle::Dx12::OwnerOf(_real);
+    if (!admitted || admitted->retired || admitted->native != expected->native ||
+        admitted->owner != expected->owner || admitted->session != expected->session ||
+        admitted->generation != expected->generation)
+        return DXGI_ERROR_WAS_STILL_DRAWING;
 
     if (_composition && !IsCompositionWindow(_handle))
         _handle = FindCompositionWindow();

@@ -470,7 +470,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/release104"
           mkdir -p "$EVIDENCE"
-          for test in test_ae_temporal104 test_fsr_ae_fallback104 test_com_init104 test_dxgi_factory_ownership104 test_swapchain_creation_ownership104 test_swapchain_constructor104 test_submission_owner104 test_submission_lock104 test_dispatch_reentry104 test_unsafe_recording104 test_retired_owner104 test_bridge_queue104 test_mochizuki_adapter_selection104; do
+          for test in test_ae_temporal104 test_fsr_ae_fallback104 test_com_init104 test_dxgi_factory_ownership104 test_swapchain_creation_ownership104 test_swapchain_constructor104 test_submission_owner104 test_submission_lock104 test_dispatch_reentry104 test_unsafe_recording104 test_retired_owner104 test_bridge_queue104 test_mochizuki_adapter_selection104 test_xefg_present_admission104 test_mochizuki_pending_upload104 test_mochizuki_async_owner104 test_mochizuki_pending_runner104; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: Sunum regresyon kanıtları
@@ -496,6 +496,7 @@ jobs:
             ${{ runner.temp }}/release100/
             ${{ runner.temp }}/release102/
             ${{ runner.temp }}/release103/
+            ${{ runner.temp }}/release104/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/

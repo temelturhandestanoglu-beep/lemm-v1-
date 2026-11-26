@@ -1,6 +1,8 @@
-# Lemmylevni 1.04 rc1 — NR dahil
+# Lemmylevni 1.04 — yayınlanmamış çalışma
 
-Bu sürüm, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve derleyici hata yollarını düzeltir. Tam NR paketi ve tek KUR girişi korunur. Fiziksel Windows/RX 9070 XT oyun kabulü tamamlanmadığı için sürüm adayıdır.
+**Teslim engelli.** Kullanıcının “bunları çözmeden bir şey çıkarma” talimatı geçerlidir. Son teslim edilen sürüm 1.03 rc1'dir. Bu kaynak dalındaki düzeltmeler yeni bir ürün teslimi veya sürüm adayı onayı oluşturmaz. Daniel Dispatch istisnasının kesin nedeni ve Space Marine'de optimized Mochizuki'nin hazır çıktıya ulaşmaması açık kalır. Güncel durum `UNRELEASED-LOG-FIXES.md` içindedir.
+
+Bu çalışma, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve derleyici hata yollarını düzeltir. Tam NR paketi ve tek KUR girişi korunur. Fiziksel Windows/RX 9070 XT oyun kabulü tamamlanmamıştır. Aşağıdaki kurulum bilgileri paket sözleşmesini açıklar; bu dal için yeni paket yayımlandığı anlamına gelmez.
 
 ## Kurulum
 
@@ -23,4 +25,4 @@ Bu sürüm, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç v
 - ACO push aralığı sürücüye ulaşmadan denetlenir. Desteklenen base FP8 modellerinde derleyici uyumsuzluğu, aynı ayarlarla tek bir native derleyici yeniden denemesine izin verir.
 - İlk Daniel NR çağrısı ayrı ölçülür. İzlenen GPU kopyalarının tepe belleği, yenileme ve ret sayaçları tanılamaya eklendi.
 
-FG sağlayıcı değişimi yeniden başlatma gerektirir. Desteklenen mevcut canlı NR geçişi korunur. Ayrıntılar 1.04-YENILIKLER.md, RAPOR-KAPSAMI.md ve KNOWN-LIMITATIONS.md içindedir. Gerçek çalıştırılmış doğrulamalar TEST-SONUCLARI.json ve teslim makbuzunda bulunur.
+FG sağlayıcı değişimi yeniden başlatma gerektirir. Desteklenen mevcut canlı NR geçişi korunur. Ayrıntılar 1.04-YENILIKLER.md, RAPOR-KAPSAMI.md ve KNOWN-LIMITATIONS.md içindedir. Önceki 5910e77 kaynağının iç derleme/kurucu doğrulamaları bu sonraki dalın tam paket veya fiziksel kabul sonucu değildir. Bu dal için başarılı teslim makbuzu oluşturulmamıştır.

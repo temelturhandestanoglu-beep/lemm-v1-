@@ -1,5 +1,7 @@
 # 1.04 rc1 açık sınırları
 
+**Yayınlanmamış geliştirme kaynağı; kullanıcı talimatıyla teslim engelli.** Son teslim 1.03 rc1'dir. İkinci günlük incelemesindeki düzeltmeler ve kapanmamış nedenler `UNRELEASED-LOG-FIXES.md` içinde tutulur. Yerel test veya derleme başarısı bu engeli kaldırmaz.
+
 Bu dağıtım stabil final kabulü taşımaz. Raporda istenen Windows/RX 9070 XT, üç oyundaki karşılaştırma, gerçek ekran sınıflandırması, her oyunda 60 dakika koşu ve sürücü/TDR denetimi burada çalıştırılmadı. Fiziksel FPS kazancı, ghosting giderilmesi, beklenmeyen tek kare oranının %1 altında olması ve her normal Present'in 100 ms altında kalması doğrulanmış değildir.
 
 FSR4 AE artık farklı kayıtların Data/Exposure alanlarını ayırır ve temporal geçmişi gerçek Execute sırasında taşır. Normal çoklu-list/replay sorunu kaynakta düzeltilmiştir; kontrollü yöntem testinin kapsamı fiziksel sürücü kabulü değildir. Her AE nesnesinde dört Data/Exposure yuvası ve dört fallback descriptor yuvası vardır; süreçte 64 canlı temporal bağlam ve 2048 tag sınırı uygulanır. Sonsuz sayıda replay edilebilir liste garantisi verilmez. Bağlam başına bir private DIRECT queue/fence/allocator/list ilk checkpoint'i oluşturur; her karede yeni native yardımcı liste oluşturulmaz. Hazırlık reddinde desteklenen current-color fallback kullanılır. Aygıt kaybı veya geçerli çıktı üretilemeyen koşul başarılı kare olarak bildirilmez.

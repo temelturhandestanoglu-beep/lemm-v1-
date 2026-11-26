@@ -1,0 +1,289 @@
+// Production constructor, COM identity, owner registry/scopes, pacing and Present bodies
+// are inserted unchanged. Only native COM/Win32/graphics boundaries are doubled.
+#include "OptiScaler/framegen/lifecycle/FrameBundle.h"
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <future>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+#include <type_traits>
+#include <stdexcept>
+#include <cmath>
+#include <algorithm>
+#include <pthread.h>
+using HRESULT=int;using UINT=unsigned;using UINT64=std::uint64_t;using ULONG=unsigned long;
+using LONG=long;using DWORD=unsigned;using HWND=void*;using REFIID=int;using LONGLONG=long long;
+constexpr HRESULT S_OK=0,E_NOINTERFACE=-3,E_POINTER=-1;
+constexpr HRESULT DXGI_ERROR_DEVICE_REMOVED=static_cast<int>(0x887a0005u);
+constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING=static_cast<int>(0x887a000au);
+constexpr UINT DXGI_PRESENT_TEST=1,DXGI_PRESENT_DO_NOT_WAIT=8;
+#define SUCCEEDED(x) ((x)>=0)
+#define FAILED(x) ((x)<0)
+#define LOG_TRACE(...)
+#define LOG_DEBUG(...)
+#define LOG_INFO(...)
+#define LOG_WARN(...)
+#define LOG_ERROR(...)
+#define STDMETHODCALLTYPE
+#define USE_LOCAL_MUTEX
+#include "OwnedMutex.h"
+void check(bool value,const char* why){if(!value)throw std::runtime_error(why);}
+struct IUnknown;struct ID3D12CommandQueue;struct ID3D11Device;
+struct IDXGISwapChain;struct IDXGISwapChain1;struct IDXGISwapChain2;struct IDXGISwapChain3;struct IDXGISwapChain4;
+struct IDXGIObject;struct IDXGIDeviceSubObject;struct WrappedIDXGISwapChain4;
+template<class T>constexpr int iid(){
+ if constexpr(std::is_same_v<T,IUnknown>)return 0;
+ if constexpr(std::is_same_v<T,ID3D12CommandQueue>)return 1;
+ if constexpr(std::is_same_v<T,ID3D11Device>)return 2;
+ if constexpr(std::is_same_v<T,IDXGISwapChain>)return 3;
+ if constexpr(std::is_same_v<T,IDXGISwapChain1>)return 4;
+ if constexpr(std::is_same_v<T,IDXGISwapChain2>)return 5;
+ if constexpr(std::is_same_v<T,IDXGISwapChain3>)return 6;
+ if constexpr(std::is_same_v<T,IDXGISwapChain4>)return 7;
+ if constexpr(std::is_same_v<T,WrappedIDXGISwapChain4>)return 8;
+ if constexpr(std::is_same_v<T,IDXGIObject>)return 9;
+ if constexpr(std::is_same_v<T,IDXGIDeviceSubObject>)return 10;
+ return 100;
+}
+#define IID_PPV_ARGS(pp) iid<std::remove_pointer_t<std::remove_reference_t<decltype(*(pp))>>>(),reinterpret_cast<void**>(pp)
+#define __uuidof(T) iid<T>()
+struct IUnknown {
+ std::atomic<unsigned> refs{1};bool alive=true;IUnknown* canonical=nullptr;
+ virtual ~IUnknown()=default;
+ virtual ULONG AddRef(){return ++refs;}
+ virtual ULONG Release(){const auto n=--refs;if(!n)alive=false;return n;}
+ virtual HRESULT QueryInterface(int id,void** out){
+  *out=nullptr;if(id!=0)return E_NOINTERFACE;
+  auto* p=canonical?canonical:this;p->AddRef();*out=p;return S_OK;
+ }
+};
+struct ID3D12CommandQueue: IUnknown {
+ HRESULT QueryInterface(int id,void** out)override{if(id!=1)return IUnknown::QueryInterface(id,out);*out=this;AddRef();return S_OK;}
+};
+struct ID3D11Device: IUnknown {};
+struct DXGI_PRESENT_PARAMETERS{};
+struct IDXGIObject: IUnknown{};
+struct IDXGIDeviceSubObject: IDXGIObject{};
+struct Gate {
+ std::mutex mutex;std::condition_variable cv;bool entered=false,released=false;
+ void Wait(){std::unique_lock lock(mutex);entered=true;cv.notify_all();cv.wait(lock,[&]{return released;});}
+ void Reached(){std::unique_lock lock(mutex);check(cv.wait_for(lock,std::chrono::seconds(2),[&]{return entered;}),"boundary not reached");}
+ void Release(){std::lock_guard lock(mutex);released=true;cv.notify_all();}
+};
+inline thread_local DWORD actor=1;
+// Observe the actual std::shared_mutex OS boundary without changing OwnedMutex.
+// Only the competitor is observed; setup and the held native worker use other actors.
+struct CompetitorProbe {
+ std::mutex mutex;std::condition_variable cv;bool lockAttempted=false,finished=false;
+ void Attempt(){std::lock_guard lock(mutex);lockAttempted=true;cv.notify_all();}
+ void Complete(){std::lock_guard lock(mutex);finished=true;cv.notify_all();}
+ struct Observation {bool reached,lockAttempted,finished;};
+ Observation Observe(bool nonblocking){
+  std::unique_lock lock(mutex);
+  const bool reached=cv.wait_for(lock,std::chrono::seconds(2),[&]{return finished||(!nonblocking&&lockAttempted);});
+  return {reached,lockAttempted,finished};
+ }
+};
+inline CompetitorProbe competitor;
+extern "C" int __real_pthread_rwlock_wrlock(pthread_rwlock_t*);
+extern "C" int __wrap_pthread_rwlock_wrlock(pthread_rwlock_t* lock){
+ if(actor==3)competitor.Attempt();
+ return __real_pthread_rwlock_wrlock(lock);
+}
+inline std::atomic<double> clockMs=100.;
+inline std::atomic<unsigned> nativeCalls=0,spacingCalls=0,localCalls=0;
+inline Gate timerGate,nativeGate;inline std::atomic<bool> blockNative=false,waitTimer=false;
+inline std::function<void()> beforeNative;
+struct IDXGISwapChain: IDXGIDeviceSubObject {
+ virtual HRESULT Present(UINT,UINT){
+  ++nativeCalls;if(beforeNative)beforeNative();
+  if(blockNative.load()&&actor==2)nativeGate.Wait();
+  return S_OK;
+ }
+};
+struct IDXGISwapChain1: IDXGISwapChain {
+ virtual HRESULT Present1(UINT s,UINT f,const DXGI_PRESENT_PARAMETERS*){return Present(s,f);}
+};
+struct IDXGISwapChain2: IDXGISwapChain1{};
+struct IDXGISwapChain3: IDXGISwapChain2{};
+struct IDXGISwapChain4: IDXGISwapChain3{
+ HRESULT QueryInterface(int id,void** out)override{
+  if(id==0)return IUnknown::QueryInterface(id,out);
+  if(id<3||id>7){*out=nullptr;return E_NOINTERFACE;}
+  *out=this;AddRef();return S_OK;
+ }
+};
+template<class T>struct ComPtr {
+ T* p=nullptr;ComPtr()=default;ComPtr(T* q):p(q){if(p)p->AddRef();}~ComPtr(){if(p)p->Release();}
+ ComPtr(const ComPtr&)=delete;ComPtr& operator=(const ComPtr&)=delete;
+ T* Get()const{return p;}T** GetAddressOf(){return &p;}T** operator&(){return &p;}
+ T* Detach(){return std::exchange(p,nullptr);}explicit operator bool()const{return p;}
+ T* operator->()const{return p;}
+};
+namespace Microsoft::WRL {template<class T>using ComPtr=::ComPtr<T>;}
+namespace FrameLifecycle::Dx12 {
+@IDENTITY@
+@REGISTER@
+@OWNEROF@
+@SCOPES@
+@FORWARD@
+@RESIZEFORWARD@
+@PRESENTSCOPE@
+@MAINTENANCE@
+}
+struct QueueIdleSet {
+ std::vector<ID3D12CommandQueue*> queues;
+ void Add(ID3D12CommandQueue* q){q->AddRef();queues.push_back(q);}
+ ~QueueIdleSet(){for(auto* q:queues)q->Release();}
+};
+enum class FGOutput {NoFG,XeFG};
+struct FG {unsigned GetInterpolatedFrameCount(){return 1;}};
+struct State {
+ FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;IDXGISwapChain* currentFGSwapchain=nullptr;
+ bool reflexLimitsFps=true;static State& Instance(){static State s;return s;}
+};
+namespace Util {inline double MillisecondsNow(){return clockMs.load();}}
+inline DWORD GetCurrentThreadId(){return actor;}
+namespace InputCommon {inline bool tv_cadence_profile(){return false;}inline bool can_limit_fps(){return true;}}
+namespace FrameLimit {inline void sleep(bool){}}
+struct IdentifyGpu {bool dxgiIsDxvk=false;static IdentifyGpu getPrimaryGpu(){return {};}};
+struct Event{};using HANDLE=Event*;
+constexpr int CREATE_WAITABLE_TIMER_HIGH_RESOLUTION=0,TIMER_ALL_ACCESS=0,FALSE=0,WAIT_FAILED=-1;
+struct LARGE_INTEGER{LONGLONG QuadPart;};
+inline HANDLE CreateWaitableTimerExW(void*,void*,int,int){return new Event;}
+inline void CloseHandle(HANDLE p){delete p;}
+inline bool ResetEvent(HANDLE){return true;}
+inline bool SetWaitableTimerEx(HANDLE,LARGE_INTEGER*,int,void*,void*,void*,int){return true;}
+inline int WaitForSingleObject(HANDLE,int){
+ if(waitTimer.load()&&actor==2){timerGate.Wait();clockMs=109.;}
+ else clockMs=109.;return 0;
+}
+inline int WaitForMultipleObjects(int,const HANDLE*,int,int){return WaitForSingleObject(nullptr,100);}
+inline void YieldProcessor(){std::this_thread::yield();}
+inline std::atomic<DWORD> _fgGameThread=1;
+inline std::atomic<double> _fgPeriodMs=16.,_fgSpacingUntilMs=1000.;
+inline std::atomic<UINT64> _fgFrames=1;
+struct Arrival {HANDLE ForWait(){return nullptr;}};inline Arrival _fgArrival;
+namespace MenuOverlayDx {void SpaceFrameGenerationPresent(UINT);}
+@PACING@
+namespace DanielSwapchainInterop{inline void RetryPending(IDXGISwapChain*){}}
+namespace DlssNr::LegacyFrame {inline void CreatedColor(IDXGISwapChain*){}}
+namespace DlssNr::Backend {inline bool SubmissionHooksWanted(){return false;}}
+namespace DlssNr::Submission::Hooks {
+ inline bool IsArmed(){return false;}inline bool ProxyWrapEnabled(){return false;}inline void SetProxyWrap(bool){}
+ inline std::atomic_uint64_t g_earlyWrappedLists=0;
+}
+namespace DlssNr::AmdBridge {inline bool EnsureSubmissionHook(ID3D12CommandQueue*){return true;}}
+namespace XeFGInputs {inline bool IsXeFGSwapChainIID(REFIID){return false;}}
+inline bool IsCompositionWindow(HWND){return false;}inline HWND FindCompositionWindow(){return nullptr;}
+inline LONG InterlockedIncrement(LONG* n){return ++*n;}
+inline int scCount=0;
+struct WrappedIDXGISwapChain4: IDXGISwapChain4 {
+ IDXGISwapChain* _real=nullptr;IDXGISwapChain1* _real1=nullptr;IDXGISwapChain2* _real2=nullptr;
+ IDXGISwapChain3* _real3=nullptr;IDXGISwapChain4* _real4=nullptr;
+ IUnknown* _device=nullptr;HWND _handle=nullptr;LONG _refcount=1;int _id=0;UINT _lastFlags=0;
+ bool _uwp=false,_composition=false,_isD3D11=false,_lifecycleRegistration=false,_retired=false;
+ std::uintptr_t _lifecycleNative=0,_lifecycleOwner=0;QueueIdleSet _idleQueues;OwnedMutex _localMutex;
+ WrappedIDXGISwapChain4(IDXGISwapChain*,IUnknown*,HWND,UINT,bool,bool=false);~WrappedIDXGISwapChain4();
+ HRESULT QueryInterface(REFIID,void**)override;ULONG AddRef()override;ULONG Release()override{return --_refcount;}
+ HRESULT Present(UINT,UINT)override;HRESULT PresentImpl(UINT,UINT);
+ HRESULT Present1(UINT,UINT,const DXGI_PRESENT_PARAMETERS*)override;
+ HRESULT Present1Impl(UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
+ void CheckForHdrOutput(){}
+ void DropInterfaces(){_real4->Release();_real3->Release();_real2->Release();_real1->Release();_real->Release();}
+};
+static HRESULT LocalPresent(IDXGISwapChain* pSwapChain,UINT SyncInterval,UINT Flags,
+ const DXGI_PRESENT_PARAMETERS* pPresentParameters,IUnknown*,HWND,bool,IUnknown*){
+ ++localCalls;FrameLifecycle::Dx12::NativeForwardScope ownerForward(pSwapChain);
+ if(pPresentParameters==nullptr)return pSwapChain->Present(SyncInterval,Flags);
+ return static_cast<IDXGISwapChain1*>(pSwapChain)->Present1(SyncInterval,Flags,pPresentParameters);
+}
+@CTOR@
+@DTOR@
+@QI@
+@ADDREF@
+@PRESENT@
+@PRESENTIMPL@
+@PRESENT1@
+@PRESENT1IMPL@
+
+int main(int argc,char** argv){
+ if(argc!=2)return 2;const std::string test=argv[1];
+ try{
+  IDXGISwapChain4 native,outer;ID3D12CommandQueue queue;FG fg;
+  State::Instance().currentFG=&fg;State::Instance().currentFGSwapchain=&outer;
+  WrappedIDXGISwapChain4 wrapper(&native,&queue,nullptr,0,false);
+  const auto owner=FrameLifecycle::Dx12::OwnerOf(&wrapper);
+  check(owner&&owner->owner==reinterpret_cast<std::uintptr_t>(&wrapper),"constructor native owner");
+  check(FrameLifecycle::Dx12::OwnerOf(&native)->native==owner->native,"constructor alias topology");
+  constexpr std::uintptr_t outerOwner=0x999;
+  check(FrameLifecycle::Dx12::RegisterOwner(&outer,outerOwner,1),"SDK outer owner registration");
+  DXGI_PRESENT_PARAMETERS parameters;
+  const bool one=test.find("present1")!=std::string::npos;
+  auto present=[&](UINT flags){return one?wrapper.Present1(0,flags,&parameters):wrapper.Present(0,flags);};
+  bool expected=true;HRESULT application=S_OK,worker=S_OK;unsigned before=0;
+  bool completedBeforeNativeRelease=false,competitorLockAttempted=false,competitorObserved=false;
+  if(test.starts_with("spacing")){
+   MenuOverlayDx::SpaceFrameGenerationPresent(0);waitTimer=true;
+   std::thread generated([&]{actor=2;worker=present(0);});timerGate.Reached();before=nativeCalls.load();
+   if(test.find("retire")!=std::string::npos){
+    FrameLifecycle::Owners().Retire(owner->native,owner->owner);timerGate.Release();generated.join();
+    expected=worker==DXGI_ERROR_WAS_STILL_DRAWING&&nativeCalls==0;
+   }else if(test.find("resize")!=std::string::npos){
+    bool admitted=false;
+    {FrameLifecycle::Dx12::MaintenanceScope maintenance(&native,owner->owner);admitted=bool(maintenance);if(admitted)check(maintenance.Renew(),"resize renew");}
+    timerGate.Release();generated.join();expected=admitted&&worker==DXGI_ERROR_WAS_STILL_DRAWING&&nativeCalls==0;
+   }else{
+    {FrameLifecycle::Dx12::PresentScope outerLease(&outer,outerOwner);check(bool(outerLease),"outer SDK context");
+     FrameLifecycle::Dx12::NativeForwardScope outerForward(&outer);application=present(0);}
+    timerGate.Release();generated.join();expected=before==0&&application==S_OK&&worker==S_OK&&nativeCalls==2;
+   }
+  }else if(test.starts_with("blocking")||test.starts_with("nonblocking")){
+   _fgSpacingUntilMs=0;blockNative=true;
+   std::thread generated([&]{actor=2;worker=present(0);});nativeGate.Reached();before=nativeCalls.load();
+   const UINT flags=test.starts_with("nonblocking")?DXGI_PRESENT_DO_NOT_WAIT:0;
+   auto pending=std::async(std::launch::async,[&]{actor=3;const auto result=present(flags);competitor.Complete();return result;});
+   // The timeout is only a deadlock watchdog. Blocking success requires the real
+   // OS lock boundary, while DO_NOT_WAIT must complete with the worker still held.
+   const auto observed=competitor.Observe(flags!=0);
+   competitorObserved=observed.reached;competitorLockAttempted=observed.lockAttempted;
+   completedBeforeNativeRelease=observed.finished;
+   nativeGate.Release();generated.join();application=pending.get();
+   expected=flags?(competitorObserved&&completedBeforeNativeRelease&&!competitorLockAttempted&&application==DXGI_ERROR_WAS_STILL_DRAWING&&nativeCalls==1):
+    (competitorObserved&&competitorLockAttempted&&!completedBeforeNativeRelease&&application==S_OK&&worker==S_OK&&nativeCalls==2);
+  }else if(test=="unrelated-owner-thread"){
+   FrameLifecycle::Dx12::PresentScope owned(&native,owner->owner);check(bool(owned),"hold native owner");
+   auto pending=std::async(std::launch::async,[&]{actor=3;return present(0);});application=pending.get();
+   expected=application==DXGI_ERROR_WAS_STILL_DRAWING&&nativeCalls==0;
+  }else if(test.starts_with("same-thread-reentry")){
+   _fgSpacingUntilMs=0;wrapper._localMutex.lock(9);application=present(0);wrapper._localMutex.unlockThis(9);
+   expected=application==DXGI_ERROR_WAS_STILL_DRAWING&&nativeCalls==0;
+  }else if(test.starts_with("maintenance-continuation")){
+   FrameLifecycle::Dx12::MaintenanceScope maintenance(&native,owner->owner);check(bool(maintenance),"maintenance");
+   wrapper._localMutex.lock(8);
+   {FrameLifecycle::Dx12::NativeForwardScope forward(&native,true);application=present(0);}
+   wrapper._localMutex.unlockThis(8);expected=application==S_OK&&nativeCalls==1&&localCalls==0;
+  }else if(test=="outer-context-worker"){
+   _fgSpacingUntilMs=0;
+   FrameLifecycle::Dx12::PresentScope outerLease(&outer,outerOwner);check(bool(outerLease),"outer SDK");
+   auto pending=std::async(std::launch::async,[&]{actor=2;return present(0);});application=pending.get();
+   expected=application==S_OK&&nativeCalls==1;
+  }else throw std::runtime_error("unknown scenario");
+  std::cout<<"{\"case\":\""<<test<<"\",\"meets_expected_contract\":"<<(expected?"true":"false")
+   <<",\"application_hresult\":"<<static_cast<std::uint32_t>(application)
+   <<",\"worker_hresult\":"<<static_cast<std::uint32_t>(worker)
+   <<",\"native_calls_before_competing_application\":"<<before
+   <<",\"native_calls_total\":"<<nativeCalls.load()
+   <<",\"competitor_observed\":"<<(competitorObserved?"true":"false")
+   <<",\"competitor_os_lock_attempted\":"<<(competitorLockAttempted?"true":"false")
+   <<",\"completed_before_native_release\":"<<(completedBeforeNativeRelease?"true":"false")<<"}\n";
+  FrameLifecycle::Owners().Remove(reinterpret_cast<std::uintptr_t>(&outer),outerOwner);
+  wrapper.DropInterfaces();State::Instance().currentFG=nullptr;State::Instance().currentFGSwapchain=nullptr;
+  return expected?0:1;
+ }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 2;}
+}

@@ -51,14 +51,16 @@ with tempfile.TemporaryDirectory() as output:
     test.write_text(code)
     binary = test.with_suffix("")
     command = ["g++", "-std=c++20", "-g", "-O1", "-pthread", "-no-pie", "-fsanitize=address,undefined",
-               "-fno-sanitize-recover=all", "-I", str(root), str(test), "-o", str(binary)]
+               "-fno-sanitize-recover=all", "-I", str(root), "-I", str(root/'external/vulkan/include'),
+               str(test), "-o", str(binary)]
     subprocess.run(command, check=True)
     run = subprocess.run([str(binary), *([str(out / "trace.csv")] if out else [])], capture_output=True, text=True)
     sys.stdout.write(run.stdout)
     sys.stderr.write(run.stderr)
     if out:
         (out / "run.log").write_text(run.stdout + run.stderr)
-        files = [runtime, runtime.with_name("VramPressure.h"), fixture, Path(__file__).resolve()]
+        files = [runtime, runtime.with_name("VramPressure.h"), fixture, Path(__file__).resolve(),
+                 root/'third_party/mochizuki/windows/src/core/nr_owned_build104.hpp']
         receipt = {
             "compiler": subprocess.check_output(["g++", "--version"], text=True).splitlines()[0],
             "command": command,

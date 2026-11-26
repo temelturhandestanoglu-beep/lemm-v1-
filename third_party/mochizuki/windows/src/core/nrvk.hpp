@@ -14,6 +14,7 @@
 #include "nr_path_u8.hpp"
 #include "nr_gpu_arch.hpp"
 #include "nr_gpu_completion.hpp"
+#include "nr_owned_build104.hpp"
 #include "nr_log.hpp"   // (nrvk::blit's lines; the int4 path's too)
 #if NR_INT4
 #include "nr_build_cfg.hpp"
@@ -787,27 +788,47 @@ struct Context {
     template <typename F>
     void one_shot(F&& cb) {
         if (defer_transitions) throw std::runtime_error("a submit during construction inside a recording");
+        const auto* owner = nr::OwnedBuildScope104::Current();
+        if (owner && owner->Cancelled()) throw std::runtime_error("stopped: the session is being destroyed");
         VkCommandPoolCreateInfo cpi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
         cpi.queueFamilyIndex = family;
-        VkCommandPool pool;
-        NRVK_CHECK(vkCreateCommandPool(device, &cpi, nullptr, &pool));
-        VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
-        cai.commandPool = pool; cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        cai.commandBufferCount = 1;
-        VkCommandBuffer cmd;
-        NRVK_CHECK(vkAllocateCommandBuffers(device, &cai, &cmd));
-        VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        NRVK_CHECK(vkBeginCommandBuffer(cmd, &bi));
-        cb(cmd);
-        NRVK_CHECK(vkEndCommandBuffer(cmd));
-        VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-        si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
-        VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-        VkFence fence;
-        NRVK_CHECK(vkCreateFence(device, &fi, nullptr, &fence));
-        submit(si, fence);
-        NRVK_CHECK(vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull));
+        VkCommandPool pool{};
+        VkFence fence{};
+        bool poolOwned = false, fenceOwned = false;
+        try {
+            NRVK_CHECK(vkCreateCommandPool(device, &cpi, nullptr, &pool));
+            poolOwned = true;
+            VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+            cai.commandPool = pool; cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+            cai.commandBufferCount = 1;
+            VkCommandBuffer cmd;
+            NRVK_CHECK(vkAllocateCommandBuffers(device, &cai, &cmd));
+            VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+            bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+            NRVK_CHECK(vkBeginCommandBuffer(cmd, &bi));
+            cb(cmd);
+            NRVK_CHECK(vkEndCommandBuffer(cmd));
+            VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+            si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
+            VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+            NRVK_CHECK(vkCreateFence(device, &fi, nullptr, &fence));
+            fenceOwned = true;
+            submit(si, fence);
+            const VkResult waited = vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull);
+            // Only the explicitly owned async constructor may retain its
+            // stack beyond the initial bound. Cancellation is not completion.
+            if (owner) owner->RetainSubmitted(device, fence, waited);
+            check(waited, "vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull)");
+        } catch (...) {
+            if (owner) {
+                // No submit was accepted, or RetainSubmitted has proved that
+                // the accepted work no longer owns these objects. Failed API
+                // output handles are never promoted to owned handles.
+                if (fenceOwned) vkDestroyFence(device, fence, nullptr);
+                if (poolOwned) vkDestroyCommandPool(device, pool, nullptr);
+            }
+            throw;
+        }
         vkDestroyFence(device, fence, nullptr);
         vkDestroyCommandPool(device, pool, nullptr);
     }
@@ -1497,7 +1518,10 @@ struct Runner {
         VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
         si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
         ctx->submit(si, fence);
-        NRVK_CHECK(vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull));
+        const VkResult waited = vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull);
+        if (const auto* owner = nr::OwnedBuildScope104::Current())
+            owner->RetainSubmitted(ctx->device, fence, waited);
+        check(waited, "vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull)");
         uint64_t ts[2] = {0, 0};
         NRVK_CHECK(vkGetQueryPoolResults(ctx->device, queries, 0, 2, sizeof(ts), ts, sizeof(uint64_t),
                                          VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
@@ -1687,7 +1711,10 @@ struct Runner {
         VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
         si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
         ctx->submit(si, fence);
-        NRVK_CHECK(vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull));
+        const VkResult waited = vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull);
+        if (const auto* owner = nr::OwnedBuildScope104::Current())
+            owner->RetainSubmitted(ctx->device, fence, waited);
+        check(waited, "vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull)");
         uint64_t ts[2] = {0, 0};
         NRVK_CHECK(vkGetQueryPoolResults(ctx->device, queries, 0, 2, sizeof(ts), ts,
                                          sizeof(uint64_t),

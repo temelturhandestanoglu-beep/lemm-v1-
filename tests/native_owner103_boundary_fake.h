@@ -9,7 +9,15 @@ template<class T> std::optional<OwnerSnapshot> OwnerOf(T* source)
 {
     if(!source)return {};
     const auto identity=reinterpret_cast<std::uintptr_t>(source);
-    return OwnerSnapshot{identity,identity,1,1,0,false,false};
+    // The legacy wrapper declarations use _lifecycleOwner=1. Canonical native
+    // identity remains the source; full owner/generation behavior is tested
+    // by test_xefg_present_admission104 with the production registry/scopes.
+    return OwnerSnapshot{identity,1,1,1,0,false,false};
+}
+namespace OwnerScopes {
+enum class Kind { Present, Maintenance };
+struct State { unsigned nativeForward=0;Kind kind=Kind::Present; };
+inline State* Find(std::uintptr_t,std::uintptr_t){return nullptr;}
 }
 struct PresentScope
 {

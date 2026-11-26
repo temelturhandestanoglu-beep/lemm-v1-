@@ -10,21 +10,18 @@
 #include <string>
 #include <vector>
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h"
+#include "third_party/mochizuki/windows/src/core/nr_owned_build104.hpp"
 using UINT64 = std::uint64_t;
 using ULONGLONG = UINT64;
 using UINT = unsigned;
 using DXGI_FORMAT = int;
-using VkFormat = int;
-constexpr int DXGI_FORMAT_UNKNOWN = 0, VK_FORMAT_UNDEFINED = 0;
+constexpr int DXGI_FORMAT_UNKNOWN = 0;
 constexpr UINT64 mb = 1ull << 20;
 constexpr UINT64 kVramMarginBytes = 64*mb, kDrainWaitMs = 2000;
 constexpr double kVramBudgetShare = 0.9;
 static UINT64 now;
 UINT64 GetTickCount64(){return now;}
-namespace nr { template<class... Args> void logf(Args... ){} }
 using HRESULT = long;
-enum VkResult { VK_SUCCESS=0, VK_TIMEOUT=2, VK_ERROR_OUT_OF_HOST_MEMORY=-1,
-    VK_ERROR_OUT_OF_DEVICE_MEMORY=-2, VK_ERROR_DEVICE_LOST=-4 };
 constexpr HRESULT S_OK=0, DXGI_ERROR_DEVICE_REMOVED=-11, DXGI_ERROR_DEVICE_RESET=-12, DXGI_ERROR_DEVICE_HUNG=-13,
     ERROR_TIMEOUT=-14, E_OUTOFMEMORY=-15, E_INVALIDARG=-16;
 HRESULT HRESULT_FROM_WIN32(HRESULT value){return value;}
@@ -103,6 +100,7 @@ struct Session : Residency {
     UINT64 buildBaseUsage=0;
     bool buildDone=false,building=false,infoBuilding=false;
     struct { void join(){} } builder;
+    void ReleaseBuilderModule(){} // native module ledger is covered by async_owner104
     UINT64 NetworkBytes(const NetworkKey&) const {return networkBytes;}
     UINT64 FrameBytes(const Geometry&) const {return frameBytes;}
 @SERVES@
@@ -120,7 +118,7 @@ struct Session : Residency {
 @INSTALL@
     void UseBuffers(FrameBuffers& b){geometry=b.geometry;}
     void CreateGeometry(const Geometry& g, ID3D12Resource*){allocations.push_back(now); if(fail){partial=true;throw NrError(allocationError,"allocation failed");} geometry=g;}
-    void StartBuild(std::unique_ptr<ProductRuntime>,UINT64,std::unique_ptr<FrameBuffers> buffers,bool){
+    void StartBuild(std::unique_ptr<ProductRuntime>,UINT64,std::unique_ptr<FrameBuffers> buffers,bool,nr::OwnedBuildLease104){
         builds.push_back(now);
         if(buffers) ++prewarms;
         if(throwStart) throw std::bad_alloc();
@@ -481,6 +479,7 @@ void prewarmAndClock(){
 }
 
 int main(int argc,char** argv){
+    nr::set_log_sink([](const char*){}); // preserve this fixture's quiet native log boundary
     FILE* trace=nullptr;
     if(argc>1){
         trace=std::fopen(argv[1],"w");

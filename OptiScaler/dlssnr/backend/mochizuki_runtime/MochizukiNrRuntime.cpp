@@ -66,6 +66,7 @@
 #include "nr_runtime.hpp"
 #include "MochizukiCompilerFallback.h"
 #include "nr_gpu_completion.hpp"
+#include "nr_owned_build104.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -2085,6 +2086,10 @@ struct Session
     std::unique_ptr<ProductRuntime> runtime;
     NetworkKey net, buildKey;
     std::thread builder;
+    // Acquired before the worker starts. Normal join gives it back; a worker
+    // detached by Abandon keeps it until process exit, including its return
+    // through the thread entry after EndAbandoned has deleted the session.
+    HMODULE builderModule {};
     std::mutex buildMutex;
     std::condition_variable buildEnded; // buildDone was set
     bool building = false, buildDone = false;
@@ -3512,6 +3517,7 @@ struct Session
             if (buildDone)
             {
                 builder.join();
+                ReleaseBuilderModule();
                 buildDone = building = false;
                 infoBuilding = false;
                 finished = true;
@@ -3538,6 +3544,16 @@ struct Session
             Install();
         if (runtime && net == key)
             return true;
+        // Reserve the sole async builder before retiring geometry, taking the
+        // old network or publishing a new buildKey. A retained pending upload
+        // must not accumulate other sessions' waiting threads. The caller asks
+        // for the same selected key again later; compatible old frames serve.
+        auto admission = nr::OwnedBuildLease104::TryAcquire();
+        if (!admission)
+        {
+            why = "another asynchronous network build still owns the build slot";
+            return Serves(key) && vk.buildQueue != vk.queue;
+        }
         const bool guarded = buildHold.oom.Matches(key);
         if (buildHold.Holds(key, GetTickCount64()) &&
             (!guarded || !Recover(buildHold.oom, [&] { return NetworkNeed(key, g); }, &buildBaseUsage)))
@@ -3575,7 +3591,7 @@ struct Session
             old = TakeNetwork("replacing the network", oldFinished);
         }
         buildKey = key;
-        StartBuild(std::move(old), oldFinished, std::move(buffers), keep);
+        StartBuild(std::move(old), oldFinished, std::move(buffers), keep, std::move(admission));
         why = kBuilding;
         return keep;
     }
@@ -3585,7 +3601,7 @@ struct Session
     // (geometry and resultDesc). `keep`: the frames keep their network meanwhile. On a throw, `old` goes to the
     // releaser (ReleaseLater), never here.
     void StartBuild(std::unique_ptr<ProductRuntime> old, UINT64 oldFinished, std::unique_ptr<FrameBuffers> buffers,
-                    bool keep)
+                    bool keep, nr::OwnedBuildLease104 admission)
     {
         if (prepared)
         {
@@ -3595,6 +3611,13 @@ struct Session
         bool started = false;
         try
         {
+            // This reference is already owned if Destroy later has to detach.
+            // An unchecked late PIN cannot establish a worker's code lifetime.
+            HMODULE retainedModule = nullptr;
+            if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                   reinterpret_cast<LPCWSTR>(&LmxxfNrGetApi), &retainedModule) || !retainedModule)
+                throw std::runtime_error("could not retain the module for the asynchronous network build");
+            builderModule = retainedModule;
             const NetworkKey& key = buildKey;
             nr::RuntimeConfig config;
             config.root = RootUtf8(DataDirectory());
@@ -3673,16 +3696,18 @@ struct Session
             // The builder takes `old` over only once its thread exists: a failed start must not free it here.
             ProductRuntime* const handed = old.get();
             builder = std::thread(
-                [this, host, config, temporal, key, handed, oldFinished, buffers = std::move(buffers)]() mutable
+                [this, host, config, temporal, key, handed, oldFinished, buffers = std::move(buffers),
+                 admission = std::move(admission)]() mutable
                 {
                     UseUtf8PathsOnThisThread();
                     Build(host, config, temporal, key, std::unique_ptr<ProductRuntime>(handed), oldFinished,
-                          std::move(buffers));
+                          std::move(buffers), admission);
                 });
             (void) old.release();
         }
         catch (...)
         {
+            ReleaseBuilderModule();
             if (started)
             {
                 {
@@ -3777,7 +3802,7 @@ struct Session
 
     void Build(const nr::HostDevice& host, const nr::RuntimeConfig& config, const nr::TemporalConfig& temporal,
                const NetworkKey& key, std::unique_ptr<ProductRuntime> old, UINT64 oldFinished,
-               std::unique_ptr<FrameBuffers> buffers)
+               std::unique_ptr<FrameBuffers> buffers, const nr::OwnedBuildLease104& admission)
     {
         const auto t0 = std::chrono::steady_clock::now();
         if (old)
@@ -3795,6 +3820,7 @@ struct Session
         std::unique_ptr<ProductRuntime> made;
         char error[sizeof buildError] {};
         NrError::Kind kind = NrError::Other;
+        bool buildDeviceLost = false;
         try
         {
             if (vk.rdna3 && !vk.rdna3Aco)
@@ -3828,6 +3854,7 @@ struct Session
                 throw std::runtime_error("stopped: the session is being destroyed");
             {
                 const nr::BuildCancelScope cancel(&abandon);
+                const nr::OwnedBuildScope104 submitted(admission, &abandon, &buildDeviceLost);
                 made = mzcompiler::BuildWithCompilerFallback(
                     config, !nr::binary::directory().empty() && nr::binary::enabled(host.device),
                     [&] { return std::make_unique<ProductRuntime>(host, config, temporal, key, vk); },
@@ -3842,7 +3869,7 @@ struct Session
         }
         catch (const std::exception& e)
         {
-            kind = KindOf(e);
+            kind = buildDeviceLost ? NrError::DeviceLost : KindOf(e);
             std::snprintf(error, sizeof error, "network build failed at %ux%u: %s", config.width, config.height,
                           e.what());
         }
@@ -3906,10 +3933,10 @@ struct Session
 
     // Destroy during a network build: the build is told to stop (between two pipelines) and given kAbandonWaitMs to
     // end. True when it has, or none runs: the caller ends the session, and joins the builder. Otherwise the builder
-    // thread is detached and owns the session, which it ends once the build returns (EndAbandoned), and this module
-    // is pinned, since that thread runs its code after Destroy returned and the host may unload it. The thread then
+    // thread is detached and owns the session, which it ends once the build returns (EndAbandoned). Its checked
+    // module reference is retained, since it runs code after Destroy returned and the host may unload it. The thread then
     // touches nothing of the host's but the device and queues the session holds references to. Until the build
-    // returns it holds CoreBuildMutex: a new session's build waits for it (its frames say "building" meanwhile).
+    // returns it owns the single admission lease: later requests defer without creating waiting builders.
     bool Abandon()
     {
         std::unique_lock lock(buildMutex);
@@ -3919,9 +3946,6 @@ struct Session
         abandonedAt = std::chrono::steady_clock::now();
         if (buildEnded.wait_for(lock, std::chrono::milliseconds(kAbandonWaitMs), [this] { return buildDone; }))
             return true;
-        HMODULE self = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           reinterpret_cast<LPCWSTR>(&LmxxfNrGetApi), &self);
         builder.detach();
         builderOwnsSession = true;
         nr::logf("[mochizuki] Destroy during the network build: it did not stop within %u s; its thread ends the "
@@ -3949,6 +3973,15 @@ struct Session
             return;
         buildEnded.wait(lock, [this] { return buildDone; });
         builder.join();
+        ReleaseBuilderModule();
+    }
+
+    // Called only before thread creation or after a normal join. Never release
+    // a detached worker's code while it still has to return through that code.
+    void ReleaseBuilderModule()
+    {
+        if (builderModule)
+            FreeLibrary(std::exchange(builderModule, nullptr));
     }
 
     // The network goes because the VRAM check refused the frame's buffers beside it (MakeGeometry): without them it
