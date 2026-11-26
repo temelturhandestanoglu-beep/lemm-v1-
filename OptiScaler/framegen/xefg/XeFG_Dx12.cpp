@@ -5,6 +5,7 @@
 #include <telemetry/MfgTelemetry.h>
 #include <low_latency/LegacyLatency.h>
 #include <misc/StageTiming103.h>
+#include <misc/GpuCopyRetirement103.h>
 #include <climits>
 
 #include <hudfix/Hudfix_Dx11.h>
@@ -969,6 +970,8 @@ bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::
     if (_interpolationFailed || _admissionFailed || !IsActive() || IsPaused())
         return false;
 
+    if (!InputProducersReady103(key)) return false;
+
     LOG_DEBUG("_frameCount: {}, willDispatchFrame: {}, fIndex: {}", _frameCount, willDispatchFrame, fIndex);
 
     if (!_resourceReady[fIndex].contains(FG_ResourceType::Depth) ||
@@ -1800,6 +1803,8 @@ bool XeFG_Dx12::Present(const xefg::FrameKey& key)
     if (!SubmitUICommandList((UINT) fIndex))
         return false;
 
+    if (!InputProducersReady103(key)) return false;
+
     SCRecording scCommands(*this, fIndex);
     if (Config::Instance()->FGDrawUIOverFG.value_or_default())
     {
@@ -2051,6 +2056,7 @@ bool XeFG_Dx12::TagStoredResource(FG_ResourceType type, const xefg::FrameKey& ke
     const unsigned bit = type == FG_ResourceType::Depth ? xefg::Depth : type == FG_ResourceType::Velocity ? xefg::Motion :
         type == FG_ResourceType::HudlessColor ? xefg::Hudless : xefg::UI;
     if (!(slot.staged & bit)) return false;
+    bool localOnly = false;
     if (type == FG_ResourceType::UIColor)
     {
         // Optional UI can still be drawn locally. Intel interprets alpha using its
@@ -2058,15 +2064,15 @@ bool XeFG_Dx12::TagStoredResource(FG_ResourceType type, const xefg::FrameKey& ke
         const bool sdkPremultiplied = !(_slInputFlags & XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA);
         if (XeFGProxy::SetUiCompositionState() == nullptr || !_slInputFlagsKnown ||
             sdkPremultiplied != slot.uiPremultiplied)
-            return true;
+            localOnly = true;
         if (Config::Instance()->FGDrawUIOverFG.value_or_default() && DisplayRegion().Matches(resource.width, resource.height) && !ColorRegion(index).Matches(resource.width, resource.height))
-            return true; // Full-display manual overlay on a letterboxed frame.
+            localOnly = true; // Full-display manual overlay on a letterboxed frame.
     }
     auto data = GetResourceData(type, index);
     if (!data.pResource || !data.resourceSize.x || !data.resourceSize.y) return false;
     if (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor)
     {
-        if (!ColorRegion(index).Matches(data.resourceSize.x, data.resourceSize.y))
+        if (!localOnly && !ColorRegion(index).Matches(data.resourceSize.x, data.resourceSize.y))
         { if (slot.tagged & bit) slot.poisoned = true; return false; }
     }
     const auto version = Version();
@@ -2079,6 +2085,7 @@ bool XeFG_Dx12::TagStoredResource(FG_ResourceType type, const xefg::FrameKey& ke
         const auto generation = FrameLifecycle::Dx12::Uses().Generation(list);
         if (!generation || !FrameLifecycle::Dx12::Uses().KeepBatch(list, generation, { data.pResource }))
             return false;
+        resource.copyProducer103 = FrameLifecycle::Dx12::Uses().CaptureRecording(list, generation);
     }
     xefg::InputUses103::Token consumer;
     if (!onlyNow)
@@ -2086,6 +2093,15 @@ bool XeFG_Dx12::TagStoredResource(FG_ResourceType type, const xefg::FrameKey& ke
         consumer = _inputUses103.Reserve({ reinterpret_cast<std::uintptr_t>(_swapChainContext),
             _presentOwnerIdentity, _sdkContextGeneration, key }, data.pResource, _applicationCommandQueue103);
         if (!consumer) return false;
+    }
+    if (localOnly)
+    {
+        // A local UI draw has the same pending frame lifetime. Its actual SC
+        // recording supplies its own queue fence; the frame lease prevents a
+        // future copy overwrite before this source's native Present.
+        if (consumer) _inputUses103.Accepted(consumer);
+        if (resource.copy) GpuCopyRetirement103::ObserveUses(resource.GetResource());
+        return true;
     }
     bool attempted = false;
     const bool ok = xefg::TagResourceWithState(version < feature_version { 1, 2, 2 }, resource.cmdList != nullptr,
@@ -2115,6 +2131,25 @@ bool XeFG_Dx12::TagStoredResource(FG_ResourceType type, const xefg::FrameKey& ke
     SetResourceReady(type, index);
     if (type == FG_ResourceType::UIColor) _noUi[index] = false;
     if (type == FG_ResourceType::HudlessColor) _noHudless[index] = false;
+    if (resource.copy) GpuCopyRetirement103::ObserveUses(resource.GetResource());
+    return true;
+}
+
+bool XeFG_Dx12::InputProducersReady103(const xefg::FrameKey& key)
+{
+    if (key.ringIndex >= BUFFER_COUNT || key.epoch != _admissionEpoch ||
+        _admissionSlots[key.ringIndex].key != key) return false;
+    for (const auto& [type, resource] : _frameResources[key.ringIndex])
+    {
+        const unsigned bit = type == FG_ResourceType::Depth ? xefg::Depth :
+            type == FG_ResourceType::Velocity ? xefg::Motion :
+            type == FG_ResourceType::HudlessColor ? xefg::Hudless :
+            type == FG_ResourceType::UIColor ? xefg::UI : xefg::None;
+        if (!(_admissionSlots[key.ringIndex].staged & bit)) continue;
+        if ((resource.copy || resource.copyProducer103 || resource.validity == FG_ResourceValidity::ValidNow) &&
+            !FrameLifecycle::Dx12::ProducerReadyForQueue103(resource.copyProducer103, _applicationCommandQueue103))
+            return false;
+    }
     return true;
 }
 
@@ -2295,6 +2330,7 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
     fResource->cmdList = inputResource->cmdList;
     fResource->frameIndex = fIndex;
     fResource->receipt = inputResource->receipt;
+    fResource->copyProducer103 = inputResource->copyProducer103;
     fResource->nativeGameHudless=inputResource->nativeGameHudless && type==FG_ResourceType::HudlessColor && fIndex==GetIndex() &&
         inputResource->nativeHudlessFrame==_frameCount && inputResource->nativeHudlessSource && inputResource->nativeHudlessGeneration;
     fResource->nativeHudlessFrame=fResource->nativeGameHudless?inputResource->nativeHudlessFrame:0;
@@ -2336,14 +2372,21 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
                     return false;
                 }
 
+                const auto listIdentity = reinterpret_cast<std::uintptr_t>(cmdList);
+                const auto generation = FrameLifecycle::Dx12::Uses().Generation(listIdentity);
+                if (!FrameLifecycle::Dx12::Uses().KeepBatch(
+                        listIdentity, generation, { fResource->GetResource(), _depthInvert->Buffer() }, {},
+                        { _depthInvert->Buffer() }))
+                    return false;
                 _depthInvert->SetBufferState(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-                if (_depthInvert->Dispatch(cmdList, fResource->GetResource(), _depthInvert->Buffer()))
-                {
-                    fResource->copy = _depthInvert->Buffer();
-                }
-
+                const bool inverted =
+                    _depthInvert->Dispatch(cmdList, fResource->GetResource(), _depthInvert->Buffer());
                 _depthInvert->SetBufferState(cmdList, fResource->state);
+                if (!inverted)
+                    return false;
+                fResource->copy = _depthInvert->Buffer();
+                fResource->cmdList = cmdList;
+                fResource->RecordCopyReceipt(cmdList, generation);
             }
         }
     }

@@ -4,6 +4,10 @@ import os, subprocess, tempfile, sys
 ROOT=Path(__file__).resolve().parents[1]
 
 def run(source, name):
+    if 'copyProducer103' in source or 'ObserveInputPresent103(' in source or '_inputUses103' in source:
+        source='#include "tests/xefg_consumer_boundary103.h"\n'+source
+    if '_inputUses103' in source:
+        source=source.replace('struct XeFG_Dx12{','struct XeFG_Dx12{ xefg::InputUses103 _inputUses103; std::uintptr_t _presentOwnerIdentity=1; std::uint64_t _sdkContextGeneration=1; void* _applicationCommandQueue103=this;')
     if 'NoteSdkIdAttempt(' in source:
         header=(ROOT/'OptiScaler/framegen/xefg/XeFG_Dx12.h').read_text()
         note=function(header,'void NoteSdkIdAttempt(')
@@ -218,8 +222,9 @@ enum class FG_ResourceType{Depth,Velocity,HudlessColor,UIColor};
 struct Flag{bool value_or_default(){return false;}};struct Config{Flag FGUIPremultipliedAlpha,FGDrawUIOverFG;static Config* Instance(){static Config c;return &c;}};
 constexpr unsigned XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA=16;
 struct feature_version{int a,b,c;auto operator<=>(const feature_version&)const=default;};
-struct Resource{void* cmdList=nullptr;int state=1;unsigned width=1920,height=1080;void* GetResource(){return this;}};
-struct Data{void* pResource=nullptr;struct Size{unsigned x=0,y=0;}resourceSize;int incomingState=1;};
+constexpr unsigned XEFG_SWAPCHAIN_RV_ONLY_NOW=1;
+struct Resource{void* cmdList=nullptr;int state=1;unsigned width=1920,height=1080;void* copy=nullptr;FrameLifecycle::Dx12::RecordingUse103 copyProducer103;void* GetResource(){return this;}};
+struct Data{void* pResource=nullptr;struct Size{unsigned x=0,y=0;}resourceSize;int incomingState=1;unsigned validity=0;};
 namespace XeFGProxy{int calls=0,result=0;int Ui(){return 0;}auto SetUiCompositionState(){return &Ui;}int Tag(void*,void*,unsigned,Data*){++calls;return result;}auto D3D12TagFrameResource(){return &Tag;}}
 struct XeFG_Dx12{
  bool _slInputFlagsKnown=true;unsigned _slInputFlags=0;
@@ -291,7 +296,6 @@ struct ID3D12GraphicsCommandList{int Close(){return 0;}};using ID3D12CommandList
 struct Queue{int submits=0;void ExecuteCommandLists(int,ID3D12CommandList**) {++submits;}int Signal(void*,std::uint64_t){return 0;}};
 // Actual copy lifetime is covered by test_ifg_copy_consumers103; this fixture
 // owns source-admission transactions and uses its explicit native-copy boundary.
-namespace FrameLifecycle::Dx12 {struct CopyBoundary {std::uint64_t Generation(std::uintptr_t){return 1;}};inline CopyBoundary& Uses(){static CopyBoundary b;return b;}}
 struct ID3D12Resource{int image=0;struct Desc{unsigned Width=1920,Height=1080;};Desc GetDesc(){return {};}void SetName(const wchar_t*){}};
 namespace std{template<class... T>wstring format(const wchar_t* f,T...){return f;}}
 enum class FG_ResourceType{Depth,Velocity,HudlessColor,UIColor,Distortion};
@@ -303,7 +307,8 @@ struct Config{std::optional<int> FGRectLeft,FGRectTop,FGRectWidth,FGRectHeight; 
 struct State{void* currentFGSwapchain=nullptr;struct {struct {unsigned Width=0, Height=0;} BufferDesc;}currentSwapchainDesc; bool fgHudlessCompare=false;FGInput activeFgInput=FGInput::Upscaler;static State& Instance(){static State s;return s;}};
 namespace LegacyLatency{bool CheckTimelineOwner(){return true;}}
 struct feature_version{int a,b,c;auto operator<=>(const feature_version&)const=default;};
-struct Data{ID3D12Resource* pResource=nullptr;struct Size{unsigned x=0,y=0;}resourceSize;int incomingState=1;};
+constexpr unsigned XEFG_SWAPCHAIN_RV_ONLY_NOW=1;
+struct Data{ID3D12Resource* pResource=nullptr;struct Size{unsigned x=0,y=0;}resourceSize;int incomingState=1;unsigned validity=0;};
 std::function<void()> copyHook,tagHook,idHook;
 struct ConstantsData{bool resetHistory=false;};
 namespace XeFGProxy{int commits=0;int Constants(void*,unsigned,ConstantsData*){return 0;}auto TagFrameConstants(){return &Constants;}int Id(void*,unsigned){if(idHook)idHook();++commits;return 0;}auto SetPresentId(){return &Id;}int calls=0,result=0;ID3D12Resource* last=nullptr;int Ui(){return 0;}auto SetUiCompositionState(){return &Ui;}int Tag(void*,void*,unsigned,Data* data){++calls;last=data->pResource;if(tagHook)tagHook();return result;}auto D3D12TagFrameResource(){return &Tag;}}
@@ -321,6 +326,9 @@ struct HC_Dx12{HC_Dx12(const char*,void*){}bool IsInit(){return true;}void Dispa
  xefg::CutContinuity _finalImageContinuity;
  bool _presentPrepared=false;xefg::FrameKey _preparedFrame{};bool _scCommandListResetted[4]{};ID3D12GraphicsCommandList list,*_scCommandList[4]{};Queue queue,*_gameCommandQueue=&queue;void* _swapChain=nullptr;int _fgFramePresentId=0;int& uiSubmissions=queue.submits;
  UINT64 _uiAllocatorFenceValues[4]{},_uiFenceValue=0;bool _uiCommandListResetted[4]{};ID3D12GraphicsCommandList* _uiCommandList[4]{&list,&list,&list,&list};void* _uiFence=this;
+ bool _uiSlotUnavailable103[4]{},_uiEmptyRecording103[4]{};void* _uiCommandAllocator[4]{};
+ std::vector<FrameLifecycle::Dx12::RecordingUse103> _uiRetiredRecordings103[4];
+ bool EndOwnedRecording103(ID3D12GraphicsCommandList*,void*,std::vector<FrameLifecycle::Dx12::RecordingUse103>&){return true;}
  std::unique_ptr<RUI_Dx12> _renderUI;std::unique_ptr<HC_Dx12> _hudlessCompare;
  bool _slInputFlagsKnown=true;unsigned _slInputFlags=XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA;
  xefg::ColorRect DisplayRegion() const;xefg::ColorRect ColorRegion(unsigned index) const;
@@ -567,11 +575,14 @@ def forwarding_fixture():
     src=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();a=src.index('    // Probes never advance NR');b=src.index('    bool xefgPreparationRejected',a)
     owned=(ROOT/'OptiScaler/OwnedMutex.h').read_text().split('class OwnedMutex',1)[1]
     early=src[a:b]
+    original_a=src.index('    const auto forwardOriginal = ',src.index('HRESULT hkFGSCPresent')) if 'HRESULT hkFGSCPresent' in src else src.index('    const auto forwardOriginal = ')
+    original=src[original_a:src.index('\n    };',original_a)+7]
     a=src.index('        const bool prepared = ',b)
     preparation=src[a:src.index('\n    }\n    else if (willPresent',a)]
     a=src.index('    const auto* hostGuideOwner = ',b)
     forward=src[a:src.index('\n\n    if (finalImage)',a)]
     prelude=r'''#include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
+#include "tests/fg_lifecycle_boundary103.h"
 #include <atomic>
 #include <cassert>
 #include <cstdint>
@@ -580,7 +591,7 @@ def forwarding_fixture():
 #define LOG_WARN(...)
 class OwnedMutex'''+owned+r'''
 using UINT=unsigned;using HRESULT=std::int32_t;
-constexpr UINT DXGI_PRESENT_TEST=1,DXGI_PRESENT_DO_NOT_WAIT=8;
+constexpr UINT DXGI_PRESENT_TEST=1,DXGI_PRESENT_DO_NOT_WAIT=8;constexpr HRESULT S_OK=0;
 namespace MenuOverlayDx{void DiscardFrameGenerationTiming(){}}
 struct IDXGISwapChain{};using IDXGISwapChain1=IDXGISwapChain;struct DXGI_PRESENT_PARAMETERS{};
 enum class FGOutput{XeFG,FSRFG,DLSSG};
@@ -593,7 +604,7 @@ using IFGFeature=FG;
 // These cases run with XeFG selected. The bridge-only DLSSG path must stay idle.
 struct DLSSG_Dx12:FG{bool HostGuidePresentSafe()const{assert(false);return false;}bool DanielPresentSafe()const{assert(false);return false;}bool PresentWithToken(void*){assert(false);return false;}};
 struct XeFG_Dx12:FG{xefg::GenerationAccess access;auto GenerationAccess(){return &access;}auto Observation(){return &observation;} xefg::PresentObservation observation;bool PresentSafe(bool)const{return true;}struct PresentSource{std::uintptr_t owner=0;bool foreign=false;explicit operator bool()const{return owner!=0;}};xefg::NativePresentKey NativeKey(PresentSource s)const{return {this,s.owner,1,1};}bool sourceMatches=true;PresentSource QualifyPresentSource(IDXGISwapChain*){return {sourceMatches?1u:0u,!sourceMatches};}int suppress=0,skip=0;void SkipPresentAdmission(){++skip;}bool SuppressAdmission(){++suppress;return true;}};
-struct State{bool isShuttingDown=false;FGInput activeFgInput=FGInput::Upscaler;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;IDXGISwapChain* currentFGSwapchain=nullptr;struct SL{bool modern=false;int calls=0;void modernSkipPresent(XeFG_Dx12*){}bool modernRoute(){return modern;}bool modernPresent(XeFG_Dx12* f){++calls;return f->Present();}}slFGInputs;}state;
+struct State{bool isShuttingDown=false;FGInput activeFgInput=FGInput::Upscaler;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGOutput activeFgOutput=FGOutput::XeFG;FG* currentFG=nullptr;IDXGISwapChain* currentFGSwapchain=nullptr;struct SL{bool modern=false;int calls=0;void modernSkipPresent(XeFG_Dx12*){}bool modernRoute(){return modern;}bool modernPresent(XeFG_Dx12* f){++calls;return f->Present();}void modernDebugPresent(XeFG_Dx12*,IDXGISwapChain*,bool){}void modernEndPresent(XeFG_Dx12*,bool){}}slFGInputs;}state;
 enum class DlssgSourceMatch{Foreign};
 template<class Current> DlssgSourceMatch MatchDlssgSource(IDXGISwapChain*,IDXGISwapChain*,Current){assert(false);return DlssgSourceMatch::Foreign;}
 template<class Forward> HRESULT ForwardDlssgDisplay(IDXGISwapChain*,Forward forward,const void* =nullptr,bool=true){assert(state.activeFgOutput==FGOutput::XeFG);return forward();}
@@ -604,7 +615,7 @@ HRESULT o_FGSCPresent1(IDXGISwapChain1*,UINT sync,UINT flags,const DXGI_PRESENT_
 HRESULT hook(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
  DLSSG_Dx12* bridgeDlssg=nullptr;void* localToken=nullptr;
 '''
-    body=early+'(void)mutexUsed;(void)mutexOwner;(void)nativeSourceLease;bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;HRESULT result;'+forward+'\n    return result;\n}\n'
+    body=original+early+'(void)mutexUsed;(void)mutexOwner;(void)nativeSourceLease;bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;bool nativeForwarded=false,fgFeatureActive=true;HRESULT result;'+forward+'\n    return result;\n}\n'
     run('#include <initializer_list>\n'+prelude+body+r'''int main(){
  IDXGISwapChain chain;DXGI_PRESENT_PARAMETERS params;static XeFG_Dx12 fg;state.currentFG=&fg;
  for(bool modern:{false,true})for(bool matched:{false,true})for(UINT flags:{0u,DXGI_PRESENT_TEST,DXGI_PRESENT_DO_NOT_WAIT})for(bool present1:{false,true}){

@@ -4,14 +4,34 @@
 #include <string>
 #include <stdexcept>
 #include <cstdio>
+#include <shared_mutex>
+template<class... T>void Log(const T&...){}
+#define LOG_WARN(...) Log(__VA_ARGS__)
+#define LOG_DEBUG(...) Log(__VA_ARGS__)
+#define LOG_ERROR(...) Log(__VA_ARGS__)
+#define LOG_FUNC(...) ((void)0)
 // @helper@
 using namespace FrameLifecycle::Dx12;
 constexpr unsigned BUFFER_COUNT=4;
 constexpr auto D3D12_RESOURCE_STATE_COPY_SOURCE=static_cast<D3D12_RESOURCE_STATES>(2);
 constexpr auto D3D12_RESOURCE_STATE_COPY_DEST=static_cast<D3D12_RESOURCE_STATES>(4);
-struct ID3D12GraphicsCommandList:IUnknown{};
+struct ID3D12GraphicsCommandList:IUnknown{
+    std::vector<std::function<void()>> commands;
+    void ResourceBarrier(unsigned,const D3D12_RESOURCE_BARRIER*){}
+    void CopyResource(ID3D12Resource* to,ID3D12Resource* from){commands.push_back([=]{to->image=from->image;});}
+    void Execute(){for(auto& command:commands)command();}
+};
+// @copy-book@
+struct IFGFeature_Dx12 {
+    ID3D12Device* _device=nullptr;
+    bool CreateBufferResource(ID3D12Device*,ID3D12Resource*,D3D12_RESOURCE_STATES,ID3D12Resource**,bool=false,bool=false);
+    bool CopyResource(ID3D12GraphicsCommandList*,ID3D12Resource*,ID3D12Resource**,D3D12_RESOURCE_STATES);
+    void ResourceBarrier(ID3D12GraphicsCommandList*,ID3D12Resource*,D3D12_RESOURCE_STATES,D3D12_RESOURCE_STATES);
+};
+// @copy-methods@
 enum class FG_ResourceType {Depth,Velocity,HudlessColor,UIColor};
 enum class FG_ResourceValidity {ValidNow,UntilPresent};
+namespace LegacyLatency {bool CheckTimelineOwner(){return true;}}
 enum {XEFG_SWAPCHAIN_RV_UNTIL_NEXT_PRESENT=0,XEFG_SWAPCHAIN_RV_ONLY_NOW=1,
       XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA=1};
 using xefg_swapchain_result_t=int;
@@ -26,7 +46,9 @@ struct Dx12Resource {
     D3D12_RESOURCE_STATES state=D3D12_RESOURCE_STATE_COMMON;
     FG_ResourceValidity validity=FG_ResourceValidity::UntilPresent;
     unsigned width=1920,height=1080;
-    ID3D12Resource* GetResource()const{return resource;}
+    ID3D12Resource* copy=nullptr;
+    RecordingUse103 copyProducer103;
+    ID3D12Resource* GetResource()const{return copy?copy:resource;}
 };
 struct Data {ID3D12Resource* pResource=nullptr;struct Size {unsigned x=1920,y=1080;}resourceSize;
     D3D12_RESOURCE_STATES incomingState=D3D12_RESOURCE_STATE_COMMON;unsigned validity=0;};
@@ -39,14 +61,17 @@ namespace XeFGProxy {
 }
 struct XeFG_Dx12 {
     struct PresentTicket {xefg::FrameKey frame{};std::uintptr_t sourceOwner=7;bool prepared=true;};
-    bool _admissionSuppressed=false,_admissionFailed=false,_slInputFlagsKnown=true;
+    bool _admissionSuppressed=false,_admissionFailed=false,_slInputFlagsKnown=true,_interpolationFailed=false;
+    bool _presentPrepared=false;
+    std::uint64_t _frameCount=5;
+    std::shared_mutex _resourceMutex[BUFFER_COUNT];
     unsigned _slInputFlags=0,_sdkIdHighWatermark=0;
     void* _swapChainContext=this;
     std::uint64_t _sdkContextGeneration=11,_admissionEpoch=3,_successfulPresents=0;
     std::uintptr_t _presentOwnerIdentity=7;
     xefg::SlotAdmission _admissionSlots[BUFFER_COUNT]{};
     std::map<FG_ResourceType,Dx12Resource> _frameResources[BUFFER_COUNT];
-    std::map<FG_ResourceType,bool> ready[BUFFER_COUNT];
+    std::map<FG_ResourceType,bool> _resourceReady[BUFFER_COUNT];
     bool _noUi[BUFFER_COUNT]{},_noHudless[BUFFER_COUNT]{};
     std::atomic<unsigned> _lastPresentedFrames{0};
     ID3D12CommandQueue* _applicationCommandQueue103=nullptr;
@@ -58,7 +83,7 @@ struct XeFG_Dx12 {
     struct Region {bool Matches(unsigned w,unsigned h)const{return w==1920&&h==1080;}};
     Region DisplayRegion(){return {};}Region ColorRegion(unsigned){return {};}
     void NoteSdkIdAttempt(unsigned id){_sdkIdHighWatermark=std::max(_sdkIdHighWatermark,id);}
-    void SetResourceReady(FG_ResourceType type,unsigned index){ready[index][type]=true;}
+    void SetResourceReady(FG_ResourceType type,unsigned index){_resourceReady[index][type]=true;}
     Data GetResourceData(FG_ResourceType type,unsigned index){auto& r=_frameResources[index].at(type);
         return {r.resource,{r.width,r.height},r.state,r.validity==FG_ResourceValidity::ValidNow?1u:0u};}
     bool QualifyPresentReceipt(const PresentTicket& ticket,HRESULT result)const {
@@ -66,13 +91,16 @@ struct XeFG_Dx12 {
             ticket.frame.epoch==_admissionEpoch && _admissionSlots[ticket.frame.ringIndex].key==ticket.frame;
     }
     bool TagStoredResource(FG_ResourceType,const xefg::FrameKey&);
+    bool InputProducersReady103(const xefg::FrameKey&);
+    bool Dispatch(const xefg::FrameKey&,const std::unique_lock<std::shared_mutex>&);
+    bool IsActive(){return true;}bool IsPaused(){return false;}void Deactivate(){}bool WaitingExecution(unsigned){return false;}
     bool PublishPresentStatus(const PresentTicket&,HRESULT,xefg_swapchain_result_t,const xefg_swapchain_present_status_t&);
     void ObserveInputPresent103(const PresentTicket&,bool);
     xefg::FrameKey Stage(ID3D12Resource* r,ID3D12GraphicsCommandList* list,bool onlyNow,std::uint64_t frame=5){
         xefg::FrameKey key{_admissionEpoch,frame,static_cast<unsigned>(frame%BUFFER_COUNT),static_cast<unsigned>(frame)};
         auto& slot=_admissionSlots[key.ringIndex];slot={};slot.key=key;slot.staged=xefg::Depth;
         _frameResources[key.ringIndex][FG_ResourceType::Depth]={r,list,D3D12_RESOURCE_STATE_COMMON,
-            onlyNow?FG_ResourceValidity::ValidNow:FG_ResourceValidity::UntilPresent,1920,1080};return key;
+            onlyNow?FG_ResourceValidity::ValidNow:FG_ResourceValidity::UntilPresent,1920,1080,nullptr,{}};return key;
     }
 };
 // @bodies@
@@ -85,6 +113,54 @@ int main(int argc,char** argv){try{
     const bool onlyNow=name=="only-now"||name=="unobserved-list"||name=="replay";
     if(name!="unobserved-list")Uses().Open(listId);
     XeFG_Dx12 fg;fg._applicationCommandQueue103=&queue;fg._gameCommandQueue=&queue;
+    if(name.rfind("producer-",0)==0){
+        auto key=fg.Stage(&resource,nullptr,false);
+        auto& input=fg._frameResources[key.ringIndex][FG_ResourceType::Depth];input.copy=&resource;
+        input.copyProducer103=Uses().CaptureRecording(listId,Uses().Generation(listId));
+        Check(Uses().KeepBatch(listId,Uses().Generation(listId),{&resource}),"producer capture setup failed");
+        if(name!="producer-unsubmitted"){
+            auto* producer=name=="producer-same-queue"?&queue:&foreign;
+            auto batch=Uses().Before(1,[&](std::size_t){return listId;},false,producer);
+            auto point=Timelines().Signal(producer);Uses().Submitted(batch,point);
+            if(name=="producer-other-complete")point.Fence()->completed=point.value;
+            if(name=="producer-removed")point.Fence()->completed=UINT64_MAX;
+            if(name=="producer-replay"){
+                auto replay=Uses().Before(1,[&](std::size_t){return listId;},false,producer);
+                Uses().Submitted(replay,Timelines().Signal(producer));producer->fence->completed=producer->signaled;
+            }
+            Uses().Reset(listId);
+        }
+        auto& slot=fg._admissionSlots[key.ringIndex];slot.tagged=xefg::Depth|xefg::Motion;
+        slot.depth=slot.motion={1920,1080};
+        fg._resourceReady[key.ringIndex][FG_ResourceType::Depth]=true;
+        fg._resourceReady[key.ringIndex][FG_ResourceType::Velocity]=true;
+        std::unique_lock lock(fg._resourceMutex[key.ringIndex]);
+        const bool admitted=fg.Dispatch(key,lock);
+        const bool expected=name=="producer-same-queue"||name=="producer-other-complete";
+        Check(admitted==expected,"actual SDK dispatch admission ignored producer submission/queue proof");return 0;
+    }
+    if(name=="copy-cycles"){
+        IFGFeature_Dx12 producer;producer._device=&device;resource.device=&device;
+        ID3D12Resource* copies[4]{};
+        for(std::uint64_t frame=1;frame<=128;++frame){
+            Uses().Open(listId);resource.image=static_cast<int>(frame);
+            auto& copy=copies[frame%4];
+            Check(producer.CopyResource(&list,&resource,&copy,D3D12_RESOURCE_STATE_COMMON),
+                  "actual common copy stopped before 128 completed source frames");
+            auto current=fg.Stage(copy,nullptr,false,frame);
+            fg._frameResources[current.ringIndex][FG_ResourceType::Depth].copy=copy;
+            Check(fg.TagStoredResource(FG_ResourceType::Depth,current),"copied input tag rejected");
+            auto batch=Uses().Before(1,[&](std::size_t){return listId;},false,&queue);
+            list.Execute();auto point=Timelines().Signal(&queue);Uses().Submitted(batch,point);
+            Uses().Reset(listId);list.commands.clear();
+            fg.PublishPresentStatus({current},S_OK,0,{});
+            queue.fence->completed=queue.signaled;
+            Uses().Collect();Uses().WaitForRetirement(500);GpuCopyRetirement103::Copies().Collect();
+            Uses().WaitForRetirement(500);GpuCopyRetirement103::Copies().Collect();
+            Check(copy->image==static_cast<int>(frame),"source frame image changed");
+        }
+        Check(device.allocations<=8,"completed copied inputs never became reusable");return 0;
+    }
     auto key=fg.Stage(&resource,onlyNow?&list:nullptr,onlyNow);
     if(name=="sdk-failure")XeFGProxy::result=-1;
     bool heldAtCall=false;

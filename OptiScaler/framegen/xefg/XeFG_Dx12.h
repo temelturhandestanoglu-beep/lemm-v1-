@@ -1,5 +1,6 @@
 #pragma once
 #include "XeFGInputUses103.h"
+#include <framegen/lifecycle/ProviderInput103.h>
 
 #include <framegen/IFGFeature_Dx12.h>
 
@@ -110,6 +111,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     xefg::ColorRect DisplayRegion() const;
     xefg::ColorRect ColorRegion(unsigned index) const;
     bool TagStoredResource(FG_ResourceType type, const xefg::FrameKey& key);
+    bool InputProducersReady103(const xefg::FrameKey& key);
     bool RearmAdmission();
 
   protected:

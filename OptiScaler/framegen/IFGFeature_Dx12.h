@@ -41,6 +41,7 @@ struct Dx12Resource
     // Populated only by a verified frame adapter. An empty receipt is unknown,
     // never inferred from the provider's latest frame counter.
     FrameLifecycle::ResourceReceipt receipt{};
+    FrameLifecycle::Dx12::RecordingUse103 copyProducer103;
 
     ID3D12Resource* GetResource() { return (copy == nullptr) ? resource : copy; }
 
@@ -59,6 +60,8 @@ struct Dx12Resource
         receipt.trackedState = receipt.expectedState = state;
         receipt.stateKnown = copy != nullptr;
         receipt.lifetime = FrameLifecycle::ResourceLifetime::Owned;
+        copyProducer103 = FrameLifecycle::Dx12::Uses().CaptureRecording(
+            reinterpret_cast<std::uintptr_t>(recording), generation);
     }
 };
 
