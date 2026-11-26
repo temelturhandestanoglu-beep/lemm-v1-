@@ -18,7 +18,7 @@ body=cpp[cpp.index('struct Sl_Inputs::ModernState'):].replace('std::chrono::stea
 fixture=(ROOT/'tests/streamline_status_s6.inc').read_text()
 code='#include "tests/xefg_streamline_input_140_runtime.h"\n'+fixture.split('// PRODUCTION')[0]+body+'\nvoid RenderPanel(Sl_Inputs& input){auto& state=State::Instance();(void)input;'+card+'}\n'+fixture.split('// PRODUCTION')[1]
 source=a.out/'probe.cpp';source.write_text(code)
-cmd=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie','-pthread','-I',str(ROOT/'tests/sl_native103_shims'),'-I',str(ROOT),str(source),'-o',str(a.out/'probe')]
+cmd=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-fno-sanitize-recover=all','-no-pie','-pthread','-I',str(ROOT/'tests/sl_native103_shims'),'-I',str(ROOT/'OptiScaler'),'-I',str(ROOT),str(source),'-o',str(a.out/'probe')]
 r=subprocess.run(cmd,text=True,capture_output=True)
 result={'source_ref':a.source_ref or subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'dirty_worktree':subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True),'compile_command':cmd,'compile_exit':r.returncode,'compile_output':r.stdout+r.stderr,'scope':'Actual modern adapter + actual menu card; SDK/DXGI/ImGui boundaries fake. Only steady clock is substituted. No Windows/GPU.'}
 if r.returncode==0:
