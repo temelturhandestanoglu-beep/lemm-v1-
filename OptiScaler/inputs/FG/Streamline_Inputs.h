@@ -74,6 +74,7 @@ class Sl_Inputs
     // Optional visualization only, inside the actual owned native Present.
     bool modernDebugPresent(XeFG_Dx12* fg, IDXGISwapChain* chain, bool preparationAttempted);
     void modernEndPresent(XeFG_Dx12* fg, bool nativeSucceeded);
+    bool modernBeforeResize(IUnknown* chain); // exact chain, after owned queue idle, before native Resize
     void modernRetireContext(XeFG_Dx12* fg, uint64_t sdkGeneration); // acknowledged vendor Destroy only
     std::optional<FrameLifecycle::FrameBundle> modernFrameBundle() const;
     // Metadata only; caller proved an owning real native Present without prepared input.

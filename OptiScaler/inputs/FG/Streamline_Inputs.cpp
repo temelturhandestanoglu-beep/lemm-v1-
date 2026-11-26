@@ -14,7 +14,7 @@
 
 bool native::motion_debug::BeforeNativeResize103(IUnknown* chain)
 {
-    return Renderer103().BeforeResize(chain);
+    return Renderer103().BeforeResize(chain) && State::Instance().slFGInputs.modernBeforeResize(chain);
 }
 
 Sl_Inputs::FrameOwner Sl_Inputs::OwnerOf(IFGFeature* fg)
@@ -596,10 +596,77 @@ struct Sl_Inputs::ModernState
     struct Payload {
         std::optional<xefg::FrameKey> bound;
         std::optional<sl::Constants> constants;
-        std::array<Microsoft::WRL::ComPtr<ID3D12Resource>,4> owners;
+        std::array<Microsoft::WRL::ComPtr<ID3D12Resource>,slxefg::ResourceCount> owners;
         std::array<std::shared_ptr<native::motion_debug::Capture103>,2> debugCopies;
+        uintptr_t colorChain=0;
     };
     std::array<Payload,BUFFER_COUNT> payload;
+    // Resize can reach the native maintenance boundary before taking the FG
+    // render mutex. Only Color owners and whole-payload replacement use this
+    // lock; COM references always leave it in local retirement variables.
+    std::mutex colorMutex;
+    struct ColorRetirement
+    {
+        struct Owner { Microsoft::WRL::ComPtr<ID3D12Resource> resource; };
+        struct Use {
+            std::shared_ptr<Owner> owner;
+            uintptr_t chain=0,provider=0;
+            uint64_t sdkGeneration=0,serial=0;
+            FrameLifecycle::Dx12::FencePoint producer,consumer;
+        };
+        static constexpr size_t Capacity=64;
+        std::array<Use,Capacity> uses;
+        std::mutex mutex;
+        uint64_t serial=0;
+
+        // Snapshot shared ownership first. Fence queries and final COM Release
+        // run outside the metadata lock. A changed or newly admitted slot is
+        // never mistaken for the completed snapshot occupying its old index.
+        bool Collect(uintptr_t chain=0,bool requireAll=false)
+        {
+            std::array<Use,Capacity> snapshot,retired;
+            {
+                std::lock_guard lock(mutex);
+                snapshot=uses;
+            }
+            std::array<bool,Capacity> ready{};
+            for(size_t i=0;i<Capacity;++i)
+                ready[i]=snapshot[i].owner && snapshot[i].producer.Complete() && snapshot[i].consumer.Complete();
+            std::lock_guard lock(mutex);
+            if(requireAll)
+                for(size_t i=0;i<Capacity;++i)
+                    if(uses[i].owner && uses[i].chain==chain &&
+                       (!ready[i] || uses[i].serial!=snapshot[i].serial))return false;
+            for(size_t i=0;i<Capacity;++i)
+                if(ready[i] && uses[i].serial==snapshot[i].serial && (!chain || uses[i].chain==chain))
+                    retired[i]=std::move(uses[i]);
+            return true;
+        }
+        bool Keep(uintptr_t chain,uintptr_t provider,uint64_t sdkGeneration,
+                  Microsoft::WRL::ComPtr<ID3D12Resource> resource,
+                  const FrameLifecycle::Dx12::FencePoint& producer)
+        {
+            if(!chain || !provider || !sdkGeneration || !resource || !producer)return false;
+            Collect();
+            auto retained=std::make_shared<Owner>();retained->resource=std::move(resource);
+            std::lock_guard lock(mutex);
+            if(serial==UINT64_MAX)return false;
+            for(auto& use:uses)if(!use.owner){
+                use={std::move(retained),chain,provider,sdkGeneration,++serial,producer,{}};
+                return true;
+            }
+            return false;
+        }
+        void Seal(uintptr_t provider,uint64_t sdkGeneration,const FrameLifecycle::Dx12::FencePoint& consumer)
+        {
+            if(!consumer)return;
+            std::lock_guard lock(mutex);
+            for(auto& use:uses)
+                if(use.owner && !use.consumer && use.provider==provider && use.sdkGeneration==sdkGeneration &&
+                   use.producer.Queue()==consumer.Queue())use.consumer=consumer;
+        }
+    };
+    static ColorRetirement& Colors(){static auto* uses=new ColorRetirement;return *uses;}
     struct PendingUse {
         std::unique_ptr<FrameLifecycle::Dx12::ResourceLease> lease;
         ID3D12CommandQueue* queue=nullptr; // retained by the lease's producer point
@@ -694,7 +761,11 @@ struct Sl_Inputs::ModernState
             table.SetScope(scope->session,scope->generation);
             bundleSession=scope->session;bundleGeneration=scope->generation;
         }
-        if(changed)payload={}; // COM releases occur outside metadata lock, under existing FG ownership.
+        if(changed){
+            decltype(payload) retired;
+            std::lock_guard lock(colorMutex);
+            retired=std::move(payload);payload={};
+        } // COM releases occur outside both metadata locks, under existing FG ownership.
         return true;
     }
     void Reject(std::optional<uint32_t> token)
@@ -718,7 +789,11 @@ struct Sl_Inputs::ModernState
         const auto bound=*token ? fg->BindSourceFrame(serial,*token) : std::nullopt;
         const auto index=serial%BUFFER_COUNT;
         fg->SetInterpolationRect(0,0,index);fg->SetInterpolationPos(0,0,index);
-        payload[index]={};payload[index].bound=bound;
+        Payload retired;
+        {
+            std::lock_guard lock(colorMutex);
+            retired=std::move(payload[index]);payload[index]={};payload[index].bound=bound;
+        }
         std::lock_guard lock(mutex);
         return table.Open(viewport,*token,serial);
     }
@@ -885,6 +960,7 @@ static std::optional<size_t> ModernType(sl::BufferType type)
     if(type==sl::kBufferTypeMotionVectors)return 1;
     if(type==sl::kBufferTypeHUDLessColor)return 2;
     if(type==sl::kBufferTypeUIColorAndAlpha)return 3;
+    if(type==sl::kBufferTypeBackbuffer)return slxefg::ColorResource;
     return {};
 }
 static FG_ResourceType ModernFGType(size_t type)
@@ -938,7 +1014,9 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
             record = *_modern->table.Find(*batch->candidate);
     }
     if(!record)return false;
-    if(tag.type==sl::kBufferTypeBackbuffer){
+    if(tag.type==sl::kBufferTypeBackbuffer && (!tag.resource || !tag.resource->native)){
+        // Streamline permits a rectangle-only Backbuffer declaration. It does
+        // not prove a Color resource and must not invent one from another frame.
         slxefg::Rect rect{tag.extent.left,tag.extent.top,tag.extent.width,tag.extent.height};
         std::lock_guard lock(_modern->mutex);
         return _modern->table.OutputFor(record->key,rect.width && rect.height ? std::optional(rect):std::nullopt);
@@ -965,7 +1043,17 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
         return publish();
     }
     if(desc.Dimension!=D3D12_RESOURCE_DIMENSION_TEXTURE2D || desc.DepthOrArraySize!=1 || desc.SampleDesc.Count!=1 ||
-       !ModernFormat(*type,desc.Format) || !slxefg::ValidRect(rect,desc.Width,desc.Height)){publish();return false;}
+       !ModernFormat(*type,desc.Format) || !slxefg::ValidRect(rect,desc.Width,desc.Height)){
+        if(*type==slxefg::ColorResource)_modern->Reject(token);else publish();
+        return false;
+    }
+    // XeFG consumes its native swapchain backbuffer; it has no Color tag/copy
+    // entry point. An expired Color pointer cannot be promoted to an SDK copy.
+    if(*type==slxefg::ColorResource && tag.lifecycle!=sl::eValidUntilPresent){
+        _modern->Reject(token);
+        _modern->Diagnose("real-only: native Backbuffer Color must remain valid until Present");
+        return false;
+    }
     auto* config=Config::Instance();
     if((*type==2 && config->FGDisableHudless.value_or_default()) || (*type==3 && config->FGDisableUI.value_or_default()))return false;
     resource.identity=reinterpret_cast<uintptr_t>(native);resource.rect=rect;resource.state=tag.resource->state;
@@ -986,6 +1074,19 @@ bool Sl_Inputs::modernResource(const sl::ResourceTag& tag, void* list, std::opti
     if(resource.presentLifetime){
         resource.receipt.lifetime=FrameLifecycle::ResourceLifetime::BorrowedUntilPresent;
         Microsoft::WRL::ComPtr<ID3D12Resource> retained=native;
+        if(*type==slxefg::ColorResource){
+            const auto owner=FrameLifecycle::Dx12::OwnerOf(State::Instance().currentFGSwapchain);
+            if(!owner || owner->maintenance || owner->session!=record->bundle.identity.sessionGeneration ||
+               owner->generation!=record->bundle.identity.swapchainGeneration)return false;
+            Microsoft::WRL::ComPtr<ID3D12Resource> retired;
+            std::lock_guard colorLock(_modern->colorMutex);
+            std::lock_guard metadataLock(_modern->mutex);
+            if(!_modern->table.ResourceFor(record->key,*type,resource) ||
+               !_modern->table.OutputFor(record->key,rect))return false;
+            retired=std::move(payload.owners[*type]);
+            payload.owners[*type]=std::move(retained);payload.colorChain=owner->native;
+            return true;
+        }
         if(!publish())return false;
         payload.owners[*type]=std::move(retained);
         if(*type<2)payload.debugCopies[*type].reset();
@@ -1140,11 +1241,11 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
         std::unique_ptr<FrameLifecycle::Dx12::ResourceLease>& lease;
         ~CancelUnexposed(){if(lease)lease->CancelUnsubmitted();}
     } cancelUnexposed{inputLease};
-    constexpr FrameLifecycle::ResourceRole roles[]={FrameLifecycle::ResourceRole::Depth,
-        FrameLifecycle::ResourceRole::Motion,FrameLifecycle::ResourceRole::Hudless,FrameLifecycle::ResourceRole::Ui};
+    Microsoft::WRL::ComPtr<ID3D12Resource> colorOwner;
+    uintptr_t colorChain=0;
     // Validate the complete snapshot before committing any deferred SDK tag.
     bool allCompleted=true;
-    for(size_t type=0;type<4;++type){auto& r=record->resources[type];if(!r.identity)continue;
+    for(size_t type=0;type<slxefg::ResourceCount;++type){auto& r=record->resources[type];if(!r.identity)continue;
         if (type >= 2 && (r.rect.width != output->width || r.rect.height != output->height))
         {
             const bool manualFullUI = type == 3 && Config::Instance()->FGDrawUIOverFG.value_or_default() &&
@@ -1159,6 +1260,20 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
                 r.recording->recordingGeneration);
             if(!submitted || submitted->Queue()!=fg->GetCommandQueue())return false;
             point=*submitted;
+        }else if(type==slxefg::ColorResource){
+            {
+                std::lock_guard lock(_modern->colorMutex);
+                colorOwner=std::move(payload.owners[type]);colorChain=payload.colorChain;payload.colorChain=0;
+            }
+            const auto owner=FrameLifecycle::Dx12::OwnerOf(State::Instance().currentFGSwapchain);
+            Microsoft::WRL::ComPtr<IDXGISwapChain3> swap;
+            Microsoft::WRL::ComPtr<ID3D12Resource> backbuffer;
+            if(!colorOwner || !owner || colorChain!=owner->native ||
+               owner->session!=record->bundle.identity.sessionGeneration ||
+               owner->generation!=record->bundle.identity.swapchainGeneration ||
+               FAILED(State::Instance().currentFGSwapchain->QueryInterface(IID_PPV_ARGS(&swap))) || !swap ||
+               FAILED(swap->GetBuffer(swap->GetCurrentBackBufferIndex(),IID_PPV_ARGS(&backbuffer))) || !backbuffer ||
+               FrameLifecycle::Dx12::Identity(backbuffer.Get())!=FrameLifecycle::Dx12::Identity(colorOwner.Get()))return false;
         }else if(!payload.owners[type].Get() || !inputLease->Keep(payload.owners[type].Get()))return false;
         r.receipt.producerQueue=reinterpret_cast<uintptr_t>(point.Queue());
         r.receipt.completionFence=reinterpret_cast<uintptr_t>(point.Fence());
@@ -1168,7 +1283,7 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
              record->bundle.identity.swapchainGeneration,record->key.sourceEpoch,false});
         if(valid!=FrameLifecycle::Rejection::None)return false;
         allCompleted=allCompleted && point.Complete();
-        record->bundle.Get(roles[type])=r.receipt;
+        record->bundle.Get(slxefg::ResourceRoles[type])=r.receipt;
     }
     publishBundle.exact=true;publishBundle.completed=allCompleted;
     if(native::motion_debug::Selected()>=0){std::lock_guard lock(_modern->mutex);_modern->debugRecord=*record;}
@@ -1198,8 +1313,12 @@ bool Sl_Inputs::modernPresent(XeFG_Dx12* fg)
             record->bundle.identity.sessionGeneration,record->bundle.identity.swapchainGeneration,
             reinterpret_cast<uintptr_t>(fg),fg->SdkContextGeneration()});
     }
+    // Native Color must not be hidden in the generic deferred collector: its
+    // final backbuffer reference has an explicit pre-Resize retirement path.
+    if(colorOwner && !ModernState::Colors().Keep(colorChain,reinterpret_cast<uintptr_t>(fg),
+        fg->SdkContextGeneration(),std::move(colorOwner),producer))return false;
     bool accepted=true;
-    for(size_t type=0;type<4;++type){const auto& r=record->resources[type];if(!r.identity || !r.presentLifetime)continue;
+    for(size_t type=0;type<slxefg::SdkResourceCount;++type){const auto& r=record->resources[type];if(!r.identity || !r.presentLifetime)continue;
         Dx12Resource input{};input.type=ModernFGType(type);input.resource=payload.owners[type].Get();input.frameIndex=index;
         input.left=r.rect.left;input.top=r.rect.top;input.width=r.rect.width;input.height=r.rect.height;
         input.state=static_cast<D3D12_RESOURCE_STATES>(r.state);input.validity=FG_ResourceValidity::UntilPresent;
@@ -1288,6 +1407,7 @@ void Sl_Inputs::modernEndPresent(XeFG_Dx12* fg, bool nativeSucceeded)
     // post-Present queue fence, independent of SDK status/display counters.
     const auto consumer=FrameLifecycle::Dx12::Timelines().Signal(fg->GetCommandQueue());
     if(!consumer)return;
+    ModernState::Colors().Seal(reinterpret_cast<uintptr_t>(fg),fg->SdkContextGeneration(),consumer);
     std::vector<ModernState::PendingUse> retiring;
     {
         std::lock_guard lock(_modern->pendingMutex);
@@ -1298,6 +1418,29 @@ void Sl_Inputs::modernEndPresent(XeFG_Dx12* fg, bool nativeSucceeded)
     }
     // Queue calls and COM Release can reenter. Neither runs under pendingMutex.
     for(auto& use:retiring)use.lease->Seal(consumer);
+}
+
+bool Sl_Inputs::modernBeforeResize(IUnknown* chain)
+{
+    if(!chain)return false;
+    const auto owner=FrameLifecycle::Dx12::OwnerOf(chain);
+    const auto native=owner?owner->native:FrameLifecycle::Dx12::Identity(chain);
+    if(!native || !ModernState::Colors().Collect(native,true))return false;
+    // A never-consumed Color declaration has no GPU use from this adapter.
+    // Retire it as well, so even tag -> Resize without Present does not leave
+    // an extra backbuffer owner. Reentrant COM callbacks see unlocked metadata.
+    std::array<Microsoft::WRL::ComPtr<ID3D12Resource>,BUFFER_COUNT> retired;
+    std::lock_guard colorLock(_modern->colorMutex);
+    std::lock_guard metadataLock(_modern->mutex);
+    for(size_t i=0;i<BUFFER_COUNT;++i){
+        auto& payload=_modern->payload[i];
+        if(payload.colorChain!=native)continue;
+        retired[i]=std::move(payload.owners[slxefg::ColorResource]);payload.colorChain=0;
+        if(payload.bound)
+            if(auto* record=_modern->table.Find(payload.bound->sdkId);record && record->ringIndex==i)
+                record->poisoned=true;
+    }
+    return true;
 }
 
 void Sl_Inputs::modernRetireContext(XeFG_Dx12* fg, uint64_t sdkGeneration)
@@ -1315,7 +1458,10 @@ void Sl_Inputs::modernRetireContext(XeFG_Dx12* fg, uint64_t sdkGeneration)
     }
     for(auto& use:retiring){
         const auto consumer=FrameLifecycle::Dx12::Timelines().Signal(use.queue);
-        if(consumer)use.lease->Seal(consumer);
+        if(consumer){
+            use.lease->Seal(consumer);
+            ModernState::Colors().Seal(reinterpret_cast<uintptr_t>(fg),sdkGeneration,consumer);
+        }
         // ResourceLease's unsealed destructor quarantines a failed signal;
         // its global capacity prevents unbounded future resource admission.
     }

@@ -63,7 +63,11 @@ inline RecordingBook& Recordings(){static RecordingBook book;return book;}
 template<class Sink> bool TagOnlyNow(RecordingStamp s,RecordingBook& book,Sink&& sink){return book.Current(s) && sink() && book.Current(s);}
 struct Resource {uintptr_t identity=0;Rect rect{};uint32_t state=0;bool presentLifetime=false,sdkTagged=false;std::optional<RecordingStamp> recording;FrameLifecycle::ResourceReceipt receipt{};};
 struct Constants {bool valid=false;float mvX=0,mvY=0;unsigned invalidMask=0;};
-struct SlFrameRecord {SlFrameKey key{};uint64_t localSerial=0;uint32_t ringIndex=0;Constants constants{};std::array<Resource,4> resources{};std::optional<Rect> outputRect;bool poisoned=false,consumed=false,outputDeclared=false;FrameLifecycle::FrameBundle bundle{};};
+inline constexpr size_t SdkResourceCount=4, ColorResource=SdkResourceCount, ResourceCount=SdkResourceCount+1;
+inline constexpr std::array<FrameLifecycle::ResourceRole,ResourceCount> ResourceRoles={
+ FrameLifecycle::ResourceRole::Depth,FrameLifecycle::ResourceRole::Motion,FrameLifecycle::ResourceRole::Hudless,
+ FrameLifecycle::ResourceRole::Ui,FrameLifecycle::ResourceRole::Color};
+struct SlFrameRecord {SlFrameKey key{};uint64_t localSerial=0;uint32_t ringIndex=0;Constants constants{};std::array<Resource,ResourceCount> resources{};std::optional<Rect> outputRect;bool poisoned=false,consumed=false,outputDeclared=false;FrameLifecycle::FrameBundle bundle{};};
 enum class Rejection : unsigned {
  None, NoRecord, DisabledViewport, Unmarked, ZeroToken, TokenMissing, Consumed, OutOfOrder,
  Poisoned, ConstantsInvalid, OutputInvalid, DepthMissing, MotionMissing, ExtentMismatch, ScaleInvalid, Count
@@ -116,11 +120,11 @@ template<size_t Capacity> class SlFrameTable {
   r->bundle.constants={r->bundle.identity,c.valid,c.mvX,c.mvY};return true;}
  bool ResourceFor(SlFrameKey key, size_t type, Resource resource)
  {
-  if(type >= 4 || !Matches(key))
+  if(type >= ResourceCount || !Matches(key))
    return false;
   auto& frame = *Find(key);
   auto& accepted = frame.resources[type];
-  if(accepted.sdkTagged)
+  if(accepted.sdkTagged || (type==ColorResource && accepted.identity))
   {
    const bool sameOriginal = accepted.identity == resource.identity && accepted.rect == resource.rect;
    // Mandatory duplicates never replace the accepted declaration or its recording proof.
@@ -139,9 +143,7 @@ template<size_t Capacity> class SlFrameTable {
   }
   if(ownerSession && resource.identity && resource.receipt.identity!=frame.bundle.identity){frame.poisoned=true;return false;}
   accepted = resource;
-  constexpr FrameLifecycle::ResourceRole roles[]={FrameLifecycle::ResourceRole::Depth,FrameLifecycle::ResourceRole::Motion,
-      FrameLifecycle::ResourceRole::Hudless,FrameLifecycle::ResourceRole::Ui};
-  frame.bundle.Get(roles[type])=resource.receipt;
+  frame.bundle.Get(ResourceRoles[type])=resource.receipt;
   return !frame.poisoned;
  }
  bool OutputFor(SlFrameKey k,std::optional<Rect> rect){if(!Matches(k))return false;auto* r=Find(k);r->outputDeclared=true;r->outputRect=rect;return true;}
@@ -195,8 +197,8 @@ template<size_t Capacity> class SlFrameTable {
   // Future simulation constants can overlap this Present, but an UNTIL_PRESENT
   // texture declaration cannot be carried through it. Require a fresh tag;
   // SDK-owned ONLY_NOW copies retain their exact recording/queue witness.
-  for(auto& r:records)if(!r.consumed)for(auto& resource:r.resources)
-   if(resource.presentLifetime)resource={};
+  for(auto& r:records)if(!r.consumed)for(size_t type=0;type<r.resources.size();++type)
+   if(r.resources[type].presentLifetime){r.resources[type]={};r.bundle.Get(ResourceRoles[type])={};}
   marked.reset();return snapshot;
  }
  bool SnapshotCurrent(SlFrameKey k){auto* r=Find(k);return r && r->consumed && !r->poisoned && !ambiguous && enabled && viewport && *viewport==k.viewport;}
