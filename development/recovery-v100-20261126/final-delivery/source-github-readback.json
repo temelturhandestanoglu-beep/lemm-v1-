@@ -1,0 +1,126 @@
+{
+  "passed": true,
+  "control_commit": "d251bea341b3fd9a9fa430b736ff565be1aeb855",
+  "control_tree": "31793ec004202b322079bf382cce1826af9f81e5",
+  "branch": "checkpoint/lemmylevni-1.0-20261126-caadef6",
+  "repository": "temelturhandestanoglu-beep/lemm-v1-",
+  "remote_prefix": "development/recovery-v100-20261126",
+  "files": [
+    {
+      "path": "README.md",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/README.md",
+      "bytes": 2873,
+      "sha256": "1ae61b5a71e00007537244ee64fd210241e073fc4eeabc325a54f84548b44492"
+    },
+    {
+      "path": "apply_delta.py",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/apply_delta.py",
+      "bytes": 4437,
+      "sha256": "85c33cb51e7918a2f67677bbdb26e8fe1e657f9e12e9bffff6842b2af7193260"
+    },
+    {
+      "path": "build-spec.json",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/build-spec.json",
+      "bytes": 1704,
+      "sha256": "fc2b95bdf2ff5cb975b414e6fa125925ee17399ba0c78fe8a12f985c72975788"
+    },
+    {
+      "path": "common.py",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/common.py",
+      "bytes": 10977,
+      "sha256": "ed54cb933ea979a3b4ff16cc7b95aef00f0b73da19b6542ef3e3195db34c32f5"
+    },
+    {
+      "path": "parts/part-000.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-000.b64",
+      "bytes": 10924,
+      "sha256": "658a0e0b710f67e0d9aa6141f874ed5b8349d7624568f0e5ee2778dd860bb626"
+    },
+    {
+      "path": "parts/part-001.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-001.b64",
+      "bytes": 10924,
+      "sha256": "6063028f20592fff12e4f9df2dffeabf3a3262ce6153688706f3d84a1a4ce9ac"
+    },
+    {
+      "path": "parts/part-002.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-002.b64",
+      "bytes": 10924,
+      "sha256": "6cfede7d7bd29ab944e2c3fa56f616a19fdd02c9adb837c30b9883daf9052049"
+    },
+    {
+      "path": "parts/part-003.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-003.b64",
+      "bytes": 10924,
+      "sha256": "16b3a0a4ad14502ce53a54b4995582bea6d1299f380f46e220dcd28c81c6be43"
+    },
+    {
+      "path": "parts/part-004.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-004.b64",
+      "bytes": 10924,
+      "sha256": "325f1f2c2867f09f50f521836ce8387ed13677bde188fe74b3fc26ecb36db4bd"
+    },
+    {
+      "path": "parts/part-005.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-005.b64",
+      "bytes": 10924,
+      "sha256": "9884e4b9628b75e9c02ecad8b6b600af72b64e7935fb098cb2b8a060c09f8033"
+    },
+    {
+      "path": "parts/part-006.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-006.b64",
+      "bytes": 10924,
+      "sha256": "133e92a7d0f34f6e1f8473c7e9996b5dc7c88ab80024c7c98748f73cd87cdaaf"
+    },
+    {
+      "path": "parts/part-007.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-007.b64",
+      "bytes": 10924,
+      "sha256": "b5f8bb738df49c922aab6b89b5c76d89a17bcc4668facb7dafbebd48c88a7876"
+    },
+    {
+      "path": "parts/part-008.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-008.b64",
+      "bytes": 10924,
+      "sha256": "42630b4c2ac03a65aa416713780447c80eb7f87ccdf26312620814939ad092b9"
+    },
+    {
+      "path": "parts/part-009.b64",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/parts/part-009.b64",
+      "bytes": 584,
+      "sha256": "0c031d45a66754e9fcb235062f7ea5fc32c55672381ba60ac97dc98f7abdfa9b"
+    },
+    {
+      "path": "run_local.py",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/run_local.py",
+      "bytes": 9156,
+      "sha256": "dd0c3173db9314fca7662d4590a29e266d9fd87f01fb2dff2d40cb81b9bfab7d"
+    },
+    {
+      "path": "source.json",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/source.json",
+      "bytes": 5507,
+      "sha256": "fb68ea389dccd2749c2de8c7690e908f58b05e255668a27e25f7ca17de1b1098"
+    },
+    {
+      "path": "tests/results.log",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/tests/results.log",
+      "bytes": 1004,
+      "sha256": "2eaaccc9497e45ac97591c8da5dec1b74fe9ad51823617b985eb395e5ed0c380"
+    },
+    {
+      "path": "tests/test_apply_delta.py",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/tests/test_apply_delta.py",
+      "bytes": 6630,
+      "sha256": "4e57d99a0aca288a4cee271b32eff6ff72b9bb922ff78352bdc767b105fbb0d8"
+    },
+    {
+      "path": "version-line.json",
+      "local_path": "/workspace/scratch/a6603569f7b9/release-work/recovery-control-v100/version-line.json",
+      "bytes": 550,
+      "sha256": "6d65288e71a1b7ab75dea34778bc618c4062e60a50b64d5807c3fd5ea289fbc6"
+    }
+  ],
+  "isolated_base": "0971c53f3e23ab6bd5cbc286b2601902d38264e5",
+  "target_absent_before_recovery": true
+}

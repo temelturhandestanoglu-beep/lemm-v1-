@@ -1,0 +1,124 @@
+{
+  "controls": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382",
+  "controls_files": {
+    "advance.py": {
+      "bytes": 5588,
+      "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/advance.py",
+      "sha256": "0f25d5fb1ccd55d04c13766c55c039b80f3f976a5f9b731a5879f18abfcab60b"
+    },
+    "common.py": {
+      "bytes": 10977,
+      "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/common.py",
+      "sha256": "ed54cb933ea979a3b4ff16cc7b95aef00f0b73da19b6542ef3e3195db34c32f5"
+    },
+    "package_sources.ps1": {
+      "bytes": 1947,
+      "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/package_sources.ps1",
+      "sha256": "b5e6bdd97470d73ca521c165ed616479ae9307639c5451339eef65a868bcdafc"
+    },
+    "pipeline.py": {
+      "bytes": 9751,
+      "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/pipeline.py",
+      "sha256": "d1a46257c56ddb4d1818d90658c95c204e5cefe50e37fb140d7ac4e753f872a4"
+    },
+    "source.json": {
+      "bytes": 4388,
+      "path": "/workspace/scratch/e10ddb10c52d/recovery-inputs/v2382-fixtures-final/development/recovery-v2382/source.json",
+      "sha256": "5330e385e59a23e8f6fe1b8cc1f9621e88cb1b451e04bb1e701c48dd2b44a431"
+    }
+  },
+  "core_jobs": 2,
+  "execution_kind": "local",
+  "github_context_fabricated": false,
+  "software_vulkan": {
+    "icd": {
+      "bytes": 215,
+      "path": "/workspace/scratch/e10ddb10c52d/local-tools/software-vulkan/lavapipe.json",
+      "sha256": "3b85245571506f03333a024c1c0d6029c9767b9a1b0ee08e74a494684887a551"
+    },
+    "library": {
+      "bytes": 10883720,
+      "path": "/workspace/scratch/e10ddb10c52d/local-tools/software-vulkan/runtime/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so",
+      "sha256": "0004262f4dc95585492d55925face67a79a7c869ad8760b42ae01bd0bdb807a2"
+    },
+    "loader": {
+      "bytes": 535024,
+      "path": "/workspace/scratch/e10ddb10c52d/local-tools/software-vulkan/runtime/usr/lib/x86_64-linux-gnu/libvulkan.so.1.4.309",
+      "sha256": "bbd6827e9fe418e9b9740aea57ce6d21fcea03e9876b4b17835c5a9c58f849fc"
+    },
+    "physical_gpu_validation": false
+  },
+  "source": "/workspace/scratch/a6603569f7b9/source",
+  "source_entry_points": {
+    "build_script": {
+      "bytes": 2563,
+      "path": "/workspace/scratch/a6603569f7b9/source/packaging/v100/build-product.sh",
+      "sha256": "63d1f10f500e071ad260538b90f6f51b494c30d4c8c63af795f19d605946c93f"
+    },
+    "cpu_workflow": {
+      "bytes": 27935,
+      "path": "/workspace/scratch/a6603569f7b9/source/.github/workflows/birim-testleri.yml",
+      "sha256": "cdf25337e54aea1d8e678cf4abe4781ce8066489f3ccd15076ff30a8557fe727"
+    }
+  },
+  "source_identity": {
+    "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+    "file_content_bytes": 492674550,
+    "history_shallow": false,
+    "reachable_commits": 267,
+    "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+    "tracked_files": 9420,
+    "tree": "636e511f7ed071f789bfbf7324652143b2944f0d"
+  },
+  "source_restoration_performed": false,
+  "source_spec": {
+    "base": {
+      "canonical_manifest_sha256": "ef3273b587d2314af21d0119411055e45477979df43282bf8d7573bc3e5d8081",
+      "file_content_bytes": 491025760,
+      "history_shallow": false,
+      "reachable_commits": 236,
+      "revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420",
+      "tracked_files": 9015,
+      "tree": "77105c037b1635d4f6e1ef963a0e5aceb314b754"
+    },
+    "build_script": "packaging/v100/build-product.sh",
+    "build_script_sha256": "63d1f10f500e071ad260538b90f6f51b494c30d4c8c63af795f19d605946c93f",
+    "cpu_workflow": ".github/workflows/birim-testleri.yml",
+    "cpu_workflow_sha256": "cdf25337e54aea1d8e678cf4abe4781ce8066489f3ccd15076ff30a8557fe727",
+    "execution_scope": "local Linux cross-build and CPU/software Vulkan; Windows games and physical GPU not executed",
+    "expected_cpu_groups": 42,
+    "finalized": true,
+    "previous_product": {
+      "canonical_manifest_sha256": "df3a0a76af112d11c171c9c685e52bbfd2343754235e6678981e7496bcd0c496",
+      "file_content_bytes": 492510502,
+      "history_shallow": false,
+      "reachable_commits": 263,
+      "revision": "0971c53f3e23ab6bd5cbc286b2601902d38264e5",
+      "tracked_files": 9386,
+      "tree": "85141beb8b68be2196012ba139981cfb7a2fab01"
+    },
+    "product": {
+      "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+      "file_content_bytes": 492674550,
+      "history_shallow": false,
+      "reachable_commits": 267,
+      "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+      "tracked_files": 9420,
+      "tree": "636e511f7ed071f789bfbf7324652143b2944f0d"
+    },
+    "product_version": "1.0",
+    "release_line_decision": "2026-11-26: user resets numbering to 1.0 while preserving current development",
+    "schema": 1
+  },
+  "source_spec_file": {
+    "bytes": 1704,
+    "path": "/workspace/scratch/a6603569f7b9/release-work/source-build-spec-v100.json",
+    "sha256": "fc2b95bdf2ff5cb975b414e6fa125925ee17399ba0c78fe8a12f985c72975788"
+  },
+  "support": "/workspace/scratch/e10ddb10c52d/local-native-support",
+  "tools_receipt": {
+    "bytes": 749,
+    "path": "/workspace/scratch/e10ddb10c52d/local-native-support/tools-result.json",
+    "sha256": "4b2c91fd23c9a4cd7f5f3697cb93e939f4ffd4381d9faf5f4e24471fe8af7118"
+  }
+}

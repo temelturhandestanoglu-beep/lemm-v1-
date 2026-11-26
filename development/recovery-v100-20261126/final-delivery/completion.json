@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "product_version": "1.0",
+  "release_date": "2026-11-26",
+  "user_version_decision": "Bundan sonra Lemmylevni 1.0 sürüm çizgisinden devam; güncel geliştirmeler korunur.",
+  "last_delivered_version": "1.0",
+  "previous_delivered_version": "2.3.8.2",
+  "unreleased_historical_candidate": "2.3.8.3",
+  "source_revision": "caadef6a691b1e7758b3612127760f76db24d363",
+  "files_saved": true,
+  "package_accepted": true,
+  "build_accepted": true,
+  "physical_gpu_executed": false,
+  "game_executed": false,
+  "notion_decision_pages": [
+    "414ce7dda3a8816eb98df8986c870941",
+    "414ce7dda3a881f1a7e3f615d6df4925"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "version": "1.0",
+  "source_revision": "caadef6a691b1e7758b3612127760f76db24d363",
+  "source_checkpoint_commit": "d251bea341b3fd9a9fa430b736ff565be1aeb855",
+  "evidence_files": 3385,
+  "artifacts": [
+    {
+      "filename": "Lemmylevni-1.0-NR-Dahil.zip",
+      "path": "/workspace/scratch/a6603569f7b9/delivery-v100/Lemmylevni-1.0-NR-Dahil.zip",
+      "bytes": 517590435,
+      "sha256": "530a5cc047f62800e7becc496bb2ee840de2e563da8a1779825ab08c9029d116",
+      "library_file_id": "libfile_fde3_f-968964002ffc819189c45d9deaec7d96_9b76d0a6c7548191b8ed6c61adf04117",
+      "file_id": "file_0000000012788246ad914e6bf720af1e",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-968964002ffc819189c45d9deaec7d96_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "filename": "Lemmylevni-1.0-Surum-Raporu.md",
+      "path": "/workspace/scratch/a6603569f7b9/delivery-v100/Lemmylevni-1.0-Surum-Raporu.md",
+      "bytes": 14865,
+      "sha256": "0accfe15323c59b26a5e4ac00ee3d66ab5293b404cf658c9ec4adc1cd79d8326",
+      "library_file_id": "libfile_fde3_f-1e3d132b4118819198e010dd2082ab78_9b76d0a6c7548191b8ed6c61adf04117",
+      "file_id": "file_00000000f014824682c064b6bead23ab",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-1e3d132b4118819198e010dd2082ab78_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "filename": "Lemmylevni-1.0-Dogrulama.zip",
+      "path": "/workspace/scratch/a6603569f7b9/delivery-v100/Lemmylevni-1.0-Dogrulama.zip",
+      "bytes": 4479415,
+      "sha256": "fbd5b27a7300062ce9d953870ed9c24f395abf55c3942ddd912458da08c14b27",
+      "library_file_id": "libfile_fde3_f-31cc79e7794c81918f86e8b9dd6f6557_9b76d0a6c7548191b8ed6c61adf04117",
+      "file_id": "file_000000007dd88246b8e49cbeba541e00",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-31cc79e7794c81918f86e8b9dd6f6557_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "filename": "Lemmylevni-1.0-SHA256.txt",
+      "path": "/workspace/scratch/a6603569f7b9/delivery-v100/Lemmylevni-1.0-SHA256.txt",
+      "bytes": 286,
+      "sha256": "0a5309c2f2854aa160adf4523cf7607fb4b220d2200e1bc1c86848600c9e572b",
+      "library_file_id": "libfile_fde3_f-2c6d573f40d481919aab28826aab1dc9_9b76d0a6c7548191b8ed6c61adf04117",
+      "file_id": "file_000000007c1882469fbe76d059ab8d68",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-2c6d573f40d481919aab28826aab1dc9_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    }
+  ],
+  "files_saved": true
+}

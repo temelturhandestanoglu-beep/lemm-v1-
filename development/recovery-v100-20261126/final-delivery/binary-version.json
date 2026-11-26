@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "binary": "OptiScaler.dll",
+  "bytes": 36366336,
+  "sha256": "e5babf692d2a1a00edcd525593a1426de3bd7634a1e5e9b95d40873bc09c9093",
+  "product_version": [
+    1,
+    0,
+    0,
+    0
+  ],
+  "file_version": [
+    10,
+    0,
+    0,
+    1
+  ],
+  "product_version_prefix": "1.0 final",
+  "resource_section_file_offset": 36253184,
+  "version_info_section_offset": 96,
+  "scope": "Actual accepted Windows PE .rsrc/VS_FIXEDFILEINFO and ProductVersion text; no game or physical GPU execution"
+}

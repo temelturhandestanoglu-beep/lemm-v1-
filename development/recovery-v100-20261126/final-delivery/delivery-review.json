@@ -1,0 +1,349 @@
+{
+  "schema": 1,
+  "review_date_utc": "2026-11-26T00:10:10.793500+00:00",
+  "reviewer": "delivery_v100_review",
+  "review_mode": "Read-only review of completed receipts and artifact bytes; no test rerun, source edit, package edit or staging mutation. Only this review and its Markdown companion were written.",
+  "passed": true,
+  "findings": [],
+  "product_version": "1.0",
+  "source": {
+    "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+    "file_content_bytes": 492674550,
+    "history_shallow": false,
+    "reachable_commits": 267,
+    "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+    "tracked_files": 9420,
+    "tree": "636e511f7ed071f789bfbf7324652143b2944f0d"
+  },
+  "source_roles": {
+    "source_revision": "caadef6a691b1e7758b3612127760f76db24d363",
+    "binary_source_revision": "caadef6a691b1e7758b3612127760f76db24d363",
+    "installer_source_revision": "caadef6a691b1e7758b3612127760f76db24d363"
+  },
+  "archive": {
+    "path": "/workspace/library-files/lemmylevni-v100-a6603569f7b9/resume-01/delivery/Lemmylevni-1.0-NR-Dahil.zip",
+    "bytes": 517590435,
+    "sha256": "530a5cc047f62800e7becc496bb2ee840de2e563da8a1779825ab08c9029d116"
+  },
+  "package_identity": {
+    "source_revision": "caadef6a691b1e7758b3612127760f76db24d363",
+    "source_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+    "manifest_sha256": "a9abc9e23b2d0873c1d9356eb781fdea9648932dfcf5e29c38c0390df7115468",
+    "critical_sha256": "f72fb0e24183295373b28f71410642a940056984c2831cde11e72dd74038ba0e",
+    "file_inventory_sha256": "a763765b935297447ba77d73bf8ce17839d990c185461a2819d8561e6f2b9a0c",
+    "files": 1963,
+    "bytes": 859811391
+  },
+  "previous_product_version": "2.3.8.2",
+  "previous_package_identity": {
+    "source_revision": "0971c53f3e23ab6bd5cbc286b2601902d38264e5",
+    "source_manifest_sha256": "df3a0a76af112d11c171c9c685e52bbfd2343754235e6678981e7496bcd0c496",
+    "manifest_sha256": "5c615794532b163b8d79d0faea68aad08442ff7de842ce4c9ad534fe54f0d59e",
+    "critical_sha256": "55fc979f522b2b3c852c4ddf39c19268f885ad581cdb0181e26e767884e26e2f",
+    "file_inventory_sha256": "6321539d8b1cb7b659b3e681a3d224c8c6d8e66a1bc151c1b62ad3c874c3ef23",
+    "files": 1961,
+    "bytes": 859768099
+  },
+  "matrix": {
+    "evaluated_cases": 34,
+    "applicable_cases": 30,
+    "same_byte_not_applicable_cases": 4,
+    "same_byte_not_applicable_names": [
+      "mixed-host",
+      "mixed-proxy",
+      "mixed-d3d9-proxy",
+      "mixed-opengl-proxy"
+    ],
+    "historical_generic_upgrade_baseline_product_version": "2.3.1",
+    "historical_generic_upgrade_baseline_source_revision": "53b9e562554b82da8e551e7a71b0ae05b99b976a",
+    "expected_rejection_names": [
+      "tampered-runtime",
+      "missing-runtime",
+      "tampered-d3d9-proxy",
+      "missing-d3d9-proxy",
+      "tampered-opengl-proxy",
+      "missing-opengl-proxy",
+      "tampered-anr-provider",
+      "missing-anr-provider",
+      "tampered-anr-adapter",
+      "missing-anr-adapter",
+      "mixed-core",
+      "tampered-core",
+      "missing-core",
+      "tampered-host",
+      "missing-host",
+      "tampered-sr",
+      "missing-sr",
+      "tampered-proxy",
+      "missing-proxy",
+      "tampered-anr-hdr-program",
+      "missing-anr-hdr-program",
+      "mixed-runtime"
+    ]
+  },
+  "command_groups": [
+    {
+      "name": "main_matrix",
+      "path": "/workspace/library-files/lemmylevni-v100-a6603569f7b9/resume-01/installer-evidence/results.json",
+      "collection": "commands",
+      "commands": 82,
+      "exit_zero": 60,
+      "expected_rejections": 22
+    },
+    {
+      "name": "x64_lifecycle",
+      "path": "/workspace/library-files/lemmylevni-v100-a6603569f7b9/resume-01/x64-evidence/results.json",
+      "collection": "commands",
+      "commands": 9,
+      "exit_zero": 9,
+      "expected_rejections": 0
+    },
+    {
+      "name": "x86_lifecycle",
+      "path": "/workspace/library-files/lemmylevni-v100-a6603569f7b9/resume-01/x86-evidence/results.json",
+      "collection": "commands",
+      "commands": 5,
+      "exit_zero": 5,
+      "expected_rejections": 0
+    },
+    {
+      "name": "x64_settings_retry",
+      "path": "/workspace/library-files/lemmylevni-v100-a6603569f7b9/resume-01/x64-evidence/settings-retry/results.json",
+      "collection": "phases",
+      "commands": 4,
+      "exit_zero": 4,
+      "expected_rejections": 0
+    },
+    {
+      "name": "x86_settings_retry",
+      "path": "/workspace/library-files/lemmylevni-v100-a6603569f7b9/resume-01/x86-evidence/settings-retry/results.json",
+      "collection": "phases",
+      "commands": 4,
+      "exit_zero": 4,
+      "expected_rejections": 0
+    }
+  ],
+  "command_totals": {
+    "commands": 104,
+    "exit_zero": 82,
+    "expected_rejections": 22
+  },
+  "command_count_scope": "Main installer matrix + x64/x86 lifecycle + x64/x86 settings-retry. Excludes separate successful INT4 argument validation and build/source parsing commands.",
+  "build_summary": {
+    "native_roles": 7,
+    "cpu_workflow_groups": 42,
+    "powershell_source_parse_count": 16,
+    "binary_version_receipt": {
+      "passed": true,
+      "binary": "OptiScaler.dll",
+      "bytes": 36366336,
+      "sha256": "e5babf692d2a1a00edcd525593a1426de3bd7634a1e5e9b95d40873bc09c9093",
+      "product_version": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "file_version": [
+        10,
+        0,
+        0,
+        1
+      ],
+      "product_version_prefix": "1.0 final",
+      "resource_section_file_offset": 36253184,
+      "version_info_section_offset": 96,
+      "scope": "Actual accepted Windows PE .rsrc/VS_FIXEDFILEINFO and ProductVersion text; no game or physical GPU execution"
+    }
+  },
+  "execution_scope": {
+    "execution_kind": "local",
+    "powershell_executed": true,
+    "windows_os_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false,
+    "real_game_pes_executed": false,
+    "neuralhub_executed": false,
+    "inputs_immutable": true
+  },
+  "nr_model": {
+    "path": "Ekler/NeuralHub-NR/nvngx_dlssnr.dll",
+    "version": "310.9.16.0",
+    "architecture": "x64",
+    "bytes": 266424944,
+    "sha256": "2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f",
+    "role": "Default NVIDIA DLSSNR model for the game-local NeuralHub index",
+    "provenance": "Ekler/NeuralHub-NR/SOURCE.json",
+    "bundled": true,
+    "auto_install": true,
+    "import_required": false,
+    "physical_gpu_verified": false,
+    "install_condition": "automatic_data_path_and_no_valid_existing_nr_record",
+    "first_use_weight_extraction": true
+  },
+  "evidence_staging": {
+    "path": "/workspace/scratch/a6603569f7b9/release-work/evidence-v100",
+    "exists": true,
+    "inventory_path": "/workspace/scratch/a6603569f7b9/release-work/evidence-v100/BUILD-INVENTORY.json",
+    "inventory_count": 3122,
+    "actual_file_count": 3123,
+    "listed_content_bytes": 14202647,
+    "inventory_content_bytes": 14202647,
+    "missing": [],
+    "extra": [],
+    "hash_or_size_mismatches": [],
+    "build_staging_complete": true,
+    "final_package_evidence_included": false,
+    "scope": "Frozen current build/source/review evidence; excludes this inventory and later package evidence",
+    "changed_by_review": false
+  },
+  "checks": [
+    {
+      "name": "accepted_execution_passed",
+      "passed": true
+    },
+    {
+      "name": "source_before_after_identical",
+      "passed": true
+    },
+    {
+      "name": "expected_source_identity",
+      "passed": true
+    },
+    {
+      "name": "product_version_and_all_receipt_source_roles",
+      "passed": true
+    },
+    {
+      "name": "composition_source_roles",
+      "passed": true
+    },
+    {
+      "name": "pe_product_version",
+      "passed": true
+    },
+    {
+      "name": "build_accepted",
+      "passed": true
+    },
+    {
+      "name": "actual_archive_identity",
+      "passed": true
+    },
+    {
+      "name": "delivery_receipt_digest",
+      "passed": true
+    },
+    {
+      "name": "matrix_cases_complete",
+      "passed": true
+    },
+    {
+      "name": "all_nonzero_commands_are_expected_rejections",
+      "passed": true
+    },
+    {
+      "name": "same_byte_na_not_counted_as_commands",
+      "passed": true
+    },
+    {
+      "name": "matrix_evidence_digest",
+      "passed": true
+    },
+    {
+      "name": "x64_accepted",
+      "passed": true
+    },
+    {
+      "name": "x64_source",
+      "passed": true
+    },
+    {
+      "name": "x64_final_package_identity",
+      "passed": true
+    },
+    {
+      "name": "x64_standard_package_identity",
+      "passed": true
+    },
+    {
+      "name": "x64_fixed_previous_identity",
+      "passed": true
+    },
+    {
+      "name": "x64_settings_retry_version_source_seal",
+      "passed": true
+    },
+    {
+      "name": "x64_lifecycle_evidence_digest",
+      "passed": true
+    },
+    {
+      "name": "x64_retry_evidence_digest",
+      "passed": true
+    },
+    {
+      "name": "x64_retry_log_digests",
+      "passed": true
+    },
+    {
+      "name": "x86_accepted",
+      "passed": true
+    },
+    {
+      "name": "x86_source",
+      "passed": true
+    },
+    {
+      "name": "x86_final_package_identity",
+      "passed": true
+    },
+    {
+      "name": "x86_standard_package_identity",
+      "passed": true
+    },
+    {
+      "name": "x86_fixed_previous_identity",
+      "passed": true
+    },
+    {
+      "name": "x86_settings_retry_version_source_seal",
+      "passed": true
+    },
+    {
+      "name": "x86_lifecycle_evidence_digest",
+      "passed": true
+    },
+    {
+      "name": "x86_retry_evidence_digest",
+      "passed": true
+    },
+    {
+      "name": "x86_retry_log_digests",
+      "passed": true
+    },
+    {
+      "name": "scope_no_windows_gpu_game",
+      "passed": true
+    },
+    {
+      "name": "all_inputs_immutable",
+      "passed": true
+    },
+    {
+      "name": "nr_included_model_identity",
+      "passed": true
+    },
+    {
+      "name": "frozen_build_evidence_inventory",
+      "passed": true
+    }
+  ],
+  "accepted_receipt": "/workspace/library-files/lemmylevni-v100-a6603569f7b9/resume-01/package-execution.json",
+  "notes": [
+    "Accepted package execution is resume-01/package-execution.json. The interrupted original parent-directory execution is not an accepted final matrix.",
+    "The 2.3.8.2 previous package is fixed in dedicated x64/x86 lifecycle and settings-retry records; the generic matrix intentionally uses its historical 2.3.1 baseline.",
+    "Four byte-identical mixed-component cases are N/A and executed no rejection command.",
+    "The build-only inventory is complete; package evidence must be added separately by the delivery owner."
+  ]
+}

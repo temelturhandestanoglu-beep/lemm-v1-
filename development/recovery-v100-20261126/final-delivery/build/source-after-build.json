@@ -1,0 +1,9 @@
+{
+  "canonical_manifest_sha256": "37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00",
+  "file_content_bytes": 492674550,
+  "history_shallow": false,
+  "reachable_commits": 267,
+  "revision": "caadef6a691b1e7758b3612127760f76db24d363",
+  "tracked_files": 9420,
+  "tree": "636e511f7ed071f789bfbf7324652143b2944f0d"
+}

@@ -1,0 +1,45 @@
+{
+  "cpu_groups": 42,
+  "final_installer_matrix_executed": false,
+  "game_executed": false,
+  "package_source_scripts": 16,
+  "passed": true,
+  "physical_gpu_executed": false,
+  "roles": {
+    "core": {
+      "architecture": "x64",
+      "bytes": 36366336,
+      "sha256": "e5babf692d2a1a00edcd525593a1426de3bd7634a1e5e9b95d40873bc09c9093"
+    },
+    "d3d9": {
+      "architecture": "x86",
+      "bytes": 202240,
+      "sha256": "988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8"
+    },
+    "daniel-carrier": {
+      "architecture": "x64",
+      "bytes": 139264,
+      "sha256": "87dc451933c2a69847304cc262135fe59ef82ab14881433dfe9ec3e48d81acba"
+    },
+    "dxgi": {
+      "architecture": "x86",
+      "bytes": 268800,
+      "sha256": "66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8"
+    },
+    "host": {
+      "architecture": "x64",
+      "bytes": 179200,
+      "sha256": "0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7"
+    },
+    "nr": {
+      "architecture": "x64",
+      "bytes": 2596864,
+      "sha256": "3196e6cd6a9c3b1578cd7d18edcbf9e5a2bf51d76855e3d0bed160f2847efd7b"
+    },
+    "opengl32": {
+      "architecture": "x86",
+      "bytes": 206336,
+      "sha256": "9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192"
+    }
+  }
+}

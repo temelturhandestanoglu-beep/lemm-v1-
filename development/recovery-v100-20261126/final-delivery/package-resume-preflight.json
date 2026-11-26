@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+    "-B",
+    "/workspace/scratch/a6603569f7b9/release-work/resume_package_v100.py",
+    "--source",
+    "/workspace/scratch/a6603569f7b9/source",
+    "--package-root",
+    "/workspace/library-files/lemmylevni-v100-a6603569f7b9",
+    "--out",
+    "/workspace/library-files/lemmylevni-v100-a6603569f7b9/resume-01",
+    "--preflight-only"
+  ],
+  "exit_code": 0,
+  "stdout": "{\"passed\": true, \"source\": {\"revision\": \"caadef6a691b1e7758b3612127760f76db24d363\", \"tree\": \"636e511f7ed071f789bfbf7324652143b2944f0d\", \"tracked_files\": 9420, \"file_content_bytes\": 492674550, \"canonical_manifest_sha256\": \"37f61ea008aaff0a9a5fe79b7c4fa32707cab3d0fe067a22a0efd46d84fbeb00\", \"history_shallow\": false, \"reachable_commits\": 267}, \"build_acceptance\": {\"passed\": true, \"roles\": {\"core\": {\"bytes\": 36366336, \"sha256\": \"e5babf692d2a1a00edcd525593a1426de3bd7634a1e5e9b95d40873bc09c9093\", \"architecture\": \"x64\"}, \"nr\": {\"bytes\": 2596864, \"sha256\": \"3196e6cd6a9c3b1578cd7d18edcbf9e5a2bf51d76855e3d0bed160f2847efd7b\", \"architecture\": \"x64\"}, \"host\": {\"bytes\": 179200, \"sha256\": \"0f36e7b558e5d70d90f88e216b5f5f7e399c9ac2ef45bbd47e774aa5215cbbb7\", \"architecture\": \"x64\"}, \"dxgi\": {\"bytes\": 268800, \"sha256\": \"66cc4742725386a57372d965717bdc17272c0dcfd631af7ae48a70ecf64c80c8\", \"architecture\": \"x86\"}, \"d3d9\": {\"bytes\": 202240, \"sha256\": \"988c669e516060875936a37c24f4067d70bebb24bbcbd3b6ee201fe83fbc2ad8\", \"architecture\": \"x86\"}, \"opengl32\": {\"bytes\": 206336, \"sha256\": \"9b44c98b081f42693f605e3f01eeaff931959fbb8043412a387c0ee60355a192\", \"architecture\": \"x86\"}, \"daniel-carrier\": {\"bytes\": 139264, \"sha256\": \"87dc451933c2a69847304cc262135fe59ef82ab14881433dfe9ec3e48d81acba\", \"architecture\": \"x64\"}}, \"cpu_groups\": 42, \"package_source_scripts\": 16, \"final_installer_matrix_executed\": false, \"physical_gpu_executed\": false, \"game_executed\": false}, \"completed_phases_preserved\": 3, \"execution_performed\": false}\n",
+  "stderr": "",
+  "output_created": false,
+  "driver_sha256": "92675e2587d5da3c5547b00541b454b24c661990723950746a9d4b537fecdcfc",
+  "driver_bytes": 10073,
+  "passed": true
+}
