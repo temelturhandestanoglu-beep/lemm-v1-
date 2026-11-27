@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble the complete Mochi-only 1.1 base from the exact delivered 1.04 rc2."""
+"""Assemble the complete Mochi 1.1 base with the reviewed Vulkan FG HUD fix."""
 from __future__ import annotations
 import argparse
 import copy
@@ -304,7 +304,7 @@ def assemble(args):
     info = copy.deepcopy(previous_info)
     info.update(product_version='1.1', release_build='base', source_revision=snapshot['revision'],
                 binary_source_revision=snapshot['revision'], source_ancestor=c.BASE_REVISION,
-                source_lineage='Mochi-only update from exact Lemmylevni 1.04 rc2; other provider/helper bytes retained.',
+                source_lineage='Mochi update and bounded Vulkan FG HUD guard/failure fix from exact Lemmylevni 1.04 rc2; other provider/helper bytes retained.',
                 installer_source_revision=snapshot['revision'], installer_source_manifest_sha256=identity.snapshot_digest(snapshot),
                 installer_validation='packaging/v110/run_installer.py', installer_base_package_sha256=manifest['base_release_package_sha256'],
                 rebuilt_components=['core', 'nr-runtime', 'mochi-native'],

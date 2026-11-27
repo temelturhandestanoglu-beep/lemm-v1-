@@ -9,6 +9,8 @@ Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünl
 | Kaynak kimliği | Bütün resmî kaynak dosyaları, uyarlama hash'leri, kesin ürün commit'i | Çalışma anında GPU doğruluğu |
 | Derleme | Ana DLL, Mochi ağ adaptörü, bütün resmî native kaynak birimleri ve bağlantı | Windows üzerinde DLL yükleme/oyun çalıştırma |
 | CPU ve hata enjeksiyonu | Üretim ayar/yaşam döngüsü kodu, sahiplik, eşzamanlılık, iptal, hata ve sürüm geçişi | Fiziksel sürücünün bütün davranışları |
+| Katman kaynak tahsisi | Gerçek kurulum/temizleme ve görüntü sahipliği gövdeleri; yarım tahsis, liste büyümesi, tekrar deneme ve kalan kaynak denetimi | GPU'da görüntü işleme |
+| Mevcut kare üretimi | Gerçek sağlayıcı yükleyici/bağlantı kodu ve Vulkan HUD kabulü; kontrollü başarısızlık dönüşleri | Gerçek sağlayıcı DLL'si, sürücü ve oyun yürütmesi |
 | Model planı | Eski/yeni derlenmiş planların boyutları, azaltma sayıları ve bütün katman kayıtları | Ağın GPU'da ürettiği görüntünün eşitliği |
 | Model verileri | Yerel kaynaktan hazırlanan model ağırlıkları ve beklenen dosya kimlikleri | Görsel kalite veya FPS ölçümü |
 | Shader/PAL | Resmî kayıtlar, gerçek üretilmiş komutların sözleşmesi, derlenebilir shader'lar | AMD donanımındaki tüm yürütme durumları |

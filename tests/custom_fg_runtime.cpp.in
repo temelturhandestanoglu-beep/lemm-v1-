@@ -133,11 +133,11 @@ struct VkImageInfo { int unused; };
 struct NVSDK_NGX_Resource_VK { struct { VkImageInfo ImageViewInfo; } Resource; };
 struct HudCopy_Dx12 {
     HudCopy_Dx12(const char*,ID3D12Device*) {} bool IsInit() { return false; }
-    template<class... T> void Dispatch(T...) {}
+    template<class... T> bool Dispatch(T...) { return true; }
 };
 struct HudCopy_Vk {
     HudCopy_Vk(const char*,VkDevice,VkPhysicalDevice) {} bool IsInit() { return false; }
-    template<class... T> void Dispatch(T...) {}
+    template<class... T> bool Dispatch(T...) { return true; }
 };
 namespace std { template<class... T> string format(const char* f,T...) { return f; } }
 enum class ImGuiToastType { Warning, Error };

@@ -24,7 +24,7 @@ class NrBuildContract(unittest.TestCase):
         self.write('tools/build-mochizuki-runtime.cmd',
                    'set "NR_DEFINES=/DTEST=1"\nset "CFLAGS=/DNR_LEMMY_NATIVE_UI=1"\nset "MZI=/DMZI=1"\n')
         self.write('tools/build-nr-fast-single.py', 'import sys\nassert sys.argv[-1] == "--check"\n')
-        for name in ['nr_runtime', 'nr_native_plan', 'nr_renodx']:
+        for name in ['nr_runtime', 'nr_native_plan', 'nr_renodx', 'nr_wilsjo2']:
             self.write(self.core + name + '.cpp', '// fixture\n')
         for name in ['mz_interpose', 'MochizukiNrRuntime', 'mz_rdna3']:
             self.write(self.runtime + name + '.cpp', '// fixture\n')
@@ -55,6 +55,7 @@ for arg in args:
     if arg.startswith('/Fo'): target = arg[3:]
     if arg.startswith('/OUT:'): target = arg[5:]
 if target is None: sys.exit('unexpected compiler invocation')
+if '/c' in args and not pathlib.Path(args[-1]).is_file(): sys.exit('missing translation unit')
 pathlib.Path(target).write_bytes(b'fixture output')
 if pathlib.Path(sys.argv[0]).name == 'lld-link':
     marker = pathlib.Path.cwd() / 'mutate-on-link'
@@ -103,55 +104,62 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
         self.assertEqual(result['runtime_source_manifest_sha256'], hashlib.sha256(focused.read_bytes()).hexdigest())
         self.assertEqual(result['runtime_source_file_count'], len(json.loads(focused.read_text())))
         self.assertIn(self.runtime + 'MochizukiNrRuntime.def', json.loads(focused.read_text()))
-        self.assertEqual(result['compiled_translation_units'], 6)
+        self.assertEqual(result['compiled_translation_units'], 7)
         self.assertEqual(len(result['helper_shaders']['generated']), 6)
-        self.assertEqual(len(result['helper_shaders']['retained']), 2)
+        self.assertEqual(result['helper_shaders']['retained'], {})
         for row in result['helper_shaders']['generated'].values():
             self.assertEqual(row['source_sha256'], snapshot['files'][row['source']])
             self.assertEqual(row['header_sha256'], hashlib.sha256((self.out / row['output']).read_bytes()).hexdigest())
-        for row in result['helper_shaders']['retained'].values():
-            self.assertEqual(row['header_sha256'], snapshot['files'][row['header']])
-            self.assertEqual((self.out / row['output']).read_bytes(), (self.repo / row['header']).read_bytes())
-            self.assertNotIn(row['missing_source'], snapshot['files'])
+        # The old private diagnostics are no longer executed by 0.1.0. They
+        # remain in full source provenance, but must not masquerade as helpers.
+        for name in ('stage_stats', 'seq_scrub'):
+            self.assertIn(self.runtime + 'retained-shaders/' + name + '.h', snapshot['files'])
+            self.assertFalse((self.out / 'obj' / (name + '.h')).exists())
         tools = json.loads((self.out / 'toolchain.json').read_text())
         self.assertEqual(set(tools), {'clang', 'lld-link', 'glslang'})
         for row in tools.values():
             self.assertEqual(row['sha256'], hashlib.sha256(Path(row['path']).read_bytes()).hexdigest())
         commands = json.loads((self.out / 'commands.json').read_text())
-        self.assertEqual(sum('/c' in row['command'] for row in commands), 6)
+        compiles = [row['command'] for row in commands if '/c' in row['command']]
+        expected = {self.core + name + '.cpp' for name in ('nr_runtime', 'nr_native_plan', 'nr_renodx', 'nr_wilsjo2')}
+        expected |= {self.runtime + name + '.cpp' for name in ('mz_interpose', 'MochizukiNrRuntime', 'mz_rdna3')}
+        self.assertEqual(len(compiles), 7)
+        self.assertEqual({Path(command[-1]).relative_to(self.repo).as_posix() for command in compiles}, expected)
         self.assertEqual(commands[-1]['name'], 'link')
         self.assertIn('/MACHINE:X64', commands[-1]['command'])
         self.assertIn('verify-fast-single-shaders', {row['name'] for row in commands})
 
-    def test_committed_diagnostic_glsl_is_recorded_as_generated(self):
-        self.write(self.core + 'stage_stats.comp', '// committed diagnostic source\n')
+    def test_unused_diagnostic_glsl_is_attributed_but_not_generated(self):
+        relative = self.core + 'stage_stats.comp'
+        self.write(relative, '// committed unused diagnostic source\n')
         self.commit('diagnostic source fixture')
         built = self.build('--clean')
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
         result = json.loads((self.out / 'build-result.json').read_text())
         helpers = result['helper_shaders']
-        self.assertEqual(len(helpers['generated']), 7)
-        self.assertNotIn('stage_stats', helpers['retained'])
-        self.assertEqual(helpers['generated']['stage_stats']['source'], self.core + 'stage_stats.comp')
-        self.assertEqual(helpers['generated']['stage_stats']['source_sha256'], hashlib.sha256(
-            (self.repo / (self.core + 'stage_stats.comp')).read_bytes()).hexdigest())
+        self.assertEqual(len(helpers['generated']), 6)
+        self.assertEqual(helpers['retained'], {})
+        self.assertNotIn('stage_stats', helpers['generated'])
+        self.assertFalse((self.out / 'obj/stage_stats.h').exists())
+        snapshot = json.loads((self.out / 'source-manifest.json').read_text())
+        self.assertEqual(snapshot['files'][relative], hashlib.sha256((self.repo / relative).read_bytes()).hexdigest())
 
     def test_aco_cache_identity_is_bound_to_source_commit(self):
         built = self.build('--clean')
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
         commands = json.loads((self.out / 'commands.json').read_text())
         compiles = [row['command'] for row in commands if '/c' in row['command']]
-        self.assertEqual(len(compiles), 6)
+        self.assertEqual(len(compiles), 7)
         expected = '/DNR_BUILD_STAMP="' + self.git('rev-parse', 'HEAD') + '"'
         for command in compiles:
             self.assertIn(expected, command, 'a different runtime build must not reuse an old PAL adapter cache')
+            self.assertIn('/DNR_EMBEDDED_OWNER=1', command, 'every embedded runtime unit must enforce strict GPU ownership')
 
-    def test_committed_retained_header_must_match_its_manifest(self):
+    def test_modified_retained_header_is_still_rejected_by_full_source_guard(self):
         self.write(self.runtime + 'retained-shaders/stage_stats.h', '// corrupted retained bytes\n')
-        self.commit('corrupted retained fixture')
         built = self.build('--clean')
         self.assertNotEqual(built.returncode, 0)
-        self.assertIn('Retained diagnostic shader hash mismatch: stage_stats', built.stderr)
+        self.assertIn('Source differs from committed bytes: ' + self.runtime + 'retained-shaders/stage_stats.h', built.stderr)
         self.assertFalse((self.out / 'build-result.json').exists())
         self.assertFalse((self.out / 'MochizukiNrRuntime.dll').exists())
 
@@ -191,7 +199,7 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
                 built = self.build('--clean')
                 (self.repo / relative).unlink()
                 self.assertNotEqual(built.returncode, 0, built.stdout + built.stderr)
-                self.assertIn('Uncommitted runtime build input: ' + relative, built.stderr)
+                self.assertIn('Runtime build inputs changed during build', built.stderr)
                 self.assertFalse((self.out / 'build-result.json').exists())
                 self.assertFalse((self.out / 'MochizukiNrRuntime.dll').exists())
 

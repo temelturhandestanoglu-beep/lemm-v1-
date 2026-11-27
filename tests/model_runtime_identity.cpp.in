@@ -1,5 +1,5 @@
-// CPU fixture: selection/identity/getter/report are production code. GPU weight
-// conversion and Vulkan metadata are unavailable and replaced below; no dispatch.
+// CPU fixture: selection/identity/getter/report are production code. Vulkan
+// capability metadata is supplied below; legacy preparation and pins execute; no dispatch.
 #include "OptiScaler/telemetry/ModelIdentity.h"
 #include "third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
 #include "external/nlohmann/json.hpp"
@@ -13,36 +13,52 @@ using Json=nlohmann::ordered_json;
 #include <map>
 #include <vector>
 namespace fs=std::filesystem;
+#include "third_party/mochizuki/windows/src/core/nr_native_plan.hpp"
+#include "third_party/mochizuki/windows/src/core/nr_gpu_arch_ids.hpp"
+#include "third_party/mochizuki/windows/src/core/nr_ini_network.hpp"
+#include "third_party/mochizuki/windows/src/core/nr_ini_int4.hpp"
+#include "third_party/mochizuki/windows/src/core/nr_legacy_model.hpp"
 namespace nr {
-@NETWORK_MODEL@
-int network_value(const std::string&){throw std::runtime_error("unexpected environment override");}
-int ini_network(const std::string&){return -1;}
-struct Ini {int enabled=0;};Ini ini_int4(const std::string&){return {};}
-namespace binary {std::string directory(){return "fixture";}bool enabled(int){return true;}}
+// Only device support and the selected ACO root stand in for unavailable Vulkan.
+namespace binary {
+inline std::string selected_directory;
+inline bool supported=true;
+std::string directory(){return selected_directory;}
+bool enabled(int){return supported;}
+}
 template<class...T>void logf(const char*,T...){}
-void int4_settings(const std::string&,std::map<std::string,std::string>&){}
 struct Counter{unsigned load()const{return 0;}};Counter g_build_stage,g_build_pipes_done,g_build_pipes_total;
 }
+namespace identity=nr::identity;
+namespace legacy=nr::legacy;
 std::vector<char> slurp(const std::string& path){std::ifstream f(path);return {std::istreambuf_iterator<char>(f),{}};}
-// These stand in for GPU-oriented weight conversion, after production's real
-// filesystem/prerequisite checks. The files carry real pin/hash identities.
-fs::path optimized_weights(const fs::path& data,std::string&){return data/"optimized.bin";}
-fs::path experimental_weights(const fs::path& data,std::string&){return data/"experimental.bin";}
-struct Config{int network=1,int4_mixed=0;bool rdna3=false;};
-struct Impl{nr::identity::LoadedModel loaded_model;std::string network_note;bool int4_mixed=false;};
-nr::identity::LoadedModel produce(const fs::path& data,int choice,bool requestInt4){
+struct Config{int network=1,layers=0;bool plan_only=false;};
+struct Impl {
+    nr::identity::LoadedModel loaded_model;
+    std::string network_note;
+    nr::NetworkModel network=nr::NetworkModel::SmallFp8;
+    bool int4=false,small_fp8_optimized=false,silver_aardwold_optimized=false;
+    bool small_fp8_performance=false,small_fp8_ultra=false;
+    int layers=0;
+};
+nr::identity::LoadedModel produce(const fs::path& data,int choice,int requestedLayers,bool acoOn=true,bool rdna3=false,bool planOnly=false){
     using nr::NetworkModel;
-    Impl impl;auto* impl_=&impl;Config config;config.network=choice;config.int4_mixed=requestInt4?1:0;
-    const bool installed=true;const std::string aco=(data/"aco").string();struct {int device=1;}host;
+    Impl impl;auto* impl_=&impl;Config config;config.network=choice;config.layers=requestedLayers;config.plan_only=planOnly;
+    const bool installed=true;
+    nr::binary::selected_directory=acoOn?(data/(rdna3?"aco/rdna3":"aco")).string():"";
+    nr::binary::supported=acoOn;
+    const std::string aco=nr::binary::directory();
+    struct {int device=1;nr::arch::GpuArch arch=nr::arch::GpuArch::rdna4;}host;
+    if(rdna3)host.arch=nr::arch::GpuArch::rdna3;
+@LEGACY@
 @SELECT@
-@INT4@
-@PACK@
+@LAYERS@
     std::vector<std::string> arguments;
-@ASSIGN@
-    // Execute the production file-pin publication as well as the family label.
-    std::unique_ptr<nr::identity::FilePin> model_pin,auxiliary_pin;
+@PACK@
+    struct {bool share=false;}s;
+@BUILD_CFG@
 @PIN@
-    check(impl.int4_mixed==(impl.loaded_model.kind==4),"only accepted INT4 publishes the INT4 family");
+    if(!planOnly)check(impl.int4==(impl.loaded_model.kind==4),"only accepted INT4 publishes the INT4 family");
     return impl.loaded_model;
 }
 constexpr unsigned kHistorySamples=64;
@@ -66,45 +82,82 @@ MochizukiNrInfo publish(Session& s,const nr::identity::LoadedModel& model,unsign
     MochizukiNrInfo info{};info.struct_size=capacity;
     check(GetInfo(&s,&info)==LMXXF_NR_OK,"production GetInfo accepts identity request");return info;
 }
-void write(const fs::path& p){fs::create_directories(p.parent_path());std::ofstream(p)<<"abc";}
+void write(const fs::path& p,const std::string& bytes="other"){fs::create_directories(p.parent_path());std::ofstream(p)<<bytes;}
 int main(int argc,char** argv){
     if(argc!=2)return 2;
-    unsetenv("DLSSNR_MODEL");unsetenv("DLSSNR_INT4");
+    unsetenv("DLSSNR_MODEL");unsetenv("DLSSNR_INT4");setenv("NR_I4_WEIGHTS","must-not-leak-into-an-installed-FP8-build",1);
     const fs::path root=argv[1];fs::remove_all(root);fs::create_directories(root);
     using namespace Lemmylevni;
-    struct Case{const char* name;int choice;bool int4;unsigned kind;const char* reportName;};
+    struct Case {
+        const char* name;int choice,layers;unsigned kind;const char* pack;
+        const char* missing="";bool aco=true,rdna3=false,rejected=false;
+        const char* environment="";const char* ini="";
+    };
     const Case cases[]={
-        {"small",1,false,1,"Küçük FP8 modeli"},
-        {"experimental",2,false,3,"Deneysel küçük FP8 modeli"},
-        {"classic",0,false,2,"Klasik FP8 modeli"},
-        {"optimized",3,true,2,"Klasik FP8 modeli"},
-        {"accepted-int4",0,true,4,"Karma INT4 modeli"},
-        {"small-fallback",1,false,2,"Klasik FP8 modeli"},
-        {"experimental-fallback",2,false,1,"Küçük FP8 modeli"},
-        {"optimized-fallback",3,false,2,"Klasik FP8 modeli"},
-        {"int4-fallback",0,true,2,"Klasik FP8 modeli"},
-        {"small-upstream",1,false,1,"Küçük FP8 modeli"},
-        {"classic-upstream",0,false,2,"Klasik FP8 modeli"},
-        {"small-legacy-preferred",1,false,1,"Küçük FP8 modeli"}
+        {"small",1,0,1,"CC_SMALL_FP8.bin"},
+        {"classic",0,0,2,"CC_SILVER_AARDWOLD.bin"},
+        {"small-optimized",2,0,1,"CC_SMALL_FP8_OPTIMIZED.bin"},
+        {"small-balanced",2,1,1,"CC_SMALL_FP8_OPTIMIZED.bin"},
+        {"small-performance",2,2,1,"CC_SMALL_FP8_OPTIMIZED.bin"},
+        {"small-ultra",2,3,4,"CC_SMALL_FP8_OPTIMIZED.bin"},
+        {"silver-quality",3,0,2,"CC_SILVER_AARDWOLD_OPTIMIZED.bin"},
+        {"silver-balanced",3,1,4,"CC_SILVER_AARDWOLD_OPTIMIZED.bin"},
+        {"silver-performance",3,2,4,"CC_SILVER_AARDWOLD_OPTIMIZED.bin"},
+        {"silver-ultra",3,3,4,"CC_SILVER_AARDWOLD_OPTIMIZED.bin"},
+        {"legacy-experimental",4,0,3,"legacy104/dlssnr-small-experimental.bin"},
+        {"legacy-int4",5,0,4,"legacy104/dlssnr.bin"},
+        {"legacy-int4-top-level-alias",5,0,4,"dlssnr.bin","legacy104/dlssnr.bin"},
+        {"small-fallback",1,0,2,"CC_SILVER_AARDWOLD.bin","CC_SMALL_FP8.bin"},
+        {"small-optimized-fallback",2,0,1,"CC_SMALL_FP8.bin","CC_SMALL_FP8_OPTIMIZED/shaders/fixed-attention.txt"},
+        {"silver-optimized-fallback",3,0,2,"CC_SILVER_AARDWOLD.bin","CC_SILVER_AARDWOLD_OPTIMIZED.bin"},
+        {"silver-int4-fallback",3,1,2,"CC_SILVER_AARDWOLD_OPTIMIZED.bin","CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin"},
+        {"small-ultra-fallback",2,3,1,"CC_SMALL_FP8_OPTIMIZED.bin","CC_SMALL_FP8_OPTIMIZED_INT4.bin"},
+        {"small-aco-off",2,0,1,"CC_SMALL_FP8.bin","",false},
+        {"silver-aco-off",3,0,2,"CC_SILVER_AARDWOLD.bin","",false},
+        {"small-ultra-rdna3",2,3,1,"CC_SMALL_FP8_OPTIMIZED.bin","",true,true},
+        {"experimental-reject-missing",4,0,0,"","legacy104/aco/experimental/shaders/fixed-attention.txt",true,false,true},
+        {"experimental-reject-aco-off",4,0,0,"","",false,false,true},
+        {"experimental-reject-rdna3",4,0,0,"","",true,true,true},
+        {"int4-reject-aco-off",5,0,0,"","",false,false,true},
+        {"int4-reject-rdna3",5,0,0,"","",true,true,true},
+        {"caller-over-environment",1,0,1,"CC_SMALL_FP8.bin","",true,false,false,"CC_SILVER_AARDWOLD"},
+        {"environment-over-ini",-1,0,1,"CC_SMALL_FP8.bin","",true,false,false,"CC_SMALL_FP8","CC_SILVER_AARDWOLD"},
+        {"ini-classic",-1,0,2,"CC_SILVER_AARDWOLD.bin","",true,false,false,"","CC_SILVER_AARDWOLD"},
+        {"default-small",-1,0,1,"CC_SMALL_FP8.bin"},
+        {"invalid-environment-uses-ini",-1,0,2,"CC_SILVER_AARDWOLD.bin","",true,false,false,"unknown","CC_SILVER_AARDWOLD"}
     };
     for(const auto& c:cases){
-        const auto data=root/c.name;
+        const auto data=root/c.name/"dlssnr-amd";
         const std::string name=c.name;
-        write(data/(name=="classic-upstream"?"CC_SILVER_AARDWOLD.bin":"dlssnr.bin"));
-        if(name!="small-fallback")write(data/(name=="small-upstream"?"CC_SMALL_FP8.bin":"dlssnr-small.bin"));
-        if(name=="small-legacy-preferred")std::ofstream(data/"CC_SMALL_FP8.bin")<<"different newer name";
-        if(std::string(c.name)=="experimental"||std::string(c.name)=="optimized"){
-            const auto aco=data/"aco"/c.name;
-            for(const char* file:{"fixed-attention.txt","const-heads.txt","block-routes.txt"})write(aco/"shaders"/file);
-            fs::create_directories(aco/"shaders"/"temporal");fs::create_directories(aco/"records");
-            write(data/(std::string(c.name)+".bin"));
+        for(const char* file:{"CC_SMALL_FP8.bin","CC_SILVER_AARDWOLD.bin","CC_SMALL_FP8_OPTIMIZED.bin",
+            "CC_SILVER_AARDWOLD_OPTIMIZED.bin","dlssnr.bin","dlssnr-small.bin","legacy104/dlssnr.bin",
+            "legacy104/dlssnr-small-experimental.bin"})write(data/file);
+        for(const char* aux:{"CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin","CC_SMALL_FP8_OPTIMIZED_INT4.bin",
+            "CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin","legacy104/dlssnr-int4.bin"})write(data/aux,"abc");
+        for(const char* family:{"CC_SMALL_FP8_OPTIMIZED","CC_SMALL_FP8_OPTIMIZED-performance","CC_SMALL_FP8_OPTIMIZED-ultra",
+            "CC_SILVER_AARDWOLD_OPTIMIZED","CC_SILVER_AARDWOLD_OPTIMIZED-balanced",
+            "CC_SILVER_AARDWOLD_OPTIMIZED-performance","CC_SILVER_AARDWOLD_OPTIMIZED-ultra"}){
+            const auto folder=data/family;
+            for(const auto& shaders:{folder/"shaders",data/"aco/rdna3"/family/"shaders"}){
+                fs::create_directories(shaders/"temporal");write(shaders/"fixed-attention.txt");write(shaders/"vit-kv-pool.txt");
+            }
+            fs::create_directories(folder/"vit");fs::create_directories(folder/"vit-sink");write(folder/"settings.txt","# fixture\n");
         }
-        if(std::string(c.name)=="accepted-int4"){
-            fs::create_directories(data/"int4"/"shaders"/"temporal");fs::create_directories(data/"int4"/"vit");
-            fs::create_directories(data/"aco"/"int4"/"records");write(data/"int4"/"settings.txt");write(data/"dlssnr-int4.bin");
-        }
+        fs::create_directories(data/"aco/int4/records");fs::create_directories(data/"aco/rdna3/int4/records");
+        fs::create_directories(data/"legacy104/aco/experimental/records");
+        fs::create_directories(data/"legacy104/aco/experimental/shaders/temporal");
+        write(data/"legacy104/aco/experimental/shaders/fixed-attention.txt");
+        write(data/"legacy104/experimental/dlssnr-small-experimental.sha256","ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        fs::create_directories(data/"legacy104/aco/int4/records");fs::create_directories(data/"legacy104/int4/shaders/temporal");
+        fs::create_directories(data/"legacy104/int4/vit");write(data/"legacy104/int4/settings.txt","# fixture\n");
+        if(*c.pack)write(data/c.pack,"abc"); // every alternative pack remains different bytes
+        if(*c.missing)fs::remove_all(data/c.missing);
+        if(*c.environment)setenv("DLSSNR_MODEL",c.environment,1);else unsetenv("DLSSNR_MODEL");
+        if(*c.ini)write(data.parent_path()/"dlssnr-amd.ini",std::string("[Network]\nModel=")+c.ini+"\n");
         try {
-        auto loaded=produce(data,c.choice,c.int4);Session s;
+        auto loaded=produce(data,c.choice,c.layers,c.aco,c.rdna3);Session s;
+        check(!c.rejected,(name+": unavailable legacy request must not silently alias another network").c_str());
+        if(c.rejected)continue;
         check(!Lemmylevni::Telemetry::ModelIdentity::FromInfo(publish(s,loaded)).Verified(),
               "real POSIX file read cannot claim write protection");
         // Windows deny-write handles cannot execute on Linux. Supply that one
@@ -116,7 +169,7 @@ int main(int argc,char** argv){
         check(loaded.kind==c.kind,(std::string(c.name)+": producer family describes actual selected network").c_str());
         check(info.active_model==c.kind,(std::string(c.name)+": GetInfo preserves selected family").c_str());
         check(identity.Verified(),(std::string(c.name)+": valid protected-pin fixture verifies through GetInfo").c_str());
-        check(report["ad"]==c.reportName&&report["kimlik_dogrulandi"]==true,
+        check(report["ad"]==(c.kind==1?"Küçük FP8 modeli":c.kind==2?"Klasik FP8 modeli":c.kind==3?"Deneysel küçük FP8 modeli":"Karma INT4 modeli")&&report["kimlik_dogrulandi"]==true,
               (std::string(c.name)+": report publishes selected family and verification").c_str());
         check(identity.baseBytes==3&&std::string(identity.baseSha.data())=="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
               "real base pin produces exact identity");
@@ -141,8 +194,10 @@ int main(int argc,char** argv){
         invalid=loaded;invalid.baseBytes=0;
         check(!Telemetry::ModelIdentity::FromInfo(publish(s,invalid)).Verified(),"empty pin cannot verify");
         } catch(const std::exception& error) {
-            check(false,(name+": "+error.what()).c_str());
+            check(c.rejected,(name+": "+error.what()).c_str());
         }
     }
+    const auto planned=produce(root/"small"/"dlssnr-amd",1,0,true,false,true);
+    check(planned.kind==0&&planned.baseBytes==0&&planned.baseSha.empty(),"plan-only build cannot publish a loaded model identity");
     return failures?1:0;
 }

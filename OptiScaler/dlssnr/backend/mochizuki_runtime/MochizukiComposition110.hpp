@@ -206,6 +206,8 @@ struct ProductRuntime : nr::Runtime
             const VkFormat format = fmt == F::kFrame ? r_.networkConfig.colour_format : fmt == F::kHalf ? VK_FORMAT_R16G16B16A16_SFLOAT :
                 fmt == F::kF32 ? VK_FORMAT_R32G32B32A32_SFLOAT : fmt == F::kR32F ? VK_FORMAT_R32_SFLOAT :
                 fmt == F::kRG32F ? VK_FORMAT_R32G32_SFLOAT : fmt == F::kRG16F ? VK_FORMAT_R16G16_SFLOAT : VK_FORMAT_R16_SFLOAT;
+            // Surface has plain GPU handles: finish vector allocation before acquiring them.
+            r_.surfaces.reserve(r_.surfaces.size() + 1);
             auto s = std::make_unique<Surface>();
             try {
                 s->image = r_.composition.image(w, h, format, true);
@@ -222,7 +224,10 @@ struct ProductRuntime : nr::Runtime
         void retire(nr::wilsjo2::Surf& s) override {
             if (!s) return;
             for (auto i = r_.surfaces.begin(); i != r_.surfaces.end(); ++i) if (i->get() == s.h) {
-                r_.retired.push_back({std::move(*i), r_.compositionUses}); r_.surfaces.erase(i); break;
+                // Both steps can allocate; keep the active owner intact until they succeed.
+                auto uses = r_.compositionUses;
+                r_.retired.reserve(r_.retired.size() + 1);
+                r_.retired.push_back({std::move(*i), std::move(uses)}); r_.surfaces.erase(i); break;
             }
             s = {};
         }

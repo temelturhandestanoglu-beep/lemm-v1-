@@ -62,6 +62,14 @@ class ScopeGate(unittest.TestCase):
             'OptiScaler/dlssnr/backend/MochizukiRouteController.h',
             'packaging/v110/recipe.py', 'tests/test_mochi110_source.py'])
 
+    def test_reviewed_vulkan_hud_fix_does_not_open_other_provider_files(self):
+        contracts.verify_source_scope(['OptiScaler/framegen/nvngx/Nvngx_FG.cpp',
+                                      'tests/test_nvngx_vulkan_hud110.py'])
+        for name in ('OptiScaler/framegen/nvngx/Nvngx_Custom.cpp',
+                     'OptiScaler/shaders/hud_copy/HudCopy_Vk.cpp'):
+            with self.subTest(name=name), self.assertRaisesRegex(contracts.GateError, 'scope'):
+                contracts.verify_source_scope([name])
+
     def test_binary_name_is_not_enough_to_authorize_replacement(self):
         before = {'opennr/MochizukiNrRuntime.dll': 'old',
                   'compat-assets/OptiScaler/libxess_fg.dll': 'protected'}

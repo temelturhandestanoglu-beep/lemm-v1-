@@ -485,11 +485,19 @@ jobs:
           python3 -B tests/test_mochi110_native_config.py --out "$EVIDENCE/native-config"
           python3 -B tests/test_mochi110_runtime_safety.py
           python3 -B tests/test_mochi110_allocation_rollback.py --out "$EVIDENCE/allocation-rollback"
+          python3 -B tests/test_mochi110_composition_ownership.py --out "$EVIDENCE/composition-ownership"
           for test in mochi110_native_owner mochi110_native_receipts mochi110_native_network test_mochi110_native_states test_mochi110_route_gate; do
             c++ -std=c++20 -O2 -g -pthread -fsanitize=undefined -fno-sanitize-recover=all -I. -Iexternal/vulkan/include -Ithird_party/mochizuki/windows/src/core "tests/$test.cpp" -o "$EVIDENCE/$test"
             "$EVIDENCE/$test"
           done
           python3 -B -m unittest discover -s tests -p 'test_mochi110_source.py' -v
+      - name: 1.1 mevcut kare üretimi HUD ve sağlayıcı hata yolları (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release110"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_custom_fg_runtime.py --out "$EVIDENCE/custom-fg-runtime"
+          python3 -B tests/test_nvngx_vulkan_hud110.py --out "$EVIDENCE/vulkan-hud"
       - name: Sunum regresyon kanıtları
         if: always()
         uses: actions/upload-artifact@v4
@@ -514,6 +522,7 @@ jobs:
             ${{ runner.temp }}/release102/
             ${{ runner.temp }}/release103/
             ${{ runner.temp }}/release104/
+            ${{ runner.temp }}/release110/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/

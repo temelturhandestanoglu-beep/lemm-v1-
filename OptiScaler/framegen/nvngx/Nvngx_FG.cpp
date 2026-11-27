@@ -749,8 +749,9 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_EvaluateFeature(VkCommandBuffer InCmdList, con
     if (!InParameters)
         return NVSDK_NGX_Result_FAIL_InvalidParameter;
 
-    bool applyHudCutoff = Config::Instance()->FGHudCutoff.value_or_default() > 0.0f ||
-                          State::Instance().gameQuirks & GameQuirk::FSRFGHudlessMismatchFixup;
+    bool applyHudCutoff = !Config::Instance()->NvngxFGDisableHudless.value_or_default() &&
+                         (Config::Instance()->FGHudCutoff.value_or_default() > 0.0f ||
+                          State::Instance().gameQuirks & GameQuirk::FSRFGHudlessMismatchFixup);
 
     uint32_t frameIndex = 1;
     InParameters->Get("DLSSG.MultiFrameIndex", &frameIndex);
@@ -777,8 +778,9 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_EvaluateFeature(VkCommandBuffer InCmdList, con
                 VkImageInfo presentWithHudInfo = *(VkImageInfo*) &presentWithHud->Resource.ImageViewInfo;
                 VkImageInfo hudlessResourceInfo = *(VkImageInfo*) &hudlessResource->Resource.ImageViewInfo;
 
-                hudCopy->Dispatch(InCmdList, hudlessResourceInfo, hudlessLayout, presentWithHudInfo,
-                                  presentWithHudLayout, hudDetectionThreshold);
+                if (!hudCopy->Dispatch(InCmdList, hudlessResourceInfo, hudlessLayout, presentWithHudInfo,
+                                       presentWithHudLayout, hudDetectionThreshold))
+                    return NVSDK_NGX_Result_Fail;
             }
         }
         else

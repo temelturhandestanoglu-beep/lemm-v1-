@@ -132,6 +132,10 @@ SOURCE_FILES = {
     'tests/nr_interleaved_status_155.cpp', 'tests/nr_source_ownership103.cpp.in',
     'tests/nrvk_buffer_cleanup231.cpp', 'tests/renodx_allocation23.cpp.in',
     'tests/runtime_status22.cpp', 'tests/test_mochizuki_adapter_selection104.py',
+    'tests/runtime_status_boundary22.cpp.in', 'tests/test_nr_product_runtime_cleanup231.py',
+    'tests/test_nr_model_producer_identity.py', 'tests/test_nr_build_contract164.py',
+    'tests/model_runtime_identity.cpp.in',
+    'tests/nr_stage_timing_abi_140.cpp',
     'tests/test_mochizuki_async_owner104.py', 'tests/test_mochizuki_fast_admission.py',
     'tests/test_mochizuki_fast_status.py', 'tests/test_nr_live_diagnostics.py',
     'tests/test_nrvk_buffer_cleanup231.py', 'tests/test_renodx_allocation23.py',
@@ -147,6 +151,10 @@ SOURCE_FILES = {
     'tools/build-mochizuki-native-cross.py',
     'tests/lemmylevni_settings_store.cpp', 'tests/lemmylevni_fast_controls.cpp',
     'tests/lemmylevni_turkish_ui.cpp', 'tests/lemmylevni_profile_roundtrip.cpp',
+    # The user's 2026-11-27 scope extension permits this reproduced existing
+    # Vulkan FG HUD bug only; other provider/runtime paths remain protected.
+    'OptiScaler/framegen/nvngx/Nvngx_FG.cpp',
+    'tests/custom_fg_runtime.cpp.in', 'tests/test_nvngx_vulkan_hud110.py',
     'docs/superpowers/specs/2026-11-27-mochi110-design.md',
     'docs/superpowers/plans/2026-11-27-mochi110.md',
 }
@@ -158,7 +166,7 @@ def verify_source_scope(changed):
         permitted = name in SOURCE_FILES or name.startswith(SOURCE_PREFIXES)
         permitted |= name.startswith('provenance/mochi110-')
         permitted |= name.startswith(('tests/test_mochi110_', 'tests/mochi110_', 'tools/build-mochi110-'))
-        require(permitted, 'Source change is outside Mochi scope: ' + name)
+        require(permitted, 'Source change is outside reviewed 1.1 scope: ' + name)
 
 
 def source_delta(repo):

@@ -89,7 +89,7 @@ void CheckPolicy(bool delayed) {
     info.prepared_job=9;info.prepared_session=1;
     info.fast_state=MOCHIZUKI_NR_FAST_SUBMITTED;
     info.fast_real_passes=1;info.fast_requested_passes=2;
-    info.fast_settings_key=nr::fast::settings_key(in.options->fast);
+    info.fast_settings_key=nr::lemmy_fast::settings_key(in.options->fast);
     info.fast_observed_tick=tick;
     info.completion_flags=MOCHIZUKI_NR_DIAGNOSTIC_PREPARED;
     info.prepared_model_generation=info.model_generation=7;
