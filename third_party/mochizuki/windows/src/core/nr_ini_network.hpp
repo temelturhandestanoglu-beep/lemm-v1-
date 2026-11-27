@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <string>
 #include "nr_path_u8.hpp"
+#include "nr_config_input.hpp"
 
 namespace nr {
 // The networks a user picks, by the DLL's own codenames (dlssnr-amd.ini [Network] Model, NR Control, the log).
@@ -128,7 +129,7 @@ inline int network_value(std::string v) {
     return n == kSmallFp8 ? 1 : network_small_fp8_optimized(n) ? 2 : network_silver_aardwold_optimized(n) ? 3 : n < 0 ? -1 : 0;
 }
 inline int ini_network(const std::string& path) {
-    FILE* f = nr::u8::fopen(path.c_str(), "r");
+    nr::config_input::Input f(path);
     if (!f) return -1;
     auto trim = [](std::string s) {
         while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
@@ -138,7 +139,7 @@ inline int ini_network(const std::string& path) {
     auto lower = [](std::string s) { for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c))); return s; };
     int r = -1;
     std::string section; char line[512];
-    while (std::fgets(line, sizeof line, f)) {
+    while (f.gets(line, sizeof line)) {
         std::string t = line;
         const auto c = t.find_first_of(";#");
         if (c != std::string::npos) t.resize(c);
@@ -149,12 +150,11 @@ inline int ini_network(const std::string& path) {
         if (eq == std::string::npos || section != "network") continue;
         if (lower(trim(t.substr(0, eq))) == "model") r = network_value(trim(t.substr(eq + 1)));
     }
-    std::fclose(f);
     return r;
 }
 // Another [Network] key's value, trimmed ("" when there is none): `key` lower case, as the file's keys are compared.
 inline std::string ini_network_key(const std::string& path, const std::string& key) {
-    FILE* f = nr::u8::fopen(path.c_str(), "r");
+    nr::config_input::Input f(path);
     if (!f) return {};
     auto trim = [](std::string s) {
         while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
@@ -163,7 +163,7 @@ inline std::string ini_network_key(const std::string& path, const std::string& k
     };
     auto lower = [](std::string s) { for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c))); return s; };
     std::string r, section; char line[512];
-    while (std::fgets(line, sizeof line, f)) {
+    while (f.gets(line, sizeof line)) {
         std::string t = line;
         const auto c = t.find_first_of(";#");
         if (c != std::string::npos) t.resize(c);
@@ -174,7 +174,6 @@ inline std::string ini_network_key(const std::string& path, const std::string& k
         if (eq == std::string::npos || section != "network") continue;
         if (lower(trim(t.substr(0, eq))) == key) r = trim(t.substr(eq + 1));
     }
-    std::fclose(f);
     return r;
 }
 }  // namespace nr

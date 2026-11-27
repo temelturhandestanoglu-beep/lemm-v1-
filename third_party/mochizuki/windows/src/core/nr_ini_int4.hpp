@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <string>
 #include "nr_path_u8.hpp"
+#include "nr_config_input.hpp"
 
 namespace nr {
 inline int layers_value(std::string v) {
@@ -21,7 +22,7 @@ inline int layers_value(std::string v) {
 }
 // section: the network's codename, lower case ("cc_silver_aardwold_optimized", "cc_small_fp8_optimized")
 inline int ini_layers(const std::string& path, const char* section_name) {
-    FILE* f = nr::u8::fopen(path.c_str(), "r");
+    nr::config_input::Input f(path);
     if (!f) return -1;
     auto trim = [](std::string s) {
         while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
@@ -31,7 +32,7 @@ inline int ini_layers(const std::string& path, const char* section_name) {
     auto lower = [](std::string s) { for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c))); return s; };
     int r = -1;
     std::string section; char line[512];
-    while (std::fgets(line, sizeof line, f)) {
+    while (f.gets(line, sizeof line)) {
         std::string t = line;
         const auto c = t.find_first_of(";#");
         if (c != std::string::npos) t.resize(c);
@@ -42,7 +43,6 @@ inline int ini_layers(const std::string& path, const char* section_name) {
         if (eq == std::string::npos || section != section_name || lower(trim(t.substr(0, eq))) != "layers") continue;
         if (const int v = layers_value(trim(t.substr(eq + 1))); v >= 0) r = v;
     }
-    std::fclose(f);
     return r;
 }
 }  // namespace nr
