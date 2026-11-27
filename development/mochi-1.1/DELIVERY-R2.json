@@ -1,0 +1,145 @@
+{
+  "schema": 2,
+  "release": "Lemmylevni 1.1 Base R2",
+  "generated_at": "2026-11-28T02:27:17.255172+03:00",
+  "source_revision": "72e931ec1d9e614985c1aebc5025df8a12641616",
+  "source_tree": "0e06e70064ea73becf4e4bf10e7d65601c2b0840",
+  "source_manifest_sha256": "0b290d67792151e066d086230248654687fe1d6787724d961441bf8f3d3aaae9",
+  "source_files": 11709,
+  "official_mochi_version": "v0.1.0",
+  "official_mochi_source": "a0b75c37f9cb78d59fee830301607f1a5f72c875",
+  "source_checkpoint_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/mochi-1.1-20261127/development/mochi-1.1/SOURCE-72e931e.json",
+  "source_bundle_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/mochi-1.1-20261127/development/mochi-1.1/source-72e931e.bundle.b64",
+  "source_bundle_sha256": "09e6dd69c31da1ca7edb11f665150be0b07dd9662dac19bb8e4da4a67df4db11",
+  "source_checkpoint_readback_sha256": "21a3a984f201cd8c76e931232f688a90901e6f3e357171d2fee63fed1d3486a0",
+  "validation_status": "passed_with_explicit_execution_limits",
+  "gates": {
+    "package_pipeline": {
+      "passed": true,
+      "sha256": "5914e11345804127d3f3e101e1fc20e63e0857336a7d136c214a86e4dc912400"
+    },
+    "base11_upgrade": {
+      "passed": true,
+      "sha256": "505fb047d78c5faaa2fd878b2b797a755612483ed4053bacbf3b8fda61571fb1"
+    },
+    "model_generation": {
+      "passed": true,
+      "sha256": "3cadc60529807b01b7601be988487d9f92996453f6918b0d769bb50dd456e681"
+    },
+    "independent_final_audit": {
+      "passed": true,
+      "sha256": "e695b8669133a53251422b97200e5fdc79824c5e0ad773dc39391413f8ffe399"
+    },
+    "engineering_delivery": {
+      "passed": true,
+      "sha256": "e638a68d3f2256f4bbc880a50bd8ffea037c865476a626b527e7f8fc3fee2684"
+    }
+  },
+  "coverage": {
+    "clean_cross_compiled_dlls": 3,
+    "cpu_workflow_groups": 47,
+    "supplemental_groups": 5,
+    "installer_cases": 40,
+    "installer_commands": 88,
+    "active_mochi_scenarios": 4,
+    "active_mochi_commands": 22,
+    "original_base11_upgrade_commands": 6,
+    "base11_fixture_revision": 3,
+    "fresh_official_models": 7,
+    "retired_files_removed": 695,
+    "protected_retirement_candidates": 128
+  },
+  "execution_limits": {
+    "windows_game_executed": false,
+    "physical_gpu_executed": false,
+    "windows_pe_model_tools_executed": false,
+    "actual_model_generation": "pinned historical Linux CPU tools, fresh outputs",
+    "stability_on_user_hardware_accepted": false,
+    "loading_speed_improvement_measured_on_user_hardware": false
+  },
+  "original_archive": {
+    "name": "Lemmylevni-1.1-Base-R2.zip",
+    "bytes": 615259630,
+    "sha256": "50581f3ecb0104db7cd5cac9a5b31da7436aa93a7cfec4df234c387b7baee814"
+  },
+  "downloads": [
+    {
+      "name": "Lemmylevni-1.1-R2-Indirme-1.zip",
+      "bytes": 402656888,
+      "sha256": "0b8ea0dfe3dcaeeb09fc9a0a2c1a624af185c135e30fe3c66039a97f534a7d59",
+      "library_file_id": "libfile_fde3_f-00ae68d572388191a6853e396a55cdcc_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-00ae68d572388191a6853e396a55cdcc_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "name": "Lemmylevni-1.1-R2-Indirme-2.zip",
+      "bytes": 212606604,
+      "sha256": "d2de9666126e0baec72fefa77e8cd27fea9318a94f5dd8b381a696ff34093fe0",
+      "library_file_id": "libfile_fde3_f-1251f6bfc7608191aa420d9241ef7d99_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-1251f6bfc7608191aa420d9241ef7d99_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "name": "Lemmylevni-1.1-R2-Inceleme.md",
+      "bytes": 11123,
+      "sha256": "b32b9447f3f691f31d7c2587a31ddfc07ab7a037e142e8dbbba419a242f84f1f",
+      "library_file_id": "libfile_fde3_f-3a8f4785c6408191bccb70920c75cb53_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-3a8f4785c6408191bccb70920c75cb53_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "name": "Lemmylevni-1.1-R2-Test-Kanitlari.zip",
+      "bytes": 603401,
+      "sha256": "13a3e0347a73ecf01ac16c1a54e41277267a95813d2d9b577f18a09f149498cb",
+      "library_file_id": "libfile_fde3_f-cf30857c2a008191a333f18742e019de_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-cf30857c2a008191a333f18742e019de_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "name": "Lemmylevni-1.1-R2-Ek-Kanitlar.zip",
+      "bytes": 10278265,
+      "sha256": "ca257b9b01cae78ad80c2a7b80e19a4667ec1d71d9e1909ceb1819784794241e",
+      "library_file_id": "libfile_fde3_f-a5f627ff7f488191920a3cc459397094_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-a5f627ff7f488191920a3cc459397094_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "name": "Lemmylevni-1.1-R2-Dogrulama.json",
+      "bytes": 1709,
+      "sha256": "9d3870f06d753d35b0e54309d32ba21c43056a36e8a5aff72795c25af2d4a1e1",
+      "library_file_id": "libfile_fde3_f-809a86efc8a881919fe04355b8f7a01d_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-809a86efc8a881919fe04355b8f7a01d_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "name": "Lemmylevni-1.1-R2-Ek-Dogrulama.json",
+      "bytes": 20237,
+      "sha256": "9958c0bc1516948379d35a1d9d9b4974bf4c315e43f9348a6a3a54cbdd7da145",
+      "library_file_id": "libfile_fde3_f-6d9d7f735e888191bb84a4ac916aa498_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-6d9d7f735e888191bb84a4ac916aa498_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "name": "TRANSFER-R2-VERIFICATION.json",
+      "bytes": 1517,
+      "sha256": "ff8b9c4f223b5ec68233d5cb3bef8061f1902d35225fae8f70376fe24fd0614a",
+      "library_file_id": "libfile_fde3_f-013133b05f0081919ba2496d0ad98089_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-013133b05f0081919ba2496d0ad98089_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "name": "Lemmylevni-1.1-R2-SHA256.txt",
+      "bytes": 885,
+      "sha256": "d576da2b6ca810157fff141596817da169fb366c4f62735a6103c8766aab82f9",
+      "library_file_id": "libfile_fde3_f-2599ef9e5c688191ae10e60812e8f9ba_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-2599ef9e5c688191ae10e60812e8f9ba_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    }
+  ],
+  "install_instructions_tr": [
+    "Indirme-1.zip ve Indirme-2.zip içeriklerini aynı yeni klasöre çıkartın.",
+    "BIRLESTIR-R2.bat çalıştırın; oluşturulan Lemmylevni-1.1-Base-R2.zip dosyasını çıkartın.",
+    "Oyun kapalıyken KUR.bat ile mevcut oyun EXE dosyasına yükseltme uygulayın."
+  ],
+  "scope": {
+    "legacy_experimental_removed": true,
+    "legacy_int4_mixed_removed": true,
+    "official_mochi_optimized_int4_preserved": true,
+    "official_model_weights": 7,
+    "f5_preserved": true,
+    "f5_physical_game_acceptance": false
+  },
+  "previous_delivery_record_preserved": true,
+  "github_release_tag_created": false
+}
