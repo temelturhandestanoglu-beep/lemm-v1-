@@ -1,4 +1,5 @@
 #pragma once
+#include "nr_embedded_owner.hpp"
 #include <vulkan/vulkan.h>
 #include <vector>
 // NR Control, the OptiScaler route's own NR menu (End), drawn by our DLL over the game's DXGI swap chain (the .asi route,
@@ -25,6 +26,10 @@ struct ID3D11Device;
 struct IUnknown;
 
 namespace nr::pe::menu {
+// Explicit embedded-host menu request; consumed on the rendering thread.
+void set_visible(bool visible);
+nr::embedded::Pending poll_embedded();
+bool vulkan_owned(VkDevice device);
 
 // Hooks DXGI's Present once per process (later calls do nothing), where dlssnr-amd\nr_present_probe.exe found it in a
 // process of its own (nr_present_probe.cpp: a swap chain made in the game would be seen, and kept, by its hooks).

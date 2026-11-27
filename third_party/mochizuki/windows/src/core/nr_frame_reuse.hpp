@@ -78,6 +78,9 @@ public:
     void reset();
     // Terminal discard/retirement. Owner keeps this object AND its callback's NR state until recordings_done.
     void cancel();
+    // Stop admission first. Discard a secondary never inserted into a primary; retain this stage and its
+    // network until recordings_done() proves all earlier/parent GPU work complete. Does not abandon future reuse.
+    bool cancel_pending();
     bool recordings_done() const;
     uint64_t image_bytes() const;
     const Config& config() const;

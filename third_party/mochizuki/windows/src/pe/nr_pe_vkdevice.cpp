@@ -6,6 +6,7 @@
 #include "nr_device_features.hpp"
 #include "nr_pipeline_binary.hpp"
 #include "nr_gpu_arch.hpp"
+#include "nr_embedded_owner.hpp"
 
 #include <windows.h>
 #include <MinHook.h>
@@ -234,6 +235,7 @@ bool augment(VkPhysicalDevice physical, const VkDeviceCreateInfo* info, Augmente
 
 VkResult VKAPI_PTR hooked_create_device(VkPhysicalDevice physical, const VkDeviceCreateInfo* info,
                                         const VkAllocationCallbacks* allocator, VkDevice* out) {
+    auto native_lease = nr::embedded::admit();
     // The bridge's own device (nr_pe_bridge.hpp) is not the game's: passed straight through, unrecorded.
     if (nr::pe::bridge::creating_device()) return real_create_device(physical, info, allocator, out);
     // The physical device is known before the call; ReShade's Vulkan layer
@@ -249,7 +251,7 @@ VkResult VKAPI_PTR hooked_create_device(VkPhysicalDevice physical, const VkDevic
     }
     Augmented augmented;
     bool added = false;
-    if (info) {
+    if (info && native_lease) {
         try {
             added = augment(physical, info, &augmented);
         } catch (const std::exception& e) {
@@ -262,7 +264,7 @@ VkResult VKAPI_PTR hooked_create_device(VkPhysicalDevice physical, const VkDevic
         added = false;
         r = real_create_device(physical, info, allocator, out);
     }
-    if (added && r == VK_SUCCESS && augmented.binary.active) nr::binary::mark(*out);
+    if (added && r == VK_SUCCESS && augmented.binary.active) nr::binary::mark(*out, augmented.binary.driver_identity);
     if (added && r == VK_SUCCESS) log("[nr] network features added to the game's device");
     if (r == VK_SUCCESS && out && *out) {
         {
@@ -323,6 +325,7 @@ void forget_instance(VkInstance instance) {
 
 VkResult create_with_network(PFN_vkCreateDevice create, VkPhysicalDevice physical, const VkDeviceCreateInfo* info,
                              const VkAllocationCallbacks* allocator, VkDevice* out, bool* added) {
+    auto native_lease = nr::embedded::admit();
     if (!enumerate_extensions) {
         if (HMODULE vulkan = GetModuleHandleW(L"vulkan-1.dll"))
             enumerate_extensions = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(
@@ -330,7 +333,7 @@ VkResult create_with_network(PFN_vkCreateDevice create, VkPhysicalDevice physica
     }
     Augmented augmented;
     *added = false;
-    if (info) {
+    if (info && native_lease) {
         try {
             *added = augment(physical, info, &augmented);
         } catch (const std::exception& e) {
@@ -343,7 +346,7 @@ VkResult create_with_network(PFN_vkCreateDevice create, VkPhysicalDevice physica
         *added = false;
         r = create(physical, info, allocator, out);
     }
-    if (*added && r == VK_SUCCESS && augmented.binary.active) nr::binary::mark(*out);
+    if (*added && r == VK_SUCCESS && augmented.binary.active) nr::binary::mark(*out, augmented.binary.driver_identity);
     if (*added && r == VK_SUCCESS) {
         log("[nr] network features added to the game's device");
         std::lock_guard<std::mutex> guard(lock);

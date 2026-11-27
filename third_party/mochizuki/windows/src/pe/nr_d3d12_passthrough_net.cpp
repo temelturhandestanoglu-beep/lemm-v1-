@@ -349,6 +349,7 @@ struct Built {
 // What the build thread and the evaluate share.
 struct Shared {
     std::mutex m;
+    std::atomic<uint64_t> workers{0};
     bool building = false;
     uint32_t bw = 0, bh = 0;
     int bnet = -1;
@@ -410,14 +411,31 @@ bool upload_weights_chunked(ID3D12Device* device, ID3D12Resource* wgt, ID3D12Res
         h.cmd->CopyBufferRegion(dst, dst_off, h.staging, 0, len);
         if (FAILED(h.cmd->Close())) return false;
         ID3D12CommandList* lists[] = {h.cmd};
+        auto receipt = std::make_shared<nr::gpu::Recording>();
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        // This detached builder is already part of the native epoch. Pin before submission, including the
+        // destination weights: a failed upload may destroy Built before the copy queue has actually stopped.
+        for (IUnknown* resource : {static_cast<IUnknown*>(h.staging), static_cast<IUnknown*>(dst),
+             static_cast<IUnknown*>(h.cmd), static_cast<IUnknown*>(h.alloc), static_cast<IUnknown*>(h.queue),
+             static_cast<IUnknown*>(h.fence)}) nr::embedded::hold_resource(resource, receipt);
+#endif
         h.queue->ExecuteCommandLists(1, lists);
-        if (FAILED(h.queue->Signal(h.fence, ++fv))) return false;
-        if (h.fence->GetCompletedValue() < fv) {
+        if (FAILED(h.queue->Signal(h.fence, ++fv))) {
+            receipt->submitted({}); receipt->seal(); return false;
+        }
+        h.fence->AddRef();
+        const auto kept = std::shared_ptr<ID3D12Fence>(h.fence, [](auto* f) { f->Release(); });
+        receipt->submitted([kept, fv] { const uint64_t done = kept->GetCompletedValue(); return done != UINT64_MAX && done >= fv; });
+        receipt->seal();
+        const uint64_t completed = h.fence->GetCompletedValue();
+        if (completed == UINT64_MAX) return false;
+        if (completed < fv) {
             ResetEvent(h.ev);
             if (FAILED(h.fence->SetEventOnCompletion(fv, h.ev))) return false;
             if (WaitForSingleObject(h.ev, 10000) != WAIT_OBJECT_0) return false;
         }
-        return true;
+        const uint64_t after = h.fence->GetCompletedValue();
+        return after != UINT64_MAX && after >= fv;
     };
 
     for (uint64_t off = 0; off < wbytes;) {
@@ -847,7 +865,9 @@ public:
             rs_->AddRef();
             nr::pe::log("[d3d12] building the %s network for %ux%u (until it is done these frames pass through with no NR; "
                         "the bridge is not used)", nr::network_label(want), w, h);
-            std::thread([sh = shared_, dev = device_, rs = rs_, w, h, want] {
+            ++shared_->workers;
+            try { std::thread([sh = shared_, dev = device_, rs = rs_, w, h, want] {
+                struct Done { std::shared_ptr<Shared> s; ~Done() { --s->workers; } } done{sh};
                 std::string e;
                 std::shared_ptr<Built> b;
                 try { b = build(dev, rs, w, h, want, &e); } catch (const std::exception& x) { e = x.what(); }
@@ -859,13 +879,19 @@ public:
                 }
                 rs->Release();
                 dev->Release();
-            }).detach();
+            }).detach(); } catch (...) {
+                --shared_->workers;
+                shared_->building = false;
+                rs_->Release(); device_->Release();
+                throw;
+            }
         }
         *why = std::string("the ") + nr::network_label(shared_->bnet) + " network for " + std::to_string(shared_->bw) + "x" + std::to_string(shared_->bh) + " is building";
         building_ = true;   // it will run these frames (no bridge meanwhile)
         return false;
     }
     bool building() const override { return building_; }
+    bool pending_work() const override { return shared_->workers.load(std::memory_order_acquire) != 0; }
     PassthroughNetStatus status() const override {
         PassthroughNetStatus s;
         {

@@ -32,6 +32,7 @@
 // Every file stays where the OptiScaler route keeps it: the module folder is OptiScaler's (dlssnr-amd.ini,
 // dlssnr-amd\, dlssnr-amd.log, control.bin for NR Control).
 #include "nr_path_win.hpp"
+#include "nr_embedded_owner.hpp"
 #include "MinHook.h"
 #include "nr_asi_wilsjo2.hpp"
 #include "nr_d3d12_direct_state.hpp"
@@ -1231,11 +1232,11 @@ void late_present(IDXGISwapChain* sc, ID3D12CommandQueue* queue, int encoding) {
         if (!g_late.nr) return;
     }
     const uint32_t slot = g_late.slot;
-    if (g_late.fence->GetCompletedValue() < g_late.done_at[slot]) {
+    if (!mochi::native::fence_reached(g_late.fence->GetCompletedValue(), g_late.done_at[slot])) {
         ResetEvent(g_late.event);
         if (SUCCEEDED(g_late.fence->SetEventOnCompletion(g_late.done_at[slot], g_late.event)))
             WaitForSingleObject(g_late.event, 5000);
-        if (g_late.fence->GetCompletedValue() < g_late.done_at[slot]) return;   // its slot still on the GPU
+        if (!mochi::native::fence_reached(g_late.fence->GetCompletedValue(), g_late.done_at[slot])) return;
     }
     if (FAILED(g_late.allocators[slot]->Reset()) || FAILED(g_late.list->Reset(g_late.allocators[slot], nullptr))) return;
     ID3D12GraphicsCommandList* l = g_late.list;
@@ -1612,6 +1613,7 @@ void capture_guides(ID3D12GraphicsCommandList* cmd, ID3D12Device* device, const 
                     const nr::asi::Wilsjo2Frame& wf, uint32_t feature, bool depth_wanted) {
     GuideSet* target = nullptr;
     const uint64_t done = g_present.fence ? g_present.fence->GetCompletedValue() : ~0ull;
+    if (g_present.fence && done == UINT64_MAX) return;
     // the set a Present read last is kept (present_path.hpp: a capture in flight must not leave every candidate
     // unusable - neutral guides and a history reset at the next Present)
     const GuideSet* last_read = nullptr;
@@ -1938,12 +1940,12 @@ struct PresentShot {
     // `hdr`: 0 SDR, 1 scRGB (1.0 = 80 nits), 2 PQ; `layers` the chain's
     void deliver(ID3D12Fence* fence, uint64_t value, uint8_t hdr, size_t layers) {
         if (!ok) return;
-        if (fence->GetCompletedValue() < value) {
+        if (!mochi::native::fence_reached(fence->GetCompletedValue(), value)) {
             HANDLE e = CreateEventW(nullptr, FALSE, FALSE, nullptr);
             if (e && SUCCEEDED(fence->SetEventOnCompletion(value, e))) WaitForSingleObject(e, 5000);
             if (e) CloseHandle(e);
         }
-        if (fence->GetCompletedValue() < value) {   // not done in time: the buffers are kept (the GPU may still write them)
+        if (!mochi::native::fence_reached(fence->GetCompletedValue(), value)) {   // the buffers remain owned by the GPU
             pair.forget();
             return;   // ~PresentShot abandons the request
         }
@@ -2192,6 +2194,7 @@ void present_layers(IDXGISwapChain* sc, ID3D12CommandQueue* queue, bool top, con
     // The ring's next slot, waited for (bounded) while a Present of eight ago still runs
     const uint32_t slot = uint32_t((g_present.submitted + 1) % kPresentRing);
     uint64_t done = g_present.fence->GetCompletedValue();
+    if (done == UINT64_MAX) return;
     if (!at && done < g_present.slot_value[slot]) {   // (at DLSS-G's evaluate the ring is not used)
         if (g_present.slot_wait_off) return;
         // the event may still hold an older wait's signal (one that timed out and completed later): the fence's own
@@ -2213,7 +2216,7 @@ void present_layers(IDXGISwapChain* sc, ID3D12CommandQueue* queue, bool top, con
             g_present.target != target_was || g_present.slot_value[slot] != waited_for || g_present.submitted != submitted_was)
             return;
         done = g_present.fence->GetCompletedValue();
-        if (!completed || done < waited_for) {
+        if (!completed || !mochi::native::fence_reached(done, waited_for)) {
             g_present.slot_wait_off = true;
             log("[nr] Present layers: a command list slot was still on the GPU after %u ms; that Present keeps the game's "
                 "image, and Presents stop waiting until a slot frees on its own", unsigned(kPresentSlotWaitMs));
@@ -2222,7 +2225,7 @@ void present_layers(IDXGISwapChain* sc, ID3D12CommandQueue* queue, bool top, con
     }
     if (!at) g_present.slot_wait_off = false;
     // HUD FIX's chain capture: the count this slot's last list read back (the slot is free: its list is done)
-    if (!at && g_present.hud_rb && g_present.hud_rb_image[slot] && g_present.fence->GetCompletedValue() >= g_present.slot_value[slot]) {
+    if (!at && g_present.hud_rb && g_present.hud_rb_image[slot] && mochi::native::fence_reached(g_present.fence->GetCompletedValue(), g_present.slot_value[slot])) {
         const D3D12_RANGE range{size_t(slot) * 512, size_t(slot) * 512 + 16};
         void* mapped = nullptr;
         if (SUCCEEDED(g_present.hud_rb->Map(0, &range, &mapped)) && mapped) {
@@ -2241,7 +2244,7 @@ void present_layers(IDXGISwapChain* sc, ID3D12CommandQueue* queue, bool top, con
         for (uint32_t k = 0; k < kD12GuideSets; ++k) {
             const GuideSet& gs = g_present.sets[k];
             ordered[k] = gs.serial && !gs.list && gs.queue &&
-                         (gs.queue == queue || (gs.fence && gs.fence->GetCompletedValue() >= gs.value));
+                         (gs.queue == queue || (gs.fence && mochi::native::fence_reached(gs.fence->GetCompletedValue(), gs.value)));
         }
     }
     // RenoDX's guides: the newest fresh one of the back buffer's aspect
@@ -3506,6 +3509,8 @@ void note_frame_generation() {
     nr::asi::hudcap::fg_delay(capture ? nr::pe::Session::frames_delay() : 0,capture);
 }
 void on_present(IDXGISwapChain* sc, ID3D12CommandQueue* queue, int encoding) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return;
     nr::pe::watchdog::beat();
     nr::pe::stats::shown_present();
     nr::pe::watchdog::Phase phase("the system's Present (NR Control's hook)");
@@ -3532,6 +3537,8 @@ void on_present(IDXGISwapChain* sc, ID3D12CommandQueue* queue, int encoding) {
 }
 // After NR Control at the system's Present (drawn there on every frame shown): what is shown.
 void on_shown(IDXGISwapChain* sc, ID3D12CommandQueue* queue) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return;
     if (const uint64_t probe = std::exchange(g_probe_shown, 0)) probe_back(sc, queue, "at the system's Present (what is shown)", probe - 1);
     debug_present_dump(sc, queue);   // what is shown, after whatever ran here and NR Control
 }
@@ -3604,6 +3611,8 @@ void fg_pacing_restart() {
 }
 
 void game_present_before(IDXGISwapChain* sc) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return;
     nr::pe::watchdog::game_beat();
     nr::pe::stats::game_present();
     fg_pacing_restart();
@@ -3809,14 +3818,18 @@ struct ScDetours {
     static Fn original(DetourKind kind) { return reinterpret_cast<Fn>(g_detour_original[kind][K]); }
 
     static HRESULT STDMETHODCALLTYPE present(IDXGISwapChain* sc, UINT sync, UINT flags) {
+        auto native_lease = nr::embedded::admit();
+        if (!native_lease) { using Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
+            if (!(flags & DXGI_PRESENT_TEST) && nr::asi::hudcap::xefg_any_pending()) flush_xe_present(sc);
+            return original<Fn>(kDetourPresent)(sc, sync, flags); }
         nr::pe::watchdog::beat();
         const PresentDepth depth(__builtin_return_address(0), sc);
         const bool game = !(flags & DXGI_PRESENT_TEST) && depth.game;
-        if (nr::asi::hudcap::xefg_any_pending() && xe_proxies_seen.load(std::memory_order_relaxed) && !(flags & DXGI_PRESENT_TEST)) flush_xe_present(sc);
         if (game) {
             note_game_present(sc, __builtin_return_address(0));
             game_present_before(sc);
         }
+        if (nr::asi::hudcap::xefg_any_pending() && xe_proxies_seen.load(std::memory_order_relaxed) && !(flags & DXGI_PRESENT_TEST)) flush_xe_present(sc);
         using Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
         const nr::asi::hudcap::PresentCall hand;   // frame generation's hand-overs now: OptiScaler's own
         const HRESULT hr = original<Fn>(kDetourPresent)(sc, sync, flags);
@@ -3824,14 +3837,18 @@ struct ScDetours {
     }
     static HRESULT STDMETHODCALLTYPE present1(IDXGISwapChain1* sc, UINT sync, UINT flags,
                                               const DXGI_PRESENT_PARAMETERS* params) {
+        auto native_lease = nr::embedded::admit();
+        if (!native_lease) { using Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
+            if (!(flags & DXGI_PRESENT_TEST) && nr::asi::hudcap::xefg_any_pending()) flush_xe_present(sc);
+            return original<Fn>(kDetourPresent1)(sc, sync, flags, params); }
         nr::pe::watchdog::beat();
         const PresentDepth depth(__builtin_return_address(0), sc);
         const bool game = !(flags & DXGI_PRESENT_TEST) && depth.game;
-        if (nr::asi::hudcap::xefg_any_pending() && xe_proxies_seen.load(std::memory_order_relaxed) && !(flags & DXGI_PRESENT_TEST)) flush_xe_present(sc);
         if (game) {
             note_game_present(sc, __builtin_return_address(0));
             game_present_before(sc);
         }
+        if (nr::asi::hudcap::xefg_any_pending() && xe_proxies_seen.load(std::memory_order_relaxed) && !(flags & DXGI_PRESENT_TEST)) flush_xe_present(sc);
         using Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
         const nr::asi::hudcap::PresentCall hand;   // frame generation's hand-overs now: OptiScaler's own
         const HRESULT hr = original<Fn>(kDetourPresent1)(sc, sync, flags, params);
@@ -4813,10 +4830,10 @@ struct PreBatch {
         for (auto it=pre_lists.begin();it!=pre_lists.end();) {
             auto& old=**it;
             const uint64_t done=old.fence->GetCompletedValue();
-            if (!old.booked && (done==UINT64_MAX || (done>=old.value && (old.provider!=q || old.unusable)))) {
+            if (!old.booked && mochi::native::fence_reached(done,old.value) && (old.provider!=q || old.unusable)) {
                 it=pre_lists.erase(it); continue;
             }
-            if (!slot && old.provider==q && !old.booked && !old.unusable && done>=old.value) slot=&old;
+            if (!slot && old.provider==q && !old.booked && !old.unusable && mochi::native::fence_reached(done,old.value)) slot=&old;
             ++it;
         }
         if (!slot) {
@@ -4850,10 +4867,21 @@ struct PreBatch {
             const uint64_t ready=++r.value;
             if (FAILED(r.provider->Signal(r.fence,ready)) || FAILED(r.direct->Wait(r.fence,ready))) {r.unusable=true;return false;}
         }
+        const auto recording = nr::gpu::find(r.list);
+        const auto direct_recording = nr::pe::d3d12_direct::book(r.list);
         ID3D12CommandList* lists[]={r.list};
         r.direct->ExecuteCommandLists(1,lists);
         const uint64_t completed=++r.value;
-        if (FAILED(r.direct->Signal(r.fence,completed)) ||
+        const bool signalled = SUCCEEDED(r.direct->Signal(r.fence,completed));
+        r.fence->AddRef();
+        const auto fence = std::shared_ptr<ID3D12Fence>(r.fence, [](auto* f) { f->Release(); });
+        for (const auto& ticket : {recording, direct_recording}) if (ticket) {
+            if (signalled) ticket->submitted([fence, completed] { return mochi::native::fence_reached(fence->GetCompletedValue(), completed); });
+            else ticket->submitted({});
+            // This private batch has one submission. Any reuse first resets the list.
+            ticket->seal();
+        }
+        if (!signalled ||
             (r.provider!=r.direct && FAILED(r.provider->Wait(r.fence,completed)))) {r.unusable=true;return false;}
         return true;
     }
@@ -4970,7 +4998,7 @@ void collect_unused() {
     std::lock_guard<std::mutex> guard(pre_mutex);
     for(auto it=pre_lists.begin();it!=pre_lists.end();) {
         auto& slot=**it;
-        if(!slot.booked && slot.fence->GetCompletedValue()>=slot.value)it=pre_lists.erase(it);
+        if(!slot.booked && mochi::native::fence_reached(slot.fence->GetCompletedValue(),slot.value))it=pre_lists.erase(it);
         else ++it;
     }
     pre_used.store(!pre_lists.empty(),std::memory_order_relaxed);
@@ -4986,11 +5014,19 @@ void flush_xe_present(IDXGISwapChain* sc) {
         }
     }
     if(!q)return;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    const uint64_t accepted_epoch = nr::asi::hudcap::xefg_pending_epoch(context);
+    auto continuation = accepted_epoch ? nr::embedded::owner().continue_work(accepted_epoch) : nr::embedded::admit();
+    if (!continuation) { q->Release(); return; }
+#endif
     if(nr::asi::hudcap::xefg_pending(context)) {
         ID3D12Device* device=nullptr;
         dlssg_delay::PreBatch batch;
         bool ok=SUCCEEDED(q->GetDevice(IID_PPV_ARGS(&device))) && batch.begin(q,device);
-        if(ok){nr::asi::hudcap::xefg_flush_proxy(context,batch.slot->list);ok=batch.submit();}
+        if(ok){
+            nr::asi::hudcap::xefg_flush_proxy(context,batch.slot->list);
+            ok=nr::asi::hudcap::xefg_flush_deferred(context,batch.slot->list) && batch.submit();
+        }
         if(!ok)nr::asi::hudcap::dlssg_unfollowed(nr::frame_reuse::xe_list);
     }
     q->Release();
@@ -5031,7 +5067,8 @@ int trace_step() {
 
 NVSDK_NGX_Result NR_NGX_MSABI hk_evaluate(ID3D12GraphicsCommandList* cmd, const NVSDK_NGX_Handle* h,
                                           NVSDK_NGX_Parameter* p, void* callback) {
-    if (t_inside || !cmd || !h || !p) return real_evaluate(cmd, h, p, callback);
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease || t_inside || !cmd || !h || !p) return real_evaluate(cmd, h, p, callback);
     struct Inside { Inside() { ++t_inside; } ~Inside() { --t_inside; } } inside;
     const int tr = trace_step();
     if (tr) nr::pe::trace_arm();   // and the command lists' executions, hand-overs and Presents that follow
@@ -5121,7 +5158,13 @@ NVSDK_NGX_Result NR_NGX_MSABI hk_evaluate(ID3D12GraphicsCommandList* cmd, const 
     }
     const std::shared_ptr<const Chain> chain = chain_now();
     match_layers(t, *chain);
-    const States st = expected_states();
+    States st = expected_states();
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    uint32_t states[5]{};
+    if (!nr::embedded::query_states(p, states)) { guard.unlock(); return real_evaluate(cmd, h, p, callback); }
+    st = {D3D12_RESOURCE_STATES(states[0]), D3D12_RESOURCE_STATES(states[1]), D3D12_RESOURCE_STATES(states[2]),
+          D3D12_RESOURCE_STATES(states[3]), D3D12_RESOURCE_STATES(states[4])};
+#endif
     ID3D12Device* device = nullptr;
     if (FAILED(cmd->GetDevice(IID_PPV_ARGS(&device))) || !device) {
         guard.unlock();
@@ -5579,6 +5622,8 @@ void forget_asi_instance(VkInstance instance) {
 
 VkResult create_device(PFN_vkCreateDevice create, VkInstance instance, VkPhysicalDevice phys, const VkDeviceCreateInfo* ci,
                        const VkAllocationCallbacks* a, VkDevice* out, void* caller) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return create(phys, ci, a, out);
     nr::pe::watchdog::Phase phase("the game's vkCreateDevice (the network's features)");
     struct Inside { Inside() { ++t_in_create; } ~Inside() { --t_in_create; } } inside;
     // The bridge's own device (nr_pe_bridge.hpp) is not the game's: passed straight through, unrecorded.
@@ -5637,22 +5682,33 @@ VKAPI_ATTR VkResult VKAPI_CALL hk_export_create_device(VkPhysicalDevice phys, co
 }
 // The game's vkDestroyDevice (winevulkan's export, detoured beside vkCreateDevice): the device leaves the record, and
 // when NR's Vulkan route runs on it everything of ours on it goes first, while it is still there (vk_route_teardown).
-void vk_route_teardown(VkDevice device);
-void end_receipts(VkDevice device);
+void vk_route_teardown(VkDevice device, bool idle_proven = false);
+void end_receipts(VkDevice device, bool idle_proven);
+bool native_device_teardown_idle(VkDevice device);
 PFN_vkDestroyDevice real_destroy_device = nullptr;
 bool g_destroy_hooked = false;
 void forget_queues(VkDevice device);   // the game's queue records (below, with their hooks)
 VKAPI_ATTR void VKAPI_CALL hk_destroy_device(VkDevice device, const VkAllocationCallbacks* a) {
+    bool idle_proven = false;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    idle_proven = native_device_teardown_idle(device);
+#endif
     if (device) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        if (idle_proven) {
+#endif
         nr::pe::menu::vulkan_forget(device);
-        vk_route_teardown(device);
+        vk_route_teardown(device, idle_proven);
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        }
+#endif
         forget_queues(device);
         nr::pe::vkdevice::forget_device(device);
         std::lock_guard<std::mutex> guard(g_devices_lock);
         g_devices.erase(std::remove_if(g_devices.begin(), g_devices.end(), [device](const SeenDevice& d) { return d.device == device; }),
                         g_devices.end());
     }
-    end_receipts(device);
+    end_receipts(device, idle_proven);
     real_destroy_device(device, a);
 }
 
@@ -6210,7 +6266,13 @@ template <int I> VKAPI_ATTR void VKAPI_CALL hk_destroy_fence(VkDevice d, VkFence
     receipts::invalidate(d, f);
     real_destroy_fence[I](d, f, a);
 }
-void end_receipts(VkDevice device) { receipts::end(device); }
+void end_receipts(VkDevice device, bool idle_proven) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    receipts::end(device, idle_proven);
+#else
+    receipts::end(device);
+#endif
+}
 
 // When the game's reset/destroy entry points are covered, its fence supplies the receipt. With no game fence,
 // attach a pooled one to the original submit. Only an uncovered game fence requires another submit.
@@ -6551,7 +6613,28 @@ void vk_forget(VkTracked& t) {
 }
 
 void vk_present_forget();
-void vk_route_teardown(VkDevice device) {
+bool native_device_teardown_idle(VkDevice device) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (!device || (g_route_device.load() != device && !receipts::tracked(device) && !nr::pe::menu::vulkan_owned(device)))
+        return true;
+    VkResult result = VK_ERROR_INITIALIZATION_FAILED;
+    {
+        QueueHold hold(g_route_queue.load());
+        PFN_vkDeviceWaitIdle wait = real_device_wait_idle[0];
+        if (!wait) if (HMODULE m = GetModuleHandleW(L"vulkan-1.dll"))
+            wait = reinterpret_cast<PFN_vkDeviceWaitIdle>(reinterpret_cast<void*>(GetProcAddress(m, "vkDeviceWaitIdle")));
+        if (wait) result = wait(device);
+    }
+    if (result == VK_SUCCESS) return true;
+    nr::embedded::owner().quarantine(mochi::native::Reason::GpuCompletionUnknown);
+    if (g_route_device.load() == device) { g_route_device.store(VK_NULL_HANDLE); g_route_queue.store(VK_NULL_HANDLE); }
+    log("[nr] native device teardown has no idle proof (%d); owners remain quarantined", int(result));
+    return false;
+#else
+    return true;
+#endif
+}
+void vk_route_teardown(VkDevice device, bool idle_proven) {
     std::lock_guard<std::mutex> guard(g_lock);
     if (g_vk_created_on == device) g_vk_created_on = VK_NULL_HANDLE;
     // features made on that device: never served again
@@ -6576,7 +6659,7 @@ void vk_route_teardown(VkDevice device) {
         if (!wait)
             if (HMODULE m = GetModuleHandleW(L"vulkan-1.dll"))
                 wait = reinterpret_cast<PFN_vkDeviceWaitIdle>(reinterpret_cast<void*>(GetProcAddress(m, "vkDeviceWaitIdle")));
-        if (wait) wait(device);
+        if (!idle_proven && wait) wait(device);
     }
     // features of other devices stay known (a later route on their device serves them); only their state on this
     // device goes (they have none unless the route ran them: it runs features of its own device only)
@@ -8937,7 +9020,7 @@ void* nr_vk_front_original = nullptr;   // OptiScaler's detour, past ours (MinHo
 void* nr_vk_front_present(VkQueue queue, const VkPresentInfoKHR* info, void* caller);
 void nr_vk_front_thunk();
 }
-#if defined(__x86_64__)
+#if defined(__x86_64__) && !(defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER)
 // rcx queue, rdx info; the caller's return address at [rsp]. Calls nr_vk_front_present(queue, info, caller) and jumps
 // to OptiScaler's detour with rdx = what it returned and the stack as the caller left it.
 asm(R"(
@@ -9067,6 +9150,8 @@ thread_local int t_present_inside = 0;
 // left alone; one that did not (no detour of OptiScaler's, or the game calling an address it did not detour) is served
 // here.
 const VkPresentInfoKHR* vk_present_bottom(VkQueue q, const VkPresentInfoKHR* p, void* caller) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return p;
     if (!p || t_present_inside) return nullptr;
     if (g_front.load() == 0) decide_front(q);
     if (!game_caller(caller)) return nullptr;
@@ -9078,6 +9163,8 @@ const VkPresentInfoKHR* vk_present_bottom(VkQueue q, const VkPresentInfoKHR* p, 
 }
 }  // namespace
 void* nr_vk_front_present(VkQueue queue, const VkPresentInfoKHR* info, void* caller) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return const_cast<VkPresentInfoKHR*>(info);
     t_present_failure = VK_SUCCESS;
     if (!info || t_present_inside || !game_caller(caller)) return const_cast<VkPresentInfoKHR*>(info);
     nr::pe::watchdog::beat();
@@ -9093,7 +9180,8 @@ thread_local int t_vk_inside = 0;
 
 NVSDK_NGX_Result NR_NGX_MSABI hk_vk_evaluate(VkCommandBuffer cmd, const NVSDK_NGX_Handle* h, NVSDK_NGX_Parameter* p,
                                              void* callback) {
-    if (t_vk_inside || !cmd || !h || !p) return real_vk_evaluate(cmd, h, p, callback);
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease || t_vk_inside || !cmd || !h || !p) return real_vk_evaluate(cmd, h, p, callback);
     struct Inside { Inside() { ++t_vk_inside; } ~Inside() { --t_vk_inside; } } inside;
     nr::gpu::Scope recording(nr::gpu::recording(cmd));
     nr::pe::watchdog::Phase phase("OptiScaler's Vulkan evaluate (NR)");
@@ -9678,9 +9766,19 @@ void d11_capture_guides(ID3D11DeviceContext* ctx, const D11Image& depth, const D
 // in 2 s - asked again later). `why` is said.
 bool d11_route_release(const char* why) {
     if (g_d11.interop) g_d11.interop->FlushRenderingCommands();
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (g_vk.dev.device && !native_device_teardown_idle(g_vk.dev.device)) return false;
+#endif
     for (int i = 0; i < D11Route::kRing; ++i) {   // (a lost device has nothing running any more)
         const VkResult w = g_d11.fence[i] ? vkWaitForFences(g_vk.dev.device, 1, &g_d11.fence[i], VK_TRUE, 2000000000ull) : VK_SUCCESS;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        if (w != VK_SUCCESS) {
+            if (w != VK_TIMEOUT && w != VK_NOT_READY) nr::embedded::owner().quarantine(mochi::native::Reason::GpuCompletionUnknown);
+            return false;
+        }
+#else
         if (w != VK_SUCCESS && w != VK_ERROR_DEVICE_LOST) return false;
+#endif
     }
     // Session teardown also joins pending builders. No record is reusable after its pool is destroyed.
     for (auto cmd : g_d11.cmd) if (cmd) nr::gpu::reset(cmd);
@@ -9692,7 +9790,7 @@ bool d11_route_release(const char* why) {
     if (g_vk_is_dxvk) {
         nr::dlssnr::vk_device_destroyed();
         nr::asi::wilsjo2_vk_device_destroyed();
-        end_receipts(g_vk.dev.device);
+        end_receipts(g_vk.dev.device, true);
         for (auto& r : g_retired_images) destroy_image(r.im);
         g_retired_images.clear();
     }
@@ -9897,7 +9995,8 @@ thread_local int t_d11_inside = 0;
 
 NVSDK_NGX_Result NR_NGX_MSABI hk_d11_evaluate(ID3D11DeviceContext* ctx, const NVSDK_NGX_Handle* h, NVSDK_NGX_Parameter* p,
                                              void* callback) {
-    if (t_d11_inside || !ctx || !h || !p) return real_d11_evaluate(ctx, h, p, callback);
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease || t_d11_inside || !ctx || !h || !p) return real_d11_evaluate(ctx, h, p, callback);
     struct Inside { Inside() { ++t_d11_inside; } ~Inside() { --t_d11_inside; } } inside;
     nr::pe::watchdog::Phase phase("OptiScaler's D3D11 evaluate (NR)");
     std::unique_lock<std::mutex> guard(g_lock);
@@ -10156,6 +10255,7 @@ void watch_termination() {
 // HUD FIX wants the capture ([HudFix] Mode Auto / Captured) as the game makes its D3D12 device: read from the ini on its
 // own (no g_lock: a device can be made anywhere), for nr_asi_hudcap's view bookkeeping.
 bool hud_capture_wanted_at_start() {
+    if (!nr::embedded::enabled()) return false;
     nr::pe::ChainFile file;
     nr::pe::ChainConfig config;
     file.poll(std::string(nr::pe::module_folder()) + "\\dlssnr-amd.ini", config);
@@ -10178,13 +10278,8 @@ void watch_quit() {
 }
 
 // Called by OptiScaler from its DllMain, under the loader lock: hooks only.
-extern "C" __declspec(dllexport) void InitializeASI() {
-    static bool done = false;
-    if (done) return;
-    done = true;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(__builtin_return_address(0)), &g_opti);
-    if (!g_opti) g_opti = GetModuleHandleW(nullptr);
+static bool install_native(HMODULE host_module, uint32_t* installed_hooks) {
+    g_opti = host_module;
     g_opti_range = range_of(g_opti);
     g_self_range = range_of(g_self);
     // frame generation's HUD-less hand-overs: the game's own only (not OptiScaler's own frame generation's calls)
@@ -10193,12 +10288,14 @@ extern "C" __declspec(dllexport) void InitializeASI() {
     nr::asi::hudcap::set_opti_caller([](void* caller) { return in_range(g_opti_range, caller); });
     nr::asi::hudcap::set_capture_wanted_query(&hud_capture_wanted_at_start);
     nr::pe::set_module(g_opti);   // dlssnr-amd.ini, dlssnr-amd\, the log and control.bin sit beside OptiScaler
+#if !defined(NR_EMBEDDED_OWNER) || !NR_EMBEDDED_OWNER
     nr::pe::install_crash_watch(reinterpret_cast<void*>(g_opti));
     // an exception that leaves one of NR's threads ends the process through std::terminate: said in the log first
     std::set_terminate([] {
         log("[nr] std::terminate: an exception left one of NR's threads; the process ends");
         std::abort();
     });
+#endif
     {   // and RenoDX's NR screenshots go to <game>\NR Screenshots, as on the OptiScaler route
         nr::pe::screenshot::set_folder(nr::u8::wide(nr::pe::module_folder()) + L"\\NR Screenshots");
     }
@@ -10208,7 +10305,9 @@ extern "C" __declspec(dllexport) void InitializeASI() {
     // ACO Mode: decided before any device of ours (or a game's we add features to) is made.
     nr::pe::configure_network(nr::pe::module_folder());
     nr::pe::control::asi_facts(NR_BUILD_STAMP, nullptr);
+#if !defined(NR_EMBEDDED_OWNER) || !NR_EMBEDDED_OWNER
     nr::pe::watchdog::start();   // its thread runs once OptiScaler's DllMain has returned
+#endif
     // The D3D12 passthrough (nr_d3d12_passthrough.hpp): dlssnr-amd.ini [D3D12Passthrough] Enabled. On: the D3D12
     // evaluate offers it each frame first (its check runs on the game's device at the first one).
     nr::pe::d3d12_passthrough::start();
@@ -10232,10 +10331,12 @@ extern "C" __declspec(dllexport) void InitializeASI() {
     const MH_STATUS init = MH_Initialize();
     if (init != MH_OK && init != MH_ERROR_ALREADY_INITIALIZED) {
         log("[nr] MinHook could not start (%s): NR does not run", MH_StatusToString(init));
-        return;
+        return false;
     }
+#if !defined(NR_EMBEDDED_OWNER) || !NR_EMBEDDED_OWNER
     watch_termination();
     watch_quit();
+#endif
     const bool ok = hook("NVSDK_NGX_D3D12_EvaluateFeature", reinterpret_cast<void*>(&hk_evaluate),
                          reinterpret_cast<void**>(&real_evaluate), true) &&
                     hook("NVSDK_NGX_D3D12_CreateFeature", reinterpret_cast<void*>(&hk_create),
@@ -10279,7 +10380,73 @@ extern "C" __declspec(dllexport) void InitializeASI() {
     log("[nr] %s (Unreal Engine by the executable: %s)", ok ? "NR runs in OptiScaler's D3D12 evaluate"
                                                              : "OptiScaler's D3D12 evaluate could not be hooked: NR does not run",
         g_unreal_by_exe ? "yes" : "no");
+    if (installed_hooks) *installed_hooks = (ok ? MOCHI_NATIVE_HOOK_D3D12_EVALUATE : 0u) |
+        (vk_ok ? MOCHI_NATIVE_HOOK_VULKAN_EVALUATE : 0u) | (d11_ok ? MOCHI_NATIVE_HOOK_D3D11_EVALUATE : 0u);
+    return ok || vk_ok || d11_ok;
+
 }
+
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+namespace nr::embedded {
+bool install(const MochizukiNativeInit& init, uint32_t* hooks) {
+    return install_native(reinterpret_cast<HMODULE>(init.host_module), hooks);
+}
+Pending poll_native_owners() {
+    std::unique_lock<std::mutex> lock(g_lock, std::try_to_lock);
+    if (!lock.owns_lock()) return {0, 0, 1, false};
+    nr::asi::hudcap::embedded_cancel_unrecorded_copies();
+    // Only these private lists have submission authority owned wholly by the stopped native
+    // route. Resume resets each before recording again. Game-owned lists remain unsealed
+    // until their real Reset/Release observer, even when an earlier execution completed.
+    const auto seal = [](const void* key) { if (key) if (auto ticket = nr::gpu::find(key)) ticket->seal(); };
+    const auto seal12 = [&](ID3D12GraphicsCommandList* list) {
+        if (!list) return;
+        seal(list);
+        nr::pe::d3d12_direct::own_list_stopped(list);
+    };
+    seal12(g_late.list); seal12(g_present.list);
+    for (auto cmd : g_vk_ring.cmd) seal(cmd);
+    for (auto cmd : g_d11.cmd) seal(cmd);
+    Pending private_work;
+    private_work.tails = nr::asi::hudcap::embedded_pending_provider_tags();
+    const auto fence12 = [&](ID3D12Fence* fence, uint64_t expected) {
+        if (!expected) return;
+        const auto value = fence ? fence->GetCompletedValue() : UINT64_MAX;
+        if (!mochi::native::fence_reached(value, expected)) ++private_work.tickets;
+        private_work.unknown |= value == UINT64_MAX;
+    };
+    fence12(g_late.fence, g_late.fence_value);
+    fence12(g_present.fence, g_present.submitted);
+    for (unsigned i = 0; i < VkPresentRing::kSlots; ++i) if (g_vk_ring.ticket[i]) {
+        const auto r = vkGetFenceStatus(g_vk_ring.device, g_vk_ring.fence[i]);
+        if (r != VK_SUCCESS) ++private_work.tickets;
+        private_work.unknown |= r != VK_SUCCESS && r != VK_NOT_READY;
+    }
+    {
+        std::unique_lock<std::mutex> pre(dlssg_delay::pre_mutex, std::try_to_lock);
+        if (!pre.owns_lock()) return {0, 0, 1, false};
+        for (const auto& slot : dlssg_delay::pre_lists) if (!slot->booked) {
+            seal12(slot->list); fence12(slot->fence, slot->value);
+        }
+    }
+    const auto sessions = nr::pe::Session::poll_all();
+    auto direct = nr::pe::d3d12_passthrough::poll_embedded();
+    const auto menu = nr::pe::menu::poll_embedded();
+    return {sessions.tails + direct.tails + menu.tails + private_work.tails, sessions.tickets + direct.tickets + menu.tickets + private_work.tickets,
+            sessions.workers + direct.workers + menu.workers, sessions.unknown || direct.unknown || menu.unknown || private_work.unknown};
+}
+}
+#else
+extern "C" __declspec(dllexport) void InitializeASI() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    HMODULE host = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                      reinterpret_cast<LPCWSTR>(__builtin_return_address(0)), &host);
+    install_native(host ? host : GetModuleHandleW(nullptr), nullptr);
+}
+#endif
 
 BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID reserved) {
     if (reason == DLL_PROCESS_ATTACH) {

@@ -1063,7 +1063,12 @@ inline void draw_hotkeys(nr::ini_edit::Ini& ini, nr::ini_edit::KeyValues& renodx
     rows.push_back({tr("NR on / off (this run)"), "RenoDX", "NRToggleKey", "F6",
                     tr("[RenoDX] NRToggleKey. Every layer off or on again, as the switch at the top of this menu; for this "
                        "run only, never written to the file."), true});
-    rows.push_back({tr("Screenshot"), "RenoDX", "NRScreenshotKey", "F5",
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    const char* screenshot_default = "";
+#else
+    const char* screenshot_default = "F5";
+#endif
+    rows.push_back({tr("Screenshot"), "RenoDX", "NRScreenshotKey", screenshot_default,
                     tr("[RenoDX] NRScreenshotKey. The same frame without and with NR, into NR Screenshots in the game's "
                        "folder."), true});
     rows.push_back({tr("Preprocess on / off (this run)"), "Preprocess", "Hotkey", "Ctrl+F10",
@@ -1093,6 +1098,9 @@ inline void draw_hotkeys(nr::ini_edit::Ini& ini, nr::ini_edit::KeyValues& renodx
         }
     };
     ImGui::TextWrapped(tr("Click a key, then press the new one (with Ctrl, Shift or Alt if wanted); Esc cancels. Applied at once."));
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    ImGui::TextDisabled("F5 Lemmylevni kaynak secimi icin ayrilmistir; Mochi kisayolu olarak atanamaz.");
+#endif
     KeyCapture& cap = key_capture();
     if (!cap.id.empty() && GetTickCount64() >= cap.until) cap = KeyCapture{};   // the section was closed meanwhile
     const float u = ImGui::GetFontSize() / 17.f;
@@ -1122,6 +1130,9 @@ inline void draw_hotkeys(nr::ini_edit::Ini& ini, nr::ini_edit::KeyValues& renodx
                 for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END; ++k) {
                     if (!ImGui::IsKeyPressed(ImGuiKey(k), false)) continue;
                     if (ImGuiKey(k) == ImGuiKey_Escape) { cap = KeyCapture{}; break; }
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+                    if (ImGuiKey(k) == ImGuiKey_F5 && !io.KeyCtrl && !io.KeyShift && !io.KeyAlt) continue;
+#endif
                     const std::string word = key_word(ImGuiKey(k));
                     if (word.empty()) continue;   // a modifier, or a key the hotkeys cannot read
                     write(r, std::string(io.KeyCtrl ? "Ctrl+" : "") + (io.KeyShift ? "Shift+" : "") + (io.KeyAlt ? "Alt+" : "") + word);

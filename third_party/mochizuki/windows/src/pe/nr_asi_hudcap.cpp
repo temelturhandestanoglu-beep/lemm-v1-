@@ -1,3 +1,6 @@
+#include "nr_embedded_owner.hpp"
+#include "MochizukiNativeDeferred.h"
+#include <set>
 #include "nr_pe_session.hpp"
 #include "nr_frame_reuse_policy.hpp"
 // HUD FIX's capture on the .asi route, D3D12 (nr_asi_hudcap.hpp; the rules: nr_hud_capture.hpp).
@@ -213,7 +216,13 @@ struct ChainSnapshot {
     uint64_t retired_at=0;   // the Present it went back to the pool (chain_prune: spares)
     ~ChainSnapshot() { if (dst) dst->Release(); if (device) device->Release(); }
     // a use is over when its recording is sealed and done, or (not sealed: nr_gpu_completion.hpp ran_ready) has run
-    static bool done(const nr::gpu::Ticket& t) { return t->capture_ready() || t->ran_ready(); }
+    static bool done(const nr::gpu::Ticket& t) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        return t->strict_ready();
+#else
+        return t->capture_ready() || t->ran_ready();
+#endif
+    }
     void touch(const nr::gpu::Ticket& t) {
         std::lock_guard<std::mutex> lock(mutex);
         if (!t) untracked=true;
@@ -391,7 +400,7 @@ uint8_t draw_kind(const List& s, uint32_t vertices, uint32_t instances, bool ind
     return nr::hudcap::draw_kind(d, g.back_w.load(std::memory_order_relaxed), g.back_h.load(std::memory_order_relaxed));
 }
 
-bool on() { return g.armed.load(std::memory_order_relaxed) && !t_own; }
+bool on() { return nr::embedded::admitted() && g.armed.load(std::memory_order_relaxed) && !t_own; }
 
 // ---- the chain capture -----------------------------------------------------------------------------------------------
 // A candidate: a 2D colour image of the back buffer's size, one level, one sample, of the HUD-less copy's format group
@@ -656,6 +665,7 @@ PFN_Execute real_execute;
 using PFN_CreateSignature = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device*, const D3D12_COMMAND_SIGNATURE_DESC*, ID3D12RootSignature*, REFIID, void**);
 HRESULT STDMETHODCALLTYPE hk_create_signature(PFN_CreateSignature real, ID3D12Device* device,
     const D3D12_COMMAND_SIGNATURE_DESC* desc, ID3D12RootSignature* root, REFIID iid, void** out) {
+    auto native_lease = nr::embedded::admit();
     const HRESULT hr=real(device,desc,root,iid,out);
     if (SUCCEEDED(hr) && out && *out && desc) {
         ++signature_seen;
@@ -731,29 +741,34 @@ PsoFacts facts_of_stream(const StreamDesc* d) {
 
 HRESULT STDMETHODCALLTYPE hk_create_graphics(PFN_CreateGraphics real_create_graphics, ID3D12Device* d, const D3D12_GRAPHICS_PIPELINE_STATE_DESC* desc, REFIID iid,
                                              void** out) {
+    auto native_lease = nr::embedded::admit();
     const HRESULT hr = real_create_graphics(d, desc, iid, out);
     if (SUCCEEDED(hr)) remember(out, facts_of_desc(desc));
     return hr;
 }
 HRESULT STDMETHODCALLTYPE hk_create_stream(PFN_CreateStream real_create_stream, ID3D12Device* d, const StreamDesc* desc, REFIID iid, void** out) {
+    auto native_lease = nr::embedded::admit();
     const HRESULT hr = real_create_stream(d, desc, iid, out);
     if (SUCCEEDED(hr)) remember(out, facts_of_stream(desc));
     return hr;
 }
 HRESULT STDMETHODCALLTYPE hk_load_graphics(PFN_LoadGraphics real_load_graphics, IUnknown* lib, LPCWSTR name, const D3D12_GRAPHICS_PIPELINE_STATE_DESC* desc,
                                            REFIID iid, void** out) {
+    auto native_lease = nr::embedded::admit();
     const HRESULT hr = real_load_graphics(lib, name, desc, iid, out);
     if (SUCCEEDED(hr)) remember(out, facts_of_desc(desc));
     return hr;
 }
 HRESULT STDMETHODCALLTYPE hk_load_stream(PFN_LoadStream real_load_stream, IUnknown* lib, LPCWSTR name, const StreamDesc* desc, REFIID iid,
                                          void** out) {
+    auto native_lease = nr::embedded::admit();
     const HRESULT hr = real_load_stream(lib, name, desc, iid, out);
     if (SUCCEEDED(hr)) remember(out, facts_of_stream(desc));
     return hr;
 }
 void STDMETHODCALLTYPE hk_create_rtv(PFN_CreateRtv real_create_rtv, ID3D12Device* d, ID3D12Resource* r, const D3D12_RENDER_TARGET_VIEW_DESC* desc,
                                      D3D12_CPU_DESCRIPTOR_HANDLE h) {
+    auto native_lease = nr::embedded::admit();
     real_create_rtv(d, r, desc, h);
     std::unique_lock<std::shared_mutex> lk(g.views_m);
     if (r) g.rtvs[h.ptr] = reinterpret_cast<uint64_t>(r);
@@ -768,6 +783,7 @@ using PFN_CreateSrv = void(STDMETHODCALLTYPE*)(ID3D12Device*, ID3D12Resource*, c
 
 void STDMETHODCALLTYPE hk_create_srv(PFN_CreateSrv real_create_srv, ID3D12Device* d, ID3D12Resource* r, const D3D12_SHADER_RESOURCE_VIEW_DESC* desc,
                                      D3D12_CPU_DESCRIPTOR_HANDLE h) {
+    auto native_lease = nr::embedded::admit();
     real_create_srv(d, r, desc, h);
     if (!g_views_on.load(std::memory_order_relaxed)) return;
     if (!t_own) trace().add("srv-create", 0, 0, h.ptr, reinterpret_cast<uint64_t>(r), desc ? desc->ViewDimension : 0);
@@ -804,6 +820,7 @@ void copy_views(SIZE_T dst, SIZE_T src, UINT n, UINT step) {
 }
 void STDMETHODCALLTYPE hk_copy_descriptors_simple(PFN_CopyDescriptorsSimple real_copy_descriptors_simple, ID3D12Device* d, UINT n, D3D12_CPU_DESCRIPTOR_HANDLE dst,
                                                   D3D12_CPU_DESCRIPTOR_HANDLE src, D3D12_DESCRIPTOR_HEAP_TYPE type) {
+    auto native_lease = nr::embedded::admit();
     real_copy_descriptors_simple(d, n, dst, src, type);
     if (!g_views_on.load(std::memory_order_relaxed)) return;
     if (type == D3D12_DESCRIPTOR_HEAP_TYPE_RTV) copy_views(dst.ptr, src.ptr, n, d->GetDescriptorHandleIncrementSize(type));
@@ -813,6 +830,7 @@ void STDMETHODCALLTYPE hk_copy_descriptors_simple(PFN_CopyDescriptorsSimple real
 void STDMETHODCALLTYPE hk_copy_descriptors(PFN_CopyDescriptors real_copy_descriptors, ID3D12Device* d, UINT nd, const D3D12_CPU_DESCRIPTOR_HANDLE* dst, const UINT* dsizes,
                                            UINT ns, const D3D12_CPU_DESCRIPTOR_HANDLE* src, const UINT* ssizes,
                                            D3D12_DESCRIPTOR_HEAP_TYPE type) {
+    auto native_lease = nr::embedded::admit();
     real_copy_descriptors(d, nd, dst, dsizes, ns, src, ssizes, type);
     if (!g_views_on.load(std::memory_order_relaxed)) return;
     if ((type != D3D12_DESCRIPTOR_HEAP_TYPE_RTV && type != D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV) || !dst || !src) return;
@@ -833,6 +851,7 @@ void STDMETHODCALLTYPE hk_copy_descriptors(PFN_CopyDescriptors real_copy_descrip
 }
 
 HRESULT STDMETHODCALLTYPE hk_reset(ID3D12GraphicsCommandList* cl, ID3D12CommandAllocator* a, ID3D12PipelineState* p) {
+    auto native_lease = nr::embedded::admit();
     const HRESULT hr = real_reset(cl, a, p);
     if (SUCCEEDED(hr)) nr::gpu::reset(cl);
     if (!t_own && trace().active()) {
@@ -848,6 +867,7 @@ HRESULT STDMETHODCALLTYPE hk_reset(ID3D12GraphicsCommandList* cl, ID3D12CommandA
 }
 void STDMETHODCALLTYPE hk_set_targets(ID3D12GraphicsCommandList* cl, UINT n, const D3D12_CPU_DESCRIPTOR_HANDLE* rtvs, BOOL single,
                                       const D3D12_CPU_DESCRIPTOR_HANDLE* dsv) {
+    auto native_lease = nr::embedded::admit();
     if (on()) {
         List* s = list_of(cl);
         s->back = 0;
@@ -869,19 +889,23 @@ void STDMETHODCALLTYPE hk_set_targets(ID3D12GraphicsCommandList* cl, UINT n, con
     real_set_targets(cl, n, rtvs, single, dsv);
 }
 void STDMETHODCALLTYPE hk_viewports(ID3D12GraphicsCommandList* cl, UINT n, const D3D12_VIEWPORT* v) {
+    auto native_lease = nr::embedded::admit();
     if (on() && n && v) list_of(cl)->vp = v[0];
     real_viewports(cl, n, v);
 }
 void STDMETHODCALLTYPE hk_scissors(ID3D12GraphicsCommandList* cl, UINT n, const D3D12_RECT* r) {
+    auto native_lease = nr::embedded::admit();
     if (on() && n && r) list_of(cl)->scissor = r[0];
     real_scissors(cl, n, r);
 }
 void STDMETHODCALLTYPE hk_set_pipeline(ID3D12GraphicsCommandList* cl, ID3D12PipelineState* p) {
+    auto native_lease = nr::embedded::admit();
     trace_list("pso", cl, reinterpret_cast<uint64_t>(p));
     if (on()) list_of(cl)->pso = p;
     real_set_pipeline(cl, p);
 }
 void STDMETHODCALLTYPE hk_draw(ID3D12GraphicsCommandList* cl, UINT v, UINT i, UINT fv, UINT fi) {
+    auto native_lease = nr::embedded::admit();
     trace_list("draw", cl, v, i, fv, fi);
     if (on()) {
         List* s = list_of(cl);
@@ -894,6 +918,7 @@ void STDMETHODCALLTYPE hk_draw(ID3D12GraphicsCommandList* cl, UINT v, UINT i, UI
     real_draw(cl, v, i, fv, fi);
 }
 void STDMETHODCALLTYPE hk_draw_indexed(ID3D12GraphicsCommandList* cl, UINT n, UINT i, UINT fi, INT vo, UINT fin) {
+    auto native_lease = nr::embedded::admit();
     trace_list("draw-indexed", cl, n, i, fi, uint32_t(vo));
     if (on()) {
         List* s = list_of(cl);
@@ -907,6 +932,7 @@ void STDMETHODCALLTYPE hk_draw_indexed(ID3D12GraphicsCommandList* cl, UINT n, UI
 }
 void STDMETHODCALLTYPE hk_execute_indirect(ID3D12GraphicsCommandList* cl, ID3D12CommandSignature* sig, UINT max, ID3D12Resource* args,
                                            UINT64 off, ID3D12Resource* count, UINT64 coff) {
+    auto native_lease = nr::embedded::admit();
     if (on()) {
         List* s = list_of(cl);
         const uint64_t target=s->back ? s->back : s->rt;
@@ -948,6 +974,7 @@ void STDMETHODCALLTYPE hk_execute_indirect(ID3D12GraphicsCommandList* cl, ID3D12
 }
 void STDMETHODCALLTYPE hk_clear_target(ID3D12GraphicsCommandList* cl, D3D12_CPU_DESCRIPTOR_HANDLE rtv, const FLOAT* c, UINT n,
                                        const D3D12_RECT* r) {
+    auto native_lease = nr::embedded::admit();
     if (on()) {
         uint64_t res = 0;
         {
@@ -966,6 +993,10 @@ void STDMETHODCALLTYPE hk_clear_target(ID3D12GraphicsCommandList* cl, D3D12_CPU_
 }
 void STDMETHODCALLTYPE hk_copy_region(ID3D12GraphicsCommandList* cl, const D3D12_TEXTURE_COPY_LOCATION* dst, UINT x, UINT y, UINT z,
                                       const D3D12_TEXTURE_COPY_LOCATION* src, const D3D12_BOX* box) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (!t_own && src) nr::embedded::observe_provider_copy(cl, src->pResource);
+#endif
+    auto native_lease = nr::embedded::admit();
     if (on() && dst && is_back(reinterpret_cast<uint64_t>(dst->pResource))) {
         // the extent copied: the box, else the whole source (a texture's top level, or a buffer's footprint)
         uint64_t cw = 0, ch = 0;
@@ -989,6 +1020,10 @@ void STDMETHODCALLTYPE hk_copy_region(ID3D12GraphicsCommandList* cl, const D3D12
     real_copy_region(cl, dst, x, y, z, src, box);
 }
 void STDMETHODCALLTYPE hk_copy_resource(ID3D12GraphicsCommandList* cl, ID3D12Resource* dst, ID3D12Resource* src) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (!t_own) nr::embedded::observe_provider_copy(cl, src);
+#endif
+    auto native_lease = nr::embedded::admit();
     trace_list("copy-resource", cl, reinterpret_cast<uint64_t>(dst), reinterpret_cast<uint64_t>(src));
     if (on() && is_back(reinterpret_cast<uint64_t>(dst)))
         write(cl, *list_of(cl), reinterpret_cast<uint64_t>(dst), kScene, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -998,11 +1033,13 @@ void STDMETHODCALLTYPE hk_copy_resource(ID3D12GraphicsCommandList* cl, ID3D12Res
 }
 void STDMETHODCALLTYPE hk_resolve(ID3D12GraphicsCommandList* cl, ID3D12Resource* dst, UINT ds, ID3D12Resource* src, UINT ss,
                                   DXGI_FORMAT f) {
+    auto native_lease = nr::embedded::admit();
     if (on() && is_back(reinterpret_cast<uint64_t>(dst)))
         write(cl, *list_of(cl), reinterpret_cast<uint64_t>(dst), kScene, D3D12_RESOURCE_STATE_RESOLVE_DEST);
     real_resolve(cl, dst, ds, src, ss, f);
 }
 void STDMETHODCALLTYPE hk_execute_bundle(ID3D12GraphicsCommandList* cl, ID3D12GraphicsCommandList* bundle) {
+    auto native_lease = nr::embedded::admit();
     // the bundle's draws see no back buffer of their own (its targets are the list's): a bound back buffer makes the
     // frame not trusted
     if (on()) {
@@ -1012,6 +1049,7 @@ void STDMETHODCALLTYPE hk_execute_bundle(ID3D12GraphicsCommandList* cl, ID3D12Gr
     real_execute_bundle(cl, bundle);
 }
 void STDMETHODCALLTYPE hk_begin_pass(ID3D12GraphicsCommandList* cl, UINT n, const RenderPassTarget* rts, const void* ds, UINT flags) {
+    auto native_lease = nr::embedded::admit();
     if (on()) {
         List* s = list_of(cl);
         s->back = 0;
@@ -1036,6 +1074,7 @@ void STDMETHODCALLTYPE hk_begin_pass(ID3D12GraphicsCommandList* cl, UINT n, cons
     real_begin_pass(cl, n, rts, ds, flags);
 }
 void STDMETHODCALLTYPE hk_end_pass(ID3D12GraphicsCommandList* cl) {
+    auto native_lease = nr::embedded::admit();
     if (on()) {
         List* s = list_of(cl);
         s->in_pass = false;
@@ -1053,6 +1092,7 @@ PFN_SetHeaps real_set_heaps;
 PFN_SetRootSig real_set_root_sig;
 PFN_SetTable real_set_table;
 void STDMETHODCALLTYPE hk_set_heaps(ID3D12GraphicsCommandList* cl, UINT n, ID3D12DescriptorHeap* const* heaps) {
+    auto native_lease = nr::embedded::admit();
     if (on()) {
         uint64_t cpu=0,gpu=0,count=0;
         if (heaps) for (UINT i=0;i<n;++i) {
@@ -1070,6 +1110,7 @@ void STDMETHODCALLTYPE hk_set_heaps(ID3D12GraphicsCommandList* cl, UINT n, ID3D1
     real_set_heaps(cl,n,heaps);
 }
 void STDMETHODCALLTYPE hk_set_root_sig(ID3D12GraphicsCommandList* cl, ID3D12RootSignature* r) {
+    auto native_lease = nr::embedded::admit();
     trace_list("graphics-root", cl, reinterpret_cast<uint64_t>(r));
     if (on()) {
         List* s=list_of(cl);
@@ -1082,6 +1123,7 @@ void STDMETHODCALLTYPE hk_set_root_sig(ID3D12GraphicsCommandList* cl, ID3D12Root
     real_set_root_sig(cl, r);
 }
 void STDMETHODCALLTYPE hk_set_table(ID3D12GraphicsCommandList* cl, UINT index, D3D12_GPU_DESCRIPTOR_HANDLE h) {
+    auto native_lease = nr::embedded::admit();
     trace_list("graphics-table", cl, index, h.ptr);
     if (on()) { List* s=list_of(cl); if (index<s->tables.size()) s->tables[index]=h.ptr; }
     real_set_table(cl, index, h);
@@ -1093,12 +1135,15 @@ PFN_TraceDispatch real_trace_dispatch;
 PFN_TraceRoot real_trace_root;
 PFN_TraceTable real_trace_table;
 void STDMETHODCALLTYPE hk_trace_dispatch(ID3D12GraphicsCommandList* cl, UINT x, UINT y, UINT z) {
+    auto native_lease = nr::embedded::admit();
     trace_list("dispatch", cl, x,y,z); real_trace_dispatch(cl,x,y,z);
 }
 void STDMETHODCALLTYPE hk_trace_root(ID3D12GraphicsCommandList* cl, ID3D12RootSignature* r) {
+    auto native_lease = nr::embedded::admit();
     trace_list("compute-root", cl, reinterpret_cast<uint64_t>(r)); real_trace_root(cl,r);
 }
 void STDMETHODCALLTYPE hk_trace_table(ID3D12GraphicsCommandList* cl, UINT i, D3D12_GPU_DESCRIPTOR_HANDLE h) {
+    auto native_lease = nr::embedded::admit();
     trace_list("compute-table", cl, i,h.ptr); real_trace_table(cl,i,h);
 }
 // The game's barriers: a candidate leaving a write state (render target, unordered access, copy or resolve destination)
@@ -1108,6 +1153,7 @@ void STDMETHODCALLTYPE hk_trace_table(ID3D12GraphicsCommandList* cl, UINT i, D3D
 using PFN_Barrier = void(STDMETHODCALLTYPE*)(ID3D12GraphicsCommandList*, UINT, const D3D12_RESOURCE_BARRIER*);
 PFN_Barrier real_barrier;
 void STDMETHODCALLTYPE hk_barrier(ID3D12GraphicsCommandList* cl, UINT n, const D3D12_RESOURCE_BARRIER* b) {
+    auto native_lease = nr::embedded::admit();
     if (!t_own && trace().active() && b) for (UINT i=0;i<n;++i) {
         if (b[i].Type == D3D12_RESOURCE_BARRIER_TYPE_TRANSITION)
             trace_list("transition", cl, reinterpret_cast<uint64_t>(b[i].Transition.pResource),
@@ -1181,6 +1227,7 @@ void STDMETHODCALLTYPE hk_barrier(ID3D12GraphicsCommandList* cl, UINT n, const D
 using PFN_Barrier7 = void(STDMETHODCALLTYPE*)(ID3D12GraphicsCommandList*, UINT, const void*);
 PFN_Barrier7 real_barrier7;
 void STDMETHODCALLTYPE hk_barrier7(ID3D12GraphicsCommandList* cl, UINT n, const void* groups) {
+    auto native_lease = nr::embedded::admit();
     if (on()) for (List::BackState& st : list_of(cl)->back_states) st.valid = false;
     real_barrier7(cl, n, groups);
 }
@@ -1198,6 +1245,7 @@ void executed(UINT n, ID3D12CommandList* const* lists, ID3D12CommandQueue* queue
 }
 // Only where NR Control's queue hook is not there (it calls d3d12_executed after the call, through the .asi)
 void STDMETHODCALLTYPE hk_execute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists) {
+    auto native_lease = nr::embedded::admit();
     executed(n, lists, q);
     real_execute(q, n, lists);
     if (!t_own && lists) {
@@ -1251,10 +1299,12 @@ using PFN_CreateUav = void(STDMETHODCALLTYPE*)(ID3D12Device*, ID3D12Resource*, I
 
 
 void STDMETHODCALLTYPE hk_create_cbv(PFN_CreateCbv real_create_cbv, ID3D12Device* d,const D3D12_CONSTANT_BUFFER_VIEW_DESC* desc,D3D12_CPU_DESCRIPTOR_HANDLE h) {
+    auto native_lease = nr::embedded::admit();
     real_create_cbv(d,desc,h);
     if (g_views_on.load(std::memory_order_relaxed)) erase_srv(h.ptr);
 }
 void STDMETHODCALLTYPE hk_create_uav(PFN_CreateUav real_create_uav, ID3D12Device* d,ID3D12Resource* r,ID3D12Resource* counter,const D3D12_UNORDERED_ACCESS_VIEW_DESC* desc,D3D12_CPU_DESCRIPTOR_HANDLE h) {
+    auto native_lease = nr::embedded::admit();
     real_create_uav(d,r,counter,desc,h);
     if (!g_views_on.load(std::memory_order_relaxed)) return;
     if (r) g_uav_views.add(reinterpret_cast<uint64_t>(r));   // (a compute pass can write `r` only through such a view)
@@ -1267,6 +1317,7 @@ PFN_CreateRoot real_create_root[8]{};
 std::atomic<uint64_t> root_seen{0}, root_saved{0}, root_failed{0};
 template<int Slot>
 HRESULT STDMETHODCALLTYPE hk_create_root(ID3D12Device* d, UINT node, const void* bytes, SIZE_T size, REFIID iid, void** out) {
+    auto native_lease = nr::embedded::admit();
     const HRESULT hr=real_create_root[Slot](d,node,bytes,size,iid,out);
     if (SUCCEEDED(hr) && out && *out && !t_own) {
         ID3D12RootSignature* root=nullptr;
@@ -1317,6 +1368,7 @@ using CreateDeviceFn=HRESULT(WINAPI*)(IUnknown*,D3D_FEATURE_LEVEL,REFIID,void**)
 CreateDeviceFn real_create_device[4]{};
 template<int Slot>
 HRESULT WINAPI hk_capture_device(IUnknown* adapter,D3D_FEATURE_LEVEL level,REFIID iid,void** out) {
+    auto native_lease = nr::embedded::admit();
     const HRESULT hr=real_create_device[Slot](adapter,level,iid,out);
     if (SUCCEEDED(hr) && out && *out) {
         ID3D12Device* d=nullptr;
@@ -1764,6 +1816,17 @@ std::atomic<bool> g_ffx_app_dispatch{false};
 // to FSR library calling FidelityFX itself, FSR 3.0 linked into the game) is not followed: the even frames do not run
 // then (fg_followed).
 bool (*g_opti_caller)(void*) = nullptr;   // set_opti_caller
+namespace embedded_copy {
+void use(ID3D12GraphicsCommandList* list, ID3D12Resource* a, ID3D12Resource* b = nullptr) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    const auto ticket = list ? d3d12_recording(list) : nr::gpu::Ticket{};
+    nr::embedded::hold_resource(a, ticket);
+    nr::embedded::hold_resource(b, ticket);
+#else
+    (void)list; (void)a; (void)b;
+#endif
+}
+}
 namespace fgd {
 std::atomic<uint64_t> opti_ms{0};         // last evidence that OptiScaler drives FG: a library call or its emulated input context
 std::atomic<uint64_t> game_ms{0};         // the game's last such call, wherever it went (GetTickCount64)
@@ -1828,7 +1891,11 @@ bool ring_resource(ID3D12Resource*& res, D3D12_RESOURCE_STATES& rest, ID3D12Reso
                           have.Format == want.Format && have.SampleDesc.Count == want.SampleDesc.Count &&
                           have.SampleDesc.Quality == want.SampleDesc.Quality && have.Layout == want.Layout &&
                           have.Flags == want.Flags;
-        if (same && rest == state) return true;
+        if (same && rest == state) {
+            if (nr::embedded::writable_resource(res)) return true;
+            unfollowed("the frame-generation input is still owned by an executable or incomplete GPU recording");
+            return false;
+        }
         res->Release();
         res = nullptr;
     }
@@ -1852,6 +1919,7 @@ bool ring_resource(ID3D12Resource*& res, D3D12_RESOURCE_STATES& rest, ID3D12Reso
 }
 void copy_into(ID3D12GraphicsCommandList* l, ID3D12Resource* from, D3D12_RESOURCE_STATES from_state, ID3D12Resource* to,
                D3D12_RESOURCE_STATES to_state) {
+    embedded_copy::use(l, from, to);
     ++t_own;
     transition(l, from, from_state, D3D12_RESOURCE_STATE_COPY_SOURCE);
     transition(l, to, to_state, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -1926,6 +1994,7 @@ bool resource(Ctx& c, uint32_t type, uint64_t id, FfxResource& r, ID3D12Graphics
     const uint32_t k = fgd::input_lag();
     const Slot& before = c.slots[type][(id + kRing - k) % kRing];
     if (!k || !before.res || !before.valid || before.id + k != id) return false;
+    if (list) embedded_copy::use(list, before.res); // Configure's deferred consumers are bound at their actual dispatch/copy.
     r=before.description;
     r.resource = before.res;
     r.state = before.ffx_state;
@@ -1970,7 +2039,7 @@ void tick() {   // (dd::m held; once a Present)
     const ULONGLONG now = GetTickCount64();
     retired.erase(std::remove_if(retired.begin(), retired.end(), [now](Retired& e) {
                       if (e.presents) --e.presents;
-                      if (e.presents || now < e.ms) return false;
+                      if (e.presents || now < e.ms || !nr::embedded::writable_resource(e.res)) return false;
                       e.res->Release();
                       return true;
                   }), retired.end());
@@ -1983,7 +2052,11 @@ void release() {
 bool slot_for(Slot& s, ID3D12Resource* like, const char* what) {
     if (s.res) {
         const D3D12_RESOURCE_DESC have = s.res->GetDesc(), want = like->GetDesc();
-        if (std::memcmp(&have, &want, sizeof have) == 0) return true;
+        if (std::memcmp(&have, &want, sizeof have) == 0) {
+            if (nr::embedded::writable_resource(s.res)) return true;
+            fgd::unfollowed("the DLSS-G input is still owned by an executable or incomplete GPU recording");
+            return false;
+        }
         retire(s.res);
         s.valid = false;
     }
@@ -2022,6 +2095,8 @@ struct ForwardedFfx {
     }
 };
 template <int I> int32_t ffx_configure(void* ctx, const FfxHeader* desc) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return real_ffx_configure[I](ctx, desc);
     if (ForwardedFfx::contains(desc)) return real_ffx_configure[I](ctx,desc);
     void* const caller = ffx_caller<I>(__builtin_return_address(0));
     FfxOuter<I> outer(__builtin_return_address(0));
@@ -2054,6 +2129,10 @@ template <int I> int32_t ffx_configure(void* ctx, const FfxHeader* desc) {
                 }
             }
             if (delayed || delayed_field) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+                if (delayed) nr::embedded::hold_ffx_dispatch(handle, use.frame_id, static_cast<ID3D12Resource*>(use.hudless.resource));
+                if (delayed_field) nr::embedded::hold_ffx_dispatch(handle, use.frame_id, static_cast<ID3D12Resource*>(distortion.field.resource));
+#endif
                 if (g_game_caller && g_game_caller(caller)) g_ffx_app_dispatch.store(use.enabled && !use.fg_callback);
                 const auto& current=reinterpret_cast<const FfxConfigureFg*>(desc)->hudless;
                 if (current.resource)
@@ -2070,7 +2149,15 @@ template <int I> int32_t ffx_configure(void* ctx, const FfxHeader* desc) {
                 std::lock_guard<std::mutex> lock(fd::m);
                 delayed = fd::resource(fd::ctxs[handle], fd::kUi, fgd::frame_now(), use.ui, nullptr);
             }
-            if (delayed) { ForwardedFfx forwarded(use.header); return real_ffx_configure[I](ctx, &use.header); }
+            if (delayed) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+                // Native-owned UI is copied by the provider before asynchronous composition.
+                // FFX_API ... ENABLE_INTERNAL_UI_DOUBLE_BUFFERING = 1 << 1 (the other flag is retained).
+                use.flags |= 1u << 1;
+                nr::embedded::hold_ffx_ui(handle, fgd::frame_now(), static_cast<ID3D12Resource*>(use.ui.resource));
+#endif
+                ForwardedFfx forwarded(use.header); return real_ffx_configure[I](ctx, &use.header);
+            }
         }
     }
     for (const FfxHeader* h = desc; h; h = h->next)
@@ -2100,7 +2187,13 @@ struct FfxDispatchFg {
     FfxResource present_color;
     FfxResource outputs[4];
     uint32_t generated;
+    bool reset;
+    uint32_t transfer_function;
+    float min_max_luminance[2];
+    int32_t rect[4];
+    uint64_t frame_id;
 };
+static_assert(sizeof(FfxDispatchFg) == 312, "ffxDispatchDescFrameGeneration ABI");
 constexpr uint64_t kFfxDispatchFg = 0x00020003u;   // FFX_API_DISPATCH_DESC_TYPE_FRAMEGENERATION
 using PFN_FfxDispatch = int32_t (*)(void*, const FfxHeader*);
 PFN_FfxDispatch real_ffx_dispatch[2 * kFfxSlots];
@@ -2149,6 +2242,17 @@ bool ffx_prepare(void* handle, FfxPrepare& use, float* camera) {
     return true;
 }
 template <int I> int32_t ffx_dispatch(void* ctx, const FfxHeader* desc) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    // Completion observation stays resident after StopAdmission; this only covers
+    // inputs already handed to this exact context/frame while the owner was active.
+    if (ctx && desc && desc->type == kFfxDispatchFg) {
+        const auto& dispatch = *reinterpret_cast<const FfxDispatchFg*>(desc);
+        nr::embedded::observe_ffx_dispatch(*static_cast<void**>(ctx), dispatch.frame_id,
+                                         static_cast<ID3D12GraphicsCommandList*>(dispatch.command_list));
+    }
+#endif
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return real_ffx_dispatch[I](ctx, desc);
     if (ForwardedFfx::contains(desc)) return real_ffx_dispatch[I](ctx,desc);
     void* const caller = ffx_caller<I>(__builtin_return_address(0));
     FfxOuter<I> outer(__builtin_return_address(0));
@@ -2307,6 +2411,10 @@ Slot* slot(Ctx& c, uint32_t type, uint32_t id, ID3D12Resource* g, D3D12_RESOURCE
                           have.Format == want.Format && have.SampleDesc.Count == want.SampleDesc.Count &&
                           have.SampleDesc.Quality == want.SampleDesc.Quality && have.Layout == want.Layout &&
                           have.Flags == want.Flags;
+        if (same && sl.state == state && !nr::embedded::writable_resource(sl.res)) {
+            fgd::unfollowed("the XeSS frame-generation input is still owned by an executable or incomplete GPU recording");
+            return nullptr;
+        }
         if (!same || sl.state != state) { sl.res->Release(); sl.res = nullptr; sl.valid = false; }
     }
     if (!sl.res) {
@@ -2330,6 +2438,7 @@ Slot* slot(Ctx& c, uint32_t type, uint32_t id, ID3D12Resource* g, D3D12_RESOURCE
     return &sl;
 }
 void copy(ID3D12GraphicsCommandList* l, ID3D12Resource* from, D3D12_RESOURCE_STATES from_state, const Slot& to) {
+    embedded_copy::use(l, from, to.res);
     ++t_own;
     transition(l, from, from_state, D3D12_RESOURCE_STATE_COPY_SOURCE);
     transition(l, to.res, to.state, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -2354,6 +2463,9 @@ void tag(void* sc, ID3D12GraphicsCommandList* list, uint32_t id, const XefgResou
     if (!k) return;
     const Slot& before = c.slots[r.type][(id + kRing - k) % kRing];
     if (before.res && before.valid && before.id + k == id) {
+#if !defined(NR_EMBEDDED_OWNER) || !NR_EMBEDDED_OWNER
+        embedded_copy::use(list, before.res);
+#endif
         std::copy_n(before.base,2,use->base);std::copy_n(before.size,2,use->size);
         use->resource = before.res; use->state = before.state;
         use->validity = 0;   // UNTIL_NEXT_PRESENT: ours, kept until frame generation has read it
@@ -2384,9 +2496,38 @@ constexpr int kXefgSlots = 4;
 PFN_XefgTag real_xefg_tag[kXefgSlots];
 using PFN_XefgConstants = int32_t (*)(void*, uint32_t, const void*);
 PFN_XefgConstants real_xefg_constants[kXefgSlots];
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+using PFN_XefgPresentId = int32_t (*)(void*, uint32_t);
+PFN_XefgPresentId real_xefg_present_id[kXefgSlots]{};
+std::set<PFN_XefgTag> xefg_deferred_supported;
+std::mutex xefg_deferred_meta;
+struct DeferredXessTag { PFN_XefgTag real; void* context; XefgResource resource; };
+auto& xefg_deferred = *new mochi::native::DeferredProvider<DeferredXessTag>;
+template<int I> int32_t xefg_present_id(void* context, uint32_t id) {
+    const auto result = real_xefg_present_id[I](context, id);
+    if (result >= 0) xefg_deferred.select(context, id);
+    return result;
+}
+bool defer_xefg_tag(PFN_XefgTag real, void* context, uint32_t id, const XefgResource& resource) {
+    bool proxy = false;
+    { std::lock_guard lock(xd::m); proxy = xd::observed_proxies.count(context) != 0; }
+    bool supported = false;
+    { std::lock_guard lock(xefg_deferred_meta); supported = xefg_deferred_supported.count(real) != 0; }
+    if (!proxy || !supported) return false;
+    auto accepted = std::make_shared<nr::gpu::Recording>(); accepted->allow_fallback = false;
+    nr::embedded::hold_resource(resource.resource, accepted);
+    XefgResource consumed = resource; consumed.validity = 1; // ONLY_NOW, on the private list at this provider's Present
+    if (xefg_deferred.queue(context, id, resource.type, nr::embedded::owner().snapshot().epoch,
+                            DeferredXessTag{real, context, consumed}, accepted)) return true;
+    accepted->seal(); // the provider never received it
+    return false;
+}
+#endif
 // xefgSwapChainTagFrameConstants: this frame's kept; while the even frames run the frame before's handed over (this
 // frame's with its history reset when the frame before has none, or a resource of this frame went over undelayed).
 int32_t xefg_constants(PFN_XefgConstants real, void* caller, void* sc, uint32_t id, const void* constants) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return real(sc, id, constants);
     // (the driver's constants once a frame: XeSS frame generation runs, its inputs from calls that can be followed)
     const bool driver = constants && !t_own && !t_dlssg_handed && fgd::driver(caller, sc);
     if (driver) fgd::xefg_at.store(fgd::frame_now(), std::memory_order_relaxed);
@@ -2415,6 +2556,8 @@ template <int I> int32_t xefg_constants_at(void* sc, uint32_t id, const void* co
 }
 int32_t xefg_tag(PFN_XefgTag real, void* caller, void* sc, ID3D12CommandList* game_r_list, uint32_t id,
                  const XefgResource* game_r) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return real(sc, game_r_list, id, game_r);
     // NRFrameReuse's even frames: the frame before's copy in place of this frame's resource (xd above)
     XefgResource delayed{};
     const XefgResource* r = game_r;
@@ -2461,7 +2604,21 @@ int32_t xefg_tag(PFN_XefgTag real, void* caller, void* sc, ID3D12CommandList* ga
     }
     // Snapshot the description before the real API; ONLY_NOW contents are not read after it.
     const XefgResource tagged = r ? *r : XefgResource{};
-    const int32_t result = real(sc, list, id, r);
+    int32_t result;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (r == &delayed && r->resource != game_r->resource) {
+        // The native Present layers still modify this HUD-less picture. Accept the tag
+        // now, keep its image, and issue ONLY_NOW after those writes on the provider's
+        // actual proxy Present. The real SDK result is checked at that flush.
+        const bool queued = defer_xefg_tag(real, sc, id, *r);
+        result = queued ? 0 : -4;
+        if (!queued) {
+            fgd::unfollowed("the native XeSS tag has no observed provider proxy/PresentId boundary or its queue is full");
+            nr::embedded::fault(mochi::native::Reason::ProviderLifetime);
+        }
+    } else
+#endif
+        result = real(sc, list, id, r);
     if (r && tagged.type == 3) {
         XefgResource ui = *game_r;
         if (result != 0) ui.resource = nullptr;
@@ -2520,11 +2677,15 @@ using PFN_SlSetTagForFrame = int (*)(const void*, const void*, const SlTag*, uin
 PFN_SlSetTag real_sl_set_tag;
 PFN_SlSetTagForFrame real_sl_set_tag_frame;
 int sl_set_tag(const void* vp, const SlTag* tags, uint32_t n, void* cmd) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return real_sl_set_tag(vp, tags, n, cmd);
     sl_inventory(__builtin_return_address(0), nullptr, vp, tags, n, cmd);
     sl_tags(__builtin_return_address(0), tags, n, cmd);
     return real_sl_set_tag(vp, tags, n, cmd);
 }
 int sl_set_tag_frame(const void* f, const void* vp, const SlTag* tags, uint32_t n, void* cmd) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return real_sl_set_tag_frame(f, vp, tags, n, cmd);
     sl_inventory(__builtin_return_address(0), f, vp, tags, n, cmd);
     sl_tags(__builtin_return_address(0), tags, n, cmd);
     return real_sl_set_tag_frame(f, vp, tags, n, cmd);
@@ -2627,6 +2788,10 @@ void fg_hook_libraries() {
         static void* const tag_detour[kXefgSlots] = {as(&xefg_tag_at<0>), as(&xefg_tag_at<1>), as(&xefg_tag_at<2>), as(&xefg_tag_at<3>)};
         static void* const constants_detour[kXefgSlots] = {as(&xefg_constants_at<0>), as(&xefg_constants_at<1>),
                                                            as(&xefg_constants_at<2>), as(&xefg_constants_at<3>)};
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        static void* const id_detour[kXefgSlots] = {as(&xefg_present_id<0>), as(&xefg_present_id<1>),
+                                                   as(&xefg_present_id<2>), as(&xefg_present_id<3>)};
+#endif
         HMODULE mods[1024];
         DWORD bytes = 0;
         if (GetModuleHandleW(L"libxess_fg.dll") && K32EnumProcessModules(GetCurrentProcess(), mods, sizeof mods, &bytes))
@@ -2646,6 +2811,11 @@ void fg_hook_libraries() {
                                               reinterpret_cast<void**>(&real_xefg_tag[slot]));
                 const bool constants = hook_export(mods[i], "xefgSwapChainTagFrameConstants", constants_detour[slot],
                                                    reinterpret_cast<void**>(&real_xefg_constants[slot]));
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+                const bool present_id = hook_export(mods[i], "xefgSwapChainSetPresentId", id_detour[slot],
+                                                    reinterpret_cast<void**>(&real_xefg_present_id[slot]));
+                if (tags && present_id) { std::lock_guard lock(xefg_deferred_meta); xefg_deferred_supported.insert(real_xefg_tag[slot]); }
+#endif
                 if (tags) xd::hooked_tags = true;
                 if (constants) xd::hooked_constants = true;
                 if (tags) log("[nr] HUD FIX (frame generation): %ls's resource tags followed%s", path,
@@ -2725,6 +2895,7 @@ ID3D12Resource* dlssg_input(uint32_t type, uint64_t id, uint32_t k, ID3D12Resour
         log("[nr] even frames with DLSS-G through NGX: its %s input is handed over %u frame(s) later (frame %llu: the copy "
             "of %llu, copied on the evaluate's command list)", dd::kName[type], k, (unsigned long long)id,
             (unsigned long long)before.id);
+    embedded_copy::use(list, before.res);
     return before.res;
 }
 bool fg_not_started() {
@@ -2766,8 +2937,16 @@ void xefg_proxy_observed(void* context,bool observed) {
     std::lock_guard<std::mutex> guard(xd::m);
     if(observed)xd::observed_proxies.insert(context);else xd::observed_proxies.erase(context);
 }
-bool xefg_any_pending() {return xd::proxy_pending.load(std::memory_order_relaxed)!=0;}
+bool xefg_any_pending() {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (xefg_deferred.pending()) return true;
+#endif
+    return xd::proxy_pending.load(std::memory_order_relaxed)!=0;
+}
 bool xefg_pending(void* context) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (xefg_deferred.pending(context)) return true;
+#endif
     std::lock_guard<std::mutex> guard(xd::m);
     auto it=xd::ctxs.find(context);
     return it!=xd::ctxs.end() && std::any_of(it->second.pending.begin(),it->second.pending.end(),[](const auto& p){return p.at_proxy;});
@@ -2776,7 +2955,63 @@ void xefg_flush_proxy(void* context,ID3D12GraphicsCommandList* list) {
     std::lock_guard<std::mutex> guard(xd::m);
     auto it=xd::ctxs.find(context);if(it!=xd::ctxs.end())xd::flush(it->second,list,true);
 }
+uint64_t xefg_pending_epoch(void* context) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    return xefg_deferred.epoch(context);
+#else
+    (void)context; return 0;
+#endif
+}
+bool xefg_flush_deferred(void* context, ID3D12GraphicsCommandList* list) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (!list) return false;
+    const auto consumer = d3d12_recording(list);
+    if (!consumer) return false;
+    nr::embedded::observe(consumer);
+    auto entries = xefg_deferred.take(context);
+    struct Own { Own() { ++t_own; } ~Own() { --t_own; } } own;
+    for (auto& entry : entries) {
+        const int32_t result = entry.payload.real(context, list, uint32_t(entry.frame), &entry.payload.resource);
+        if (result < 0) {
+            // The provider failed to establish its ONLY_NOW copy. There is no GPU proof;
+            // retaining the accepted image also prevents a later native ring overwrite.
+            entry.accepted->submitted({}); entry.accepted->seal();
+            nr::embedded::owner().quarantine(mochi::native::Reason::ProviderLifetime);
+            log("[nr] native XeSS delayed tag failed at provider Present: frame %llu type %u result %d",
+                static_cast<unsigned long long>(entry.frame), entry.type, result);
+            return false;
+        }
+        std::scoped_lock lock(entry.accepted->mutex, consumer->mutex);
+        entry.accepted->parents.push_back(consumer);
+        consumer->children.push_back(entry.accepted);
+        entry.accepted->sealed = true;
+    }
+#else
+    (void)context; (void)list;
+#endif
+    return true;
+}
+uint64_t embedded_pending_provider_tags() {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    return xefg_deferred.pending();
+#else
+    return 0;
+#endif
+}
+void embedded_cancel_unrecorded_copies() {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    // Source snapshots for a future frame were never recorded/submitted. StopAdmission
+    // cancels that future copy authority; already handed-over native images stay pinned.
+    { std::lock_guard lock(fd::m); for (auto& [context, data] : fd::ctxs) fd::flush(data, nullptr); }
+    { std::lock_guard lock(xd::m); for (auto& [context, data] : xd::ctxs) {
+        xd::flush(data, nullptr, false); xd::flush(data, nullptr, true);
+    } }
+#endif
+}
 void xefg_delay_forget(void* context) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    xefg_deferred.cancel_unhanded(context);
+#endif
     std::lock_guard<std::mutex> lock(xd::m);
     xd::observed_proxies.erase(context);
     if (const auto it = xd::ctxs.find(context); it != xd::ctxs.end()) { xd::release(it->second); xd::ctxs.erase(it); }
@@ -3056,6 +3291,13 @@ Frame d3d12_present(ID3D12Device* device, IDXGISwapChain* sc, ID3D12CommandQueue
     // followed in every mode: NR Control greys the method from the start where no hand-over comes (cheap: the
     // libraries' entry points hooked once; while not armed a hand-over only notes its time)
     if (device) fg_hook_libraries();
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    // A delayed native UI can be consumed by the provider's internal copy even
+    // when HUD capture itself is disabled. Install the resident copy/execute
+    // observers independently; their capture branches still require on().
+    if (device && queue && fgd::capture.load(std::memory_order_relaxed) && !hook_lists(device, queue))
+        nr::embedded::fault(mochi::native::Reason::ProviderLifetime);
+#endif
     ++g.presents;
     if (armed && g.presents % 120 == 0) {
         log("[nr] HUD FIX input discovery (since last report): %llu final draws, %llu missing root layouts, "
@@ -3291,7 +3533,7 @@ struct State11 {
     void unbind() { back = 0; dsv = false; ds = nullptr; bs = nullptr; rs = nullptr; vp = {}; sc = {}; }
 } g11;
 
-bool on11(ID3D11DeviceContext* ctx) { return g11.armed.load(std::memory_order_relaxed) && !t_own && ctx == g11.imm; }
+bool on11(ID3D11DeviceContext* ctx) { return nr::embedded::admitted() && g11.armed.load(std::memory_order_relaxed) && !t_own && ctx == g11.imm; }
 
 void write11(ID3D11DeviceContext* ctx, uint8_t kind) {
     if (kind == kOverlay && g11.last == kScene) {
@@ -3299,6 +3541,7 @@ void write11(ID3D11DeviceContext* ctx, uint8_t kind) {
         if (place >= g11.last_place && g11.hudless) {   // the last frame's last place: one copy a frame
             ++t_own;
             ctx->CopyResource(g11.hudless, reinterpret_cast<ID3D11Resource*>(g11.back_buffer));
+            nr::embedded::record_d3d11(ctx, g11.hudless, reinterpret_cast<ID3D11Resource*>(g11.back_buffer));
             --t_own;
             g11.recs.push_back({kCopy, g11.back_buffer, reinterpret_cast<uint64_t>(g11.hudless)});
         }
@@ -3387,22 +3630,29 @@ PFN11_Resolve r11_resolve;
 PFN11_Execute r11_execute;
 PFN11_ClearState r11_clear_state;
 
-void STDMETHODCALLTYPE k11_draw_indexed(ID3D11DeviceContext* c, UINT n, UINT s, INT b) { draw11(c, n, 1, false); r11_draw_indexed(c, n, s, b); }
-void STDMETHODCALLTYPE k11_draw(ID3D11DeviceContext* c, UINT n, UINT s) { draw11(c, n, 1, false); r11_draw(c, n, s); }
+void STDMETHODCALLTYPE k11_draw_indexed(ID3D11DeviceContext* c, UINT n, UINT s, INT b) {
+    auto native_lease = nr::embedded::admit(); draw11(c, n, 1, false); r11_draw_indexed(c, n, s, b); }
+void STDMETHODCALLTYPE k11_draw(ID3D11DeviceContext* c, UINT n, UINT s) {
+    auto native_lease = nr::embedded::admit(); draw11(c, n, 1, false); r11_draw(c, n, s); }
 void STDMETHODCALLTYPE k11_draw_indexed_instanced(ID3D11DeviceContext* c, UINT n, UINT i, UINT s, INT b, UINT si) {
+    auto native_lease = nr::embedded::admit();
     draw11(c, n, i, false);
     r11_draw_indexed_instanced(c, n, i, s, b, si);
 }
 void STDMETHODCALLTYPE k11_draw_instanced(ID3D11DeviceContext* c, UINT n, UINT i, UINT s, UINT si) {
+    auto native_lease = nr::embedded::admit();
     draw11(c, n, i, false);
     r11_draw_instanced(c, n, i, s, si);
 }
-void STDMETHODCALLTYPE k11_draw_auto(ID3D11DeviceContext* c) { draw11(c, 0, 0, true); r11_draw_auto(c); }
+void STDMETHODCALLTYPE k11_draw_auto(ID3D11DeviceContext* c) {
+    auto native_lease = nr::embedded::admit(); draw11(c, 0, 0, true); r11_draw_auto(c); }
 void STDMETHODCALLTYPE k11_draw_indexed_indirect(ID3D11DeviceContext* c, ID3D11Buffer* b, UINT o) {
+    auto native_lease = nr::embedded::admit();
     draw11(c, 0, 0, true);
     r11_draw_indexed_indirect(c, b, o);
 }
 void STDMETHODCALLTYPE k11_draw_indirect(ID3D11DeviceContext* c, ID3D11Buffer* b, UINT o) {
+    auto native_lease = nr::embedded::admit();
     draw11(c, 0, 0, true);
     r11_draw_indirect(c, b, o);
 }
@@ -3414,31 +3664,38 @@ void targets11(ID3D11DeviceContext* c, UINT n, ID3D11RenderTargetView* const* rt
         if (const uint64_t b = back_of(rtvs[i])) { g11.back = b; break; }
 }
 void STDMETHODCALLTYPE k11_set_targets(ID3D11DeviceContext* c, UINT n, ID3D11RenderTargetView* const* rtvs, ID3D11DepthStencilView* dsv) {
+    auto native_lease = nr::embedded::admit();
     targets11(c, n, rtvs, dsv);
     r11_set_targets(c, n, rtvs, dsv);
 }
 void STDMETHODCALLTYPE k11_set_targets_uav(ID3D11DeviceContext* c, UINT n, ID3D11RenderTargetView* const* rtvs, ID3D11DepthStencilView* dsv,
                                            UINT us, UINT un, ID3D11UnorderedAccessView* const* uavs, const UINT* counts) {
+    auto native_lease = nr::embedded::admit();
     if (n != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL) targets11(c, n, rtvs, dsv);
     r11_set_targets_uav(c, n, rtvs, dsv, us, un, uavs, counts);
 }
 void STDMETHODCALLTYPE k11_blend(ID3D11DeviceContext* c, ID3D11BlendState* s, const FLOAT* f, UINT m) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c)) g11.bs = s;
     r11_blend(c, s, f, m);
 }
 void STDMETHODCALLTYPE k11_depth(ID3D11DeviceContext* c, ID3D11DepthStencilState* s, UINT r) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c)) g11.ds = s;
     r11_depth(c, s, r);
 }
 void STDMETHODCALLTYPE k11_raster(ID3D11DeviceContext* c, ID3D11RasterizerState* s) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c)) g11.rs = s;
     r11_raster(c, s);
 }
 void STDMETHODCALLTYPE k11_viewports(ID3D11DeviceContext* c, UINT n, const D3D11_VIEWPORT* v) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c) && n && v) g11.vp = v[0];
     r11_viewports(c, n, v);
 }
 void STDMETHODCALLTYPE k11_scissors(ID3D11DeviceContext* c, UINT n, const D3D11_RECT* r) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c) && n && r) g11.sc = r[0];
     r11_scissors(c, n, r);
 }
@@ -3454,28 +3711,34 @@ bool whole11(UINT x, UINT y, ID3D11Resource* src, const D3D11_BOX* box) {
 }
 void STDMETHODCALLTYPE k11_copy_region(ID3D11DeviceContext* c, ID3D11Resource* dst, UINT ds, UINT x, UINT y, UINT z, ID3D11Resource* src,
                                        UINT ss, const D3D11_BOX* box) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c) && is_back11(dst)) write11(c, whole11(x, y, src, box) ? kScene : kOverlay);
     r11_copy_region(c, dst, ds, x, y, z, src, ss, box);
 }
 void STDMETHODCALLTYPE k11_copy(ID3D11DeviceContext* c, ID3D11Resource* dst, ID3D11Resource* src) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c) && is_back11(dst)) write11(c, kScene);
     r11_copy(c, dst, src);
 }
 void STDMETHODCALLTYPE k11_update(ID3D11DeviceContext* c, ID3D11Resource* dst, UINT sub, const D3D11_BOX* box, const void* data,
                                   UINT pitch, UINT depth) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c) && is_back11(dst))
         write11(c, !box || (box->left == 0 && box->top == 0 && box->right >= g11.w && box->bottom >= g11.h) ? kScene : kOverlay);
     r11_update(c, dst, sub, box, data, pitch, depth);
 }
 void STDMETHODCALLTYPE k11_clear(ID3D11DeviceContext* c, ID3D11RenderTargetView* v, const FLOAT* colour) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c) && back_of(v)) write11(c, kScene);
     r11_clear(c, v, colour);
 }
 void STDMETHODCALLTYPE k11_resolve(ID3D11DeviceContext* c, ID3D11Resource* dst, UINT ds, ID3D11Resource* src, UINT ss, DXGI_FORMAT f) {
+    auto native_lease = nr::embedded::admit();
     if (on11(c) && is_back11(dst)) write11(c, kScene);
     r11_resolve(c, dst, ds, src, ss, f);
 }
 void STDMETHODCALLTYPE k11_execute(ID3D11DeviceContext* c, ID3D11CommandList* l, BOOL restore) {
+    auto native_lease = nr::embedded::admit();
     r11_execute(c, l, restore);
     if (on11(c)) {
         // a deferred context's work: its writes on the back buffer are not seen - after it the frame is not trusted
@@ -3485,6 +3748,7 @@ void STDMETHODCALLTYPE k11_execute(ID3D11DeviceContext* c, ID3D11CommandList* l,
     }
 }
 void STDMETHODCALLTYPE k11_clear_state(ID3D11DeviceContext* c) {
+    auto native_lease = nr::embedded::admit();
     r11_clear_state(c);
     if (on11(c)) g11.unbind();
 }
@@ -3649,7 +3913,7 @@ VkList* vlist(VkCommandBuffer cb) {
     last_state = s;
     return s;
 }
-bool on_vk() { return gv.armed.load(std::memory_order_relaxed) && !t_own; }
+bool on_vk() { return nr::embedded::admitted() && gv.armed.load(std::memory_order_relaxed) && !t_own; }
 uint64_t image_of_view(VkImageView v) {
     std::shared_lock<std::shared_mutex> lk(gv.m_obj);
     const auto it = gv.views.find(reinterpret_cast<uint64_t>(v));
@@ -3736,6 +4000,7 @@ PFN_vkCreateGraphicsPipelines rv_create_pipes[2];
 PFN_vkCreateImage rv_create_image[2];
 template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_view(VkDevice d, const VkImageViewCreateInfo* ci, const VkAllocationCallbacks* a,
                                                              VkImageView* out) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_create_view[I](d, ci, a, out);
     if (r == VK_SUCCESS && ci && out && d == gv.device.load()) {
         const auto own = [](VkComponentSwizzle s, VkComponentSwizzle self) { return s == VK_COMPONENT_SWIZZLE_IDENTITY || s == self; };
@@ -3750,6 +4015,7 @@ template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_view(VkDevice d, const
 }
 template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_image(VkDevice d, const VkImageCreateInfo* ci, const VkAllocationCallbacks* a,
                                                               VkImage* out) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_create_image[I](d, ci, a, out);
     if (r == VK_SUCCESS && ci && out && d == gv.device.load()) {
         std::unique_lock<std::shared_mutex> lk(gv.m_obj);
@@ -3759,6 +4025,7 @@ template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_image(VkDevice d, cons
 }
 template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_fb(VkDevice d, const VkFramebufferCreateInfo* ci, const VkAllocationCallbacks* a,
                                                            VkFramebuffer* out) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_create_fb[I](d, ci, a, out);
     if (r == VK_SUCCESS && ci && out && d == gv.device.load()) {
         FbInfo f;
@@ -3772,6 +4039,7 @@ template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_fb(VkDevice d, const V
 }
 template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_rp(VkDevice d, const VkRenderPassCreateInfo* ci, const VkAllocationCallbacks* a,
                                                            VkRenderPass* out) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_create_rp[I](d, ci, a, out);
     if (r == VK_SUCCESS && ci && out && d == gv.device.load()) {
         RpInfo p;
@@ -3806,12 +4074,14 @@ void remember_rp2(VkDevice d, const VkRenderPassCreateInfo2* ci, VkRenderPass* o
 }
 template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_rp2(VkDevice d, const VkRenderPassCreateInfo2* ci, const VkAllocationCallbacks* a,
                                                             VkRenderPass* out) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_create_rp2[I](d, ci, a, out);
     if (r == VK_SUCCESS) remember_rp2(d, ci, out);
     return r;
 }
 template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_rp2_khr(VkDevice d, const VkRenderPassCreateInfo2* ci,
                                                                 const VkAllocationCallbacks* a, VkRenderPass* out) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_create_rp2_khr[I](d, ci, a, out);
     if (r == VK_SUCCESS) remember_rp2(d, ci, out);
     return r;
@@ -3819,6 +4089,7 @@ template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_rp2_khr(VkDevice d, co
 template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_create_pipes(VkDevice d, VkPipelineCache cache, uint32_t n,
                                                               const VkGraphicsPipelineCreateInfo* ci, const VkAllocationCallbacks* a,
                                                               VkPipeline* out) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_create_pipes[I](d, cache, n, ci, a, out);
     if ((r == VK_SUCCESS || r == VK_PIPELINE_COMPILE_REQUIRED) && ci && out && d == gv.device.load()) {
         std::unique_lock<std::shared_mutex> lk(gv.m_obj);
@@ -3877,6 +4148,7 @@ PFN_vkCmdNextSubpass rv_next_subpass[2];
 PFN_vkCmdNextSubpass2 rv_next_subpass2[2], rv_next_subpass2_khr[2];
 
 template <int I> VKAPI_ATTR VkResult VKAPI_CALL kv_begin_cb(VkCommandBuffer cb, const VkCommandBufferBeginInfo* info) {
+    auto native_lease = nr::embedded::admit();
     const VkResult result = rv_begin_cb[I](cb, info);
     if (result == VK_SUCCESS) {
         nr::gpu::reset(cb);
@@ -3925,15 +4197,18 @@ void vk_begin_rp(VkCommandBuffer cb, const VkRenderPassBeginInfo* info) {
     vk_pass(cb, 0, VK_ATTACHMENT_LOAD_OP_LOAD, VK_IMAGE_LAYOUT_UNDEFINED, rp.depth);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_begin_rp(VkCommandBuffer cb, const VkRenderPassBeginInfo* info, VkSubpassContents c) {
+    auto native_lease = nr::embedded::admit();
     vk_begin_rp(cb, info);
     rv_begin_rp[I](cb, info, c);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_begin_rp2(VkCommandBuffer cb, const VkRenderPassBeginInfo* info, const VkSubpassBeginInfo* sb) {
+    auto native_lease = nr::embedded::admit();
     vk_begin_rp(cb, info);
     rv_begin_rp2[I](cb, info, sb);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_begin_rp2_khr(VkCommandBuffer cb, const VkRenderPassBeginInfo* info,
                                                              const VkSubpassBeginInfo* sb) {
+    auto native_lease = nr::embedded::admit();
     vk_begin_rp(cb, info);
     rv_begin_rp2_khr[I](cb, info, sb);
 }
@@ -3943,9 +4218,12 @@ void vk_end(VkCommandBuffer cb) {
     s->in_pass = false;
     s->back = 0;
 }
-template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_rp(VkCommandBuffer cb) { vk_end(cb); rv_end_rp[I](cb); }
-template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_rp2(VkCommandBuffer cb, const VkSubpassEndInfo* e) { vk_end(cb); rv_end_rp2[I](cb, e); }
-template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_rp2_khr(VkCommandBuffer cb, const VkSubpassEndInfo* e) { vk_end(cb); rv_end_rp2_khr[I](cb, e); }
+template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_rp(VkCommandBuffer cb) {
+    auto native_lease = nr::embedded::admit(); vk_end(cb); rv_end_rp[I](cb); }
+template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_rp2(VkCommandBuffer cb, const VkSubpassEndInfo* e) {
+    auto native_lease = nr::embedded::admit(); vk_end(cb); rv_end_rp2[I](cb, e); }
+template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_rp2_khr(VkCommandBuffer cb, const VkSubpassEndInfo* e) {
+    auto native_lease = nr::embedded::admit(); vk_end(cb); rv_end_rp2_khr[I](cb, e); }
 void vk_begin_rendering(VkCommandBuffer cb, const VkRenderingInfo* info) {
     if (!on_vk() || !info) return;
     const bool dsv = info->pDepthAttachment && info->pDepthAttachment->imageView;
@@ -3958,64 +4236,81 @@ void vk_begin_rendering(VkCommandBuffer cb, const VkRenderingInfo* info) {
     }
     vk_pass(cb, 0, VK_ATTACHMENT_LOAD_OP_LOAD, VK_IMAGE_LAYOUT_UNDEFINED, dsv);
 }
-template <int I> VKAPI_ATTR void VKAPI_CALL kv_begin_r(VkCommandBuffer cb, const VkRenderingInfo* info) { vk_begin_rendering(cb, info); rv_begin_r[I](cb, info); }
-template <int I> VKAPI_ATTR void VKAPI_CALL kv_begin_r_khr(VkCommandBuffer cb, const VkRenderingInfo* info) { vk_begin_rendering(cb, info); rv_begin_r_khr[I](cb, info); }
-template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_r(VkCommandBuffer cb) { vk_end(cb); rv_end_r[I](cb); }
-template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_r_khr(VkCommandBuffer cb) { vk_end(cb); rv_end_r_khr[I](cb); }
+template <int I> VKAPI_ATTR void VKAPI_CALL kv_begin_r(VkCommandBuffer cb, const VkRenderingInfo* info) {
+    auto native_lease = nr::embedded::admit(); vk_begin_rendering(cb, info); rv_begin_r[I](cb, info); }
+template <int I> VKAPI_ATTR void VKAPI_CALL kv_begin_r_khr(VkCommandBuffer cb, const VkRenderingInfo* info) {
+    auto native_lease = nr::embedded::admit(); vk_begin_rendering(cb, info); rv_begin_r_khr[I](cb, info); }
+template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_r(VkCommandBuffer cb) {
+    auto native_lease = nr::embedded::admit(); vk_end(cb); rv_end_r[I](cb); }
+template <int I> VKAPI_ATTR void VKAPI_CALL kv_end_r_khr(VkCommandBuffer cb) {
+    auto native_lease = nr::embedded::admit(); vk_end(cb); rv_end_r_khr[I](cb); }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_bind_pipe(VkCommandBuffer cb, VkPipelineBindPoint bp, VkPipeline p) {
+    auto native_lease = nr::embedded::admit();
     if (on_vk() && bp == VK_PIPELINE_BIND_POINT_GRAPHICS) vlist(cb)->pipe = p;
     rv_bind_pipe[I](cb, bp, p);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_set_vp(VkCommandBuffer cb, uint32_t first, uint32_t n, const VkViewport* v) {
+    auto native_lease = nr::embedded::admit();
     if (on_vk() && first == 0 && n && v) vlist(cb)->vp = v[0];
     rv_set_vp[I](cb, first, n, v);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_set_sc(VkCommandBuffer cb, uint32_t first, uint32_t n, const VkRect2D* r) {
+    auto native_lease = nr::embedded::admit();
     if (on_vk() && first == 0 && n && r) vlist(cb)->sc = r[0];
     rv_set_sc[I](cb, first, n, r);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_set_depth(VkCommandBuffer cb, VkBool32 on) {
+    auto native_lease = nr::embedded::admit();
     if (on_vk()) vlist(cb)->dyn_depth = on ? 1 : 0;
     rv_set_depth[I](cb, on);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_set_depth_ext(VkCommandBuffer cb, VkBool32 on) {
+    auto native_lease = nr::embedded::admit();
     if (on_vk()) vlist(cb)->dyn_depth = on ? 1 : 0;
     rv_set_depth_ext[I](cb, on);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_draw(VkCommandBuffer cb, uint32_t v, uint32_t i, uint32_t fv, uint32_t fi) {
+    auto native_lease = nr::embedded::admit();
     vk_draw(cb, v, i, false);
     rv_draw[I](cb, v, i, fv, fi);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_draw_indexed(VkCommandBuffer cb, uint32_t n, uint32_t i, uint32_t fi, int32_t vo, uint32_t fin) {
+    auto native_lease = nr::embedded::admit();
     vk_draw(cb, n, i, false);
     rv_draw_indexed[I](cb, n, i, fi, vo, fin);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_draw_indirect(VkCommandBuffer cb, VkBuffer b, VkDeviceSize o, uint32_t n, uint32_t s) {
+    auto native_lease = nr::embedded::admit();
     vk_draw(cb, 0, 0, true);
     rv_draw_indirect[I](cb, b, o, n, s);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_draw_indexed_indirect(VkCommandBuffer cb, VkBuffer b, VkDeviceSize o, uint32_t n, uint32_t s) {
+    auto native_lease = nr::embedded::admit();
     vk_draw(cb, 0, 0, true);
     rv_draw_indexed_indirect[I](cb, b, o, n, s);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_draw_count(VkCommandBuffer cb, VkBuffer b, VkDeviceSize o, VkBuffer cbuf, VkDeviceSize co,
                                                           uint32_t m, uint32_t s) {
+    auto native_lease = nr::embedded::admit();
     vk_draw(cb, 0, 0, true);
     rv_draw_count[I](cb, b, o, cbuf, co, m, s);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_draw_indexed_count(VkCommandBuffer cb, VkBuffer b, VkDeviceSize o, VkBuffer cbuf,
                                                                   VkDeviceSize co, uint32_t m, uint32_t s) {
+    auto native_lease = nr::embedded::admit();
     vk_draw(cb, 0, 0, true);
     rv_draw_indexed_count[I](cb, b, o, cbuf, co, m, s);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_copy_image(VkCommandBuffer cb, VkImage src, VkImageLayout sl, VkImage dst, VkImageLayout dl,
                                                           uint32_t n, const VkImageCopy* r) {
+    auto native_lease = nr::embedded::admit();
     for (uint32_t k = 0; k < n && r; ++k)
         vk_transfer(cb, dst, r[k].dstOffset.x, r[k].dstOffset.y, r[k].extent.width, r[k].extent.height);
     rv_copy_image[I](cb, src, sl, dst, dl, n, r);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_blit_image(VkCommandBuffer cb, VkImage src, VkImageLayout sl, VkImage dst, VkImageLayout dl,
                                                           uint32_t n, const VkImageBlit* r, VkFilter f) {
+    auto native_lease = nr::embedded::admit();
     for (uint32_t k = 0; k < n && r; ++k) {
         const VkOffset3D a = r[k].dstOffsets[0], b = r[k].dstOffsets[1];
         vk_transfer(cb, dst, std::min(a.x, b.x), std::min(a.y, b.y), uint32_t(std::abs(b.x - a.x)), uint32_t(std::abs(b.y - a.y)));
@@ -4024,17 +4319,20 @@ template <int I> VKAPI_ATTR void VKAPI_CALL kv_blit_image(VkCommandBuffer cb, Vk
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_copy_buffer(VkCommandBuffer cb, VkBuffer src, VkImage dst, VkImageLayout dl, uint32_t n,
                                                            const VkBufferImageCopy* r) {
+    auto native_lease = nr::embedded::admit();
     for (uint32_t k = 0; k < n && r; ++k)
         vk_transfer(cb, dst, r[k].imageOffset.x, r[k].imageOffset.y, r[k].imageExtent.width, r[k].imageExtent.height);
     rv_copy_buffer[I](cb, src, dst, dl, n, r);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_clear_colour(VkCommandBuffer cb, VkImage img, VkImageLayout l, const VkClearColorValue* c,
                                                             uint32_t n, const VkImageSubresourceRange* r) {
+    auto native_lease = nr::embedded::admit();
     vk_transfer(cb, img, 0, 0, gv.w.load(), gv.h.load());
     rv_clear_colour[I](cb, img, l, c, n, r);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_resolve(VkCommandBuffer cb, VkImage src, VkImageLayout sl, VkImage dst, VkImageLayout dl,
                                                        uint32_t n, const VkImageResolve* r) {
+    auto native_lease = nr::embedded::admit();
     for (uint32_t k = 0; k < n && r; ++k)
         vk_transfer(cb, dst, r[k].dstOffset.x, r[k].dstOffset.y, r[k].extent.width, r[k].extent.height);
     rv_resolve[I](cb, src, sl, dst, dl, n, r);
@@ -4044,6 +4342,7 @@ template <int I> VKAPI_ATTR void VKAPI_CALL kv_resolve(VkCommandBuffer cb, VkIma
 // panel's background).
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_clear_attachments(VkCommandBuffer cb, uint32_t na, const VkClearAttachment* a,
                                                                  uint32_t nr, const VkClearRect* r) {
+    auto native_lease = nr::embedded::admit();
     if (on_vk()) {
         VkList* s = vlist(cb);
         bool colour = false, whole = false;
@@ -4063,20 +4362,24 @@ void vk_unfollowed(VkCommandBuffer cb) {
     if (s->back) vk_write(cb, *s, s->back, kUnknown);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_execute_commands(VkCommandBuffer cb, uint32_t n, const VkCommandBuffer* b) {
+    auto native_lease = nr::embedded::admit();
     for (uint32_t i = 0; i < n; ++i) nr::gpu::inherit(cb, b[i]);
     vk_unfollowed(cb);
     rv_execute_commands[I](cb, n, b);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_next_subpass(VkCommandBuffer cb, VkSubpassContents c) {
+    auto native_lease = nr::embedded::admit();
     vk_unfollowed(cb);
     rv_next_subpass[I](cb, c);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_next_subpass2(VkCommandBuffer cb, const VkSubpassBeginInfo* b, const VkSubpassEndInfo* e) {
+    auto native_lease = nr::embedded::admit();
     vk_unfollowed(cb);
     rv_next_subpass2[I](cb, b, e);
 }
 template <int I> VKAPI_ATTR void VKAPI_CALL kv_next_subpass2_khr(VkCommandBuffer cb, const VkSubpassBeginInfo* b,
                                                                  const VkSubpassEndInfo* e) {
+    auto native_lease = nr::embedded::admit();
     vk_unfollowed(cb);
     rv_next_subpass2_khr[I](cb, b, e);
 }
@@ -4089,17 +4392,20 @@ PFN_vkResetCommandBuffer rv_reset_cb[2]{};
 PFN_vkResetCommandPool rv_reset_pool[2]{};
 PFN_vkDestroyCommandPool rv_destroy_pool[2]{};
 template<int I> VKAPI_ATTR VkResult VKAPI_CALL kv_allocate_cb(VkDevice d, const VkCommandBufferAllocateInfo* a, VkCommandBuffer* cb) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_allocate_cb[I](d, a, cb);
     if (r == VK_SUCCESS) { std::lock_guard<std::mutex> guard(lifetime_mutex);
         for (uint32_t i = 0; i < a->commandBufferCount; ++i) lifetime_pools[cb[i]] = a->commandPool; }
     return r;
 }
 template<int I> VKAPI_ATTR void VKAPI_CALL kv_free_cb(VkDevice d, VkCommandPool p, uint32_t n, const VkCommandBuffer* cb) {
+    auto native_lease = nr::embedded::admit();
     rv_free_cb[I](d, p, n, cb);
     std::lock_guard<std::mutex> guard(lifetime_mutex);
     for (uint32_t i = 0; i < n; ++i) { nr::gpu::reset(cb[i]); lifetime_pools.erase(cb[i]); }
 }
 template<int I> VKAPI_ATTR VkResult VKAPI_CALL kv_reset_cb(VkCommandBuffer cb, VkCommandBufferResetFlags f) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_reset_cb[I](cb, f); if (r == VK_SUCCESS) nr::gpu::reset(cb); return r;
 }
 void reset_pool_recordings(VkCommandPool pool, bool destroy) {
@@ -4111,9 +4417,11 @@ void reset_pool_recordings(VkCommandPool pool, bool destroy) {
     }
 }
 template<int I> VKAPI_ATTR VkResult VKAPI_CALL kv_reset_pool(VkDevice d, VkCommandPool p, VkCommandPoolResetFlags f) {
+    auto native_lease = nr::embedded::admit();
     const VkResult r = rv_reset_pool[I](d, p, f); if (r == VK_SUCCESS) reset_pool_recordings(p, false); return r;
 }
 template<int I> VKAPI_ATTR void VKAPI_CALL kv_destroy_pool(VkDevice d, VkCommandPool p, const VkAllocationCallbacks* a) {
+    auto native_lease = nr::embedded::admit();
     rv_destroy_pool[I](d, p, a); reset_pool_recordings(p, true);
 }
 

@@ -156,6 +156,10 @@ void xefg_proxy_observed(void* context,bool observed);
 bool xefg_any_pending();
 bool xefg_pending(void* context);
 void xefg_flush_proxy(void* context,ID3D12GraphicsCommandList*);
+uint64_t xefg_pending_epoch(void* context);
+bool xefg_flush_deferred(void* context,ID3D12GraphicsCommandList*);
+uint64_t embedded_pending_provider_tags();
+void embedded_cancel_unrecorded_copies();
 // The game's Present call runs (the .asi's Present detours, around the original): frame generation's hand-overs then
 // are OptiScaler's own (a frame late), not taken.
 struct PresentCall {

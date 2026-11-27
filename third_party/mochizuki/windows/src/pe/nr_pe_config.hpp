@@ -67,7 +67,11 @@ struct RenoDXConfig {
     renodx::Settings values{};
     std::string toggle_key = "F6";   // NRToggleKey: NR on / off in game for this run (NeuralUplift); empty: none
     // RenoDX's NR screenshot (nr_screenshot.hpp)
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    std::string screenshot_key;          // F5 belongs to the Lemmylevni source adapter.
+#else
     std::string screenshot_key = "F5";   // NRScreenshotKey; empty: none
+#endif
     uint32_t screenshot_source = 0;      // NRScreenshotSource: 0 automatic, 1 the final picture, 2 the model's input / output
     uint32_t screenshot_format = 0;      // NRScreenshotFormat: 0 PNG, 1 JPEG, 2 both
     uint32_t screenshot_layout = 0;      // NRScreenshotLayout: 0 the pair, 1 and a side-by-side file

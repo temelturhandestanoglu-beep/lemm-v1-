@@ -501,6 +501,9 @@ class Session {
     // images go away while our last submit can still be referencing them.
     // False when some of it did not finish in time (what it uses must then not be freed).
     bool wait_idle();
+    struct Drain { uint64_t tails = 0, tickets = 0, workers = 0; bool unknown = false; };
+    Drain poll_idle(bool cancel_pending = false);
+    static Drain poll_all();
 
     // Why the last run declined, for the log and the overlay. Empty while the
     // pass is running normally.

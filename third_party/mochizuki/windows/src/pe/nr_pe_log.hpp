@@ -20,6 +20,9 @@ namespace nr::pe {
 // so dlssnr-amd.ini was never written and the user's settings were never read, with no
 // message to say so. A handle the loader handed us cannot be wrong.
 void set_module(void* module);
+// Embedded product data directory, set once before initialization starts any
+// callbacks or log/config access. It does not change the DLL loading location.
+bool set_data_root(const wchar_t* root);
 
 // The directory this module sits in. Empty only if even the loader's handle
 // could not be resolved, which is not a case that has been seen.

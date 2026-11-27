@@ -13,6 +13,7 @@ namespace {
 
 std::mutex log_lock;
 HMODULE self_module = nullptr;
+std::string embedded_data_root;
 
 // Where this module is, by whichever route works. The loader's own handle first;
 // deriving one from an address inside us second, because that is what the code
@@ -27,6 +28,7 @@ std::string folder_of(HMODULE module) {
 }
 
 std::string resolve_folder() {
+    if (!embedded_data_root.empty()) return embedded_data_root;
     HMODULE self = self_module;
     if (!self)
         GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -102,6 +104,16 @@ FILE* file() {
 }  // namespace
 
 void set_module(void* module) { self_module = static_cast<HMODULE>(module); }
+bool set_data_root(const wchar_t* root) {
+    if (!root || !*root) return false;
+    const int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, root, -1, nullptr, 0, nullptr, nullptr);
+    if (bytes <= 1) return false;
+    std::string path(size_t(bytes), '\0');
+    if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, root, -1, path.data(), bytes, nullptr, nullptr)) return false;
+    path.resize(size_t(bytes) - 1);
+    embedded_data_root = std::move(path);
+    return true;
+}
 
 const char* module_folder() {
     static std::string folder = resolve_folder();

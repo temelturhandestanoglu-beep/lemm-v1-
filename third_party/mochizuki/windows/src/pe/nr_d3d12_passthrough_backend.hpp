@@ -12,10 +12,12 @@
 #include "nr_dlssnr_model.hpp"
 #include "nr_d3d12_net_plan.hpp"
 #include "nr_gpu_completion.hpp"
+#include "nr_embedded_owner.hpp"
 
 #include <string>
 
 namespace nr::pe::d3d12_passthrough {
+nr::embedded::Pending poll_embedded();
 
 // The linear buffers: float4 (RGBA, fp32) per pixel, row-major, width x height, as UAV-capable default-heap buffers.
 struct PassthroughNetStatus {
@@ -86,6 +88,8 @@ public:
     // After a false ready(): true when only because the network for that extent is still building (it will run
     // these frames; the caller passes them through, no NR, rather than starting the bridge), false when it never will.
     virtual bool building() const { return false; }
+    // Actual detached-worker ownership; building() can describe the last frame before StopAdmission.
+    virtual bool pending_work() const { return building(); }
     // [Network] Motion Without Depth: true when the network reads motion without depth (default 1).
     virtual bool motion_without_depth() const { return true; }
     // The frame's model controls, before record.

@@ -1361,6 +1361,7 @@ bool renodx_frame(const nr::dlssnr::D3d12BackendFrame& f, D3D12_RESOURCE_STATES 
     (void)touched;
     // what Stage::record returns, the same ran the Vulkan path reports; a rebuilt frame carries NR's edit too
     note_backend_produced(ran > 0 || rebuilt);
+    if (ran > 0 || rebuilt) nr::embedded::produced(g.booking);
     note_backend(line, true);
     return true;
 }
@@ -1947,6 +1948,7 @@ bool evaluate_backend(const nr::dlssnr::D3d12BackendFrame& f) {
     std::snprintf(line, sizeof line, "ran %ux%u%s: %s", w, h, in_place ? " in place" : "",
                   net_ok ? g.current_network()->name() : (std::string("the network recorded nothing (") + nwhy + "): input copied back").c_str());
     note_backend_produced(net_ok);
+    if (net_ok) nr::embedded::produced(g.booking);
     note_backend(line, true);
     g_last_direct_ms = GetTickCount64();
     if (!g_feature_fallback.empty()) {
@@ -2039,6 +2041,32 @@ void submit_pending(ID3D12CommandQueue* queue) {
     std::vector<ID3D12CommandList*> v(lists.begin(), lists.end());
     queue->ExecuteCommandLists(UINT(v.size()), v.data());
     for (auto* l : lists) l->Release();
+}
+
+nr::embedded::Pending poll_embedded() {
+    nr::embedded::Pending pending;
+    std::unique_lock<std::recursive_mutex> lock(g_owner_lock, std::try_to_lock);
+    if (!lock.owns_lock()) { pending.workers = 1; return pending; }
+    // These are private second-half lists, already taken from Stage::take_pending. The owner gives up the
+    // only remaining submission authority after stopping admission. Earlier first-half tickets stay pinned.
+    for (auto it = g.pending_tails.begin(); it != g.pending_tails.end();) {
+        auto* list = *it;
+        const auto ticket = nr::pe::d3d12_direct::book(list);
+        if (!ticket) { ++pending.tails; pending.unknown = true; ++it; continue; }
+        nr::pe::d3d12_direct::seal(ticket);
+        list->Release();
+        it = g.pending_tails.erase(it);
+    }
+    // The discarded continuation did not compute the promised picture. A later native
+    // activation starts fresh rather than displaying its unexecuted result.
+    for (auto& entry : g.renodx) {
+        if (entry.second.reuse) { entry.second.reuse->reset(); entry.second.reuse->flush(); }
+        if (entry.second.pair_reuse) { entry.second.pair_reuse->reset(); entry.second.pair_reuse->flush(); }
+    }
+    for (const auto& r : g.recordings) if (r.rec && !r.rec->strict_ready()) ++pending.tickets;
+    if (g.network && g.network->pending_work()) ++pending.workers;
+    if (g.split_network && g.split_network->pending_work()) ++pending.workers;
+    return pending;
 }
 
 PassthroughNetStatus backend_net_status() {

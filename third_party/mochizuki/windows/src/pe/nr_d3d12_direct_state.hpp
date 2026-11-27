@@ -57,6 +57,8 @@ nr::gpu::Ticket book(ID3D12CommandList* list);
 // A command list of NR's own just made or Reset inside a Scope (where the hooks do not track it): tracked as the hooks
 // would - its previous recording sealed (book() then gives a new one), its allocator noted, its state known (fresh).
 void own_list_opened(ID3D12GraphicsCommandList* list, ID3D12CommandAllocator* alloc);
+// Embedding route stopped its only submission authority; no new recording is created.
+void own_list_stopped(ID3D12CommandList* list);
 bool completed(const nr::gpu::Ticket& ticket);
 void note_execution(ID3D12CommandQueue* queue, UINT count, ID3D12CommandList* const* lists);
 void begin_split_execution();

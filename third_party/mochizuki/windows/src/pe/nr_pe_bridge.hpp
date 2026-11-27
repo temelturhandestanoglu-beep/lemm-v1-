@@ -160,6 +160,8 @@ class Device {
 
     // Have all our submits finished? Waits at most a second.
     bool wait_idle();
+    // Nonblocking owner drain; Ready jobs may still be handed over by the game's recorded command list.
+    bool poll_idle(uint64_t* pending, bool* unknown);
     // The device is lost (a D3D side reported removal): nothing more is submitted.
     void lost(const char* why);
     // Tests only (bridge_probe exercises D3D12, D3D11 and D3D10 in one process): the next run_between

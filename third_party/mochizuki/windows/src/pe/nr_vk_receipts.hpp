@@ -111,22 +111,38 @@ inline void retire(VkDevice device, VkSemaphore sem) {
     if (i != waits.end() && i->second.device == device) i->second.retired = true;
     collect();
 }
-inline void end(VkDevice device) {
+inline bool tracked(VkDevice device) {
+    std::lock_guard<std::recursive_mutex> guard(mutex);
+    if (pool.count(device)) return true;
+    for (const auto& r : pending) if (r->device == device) return true;
+    for (const auto& w : waits) if (w.second.device == device) return true;
+    return false;
+}
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+inline void end(VkDevice device, bool idle_proven = false) {
+#else
+inline void end(VkDevice device, bool idle_proven = true) {
+#endif
     std::lock_guard<std::recursive_mutex> guard(mutex);
     for (auto i = pending.begin(); i != pending.end();) {
         const Token r = *i;
         if (r->device != device) { ++i; continue; }
-        if (r->owned && r->fence) vkDestroyFence(device, r->fence, nullptr);
+        if (r->owned && r->fence && idle_proven) vkDestroyFence(device, r->fence, nullptr);
         else if (r->fence) borrowed.erase({r->device, r->fence});
-        r->fence = VK_NULL_HANDLE; r->complete = true;
+        // Device destruction invalidates handles; it is not completion evidence.
+        // On an unproved teardown no later poll may query that dead device.
+        r->fence = VK_NULL_HANDLE; r->complete = r->complete || idle_proven;
         i = pending.erase(i);
     }
     if (const auto i = pool.find(device); i != pool.end()) {
-        for (auto f : i->second) vkDestroyFence(device, f, nullptr);
+        if (idle_proven) for (auto f : i->second) vkDestroyFence(device, f, nullptr);
         pool.erase(i);
     }
     for (auto i = waits.begin(); i != waits.end();) {
-        if (i->second.device == device) { vkDestroySemaphore(device, i->first.second, nullptr); i = waits.erase(i); }
+        if (i->second.device == device) {
+            if (idle_proven) vkDestroySemaphore(device, i->first.second, nullptr);
+            i = waits.erase(i);
+        }
         else ++i;
     }
 }

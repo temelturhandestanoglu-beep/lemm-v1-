@@ -2,6 +2,7 @@
 #include "nr_frame_chain.hpp"
 #include "nr_path_win.hpp"
 #include "nr_pe_session.hpp"
+#include "nr_embedded_owner.hpp"
 #include "nr_pe_bridge.hpp"
 #include "nr_pe_d3d12split.hpp"
 #include "nr_pe_events.hpp"
@@ -49,6 +50,11 @@
 #include <vector>
 
 namespace nr::pe {
+
+namespace {
+std::mutex g_sessions_mutex;
+std::vector<Session*> g_sessions;
+}
 
 // The .asi's D3D12 passthrough is on for this process (set_d3d12_native): what can run is then not decided by
 // the bridge's Vulkan device alone. Turned off again when its canary does not hit (the bridge runs every frame): each
@@ -3913,6 +3919,7 @@ Session::Session(std::string root) : impl_(std::make_unique<Impl>()) {
         return true;
     }();
     (void)input_check;
+    { std::lock_guard<std::mutex> lock(g_sessions_mutex); g_sessions.push_back(this); }
 }
 
 void Session::set_motion_point(bool v) { impl_->motion_point = v; }
@@ -3982,6 +3989,17 @@ void Session::log_totals() {
 }
 
 Session::~Session() {
+    { std::lock_guard<std::mutex> lock(g_sessions_mutex);
+      g_sessions.erase(std::remove(g_sessions.begin(), g_sessions.end(), this), g_sessions.end()); }
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    // A failed wait is never permission to destroy a runtime, stage, build or device owner.
+    const Drain pending = poll_idle();
+    if (pending.tails || pending.tickets || pending.workers || pending.unknown) {
+        nr::embedded::owner().quarantine(mochi::native::Reason::GpuCompletionUnknown);
+        (void)impl_.release();
+        return;
+    }
+#endif
     log_totals();
     // A build still running owns nothing the session is about to destroy, but
     // it will hand back a runtime that must be destroyed too: wait for it.
@@ -4057,8 +4075,61 @@ bool Session::wait_idle() {
     for (auto& slot : impl_->slots) done = impl_->wait_slot(slot) && done;
     if (impl_->raw11_pool)   // the D3D10/11 raw recordings (HUD FIX and the compare tools on the ReShade route)
         done = vkWaitForFences(impl_->handles.device, Impl::kRaw11, impl_->raw11_fence, VK_TRUE, 2000000000ull) == VK_SUCCESS && done;
-    if (impl_->bdev) impl_->bdev->wait_idle();
+    if (impl_->bdev) done = impl_->bdev->wait_idle() && done;
     return done;
+}
+
+Session::Drain Session::poll_idle(bool cancel_pending) {
+    Drain result;
+    auto& s = *impl_;
+    // Handles are stable once the embedding admission count reaches zero. No thread is joined here.
+    const auto thread = [&](std::thread& t) {
+        if (!t.joinable()) return;
+        const HANDLE h = Impl::os_handle(t);
+        if (!h || WaitForSingleObject(h, 0) != WAIT_OBJECT_0) ++result.workers;
+    };
+    thread(s.build_thread); thread(s.heap_thread); thread(s.offload_thread);
+    for (auto& t : s.ending_threads) thread(t);
+    if (result.workers) return result;
+    const auto fence = [&](VkFence f, bool pending) {
+        if (!pending) return;
+        if (!f || !s.handles.device) { ++result.tickets; result.unknown = true; return; }
+        const VkResult value = vkGetFenceStatus(s.handles.device, f);
+        if (value != VK_SUCCESS) { ++result.tickets; result.unknown |= value != VK_NOT_READY; }
+    };
+    fence(s.own_fence, s.own_cmd_pending);
+    for (const auto& slot : s.slots) fence(slot.fence, slot.pending);
+    if (s.raw11_pool) for (VkFence f : s.raw11_fence) fence(f, f != VK_NULL_HANDLE);
+    if (s.own_lists_fence && s.own_lists_value) {
+        const uint64_t done = s.own_lists_fence->GetCompletedValue();
+        if (done == UINT64_MAX) { ++result.tickets; result.unknown = true; }
+        else if (done < s.own_lists_value) ++result.tickets;
+    }
+    if (s.bdev) s.bdev->poll_idle(&result.tickets, &result.unknown);
+    const auto reuse = [&](auto& r) {
+        if (!r) return;
+        if (cancel_pending && r->pending() && !r->cancel_pending()) result.unknown = true;
+        if (r->pending()) ++result.tails;
+        if (!r->recordings_done()) ++result.tickets;
+    };
+    for (auto& e : s.renodx) { reuse(e.second.reuse); reuse(e.second.pair_fields.reuse); reuse(e.second.finishing_reuse); }
+    for (auto& e : s.w2) { reuse(e.second.reuse); reuse(e.second.pair_fields.reuse); }
+    for (auto& e : s.renodx_retired) reuse(e.reuse);
+    for (auto& e : s.cache) if (e.runtime && !e.runtime->recordings_done()) ++result.tickets;
+    for (auto& e : s.retiring) if (e.entry.runtime && !e.entry.runtime->recordings_done()) ++result.tickets;
+    for (auto& e : s.retired) if (e.runtime && !e.runtime->recordings_done()) ++result.tickets;
+    return result;
+}
+
+Session::Drain Session::poll_all() {
+    Drain total;
+    std::unique_lock<std::mutex> lock(g_sessions_mutex, std::try_to_lock);
+    if (!lock.owns_lock()) { total.workers = 1; return total; }
+    for (Session* session : g_sessions) {
+        const auto p = session->poll_idle(true);
+        total.tails += p.tails; total.tickets += p.tickets; total.workers += p.workers; total.unknown |= p.unknown;
+    }
+    return total;
 }
 
 const std::string& Session::status() const { return impl_->status; }
@@ -4280,6 +4351,8 @@ bool Session::history_f16() const { return impl_->net_switch.file().history_f16;
 bool Session::style_grade() const { return impl_->net_switch.file().style_grade; }
 
 void Session::idle() {
+    auto owner = nr::embedded::admit();
+    if (!owner) return;
     auto& m = *impl_;
     const auto now = std::chrono::steady_clock::now();
     if (m.last_call == std::chrono::steady_clock::time_point{} || now - m.last_call < Impl::kNrOff) return;
@@ -4470,6 +4543,7 @@ ID3D12Resource* Session::run(ID3D12Device* device, ID3D12GraphicsCommandList* li
         s.advance_terminal(cmd);
         if (motion_vk) s.runtime->record_engine(cmd, engine, s.capture_controls(controls));
         else s.runtime->record(cmd, frame, s.capture_controls(controls), engine.reset);
+        if (controls.enabled && controls.apply_model) nr::embedded::produced(nr::gpu::recording(cmd));
 
     } catch (const std::exception& e) {
         s.status = std::string("neural rendering failed: ") + e.what();
@@ -4612,6 +4686,7 @@ bool Session::run_after(ID3D12Device* device, ID3D12GraphicsCommandList* list,
         s.advance_terminal(cmd);
         if (motion_vk) s.runtime->record_engine(cmd, engine, s.capture_controls(controls));
         else s.runtime->record(cmd, frame, s.capture_controls(controls), engine.reset);
+        if (controls.enabled && controls.apply_model) nr::embedded::produced(nr::gpu::recording(cmd));
 
     } catch (const std::exception& e) {
         s.status = std::string("neural rendering failed: ") + e.what();
@@ -5486,6 +5561,7 @@ bool Session::Impl::record_renodx(VkCommandBuffer cmd, renodx::Stage& stage, con
         }
     }
     uint32_t timed_passes = 0, carried_passes = 0;   // (carried: second parts' pairs, written into the next slot)
+    bool native_output_written = false;
     // NR_DIAG_EXPOSURE: the game's exposure and the frame before NR (before the stage's own transitions).
     diag_begin(rs, rf, engine.reset);
     if (exposure)
@@ -5712,6 +5788,7 @@ bool Session::Impl::record_renodx(VkCommandBuffer cmd, renodx::Stage& stage, con
                 if(age)age->group_reason=entry.reuse_ui;
                 log("[nr] frame reuse: %s",entry.reuse_ui.c_str());
             }
+            native_output_written = r.ok && r.completed;
             delayed_now = r.shown_late != 0;
             if (delayed_now) g_frames_delay.store(r.shown_late, std::memory_order_relaxed);
             if (auto* a=frame_pair::PresentAge::active)a->next_frames+=r.next_late;
@@ -5735,7 +5812,7 @@ bool Session::Impl::record_renodx(VkCommandBuffer cmd, renodx::Stage& stage, con
         } else {
             if (reuse) { reuse->flush(cmd); reuse->reset(); }   // NR off for this frame: the next frame with NR starts afresh
             else if (entry.reuse) entry.reuse->flush(cmd);      // paused (no vectors / depth): what waits runs first
-            stage.record(cmd, sf, network);
+            native_output_written = stage.record(cmd, sf, network) > 0;
         }
         if (rf.present)
             g_frames_delayed_ms.store((delayed_now || (frame_pair::PresentAge::active && frame_pair::PresentAge::active->frames)) ? std::max<int64_t>(1, std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -5764,6 +5841,7 @@ bool Session::Impl::record_renodx(VkCommandBuffer cmd, renodx::Stage& stage, con
                 vkCmdResetQueryPool(cmd, stage_timing, stage_slot * kStageQueries + kStageCarriedAt, 2 * carried_passes);
         }
         stage_avg[call_layer].renodx_timed = timed;
+        if (native_output_written) nr::embedded::produced(nr::gpu::recording(cmd));
     } catch (const std::exception& x) {
         if (capture) {   // its pre-NR copy may be in the command buffer: kept until the session goes
             screenshot::abandon("failed", "RenoDX-style processing failed during the capture");
@@ -5901,6 +5979,7 @@ struct W2IoSplit { VkCommandBuffer tail; uint32_t cut, steps; };
 class SessionW2Io final : public nr::wilsjo2::FlowIo {
 public:
     using Impl = Session::Impl;
+    bool native_network_written = false;
     // Frame reuse's even frames (Impl::W2Reuse): the network split at `cut` of all its passes' steps; from there on this
     // flow records into the stage's second part (`cmd_` is the caller's: the copy back after the flow follows it).
     // `history`: the network's history strength in its place (frame reuse: a history two frames old), < 0 the layer's.
@@ -6056,6 +6135,7 @@ public:
             log("[nr] wilsjo2 (ReShade route): the network: %s", x.what());
             return 1;
         }
+        native_network_written = native_network_written || (k.enabled && k.apply_model);
         return 0;
     }
     void passes_begin(const nr::wilsjo2::FlowFacts& x) override {
@@ -6337,6 +6417,7 @@ bool Session::Impl::record_wilsjo2_flow(VkCommandBuffer& cmd, const ColourFrame&
         copy(entry.work->image, VK_IMAGE_LAYOUT_GENERAL, colour.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
         w2_layout(cmd, colour.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, colour.after);
     }
+    if (ran && io.native_network_written) nr::embedded::produced(nr::gpu::recording(cmd));
     return ran;
 }
 
@@ -6968,6 +7049,7 @@ bool Session::run_present(ID3D12Device* device, ID3D12GraphicsCommandList* list,
     try {
         TemporalFrame temporal{false, s.current_feature};
         s.runtime->record_temporal(cmd, frame, s.capture_controls(controls), temporal);
+        if (controls.enabled && controls.apply_model) nr::embedded::produced(nr::gpu::recording(cmd));
     } catch (const std::exception& e) {
         s.status = std::string("neural rendering failed: ") + e.what();
         s.failed = true;
@@ -7115,6 +7197,7 @@ bool Session::run_d3d11(const D3D11Frame& frame, const Controls& controls) {
                 TemporalFrame temporal{engine.reset, frame.feature};
                 s.runtime->record_temporal(cmd, colour, s.capture_controls(controls), temporal);
             } else s.runtime->record(cmd, colour, s.capture_controls(controls), frame.reset);
+            if (controls.enabled && controls.apply_model) nr::embedded::produced(nr::gpu::recording(cmd));
 
         }
         if (!bridge) vkEndCommandBuffer(cmd);
@@ -7231,6 +7314,7 @@ bool Session::run_present_vulkan(const DeviceHandles& handles, VkQueue queue, ui
             s.runtime->record_temporal(slot.cmd, colour, s.capture_controls(controls), frame);
         } else {
             s.runtime->record(slot.cmd, colour, s.capture_controls(controls));
+            if (controls.enabled && controls.apply_model) nr::embedded::produced(nr::gpu::recording(slot.cmd));
         }
         vkEndCommandBuffer(slot.cmd);
     } catch (const std::exception& e) {
@@ -7433,6 +7517,7 @@ VkImage Session::run_vulkan(const DeviceHandles& handles, VkCommandBuffer cmd,
         try {
 
             s.runtime->record_engine(cmd, engine, s.capture_controls(controls));
+            if (controls.enabled && controls.apply_model) nr::embedded::produced(nr::gpu::recording(cmd));
 
         } catch (const std::exception& e) {
             s.status = std::string("neural rendering failed: ") + e.what();
@@ -7448,6 +7533,7 @@ VkImage Session::run_vulkan(const DeviceHandles& handles, VkCommandBuffer cmd,
             s.advance_terminal(cmd);
             if (frame.motion) s.runtime->record_engine(cmd, engine, s.capture_controls(controls));
             else s.runtime->record(cmd, colour, s.capture_controls(controls), engine.reset);
+            if (controls.enabled && controls.apply_model) nr::embedded::produced(nr::gpu::recording(cmd));
 
         } catch (const std::exception& e) {
             s.status = std::string("neural rendering failed: ") + e.what();
@@ -7481,6 +7567,7 @@ VkImage Session::run_vulkan(const DeviceHandles& handles, VkCommandBuffer cmd,
         s.advance_terminal(cmd);
         if (frame.motion) s.runtime->record_engine(cmd, engine, s.capture_controls(controls));
         else s.runtime->record(cmd, colour, s.capture_controls(controls), engine.reset);
+        if (controls.enabled && controls.apply_model) nr::embedded::produced(nr::gpu::recording(cmd));
 
     } catch (const std::exception& e) {
         s.status = std::string("neural rendering failed: ") + e.what();

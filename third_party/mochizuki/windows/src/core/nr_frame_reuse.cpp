@@ -1,5 +1,6 @@
 // Split two-sided reconstruction of alternate rendered frames.
 #include "nr_frame_reuse.hpp"
+#include "nr_frame_reuse_pending.hpp"
 #include "nr_frame_pair.hpp"
 #include "nr_log.hpp"
 #include "nr_gpu_completion.hpp"
@@ -470,7 +471,7 @@ struct Stage::Impl {
             throw std::invalid_argument("frame reuse guide image cannot be sampled");
         VkImageViewCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};ci.image=f.image;
         ci.viewType=VK_IMAGE_VIEW_TYPE_2D;ci.format=f.format;
-        ci.subresourceRange={aspects(f.format)&VK_IMAGE_ASPECT_DEPTH_BIT?VK_IMAGE_ASPECT_DEPTH_BIT:VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+        ci.subresourceRange={VkImageAspectFlags(aspects(f.format)&VK_IMAGE_ASPECT_DEPTH_BIT?VK_IMAGE_ASPECT_DEPTH_BIT:VK_IMAGE_ASPECT_COLOR_BIT),0,1,0,1};
         VkImageView v{};check(vkCreateImageView(ctx.device,&ci,nullptr,&v));b.views.push_back(v);return v;
     }
     void transform(VkCommandBuffer cmd,const nrvk::Kernel& kernel,Image& src,Image& dst) {
@@ -838,6 +839,14 @@ Stage::Result Stage::record_batch(VkCommandBuffer c,const renodx::StageFrame& fr
 }
 void Stage::reset(){impl_->reset();}
 void Stage::cancel(){impl_->cancel();}
+bool Stage::cancel_pending(){
+    if(impl_->waiting<0)return true;
+    auto& t=impl_->tails[size_t(impl_->waiting)];
+    if(!discard_unexecuted_tail(t.ran,t.recording,[&]{return vkResetCommandBuffer(t.cb,0)==VK_SUCCESS;}))return false;
+    t.picture=false;impl_->waiting=-1;impl_->held_valid=false;impl_->valid=impl_->previous=false;
+    impl_->display_valid=false;impl_->bidi_pending=impl_->bidi_held_valid=false;impl_->reset_requested=true;
+    return true;
+}
 bool Stage::recordings_done()const{
     for(const auto& t:impl_->tails) if(t.ran && !nr::gpu::ready(t.recording)) return false;
     return impl_->uses.ready();}

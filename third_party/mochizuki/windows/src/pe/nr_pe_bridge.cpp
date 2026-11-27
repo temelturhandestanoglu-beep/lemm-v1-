@@ -4,6 +4,7 @@
 
 #include "nr_pe_log.hpp"
 #include "nr_vram_ledger.hpp"
+#include "nr_embedded_owner.hpp"
 
 #include <d3d11_4.h>
 #include <d3dcompiler.h>
@@ -382,7 +383,7 @@ bool Device::create(const LUID& luid, std::string* why) {
         *why = "vkCreateDevice failed (" + std::to_string(int(r)) + ")";
         return false;
     }
-    if (binary_features.active) nr::binary::mark(device_);
+    if (binary_features.active) nr::binary::mark(device_, binary_features.driver_identity);
     vkGetDeviceQueue(device_, family_, 0, &queue_);
     vkGetPhysicalDeviceMemoryProperties(physical_, &memory_);
     get_handle_properties_ = reinterpret_cast<PFN_vkGetMemoryWin32HandlePropertiesKHR>(
@@ -917,6 +918,9 @@ Job* Device::begin_locked(std::string* why, const void* owner) {
         *why = "could not reset a bridge command buffer";
         return nullptr;
     }
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    nr::gpu::reset(job->cmd);
+#endif
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     if (vkBeginCommandBuffer(job->cmd, &bi) != VK_SUCCESS) {
@@ -944,6 +948,9 @@ void Device::on_drop(Job* job, std::function<void()> f) {
 // jobs_mutex_ held. A recorded job that will not run as recorded: free, and its owner told (outside the lock).
 void Device::drop_locked(Job* job, std::vector<std::function<void()>>& calls) {
     const bool recorded = job->state == Job::Ready || job->state == Job::Recording;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (recorded) if (auto ticket = nr::gpu::find(job->cmd)) ticket->seal();
+#endif
     job->state = Job::Free;
     if (recorded && job->dropped) calls.push_back(std::move(job->dropped));
     job->dropped = nullptr;
@@ -1096,6 +1103,9 @@ bool Device::submit(Job* job, uint64_t generation, VkSemaphore wait, uint64_t wa
     si.commandBufferCount = 1; si.pCommandBuffers = &job->cmd;
     si.signalSemaphoreCount = 1; si.pSignalSemaphores = &signal;
     VkResult r;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    const auto output_ticket = nr::gpu::find(job->cmd);
+#endif
     {
         std::lock_guard<std::mutex> guard(queue_mutex_);
         r = vkQueueSubmit(queue_, 1, &si, job->fence);
@@ -1118,6 +1128,12 @@ bool Device::submit(Job* job, uint64_t generation, VkSemaphore wait, uint64_t wa
         }
     }
     for (auto& c : calls) c();
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (r == VK_SUCCESS && output_ticket) {
+        output_ticket->submitted([this, job, generation] { return !busy(job, generation); });
+        output_ticket->seal(); // submit accepts this private generation only once
+    }
+#endif
     return r == VK_SUCCESS;
 }
 
@@ -1130,6 +1146,27 @@ bool Device::wait_idle() {
     }
     if (fences.empty()) return true;
     return vkWaitForFences(device_, uint32_t(fences.size()), fences.data(), VK_TRUE, 1000000000ull) == VK_SUCCESS;
+}
+
+bool Device::poll_idle(uint64_t* pending, bool* unknown) {
+    std::unique_lock<std::mutex> guard(jobs_mutex_, std::try_to_lock);
+    if (!guard.owns_lock()) { ++*pending; return false; }
+    bool idle = true;
+    for (const auto& j : jobs_) {
+        if (j->state == Job::Free) continue;
+        if (j->state == Job::Submitted) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+            // A bridge job cannot be submitted a second time: submit() accepts Ready only,
+            // and begin() resets it before the next generation. StopAdmission owns this poll.
+            if (auto ticket = nr::gpu::find(j->cmd)) ticket->seal();
+#endif
+            const VkResult result = vkGetFenceStatus(device_, j->fence);
+            if (result == VK_SUCCESS) continue;
+            if (result != VK_NOT_READY) *unknown = true;
+        }
+        ++*pending; idle = false;
+    }
+    return idle;
 }
 
 // ---- fences ---------------------------------------------------------------------------------------

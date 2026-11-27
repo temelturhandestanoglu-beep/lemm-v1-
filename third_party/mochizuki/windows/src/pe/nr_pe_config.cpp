@@ -117,6 +117,9 @@ bool parse_hotkey(const std::string& text, int& vk, int& mods) {
         else if (part == "scrolllock") vk = VK_SCROLL;
         else return false;
     }
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (vk == VK_F5 && mods == 0) { vk = 0; return false; }
+#endif
     return vk != 0;
 }
 
@@ -965,10 +968,10 @@ void write_renodx(FILE* f, const RenoDXConfig& r) {
         "; 1 = fine detail is smoothed too; 0 = broad changes only (default)\n"
         "\n"
         "NRSdrBlackRestore = %u\n"
-        "; SDR pictures, taking back NR's lift in dark areas: 0 = near-black areas only (default); 1 = all areas; 2 = as 0, with a smooth transition at the threshold\n"
+        "; SDR shadow restore: 0 = off; 1 = always; 2 = smooth; 3 = auto (default)\n"
         "\n"
         "NRDisplayPedestal = %u\n"
-        "; HDR pictures, shadow restore: 0 = auto (none on float HDR, default); 1 = always; 2 = as 0, with a smooth transition at the threshold\n"
+        "; HDR shadow restore: 0 = off; 1 = always; 2 = smooth; 3 = auto (default)\n"
         "\n"
         "NRCodecMode = %u\n"
         "; HDR encoding: 0 = classic; 1 = anchored; 2 = auto (default); 3 = display\n"
@@ -1221,6 +1224,9 @@ bool KeyPress::frame(const std::string& key_text) {
             vk_ = 0;
         }
     }
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (vk_ == VK_F5 && mods_ == 0) return false;
+#endif
     if (!vk_) return false;
     const bool down = key_down(vk_) && ((mods_ & MOD_CONTROL) != 0) == key_down(VK_CONTROL) &&
                       ((mods_ & MOD_SHIFT) != 0) == key_down(VK_SHIFT) && ((mods_ & MOD_ALT) != 0) == key_down(VK_MENU);

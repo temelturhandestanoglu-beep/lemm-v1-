@@ -3,6 +3,7 @@
 #include "nr_vk_receipts.hpp"
 #include "nr_number.hpp"
 #include "nr_pe_menu.hpp"
+#include "nr_embedded_owner.hpp"
 #include "mingw_d3d12_compat.h"
 #include "nr_control_shared.hpp"
 #include "nr_ini_network.hpp"
@@ -138,6 +139,7 @@ bool open_at_start() {
 }
 
 // ---- input: the game window's keyboard and mouse as the DLL reads them (nr_pe_control.cpp) ----
+std::atomic<int> g_requested_visible{-1};
 struct Input {
     bool open = open_at_start();
     int open_vk = 0x23, open_mods = 0;   // the key that opens and closes NR Control ([NRControl] MenuKey, End)
@@ -165,6 +167,8 @@ struct Input {
     // MenuKey (End) opens and closes, Esc closes; the rest goes to ImGui while open - every key while a hotkey takes
     // its key (nr_control_pages.hpp key_capture). `width` x `height`: the back buffer.
     void update(ImGuiIO& io, uint32_t width, uint32_t height) {
+        const int request = g_requested_visible.exchange(-1);
+        if (request >= 0) open = request != 0;
         auto* s = shared();
         s->wayland = 1;
         auto down = [&](unsigned vk) { return (s->keys[vk / 32] >> (vk % 32)) & 1u; };
@@ -1319,6 +1323,7 @@ struct D3D11Overlay {
             context->PSSetShaderResources(0, 1, &menu_srv);
             context->PSSetConstantBuffers(0, 1, &constants);
             context->Draw(3, 0);
+            nr::embedded::record_d3d11(context, menu, back);
             ID3D11ShaderResourceView* none = nullptr;
             context->PSSetShaderResources(0, 1, &none);
             ++g_drawn;
@@ -1487,9 +1492,12 @@ struct D3D12Overlay {
     }
     // Whether the GPU is past `value` (waited for up to 2 s): what it still runs is not reset or released when not.
     bool wait(uint64_t value) {
-        if (!value || fence->GetCompletedValue() >= value) return true;
+        const auto done = fence->GetCompletedValue();
+        if (done == UINT64_MAX) return false;
+        if (!value || done >= value) return true;
         if (SUCCEEDED(fence->SetEventOnCompletion(value, event))) WaitForSingleObject(event, 2000);
-        if (fence->GetCompletedValue() >= value) return true;
+        const auto after = fence->GetCompletedValue();
+        if (after != UINT64_MAX && after >= value) return true;
         static bool said = false;
         if (!said) {
             said = true;
@@ -1749,6 +1757,8 @@ std::atomic<ULONGLONG> g_system_drawn_ms{0};   // NR Control drawn at the system
 // has not drawn the menu for a second (it is not hooked, or sees no presents) - the menu drawn there, no hooks run;
 // null: the system's Present - the hooks run, and the menu is drawn.
 void draw_on(IDXGISwapChain* sc, UINT flags, IUnknown* known = nullptr) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return;
     if (!known) ++g_presents;
     if (t_inside || (flags & DXGI_PRESENT_TEST)) return;
     t_inside = true;
@@ -2077,10 +2087,16 @@ void abandon_at_exit() {
 // (the game hung at a resize, RE Requiem demo, 11-06). Their swap chains never have a Vulkan overlay.
 std::mutex g_vulkan_keys_mutex;
 std::vector<std::pair<VkDevice, VkSwapchainKHR>> g_vulkan_keys;
+bool vulkan_owned(VkDevice device) {
+    std::lock_guard<std::mutex> keys(g_vulkan_keys_mutex);
+    return std::any_of(g_vulkan_keys.begin(), g_vulkan_keys.end(), [device](const auto& k) { return k.first == device; });
+}
 
 const VkPresentInfoKHR* vulkan_present(VkInstance instance, VkPhysicalDevice physical, VkDevice device,
         VkQueue queue, uint32_t family, VkSwapchainKHR sc, VkFormat format, VkColorSpaceKHR space,
         VkExtent2D extent, const std::vector<VkImage>& images, const VkPresentInfoKHR* info) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return nullptr;
     std::lock_guard<std::mutex> lock(g_mutex);
     static thread_local VkPresentInfoKHR result;
     if (!info || info->swapchainCount != 1 || !info->pImageIndices || info->pImageIndices[0] >= images.size()) return nullptr;
@@ -2206,6 +2222,8 @@ void note_swapchain_queue(IDXGISwapChain* swap_chain, ID3D12CommandQueue* queue)
     g_created.push_back({swap_chain, queue});
 }
 void draw_game(IDXGISwapChain* swap_chain, IUnknown* device, bool new_frame) {
+    auto native_lease = nr::embedded::admit();
+    if (!native_lease) return;
     if (!swap_chain || !device) return;
     const ULONGLONG now = GetTickCount64();
     g_game_present_ms = now;
@@ -2221,6 +2239,33 @@ void draw_game(IDXGISwapChain* swap_chain, IUnknown* device, bool new_frame) {
     t_same_frame = false;
 }
 void on_d3d11_present(D3D11PresentHook hook) { g_d3d11_hook.store(hook); }
+void set_visible(bool visible) {
+    g_requested_visible.store(visible ? 1 : 0);
+    // StopAdmission must release keyboard/mouse interception before any other engine can become active.
+    if (!visible) shared()->menu_open = 0;
+}
+nr::embedded::Pending poll_embedded() {
+    nr::embedded::Pending p;
+    std::unique_lock<std::mutex> lock(g_mutex, std::try_to_lock);
+    if (!lock.owns_lock()) { p.workers = 1; return p; }
+    for (const auto& item : g_d3d12) {
+        const auto* overlay = item.second.overlay.get();
+        if (!overlay || !overlay->fence || !overlay->fence_value) continue;
+        const uint64_t done = overlay->fence->GetCompletedValue();
+        if (done == UINT64_MAX) { ++p.tickets; p.unknown = true; }
+        else if (done < overlay->fence_value) ++p.tickets;
+    }
+    for (const auto& item : g_vulkan) {
+        const auto* overlay = item.second.get();
+        if (!overlay || !overlay->device) continue;
+        for (const auto& submit : overlay->submits) {
+            if (!submit.fence) continue;
+            const VkResult done = vkGetFenceStatus(overlay->device, submit.fence);
+            if (done != VK_SUCCESS) { ++p.tickets; p.unknown |= done != VK_NOT_READY; }
+        }
+    }
+    return p;
+}
 void on_execute(ExecuteObserver observer) { g_execute_observer.store(observer); }
 bool colour_space_of(IDXGISwapChain* swap_chain, int* space) {
     std::lock_guard<std::mutex> lock(g_spaces_mutex);

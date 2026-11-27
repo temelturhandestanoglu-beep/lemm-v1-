@@ -1,3 +1,4 @@
+#include "nr_embedded_owner.hpp"
 #include "nr_d3d12_direct_state.hpp"
 #include "nr_hud_method_hook.hpp"
 #include "nr_path_u8.hpp"
@@ -996,12 +997,23 @@ void Scope::release() {
 nr::gpu::Ticket book(ID3D12CommandList* list) {
     if (!list) return nullptr;
     DirectGlobals& d = globals();
-    std::lock_guard<std::mutex> lock(d.track_mutex);
-    const auto it = d.recordings.find(list);
-    if (it != d.recordings.end() && it->second && !it->second->sealed) return it->second;
-    auto rec = std::make_shared<nr::gpu::Recording>();
-    d.recordings[list] = rec;
-    g_booked.store(true, std::memory_order_release);
+    nr::gpu::Ticket rec;
+    {
+        std::lock_guard<std::mutex> lock(d.track_mutex);
+        const auto it = d.recordings.find(list);
+        if (it != d.recordings.end() && it->second) {
+            std::lock_guard<std::mutex> ticket_lock(it->second->mutex);
+            if (!it->second->sealed) rec = it->second;
+        }
+        if (!rec) {
+            rec = std::make_shared<nr::gpu::Recording>();
+            d.recordings[list] = rec;
+            g_booked.store(true, std::memory_order_release);
+        }
+    }
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    nr::embedded::observe(rec);
+#endif
     return rec;
 }
 
@@ -1011,6 +1023,7 @@ void own_list_opened(ID3D12GraphicsCommandList* list, ID3D12CommandAllocator* al
     note_list_alloc(list, alloc);
     direct_state_of(list)->reset(nullptr);
 }
+void own_list_stopped(ID3D12CommandList* list) { seal_list_recording(list); }
 
 bool completed(const nr::gpu::Ticket& rec) {
     if (!rec) return false;
