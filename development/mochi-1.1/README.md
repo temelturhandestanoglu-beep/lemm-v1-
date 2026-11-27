@@ -46,4 +46,6 @@ Kaynak kurtarma başarısı tek başına fiziksel Windows/GPU/oyun kabulü anlam
 
 ## Ayrı test yürütücüsü
 
-Ürün commit'i değişmeden, dört yükseltme senaryosunun geçici staging dizinini ayrı dosya sistemine yerleştiren test dalı `deb3e33f69be863221c68306891deb930c52b573` kullanılır. Bu dal yalnız `test_install_matrix.py` içindeki geçici dizin seçimini değiştirir; 40 senaryo, gerçek kurucu komutları ve doğrulamalar korunur. Son kanıt paketi özgün parça sonuçlarını, test yamasını ve birleştirme denetimini içerir. Fiziksel Windows/GPU kabulü ayrıca yapılmalıdır.
+Ürün commit'i değişmeden, DXGI ve OpenGL yükseltme senaryolarının geçici staging dizinini ayrı dosya sistemine yerleştiren test dalı `deb3e33f69be863221c68306891deb930c52b573` kullanılır. Bu dal yalnız `test_install_matrix.py` içindeki geçici dizin seçimini değiştirir; 40 senaryo, gerçek kurucu komutları ve doğrulamalar korunur. Son kanıt paketi özgün parça sonuçlarını, test yamasını ve birleştirme denetimini içerir. Fiziksel Windows/GPU kabulü ayrıca yapılmalıdır.
+
+Kurulum matrisi 36 genel/temiz-kurulum vakası, 2 x64/DX9 yükseltmesi ve 2 DXGI/OpenGL yükseltmesi olarak ayrı geçici oyun dizinlerinde çalıştırılır. x64/DX9 tekrarı özgün ürün test betiği ve disk staging kullanır. DXGI/OpenGL koşusu, aktif Mochi yaşam döngüsünün tamamlanmasını ve RAM staging alanının boşalmasını bekler. İlk kesilmiş yükseltme koşusu başarı kanıtına dahil edilmez; son birleştirme 40 vaka ve 88 gerçek komutun tamamını ayrıca doğrular.
