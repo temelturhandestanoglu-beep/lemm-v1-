@@ -82,6 +82,23 @@ int main()
     const auto experimentalBlocked=Route(Put(neural.text,"Lemmylevni","Adapter","native"));
     assert(experimentalBlocked.blocked);
     assert(!Route(migrated.text).requiresNative);
+    const auto nativeExtrap=Put(extrap.text,"Lemmylevni","Adapter","native");
+    assert(Route(nativeExtrap).blocked); // custom fitted Fast values are not upstream Fast
+    assert(!Route(Put(nativeExtrap,"Network","Fast Match Passes","0")).blocked);
+    for(const auto* key:{"Halo Guard","Glow Guard","Reset Warm-up"}){
+        const auto requested=Put(Put(migrated.text,"Lemmylevni","Adapter","native"),"Network",key,"1");
+        assert(Route(requested).blocked);
+        assert(!Route(DisableCompatibilityExtensionsForNative(requested)).blocked);
+    }
+    const auto explicitOfficial=DisableCompatibilityExtensionsForNative(nativeExtrap);
+    assert(!Route(explicitOfficial).blocked);
+    assert(value(explicitOfficial,"RenoDX","NRFastMethod")=="1");
+    assert(value(explicitOfficial,"RenoDX","NRFastExtrapolationPasses")=="3");
+    assert(value(explicitOfficial,"Network","Model")=="CC_SMALL_FP8");
+    assert(DisableCompatibilityExtensionsForNative(explicitOfficial)==explicitOfficial);
+    assert(Route(DisableCompatibilityExtensionsForNative(Put(neural.text,"Lemmylevni","Adapter","native"))).blocked);
+    assert(lemmy::Parse(lemmy::document::Lines(Put(int4.text,"Network","Model","CC_SMALL_FP8"))).networkChoice==MOCHIZUKI_NR_NETWORK_SMALL);
+
     assert(Route(Put(migrated.text,"Layer3","Network","CC_SMALL_FP8_OPTIMIZED")).requiresNative);
     std::string error;
     assert(!ValidateEdit(migrated.text,Put(migrated.text,"RenoDX","NRScreenshotKey","F5"),error));

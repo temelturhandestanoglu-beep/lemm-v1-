@@ -37,6 +37,18 @@ inline bool DrawNativeSettings()
     if(dirty)ImGui::TextDisabled("Yol değiştirmeden önce düzenlemeyi uygulayın veya dosyayı yeniden okuyun.");
     for(const auto& reason:request.reasons)ImGui::TextWrapped("%s",reason.c_str());
     if(request.blocked)ImGui::TextColored(ImVec4(1,.55f,.25f,1),"İstenen yol kullanılamıyor; başka yöntem sessizce seçilmez.");
+    if(native&&request.compatibilityExtensions){
+        ImGui::TextWrapped("Bu özel ayarları kullanmak için uyumluluk yolunu seçin. Aşağıdaki düğme özel Fast, geçişe uydurma, Halo/Glow Guard ve ek Warm-up tercihlerini kapatır; seçilen modeli ve resmî Fast ayarlarını korur.");
+        ImGui::BeginDisabled(dirty);
+        if(ImGui::Button("Uyumluluk uzantılarını kapat##Mochi010OfficialMethods")){
+            std::string current;
+            if(ReadNativeConfig(current,status)&&SaveNativeConfig(current,mochi::settings110::DisableCompatibilityExtensionsForNative(current),status)){
+                loaded=false;status="Özel uyumluluk uzantıları kapatıldı; resmî yöntemler ve model seçimi korundu.";
+            }
+        }
+        ImGui::EndDisabled();
+    }
+
     if(ImGui::CollapsingHeader("Tüm resmî ayarlar ve katman dosyası##Mochi010Ini")){
         const auto reload=[&]{
             std::string text;

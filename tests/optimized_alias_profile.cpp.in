@@ -184,7 +184,7 @@ void checkNamedProfilePreference(const fs::path& root,Check check)
         Document partial;
         const bool wanted=std::string_view(value)=="true"||std::string_view(value)=="1";
         check(Parse(header+"Optimized="+value+"\n",partial,error) && apply(partial) &&
-              settings.Read().optimizedWanted==wanted && settings.Read().warmup==6 && callerConfig(settings.Read(),host).network==2,
+              settings.Read().optimizedWanted==wanted && settings.Read().warmup==6 && callerConfig(settings.Read(),host).network==4,
               std::string("partial Optimized profile preserves Experimental and warm-up: ")+value);
     }
 
@@ -231,13 +231,20 @@ void checkNamedProfilePreference(const fs::path& root,Check check)
     check(!apply(request) && undo==priorUndo && bytes(ini)==implied && !host.MochizukiInt4.value,
           "ACO-off rejects requested INT4 without clearing preference");
     host.MochizukiAco=true;
+    // New installs move the original private graph data under legacy104; the
+    // menu/preflight must check the same root the new runtime actually opens.
+    fs::create_directories(data/"legacy104");
+    fs::rename(data/"int4",data/"legacy104/int4");
+    fs::rename(data/"aco",data/"legacy104/aco");
+    fs::rename(data/"dlssnr-int4.bin",data/"legacy104/dlssnr-int4.bin");
+    check(DlssNr::LemmylevniControls::Int4ModelInstalled(),"new legacy104 INT4 payload is offered by actual controls");
     check(apply(request) && host.MochizukiInt4.value && settings.Read().optimizedWanted &&
-          callerConfig(settings.Read(),host).network==0 && callerConfig(settings.Read(),host).int4_mixed==1 &&
-          callerConfig(settings.Read(),host,true).int4_mixed==0,"INT4 and RDNA3 gating preserve stored Optimized");
+          callerConfig(settings.Read(),host).network==5 && callerConfig(settings.Read(),host,true).network==5,
+          "legacy INT4 keeps its exact graph request and stored Optimized for architecture admission");
     host.MochizukiInt4=false;
-    check(callerConfig(settings.Read(),host,true).network==0 && callerConfig(settings.Read(),host).network==3,
-          "stored preference runs when caller gating permits it");
+    check(callerConfig(settings.Read(),host,true).network==3 && callerConfig(settings.Read(),host).network==3,
+          "official optimized graph selection is preserved on both architectures");
     fs::remove(data/"dlssnr.bin");
-    check(settings.Read().optimizedWanted && callerConfig(settings.Read(),host).network==1,
-          "missing Classic falls back to Small without erasing stored preference");
+    check(settings.Read().optimizedWanted && callerConfig(settings.Read(),host).network==3,
+          "missing Classic retains requested optimized graph without silently substituting Small");
 }

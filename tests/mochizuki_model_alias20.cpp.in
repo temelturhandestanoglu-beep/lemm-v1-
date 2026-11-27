@@ -1,7 +1,8 @@
 #include "OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h"
 #include "OptiScaler/dlssnr/backend/ObservedNrOptions.h"
+#include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiSettingsTransaction.h"
 #include "OptiScaler/dlssnr/backend/Selector.h"
-namespace DlssNr::Backend { inline void ModelChanged(Kind) {} }
+namespace DlssNr::Backend { inline void ModelChanged(Kind) {} inline void MochizukiSettingsChanged() noexcept {} }
 #include "OptiScaler/dlssnr/backend/MochizukiResultPreset.h"
 // Windows RPC headers define this token before the runtime includes our helper.
 #define small char
@@ -103,22 +104,23 @@ struct Config {
 };
 struct MochizukiFrameSettings {uint32_t passes,flags;};
 @HOST_FRAME@
-struct CallerConfig {int network=-1,int4_mixed=-1;};
+struct CallerConfig {int network=-1,layers=-1;};
 CallerConfig callerConfig(const lemmy::Settings& lemmySet,const Config& host={},bool rdna3=false)
 {
     const auto frame=MochizukiFrame(host);
     const auto* info=&frame;
     struct Session {struct {bool rdna3;} vk;} session{{rdna3}};
     const auto* s=&session;
-    const auto& vk=s->vk;
+    uint32_t networkChoice=lemmySet.networkChoice,optimizedLayers=lemmySet.optimizedLayers;
     @FRAME_INT4@
     @FRAME_ORIGINAL@
-    struct {bool original,int4,experimental,optimized;} key{original,int4,false,false};
+    struct {bool original,int4,experimental,optimized;int network=-1,layers=-1;} key{original,int4,false,false};
     @EXPERIMENTAL@
     @OPTIMIZED@
+    @SEMANTIC_SELECTION@
     CallerConfig config;
     @NETWORK@
-    @INT4_MIXED@
+    @LAYERS@
     return config;
 }
 namespace DlssNr::Appearance {
@@ -159,7 +161,7 @@ int main(int argc,char** argv){
         file(Util::root/"dlssnr-amd.ini","[Network]\nModel = CC_SILVER_AARDWOLD\nFast Passes = 1\nFast Method = edit strength\nInterleaved Passes = 3\n");
         lemmy::FileFixture settings{(Util::root/"dlssnr-amd.ini").string()};const auto read=settings.Read();
         check(read.oldAvailable&&read.original&&read.Effective()==lemmy::kOld,tag+" runtime settings keep requested original");
-        check(read.fast.on&&read.fast.method==nr::fast::kEditStrength&&read.interleaved==3,tag+" fast and interleaved choices survive");
+        check(read.fast.on&&read.fast.method==nr::lemmy_fast::kEditStrength&&read.interleaved==3,tag+" fast and interleaved choices survive");
         Config config;
         for(const char* model:{"CC_SMALL_FP8","CC_SILVER_AARDWOLD"}){
             Appearance::Document profile;profile.network["Model"]=model;std::string error;
@@ -168,7 +170,7 @@ int main(int argc,char** argv){
         }
     }
     // Real File::Read parses on-disk settings. Network integers below are
-    // literal RuntimeConfig wire values (classic=0, small=1, experimental=2, optimized=3).
+    // literal new RuntimeConfig values (Silver=0, Small=1, SmallOptimized=2, SilverOptimized=3, Experimental=4, legacy INT4=5).
     const auto ini=Util::root/"dlssnr-amd.ini";
     const lemmy::FileFixture settings{ini.string()};
     struct Case {const char* name;const char* lines;int network;bool optimized;};
@@ -185,11 +187,12 @@ int main(int argc,char** argv){
         {"last valid true", "Optimized=0\nModel=OPTIMIZED\nOptimized=true\nOptimized=oops", 3, true},
         {"alias then old", "Model=OPTIMIZED\nModel=old", 0, false},
         {"alias then small", "Model=OPTIMIZED\nModel=CC_SMALL_FP8", 1, false},
-        {"alias then experimental", "Model=OPTIMIZED\nModel=experimental", 2, false},
+        {"alias then experimental", "Model=OPTIMIZED\nModel=experimental", 4, false},
+        {"official Small optimized", "Model=CC_SMALL_FP8_OPTIMIZED", 2, false},
         {"alias then unknown", "Model=OPTIMIZED\nModel=unknown", 1, false},
         {"old then alias", "Model=old\nModel=OPTIMIZED # last", 3, true},
         {"small with explicit true", "Model=small\nOptimized=on", 1, true},
-        {"experimental with explicit true", "Optimized=yes\nModel=experimental", 2, true},
+        {"experimental with explicit true", "Optimized=yes\nModel=experimental", 4, true},
         {"ignore unrelated section", "Model=OPTIMIZED\n[Other]\nOptimized=0\nModel=small", 3, true}
     };
     for(const auto& c:cases) {
@@ -216,11 +219,11 @@ int main(int argc,char** argv){
     const auto optimized=settings.Read();
     Config int4Host;int4Host.MochizukiInt4.value=true;
     const auto int4Config=callerConfig(optimized,int4Host);
-    check(int4Config.network==0&&int4Config.int4_mixed==1,"host INT4 takes Classic");
+    check(int4Config.network==5,"host INT4 selects the distinct legacy graph in the new core");
     int4Host.MochizukiAco.value=false;
     const auto acoOff=callerConfig(optimized,int4Host);
-    check(acoOff.network==3&&acoOff.int4_mixed==0,"ACO off suppresses host INT4");
-    check(callerConfig(optimized,{},true).network==0,"RDNA3 suppresses optimized request");
+    check(acoOff.network==3,"ACO off suppresses host INT4");
+    check(callerConfig(optimized,{},true).network==3,"RDNA3 preserves the official optimized selection for architecture admission");
     file(ini,"[Network]\nModel=CC_SMALL_FP8");
     Config originalHost;originalHost.MochizukiOriginalModel.value=true;
     check(callerConfig(settings.Read(),originalHost).network==0,"host Original overrides Small");
@@ -239,7 +242,7 @@ int main(int argc,char** argv){
     fs::remove(data/"CC_SMALL_FP8.bin");fs::remove(data/"CC_SILVER_AARDWOLD.bin");
     check(!LemmylevniControls::OriginalModelInstalled(),"missing family is unavailable");
     lemmy::FileFixture missing{(Util::root/"dlssnr-amd.ini").string()};const auto fallback=missing.Read();
-    check(!fallback.oldAvailable&&!fallback.original&&fallback.optimizedWanted&&callerConfig(fallback).network==1,"missing Classic falls back to Small for an optimized alias");
+    check(!fallback.oldAvailable&&!fallback.original&&fallback.optimizedWanted&&callerConfig(fallback).network==3,"missing Classic preserves requested optimized graph; availability blocks missing weights");
     file(ini,"[Network]\nModel=original");
     check(missing.Read().Effective()==lemmy::kSmall,"missing original retains existing small fallback");
     checkMenuFlags(root,check);

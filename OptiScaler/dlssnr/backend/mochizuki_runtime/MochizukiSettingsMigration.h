@@ -256,7 +256,7 @@ inline Migration Migrate(const std::string& original,const std::string& host)
 enum class Preference { Automatic, Compatibility, Native };
 struct RouteRequest {
     Preference preference=Preference::Automatic;
-    bool requiresNative=false,blocked=false;
+    bool requiresNative=false,blocked=false,compatibilityExtensions=false;
     std::string compatibilityModel;
     std::vector<std::string> reasons;
 };
@@ -274,6 +274,47 @@ inline bool CompatibilityRenoKey(const std::string& key)
         "NRFastExtrapolationHaloLimit","NRFastEditStrength","NRFastInterleavedPasses","NRFastInterleavedPreset",
         "NRScreenshotKey"})if(key==Key(allowed))return true;
     return false;
+}
+struct LayerModelRequests {
+    bool layered=false,usesGlobal=false;
+    std::vector<std::string> models;
+};
+inline LayerModelRequests NativeLayerModels(const std::string& text)
+{
+    LayerModelRequests result;
+    std::map<int,std::map<std::string,std::string>> layers;
+    std::string section;int number=0;bool firstControl=false,many=false;
+    for(const auto& line:Lines(text)){
+        const auto content=Content(line.text);if(content.empty())continue;
+        if(content.front()=='['){
+            section=Lower(Trim(content.substr(1,content.find(']')-1)));number=0;
+            if(section=="nrcontrol"){if(firstControl)section="ignored-nrcontrol";else firstControl=true;}
+            if(section.size()>5&&section.size()<=9&&section.compare(0,5,"layer")==0&&
+               std::all_of(section.begin()+5,section.end(),[](unsigned char c){return std::isdigit(c);})){
+                number=std::stoi(section.substr(5));if(number>0)layers[number].clear();
+            }
+            continue;
+        }
+        const auto equal=content.find('=');if(equal==std::string::npos)continue;
+        const auto key=Lower(Trim(content.substr(0,equal))),value=Trim(content.substr(equal+1));
+        if(section=="nrcontrol"&&key=="layers")many=Boolean(value).value_or(many);
+        if(number>0&&(key!="enabled"||Boolean(value).has_value()))layers[number][key]=value;
+    }
+    const auto global=Read(text,"Network","Model").value_or("CC_SMALL_FP8");
+    result.layered=!layers.empty();
+    if(!result.layered){result.usesGlobal=true;result.models.push_back(global);return result;}
+    for(const auto& pair:layers){
+        const auto& keys=pair.second;const auto enabled=keys.find("enabled"),toggle=keys.find("togglekey"),network=keys.find("network");
+        // ToggleKey can enable a dormant layer without publishing a new INI.
+        const bool active=enabled==keys.end()||Boolean(enabled->second).value_or(true)||
+                          (toggle!=keys.end()&&!toggle->second.empty());
+        if(active){
+            const bool inherit=network==keys.end()||network->second.empty();
+            result.usesGlobal|=inherit;result.models.push_back(inherit?global:network->second);
+        }
+        if(!many)break;
+    }
+    return result;
 }
 inline RouteRequest Route(const std::string& text)
 {
@@ -303,14 +344,33 @@ inline RouteRequest Route(const std::string& text)
     }
     if(request.preference==Preference::Native)request.requiresNative=true;
     if(request.preference==Preference::Compatibility&&request.requiresNative){request.blocked=true;request.reasons.push_back("Uyumluluk yolu seçiliyken resmî kaynak özelliği istenmiş; ayar sessizce yok sayılmaz.");}
-    if(request.requiresNative&&!request.compatibilityModel.empty()){
-        request.blocked=true;request.reasons.push_back("Seçili "+request.compatibilityModel+" modeli için 0.1.0 çekirdek uyarlaması doğrulanmadı; başka modele dönüştürülmez.");
+    const auto layerModels=NativeLayerModels(text);
+    if(request.requiresNative&&!request.compatibilityModel.empty()&&layerModels.usesGlobal){
+        request.blocked=true;request.reasons.push_back("Seçili "+request.compatibilityModel+" özel modeli uyumluluk yolunda korunur; resmî oyun kaynağı ve katman yolu bu modeli almıyor. Başka modele dönüştürülmez.");
     }
-    if(request.requiresNative&&NetworkBool(text,"Fast Passes",false)&&NetworkNumber(text,"Interleaved Passes",0,0,8)<2&&
-       Lower(Read(text,"Lemmylevni","CompatibilityFast").value_or(""))=="neural detail"){
-        request.blocked=true;request.reasons.push_back("Neural Detail mevcut uyumluluk yoluna aittir; resmî Fast yöntemlerinden biri açıkça seçilmeden başka yönteme çevrilmez.");
+    if(request.requiresNative){
+        const auto unsupported=[&](const char* reason){request.blocked=true;request.compatibilityExtensions=true;request.reasons.push_back(reason);};
+        const auto method=Lower(Read(text,"Network","Fast Method").value_or("extrapolation"));
+        const bool neural=method=="neural detail"||method=="4"||Lower(Read(text,"Lemmylevni","CompatibilityFast").value_or(""))=="neural detail";
+        const bool edit=method=="edit strength"||method=="editstrength"||method=="3";
+        const bool fast=NetworkBool(text,"Fast Passes",false)&&NetworkNumber(text,"Interleaved Passes",0,0,8)<2;
+        if(fast&&neural)unsupported("Neural Detail uyumluluk yoluna aittir; resmî Fast yöntemlerinden biri açıkça seçilmeden başka yönteme çevrilmez.");
+        if(fast&&!neural&&!edit&&NetworkNumber(text,"Fast Strength",2,1,8)>1&&NetworkBool(text,"Fast Match Passes",true))
+            unsupported("Gerçek geçişe uydurulan Fast değerleri (Fast Match Passes) uyumluluk yoluna aittir; resmî Fast aynı hesap değildir.");
+        if(NetworkNumber(text,"Halo Guard",0,0,1)>0||NetworkNumber(text,"Glow Guard",0,0,1)>0)
+            unsupported("Lemmylevni Halo Guard / Glow Guard uyumluluk yoluna aittir; resmî yol bu özel korumaları uygulamaz.");
+        if(NetworkNumber(text,"Reset Warm-up",0,0,8)>0)
+            unsupported("Ek Reset Warm-up çalışmaları uyumluluk yoluna aittir; resmî yol bu ek geçişleri uygulamaz.");
     }
     return request;
+}
+// Called only by the explicit same-page user action. Preserve the official Fast
+// request and model identity; do not silently disable these extensions on route election.
+inline std::string DisableCompatibilityExtensionsForNative(std::string text)
+{
+    for(const auto* key:{"Fast Passes","Fast Match Passes","Halo Guard","Glow Guard","Reset Warm-up"})
+        text=Put(text,"Network",key,"0");
+    return Put(text,"Lemmylevni","CompatibilityFast","");
 }
 inline bool ValidateEdit(const std::string& previous,const std::string& edited,std::string& error)
 {

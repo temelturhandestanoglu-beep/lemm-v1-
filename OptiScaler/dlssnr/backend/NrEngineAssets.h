@@ -90,11 +90,12 @@ bool VerifyMochi(const std::filesystem::path& moduleRoot, const std::filesystem:
             // Reparse rejection applies to the owned relative payload paths below.
             return !root.empty() && root.is_absolute() && std::filesystem::is_directory(root);
         };
-        if (!rootReady(moduleRoot) || !rootReady(dataRoot)) return false;
+        if (!rootReady(moduleRoot) || !rootReady(dataRoot) || !selection.valid) return false;
         const auto receipt = std::filesystem::path(L"OptiScaler") / L"h024-assets.json";
         if (!plainRelative(dataRoot, receipt)) return false;
         const auto manifest = Read(dataRoot / receipt);
-        if (!manifest.at("schema").is_number_integer() || manifest.at("schema") != 1 || manifest.at("release") != "H024") return false;
+        if (!manifest.at("schema").is_number_integer() || manifest.at("schema") != 1 || manifest.at("release") != "H024" ||
+            manifest.value("product_version", std::string{}) != "1.1") return false;
         const auto runtimes = Pins(manifest.at("runtime_files"));
         const auto models = Pins(manifest.at("model_files"));
         const auto present = [&](const std::filesystem::path& root, const Pin& pin)
@@ -106,25 +107,26 @@ bool VerifyMochi(const std::filesystem::path& moduleRoot, const std::filesystem:
         };
         const auto check = [&](const std::filesystem::path& root, const Pin& pin)
         { return present(root, pin) && verify(root / Relative(pin.path), pin.bytes, pin.sha256); };
-        const auto runtime = runtimes.find("mochizukinrruntime.dll");
+        const auto runtime = runtimes.find(selection.native ? "mochizukinative.dll" : "mochizukinrruntime.dll");
         // The data receipt describes the package, but only the DLL at the module
         // root is executable evidence when a game copied its libraries elsewhere.
         if (runtime == runtimes.end() || !check(moduleRoot, runtime->second)) return false;
-        const auto model = [&](const std::string& path, const char* expected)
+        const auto model = [&](const std::string& path, const std::string& expected)
         {
             const auto entry = models.find(Lower(path));
             return entry != models.end() && entry->second.sha256 == expected && check(dataRoot, entry->second);
         };
-        const auto baseName = selection.base.filename().u8string();
-        const std::string basePath = "dlssnr-amd/" + std::string(baseName.begin(), baseName.end());
-        if (!model(basePath, selection.classic ? ClassicSha : SmallSha)) return false;
-        if (selection.int4 && !model("dlssnr-amd/dlssnr-int4.bin", Int4Sha)) return false;
-        // Missing common shader payload must not be reported as usable. The
-        // installer verifies its hashes; the picker verifies presence/size here.
+        if (selection.weights.empty() && !selection.native) return false; // an explicitly disabled native chain can open its controls
+        for (const auto& weight : selection.weights)
+            if (!model(weight.path, weight.sha256)) return false;
+        // Pin the exact 0.1.0 shader/data family consumed by this route and every enabled layer.
+        // A stale H024 size list or a present but corrupted shader must never claim readiness.
         for (const auto& shader : RequiredShaders)
         {
+            if (!(shader.mask & selection.shaderMask)) continue;
             const auto entry = runtimes.find(Lower(shader.path));
-            if (entry == runtimes.end() || entry->second.bytes != shader.bytes || !present(dataRoot, entry->second)) return false;
+            if (entry == runtimes.end() || entry->second.bytes != shader.bytes || entry->second.sha256 != shader.sha256 ||
+                !check(dataRoot, entry->second)) return false;
         }
         return true;
     }

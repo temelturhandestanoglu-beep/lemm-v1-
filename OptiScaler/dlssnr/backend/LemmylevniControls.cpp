@@ -170,10 +170,18 @@ bool Int4ModelInstalled()
 {
     const auto& roots = StorageRoots();
     if (!mochi::storage::Usable(roots)) return false;
-    const auto root = roots.data / L"dlssnr-amd";
+    const auto data = roots.data / L"dlssnr-amd";
+    const auto root = data / L"legacy104";
     std::error_code error;
-    return std::filesystem::is_regular_file(root / L"dlssnr-int4.bin", error) &&
-           std::filesystem::file_size(root / L"dlssnr-int4.bin", error) > 0 && !error &&
+    const auto local = root / L"dlssnr-int4.bin";
+    const auto entry = std::filesystem::symlink_status(local, error);
+    // Match nr::legacy::old_file: a damaged selected legacy104 entry is not
+    // hidden by a valid old top-level alias.
+    const auto weights = std::filesystem::exists(entry) || (error && error != std::errc::no_such_file_or_directory)
+        ? local : data / L"dlssnr-int4.bin";
+    error.clear();
+    return std::filesystem::is_regular_file(weights, error) &&
+           std::filesystem::file_size(weights, error) > 0 && !error &&
            std::filesystem::is_regular_file(root / L"int4" / L"settings.txt", error) &&
            std::filesystem::is_directory(root / L"int4" / L"shaders" / L"temporal", error) &&
            std::filesystem::is_directory(root / L"int4" / L"vit", error) &&

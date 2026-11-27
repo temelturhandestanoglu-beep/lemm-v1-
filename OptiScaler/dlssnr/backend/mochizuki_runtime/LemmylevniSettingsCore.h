@@ -193,7 +193,7 @@ inline Settings Parse(const std::vector<std::string>& lines)
         : model=="cc_small_fp8_optimized" ? MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED
         : s.model==kOld ? (s.optimizedWanted?MOCHIZUKI_NR_NETWORK_SILVER_OPTIMIZED:MOCHIZUKI_NR_NETWORK_SILVER)
         : MOCHIZUKI_NR_NETWORK_SMALL;
-    if(Lower(Read(document,"Lemmylevni","CompatibilityModel").value_or(""))=="legacy_int4")
+    if(model=="cc_silver_aardwold"&&Lower(Read(document,"Lemmylevni","CompatibilityModel").value_or(""))=="legacy_int4")
         s.networkChoice=MOCHIZUKI_NR_NETWORK_LEGACY_INT4;
     const auto layersSection=s.networkChoice==MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED?
         "CC_SMALL_FP8_OPTIMIZED":"CC_SILVER_AARDWOLD_OPTIMIZED";

@@ -146,11 +146,12 @@ def main():
                          'ui': ['OptiScaler/dlssnr/backend/MochizukiNativeSettingsMenu.h::DrawNativeSettings',
                                 PREFIX + 'ui/nr_control_ui.hpp::draw_renodx' if section == 'RenoDX' else
                                 PREFIX + 'ui/nr_control_pages.hpp'],
-                         'coverage': 'source-bound; production/native execution verification pending'})
+                         'coverage': 'production control/parser binding and CPU owner/publication contracts; physical GPU behavior unverified'})
     features = []
     for feature, controls in sorted(groups.items()):
         source, symbol = EXECUTION[feature]
-        restrictions = ['Native adapter must own admission; compiled source alone does not verify GPU execution.']
+        restrictions = ['The shared owner admits one source adapter per epoch; native requests never silently fall back.',
+                        'Source/control and CPU lifecycle evidence only; physical Windows/game/GPU execution remains unverified.']
         if feature == 'frame_reuse':
             restrictions += ['Present only; valid real motion vectors; unavailable with Interleaved.',
                              'Delayed colour, depth, motion, HUD and FG input must refer to the same displayed frame.',
@@ -161,10 +162,26 @@ def main():
             restrictions += ['Game HUD-less source requires a corresponding game-provided FG input; unsupported sources report why.']
         if feature == 'd3d12_passthrough':
             restrictions += ['D3D12 and supported AMD machine-code path; upstream restart and architecture restrictions apply.']
-        features.append({'id': feature, 'status': 'pending', 'controls': controls,
-                         'execution': [{'path': PREFIX + source, 'symbol': symbol}],
-                         'tests': [], 'routes': ['native'], 'restrictions': restrictions,
-                         'pending': 'Await executing embedded adapter, its source/control tests and actual build evidence.'})
+        execution = [{'path': PREFIX + source, 'symbol': symbol},
+                     {'path': 'OptiScaler/dlssnr/backend/MochizukiRouteController.cpp', 'symbol': 'api.Initialize(&init)'},
+                     {'path': 'OptiScaler/dlssnr/backend/MochizukiNative.cpp', 'symbol': 'MochizukiNativeGetApi'},
+                     {'path': PREFIX + 'pe/nr_asi_main.cpp', 'symbol': 'install_native'}]
+        tests = ['tests/test_mochi110_feature_controls.py', 'tests/test_mochi110_source.py',
+                 'tests/mochi110_native_owner.cpp', 'tests/test_mochi110_route_gate.cpp']
+        if feature in {'native_control_ui', 'paired_screenshots', 'layer_chain'}:
+            tests += ['tests/mochi110_native_ini.cpp.in', 'tests/mochi110_settings.cpp']
+        if feature in {'wilsjo2_composition', 'wilsjo2_exposure', 'wilsjo2_spatial_compression'}:
+            tests += ['tests/mochi110_wilsjo2_flow.cpp', 'tests/test_mochi110_runtime_safety.py']
+        if feature == 'network_model_and_precision':
+            tests += ['tests/nr_engine_assets.cpp', 'tests/test_mochizuki_model_alias20.py', 'packaging/v110/test_mochi_assets.ps1']
+        if feature == 'frame_reuse':
+            execution += [{'path': PREFIX + 'pe/nr_frame_reuse_d3d12.hpp', 'symbol': 'take_pending'},
+                          {'path': PREFIX + 'core/nr_frame_reuse_pending.hpp', 'symbol': 'discard_unexecuted_tail'}]
+            tests += ['tests/mochi110_completion.cpp']
+        features.append({'id': feature, 'status': 'implemented', 'controls': controls,
+                         'execution': execution, 'tests': tests, 'routes': ['native'],
+                         'verification_scope': 'source integration, complete source provenance, CPU control/owner contracts',
+                         'physical_gpu_executed': False, 'restrictions': restrictions})
     features.append({'id': 'semantic_migration_and_atomic_settings', 'status': 'implemented',
                      'controls': ['Lemmylevni.SettingsSchema', 'Lemmylevni.Adapter', 'Network.Reset Warm-up',
                                   'Network.Fast Saved Strength', 'Lemmylevni.CompatibilityModel',
@@ -178,14 +195,37 @@ def main():
                      'restrictions': ['CPU-tested migration and persistence contract only; not model/GPU equivalence evidence.',
                                       'Native editor changes require the native route; compatibility image controls retain their host settings.',
                                       'Migrated host temporal/no-motion noise policy is explicit and remains live in the compatibility adapter.']})
-    features.append({'id': 'legacy_custom_inference_extensions', 'status': 'pending',
+    features.append({'id': 'legacy_custom_inference_extensions', 'status': 'implemented',
                      'controls': ['Network.Model=CC_SMALL_FP8_EXPERIMENTAL', 'DlssNr.MochizukiInt4',
                                   'Network.Fast Method=neural detail', 'Network.Fast Match Passes', 'Network.Halo Guard', 'Network.Glow Guard'],
-                     'execution': [{'path': 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp', 'symbol': 'PrepareFrameImpl'}],
-                     'tests': [], 'routes': ['compatibility'],
+                     'execution': [{'path': 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp', 'symbol': 'PrepareFrameImpl'},
+                                   {'path': PREFIX + 'core/nr_legacy_model.hpp', 'symbol': 'prepare'},
+                                   {'path': 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp', 'symbol': 'RecordNetwork'},
+                                   {'path': 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiFast110.hpp', 'symbol': 'record'},
+                                   {'path': 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiPasses110.hpp', 'symbol': 'captured'}],
+                     'tests': ['tests/mochi110_legacy_model.cpp', 'tests/mochi110_optional_fast.cpp',
+                               'tests/test_mochi110_runtime_safety.py', 'tests/mochizuki_fast_frame_plan.cpp',
+                               'tests/test_mochizuki_model_alias20.py', 'tests/mochi110_settings.cpp',
+                               'tools/build-mochi110-plan-parity.py'], 'routes': ['compatibility'],
                      'restrictions': ['Experimental and old INT4 are distinct models, not aliases for new optimized models.',
-                                      'No old inference implementation may remain active under the 0.1.0 label.'],
-                     'pending': 'Await new-core custom graph/precision and custom-output verification.'})
+                                      'Every graph executes on the new core; original legacy weights/shader topology are separately pinned.',
+                                      'Experimental and original INT4 require RDNA4 with ACO; unavailable architecture fails explicitly.',
+                                      'Private models and custom Fast match/halo/glow/warmup do not execute in native layers; route election reports the restriction.',
+                                      'Graph/plan and CPU control tests do not establish physical GPU image quality.'],
+                     'physical_gpu_executed': False})
+    features.append({'id': 'selected_model_assets_and_preparation', 'status': 'implemented',
+                     'controls': ['Network.Model', 'CC_SILVER_AARDWOLD_OPTIMIZED.Layers', 'CC_SMALL_FP8_OPTIMIZED.Layers',
+                                  'LayerN.Network', 'Lemmylevni.Adapter'],
+                     'execution': [{'path': 'packaging/v110/mochi-assets.ps1', 'symbol': 'Prepare-Mochi110Assets'},
+                                   {'path': 'OptiScaler/dlssnr/backend/NrAssetModelSelection.h', 'symbol': 'ResolveModelSelection'},
+                                   {'path': 'OptiScaler/dlssnr/backend/NrEngineAssets.h', 'symbol': 'VerifyMochi'}],
+                     'tests': ['tests/nr_engine_assets.cpp', 'packaging/v110/test_mochi_assets.ps1',
+                               'tests/test_mochizuki_model_alias20.py'],
+                     'routes': ['native', 'compatibility'], 'physical_gpu_executed': False,
+                     'restrictions': ['Checks the actual route DLL, selected canonical/legacy weights and every optimized shader fallback path.',
+                                      'Native Small requires only its selected model family; missing unrelated Silver does not force extraction.',
+                                      'All generated model files use pinned hashes; optional unavailable families remain unavailable.',
+                                      'Linux portable-tool weight generation and PowerShell reuse tests do not prove execution of the Windows PE tools.']})
     output = {'schema': 1, 'upstream_commit': COMMIT, 'physical_gpu_executed': False,
               'official_settings': sorted(defaults),
               'additional_official_settings': sorted(set(all_controls) - set(defaults)),
@@ -196,7 +236,9 @@ def main():
                                  'renodx_keys': reno, 'wilsjo2_keys': sorted(set(wilsjo)),
                                  'parser': {'path': PREFIX + 'pe/nr_pe_config.cpp', 'symbol': 'read_chain'},
                                  'restrictions': ['NRControl.Layers=0 runs only the first layer; later duplicate LayerN replaces that layer.',
-                                                  'Layer settings are local, not inherited from another layer or the global RenoDX section.']},
+                                                  'Layer settings are local, not inherited from another layer or the global RenoDX section.',
+                                                  'Explicit enabled/toggleable layers require their own models; an unused global Model is not a dependency.',
+                                                  'Disabled layers with ToggleKey retain required assets because they can activate without an INI edit.']},
               'setting_bindings': bindings, 'features': features}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(output, ensure_ascii=False, indent=2) + '\n')

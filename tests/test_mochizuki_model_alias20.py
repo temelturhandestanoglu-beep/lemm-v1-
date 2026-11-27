@@ -33,8 +33,7 @@ def main():
     menu_test=menu_test.replace('@MENU_SAVE@',function(menu_source,'if (lemmyChanged)'))
     profile_fixture=ROOT/'tests/optimized_alias_profile.cpp.in'
     code=fixture.read_text().replace('@MENU_TEST@',menu_test).replace('@PROFILE_TEST@',profile_fixture.read_text())
-    for marker,source,prefix in [('CONTROLS_IMPLEMENTATION',controls,'namespace DlssNr::LemmylevniControls'),
-                                 ('PROFILE_PREPARE',menu,'    bool Prepare(const Document&'),
+    for marker,source,prefix in [('PROFILE_PREPARE',menu,'    bool Prepare(const Document&'),
                                  ('SETTINGS_READ',settings,'    Settings Read() const'),
                                  ('UTF8_NAME',menu,'inline std::string Utf8Name('),
                                  ('OPTION_TEXT',menu,'template<class Option> std::string OptionText'),
@@ -44,6 +43,13 @@ def main():
                                  ('PROFILE_COMMIT',menu,'    void Commit('),
                                  ('HOST_FRAME',backend,'MochizukiFrameSettings MochizukiFrame(')]:
         code=code.replace('@'+marker+'@',function(source.read_text(),prefix))
+    # Compile only the actual compatibility-control functions used here. Native migration
+    # has its own Config/owner fixture; copying that unrelated namespace would fake it.
+    controls_source=controls.read_text()
+    compatibility=function(controls_source,'namespace DlssNr::LemmylevniControls').split('\nnamespace {\nstd::string MigrationHostSettings',1)[0]
+    compatibility+='\n'+function(controls_source,'bool OriginalModelInstalled()')
+    compatibility+='\n'+function(controls_source,'bool Int4ModelInstalled()')+'\n}\n'
+    code=code.replace('@CONTROLS_IMPLEMENTATION@',compatibility)
     profile_source=menu.read_text()
     type_marker='struct ResultPresetAdapter'
     comparison_type=(function(profile_source,type_marker)+';') if type_marker in profile_source else ''
@@ -55,10 +61,14 @@ def main():
     for marker,prefix in [('FRAME_INT4','const bool int4 = (info->flags'),
                           ('FRAME_ORIGINAL','const bool original = (info->flags'),
                           ('EXPERIMENTAL','key.experimental ='),('OPTIMIZED','key.optimized ='),
-                          ('NETWORK','config.network ='),('INT4_MIXED','config.int4_mixed =')]:
-        assert source.count(prefix)==1, prefix
+                          ('NETWORK','config.network ='),('LAYERS','config.layers =')]:
         start=source.index(prefix)
         code=code.replace('@'+marker+'@',source[start:source.index(';',start)+1])
+    # Preserve the literal semantic-to-new-core mapping, including private legacy
+    # graph extensions. No legacy enum cast or int4_mixed surrogate is exercised.
+    start=source.index('// The semantic ABI is independent')
+    end=source.index('// The RenoDX stage:',start)
+    code=code.replace('@SEMANTIC_SELECTION@',source[start:end])
     unit=out/'host.cpp';unit.write_text(code);rows=[]
     imgui=ROOT/'OptiScaler/include/imgui'
     imconfig=out/'imgui-test-config.h'

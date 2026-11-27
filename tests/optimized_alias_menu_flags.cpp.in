@@ -70,8 +70,8 @@ void checkMenuFlags(const fs::path& root,Check check)
             const std::string written(std::istreambuf_iterator<char>(saved),{});
             check(written.starts_with(initial) && written.size()>initial.size() &&
                   !host.MochizukiOriginalModel.value && !host.MochizukiInt4.value &&
-                  callerConfig(settings.Read(),host).network==1,
-                  std::string("missing Classic keeps Small after unrelated menu edit: ")+model+" #"+std::to_string(int(edit)));
+                  callerConfig(settings.Read(),host).network==(std::string_view(model)=="OPTIMIZED"?3:0),
+                  std::string("missing Classic retains explicit model after unrelated menu edit: ")+model+" #"+std::to_string(int(edit)));
         }
     }
     std::ofstream(classic)<<"fixture";
