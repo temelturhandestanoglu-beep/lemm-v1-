@@ -23,6 +23,7 @@ inline std::atomic<Reader> reader{nullptr};
 #endif
 #include "nr_ini_network.hpp"
 #include "nr_ini_int4.hpp"
+#include "nr_path_win.hpp"
 
 namespace fs=std::filesystem;
 static std::string ownedPath,accepted;
@@ -45,6 +46,19 @@ static void values(const std::string& path,bool old){
     require(nr::ini_network_key(path,"history precision")== (old?"16":"32"),"history precision must use the same accepted source");
     require(nr::ini_network_key(path,"motion without depth")== (old?"0":"1"),"motion policy must use the accepted source");
     require(nr::ini_layers(path,"cc_silver_aardwold_optimized")== (old?0:3),"optimized level must use the accepted source");
+}
+static std::string utf16(const std::string& text){
+    std::string result="\xFF\xFE";
+    for(unsigned char c:text){result+=char(c);result+='\0';}return result;
+}
+static void profile(const std::string& path,const std::string& expected){
+    char output[80]{};
+    const auto size=nr::u8::profile("NETWORK","Model","fallback",output,sizeof output,path);
+    require(output==expected&&size==expected.size(),"Windows profile reader escaped its accepted document");
+    char shortOutput[5]{};
+    require(nr::u8::profile("NETWORK","Model","fallback",shortOutput,sizeof shortOutput,path)==4&&
+        shortOutput==expected.substr(0,4),"profile bounded output behavior changed");
+    require(nr::u8::profile("NETWORK","Model","fallback",nullptr,0,path)==0,"profile zero-size output changed");
 }
 int main(int argc,char** argv){
     try{
@@ -72,6 +86,33 @@ int main(int argc,char** argv){
                 try{for(unsigned j=0;j<250;++j)values(ownedPath,true);}catch(...){failed=true;}});
             start=true;for(unsigned i=0;i<100;++i)write(ownedPath,i%2?after:"[Network]\nModel=CC_SMALL_FP8_OPTIMIZED\n");
             for(auto& t:readers)t.join();require(!failed,"concurrent disk writes escaped accepted snapshot");
+        }else if(which.rfind("profile",0)==0){
+            nr::config_input::reader.store(owner);
+            if(which=="profile-unavailable")available=false;
+            else if(which=="profile-empty")accepted.clear();
+            else if(which=="profile-utf16"){
+                accepted=utf16(before);write(ownedPath,utf16(after));
+            }else if(which=="profile-utf8"){
+                accepted="\xEF\xBB\xBF"+before;write(ownedPath,"\xEF\xBB\xBF"+after);
+            }
+            profile(ownedPath,NR_EMBEDDED_OWNER?
+                (available&&!accepted.empty()?"CC_SMALL_FP8":"fallback"):"CC_SILVER_AARDWOLD");
+            const auto other=(dir/"other-profile.ini").string();
+            write(other,"; comment\n[ Network ]\n Model = 'CC_SMALL_FP8' \n[Else]\nModel=ignored\n[Network]\nModel=ignored\n");
+            profile(other,"CC_SMALL_FP8");
+        }else if(which=="bom"){
+#if HAS_CONFIG_INPUT110
+            accepted="\xEF\xBB\xBF"+before;nr::config_input::reader.store(owner);
+            values(ownedPath,true);
+            std::string raw;require(nr::config_input::read(ownedPath,raw)&&raw==accepted,"whole-document reader altered accepted bytes");
+            accepted="\xEF\xBB\xBF[Layer1]\nNetwork=CC_SMALL_FP8\n";
+            nr::config_input::Input input(ownedPath);char chunk[32];
+            require(input.gets(chunk,sizeof chunk)&&std::string(chunk)=="[Layer1]\n","first layer section lost to UTF-8 BOM");
+            accepted="\xEF\xBB\xBF";
+            nr::config_input::Input empty(ownedPath);require(!empty.gets(chunk,sizeof chunk),"BOM-only document must have no parsed lines");
+#else
+            require(false,"snapshot BOM seam absent");
+#endif
         }else if(which=="chunks"||which=="lifetime"){
 #if HAS_CONFIG_INPUT110
             nr::config_input::reader.store(owner);

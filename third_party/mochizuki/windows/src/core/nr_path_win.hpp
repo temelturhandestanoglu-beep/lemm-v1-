@@ -10,6 +10,7 @@
 #include <string>
 
 #include "nr_path_u8.hpp"
+#include "nr_config_input.hpp"
 
 namespace nr::u8 {
 
@@ -89,10 +90,20 @@ inline DWORD profile(const char* section, const char* key, const char* def, char
     };
     std::string value = def ? def : "";
     std::string text;
-    if (FILE* f = fopen(file, "rb")) {
-        char buf[4096];
-        for (size_t got; (got = std::fread(buf, 1, sizeof buf, f)) > 0;) text.append(buf, got);
-        std::fclose(f);
+    bool from_file = true;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (const auto callback = nr::config_input::reader.load(std::memory_order_acquire)) {
+        const auto result = callback(file ? file : "", text);
+        from_file = result == nr::config_input::Result::unhandled;
+        if (result != nr::config_input::Result::ready) text.clear();
+    }
+#endif
+    if (from_file) {
+        if (FILE* f = fopen(file, "rb")) {
+            char buf[4096];
+            for (size_t got; (got = std::fread(buf, 1, sizeof buf, f)) > 0;) text.append(buf, got);
+            std::fclose(f);
+        }
     }
     if (text.size() >= 2 && uint8_t(text[0]) == 0xFF && uint8_t(text[1]) == 0xFE) {   // UTF-16 LE
         std::wstring w((text.size() - 2) / 2, L'\0');

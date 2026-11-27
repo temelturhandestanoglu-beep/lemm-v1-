@@ -46,6 +46,10 @@ public:
         if (!available_ || !buffer || count <= 0) return nullptr;
         if (!snapshot_) return std::fgets(buffer, count, file_);
         if (count == 1) { buffer[0] = '\0'; return buffer; }
+        // The accepted document keeps its exact bytes for validation and
+        // read_all(). Text-line parsers must still see its first section when
+        // an editor saved a UTF-8 BOM; only their first read consumes it.
+        if (!cursor_ && text_.compare(0, 3, "\xEF\xBB\xBF") == 0) cursor_ = 3;
         if (cursor_ == text_.size()) return nullptr;
         size_t bytes = std::min(size_t(count - 1), text_.size() - cursor_);
         const size_t newline = text_.find('\n', cursor_);
