@@ -1,6 +1,6 @@
 # 1.04 rc1 açık sınırları
 
-**Yayınlanmamış geliştirme kaynağı; kullanıcı talimatıyla teslim engelli.** Son teslim 1.03 rc1'dir. Güncel düzeltmeler ve kapanmamış nedenler `UNRELEASED-LOG-FIXES.md` içinde tutulur. Yerel test veya derleme başarısı bu engeli kaldırmaz.
+**Kullanıcının yeni talebiyle teslim edilen 1.04 rc1 deneme adayı; stabil final kabulü yoktur.** 27 Kasım 2026 tarihli deneme talebi, önceki teslim yasağını bu aday için kaldırır. Güncel düzeltmeler ve kapanmamış nedenler `UNRELEASED-LOG-FIXES.md` içinde tutulur. Yerel test, derleme ve kurulum doğrulaması fiziksel oyun kabulünü sağlamaz.
 
 ## 27 Kasım kullanıcı düzeltmesi ve yeni günlükler
 
@@ -8,7 +8,7 @@ Mochi'nin hazır olmaması artık ana açık sorun değildir. Yeni birleşik gü
 
 XeMFG açılınca ağır sunum hızı düşüşü ve Black Flag'de Daniel'in çalışmaması açık kalır. Yeni Black Flag oturumundaki 1996 XeFG Present kaydının tamamı unprepared/unmatched, üretilmiş kare ve SDK iç sunum hata sayısı sıfırdır; Daniel Dispatch hataları buna rağmen sürer. Dolayısıyla Daniel arızasını XeFG'nin iç sunum hatasının sonucu saymak için kanıt yoktur. Eski dosya önekleri ve birebir tekrarlar yeni hata diye ikinci kez sayılmaz.
 
-Kullanıcı F5 akıcılığını öncelikten çıkarmıştır. Model/kalite/çözünürlük/pass/Fast/Reset Warm-up seçenekleri ve INI dosyaları değiştirilmez. Ürün/evidence arşivi yayımlama engeli sürer.
+Kullanıcı F5 akıcılığını öncelikten çıkarmıştır. Model/kalite/çözünürlük/pass/Fast/Reset Warm-up seçenekleri ve INI dosyaları değiştirilmez. İzin bu deneme adayının kullanıcıya teslimini kapsar; XeMFG veya Daniel'in oyun içinde düzeldiği iddiasını kapsamaz.
 
 Bu dağıtım stabil final kabulü taşımaz. Raporda istenen Windows/RX 9070 XT, üç oyundaki karşılaştırma, gerçek ekran sınıflandırması, her oyunda 60 dakika koşu ve sürücü/TDR denetimi burada çalıştırılmadı. Fiziksel FPS kazancı, ghosting giderilmesi, beklenmeyen tek kare oranının %1 altında olması ve her normal Present'in 100 ms altında kalması doğrulanmış değildir.
 
@@ -46,4 +46,4 @@ Kullanıcının 26 Kasım 2026 tarihli Resynced ve Space Marine kayıtları 1.03
 
 XeFG iç sunum callback'inde Resynced için 21, Space Marine için 10 adet 0x887A000A kaydı vardır; aynı kayıtlarda pozitif dış Present/SDK durum raporları da bulunur. Bu durum SDK sayımının ekranda gösterilmiş kare kanıtı olmadığını ayrıca gösterir. Bu hatanın 1.04'te fiziksel olarak giderildiği iddia edilmez.
 
-Space Marine Mochizuki günlüğü CC_SILVER_AARDWOLD_OPTIMIZED, 2560x1440, tek gerçek pass, Fast Strength=2 ve Reset Warm-up=0 seçimini doğrular; weight upload başlangıcından sonra hazır runtime veya tamamlanmış model çıktısı kaydı yoktur. Açık bir ACO uyumsuzluk hatası da yoktur. Kullanıcının optimized seçimi değiştirilmez; base FP8 için sınırlı native compiler retry optimized modele uygulanmaz. Bu kullanıcı logları kontrollü 1.0/1.03/1.04 A/B, 50 döngü veya 60 dakikalık kabul matrisinin yerine geçmez.
+İlk kısa tarihsel Space Marine Mochizuki günlüğü CC_SILVER_AARDWOLD_OPTIMIZED, 2560x1440, tek gerçek pass, Fast Strength=2 ve Reset Warm-up=0 seçimini doğrular; weight upload başlangıcından sonra hazır runtime veya tamamlanmış model çıktısı kaydı yoktur. Açık bir ACO uyumsuzluk hatası da yoktur. Kullanıcının optimized seçimi değiştirilmez; base FP8 için sınırlı native compiler retry optimized modele uygulanmaz. Bu kullanıcı logları kontrollü 1.0/1.03/1.04 A/B, 50 döngü veya 60 dakikalık kabul matrisinin yerine geçmez.

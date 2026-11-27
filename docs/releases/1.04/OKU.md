@@ -1,8 +1,8 @@
-# Lemmylevni 1.04 — yayınlanmamış çalışma
+# Lemmylevni 1.04 rc1 — deneme adayı
 
-**Teslim engelli.** Kullanıcının “bunları çözmeden bir şey çıkarma” talimatı geçerlidir. Son teslim edilen sürüm 1.03 rc1'dir. Bu kaynak dalındaki düzeltmeler yeni bir ürün teslimi veya sürüm adayı onayı oluşturmaz. Güncel öncelikler XeMFG açılınca yaşanan sunum hızı düşüşü ve Black Flag Resynced'de Daniel Dispatch istisnasıdır. 27 Kasım yeni günlükleri Mochi'nin hazır çalıştığını ve Space Marine'de ANR yolunun girdileri işlediğini gösterir. F5 akıcılığı kullanıcının isteğiyle öncelikten çıkarılmıştır. Güncel durum `UNRELEASED-LOG-FIXES.md` içindedir.
+**Kullanıcı talebiyle hazırlanmış deneme adayı.** Kullanıcının 27 Kasım 2026 tarihli “O zaman çıkar madem bakalım düzelmiş mi.” talimatı bu adayın teslimine izin verir. Önceki sürüm 1.03 rc1'dir. XeMFG açılınca yaşanan sunum hızı düşüşü ve Black Flag Resynced'de Daniel Dispatch istisnası için kaynak düzeltmeleri vardır; yeni adayın oyun içi FPS ve NR görüntü sonucu henüz ölçülmemiştir. 27 Kasım günlükleri Mochi'nin hazır çalıştığını ve Space Marine'de ANR yolunun girdileri işlediğini gösterir. F5 akıcılığı kullanıcının isteğiyle öncelikten çıkarılmıştır. Güncel inceleme `UNRELEASED-LOG-FIXES.md` içindedir.
 
-Bu çalışma, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve derleyici hata yollarını düzeltir. Tam NR paketi ve tek KUR girişi korunur. Fiziksel Windows/RX 9070 XT oyun kabulü tamamlanmamıştır. Aşağıdaki kurulum bilgileri paket sözleşmesini açıklar; bu dal için yeni paket yayımlandığı anlamına gelmez.
+Bu aday, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve derleyici hata yollarını düzeltir. Tam NR paketi ve tek KUR girişi korunur. Fiziksel Windows/RX 9070 XT oyun kabulü tamamlanmamıştır; stabil final onayı yoktur. Paketin kesin kaynak kimliği ve aynı kaynağa bağlı derleme/test sonuçları `SOURCE_REVISION.txt`, `BUILD-INFO.json` ve `TEST-SONUCLARI.json` içinde yer alır.
 
 ## Kurulum
 
@@ -21,8 +21,10 @@ Bu çalışma, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangı�
 - Aynı gönderimin hook katmanlarından iletilmesi tek sayılır; gerçekten farklı iç içe gönderimler korunur.
 - Açık query, predication, render pass ve güvensiz bundle durumlarında NR split uygulanmaz; sonraki güvenli kayıtta toparlanır.
 - XeFG/XeLL yarım başlangıcı, export denetimi ve ReShade gerçek aygıt eşlemesi sertleştirildi.
+- XeFG sunum sahipliği pacing ve yerel mutex beklemesinden sonra alınır. Aynı canonical owner üzerindeki SDK işlemi ve fiziksel Present ayrı rollerle yürür; yeniden giriş ve generation doğrulamaları korunur.
+- Daniel'in iç içe komut gönderimleri ortak recursive gönderim kilidiyle sıralanır. Gerçek hostun ilk NR çıktısının başarıyla üretildiği henüz ölçülmemiştir.
 - Emekli swapchain sahibi yeniden Claim/Present/Frame üretemez; bekleyen GPU kaynakları kanıtlı tamamlanmaya kadar korunur.
 - ACO push aralığı sürücüye ulaşmadan denetlenir. Desteklenen base FP8 modellerinde derleyici uyumsuzluğu, aynı ayarlarla tek bir native derleyici yeniden denemesine izin verir.
 - İlk Daniel NR çağrısı ayrı ölçülür. İzlenen GPU kopyalarının tepe belleği, yenileme ve ret sayaçları tanılamaya eklendi.
 
-FG sağlayıcı değişimi yeniden başlatma gerektirir. Desteklenen mevcut canlı NR geçişi korunur. Ayrıntılar 1.04-YENILIKLER.md, RAPOR-KAPSAMI.md ve KNOWN-LIMITATIONS.md içindedir. Önceki 5910e77 kaynağının iç derleme/kurucu doğrulamaları bu sonraki dalın tam paket veya fiziksel kabul sonucu değildir. Bu dal için başarılı teslim makbuzu oluşturulmamıştır.
+FG sağlayıcı değişimi yeniden başlatma gerektirir. Desteklenen mevcut canlı NR geçişi korunur. Ayrıntılar 1.04-YENILIKLER.md, RAPOR-KAPSAMI.md, UNRELEASED-LOG-FIXES.md ve KNOWN-LIMITATIONS.md içindedir. Önceki kaynaklara ait sonuçlar yeni adayın doğrulaması yerine kullanılmaz; adayın teslim kaydı kendi kaynak ve arşiv kimliğine bağlıdır. Aday teslimi fiziksel oyun kabulü anlamına gelmez.

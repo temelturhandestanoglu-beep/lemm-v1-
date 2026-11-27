@@ -1,10 +1,12 @@
-# 1.04 günlük incelemesi — teslim engelli
+# 1.04 rc1 deneme adayı — günlük incelemesi
 
 ## Durum
 
-Kullanıcının **“bunları çözmeden bir şey çıkarma”** talimatı geçerlidir. Son teslim edilmiş ürün **1.03 rc1** olarak kalır. Bu kaynak geliştirme çalışmasıdır; yeni ürün paketi, başarılı teslim kaydı veya sürüm adayı onayı oluşturulmamıştır.
+Kullanıcının 27 Kasım 2026 tarihli **“O zaman çıkar madem bakalım düzelmiş mi.”** talimatı, önceki teslim yasağını bu **1.04 rc1 deneme adayı** için kaldırır. Adayın kaynak, derleme, test ve ZIP kimlikleri kendi teslim kaydında tutulur. Bu izin fiziksel oyun kabulü veya sorunların giderildiği sonucu değildir; stabil final statüsü verilmez.
 
 Bu değişikliklerin tabanı `5910e7798627cae0ad60171974ad2b47a433f48d` commit'idir. O tabanın 7 Windows hedefli üretim rolü, 45 CPU iş akışı grubu ve 108 PowerShell kurucu/yaşam döngüsü/ayar komutu iç doğrulamada geçti. Bu sonuçlar sonraki değişikliklere otomatik aktarılmaz. Windows hedefli çapraz derleme, Windows'ta veya fiziksel GPU'da çalıştırma değildir.
+
+Daha sonra `1eb4c77e1252eed6b360142b54aef11b9c1fcfca` kaynağında yedi üretim rolü, 45 CPU grubu ve üç shader işi tam olarak yeniden doğrulandı. O koşunun birleştirilmiş kayıt SHA-256 değeri `7830953bb3403d5a06592ac54a87bd249d6aef83668639b850d5fe94476f9137` idi. Deneme iznine göre güncellenen belgeler yeni kaynak kimliği oluşturur; adayın derleme ve kurucu doğrulaması bu yeni kimliğe ayrıca bağlanır. Eski makbuzların revizyon alanları değiştirilmez.
 
 ## 27 Kasım yön düzeltmesi
 
@@ -60,7 +62,7 @@ Kalıcı `test_xefg_shared_owner104.py` içinde **31/31 ASan/UBSan senaryosu** g
 
 `FG_Hooks.cpp`, `wrapped_swapchain.cpp` ve `Streamline_Inputs.cpp` gerçek Windows x64 hedefi için eski PCH kullanılmadan derlendi. Windows'un harf duyarsız include davranışı güncel checkout'a bağlı VFS eşlemesiyle sağlandı; önceki kaynak ağacından header alınmadı. Bu derleme link, ürün paketi veya Windows/GPU çalıştırması değildir. Üretim koduna vendor DLL patch'i, bekleme süresini kısaltma veya hata sonucunu başarıya çevirme eklenmedi.
 
-Yeni test ve etkilenen mevcut tüketiciler dahil **21 benzersiz CPU test scriptinin** son geçerli çalıştırması başarılıdır; tekrar koşuları kapsam sayısına eklenmez. Önceki 16 sunum-kabul senaryosu korunur. Mevcut Streamline sınır testinde 34/34 ve DLSSG aralık testinde 21/21 sonuç vardır; bunların kendi derleme seçenekleri korunur, bütün eski testlere yeni ASan kapsamı atfedilmez. Eski fragment fixture'ları rol/lease/doğrulama bölümünü eksiksiz almak ve yeni API imzalarını tanımak için uyarlandı; mevcut beklentiler gevşetilmedi. Yeni shared-owner testi mevcut 104 grubuna eklenmiştir; CI iş akışı 45 run grubu olarak kalır. Bu turda bütün 45 grubun veya yedi üretim rolünün yeniden çalıştırıldığı iddia edilmez.
+İlk hedefli incelemede yeni test ve etkilenen mevcut tüketiciler dahil **21 benzersiz CPU test scriptinin** son geçerli çalıştırması başarılıdır; tekrar koşuları kapsam sayısına eklenmez. Önceki 16 sunum-kabul senaryosu korunur. Mevcut Streamline sınır testinde 34/34 ve DLSSG aralık testinde 21/21 sonuç vardır; bunların kendi derleme seçenekleri korunur, bütün eski testlere yeni ASan kapsamı atfedilmez. Eski fragment fixture'ları rol/lease/doğrulama bölümünü eksiksiz almak ve yeni API imzalarını tanımak için uyarlandı; mevcut beklentiler gevşetilmedi. Yeni shared-owner testi mevcut 104 grubuna eklenmiştir; CI iş akışı 45 run grubu olarak kalır. Bu ilk hedefli aşama tam ürün derlemesi değildi; sonraki tam koşu ve deneme adayı kimlikleri Durum bölümünde ayrı tutulur.
 
 Bağımsız inceleme güncel kaynak üzerinde 31/31 senaryoyu tekrar çalıştırdı, 31 üretim gövdesi/tam dosya kaydını ve son Windows derlemesinin yedi kaynak hash'ini doğruladı; açık somut uygulama engeli kalmadı. İlk yamanın nested-role ve QI-before-lease kusurları teslimden önce ayrı RED testleriyle bulunup düzeltildi. Yanlış fonksiyona uygulanmış bir ara hunk ve derleyicinin yakaladığı tek satır biçimi de son kaynakta giderildi; başarısız ara makbuzlar son başarılı kanıt yerine kullanılmadı.
 
@@ -104,7 +106,7 @@ Public AMDNR kaynağındaki eşleşmeyen submission callback'ini mutex almadan e
 
 Exact NeuralHub host `v0.10.0-pre.1`, 15.724.544 bayt, SHA-256 `2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89` olarak mevcut host sözleşmesine bağlandı. Hostta PDB/CodeView/COFF sembolleri yoktur. Hata tablosundaki index 5 → numeric 36 → `std::system_error` throw yolu doğrulandı; kullanıcının kaydında code 36 ölçülmüş değildir. Birden çok iç mutex aynı yolu kullanabilir. Carrier export adresi aynı kalsa da kod girişine hook takılabildiğinden yalnız Dispatch pointer'ının modülü throw sahibini belirlemez.
 
-Mevcut 1.03 `capture-stability103.ps1` PresentMon, log ekleri, GPU envanteri ve Windows 4101/1001 olaylarını toplar; first-chance throw adresi/thread/stack yakalamaz. Yeni paketi çalıştırmış gibi veri üretilemez. Kullanıcı girdileri arasında hostun `DanielMFG/daniel-mfg.log` dosyası yoktur; varsa mevcut host günlüğü ayrıca daraltma sağlayabilir, içinde stack olduğu varsayılmaz.
+Mevcut 1.03 `capture-stability103.ps1` PresentMon, log ekleri, GPU envanteri ve Windows 4101/1001 olaylarını toplar; first-chance throw adresi/thread/stack yakalamaz. Yeni paketi çalıştırmış gibi veri üretilemez. Sonradan alınan `daniel-mfg.log`, 28.584 bayt ve SHA-256 `8d1c4029d2872dd4c94c9a39caeb6f61ce81042141f2994033f0ba45808c1a04` olarak incelendi. 641 öz sınama başarılıdır; gözlenen iki oturumda model hazırlığı/yeniden oluşturma döngüsü sürerken NR dispatch/job/frame sayaçları sıfırdır. Eşleşen host fixture'ının ilk model hazırlığında gfx12 için erken native queue gönderimi bulunup eski yerel gönderim kilidine koşullu olarak bağlandı. Aynı/farklı kuyruk ve vendor proxy üzerinden gerçek üretim gövdelerini kullanan üç geri giriş testi güncel kaynakta geçti. Bu statik yol kullanıcının gerçek throw adresini veya çağrı yığınını kanıtlamaz; yeni adayda ilk başarılı NR çıktısı henüz gözlenmemiştir.
 
 ### Tarihsel kısa Space Marine Mochizuki oturumu
 
@@ -118,4 +120,4 @@ Kullanıcının `CC_SILVER_AARDWOLD_OPTIMIZED`, 2560×1440, tek gerçek pass, Fa
 
 Daniel istisnasının kesin nedeni ve XeMFG açılınca yaşanan ağır sunum hızı kaybının fiziksel olarak giderilmesi açık kalır. Mochi'nin hazır çalışması yeni günlüklerle doğrulanmıştır. XeFG'deki belirli yerel kusurların CPU testlerinde giderilmesi bütün fiziksel hataların giderildiği anlamına gelmez. Fiziksel 1.04 kabul matrisi **102 NOT_RUN, 14 UNMEASURED, NO_GO** durumundadır. Yerel test başarısı bu statüyü değiştirmez.
 
-Geliştirme kaynağının özel depoda korunması ürün yayımlanması değildir. Kaynak koruma manifesti `release_channel=development` ve `delivery_blocked=true` taşır. Teslim engeli kaldırılmadan ürün/evidence arşivi yayımlanmaz ve başarılı teslim kaydı hazırlanmaz.
+Önceki geliştirme kaynak kaydındaki `release_channel=development` ve `delivery_blocked=true` alanları o aşamanın tarihçesidir. Kullanıcının yeni talebi bu adayın teslimine izin verir. Güncel teslim `release_channel=candidate`, `stable_release_accepted=false` ve fiziksel kabul `NO_GO` bilgileriyle kaydedilir. Kaynak koruma, derleme, kurucu doğrulaması ve kullanıcıya aday teslimi ayrı kayıtlardır; hiçbiri tek başına fiziksel FPS veya NR başarısı sayılmaz.
