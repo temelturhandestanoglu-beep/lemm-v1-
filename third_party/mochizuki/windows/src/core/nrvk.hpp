@@ -12,6 +12,7 @@
 // allocate the same arenas out of device-local memory.
 #pragma once
 #include "nr_owned_build104.hpp"
+#include "nr_build_cancel.hpp"
 #include "nr_aco_push.hpp"
 #include <optional>
 #include "nr_path_u8.hpp"
@@ -748,59 +749,81 @@ struct Context {
         ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         NRVK_CHECK(vkCreateImage(device, &ii, nullptr, &im.handle));
-        VkMemoryRequirements req;
-        vkGetImageMemoryRequirements(device, im.handle, &req);
-        uint32_t type = mem.memoryTypeCount;
-        for (uint32_t i = 0; i < mem.memoryTypeCount; ++i) {
-            const VkMemoryPropertyFlags f = mem.memoryTypes[i].propertyFlags;
-            if ((req.memoryTypeBits & (1u << i)) &&
-                (f & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) { type = i; break; }
-        }
-        if (type == mem.memoryTypeCount)
-            throw std::runtime_error("no device-local memory type for an image");
-        image_bytes += req.size;
-        bool placed = false;
-        if (heap && heap->memory && (req.memoryTypeBits & (1u << heap->type))) {
-            // In this runtime's region of the shared heap (ImageHeap); memory of its own when it does not fit.
-            VkDeviceSize& cur = heap->cursor[heap_region];
-            const VkDeviceSize off = (cur + req.alignment - 1) / req.alignment * req.alignment;
-            heap->need[heap_region] = off + req.size;
-            if (off + req.size <= heap->region_cap) {
-                NRVK_CHECK(vkBindImageMemory(device, im.handle, heap->memory, heap->region_cap * heap_region + off));
-                cur = off + req.size;
-                placed = true;
-            } else {
-                cur = off + req.size;
+        const uint64_t previous_bytes = image_bytes;
+        const VkDeviceSize previous_cursor = heap ? heap->cursor[heap_region] : 0;
+        const VkDeviceSize previous_need = heap ? heap->need[heap_region] : 0;
+        const size_t previous_pending = pending.size();
+        bool memory_owned = false, view_owned = false, sampler_owned = false;
+        try {
+            VkMemoryRequirements req;
+            vkGetImageMemoryRequirements(device, im.handle, &req);
+            uint32_t type = mem.memoryTypeCount;
+            for (uint32_t i = 0; i < mem.memoryTypeCount; ++i) {
+                const VkMemoryPropertyFlags f = mem.memoryTypes[i].propertyFlags;
+                if ((req.memoryTypeBits & (1u << i)) &&
+                    (f & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) { type = i; break; }
             }
-        }
-        if (!placed) {
-            VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-            alloc.allocationSize = req.size; alloc.memoryTypeIndex = type;
-            NRVK_CHECK(vkAllocateMemory(device, &alloc, nullptr, &im.memory));
-            NRVK_CHECK(vkBindImageMemory(device, im.handle, im.memory, 0));
-        }
+            if (type == mem.memoryTypeCount)
+                throw std::runtime_error("no device-local memory type for an image");
+            image_bytes += req.size;
+            bool placed = false;
+            if (heap && heap->memory && (req.memoryTypeBits & (1u << heap->type))) {
+                // In this runtime's region of the shared heap (ImageHeap); memory of its own when it does not fit.
+                VkDeviceSize& cur = heap->cursor[heap_region];
+                const VkDeviceSize off = (cur + req.alignment - 1) / req.alignment * req.alignment;
+                heap->need[heap_region] = off + req.size;
+                if (off + req.size <= heap->region_cap) {
+                    NRVK_CHECK(vkBindImageMemory(device, im.handle, heap->memory, heap->region_cap * heap_region + off));
+                    cur = off + req.size;
+                    placed = true;
+                } else {
+                    cur = off + req.size;
+                }
+            }
+            if (!placed) {
+                VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+                alloc.allocationSize = req.size; alloc.memoryTypeIndex = type;
+                NRVK_CHECK(vkAllocateMemory(device, &alloc, nullptr, &im.memory));
+                memory_owned = true;
+                NRVK_CHECK(vkBindImageMemory(device, im.handle, im.memory, 0));
+            }
 
-        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-        vi.image = im.handle; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = format;
-        vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        NRVK_CHECK(vkCreateImageView(device, &vi, nullptr, &im.view));
+            VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+            vi.image = im.handle; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = format;
+            vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            NRVK_CHECK(vkCreateImageView(device, &vi, nullptr, &im.view));
+            view_owned = true;
 
-        if (sampled) {
-            VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-            si.magFilter = si.minFilter = VK_FILTER_NEAREST;
-            si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-            si.addressModeU = si.addressModeV = si.addressModeW =
-                VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
-            si.unnormalizedCoordinates = VK_FALSE;
-            NRVK_CHECK(vkCreateSampler(device, &si, nullptr, &im.sampler));
+            if (sampled) {
+                VkSamplerCreateInfo si{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+                si.magFilter = si.minFilter = VK_FILTER_NEAREST;
+                si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+                si.addressModeU = si.addressModeV = si.addressModeW =
+                    VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+                si.unnormalizedCoordinates = VK_FALSE;
+                NRVK_CHECK(vkCreateSampler(device, &si, nullptr, &im.sampler));
+                sampler_owned = true;
+            }
+            // Both kinds go straight to the layout the shader will read or write
+            // them in and stay there; nothing here renders, so there is no second
+            // layout to move between.
+            if (settle)
+                transition(im, sampled ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+                                       : VK_IMAGE_LAYOUT_GENERAL);
+            return im;
+        } catch (...) {
+            // one_shot retains accepted GPU work before it can throw. A deferred
+            // transition never submitted anything; its failed vector growth
+            // cannot leave a barrier referencing an image that is being freed.
+            pending.resize(previous_pending);
+            if (sampler_owned) vkDestroySampler(device, im.sampler, nullptr);
+            if (view_owned) vkDestroyImageView(device, im.view, nullptr);
+            vkDestroyImage(device, im.handle, nullptr);
+            if (memory_owned) vkFreeMemory(device, im.memory, nullptr);
+            image_bytes = previous_bytes;
+            if (heap) { heap->cursor[heap_region] = previous_cursor; heap->need[heap_region] = previous_need; }
+            throw;
         }
-        // Both kinds go straight to the layout the shader will read or write
-        // them in and stay there; nothing here renders, so there is no second
-        // layout to move between.
-        if (settle)
-            transition(im, sampled ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
-                                   : VK_IMAGE_LAYOUT_GENERAL);
-        return im;
     }
 
     // Construction inside a recording (the resize path builds a runtime on the render thread): nothing is submitted.
@@ -851,18 +874,17 @@ struct Context {
             fenceOwned = true;
             submit(si, fence);
             const VkResult waited = vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull);
-            // Only the explicitly owned async constructor may retain its
-            // stack beyond the initial bound. Cancellation is not completion.
+            // An accepted synchronous setup submit owns the whole calling
+            // stack until its actual fence settles, including native builders
+            // without the adapter's single-build admission lease.
             if (owner) owner->RetainSubmitted(device, fence, waited);
+            else nr::RetainSubmitted104(device, fence, waited, nr::build_cancel);
             check(waited, "vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull)");
         } catch (...) {
-            if (owner) {
-                // No submit was accepted, or RetainSubmitted has proved that
-                // the accepted work no longer owns these objects. Failed API
-                // output handles are never promoted to owned handles.
-                if (fenceOwned) vkDestroyFence(device, fence, nullptr);
-                if (poolOwned) vkDestroyCommandPool(device, pool, nullptr);
-            }
+            // No submit was accepted, or its covering fence has settled.
+            // Failed API output handles never become owned handles.
+            if (fenceOwned) vkDestroyFence(device, fence, nullptr);
+            if (poolOwned) vkDestroyCommandPool(device, pool, nullptr);
             throw;
         }
         vkDestroyFence(device, fence, nullptr);
@@ -1551,6 +1573,8 @@ struct Runner {
         const VkResult waited = vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull);
         if (const auto* owner = nr::OwnedBuildScope104::Current())
             owner->RetainSubmitted(ctx->device, fence, waited);
+        else
+            nr::RetainSubmitted104(ctx->device, fence, waited, nr::build_cancel);
         check(waited, "vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull)");
         uint64_t ts[2] = {0, 0};
         NRVK_CHECK(vkGetQueryPoolResults(ctx->device, queries, 0, 2, sizeof(ts), ts, sizeof(uint64_t),
@@ -1744,6 +1768,8 @@ struct Runner {
         const VkResult waited = vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull);
         if (const auto* owner = nr::OwnedBuildScope104::Current())
             owner->RetainSubmitted(ctx->device, fence, waited);
+        else
+            nr::RetainSubmitted104(ctx->device, fence, waited, nr::build_cancel);
         check(waited, "vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull)");
         uint64_t ts[2] = {0, 0};
         NRVK_CHECK(vkGetQueryPoolResults(ctx->device, queries, 0, 2, sizeof(ts), ts,

@@ -170,8 +170,8 @@ int main(int argc,char** argv) {
         }
         s.target.assign(size_t(totalBytes),0xa5);
         if(s.name=="cancel-before-submit")s.cancel=true;
-        const bool pending=s.name=="late-completion"||s.name=="cancel-pending"||s.name=="pending-device-lost"||s.name=="pending-host-error";
-        std::thread t(worker,s.name!="unowned-bounded");
+        const bool pending=s.name=="late-completion"||s.name=="cancel-pending"||s.name=="pending-device-lost"||s.name=="pending-host-error"||s.name=="unowned-timeout";
+        std::thread t(worker,s.name!="unowned-timeout");
         bool retained=true;
         if(pending) {
             std::unique_lock lock(s.mutex);
@@ -186,11 +186,9 @@ int main(int argc,char** argv) {
                  <<" retained_while_pending="<<retained<<" released_pending="<<s.releasedPending
                  <<" pools="<<s.pools.size()<<" fences="<<s.fences.size()<<" threw="<<s.threw
                  <<" observed_device_lost="<<s.deviceLostObserved<<" error="<<s.error<<'\n';
-        if(s.name=="unowned-bounded") {
-            // Deliberately outside the owned async policy. This asserts only
-            // unchanged bounded behavior, NOT safe cleanup or a fixed sync path.
-            require(s.threw&&s.waits==1&&s.submits==1&&s.waitBudgets[0]==30000000000ull,"unowned call acquired unbounded policy");
-        } else {
+        {
+            // The official native builder has no OwnedBuildScope104. Accepted
+            // setup work still owns its stack until this exact fence settles.
             require(retained,"async owner unwound while accepted submission remained pending");
             require(!s.pending&&!s.releasedPending&&!s.stageLive&&!s.memoryLive&&s.pools.empty()&&s.fences.empty(),"owned cleanup/lifetime failure");
             if(s.name=="complete") {

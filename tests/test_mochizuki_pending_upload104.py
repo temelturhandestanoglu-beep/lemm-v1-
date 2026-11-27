@@ -15,7 +15,7 @@ import subprocess
 SOURCE = 'third_party/mochizuki/windows/src/core/nrvk.hpp'
 CASES = ['complete', 'late-completion', 'cancel-pending', 'pending-device-lost',
          'initial-device-lost', 'pending-host-error', 'cancel-before-submit',
-         'unowned-bounded', 'scope-local']
+         'unowned-timeout', 'scope-local']
 
 
 def main():

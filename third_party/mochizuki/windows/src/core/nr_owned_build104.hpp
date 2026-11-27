@@ -1,8 +1,8 @@
 #pragma once
-// Opt-in ownership for the adapter's one admitted asynchronous constructor.
-// Generic Context callers do not acquire this policy. A pending GPU submission
-// keeps this worker's entire construction stack alive, not only its staging
-// allocation. Admission and the adapter's module reference outlive the worker.
+// Admission/cancellation ownership for the adapter's asynchronous constructor.
+// Synchronous setup submissions, including native constructors, retain their
+// entire calling stack until actual GPU completion. The adapter additionally
+// keeps one build admission and its module reference for the worker's lifetime.
 #include "nr_log.hpp"
 #include <vulkan/vulkan.h>
 #include <atomic>
@@ -12,6 +12,37 @@
 #include <utility>
 
 namespace nr {
+
+// A synchronous setup call cannot unwind resources that an accepted submit still
+// references. Native and adapter workers both retain their originating stack;
+// only this fence's completion or device loss ends the ownership obligation.
+inline void RetainSubmitted104(VkDevice device, VkFence fence, VkResult initial,
+                              const std::atomic<bool>* cancelled = nullptr,
+                              bool* deviceLost = nullptr) noexcept {
+    if (initial == VK_SUCCESS) return;
+    VkResult settled = initial;
+    if (settled != VK_ERROR_DEVICE_LOST) {
+        try { nr::logf("[mochizuki] async build submission returned VkResult=%d; retaining its owner until "
+                       "this fence completes or reports device loss (no resubmit)", int(initial)); } catch (...) {}
+        bool cancelNoted = false;
+        do {
+            if (!cancelNoted && (cancelled && cancelled->load())) {
+                cancelNoted = true;
+                try { nr::logf("[mochizuki] async build cancelled with a pending submission; its resources "
+                               "remain owned until the same fence settles"); } catch (...) {}
+            }
+            settled = vkWaitForFences(device, 1, &fence, VK_TRUE, 250000000ull);
+            if (settled != VK_SUCCESS && settled != VK_ERROR_DEVICE_LOST) {
+                // A host-memory/driver error may return immediately. It is
+                // not completion and must not spin a retained worker.
+                try { std::this_thread::sleep_for(std::chrono::milliseconds(10)); } catch (...) {}
+            }
+        } while (settled != VK_SUCCESS && settled != VK_ERROR_DEVICE_LOST);
+    }
+    if (settled == VK_ERROR_DEVICE_LOST && deviceLost) *deviceLost = true;
+    try { nr::logf("[mochizuki] retained async build fence settled with VkResult=%d; original VkResult=%d "
+                   "still fails this build", int(settled), int(initial)); } catch (...) {}
+}
 
 class OwnedBuildLease104 {
     bool held_ = false;
@@ -64,29 +95,7 @@ public:
     // VK_ERROR_DEVICE_LOST is a resource-in-use termination under Vulkan's
     // Lost Device rules; its contents are not a valid completed result.
     void RetainSubmitted(VkDevice device, VkFence fence, VkResult initial) const noexcept {
-        if (initial == VK_SUCCESS) return;
-        VkResult settled = initial;
-        if (settled != VK_ERROR_DEVICE_LOST) {
-            try { nr::logf("[mochizuki] async build submission returned VkResult=%d; retaining its owner until "
-                           "this fence completes or reports device loss (no resubmit)", int(initial)); } catch (...) {}
-            bool cancelNoted = false;
-            do {
-                if (!cancelNoted && Cancelled()) {
-                    cancelNoted = true;
-                    try { nr::logf("[mochizuki] async build cancelled with a pending submission; its resources "
-                                   "remain owned until the same fence settles"); } catch (...) {}
-                }
-                settled = vkWaitForFences(device, 1, &fence, VK_TRUE, 250000000ull);
-                if (settled != VK_SUCCESS && settled != VK_ERROR_DEVICE_LOST) {
-                    // A host-memory/driver error may return immediately. It is
-                    // not completion and must not spin a retained worker.
-                    try { std::this_thread::sleep_for(std::chrono::milliseconds(10)); } catch (...) {}
-                }
-            } while (settled != VK_SUCCESS && settled != VK_ERROR_DEVICE_LOST);
-        }
-        if (settled == VK_ERROR_DEVICE_LOST && deviceLost_) *deviceLost_ = true;
-        try { nr::logf("[mochizuki] retained async build fence settled with VkResult=%d; original VkResult=%d "
-                       "still fails this build", int(settled), int(initial)); } catch (...) {}
+        RetainSubmitted104(device, fence, initial, cancelled_, deviceLost_);
     }
 };
 } // namespace nr

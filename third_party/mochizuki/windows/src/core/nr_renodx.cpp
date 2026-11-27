@@ -17,6 +17,7 @@
 #include "renodx/codec_gain.hpp"
 
 #include <algorithm>
+#include <type_traits>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -538,6 +539,7 @@ FrameUnits frame_units(const Settings& s, VkFormat format, bool hdr_flag) {
 }
 
 struct Stage::Impl {
+    ~Impl(); // also owns completed prefixes when Stage construction throws
     VkDevice device{};
     VkPhysicalDevice physical{};
     VkPhysicalDeviceMemoryProperties mem{};
@@ -789,11 +791,21 @@ struct Stage::Impl {
         VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
         bi.size = size; bi.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                                  VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-        check(vkCreateBuffer(device, &bi, nullptr, buffer), "buffer");
-        VkMemoryRequirements req{}; vkGetBufferMemoryRequirements(device, *buffer, &req);
-        *memory = allocate(req, "a buffer");
-        check(vkBindBufferMemory(device, *buffer, *memory, 0), "bind");
+        VkBuffer made{};
+        VkDeviceMemory allocation{};
+        check(vkCreateBuffer(device, &bi, nullptr, &made), "buffer");
+        try {
+            VkMemoryRequirements req{}; vkGetBufferMemoryRequirements(device, made, &req);
+            allocation = allocate(req, "a buffer");
+            check(vkBindBufferMemory(device, made, allocation, 0), "bind");
+            *buffer = made; *memory = allocation;
+        } catch (...) {
+            vkDestroyBuffer(device, made, nullptr);
+            if (allocation) vkFreeMemory(device, allocation, nullptr);
+            throw;
+        }
     }
+
     void destroy(Image& im) {
         if (im.view) vkDestroyImageView(device, im.view, nullptr);
         if (im.handle) vkDestroyImage(device, im.handle, nullptr);
@@ -808,41 +820,64 @@ struct Stage::Impl {
         fresh.clear();
     }
 
+    void destroy(Program& p) noexcept {
+        if (p.pipeline) vkDestroyPipeline(device, p.pipeline, nullptr);
+        p.pipeline = VK_NULL_HANDLE;
+        for (VkPipeline& q : p.steps) { if (q) vkDestroyPipeline(device, q, nullptr); q = VK_NULL_HANDLE; }
+        if (p.module) vkDestroyShaderModule(device, p.module, nullptr);
+        if (p.layout) vkDestroyPipelineLayout(device, p.layout, nullptr);
+        if (p.dsl) vkDestroyDescriptorSetLayout(device, p.dsl, nullptr);
+        p.module = VK_NULL_HANDLE; p.layout = VK_NULL_HANDLE; p.dsl = VK_NULL_HANDLE;
+        p.bindings.clear(); p.push_bytes = 0; p.name.clear();
+    }
     void load(Program& p, const std::string& name, uint32_t push_bytes, uint32_t steps = 0) {
-        p.name = name;
-        const auto code = read_spirv(cfg.shaders + "/renodx_" + name + ".spv");
-        p.bindings = reflect(code);
-        p.push_bytes = push_bytes;
-        std::vector<VkDescriptorSetLayoutBinding> lb;
-        for (const auto& [b, t] : p.bindings) lb.push_back({b, t, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr});
-        VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-        li.bindingCount = uint32_t(lb.size()); li.pBindings = lb.data();
-        check(vkCreateDescriptorSetLayout(device, &li, nullptr, &p.dsl), "set layout");
-        VkPushConstantRange pr{VK_SHADER_STAGE_COMPUTE_BIT, 0, push_bytes};
-        VkPipelineLayoutCreateInfo pli{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
-        pli.setLayoutCount = 1; pli.pSetLayouts = &p.dsl;
-        pli.pushConstantRangeCount = 1; pli.pPushConstantRanges = &pr;
-        check(vkCreatePipelineLayout(device, &pli, nullptr, &p.layout), "pipeline layout");
-        VkShaderModuleCreateInfo si{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-        si.codeSize = code.size() * 4; si.pCode = code.data();
-        check(vkCreateShaderModule(device, &si, nullptr, &p.module), "shader module");
-        VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
-        ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
-        ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT; ci.stage.module = p.module; ci.stage.pName = "main";
-        ci.layout = p.layout;
-        VkPipelineRobustnessCreateInfoEXT robustness{VK_STRUCTURE_TYPE_PIPELINE_ROBUSTNESS_CREATE_INFO_EXT};
-        robustness.storageBuffers = robustness.uniformBuffers = robustness.vertexInputs =
-            VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DISABLED_EXT;
-        robustness.images = VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_DISABLED_EXT;
-        if (pipeline_robustness) ci.pNext = &robustness;
-        check(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, &p.pipeline), name.c_str());
-        for (uint32_t k = 0; k < 8; ++k) {   // the steps `steps` names (bit k: step k), specialised
-            if (!(steps >> k & 1u)) continue;
-            const VkSpecializationMapEntry me{0, 0, sizeof(uint32_t)};
-            const VkSpecializationInfo sp{1, &me, sizeof(uint32_t), &k};
-            ci.stage.pSpecializationInfo = &sp;
-            check(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, &p.steps[k]), name.c_str());
-        }
+        Program made;
+        // A failed Vulkan output is unspecified, never an owned handle. Lazy
+        // program retries preserve the previous complete program until commit.
+        const auto create = [](auto& target, auto&& call, const char* what) {
+            std::remove_reference_t<decltype(target)> candidate{};
+            check(call(&candidate), what);
+            target = candidate;
+        };
+        try {
+            made.name = name;
+            const auto code = read_spirv(cfg.shaders + "/renodx_" + name + ".spv");
+            made.bindings = reflect(code);
+            made.push_bytes = push_bytes;
+            std::vector<VkDescriptorSetLayoutBinding> lb;
+            for (const auto& [b, t] : made.bindings) lb.push_back({b, t, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr});
+            VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+            li.bindingCount = uint32_t(lb.size()); li.pBindings = lb.data();
+            create(made.dsl, [&](auto* out) { return vkCreateDescriptorSetLayout(device, &li, nullptr, out); }, "set layout");
+            VkPushConstantRange pr{VK_SHADER_STAGE_COMPUTE_BIT, 0, push_bytes};
+            VkPipelineLayoutCreateInfo pli{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+            pli.setLayoutCount = 1; pli.pSetLayouts = &made.dsl;
+            pli.pushConstantRangeCount = 1; pli.pPushConstantRanges = &pr;
+            create(made.layout, [&](auto* out) { return vkCreatePipelineLayout(device, &pli, nullptr, out); }, "pipeline layout");
+            VkShaderModuleCreateInfo si{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+            si.codeSize = code.size() * 4; si.pCode = code.data();
+            create(made.module, [&](auto* out) { return vkCreateShaderModule(device, &si, nullptr, out); }, "shader module");
+            VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+            ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
+            ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT; ci.stage.module = made.module; ci.stage.pName = "main";
+            ci.layout = made.layout;
+            VkPipelineRobustnessCreateInfoEXT robustness{VK_STRUCTURE_TYPE_PIPELINE_ROBUSTNESS_CREATE_INFO_EXT};
+            robustness.storageBuffers = robustness.uniformBuffers = robustness.vertexInputs =
+                VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DISABLED_EXT;
+            robustness.images = VK_PIPELINE_ROBUSTNESS_IMAGE_BEHAVIOR_DISABLED_EXT;
+            if (pipeline_robustness) ci.pNext = &robustness;
+            create(made.pipeline, [&](auto* out) { return vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, out); }, name.c_str());
+            for (uint32_t k = 0; k < 8; ++k) {   // the steps `steps` names (bit k: step k), specialised
+                if (!(steps >> k & 1u)) continue;
+                const VkSpecializationMapEntry me{0, 0, sizeof(uint32_t)};
+                const VkSpecializationInfo sp{1, &me, sizeof(uint32_t), &k};
+                ci.stage.pSpecializationInfo = &sp;
+                create(made.steps[k], [&](auto* out) { return vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &ci, nullptr, out); }, name.c_str());
+            }
+        } catch (...) { destroy(made); throw; }
+        static_assert(std::is_nothrow_move_assignable_v<Program>);
+        destroy(p);
+        p = std::move(made);
     }
 
     // One descriptor set of `p` with `views[binding]`; every binding the program declares must be given.
@@ -1313,7 +1348,9 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
     VkDescriptorPoolCreateInfo dpi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
     dpi.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
     dpi.maxSets = 512; dpi.poolSizeCount = 3; dpi.pPoolSizes = sizes;
-    check(vkCreateDescriptorPool(m.device, &dpi, nullptr, &m.pool), "descriptor pool");
+    VkDescriptorPool pool{};
+    check(vkCreateDescriptorPool(m.device, &dpi, nullptr, &pool), "descriptor pool");
+    m.pool = pool;
 
     const uint32_t v6 = sizeof(V6Constants), lg = sizeof(LegacyConstants);
     if (m.hdr) {
@@ -1375,12 +1412,15 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
     }
 }
 
-Stage::~Stage() {
-    Impl& m = *impl_;
+Stage::~Stage() = default;
+
+Stage::Impl::~Impl() {
+    Impl& m = *this;
     m.destroy(m.first_out);
     if (m.prof.pool) vkDestroyQueryPool(m.device, m.prof.pool, nullptr);
-    if (m.probe_memory) { vkUnmapMemory(m.device, m.probe_memory); vkFreeMemory(m.device, m.probe_memory, nullptr); }
+    if (m.probe_memory) vkUnmapMemory(m.device, m.probe_memory);
     if (m.probe) vkDestroyBuffer(m.device, m.probe, nullptr);
+    if (m.probe_memory) vkFreeMemory(m.device, m.probe_memory, nullptr);
     for (auto& b : m.borrows) {
         if (b.in) vkDestroyImageView(m.device, b.in, nullptr);
         if (b.out) vkDestroyImageView(m.device, b.out, nullptr);
@@ -1402,13 +1442,7 @@ Stage::~Stage() {
     for (auto& pl : m.looks)
         for (int i = 0; i < 2; ++i) { m.destroy(pl.history[i]); m.destroy(pl.history_z[i]); }
     for (auto& r : m.retired) m.destroy(r.second);
-    for (Program& p : m.programs) {
-        if (p.pipeline) vkDestroyPipeline(m.device, p.pipeline, nullptr);
-        for (VkPipeline q : p.steps) if (q) vkDestroyPipeline(m.device, q, nullptr);
-        if (p.module) vkDestroyShaderModule(m.device, p.module, nullptr);
-        if (p.layout) vkDestroyPipelineLayout(m.device, p.layout, nullptr);
-        if (p.dsl) vkDestroyDescriptorSetLayout(m.device, p.dsl, nullptr);
-    }
+    for (Program& p : m.programs) m.destroy(p);
     if (m.pool) vkDestroyDescriptorPool(m.device, m.pool, nullptr);
     for (auto [b, mem] : {std::pair{m.prep_state, m.prep_state_memory}, std::pair{m.unread, m.unread_memory}}) {
         if (b) vkDestroyBuffer(m.device, b, nullptr);

@@ -63,7 +63,7 @@ int main(int argc,char** argv){
         std::thread t([&]{bool threw=false;std::string error;try{runOwned104(graph,owned);}catch(const std::exception& e){threw=true;error=e.what();}
             std::lock_guard lock(s.mutex);s.threw=threw;s.error=error;s.returned=true;s.changed.notify_all();});
         bool retained=true;
-        if(owned&&!normal){
+        if(!normal){
             std::unique_lock lock(s.mutex);
             const bool woke=s.changed.wait_for(lock,std::chrono::seconds(5),[]{return s.parked||s.returned;});
             retained=woke&&s.parked&&!s.returned&&s.stackLive&&s.stageLive&&s.memoryLive&&
@@ -74,8 +74,7 @@ int main(int argc,char** argv){
         std::cout<<"case="<<name<<" submits="<<s.submits<<" waits="<<s.waits<<" retained="<<retained
                  <<" released_pending="<<s.releasedPending<<" query_reads="<<queryReads<<" error="<<s.error<<'\n';
         require(s.submits==1&&(graph?(fills==1&&dispatches==0):(dispatches==1&&fills==0)),"work dropped/repeated");
-        if(!owned){require(s.threw&&s.waits==1,"unowned call acquired unbounded policy");}
-        else {
+        {
             require(retained&&!s.pending&&!s.releasedPending&&!s.stackLive&&!s.stageLive&&!s.memoryLive&&
                     queryPools.empty()&&s.pools.empty()&&s.fences.empty(),"graph/destination released before fence proof");
             require(s.waitBudgets[0]==30000000000ull,"initial budget changed");
