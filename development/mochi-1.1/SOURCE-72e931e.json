@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "product": "Lemmylevni",
+  "version": "1.1",
+  "release_build": "base-r2",
+  "source_commit": "72e931ec1d9e614985c1aebc5025df8a12641616",
+  "source_tree": "0e06e70064ea73becf4e4bf10e7d65601c2b0840",
+  "source_manifest_sha256": "0b290d67792151e066d086230248654687fe1d6787724d961441bf8f3d3aaae9",
+  "source_files": 11709,
+  "clean_source": true,
+  "base_commit": "ae499825672de77e17d31c022c0082edf8725b74",
+  "branch": "work/mochi-1.1-r2-receipt-20261127",
+  "bundle": {
+    "name": "source-72e931e.bundle",
+    "bytes": 68210,
+    "sha256": "09e6dd69c31da1ca7edb11f665150be0b07dd9662dac19bb8e4da4a67df4db11",
+    "encoding": "base64",
+    "encoded_name": "source-72e931e.bundle.b64"
+  },
+  "supersedes_checkpoint_commits": [
+    "d9b949fbca750dbffb70d381969d74bf3f2808c2",
+    "fd70822ed340be62bafb11fa310ee760314bf2b7"
+  ],
+  "reason": "Preserve the preceding real rollback target when cleanup statistics change on identical R2 reinstall; independently reproduced RED/GREEN, actual older matrix rejected.",
+  "status": "frozen-source-checkpoint; fresh clean builds and release validation still running",
+  "windows_runtime_executed": false,
+  "physical_gpu_executed": false,
+  "created_utc": "2026-11-27T21:53:54.371047+00:00"
+}
