@@ -1,0 +1,25 @@
+From 1f0578c58b5d7483e49a18e605f01abb5bca0d57 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Fri, 27 Nov 2026 21:22:36 +0300
+Subject: [PATCH] Fix lifecycle test INI lookup in file manifest
+
+---
+ packaging/v110/test_mochi_lifecycle.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/packaging/v110/test_mochi_lifecycle.py b/packaging/v110/test_mochi_lifecycle.py
+index a76e83fcef578b59a09194206ba669c14b5709d8..ad17dc4fa36554b0bc748bbd3632e993f5222e96 100644
+--- a/packaging/v110/test_mochi_lifecycle.py
++++ b/packaging/v110/test_mochi_lifecycle.py
+@@ -183,7 +183,7 @@ def main():
+                 core=runtime/'OptiScaler.dll' if x86 else game/'version.dll'
+                 runtime.mkdir(parents=True,exist_ok=True)
+                 profile=runtime/'OptiScaler.ini'
+-                ini_source=next(row['source'] for row in b.read(args.package/'installer/release-manifest.json')['runtime'] if row['destination']=='OptiScaler.ini')
++                ini_source=next(row['path'] for row in b.read(args.package/'installer/release-manifest.json')['files'] if row['path']=='opennr/OptiScaler.ini')
+                 data=profile.read_bytes() if profile.exists() else (args.package/ini_source).read_bytes()
+                 data=ini.put_ini(data,'DanielMFG','DataPath',str(daniel));profile.write_bytes(data)
+                 if upgrade:run(scenario+'-baseline',args.baseline,exe,mode='mfg');data=profile.read_bytes()
+-- 
+2.56.1
+
