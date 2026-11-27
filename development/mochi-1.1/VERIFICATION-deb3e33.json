@@ -1,0 +1,114 @@
+{
+  "passed": true,
+  "scope": "Test harness storage placement only; actual staging initialization/context cleanup runs with a controlled transaction boundary, no installer, Windows PE, game or GPU execution.",
+  "product_commit": "ae499825672de77e17d31c022c0082edf8725b74",
+  "verification_commit": "deb3e33f69be863221c68306891deb930c52b573",
+  "verification_branch": "verify/mochi-1.1-storage-20261127",
+  "verification_worktree": "/workspace/library-files/lemmylevni110-validation-20261127-ae49982/verification-storage-source",
+  "sparse_paths": [
+    "packaging"
+  ],
+  "changed_paths": [
+    "packaging/v110/test_install_matrix.py"
+  ],
+  "all_other_committed_files_identical": true,
+  "all_bytes_outside_allowed_import_and_staging_block_identical": true,
+  "original_script_sha256": "d92dceca2503ab255ce470f331da9d71e12428edd11f18a4b0440fd79f3e1924",
+  "verification_script_sha256": "1a9f5ea7fff08e88afbcf2f74b696347c0fe9eed4593dddfd84f8b19a77c726c",
+  "all_40_cases_preserved": true,
+  "supported_cases": [
+    "fresh-64",
+    "fresh-32",
+    "upgrade-64",
+    "upgrade-32",
+    "tampered-sr",
+    "missing-sr",
+    "tampered-core",
+    "missing-core",
+    "tampered-host",
+    "missing-host",
+    "tampered-runtime",
+    "missing-runtime",
+    "tampered-native",
+    "missing-native",
+    "tampered-official-shader",
+    "missing-official-shader",
+    "tampered-legacy-shader",
+    "missing-legacy-shader",
+    "fresh-32-dxgi",
+    "upgrade-32-dxgi",
+    "tampered-proxy",
+    "missing-proxy",
+    "fresh-32-opengl",
+    "upgrade-32-opengl",
+    "tampered-d3d9-proxy",
+    "missing-d3d9-proxy",
+    "tampered-opengl-proxy",
+    "missing-opengl-proxy",
+    "tampered-anr-provider",
+    "missing-anr-provider",
+    "tampered-anr-adapter",
+    "missing-anr-adapter",
+    "tampered-anr-hdr-program",
+    "missing-anr-hdr-program",
+    "mixed-core",
+    "mixed-host",
+    "mixed-runtime",
+    "mixed-proxy",
+    "mixed-d3d9-proxy",
+    "mixed-opengl-proxy"
+  ],
+  "all_existing_assertions_commands_and_cleanup_preserved": true,
+  "actual_context_tests": [
+    {
+      "mode": "default",
+      "injected_failure": false,
+      "passed": true,
+      "game_cleanup": true,
+      "staging_cleanup": true,
+      "stage_path": "/workspace/library-files/lemmylevni110-validation-20261127-ae49982/verification-storage-evidence/storage-proof-evs76qnr/evidence/release110-tests-vvumot72/staging"
+    },
+    {
+      "mode": "default",
+      "injected_failure": true,
+      "passed": true,
+      "game_cleanup": true,
+      "staging_cleanup": true,
+      "stage_path": "/workspace/library-files/lemmylevni110-validation-20261127-ae49982/verification-storage-evidence/storage-proof-evs76qnr/evidence/release110-tests-jmqvuxv2/staging"
+    },
+    {
+      "mode": "external",
+      "injected_failure": false,
+      "passed": true,
+      "game_cleanup": true,
+      "staging_cleanup": true,
+      "stage_path": "/workspace/library-files/lemmylevni110-validation-20261127-ae49982/verification-storage-evidence/storage-proof-evs76qnr/external/mochi110-matrix-staging-c0h5wuoi"
+    },
+    {
+      "mode": "external",
+      "injected_failure": true,
+      "passed": true,
+      "game_cleanup": true,
+      "staging_cleanup": true,
+      "stage_path": "/workspace/library-files/lemmylevni110-validation-20261127-ae49982/verification-storage-evidence/storage-proof-evs76qnr/external/mochi110-matrix-staging-safm18ut"
+    }
+  ],
+  "product_source_clean": true,
+  "verification_source_clean": true,
+  "product_or_package_written": false,
+  "fixture_is_product_build_source": false,
+  "files": {
+    "verification-storage.patch": {
+      "bytes": 2168,
+      "sha256": "e7f39f185c9d76206ffa2d1494a75556595a83c40672f4550a04efef8660601b"
+    },
+    "verification-storage.bundle": {
+      "bytes": 1003,
+      "sha256": "20d5f946081a4419cf1a4f5a8125bc4437076b437c2569e1cb5f5a07a781e1fb"
+    },
+    "bundle-verify.log": {
+      "bytes": 363,
+      "sha256": "37988afbd581a84cdc43af5e3223248bd4ead47d152fe04b85742963c0d0f374"
+    }
+  }
+}
