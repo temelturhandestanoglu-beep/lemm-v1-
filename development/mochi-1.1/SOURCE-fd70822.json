@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "product": "Lemmylevni",
+  "version": "1.1",
+  "release_build": "base-r2",
+  "source_commit": "fd70822ed340be62bafb11fa310ee760314bf2b7",
+  "source_tree": "2ccdda748126118b35eb91a66b006124ee382ae8",
+  "source_manifest_sha256": "25000ee9f94769166ac79ad7b44b300a485821afa70a97e0b0a5ea4a50086ef1",
+  "tracked_files": 11708,
+  "base_commit": "ae499825672de77e17d31c022c0082edf8725b74",
+  "bundle": {
+    "name": "source-fd70822.bundle",
+    "bytes": 65712,
+    "sha256": "ef6f9b5110bda3b0310aae643350433a631ca61a5a0086a2732bf807e1aa9797",
+    "base64_repository_path": "development/mochi-1.1/source-fd70822.bundle.b64"
+  },
+  "base_recovery_metadata": "development/mochi-1.1/SOURCE-ae49982.json",
+  "source_commit_is_not_a_native_commit_in_this_control_repository": true,
+  "validation_status": "Final frozen source; final fresh builds and complete package acceptance are recorded separately. The earlier d9b949f checkpoint did not pass package assembly and is not the final release source."
+}
