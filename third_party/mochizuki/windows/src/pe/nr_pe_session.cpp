@@ -17,6 +17,9 @@
 #include "nr_vram_ledger.hpp"
 #include "nr_ini_network.hpp"
 #include "nr_pe_config.hpp"   // NetworkSwitch
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+#include "MochizukiNativeNetwork.h"
+#endif
 #include "nr_pe_log.hpp"
 #include "nr_pe_vkdevice.hpp"
 #include "nr_pipeline_binary.hpp"
@@ -1333,6 +1336,14 @@ struct Session::Impl {
     // shared one is zero-filled at every turn).
     std::map<int, std::map<int, std::chrono::steady_clock::time_point>> net_users;
     int wanted_network_(int model) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        const int selected = mochi::native::layer_network(model, call_net, net_switch.file().silver_aardwold_layers,
+            net_switch.file().small_fp8_layers, [&](int n) { return net_switch.available(n); });
+        if (!net_switch.available(selected) && said_unavailable.insert(selected).second)
+            log("[nr] requested network %s cannot run here (%s); this layer is held off",
+                nr::network_label(selected), net_switch.reason(selected).c_str());
+        return selected;
+#else
         // a layer's optimized network: at the level its Layers key says (lower when it cannot run)
         int layer = call_net < 0 || call_net >= nr::kNetworkChoices ? call_net
                   : nr::network_with_levels(call_net, net_switch.file().silver_aardwold_layers, net_switch.file().small_fp8_layers);
@@ -1347,6 +1358,7 @@ struct Session::Impl {
             log("[nr] a layer's network %s cannot run here (%s); it runs %s", nr::network_label(layer),
                 net_switch.reason(layer).c_str(), nr::network_label(model));
         return model;
+#endif
     }
     std::set<int> said_unavailable;
     // What can run in this run, checked once the game's device is known (NetworkSwitch::unavailable).
@@ -1354,6 +1366,7 @@ struct Session::Impl {
     // The GPU check_availability found (nr::arch::GpuArch; unknown before it ran): Style Grade Acceleration is RDNA4's
     std::atomic<int> checked_arch{int(nr::arch::GpuArch::unknown)};
     uint32_t native_epoch{};   // g_native_epoch when availability was last checked
+    uint64_t config_epoch_seen{};
     void check_availability();
     void recheck_availability();
     uint32_t build_w{}, build_h{};
@@ -2523,6 +2536,12 @@ bool Session::Impl::ensure_runtime_(const Controls& controls, uint32_t w, uint32
             }
         }
     }
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (!net_switch.available(net_want)) {
+        status = std::string("Requested network ") + nr::network_label(net_want) + " cannot run: " + net_switch.reason(net_want);
+        return false;
+    }
+#endif
     if (!memory_guard()) {
         status = "memory is short; the network is held off and frames pass through";
         return false;
@@ -3127,6 +3146,13 @@ bool Session::Impl::carry(VkCommandBuffer cmd, uint64_t feature) {
 
 // The D3D12 passthrough is off again (its canary did not hit): what it ruled out is decided as on the bridge.
 void Session::Impl::recheck_availability() {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (config_epoch_seen != nr::pe::config_epoch()) {
+        config_epoch_seen = nr::pe::config_epoch();
+        availability_checked = false;
+        said_unavailable.clear();
+    }
+#endif
     if (native_epoch == g_native_epoch.load()) return;
     availability_checked = false;
 }
@@ -4341,6 +4367,13 @@ int Session::frame_network() {
     m.recheck_availability();
     if (!m.availability_checked) m.check_availability();
     m.net_want = m.wanted_network();
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (!m.net_switch.available(m.net_want)) {
+        m.status = std::string("Requested network ") + nr::network_label(m.net_want) + " cannot run: " + m.net_switch.reason(m.net_want);
+        m.last_ok = false;
+        return -1;
+    }
+#endif
     return m.net_want;
 }
 

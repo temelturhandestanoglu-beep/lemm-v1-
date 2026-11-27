@@ -6,6 +6,13 @@
 #include "nr_gpu_arch.hpp"
 #include "nr_pipeline_binary.hpp"
 #include "nr_path_u8.hpp"
+#include "nr_config_input.hpp"
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+#include "MochizukiSettingsTransaction.h"
+#include "LemmylevniSettingsWin.h"
+#include "nr_embedded_owner.hpp"
+#include "nr_pe_config.hpp"
+#endif
 #include "nr_d3d12_direct_state.hpp"
 #include "nr_pe_log.hpp"
 #include "nr_pe_session.hpp"
@@ -55,12 +62,16 @@ std::string trim(const std::string& s) {
 }
 std::string read_file(const std::string& path) {
     std::string text;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    nr::config_input::read(path, text);
+#else
     if (FILE* f = nr::u8::fopen(path.c_str(), "rb")) {
         char buf[4096];
         size_t got;
         while ((got = std::fread(buf, 1, sizeof buf, f)) > 0) text.append(buf, got);
         std::fclose(f);
     }
+#endif
     return text;
 }
 // [D3D12Passthrough] Enabled as the file says it; `def` when the key is not there (an ini of an older version).
@@ -92,7 +103,24 @@ bool read_enabled(const std::string& path, bool def) {
 }
 // [D3D12Passthrough] Enabled in the file, everything else as it was (the line rewritten in place, or added to its
 // section, or the section added at the end) - as NetworkSwitch::write_key does for [Network].
-void write_enabled(const std::string& path, bool on) {
+bool write_enabled(const std::string& path, bool on) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    lemmy::store::WindowsOps ops(lemmy::store::Utf8Path(path));
+    std::string error;
+    bool changed = false;
+    const bool published = mochi::settings110::Transaction(ops,
+        [&](const std::string& original, std::string& why) -> std::optional<std::string> {
+            auto edited = mochi::settings110::Put(original, kSection, "Enabled", on ? "1" : "0");
+            if (!mochi::settings110::ValidateEdit(original, edited, why)) return {};
+            return edited;
+        }, error, nullptr, &changed);
+    if (!published) {
+        log("[d3d12] passthrough setting was not published; current file retained: %s", error.c_str());
+        return false;
+    }
+    if (changed) { nr::embedded::settings_changed(); nr::pe::touch_config(); }
+    return true;
+#else
     const std::string text = read_file(path), value = on ? "1" : "0";
     const bool crlf = text.find("\r\n") != std::string::npos;
     const std::string nl = crlf ? "\r\n" : "\n";
@@ -129,6 +157,8 @@ void write_enabled(const std::string& path, bool on) {
         std::fwrite(out.data(), 1, out.size(), f);
         std::fclose(f);
     }
+    return true;
+#endif
 }
 template <class T> void release(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
@@ -498,7 +528,7 @@ void on_device(ID3D12Device* device) {
 
 void set_enabled(bool on) {
     if (g_ini.empty()) return;
-    write_enabled(g_ini, on);
+    if (!write_enabled(g_ini, on)) return;
     log("[d3d12] dlssnr-amd.ini [%s] Enabled = %d written (from the next launch)", kSection, on ? 1 : 0);
 }
 

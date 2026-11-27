@@ -2,6 +2,10 @@
 #include "MochizukiNativeRetention.h"
 #include "MochizukiNativeProvider.h"
 #include "MochizukiNativeOutput.h"
+#include "MochizukiNativeNetwork.h"
+#include "MochizukiNativeConfig.h"
+#include "mochizuki_runtime/LemmylevniSettingsWin.h"
+#include "nr_config_input.hpp"
 #include "nr_embedded_owner.hpp"
 #include "nr_pe_menu.hpp"
 #include "nr_pe_config.hpp"
@@ -20,6 +24,9 @@ namespace {
 std::mutex init_mutex, ticket_mutex;
 MochizukiNativeInit host{};
 std::wstring data_root;
+std::wstring config_path;
+std::string initial_config;
+bool environment_requested = false;
 std::atomic<uint32_t> installed_hooks{0};
 std::atomic<bool> initialized{false};
 bool initialization_attempted = false;
@@ -30,6 +37,19 @@ std::vector<nr::gpu::Ticket>& tickets = *new std::vector<nr::gpu::Ticket>;
 mochi::native::RetentionLedger& resources = *new mochi::native::RetentionLedger;
 mochi::native::ProviderHandoffs& provider_handoffs = *new mochi::native::ProviderHandoffs;
 mochi::native::OutputEvidence& outputs = *new mochi::native::OutputEvidence;
+mochi::native::AcceptedConfig& accepted_config = *new mochi::native::AcceptedConfig;
+nr::config_input::Result config_input(const std::string& path, std::string& text) {
+    using R = nr::config_input::Result;
+    const auto requested = std::filesystem::absolute(lemmy::store::Utf8Path(path)).lexically_normal().make_preferred();
+    const auto name = requested.filename().wstring();
+    if (CompareStringOrdinal(name.c_str(), -1, L"dlssnr-amd.ini", -1, TRUE) != CSTR_EQUAL) return R::unhandled;
+    // A config-looking path outside the accepted data root never reads another document.
+    if (CompareStringOrdinal(requested.c_str(), -1, config_path.c_str(), -1, TRUE) != CSTR_EQUAL) return R::unavailable;
+    const auto snapshot = accepted_config.capture();
+    if (!snapshot) return R::unavailable;
+    text = *snapshot;
+    return R::ready;
+}
 const char* reason_text(mochi::native::Reason r) {
     using R = mochi::native::Reason;
     switch (r) {
@@ -70,17 +90,26 @@ int snapshot(MochizukiNativeSnapshot* out) {
     return state_result(s.state);
 }
 int initialize(const MochizukiNativeInit* in) {
-    if (!in || in->size < sizeof(*in) || in->version != MOCHI_NATIVE_ABI_VERSION || !in->host_module || !in->data_root || !in->data_root[0] || !in->admit || !in->settings_changed)
+    if (!in || in->size < sizeof(*in) || in->version != MOCHI_NATIVE_ABI_VERSION || !in->host_module || !in->data_root || !in->data_root[0] || !in->config_text || !in->config_size || !in->admit || !in->settings_changed)
         return MOCHI_NATIVE_INVALID;
     std::lock_guard<std::mutex> lock(init_mutex);
     if (initialization_attempted) return host.host_module == in->host_module && data_root == in->data_root && host.user == in->user &&
-        host.admit == in->admit && host.query_d3d12_states == in->query_d3d12_states && host.settings_changed == in->settings_changed
+        host.admit == in->admit && host.query_d3d12_states == in->query_d3d12_states && host.settings_changed == in->settings_changed &&
+        initial_config.size() == in->config_size && initial_config.compare(0, initial_config.size(), in->config_text, in->config_size) == 0
         ? initialize_result : MOCHI_NATIVE_INVALID;
+    std::string error;
+    if (!accepted_config.accept(in->config_text, in->config_size, error)) return MOCHI_NATIVE_INVALID;
     initialization_attempted = true;
     host = *in;
     data_root = in->data_root;
+    initial_config.assign(in->config_text, in->config_size);
     host.data_root = data_root.c_str();
+    host.config_text = initial_config.data();
+    host.config_size = initial_config.size();
+    config_path = std::filesystem::absolute(std::filesystem::path(data_root) / L"dlssnr-amd.ini").lexically_normal().make_preferred().wstring();
     if (!nr::pe::set_data_root(host.data_root)) return initialize_result;
+    // Install the immutable read boundary before install() parses any official settings.
+    nr::config_input::reader.store(&config_input, std::memory_order_release);
     owner().configure(host.admit, host.user);
     // A resident hook must never point into an unloaded image, including failed/partial initialization.
     HMODULE pin = nullptr, host_pin = nullptr;
@@ -140,9 +169,33 @@ int controls(int visible) {
     if (visible && owner().snapshot().state != mochi::native::State::Active) return MOCHI_NATIVE_UNSUPPORTED;
     nr::pe::menu::set_visible(visible != 0); return MOCHI_NATIVE_OK;
 }
-int config_changed(uint64_t value) {
+int config_changed(uint64_t value, const char* text, size_t size) {
     const auto s = owner().snapshot();
     if (s.state != mochi::native::State::Idle && s.state != mochi::native::State::Drained) return MOCHI_NATIVE_PENDING;
+    std::string error;
+    if (!accepted_config.accept(text, size, error)) return MOCHI_NATIVE_INVALID;
+    if (!environment_requested) {
+        char env[128]{};
+        const DWORD length = GetEnvironmentVariableA("DLSSNR_MODEL", env, sizeof env);
+        const auto document = accepted_config.capture();
+        const int selected = length && length < sizeof env ? mochi::native::document_network(*document, env) : -1;
+        if (selected >= 0 && selected != mochi::native::document_network(*document)) {
+            lemmy::store::WindowsOps ops{std::filesystem::path(config_path)};
+            bool changed = false;
+            if (!mochi::native::publish_network(ops, selected, error, changed)) {
+                nr::pe::log("[nr] DLSSNR_MODEL request could not be published: %s", error.c_str());
+                return MOCHI_NATIVE_FAILED;
+            }
+            environment_requested = true;
+            // Even a concurrent identical publication needs the host to validate its
+            // model dependencies before Resume; it is not this accepted document.
+            settings_changed();
+            nr::pe::log("[nr] DLSSNR_MODEL requested %s; awaiting host asset validation", nr::network_label(selected));
+            return MOCHI_NATIVE_PENDING;
+        }
+        environment_requested = true;
+        if (length && selected < 0) nr::pe::log("[nr] DLSSNR_MODEL is not a supported network codename; the accepted INI is used");
+    }
     nr::pe::touch_config(); revision.store(value); return MOCHI_NATIVE_OK;
 }
 } // namespace

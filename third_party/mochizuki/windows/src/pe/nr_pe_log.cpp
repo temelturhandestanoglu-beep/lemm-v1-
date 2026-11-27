@@ -1,5 +1,6 @@
 #include "nr_path_win.hpp"
 #include "nr_pe_log.hpp"
+#include "nr_config_input.hpp"
 
 #include <windows.h>
 #include <atomic>
@@ -56,7 +57,7 @@ struct LogSettings { bool enabled = true, clear = true; };
 LogSettings read_settings() {
     LogSettings s;
     const std::string folder = resolve_folder();
-    FILE* f = nr::u8::fopen((folder.empty() ? std::string("dlssnr-amd.ini") : folder + "\\dlssnr-amd.ini").c_str(), "r");
+    nr::config_input::Input f(folder.empty() ? std::string("dlssnr-amd.ini") : folder + "\\dlssnr-amd.ini");
     if (!f) return s;
     auto trim = [](std::string t) {
         const auto b = t.find_first_not_of(" \t\r\n"), e = t.find_last_not_of(" \t\r\n");
@@ -65,7 +66,7 @@ LogSettings read_settings() {
     auto lower = [](std::string t) { for (char& c : t) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a'); return t; };
     bool in_log = false;
     char line[512];
-    while (std::fgets(line, sizeof line, f)) {
+    while (f.gets(line, sizeof line)) {
         std::string t = line;
         const auto comment = t.find_first_of(";#");
         if (comment != std::string::npos) t = t.substr(0, comment);
@@ -81,7 +82,6 @@ LogSettings read_settings() {
         if (key == "enabled") s.enabled = on;
         else if (key == "clearonstart") s.clear = on;
     }
-    std::fclose(f);
     return s;
 }
 

@@ -39,6 +39,10 @@ struct MochizukiNativeInit {
     // Resolved host data directory (module directory or the accepted executable
     // fallback). Initialize copies it synchronously; no borrowed string survives.
     const wchar_t* data_root;
+    // The exact UTF-8 document used by the host's route/model/asset validation.
+    // Copied synchronously; readers keep this immutable revision until a drained notification.
+    const char* config_text;
+    size_t config_size;
     void* user;
     // The exported NGX boundary's actual input states, in color/depth/motion/exposure/output order.
     // Return zero if the host cannot establish this contract; that evaluate bypasses NR visibly.
@@ -77,6 +81,6 @@ struct MochizukiNativeApi {
     int (MOCHI_NATIVE_CALL* GetSnapshot)(MochizukiNativeSnapshot*);
     int (MOCHI_NATIVE_CALL* SetControlsVisible)(int visible);
     // Call after the host atomically persists dlssnr-amd.ini, while drained.
-    int (MOCHI_NATIVE_CALL* NotifyConfigChanged)(uint64_t revision);
+    int (MOCHI_NATIVE_CALL* NotifyConfigChanged)(uint64_t revision, const char* text, size_t size);
 };
 typedef int (MOCHI_NATIVE_CALL* MochizukiNativeGetApiFn)(uint32_t, MochizukiNativeApi*);

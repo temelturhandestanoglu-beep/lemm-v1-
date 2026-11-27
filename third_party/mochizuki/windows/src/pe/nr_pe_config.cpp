@@ -7,10 +7,16 @@
 #include "nr_pe_events.hpp"
 #include "nr_ini_int4.hpp"
 #include "nr_ini_network.hpp"
+#include "nr_config_input.hpp"
 #include "nr_pe_log.hpp"
 #include "nr_d3d12_passthrough.hpp"
 #include "nr_pipeline_binary.hpp"
 #include "nr_gpu_arch.hpp"   // (manual_reader: gpu_manual registered there, for the identification)
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+#include "MochizukiNativeNetwork.h"
+#include "LemmylevniSettingsWin.h"
+#include "nr_embedded_owner.hpp"
+#endif
 
 #include <windows.h>
 #include <algorithm>
@@ -66,9 +72,16 @@ float number(const std::string& v, float lo, float hi, float def) {
 }
 
 uint64_t stamp_of(const std::string& path) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    (void)path;
+    // Config readers consume the host-validated immutable document. Its epoch,
+    // not a newer file's mtime, controls when their parsed caches may change.
+    return config_epoch() + 1;
+#else
     WIN32_FILE_ATTRIBUTE_DATA data{};
     if (!nr::u8::attributes_ex(path.c_str(), &data)) return 0;
     return (uint64_t(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
+#endif
 }
 
 // One pass field, named as OptiScaler's Pass<N><Field> (Pass2Intensity ...).
@@ -342,13 +355,13 @@ void finish(Config& c, int passes) {
 // Parse one file into `c`. Returns false if it could not be opened. `legacy`
 // is set when the file uses the old lowercase keys (before 2026-09-23).
 bool parse(const std::string& path, Config& c, bool& legacy) {
-    FILE* file = nr::u8::fopen(path.c_str(), "r");
+    nr::config_input::Input file(path);
     if (!file) return false;
     int passes = c.controls.passes;
     bool section = false;
     std::string name;   // the current section, lower case
     char line[512];
-    while (std::fgets(line, sizeof line, file)) {
+    while (file.gets(line, sizeof line)) {
         std::string text = line;
         const auto comment = text.find_first_of(";#");
         if (comment != std::string::npos) text = text.substr(0, comment);
@@ -409,7 +422,6 @@ bool parse(const std::string& path, Config& c, bool& legacy) {
         // menu_key/toggle_key/spoof_nvidia) is ignored and dropped on save.
         dlssnr_key(c, passes, key, value, false);
     }
-    std::fclose(file);
     legacy = !section;
     if (legacy && passes > 3) c.unlock_passes = true;   // the old file allowed up to 16
     finish(c, passes);
@@ -431,11 +443,11 @@ uint32_t renodx_enum(const std::string& v, uint32_t def, uint32_t lo, uint32_t h
 
 // The [Preprocess] section of `path` alone into `p`. False if it could not be opened.
 bool parse_preprocess_file(const std::string& path, PreprocessConfig& p) {
-    FILE* file = nr::u8::fopen(path.c_str(), "r");
+    nr::config_input::Input file(path);
     if (!file) return false;
     std::string name;
     char line[512];
-    while (std::fgets(line, sizeof line, file)) {
+    while (file.gets(line, sizeof line)) {
         std::string text = line;
         const auto comment = text.find_first_of(";#");
         if (comment != std::string::npos) text = text.substr(0, comment);
@@ -450,7 +462,6 @@ bool parse_preprocess_file(const std::string& path, PreprocessConfig& p) {
         if (equals == std::string::npos || name != "preprocess") continue;
         parse_preprocess_key(p, lower(trim(text.substr(0, equals))), trim(text.substr(equals + 1)));
     }
-    std::fclose(file);
     return true;
 }
 
@@ -1275,12 +1286,12 @@ bool NrToggle::frame(const RenoDXConfig& file) {
 }
 
 bool read_renodx(const std::string& path, RenoDXConfig& out) {
-    FILE* file = nr::u8::fopen(path.c_str(), "r");
+    nr::config_input::Input file(path);
     if (!file) return false;
     RenoDXConfig r{};
     std::string name;
     char line[512];
-    while (std::fgets(line, sizeof line, file)) {
+    while (file.gets(line, sizeof line)) {
         std::string text = line;
         const auto comment = text.find_first_of(";#");
         if (comment != std::string::npos) text = text.substr(0, comment);
@@ -1295,7 +1306,6 @@ bool read_renodx(const std::string& path, RenoDXConfig& out) {
         if (equals == std::string::npos || name != "renodx") continue;
         parse_renodx_key(r, lower(trim(text.substr(0, equals))), trim(text.substr(equals + 1)));
     }
-    std::fclose(file);
     out = r;
     return true;
 }
@@ -1316,12 +1326,12 @@ std::atomic<uint64_t> g_layer_flips{0};
 void set_hudfix_default(uint32_t mode) { g_hudfix_default = mode; }
 
 bool read_chain(const std::string& path, ChainConfig& out) {
-    FILE* file = nr::u8::fopen(path.c_str(), "r");
+    nr::config_input::Input file(path);
     if (!file) return false;
     // Every section's keys, as written, in file order.
     std::vector<std::pair<std::string, std::vector<std::pair<std::string, std::string>>>> sections;
     char line[1024];
-    while (std::fgets(line, sizeof line, file)) {
+    while (file.gets(line, sizeof line)) {
         std::string text = line;
         const auto comment = text.find_first_of(";#");
         if (comment != std::string::npos) text = text.substr(0, comment);
@@ -1336,7 +1346,6 @@ bool read_chain(const std::string& path, ChainConfig& out) {
         if (equals == std::string::npos || sections.empty()) continue;
         sections.back().second.push_back({trim(text.substr(0, equals)), trim(text.substr(equals + 1))});
     }
-    std::fclose(file);
     auto section = [&](const char* name) -> const std::vector<std::pair<std::string, std::string>>* {
         for (const auto& s : sections)
             if (s.first == name) return &s.second;
@@ -1480,7 +1489,12 @@ Config layer_config(const LayerConfig& l) {
 }
 
 bool ChainFile::poll(const std::string& path, ChainConfig& out) {
-    if (const uint64_t e = config_epoch(); e != epoch_) { epoch_ = e; checked_ms_ = 0; }
+    if (const uint64_t e = config_epoch(); e != epoch_) {
+        epoch_ = e; checked_ms_ = 0;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        stamp_ = 0;
+#endif
+    }
     const uint64_t flips = layer_flips();   // a layer's ToggleKey: the chain again at once
     if (flips != flips_) { flips_ = flips; checked_ms_ = 0; stamp_ = 0; }
     const uint64_t now = GetTickCount64();
@@ -1549,7 +1563,12 @@ uint64_t layer_flips() { return g_layer_flips.load(); }
 uint64_t config_epoch() { return g_config_epoch.load(); }
 
 bool RenoDXFile::poll(const std::string& path, RenoDXConfig& out) {
-    if (const uint64_t e = config_epoch(); e != epoch_) { epoch_ = e; checked_ms_ = 0; }
+    if (const uint64_t e = config_epoch(); e != epoch_) {
+        epoch_ = e; checked_ms_ = 0;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        stamp_ = 0;
+#endif
+    }
     const uint64_t now = GetTickCount64();
     if (stamp_ && now - checked_ms_ < 1000) return false;
     checked_ms_ = now;
@@ -1891,6 +1910,12 @@ void write_log(FILE* f, bool enabled, bool clear) {
 }
 
 bool restore_ini(const std::string& folder) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    // The host owns missing-file recovery and its model/asset validation. A native
+    // callback may not publish defaults behind that shared transaction boundary.
+    (void)folder;
+    return false;
+#else
     const std::string base = folder.empty() ? std::string(".") : folder;
     const std::string ini = base + "\\dlssnr-amd.ini", copy = base + "\\dlssnr-amd\\dlssnr-amd.default.ini";
     if (nr::u8::attributes(ini.c_str()) != INVALID_FILE_ATTRIBUTES) return false;
@@ -1898,17 +1923,18 @@ bool restore_ini(const std::string& folder) {
         return false;
     log("[nr] dlssnr-amd.ini was missing: put back from dlssnr-amd\\dlssnr-amd.default.ini (the settings as installed)");
     return true;
+#endif
 }
 
 void apply_debug_env(const std::string& folder) {
     static std::once_flag once;
     std::call_once(once, [&] {
         const std::string ini = folder.empty() ? std::string("dlssnr-amd.ini") : folder + "\\dlssnr-amd.ini";
-        FILE* file = nr::u8::fopen(ini.c_str(), "r");
+        nr::config_input::Input file(ini);
         if (!file) return;
         std::string section;
         char line[1024];
-        while (std::fgets(line, sizeof line, file)) {
+        while (file.gets(line, sizeof line)) {
             std::string text = line;
             const auto comment = text.find_first_of(";#");
             if (comment != std::string::npos) text = text.substr(0, comment);
@@ -1923,8 +1949,7 @@ void apply_debug_env(const std::string& folder) {
             _putenv((key + "=" + value).c_str());                    // and getenv's (the C runtime's own copy)
             log("[nr] [Debug] %s = %s (dlssnr-amd.ini)", key.c_str(), value.c_str());
         }
-        std::fclose(file);
-    });
+        });
 }
 
 void configure_network(const std::string& folder) {
@@ -2082,15 +2107,18 @@ void NetworkSwitch::unavailable(int n, const std::string& why) {
     reason_[n] = why;
     if (!why.empty()) {
         log("[nr] %s is not available in this run: %s", nr::network_label(n), why.c_str());
+#if !defined(NR_EMBEDDED_OWNER) || !NR_EMBEDDED_OWNER
         if (want_ == n) {
             want_ = fallback(n);
             log("[nr] running %s instead", nr::network_label(want_));
         }
+#endif
     }
 }
 
 // One key of section `section_name` in the file, everything else as it was (the line rewritten in place, or added to the
 // section; the section added at the end when the file has none).
+#if !defined(NR_EMBEDDED_OWNER) || !NR_EMBEDDED_OWNER
 void NetworkSwitch::write_key(const char* section_name, const char* key, const std::string& value) {
     if (ini_.empty()) return;
     std::string text;
@@ -2129,10 +2157,28 @@ void NetworkSwitch::write_key(const char* section_name, const char* key, const s
     }
     stamp_ = stamp_of(ini_);
 }
+#endif
 
 // Model in the file (and an optimized network's level: Layers in the section of its codename; a level that stands for
 // two values - CC_SMALL_FP8_OPTIMIZED's Quality - leaves the key as it is when it already picks it).
-void NetworkSwitch::write(int n) {
+bool NetworkSwitch::write(int n) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (ini_.empty()) return false;
+    lemmy::store::WindowsOps ops(lemmy::store::Utf8Path(ini_));
+    std::string error;
+    bool changed = false;
+    if (!mochi::native::publish_network(ops, n, error, changed)) {
+        log("[nr] network request was not published; current model retained: %s", error.c_str());
+        return false;
+    }
+    if (changed) {
+        nr::embedded::settings_changed();
+        touch_config();
+    }
+    // Do not change file_/want_ here. The current callback owns its old accepted
+    // document; only the next validated owner activation may consume this request.
+    return true;
+#else
     write_key("Network", "Model", nr::network_codename(n));
     if (nr::network_levelled(n) && nr::network_with_levels(n, file_.silver_aardwold_layers, file_.small_fp8_layers) != n) {
         const bool small_fp8 = nr::network_small_fp8_optimized(n);
@@ -2140,32 +2186,50 @@ void NetworkSwitch::write(int n) {
         (small_fp8 ? file_.small_fp8_layers : file_.silver_aardwold_layers) = nr::network_layers(n);
     }
     file_.model = n;
+    return true;
+#endif
 }
 
 void NetworkSwitch::set(int n) {
     if (n < 0 || n >= nr::kNetworkChoices || !available(n)) return;
-    write(n);
+    if (!write(n)) return;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (want_ != n) log("[nr] network %s requested (menu); awaiting owner validation", nr::network_label(n));
+#else
     if (want_ == n) return;
     want_ = n;
     log("[nr] network %s (menu)", nr::network_label(n));
+#endif
     if (file_.sound) play_network_cue(n);
 }
 
 int NetworkSwitch::frame(const std::string& ini) {
     ini_ = ini;
-    if (const uint64_t e = config_epoch(); e != epoch_) { epoch_ = e; checked_ms_ = 0; }
+    bool accepted_revision_changed = false;
+    if (const uint64_t e = config_epoch(); e != epoch_) {
+        epoch_ = e; checked_ms_ = 0;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        accepted_revision_changed = true;
+#endif
+    }
     const uint64_t now = GetTickCount64();
     // the ini is parsed again only when its write time changed (one attribute query a second, not a read)
     uint64_t stamp = 0;
-    if (want_ < 0 || (now - checked_ms_ >= 1000 && (checked_ms_ = now, stamp = stamp_of(ini)) != stamp_)) {
+    if (want_ < 0 || accepted_revision_changed || (now - checked_ms_ >= 1000 && (checked_ms_ = now, stamp = stamp_of(ini)) != stamp_)) {
         checked_ms_ = now;
-        stamp_ = want_ < 0 ? stamp_of(ini) : stamp;
+        stamp_ = want_ < 0 || accepted_revision_changed ? stamp_of(ini) : stamp;
         Config c;
         bool legacy = false;
-        parse(ini, c, legacy);
+        if (!parse(ini, c, legacy)) return want_ >= 0 ? want_ : file_.model;
         const bool changed = c.network.model != file_.model;   // (the Layers keys included: they pick the optimized ones' levels)
         file_ = c.network;
         if (want_ < 0) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+            // Initialize/NotifyConfigChanged promote DLSSNR_MODEL into an atomic
+            // host-validated request before this owner can admit a frame.
+            want_ = file_.model;
+            log("[nr] network %s from the accepted owner document", nr::network_label(want_));
+#else
             char e[48] = {};
             const unsigned long n = GetEnvironmentVariableA("DLSSNR_MODEL", e, sizeof e);
             const int env = n && n < sizeof e ? nr::network_with_levels(nr::network_choice(e), file_.silver_aardwold_layers, file_.small_fp8_layers) : -1;
@@ -2173,8 +2237,13 @@ int NetworkSwitch::frame(const std::string& ini) {
             if (!available(want_)) want_ = fallback(want_);
             log("[nr] network %s at start (%s)%s", nr::network_label(want_), env >= 0 ? "DLSSNR_MODEL" : "dlssnr-amd.ini",
                 file_.hotkey.empty() ? "" : (", Hotkey " + file_.hotkey + " cycles through the networks").c_str());
+#endif
         } else if (changed && file_.model != want_) {
             // Model changed in the file while the game runs (NR Control, or edited): switch as the hotkey does
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+            want_ = file_.model;
+            log("[nr] network %s from the new accepted owner document", nr::network_label(want_));
+#else
             if (available(file_.model)) {
                 want_ = file_.model;
                 log("[nr] network %s (dlssnr-amd.ini)", nr::network_label(want_));
@@ -2183,6 +2252,7 @@ int NetworkSwitch::frame(const std::string& ini) {
                 log("[nr] dlssnr-amd.ini asks for %s, not available in this run: %s", nr::network_label(file_.model),
                     reason_[file_.model].c_str());
             }
+#endif
         }
         if (file_.hotkey != key_text_) {
             key_text_ = file_.hotkey;
@@ -2200,15 +2270,26 @@ int NetworkSwitch::frame(const std::string& ini) {
         if (down && !down_ && focused()) {
             const int n = next_available(want_);
             if (n != want_) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+                if (write(n)) {
+                    log("[nr] network %s requested (hotkey); awaiting owner validation", nr::network_label(n));
+                    if (file_.sound) play_network_cue(n);
+                }
+#else
                 want_ = n;
                 write(n);
                 log("[nr] network %s (hotkey)", nr::network_label(n));
                 if (file_.sound) play_network_cue(n);
+#endif
             }
         }
         down_ = down;
     }
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    return mochi::native::family_network(want_, [&](int n) { return available(n); });
+#else
     return want_;
+#endif
 }
 
 double PreprocessSwitch::since_switch() const {
@@ -2235,14 +2316,21 @@ void Config::load(const std::string& path) {
     Config next{};
     bool legacy = false;
     if (!parse(path, next, legacy)) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        log("[nr] the accepted settings document is unavailable; current settings retained");
+        return;
+#else
         *this = Config{};
         resolve();
         save(path, true);   // the installed file (make_ini.py dlssnr-amd-addon.ini) as it comes
         return;
+#endif
     }
     *this = next;
     stamp_ = stamp_of(path);
+#if !defined(NR_EMBEDDED_OWNER) || !NR_EMBEDDED_OWNER
     if (legacy) save(path);
+#endif
 }
 
 bool Config::reload(const std::string& path) {

@@ -1452,7 +1452,15 @@ int evaluate_d3d12(ID3D12GraphicsCommandList* cmd, Feature* f, void* params, ID3
         // call had left (or [Network] Model).
         d3d12_session().set_call_network(nr::pe::renodx_route::call_network());
         d3d12_session().set_call_layer(nr::pe::renodx_route::call_layer());
-        g_d3d12_network.store(d3d12_session().frame_network());   // (also re-reads dlssnr-amd.ini at most once a second)
+        const int selected_network = d3d12_session().frame_network();
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        if (selected_network < 0) {
+            g_last_error = d3d12_session().status();
+            device->Release();
+            return static_cast<int>(NVSDK_NGX_Result_FAIL_UnableToInitializeFeature);
+        }
+#endif
+        g_d3d12_network.store(selected_network);   // (also steps the accepted owner's network hotkey)
         auto* direct = nr::pe::renodx_route::installed() ? static_cast<ID3D12Resource*>(nr::pe::renodx_route::direct())
                                                          : nullptr;
         D3d12BackendFrame frame{};

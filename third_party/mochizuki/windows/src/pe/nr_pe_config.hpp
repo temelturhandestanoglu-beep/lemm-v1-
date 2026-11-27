@@ -273,8 +273,10 @@ class NetworkSwitch {
     bool available(int n) const { return reason_[n].empty(); }
     const NetworkConfig& file() const { return file_; }   // [Network] as last read
   private:
-    void write(int n);
+    bool write(int n);
+#if !defined(NR_EMBEDDED_OWNER) || !NR_EMBEDDED_OWNER
     void write_key(const char* section_name, const char* key, const std::string& value);
+#endif
     int listed(int c) const;
     int next_available(int from) const;
     int fallback(int n) const;
