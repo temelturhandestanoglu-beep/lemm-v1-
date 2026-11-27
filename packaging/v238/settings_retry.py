@@ -201,7 +201,7 @@ def run(args, engine):
             release.require(result.returncode == 0, f'Settings {phase} failed; see {log}')
             state = release.read(game / 'lemmylevni-h024-history/state.json')
             assets = release.read(runtime / 'OptiScaler/h024-assets.json')
-            expected_core = previous_core if version == release.PREVIOUS_PRODUCT_VERSION else current_core
+            expected_core = previous_core if package_identity == release.PREVIOUS_IDENTITY else current_core
             release.require(state['status'] == 'installed'
                             and state['packageHash'] == assets['package_sha256'] == package_identity['critical_sha256']
                             and assets['source_revision'] == package_identity['source_revision']

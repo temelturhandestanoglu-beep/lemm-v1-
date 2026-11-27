@@ -1,5 +1,6 @@
 """Reject stale release headers and bind migration to the actual prior delivery."""
 from pathlib import Path
+import ast
 import importlib.util
 import hashlib
 import sys
@@ -129,6 +130,104 @@ static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 8) == "1.04 rc
         for invalid in (expected, original + original):
             with self.assertRaises(RuntimeError):
                 release.relabel_receipt(invalid, '2.3.6', release.builder.VERSION)
+
+
+class SettingsRetryCoreIdentityTests(unittest.TestCase):
+    def setUp(self):
+        self.release = recipe.component('nr_submit')
+        fixture = recipe.settings_fixture()
+        self.assertEqual(self.release.PREVIOUS_PRODUCT_VERSION, '1.04')
+        self.assertEqual(self.release.builder.VERSION, '1.04')
+        self.identity = dict(self.release.PREVIOUS_IDENTITY,
+                             source_revision='a' * 40, critical_sha256='a' * 64)
+        self.phases = fixture.phases(self.release, self.identity)
+
+        # Execute the actual run() selector and its immediately following guard.
+        # Only the installer/process boundary is omitted; require() and sha() are real.
+        source = Path(fixture.__file__)
+        tree = ast.parse(source.read_text(), filename=str(source))
+        run = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run')
+        loop = next(node for node in ast.walk(run)
+                    if isinstance(node, ast.For) and isinstance(node.iter, ast.Call)
+                    and isinstance(node.iter.func, ast.Name) and node.iter.func.id == 'phases')
+        selectors = [index for index, node in enumerate(loop.body)
+                     if isinstance(node, ast.Assign)
+                     and any(isinstance(target, ast.Name) and target.id == 'expected_core'
+                             for target in node.targets)]
+        self.assertEqual(len(selectors), 1, 'run() must have one installed core selector')
+        index = selectors[0]
+        guard = loop.body[index + 1]
+        self.assertIsInstance(guard, ast.Expr)
+        self.assertIsInstance(guard.value, ast.Call)
+        self.assertIsInstance(guard.value.func, ast.Attribute)
+        self.assertEqual(ast.unparse(guard.value.func), 'release.require')
+        self.boundary = compile(ast.Module(body=[loop.body[index], guard], type_ignores=[]),
+                                str(source), 'exec')
+
+        temporary = tempfile.TemporaryDirectory(prefix='settings-core-identity-')
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.previous_core = root / 'previous/opennr/OptiScaler.dll'
+        self.current_core = root / 'current/opennr/OptiScaler.dll'
+        self.core = root / 'Game with spaces/version.dll'
+        for path in (self.previous_core, self.current_core, self.core):
+            path.parent.mkdir(parents=True, exist_ok=True)
+        self.previous_core.write_bytes(b'previous 1.04 rc1 core\x00\x01')
+        self.current_core.write_bytes(b'current 1.04 rc2 core\x00\x02')
+        self.assertNotEqual(self.release.sha(self.previous_core), self.release.sha(self.current_core))
+        self.expected = {'install-previous': self.previous_core, 'upgrade': self.current_core,
+                         'retry': self.current_core, 'rollback': self.previous_core}
+        self.assertEqual([row[0] for row in self.phases], list(self.expected))
+
+    def boundary_inputs(self, row):
+        phase, package_identity, version, _ = row
+        return dict(release=self.release, previous_core=self.previous_core, current_core=self.current_core,
+                    core=self.core, phase=phase, package_identity=dict(package_identity), version=version,
+                    state={'status': 'installed', 'packageHash': package_identity['critical_sha256']},
+                    assets={'package_sha256': package_identity['critical_sha256'],
+                            'source_revision': package_identity['source_revision'], 'product_version': version})
+
+    def test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version(self):
+        for row in self.phases:
+            phase = row[0]
+            with self.subTest(phase=phase):
+                shutil.copyfile(self.expected[phase], self.core)
+                values = self.boundary_inputs(row)
+                exec(self.boundary, values)
+                self.assertEqual(values['expected_core'], self.expected[phase])
+
+    def test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes(self):
+        for row in self.phases:
+            phase = row[0]
+            wrong = self.current_core if self.expected[phase] == self.previous_core else self.previous_core
+            for payload, content in (('other-release', wrong.read_bytes()), ('corrupt', b'invalid core')):
+                with self.subTest(phase=phase, payload=payload):
+                    self.core.write_bytes(content)
+                    with self.assertRaisesRegex(RuntimeError, 'Wrong installed source, version or seal'):
+                        exec(self.boundary, self.boundary_inputs(row))
+
+    def test_actual_phase_guard_preserves_identity_source_version_and_status_checks(self):
+        mutations = (
+            ('status', {'state': {'status': 'removed'}}),
+            ('state-seal', {'state': {'packageHash': 'b' * 64}}),
+            ('assets-seal', {'assets': {'package_sha256': 'b' * 64}}),
+            ('matching-wrong-seals', {'state': {'packageHash': 'b' * 64},
+                                      'assets': {'package_sha256': 'b' * 64}}),
+            ('source', {'assets': {'source_revision': 'b' * 40}}),
+            ('version', {'assets': {'product_version': '1.03'}}),
+            ('expected-seal', {'package_identity': {'critical_sha256': 'b' * 64}}),
+            ('expected-source', {'package_identity': {'source_revision': 'b' * 40}}),
+        )
+        for row in self.phases:
+            phase = row[0]
+            shutil.copyfile(self.expected[phase], self.core)
+            for label, changes in mutations:
+                with self.subTest(phase=phase, mismatch=label):
+                    values = self.boundary_inputs(row)
+                    for key, fields in changes.items():
+                        values[key].update(fields)
+                    with self.assertRaisesRegex(RuntimeError, 'Wrong installed source, version or seal'):
+                        exec(self.boundary, values)
 
 
 if __name__ == '__main__':
