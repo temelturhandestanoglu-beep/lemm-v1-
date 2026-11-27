@@ -1,0 +1,32 @@
+diff --git a/packaging/v110/test_install_matrix.py b/packaging/v110/test_install_matrix.py
+index a9a19c3..8fb30d0 100644
+--- a/packaging/v110/test_install_matrix.py
++++ b/packaging/v110/test_install_matrix.py
+@@ -6,6 +6,7 @@ Only input identity, exact inherited transport provenance and new Mochi payload
+ Synthetic game PE files are never executed.
+ """
+ import argparse
++from contextlib import ExitStack
+ import hashlib
+ import importlib.util
+ import json
+@@ -126,8 +127,17 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
+             anr=next(c for c in registry['components'] if c['id']=='anr')
+             require(anr['version']=='V.B20' and len(anr['files'])==32,'whole B20 provider set not installed')
+     try:
+-        with tempfile.TemporaryDirectory(prefix='release110-tests-',dir=args.out.parent) as td:
+-            work=Path(td);staging=work/'staging';staging.mkdir();env.update(TMPDIR=str(staging),TMP=str(staging),TEMP=str(staging))
++        with tempfile.TemporaryDirectory(prefix='release110-tests-',dir=args.out.parent) as td, ExitStack() as temporary:
++            work=Path(td)
++            external_staging=os.environ.get('LEMMYLEVNI_MATRIX_TEMP_ROOT')
++            if external_staging:
++                stage_root=Path(external_staging).resolve(strict=True)
++                require(stage_root.is_dir() and all(not stage_root.is_relative_to(root) for root in (args.package,args.base,ROOT)),
++                        'Matrix staging root must be an existing directory outside source/package inputs')
++                staging=Path(temporary.enter_context(tempfile.TemporaryDirectory(prefix='mochi110-matrix-staging-',dir=stage_root)))
++            else:
++                staging=work/'staging';staging.mkdir()
++            env.update(TMPDIR=str(staging),TMP=str(staging),TEMP=str(staging))
+             for previous in (False,True):
+                 for bits,api in [(64,'native'),(32,'dx9')]+([(32,'dxgi')] if test_dxgi_proxy else [])+([(32,'opengl')] if test_rebuilt_transport else []):
+                     name=('upgrade-' if previous else 'fresh-')+str(bits)+('-'+api if api in ('dxgi','opengl') else '')
