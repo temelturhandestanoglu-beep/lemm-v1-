@@ -1,0 +1,11 @@
+{
+  "file": "source-d7b4c04.bundle",
+  "bytes": 610954,
+  "sha256": "6b855daf23bd0ae54217652e0c9f7995973ad7df022f79957e5dd6aa3077370c",
+  "revision": "d7b4c04dbacb171622ecb02481867c99a5d55ca5",
+  "source_manifest_sha256": "1874fe5cf4ac3b868627382b42eeb2db6e99bae3f9cd7c54ce96a1107de9e61c",
+  "files": 11699,
+  "required_import": "05fa4e0ae10db5abe53692f4629d77a2b279c96e",
+  "tree": "9aeba04fa84a8636e181057ec2b7c0ec7e41adbc",
+  "commit_count": 356
+}
