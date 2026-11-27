@@ -1,7 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
-    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'packaging/v237/**', 'packaging/v238/**', 'packaging/v2381/**', 'packaging/v2382/**', 'packaging/v2383/**', 'packaging/v100/**', 'packaging/v102/**', 'packaging/v103/**', 'packaging/v104/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', 'docs/releases/2.3.7/**', 'docs/releases/2.3.8/**', 'docs/releases/2.3.8.1/**', 'docs/releases/2.3.8.2/**', 'docs/releases/2.3.8.3/**', 'docs/releases/1.0/**', 'docs/releases/1.02/**', 'docs/releases/1.03/**', 'docs/releases/1.04/**', 'tools/capture-stability103.ps1', 'tools/analyze-stability103.py', 'tools/stability103/**', 'tools/capture-stability102.ps1', 'tools/analyze-stability102.py', '.github/workflows/birim-testleri.yml']
+    paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'packaging/v237/**', 'packaging/v238/**', 'packaging/v2381/**', 'packaging/v2382/**', 'packaging/v2383/**', 'packaging/v100/**', 'packaging/v102/**', 'packaging/v103/**', 'packaging/v104/**', 'packaging/v110/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', 'docs/releases/2.3.7/**', 'docs/releases/2.3.8/**', 'docs/releases/2.3.8.1/**', 'docs/releases/2.3.8.2/**', 'docs/releases/2.3.8.3/**', 'docs/releases/1.0/**', 'docs/releases/1.02/**', 'docs/releases/1.03/**', 'docs/releases/1.04/**', 'docs/releases/1.1/**', 'tools/capture-stability103.ps1', 'tools/analyze-stability103.py', 'tools/stability103/**', 'tools/capture-stability102.ps1', 'tools/analyze-stability102.py', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -464,7 +464,7 @@ jobs:
           done
           python3 -B -m unittest discover -s tests -p 'test_acceptance103.py' -v
           python3 -B tests/test_acceptance103_faults.py --out "$EVIDENCE/faults"
-          python3 -B -m unittest discover -s packaging/v104 -p 'test_*.py' -v
+          python3 -B -m unittest discover -s packaging/v110 -p 'test_*.py' -v
       - name: 1.04 rapor düzeltmeleri, AE replay, COM ve gönderim sınırları (CPU)
         run: |
           set -euo pipefail
@@ -474,6 +474,18 @@ jobs:
           for test in test_ae_temporal104 test_fsr_ae_fallback104 test_com_init104 test_dxgi_factory_ownership104 test_swapchain_creation_ownership104 test_swapchain_constructor104 test_submission_owner104 test_submission_lock104 test_dispatch_reentry104 test_unsafe_recording104 test_retired_owner104 test_bridge_queue104 test_mochizuki_adapter_selection104 test_xefg_present_admission104 test_xefg_shared_owner104 test_mochizuki_pending_upload104 test_mochizuki_async_owner104 test_mochizuki_pending_runner104; do
             python3 -B "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
+      - name: 1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release110"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_mochi110_settings.py --out "$EVIDENCE/settings"
+          python3 -B tests/test_mochi110_runtime_safety.py
+          for test in mochi110_native_owner test_mochi110_native_states test_mochi110_route_gate; do
+            c++ -std=c++20 -O2 -g -pthread -fsanitize=undefined -fno-sanitize-recover=all -I. -Ithird_party/mochizuki/windows/src/core "tests/$test.cpp" -o "$EVIDENCE/$test"
+            "$EVIDENCE/$test"
+          done
+          python3 -B -m unittest discover -s tests -p 'test_mochi110_source.py' -v
       - name: Sunum regresyon kanıtları
         if: always()
         uses: actions/upload-artifact@v4

@@ -204,6 +204,7 @@
     <ClCompile Include="dlssnr\backend\DanielNrBackend.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><FloatingPointModel>Precise</FloatingPointModel></ClCompile>
     <ClCompile Include="dlssnr\backend\LemmylevniControls.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="dlssnr\backend\LmxxfBackend.cpp" />
+    <ClCompile Include="dlssnr\backend\MochizukiRouteController.cpp" />
     <ClInclude Include="dlssnr\backend\Kind.h" />
     <ClInclude Include="dlssnr\backend\Host.h" />
     <ClInclude Include="dlssnr\backend\Selector.h" />

@@ -50,6 +50,9 @@ FIXTURE = r'''
 // @KIND@
 // @LIVE_API@
 // @SELECTOR_API@
+// Mochi route ownership is an external boundary of this Daniel/selection fixture.
+// Its real admission and generation logic is exercised by the mochi110 route tests.
+namespace DlssNr::Backend { void MochizukiSelectionChanged() noexcept {} }
 // @SELECTOR@
 // @INTEROP@
 // @MUTEX@

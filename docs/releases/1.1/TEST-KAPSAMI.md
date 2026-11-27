@@ -1,0 +1,26 @@
+# Lemmylevni 1.1 test kanıtı
+
+Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünlüğü kapılarından geçmeden tamamlanmış sürüm sayılmaz. Testler geçmiş bir sürümün sonuçlarını yeni sürümün sonucu olarak kullanmaz.
+
+## Kanıt grupları
+
+| Grup | Gerçekten yürütülen kontrol | Kapsamadığı sonuç |
+|---|---|---|
+| Kaynak kimliği | Bütün resmî kaynak dosyaları, uyarlama hash'leri, kesin ürün commit'i | Çalışma anında GPU doğruluğu |
+| Derleme | Ana DLL, Mochi ağ adaptörü, bütün resmî native kaynak birimleri ve bağlantı | Windows üzerinde DLL yükleme/oyun çalıştırma |
+| CPU ve hata enjeksiyonu | Üretim ayar/yaşam döngüsü kodu, sahiplik, eşzamanlılık, iptal, hata ve sürüm geçişi | Fiziksel sürücünün bütün davranışları |
+| Model planı | Eski/yeni derlenmiş planların boyutları, azaltma sayıları ve bütün katman kayıtları | Ağın GPU'da ürettiği görüntünün eşitliği |
+| Model verileri | Yerel kaynaktan hazırlanan model ağırlıkları ve beklenen dosya kimlikleri | Görsel kalite veya FPS ölçümü |
+| Shader/PAL | Resmî kayıtlar, gerçek üretilmiş komutların sözleşmesi, derlenebilir shader'lar | AMD donanımındaki tüm yürütme durumları |
+| Kurucu | Asıl PowerShell kurucusuyla temiz kurulum, yükseltme, tekrar kurulum, geri alma, kaldırma ve bozuk paket reddi | Oyun başlatma |
+| Kapsam koruması | Daniel, ANR, XeFG/MFG, yardımcı süreç ve köprü dosyalarının önceki paketle kimlik karşılaştırması | Her oyunda aynı performans |
+
+## Raporlar
+
+`evidence/1.1/cpu-results.json`, o kaynak commit'inin güncel CI iş akışındaki bütün test komutlarını ve çıkış kodlarını kaydeder. Komut metinleri ve günlükleri aynı dizinin `cpu/` altında bulunur. Derleme raporları kaynak manifesti ve derlenmiş dosya SHA-256 değerleriyle bağlıdır.
+
+Kurulum raporu ayrı teslim edilir. Raporun `package_identity.critical_sha256` alanı, paketin `installer/critical-files.txt` dosyasının SHA-256 değeriyle aynı olmalıdır. Böylece test edilen paket ile kullanılan paket eşleştirilebilir. Testler bittikten sonra paket içeriği değiştirilerek eski rapor yeni dosyalara uygulanmaz.
+
+Adres ve tanımsız davranış denetimleri, uygulanabildiği testlerde etkin kalır. Bu ortamda LeakSanitizer süreç izleme kısıtı nedeniyle çalışamadığında `detect_leaks=0` kullanımı sonuçta açıkça kaydedilir; bu koşul altında bellek sızıntısı testinden geçtiği söylenmez.
+
+`physical_gpu_executed=false`, `game_executed=false` ve benzeri alanlar özellikle korunur. Başarılı simülasyon sayısı, gerçek oyun testi sayısı değildir.

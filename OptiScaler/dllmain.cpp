@@ -3,6 +3,7 @@
 #include <framegen/nvngx/Nvngx_Custom.h>
 #include <dlssnr/backend/Selector.h>
 #include <dlssnr/backend/MochizukiIdle.h>
+#include <dlssnr/backend/MochizukiRouteController.h>
 #include <psapi.h>
 #include "dllmain.h"
 
@@ -1700,6 +1701,7 @@ void CheckMemoryForProxies()
 
 DWORD WINAPI getGpuInfo(LPVOID hModuleVoid)
 {
+    DlssNr::Backend::MochizukiStartRoutes();
     // This thread runs after DllMain returns; CrashSnap prepares its worker here.
     dlssnr::crashsnap::EnableCrashSnap();
     // TODO: dxvk deadlocks when the game and identify gpu calls create at the same time

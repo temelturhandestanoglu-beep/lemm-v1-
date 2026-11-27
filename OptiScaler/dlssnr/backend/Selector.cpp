@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Selector.h"
+#include "MochizukiRouteController.h"
 #include <Config.h>
 #include <atomic>
 #include <array>
@@ -22,7 +23,10 @@ Live::Request RequestedSelection(){const auto value=Selection().load(std::memory
 void ModelChanged(Kind kind){
     auto previous=Selection().load(std::memory_order_acquire);
     while ((previous&3)==static_cast<unsigned>(kind) && (previous>>2)!=(UINT64_MAX>>2)) {
-        if (Selection().compare_exchange_weak(previous,previous+4,std::memory_order_acq_rel)) return;
+        if (Selection().compare_exchange_weak(previous,previous+4,std::memory_order_acq_rel)) {
+            if(kind==Kind::Mochizuki)MochizukiSelectionChanged();
+            return;
+        }
     }
 }
 bool RequestSelection(Kind kind){
@@ -31,7 +35,10 @@ bool RequestSelection(Kind kind){
         if((previous&3)==static_cast<unsigned>(kind))return true;
         if((previous>>2)==(UINT64_MAX>>2))return false;
         const auto next=(((previous>>2)+1)<<2)|static_cast<unsigned>(kind);
-        if(Selection().compare_exchange_weak(previous,next,std::memory_order_release,std::memory_order_acquire))return true;
+        if(Selection().compare_exchange_weak(previous,next,std::memory_order_release,std::memory_order_acquire)) {
+            MochizukiSelectionChanged();
+            return true;
+        }
     }
 }
 Kind RequestedKind(){return RequestedSelection().kind;}

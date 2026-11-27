@@ -513,12 +513,13 @@ struct Context
     {
         namespace B=DlssNr::Backend;
         if(!source.identity || !source.generation)return false;
+        B::MochizukiFrameOwnerScope mochiOwnerScope(nrOwner,nrRetirementPending);
         if(nrOwner.Follow({source.identity,source.generation})){
             InvalidateNeuralHistory();InvalidateResidualHistory();
             danielPrepareCooldown=0;danielFailedRequest={};
         }
         PollNrRetirement();
-        auto request=B::RequestedSelection();
+        auto request=B::MochizukiFrameRequest(B::RequestedSelection());
         const auto target=Config::Instance()->NrProfile(request.kind);
         if(!target.enabled || !target.present)request.kind=B::Kind::Off;
         danielSourceBlocked=false;
@@ -537,7 +538,8 @@ struct Context
             danielDirectory=directory;danielQueue=queue;
         }
         if(mochiSession)mochiSession->SetLiveDemand(nrOwner.Active()==B::Kind::Mochizuki || request.kind==B::Kind::Mochizuki);
-        const bool safe=WaitForFrame(0) && !guidesLeased.load() &&
+        const bool safe=(request.kind==B::Kind::Off || B::MochizukiNativeDrained()) &&
+            WaitForFrame(0) && !guidesLeased.load() &&
             (!mochizuki || mochizuki->Quiescent()) && (!daniel || daniel->Quiescent());
         bool failedDaniel=false;
         const bool changed=nrOwner.Advance(request,safe,[&](B::Kind kind){
@@ -553,7 +555,7 @@ struct Context
                 failedDaniel=ready==Result::Failed;
             }
             else if(mochiSession)ready=mochiSession->PrepareAsync(frame,settings,nrOwner.Epoch());
-            auto latest=B::RequestedSelection();const auto profile=Config::Instance()->NrProfile(latest.kind);
+            auto latest=B::MochizukiFrameRequest(B::RequestedSelection());const auto profile=Config::Instance()->NrProfile(latest.kind);
             if(!profile.enabled || !profile.present)latest.kind=B::Kind::Off;
             nrOwner.RequestChanged(latest);return ready;
         },[&](B::Kind old){
@@ -594,6 +596,7 @@ struct Context
     }
     bool RetireNrSource(DlssNr::LegacyFrame::SourceStamp source)
     {
+        DlssNr::Backend::MochizukiFrameOwnerScope mochiOwnerScope(nrOwner,nrRetirementPending);
         const auto current=nrOwner.CurrentSource();
         // A successful resize may advance the native generation without another
         // Present. Closing that source also retires its last presented owner,
@@ -609,6 +612,7 @@ struct Context
     }
     void PollNrRetirement()
     {
+        DlssNr::Backend::MochizukiFrameOwnerScope mochiOwnerScope(nrOwner,nrRetirementPending);
         if(danielReleasePending && !guidesLeased.load() && WaitForFrame(0) &&
            (!danielSession || (danielSession->Quiescent() && danielSession->RetireGeneration()))){
             DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(this),nrOwner.Epoch(),false);

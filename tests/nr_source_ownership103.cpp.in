@@ -1,4 +1,5 @@
 #include "dlssnr/backend/NrLiveSwitch.h"
+#include "dlssnr/backend/MochizukiRouteController.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -30,6 +31,12 @@ struct SourceHistory{unsigned invalidations=0;void Invalidate(){++invalidations;
 }
 namespace B=DlssNr::Backend;
 namespace DlssNr::Backend{
+// The resident native module is absent in this pre-existing provider fixture.
+// Actual cross-module gate/retirement transitions run in test_mochi110_route_gate.
+bool MochizukiCompatibilityRequested() noexcept {return true;}
+bool MochizukiNativeDrained() noexcept {return true;}
+std::uint64_t MochizukiFrameEnter(std::uintptr_t) noexcept {return 1;}
+void MochizukiFrameExit(std::uintptr_t,std::uint64_t,bool) noexcept {}
 inline Live::Request requested{};
 Live::Request RequestedSelection(){return requested;}
 void ObserveSelection(std::uintptr_t,Kind,bool,bool){}

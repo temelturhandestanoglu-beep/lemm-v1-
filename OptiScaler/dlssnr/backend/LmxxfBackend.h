@@ -2,6 +2,7 @@
 #include "Host.h"
 #include "NrLiveSwitch.h"
 #include "MochizukiIdle.h"
+#include "MochizukiRouteController.h"
 #include <array>
 #include <condition_variable>
 #include "LmxxfEvaluateCut.h"
@@ -31,6 +32,7 @@ class LmxxfBackend final : public Host
     bool sessionReady = false;
     std::atomic<bool> preparingSession{false};
     std::atomic<int> liveDemand{-1}; // -1 keeps the legacy global idle policy
+    std::shared_ptr<MochizukiRouteRegistration> mochiRouteRegistration;
     static DWORD WINAPI PrepareSessionWorker(void*);
     struct PreparationView {
         std::uint64_t width=0;

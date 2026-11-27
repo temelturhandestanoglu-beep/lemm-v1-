@@ -243,6 +243,7 @@ void ObserveDanielNativeQueue(ID3D12CommandQueue* queue, uint64_t epoch, uint64_
 // work, but callbacks and retained inputs still belong to their original facade.
 void PollNrRetirement()
 {
+    DlssNr::Backend::MochizukiFrameOwnerScope mochiOwnerScope(nrOwner,nrRetirementPending);
     if(!nrRetirementPending || nrOwner.Epoch()!=nrRetirementEpoch)return;
     auto* pool=preSrSubmissions.load();auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
     if((pool&&!pool->Quiescent()) || (mochi&&!mochi->Quiescent()) || (daniel&&!daniel->Quiescent()))return;
@@ -811,13 +812,20 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     if(stage)if(auto* pool=preSrSubmissions.load(std::memory_order_acquire))
         if(pool->HasStageRecording(cmd,*stage)) {++stageHistoryGap;event.reason=NrDiag::Reason::DuplicateStage;return true;}
     DlssNr::Backend::LmxxfProbe::CurrentEvidence() = {};
-    if (!HasFiles()) {
+    DlssNr::Backend::MochizukiFrameOwnerScope mochiOwnerScope(nrOwner,nrRetirementPending);
+    const auto rawRequest=DlssNr::Backend::RequestedSelection();
+    auto requested = DlssNr::Backend::MochizukiFrameRequest(rawRequest);
+    // The native handoff must retire an existing frame owner even when the
+    // newly selected model's assets are not ready. Asset discovery is not a
+    // completion signal and must not strand the old owner before its Off path.
+    const bool nativeHandoff=rawRequest.kind==DlssNr::Backend::Kind::Mochizuki &&
+        requested.kind==DlssNr::Backend::Kind::Off;
+    if (!HasFiles() && !nativeHandoff) {
         event.reason=DlssNr::Backend::ActiveKindFromConfig()==DlssNr::Backend::Kind::Off
             ? NrDiag::Reason::Disabled : NrDiag::Reason::RuntimeUnavailable;
         return false;
     }
     auto active = nrOwner.Active();
-    auto requested = DlssNr::Backend::RequestedSelection();
     if(!Config::Instance()->NrProfile(requested.kind).enabled)requested.kind=DlssNr::Backend::Kind::Off;
     PollNrRetirement();
     // Off has no model/geometry preparation and must remain reachable while
@@ -1228,7 +1236,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
     if(mochi)mochi->SetLiveDemand(active==DlssNr::Backend::Kind::Mochizuki || requested.kind==DlssNr::Backend::Kind::Mochizuki);
     auto* poolForSwitch=preSrSubmissions.load();
-    const bool settled=(!poolForSwitch || poolForSwitch->Quiescent()) &&
+    const bool settled=DlssNr::Backend::MochizukiNativeDrained() &&
+        (!poolForSwitch || poolForSwitch->Quiescent()) &&
         (active!=DlssNr::Backend::Kind::Mochizuki || (mochi && mochi->Quiescent())) &&
         (active!=DlssNr::Backend::Kind::Daniel || (daniel && daniel->Quiescent()));
     if(auto pool=preSrSubmissions.load(std::memory_order_acquire)){
@@ -1244,7 +1253,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
             else ready=daniel->PrepareAsync(f,nrOwner.Epoch());
         }
         else if(mochi)ready=mochi->PrepareAsync(f,s,nrOwner.Epoch());
-        auto latest=DlssNr::Backend::RequestedSelection();
+        auto latest=DlssNr::Backend::MochizukiFrameRequest(DlssNr::Backend::RequestedSelection());
         if(!Config::Instance()->NrProfile(latest.kind).enabled)latest.kind=DlssNr::Backend::Kind::Off;
         nrOwner.RequestChanged(latest);return ready;
     },[&](DlssNr::Backend::Kind old){
@@ -1626,6 +1635,7 @@ std::string PersonStatus()
 void TraceContextRelease(unsigned int handle, bool after)
 {
     std::lock_guard frame(frameMutex);
+    DlssNr::Backend::MochizukiFrameOwnerScope mochiOwnerScope(nrOwner,nrRetirementPending);
     if (auto b = backend.load())
         b->TraceBoundary(std::string(after ? "after" : "before") +
                          " SR context release handle=" + std::to_string(handle));

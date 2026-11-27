@@ -590,6 +590,7 @@ LmxxfBackend::LmxxfBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::
         LOG_INFO("lmxxf FitLarge={} (DLSS5_FIT_LARGE; restart if changed mid-session)", fit);
     }
     SetStatus("lmxxf: constructed (session not ready)");
+    if (!Lmxxf()) mochiRouteRegistration=MochizukiRegisterCompatibility(this);
     // A backend with its own lists never sees a game list recycled; the upscaler path's keeps the callback.
     if (ownLists)
         return;
@@ -601,13 +602,15 @@ LmxxfBackend::LmxxfBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::
 // for. The product never destroys its backend.
 LmxxfBackend::~LmxxfBackend()
 {
+    MochizukiBeginCompatibilityDetach(mochiRouteRegistration);
     if(!Idle::processTerminating){
         std::unique_lock lock(modelMutex);
         closingModels=true;
         modelDone.wait(lock,[&]{return !preparingModel.load();});
     }
     UnregisterListRecycled();
-    Shutdown();
+    const bool drained=Shutdown();
+    MochizukiDetachCompatibility(mochiRouteRegistration,drained);
     if (api && !api->retainedSession) delete api; // an unregistered quarantine is process-owned
     api = nullptr;
     if (queue)
@@ -991,6 +994,8 @@ Live::Preparation LmxxfBackend::PrepareAsync(const AmdPreSr::Frame& frame,const 
                                                std::uint64_t epoch)
 {
     using Result=Live::Preparation;
+    MochizukiCompatibilityLease routeAdmission;
+    if(!Lmxxf() && !routeAdmission)return Result::Deferred;
     if(!frame.colour || !epoch || exiting)return Result::Failed;
     std::unique_lock lock(modelMutex,std::try_to_lock);
     if(!lock || preparingModel.load())return Result::Deferred;
@@ -1021,6 +1026,8 @@ Live::Preparation LmxxfBackend::PrepareAsync(const AmdPreSr::Frame& frame,const 
 Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings)
 {
     using Result=Live::Preparation;
+    MochizukiCompatibilityLease routeAdmission;
+    if(!Lmxxf() && !routeAdmission)return Result::Deferred;
     std::unique_lock record(recordMutex,std::try_to_lock);
     if(!record || idleLeased)return Result::Deferred;
     if(exiting || idleQuarantined || !frame.colour)return Result::Failed;
@@ -1435,6 +1442,8 @@ bool LmxxfBackend::SubmitGameLists(ID3D12CommandList* game, ID3D12CommandQueue* 
 ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const AmdPreSr::Frame& frame,
                                      const AmdPreSr::Settings& settings, GameRecording* game)
 {
+    MochizukiCompatibilityLease routeAdmission;
+    if(!Lmxxf() && !routeAdmission)return nullptr;
     std::lock_guard recordLock(recordMutex);
     firstPass = nullptr;
     if (!ownLists && !game) idleUntracked = true; // diagnostic/direct game lists may be replayed

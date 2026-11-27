@@ -1,5 +1,6 @@
 #include "dlssnr/backend/Selector.h"
 #include "dlssnr/backend/NrEngineProfiles.h"
+#include "dlssnr/backend/MochizukiRouteController.h"
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -31,6 +32,15 @@ struct Config{
         DlssNrEnabled=value.enabled;DlssNrApplyAfterRR=value.after;DlssNrPresent=value.present;}
 };
 // @CONFIG@
+// Mochi route ownership is an external boundary of this Daniel/selection fixture.
+// Its real admission and generation logic is exercised by the mochi110 route tests.
+namespace DlssNr::Backend {
+void MochizukiSelectionChanged() noexcept {}
+bool MochizukiCompatibilityRequested() noexcept {return true;}
+bool MochizukiNativeDrained() noexcept {return true;}
+std::uint64_t MochizukiFrameEnter(std::uintptr_t) noexcept {return 1;}
+void MochizukiFrameExit(std::uintptr_t,std::uint64_t,bool) noexcept {}
+}
 // @SELECTOR@
 namespace AmdPreSr{struct Frame{unsigned width=1280,height=720;};struct Settings{};}
 namespace DlssNr::LegacyFrame{struct SourceStamp{std::uintptr_t identity;std::uint64_t generation;bool operator==(const SourceStamp&)const=default;};}

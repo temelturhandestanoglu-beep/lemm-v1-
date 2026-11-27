@@ -71,7 +71,21 @@ struct SubmitQueue {
     void Release(){assert(refs);--refs;if(onRelease)onRelease();}
 };
 using ID3D12CommandQueue=SubmitQueue;
+// The process route registry is external to this blocked-idle-release fixture.
+// Keep its new detach ordering observable; the actual registry/gate races have
+// separate mochi110 tests, while all shutdown and release bodies below are real.
+struct MochiRouteBoundary { bool began=false, finished=false, drained=false; };
+void MochizukiBeginCompatibilityDetach(MochiRouteBoundary* registration) noexcept {
+    assert(registration && !registration->began);
+    registration->began=true;
+}
+void MochizukiDetachCompatibility(MochiRouteBoundary* registration,bool drained) noexcept {
+    assert(registration && registration->began && !registration->finished);
+    registration->finished=true;registration->drained=drained;
+}
 struct LmxxfBackend {
+    MochiRouteBoundary routeBoundary;
+    MochiRouteBoundary* mochiRouteRegistration=&routeBoundary;
     ObservedMutex recordMutex,jobMutex;
     bool idleLeased=false,idleQuarantined=false,exiting=false,cancelling=false,ownLists=false;
     std::mutex modelMutex;std::condition_variable modelDone;bool closingModels=false;std::atomic<bool> preparingModel{false};
