@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "product_version": "1.04",
+  "release_build": "rc1",
+  "release_channel": "candidate",
+  "source": {
+    "revision": "fab212075782a749a39608a410ffc29a0f935253",
+    "tree": "2a15c97983b4ec16c7caf8d89dd1d75dc5d8b5c2",
+    "tracked_files": 9646,
+    "file_content_bytes": 494584399,
+    "canonical_manifest_sha256": "905e1db98169beaa17e9112786c0dd79ff7051fe59cf39f91c09babdfbe09a8e",
+    "history_shallow": false,
+    "reachable_commits": 335
+  },
+  "source_parent": "1eb4c77e1252eed6b360142b54aef11b9c1fcfca",
+  "source_preservation_only": true,
+  "candidate_delivery_authorized": true,
+  "product_delivery_pending": true,
+  "physical_acceptance_verified": false,
+  "stable_release_accepted": false,
+  "runtime_code_unchanged_from_parent": true,
+  "base_checkpoint": {
+    "repository": "temelturhandestanoglu-beep/lemm-v1-",
+    "commit": "70b694e66dc29f1376b69e8bd5a2a709d11a34d4",
+    "tree": "ee2e31e0d8504cdd95806e8d0cf121e343dbe840",
+    "path": "development/work-v104-xefg-20261127"
+  },
+  "bundle": {
+    "file": "source.bundle.b64",
+    "encoding": "base64",
+    "decoded_bytes": 4193,
+    "decoded_sha256": "92dd519ec67cedc1e113b2acbf69abe89adc340485bf0381553bbe5c122ab053"
+  },
+  "changed_paths": [
+    "docs/releases/1.04/1.04-YENILIKLER.md",
+    "docs/releases/1.04/KNOWN-LIMITATIONS.md",
+    "docs/releases/1.04/OKU.md",
+    "docs/releases/1.04/UNRELEASED-LOG-FIXES.md",
+    "packaging/v104/recipe.py"
+  ]
+}

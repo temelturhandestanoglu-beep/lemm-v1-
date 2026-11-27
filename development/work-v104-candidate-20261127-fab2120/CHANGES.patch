@@ -1,0 +1,129 @@
+diff --git a/docs/releases/1.04/1.04-YENILIKLER.md b/docs/releases/1.04/1.04-YENILIKLER.md
+index f2f68b8..40364bc 100644
+--- a/docs/releases/1.04/1.04-YENILIKLER.md
++++ b/docs/releases/1.04/1.04-YENILIKLER.md
+@@ -18,8 +18,12 @@ XeFG yalnız gerçekten aldığı XeLL sahipliğini bırakır. SDK context destr
+ 
+ ## Gönderim ve kayıt güvenliği
+ 
++XeFG wrapper'ında sunum hakkı pacing ve yerel mutex beklemesinden sonra alınır; bekleme sonrasında native kimlik, session ve generation yeniden doğrulanır. SDK dış işlemi ile SDK worker'ının fiziksel Present çağrısı aynı canonical owner üzerinde ayrı kabul rolleri kullanır. Aynı rolün çakışması, eski epoch/generation ve yetkisiz maintenance reddi korunur; SDK'nın nested Present/Present1 çağrısı SDK rolünü sürdürür. Kaynak düzeltmesi 31 ortak-owner ve 16 sunum-kabul senaryosuyla sınanmıştır; gerçek oyun FPS sonucu henüz ölçülmemiştir.
++
+ Forward edilen aynı queue/ordered-list çağrısı yeniden muhasebeleştirilmez. Farklı nested list/queue gönderimleri kendi receipt'ini alır. Depth suffix eklendikten sonraki gerçek raw sınır da aynı kimliği korur. AE checkpoint kopyaları oyun listesinde kalır; Execute sırasında helper listesi veya değişken boylu metadata tahsisi eklenmez. AMD/depth ve temporal gönderim aynı recursive kilidi kullanır. PhysicalExecute ve Daniel OrderBatch bu kilidi Daniel durum kilidinden önce alır. Generic forwarding kimliği tam queue pointer ve sıralı native liste dizisine dayanır; Daniel yolu ayrıca canonical COM queue kimliğini doğrular. Depth suffix yalnız gerçek üreticinin tam dizi kanıtıyla kabul edilir; aynı öneki taşıyan ayrı oyun işi korunur.
+ 
++Daniel Dispatch sırasında aynı/farklı queue veya proxy üzerinden iç içe gönderim, gerçek üretim gövdelerini kullanan üç CPU regresyonunda kilitlenmeden ve her native batch bir kez iletilerek geçti. Alınan host günlüğü ilk model hazırlığı yolunu daralttı; kullanıcının Windows exception'ının kesin atılma noktası ve yeni adayın başarılı NR görüntü çıktısı henüz doğrulanmadı.
++
+ Pipeline/SO query'leri split yapabilmek için yapay End/Begin ile parçalanmaz. Açık query ve aktif predication, render pass ve bilinmeyen bundle gibi güvensiz kayıt durumlarında gerçek oyun listesi olduğu gibi ilerler. Güvenli kayıt yeniden başlayınca NR yolu kullanılabilir.
+ 
+ ## Swapchain ömrü
+diff --git a/docs/releases/1.04/KNOWN-LIMITATIONS.md b/docs/releases/1.04/KNOWN-LIMITATIONS.md
+index 1c1c758..8bd1ef3 100644
+--- a/docs/releases/1.04/KNOWN-LIMITATIONS.md
++++ b/docs/releases/1.04/KNOWN-LIMITATIONS.md
+@@ -1,6 +1,6 @@
+ # 1.04 rc1 açık sınırları
+ 
+-**Yayınlanmamış geliştirme kaynağı; kullanıcı talimatıyla teslim engelli.** Son teslim 1.03 rc1'dir. Güncel düzeltmeler ve kapanmamış nedenler `UNRELEASED-LOG-FIXES.md` içinde tutulur. Yerel test veya derleme başarısı bu engeli kaldırmaz.
++**Kullanıcının yeni talebiyle teslim edilen 1.04 rc1 deneme adayı; stabil final kabulü yoktur.** 27 Kasım 2026 tarihli deneme talebi, önceki teslim yasağını bu aday için kaldırır. Güncel düzeltmeler ve kapanmamış nedenler `UNRELEASED-LOG-FIXES.md` içinde tutulur. Yerel test, derleme ve kurulum doğrulaması fiziksel oyun kabulünü sağlamaz.
+ 
+ ## 27 Kasım kullanıcı düzeltmesi ve yeni günlükler
+ 
+@@ -8,7 +8,7 @@ Mochi'nin hazır olmaması artık ana açık sorun değildir. Yeni birleşik gü
+ 
+ XeMFG açılınca ağır sunum hızı düşüşü ve Black Flag'de Daniel'in çalışmaması açık kalır. Yeni Black Flag oturumundaki 1996 XeFG Present kaydının tamamı unprepared/unmatched, üretilmiş kare ve SDK iç sunum hata sayısı sıfırdır; Daniel Dispatch hataları buna rağmen sürer. Dolayısıyla Daniel arızasını XeFG'nin iç sunum hatasının sonucu saymak için kanıt yoktur. Eski dosya önekleri ve birebir tekrarlar yeni hata diye ikinci kez sayılmaz.
+ 
+-Kullanıcı F5 akıcılığını öncelikten çıkarmıştır. Model/kalite/çözünürlük/pass/Fast/Reset Warm-up seçenekleri ve INI dosyaları değiştirilmez. Ürün/evidence arşivi yayımlama engeli sürer.
++Kullanıcı F5 akıcılığını öncelikten çıkarmıştır. Model/kalite/çözünürlük/pass/Fast/Reset Warm-up seçenekleri ve INI dosyaları değiştirilmez. İzin bu deneme adayının kullanıcıya teslimini kapsar; XeMFG veya Daniel'in oyun içinde düzeldiği iddiasını kapsamaz.
+ 
+ Bu dağıtım stabil final kabulü taşımaz. Raporda istenen Windows/RX 9070 XT, üç oyundaki karşılaştırma, gerçek ekran sınıflandırması, her oyunda 60 dakika koşu ve sürücü/TDR denetimi burada çalıştırılmadı. Fiziksel FPS kazancı, ghosting giderilmesi, beklenmeyen tek kare oranının %1 altında olması ve her normal Present'in 100 ms altında kalması doğrulanmış değildir.
+ 
+@@ -46,4 +46,4 @@ Kullanıcının 26 Kasım 2026 tarihli Resynced ve Space Marine kayıtları 1.03
+ 
+ XeFG iç sunum callback'inde Resynced için 21, Space Marine için 10 adet 0x887A000A kaydı vardır; aynı kayıtlarda pozitif dış Present/SDK durum raporları da bulunur. Bu durum SDK sayımının ekranda gösterilmiş kare kanıtı olmadığını ayrıca gösterir. Bu hatanın 1.04'te fiziksel olarak giderildiği iddia edilmez.
+ 
+-Space Marine Mochizuki günlüğü CC_SILVER_AARDWOLD_OPTIMIZED, 2560x1440, tek gerçek pass, Fast Strength=2 ve Reset Warm-up=0 seçimini doğrular; weight upload başlangıcından sonra hazır runtime veya tamamlanmış model çıktısı kaydı yoktur. Açık bir ACO uyumsuzluk hatası da yoktur. Kullanıcının optimized seçimi değiştirilmez; base FP8 için sınırlı native compiler retry optimized modele uygulanmaz. Bu kullanıcı logları kontrollü 1.0/1.03/1.04 A/B, 50 döngü veya 60 dakikalık kabul matrisinin yerine geçmez.
++İlk kısa tarihsel Space Marine Mochizuki günlüğü CC_SILVER_AARDWOLD_OPTIMIZED, 2560x1440, tek gerçek pass, Fast Strength=2 ve Reset Warm-up=0 seçimini doğrular; weight upload başlangıcından sonra hazır runtime veya tamamlanmış model çıktısı kaydı yoktur. Açık bir ACO uyumsuzluk hatası da yoktur. Kullanıcının optimized seçimi değiştirilmez; base FP8 için sınırlı native compiler retry optimized modele uygulanmaz. Bu kullanıcı logları kontrollü 1.0/1.03/1.04 A/B, 50 döngü veya 60 dakikalık kabul matrisinin yerine geçmez.
+diff --git a/docs/releases/1.04/OKU.md b/docs/releases/1.04/OKU.md
+index 105f0a8..8183d52 100644
+--- a/docs/releases/1.04/OKU.md
++++ b/docs/releases/1.04/OKU.md
+@@ -1,8 +1,8 @@
+-# Lemmylevni 1.04 — yayınlanmamış çalışma
++# Lemmylevni 1.04 rc1 — deneme adayı
+ 
+-**Teslim engelli.** Kullanıcının “bunları çözmeden bir şey çıkarma” talimatı geçerlidir. Son teslim edilen sürüm 1.03 rc1'dir. Bu kaynak dalındaki düzeltmeler yeni bir ürün teslimi veya sürüm adayı onayı oluşturmaz. Güncel öncelikler XeMFG açılınca yaşanan sunum hızı düşüşü ve Black Flag Resynced'de Daniel Dispatch istisnasıdır. 27 Kasım yeni günlükleri Mochi'nin hazır çalıştığını ve Space Marine'de ANR yolunun girdileri işlediğini gösterir. F5 akıcılığı kullanıcının isteğiyle öncelikten çıkarılmıştır. Güncel durum `UNRELEASED-LOG-FIXES.md` içindedir.
++**Kullanıcı talebiyle hazırlanmış deneme adayı.** Kullanıcının 27 Kasım 2026 tarihli “O zaman çıkar madem bakalım düzelmiş mi.” talimatı bu adayın teslimine izin verir. Önceki sürüm 1.03 rc1'dir. XeMFG açılınca yaşanan sunum hızı düşüşü ve Black Flag Resynced'de Daniel Dispatch istisnası için kaynak düzeltmeleri vardır; yeni adayın oyun içi FPS ve NR görüntü sonucu henüz ölçülmemiştir. 27 Kasım günlükleri Mochi'nin hazır çalıştığını ve Space Marine'de ANR yolunun girdileri işlediğini gösterir. F5 akıcılığı kullanıcının isteğiyle öncelikten çıkarılmıştır. Güncel inceleme `UNRELEASED-LOG-FIXES.md` içindedir.
+ 
+-Bu çalışma, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve derleyici hata yollarını düzeltir. Tam NR paketi ve tek KUR girişi korunur. Fiziksel Windows/RX 9070 XT oyun kabulü tamamlanmamıştır. Aşağıdaki kurulum bilgileri paket sözleşmesini açıklar; bu dal için yeni paket yayımlandığı anlamına gelmez.
++Bu aday, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve derleyici hata yollarını düzeltir. Tam NR paketi ve tek KUR girişi korunur. Fiziksel Windows/RX 9070 XT oyun kabulü tamamlanmamıştır; stabil final onayı yoktur. Paketin kesin kaynak kimliği ve aynı kaynağa bağlı derleme/test sonuçları `SOURCE_REVISION.txt`, `BUILD-INFO.json` ve `TEST-SONUCLARI.json` içinde yer alır.
+ 
+ ## Kurulum
+ 
+@@ -21,8 +21,10 @@ Bu çalışma, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangı
+ - Aynı gönderimin hook katmanlarından iletilmesi tek sayılır; gerçekten farklı iç içe gönderimler korunur.
+ - Açık query, predication, render pass ve güvensiz bundle durumlarında NR split uygulanmaz; sonraki güvenli kayıtta toparlanır.
+ - XeFG/XeLL yarım başlangıcı, export denetimi ve ReShade gerçek aygıt eşlemesi sertleştirildi.
++- XeFG sunum sahipliği pacing ve yerel mutex beklemesinden sonra alınır. Aynı canonical owner üzerindeki SDK işlemi ve fiziksel Present ayrı rollerle yürür; yeniden giriş ve generation doğrulamaları korunur.
++- Daniel'in iç içe komut gönderimleri ortak recursive gönderim kilidiyle sıralanır. Gerçek hostun ilk NR çıktısının başarıyla üretildiği henüz ölçülmemiştir.
+ - Emekli swapchain sahibi yeniden Claim/Present/Frame üretemez; bekleyen GPU kaynakları kanıtlı tamamlanmaya kadar korunur.
+ - ACO push aralığı sürücüye ulaşmadan denetlenir. Desteklenen base FP8 modellerinde derleyici uyumsuzluğu, aynı ayarlarla tek bir native derleyici yeniden denemesine izin verir.
+ - İlk Daniel NR çağrısı ayrı ölçülür. İzlenen GPU kopyalarının tepe belleği, yenileme ve ret sayaçları tanılamaya eklendi.
+ 
+-FG sağlayıcı değişimi yeniden başlatma gerektirir. Desteklenen mevcut canlı NR geçişi korunur. Ayrıntılar 1.04-YENILIKLER.md, RAPOR-KAPSAMI.md ve KNOWN-LIMITATIONS.md içindedir. Önceki 5910e77 kaynağının iç derleme/kurucu doğrulamaları bu sonraki dalın tam paket veya fiziksel kabul sonucu değildir. Bu dal için başarılı teslim makbuzu oluşturulmamıştır.
++FG sağlayıcı değişimi yeniden başlatma gerektirir. Desteklenen mevcut canlı NR geçişi korunur. Ayrıntılar 1.04-YENILIKLER.md, RAPOR-KAPSAMI.md, UNRELEASED-LOG-FIXES.md ve KNOWN-LIMITATIONS.md içindedir. Önceki kaynaklara ait sonuçlar yeni adayın doğrulaması yerine kullanılmaz; adayın teslim kaydı kendi kaynak ve arşiv kimliğine bağlıdır. Aday teslimi fiziksel oyun kabulü anlamına gelmez.
+diff --git a/docs/releases/1.04/UNRELEASED-LOG-FIXES.md b/docs/releases/1.04/UNRELEASED-LOG-FIXES.md
+index 8484728..10c8fff 100644
+--- a/docs/releases/1.04/UNRELEASED-LOG-FIXES.md
++++ b/docs/releases/1.04/UNRELEASED-LOG-FIXES.md
+@@ -1,11 +1,13 @@
+-# 1.04 günlük incelemesi — teslim engelli
++# 1.04 rc1 deneme adayı — günlük incelemesi
+ 
+ ## Durum
+ 
+-Kullanıcının **“bunları çözmeden bir şey çıkarma”** talimatı geçerlidir. Son teslim edilmiş ürün **1.03 rc1** olarak kalır. Bu kaynak geliştirme çalışmasıdır; yeni ürün paketi, başarılı teslim kaydı veya sürüm adayı onayı oluşturulmamıştır.
++Kullanıcının 27 Kasım 2026 tarihli **“O zaman çıkar madem bakalım düzelmiş mi.”** talimatı, önceki teslim yasağını bu **1.04 rc1 deneme adayı** için kaldırır. Adayın kaynak, derleme, test ve ZIP kimlikleri kendi teslim kaydında tutulur. Bu izin fiziksel oyun kabulü veya sorunların giderildiği sonucu değildir; stabil final statüsü verilmez.
+ 
+ Bu değişikliklerin tabanı `5910e7798627cae0ad60171974ad2b47a433f48d` commit'idir. O tabanın 7 Windows hedefli üretim rolü, 45 CPU iş akışı grubu ve 108 PowerShell kurucu/yaşam döngüsü/ayar komutu iç doğrulamada geçti. Bu sonuçlar sonraki değişikliklere otomatik aktarılmaz. Windows hedefli çapraz derleme, Windows'ta veya fiziksel GPU'da çalıştırma değildir.
+ 
++Daha sonra `1eb4c77e1252eed6b360142b54aef11b9c1fcfca` kaynağında yedi üretim rolü, 45 CPU grubu ve üç shader işi tam olarak yeniden doğrulandı. O koşunun birleştirilmiş kayıt SHA-256 değeri `7830953bb3403d5a06592ac54a87bd249d6aef83668639b850d5fe94476f9137` idi. Deneme iznine göre güncellenen belgeler yeni kaynak kimliği oluşturur; adayın derleme ve kurucu doğrulaması bu yeni kimliğe ayrıca bağlanır. Eski makbuzların revizyon alanları değiştirilmez.
++
+ ## 27 Kasım yön düzeltmesi
+ 
+ Kullanıcının yeni öncelikleri XeMFG açılınca FPS'nin ağır düşmesi ve Black Flag Resynced'de Daniel'in çalışmamasıdır. Mochi/ANR çalışmaktadır; F5 akıcılığı öncelikten çıkarılmıştır. Bu incelemede model, kalite, çözünürlük, gerçek pass sayısı, Fast Strength, Reset Warm-up veya INI ayarları değiştirilmez.
+@@ -60,7 +62,7 @@ Kalıcı `test_xefg_shared_owner104.py` içinde **31/31 ASan/UBSan senaryosu** g
+ 
+ `FG_Hooks.cpp`, `wrapped_swapchain.cpp` ve `Streamline_Inputs.cpp` gerçek Windows x64 hedefi için eski PCH kullanılmadan derlendi. Windows'un harf duyarsız include davranışı güncel checkout'a bağlı VFS eşlemesiyle sağlandı; önceki kaynak ağacından header alınmadı. Bu derleme link, ürün paketi veya Windows/GPU çalıştırması değildir. Üretim koduna vendor DLL patch'i, bekleme süresini kısaltma veya hata sonucunu başarıya çevirme eklenmedi.
+ 
+-Yeni test ve etkilenen mevcut tüketiciler dahil **21 benzersiz CPU test scriptinin** son geçerli çalıştırması başarılıdır; tekrar koşuları kapsam sayısına eklenmez. Önceki 16 sunum-kabul senaryosu korunur. Mevcut Streamline sınır testinde 34/34 ve DLSSG aralık testinde 21/21 sonuç vardır; bunların kendi derleme seçenekleri korunur, bütün eski testlere yeni ASan kapsamı atfedilmez. Eski fragment fixture'ları rol/lease/doğrulama bölümünü eksiksiz almak ve yeni API imzalarını tanımak için uyarlandı; mevcut beklentiler gevşetilmedi. Yeni shared-owner testi mevcut 104 grubuna eklenmiştir; CI iş akışı 45 run grubu olarak kalır. Bu turda bütün 45 grubun veya yedi üretim rolünün yeniden çalıştırıldığı iddia edilmez.
++İlk hedefli incelemede yeni test ve etkilenen mevcut tüketiciler dahil **21 benzersiz CPU test scriptinin** son geçerli çalıştırması başarılıdır; tekrar koşuları kapsam sayısına eklenmez. Önceki 16 sunum-kabul senaryosu korunur. Mevcut Streamline sınır testinde 34/34 ve DLSSG aralık testinde 21/21 sonuç vardır; bunların kendi derleme seçenekleri korunur, bütün eski testlere yeni ASan kapsamı atfedilmez. Eski fragment fixture'ları rol/lease/doğrulama bölümünü eksiksiz almak ve yeni API imzalarını tanımak için uyarlandı; mevcut beklentiler gevşetilmedi. Yeni shared-owner testi mevcut 104 grubuna eklenmiştir; CI iş akışı 45 run grubu olarak kalır. Bu ilk hedefli aşama tam ürün derlemesi değildi; sonraki tam koşu ve deneme adayı kimlikleri Durum bölümünde ayrı tutulur.
+ 
+ Bağımsız inceleme güncel kaynak üzerinde 31/31 senaryoyu tekrar çalıştırdı, 31 üretim gövdesi/tam dosya kaydını ve son Windows derlemesinin yedi kaynak hash'ini doğruladı; açık somut uygulama engeli kalmadı. İlk yamanın nested-role ve QI-before-lease kusurları teslimden önce ayrı RED testleriyle bulunup düzeltildi. Yanlış fonksiyona uygulanmış bir ara hunk ve derleyicinin yakaladığı tek satır biçimi de son kaynakta giderildi; başarısız ara makbuzlar son başarılı kanıt yerine kullanılmadı.
+ 
+@@ -104,7 +106,7 @@ Public AMDNR kaynağındaki eşleşmeyen submission callback'ini mutex almadan e
+ 
+ Exact NeuralHub host `v0.10.0-pre.1`, 15.724.544 bayt, SHA-256 `2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89` olarak mevcut host sözleşmesine bağlandı. Hostta PDB/CodeView/COFF sembolleri yoktur. Hata tablosundaki index 5 → numeric 36 → `std::system_error` throw yolu doğrulandı; kullanıcının kaydında code 36 ölçülmüş değildir. Birden çok iç mutex aynı yolu kullanabilir. Carrier export adresi aynı kalsa da kod girişine hook takılabildiğinden yalnız Dispatch pointer'ının modülü throw sahibini belirlemez.
+ 
+-Mevcut 1.03 `capture-stability103.ps1` PresentMon, log ekleri, GPU envanteri ve Windows 4101/1001 olaylarını toplar; first-chance throw adresi/thread/stack yakalamaz. Yeni paketi çalıştırmış gibi veri üretilemez. Kullanıcı girdileri arasında hostun `DanielMFG/daniel-mfg.log` dosyası yoktur; varsa mevcut host günlüğü ayrıca daraltma sağlayabilir, içinde stack olduğu varsayılmaz.
++Mevcut 1.03 `capture-stability103.ps1` PresentMon, log ekleri, GPU envanteri ve Windows 4101/1001 olaylarını toplar; first-chance throw adresi/thread/stack yakalamaz. Yeni paketi çalıştırmış gibi veri üretilemez. Sonradan alınan `daniel-mfg.log`, 28.584 bayt ve SHA-256 `8d1c4029d2872dd4c94c9a39caeb6f61ce81042141f2994033f0ba45808c1a04` olarak incelendi. 641 öz sınama başarılıdır; gözlenen iki oturumda model hazırlığı/yeniden oluşturma döngüsü sürerken NR dispatch/job/frame sayaçları sıfırdır. Eşleşen host fixture'ının ilk model hazırlığında gfx12 için erken native queue gönderimi bulunup eski yerel gönderim kilidine koşullu olarak bağlandı. Aynı/farklı kuyruk ve vendor proxy üzerinden gerçek üretim gövdelerini kullanan üç geri giriş testi güncel kaynakta geçti. Bu statik yol kullanıcının gerçek throw adresini veya çağrı yığınını kanıtlamaz; yeni adayda ilk başarılı NR çıktısı henüz gözlenmemiştir.
+ 
+ ### Tarihsel kısa Space Marine Mochizuki oturumu
+ 
+@@ -118,4 +120,4 @@ Kullanıcının `CC_SILVER_AARDWOLD_OPTIMIZED`, 2560×1440, tek gerçek pass, Fa
+ 
+ Daniel istisnasının kesin nedeni ve XeMFG açılınca yaşanan ağır sunum hızı kaybının fiziksel olarak giderilmesi açık kalır. Mochi'nin hazır çalışması yeni günlüklerle doğrulanmıştır. XeFG'deki belirli yerel kusurların CPU testlerinde giderilmesi bütün fiziksel hataların giderildiği anlamına gelmez. Fiziksel 1.04 kabul matrisi **102 NOT_RUN, 14 UNMEASURED, NO_GO** durumundadır. Yerel test başarısı bu statüyü değiştirmez.
+ 
+-Geliştirme kaynağının özel depoda korunması ürün yayımlanması değildir. Kaynak koruma manifesti `release_channel=development` ve `delivery_blocked=true` taşır. Teslim engeli kaldırılmadan ürün/evidence arşivi yayımlanmaz ve başarılı teslim kaydı hazırlanmaz.
++Önceki geliştirme kaynak kaydındaki `release_channel=development` ve `delivery_blocked=true` alanları o aşamanın tarihçesidir. Kullanıcının yeni talebi bu adayın teslimine izin verir. Güncel teslim `release_channel=candidate`, `stable_release_accepted=false` ve fiziksel kabul `NO_GO` bilgileriyle kaydedilir. Kaynak koruma, derleme, kurucu doğrulaması ve kullanıcıya aday teslimi ayrı kayıtlardır; hiçbiri tek başına fiziksel FPS veya NR başarısı sayılmaz.
+diff --git a/packaging/v104/recipe.py b/packaging/v104/recipe.py
+index 7a3cdc4..b567cad 100644
+--- a/packaging/v104/recipe.py
++++ b/packaging/v104/recipe.py
+@@ -11,7 +11,7 @@ SHARED = HERE.parent / 'v236'
+ VERSION, RELEASE_BUILD = '1.04', 'rc1'
+ INSTALLER_VALIDATION = 'packaging/v104/recipe.py'
+ COMPANION_DOCS = 'docs/releases/1.04'
+-SUPPLEMENTAL_FILES = {'UPSTREAM-KAYNAKLARI.md': 'docs/releases/1.04/UPSTREAM-KAYNAKLARI.md', 'RAPOR-KAPSAMI.md': 'docs/releases/1.04/RAPOR-KAPSAMI.md', 'tanilama/capture-stability103.ps1': 'tools/capture-stability103.ps1', 'tanilama/analyze-stability103.py': 'tools/analyze-stability103.py', 'tanilama/analyze-stability102.py': 'tools/analyze-stability102.py', 'tanilama/OKU.md': 'docs/releases/1.04/TANILAMA.md', 'tanilama/stability103/README.md': 'tools/stability103/README.md', 'tanilama/stability103/build-native.py': 'tools/stability103/build-native.py', 'tanilama/stability103/matrix.json': 'tools/stability103/matrix.json', 'tanilama/stability103/native.cpp': 'tools/stability103/native.cpp', 'tanilama/stability103/run-matrix.py': 'tools/stability103/run-matrix.py', 'tanilama/stability103/run-native.py': 'tools/stability103/run-native.py', 'tanilama/stability103/window-actions.ps1': 'tools/stability103/window-actions.ps1'}
++SUPPLEMENTAL_FILES = {'UNRELEASED-LOG-FIXES.md': 'docs/releases/1.04/UNRELEASED-LOG-FIXES.md', 'UPSTREAM-KAYNAKLARI.md': 'docs/releases/1.04/UPSTREAM-KAYNAKLARI.md', 'RAPOR-KAPSAMI.md': 'docs/releases/1.04/RAPOR-KAPSAMI.md', 'tanilama/capture-stability103.ps1': 'tools/capture-stability103.ps1', 'tanilama/analyze-stability103.py': 'tools/analyze-stability103.py', 'tanilama/analyze-stability102.py': 'tools/analyze-stability102.py', 'tanilama/OKU.md': 'docs/releases/1.04/TANILAMA.md', 'tanilama/stability103/README.md': 'tools/stability103/README.md', 'tanilama/stability103/build-native.py': 'tools/stability103/build-native.py', 'tanilama/stability103/matrix.json': 'tools/stability103/matrix.json', 'tanilama/stability103/native.cpp': 'tools/stability103/native.cpp', 'tanilama/stability103/run-matrix.py': 'tools/stability103/run-matrix.py', 'tanilama/stability103/run-native.py': 'tools/stability103/run-native.py', 'tanilama/stability103/window-actions.ps1': 'tools/stability103/window-actions.ps1'}
+ 
+ EXTRA_PAYLOAD = {'Licenses/FidelityFX-SDK-FSR31-DX11-LICENSE.txt': dict(
+     source='OptiScaler/library/fsr31/LICENSE-DX11.txt',
