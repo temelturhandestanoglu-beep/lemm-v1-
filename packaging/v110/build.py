@@ -127,6 +127,14 @@ def patch_transaction(text):
     return replace_once(text, before, after)
 
 
+def patch_asset_receipt(text):
+    # Cleanup counts describe this invocation, not the installed state. Keeping
+    # them here would make an identical reinstall overwrite the upgrade's
+    # rollback target. Persistent retirement/readiness stays in int4/mochi110.
+    return replace_once(text, "int4=$assets['int4']}",
+                        "int4=$assets['int4'];mochi110=$assets['mochi110']}")
+
+
 def patch_components(text):
     # Preserve component ownership, ABI checks and every other provider pin.
     # Only model paths and the Mochi readiness projection advance to 0.1.0.
@@ -168,7 +176,7 @@ def stage_installer(tree, repo):
     text = patch_transaction(path.read_text(encoding='utf-8-sig'))
     text = replace_once(text, '    H024-OptimizedDefault $runtime',
                         '    # 1.1 preserves saved model choices; the runtime migrates their meanings atomically.')
-    text = replace_once(text, "int4=$assets['int4']}", "int4=$assets['int4'];mochi110=$assets['mochi110'];retired_models=$retiredMochi}")
+    text = patch_asset_receipt(text)
     path.write_text(text, encoding='utf-8-sig')
     for name in ('transaction.ps1', 'components.ps1', 'v156-metadata.ps1', 'diagnostics.ps1'):
         path = tree / 'installer/h024' / name
