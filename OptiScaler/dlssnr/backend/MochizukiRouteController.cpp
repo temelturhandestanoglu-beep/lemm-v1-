@@ -241,7 +241,7 @@ bool LoadNative(const NativeDocument& document,std::string& error)
         error="Seçilen ayarlar oyunun kendi görüntü yolunu gerektiriyor; F5/yardımcı süreç kaynağında uygulanamaz.";
         return false;
     }
-    const auto expected=(Util::DllPath().parent_path()/L"MochizukiNative.dll").lexically_normal();
+    const auto expected=(Util::DllPath().parent_path()/L"dlssnr-amd/lemmylevni/MochizukiNative.dll").lexically_normal();
     std::error_code filesystemError;
     if(!std::filesystem::is_regular_file(expected,filesystemError)) {
         error="MochizukiNative.dll bulunamadı; istenen özellik mevcut yola çevrilmedi.";

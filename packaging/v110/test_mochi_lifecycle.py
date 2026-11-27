@@ -183,7 +183,7 @@ def main():
                 core=runtime/'OptiScaler.dll' if x86 else game/'version.dll'
                 runtime.mkdir(parents=True,exist_ok=True)
                 profile=runtime/'OptiScaler.ini'
-                ini_source=next(row['source'] for row in b.read(args.package/'installer/release-manifest.json')['runtime'] if row['destination']=='OptiScaler.ini')
+                ini_source=next(row['path'] for row in b.read(args.package/'installer/release-manifest.json')['files'] if row['path']=='opennr/OptiScaler.ini')
                 data=profile.read_bytes() if profile.exists() else (args.package/ini_source).read_bytes()
                 data=ini.put_ini(data,'DanielMFG','DataPath',str(daniel));profile.write_bytes(data)
                 if upgrade:run(scenario+'-baseline',args.baseline,exe,mode='mfg');data=profile.read_bytes()
@@ -230,8 +230,9 @@ def main():
                         'FrameGen':{'Enabled':'false'},'Plugins':{'Path':'OptiScaler/plugins','LoadAsiPlugins':'true'},'Menu':{'Language':'tr'}}.items():
                         for key,value in values.items():b.require(parsed[section][key]==value,'Incorrect installer normalization: '+section+'.'+key)
                     b.require(b.sha(core)==b.sha(args.package/'opennr/OptiScaler.dll'),'Wrong installed core')
-                    for relative in ('MochizukiNrRuntime.dll','MochizukiNative.dll'):
-                        b.require(b.sha(runtime/relative)==b.sha(args.package/'opennr'/relative),'Wrong Mochi binary')
+                    for relative,source in (('MochizukiNrRuntime.dll','MochizukiNrRuntime.dll'),
+                                            ('dlssnr-amd/lemmylevni/MochizukiNative.dll','MochizukiNative.dll')):
+                        b.require(b.sha(runtime/relative)==b.sha(args.package/'opennr'/source),'Wrong Mochi binary')
                     receipt=b.read(runtime/'OptiScaler/h024-assets.json')
                     b.require(receipt['product_version']=='1.1' and receipt['available']['mochizuki'] is True,'Selected model not ready')
                     b.require(receipt['mochi110']['missing_selected']==[],'Selected model requirements missing')
@@ -253,12 +254,12 @@ def main():
                     b.require(b.sha(core)==b.sha(args.baseline/'opennr/OptiScaler.dll'),'Rollback did not restore exact rc2 core')
                     b.require(b.sha(runtime/'MochizukiNrRuntime.dll')==b.sha(args.baseline/'opennr/MochizukiNrRuntime.dll'),'Rollback did not restore exact rc2 Mochi runtime')
                     run(scenario+'-reupgrade',args.package,exe);inspect()
-                (runtime/'MochizukiNative.dll').unlink()
+                (runtime/'dlssnr-amd/lemmylevni/MochizukiNative.dll').unlink()
                 shader=runtime/'dlssnr-amd/shaders/runtime/runtime_blit.spv';shader.unlink()
                 run(scenario+'-repair',args.package,exe);inspect()
                 b.require(b.sha(shader)==b.sha(args.package/'mochi110/dlssnr-amd/shaders/runtime/runtime_blit.spv'),'Official shader not repaired')
                 run(scenario+'-uninstall',args.package,exe,action='uninstall');intact()
-                b.require(not core.exists() and not (runtime/'MochizukiNative.dll').exists(),'Managed binaries remained after uninstall')
+                b.require(not core.exists() and not (runtime/'dlssnr-amd/lemmylevni/MochizukiNative.dll').exists(),'Managed binaries remained after uninstall')
                 result['scenarios'].append(dict(name=scenario,passed=True,settings_preserved=True,
                     first_profile_normalization_verified=True,subsequent_profile_exact_bytes=True,
                     existing_user_model_sha256=protected[user_model],verified_input_models=current_models,

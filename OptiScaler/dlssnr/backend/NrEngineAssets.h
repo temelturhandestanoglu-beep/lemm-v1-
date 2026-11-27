@@ -107,9 +107,9 @@ bool VerifyMochi(const std::filesystem::path& moduleRoot, const std::filesystem:
         };
         const auto check = [&](const std::filesystem::path& root, const Pin& pin)
         { return present(root, pin) && verify(root / Relative(pin.path), pin.bytes, pin.sha256); };
-        const auto runtime = runtimes.find(selection.native ? "mochizukinative.dll" : "mochizukinrruntime.dll");
-        // The data receipt describes the package, but only the DLL at the module
-        // root is executable evidence when a game copied its libraries elsewhere.
+        const auto runtime = runtimes.find(selection.native ? "dlssnr-amd/lemmylevni/mochizukinative.dll" : "mochizukinrruntime.dll");
+        // The data receipt describes the package, but only the DLL at the owned
+        // path below the module root is executable evidence for the loader.
         if (runtime == runtimes.end() || !check(moduleRoot, runtime->second)) return false;
         const auto model = [&](const std::string& path, const std::string& expected)
         {

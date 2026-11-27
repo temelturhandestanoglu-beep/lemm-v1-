@@ -92,7 +92,7 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
         require((proc.returncode==0)==success,label+': unexpected exit '+str(proc.returncode)+'; inspect log')
         print(label+': OK',flush=True)
     def inspect_current(game,runtime,core,bits,api='dx9'):
-        required={core:args.package/'opennr/OptiScaler.dll',runtime/'MochizukiNrRuntime.dll':args.package/'opennr/MochizukiNrRuntime.dll',runtime/'MochizukiNative.dll':args.package/'opennr/MochizukiNative.dll',
+        required={core:args.package/'opennr/OptiScaler.dll',runtime/'MochizukiNrRuntime.dll':args.package/'opennr/MochizukiNrRuntime.dll',runtime/'dlssnr-amd/lemmylevni/MochizukiNative.dll':args.package/'opennr/MochizukiNative.dll',
                   runtime/'OptiScaler/streamline/nvngx_dlss.dll':args.package/'bundled/OptiScaler/streamline/nvngx_dlss.dll'}
         if bits==32:required[runtime/'OptiScalerDx9Host.exe']=args.package/'opennr/x86/OptiScalerDx9Host.exe'
         for target,source in required.items():require(target.is_file() and sha(target)==sha(source),'installed binary differs: '+str(target))

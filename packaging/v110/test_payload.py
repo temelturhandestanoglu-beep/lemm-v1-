@@ -11,6 +11,21 @@ spec.loader.exec_module(build)
 
 
 class PayloadRoutes(unittest.TestCase):
+    def test_native_module_must_preserve_the_rc2_runtime_root_footprint(self):
+        before = [dict(destination='dlssnr-amd/old.bin', source='old.bin'),
+                  dict(destination='MochizukiNrRuntime.dll', source='runtime.dll'),
+                  dict(destination='OptiScaler/protected.dll', source='protected.dll')]
+        after = before + [dict(destination='dlssnr-amd/lemmylevni/MochizukiNative.dll',
+                               source='opennr/MochizukiNative.dll')]
+        build.validate_runtime_footprint(before, after)
+        for destination in ('MochizukiNative.dll', 'new-root/MochizukiNative.dll'):
+            changed = copy.deepcopy(after)
+            changed[-1]['destination'] = destination
+            with self.subTest(destination=destination), self.assertRaisesRegex(RuntimeError, 'Runtime root footprint'):
+                build.validate_runtime_footprint(before, changed)
+        with self.assertRaisesRegex(RuntimeError, 'Runtime root footprint'):
+            build.validate_runtime_footprint(before, [row for row in after if row['destination'] != 'MochizukiNrRuntime.dll'])
+
     def test_source_recipe_and_complete_native_unit_set_are_bound(self):
         report={'build_script_sha256':build.sha(build.ROOT/'tools/build-mochizuki-native-cross.py')}
         recipe=build.ROOT/'third_party/mochizuki/windows/build/build_asi.sh'

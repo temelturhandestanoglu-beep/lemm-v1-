@@ -18,7 +18,7 @@ struct Fixture {
     }
     void data(){
         add("runtime_files","MochizukiNrRuntime.dll",sha("compat!"),"compat!");
-        add("runtime_files","MochizukiNative.dll",sha("native!"),"native!");
+        add("runtime_files","dlssnr-amd/lemmylevni/MochizukiNative.dll",sha("native!"),"native!");
         for(const auto& s:RequiredShaders){add("runtime_files",s.path,s.sha256,"shader");fs::resize_file(root/s.path,s.bytes);manifest["runtime_files"].back()["bytes"]=s.bytes;}
         const std::pair<const char*,const char*> weights[]={
             {"CC_SILVER_AARDWOLD.bin","2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"},
@@ -53,12 +53,17 @@ int main(int argc,char** argv){
     const fs::path area=argc==2?fs::path(argv[1])/"engine-assets":fs::temp_directory_path()/"mochi110-engine-assets";
     fs::remove_all(area);Fixture f(area/"OptiScaler64");f.ini("CC_SMALL_FP8");assert(!f.check());f.data();assert(f.check());
     const auto initialIni=read(f.root/"dlssnr-amd.ini");
-    assert(f.saw("MochizukiNrRuntime.dll")&&!f.saw("MochizukiNative.dll")&&f.saw("dlssnr-amd/CC_SMALL_FP8.bin"));
+    assert(f.saw("MochizukiNrRuntime.dll")&&!f.saw("dlssnr-amd/lemmylevni/MochizukiNative.dll")&&f.saw("dlssnr-amd/CC_SMALL_FP8.bin"));
     // Explicit selected identity never falls back to another present model.
     f.ini("CC_SILVER_AARDWOLD");fs::remove(f.root/"dlssnr-amd/CC_SILVER_AARDWOLD.bin");assert(!f.check());
     write(f.root/"dlssnr-amd/CC_SILVER_AARDWOLD.bin","weights");assert(f.check());
     f.ini("CC_SMALL_FP8","native");fs::remove(f.root/"dlssnr-amd/CC_SILVER_AARDWOLD.bin");assert(f.check());
-    assert(f.saw("MochizukiNative.dll")&&!f.saw("MochizukiNrRuntime.dll"));
+    assert(f.saw("dlssnr-amd/lemmylevni/MochizukiNative.dll")&&!f.saw("MochizukiNrRuntime.dll"));
+    // An obsolete top-level DLL cannot satisfy the private path loaded by the host.
+    const auto privateNative=f.root/"dlssnr-amd/lemmylevni/MochizukiNative.dll";
+    fs::rename(privateNative,f.root/"MochizukiNative.dll");assert(!f.check());
+    fs::rename(f.root/"MochizukiNative.dll",privateNative);assert(f.check());
+    write(privateNative,"tamper!");assert(!f.check());write(privateNative,"native!");assert(f.check());
     assert(!f.saw("dlssnr-amd/CC_SILVER_AARDWOLD.bin")); // Native Small is independent of Silver.
     assert(f.check(true,true)); // Native route ignores dormant compatibility host flags.
     // Admission and native execution use one captured document even if an external

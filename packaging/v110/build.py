@@ -34,6 +34,7 @@ common, require, sha, read = legacy.common, c.require, c.sha, c.read_json
 ROLES = {'core': ('OptiScaler.dll', 'opennr/OptiScaler.dll', 283),
          'nr': ('MochizukiNrRuntime.dll', 'opennr/MochizukiNrRuntime.dll', 7),
          'native': ('MochizukiNative.dll', 'opennr/MochizukiNative.dll', 42)}
+NATIVE_RUNTIME_DESTINATION = 'dlssnr-amd/lemmylevni/MochizukiNative.dll'
 EXPORTS = {'core': '7b303a769e884742f05217f8f0b885841f11b7bc4fdc40e6760bda2cecf3a117',
            'nr': '0ee28ec2cc98dfb92213fd81d5325d6af199d7920968b674c377975a216bffc2',
            'native': hashlib.sha256(b'1\tMochizukiNativeGetApi\n').hexdigest()}
@@ -88,6 +89,15 @@ def runtime_routes(before, assets):
         require(key not in seen, 'Runtime path collision: ' + key)
         seen.add(key)
     return sorted(rows, key=lambda row: row['destination'])
+
+
+def validate_runtime_footprint(before, after):
+    # H024 owns each runtime destination's first path component on x64.
+    # Preserve that exact rc2 set so upgrades keep their verified snapshots.
+    roots = lambda rows: {c.safe_path(row['destination']).parts[0] for row in rows}
+    old, new = roots(before), roots(after)
+    require(old == new, 'Runtime root footprint differs from rc2: added=' + repr(sorted(new - old)) +
+            ', removed=' + repr(sorted(old - new)))
 
 
 def replace_once(text, before, after):
@@ -283,8 +293,9 @@ def assemble(args):
                     mochi110=dict(upstream=c.UPSTREAM_COMMIT, official_assets=len(assets['files']),
                                   legacy_assets=len(assets['legacy104']['files']), feature_gate=feature))
     manifest['runtime'] = runtime_routes(original['runtime'], assets)
-    manifest['runtime'].append(dict(destination='MochizukiNative.dll', source='opennr/MochizukiNative.dll', sha256=builds['native'][2]['sha256']))
+    manifest['runtime'].append(dict(destination=NATIVE_RUNTIME_DESTINATION, source='opennr/MochizukiNative.dll', sha256=builds['native'][2]['sha256']))
     manifest['runtime'].append(dict(destination='dlssnr-amd/lemmylevni/nr_present_probe.exe', source='opennr/nr_present_probe.exe', sha256=sha(tree / 'opennr/nr_present_probe.exe')))
+    validate_runtime_footprint(original['runtime'], manifest['runtime'])
     catalog = read(tree / 'installer/components.json')
     catalog['source_revision'] = snapshot['revision']
     for component in catalog['components']:
@@ -298,7 +309,7 @@ def assemble(args):
             component['files'] = [dict(scope='runtime', path=row['destination'], source=row['source'],
                                        **common.file_identity(tree / row['source']), selector='')
                                   for row in manifest['runtime'] if row['destination'].startswith('dlssnr-amd/')
-                                  or row['destination'] in ('MochizukiNrRuntime.dll', 'MochizukiNative.dll', 'nr_present_probe.exe')]
+                                  or row['destination'] in ('MochizukiNrRuntime.dll', 'nr_present_probe.exe')]
     write(tree / 'installer/components.json', catalog)
     previous_info = read(baseline / 'BUILD-INFO.json')
     info = copy.deepcopy(previous_info)
@@ -394,6 +405,9 @@ def verify_package(tree):
         require(sha(path) == row['sha256'] and path.stat().st_size == row['bytes'], 'Official asset changed')
     routes = {row['destination']: row for row in manifest['runtime']}
     require(len(routes) == len(manifest['runtime']), 'Duplicate runtime route')
+    require(routes.get(NATIVE_RUNTIME_DESTINATION, {}).get('source') == ROLES['native'][1] and
+            all(name.casefold() != 'mochizukinative.dll' for name in routes),
+            'Native module is not installed at its private managed path')
     for relative in assets['files']:
         if relative.startswith('dlssnr-amd/'):
             require(routes.get(relative, {}).get('source') == 'mochi110/' + relative,
