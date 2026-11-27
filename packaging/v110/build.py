@@ -302,7 +302,7 @@ def assemble(args):
     write(tree / 'installer/components.json', catalog)
     previous_info = read(baseline / 'BUILD-INFO.json')
     info = copy.deepcopy(previous_info)
-    info.update(product_version='1.1', release_build='base', source_revision=snapshot['revision'],
+    info.update(product='Lemmylevni 1.1', product_version='1.1', release_build='base', source_revision=snapshot['revision'],
                 binary_source_revision=snapshot['revision'], source_ancestor=c.BASE_REVISION,
                 source_lineage='Mochi update and bounded Vulkan FG HUD guard/failure fix from exact Lemmylevni 1.04 rc2; other provider/helper bytes retained.',
                 installer_source_revision=snapshot['revision'], installer_source_manifest_sha256=identity.snapshot_digest(snapshot),
@@ -377,7 +377,7 @@ def verify_package(tree):
     tree = tree.resolve()
     manifest = legacy.verify_seal(tree)
     info = read(tree / 'BUILD-INFO.json')
-    require(manifest['version'] == info['product_version'] == '1.1' and manifest['release_build'] == 'base',
+    require(info['product'] == 'Lemmylevni 1.1' and manifest['version'] == info['product_version'] == '1.1' and manifest['release_build'] == 'base',
             'Wrong package version')
     require(manifest['source_revision'] == info['source_revision'] == (tree / 'SOURCE_REVISION.txt').read_text().strip(),
             'Package source identities disagree')
