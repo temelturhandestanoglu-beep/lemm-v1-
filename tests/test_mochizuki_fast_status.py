@@ -50,7 +50,7 @@ void check(bool ok,const char* message){std::printf("%s %s\n",ok?"PASS":"FAIL",m
 int32_t Fail(int32_t code,const char*){return code;}
 void SetError(const char*){}
 uint64_t GetTickCount64(){return 1000;}
-nr::fast::Settings request(){nr::fast::Settings s;s.on=true;return s;}
+nr::lemmy_fast::Settings request(){nr::lemmy_fast::Settings s;s.on=true;return s;}
 '''
 
 
@@ -89,7 +89,7 @@ struct Session {
 namespace nr {struct Counter{unsigned load()const{return 0;}};Counter g_build_stage,g_build_pipes_done,g_build_pipes_total;}
 ''' + function(source, 'int32_t GetInfo(') + r'''
 int main(){
-    Session s;int runtime;auto plan=nr::fast::plan(request(),3,&runtime,true);plan.note_recorded(true);
+    Session s;int runtime;auto plan=nr::lemmy_fast::plan(request(),3,&runtime,true);plan.note_recorded(true);
     auto generation=s.fastTelemetry.Begin(1000,123);s.fastTelemetry.Request(generation,request());
     s.fastTelemetry.Submitted(generation,plan,1,1000,true);
     const std::pair<unsigned,unsigned> cases[]={{4,4},{47,44},{55,48},{63,60},{319,64},{320,320},
@@ -160,12 +160,12 @@ struct D3D12_RESOURCE_DESC{unsigned Format=1;};
 struct ID3D12Resource{D3D12_RESOURCE_DESC desc;D3D12_RESOURCE_DESC GetDesc(){return desc;}};
 struct Format{unsigned vk;};Format ColourFormat(unsigned f){return {f};}bool NeedsBlitCheck(unsigned){return false;}
 std::string DataDirectory(){return "fixture";}std::string RootUtf8(const std::string& s){return s;}
-namespace lemmy {struct Settings{nr::fast::Settings fast;int interleaved=0,interleavedPreset=1;bool InterleavedOn()const{return false;}};struct File{void SetPath(const std::string&){}Settings Poll(){return {request()};}};File& TheFile(){static File file;return file;}}
+namespace lemmy {struct Settings{nr::lemmy_fast::Settings fast;int interleaved=0,interleavedPreset=1;bool InterleavedOn()const{return false;}};struct File{void SetPath(const std::string&){}Settings Poll(){return {request()};}};File& TheFile(){static File file;return file;}}
 struct Session {Telemetry fastTelemetry;struct{bool device=true;}vk;bool failed=false;void FreeBuried(bool){}void DiscardRecoveryEvidence(){}bool Blittable(unsigned){return true;}};
 template<class Fn>int32_t Guard(Session* s,Fn&& fn){return s->failed?LMXXF_NR_UNAVAILABLE:fn();}
 ''' + production + r'''
 int main(){
-    Session s;int runtime;auto p=nr::fast::plan(request(),3,&runtime,true);p.note_recorded(true);
+    Session s;int runtime;auto p=nr::lemmy_fast::plan(request(),3,&runtime,true);p.note_recorded(true);
     auto prime=[&]{auto g=s.fastTelemetry.Begin(999,99);s.fastTelemetry.Request(g,request());s.fastTelemetry.Submitted(g,p,1,999,true);};
     auto assertBlocked=[&](unsigned reason){MochizukiNrInfo info{};s.fastTelemetry.CopyTo(info);
         check(info.fast_state==MOCHIZUKI_NR_FAST_UNAVAILABLE&&info.fast_reason==reason&&!info.fast_real_passes,
@@ -197,20 +197,22 @@ namespace nr {template<class...T>void logf(const char*,T...) {}}
 struct Submission{uint64_t produced=0,finished=0;bool followed=false,signalled=false,submitted=false;};
 struct Queue {int signalResult=0,waitResult=0;int Signal(int,uint64_t){return signalResult;}int Wait(int,uint64_t){return waitResult;}};
 struct Fixture {
+    struct Runtime {unsigned meterSubmits=0;void SubmittedComposition(int){++meterSubmits;}} nativeRuntime;
+    Runtime* runtime=&nativeRuntime;
     Telemetry fastTelemetry;uint64_t producedValue=0,finishedValue=0,lastSignalled=0,frames=0,lastInterleavedLog=0;
     struct{uint64_t dropSubmitAt=0;}hooks;struct{int fence=1;}toVk,fromVk;
     bool inFlight[1]{};int done[1]{},submitResult=0;unsigned submits=0;
     uint64_t timingSerial=0,jobGen=1,timingSession=1;MochizukiCompletion::Telemetry<1> completion;bool timingStage[1]{};MochizukiTiming::Pending timingPending[1];
     struct {bool available=true;bool Available()const{return available;}}timingQueries;
-    struct{nr::fast::FramePlan fastPlan;uint64_t fastAttempt=0,frameId=1,modelGeneration=2,settingsGeneration=3;struct{bool apply_model=true;unsigned passes=1;}controls;}job;
+    struct{nr::lemmy_fast::FramePlan fastPlan;uint64_t fastAttempt=0,frameId=1,modelGeneration=2,settingsGeneration=3;struct{bool apply_model=true;unsigned passes=1;}controls;}job;
     int Follow(Queue*){return 0;}int Submit(int,uint64_t,uint64_t,int){++submits;return submitResult;}void Submitted(uint64_t,uint64_t){}
-    void Run(Queue* producer,uint64_t call,uint32_t observedPasses){int c=1;unsigned slot=0;const uint32_t actualResetReasons=0;const bool actualReset=false;Submission sub;struct{bool submitted=false;}nrRecording;MochizukiTiming::Identity timingIdentity{1,2,3,1920,1080,observedPasses,1,0,true};
+    void Run(Queue* producer,uint64_t call,uint32_t observedPasses){int c=1;unsigned slot=0;const uint32_t actualResetReasons=0;const bool actualReset=false;Submission sub;struct{bool submitted=false;int ticket=0;}nrRecording;MochizukiTiming::Identity timingIdentity{1,2,3,1920,1080,observedPasses,1,0,true};
 ''' + tail + r'''
     }
 };
 int main(){
     for(unsigned scenario=0;scenario<7;++scenario){
-        Fixture s;Queue q;int runtime;s.job.fastPlan=nr::fast::plan(request(),3,&runtime,true);
+        Fixture s;Queue q;int runtime;s.job.fastPlan=nr::lemmy_fast::plan(request(),3,&runtime,true);
         s.job.fastAttempt=s.fastTelemetry.Begin(999,1);s.fastTelemetry.Request(s.job.fastAttempt,request());
         s.fastTelemetry.Prepared(s.job.fastAttempt,s.job.fastPlan,999);
         if(scenario!=1)s.job.fastPlan.note_recorded(true);
@@ -220,6 +222,8 @@ int main(){
         if(scenario==5)s.job.controls.apply_model=false;
         if(scenario==6)s.timingQueries.available=false;
         try{s.Run(&q,1,scenario==1||scenario==5?0:1);}catch(const std::exception&){}
+        check(s.nativeRuntime.meterSubmits==unsigned(scenario!=2&&scenario!=3),
+              "meter readback confirms only a real accepted GPU submission");
         check(s.timingPending[0].Armed()==(scenario!=2&&scenario!=3&&scenario!=6),
               "timing arms only on real submit, including post-submit D3D wait failure");
         MochizukiNrInfo info{};s.fastTelemetry.CopyTo(info);

@@ -15,6 +15,7 @@
 #include <mutex>
 #include "nr_ini_network.hpp"
 #include "nr_ini_int4.hpp"   // [CC_SILVER_AARDWOLD_OPTIMIZED] / [CC_SMALL_FP8_OPTIMIZED] Layers
+#include "nr_legacy_model.hpp"
 #ifdef _WIN32
 extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableA(const char*, char*, unsigned long);
 #endif
@@ -443,6 +444,7 @@ struct Temporal {
 };
 
 struct Runtime::Impl {
+    identity::LoadedModel loaded_model;
     NetworkModel network = NetworkModel::SilverAardwold;
     float post_blend_scale = kPostBlendScale;   // this network's blend_scale
     NrSession session;
@@ -1397,6 +1399,7 @@ struct RuntimeCore {
     std::shared_ptr<const GraphCore> graph;
     std::shared_ptr<GraphArenas> slot;   // the network memory it runs in (null: the graph's own build's)
     std::vector<std::string> arguments;
+    identity::LoadedModel loaded_model;
     NetworkModel network{};
     uint32_t work_w{}, work_h{}, source_w{}, source_h{};
 };
@@ -1458,6 +1461,26 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         break;   // refused above
     }
     const std::string aco = nr::binary::directory();
+    const bool legacy_network = legacy::selected(config.network);
+    const auto legacy_model = legacy_network
+        ? legacy::prepare(data, config.network, host.arch == nr::arch::GpuArch::rdna4,
+                          !aco.empty() && nr::binary::enabled(host.device)) : legacy::Model{};
+    nr::binary::Source legacy_source;
+    if (legacy_network) {
+        legacy_source.directory = legacy_model.records.string();
+        legacy_source.shells = {(legacy_model.root / "aco/shell").string(),
+                                (legacy_model.root / "shaders").string(),
+                                (legacy_model.root / "shaders/temporal").string()};
+        for (const auto& path : {legacy_model.root / "aco/shell-aliases.txt", legacy_model.records / "shell-aliases.txt"}) {
+            std::ifstream aliases(nr::u8::path(path));
+            for (std::string name, shell; aliases >> name >> shell;) legacy_source.aliases[name] = shell;
+        }
+        legacy_source.aliases.emplace("g_fswin32nhd.spv", "g_fswin32nh.spv");
+        legacy_source.aliases.emplace("g_fswin32nhv.spv", "g_fswin32nh.spv");
+        legacy_source.aliases.emplace("g_fswin32d.spv", "g_fswin32.spv");
+        legacy_source.aliases.emplace("g_fswin32v.spv", "g_fswin32.spv");
+    }
+    const nr::binary::SourceScope source_scope(legacy_network ? &legacy_source : nullptr);
     const auto native_shaders = installed ? data / "shaders" : root / "build";
     const auto network_shaders = !aco.empty() ? std::filesystem::path(aco) / "shaders" : native_shaders;
     // Shaders are read from inside the NR root, or from the ACO bundle when one is in use.
@@ -1475,7 +1498,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     // The model: the caller's choice over DLSSNR_MODEL over dlssnr-amd.ini [Network] Model; none of them: the
     // CC_SMALL_FP8. Its weights (CC_SMALL_FP8.bin, made by install.ps1 from the 310.9 DLL) are only in an installed
     // tree; missing: CC_SILVER_AARDWOLD, and the log says why.
-    NetworkModel network = NetworkModel::SmallFp8;
+    NetworkModel network = config.network == legacy::kInt4 ? NetworkModel::SilverAardwold : NetworkModel::SmallFp8;
     bool small_fp8_optimized = false, silver_aardwold_optimized = false;
     // Their SPIR-V: the Linux network's in a dlssnr-amd folder on RDNA4, and on RDNA3 the bundle's own gfx11 builds
     // (aco/rdna3/CC_SMALL_FP8_OPTIMIZED/shaders, .../CC_SILVER_AARDWOLD_OPTIMIZED/shaders: the records are
@@ -1487,7 +1510,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
                                                : "dlssnr-amd/CC_SMALL_FP8_OPTIMIZED/ is incomplete";
     const std::string o_incomplete = aco_rdna3 ? "dlssnr-amd/aco/rdna3/CC_SILVER_AARDWOLD_OPTIMIZED/ is incomplete"
                                                : "dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED/ is incomplete";
-    {
+    if (!legacy_network) {
         std::string env;
 #ifdef _WIN32
         { char b[64] = {}; const unsigned long n = GetEnvironmentVariableA("DLSSNR_MODEL", b, sizeof b); if (n && n < sizeof b) env = b; }
@@ -1553,6 +1576,9 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         }
         if (network != NetworkModel::SmallFp8) small_fp8_optimized = false;
     }
+    if (legacy_network)
+        nr::logf("[nr] %s: pinned legacy104 data, v0.1.0 graph", config.network == legacy::kExperimental
+                 ? "CC_SMALL_FP8_EXPERIMENTAL" : "legacy INT4 mixed");
     impl_->network = network;
     impl_->small_fp8_optimized = small_fp8_optimized;
     impl_->silver_aardwold_optimized = silver_aardwold_optimized;
@@ -1676,7 +1702,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
     // (aco/rdna3/<the level's folder>/shaders, stand-ins naming their records in aco/rdna3/int4/records). The tables (vit/, swin/, settings.txt) are i4root's on both: the same int4 network.
     std::filesystem::path i4spv = (aco_rdna3 ? std::filesystem::path(aco) / i4root.filename() : i4root) / "shaders";
     std::filesystem::path i4weights = data / "CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin";
-    if (level >= nr::kLayersBalanced && (silver_aardwold_optimized || !installed)) {
+    if (!legacy_network && level >= nr::kLayersBalanced && (silver_aardwold_optimized || !installed)) {
         std::error_code ec;
         const std::string incomplete = "dlssnr-amd/" + i4root.filename().string() + "/ is incomplete";
         const std::string no_weights = "dlssnr-amd/" + i4weights.filename().string() + " is missing (run install.ps1 again)";
@@ -1705,6 +1731,14 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
             nr::int4_settings(std::string(t.begin(), t.end()), int4_cfg);
             nr::logf("[nr] CC_SILVER_AARDWOLD_OPTIMIZED (layers: %s) (%s)", nr::layers_word(level), int4_from);
         }
+    }
+    if (config.network == legacy::kInt4) {
+        int4 = true;
+        level = nr::kLayersBalanced; // metadata only; the exact legacy fold map above selects the layers
+        i4root = legacy_model.root / "int4";
+        i4spv = legacy_model.shaders;
+        int4_cfg = legacy_model.build;
+        i4weights = nr::u8::path(int4_cfg.at("NR_I4_WEIGHTS"));
     }
     impl_->int4 = int4;
     impl_->layers = int4 ? level : nr::kLayersQuality;
@@ -1818,6 +1852,13 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
         }
         arguments.push_back("--spv-dir-aco");
     }
+    if (legacy_network) {
+        for (size_t i = 0; i + 1 < arguments.size(); ++i) {
+            if (arguments[i] == "--spv-dir") arguments[i + 1] = legacy_model.shaders.string();
+            if (arguments[i] == "--pipeline-cache") arguments[i + 1] = (legacy_model.records / "pipeline.cache").string();
+        }
+        arguments.push_back("--spv-dir-aco");
+    }
 #if NR_INT4
     if (int4)   // with the int4 layers: their own shaders and pipeline cache
         for (size_t i = 0; i + 1 < arguments.size(); ++i) {
@@ -1833,12 +1874,14 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
 #else
     const bool perf_pack = false;
 #endif
+    std::filesystem::path identity_pack;
     if (installed) {
-        const auto pack = data / (small_fp8_optimized ? "CC_SMALL_FP8_OPTIMIZED.bin"
+        const auto pack = legacy_network ? legacy_model.pack : data / (small_fp8_optimized ? "CC_SMALL_FP8_OPTIMIZED.bin"
                                   : silver_aardwold_optimized ? "CC_SILVER_AARDWOLD_OPTIMIZED.bin"
                                   : network == NetworkModel::SmallFp8 ? "CC_SMALL_FP8.bin" : "CC_SILVER_AARDWOLD.bin");
         if (!std::filesystem::is_regular_file(pack))
             throw std::runtime_error("missing " + pack.string() + " (run install.ps1 again)");
+        identity_pack = pack;
         arguments.push_back("--model-pack"); arguments.push_back(pack.string());
         if ((silver_aardwold_optimized && perf_pack) || (small_fp8_optimized && impl_->small_fp8_performance)) {
             arguments.push_back("--model-pack-variant"); arguments.push_back("performance");
@@ -1911,6 +1954,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
             if (c.arguments == same && c.network == network && c.work_w == native.width && c.work_h == native.height &&
                 mh <= c.source_h) {
                 s.share = c.graph;
+                impl_->loaded_model = c.loaded_model;
                 s.share_slot = c.slot;
             }
             else if (config.deferred)   // inside a recording: no whole build here (the caller builds in the background)
@@ -1927,10 +1971,29 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
 #if NR_INT4
     const nr::BuildCfgScope cfg_scope(installed ? &int4_cfg : nullptr);   // what this build reads (nr_build_cfg.hpp)
 #endif
+    s.ctx.aco_record_directory = nr::binary::directory();
+    if (legacy_network) s.ctx.aco_source = legacy_source;
     s.plan_only = config.plan_only;
     s.capacity = config.capacity;
     s.given_act = config.act_arena ? config.act_arena->act : nullptr;
     s.act_slack = config.act_slack;
+    std::unique_ptr<identity::FilePin> model_pin, auxiliary_pin;
+    if (installed && !s.share && !config.plan_only) {
+        impl_->loaded_model.kind = config.network == legacy::kExperimental ? 3u : network == NetworkModel::SmallFp8 ? 1u : 2u;
+        model_pin = std::make_unique<identity::FilePin>(identity_pack);
+        impl_->loaded_model.baseSha = model_pin->sha256();
+        impl_->loaded_model.baseBytes = model_pin->bytes();
+        impl_->loaded_model.basePinned = model_pin->protected_read();
+#if NR_INT4
+        if (const char* auxiliary = nr::build_cfg("NR_I4_WEIGHTS")) {
+            auxiliary_pin = std::make_unique<identity::FilePin>(nr::u8::path(auxiliary));
+            impl_->loaded_model.auxiliarySha = auxiliary_pin->sha256();
+            impl_->loaded_model.auxiliaryBytes = auxiliary_pin->bytes();
+            impl_->loaded_model.auxiliaryPinned = auxiliary_pin->protected_read();
+            impl_->loaded_model.kind = 4u;
+        }
+#endif
+    }
     const int built = s.build(int(argv.size()), argv.data(), &prepared_plan);
     if (built != (config.plan_only ? 4 : 0) || !s.missing.empty())
         throw std::runtime_error("NR graph initialization failed");
@@ -2018,6 +2081,7 @@ Runtime::Runtime(const HostDevice& host, const RuntimeConfig& config, const Cont
             : std::filesystem::path(temporal_config.shaders));
         if (small_fp8_optimized) shaders = std::filesystem::canonical((impl_->small_fp8_performance ? sroot : xroot) / "shaders" / "temporal");
         if (silver_aardwold_optimized) shaders = std::filesystem::canonical(oroot / "shaders" / "temporal");
+        if (legacy_network) shaders = std::filesystem::canonical(legacy_model.shaders / "temporal");
 #if NR_INT4
         // with the int4 layers, the temporal pre/post variants built with their network's defines: <level>/shaders/temporal
         if (int4) shaders = std::filesystem::canonical(i4spv / "temporal");
@@ -2281,7 +2345,7 @@ std::shared_ptr<const RuntimeCore> Runtime::share_for(uint32_t width, uint32_t h
     const auto native = make_native_plan(width, height, impl_->network);
     if (native.width != impl_->work_w || native.height != impl_->work_h || height > s.core->source_h) return nullptr;
     auto c = std::make_shared<RuntimeCore>();
-    c->graph = s.core; c->slot = s.arenas; c->arguments = impl_->share_arguments; c->network = impl_->network;
+    c->graph = s.core; c->slot = s.arenas; c->arguments = impl_->share_arguments; c->network = impl_->network; c->loaded_model = impl_->loaded_model;
     c->work_w = impl_->work_w; c->work_h = impl_->work_h;
     c->source_w = s.core->source_w; c->source_h = s.core->source_h;
     return c;
@@ -2313,7 +2377,7 @@ std::shared_ptr<const RuntimeCore> Runtime::plan() const {
     const auto& s = impl_->session;
     if (!s.core) return nullptr;
     auto c = std::make_shared<RuntimeCore>();
-    c->graph = s.core; c->arguments = impl_->share_arguments; c->network = impl_->network;
+    c->graph = s.core; c->arguments = impl_->share_arguments; c->network = impl_->network; c->loaded_model = impl_->loaded_model;
     c->work_w = impl_->work_w; c->work_h = impl_->work_h;
     c->source_w = s.core->source_w; c->source_h = s.core->source_h;
     return c;
@@ -2653,6 +2717,7 @@ bool Runtime::stale() const {
 uint32_t Runtime::model_width() const { return impl_->mw; }
 uint32_t Runtime::model_height() const { return impl_->mh; }
 NetworkModel Runtime::network() const { return impl_->network; }
+const identity::LoadedModel& Runtime::loaded_model() const { return impl_->loaded_model; }
 bool Runtime::small_fp8_optimized() const { return impl_->small_fp8_optimized; }
 bool Runtime::silver_aardwold_optimized() const { return impl_->silver_aardwold_optimized; }
 #if NR_INT4

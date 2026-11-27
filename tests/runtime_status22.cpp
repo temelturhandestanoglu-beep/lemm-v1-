@@ -44,7 +44,7 @@ int main() {
     MochizukiNrInfo info{};
     info.struct_size=sizeof info; info.fast_observed_tick=500;info.fast_frame_id=42;
     info.fast_requested_passes=2;info.fast_real_passes=1;info.fast_state=MOCHIZUKI_NR_FAST_SUBMITTED;
-    info.fast_settings_key=nr::fast::settings_key(options.fast);
+    info.fast_settings_key=nr::lemmy_fast::settings_key(options.fast);
     info.completion_flags=MOCHIZUKI_NR_DIAGNOSTIC_PREPARED;
     info.prepared_session=1;info.prepared_job=9;info.prepared_frame=42;
     info.prepared_model_generation=info.model_generation=7;

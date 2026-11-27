@@ -1,7 +1,7 @@
 #pragma once
-#include "nr_fast.hpp"
+#include "nr_lemmy_fast.hpp"
 
-namespace nr::fast {
+namespace nr::lemmy_fast {
 // A display-only identity for the exact controls observed by the runtime. Never
 // used to decide GPU work. Hash individual fields, not padding in Settings.
 inline uint64_t settings_key(const Settings& s) {
@@ -57,4 +57,4 @@ inline FramePlan plan(const Settings& requested, uint32_t passes, const void* ru
 inline bool reserve_first(uint32_t requested_passes, bool wanted) {
     return wanted && requested_passes > 1;
 }
-} // namespace nr::fast
+} // namespace nr::lemmy_fast

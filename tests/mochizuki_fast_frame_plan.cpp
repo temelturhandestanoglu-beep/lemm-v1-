@@ -24,7 +24,7 @@ template<class Plan> void recording_observation(Plan ready, Plan other) {
     }
 }
 int main() {
-    namespace fp = nr::fast;
+    namespace fp = nr::lemmy_fast;
     int runtime_a{}, runtime_b{};
     fp::Settings request;
     request.on = true;

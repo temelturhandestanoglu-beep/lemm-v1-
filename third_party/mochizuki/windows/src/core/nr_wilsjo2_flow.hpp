@@ -120,6 +120,9 @@ public:
 
 // What the route knows of the frame.
 struct FlowFrame {
+    // Optional custom host export of pass 1 after the same composition as the final answer.
+    Surf first_target;
+    bool* first_written = nullptr;
     Surf target;                  // the frame, read and written in place (Access::kWrite at the call)
     uint32_t width = 0, height = 0;
     bool unorm = false;           // the frame's format is a UNORM one
@@ -170,6 +173,7 @@ inline uint32_t il_preset(const Settings& s) {
 struct FlowState {
     const char* reuse_failure = nullptr;
     Surf proxy, keep, answer, scratch, clamp, small, native;
+    Surf first_answer; // immutable pass 1 while later network passes overwrite their ping-pong images
     Surf small_raw, small_keep;   // Downscale "bilinear before encoding": the frame at the work extent, its kept copy
     Surf classic;                 // Enlargement Classic: the answer enlarged to the frame's extent
     // Passes (fast) (nr_fast_passes.hpp): the network's input and answer in 16-bit float at the model's extent, the
@@ -273,6 +277,7 @@ inline bool il_ensure1(FlowIo& io, IlState1& l, uint32_t w, uint32_t h, uint32_t
 
 inline void flow_release(FlowIo& io, FlowState& o) {
     io.release_passes(0);
+    io.retire(o.first_answer);
     il_release1(io, o.il1);
     o.built.clear(); o.fresh.clear(); o.failed.clear();
     io.retire(o.f_in); io.retire(o.f_out); io.retire(o.f_net); io.retire(o.f_ans);
@@ -517,6 +522,7 @@ inline Fmt flow_network_format(const Settings& s, bool spatial, bool fast_progra
 inline bool flow_run(FlowIo& io, FlowState& o, const FlowFrame& f, const Settings& s, uint64_t format_key) {
     using flow_detail::once;
     o.reuse_failure = nullptr;
+    if (f.first_written) *f.first_written = false;
     struct Finish { FlowIo& io; ~Finish() { io.finish(); } } finish{io};
     const uint32_t w = f.width, h = f.height;
     if (!w || !h || !f.target) return false;
@@ -563,6 +569,7 @@ inline bool flow_run(FlowIo& io, FlowState& o, const FlowFrame& f, const Setting
         if (o.frame_format_key != format_key || o.scale != scale || o.spatial != spatial || o.half != half)
             flow_detail::release_from(io, o, 0);
         flow_detail::release_fast(io, o);
+        io.retire(o.first_answer);
         for (Surf* r : {&o.proxy, &o.keep, &o.answer, &o.scratch, &o.clamp, &o.small, &o.native, &o.sp_colour, &o.sp_depth,
                         &o.sp_motion, &o.sp_proxy, &o.sp_answer, &o.sp_proxy_native, &o.sp_answer_native, &o.p_light,
                         &o.p_light_m, &o.p_in, &o.p_out, &o.p_scratch, &o.p_clamp, &o.p_m, &o.small_raw, &o.small_keep,
@@ -1199,6 +1206,19 @@ inline bool flow_run(FlowIo& io, FlowState& o, const FlowFrame& f, const Setting
             }
             o.fresh[k] = false;
             final_answer = output;
+            if (k == 0 && ready > 1 && f.first_target) {
+                // A preprocessing answer is F32 even when the ordinary model
+                // format is UNORM. This immutable copy must not clip it.
+                if (!o.first_answer) o.first_answer = io.make(Fmt::kF32, model_w, model_h);
+                if (!o.first_answer) return false;
+                io.use(output, Access::kRead); io.use(o.first_answer, Access::kWrite);
+                if (!io.record([&](VkCommandBuffer vk, Stage& stage, const FlowIo::ImageOf& image_of) {
+                    Dispatch d; d.t0 = image_of(output); d.u0 = image_of(o.first_answer);
+                    d.constants.mode = kHalfCopy; d.constants.width = model_w; d.constants.height = model_h;
+                    stage.record(vk, d); return true;
+                })) return false;
+                io.use(output, Access::kWrite);
+            }
         }
         io.passes_end();
     }
@@ -1236,6 +1256,7 @@ inline bool flow_run(FlowIo& io, FlowState& o, const FlowFrame& f, const Setting
     }
     if (s.frame_reuse && !all_ran) return false;
     if (all_ran) o.latch = false;   // 5.2: cleared once every pass of the frame ran
+    const auto compose_answer = [&](Surf final_answer, Surf target, bool final) -> bool {
     // [Preprocess]: the network's change taken back into the proxy's domain (M = P + E(p + d) - E(p), P the proxy at
     // the model's extent); everything after works on M as on an answer. With NR Control's debug view of this layer the
     // view shows the network's own input and answer instead (the resolve is given that pair).
@@ -1378,25 +1399,32 @@ inline bool flow_run(FlowIo& io, FlowState& o, const FlowFrame& f, const Setting
     io.use(resolve_proxy, Access::kRead);
     io.use(resolve_answer, Access::kRead);
     if (!direct) io.use(o.keep, Access::kRead);
-    io.use(f.target, Access::kWrite);
+    io.use(target, Access::kWrite);
     const bool resolved = io.record([&](VkCommandBuffer vk, Stage& stage, const FlowIo::ImageOf& image_of) {
         Dispatch d;
         d.t0 = image_of(direct && !debug_raw ? f.target : resolve_proxy);   // the pair (4.8 steps 14 / 15)
         d.t1 = image_of(resolve_answer);
         d.t2 = image_of(direct ? f.target : o.keep);
         if (exposure.exposure_mode) d.t3 = image_of(exposure_texture);
-        d.u0 = image_of(f.target);
+        d.u0 = image_of(target);
         if (!d.t0.format || !d.t1.format || !d.t2.format || !d.u0.format) return false;
         if (exposure.exposure_mode && !d.t3.format) return false;
         d.constants = resolve_constants(s, exposure, passthrough, w, h, scale);
         stage.record(vk, d);
-        io.run_end(vk, d.u0);
+        if (final) io.run_end(vk, d.u0);
         return true;
     });
     if (!resolved) {
         once(io, o.said, 6, "the resolve could not be recorded; the frame is left as it came");
         return false;
     }
+    return true;
+    };
+    if (f.first_target && o.first_answer && ready > 1 && !il_on) {
+        if (!compose_answer(o.first_answer, f.first_target, false)) return false;
+        if (f.first_written) *f.first_written = true;
+    }
+    if (!compose_answer(final_answer, f.target, true)) return false;
     if (o.spatial) io.spatial_ran(layout);
     if (o.said != 0)
         once(io, o.said, 0, f.at_present ? "running at Present" : f.before_upscale ? "running before the upscaler" : "running after the upscaler");

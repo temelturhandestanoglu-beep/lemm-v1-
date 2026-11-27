@@ -11,6 +11,9 @@
 // them back without staging; the adapter that owns the game's VkDevice will
 // allocate the same arenas out of device-local memory.
 #pragma once
+#include "nr_owned_build104.hpp"
+#include "nr_aco_push.hpp"
+#include <optional>
 #include "nr_path_u8.hpp"
 #include "nr_gpu_arch.hpp"
 #include "nr_gpu_completion.hpp"
@@ -96,6 +99,10 @@ struct ImageHeap {
 struct SharedPipeline;   // below; Context::pin
 
 struct Context {
+    // A constructor's compiler/source choice also applies to lazy kernels made
+    // after its thread-local build scopes have ended.
+    std::optional<std::string> aco_record_directory;
+    std::optional<nr::binary::Source> aco_source;
     // The GPU's architecture (nr_gpu_arch.hpp), set by set_arch before adopt (create asks the GPU itself). Unknown
     // until then: adopt and create refuse a context without a supported one, so no network is built for a GPU by
     // default. `rdna3` is the lowering it selects (RDNA3's FP16 matrices and twins, its weight packing), set only by
@@ -356,7 +363,7 @@ struct Context {
         nr::binary::Features binary_features;
         binary_features.prepare(physical, di, ext_list);
         NRVK_CHECK(vkCreateDevice(physical, &di, nullptr, &device));
-        if (binary_features.active) nr::binary::mark(device);
+        if (binary_features.active) nr::binary::mark(device, binary_features.driver_identity);
         vkGetDeviceQueue(device, family, 0, &queue);
         vkGetPhysicalDeviceMemoryProperties(physical, &mem);
     }
@@ -801,27 +808,47 @@ struct Context {
     template <typename F>
     void one_shot(F&& cb) {
         if (defer_transitions) throw std::runtime_error("a submit during construction inside a recording");
+        const auto* owner = nr::OwnedBuildScope104::Current();
+        if (owner && owner->Cancelled()) throw std::runtime_error("stopped: the session is being destroyed");
         VkCommandPoolCreateInfo cpi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
         cpi.queueFamilyIndex = family;
-        VkCommandPool pool;
-        NRVK_CHECK(vkCreateCommandPool(device, &cpi, nullptr, &pool));
-        VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
-        cai.commandPool = pool; cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        cai.commandBufferCount = 1;
-        VkCommandBuffer cmd;
-        NRVK_CHECK(vkAllocateCommandBuffers(device, &cai, &cmd));
-        VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        NRVK_CHECK(vkBeginCommandBuffer(cmd, &bi));
-        cb(cmd);
-        NRVK_CHECK(vkEndCommandBuffer(cmd));
-        VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-        si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
-        VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-        VkFence fence;
-        NRVK_CHECK(vkCreateFence(device, &fi, nullptr, &fence));
-        submit(si, fence);
-        NRVK_CHECK(vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull));
+        VkCommandPool pool{};
+        VkFence fence{};
+        bool poolOwned = false, fenceOwned = false;
+        try {
+            NRVK_CHECK(vkCreateCommandPool(device, &cpi, nullptr, &pool));
+            poolOwned = true;
+            VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+            cai.commandPool = pool; cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+            cai.commandBufferCount = 1;
+            VkCommandBuffer cmd;
+            NRVK_CHECK(vkAllocateCommandBuffers(device, &cai, &cmd));
+            VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+            bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+            NRVK_CHECK(vkBeginCommandBuffer(cmd, &bi));
+            cb(cmd);
+            NRVK_CHECK(vkEndCommandBuffer(cmd));
+            VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+            si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
+            VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+            NRVK_CHECK(vkCreateFence(device, &fi, nullptr, &fence));
+            fenceOwned = true;
+            submit(si, fence);
+            const VkResult waited = vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull);
+            // Only the explicitly owned async constructor may retain its
+            // stack beyond the initial bound. Cancellation is not completion.
+            if (owner) owner->RetainSubmitted(device, fence, waited);
+            check(waited, "vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull)");
+        } catch (...) {
+            if (owner) {
+                // No submit was accepted, or RetainSubmitted has proved that
+                // the accepted work no longer owns these objects. Failed API
+                // output handles are never promoted to owned handles.
+                if (fenceOwned) vkDestroyFence(device, fence, nullptr);
+                if (poolOwned) vkDestroyCommandPool(device, pool, nullptr);
+            }
+            throw;
+        }
         vkDestroyFence(device, fence, nullptr);
         vkDestroyCommandPool(device, pool, nullptr);
     }
@@ -1000,6 +1027,7 @@ struct SharedPipeline {
     VkDescriptorSetLayout dsl{};
     VkPipelineLayout layout{};
     VkPipeline pipeline{};
+    std::optional<uint32_t> record_push_bytes;
     SharedPipeline() = default;
     SharedPipeline(const SharedPipeline&) = delete;
     SharedPipeline& operator=(const SharedPipeline&) = delete;
@@ -1018,6 +1046,7 @@ inline std::map<std::string, std::weak_ptr<SharedPipeline>>& shared_pipelines() 
 
 struct Kernel {
     VkDevice device{};
+    std::string spirv;
     std::shared_ptr<SharedPipeline> shared;
     VkShaderModule module{};
     VkDescriptorSetLayout dsl{};
@@ -1045,11 +1074,10 @@ struct Kernel {
             return;
         }
         if (bytes < aco_push_gap + 8 || bytes > 128)
-            throw std::runtime_error("invalid ACO INT4 push block");
+            throw std::runtime_error("invalid compact push block");
         std::array<uint8_t,128> compact{};
-        std::memcpy(compact.data(), data, aco_push_gap);
-        std::memcpy(compact.data()+aco_push_gap, static_cast<const uint8_t*>(data)+aco_push_gap+8,
-                    bytes-aco_push_gap-8);
+        std::memcpy(compact.data(), data, bytes);
+        nr::aco_compact_push(compact.data(), bytes, aco_push_gap);
         // Keep the pipeline layout's declared range, including its zeroed tail.
         vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, bytes, compact.data());
     }
@@ -1066,16 +1094,10 @@ struct Kernel {
     static constexpr uint32_t kAliasBase = 16;
     void create(Context& ctx, const std::string& spirv_path,
                 const std::vector<VkBuffer>& bindings, uint32_t push_bytes,
-                const std::vector<Context::Image*>& images = {}) {
+                const std::vector<Context::Image*>& images = {},
+                nr::ArenaPushOffset arena = nr::ArenaPushOffset::None) {
         device = ctx.device;
         push_range = push_bytes;
-#if NR_INT4
-        if (!nr::binary::directory().empty() && nr::build_cfg("NR_I4_WEIGHTS")) {
-            const auto name=spirv_path.substr(spirv_path.find_last_of("/\\")+1);
-            if (!nr::binary::native_shell(name))
-                aco_push_gap=name.rfind("g_gemm",0)==0 && push_bytes>=88 ? 80u : name=="g_vitattn.spv" ? 20u : 0u;
-        }
-#endif
         const std::vector<uint32_t> code = read_spirv(spirv_path);
         std::vector<VkBuffer> bound(bindings);
         std::set<uint32_t> declared;
@@ -1108,9 +1130,17 @@ struct Kernel {
         for (uint32_t i = 0; i < na; ++i)
             lb[nb + ni + i] = {aliases[i].first, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
         // The shared part: found by device, file, binding types, push range and robustness, or made here.
+        const nr::binary::SourceScope source_scope(ctx.aco_source ? &*ctx.aco_source : nr::binary::selected_source);
+        const auto record_dir = ctx.aco_record_directory.value_or(nr::binary::directory());
+        spirv = spirv_path;
+        const bool diagnostic_native = !record_dir.empty() && nr::binary::network_path(spirv_path) &&
+                                       nr::binary::native_shell(spirv_path);
         std::string key = std::to_string(reinterpret_cast<uintptr_t>(device)) + "|" + spirv_path + "|" +
                           std::to_string(push_bytes) + "|" + (ctx.pipeline_robustness ? "r" : "-") + "|";
+        key += std::to_string(record_dir.size()) + ":" + record_dir + "|";
+        if (diagnostic_native) key += "native-shell|";
         for (const auto& b : lb) key += char('0' + int(b.descriptorType));
+        for (uint32_t i = 0; i < na; ++i) key += "|" + std::to_string(aliases[i].first);
         {
             std::lock_guard<std::mutex> guard(shared_pipelines_lock());
             auto it = shared_pipelines().find(key);
@@ -1120,13 +1150,24 @@ struct Kernel {
         if (!shared) {
             auto made = std::make_shared<SharedPipeline>();
             made->device = device;
-            make_pipeline(ctx, spirv_path, push_bytes, lb, *made);
+            make_pipeline(ctx, spirv_path, push_bytes, lb, *made, record_dir, diagnostic_native);
             std::lock_guard<std::mutex> guard(shared_pipelines_lock());
             auto& slot = shared_pipelines()[key];
             shared = slot.lock();   // another thread made it meanwhile: theirs, ours goes
             if (!shared) { slot = made; shared = made; }
         }
         module = shared->module; dsl = shared->dsl; layout = shared->layout; pipeline = shared->pipeline;
+        aco_push_gap = 0;
+        if (shared->record_push_bytes) {
+            const uint32_t gap = static_cast<uint32_t>(arena);
+            if (nr::aco_needs_compact_push(gap, push_bytes, *shared->record_push_bytes)) aco_push_gap = gap;
+        } else if (ctx.rdna3) {
+            // A native diagnostic shader keeps its source ABI. This rule is
+            // never applied to an imported record, whose own metadata wins.
+            const auto name = spirv_path.substr(spirv_path.find_last_of("/\\") + 1);
+            if (name.rfind("g_gemm", 0) == 0 && push_bytes >= 88) aco_push_gap = 80;
+            else if (name == "g_vitattn.spv" && push_bytes >= 28) aco_push_gap = 20;
+        }
         if (ctx.pin) {   // a memory's runtimes are built on two threads (inside frames, in the background)
             std::lock_guard<std::mutex> guard(shared_pipelines_lock());
             if (std::find(ctx.pin->begin(), ctx.pin->end(), shared) == ctx.pin->end()) ctx.pin->push_back(shared);
@@ -1179,7 +1220,8 @@ struct Kernel {
 
     // The shared part of create: layouts, module, pipeline (an ACO record or the driver's compile).
     void make_pipeline(Context& ctx, const std::string& spirv_path, uint32_t push_bytes,
-                       const std::vector<VkDescriptorSetLayoutBinding>& lb, SharedPipeline& out) {
+                       const std::vector<VkDescriptorSetLayoutBinding>& lb, SharedPipeline& out,
+                       const std::string& record_dir, bool diagnostic_native) {
         VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
         li.bindingCount = uint32_t(lb.size()); li.pBindings = lb.data();
         NRVK_CHECK(vkCreateDescriptorSetLayout(device, &li, nullptr, &out.dsl));
@@ -1210,7 +1252,7 @@ struct Kernel {
         if (ctx.pipeline_robustness) cpi.pNext = &robustness;
 #ifndef NR_PIPELINE_STATS
         NRVK_CHECK(nr::binary::create_or_default(device, ctx.pipeline_cache, cpi, spirv_path,
-                                                code.data(), code.size() * 4, &out.pipeline, push_bytes));
+                                                code.data(), code.size() * 4, &out.pipeline, push_bytes, &out.record_push_bytes, record_dir, diagnostic_native));
 #else
         if (ctx.pipeline_stats) cpi.flags |= VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR;
         // NR_DUMP_IR=<dir> (evaluation builds): also capture the driver's internal representations
@@ -1220,7 +1262,7 @@ struct Kernel {
             cpi.flags |= VK_PIPELINE_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_KHR;
         const auto t0 = std::chrono::steady_clock::now();
         const VkResult made = nr::binary::create_or_default(device, (dump_ir && *dump_ir) ? VK_NULL_HANDLE : ctx.pipeline_cache,
-                                                       cpi, spirv_path, code.data(), code.size() * 4, &out.pipeline, push_bytes);
+                                                       cpi, spirv_path, code.data(), code.size() * 4, &out.pipeline, push_bytes, &out.record_push_bytes, record_dir, diagnostic_native);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         const std::string base = spirv_path.substr(spirv_path.find_last_of("/\\") + 1);
         std::printf("pipeline %s: %s in %.1f ms", base.c_str(), made == VK_SUCCESS ? "built" : "FAILED", ms);
@@ -1490,7 +1532,10 @@ struct Runner {
         VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
         si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
         ctx->submit(si, fence);
-        NRVK_CHECK(vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull));
+        const VkResult waited = vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull);
+        if (const auto* owner = nr::OwnedBuildScope104::Current())
+            owner->RetainSubmitted(ctx->device, fence, waited);
+        check(waited, "vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull)");
         uint64_t ts[2] = {0, 0};
         NRVK_CHECK(vkGetQueryPoolResults(ctx->device, queries, 0, 2, sizeof(ts), ts, sizeof(uint64_t),
                                          VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
@@ -1680,7 +1725,10 @@ struct Runner {
         VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
         si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
         ctx->submit(si, fence);
-        NRVK_CHECK(vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull));
+        const VkResult waited = vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull);
+        if (const auto* owner = nr::OwnedBuildScope104::Current())
+            owner->RetainSubmitted(ctx->device, fence, waited);
+        check(waited, "vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull)");
         uint64_t ts[2] = {0, 0};
         NRVK_CHECK(vkGetQueryPoolResults(ctx->device, queries, 0, 2, sizeof(ts), ts,
                                          sizeof(uint64_t),

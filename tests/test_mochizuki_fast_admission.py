@@ -28,23 +28,22 @@ def function(text, signature):
 
 class Admission(unittest.TestCase):
     def test_actual_preflight_and_fallback_controls(self):
-        runtime = (CORE / 'nr_runtime.cpp').read_text()
+        runtime = (ROOT / 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp').read_text()
         host = (ROOT / 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp').read_text()
-        preflight = function(runtime, 'bool Runtime::fast_available(').replace('Runtime::fast_available', 'Fixture::fast_available')
-        callback = host[host.index('            nr::EngineFrame e = frame;'):host.index('            if (frame.motion.image)', host.index('            nr::EngineFrame e = frame;'))]
+        preflight = function(runtime, 'bool fast_available(').replace('bool fast_available', 'bool Fixture::fast_available')
+        callback = host[host.index('            nr::EngineFrame e = frame;'):host.index('            const auto r = runtime->RecordNetwork', host.index('            nr::EngineFrame e = frame;'))]
         code = r'''
 #include "nr_runtime.hpp"
 #include "nr_renodx.hpp"
+#include "nr_fast_frame_plan.hpp"
 #include <cstdio>
 using namespace nr;
 struct Fixture {
-    struct State {
-        struct { bool built = true, detail_built = true; struct { VkFormat format = VK_FORMAT_R16G16B16A16_SFLOAT; } p8; } fast;
-        bool native_compose = true, scaled = false, store_native = false;
-        VkFormat colour_format = VK_FORMAT_R16G16B16A16_SFLOAT;
-        uint32_t width = 2560, height = 1440;
-    } state;
-    State* impl_ = &state;
+    struct FastResource { bool built = true, detail_built = true;
+        bool available(uint32_t method) const { return built && (method != 4 || detail_built); } } resource;
+    FastResource* fast = &resource;
+    struct { VkFormat colour_format = VK_FORMAT_R16G16B16A16_SFLOAT;
+             uint32_t width = 2560, height = 1440; } networkConfig;
     bool stale_ = false;
     bool stale() const { return stale_; }
     bool fast_available(const ColourFrame&, const Controls&, uint32_t method = 0) const;
@@ -66,14 +65,14 @@ struct ProductRuntime : Runtime {
     StageBoundary* reno = &stage;
     ProductRuntime() : Runtime(HostDevice{}, RuntimeConfig{}) {}
 };
-struct Job { Controls controls; fast::FramePlan fastPlan; bool styleGrade = true; };
-struct Pass { uint64_t feature; Controls controls; bool reset; const fast::FramePlan* plan; };
+struct Job { Controls controls; lemmy_fast::FramePlan fastPlan; bool styleGrade = true; float history = 1.f; };
+struct Pass { uint64_t feature; Controls controls; bool reset; const lemmy_fast::FramePlan* plan; };
 Pass select(const renodx::Settings& rs, uint32_t pass, const Job& job, bool reset) {
     auto runtime = std::make_unique<ProductRuntime>();
     EngineFrame frame;
     ColourFrame proxy, neural;
 ''' + callback + r'''
-    return {e.feature, ck, e.reset, e.colour.fast_plan};
+    return {e.feature, ck, e.reset, &job.fastPlan};
 }
 int failures = 0;
 void check(bool ok, const char* name) {
@@ -89,23 +88,21 @@ int main() {
     controls.passes = 1; controls.enabled = controls.apply_model = true;
     check(f.fast_available(colour, controls), "ready runtime accepts stage proxy");
     check(f.fast_available(colour, controls, 4), "owned Method4 kernels admit current runtime");
-    f.state.fast.detail_built = false;
+    f.resource.detail_built = false;
     check(!f.fast_available(colour, controls, 4) && f.fast_available(colour, controls, 0), "optional failure isolates Method0 and rejects Method4");
-    f.state.fast.detail_built = true;
-    f.state.fast.built = false;
+    f.resource.detail_built = true;
+    f.resource.built = false;
     check(!f.fast_available(colour, controls), "missing shader or caught create failure rejects Fast");
-    f.state.fast.built = true;
+    f.resource.built = true;
     f.stale_ = true;
     check(!f.fast_available(colour, controls), "stale runtime rejects admission");
     f.stale_ = false;
-    for (auto member : {&Fixture::State::scaled, &Fixture::State::store_native}) {
-        f.state.*member = true;
-        check(!f.fast_available(colour, controls), "incompatible runtime path rejects Fast");
-        f.state.*member = false;
-    }
-    f.state.native_compose = false;
-    check(!f.fast_available(colour, controls), "non-native composition rejects Fast");
-    f.state.native_compose = true;
+    f.fast = nullptr;
+    check(!f.fast_available(colour, controls), "non-Reno runtime has no custom Fast resources");
+    f.fast = &f.resource;
+    controls.preprocess.enabled = true;
+    check(!f.fast_available(colour, controls), "preprocessed input is not admitted outside the stage encoding");
+    controls.preprocess.enabled = false;
     colour.width = 1920;
     check(!f.fast_available(colour, controls), "mismatched rebuild extent rejects Fast");
     colour.width = 2560; colour.height = 1080;
@@ -124,7 +121,7 @@ int main() {
     controls.passes = 1;
     Job job;
     job.controls = controls;
-    fast::Settings request;
+    lemmy_fast::Settings request;
     request.on = true; request.passes = 2.f;
     renodx::Settings rs;
     rs.intensity = .25f; rs.style = 0; rs.skin_independent = false;
@@ -138,11 +135,11 @@ int main() {
         rs.pass_auto_mask[k] = true;
     }
     for (unsigned n : {2u, 4u}) {
-        f.state.fast.built = true;
-        const auto ready = fast::plan(request, n, &f, f.fast_available(colour, controls));
-        f.state.fast.built = false;
+        f.resource.built = true;
+        const auto ready = lemmy_fast::plan(request, n, &f, f.fast_available(colour, controls));
+        f.resource.built = false;
         check(!ready.valid_for(&f, f.fast_available(colour, controls)), "availability loss invalidates admitted frame");
-        job.fastPlan = fast::plan(request, n, &f, f.fast_available(colour, controls));
+        job.fastPlan = lemmy_fast::plan(request, n, &f, f.fast_available(colour, controls));
         rs.passes = job.fastPlan.real_passes();
         check(renodx::stack_passes(rs) == n, "fallback stage retains requested real pass count");
         const auto first = select(rs, 0, job, true);

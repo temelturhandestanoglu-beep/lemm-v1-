@@ -9,10 +9,10 @@ namespace mzcompiler
 // a different network to recover a compiler failure.
 inline bool DriverRetrySupported(const nr::RuntimeConfig& config)
 {
-    return (config.network == 0 || config.network == 1) && !config.rdna3 && !config.share &&
+    return (config.network == 0 || config.network == 1) && !config.share &&
            !config.act_arena && !config.deferred && !config.plan_only
 #if NR_INT4
-           && config.int4_mixed == 0
+           && config.layers <= 0
 #endif
         ;
 }

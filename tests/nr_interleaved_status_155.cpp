@@ -6,8 +6,8 @@
 using DlssNr::MochizukiFast::Telemetry;
 using namespace DlssNr::LemmylevniInterleavedStatus;
 int main() {
-    Telemetry t; nr::fast::Settings fast;fast.on=false;int runtime=0;
-    auto plan=nr::fast::plan(fast,2,&runtime,true);
+    Telemetry t; nr::lemmy_fast::Settings fast;fast.on=false;int runtime=0;
+    auto plan=nr::lemmy_fast::plan(fast,2,&runtime,true);
     MochizukiNrInfo info{};info.struct_size=sizeof info;
     auto copy=[&]{t.CopyTo(info);return Evaluate(3,2,&info,true,true,1001);};
     auto attempt=t.Begin(1000,7);t.Request(attempt,fast,3,2);t.Prepared(attempt,plan,1000);

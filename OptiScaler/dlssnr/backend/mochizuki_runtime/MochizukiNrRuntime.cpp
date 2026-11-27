@@ -64,6 +64,14 @@
 #include "nr_pipeline_binary.hpp"
 #include "nr_renodx.hpp"
 #include "nr_runtime.hpp"
+#include "nr_build_cancel.hpp"
+#ifdef small
+#undef small
+#endif
+#include "nr_wilsjo2_flow.hpp"
+#include "nrvk.hpp"
+#include "MochizukiFast110.hpp"
+#include "MochizukiPasses110.hpp"
 #include "MochizukiCompilerFallback.h"
 #include "nr_gpu_completion.hpp"
 #include "nr_owned_build104.hpp"
@@ -668,9 +676,13 @@ float ModelScale(float v) { return v == 0 ? 1.f : std::round(San(v, 0.25f, 1.f, 
 constexpr uint32_t kMaxPasses = 30;
 
 // What SetControls last gave, sanitised. Until it is called, the core's defaults: today's output.
+struct ProductControls : nr::Controls {
+    bool anti_halo = false, pass3_estimate = false;
+    float anti_halo_margin = .05f;
+};
 struct SessionControls
 {
-    nr::Controls model;      // detail_strength, colour_strength and passes come with each frame
+    ProductControls model;      // detail_strength, colour_strength and passes come with each frame
     float history = 1.f;     // Runtime::set_history_strength
     float white = 1.f;       // Runtime::set_white_point
     uint32_t linearMode = 0; // MochizukiNrControls::linear_input: 0 auto, 1 on, 2 off
@@ -678,6 +690,9 @@ struct SessionControls
     uint32_t drsMode = 0;    // MochizukiNrControls::drs_mode: 0 exact, 1 auto, 2 always (Session::DrsExtent)
     bool renodx = true;      // MochizukiNrControls::renodx: the RenoDX stage, with `reno` in place of `model`
     nr::renodx::Settings reno;
+    bool semantics110 = false;
+    uint32_t networkChoice = 0, optimizedLayers = UINT32_MAX;
+    bool historyF16 = true, styleGradeAcceleration = true;
     bool styleGrade = true;  // Runtime::set_style_grade
 };
 
@@ -695,7 +710,7 @@ void DefaultControls(MochizukiNrControls& c)
     c.automatic_mask = model.automatic_mask;
     c.max_ratio = model.max_ratio;
     c.history_strength = nr::TemporalConfig {}.history_strength;
-    c.white_point = nr::RuntimeConfig {}.white_point;
+    c.white_point = 1.f;
     c.apply_model = model.apply_model;
     c.drs_mode = 0; // exact, as for a zeroed struct: a host must ask for dynamic resolution (its INI default is auto)
     const nr::Preprocess prep;
@@ -705,11 +720,16 @@ void DefaultControls(MochizukiNrControls& c)
     c.preprocess_curve = uint32_t(prep.curve);
     c.preprocess_contrast = prep.contrast;
     c.preprocess_saturation = prep.saturation;
-    c.anti_halo_margin = model.anti_halo_margin;
+    c.anti_halo_margin = .05f;
     c.enlarge_mode = uint32_t(model.transfer);
     c.classic_scaler = uint32_t(model.classic_scaler);
     c.renodx = 1;
     c.style_grade = 1;
+    // A default/legacy host inherits the immutable INI snapshot. Only callers
+    // explicitly supplying the 1.1 tail opt in to overriding these settings.
+    c.settings_semantics = 0;
+    c.optimized_layers = UINT32_MAX;
+    c.history_f16 = c.style_grade_acceleration = c.pre_history = 1;
 #define RDX_F(member, field, def, low, high) c.member = def;
 #define RDX_U RDX_F
 #define RDX_B RDX_F
@@ -732,7 +752,7 @@ void DefaultControls(MochizukiNrControls& c)
 SessionControls Sanitise(const MochizukiNrControls& c)
 {
     SessionControls out;
-    nr::Controls& m = out.model;
+    ProductControls& m = out.model;
     m.intensity = San(c.intensity, 0.f, 2.f, 1.f);
     m.style = int(std::min(c.style, 2u));
     m.local_tone = San(c.local_tone, 0.f, 2.f, 1.f);
@@ -768,6 +788,17 @@ SessionControls Sanitise(const MochizukiNrControls& c)
 #undef RDX_F
 #undef RDX_U
 #undef RDX_B
+    // The unchanged public prefix used 0 for Auto; 0.1.0 uses 3 for Auto.
+    if (out.reno.sdr_black_restore == 0) out.reno.sdr_black_restore = 3;
+    if (out.reno.display_pedestal == 0) out.reno.display_pedestal = 3;
+    out.semantics110 = MZ_HOLDS(&c, MochizukiNrControls, seed_fixed) && c.settings_semantics == 110;
+    if (out.semantics110) {
+        out.networkChoice = c.network_choice <= 6 ? c.network_choice : 0;
+        out.optimizedLayers = c.optimized_layers <= 3 ? c.optimized_layers : UINT32_MAX;
+        out.historyF16 = c.history_f16 != 0;
+        out.styleGradeAcceleration = c.style_grade_acceleration != 0;
+        m.pre_history = c.pre_history != 0; m.seed_fixed = c.seed_fixed != 0;
+    }
     // validate() does not look at these, and the core puts them straight into push constants.
     for (size_t k = std::size(c.pass); k-- > 0;)
     {
@@ -908,33 +939,12 @@ struct Vulkan
                                      VK_KHR_WORKGROUP_MEMORY_EXPLICIT_LAYOUT_EXTENSION_NAME,
                                      VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME,
                                      VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME };
-        // A device without FP8 (RX 7000, gfx11) runs the RDNA3 network, whose e4m3 values are FP16 operands of the
-        // FP16 x FP16 -> FP32 16x16x16 subgroup matrices; VK_EXT_shader_float8 and its features are then neither
-        // required nor enabled. An RX 9000 (device 0x75xx) still needs FP8: the RDNA3 network computes a wrong
-        // picture there, as its kernels assume gfx11's fragment layout. MZ_FORCE_RDNA3=1 takes it on any card
-        // (a test of the pipelines, builds and frames on RDNA4).
+        // v0.1.0 selects the actual architecture, never the absence of an FP8
+        // feature. RDNA3 / 3.5 uses the bundle's gfx11 ACO code; RDNA4 uses FP8.
+        // Keep the explicit private force hook for diagnosis, without using it
+        // as an automatic fallback for an unknown or unsupported GPU.
         char force[4] {};
         const bool forceRdna3 = GetEnvironmentVariableA("MZ_FORCE_RDNA3", force, sizeof force) == 1 && force[0] == '1';
-        const auto fp16Matrices = [this](VkPhysicalDevice p)
-        {
-            auto query = reinterpret_cast<PFN_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR>(
-                vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR"));
-            uint32_t n = 0;
-            if (!query || query(p, &n, nullptr) != VK_SUCCESS)
-                return false;
-            std::vector<VkCooperativeMatrixPropertiesKHR> m(n, { VK_STRUCTURE_TYPE_COOPERATIVE_MATRIX_PROPERTIES_KHR });
-            if (query(p, &n, m.data()) != VK_SUCCESS)
-                return false;
-            return std::any_of(m.begin(), m.begin() + n,
-                               [](const VkCooperativeMatrixPropertiesKHR& c)
-                               {
-                                   return c.MSize == 16 && c.NSize == 16 && c.KSize == 16 &&
-                                          c.scope == VK_SCOPE_SUBGROUP_KHR && c.AType == VK_COMPONENT_TYPE_FLOAT16_KHR &&
-                                          c.BType == VK_COMPONENT_TYPE_FLOAT16_KHR &&
-                                          c.CType == VK_COMPONENT_TYPE_FLOAT32_KHR &&
-                                          c.ResultType == VK_COMPONENT_TYPE_FLOAT32_KHR && !c.saturatingAccumulation;
-                               });
-        };
         bool candidateRdna3 = false; // check's answer for the device it checked
         std::string rdna3Why;
 
@@ -984,11 +994,13 @@ struct Vulkan
             vkGetPhysicalDeviceProperties2(p, &reported);
             if (reported.properties.vendorID != 0x1002 || driver.driverID != VK_DRIVER_ID_AMD_PROPRIETARY)
                 nr::driver::amd_reported(p, &reported.properties, &driver);
-            const bool amd = reported.properties.vendorID == 0x1002;
             deviceId = reported.properties.deviceID;
             driverVersion = reported.properties.driverVersion;
-            const bool rdna4 = amd && (reported.properties.deviceID & 0xFF00) == 0x7500;
-            candidateRdna3 = forceRdna3 || (!hasFp8Extension && amd && !rdna4);
+            const auto identity = nr::arch::identify(p);
+            if (!forceRdna3 && !nr::arch::has_network(identity.arch))
+                return "[unsupported] no Mochi network for " + nr::arch::describe(identity);
+            candidateRdna3 = forceRdna3 || identity.arch == nr::arch::GpuArch::rdna3;
+            rdna3Why = forceRdna3 ? "MZ_FORCE_RDNA3=1" : nr::arch::describe(identity);
             for (const char* e : extensions)
                 if (!(candidateRdna3 && !std::strcmp(e, VK_EXT_SHADER_FLOAT8_EXTENSION_NAME)) && !offers(offered, e))
                     return std::string("[unsupported] the driver lacks ") + e;
@@ -1011,17 +1023,6 @@ struct Vulkan
             has13.pNext = &hasWml;
             VkPhysicalDeviceFeatures2 has { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &hasCoop };
             vkGetPhysicalDeviceFeatures2(p, &has);
-            if (!candidateRdna3 && amd && !rdna4 && (!hasFp8.shaderFloat8 || !hasFp8.shaderFloat8CooperativeMatrix))
-                candidateRdna3 = true;
-            if (candidateRdna3)
-            {
-                rdna3Why = forceRdna3          ? "MZ_FORCE_RDNA3=1"
-                           : !hasFp8Extension ? "the driver has no VK_EXT_shader_float8"
-                                              : "the driver offers no FP8 matrices";
-                if (!fp16Matrices(p))
-                    return std::string("[unsupported] ") + rdna3Why +
-                           " and reports no FP16 x FP16 -> FP32 16x16x16 subgroup matrices";
-            }
             const struct
             {
                 VkBool32 wanted, offered;
@@ -1099,8 +1100,10 @@ struct Vulkan
             coop.pNext = rdna3 ? static_cast<void*>(&f11) : &fp8;
             wml.pNext = nullptr;
             const auto rdna3Selection = rdna3 ? PrepareRdna3Aco() : Rdna3AcoSelection {};
+            if (rdna3 && !rdna3Selection.enabled)
+                throw std::runtime_error("the RDNA3 network requires ACO: " + rdna3Selection.reason);
             if (rdna3)
-                nr::logf("[mochizuki] the RDNA3 network, on FP16 matrices: %s", rdna3Why.c_str());
+                nr::logf("[mochizuki] the RDNA3 ACO network: %s", rdna3Why.c_str());
             else
                 nr::logf("[mochizuki] the FP8 network (VK_EXT_shader_float8)");
             // Optional: without it the network takes its descriptor reads.
@@ -1131,6 +1134,13 @@ struct Vulkan
             nr::binary::Features binaryFeatures;
             if (!rdna3 || rdna3Selection.enabled)
                 binaryFeatures.prepare(physical, di, enabled, false);
+            if (rdna3 && !binaryFeatures.active)
+            {
+                lastCreateFailure = VK_ERROR_FEATURE_NOT_PRESENT;
+                nr::logf("[mochizuki] Vulkan device %zu cannot run the RDNA3 ACO network: %s",
+                         size_t(chosen - matches.data()), binaryFeatures.unavailable_reason.c_str());
+                continue; // another ICD for the same LUID may support pipeline binaries
+            }
             VkDevice createdDevice {};
             const VkResult createResult = vkCreateDevice(physical, &di, nullptr, &createdDevice);
             if (createResult != VK_SUCCESS)
@@ -1162,50 +1172,53 @@ struct Vulkan
                 vkGetDeviceProcAddr(device, "vkImportSemaphoreWin32HandleKHR"));
             if (!memoryHandleProperties || !importSemaphore)
                 throw std::runtime_error("the Win32 external memory entry points are missing");
-            if (rdna3)
+            if (rdna3 && !rdna3Aco)
                 Rdna3Layout();
             return;
         }
         VkCheck(lastCreateFailure, "vkCreateDevice (all matching candidates failed)");
     }
 
-    // ACO for the RDNA3 network, when it was asked for (ConfigureAco set dlssnr-amd\aco up): mochizuki0323 plans
-    // mauri870's network as gfx11 machine code, which would sit in dlssnr-amd\aco-gfx11\ laid out as aco\ is
-    // (records\ named by the hash of the SPIR-V in shaders\, which linux\build\build_network.py rdna3 makes). It is
-    // taken when its records are there and the PAL adapter takes this GPU's code objects (nr::pal::takes_machine);
-    // otherwise the driver compiles the network from shaders-rdna3. Neither is so yet: the adapter is gfx12 only.
+    // Prepare the official gfx11 records, stand-ins, shells and aliases without
+    // mutating process mode. Only a successfully created candidate commits it.
+    // There is no native-driver RDNA3 inference fallback in upstream v0.1.0.
     struct Rdna3AcoSelection
     {
         bool enabled = false;
-        std::string bundle, nativeShaders, cache, reason;
+        std::string bundle, cache, reason;
+        std::map<std::string, std::string> aliases;
     };
 
     Rdna3AcoSelection PrepareRdna3Aco()
     {
         Rdna3AcoSelection selection;
-        const std::string asked = nr::binary::directory();
+        std::string asked = nr::binary::directory();
         if (asked.empty())
         {
-            selection.reason = "the RDNA3 network has no ACO records";
+            selection.reason = "ACO Mode is off";
             return selection;
         }
-        const std::string bundle = RootUtf8(DataDirectory()) + "\\dlssnr-amd\\aco-gfx11";
-        // gfx1100 (Navi 31), gfx1101 (Navi 32), gfx1102 (Navi 33): their code objects' ELF e_flags.
-        const uint32_t mach = (deviceId & 0xFFF0) == 0x7470 ? 0x46 : (deviceId & 0xFFF0) == 0x7480 ? 0x47 : 0x41;
-        const char* why = nr::u8::attributes(bundle + "\\records") == INVALID_FILE_ATTRIBUTES ||
-                                  nr::u8::attributes(bundle + "\\shaders") == INVALID_FILE_ATTRIBUTES
-                              ? "no gfx11 ACO records (dlssnr-amd\\aco-gfx11\\records\\)"
-                          : !nr::pal::takes_machine(mach)
-                              ? "the PAL adapter takes gfx1200/gfx1201 code objects only, not this GPU's"
-                              : nullptr;
-        if (why)
+        std::replace(asked.begin(), asked.end(), '\\', '/');
+        while (!asked.empty() && asked.back() == '/') asked.pop_back();
+        const std::string bundle = asked.ends_with("/rdna3") ? asked : asked + "/rdna3";
+        for (const char* child : {"/records", "/shaders", "/shells"})
         {
-            selection.reason = std::string("the RDNA3 network: ") + why;
+            std::error_code ec;
+            if (!std::filesystem::is_directory(nr::u8::path(bundle + child), ec))
+            {
+                selection.reason = "missing gfx11 ACO directory: " + bundle + child;
+                return selection;
+            }
+        }
+        std::ifstream aliases(nr::u8::path(bundle + "/shell-aliases.txt"));
+        for (std::string from, to; aliases >> from >> to;) selection.aliases[from] = to;
+        if (selection.aliases.empty())
+        {
+            selection.reason = "missing gfx11 template aliases: " + bundle + "/shell-aliases.txt";
             return selection;
         }
         selection.enabled = true;
         selection.bundle = bundle;
-        selection.nativeShaders = RootUtf8(DataDirectory()) + "\\dlssnr-amd\\shaders-rdna3";
         selection.cache = nr::binary::cache_dir();
         return selection;
     }
@@ -1213,15 +1226,9 @@ struct Vulkan
     void ApplyRdna3Aco(const Rdna3AcoSelection& selection)
     {
         if (!selection.enabled)
-        {
-            nr::logf("[mochizuki] ACO off for the RDNA3 network: %s; the driver compiles it", selection.reason.c_str());
-            nr::binary::disable(selection.reason);
-            return;
-        }
-        nr::binary::configure(selection.bundle,
-                              { selection.bundle + "\\shell", selection.nativeShaders,
-                                selection.nativeShaders + "\\temporal" },
-                              selection.cache, {});
+            throw std::runtime_error("the RDNA3 network requires ACO: " + selection.reason);
+        nr::binary::configure(selection.bundle, {selection.bundle + "/shells"},
+                              selection.cache, selection.aliases);
         rdna3Aco = true;
         nr::logf("[mochizuki] ACO: the RDNA3 network runs ACO's gfx11 machine code from %s", selection.bundle.c_str());
     }
@@ -1684,9 +1691,11 @@ struct Job
     uint32_t resetReasons=0;
     uint64_t frameId=0, modelGeneration=0, settingsGeneration=0; // immutable prepared-job identity
     bool firstPass = false;           // the first pass goes out too (LMXXF_NR_FRAME_FLAG_FIRST_PASS), PrepareFrame
-    nr::Controls controls;            // the frame's, sanitised: validate() cannot refuse them
+    ProductControls controls;            // the frame's, sanitised: validate() cannot refuse them
+    int warmup = 0;
+    bool historyF16 = true, styleGradeAcceleration = true;
     float history = 1.f, white = 1.f; // set on the runtime before the frame is recorded
-    nr::fast::FramePlan fastPlan;     // current job admission/settings, pinned to its runtime
+    nr::lemmy_fast::FramePlan fastPlan;     // current job admission/settings, pinned to its runtime
     uint64_t fastAttempt = 0;         // session telemetry generation, not an execution/control flag
     nr::renodx::Settings reno;        // for a network in the RenoDX stage (ProductRuntime::reno), in place of controls
     float renoExposure = 0.f;         // the game's exposure (MochizukiNrSetExposure), 0 for none
@@ -1724,11 +1733,11 @@ struct NetworkKey
     float scale = 1.f;
     uint32_t maxPasses = 1;
     bool linear = false;
-    bool prep = false;      // RuntimeConfig::preprocess
-    bool int4 = false;      // RuntimeConfig::int4_mixed (LMXXF_NR_FRAME_FLAG_INT4)
-    bool cascade = false;   // RuntimeConfig::cascade_detail_only (LMXXF_NR_FRAME_FLAG_CASCADE_DETAIL), with passes
-    bool original = false;  // RuntimeConfig::network 0, the 310.8 model (LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL)
-    bool firstPass = false; // RuntimeConfig::first_pass_output (LMXXF_NR_FRAME_FLAG_FIRST_PASS), with passes
+    bool prep = false;      // the composition needs preprocess surfaces
+    bool int4 = false;      // the pinned legacy INT4 extension (LMXXF_NR_FRAME_FLAG_INT4)
+    bool cascade = false;   // the custom detail-only stack, with multiple passes
+    bool original = false;  // selected network uses the 310.8 Silver base
+    bool firstPass = false; // export the actual first composed result
     // MochizukiNrControls::renodx: the network runs inside the RenoDX stage (ProductRuntime::reno), at the stage's
     // extent (renoWidth x renoHeight), one pass at a time, maxPasses being the stage's pass count. The source encoding
     // and the linear unit decide the stage's units for its life.
@@ -1736,67 +1745,17 @@ struct NetworkKey
     UINT renoWidth = 0, renoHeight = 0;
     uint32_t sourceEncoding = 0;
     float linearNits = 0.f;
-    // Lemmylevni Edition: CC_SMALL_FP8_EXPERIMENTAL in place of CC_SMALL_FP8 (RuntimeConfig::network 2), from
-    // dlssnr-amd.ini [Network] Model (lemmy_settings.hpp).
+    // Explicit private RuntimeConfig extensions 4/5 retain the original legacy
+    // graph data. Official models keep their upstream 0..3 values.
     bool experimental = false;
-    // CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3, RuntimeConfig::network 3) in int4 mixed's place: OptiScaler's int4
-    // switch, unless dlssnr-amd.ini [Network] Optimized = 0. Where it cannot run, the core builds int4 mixed as before.
     bool optimized = false;
+    int network = 1, layers = 0;
     bool operator==(const NetworkKey&) const = default;
 };
 
 // A network and, with the RenoDX stage, the stage around it, whose images go with the network's: the stage and its 1x1
 // image of the game's exposure (RenoDX's feed), which each frame's recording clears to the value it was given.
-struct ProductRuntime : nr::Runtime
-{
-    std::unique_ptr<nr::renodx::Stage> reno;
-    uint32_t renoPasses = 0; // the stage's passes on the last frame: a pass past them drops its history
-    Image exposure;
-    // With NetworkKey::firstPass: the stage's pass 1 (StageFrame::first), RGBA32F at the frame's extent, as the
-    // core's first_pass_output() is; null where the stage cannot write it.
-    Image first;
-    VkDevice device {};
-    ProductRuntime(const nr::HostDevice& host, const nr::RuntimeConfig& config, const nr::TemporalConfig& temporal,
-                   const NetworkKey& key, Vulkan& vk)
-        : nr::Runtime(host, config, nr::ControlMaskConfig {}, temporal)
-    {
-        if (!key.renodx)
-            return;
-        nr::renodx::StageConfig sc;
-        sc.shaders = config.root + "/dlssnr-amd/shaders/renodx";
-        sc.width = key.width;
-        sc.height = key.height;
-        sc.nr_width = key.renoWidth;
-        sc.nr_height = key.renoHeight;
-        sc.frame_format = key.format;
-        sc.hdr_flag = key.linear;
-        sc.settings.source_encoding = key.sourceEncoding;
-        sc.settings.linear_unit_nits = key.linearNits;
-        if (key.firstPass)
-            sc.first_format = VK_FORMAT_R32G32B32A32_SFLOAT;
-        reno = std::make_unique<nr::renodx::Stage>(host, sc);
-        device = host.device;
-        try
-        {
-            exposure.Create(vk, VK_FORMAT_R32_SFLOAT, 1, 1);
-            if (key.firstPass && reno->exports_first())
-                first.Create(vk, VK_FORMAT_R32G32B32A32_SFLOAT, key.width, key.height);
-        }
-        catch (...)
-        {
-            // This constructor's destructor will not run. The base runtime and
-            // RenoDX stage unwind normally; release the raw images acquired here.
-            exposure.Release(device);
-            first.Release(device);
-            throw;
-        }
-    }
-    ~ProductRuntime()
-    {
-        exposure.Release(device);
-        first.Release(device);
-    }
-};
+#include "MochizukiComposition110.hpp"
 
 // Super Resolution's texture for a frame whose colour is `colour`: its extent and format, one mip, UAV.
 D3D12_RESOURCE_DESC ResultDesc(ID3D12Resource* colour)
@@ -1884,10 +1843,12 @@ constexpr ULONGLONG kOomRetryMs[] = { 5'000, 30'000, 120'000 };
 constexpr ULONGLONG kInvalidRetryMs[] = { 1'000, 2'000, 5'000, 10'000, 30'000, 60'000 };
 // The VRAM check: what a network costs (its weights and fixed buffers, then per model pixel, times a factor for the
 // passes it is built for, plus images at the frame's extent when the model is scaled down), what the frame's buffers
-// cost per frame pixel, and a margin; allowed while it all fits in this share of the budget. The network's terms are
-// this process's VRAM growth while a network was built on an RX 9070 XT, driver 26.8.1, at 720p to 2160p, 1 to 3
+// cost per frame pixel, and a margin; allowed while it all fits in this share of the budget. The inherited network
+// terms came from the 1.04 process's VRAM growth on an RX 9070 XT, driver 26.8.1, at 720p to 2160p, 1 to 3
 // passes and model scale 0.5 to 1 (WORK/S2/fix1/calib): every estimate is 0.5-4.3% above what was measured. The per
 // model pixel term adds 16 bytes to that calibration for the second RGBA32F history image a one-pass network keeps.
+// The v0.1.0 composition reserves below are additional conservative allocation
+// bounds, not a new hardware calibration; measured growth can raise them further.
 constexpr UINT64 kNetworkFixedBytes = 160ull << 20;
 constexpr UINT64 kModelPixelBytes = 288;
 constexpr double kPassFactor[] = { 1.0, 1.2, 1.3 }; // by the passes built for (max_passes), 1 to 3
@@ -3001,7 +2962,15 @@ struct Session
         // The RDNA3 network's FP16 twins: twice the weight arena, and twice the activation arena per model pixel
         // (1080p, MZ_FORCE_RDNA3 on an RX 9070 XT: the process grew by 1877 MB against 799).
         const UINT64 twins = vk.rdna3 ? (336ull << 20) + 384 * model(UINT(width)) * model(UINT(height)) : 0;
-        return kNetworkFixedBytes + activations + scaled + reno + first + twins;
+        // The split v0.1.0 host owns an extra private network pair and composition
+        // surfaces. Do not let the old monolithic-runtime calibration hide them.
+        // Reno: private pair + custom Fast images, rounded up. Wilsjo2: network
+        // pair/answer/scratch/resolve; float preprocessing and the retained
+        // custom stack require their own images as well.
+        const UINT64 composition = key.renodx ? width * height * 48 :
+            UINT64(key.width) * key.height * 32 + model(UINT(width)) * model(UINT(height)) *
+                (96 + (key.prep ? 128 : 0) + (key.maxPasses > 1 ? 64 : 0) + (key.cascade ? 32 : 0));
+        return kNetworkFixedBytes + activations + scaled + reno + first + twins + composition;
     }
 
     // What the network for `key` costs in VRAM: the estimate, or what building or releasing it measured when that was
@@ -3624,38 +3593,16 @@ struct Session
             config.width = key.width;
             config.height = key.height;
             config.colour_format = key.format;
-            config.linear_input = key.linear;
-            config.model_scale = key.scale;
-            config.max_passes = key.maxPasses;
-            config.preprocess = key.prep;
-            config.int4_mixed = key.int4 && !vk.rdna3 ? 1 : 0; // the RDNA3 network has no int4 mixed
-            config.rdna3 = vk.rdna3;
-            // The new model goes back to the 310.8 one by itself when dlssnr-small.bin is missing, and logs it.
-            config.network = key.optimized ? 3 : key.original ? 0 : key.experimental ? 2 : 1;
-            config.cascade_detail_only = key.cascade;
-            config.first_pass_output = key.firstPass;
-            // The linear path's frame is a proxy made with the soft knee, which the preprocess undoes first.
-            config.preprocess_unknee = key.linear;
-            // The game's vectors at the nearest texel, as NVIDIA's DLL binds them (upstream 0.0.7, its NGX route).
+            config.network = key.network;
+            config.layers = key.layers;
             config.motion_point = true;
-            // A network built while the frames keep the current one runs in that one's activation arena when it has
-            // the room (upstream 0.0.7's shared activation memory): the two never run in one frame.
-            if (keep && runtime)
-                config.act_arena = runtime->act_arena();
-            // The RenoDX stage hands the network its own RGBA16F proxy at the stage's extent, one pass at a time, and
-            // takes the answer as it is (native compose): RenoDX encodes, preprocesses and composes.
-            if (key.renodx)
-            {
-                config.width = key.renoWidth;
-                config.height = key.renoHeight;
+            if (keep && runtime) config.act_arena = runtime->act_arena();
+            if (key.renodx) {
+                config.width = key.renoWidth; config.height = key.renoHeight;
                 config.colour_format = VK_FORMAT_R16G16B16A16_SFLOAT;
-                config.linear_input = false;
-                config.model_scale = 1.f;
-                config.max_passes = 1;
-                config.native_compose = true;
-                config.preprocess = false;
-                config.cascade_detail_only = false;
-                config.preprocess_unknee = false;
+            } else {
+                nr::wilsjo2::work_extent(key.scale, key.width, key.height, &config.width, &config.height);
+                if (key.prep || key.maxPasses > 1) config.colour_format = VK_FORMAT_R32G32B32A32_SFLOAT;
             }
             nr::TemporalConfig temporal;
             temporal.enable = true;
@@ -3666,6 +3613,7 @@ struct Session
             host.queue = vk.buildQueue;
             host.queue_family = vk.family;
             host.buffer_device_address = vk.bufferDeviceAddress;
+            host.arch = vk.rdna3 ? nr::arch::GpuArch::rdna3 : nr::arch::GpuArch::rdna4;
             char options[96] = {};
             if (key.scale != 1.f || key.maxPasses > 1)
                 std::snprintf(options, sizeof options, ", model scale %.2f, up to %u passes%s", key.scale,
@@ -3674,11 +3622,10 @@ struct Session
                 std::snprintf(options, sizeof options, ", in the RenoDX stage at %ux%u, %u pass%s", key.renoWidth,
                               key.renoHeight, key.maxPasses, key.maxPasses == 1 ? "" : "es");
             nr::logf("[mochizuki] building %s at %ux%u, VkFormat %d%s%s%s",
-                     nr::network_codename(key.optimized      ? nr::kSilverAardwoldOptimized
-                                          : key.int4           ? nr::kSilverAardwoldInt4
-                                          : key.original     ? nr::kSilverAardwold
-                                          : key.experimental ? nr::kSmallFp8Experimental
-                                                             : nr::kSmallFp8),
+                     key.experimental ? "CC_SMALL_FP8_EXPERIMENTAL" : key.int4 ? "LEGACY_INT4_MIXED" :
+                         nr::network_codename(key.network == 3 ? nr::network_with_layers(nr::kSilverAardwoldOptimized, key.layers) :
+                             key.network == 2 ? nr::network_with_layers(nr::kSmallFp8Optimized, key.layers) :
+                             key.network == 0 ? nr::kSilverAardwold : nr::kSmallFp8),
                      key.width, key.height, int(key.format), key.linear ? ", linear colour" : "", options,
                      keep ? "; the frames keep the current one meanwhile" : "");
             UseUtf8Paths();
@@ -3856,13 +3803,13 @@ struct Session
                 const nr::BuildCancelScope cancel(&abandon);
                 const nr::OwnedBuildScope104 submitted(admission, &abandon, &buildDeviceLost);
                 made = mzcompiler::BuildWithCompilerFallback(
-                    config, !nr::binary::directory().empty() && nr::binary::enabled(host.device),
+                    config, !vk.rdna3 && !nr::binary::directory().empty() && nr::binary::enabled(host.device),
                     [&] { return std::make_unique<ProductRuntime>(host, config, temporal, key, vk); },
                     [&] { return abandon.load(); },
                     [&](const char* why) {
                         nr::logf("[mochizuki] ACO build rejected (%s); retrying the same model %d at %ux%u, "
                                  "scale %.3f, max passes %u once with the driver compiler", why, config.network,
-                                 config.width, config.height, double(config.model_scale), config.max_passes);
+                                 config.width, config.height, double(key.scale), key.maxPasses);
                     });
             }
             pipelines.Finish();
@@ -4292,7 +4239,7 @@ struct Session
         const nr::renodx::Settings& rs = job.reno;
         // Interleaved (Lemmylevni 1.4.9) runs one network pass a frame, but each of its slots keeps a feature of its own.
         const uint32_t count =
-            rs.interleaved_passes >= 2u ? std::min(rs.interleaved_passes, 8u) : nr::renodx::stack_passes(rs);
+            rs.passes_mode == 1 && rs.fast_method == 0 ? std::min(rs.fast_interleaved_passes, 8u) : nr::renodx::stack_passes(rs);
         for (uint32_t k = count; k < runtime->renoPasses; ++k)
             runtime->release_feature(k + 1);
         runtime->renoPasses = count;
@@ -4302,8 +4249,6 @@ struct Session
         // Our uploaded Image::Create resource owns one full optimal 2D mip/layer/sample,
         // SAMPLED + TRANSFER_DST usage and this queue family. Stage creates an identity view.
         // The strict NrRecording ticket and slot fence own this recording's borrowed objects.
-        sf.owned_sdr_input = true;
-        sf.owned_queue_family = vk.family;
         sf.reset = job.reset;
         sf.after_upscale = false; // this runtime runs before Super Resolution only
         sf.motion = frame.motion;
@@ -4311,13 +4256,14 @@ struct Session
         // runtime would.
         sf.depth = frame.depth;
         sf.depth_inverted = frame.depth_inverted;
-        sf.style_grade = job.styleGrade;
+        sf.style_grade = runtime->style_grade_active();
+        sf.style_grade_accel = runtime->style_grade_accelerated();
         frame.motion_scale_x *= rs.mvec_scale_x;
         frame.motion_scale_y *= rs.mvec_scale_y;
         sf.motion_scale_x = frame.motion_scale_x;
         sf.motion_scale_y = frame.motion_scale_y;
         sf.preprocess = job.controls.preprocess;
-        if (job.firstPass)
+        if (job.firstPass && job.controls.apply_model)
             sf.first = runtime->first.image;
         // The game's exposure, cleared into the image by this recording, so a later value cannot reach a frame already
         // recorded. Without one RenoDX meters the content itself.
@@ -4350,7 +4296,6 @@ struct Session
             nr::EngineFrame e = frame;
             e.depth = {};
             e.colour = proxy;
-            e.colour.fast_plan = &job.fastPlan;
             e.target = neural;
             e.reset = reset;
             e.feature = pass + 1;
@@ -4369,7 +4314,6 @@ struct Session
             ck.per_pass.clear();
             ck.passes = 1;
             ck.enabled = ck.apply_model = true;
-            ck.anti_halo = ck.pass3_estimate = false;
             // Passes 2..4 have their own controls once "Same as pass 1" is off; later ones take pass 4's.
             const uint32_t k = std::min(pass, 3u);
             const bool own = k && !rs.pass_follow[k - 1];
@@ -4396,34 +4340,13 @@ struct Session
                 nr::Runtime* r; bool on, raw;
                 ~GradeBack() { if (raw) r->set_style_grade(on); }
             } gradeBack { runtime.get(), job.styleGrade, nm.raw };
-            if (frame.motion.image)
-            {
-                const nr::EngineResult r = runtime->record_engine(c, e, ck);
-                calls += r.frame.network_dispatches;
-                observedPasses += r.frame.applied && r.frame.applied_passes > 0;
-                consumed |= r.history_consumed;
-                return;
-            }
-            // No vectors (temporal history off, a menu, a cut): the network without a history, in place on a copy of
-            // the proxy, as record_engine would write its answer.
-            VkMemoryBarrier mb { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
-            mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-            mb.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
-            vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &mb, 0,
-                                 nullptr, 0, nullptr);
-            VkImageCopy region {};
-            region.srcSubresource = region.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-            region.extent = { proxy.width, proxy.height, 1 };
-            vkCmdCopyImage(c, proxy.image, VK_IMAGE_LAYOUT_GENERAL, neural.image, VK_IMAGE_LAYOUT_GENERAL, 1, &region);
-            mb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-            mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_READ_BIT;
-            vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0,
-                                 nullptr, 0, nullptr);
-            nr::ColourFrame plain = neural;
-            plain.fast_plan = &job.fastPlan;
-            const auto r = runtime->record(c, plain, ck, reset);
-            calls += r.network_dispatches;
-            observedPasses += r.applied && r.applied_passes > 0;
+            ck.pre_history = rs.pre_history;
+            ck.history_strength = job.history;
+            ck.seed_fixed = job.controls.seed_fixed || !rs.noise_every_frame;
+            const auto r = runtime->RecordNetwork(c, e, ck, job.fastPlan, job.warmup, pass);
+            calls += r.frame.network_dispatches;
+            observedPasses += r.frame.applied;
+            consumed |= r.history_consumed;
         };
         runtime->reno->record(c, sf, network);
         const auto facts=runtime->reno->facts();
@@ -4606,11 +4529,11 @@ struct Session
         frame.colour.width = W;
         frame.colour.height = H;
         frame.colour.usage = kImageUsage;
-        frame.colour.fast_plan = &job.fastPlan;
         frame.reset = job.reset;
         // Plain fields the core reads while recording; the runtime is used under submitMutex only.
         runtime->set_history_strength(job.history);
-        runtime->set_white_point(job.white);
+        runtime->set_history_f16(job.historyF16);
+        runtime->set_style_grade_acceleration(job.styleGradeAcceleration);
         runtime->set_style_grade(job.styleGrade);
         bool consumed = false;
         if (motion)
@@ -4643,23 +4566,13 @@ struct Session
             consumed = RecordReno(c, frame, observedPasses, actualReset);
             WriteTiming(c, slot, 3, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
         }
-        else if (motion)
-        {
-            const nr::EngineResult r = runtime->record_engine(c, frame, job.controls);
-            dispatches.store(r.frame.network_dispatches, std::memory_order_relaxed);
-            observedPasses = r.frame.applied ? r.frame.applied_passes : 0;
-            consumed = r.history_consumed;
-        }
         else
         {
-            const auto r = runtime->record(c, frame.colour, job.controls);
-            dispatches.store(r.network_dispatches, std::memory_order_relaxed);
-            observedPasses = r.applied ? r.applied_passes : 0;
+            uint32_t calls = 0;
+            consumed = runtime->RecordWilsjo2(c, frame, job, calls, observedPasses, actualReset);
+            dispatches.store(calls, std::memory_order_relaxed);
         }
-        const nr::Preprocess& prep = job.controls.preprocess;
-        float prepEv = NAN;
-        if (prep.active() && prep.exposure == 1)
-            prepEv = runtime->preprocess_meter().first + prep.bias_ev;
+        const float prepEv = runtime->RecordMeter(c, job.controls.preprocess);
         infoPrepEv.store(prepEv, std::memory_order_relaxed);
         historyBits.store((historyBits.load(std::memory_order_relaxed) << 1) | uint64_t(consumed),
                           std::memory_order_relaxed);
@@ -4703,10 +4616,10 @@ struct Session
         }
         // Person protection's first pass, when the core or the RenoDX stage wrote it (in GENERAL). The barrier after
         // the copy keeps the next frame's write behind it.
-        if (job.firstPass && firstOutput.buffer)
+        if (job.firstPass && job.controls.apply_model && firstOutput.buffer)
         {
-            const VkImage first = runtime->reno ? runtime->first.image : runtime->first_pass_output();
-            if (first && (runtime->reno ? runtime->reno->first_written() : runtime->first_pass_written()))
+            const VkImage first = runtime->first.image;
+            if (first && (runtime->reno ? runtime->reno->first_written() : runtime->firstWritten))
             {
                 ImageBarrier(c, first, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
                              VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_WRITE_BIT,
@@ -4750,6 +4663,7 @@ struct Session
             if(timingQueries.Available())
                 timingPending[slot].Submitted(timingIdentity,jobGen,job.frameId,timingSerial,beforeSubmitNs);
             nrRecording.submitted = true;
+            runtime->SubmittedComposition(nrRecording.ticket);
             inFlight[slot] = true;
         }
         sub.submitted = true;
@@ -5106,17 +5020,19 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             const float scale = MZ_HOLDS(info, LmxxfNrFrameInfo, model_scale) ? ModelScale(info->model_scale) : 1.f;
             const uint32_t framePasses =
                 MZ_HOLDS(info, LmxxfNrFrameInfo, passes) ? std::clamp(info->passes, 1u, kMaxPasses) : 1u; // 0 is 1
-            nr::Controls model;
+            ProductControls model;
             float history = 1.f, white = 1.f;
             uint32_t linearMode = 0, maxPassesSetting = 0, drsMode = 0;
             bool renodx = false, styleGrade = true;
+            bool historyF16 = lemmySet.historyF16, styleGradeAcceleration = lemmySet.styleGradeAcceleration;
+            uint32_t networkChoice = lemmySet.networkChoice, optimizedLayers = lemmySet.optimizedLayers;
             nr::renodx::Settings reno;
             // Lemmylevni Edition: dlssnr-amd.ini [Network] (Passes (fast), the guards, EXPERIMENTAL) and its hotkeys.
 #ifndef NR_LEMMY_NATIVE_UI
             lemmy::panel::Install(RootUtf8(DataDirectory())); // Legacy builds only; the unified build uses the host menu.
 #endif
-            const bool lemmySingle = nr::fast::single_result(lemmySet.fast);
-            const bool lemmyFast = nr::fast::active(lemmySet.fast);
+            const bool lemmySingle = nr::lemmy_fast::single_result(lemmySet.fast);
+            const bool lemmyFast = nr::lemmy_fast::active(lemmySet.fast);
             const float exposure = s->gameExposure.load(std::memory_order_relaxed);
             {
                 std::lock_guard lock(s->controlsMutex);
@@ -5131,10 +5047,17 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
                 renodx = s->controls.renodx;
                 reno = s->controls.reno;
                 styleGrade = s->controls.styleGrade;
+                if (s->controls.semantics110) {
+                    if (s->controls.networkChoice) networkChoice = s->controls.networkChoice;
+                    if (s->controls.optimizedLayers != UINT32_MAX) optimizedLayers = s->controls.optimizedLayers;
+                    historyF16 = s->controls.historyF16; styleGradeAcceleration = s->controls.styleGradeAcceleration;
+                } else { model.pre_history = lemmySet.preHistory; model.seed_fixed = lemmySet.seedFixed; }
+                model.history_strength = history;
+                reno.pre_history = model.pre_history;
                 // This is the actual immutable settings snapshot of this job,
                 // including INI-only Fast/guard/warm-up changes. Pending future
                 // SetControls calls do not change this published generation.
-                s->modelTelemetry.PrepareSettings({nr::fast::settings_key(lemmySet.fast),
+                s->modelTelemetry.PrepareSettings({nr::lemmy_fast::settings_key(lemmySet.fast),
                     uint32_t(lemmySet.warmup),info->flags,framePasses,std::bit_cast<uint32_t>(detail),
                     std::bit_cast<uint32_t>(colourStrength),uint32_t(lemmySet.Effective())});
             }
@@ -5214,7 +5137,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             // Person protection's first pass: its own buffers and a network that keeps it, with two or more passes
             // (the RenoDX stage's: its pass 1, StageFrame::first).
             const bool firstPass =
-                nr::fast::reserve_first(lemmySingle ? 1u : renodx ? passes : maxPasses,
+                nr::lemmy_fast::reserve_first(lemmySingle ? 1u : renodx ? passes : maxPasses,
                     fullJob && (info->flags & LMXXF_NR_FRAME_FLAG_FIRST_PASS));
             g.firstPass = firstPass;
             NetworkKey key { g.width,       g.height, netVk,   scale,    maxPasses, linear,
@@ -5224,6 +5147,16 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             // [Network] Optimized = 1 (Ctrl+F11's fourth step), read with the rest of the file whenever it changes.
             // OptiScaler's int4 switch keeps running int4 mixed: both stay.
             key.optimized = original && lemmySet.optimizedWanted && !int4 && !s->vk.rdna3;
+            // The semantic ABI is independent of both the old and upstream enum numbers.
+            if (info->flags & LMXXF_NR_FRAME_FLAG_INT4) networkChoice = 6;
+            else if (info->flags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) networkChoice = lemmySet.optimizedWanted ? 4 : 1;
+            if (!networkChoice) networkChoice = key.experimental ? 5 : key.int4 ? 6 : key.optimized ? 4 : key.original ? 1 : 2;
+            key.network = networkChoice == 1 ? 0 : networkChoice == 2 ? 1 : networkChoice == 3 ? 2 :
+                          networkChoice == 4 ? 3 : networkChoice == 5 ? 4 : 5;
+            key.layers = optimizedLayers <= 3 ? int(optimizedLayers) : 0;
+            key.experimental = networkChoice == 5; key.int4 = networkChoice == 6;
+            key.optimized = networkChoice == 4;
+            key.original = networkChoice == 1 || networkChoice == 4 || networkChoice == 6;
             // The RenoDX stage: its own extent, pass count, preprocess and units; the model scale and the pass extras
             // are the native route's.
             if (renodx)
@@ -5271,7 +5204,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
                 fastControls.preprocess = {};
                 fastControls.enabled = fastControls.apply_model = true;
             }
-            const auto fastPlan = nr::fast::plan(lemmySet.fast, passes, static_cast<nr::Runtime*>(s->runtime.get()),
+            const auto fastPlan = nr::lemmy_fast::plan(lemmySet.fast, passes, static_cast<nr::Runtime*>(s->runtime.get()),
                                                 s->runtime->fast_available(fastInput, fastControls, lemmySet.fast.method));
             const uint32_t fastStatus = lemmyFast ? (fastPlan.admitted ? 1u : 2u) : 0u;
             if (fastStatus != s->lastFastPlan)
@@ -5292,7 +5225,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
                 {
                     int net = key.int4 ? 3 : key.original ? 2 : 0;
                     if (s->runtime && !key.int4 && !key.original)
-                        net = s->runtime->experimental() ? 1 : 0;
+                        net = s->net.network == nr::legacy::kExperimental ? 1 : 0;
                     float med = 0.f, p95 = 0.f;
                     s->NetworkMs(med, p95);
                     lemmy::panel::SetStatus(net, key.maxPasses, med, p95);
@@ -5365,14 +5298,19 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             next.controls.passes = int(served);
             next.controls.anti_halo = (info->flags & LMXXF_NR_FRAME_FLAG_ANTI_HALO) != 0;
             next.controls.pass3_estimate = (info->flags & LMXXF_NR_FRAME_FLAG_PASS3_ESTIMATE) != 0;
+            next.warmup = lemmySet.warmup;
+            next.historyF16 = historyF16; next.styleGradeAcceleration = styleGradeAcceleration;
             next.history = history;
             next.white = white;
             next.fastPlan = fastPlan;
             next.fastAttempt = fastAttempt;
             next.reno = reno;
             next.reno.passes = served;
-            next.reno.interleaved_passes = lemmySet.InterleavedOn() ? uint32_t(lemmySet.interleaved) : 0u;
-            next.reno.interleaved_preset = uint32_t(lemmySet.interleavedPreset);
+            if (lemmySet.InterleavedOn()) {
+                next.reno.passes_mode = 1; next.reno.fast_method = 0;
+                next.reno.fast_interleaved_passes = uint32_t(lemmySet.interleaved);
+                next.reno.fast_interleaved_preset = uint32_t(lemmySet.interleavedPreset);
+            }
             next.renoExposure = exposure;
             next.styleGrade = styleGrade;
             s->modelTelemetry.PreparedColour(MochizukiColour::Active(
@@ -5702,7 +5640,7 @@ int32_t GetLastError(char* buf, uint32_t chars)
 // whole fields a caller's struct holds are its first struct_size & ~3 bytes.
 static_assert(alignof(MochizukiNrControls) == 4 &&
               sizeof(MochizukiNrControls) ==
-                  offsetof(MochizukiNrControls, style_grade) + sizeof(MochizukiNrControls::style_grade) &&
+                  offsetof(MochizukiNrControls, seed_fixed) + sizeof(MochizukiNrControls::seed_fixed) &&
               offsetof(MochizukiNrControls, pass) == 72 && offsetof(MochizukiNrControls, preprocess) == 136 &&
               offsetof(MochizukiNrControls, enlarge_mode) == 164 && offsetof(MochizukiNrControls, renodx) == 176 &&
               sizeof(MochizukiNrPassControls) == 32);

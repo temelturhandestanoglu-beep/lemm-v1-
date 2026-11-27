@@ -3,6 +3,7 @@
 #include <vector>
 #include <vulkan/vulkan.h>
 #include "nr_native_plan.hpp"
+#include "nr_model_identity.hpp"
 #include "nr_gpu_arch_ids.hpp"
 #include <cstdint>
 #include <functional>
@@ -219,6 +220,10 @@ struct RuntimeConfig {
     // CC_SMALL_FP8), 3 = CC_SILVER_AARDWOLD_OPTIMIZED (CC_SILVER_AARDWOLD_OPTIMIZED.bin and CC_SILVER_AARDWOLD_OPTIMIZED/;
     // without them, CC_SILVER_AARDWOLD).
     // CC_SMALL_FP8 needs an installed tree with CC_SMALL_FP8.bin; without it, CC_SILVER_AARDWOLD.
+    // Lemmylevni caller extensions: 4 = the original Small Experimental,
+    // 5 = original INT4 mixed. Their pinned data live in legacy104/ and they
+    // use this same graph implementation. Missing data/capability is an error;
+    // neither choice aliases an optimized 0.1.0 model or one of its levels.
     int network = -1;
     // The optimized networks' level of optimized layers (networks 2 and 3, nr_ini_network.hpp): -1 = as dlssnr-amd.ini's
     // Layers in the section of the network's codename says (network 3: also DLSSNR_INT4; neither: Ultra Performance).
@@ -513,6 +518,7 @@ public:
     uint32_t model_height() const;
     // The model this runtime runs (RuntimeConfig::network resolved).
     NetworkModel network() const;
+    const identity::LoadedModel& loaded_model() const;
     // Whether it runs CC_SMALL_FP8_OPTIMIZED (network() is then NetworkModel::SmallFp8; layers() its level).
     bool small_fp8_optimized() const;
     // Whether it runs CC_SILVER_AARDWOLD_OPTIMIZED (network() is then NetworkModel::SilverAardwold; int4() says how).

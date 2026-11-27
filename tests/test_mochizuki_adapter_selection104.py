@@ -50,8 +50,9 @@ def run(out):
     else:
         for case in ("initialization", "driver", "feature", "extension", "host-oom", "device-oom", "device-lost",
                      "no-match-retry", "capability-skip", "deferred-aco-failure", "rdna-failed-no-mode-change",
-                     "concurrent-mode", "queue-reselected", "all-failed", "unsupported-cached", "selected-native", "rdna-success"):
-            result = subprocess.run([str(exe), case], capture_output=True, text=True, timeout=20)
+                     "concurrent-mode", "queue-reselected", "all-failed", "unsupported-cached", "selected-native", "rdna-success",
+                     "rdna-binary-skip", "rdna-missing-alias"):
+            result = subprocess.run([str(exe), case, str(out / "assets")], capture_output=True, text=True, timeout=20)
             (out / (case + ".log")).write_text(result.stdout + result.stderr)
             results.append({"case": case, "exit_code": result.returncode})
             print(("PASS " if result.returncode == 0 else "FAIL ") + case)

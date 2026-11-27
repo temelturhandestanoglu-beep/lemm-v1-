@@ -161,6 +161,8 @@ void working_resolution(const Settings& s, uint32_t reference_width, uint32_t re
 inline constexpr uint32_t kContractDebounceFrames = 30;
 
 struct StageConfig {
+    // Optional custom host output: the composed first real pass, at the frame extent.
+    VkFormat first_format = VK_FORMAT_UNDEFINED;
     std::string shaders;              // the directory holding renodx_*.spv
     uint32_t width{}, height{};       // the frame
     uint32_t nr_width{}, nr_height{}; // the network's extent (the proxy and its answer)
@@ -178,6 +180,7 @@ struct StageConfig {
 };
 
 struct StageFrame {
+    VkImage first = VK_NULL_HANDLE; // first_format, GENERAL/TRANSFER_DST; null disables the export
     bool fast_motion_available = true;   // A bound neutral texture is not a provider for temporal fast passes.
     ColourFrame colour;     // read
     ColourFrame output;     // written; may be the same image as `colour`
@@ -228,6 +231,11 @@ public:
     void set(const Settings&);
     // 0 SDR (legacy codec), 1 linear HDR, 2 PQ: what this frame format and flag resolve to.
     uint8_t hdr_mode() const;
+    bool exports_first() const;
+    bool first_written() const;
+    // Copy the meter's four words into caller-owned staging. The caller reads
+    // them only after proof that this command buffer's submission completed.
+    bool copy_preprocess_meter(VkCommandBuffer, VkBuffer destination);
 
     // The network for one pass of the stack: reads `proxy`, writes its answer into `neural` (both
     // StageConfig::nr_width x nr_height, RGBA16F); `reset` restarts that pass's history.
@@ -255,6 +263,7 @@ public:
     struct Facts {
         float fast_passes = 0.f;
         bool motion = false, fast_fallback = false;
+        bool il_motion = false, il_depth = false, il_reset = false;
         bool interleaved = false;   // Passes (fast) Interleaved ran
         uint8_t il_missing = 0;     // Interleaved chosen but cannot run: 1 no motion vectors
         uint8_t hdr_mode = 0;        // 0 SDR, 1 linear HDR, 2 PQ

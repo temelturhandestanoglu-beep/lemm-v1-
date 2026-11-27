@@ -725,6 +725,8 @@ struct Stage::Impl {
     }
     Image exposure;                // texel (0,0) of the game's exposure texture, copied
     bool commit_cleared = false;
+    Image first_out;
+    bool first_ok = false, first_bypass_ok = false, first_done = false;
     bool decoded_storage = false;  // decoded is the output's own format (else RGBA16F + blit)
     NormStream norm;
     nr::gpu::Uses gpu_uses;
@@ -776,7 +778,8 @@ struct Stage::Impl {
     }
     void make_buffer(VkDeviceSize size, VkBuffer* buffer, VkDeviceMemory* memory) {
         VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-        bi.size = size; bi.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+        bi.size = size; bi.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
+                                 VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
         check(vkCreateBuffer(device, &bi, nullptr, buffer), "buffer");
         VkMemoryRequirements req{}; vkGetBufferMemoryRequirements(device, *buffer, &req);
         *memory = allocate(req, "a buffer");
@@ -1091,6 +1094,20 @@ struct Stage::Impl {
             load(programs[kReduce6UnshapedPrep], "v6_pedestal_reduce_unshaped_prep", sizeof(V6PrepConstants));
         }
     }
+    // Local patch: the frame-sized `from` (in `layout`) onto StageFrame::first, whose old contents go.
+    void blit_first(VkCommandBuffer cmd, VkImage from, VkImageLayout layout, VkImage first) {
+        image_barrier(cmd, first, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                      VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                      VK_ACCESS_TRANSFER_WRITE_BIT);
+        VkImageBlit b{};
+        b.srcSubresource = b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        b.srcOffsets[1] = b.dstOffsets[1] = {int32_t(cfg.width), int32_t(cfg.height), 1};
+        vkCmdBlitImage(cmd, from, layout, first, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
+        // The later passes' writes into `from` wait for the read; the host's copy of `first` for the write.
+        memory_barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                       VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
+        first_done = true;
+    }
     Image& stack_out(uint32_t pass) { return hdr ? ((pass & 1u) ? work_b : work_a) : ((pass & 1u) ? decoded_alt : decoded); }
     VkImageView scale_or_work0() const { return units.absolute ? (work0.view ? work0.view : ph16.view) : scale.view; }
 
@@ -1339,11 +1356,19 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
     m.looks.resize(1);
     nr::logf("[nr] RenoDX stage: %ux%u (network %ux%u), %s, frame format %d%s", W, H, NW, NH,
              m.hdr == 0 ? "SDR (legacy codec)" : m.units.absolute ? "absolute HDR (v6 codec)" : "relative HDR (v6 codec)",
-             int(cfg.frame_format), m.decoded_storage ? "" : ", result through RGBA16F and a blit");
+             int(cfg.frame_format), m.decoded_storage ? "" : ", result through RGBA16F and a blit");    if (cfg.first_format != VK_FORMAT_UNDEFINED) {
+        const auto has = [&](VkFormat f, VkFormatFeatureFlags bit) {
+            VkFormatProperties fp{}; vkGetPhysicalDeviceFormatProperties(host.physical, f, &fp);
+            return (fp.optimalTilingFeatures & bit) != 0;
+        };
+        m.first_ok = has(m.decoded_fmt, VK_FORMAT_FEATURE_BLIT_SRC_BIT) && has(cfg.first_format, VK_FORMAT_FEATURE_BLIT_DST_BIT);
+        m.first_bypass_ok = m.first_ok && has(cfg.frame_format, VK_FORMAT_FEATURE_BLIT_SRC_BIT);
+    }
 }
 
 Stage::~Stage() {
     Impl& m = *impl_;
+    m.destroy(m.first_out);
     if (m.prof.pool) vkDestroyQueryPool(m.device, m.prof.pool, nullptr);
     if (m.probe_memory) { vkUnmapMemory(m.device, m.probe_memory); vkFreeMemory(m.device, m.probe_memory, nullptr); }
     if (m.probe) vkDestroyBuffer(m.device, m.probe, nullptr);
@@ -1430,6 +1455,8 @@ void Stage::set(const Settings& s) {
 }
 
 uint8_t Stage::hdr_mode() const { return impl_->hdr; }
+bool Stage::exports_first() const { return impl_->first_ok; }
+bool Stage::first_written() const { return impl_->first_done; }
 Stage::NetworkMotion Stage::network_motion() const { return impl_->network_motion; }
 
 Stage::Facts Stage::facts() const {
@@ -1439,6 +1466,17 @@ Stage::Facts Stage::facts() const {
         if (d > 0.f && d < 1e9f) f.divisor = d;
     }
     return f;
+}
+bool Stage::copy_preprocess_meter(VkCommandBuffer cmd, VkBuffer destination) {
+    if (!destination || !impl_->prep_state || !impl_->prep_was_on) return false;
+    VkMemoryBarrier before{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    before.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+    before.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 1, &before, 0, nullptr, 0, nullptr);
+    const VkBufferCopy copy{0, 0, 16};
+    vkCmdCopyBuffer(cmd, impl_->prep_state, destination, 1, &copy);
+    return true;
 }
 
 void working_resolution(const Settings& s, uint32_t rw, uint32_t rh, uint32_t gw, uint32_t gh, uint32_t* nw,
@@ -1482,6 +1520,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     const uint32_t W = m.cfg.width, H = m.cfg.height, NW = m.cfg.nr_width, NH = m.cfg.nr_height;
     const uint32_t gx = (W + 15) / 16, gy = (H + 15) / 16, nx = (NW + 15) / 16, ny = (NH + 15) / 16;
     const uint32_t passes = stack_passes(s);
+    m.first_done = false;
+    m.facts.il_motion = m.facts.il_depth = m.facts.il_reset = false;
 
     // The colour into the output as it is: NR off (NeuralUplift), or every pass at zero strength (RenoDX's explicit
     // bypass).
@@ -1506,6 +1546,13 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         } else if (fr.colour.before != fr.colour.after) {
             Impl::image_barrier(cmd, fr.colour.image, fr.colour.before, fr.colour.after, fr.colour.before_stage,
                                 fr.colour.before_access, fr.colour.after_stage, fr.colour.after_access);
+        }
+        // Local patch: StageFrame::first is the frame as it goes out.
+        if (fr.first && m.first_bypass_ok &&
+            (fr.output.after == VK_IMAGE_LAYOUT_GENERAL || fr.output.after == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)) {
+            Impl::memory_barrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_WRITE_BIT,
+                                 VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+            m.blit_first(cmd, fr.output.image, fr.output.after, fr.first);
         }
         m.recreate = true;
         return 0;
@@ -1881,6 +1928,8 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         m.il_missing_logged = false;
     }
     m.facts.interleaved = il_on;
+    m.facts.il_motion = il_on && fast_motion;
+    m.facts.il_depth = il_on && fr.depth.image && s.fast_interleaved_depth_disocclusion;
     if (!il_on && m.il_slots) m.retire_il();
     if (!fast) {
         for (Image* im : {&m.st_fineh, &m.st_fbadd, &m.st_d0, &m.st_d1, &m.st_t0, &m.st_t1, &m.st_g0, &m.st_g1, &m.st_f0[0], &m.st_f0[1], &m.st_f1[0], &m.st_f1[1]}) m.retire(*im);
@@ -1946,6 +1995,40 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         passes == 1 && NW == W && NH == H && !look::dispatched(ls, false) && !(s.codec_mode != 0u && s.sdr_black_restore != 0u) &&
         !(s.debug_view >= 1u && s.debug_view <= 3u) && !fast && !il_on && !prep_recompute && m.programs[Impl::kPrepFused].pipeline;
     for (uint32_t k = 0; k < passes; ++k) {
+        // Local patch: StageFrame::first, before pass 2 can overwrite what it is made from. Pass 1's result as step 4
+        // below turns the last pass's into the frame's encoding (HDR: the pedestal and the commit), into first_out.
+        if (k == 1 && fr.first && m.first_ok) {
+            const Image* first = &m.stack_out(0);
+            if (m.hdr) {
+                if (!m.first_out.handle) {
+                    m.first_out = m.make_image(W, H, m.decoded_fmt, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT);
+                    m.init_fresh(cmd);
+                }
+                if (frame_pedestal_removal(s, m.hdr, m.units)) {
+                    const V6Constants red = make_v6(s, m.f6, W, H, W, H, NW, NH, NW, NH, final_transfer, final_color,
+                                                    s.chroma_clamp_stops, m.ratio_resolve);
+                    const VkDescriptorSet set = final_shaped
+                        ? m.S(prep_resolve ? Impl::kReduce6UnshapedPrep : Impl::kReduce6Unshaped, {{0, w0.view}, {1, m.proxy.view}, {2, m.neural.view},
+                                                       {3, m.scale_or_work0()}, {4, m.block_mean.view}})
+                        : m.S(Impl::kReduce6, {{0, first->view}, {1, w0.view}, {2, m.scale_or_work0()},
+                                               {3, w0.view}, {4, m.block_mean.view}});
+                    const auto pred = prep_constants(red);
+                    const bool prep_red = final_shaped && prep_resolve;
+                    m.dispatch(cmd, final_shaped ? (prep_resolve ? Impl::kReduce6UnshapedPrep : Impl::kReduce6Unshaped) : Impl::kReduce6,
+                               set, prep_red ? static_cast<const void*>(&pred) : &red, prep_red ? sizeof pred : sizeof red,
+                               (W + 31) / 32, (H + 31) / 32);
+                }
+                const V6Constants com = make_v6(s, m.f6, W, H, W, H, W, H, W, H, final_transfer, final_color, 0.f);
+                const Impl::P commit = !m.units.absolute && m.feed != kFeedV1 ? Impl::kCommitExposure : Impl::kCommit6;
+                m.dispatch(cmd, commit,
+                           m.S(commit, {{0, first->view}, {1, w0.view},
+                                        {2, commit == Impl::kCommitExposure ? m.scale.view : m.scale_or_work0()},
+                                        {3, w0.view}, {4, m.first_out.view}, {5, m.block_mean.view}}),
+                           &com, sizeof com, gx, gy);
+                first = &m.first_out;
+            }
+            m.blit_first(cmd, first->handle, VK_IMAGE_LAYOUT_GENERAL, fr.first);
+        }
         float transfer = 1.f, color = 1.f;
         m.strengths(k, &transfer, &color);
         const Image& ref = k == 0 ? (m.hdr ? w0 : m.original) : m.stack_out(k - 1);
@@ -2104,7 +2187,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             if (il_depth_mode && fr.depth.image && (fr.depth.usage & VK_IMAGE_USAGE_SAMPLED_BIT)) {
                 VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
                 vi.image = fr.depth.image; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = fr.depth.format;
-                vi.subresourceRange = {depth_aspects == VK_IMAGE_ASPECT_COLOR_BIT ? VK_IMAGE_ASPECT_COLOR_BIT : VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
+                vi.subresourceRange = {VkImageAspectFlags(depth_aspects == VK_IMAGE_ASPECT_COLOR_BIT ? VK_IMAGE_ASPECT_COLOR_BIT : VK_IMAGE_ASPECT_DEPTH_BIT), 0, 1, 0, 1};
                 if (vkCreateImageView(m.device, &vi, nullptr, &depth_view) == VK_SUCCESS) {
                     if (!borrow) borrow = &m.borrow_slot();
                     borrow->depth = depth_view;
@@ -2151,6 +2234,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
             }
             // (the increments mean the network's own output or the graded answer: a change between them starts over)
             if (il_graded != m.il_graded_last) { m.il_valid = false; m.il_graded_last = il_graded; }
+            m.facts.il_reset = !m.il_valid || reset;
             bool il_moved = false;   // (a normal frame: the slots' increments were moved, the judge may compare)
             static const bool il_fill = il_switch("NR_IL_FILL");
             // NR_IL_BOX=k0,k1 (research): not used where last frame's picture they come from is outside this frame's 3 x 3

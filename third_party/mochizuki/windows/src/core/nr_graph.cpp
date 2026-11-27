@@ -1,4 +1,5 @@
 #include <atomic>
+#include "nr_build_cancel.hpp"
 // The network as a graph: one activation arena, one weight arena, one submit.
 //
 // Every other host in `src/` drives a single kernel against a captured gold.
@@ -6082,6 +6083,10 @@ bool NrSession::make_images(int argc, char** argv) {
 void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::string>& chain) {
     for (const Disp& d : disp) {
         if (kern.count(d.kern)) continue;
+        if (nr::build_cancel && nr::build_cancel->load()) {
+            ctx.save_pipeline_cache();
+            throw std::runtime_error("NR build cancelled");
+        }
         struct Tick { ~Tick() { ++nr::g_build_pipes_done; } } tick;
         std::string p = spv_dir + "/g_" + d.kern + ".spv";
         // The Windows network's vitattn and residual GEMMs read through the arena's device
@@ -6133,7 +6138,7 @@ void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::s
                                 {&surf0, &surf1, &tex_in});
         else if (d.kern == "vitattn")
             kern[d.kern].create(ctx, p, {act.handle, wgt.handle, act.handle},
-                                sizeof(PushVAttn) + (chain.count(d.kern) ? 16 : 0) + (NR_TCHAIN_TILES ? 4 : 0));
+                                sizeof(PushVAttn) + (chain.count(d.kern) ? 16 : 0) + (NR_TCHAIN_TILES ? 4 : 0), {}, nr::ArenaPushOffset::VitAttention);
         else if (d.kern.rfind("upsblend", 0) == 0)
             kern[d.kern].create(ctx, p, {act.handle, wgt.handle}, sizeof(PushUps));
         else if (NR_KBASE(d.kern) == "attn")
@@ -6147,7 +6152,7 @@ void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::s
             kern[d.kern].create(ctx, p, {act.handle, act.handle, act.handle, wgt.handle,
                                          wgt.handle, act.handle, wgt.handle, act.handle},
                                 sizeof(PushGemm) + (chain.count(d.kern) ? 16 : 0) +
-                                (NR_TCHAIN_TILES && tchain_kern(d.kern) ? 4 : 0));
+                                (NR_TCHAIN_TILES && tchain_kern(d.kern) ? 4 : 0), {}, nr::ArenaPushOffset::Gemm);
     }
     for (const Disp& d : disp)   // a push longer than its pipeline's range reads garbage past the end
         if (kern.count(d.kern) && d.push.size() > kern.at(d.kern).push_range)

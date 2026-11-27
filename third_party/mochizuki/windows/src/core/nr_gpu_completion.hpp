@@ -22,6 +22,13 @@ struct Recording {
     std::mutex mutex;
     bool sealed = false;
     bool unknown_submit = false;
+    // Embedded owners retire resources only from their covering fence receipts.
+    // Keep the standalone upstream policy available to hosts that opt into it.
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    bool allow_fallback = false;
+#else
+    bool allow_fallback = true;
+#endif
     bool ever_submitted = false;   // completed waits are removed; submission history must survive that cleanup
     std::chrono::steady_clock::time_point touched = std::chrono::steady_clock::now();
     uint64_t touched_at = submissions.load();
@@ -38,7 +45,7 @@ struct Recording {
         {
             std::lock_guard<std::mutex> guard(mutex);
             waits.erase(std::remove_if(waits.begin(), waits.end(), [](auto& f) { return f(); }), waits.end());
-            due = fallback_due();
+            due = allow_fallback && fallback_due();
             if (!sealed || unknown_submit || !waits.empty()) return due;
             for (const auto& p : parents) if (auto owner = p.lock()) kept.push_back(std::move(owner));
         }
@@ -76,9 +83,7 @@ struct Recording {
         return sealed && !ever_submitted;
     }
     bool strict_ready() {
-        std::lock_guard<std::mutex> guard(mutex);
-        waits.erase(std::remove_if(waits.begin(), waits.end(), [](auto& f) { return f(); }), waits.end());
-        return sealed && !unknown_submit && waits.empty();
+        return capture_ready();
     }
     // Not sealed, but nothing of it can still run on the GPU: every known execution has answered (or there was none),
     // no submission was unknown, and it has been quiet for the fallback window. A command list a game keeps in a pool
@@ -88,7 +93,7 @@ struct Recording {
     bool quiet_ready() {
         std::lock_guard<std::mutex> guard(mutex);
         waits.erase(std::remove_if(waits.begin(), waits.end(), [](auto& f) { return f(); }), waits.end());
-        return !unknown_submit && waits.empty() && fallback_due();
+        return allow_fallback && !unknown_submit && waits.empty() && fallback_due();
     }
     void submitted(std::function<bool()> wait) {
         std::vector<std::shared_ptr<Recording>> kept;
@@ -105,13 +110,22 @@ struct Recording {
     }
 };
 using Ticket = std::shared_ptr<Recording>;
+// The embedding DLL's owner may pin every ticket before any core object records.
+// The callback stays inside that DLL; no STL object crosses the public C ABI.
+using RecordingObserver = void (*)(const Ticket&);
+inline std::atomic<RecordingObserver> recording_observer{nullptr};
 inline std::mutex registry_mutex;
 inline std::unordered_map<const void*, Ticket> recordings;
 inline Ticket& current() { static thread_local Ticket t; return t; }
 inline Ticket recording(const void* key) {
-    std::lock_guard<std::mutex> guard(registry_mutex);
-    auto& t = recordings[key];
-    if (!t) t = std::make_shared<Recording>();
+    Ticket t;
+    {
+        std::lock_guard<std::mutex> guard(registry_mutex);
+        auto& entry = recordings[key];
+        if (!entry) entry = std::make_shared<Recording>();
+        t = entry;
+    }
+    if (auto observer = recording_observer.load(std::memory_order_acquire)) observer(t);
     return t;
 }
 inline Ticket find(const void* key) {
@@ -144,7 +158,12 @@ inline void inherit(const void* parent, const void* child) {
 }
 struct Scope {
     Ticket previous;
-    explicit Scope(Ticket t) : previous(std::move(current())) { current() = std::move(t); }
+    explicit Scope(Ticket t) : previous(std::move(current())) {
+        current() = std::move(t);
+        try {
+            if (auto observer = recording_observer.load(std::memory_order_acquire)) observer(current());
+        } catch (...) { current() = std::move(previous); throw; }
+    }
     ~Scope() { current() = std::move(previous); }
 };
 inline bool ready(const Ticket& t) { return !t || t->ready(); }
@@ -153,7 +172,21 @@ template<class T> T& slot(std::vector<T>& ring, size_t index) {
     for (auto& s : ring) if (s.gpu && s.gpu->ready()) return s;
     // Recordings still pending (their fallback is at most 2 s away): the ring grows. At 8192 the slot in turn is taken
     // as the ring took it before the proofs, rather than refusing NR.
-    if (ring.size() >= 8192) return ring[index];
+    if (ring.size() >= 8192) {
+        if ((current() && !current()->allow_fallback) ||
+            std::any_of(ring.begin(), ring.end(), [](const auto& s) { return s.gpu && !s.gpu->allow_fallback; }))
+            throw std::runtime_error("NR descriptor slots are still in flight");
+        return ring[index];
+    }
+    ring.emplace_back();
+    return ring.back();
+}
+// Native callers can demand strict retirement even if a ticket came from a
+// standalone host. Neither age nor descriptor pressure is completion evidence.
+template<class T> T& strict_slot(std::vector<T>& ring, size_t index) {
+    if (!ring[index].gpu || ring[index].gpu->strict_ready()) return ring[index];
+    for (auto& s : ring) if (!s.gpu || s.gpu->strict_ready()) return s;
+    if (ring.size() >= 8192) throw std::runtime_error("NR descriptor slots are still in flight");
     ring.emplace_back();
     return ring.back();
 }

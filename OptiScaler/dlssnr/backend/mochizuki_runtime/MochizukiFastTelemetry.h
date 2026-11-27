@@ -16,8 +16,8 @@ class Telemetry {
     } value;
     std::mutex mutex;
     uint64_t generation = 0;
-    static uint32_t RequestState(const nr::fast::Settings& s) {
-        return !s.on ? MOCHIZUKI_NR_FAST_DISABLED : !nr::fast::active(s) ? MOCHIZUKI_NR_FAST_NEUTRAL
+    static uint32_t RequestState(const nr::lemmy_fast::Settings& s) {
+        return !s.on ? MOCHIZUKI_NR_FAST_DISABLED : !nr::lemmy_fast::active(s) ? MOCHIZUKI_NR_FAST_NEUTRAL
                                                                                   : MOCHIZUKI_NR_FAST_WAITING;
     }
 public:
@@ -27,9 +27,9 @@ public:
         value.tick = tick; value.frame = frame;
         return ++generation;
     }
-    void Request(uint64_t attempt, const nr::fast::Settings& settings, uint32_t interleaved=0, uint32_t preset=1) {
+    void Request(uint64_t attempt, const nr::lemmy_fast::Settings& settings, uint32_t interleaved=0, uint32_t preset=1) {
         std::lock_guard lock(mutex); if (attempt != generation) return;
-        value.key = nr::fast::settings_key(settings); value.state = RequestState(settings);
+        value.key = nr::lemmy_fast::settings_key(settings); value.state = RequestState(settings);
         value.ilPasses=interleaved>=2?std::min(interleaved,8u):0;
         value.ilPreset=preset==2?2u:1u;
         value.ilState=value.ilPasses?MOCHIZUKI_NR_IL_WAITING:MOCHIZUKI_NR_IL_OFF;
@@ -42,12 +42,12 @@ public:
         value.ilRecorded=(active?uint32_t(MOCHIZUKI_NR_IL_ACTIVE):0u)|(motion?uint32_t(MOCHIZUKI_NR_IL_MOTION):0u)|
             (depth?uint32_t(MOCHIZUKI_NR_IL_DEPTH):0u)|(reset?uint32_t(MOCHIZUKI_NR_IL_RESET):0u);
     }
-    void Prepared(uint64_t attempt, const nr::fast::FramePlan& plan, uint64_t tick) {
+    void Prepared(uint64_t attempt, const nr::lemmy_fast::FramePlan& plan, uint64_t tick) {
         std::lock_guard lock(mutex); if (attempt != generation) return;
-        value.key = nr::fast::settings_key(plan.requested); value.requested = plan.requested_passes;
+        value.key = nr::lemmy_fast::settings_key(plan.requested); value.requested = plan.requested_passes;
         value.real = 0; value.tick = tick; value.state = RequestState(plan.requested);
         value.reason = MOCHIZUKI_NR_FAST_NOT_SUBMITTED;
-        if (nr::fast::active(plan.requested) && !plan.admitted) {
+        if (nr::lemmy_fast::active(plan.requested) && !plan.admitted) {
             value.state = MOCHIZUKI_NR_FAST_UNAVAILABLE; value.reason = MOCHIZUKI_NR_FAST_RUNTIME_UNAVAILABLE;
         }
     }
@@ -70,15 +70,15 @@ public:
     // observedPasses is the applied output's actual network-loop count, never
     // FramePlan/Controls passes or warmup dispatches. submitted is successful
     // vkQueueSubmit plus the ordered consumer wait, not completion.
-    void Submitted(uint64_t attempt, const nr::fast::FramePlan& plan, uint32_t observedPasses, uint64_t tick, bool submitted) {
+    void Submitted(uint64_t attempt, const nr::lemmy_fast::FramePlan& plan, uint32_t observedPasses, uint64_t tick, bool submitted) {
         std::lock_guard lock(mutex); if (attempt != generation) return;
-        value.key = nr::fast::settings_key(plan.requested); value.requested = plan.requested_passes;
+        value.key = nr::lemmy_fast::settings_key(plan.requested); value.requested = plan.requested_passes;
         value.tick = tick; value.real = submitted ? observedPasses : 0; value.state = RequestState(plan.requested);
         value.reason = MOCHIZUKI_NR_FAST_NONE;
         value.ilFlags=submitted&&observedPasses?value.ilRecorded:0;
         if(value.ilPasses)value.ilState=(value.ilFlags&MOCHIZUKI_NR_IL_ACTIVE) &&
             (value.ilFlags&MOCHIZUKI_NR_IL_MOTION)?MOCHIZUKI_NR_IL_SUBMITTED:MOCHIZUKI_NR_IL_UNAVAILABLE;
-        if (!nr::fast::active(plan.requested)) return;
+        if (!nr::lemmy_fast::active(plan.requested)) return;
         if (submitted && observedPasses && plan.recorded()) value.state = MOCHIZUKI_NR_FAST_SUBMITTED;
         else {
             value.state = MOCHIZUKI_NR_FAST_UNAVAILABLE;

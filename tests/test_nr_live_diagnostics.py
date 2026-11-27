@@ -165,8 +165,8 @@ struct Context {
 ''' + text[start:end] + r'''
  }
 };
-int main(){Context c;nr::fast::Settings fast;fast.on=false;int runtime;
- auto plan=nr::fast::plan(fast,1,&runtime,true);MochizukiNrInfo info{};
+int main(){Context c;nr::lemmy_fast::Settings fast;fast.on=false;int runtime;
+ auto plan=nr::lemmy_fast::plan(fast,1,&runtime,true);MochizukiNrInfo info{};
  c.job.fastAttempt=c.fastTelemetry.Begin(100,7);c.fastTelemetry.Request(c.job.fastAttempt,fast,3,2);
  c.stage.value={true,true,true,true};c.Record();c.fastTelemetry.CopyTo(info);
  if(info.interleaved_state==MOCHIZUKI_NR_IL_SUBMITTED || info.interleaved_flags)return 1;

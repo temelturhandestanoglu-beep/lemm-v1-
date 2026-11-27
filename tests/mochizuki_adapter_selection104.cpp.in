@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include "third_party/mochizuki/windows/src/core/nr_pipeline_binary.hpp"
+#include "third_party/mochizuki/windows/src/core/nr_gpu_arch.hpp"
 
 using HRESULT=int;constexpr HRESULT S_OK=0;
 using DWORD=unsigned;
@@ -22,9 +23,10 @@ constexpr DWORD INVALID_FILE_ATTRIBUTES=0xffffffffu;
 DWORD GetEnvironmentVariableW(const wchar_t*,wchar_t*,DWORD){return 0;}
 DWORD GetEnvironmentVariableA(const char*,char*,DWORD){return 0;}
 bool SetEnvironmentVariableW(const wchar_t*,const wchar_t*){return true;}
-std::filesystem::path DataDirectory(){return "/fixture";}
+std::filesystem::path fixtureRoot;
+std::filesystem::path DataDirectory(){return fixtureRoot;}
 std::string RootUtf8(const std::filesystem::path& p){return p.string();}
-namespace nr::u8 {DWORD attributes(const std::string&){return INVALID_FILE_ATTRIBUTES;}}
+namespace nr::u8 {DWORD attributes(const std::string& p){return std::filesystem::exists(p)?0:INVALID_FILE_ATTRIBUTES;}}
 struct TestHooks {bool failStart=false,unsupported=false;};
 void expect(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 template<class T>T handle(uintptr_t x){return reinterpret_cast<T>(x);}
@@ -161,9 +163,15 @@ struct Session {
 template<class F>int Guard(Session*,F&& body){return body();}
 // @PREPARE@
 int main(int argc,char** argv){
-    if(argc!=2)return 2;mode=argv[1];
+    if(argc!=3)return 2;mode=argv[1];fixtureRoot=std::filesystem::path(argv[2])/mode;
     try{
-        nr::binary::configure("/aco",{},"",{});
+        const std::string originalAco=(fixtureRoot/"aco").string();
+        const std::string rdnaAco=originalAco+"/rdna3";
+        std::filesystem::create_directories(rdnaAco+"/records");
+        std::filesystem::create_directories(rdnaAco+"/shaders");
+        std::filesystem::create_directories(rdnaAco+"/shells");
+        std::ofstream(rdnaAco+"/shell-aliases.txt")<<"g_test.spv shell-test.spv\n";
+        nr::binary::configure(originalAco,{},"",{});
         devices[1]={};devices[1].version=200;devices[1].create=VK_ERROR_INITIALIZATION_FAILED;
         devices[2]={};devices[2].version=100;
         devices[3]={};devices[3].matching=false;devices[3].version=999;
@@ -179,11 +187,20 @@ int main(int argc,char** argv){
         if(mode=="queue-reselected"){devices[1].family=2;devices[1].queues=2;devices[1].bda=true;devices[2].family=1;}
         if(mode=="capability-skip")devices[1].fp8=false;
         if(mode=="all-failed")devices[2].create=VK_ERROR_FEATURE_NOT_PRESENT;
-        if(mode=="rdna-failed-no-mode-change"||mode=="rdna-success"){
+        const bool rdnaSuccess=mode=="rdna-success"||mode=="rdna-binary-skip";
+        if(mode=="rdna-failed-no-mode-change"||rdnaSuccess||mode=="rdna-missing-alias"){
             devices.erase(3);for(auto& [id,d]:devices){d.rdna3=true;d.fp8=false;}
             if(mode=="rdna-failed-no-mode-change")devices[2].create=VK_ERROR_OUT_OF_DEVICE_MEMORY;
+            if(mode=="rdna-binary-skip")devices[1].binary=false;
         }
-        if(mode=="no-match-retry"){
+        if(mode=="rdna-missing-alias"){
+            std::filesystem::remove(rdnaAco+"/shell-aliases.txt");
+            Session s;
+            expect(PrepareSession(&s)==LMXXF_NR_UNAVAILABLE,"incomplete gfx11 payload was accepted");
+            expect(s.error.find("template aliases")!=std::string::npos,"missing asset reason was lost");
+            expect(attempts.empty()&&g_unsupportedAdapters.empty(),"transient asset absence was cached or reached device creation");
+            expect(nr::binary::directory()==originalAco&&nr::binary::disabled_why().empty(),"incomplete bundle poisoned the process");
+        }else if(mode=="no-match-retry"){
             devices.clear();Session s;
             expect(PrepareSession(&s)==LMXXF_NR_UNAVAILABLE,"no-match must reject start");
             expect(g_unsupportedAdapters.empty()&&destroyedInstances==1,"temporary missing adapter cached forever or leaked instance");
@@ -198,14 +215,19 @@ int main(int argc,char** argv){
             try{vk.Create(gameLuid,{});}catch(const NrError& e){caught=true;error=e.vk;}
             if(fatal){expect(caught&&error==devices[1].create&&attempts==std::vector<uintptr_t>{1},"fatal Vulkan error retried or changed");}
             else if(mode=="all-failed")expect(caught&&error==devices[2].create&&attempts==std::vector<uintptr_t>({1,2}),"all-failed attempt/result changed");
-            else if(mode=="rdna-failed-no-mode-change")expect(caught&&error==VK_ERROR_OUT_OF_DEVICE_MEMORY&&nr::binary::directory()=="/aco", "failed RDNA3 candidate changed global ACO mode");
+            else if(mode=="rdna-failed-no-mode-change")expect(caught&&error==VK_ERROR_OUT_OF_DEVICE_MEMORY&&nr::binary::directory()==originalAco, "failed RDNA3 candidate changed global ACO mode");
             else{
                 expect(!caught&&vk.device==handle<VkDevice>(102)&&vk.physical==handle<VkPhysicalDevice>(2),"alternate same-LUID device not created");
-                expect(attempts==(mode=="capability-skip"?std::vector<uintptr_t>{2}:std::vector<uintptr_t>({1,2})),"wrong candidate attempt order");
-                const bool native=mode=="selected-native"||mode=="rdna-success";
-                expect(nr::binary::directory()==(native?"":mode=="concurrent-mode"?"/concurrent":"/aco"),"candidate failure poisoned or rolled back global ACO mode");
+                expect(attempts==((mode=="capability-skip"||mode=="rdna-binary-skip")?std::vector<uintptr_t>{2}:std::vector<uintptr_t>({1,2})),"wrong candidate attempt order");
+                const bool native=mode=="selected-native";
+                expect(nr::binary::directory()==(native?"":mode=="concurrent-mode"?"/concurrent":rdnaSuccess?rdnaAco:originalAco),"candidate failure poisoned or rolled back global ACO mode");
                 if(native)expect(!nr::binary::enabled(vk.device)&&!nr::binary::disabled_why().empty(),"selected native-only device did not commit its capability verdict");
                 if(mode=="deferred-aco-failure")expect(nr::binary::enabled(vk.device),"selected candidate not registered for ACO");
+                if(rdnaSuccess){
+                    expect(vk.rdna3Aco&&nr::binary::enabled(vk.device),"gfx11 must use the actual ACO network");
+                    expect(nr::binary::shell_dirs()==std::vector<std::string>{rdnaAco+"/shells"},"gfx11 interface shells path is wrong");
+                    expect(nr::binary::alias_of("g_test.spv")=="shell-test.spv","gfx11 template aliases were lost");
+                }
             }
             if(vk.device){nr::binary::forget(vk.device);vkDestroyDevice(vk.device,nullptr);}if(vk.instance)vkDestroyInstance(vk.instance,nullptr);
         }

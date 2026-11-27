@@ -128,6 +128,7 @@ struct Record {
         require(n<=32 && sz && sz%4==0 && uint64_t(96)+8*n+sz==b.size(),"adapter record sizes");
         if (v1) {
             for(size_t i=76;i<96;++i)require(b[i]==0,"adapter reserved field");
+            require(!(r.rsrc2 & 1u), "NRPAL001 cannot describe scratch memory");
             r.mach = 0;
             r.scratch_bytes = 0;
             r.scratch_en = false;
@@ -195,9 +196,16 @@ inline Bytes prologue(const Record& r, unsigned descriptor_slot = 33, uint32_t m
     require(push_base>=1 && 4*push_base<=64,"push base out of range");   // its byte offset an inline constant
     Bytes b;Arguments a(r,descriptor_slot,push_base);
     auto mov=[&](unsigned dst,unsigned src){word(b,0xbe800000|(dst<<16)|src);};
+    // AMD RDNA3/3.5 ISA 3.5.3.4 Table 11: user SGPRs, enabled TGID X/Y/Z,
+    // then TG_SIZE. Preserve all system inputs before user-argument copies or
+    // spill loads can overlap them. s92..s94 are temporary, below the already
+    // declared 103-SGPR high-water mark; record arguments occupy at most s30.
+    unsigned ids = 0;
+    if (is_gfx11(mach)) for (unsigned axis = 0; axis != 3; ++axis)
+        if (r.rsrc2 & (1u << (7 + axis))) { mov(92 + ids, a.user + ids); ++ids; }
     if(a.spill>=0)mov(96,a.spill);
     if(a.grid>=0) {mov(100,a.grid);mov(101,a.grid+1);}
-    if(r.rsrc2&(1<<10)) mov(102,a.user);
+    if(r.rsrc2&(1<<10)) mov(102,a.user + ids);
     word(b,0xbe804700|(98<<16)); // s_getpc_b64 s[98:99]
     word(b,0xbf800002); // dependency spacing, also safe before sext/m0
     // The address32 high word, the way the target driver itself derives it from the PC
@@ -213,22 +221,6 @@ inline Bytes prologue(const Record& r, unsigned descriptor_slot = 33, uint32_t m
         word(b,0xf4000000|(dst<<6)|(base>>1));word(b,0xf8000000|off);
     };
     for(auto [dst,src]:a.moves)mov(dst,src);
-    if (is_gfx11(mach)) {
-        std::vector<std::pair<unsigned, unsigned>> tgid_moves;
-        unsigned pal_tgid = a.user;
-        unsigned aco_tgid = r.user;
-        if ((r.rsrc2 >> 7) & 1) tgid_moves.emplace_back(aco_tgid++, pal_tgid++);
-        if ((r.rsrc2 >> 8) & 1) tgid_moves.emplace_back(aco_tgid++, pal_tgid++);
-        if ((r.rsrc2 >> 9) & 1) tgid_moves.emplace_back(aco_tgid++, pal_tgid++);
-
-        if (pal_tgid > aco_tgid) {
-            for (size_t i = 0; i < tgid_moves.size(); ++i)
-                mov(tgid_moves[i].first, tgid_moves[i].second);
-        } else if (pal_tgid < aco_tgid) {
-            for (size_t i = tgid_moves.size(); i > 0; --i)
-                mov(tgid_moves[i - 1].first, tgid_moves[i - 1].second);
-        }
-    }
     for(auto [reg,offset]:a.loads)ld(reg,96,offset);
     // the push block's address: the spill table (s96) plus push_base entries (s_add_u32 with an inline constant)
     if(r.push>=0) {word(b,0x80000000|(uint32_t(r.push)<<16)|((0x80+4*push_base)<<8)|96);word(b,0xbf800002);}
@@ -238,7 +230,8 @@ inline Bytes prologue(const Record& r, unsigned descriptor_slot = 33, uint32_t m
     // an illegal instruction on gfx11 and the pipeline silently does nothing.
     word(b, is_gfx11(mach) ? 0xbf89fc07u : 0xbfc70000u);
     word(b, 0xbf800003);
-    if(r.rsrc2&(1<<10))mov(r.user,102);
+    for (unsigned i = 0; i != ids; ++i) mov(r.user + i, 92 + i);
+    if(r.rsrc2&(1<<10))mov(r.user + ids,102);
     // Branch over alignment padding rather than executing one nop per dword.
     size_t end=(b.size()+4+255)&~size_t(255);
     word(b,0xbfa00000|uint32_t((end-b.size()-4)/4));

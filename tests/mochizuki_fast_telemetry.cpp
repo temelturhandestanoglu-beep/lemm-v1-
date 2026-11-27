@@ -15,9 +15,9 @@ int main() {
     using K = DlssNr::LemmylevniFastStatus::Kind;
     using DlssNr::LemmylevniFastStatus::Evaluate;
     Telemetry live, other;
-    nr::fast::Settings request; request.on=true;
+    nr::lemmy_fast::Settings request; request.on=true;
     int runtime{};
-    auto plan=nr::fast::plan(request,3,&runtime,true);
+    auto plan=nr::lemmy_fast::plan(request,3,&runtime,true);
     auto snapshot=[&] { MochizukiNrInfo info{};info.struct_size=sizeof info;live.CopyTo(info);return info; };
     auto first=live.Begin(100,7);live.Request(first,request);live.Prepared(first,plan,101);
     auto info=snapshot();
@@ -59,7 +59,7 @@ int main() {
     check(info.fast_frame_id==8 && info.fast_state==MOCHIZUKI_NR_FAST_WAITING,
           "late submission from an older attempt cannot overwrite latest frame");
     live.Request(next,request);
-    auto fallback=nr::fast::plan(request,3,&runtime,false);live.Prepared(next,fallback,108);
+    auto fallback=nr::lemmy_fast::plan(request,3,&runtime,false);live.Prepared(next,fallback,108);
     fallback.note_recorded(false);live.Submitted(next,fallback,3,109,true);info=snapshot();
     check(info.fast_state==MOCHIZUKI_NR_FAST_UNAVAILABLE && info.fast_real_passes==3,
           "fallback reports real stack submission without claiming Fast");
@@ -72,15 +72,15 @@ int main() {
     MochizukiNrInfo separate{};other.CopyTo(separate);
     check(separate.fast_state==MOCHIZUKI_NR_FAST_UNKNOWN,"other sessions have no copied global status");
     const auto off=live.Begin(113,9);changed=request;changed.on=false;live.Request(off,changed);
-    live.Prepared(off,nr::fast::plan(changed,3,&runtime,true),114);info=snapshot();
+    live.Prepared(off,nr::lemmy_fast::plan(changed,3,&runtime,true),114);info=snapshot();
     check(info.fast_state==MOCHIZUKI_NR_FAST_DISABLED,"disabled request remains off during preparation");
-    const auto neutral=live.Begin(115,10);changed=request;changed.method=nr::fast::kEditStrength;changed.edit_strength=1;
+    const auto neutral=live.Begin(115,10);changed=request;changed.method=nr::lemmy_fast::kEditStrength;changed.edit_strength=1;
     live.Request(neutral,changed);info=snapshot();
     check(info.fast_state==MOCHIZUKI_NR_FAST_NEUTRAL,"Edit Strength one is neutral independently of extrapolation");
     std::atomic<bool> done=false;std::atomic<unsigned> bad=0;
     std::thread writer([&] { for(unsigned i=0;i<2000;++i) {auto g=live.Begin(200+i,20+i);live.Request(g,request);live.Prepared(g,plan,200+i);live.Submitted(g,plan,1,200+i,true);}done=true; });
     while(!done) {info=snapshot();if(info.fast_state==MOCHIZUKI_NR_FAST_SUBMITTED &&
-        (info.fast_real_passes!=1 || info.fast_requested_passes!=3 || info.fast_settings_key!=nr::fast::settings_key(request)))++bad;}
+        (info.fast_real_passes!=1 || info.fast_requested_passes!=3 || info.fast_settings_key!=nr::lemmy_fast::settings_key(request)))++bad;}
     writer.join();check(!bad,"concurrent readers receive coherent frame/key/pass snapshots");
     return failures?1:0;
 }

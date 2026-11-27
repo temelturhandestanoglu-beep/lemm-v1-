@@ -291,14 +291,21 @@ int main(int argc, char** argv) {
                    "invalid host/record push layout reached the driver or exposed metadata");
         }
     });
-    run("local_experimental_and_optimized_paths_survive", [&] {
+    run("selected_legacy_sources_do_not_alias_official_models", [&] {
         const auto dir = root / "paths"; configure(dir);
-        std::map<std::string, std::string> cfg{{"NR_EXPERIMENTAL", "1"}};
-        { nr::BuildCfgScope scope(&cfg); expect(nr::binary::directory() == (dir / "bundle/experimental").string(), "experimental route changed"); }
-        cfg = {{"NR_OPTIMIZED", "1"}};
-        { nr::BuildCfgScope scope(&cfg); expect(nr::binary::directory() == (dir / "bundle/optimized").string(), "optimized route changed"); }
-        cfg = {{"NR_I4_WEIGHTS", "model.bin"}};
-        { nr::BuildCfgScope scope(&cfg); expect(nr::binary::directory() == (dir / "bundle/int4").string(), "int4 route changed"); }
+        nr::binary::Source legacy{(dir / "legacy104/aco/experimental").string(),
+                                  {(dir / "legacy104/shaders").string()}, {{"decoder.spv", "original.spv"}}};
+        { nr::binary::SourceScope selected(&legacy);
+          expect(nr::binary::directory() == legacy.directory, "legacy records were aliased");
+          expect(nr::binary::alias_of("decoder.spv") == "original.spv", "legacy templates were not selected");
+          std::string another;
+          std::thread other([&] { another = nr::binary::directory(); }); other.join();
+          expect(another == (dir / "bundle").string(), "legacy source escaped into another build");
+          { nr::binary::DriverCompilerScope native; expect(nr::binary::directory().empty(), "native policy lost precedence"); }
+        }
+        expect(nr::binary::directory() == (dir / "bundle").string(), "official source was not restored");
+        std::map<std::string, std::string> cfg{{"NR_I4_WEIGHTS", "model.bin"}};
+        { nr::BuildCfgScope scope(&cfg); expect(nr::binary::directory() == (dir / "bundle/int4").string(), "official int4 route changed"); }
     });
     run("whole_build_retry_unwinds_and_pins_native_compiler", [&] {
         const auto dir = root / "whole-retry"; configure(dir);
@@ -311,9 +318,9 @@ int main(int argc, char** argv) {
         put_record(dir, hash(a.data(), a.size() * 4));
         write_file(dir / "generic/g_first.spv", a.data(), a.size() * 4);
         nr::RuntimeConfig config;
-        config.network = 1; config.int4_mixed = 0; config.width = 1920; config.height = 1080;
-        config.model_scale = 0.75f; config.max_passes = 4; config.accumulation = "fp32";
-        config.native_compose = true; config.preprocess = true;
+        config.network = 1; config.layers = 0; config.width = 1920; config.height = 1080;
+        config.colour_format = VK_FORMAT_R32G32B32A32_SFLOAT; config.accumulation = "fp32";
+        config.motion_point = true;
         unsigned attempts = 0, reports = 0, live = 0;
         struct Graph {
             unsigned& live;
@@ -325,9 +332,9 @@ int main(int argc, char** argv) {
         auto build = [&] {
             ++attempts;
             expect(live == 0, "failed graph survived into retry");
-            expect(config.network == 1 && config.int4_mixed == 0 && config.width == 1920 &&
-                   config.height == 1080 && config.model_scale == 0.75f && config.max_passes == 4 &&
-                   config.accumulation == "fp32" && config.native_compose && config.preprocess,
+            expect(config.network == 1 && config.layers == 0 && config.width == 1920 &&
+                   config.height == 1080 && config.colour_format == VK_FORMAT_R32G32B32A32_SFLOAT &&
+                   config.accumulation == "fp32" && config.motion_point,
                    "compiler recovery changed a selected network setting");
             auto graph = std::make_unique<Graph>(live);
             graph->ctx.device = device;
@@ -356,15 +363,15 @@ int main(int argc, char** argv) {
     });
     run("compiler_retry_rejects_model_downgrade_and_shared_builds", [&] {
         for (unsigned variant = 0; variant < 12; ++variant) {
-            nr::RuntimeConfig config; config.network = 0; config.int4_mixed = 0;
+            nr::RuntimeConfig config; config.network = 0; config.layers = 0;
             bool active = true, cancelled = false;
             switch (variant) {
                 case 0: config.network = -1; break;
                 case 1: config.network = 2; break;
                 case 2: config.network = 3; break;
-                case 3: config.int4_mixed = -1; break;
-                case 4: config.int4_mixed = 1; break;
-                case 5: config.rdna3 = true; break;
+                case 3: config.network = 4; break; // original Experimental, ACO only
+                case 4: config.network = 5; break; // original INT4 mixed, ACO only
+                case 5: config.layers = 1; break;
                 case 6: config.deferred = true; break;
                 case 7: config.plan_only = true; break;
                 case 8: config.share = std::shared_ptr<const nr::RuntimeCore>(
@@ -385,7 +392,7 @@ int main(int argc, char** argv) {
     });
     run("compiler_retry_preserves_fatal_errors_and_is_bounded", [&] {
         const auto dir = root / "retry-errors"; configure(dir);
-        nr::RuntimeConfig config; config.network = 0; config.int4_mixed = 0;
+        nr::RuntimeConfig config; config.network = 0; config.layers = 0;
         for (const auto result : {VK_ERROR_OUT_OF_HOST_MEMORY, VK_ERROR_OUT_OF_DEVICE_MEMORY, VK_ERROR_DEVICE_LOST}) {
             unsigned attempts = 0, reports = 0; bool caught = false;
             try {
