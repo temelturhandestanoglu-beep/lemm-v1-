@@ -1,0 +1,11 @@
+{
+  "file": "source-ae49982.bundle",
+  "bytes": 612761,
+  "sha256": "727e115717b69bd1a40a667ad59d4bc96e497b8aa5fc12f3d207cd79be4cf8fa",
+  "revision": "ae499825672de77e17d31c022c0082edf8725b74",
+  "source_manifest_sha256": "eb0789b9964c7305216a647595d699e5b9ffbe7ca7375d640028debc7d7a9700",
+  "files": 11699,
+  "required_import": "05fa4e0ae10db5abe53692f4629d77a2b279c96e",
+  "tree": "bcf443efc81591b80a88d4e46f3f1a13b3a16f78",
+  "commit_count": 357
+}
