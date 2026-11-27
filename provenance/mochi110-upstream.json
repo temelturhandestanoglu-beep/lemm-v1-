@@ -9964,7 +9964,164 @@
       "git_blob": "d8d21c2ceed403ca6276660ebc4d9d9b7591ec23"
     }
   },
-  "adaptations": {},
+  "adaptations": {
+    "windows/src/core/nr_frame_reuse.cpp": {
+      "sha256": "2ba45f23c9f08d8c9e819eea32f580be9a5e4868cf5259e0dd9d3fceb39c6f6e",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/core/nr_frame_reuse.hpp": {
+      "sha256": "240b300f61641daeac9226d047f4c0e8a004b9a26567924068ca66c5bafe7ad3",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/core/nr_gpu_completion.hpp": {
+      "sha256": "384644d43369ec49f8d33fa26caa5d8a21b8c9d5f472c26e692938631972ffb6",
+      "reason": "Embedded owners require sealed recordings and covering GPU receipts, including parent tickets; disable age/quiet/8192-slot reuse fallback; Observe recording/Scope tickets outside the registry lock for the native owner ledger; restore prior TLS scope on observer exception"
+    },
+    "windows/src/core/nr_graph.cpp": {
+      "sha256": "56e18cdabb226f75c208fef8632cbaefeef55fa1299e571d0d0af73a9f5b17c3",
+      "reason": "Observe per-build cancellation before kernel creation; Explicit GEMM/ViT arena-offset ABI classification for verified PAL push compaction"
+    },
+    "windows/src/core/nr_ini_int4.hpp": {
+      "sha256": "b3cd5fb439faa8d35c84a615cbaed71aa40a22251688ea468dbd6b4a3bf0d0c7",
+      "reason": "Read optimized layer choices from the same accepted immutable configuration document"
+    },
+    "windows/src/core/nr_ini_network.hpp": {
+      "sha256": "939472a651417136bd800d29fd2854ff10f6c7b616019167be90e4503363283c",
+      "reason": "Read model and network keys from the embedding owner's accepted immutable configuration document through Input, with ordinary standalone file fallback"
+    },
+    "windows/src/core/nr_pal_binary.hpp": {
+      "sha256": "56138065ce10ed08d3f79b7bfb957cb3f8f0fb223d423382784d870b1bd64d56",
+      "reason": "Reject NRPAL001 scratch-enabled records that cannot encode scratch metadata; Preserve all gfx11 TGID inputs before argument copies and preserve TG_SIZE at user-SGPR-count plus enabled-TGID-count, restoring it at the ACO layout's matching location"
+    },
+    "windows/src/core/nr_path_win.hpp": {
+      "sha256": "7442a1695b8ec7ff466382d49644be636377fc9b7364a3fe9988a1cbd5e5114e",
+      "reason": "Bind profile-style GPU/NRControl reads to the same accepted document; unavailable never falls through to disk; retain standalone binary UTF-16/BOM parser semantics"
+    },
+    "windows/src/core/nr_pipeline_binary.hpp": {
+      "sha256": "b0674e7509020e1f3f3a1286527e386fbda8c373fac083522eb54796085172e7",
+      "reason": "Keep legacy record/shell/alias sources scoped to a build and its lazy kernels; Validate record ABI before cached import; report actual record push size; Bind import-cache identity to source/template/record/push/workgroup/build/driver/GPU data and publish via exclusive temporary directories without exposing partial blobs"
+    },
+    "windows/src/core/nr_renodx.cpp": {
+      "sha256": "c47d60625826a5671341f0e08b6da2a60e57963fa808b143109f977269cda794",
+      "reason": "Own partially constructed stage resources through Impl destruction and local buffer/program/pool transactions; rollback allocation/map failures; Export the first composed real pass and preprocess meter to caller-owned resources; preserve custom interleaved motion/depth/reset diagnostics"
+    },
+    "windows/src/core/nr_renodx.hpp": {
+      "sha256": "7d026fff6e529efed5330352461ee43cc1769dbbc8c6bdc34f7962210aa6ffbc",
+      "reason": "Optional first-pass output, preprocess-meter copy and detailed interleaved facts API for the custom host"
+    },
+    "windows/src/core/nr_runtime.cpp": {
+      "sha256": "ce0a9832794c656f32ff9f4ef521201aaf0d148e13ec739ec6bd0f58a4187191",
+      "reason": "Run the original Experimental/INT4 pinned legacy104 packs and shader/record roots through the v0.1.0 planner/graph without aliasing new optimized models; Pin and expose the loaded base/auxiliary model identities and preserve those identities when sharing a graph"
+    },
+    "windows/src/core/nr_runtime.hpp": {
+      "sha256": "5700657eb40c26b0cf4d78d7fd4e1a5a8c4fd4609e68d9937b4fb2d8b5fe22c2",
+      "reason": "Document explicit legacy runtime choices 4/5 and expose the loaded model identity"
+    },
+    "windows/src/core/nr_wilsjo2_flow.hpp": {
+      "sha256": "e2c11b04b9c82511c830749517c6218407cc6e3962d343a859be7ba4f18bfc91",
+      "reason": "Optional immutable first-pass answer and separately composed first-pass export for custom guard diagnostics; default official flow remains unchanged when no export is requested"
+    },
+    "windows/src/core/nrvk.hpp": {
+      "sha256": "b894202c8b2e7d835907dfed24b31254ea629fb2fcd8efb476bfde5cc115635e",
+      "reason": "Strong rollback for failed buffer/image allocation, bind/map/view/sampler/transition and heap bookkeeping; Retain accepted setup/runner submits until their actual fence succeeds or device loss, including builders without OwnedBuildScope104; Keep lazy ACO source identity, alias layouts and record push metadata with the context/shared pipeline; compact arena pushes from explicit ABI evidence; Register actual driver identity with pipeline-binary support"
+    },
+    "windows/src/pe/nr_asi_hudcap.cpp": {
+      "sha256": "80fd2f130fa77397b7f7c7ffd31faff174e26b478b2b89cd9dfa802a96b83f9f",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+    },
+    "windows/src/pe/nr_asi_hudcap.hpp": {
+      "sha256": "8e338385c6cd3e5fad3dea2c821810b969689ae4c4f56f479852831a2b7e2f09",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+    },
+    "windows/src/pe/nr_asi_main.cpp": {
+      "sha256": "b0daaebbd57c363becb6570d2a5263df45c64455db81eee709f9be7cba0419e5",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+    },
+    "windows/src/pe/nr_d3d12_direct_state.cpp": {
+      "sha256": "19f6ff090711fa4d859ab413ffed1619aaf37681240b4355813251a4773ceda4",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+    },
+    "windows/src/pe/nr_d3d12_direct_state.hpp": {
+      "sha256": "90009a42907c9eb9ceb160a3e273e0546ba42c194eccb7d47ceaf1445e16a1b2",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+    },
+    "windows/src/pe/nr_d3d12_passthrough.cpp": {
+      "sha256": "c3b91168227093bc6da0bb719af46cfd281ac3a42dede21343546c33635f4e5a",
+      "reason": "Read the host-validated immutable configuration for each owner epoch; atomic shared model/passthrough publication, no volatile hotkey bypass or cross-family fallback; reserve bare F5, use accepted data root and the separately source-built present probe."
+    },
+    "windows/src/pe/nr_d3d12_passthrough_backend.cpp": {
+      "sha256": "903ceea63a1e194e83f10c474ec41fd6bbc1e52a7228203310ed79b3636b57a1",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/pe/nr_d3d12_passthrough_backend.hpp": {
+      "sha256": "ebb81673db15f59fa1ed67d25a500c512416ad8e5c97ecc7d6b5a362799fabaf",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/pe/nr_d3d12_passthrough_net.cpp": {
+      "sha256": "4886553e1ab936f92accc586b0064cb11a6643bfdb4e3d7593905674e8f2b1b8",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/pe/nr_dlssnr_model.cpp": {
+      "sha256": "8e0b8326d2e956417df3ad303d8723244701b0e0c34176a7a387177462f3cdf2",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/pe/nr_pe_bridge.cpp": {
+      "sha256": "394a4dc7b48db635be80f0a248960757cce6cad15b7b99a9a3743840fa0402b9",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/pe/nr_pe_bridge.hpp": {
+      "sha256": "029b25b6b10ae97406b84839d78bea2daa5bc9ce9c66ed1c6e49e8a1fc974556",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/pe/nr_pe_config.cpp": {
+      "sha256": "8943814b328d4eede3a5fb4ef44d58a863d33186d04d11ef280138588d7d0437",
+      "reason": "Read the host-validated immutable configuration for each owner epoch; atomic shared model/passthrough publication, no volatile hotkey bypass or cross-family fallback; reserve bare F5, use accepted data root and the separately source-built present probe."
+    },
+    "windows/src/pe/nr_pe_config.hpp": {
+      "sha256": "5dcceae858b96ace10fd36e9477503752476a0cd6d87ba51c6197a9fc8435ed3",
+      "reason": "Read the host-validated immutable configuration for each owner epoch; atomic shared model/passthrough publication, no volatile hotkey bypass or cross-family fallback; reserve bare F5, use accepted data root and the separately source-built present probe."
+    },
+    "windows/src/pe/nr_pe_log.cpp": {
+      "sha256": "77f0fc2753bb19cd8fcb1e7108a43ce2c678aa4d8b000ae7407d85b06bc6039c",
+      "reason": "Read the host-validated immutable configuration for each owner epoch; atomic shared model/passthrough publication, no volatile hotkey bypass or cross-family fallback; reserve bare F5, use accepted data root and the separately source-built present probe."
+    },
+    "windows/src/pe/nr_pe_log.hpp": {
+      "sha256": "1130a34b016266249f689011884341cd7e289a790f269e88398fe719b96b556a",
+      "reason": "Read the host-validated immutable configuration for each owner epoch; atomic shared model/passthrough publication, no volatile hotkey bypass or cross-family fallback; reserve bare F5, use accepted data root and the separately source-built present probe."
+    },
+    "windows/src/pe/nr_pe_menu.cpp": {
+      "sha256": "be35ac8591f57ff74dc8ef693b89b360f15fb659c2e48b5a2fec1001e3595494",
+      "reason": "Read the host-validated immutable configuration for each owner epoch; atomic shared model/passthrough publication, no volatile hotkey bypass or cross-family fallback; reserve bare F5, use accepted data root and the separately source-built present probe."
+    },
+    "windows/src/pe/nr_pe_menu.hpp": {
+      "sha256": "a9f6d77f6cabcb6469df6e9d57e4b03a92c07c07964926f20599124e27aa9968",
+      "reason": "Read the host-validated immutable configuration for each owner epoch; atomic shared model/passthrough publication, no volatile hotkey bypass or cross-family fallback; reserve bare F5, use accepted data root and the separately source-built present probe."
+    },
+    "windows/src/pe/nr_pe_session.cpp": {
+      "sha256": "bbcfa6382b8523a1f344254cc321500cd65cedd2e08dbbc3c162b774f09cda2f",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/pe/nr_pe_session.hpp": {
+      "sha256": "bc03fae29b89b650f8d4ad0ba34860573a422e3e6996945b92efd84d0683d683",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/pe/nr_pe_vkdevice.cpp": {
+      "sha256": "123a1557771ebf8395b197d2e462ec96a8611e0bd57fef3b932ee15395ccf932",
+      "reason": "Bind native ACO pipeline cache to actual driver identity and compile the official translation-unit set with the retained MSVC SDK/ImGui dependencies."
+    },
+    "windows/src/pe/nr_vk_receipts.hpp": {
+      "sha256": "55255af201a0d83ed0fbcfc005510f9f7e57be675c17643f6368b2aef7ae6d17",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+    },
+    "windows/src/ui/nr_control_pages.hpp": {
+      "sha256": "849bac4ab9ae1d4c6380a77caaad721e7b54d918137c3518c9474b02f4004abc",
+      "reason": "Read the host-validated immutable configuration for each owner epoch; atomic shared model/passthrough publication, no volatile hotkey bypass or cross-family fallback; reserve bare F5, use accepted data root and the separately source-built present probe."
+    },
+    "windows/src/ui/nr_ini_edit.hpp": {
+      "sha256": "c88e60693140a32ce7357120e13aecd64e4628b6eaa568f1030db1bb13620648",
+      "reason": "Use the shared atomic compare-and-publish settings transaction; preserve unknown keys, comments, BOM and newlines; reject stale editor saves and notify the owner only after releasing the file mutex."
+    }
+  },
   "baseline_commit": "5366a762494729e3e8c5c15e19392a5218b1ee59",
   "retained_baseline_only_files": {
     "UPSTREAM.md": "f32e8074606ade26e540219bb4e3fdd7fb0a0d0b823a17b26733cfcf26fe7b4f",
@@ -9980,5 +10137,49 @@
     "windows/src/core/nr_model_paths.hpp": "123d7400893f671222a2a2fbab6faa346f80aa5d93701f8fd56e25da7dd6e3f0",
     "windows/src/core/nr_native_plan_data_small.hpp": "b3ca6c1774fe46cf7ce2d852ccfe3d819dd1a3f43d1989b3c20f655782577e5f"
   },
-  "note": "Full official source imported. Retained custom files are not official and still require adapter/build audit. This receipt is not runtime feature-completeness evidence."
+  "note": "Complete official source retained and file-pinned. Modified upstream files, retained baseline extensions and new integration helpers are recorded separately. Source integration and CPU/build evidence do not establish physical Windows/GPU/game acceptance.",
+  "retained_adaptations": {
+    "UPSTREAM.md": {
+      "sha256": "8dae21270da9023c36c7cde1e14ab0eb530fd240bc32cd7259f714404fea3dff",
+      "reason": "Separate current full v0.1.0 provenance and verification limits from retained historical rc2 implementation notes."
+    },
+    "windows/src/core/nr_fast_frame_plan.hpp": {
+      "sha256": "96095fa6b9550325e589017f870ab8b67661fa32b24e8c7553207da9be044bca",
+      "reason": "Move custom Mochi telemetry/planning references to nr::lemmy_fast while leaving Daniel's original nr_fast.hpp unchanged"
+    },
+    "windows/src/core/nr_owned_build104.hpp": {
+      "sha256": "9a86a8d516a4fddf207bacf760c84ebf2d8bae459c87cbe2edae0608d123252d",
+      "reason": "Extract RetainSubmitted104 so both adapter-owned and native setup/runner submits retain their calling-stack resources on timeout/host errors until the same covering fence settles or device loss"
+    }
+  },
+  "integration_helpers": {
+    "windows/src/core/nr_build_cancel.hpp": {
+      "sha256": "613daa3457baf7bd538f438793e54cf396f947de3a12596be4f8681f7a6cde2d",
+      "reason": "Thread-local per-build cancellation pointer with nesting-safe RAII scope"
+    },
+    "windows/src/core/nr_config_input.hpp": {
+      "sha256": "cc8c1840fb469efc016e48a7103f2699abc0c72405ad4dd70184d1c24b6766f5",
+      "reason": "Atomic optional admitted-document callback, owning bounded line/bulk reader, fail-closed unavailable state, UTF-8 BOM consumed only by first snapshot line read"
+    },
+    "windows/src/core/nr_frame_reuse_pending.hpp": {
+      "sha256": "94e5bb57f2a031dc84ba67ce5186c4637ef923c581c461c6af5df831b8125271",
+      "reason": "Strict private-list completion, retained bridge/runtime resources, nonblocking drain and unsubmitted-tail cancellation; actual produced-output submission evidence and family-bounded model selection."
+    },
+    "windows/src/core/nr_legacy_model.hpp": {
+      "sha256": "5418af74ea7c62bc61cc03bc3e8247631f333f3f17de9ae18a2dff129c7e98a6",
+      "reason": "Resolve and validate the exact legacy104 Experimental/INT4 roots and fold maps; atomic no-replace Experimental pack publication"
+    },
+    "windows/src/core/nr_lemmy_fast.hpp": {
+      "sha256": "e0a5285b163b9b5b0bd00bdc2a7b16ea9ec8281b8da763f42a84949536398159",
+      "reason": "Namespace-isolated copy of baseline custom fast-pass arithmetic and controls; keeps frozen Daniel nr_fast.hpp independent"
+    },
+    "windows/src/pe/nr_embedded_owner.hpp": {
+      "sha256": "eebdb20c6d5558543c918abe270e85d9bcbc28a21a57389f52d55b3e4e116635",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+    },
+    "windows/src/pe/nr_msvc_compat.h": {
+      "sha256": "c5cd417de3a96598477b8bb7f43753989e0d500275c7a9b625dc6e7dc0688992",
+      "reason": "Bind native ACO pipeline cache to actual driver identity and compile the official translation-unit set with the retained MSVC SDK/ImGui dependencies."
+    }
+  }
 }

@@ -174,7 +174,12 @@ struct MochizukiGuides{
     Out Prepare(ID3D12GraphicsCommandList*,const AmdPreSr::Frame& frame,bool shift,float,float,ID3D12CommandList*,bool){
         ++conversions;return {shift?&shifted:frame.motion,frame.depth?&converted:nullptr,7,8};}
 };
+#include "dlssnr/backend/MochizukiRouteController.h"
+#include "dlssnr/backend/MochizukiRouteGate.h"
+static DlssNr::Backend::MochiRoute::Gate mochiRouteGate;
 namespace DlssNr::Backend{
+MochizukiCompatibilityLease::MochizukiCompatibilityLease() noexcept:held_(mochiRouteGate.AcquireCompatibility()){}
+MochizukiCompatibilityLease::~MochizukiCompatibilityLease(){if(held_)mochiRouteGate.ReleaseCompatibility();}
 struct IdleNode{void RefreshPolicy(){}};
 struct LmxxfBackend{
     std::mutex recordMutex,jobMutex;bool exiting=false,idleLeased=false,idleQuarantined=false,cancelling=false,sessionReady=true,sessionUnavailable=false;
@@ -203,6 +208,8 @@ namespace {struct SessionPreparation{LmxxfBackend* host;HMODULE module;};}
 int main(int argc,char** argv){try{
     using Result=DlssNr::Backend::Live::Preparation;
     Need(argc==2,"case required");const std::string name=argv[1];ID3D12Resource colour,motion,depth;
+    const auto route=mochiRouteGate.Request(DlssNr::Backend::MochiRoute::Adapter::Compatibility,1);
+    Need(mochiRouteGate.Publish(route,true,true),"fixture compatibility route did not open");
     AmdPreSr::Frame frame;frame.colour=&colour;frame.motion=&motion;frame.depth=&depth;
     AmdPreSr::Settings settings;settings.firstPass=true;
     if(name.starts_with("daniel-")){
@@ -344,7 +351,13 @@ int main(int argc,char** argv){try{
             "capability status claimed observed NR execution");
     }else{
         DlssNr::Backend::LmxxfBackend host;
-        if(name=="mochi-hot-session-cold-model"){
+        if(name=="mochi-route-closed"){
+            mochiRouteGate.Request(DlssNr::Backend::MochiRoute::Adapter::Native,2);
+            Need(host.PrepareAsync(frame,settings,4)==Result::Deferred &&
+                 host.Prepare(frame,settings)==Result::Deferred,"native transition admitted compatibility preparation");
+            Need(!threads&&!prepareCalls&&!host.controls&&!host.sessionStarts,"closed route touched model/worker state");
+            Need(!mochiRouteGate.CompatibilityLeases(),"refused admission retained a CPU lease");
+        }else if(name=="mochi-hot-session-cold-model"){
             auto step=[&](unsigned epoch){return host.PrepareAsync(frame,settings,epoch);};
             for(int i=0;i<80;++i)Need(step(4)==Result::Deferred && !prepareCalls,"first frame ran strict model or geometry preparation");
             Need(threads==1,"repeated frames queued duplicate geometry builders");

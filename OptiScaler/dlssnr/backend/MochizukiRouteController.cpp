@@ -3,9 +3,12 @@
 #include "MochizukiRouteGate.h"
 #include "MochizukiNativeApi.h"
 #include "MochizukiNativeControl.h"
+#include "MochizukiNativeNetwork.h"
 #include "MochizukiNativeStates.h"
 #include "MochizukiIdle.h"
 #include "LemmylevniControls.h"
+#include "NrCheckedAsset.h"
+#include "NrEngineAssets.h"
 #include "LmxxfBackend.h"
 #include "Selector.h"
 #include "../amd/AmdBridge.h"
@@ -45,7 +48,11 @@ struct Coordinator
     HMODULE nativeModule = nullptr;
     MochizukiNativeApi nativeTable{};
     std::filesystem::path nativeDataRoot;
+    // Keep verified assets read-only for the whole accepted epoch. A concurrent
+    // updater cannot replace model/shader bytes between hashing and first use.
+    std::vector<std::unique_ptr<CheckedAsset>> nativeAssets;
     std::uint64_t nativeConfigRevision = 0;
+    bool nativeEnvironmentRequested = false;
     Coordinator()
     {
         auto epoch = gate.Request(Adapter::Compatibility, 1);
@@ -159,10 +166,71 @@ bool PollNative(std::string& detail)
     return drained;
 }
 
-bool LoadNative(std::string& error)
+bool RequestNativeEnvironment(std::string& error)
 {
     auto& owner=Owner();
-    const auto dataRoot=LemmylevniControls::StorageRoots().data;
+    if(owner.nativeEnvironmentRequested)return true;
+    char value[128]{};
+    const auto size=GetEnvironmentVariableA("DLSSNR_MODEL",value,static_cast<DWORD>(sizeof value));
+    if(!size || size>=sizeof value) {owner.nativeEnvironmentRequested=true;return true;}
+    if(!LemmylevniControls::EnsureMochi010Settings(error))return false;
+    const auto root=LemmylevniControls::StorageRoots().data;
+    if(root.empty()) {error="Mochi ortam modeli için veri klasörü doğrulanamadı.";return false;}
+    lemmy::store::WindowsOps ops(root/L"dlssnr-amd.ini");
+    bool changed=false;
+    if(!mochi::native::publish_environment(ops,value,error,changed))return false;
+    owner.nativeEnvironmentRequested=true;
+    // This publishes an intent only. The current native epoch still reads its
+    // accepted document; the following iteration hashes the requested model.
+    if(changed)MochizukiSettingsChanged();
+    return true;
+}
+
+struct NativeDocument
+{
+    std::filesystem::path dataRoot;
+    std::string text;
+    std::vector<std::unique_ptr<CheckedAsset>> assets;
+};
+
+bool PrepareNativeDocument(NativeDocument& document,std::string& error)
+{
+    if(!LemmylevniControls::EnsureMochi010Settings(error))return false;
+    document.dataRoot=LemmylevniControls::StorageRoots().data;
+    if(document.dataRoot.empty() || !LemmylevniControls::ReadNativeConfig(document.text,error))return false;
+    if(document.dataRoot!=LemmylevniControls::StorageRoots().data) {
+        Invalidate();error="Mochi veri konumu doğrulama sırasında değişti; ayarlar yeniden okunuyor.";return false;
+    }
+    const auto request=mochi::settings110::Route(document.text);
+    const bool native=request.preference==mochi::settings110::Preference::Native ||
+        (request.preference==mochi::settings110::Preference::Automatic && request.requiresNative);
+    if(request.blocked || !native) {
+        Invalidate();error="Mochi ayarları doğrulama sırasında değişti; işleme yolu yeniden seçiliyor.";
+        for(const auto& reason:request.reasons)error+="; "+reason;
+        return false;
+    }
+    const auto* config=Config::Instance();
+    const auto selected=Assets::ResolveModelSelection(document.dataRoot,
+        config->MochizukiOriginalModel.value_or_default(),config->MochizukiInt4.value_or_default(),document.text);
+    if(!selected.valid || !selected.native) {
+        error=selected.reason.empty()?"Mochi native model seçimi doğrulanamadı.":selected.reason;return false;
+    }
+    if(!Assets::VerifyMochi(Util::DllPath().parent_path(),document.dataRoot,selected,
+        [&](const auto& path,auto bytes,const auto& sha) {
+            auto asset=std::make_unique<CheckedAsset>();
+            if(!asset->Open(path,bytes,sha))return false;
+            document.assets.push_back(std::move(asset));return true;
+        })) {
+        error="Seçilen Mochi modelinin, çalışma modülünün veya shader dosyalarının bütünlüğü doğrulanamadı.";
+        return false;
+    }
+    return true;
+}
+
+bool LoadNative(const NativeDocument& document,std::string& error)
+{
+    auto& owner=Owner();
+    const auto& dataRoot=document.dataRoot;
     if(dataRoot.empty()) {error="Mochi veri klasörü doğrulanamadı.";return false;}
     if(owner.native.load(std::memory_order_acquire)) {
         if(dataRoot==owner.nativeDataRoot)return true;
@@ -173,7 +241,6 @@ bool LoadNative(std::string& error)
         error="Seçilen ayarlar oyunun kendi görüntü yolunu gerektiriyor; F5/yardımcı süreç kaynağında uygulanamaz.";
         return false;
     }
-    if(!LemmylevniControls::EnsureMochi010Settings(error)) return false;
     const auto expected=(Util::DllPath().parent_path()/L"MochizukiNative.dll").lexically_normal();
     std::error_code filesystemError;
     if(!std::filesystem::is_regular_file(expected,filesystemError)) {
@@ -219,6 +286,7 @@ bool LoadNative(std::string& error)
     init.host_module=reinterpret_cast<std::uintptr_t>(host);
     owner.nativeDataRoot=dataRoot;
     init.data_root=owner.nativeDataRoot.c_str();
+    init.config_text=document.text.data();init.config_size=document.text.size();
     init.query_d3d12_states=&QueryStates;
     init.admit=&AdmitNative;
     init.settings_changed=[](void*) { MochizukiSettingsChanged(); };
@@ -269,6 +337,12 @@ DWORD WINAPI Run(void*)
             Adapter desired=Adapter::Off;
             std::string why;
             if(selection.kind==Kind::Mochizuki && profile.enabled) {
+                const bool nativeCandidate=request.preference==mochi::settings110::Preference::Native ||
+                    (request.preference==mochi::settings110::Preference::Automatic && request.requiresNative);
+                if(nativeCandidate && !RequestNativeEnvironment(why)) {
+                    request.blocked=true;request.reasons.push_back(why);
+                }
+                if(revision!=owner.revision.load(std::memory_order_acquire))continue;
                 if(request.blocked) {
                     why="Mochi ayarları uygulanamadı";
                     for(const auto& reason:request.reasons) why+="; "+reason;
@@ -305,14 +379,24 @@ DWORD WINAPI Run(void*)
             } else if(owner.gate.Matches(desired,epoch)) {
                 bool ready=true;
                 if(desired==Adapter::Native) {
-                    ready=LoadNative(why);
+                    // Both old owners are drained. A fresh document is used for
+                    // route selection, model requirements, hashes and the native
+                    // reader; no second INI read is allowed inside this handoff.
+                    owner.nativeAssets.clear();
+                    NativeDocument document;
+                    ready=PrepareNativeDocument(document,why) && owner.gate.Matches(desired,epoch) &&
+                        revision==owner.revision.load(std::memory_order_acquire);
+                    if(ready) {
+                        owner.nativeAssets=std::move(document.assets);
+                        ready=LoadNative(document,why);
+                    }
                     if(ready) {
                         const auto* native=owner.native.load();
                         // The newly initialized module also starts with a real
                         // closed/drained state; no inference admission precedes it.
                         ready=MochiRoute::StopActiveNative(*native) && PollNative(why);
                         if(ready && owner.gate.Matches(desired,epoch)) {
-                            ready=native->NotifyConfigChanged(revision)==MOCHI_NATIVE_OK;
+                            ready=native->NotifyConfigChanged(revision,document.text.data(),document.text.size())==MOCHI_NATIVE_OK;
                             if(ready && owner.gate.Matches(desired,epoch)) {
                                 owner.activationSelection.store((selection.generation<<2)|static_cast<unsigned>(selection.kind),
                                                                 std::memory_order_release);
@@ -330,6 +414,7 @@ DWORD WINAPI Run(void*)
                         ObserveNative(owner.native.load(),epoch);
                         if(owner.openControls.exchange(false)) owner.native.load()->SetControlsVisible(1);
                     } else {
+                        owner.nativeAssets.clear();
                         ObserveSelection(reinterpret_cast<std::uintptr_t>(&owner),Kind::Off,false);
                         Status(!why.empty()?why:desired==Adapter::Compatibility?
                             "Mochi 0.1.0: mevcut F5/görüntü kaynağı ve özel ayarlar":

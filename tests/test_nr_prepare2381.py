@@ -17,7 +17,7 @@ CASES=('daniel-ready','daniel-no-substitution','daniel-partial','daniel-busy',
        'daniel-srgb-staging','daniel-denied-srv-staging','daniel-pending-receipt','daniel-submitted-inactive',
        'daniel-failed-fit-retry','daniel-failed-context-retry','daniel-failed-converter-retry',
        'daniel-failed-layout-change','daniel-fast-recovery','daniel-fast-ready','daniel-capacity-fit','daniel-capacity-convert',
-       'mochi-hot-session-cold-model','mochi-builder','mochi-feature','mochi-unavailable','mochi-guides','mochi-depth-stencil')
+       'mochi-route-closed','mochi-hot-session-cold-model','mochi-builder','mochi-feature','mochi-unavailable','mochi-guides','mochi-depth-stencil')
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
     out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)

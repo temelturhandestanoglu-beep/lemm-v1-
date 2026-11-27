@@ -19,10 +19,10 @@ assert 'RecordGame(' in bridge, 'pre-SR must record private work on owned native
 assert 'AdmittedModel(preparedIdentity, proof, inputAt)' in bridge
 with tempfile.TemporaryDirectory() as d:
     temp=Path(d)
-    (temp/'runtime.inc').write_text(between(runtime,'        bool actualReset=job.reset;\n        if (runtime->reno) {','        const nr::Preprocess& prep')+between(runtime,'        const uint32_t actualResetReasons=job.resetReasons |','        const MochizukiTiming::Identity timingIdentity')+between(runtime,'        if (call == hooks.dropSubmitAt)','        ++frames;'))
+    (temp/'runtime.inc').write_text(between(runtime,'        bool actualReset=job.reset;\n        if (runtime->reno) {','        const float prepEv = runtime->RecordMeter')+between(runtime,'        const uint32_t actualResetReasons=job.resetReasons |','        const MochizukiTiming::Identity timingIdentity')+between(runtime,'        if (call == hooks.dropSubmitAt)','        ++frames;'))
     (temp/'reno.inc').write_text(function(runtime,'    bool RecordReno('))
     stage=(ROOT/'third_party/mochizuki/windows/src/core/nr_renodx.cpp').read_text()
-    (temp/'stage-skip.inc').write_text(function(stage,'        if (m.hdr && transfer <= 0.f && color <= 0.f)'))
+    (temp/'stage-skip.inc').write_text(function(stage,'        if (v6 && transfer <= 0.f && color <= 0.f)'))
     driver=(ROOT/'tests/frame_admission_140.cpp').read_text()
     (temp/'runtime-driver.inc').write_text(driver[:driver.index('constexpr int LMXXF_NR_OK=0;')])
     (temp/'game-submit.inc').write_text(function(backend,'bool LmxxfBackend::SubmitGameLists('))

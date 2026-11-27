@@ -13,7 +13,7 @@ Mochi sayfasında **Mochi 0.1.0 işleme yolu** bölümü bulunur. Tek Mochi çek
 
 **Tüm resmî ayarlar ve katman dosyası** bölümünde aynı `dlssnr-amd.ini` dosyası düzenlenebilir. Düzenlerken başka bir arayüz dosyayı değiştirmişse eski düzenleme yeni ayarların üzerine yazılmaz; dosyayı yeniden okuyup değişikliği uygulayın.
 
-Kayıtlı Lemmylevni profili ilk geçişte uyumluluk yolunda korunur. Resmî yola özel bir özelliği kullanmak için resmî denetimleri açın. Eski Experimental, eski INT4 veya uyumluluk yoluna özel bir seçenek etkinse, gerekli model/yöntem değişikliği ekranda açıklanır. Başka model veya işleme yöntemi sessizce seçilmez.
+Kayıtlı Lemmylevni profili ilk geçişte uyumluluk yolunda korunur. Resmî yola özel bir özelliği kullanmak için resmî denetimleri açın. Eski Experimental, eski INT4 veya uyumluluk yoluna özel bir seçenek etkinse, gerekli model/yöntem değişikliği ekranda açıklanır. Small yerine Silver gibi başka bir model ailesi sessizce seçilmez. Resmî çekirdeğin aynı model ailesinde optimize düzeyden daha düşük düzeye veya standart hesaba dönme davranışı korunur; kullanabileceği bütün ağırlıklar ve shader dosyaları önceden doğrulanır.
 
 ## Modeller ve profil geçişi
 

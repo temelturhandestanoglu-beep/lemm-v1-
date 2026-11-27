@@ -116,13 +116,14 @@ def patch_components(text):
     text = replace_once(text, before, after)
     start = text.index(" $directory=Get-L20RefreshPath $Game $Stage $Layout $Roots 'dlssnr-amd'")
     end = text.index(" foreach($name in @('dlssnr-amd/int4/settings.txt'", start)
-    text = text[:start] + """ $required=@(Get-Mochi110Requirements $opti $network)
+    text = text[:start] + """ $selection=Get-Mochi110Selection '' -HostIni $opti -NetworkIni $network
+ $required=@($selection.required)
  $pins=Get-Mochi110ModelPins
  $verified=@{}
- foreach($relative in $pins.Keys){$verified[$relative]=$verifiedModels[$relative] -ceq $pins[$relative]}
+ foreach($relative in $pins.Keys){if($verifiedModels[$relative] -ceq $pins[$relative]){$verified[$relative]=$true}}
  foreach($relative in $required){if(-not $verified[$relative]){$mochiReady=$false}}
  $receipt.available.mochizuki=$mochiReady
- $receipt|Add-Member -NotePropertyName mochi110 -NotePropertyValue @{required=@($required);missing=@($required|Where-Object{-not $verified[$_]});hardware_verified=$false} -Force
+ $receipt|Add-Member -NotePropertyName mochi110 -NotePropertyValue (Get-Mochi110Readiness $selection $verified) -Force
  $classic=[bool]$verified['dlssnr-amd/legacy104/dlssnr.bin'];$weights=[bool]$verified['dlssnr-amd/legacy104/dlssnr-int4.bin']
  $missing=@();if(-not $classic){$missing+='dlssnr-amd/legacy104/dlssnr.bin'};if(-not $weights){$missing+='dlssnr-amd/legacy104/dlssnr-int4.bin'}
 """ + text[end:]
@@ -162,9 +163,32 @@ def stage_installer(tree, repo):
     shutil.copyfile(repo / 'packaging/v110/mochi-assets.ps1', tree / 'installer/h024/mochi110-assets.ps1')
 
 
+def validate_recipe(report,role):
+    scripts={'core':'packaging/h025/rebuild/build-optiscaler-cross.py',
+             'nr':'packaging/h025/rebuild/build-mochizuki-cross.py',
+             'native':'tools/build-mochizuki-native-cross.py'}
+    require(report.get('build_script_sha256')==sha(ROOT/scripts[role]),'Build recipe identity differs: '+role)
+    if role=='nr':
+        require(report.get('upstream_recipe_sha256')==sha(ROOT/'tools/build-mochizuki-runtime.cmd'),
+                'Compatibility runtime recipe identity differs')
+    if role=='native':
+        recipe=ROOT/'third_party/mochizuki/windows/build/build_asi.sh'
+        require(report.get('official_build_recipe_sha256')==sha(recipe),'Native upstream recipe identity differs')
+        official=set(re.findall(r'-c (windows/src/(?:core|pe)/[A-Za-z0-9_]+\.cpp)\b',recipe.read_text()))
+        expected={'third_party/mochizuki/'+name for name in official}
+        expected|={'OptiScaler/dlssnr/backend/MochizukiNative.cpp'}
+        expected|={'OptiScaler/include/imgui/'+name+'.cpp' for name in ('imgui','imgui_draw','imgui_tables','imgui_widgets','imgui_impl_dx11','imgui_impl_vulkan','imgui_impl_dx12')}
+        expected|={'third_party/minhook/src/'+name+'.c' for name in ('hook','buffer','trampoline','hde/hde64')}
+        actual=report.get('compiled_source_files',[])
+        require(len(expected)==42 and len(actual)==42 and set(actual)==expected and
+                report.get('official_route_source_files')==sorted(official),
+                'Native source-unit manifest is incomplete or substituted')
+
+
 def validate_build(directory, role, snapshot):
     file, _, count = ROLES[role]
     report = read(directory / 'build-result.json')
+    validate_recipe(report,role)
     require(all(report.get(key) is True for key in
                 ('passed', 'full_clean_build', 'source_matches_revision', 'source_unchanged')),
             'Incomplete or dirty build: ' + role)
@@ -186,7 +210,8 @@ def validate_build(directory, role, snapshot):
     if role == 'native':
         require(report.get('source_built_native_routes') is True, 'Full native adapter was not built')
         probe = directory / 'nr_present_probe.exe'
-        require(probe.is_file() and sha(probe) == report.get('present_probe_sha256'), 'Native probe missing')
+        require(probe.is_file() and common.file_identity(probe)['architecture']=='x64' and
+                sha(probe) == report.get('present_probe_sha256'), 'Native probe missing or incompatible')
     return binary, report, actual
 
 
@@ -202,6 +227,9 @@ def assemble(args):
     require(not tree.exists() and not tree.is_relative_to(repo) and not repo.is_relative_to(tree),
             'Choose an absent package output outside the source tree')
     require(not tree.is_relative_to(baseline) and not tree.is_relative_to(official), 'Output overlaps inputs')
+    require(all(not tree.is_relative_to(path.resolve()) and not path.resolve().is_relative_to(tree)
+                for path in (args.core_build,args.nr_build,args.native_build,args.tests)),
+            'Package output overlaps build/test evidence')
     snapshot = identity.source_snapshot(repo)
     require(not subprocess.check_output(['git', '-C', str(repo), 'status', '--porcelain']).strip(),
             'Package requires a clean committed source tree')
@@ -256,7 +284,7 @@ def assemble(args):
                                   legacy_assets=len(assets['legacy104']['files']), feature_gate=feature))
     manifest['runtime'] = runtime_routes(original['runtime'], assets)
     manifest['runtime'].append(dict(destination='MochizukiNative.dll', source='opennr/MochizukiNative.dll', sha256=builds['native'][2]['sha256']))
-    manifest['runtime'].append(dict(destination='nr_present_probe.exe', source='opennr/nr_present_probe.exe', sha256=sha(tree / 'opennr/nr_present_probe.exe')))
+    manifest['runtime'].append(dict(destination='dlssnr-amd/lemmylevni/nr_present_probe.exe', source='opennr/nr_present_probe.exe', sha256=sha(tree / 'opennr/nr_present_probe.exe')))
     catalog = read(tree / 'installer/components.json')
     catalog['source_revision'] = snapshot['revision']
     for component in catalog['components']:
@@ -373,6 +401,8 @@ def verify_package(tree):
     for relative, row in assets['legacy104']['files'].items():
         require(routes.get('dlssnr-amd/legacy104/' + relative, {}).get('source') == row['source'],
                 'Legacy model data not installed: ' + relative)
+    require(routes.get('dlssnr-amd/lemmylevni/nr_present_probe.exe', {}).get('source')=='opennr/nr_present_probe.exe',
+            'Source-built native Present probe is not installed at the embedded menu path')
     for role, (_, relative, count) in ROLES.items():
         actual = common.file_identity(tree / relative)
         report = read(tree / ('evidence/1.1/' + role + '-build.json'))

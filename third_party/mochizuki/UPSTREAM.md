@@ -1,6 +1,8 @@
-# Lemmylevni 1.1 source migration
+# Lemmylevni 1.1: complete Mochi v0.1.0 source
 
-Complete official v0.1.0 source is pinned by `provenance/mochi110-upstream.json`. The historical notes below describe the inherited rc2 adapter, not the current upstream core. Local adaptations must be recorded separately. Full runtime integration is in progress.
+The complete official v0.1.0 source at `a0b75c37f9cb78d59fee830301607f1a5f72c875` is pinned file by file by `provenance/mochi110-upstream.json`. Its `adaptations` map records every modified official file; its retained-file map separately identifies inherited Lemmylevni extensions. Both the compatibility runtime and the native adapter build from this core. The native adapter connects the official layer, processing, Present, passthrough, control and diagnostic entry points to the shared product owner.
+
+The historical notes below are retained documentation of the earlier rc2 adapter. Their source versions, limitations and performance observations do not describe the new core or prove current GPU behavior. The 1.1 feature bindings and explicit verification limits are recorded in `provenance/mochi110-features.json` and `docs/releases/1.1/`. CPU fault injection and Windows-target compilation do not constitute physical Windows/GPU/game acceptance.
 
 ---
 

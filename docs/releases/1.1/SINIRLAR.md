@@ -8,6 +8,8 @@ Bu paketin hazırlanması sırasında gerçek Windows, fiziksel AMD GPU ve oyun 
 
 Mochi 0.1.0 resmî yolu ile Lemmylevni uyumluluk yolu aynı anda yeni GPU işi kabul etmez. Yol veya ayar değişirken eski işin tamamlanması beklenir. Tamamlanması ispatlanamayan kaynak serbest bırakılmaz; geçiş bekleyebilir veya açık bir hata gösterebilir. Sadece kare sayısı ya da geçen süre, GPU tamamlanması sayılmaz.
 
+Native çekirdek, etkin çalışma dönemi boyunca host tarafından doğrulanmış tek bir ayar kopyasını okur. Dosya düzenlemesi ve model kısayolu yeni dönemi talep eder; önceki GPU işi devam ederken yeni model araya alınmaz. Doğrulanmış model ve shader dosyaları o dönem boyunca değiştirmeye karşı açık tutulur.
+
 Resmî katman, Frame Reuse ve Passthrough ayarlarını uyumluluk denetimi gibi göstermek yerine çalışma yolu açıkça belirtilir. Uyumluluk yoluna özel eski Experimental/INT4 ve Neural Detail seçenekleri dosyada korunur; desteklemediği resmî yolda uygulanmış gibi gösterilmez.
 
 ## Resmî işlevlerin kendi koşulları

@@ -34,7 +34,7 @@ struct Producer {
  struct { uint32_t family=0; } vk;
  Core core;struct RuntimePtr{Core* p;Core* operator->()const{return p;}Core* get()const{return p;}operator Core*()const{return p;}}runtime{&core};
  DlssNr::MochizukiFast::Telemetry fastTelemetry;
- struct { nr::fast::FramePlan fastPlan; uint64_t fastAttempt,frameId=8,modelGeneration=2,settingsGeneration=3;uint32_t resetReasons=0; nr::Controls controls; nr::renodx::Settings reno; bool reset=false,firstPass=false,styleGrade=true;float renoExposure=0;} job;
+ struct { nr::lemmy_fast::FramePlan fastPlan; uint64_t fastAttempt,frameId=8,modelGeneration=2,settingsGeneration=3;uint32_t resetReasons=0,warmup=0; nr::Controls controls; nr::renodx::Settings reno; bool reset=false,firstPass=false,styleGrade=true;float renoExposure=0,history=0;} job;
  std::atomic<unsigned> dispatches{0};bool cancel=false,stale=false;
 #include "reno.inc"
  MochizukiNrInfo Run(bool submitted=true,bool motion=false){
@@ -42,7 +42,7 @@ struct Producer {
   if(cancel)fastTelemetry.Invalidate(MOCHIZUKI_NR_FAST_CANCELLED,101);
   if(stale)fastTelemetry.Begin(101,9);
   VkCommandBuffer c=nullptr;nr::EngineFrame frame{};if(motion)frame.motion.image=reinterpret_cast<VkImage>(1);bool consumed=false;unsigned observedPasses=0;
-  struct {bool submitted=false;} nrRecording;
+  struct {bool submitted=false;nr::gpu::Ticket ticket=std::make_shared<nr::gpu::Recording>();} nrRecording;
   const uint64_t call=1;const unsigned slot=0;hooks.dropSubmitAt=submitted?0:call;
   struct {uint64_t produced=1,finished=1;bool submitted=false;} sub;
   auto* producer=&queue;
@@ -73,6 +73,9 @@ struct Api {
  std::function<unsigned()> getFeatures;
 };
 class LmxxfBackend {
+    bool idleUntracked=false;
+    ID3D12CommandQueue* idleQueue=nullptr;
+    void TrackIdleQueue(ID3D12CommandQueue* q){idleQueue=q;}
 public:
  struct GuideBoundary{template<class...T>void Submitting(T...){}template<class...T>void Submitted(T...){}};
  GuideBoundary* guides=nullptr;
@@ -187,7 +190,9 @@ int main(){
  Expect(info.fast_real_passes==0,"zero observed dispatches must not publish planned positive passes");
  producer.core.observed={14,true,2};info=producer.Run();
  Expect(info.fast_real_passes==2,"exact actual passes distinct from planned 3");
+ const auto submittedCompositions=producer.core.submittedCompositions;
  info=producer.Run(false);Expect(!info.fast_real_passes,"dropSubmitAt is not actual submission");
+ Expect(producer.core.submittedCompositions==submittedCompositions,"dropSubmitAt cannot mark composition as submitted");
  producer.job.controls.apply_model=false;info=producer.Run();Expect(!info.fast_real_passes,"network-only does not authorize image consumers");
  Stage stage;Producer reno;reno.runtime->reno=&stage;reno.job.reno.passes=3;
  reno.core.observed={28,true,1};info=reno.Run();Expect(info.fast_real_passes==3&&reno.dispatches==84,"Reno exact applied passes, all warmup dispatches retained");
@@ -197,6 +202,7 @@ int main(){
  Producer failed;failed.core.observed={14,true,2};failed.failSubmit=true;
  try{failed.Run();Expect(false,"failed Vulkan submission throws before observed publication");}catch(const std::runtime_error&){}
  info={};failed.fastTelemetry.CopyTo(info);Expect(!info.fast_real_passes,"failed vkQueueSubmit cannot publish positive observed passes");
+ Expect(!failed.core.submittedCompositions,"failed Vulkan submit cannot mark composition as submitted");
  if(!failures)std::puts("frame_admission_140: production publication, Reno callback, enqueue, consumer and fallback passed");
  return failures?1:0;
 }

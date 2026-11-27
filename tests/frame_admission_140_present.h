@@ -53,6 +53,11 @@ struct Present {
  struct {uint64_t sequence=8;} frameToken;
  bool modified=false,residualRecorded=false,modelAdmitted=false,applyModel=true,networkRecorded=true,sourceSdr=true,useLayers=false,flowValid=true,useF5=false,lastDepthReal=true,stableLast=false;
  bool frameSubmissionUnconfirmed=true,upscaled=false,fsrApplied=false;
+ // The public-output provider is absent in this Mochi fixture; the unchanged
+ // production composition branch must still compile with that explicit boundary.
+ Effect* daniel=nullptr;bool publicOutputRecorded=false,publicOutputAdmitted=false;
+ AmdPreSr::NrSourceDetail::FrameIdentity publicIdentity{};
+ AmdPresentExperimental::ResidualContinuity danielResidualHistory{};
  struct {bool reset=false;} f;
  struct {uint64_t at=100;} observation;
  DlssNr::LegacyFrame::Transport transport=DlssNr::LegacyFrame::Transport::Dx12;
@@ -61,6 +66,7 @@ struct Present {
  MochizukiNrInfo preparedInfo{};
  Present(){preparedInfo.struct_size=sizeof preparedInfo;preparedInfo.prepared_colour_flags=1;consumer.id=2;}
  ID3D12Resource* CurrentRejectionMask(bool,bool){return nullptr;}
+ ID3D12Resource* RecordMotionDebug(bool,bool){return nullptr;}
  void InvalidateResidualHistory(){residualHistory={};}
  void Compose(ID3D12Resource* dst,int,ID3D12Resource* src){consumer.actions.push_back([=]{dst->pixel=src->pixel;});}
  bool CanReset(){

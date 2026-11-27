@@ -32,11 +32,42 @@ class UpstreamSource(unittest.TestCase):
                 errors.append(name + ': source identity mismatch')
             if name in adaptations:
                 self.assertTrue(adaptations[name].get('reason'), name + ': unrecorded adaptation')
+                self.assertNotEqual(expected, official['sha256'], name + ': redundant adaptation obscures provenance')
             else:
                 blob = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
                 if blob != official['git_blob']:
                     errors.append(name + ': git blob identity mismatch')
         self.assertEqual(errors, [], '\n'.join(errors[:30]))
+
+    def test_retained_extensions_keep_separate_baseline_identity(self):
+        record = json.loads((ROOT / 'provenance/mochi110-upstream.json').read_text())
+        self.assertEqual(record['baseline_commit'], '5366a762494729e3e8c5c15e19392a5218b1ee59')
+        retained = record['retained_baseline_only_files']
+        self.assertEqual(len(retained), 12)
+        self.assertFalse(set(retained) & set(record['files']))
+        changes = record.get('retained_adaptations', {})
+        self.assertTrue(set(changes) <= set(retained))
+        for name, baseline in retained.items():
+            with self.subTest(file=name):
+                path = ROOT / 'third_party/mochizuki' / name
+                self.assertTrue(path.is_file())
+                expected = changes.get(name, {}).get('sha256', baseline)
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected)
+                if name in changes:
+                    self.assertTrue(changes[name].get('reason'))
+                    self.assertNotEqual(expected, baseline)
+
+    def test_new_integration_helpers_are_not_labeled_as_official_files(self):
+        record = json.loads((ROOT / 'provenance/mochi110-upstream.json').read_text())
+        helpers = record['integration_helpers']
+        self.assertEqual(len(helpers), 7)
+        self.assertFalse(set(helpers) & (set(record['files']) | set(record['retained_baseline_only_files'])))
+        for name, info in helpers.items():
+            with self.subTest(file=name):
+                self.assertTrue(info['reason'])
+                path = ROOT / 'third_party/mochizuki' / name
+                self.assertTrue(path.is_file())
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), info['sha256'])
 
 
 if __name__ == '__main__':

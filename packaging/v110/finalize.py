@@ -14,6 +14,29 @@ def load(name,path):
     spec=importlib.util.spec_from_file_location(name,path)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
+def require_lifecycle_commands(record,scenarios,require):
+    expected=[]
+    for scenario in scenarios:
+        phases=(('baseline','install','repeat','rollback','reupgrade','repair','uninstall')
+                if scenario.startswith('upgrade') else ('install','repeat','repair','uninstall'))
+        expected.extend(scenario+'-'+phase for phase in phases)
+    rows=record.get('commands',[])
+    require(record.get('powershell_executed') is True and rows and
+            [row.get('name') for row in rows]==expected and
+            all(row.get('exit_code')==0 for row in rows),
+            'Active Mochi evidence omitted, duplicated, reordered or failed an actual required command')
+    names=[row.get('log') for row in rows]
+    require(len(names)==len(set(names)) and all(names),'Active Mochi command logs are missing or aliased')
+
+def require_matrix_log_coverage(report,receipt,require):
+    commands=report.get('commands',[]);logs=receipt.get('logs',[])
+    expected=[row.get('log') for row in commands]
+    actual=[row.get('path') for row in logs]
+    require(commands and len(expected)==len(set(expected)) and all(expected) and
+            actual==expected and receipt.get('commands')==len(commands) and
+            receipt.get('cases')==len(report.get('cases',[])),
+            'Installer receipt does not cover every actual command log exactly once')
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('package','installer','mochi-lifecycle','out'):
@@ -36,6 +59,7 @@ def main():
         ['mixed-'+role for role in ('core','host','runtime','proxy','d3d9-proxy','opengl-proxy')])
     b.require({row['name'] for row in report['cases']}==expected and len(report['cases'])==len(expected) and
               all(row['passed'] is True for row in report['cases']),'A required transaction or rejection case was omitted')
+    require_matrix_log_coverage(report,receipt,b.require)
     for row in receipt['logs']:
         b.require(b.sha(args.installer/b.c.safe_path(row['path']))==row['sha256'],'Installer log changed')
     lifecycle=b.read(args.mochi_lifecycle/'results.json')
@@ -43,10 +67,13 @@ def main():
               {row['name'] for row in lifecycle['scenarios']}==set(active.SCENARIOS) and
               len(lifecycle['scenarios'])==len(active.SCENARIOS) and all(row['passed'] is True for row in lifecycle['scenarios']),
               'Active Mochi lifecycle evidence is incomplete or belongs to another package')
+    require_lifecycle_commands(lifecycle,active.SCENARIOS,b.require)
     for row in lifecycle['commands']:
         b.require(row['exit_code']==0 and b.sha(args.mochi_lifecycle/b.c.safe_path(row['log']))==row['log_sha256'],
                   'Active Mochi command/log failed or changed')
-    b.require(not args.out.exists() and not args.out.is_relative_to(args.package),'Choose a fresh external delivery directory')
+    inputs=(args.package,args.installer,args.mochi_lifecycle,ROOT)
+    b.require(not args.out.exists() and all(not args.out.is_relative_to(path) and not path.is_relative_to(args.out) for path in inputs),
+              'Choose a fresh delivery directory disjoint from the package, evidence and source')
     args.out.mkdir(parents=True)
     package_zip=args.out/'Lemmylevni-1.1-Base.zip'
     package_files=b.tree_hashes(args.package)

@@ -30,6 +30,8 @@ def main():
     for key in ('package', 'baseline', 'pwsh', 'verified_host_fixture', 'out'):
         setattr(args, key, getattr(args, key).resolve())
     builder = load('v110_installer_build', HERE / 'build.py')
+    builder.require(all(not args.out.is_relative_to(path) and not path.is_relative_to(args.out) for path in (args.package,args.baseline,ROOT)),
+                    'Installer evidence must be disjoint from source/package inputs')
     before = builder.verify_package(args.package)
     builder.c.verify_baseline(args.baseline)
     inputs = load('v110_verified_host_input', ROOT / 'packaging/v238/integrated_fixtures.py')
@@ -47,7 +49,9 @@ def main():
         location = Path(temporary) / inputs.HOST_RELATIVE
         location.parent.mkdir(parents=True)
         location.write_bytes(host)
-        with patch.dict(os.environ, {'LOCALAPPDATA': temporary}), patch.object(sys, 'argv', argv):
+        with patch.dict(os.environ, {'LOCALAPPDATA': temporary, 'POWERSHELL_TELEMETRY_OPTOUT': '1',
+                                    'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'VSCMD_SKIP_SENDTELEMETRY': '1',
+                                    'POWERSHELL_UPDATECHECK': 'Off'}), patch.object(sys, 'argv', argv):
             engine.main()
         inputs.verified_host(location)
     after = builder.verify_package(args.package)

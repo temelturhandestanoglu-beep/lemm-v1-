@@ -480,9 +480,13 @@ jobs:
           EVIDENCE="$RUNNER_TEMP/release110"
           mkdir -p "$EVIDENCE"
           python3 -B tests/test_mochi110_settings.py --out "$EVIDENCE/settings"
+          python3 -B -m unittest discover -s tests -p 'test_mochi110_feature_controls.py' -v
+          python3 -B tests/test_mochi110_config_snapshot.py --out "$EVIDENCE/config-snapshot"
+          python3 -B tests/test_mochi110_native_config.py --out "$EVIDENCE/native-config"
           python3 -B tests/test_mochi110_runtime_safety.py
-          for test in mochi110_native_owner test_mochi110_native_states test_mochi110_route_gate; do
-            c++ -std=c++20 -O2 -g -pthread -fsanitize=undefined -fno-sanitize-recover=all -I. -Ithird_party/mochizuki/windows/src/core "tests/$test.cpp" -o "$EVIDENCE/$test"
+          python3 -B tests/test_mochi110_allocation_rollback.py --out "$EVIDENCE/allocation-rollback"
+          for test in mochi110_native_owner mochi110_native_receipts mochi110_native_network test_mochi110_native_states test_mochi110_route_gate; do
+            c++ -std=c++20 -O2 -g -pthread -fsanitize=undefined -fno-sanitize-recover=all -I. -Iexternal/vulkan/include -Ithird_party/mochizuki/windows/src/core "tests/$test.cpp" -o "$EVIDENCE/$test"
             "$EVIDENCE/$test"
           done
           python3 -B -m unittest discover -s tests -p 'test_mochi110_source.py' -v
