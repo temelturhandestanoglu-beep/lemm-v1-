@@ -1,0 +1,61 @@
+#define NR_EMBEDDED_OWNER 1
+#include "MochizukiEmbeddedIni.h"
+#include "MochizukiSettingsTransaction.h"
+#include "LemmylevniSettingsWin.h"
+#include "nr_number.hpp"
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <unordered_map>
+#include <cstdarg>
+
+namespace nr::embedded {
+inline unsigned notified=0;
+inline void settings_changed(){assert(fake::locked==0);++notified;}
+}
+namespace nr::pe {
+inline unsigned touched=0;
+inline std::string last_log;
+inline void touch_config(){assert(nr::embedded::notified==touched+1);++touched;}
+inline void log(const char* format,...){char message[2048];va_list args;va_start(args,format);std::vsnprintf(message,sizeof message,format,args);va_end(args);last_log=message;}
+}
+namespace nr::ini_edit {
+@PRODUCTION_INI_CLASS@
+}
+int main(int argc,char** argv)
+{
+    assert(argc==2);
+    const auto path=std::filesystem::path(argv[1]);
+    std::ofstream(path)<<"metadata fixture";
+    fake::files[path.string()]="\xEF\xBB\xBF[Lemmylevni]\r\nSettingsSchema=110\r\nAdapter=native\r\n[RenoDX] ; header comment\r\nNRIntensity=1 ; keep inline\nNRIntensity=1 # keep duplicate\r\n[Future]\nUnrecognized=value\n[Layer2] ; layer note\r\nNetwork=CC_SMALL_FP8";
+    nr::ini_edit::Ini ini(path);
+    assert(ini.refresh());
+    assert(ini.get("RenoDX","NRIntensity","missing")=="1");
+    ini.set("RenoDX","NRIntensity","0.75");ini.save();
+    const auto first=fake::files[path.string()];
+    assert(first.find("; keep inline\n")!=std::string::npos);
+    assert(first.find("# keep duplicate\r\n")!=std::string::npos);
+    assert(first.find("[Future]\nUnrecognized=value\n")!=std::string::npos);
+    assert(mochi::settings110::Read(first,"RenoDX","NRIntensity")=="0.75");
+    assert(first.compare(0,3,"\xEF\xBB\xBF")==0&&nr::pe::touched==1);
+    ini.set("RenoDX","NRIntensity","0.25");fake::badPublish=true;ini.save();fake::badPublish=false;
+    assert(fake::files[path.string()]==first&&nr::pe::touched==1);
+    assert(ini.refresh()&&ini.get("RenoDX","NRIntensity","missing")=="0.75");
+    ini.set("RenoDX","NRIntensity","0.5");
+    fake::files[path.string()]=mochi::settings110::Put(first,"Future","ConcurrentKey","external");
+    const auto concurrent=fake::files[path.string()];ini.save();
+    assert(fake::files[path.string()]==concurrent&&nr::pe::touched==1);
+    assert(ini.refresh());
+    ini.set("RenoDX","NRScreenshotKey","F5");ini.save();
+    assert(fake::files[path.string()]==concurrent&&nr::pe::touched==1);
+    assert(nr::pe::last_log.find("F5")!=std::string::npos);
+    assert(ini.refresh());ini.rename_section("Layer2","Layer5");ini.save();
+    assert(fake::files[path.string()].find("[Layer5] ; layer note\r\nNetwork=CC_SMALL_FP8")!=std::string::npos);
+    assert(nr::pe::touched==2);
+    ini.remove_section("Layer5");ini.save();assert(nr::pe::touched==3);
+    assert(fake::files[path.string()].find("[Layer5]")==std::string::npos);
+    assert(fake::handles==0&&fake::locked==0&&fake::files.size()==1&&nr::embedded::notified==3);
+    std::filesystem::remove(path);
+    std::cout<<"Production embedded NR Control Ini: unknown/comments/BOM retained; stale writes, publish failure and F5 refused\n";
+}

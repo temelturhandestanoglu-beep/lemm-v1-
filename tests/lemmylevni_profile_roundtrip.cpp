@@ -7,7 +7,7 @@ int main(){
  const std::string file="/fixture/dlssnr-amd.ini";
  fake::files.clear();auto o=Read();assert(o.warmup==0&&!o.fast.on);
  fake::files[file]="; keep\r\n[Other]\r\nx=keep\r\n[Network]\r\nFastPasses=1 ; saved\r\nFastMethod=3\r\nFastEditStrength=1\r\nResetWarmup=6\r\n";
- o=Read();assert(o.fast.on&&o.fast.method==nr::fast::kEditStrength&&!nr::fast::active(o.fast)&&o.warmup==6);
+ o=Read();assert(o.fast.on&&o.fast.method==nr::lemmy_fast::kEditStrength&&!nr::lemmy_fast::active(o.fast)&&o.warmup==6);
  o.fast.edit_strength=2.75f;o.fast.passes=8;o.model=2;assert(Write(o));auto back=Read();assert(back.fast.edit_strength==2.75f&&back.fast.passes==8&&back.model==2&&back.warmup==6);
  assert(fake::files[file].find("[Other]\r\nx=keep\r\n")!=std::string::npos);
  auto original=fake::files[file];fake::bytesBeforeFailure=10;o.model=0;assert(!Write(o));assert(fake::files[file]==original);

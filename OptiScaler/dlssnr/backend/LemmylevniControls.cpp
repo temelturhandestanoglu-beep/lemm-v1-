@@ -2,9 +2,15 @@
 #include "ObservedNrOptions.h"
 #include "Selector.h"
 #include "mochizuki_runtime/LemmylevniSettingsWin.h"
+#include "mochizuki_runtime/MochizukiSettingsTransaction.h"
+#include "MochizukiRouteController.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
 #include <Util.h>
+#include <Config.h>
 #include <filesystem>
+#include <type_traits>
+#include <chrono>
+#include <mutex>
 
 namespace DlssNr::LemmylevniControls {
 mochi::storage::Roots StorageRoots()
@@ -55,14 +61,104 @@ static bool SaveObserved(const Options& options, const Options* baseline)
     const auto previous = observed.Read();
     const bool saved = observed.Write([&](std::string& committed) {
         lemmy::store::WindowsOps ops(file);
-        return lemmy::store::Commit(ops,*updates,&committed);
+        std::string error;
+        return mochi::settings110::Transaction(ops,[&](const std::string& original,std::string&)->std::optional<std::string>{
+            return CompatibilityDocument(original,options,baseline);
+        },error,&committed);
     },ReadOptions);
     if (saved && (baseline ? baseline->model != options.model : !previous || previous->model != options.model))
         Backend::ModelChanged(Backend::Kind::Mochizuki);
+    if(saved)Backend::MochizukiSettingsChanged();
     return saved;
 }
 bool Write(const Options& options) { return SaveObserved(options,nullptr); }
 bool WriteChanges(const Options& options, const Options& baseline) { return SaveObserved(options,&baseline); }
+
+namespace {
+std::string MigrationHostSettings()
+{
+    auto& config=*Config::Instance();std::string text="[DlssNr]\n";
+    const auto add=[&](const char* key,const auto& value){
+        text+=key;text+='=';
+        using T=std::remove_cvref_t<decltype(value)>;
+        if constexpr(std::is_same_v<T,bool>)text+=value?"1":"0";
+        else if constexpr(std::is_arithmetic_v<T>)text+=mochi::settings110::Text(value);
+        else text+=value;
+        text+='\n';
+    };
+#define MZ_HOST(name) add(#name,config.name.value_or_default())
+    MZ_HOST(MochizukiOriginalModel);MZ_HOST(MochizukiInt4);MZ_HOST(MochizukiHistoryStrength);
+    MZ_HOST(MochizukiNoiseEveryFrame);MZ_HOST(MochizukiStyleGrade);MZ_HOST(MochizukiApplyModel);
+    MZ_HOST(MochizukiPreprocess);MZ_HOST(MochizukiPreprocessExposure);MZ_HOST(MochizukiPreprocessBias);
+    MZ_HOST(MochizukiPreprocessCurve);MZ_HOST(MochizukiPreprocessContrast);MZ_HOST(MochizukiPreprocessSaturation);
+    MZ_HOST(DlssNrPresent);MZ_HOST(DlssNrRunBeforeSr);
+    add("MochizukiTemporal",config.MochizukiTemporal.value_or(config.LmxxfTemporal.value_or_default()));
+#define MZR_F(name,def,lo,hi,group,label,member,help) MZ_HOST(name);
+#define MZR_U(name,def,lo,hi,group,label,member,help) MZ_HOST(name);
+#define MZR_B(name,def,lo,hi,group,label,member,help) MZ_HOST(name);
+#include "MochizukiRenoKeys.inc"
+#undef MZR_F
+#undef MZR_U
+#undef MZR_B
+#undef MZ_HOST
+    return text;
+}
+}
+bool EnsureMochi010Settings(std::string& error)
+{
+    const auto file=File();if(file.empty()){error="Mochi veri klasörü doğrulanamadı.";return false;}
+    const auto host=MigrationHostSettings();bool changed=false;
+    const bool saved=observed.Write([&](std::string& committed){
+        lemmy::store::WindowsOps ops(file);
+        return mochi::settings110::MigrateFile(ops,host,error,&committed,&changed);
+    },ReadOptions);
+    if(saved&&changed)Backend::MochizukiSettingsChanged();
+    return saved;
+}
+bool ReadNativeConfig(std::string& text,std::string& error)
+{
+    bool missing=false;const auto file=File();
+    if(file.empty()||!lemmy::store::ReadText(file,text,missing)||missing){
+        error="Mochi ayar dosyası okunamadı veya henüz oluşturulmadı.";return false;
+    }
+    return mochi::settings110::Validate(text,error);
+}
+bool SaveNativeConfig(const std::string& expected,const std::string& edited,std::string& error)
+{
+    const auto file=File();if(file.empty()){error="Mochi veri klasörü doğrulanamadı.";return false;}
+    bool changed=false;
+    const bool saved=observed.Write([&](std::string& committed){
+        lemmy::store::WindowsOps ops(file);
+        return mochi::settings110::SaveEdit(ops,expected,edited,error,&committed,&changed);
+    },ReadOptions);
+    if(saved&&changed)Backend::MochizukiSettingsChanged();
+    return saved;
+}
+bool SelectNativeAdapter(const char* preference,std::string& error)
+{
+    if(!preference||(std::string_view(preference)!="auto"&&std::string_view(preference)!="native"&&
+                    std::string_view(preference)!="compatibility")){error="Geçersiz Mochi işleme yolu.";return false;}
+    std::string original;
+    if(!ReadNativeConfig(original,error))return false;
+    const auto edited=mochi::settings110::Put(original,"Lemmylevni","Adapter",preference);
+    return SaveNativeConfig(original,edited,error);
+}
+mochi::settings110::RouteRequest NativeRouteRequest()
+{
+    // Both the menu and the owner poll this. Do not read/reparse a megabyte INI at render rate.
+    static std::mutex mutex;static mochi::settings110::RouteRequest cached;
+    static std::chrono::steady_clock::time_point checked{};
+    static uint64_t generation=UINT64_MAX;
+    std::lock_guard guard(mutex);
+    const auto now=std::chrono::steady_clock::now();const auto current=Backend::MochizukiSettingsGeneration();
+    if(current==generation&&now-checked<std::chrono::milliseconds(250))return cached;
+    generation=current;checked=now;
+    std::string text,error;
+    if(!ReadNativeConfig(text,error)){
+        cached={};cached.blocked=true;cached.reasons.push_back(std::move(error));return cached;
+    }
+    cached=mochi::settings110::Route(text);return cached;
+}
 bool OriginalModelInstalled()
 {
     std::error_code error;

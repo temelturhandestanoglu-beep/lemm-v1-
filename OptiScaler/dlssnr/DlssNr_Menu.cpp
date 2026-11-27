@@ -16,6 +16,7 @@
 #include "backend/LegacyModePolicy.h"
 #include "backend/LemmylevniPageSettings.h"
 #include "backend/MochizukiProfilesMenu.h"
+#include "backend/MochizukiNativeSettingsMenu.h"
 #include <telemetry/GpuTimingDisplay.h>
 #include <diagnostics/FrameLifecycle103.h>
 #include <misc/GpuCopyRetirement103.h>
@@ -1020,6 +1021,7 @@ void RenderMenu(Config* config, float menuResScale)
         {
             ImGui::NewLine();
             ImGui::TextDisabled("Lemmylevni neural rendering");
+            if(LemmylevniControls::DrawNativeSettings())return;
             std::string rdna3Off;
             const uint32_t network = MochizukiNetwork(rdna3Off);
             const bool rdna3 = network != 0 || !rdna3Off.empty();

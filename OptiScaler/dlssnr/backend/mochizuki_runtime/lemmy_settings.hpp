@@ -28,9 +28,8 @@
 // later ones), and the halo and glow guards act inside fast. With it off, the guards act on the stage's later passes.
 #include <windows.h>
 
-#include "nr_fast.hpp"
+#include "nr_lemmy_fast.hpp"
 #include "nr_log.hpp"
-#include "nr_native_plan.hpp"
 #include "LemmylevniSettingsCore.h"
 #include "LemmylevniSettingsWin.h"
 
@@ -135,8 +134,6 @@ public:
                      path_.c_str(), stamp ? "" : " (not there: the defaults, Passes (fast) off)");
         loaded_ = true;
         settings_ = Read();
-        nr::set_fast_settings(settings_.fast);
-        nr::set_reset_warmup(settings_.warmup);
         Describe();
         return settings_;
     }
@@ -161,8 +158,6 @@ public:
         checked_ = GetTickCount() - 1000;
         // Applied at once too, so the panel shows the new value before the next frame reads the file.
         settings_ = Read();
-        nr::set_fast_settings(settings_.fast);
-        nr::set_reset_warmup(settings_.warmup);
         loaded_ = true;
         stamp_ = detail::Stamp(path_);
         Describe();
@@ -243,24 +238,24 @@ private:
 
     void Describe()
     {
-        const nr::fast::Settings& f = settings_.fast;
+        const nr::lemmy_fast::Settings& f = settings_.fast;
         const std::string asked = Asked();
         char d[400];
         if (!f.on)
             std::snprintf(d, sizeof d, "[lemmy] %s; Passes (fast) off; halo guard %.2f, glow guard %.2f (on the RenoDX "
                           "stage's later passes)",
                           asked.c_str(), f.halo_guard, f.glow_guard);
-        else if (f.method == nr::fast::kNeuralDetail)
+        else if (f.method == nr::lemmy_fast::kNeuralDetail)
             std::snprintf(d, sizeof d, "[lemmy] %s; Nöral ayrıntı %.2f; tek ağ geçişi, ikinci ağ değerlendirmesi yok",
                           asked.c_str(), f.detail_strength);
-        else if (f.method == nr::fast::kEditStrength)
+        else if (f.method == nr::lemmy_fast::kEditStrength)
             std::snprintf(d, sizeof d, "[lemmy] %s; Passes (fast) on, Edit strength %.2f; one model pass",
                           asked.c_str(), f.edit_strength);
         else
             std::snprintf(d, sizeof d, "[lemmy] %s; Passes (fast) on: strength %.2f passes (gain %.2f), %s, halo guard "
                           "%.2f, glow guard %.2f; one model pass",
                           asked.c_str(), f.passes,
-                          nr::fast::gain(f.passes),
+                          nr::lemmy_fast::gain(f.passes),
                           f.match ? "values fitted to a real second pass" : "mochi's values", f.halo_guard,
                           f.glow_guard);
         char w[96];

@@ -1,5 +1,7 @@
 #pragma once
-#include "../../../../third_party/mochizuki/windows/src/core/nr_native_plan.hpp"
+#include "../../../../third_party/mochizuki/windows/src/core/nr_lemmy_fast.hpp"
+#include "MochizukiNrControls.h"
+#include "MochizukiSettingsMigration.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -19,7 +21,7 @@ inline constexpr const char* kModelLabel[kModels] = { "CC_SMALL_FP8", "CC_SMALL_
 
 struct Settings
 {
-    nr::fast::Settings fast;
+    nr::lemmy_fast::Settings fast;
     int model = kOld;          // [Network] Model, as written. Lemmylevni 1.5.1: the old model when the key is absent, as
                                // the page reset and the installed template (Effective: CC_SMALL_FP8 without dlssnr.bin)
     bool oldAvailable = false; // dlssnr-amd\dlssnr.bin is there (the old model can be built)
@@ -28,7 +30,11 @@ struct Settings
     // [Network] Optimized = 1: the old model runs as CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3, Optimized layers
     // Quality) where it can; 0, the default, as it is. OptiScaler's int4 switch keeps running int4 mixed.
     bool optimizedWanted = false;
-    int warmup = nr::kResetWarmupDefault; // [Network] Reset Warm-up (nr_native_plan.hpp), 0 .. 8
+    // Semantic 0.1.0 selection; never cast the legacy Model enum into upstream's network enum.
+    uint32_t networkChoice = MOCHIZUKI_NR_NETWORK_INHERIT;
+    uint32_t optimizedLayers = MOCHIZUKI_NR_LAYERS_INHERIT;
+    bool historyF16 = true, styleGradeAcceleration = true, preHistory = true, seedFixed = false;
+    int warmup = 0; // Custom [Network] Reset Warm-up preference, 0 .. 8; preserved independently of the core.
     // Lemmylevni 1.4.9 (mochi 0.0.9's Passes (fast) Interleaved): [Network] Interleaved Passes, 0 off (the default),
     // 2 .. 8 the passes' worth (one network pass a frame; needs the motion vectors), and Interleaved Preset 1 | 2.
     // While it is on, Fast Passes above does not run (the two are alternatives).
@@ -88,7 +94,7 @@ inline float Number(const std::string& v, float lo, float hi, float otherwise)
     std::replace(t.begin(), t.end(), ',', '.'); // a Turkish "1,5"
     char* end = nullptr;
     const float f = std::strtof(t.c_str(), &end);
-    if (end == t.c_str() || !(f == f))
+    if (end == t.c_str() || !mochi::settings110::Finite(f))
         return otherwise;
     return std::clamp(f, lo, hi);
 }
@@ -96,7 +102,7 @@ inline float StrictNumber(const std::string& v, float lo, float hi, float otherw
 {
     std::string t = v; std::replace(t.begin(), t.end(), ',', '.');
     char* end = nullptr; const float f = std::strtof(t.c_str(), &end);
-    return end != t.c_str() && *end == '\0' && std::isfinite(f) ? std::clamp(f, lo, hi) : otherwise;
+    return end != t.c_str() && *end == '\0' && mochi::settings110::Finite(f) ? std::clamp(f, lo, hi) : otherwise;
 }
 } // detail
 // Parses [Network] of the file's lines.
@@ -146,8 +152,8 @@ inline Settings Parse(const std::vector<std::string>& lines)
         else if (key == "fastmethod")
         {
             const std::string m = Lower(v);
-            s.fast.method = m == "neural detail" || m == "4" ? nr::fast::kNeuralDetail : m == "edit strength" || m == "editstrength" || m == "3" ? nr::fast::kEditStrength
-                                                                                    : nr::fast::kExtrapolation;
+            s.fast.method = m == "neural detail" || m == "4" ? nr::lemmy_fast::kNeuralDetail : m == "edit strength" || m == "editstrength" || m == "3" ? nr::lemmy_fast::kEditStrength
+                                                                                    : nr::lemmy_fast::kExtrapolation;
         }
         else if (key == "fastsavedstrength")
             savedFastStrength = StrictNumber(v, 1.f, 8.f, 2.f);
@@ -177,7 +183,39 @@ inline Settings Parse(const std::vector<std::string>& lines)
         else if (key == "resetwarm-up" || key == "resetwarmup")
             s.warmup = int(Number(v, 0.f, 8.f, float(s.warmup)) + 0.5f);
     }
-    if (s.fast.method == nr::fast::kNeuralDetail) s.fast.passes = savedFastStrength;
+    if (s.fast.method == nr::lemmy_fast::kNeuralDetail) s.fast.passes = savedFastStrength;
+    std::string document;
+    for(const auto& line:lines)document+=line+'\n';
+    using mochi::settings110::Read;
+    using mochi::settings110::Number;
+    const auto model=Lower(Read(document,"Network","Model").value_or(kModelKey[s.model]));
+    s.networkChoice = s.model==kExperimental ? MOCHIZUKI_NR_NETWORK_EXPERIMENTAL
+        : model=="cc_small_fp8_optimized" ? MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED
+        : s.model==kOld ? (s.optimizedWanted?MOCHIZUKI_NR_NETWORK_SILVER_OPTIMIZED:MOCHIZUKI_NR_NETWORK_SILVER)
+        : MOCHIZUKI_NR_NETWORK_SMALL;
+    if(Lower(Read(document,"Lemmylevni","CompatibilityModel").value_or(""))=="legacy_int4")
+        s.networkChoice=MOCHIZUKI_NR_NETWORK_LEGACY_INT4;
+    const auto layersSection=s.networkChoice==MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED?
+        "CC_SMALL_FP8_OPTIMIZED":"CC_SILVER_AARDWOLD_OPTIMIZED";
+    if(const auto layers=Read(document,layersSection,"Layers"))
+        s.optimizedLayers=mochi::settings110::Layers(*layers,MOCHIZUKI_NR_LAYERS_INHERIT);
+    else if(s.optimizedWanted)s.optimizedLayers=0; // Legacy optimized preference was always Quality.
+    if(const auto precision=Read(document,"Network","History Precision"))
+        s.historyF16=Number(*precision,16,16,32)!=32;
+    if(const auto accel=Read(document,"Network","Style Grade Acceleration"))
+        s.styleGradeAcceleration=mochi::settings110::Boolean(*accel).value_or(true);
+    if(const auto history=Read(document,"RenoDX","NRPreHistory"))
+        s.preHistory=mochi::settings110::Boolean(*history).value_or(true);
+    if(const auto noise=Read(document,"RenoDX","NRNoiseEveryFrame"))
+        s.seedFixed=!mochi::settings110::Boolean(*noise).value_or(true);
+    if(Lower(Read(document,"Lemmylevni","Adapter").value_or("compatibility"))!="native"){
+        // Old temporal/no-motion toggles are supplied live by FillControls. A one-time native
+        // snapshot must not disable their later host-menu changes or freeze temporal noise.
+        if(mochi::settings110::Boolean(Read(document,"Lemmylevni","LegacyHostTemporal").value_or("0")).value_or(false))
+            s.preHistory=true;
+        if(mochi::settings110::Boolean(Read(document,"Lemmylevni","LegacyMotionNoise").value_or("0")).value_or(false))
+            s.seedFixed=false;
+    }
     return s;
 }
 

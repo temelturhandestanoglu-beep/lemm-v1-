@@ -23,7 +23,7 @@ int main(){
  std::cerr<<"FAIL: host settings mapping is missing\n";return 1;
 #else
  using namespace DlssNr::LemmylevniControls;
- auto ui=ReadOptions("[Network]\nFastPasses=1 ; enabled\nFast Method=3\nFast Edit Strength=1\nReset Warm-up=6\n");assert(ui.warmup==6 && ui.fast.on && !nr::fast::active(ui.fast));
+ auto ui=ReadOptions("[Network]\nFastPasses=1 ; enabled\nFast Method=3\nFast Edit Strength=1\nReset Warm-up=6\n");assert(ui.warmup==6 && ui.fast.on && !nr::lemmy_fast::active(ui.fast));
  auto beforeUi=ui;ui.fast.halo_guard=1;auto delta=Updates(ui,&beforeUi);assert(delta && delta->size()==1 && delta->front().first=="Halo Guard");
  auto all=Updates(ui,nullptr);assert(all && all->size()==12);
  assert(std::find(all->begin(),all->end(),std::pair<std::string,std::string>{"Optimized","0"})!=all->end());
@@ -34,7 +34,7 @@ int main(){
 #endif
  auto p=lemmy::Parse({"[Network]"});assert(p.warmup==0);
  assert(p.model==lemmy::kOld && p.interleaved==0 && p.interleavedPreset==1);   // 1.5.1 defaults: old model, Interleaved off
- p=lemmy::Parse({"[Network]","Reset Warm-up = 6","Fast Passes = 1 ; yes","FastMethod = 3","Fast Edit Strength = 1"});assert(p.warmup==6&&p.fast.on&&p.fast.method==nr::fast::kEditStrength&&!nr::fast::active(p.fast));
+ p=lemmy::Parse({"[Network]","Reset Warm-up = 6","Fast Passes = 1 ; yes","FastMethod = 3","Fast Edit Strength = 1"});assert(p.warmup==6&&p.fast.on&&p.fast.method==nr::lemmy_fast::kEditStrength&&!nr::lemmy_fast::active(p.fast));
  assert(lemmy::Parse({"[Network]","FastMatchPasses = rubbish"}).fast.match);
  Ops o;o.original="; keep\r\n[Other]\r\nKey=value\r\n[Network]\r\nFast Passes=0 ; keep comment\r\nFastPasses=0\r\n";const auto before=o.original;
  std::vector<std::pair<std::string,std::string>> edits={{"Fast Passes","1"},{"Reset Warm-up","0"}};

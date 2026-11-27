@@ -19,9 +19,9 @@ inline std::optional<std::vector<std::pair<std::string, std::string>>>
 Updates(const Options& options, const Options* baseline)
 {
     if (options.model < 0 || options.model > 3 ||
-        (options.fast.method != nr::fast::kExtrapolation && options.fast.method != nr::fast::kEditStrength && options.fast.method != nr::fast::kNeuralDetail) ||
-        (options.fast.method == nr::fast::kNeuralDetail && !std::isfinite(options.fast.detail_strength)) || !std::isfinite(options.fast.passes) || !std::isfinite(options.fast.edit_strength) ||
-        !std::isfinite(options.fast.halo_guard) || !std::isfinite(options.fast.glow_guard)) return std::nullopt;
+        (options.fast.method != nr::lemmy_fast::kExtrapolation && options.fast.method != nr::lemmy_fast::kEditStrength && options.fast.method != nr::lemmy_fast::kNeuralDetail) ||
+        (options.fast.method == nr::lemmy_fast::kNeuralDetail && !mochi::settings110::Finite(options.fast.detail_strength)) || !mochi::settings110::Finite(options.fast.passes) || !mochi::settings110::Finite(options.fast.edit_strength) ||
+        !mochi::settings110::Finite(options.fast.halo_guard) || !mochi::settings110::Finite(options.fast.glow_guard)) return std::nullopt;
     std::vector<std::pair<std::string, std::string>> changes;
     auto add = [&](const char* key, std::string value, bool changed) {
         if (!baseline || changed) changes.emplace_back(key, std::move(value));
@@ -36,9 +36,9 @@ Updates(const Options& options, const Options* baseline)
     // Canonical Model names do not carry an Optimized alias's implicit preference.
     add("Optimized", options.optimizedWanted ? "1" : "0", modelChanged || options.optimizedWanted != before.optimizedWanted);
     add("Fast Passes", options.fast.on ? "1" : "0", options.fast.on != before.fast.on);
-    const bool detail = options.fast.method == nr::fast::kNeuralDetail;
+    const bool detail = options.fast.method == nr::lemmy_fast::kNeuralDetail;
     const bool methodChanged = options.fast.method != before.fast.method;
-    add("Fast Method", detail ? "neural detail" : options.fast.method == nr::fast::kEditStrength ? "edit strength" : "extrapolation",
+    add("Fast Method", detail ? "neural detail" : options.fast.method == nr::lemmy_fast::kEditStrength ? "edit strength" : "extrapolation",
         options.fast.method != before.fast.method);
     add("Fast Edit Strength", number(std::clamp(options.fast.edit_strength, 0.f, 4.f)),
         options.fast.edit_strength != before.fast.edit_strength);
@@ -60,5 +60,33 @@ Updates(const Options& options, const Options* baseline)
     add("Interleaved Passes", std::to_string(interleaved), interleaved != before.interleaved);
     add("Interleaved Preset", options.interleavedPreset == 2 ? "2" : "1", options.interleavedPreset != before.interleavedPreset);
     return changes;
+}
+inline std::optional<std::string> CompatibilityDocument(const std::string& original,const Options& options,
+                                                       const Options* baseline)
+{
+    const auto updates=Updates(options,baseline);if(!updates)return {};
+    auto text=lemmy::document::Update(original,*updates);
+    using namespace mochi::settings110;
+    if(mochi::settings110::Read(text,"Lemmylevni","SettingsSchema").value_or("")!="110")return text;
+    const auto put=[&](const char* section,const char* key,const std::string& value){text=Put(text,section,key,value);};
+    const bool modelChanged=!baseline||options.model!=baseline->model;
+    if(modelChanged||options.optimizedWanted!=baseline->optimizedWanted){
+        const char* models[]={"CC_SMALL_FP8","CC_SMALL_FP8_EXPERIMENTAL","CC_SILVER_AARDWOLD","CC_SILVER_AARDWOLD"};
+        put("Network","Model",options.model==2&&options.optimizedWanted?"CC_SILVER_AARDWOLD_OPTIMIZED":models[options.model]);
+        put("Lemmylevni","CompatibilityModel",options.model==3?"legacy_int4":options.model==1?"experimental":"");
+        // Selecting old Optimized through the legacy control keeps its Quality meaning; the native level editor
+        // remains the place to request other levels explicitly.
+        if(options.model==2&&options.optimizedWanted)put("CC_SILVER_AARDWOLD_OPTIMIZED","Layers","0");
+    }
+    const bool neural=options.fast.method==nr::lemmy_fast::kNeuralDetail;
+    put("Lemmylevni","CompatibilityFast",neural?"neural detail":"");
+    const bool interleaved=options.interleaved>=2;
+    put("RenoDX","NRPassesMode",interleaved||(options.fast.on&&!neural)?"fast":"legacy");
+    put("RenoDX","NRFastMethod",interleaved?"0":options.fast.method==nr::lemmy_fast::kEditStrength?"4":"1");
+    put("RenoDX","NRFastExtrapolationPasses",Text(std::clamp(options.fast.passes,1.f,8.f)));
+    put("RenoDX","NRFastEditStrength",Text(std::clamp(options.fast.edit_strength,0.f,4.f)));
+    put("RenoDX","NRFastInterleavedPasses",std::to_string(interleaved?std::min(options.interleaved,8):3));
+    put("RenoDX","NRFastInterleavedPreset",options.interleavedPreset==2?"2":"1");
+    return text;
 }
 } // namespace DlssNr::LemmylevniControls

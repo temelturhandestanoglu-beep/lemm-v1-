@@ -26,7 +26,7 @@ int main()
     assert(io.FontDefault);
     DlssNr::LemmylevniControls::Options request;request.fast.on=true;
     MochizukiNrInfo info{};info.struct_size=sizeof info;info.fast_state=MOCHIZUKI_NR_FAST_SUBMITTED;
-    info.fast_settings_key=nr::fast::settings_key(request.fast);info.fast_observed_tick=1000;
+    info.fast_settings_key=nr::lemmy_fast::settings_key(request.fast);info.fast_observed_tick=1000;
     info.fast_real_passes=1;info.fast_requested_passes=3;info.fast_frame_id=17;
     ImGuiID checkboxId=0,languageId=0;
     auto draw=[&](const char* lang){

@@ -9,10 +9,10 @@ struct View { Kind kind; uint32_t reason = MOCHIZUKI_NR_FAST_NONE; };
 inline bool HasTelemetry(const MochizukiNrInfo& info) {
     return info.struct_size >= offsetof(MochizukiNrInfo, fast_observed_tick) + sizeof info.fast_observed_tick;
 }
-inline View Evaluate(const nr::fast::Settings& requested, const MochizukiNrInfo* info,
+inline View Evaluate(const nr::lemmy_fast::Settings& requested, const MochizukiNrInfo* info,
                      bool nrEnabled, bool modelApplied, uint64_t now) {
     if (!requested.on) return {Kind::Off};
-    if (!nr::fast::active(requested)) return {Kind::Neutral};
+    if (!nr::lemmy_fast::active(requested)) return {Kind::Neutral};
     if (!nrEnabled) return {Kind::NrDisabled};
     if (!modelApplied) return {Kind::ModelDisabled};
     if (!info) return {Kind::Waiting, MOCHIZUKI_NR_FAST_WAITING_FRAME};
@@ -26,7 +26,7 @@ inline View Evaluate(const nr::fast::Settings& requested, const MochizukiNrInfo*
         return {info->fast_reason == MOCHIZUKI_NR_FAST_SETTINGS_CHANGED ? Kind::SettingsPending : Kind::Waiting,
                 info->fast_reason};
     }
-    if (info->fast_settings_key != nr::fast::settings_key(requested))
+    if (info->fast_settings_key != nr::lemmy_fast::settings_key(requested))
         return {Kind::SettingsPending, MOCHIZUKI_NR_FAST_SETTINGS_CHANGED};
     if (info->fast_state == MOCHIZUKI_NR_FAST_SUBMITTED && info->fast_real_passes && info->fast_requested_passes)
         return {Kind::Submitted};

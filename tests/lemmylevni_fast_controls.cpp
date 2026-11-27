@@ -27,10 +27,10 @@ int main()
     auto click=[&] {frame();frame();io.AddMousePosEvent(target.x,target.y);frame();io.AddMouseButtonEvent(0,true);frame();io.AddMouseButtonEvent(0,false);frame();};
     o.fast.passes=2;click();assert(!real); // Active fast path prevents real-pass edits.
     o.fast.passes=1;click();assert(real); // Runtime falls back to real passes at strength 1.
-    o.fast.method=nr::fast::kEditStrength; o.fast.edit_strength=2;click();assert(real);
+    o.fast.method=nr::lemmy_fast::kEditStrength; o.fast.edit_strength=2;click();assert(real);
     o.fast.edit_strength=1;click();assert(!real); // Legacy INI method uses the same predicate.
     o.fast.on=false;o.fast.edit_strength=2;click();assert(real);
-    o.fast.on=true;o.fast.method=nr::fast::kNeuralDetail;o.fast.detail_strength=0;click();assert(real);
+    o.fast.on=true;o.fast.method=nr::lemmy_fast::kNeuralDetail;o.fast.detail_strength=0;click();assert(real);
     o.fast.detail_strength=.25f;click();assert(real); // New method owns one pass even at neutral strength.
     o.fast.on=false;click();assert(!real); // Off restores editable ordinary pass preferences.
     ImGui::DestroyContext(); std::cout<<"Real-pass mouse edits follow runtime fast activity, strength-1 fallback and legacy method\n";

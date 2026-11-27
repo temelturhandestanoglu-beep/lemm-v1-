@@ -17,6 +17,7 @@
  * original colour is passed through to Super Resolution; the output is never zeros. */
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C"
@@ -28,6 +29,18 @@ extern "C"
 #define MOCHIZUKI_NR_FEATURE_FAST_SINGLE 8u /* supports Method4 single-result request; admission remains per runtime */
 #define MOCHIZUKI_NR_FEATURE_IDLE_RELEASE 32u
 #define MOCHIZUKI_NR_FEATURE_STRICT_PREPARE 64u /* actual requested model key, no command recording or frame job */
+#define MOCHIZUKI_NR_SETTINGS_SEMANTICS_010 110u
+/* These are versioned ABI meanings, not nr::RuntimeConfig.network or NetworkChoice values. */
+enum MochizukiNrNetworkChoice010 {
+    MOCHIZUKI_NR_NETWORK_INHERIT = 0,
+    MOCHIZUKI_NR_NETWORK_SILVER = 1,
+    MOCHIZUKI_NR_NETWORK_SMALL = 2,
+    MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED = 3,
+    MOCHIZUKI_NR_NETWORK_SILVER_OPTIMIZED = 4,
+    MOCHIZUKI_NR_NETWORK_EXPERIMENTAL = 5,
+    MOCHIZUKI_NR_NETWORK_LEGACY_INT4 = 6
+};
+#define MOCHIZUKI_NR_LAYERS_INHERIT UINT32_MAX
 /* ReleaseIdle consumes context only on RELEASED. BUSY leaves the original healthy session
  * intact. Any other nonzero return requires quarantine with no retry or Destroy.
  * Invoke only under exclusive ownership on a worker, after every consumer/continuation
@@ -206,7 +219,19 @@ extern "C"
          * 1 (default, also for a host whose struct ends before it), 0 the picture these styles had before. Per
          * frame, no rebuild. */
         uint32_t style_grade;
+        /* 1.1: all fields below are read only when the complete tail fits and settings_semantics is 110.
+         * A zero/absent discriminator preserves the legacy caller's defaults; it does not mean a different model.
+         * Experimental and legacy INT4 are distinct requests and must report unavailable when no verified new-core
+         * implementation exists. They must never select Small Optimized or Balanced by a numeric cast. */
+        uint32_t settings_semantics;
+        uint32_t network_choice;             /* MochizukiNrNetworkChoice010; default INHERIT */
+        uint32_t optimized_layers;           /* 0 Quality, 1 Balanced, 2 Performance, 3 Ultra; UINT32_MAX inherit */
+        uint32_t history_f16;                 /* 1: 16-bit history (default), 0: 32-bit */
+        uint32_t style_grade_acceleration;    /* default 1 */
+        uint32_t pre_history;                 /* default 1; motion availability still governs actual history */
+        uint32_t seed_fixed;                  /* default 0; explicit seed policy for the new core */
     } MochizukiNrControls;
+#define MOCHIZUKI_NR_CONTROLS_010_BYTES (offsetof(MochizukiNrControls, seed_fixed) + sizeof(uint32_t))
 
     /* What the session is doing, for a menu. Safe to ask from any thread, at any rate. */
     /* Append-only Fast telemetry. SUBMITTED means this frame recorded Fast

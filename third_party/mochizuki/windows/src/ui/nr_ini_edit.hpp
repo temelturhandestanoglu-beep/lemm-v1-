@@ -7,6 +7,12 @@
 #include "nr_pe_config.hpp"
 #include "nr_pe_log.hpp"
 #include "nr_renodx_keys.hpp"
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+#include "MochizukiEmbeddedIni.h"
+#include "MochizukiSettingsTransaction.h"
+#include "LemmylevniSettingsWin.h"
+#include "nr_embedded_owner.hpp"
+#endif
 
 #include <windows.h>
 
@@ -34,6 +40,19 @@ class Ini {
         if (ec) return false;
         const int64_t stamp = int64_t(t.time_since_epoch().count());
         if (stamp == stamp_ && !lines_.empty()) return false;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        std::string original;
+        bool missing = false;
+        if (!lemmy::store::ReadText(path_, original, missing) || missing) return false;
+        std::string error;
+        if (!mochi::settings110::Validate(original, error)) {
+            nr::pe::log("[nr] NR Control: invalid settings document: %s", error.c_str());
+            return false;
+        }
+        journal_.Reset(original);
+        lines_.clear(); indexed_ = false; dirty_ = false;
+        for (const auto& line : mochi::settings110::Lines(original)) lines_.push_back(line.text);
+#else
         std::ifstream f(nr::u8::path(path_));
         if (!f) return false;
         lines_.clear();
@@ -43,6 +62,7 @@ class Ini {
             if (!l.empty() && l.back() == '\r') l.pop_back();
             lines_.push_back(l);
         }
+#endif
         stamp_ = stamp;
         return true;
     }
@@ -62,12 +82,21 @@ class Ini {
         if (value.find(',') != std::string::npos &&
             value.find_first_not_of("+-0123456789,eE") == std::string::npos)
             value = nr::decimal_point(value);
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        journal_.Set(sec, key, value);
+#endif
         const int at = find_key(sec, key);
         if (at >= 0) {
             std::string& l = lines_[size_t(at)];
             const auto eq = l.find('=');
             const bool spaced = eq + 1 < l.size() && l[eq + 1] == ' ';
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+            const auto comment = l.find_first_of(";#", eq + 1);
+            const std::string suffix = comment == std::string::npos ? "" : " " + l.substr(comment);
+            l = l.substr(0, eq + 1) + (spaced ? " " : "") + value + suffix;
+#else
             l = l.substr(0, eq + 1) + (spaced ? " " : "") + value;
+#endif
         } else {
             int s = find_section(sec);
             if (s < 0) {
@@ -108,6 +137,9 @@ class Ini {
     void rename_section(const std::string& from, const std::string& to) {
         const int s = find_section(from);
         if (s < 0) return;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        journal_.Rename(from, to);
+#endif
         lines_[size_t(s)] = "[" + to + "]";
         indexed_ = false;
         dirty_ = true;
@@ -116,6 +148,9 @@ class Ini {
     void remove_section(const std::string& sec) {
         const int s = find_section(sec);
         if (s < 0) return;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        journal_.Remove(sec);
+#endif
         size_t end = size_t(s) + 1;
         while (end < lines_.size() && !(trim(lines_[end]).rfind("[", 0) == 0)) ++end;
         size_t begin = size_t(s);
@@ -127,6 +162,27 @@ class Ini {
     // Written whole through a temporary and a replacing move: the DLL never reads half a file.
     void save() {
         if (!dirty_) return;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+        lemmy::store::WindowsOps ops(path_);
+        std::string error, committed;
+        bool changed = false;
+        if (!mochi::settings110::SaveEdit(ops, journal_.Original(), journal_.Edited(), error, &committed, &changed)) {
+            nr::pe::log("[nr] NR Control: settings not applied; current file preserved: %s", error.c_str());
+            // A fresh read is required before another edit. Never pretend stale/failed publication succeeded.
+            dirty_ = false; stamp_ = -1; indexed_ = false; lines_.clear();
+            return;
+        }
+        journal_.Reset(committed);
+        lines_.clear();
+        for (const auto& line : mochi::settings110::Lines(committed)) lines_.push_back(line.text);
+        indexed_ = false; dirty_ = false;
+        if (changed) {
+            // Publication released the file mutex. Close the owner's previous revision before
+            // allowing native config polling to observe the new document.
+            nr::embedded::settings_changed();
+            nr::pe::touch_config();
+        }
+#else
         const auto tmp = path_.wstring() + L".nrcontrol";
         {
             std::ofstream f(std::filesystem::path(tmp), std::ios::trunc | std::ios::binary);
@@ -136,6 +192,7 @@ class Ini {
             nr::pe::log("[nr] NR Control: could not save dlssnr-amd.ini (error %lu)", GetLastError());
         dirty_ = false;
         nr::pe::touch_config();   // the DLL takes it at its next look, now
+#endif
         std::error_code ec;
         const auto t = std::filesystem::last_write_time(path_, ec);
         if (!ec) stamp_ = int64_t(t.time_since_epoch().count());
@@ -162,7 +219,11 @@ class Ini {
         sections_.clear();
         int block = -1;
         for (size_t i = 0; i < lines_.size(); ++i) {
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+            const std::string t = mochi::settings110::Content(lines_[i]);
+#else
             const std::string t = trim(lines_[i]);
+#endif
             if (t.size() > 2 && t.front() == '[' && t.find(']') != std::string::npos)
                 sections_.push_back(t.substr(1, t.find(']') - 1));
             if (t.rfind("[", 0) == 0) {
@@ -189,6 +250,9 @@ class Ini {
     }
     std::filesystem::path path_;
     std::vector<std::string> lines_;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    mochi::settings110::EditJournal journal_;
+#endif
     int64_t stamp_ = -1;
     bool dirty_ = false;
     mutable bool indexed_ = false;
