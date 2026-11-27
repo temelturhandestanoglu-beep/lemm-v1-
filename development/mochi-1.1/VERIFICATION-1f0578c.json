@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "created_utc": "2026-11-27T18:24:15.314054+00:00",
+  "product_source_revision": "d7b4c04dbacb171622ecb02481867c99a5d55ca5",
+  "product_source_manifest_sha256": "1874fe5cf4ac3b868627382b42eeb2db6e99bae3f9cd7c54ce96a1107de9e61c",
+  "verification_source_revision": "1f0578c58b5d7483e49a18e605f01abb5bca0d57",
+  "verification_source_manifest_sha256": "ff1a6859195b90a3c9cbbd68c5f3389b41f1dc0dfa0f3b36c9becb62ae7d6f48",
+  "verification_branch": "verify/mochi-1.1-lifecycle-20261127",
+  "verification_parent_revision": "d7b4c04dbacb171622ecb02481867c99a5d55ca5",
+  "changed_paths": [
+    "packaging/v110/test_mochi_lifecycle.py"
+  ],
+  "tracked_file_count": 11699,
+  "all_other_tracked_paths_identical": true,
+  "production_diff_command": [
+    "git",
+    "-C",
+    "/workspace/library-files/lemmylevni110-validation-20261127-d7b4c04/verification-source",
+    "diff",
+    "--exit-code",
+    "d7b4c04dbacb171622ecb02481867c99a5d55ca5",
+    "1f0578c58b5d7483e49a18e605f01abb5bca0d57",
+    "--",
+    ".",
+    ":!packaging/v110/test_mochi_lifecycle.py"
+  ],
+  "production_diff_exit_code": 0,
+  "product_worktree_clean": true,
+  "verification_worktree_clean": true,
+  "original_test_sha256": "5248c7b670e3705dbb4e520193d06663edcd75c80dd24b18d58a558dc18897b4",
+  "verification_test_sha256": "f7b6ec3ee50d9d1b8176ddf4824a88f398a9ad0823dd2aa38f8811829d4b268f",
+  "bundle": {
+    "path": "lifecycle-verification.bundle",
+    "bytes": 680,
+    "sha256": "b6819ce2970e98b6d798b511e472a675221a0501bbd215f8c5df007cff8507de",
+    "prerequisite": "d7b4c04dbacb171622ecb02481867c99a5d55ca5",
+    "verified": true
+  },
+  "patch": {
+    "path": "lifecycle-verification.patch",
+    "bytes": 1457,
+    "sha256": "d0b2e77057f98652cc751ebda27562ba3706248768fcc520b90eadbfff9de254"
+  },
+  "full_lifecycle_output": "/workspace/library-files/lemmylevni110-validation-20261127-d7b4c04/lifecycle-r4-verified",
+  "full_lifecycle_result_is_separate": true,
+  "initial_failed_run_preserved": "/workspace/library-files/lemmylevni110-validation-20261127-d7b4c04/lifecycle-r4-parallel",
+  "scope": "Only the INI fixture template lookup differs. All production files, scenario assertions, expected hashes, four scenarios, 22 commands, and transaction disk budget gates are unchanged."
+}
