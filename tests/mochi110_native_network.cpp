@@ -90,5 +90,24 @@ int main() {
     file.fail_read = false;
     assert(!publish_network(file, -1, error, changed));
     assert(file.text == before_failure && !changed);
+    const unsigned writes_before_env = file.writes;
+    assert(publish_environment(file, "", error, changed));
+    assert(!changed && file.text == before_failure && file.writes == writes_before_env);
+    assert(publish_environment(file, "UNRECOGNIZED_MODEL", error, changed));
+    assert(!changed && file.text == before_failure && file.writes == writes_before_env);
+    // The model's level is resolved from the document read under the transaction lock,
+    // including edits made before this intent was processed by the coordinator.
+    file.text = mochi::settings110::Put(file.text, "CC_SILVER_AARDWOLD_OPTIMIZED", "Layers", "performance");
+    assert(publish_environment(file, "CC_SILVER_AARDWOLD_OPTIMIZED", error, changed));
+    assert(changed && document_network(file.text) == kSilverAardwoldOptimizedPerformance);
+    assert(mochi::settings110::Read(file.text, "CC_SILVER_AARDWOLD_OPTIMIZED", "Layers") == "performance");
+    assert(file.writes == writes_before_env + 1 && !file.locked);
+    const auto environment_published = file.text;
+    assert(publish_environment(file, "CC_SILVER_AARDWOLD_OPTIMIZED", error, changed));
+    assert(!changed && file.text == environment_published && file.writes == writes_before_env + 1);
+    file.fail_publish = true;
+    assert(!publish_environment(file, "CC_SMALL_FP8", error, changed));
+    assert(!changed && file.text == environment_published && file.staged.empty() && !file.locked);
+    file.fail_publish = false;
     assert(original != committed);
 }
