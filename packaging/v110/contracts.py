@@ -135,6 +135,8 @@ SOURCE_FILES = {
     'tests/test_mochizuki_async_owner104.py', 'tests/test_mochizuki_fast_admission.py',
     'tests/test_mochizuki_fast_status.py', 'tests/test_nr_live_diagnostics.py',
     'tests/test_nrvk_buffer_cleanup231.py', 'tests/test_renodx_allocation23.py',
+    'tests/mochizuki_pending_runner104.cpp', 'tests/mochizuki_pending_upload104.cpp',
+    'tests/test_mochizuki_pending_upload104.py',
     'tests/nr_prepare2381.cpp.in', 'tests/test_nr_prepare2381.py',
     'tests/pre_sr_admission_140.py',
     'tests/frame_admission_140.py', 'tests/frame_admission_140.cpp',
