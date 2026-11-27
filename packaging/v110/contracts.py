@@ -114,6 +114,12 @@ SOURCE_FILES = {
     'OptiScaler/dlssnr/backend/NrEngineAssets.h',
     'OptiScaler/dlssnr/backend/NrMochiShaderFiles.h',
     'OptiScaler/dlssnr/backend/NrAssetModelSelection.h',
+    # R2's reviewed removal of retired Mochi choices also updates their enum
+    # and status projection. Keep this allowance exact; no other menu/provider.
+    'OptiScaler/dlssnr/backend/LemmylevniModelChoice.h',
+    'OptiScaler/menu/RuntimeStatusMenu.h',
+    'OptiScaler/menu/RuntimeStatusRules.h',
+    'tests/lemmylevni_int4_menu.cpp',
     'tests/mochizuki_pal20.cpp',
     'tests/nr_engine_assets.cpp',
     'tests/test_mochizuki_model_alias20.py',

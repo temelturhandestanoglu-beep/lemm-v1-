@@ -62,6 +62,19 @@ class ScopeGate(unittest.TestCase):
             'OptiScaler/dlssnr/backend/MochizukiRouteController.h',
             'packaging/v110/recipe.py', 'tests/test_mochi110_source.py'])
 
+    def test_reviewed_r2_retirement_does_not_open_neighboring_controls(self):
+        contracts.verify_source_scope([
+            'OptiScaler/dlssnr/backend/LemmylevniModelChoice.h',
+            'OptiScaler/menu/RuntimeStatusMenu.h',
+            'OptiScaler/menu/RuntimeStatusRules.h',
+            'tests/lemmylevni_int4_menu.cpp'])
+        for name in ('OptiScaler/dlssnr/backend/DanielModelChoice.h',
+                     'OptiScaler/dlssnr/backend/LemmylevniModelChoiceExtra.h',
+                     'OptiScaler/menu/RuntimeStatusOtherProvider.h',
+                     'tests/lemmylevni_int4_other_provider.cpp'):
+            with self.subTest(name=name), self.assertRaisesRegex(contracts.GateError, 'scope'):
+                contracts.verify_source_scope([name])
+
     def test_reviewed_vulkan_hud_fix_does_not_open_other_provider_files(self):
         contracts.verify_source_scope(['OptiScaler/framegen/nvngx/Nvngx_FG.cpp',
                                       'tests/test_nvngx_vulkan_hud110.py'])
