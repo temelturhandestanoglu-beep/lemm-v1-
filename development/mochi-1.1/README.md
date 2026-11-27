@@ -4,11 +4,11 @@ Bu dizin Mochi v0.1.0 geçişinin gerçek ürün kaynak geçmişini korur. Bu Gi
 
 ## Kaynak kimliği
 
-- Ürün commit'i: `d7b4c04dbacb171622ecb02481867c99a5d55ca5`.
-- Ürün tree: `9aeba04fa84a8636e181057ec2b7c0ec7e41adbc`.
-- Erişilebilir geçmiş: 356 commit; shallow olmayan kaynak.
+- Ürün commit'i: `ae499825672de77e17d31c022c0082edf8725b74`.
+- Ürün tree: `bcf443efc81591b80a88d4e46f3f1a13b3a16f78`.
+- Erişilebilir geçmiş: 357 commit; shallow olmayan kaynak.
 - İzlenen dosya: 11.699.
-- Canonical kaynak manifesti SHA-256: `1874fe5cf4ac3b868627382b42eeb2db6e99bae3f9cd7c54ce96a1107de9e61c`.
+- Canonical kaynak manifesti SHA-256: `eb0789b9964c7305216a647595d699e5b9ffbe7ca7375d640028debc7d7a9700`.
 - Önceki ürün: 1.04 rc2, `5366a762494729e3e8c5c15e19392a5218b1ee59`.
 - Resmî Mochi v0.1.0: `a0b75c37f9cb78d59fee830301607f1a5f72c875`.
 - Saf resmî kaynak aktarımı: `05fa4e0ae10db5abe53692f4629d77a2b279c96e`, tree `20b0b9597ed3d3d5b76a982853f09cd9aa1758a7`.
@@ -25,11 +25,11 @@ Resmî kaynak, [DLSSNR-AMD sabit commit'inden](https://gitlab.com/mochizuki0323/
 |---|---|
 | `recover-mochi110-import.py` | Önceki ürün üzerine sabit resmî kaynak import commit'ini yeniden oluşturur. Özel geçici Git index kullanır; mevcut çalışma ağacını, index'i veya dalları değiştirmez. |
 | `mochi110-import.json.gz.b64` | Import metadata ve az sayıdaki ek metin dosyası. Base64 çözüldüğünde 296.482 bayt gzip. |
-| `source-d7b4c04.bundle.b64` | Import sonrasındaki gerçek ürün commit/tree/blob geçmişi. Base64 çözüldüğünde 610.954 bayt Git bundle. |
+| `source-ae49982.bundle.b64` | Import sonrasındaki gerçek ürün commit/tree/blob geçmişi. Base64 çözüldüğünde 612.761 bayt Git bundle. |
 
 Çözülen import gzip SHA-256: `b8757660fce6f4b4486ccd8ac900f5f3e658670d9457868649d7e1d2ea37e0c1`.
 
-Çözülen bundle SHA-256: `6b855daf23bd0ae54217652e0c9f7995973ad7df022f79957e5dd6aa3077370c`.
+Çözülen bundle SHA-256: `727e115717b69bd1a40a667ad59d4bc96e497b8aa5fc12f3d207cd79be4cf8fa`.
 
 Bundle'ın tek önkoşulu saf import commit'i `05fa4e0ae10db5abe53692f4629d77a2b279c96e`'dir. Tek başına tam kaynak arşivi değildir. Önceki kaynak geçmişi ve sabit resmî kaynak dosyaları gereklidir.
 
@@ -38,8 +38,12 @@ Bundle'ın tek önkoşulu saf import commit'i `05fa4e0ae10db5abe53692f4629d77a2b
 1. Önceki ürün geçmişini geri alın; `5366a762494729e3e8c5c15e19392a5218b1ee59` commit'inin varlığını doğrulayın.
 2. İki `.b64` dosyasını base64 çözün; yukarıdaki boyutları ve SHA-256 değerlerini kontrol edin.
 3. `python3 recover-mochi110-import.py restore --repo /tam/yol/urun-deposu --official-source /tam/yol/resmi-kaynak --metadata /tam/yol/mochi110-import.json.gz` komutunu çalıştırın.
-4. Ürün deposunda `git bundle verify /tam/yol/source-d7b4c04.bundle` çalıştırın.
-5. Ürün deposunda `git fetch /tam/yol/source-d7b4c04.bundle HEAD:refs/heads/mochi-1.1-recovered` çalıştırın. Var olan çalışma dalını zorla değiştirmeyin.
+4. Ürün deposunda `git bundle verify /tam/yol/source-ae49982.bundle` çalıştırın.
+5. Ürün deposunda `git fetch /tam/yol/source-ae49982.bundle HEAD:refs/heads/mochi-1.1-recovered` çalıştırın. Var olan çalışma dalını zorla değiştirmeyin.
 6. Kurtarılan dalı ayrı çalışma ağacında açın; HEAD, tree ve `packaging/h025/rebuild/source_identity.py` içindeki `source_snapshot` / `snapshot_digest` ile bütün kaynak dosyalarını doğrulayın.
 
 Kaynak kurtarma başarısı tek başına fiziksel Windows/GPU/oyun kabulü anlamına gelmez. Ürün paketi, CPU iş akışı, derleme, kurulum ve gerçek model dosyalarıyla yaşam döngüsü kanıtları kendi kesin kaynak ve dosya kimlikleriyle kaydedilir.
+
+## Ayrı test yürütücüsü
+
+Ürün commit'i değişmeden, dört yükseltme senaryosunun geçici staging dizinini ayrı dosya sistemine yerleştiren test dalı `deb3e33f69be863221c68306891deb930c52b573` kullanılır. Bu dal yalnız `test_install_matrix.py` içindeki geçici dizin seçimini değiştirir; 40 senaryo, gerçek kurucu komutları ve doğrulamalar korunur. Son kanıt paketi özgün parça sonuçlarını, test yamasını ve birleştirme denetimini içerir. Fiziksel Windows/GPU kabulü ayrıca yapılmalıdır.
