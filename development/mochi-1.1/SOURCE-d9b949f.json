@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "product": "Lemmylevni",
+  "version": "1.1",
+  "release_build": "base-r2",
+  "source_commit": "d9b949fbca750dbffb70d381969d74bf3f2808c2",
+  "source_tree": "c31c03eb222367fede1bdc89fb9c4f69d77bd5ec",
+  "source_manifest_sha256": "47b20565501802e92668d4f12957b50cec80e3bbf6819f1ba5383cd921887723",
+  "tracked_files": 11708,
+  "base_commit": "ae499825672de77e17d31c022c0082edf8725b74",
+  "bundle": {
+    "name": "source-d9b949f.bundle",
+    "bytes": 64819,
+    "sha256": "45ec5e32f5c4c5616937e82f3c3cd3f613bc5308727ac4a8fbd22b0e5760947c",
+    "base64_repository_path": "development/mochi-1.1/source-d9b949f.bundle.b64"
+  },
+  "base_recovery_metadata": "development/mochi-1.1/SOURCE-ae49982.json",
+  "source_commit_is_not_a_native_commit_in_this_control_repository": true,
+  "validation_status": "Frozen source; final clean builds and package acceptance run separately. This source checkpoint is not a GPU acceptance claim."
+}
