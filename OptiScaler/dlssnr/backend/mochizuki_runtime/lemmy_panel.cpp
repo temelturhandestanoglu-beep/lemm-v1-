@@ -144,7 +144,7 @@ void Change(int row, int dir)
     const Settings s = file.Current();
     switch (row)
     {
-    case kNetwork: // the new model, EXPERIMENTAL, the old model (when its file is there), around
+    case kNetwork: // Small and Silver (when its file is there), around
         file.Set("Model", kModelKey[s.Next(dir)]);
         break;
     case kFast:
@@ -203,9 +203,9 @@ void PollKeys()
 const char* NetworkName(int n)
 {
     return n == 0   ? "CC_SMALL_FP8"
-           : n == 1 ? "CC_SMALL_FP8_EXPERIMENTAL"
+           : n == 1 ? "CC_SMALL_FP8"
            : n == 2 ? "CC_SILVER_AARDWOLD (310.8)"
-           : n == 3 ? "CC_SILVER_AARDWOLD_INT4_MIXED"
+           : n == 3 ? "CC_SILVER_AARDWOLD"
                     : "-";
 }
 
@@ -289,8 +289,6 @@ void Build(float height)
     ImGui::Separator();
     const int net = g_network.load();
     ImGui::Text("Running: %s", NetworkName(net));
-    if (s.experimental && net == 0)
-        ImGui::TextColored({ 1.f, 0.6f, 0.3f, 1.f }, "EXPERIMENTAL not running: see mochizuki_nr.log");
     if (s.original && net >= 0 && net != 2 && net != 3)
         ImGui::TextColored({ 1.f, 0.6f, 0.3f, 1.f }, "Old model not running yet: see mochizuki_nr.log");
     if (!s.oldAvailable)

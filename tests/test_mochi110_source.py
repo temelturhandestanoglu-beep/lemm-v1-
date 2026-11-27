@@ -60,7 +60,7 @@ class UpstreamSource(unittest.TestCase):
     def test_new_integration_helpers_are_not_labeled_as_official_files(self):
         record = json.loads((ROOT / 'provenance/mochi110-upstream.json').read_text())
         helpers = record['integration_helpers']
-        self.assertEqual(len(helpers), 7)
+        self.assertEqual(len(helpers), 6)
         self.assertFalse(set(helpers) & (set(record['files']) | set(record['retained_baseline_only_files'])))
         for name, info in helpers.items():
             with self.subTest(file=name):
@@ -68,6 +68,13 @@ class UpstreamSource(unittest.TestCase):
                 path = ROOT / 'third_party/mochizuki' / name
                 self.assertTrue(path.is_file())
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), info['sha256'])
+        retired = record.get('retired_integration_helpers', {})
+        self.assertEqual(set(retired), {'windows/src/core/nr_legacy_model.hpp'})
+        self.assertFalse(set(retired) & (set(helpers) | set(record['files']) | set(record['retained_baseline_only_files'])))
+        for name, info in retired.items():
+            self.assertTrue(info['reason'])
+            self.assertRegex(info['sha256'], r'^[a-f0-9]{64}$')
+            self.assertFalse((ROOT / 'third_party/mochizuki' / name).exists())
 
 
 if __name__ == '__main__':

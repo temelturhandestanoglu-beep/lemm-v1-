@@ -18,6 +18,26 @@ unsigned captures = 0, imports = 0, host_push_bytes = 8;
 Bytes pushed;
 VkResult import_error = VK_SUCCESS;
 bool fail_import_once = false;
+VkResult global_key_error = VK_SUCCESS;
+bool global_key_available = true, global_key_bad_alloc = false;
+uint32_t global_key_size = 4;
+uint8_t global_key_generation = 0x21, global_key_poison = 0xa5;
+unsigned global_key_queries = 0;
+
+unsigned push_base(VkDevice dev) { return dev == handle<VkDevice>(79) ? 3 : 1; }
+VKAPI_ATTR VkResult VKAPI_CALL pipeline_key(VkDevice dev, const VkPipelineCreateInfoKHR* ci,
+                                           VkPipelineBinaryKeyKHR* key) {
+    ++global_key_queries;
+    expect(ci == nullptr && key && key->sType == VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR && !key->pNext,
+           "global pipeline key must be queried with null create-info and a valid output structure");
+    if (global_key_bad_alloc) throw std::bad_alloc();
+    if (global_key_error != VK_SUCCESS) return global_key_error;
+    key->keySize = global_key_size;
+    std::memset(key->key, global_key_poison, sizeof key->key);
+    for (uint32_t i = 0; i < std::min(global_key_size, uint32_t(sizeof key->key)); ++i)
+        key->key[i] = uint8_t(global_key_generation ^ (i ? i : push_base(dev)));
+    return VK_SUCCESS;
+}
 
 VKAPI_ATTR VkResult VKAPI_CALL make_binaries(VkDevice, const VkPipelineBinaryCreateInfoKHR* ci,
                                             const VkAllocationCallbacks*, VkPipelineBinaryHandlesInfoKHR* out) {
@@ -39,7 +59,7 @@ VKAPI_ATTR VkResult VKAPI_CALL make_binaries(VkDevice, const VkPipelineBinaryCre
 VKAPI_ATTR void VKAPI_CALL destroy_binary(VkDevice, VkPipelineBinaryKHR, const VkAllocationCallbacks*) {}
 VKAPI_ATTR VkResult VKAPI_CALL binary_data(VkDevice dev, const VkPipelineBinaryDataInfoKHR*,
                                           VkPipelineBinaryKeyKHR* key, size_t* size, void* data) {
-    const auto bytes = fixture_elf(dev==handle<VkDevice>(78) ? 0x48 : 0x4e, 1, false, host_push_bytes / 4);
+    const auto bytes = fixture_elf(dev==handle<VkDevice>(78) ? 0x48 : 0x4e, push_base(dev), false, host_push_bytes / 4);
     key->keySize = 8; std::memset(key->key, 0x51, sizeof key->key);
     if (data) { expect(*size >= bytes.size(), "driver fixture buffer undersized"); std::memcpy(data, bytes.data(), bytes.size()); }
     *size = bytes.size(); return VK_SUCCESS;
@@ -70,19 +90,22 @@ void configure(const fs::path& root) {
     { std::lock_guard<std::mutex> l(m.m); m.disabled = false; m.why.clear(); }
     nr::binary::configure((root / "bundle").string(), {(root / "generic").string()}, (root / "cache").string(), {});
     nr::binary::mark(device, 0x1234); import_error = VK_SUCCESS; fail_import_once = false;
+    global_key_error = VK_SUCCESS; global_key_available = true; global_key_bad_alloc = false;
+    global_key_size = 4; global_key_generation = 0x21; global_key_poison = 0xa5; global_key_queries = 0;
     shell_seen.clear(); imported_blob.clear(); captures = imports = 0; host_push_bytes = 8;
 }
 void put_record(const fs::path& root, uint64_t h, unsigned push_bytes = 8) {
     auto b = record_bytes(); write<uint64_t>(b, 8, h); write<uint32_t>(b, 48, push_bytes);
     write_file(root / "bundle/records" / nr::binary::keyname(h), b);
 }
-void dispatch(const fs::path& path, const std::vector<uint32_t>& w, VkDevice logical=device) {
+void dispatch(const fs::path& path, const std::vector<uint32_t>& w, VkDevice logical=device,
+              uint32_t push_bytes=8, std::optional<uint32_t>* record_push_bytes=nullptr) {
     VkComputePipelineCreateInfo ci{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
     ci.stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};
     ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT; ci.stage.pName = "main";
     VkPipeline out{};
     const VkResult result = nr::binary::create_or_default(logical, VK_NULL_HANDLE, ci, path.string(), w.data(),
-                                                         w.size() * 4, &out, 8);
+                                                         w.size() * 4, &out, push_bytes, record_push_bytes);
     expect(result == VK_SUCCESS && out, "production ACO import did not return a pipeline");
 }
 }
@@ -108,6 +131,8 @@ VKAPI_ATTR void VKAPI_CALL vkDestroyDescriptorPool(VkDevice, VkDescriptorPool, c
 VKAPI_ATTR void VKAPI_CALL vkUpdateDescriptorSets(VkDevice, uint32_t, const VkWriteDescriptorSet*, uint32_t,
     const VkCopyDescriptorSet*) {}
 VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vkGetDeviceProcAddr(VkDevice, const char* name) {
+    if (!std::strcmp(name, "vkGetPipelineKeyKHR"))
+        return global_key_available ? reinterpret_cast<PFN_vkVoidFunction>(&pipeline_key) : nullptr;
     if (!std::strcmp(name, "vkCreatePipelineBinariesKHR")) return reinterpret_cast<PFN_vkVoidFunction>(&make_binaries);
     if (!std::strcmp(name, "vkDestroyPipelineBinaryKHR")) return reinterpret_cast<PFN_vkVoidFunction>(&destroy_binary);
     if (!std::strcmp(name, "vkGetPipelineBinaryDataKHR")) return reinterpret_cast<PFN_vkVoidFunction>(&binary_data);
@@ -198,6 +223,211 @@ int main(int argc, char** argv) {
         dispatch(dir / "bundle/shaders/g_probe.spv", w);
         expect(captures == 1 && imports == 2, "same build must reuse its cached import");
         for (const auto& f : fs::directory_iterator(dir / "cache")) std::cout << "CACHE " << f.path().filename().string() << '\n';
+    });
+    run("global_key_separates_same_driver_logical_device_layouts", [&] {
+        for (const bool has_template : {false, true}) {
+            const auto dir = root / (has_template ? "global-key-template" : "global-key-no-template");
+            configure(dir); const auto w = spirv(); const auto h = hash(w.data(), w.size() * 4);
+            put_record(dir, h);
+            if (has_template) write_file(dir / "generic/g_probe.spv", w.data(), w.size() * 4);
+            const auto path = dir / "bundle/shaders/g_probe.spv";
+            dispatch(path, w);
+            const auto first = imported_blob;
+            const auto alternate = handle<VkDevice>(79);
+            nr::binary::mark(alternate, 0x1234); // same physical driver, different logical-device global key
+            dispatch(path, w, alternate);
+            auto selected = record_bytes(); write<uint64_t>(selected, 8, h);
+            const auto expected = splice(fixture_elf(0x4e, 3, false, 2), Record::parse(selected), 8, {64, 1, 1});
+            expect(captures == 2 && imports == 2 && imported_blob == expected && imported_blob != first,
+                   "same-driver logical device reused the other XGL layout's PAL prologue");
+            dispatch(path, w);
+            expect(captures == 2 && imports == 3 && imported_blob == first,
+                   "first global key lost its own warm binary");
+            dispatch(path, w, alternate);
+            expect(captures == 2 && imports == 4 && imported_blob == expected,
+                   "second global key lost its own warm binary");
+            nr::binary::forget(alternate);
+        }
+    });
+    run("global_key_uses_length_and_valid_bytes_not_poison_tail", [&] {
+        const auto dir = root / "global-key-bytes"; configure(dir); const auto w = spirv();
+        put_record(dir, hash(w.data(), w.size() * 4));
+        const auto path = dir / "bundle/shaders/g_probe.spv";
+        global_key_size = 1;
+        dispatch(path, w);
+        global_key_poison ^= 0xff;
+        dispatch(path, w);
+        expect(captures == 1 && imports == 2, "poison beyond keySize entered the cache identity");
+        global_key_size = 2;
+        dispatch(path, w);
+        expect(captures == 2 && imports == 3, "changed global key length reused an old binary");
+        global_key_poison ^= 0xff;
+        dispatch(path, w);
+        expect(captures == 2 && imports == 4, "same valid key bytes did not reuse their binary");
+        global_key_generation ^= 0x40;
+        dispatch(path, w);
+        expect(captures == 3 && imports == 5, "changed global key reused an old binary");
+        global_key_size = VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR;
+        dispatch(path, w); dispatch(path, w);
+        expect(captures == 4 && imports == 7, "maximum-size valid global key was not cacheable");
+        expect(global_key_queries == 7, "global key query was stale across changed device state");
+    });
+    run("unavailable_global_key_disables_disk_reads_and_writes", [&] {
+        for (unsigned mode = 0; mode != 6; ++mode) {
+            const auto dir = root / ("global-key-unavailable-" + std::to_string(mode));
+            configure(dir); const auto w = spirv(); put_record(dir, hash(w.data(), w.size() * 4));
+            const auto path = dir / "bundle/shaders/g_probe.spv";
+            dispatch(path, w);
+            std::map<fs::path, Bytes> saved;
+            for (const auto& f : fs::directory_iterator(dir / "cache")) saved.emplace(f.path(), load(f.path().string()));
+            expect(saved.size() == 1, "warm-cache fixture missing");
+            if (mode == 0) global_key_available = false;
+            if (mode == 1) global_key_error = VK_ERROR_UNKNOWN;
+            if (mode == 2) global_key_size = 0;
+            if (mode == 3) global_key_size = VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR + 1;
+            if (mode == 4) global_key_error = VK_ERROR_INITIALIZATION_FAILED;
+            if (mode == 5) global_key_error = VK_INCOMPLETE;
+            dispatch(path, w); dispatch(path, w);
+            expect(captures == 3 && imports == 3, "unverified global key read a disk cache entry");
+            std::map<fs::path, Bytes> after;
+            for (const auto& f : fs::directory_iterator(dir / "cache")) after.emplace(f.path(), load(f.path().string()));
+            expect(after == saved, "unverified global key published or modified a disk cache entry");
+            expect(nr::binary::disabled_why().empty(), "unavailable cache identity disabled ACO execution");
+        }
+    });
+    run("global_key_query_fatal_failures_keep_host_classification", [&] {
+        for (const bool has_template : {false, true}) {
+            const auto dir = root / (has_template ? "global-key-fatal-template" : "global-key-fatal-no-template");
+            configure(dir); const auto w = spirv(); put_record(dir, hash(w.data(), w.size() * 4));
+            if (has_template) write_file(dir / "generic/g_probe.spv", w.data(), w.size() * 4);
+            const auto path = dir / "bundle/shaders/g_probe.spv";
+            dispatch(path, w);
+            for (const auto result : {VK_ERROR_OUT_OF_HOST_MEMORY, VK_ERROR_OUT_OF_DEVICE_MEMORY, VK_ERROR_DEVICE_LOST}) {
+                global_key_error = result;
+                bool caught = false;
+                try { dispatch(path, w); }
+                catch (const nr::binary::VkFailure& error) {
+                    caught = true;
+                    expect(error.result == result, "global key query changed the fatal VkResult");
+                    const auto kind = result == VK_ERROR_DEVICE_LOST ? host_contract::NrError::DeviceLost
+                                                                    : host_contract::NrError::OutOfMemory;
+                    expect(host_contract::KindOf(error) == kind, "global key query lost host recovery classification");
+                }
+                expect(caught && captures == 1 && imports == 1,
+                       "fatal global key query consumed cached data or attempted another capture");
+            }
+            global_key_error = VK_SUCCESS; global_key_bad_alloc = true;
+            bool caught = false;
+            try { dispatch(path, w); } catch (const std::bad_alloc&) { caught = true; }
+            expect(caught && captures == 1 && imports == 1, "global key bad_alloc was swallowed or retried");
+            expect(nr::binary::disabled_why().empty(), "fatal key query became a process-wide ACO compatibility verdict");
+        }
+    });
+    run("global_key_is_refreshed_when_logical_device_handle_is_reused", [&] {
+        const auto dir = root / "global-key-recreated-device"; configure(dir); const auto w = spirv();
+        put_record(dir, hash(w.data(), w.size() * 4));
+        const auto path = dir / "bundle/shaders/g_probe.spv";
+        dispatch(path, w);
+        nr::binary::forget(device);
+        global_key_generation ^= 0x10;
+        nr::binary::mark(device, 0x1234);
+        dispatch(path, w); dispatch(path, w);
+        expect(captures == 2 && imports == 3, "recreated logical device inherited the retired global key");
+    });
+    run("no_template_import_is_cached_without_changing_the_record", [&] {
+        const auto dir = root / "no-template"; configure(dir); const auto w = spirv();
+        const auto ref = hash(w.data(), w.size() * 4);
+        put_record(dir, ref);
+        const auto path = dir / "bundle/shaders/temporal_post_fp32h16_grade_accel.spv";
+        dispatch(path, w);
+        const auto accelerated = imported_blob;
+        expect(captures == 1 && imports == 1 && !accelerated.empty(),
+               "cold no-template call must capture, splice the selected record and import");
+        expect(shell_seen.empty(), "no-template fallback invented a different carrier");
+        dispatch(path, w);
+        expect(captures == 1 && imports == 2 && imported_blob == accelerated,
+               "warm no-template call recompiled instead of importing the same accelerated record");
+        for (const auto& f : fs::directory_iterator(dir / "cache")) std::cout << "CACHE " << f.path().filename().string() << '\n';
+    });
+    run("no_template_cache_key_separates_shader_record_and_driver", [&] {
+        const auto dir = root / "no-template-identity"; configure(dir); auto w = spirv();
+        const auto path = dir / "bundle/shaders/g_probe.spv";
+        auto ref = hash(w.data(), w.size() * 4); put_record(dir, ref);
+        dispatch(path, w);
+        nr::binary::mark(device, 0x1235);
+        dispatch(path, w);
+        expect(captures == 2 && imports == 2, "new driver reused a prior imported binary");
+        dispatch(path, w);
+        expect(captures == 2 && imports == 3, "same driver did not reuse its no-template cache");
+        auto record = record_bytes(); write<uint64_t>(record, 8, ref);
+        write<uint32_t>(record, 24, 1); // different valid VGPR allocation, same shader
+        write_file(dir / "bundle/records" / nr::binary::keyname(ref), record);
+        dispatch(path, w);
+        expect(captures == 3 && imports == 4, "changed record reused its prior imported code");
+        w[2] = 9; ref = hash(w.data(), w.size() * 4); put_record(dir, ref);
+        dispatch(path, w);
+        expect(captures == 4 && imports == 5, "changed shader reused its prior captured carrier");
+        dispatch(path, w);
+        expect(captures == 4 && imports == 6, "updated shader cache did not become reusable");
+    });
+    run("accelerated_temporal_alias_keeps_accelerated_code_and_dispatch", [&] {
+        const auto dir = root / "temporal-accel"; configure(dir);
+        auto accelerated = spirv(); accelerated[8] = 32;
+        auto carrier = spirv(); carrier[2] = 17; // known native grade container, local size 64
+        const auto h = hash(accelerated.data(), accelerated.size() * 4);
+        auto record = record_bytes(); write<uint64_t>(record, 8, h);
+        write<uint32_t>(record, 40, 32); write<uint32_t>(record, 48, 128);
+        write<uint32_t>(record, 96, 0xbf800002u); // distinct inert accelerated body, never executed
+        write<uint64_t>(record, 16, hash(record.data() + 96, 4));
+        write_file(dir / "bundle/records" / nr::binary::keyname(h), record);
+        write_file(dir / "generic/temporal/temporal_post_fp32_grade.spv", carrier.data(), carrier.size() * 4);
+        { auto& m=nr::binary::mode(); std::lock_guard<std::mutex> l(m.m);
+          m.aliases["temporal_post_fp32h16_grade.spv"]="temporal_post_fp32_grade.spv"; }
+        host_push_bytes = 128;
+        std::optional<uint32_t> record_push;
+        const auto path = dir / "bundle/shaders/temporal_post_fp32h16_grade_accel.spv";
+        dispatch(path, accelerated, device, 128, &record_push);
+        const Bytes expected(reinterpret_cast<const uint8_t*>(carrier.data()),
+                             reinterpret_cast<const uint8_t*>(carrier.data()) + carrier.size() * 4);
+        expect(shell_seen == expected, "accelerated temporal shader reached the unsafe no-template compiler path");
+        expect(captures == 1 && imports == 1 && record_push == 128,
+               "accelerated pipeline changed its import or push-constant contract");
+        const Elf elf(imported_blob); const auto& code = elf.data[elf.find(".text")];
+        expect(code.size() >= 4 && read<uint32_t>(code, code.size() - 4) == 0xbf800002u,
+               "carrier selection replaced the accelerated record with a non-accelerated shader");
+        const auto meta = metadata(elf);
+        const auto& dims = meta.at("amdpal.pipelines").items[0].at(".hardware_stages").at(".cs").at(".threadgroup_dimensions");
+        expect(dims.items.size() == 3 && dims.items[0].number() == 32 &&
+               dims.items[1].number() == 1 && dims.items[2].number() == 1,
+               "carrier workgroup 64 replaced the accelerated shader's 32x1x1 dispatch");
+        const auto first = imported_blob; shell_seen.clear();
+        dispatch(path, accelerated, device, 128);
+        expect(captures == 1 && imports == 2 && imported_blob == first,
+               "accelerated pipeline did not reuse its own imported binary");
+    });
+    run("temporal_acceleration_alias_is_exact_and_preserves_explicit_sources", [&] {
+        const auto dir = root / "temporal-alias-policy"; configure(dir);
+        { auto& m=nr::binary::mode(); std::lock_guard<std::mutex> l(m.m);
+          m.aliases["temporal_post_fp32h16_grade.spv"]="temporal_post_fp32_grade.spv";
+          m.aliases["temporal_post_fp32hp_grade.spv"]="temporal_post_fp32_grade.spv"; }
+        expect(nr::binary::alias_of("temporal_post_fp32h16_grade_accel.spv") == "temporal_post_fp32_grade.spv",
+               "validated h16 temporal alias was not resolved");
+        expect(nr::binary::alias_of("temporal_post_fp32hp_grade_accel.spv").empty(),
+               "packed-history shader with an extra descriptor got an inferred alias");
+        expect(nr::binary::alias_of("temporal_post_fp32_grade_accel.spv").empty(),
+               "unaffected native acceleration route was changed");
+        expect(nr::binary::alias_of("other_grade_accel.spv").empty(), "unvalidated shader got an inferred alias");
+        { auto& m=nr::binary::mode(); std::lock_guard<std::mutex> l(m.m);
+          m.aliases["temporal_post_fp32h16_grade_accel.spv"]="explicit-accelerated.spv"; }
+        expect(nr::binary::alias_of("temporal_post_fp32h16_grade_accel.spv") == "explicit-accelerated.spv",
+               "configured accelerated alias lost priority");
+        nr::binary::Source local;
+        local.aliases["temporal_post_fp32h16_grade.spv"]="selected-grade.spv";
+        { nr::binary::SourceScope scope(&local);
+          expect(nr::binary::alias_of("temporal_post_fp32h16_grade_accel.spv") == "selected-grade.spv",
+                 "selected source used another model's global alias"); }
+        expect(nr::binary::alias_of("temporal_post_fp32h16_grade_accel.spv") == "explicit-accelerated.spv",
+               "selected source leaked outside its scope");
     });
     run("record_reference_keeps_its_own_interface", [&] {
         const auto dir = root / "reference"; configure(dir); const auto w = spirv(true);

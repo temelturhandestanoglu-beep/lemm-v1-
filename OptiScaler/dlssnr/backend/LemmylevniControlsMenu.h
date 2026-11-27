@@ -8,35 +8,33 @@
 
 namespace DlssNr::LemmylevniControls
 {
-inline bool DrawNetwork(Options& options, bool originalModelInstalled, bool int4Available = false,
-                        const char* int4Reason = "INT4 Mixed needs ACO, the old model and its INT4 weights and shaders.")
+inline bool DrawNetwork(Options& options, bool originalModelInstalled)
 {
     bool changed = false;
-    const char* models[] = { "CC_SMALL_FP8", "CC_SMALL_FP8_EXPERIMENTAL", "CC_SILVER_AARDWOLD (310.8)",
-                             "INT4 Mixed (310.8)" };
-    const int selected = std::clamp(options.model, 0, 3);
+    const char* models[] = { "CC_SMALL_FP8", "CC_SILVER_AARDWOLD (310.8)" };
+    const int selected = options.model==2||options.model==3 ? 1 : 0;
     const bool opened = ImGui::BeginCombo("Network##Lemmylevni", models[selected]);
     if (opened)
     {
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 2; ++i)
         {
-            const bool available = i < 2 || (i == 2 ? originalModelInstalled : int4Available);
+            const bool available = i == 0 || originalModelInstalled;
             ImGui::BeginDisabled(!available);
             if (ImGui::Selectable(models[i], selected == i))
-            { options.model = i; changed = true; }
+            { options.model = i == 0 ? 0 : 2;
+              options.networkChoice=i==0?MOCHIZUKI_NR_NETWORK_SMALL:options.optimizedWanted?MOCHIZUKI_NR_NETWORK_SILVER_OPTIMIZED:MOCHIZUKI_NR_NETWORK_SILVER;
+              changed = true; }
             ImGui::EndDisabled();
             if (!available)
-                Lemmylevni::UI::Tooltip(i == 3 ? int4Reason : "The old model dlssnr.bin is not installed.");
+                Lemmylevni::UI::Tooltip("CC_SILVER_AARDWOLD model weights are not installed.");
             if (selected == i) ImGui::SetItemDefaultFocus();
         }
         ImGui::EndCombo();
     }
     else
-        Lemmylevni::UI::Tooltip("Select the neural network. CC_SMALL_FP8 is the newer model; EXPERIMENTAL changes its image. "
-            "The original 310.8 model and INT4 Mixed need the old weights. INT4 changes precision and image quality; "
-            "it is not guaranteed to be faster than the newer small model. A change builds a network; the previous one "
-            "may remain visible until it is ready. Save Settings keeps the host's INT4 choice for the next start.");
-    if (selected == 3 && !int4Available) ImGui::TextDisabled("%s", int4Reason);
+        Lemmylevni::UI::Tooltip("Select the official model family. A change builds a network; the previous one "
+            "may remain visible until it is ready. Official optimized models and their layer levels remain "
+            "available in the Mochi 0.1.0 settings.");
     return changed;
 }
 inline bool DrawFastPasses(Options& options)
@@ -254,11 +252,10 @@ inline bool DrawWarmup(Options& options)
 }
 // Aggregate renderer for embedded integrations and CPU interaction checks. The
 // native host places these same renderers in the matching sections of its page.
-inline bool DrawControls(Options& options, bool originalModelInstalled, bool int4Available = false,
-                         const char* int4Reason = "INT4 Mixed needs ACO, the old model and its INT4 weights and shaders.")
+inline bool DrawControls(Options& options, bool originalModelInstalled)
 {
     ImGui::SeparatorText("Neural rendering");
-    bool changed = DrawNetwork(options, originalModelInstalled, int4Available, int4Reason);
+    bool changed = DrawNetwork(options, originalModelInstalled);
     changed |= DrawFastPasses(options);
     changed |= DrawInterleaved(options);
     changed |= DrawEdgeProtection(options);

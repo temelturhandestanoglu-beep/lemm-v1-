@@ -7952,7 +7952,10 @@
       "tests": [
         "tests/mochi110_settings.cpp",
         "tests/mochi110_native_ini.cpp.in",
-        "tests/test_mochi110_settings.py"
+        "tests/test_mochi110_settings.py",
+        "tests/mochi110_removed_models.cpp",
+        "tests/test_mochi110_model_writers.py",
+        "packaging/v110/test_retired_models.ps1"
       ],
       "routes": [
         "compatibility",
@@ -7961,15 +7964,15 @@
       "restrictions": [
         "CPU-tested migration and persistence contract only; not model/GPU equivalence evidence.",
         "Native editor changes require the native route; compatibility image controls retain their host settings.",
-        "Migrated host temporal/no-motion noise policy is explicit and remains live in the compatibility adapter."
+        "Migrated host temporal/no-motion noise policy is explicit and remains live in the compatibility adapter.",
+        "Retired Experimental migrates to official Small; retired INT4 Mixed migrates to official Silver.",
+        "Explicit schema110 official model and optimized precision levels take priority over dormant old host flags."
       ]
     },
     {
-      "id": "legacy_custom_inference_extensions",
+      "id": "custom_inference_extensions",
       "status": "implemented",
       "controls": [
-        "Network.Model=CC_SMALL_FP8_EXPERIMENTAL",
-        "DlssNr.MochizukiInt4",
         "Network.Fast Method=neural detail",
         "Network.Fast Match Passes",
         "Network.Halo Guard",
@@ -7979,10 +7982,6 @@
         {
           "path": "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp",
           "symbol": "PrepareFrameImpl"
-        },
-        {
-          "path": "third_party/mochizuki/windows/src/core/nr_legacy_model.hpp",
-          "symbol": "prepare"
         },
         {
           "path": "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp",
@@ -7998,7 +7997,6 @@
         }
       ],
       "tests": [
-        "tests/mochi110_legacy_model.cpp",
         "tests/mochi110_optional_fast.cpp",
         "tests/test_mochi110_runtime_safety.py",
         "tests/mochizuki_fast_frame_plan.cpp",
@@ -8010,10 +8008,9 @@
         "compatibility"
       ],
       "restrictions": [
-        "Experimental and old INT4 are distinct models, not aliases for new optimized models.",
-        "Every graph executes on the new core; original legacy weights/shader topology are separately pinned.",
-        "Experimental and original INT4 require RDNA4 with ACO; unavailable architecture fails explicitly.",
-        "Private models and custom Fast match/halo/glow/warmup do not execute in native layers; route election reports the restriction.",
+        "Custom Fast match/halo/glow/warmup shaders are retained separately from the retired model payload.",
+        "Every graph executes on the new core; official model weights and custom shader inputs are separately pinned.",
+        "Custom Fast match/halo/glow/warmup do not execute in native layers; route election reports the restriction.",
         "Graph/plan and CPU control tests do not establish physical GPU image quality."
       ],
       "physical_gpu_executed": false
@@ -8045,7 +8042,9 @@
       "tests": [
         "tests/nr_engine_assets.cpp",
         "packaging/v110/test_mochi_assets.ps1",
-        "tests/test_mochizuki_model_alias20.py"
+        "tests/test_mochizuki_model_alias20.py",
+        "packaging/v110/test_retired_payload.py",
+        "packaging/v110/test_retired_installation.ps1"
       ],
       "routes": [
         "native",
@@ -8053,7 +8052,8 @@
       ],
       "physical_gpu_executed": false,
       "restrictions": [
-        "Checks the actual route DLL, selected canonical/legacy weights and every optimized shader fallback path.",
+        "Checks the actual route DLL, selected official weights and every optimized shader fallback path.",
+        "Official optimized INT4 weights remain available; only the old Experimental and INT4 Mixed models are retired.",
         "Native Small requires only its selected model family; missing unrelated Silver does not force extraction.",
         "All generated model files use pinned hashes; optional unavailable families remain unavailable.",
         "Linux portable-tool weight generation and PowerShell reuse tests do not prove execution of the Windows PE tools."

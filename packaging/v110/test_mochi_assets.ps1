@@ -28,6 +28,7 @@ Assert (Test-Path -LiteralPath $helper) 'Production Mochi 1.1 model preparation 
 if($PreparedStage){
  # Reuse-only verification cannot execute a PE or any substitute tool.
  function Invoke-Mochi110Tool($Tool,$Arguments,$Log){throw 'Reuse-only test prohibits external tool execution'}
+ function Initialize-Mochi110Delta {throw 'Verified prepared models must not compile the delta helper again'}
 }
 Assert (-not(Test-Path -LiteralPath $Out)) 'Use a fresh test output folder'
 [IO.Directory]::CreateDirectory($Out)|Out-Null
@@ -88,10 +89,10 @@ if($OnlySelection){
  if($PreparedStage){
   $unchanged=H024-Hash (Join-Path $PreparedStage 'dlssnr-amd.ini')
   $reused=Prepare-Mochi110Assets $Package $PreparedStage (Split-Path -Parent $PreparedStage) 'mochizuki' (Join-Path $PreparedStage 'dlssnr-amd') '' '' -RuntimeGame $PreparedStage -StageRoot $PreparedStage
-  Assert ($reused.mochizuki -and $reused.files.Count -eq 11 -and $reused.mochi110.missing_selected.Count -eq 0) 'Production preparation did not use shared readiness with the11 actual verified files'
+  Assert ($reused.mochizuki -and $reused.files.Count -eq 7 -and $reused.mochi110.missing_selected.Count -eq 0) 'Production preparation did not use shared readiness with the seven actual verified files'
   Assert ((H024-Hash (Join-Path $PreparedStage 'dlssnr-amd.ini')) -eq $unchanged) 'Receipt refactor changed saved preferences'
  }
- H024-WriteJson (Join-Path $Out 'results.json') @{passed=$true;selection_cases=$cases.name;automatic_route_cases=$autoCases.Count;readiness_projection=$true;actual_reused_receipt=$reused;model_generation_executed=$false;gpu_executed=$false;scope='Actual PowerShell selection/readiness and unchanged legacy admission reader; optional reuse of11 actual hashed models; no model tools, no large file copies.'}
+ H024-WriteJson (Join-Path $Out 'results.json') @{passed=$true;selection_cases=$cases.name;automatic_route_cases=$autoCases.Count;readiness_projection=$true;actual_reused_receipt=$reused;model_generation_executed=$false;gpu_executed=$false;scope='Actual PowerShell selection/readiness and unchanged other-engine admission reader; optional reuse of seven actual hashed models; no model tools, no large file copies.'}
  Write-Output 'Mochi 1.1 selected layers, shared readiness and unchanged other-engine delegation passed'
  return
 }
@@ -108,12 +109,10 @@ $expected=@{
  'dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin'='af75dec162690b4b173317e56a28e35771c1c7247a06722dfbc0f39df424273f'
  'dlssnr-amd/CC_SMALL_FP8_OPTIMIZED_INT4.bin'='6b682c293adf820530b01def10b17fecc744698e6105f7b0dce8483308fd4bdc'
  'dlssnr-amd/CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin'='2467c90cf3ba494783ca567ad3ed4916c6f669ebd8062105f402dfee42ee3dd2'
- 'dlssnr-amd/legacy104/dlssnr-small-experimental.bin'='8bf68796d0994b543e539ce239b2914459c0d4a53fb48dbc1bfc392b08050755'
- 'dlssnr-amd/legacy104/dlssnr-int4.bin'='22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c'
 }
 foreach($path in $expected.Keys){Assert ((H024-Hash (Join-Path $full $path)) -eq $expected[$path]) ('Actual generated model differs: '+$path)}
 Assert ((H024-Hash (Join-Path $full 'dlssnr-amd.ini')) -eq $before) 'Saved preferences/comments changed'
-Assert ($ready.files.Count -eq 11) 'Receipt omitted verified official or legacy model files'
+Assert ($ready.files.Count -eq 7) 'Receipt omitted official models or retained retired model files'
 Assert ($ready.mochi110.missing_selected.Count -eq 0) 'Selected quality must be satisfied'
 $again=Prepare-Mochi110Assets $Package $full (Split-Path -Parent $full) 'mochizuki' $modelsInput '' '' -RuntimeGame $full -StageRoot $full
 Assert (($again.files|ConvertTo-Json -Depth 10) -eq ($ready.files|ConvertTo-Json -Depth 10)) 'Preparation is not deterministic/idempotent'
@@ -121,7 +120,7 @@ Assert (($again.files|ConvertTo-Json -Depth 10) -eq ($ready.files|ConvertTo-Json
 # Only real Small weights are supplied. No Silver model or automatic source is available in this package copy.
 $smallPackage=Join-Path $Out 'small-package';[IO.Directory]::CreateDirectory($smallPackage)|Out-Null
 if(-not $PreparedStage){
- foreach($relative in @('mochi110/model-tools','mochi110/CC_SMALL_FP8_OPTIMIZED','mochi110/dlssnr-amd/CC_SMALL_FP8_OPTIMIZED-ultra','compat-model-tools','compat-assets/dlssnr-amd/experimental','normal/dlssnr-amd/int4')){
+ foreach($relative in @('mochi110/model-tools','mochi110/CC_SMALL_FP8_OPTIMIZED','mochi110/dlssnr-amd/CC_SMALL_FP8_OPTIMIZED-ultra')){
   $target=Join-Path $smallPackage $relative;[IO.Directory]::CreateDirectory((Split-Path -Parent $target))|Out-Null
   Copy-Item -LiteralPath (Join-Path $Package $relative) -Destination $target -Recurse
  }
@@ -132,8 +131,6 @@ if($PreparedStage){
  foreach($name in @('CC_SMALL_FP8_OPTIMIZED.bin','CC_SMALL_FP8_OPTIMIZED_INT4.bin','CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin')){
   Copy-Item -LiteralPath (Join-Path $full ('dlssnr-amd/'+$name)) -Destination $smallModels
  }
- [IO.Directory]::CreateDirectory((Join-Path $smallModels 'legacy104'))|Out-Null
- Copy-Item -LiteralPath (Join-Path $full 'dlssnr-amd/legacy104/dlssnr-small-experimental.bin') -Destination (Join-Path $smallModels 'legacy104')
 }
 $small=New-Stage 'small' 'CC_SMALL_FP8'
 $smallReady=Prepare-Mochi110Assets $smallPackage $small $Out 'mochizuki' $smallModels '' '' -RuntimeGame $small -StageRoot $small
@@ -157,5 +154,5 @@ $other=New-Stage 'other' 'CC_SMALL_FP8'
 $otherReady=Prepare-Mochi110Assets $Package $other $Out 'daniel' '' '' '' -RuntimeGame $other -StageRoot $other
 Assert ($script:legacyCalls -eq 1 -and $otherReady.delegated -eq 'daniel') 'Non-Mochi behavior must delegate unchanged'
 Assert (-not(Test-Path -LiteralPath (Join-Path $other 'dlssnr-amd'))) 'Non-Mochi install unexpectedly prepared models'
-H024-WriteJson (Join-Path $Out 'results.json') @{passed=$true;actual_model_source=(Join-Path $Package 'Ekler/NeuralHub-NR/nvngx_dlssnr.dll');source_sha256='2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f';full=$ready;small=$smallReady;model_generation_executed=(-not [bool]$PreparedStage);prepared_stage=$PreparedStage;windows_executed=([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT);gpu_executed=$false;scope=$(if($PreparedStage){'Reuse-only local model preparation: all11 previously generated actual weight hashes, Small independence, no fallback, unchanged INI, idempotence and non-Mochi delegation. External tool execution prohibited.'}else{'Actual pinned official extraction, XOR delta and INT4 tools; all output weight hashes; selected Small independence, no silent model fallback, unchanged preferences, idempotence and non-Mochi delegation.'})}
+H024-WriteJson (Join-Path $Out 'results.json') @{passed=$true;actual_model_source=(Join-Path $Package 'Ekler/NeuralHub-NR/nvngx_dlssnr.dll');source_sha256='2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f';full=$ready;small=$smallReady;model_generation_executed=(-not [bool]$PreparedStage);prepared_stage=$PreparedStage;windows_executed=([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT);gpu_executed=$false;scope=$(if($PreparedStage){'Reuse-only local model preparation: all seven previously generated actual weight hashes, Small independence, no fallback, unchanged INI, idempotence and non-Mochi delegation. External tool execution prohibited.'}else{'Actual pinned official extraction, XOR delta and INT4 tools; all output weight hashes; selected Small independence, no silent model fallback, unchanged preferences, idempotence and non-Mochi delegation.'})}
 Write-Output 'Mochi 1.1 actual model preparation and selection contract passed'

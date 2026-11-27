@@ -169,6 +169,46 @@ inline double NetworkNumber(const std::string& text,const char* key,double def,d
         def=Number(entry.value,def,lo,hi);
     return def;
 }
+inline bool OfficialModel(const std::string& value)
+{
+    const auto model=Lower(Trim(value));
+    return model=="cc_small_fp8"||model=="cc_silver_aardwold"||
+           model=="cc_small_fp8_optimized"||model=="cc_silver_aardwold_optimized";
+}
+// Input compatibility only. These names no longer select private graphs, weights or shaders.
+inline const char* RetiredModelReplacement(const std::string& value)
+{
+    const auto model=Lower(Trim(value));
+    if(model=="experimental"||model=="cc_small_fp8_experimental")return "CC_SMALL_FP8";
+    if(model=="legacy_int4"||model=="cc_silver_aardwold_int4_mixed")return "CC_SILVER_AARDWOLD";
+    return nullptr;
+}
+inline std::string RetireLegacyModels(const std::string& original,const std::string& host={})
+{
+    std::string text=original;
+    const auto stored=Read(original,"Network","Model");
+    const bool modern=Read(original,"Lemmylevni","SettingsSchema").value_or("")=="110";
+    const auto model=Lower(Trim(stored.value_or("")));
+    const auto compatibility=Lower(Read(original,"Lemmylevni","CompatibilityModel").value_or(""));
+    const char* replacement=RetiredModelReplacement(model);
+    const bool int4=(replacement&&std::string_view(replacement)=="CC_SILVER_AARDWOLD")||
+        (compatibility=="legacy_int4"&&(model=="cc_silver_aardwold"||model.empty()||model=="old"||model=="original"||model=="310.8"))||
+        ((!modern||!stored)&&HostBool(host,"MochizukiInt4",false));
+    if(int4)replacement="CC_SILVER_AARDWOLD";
+    if(replacement)text=Put(text,"Network","Model",replacement);
+    if(int4)text=Put(text,"Network","Optimized","0");
+    if(compatibility=="legacy_int4"||compatibility=="experimental")
+        text=Put(text,"Lemmylevni","CompatibilityModel","");
+    std::map<std::string,std::string> layerModels;
+    for(const auto& entry:Entries(original)){
+        const bool layer=entry.section.size()>5&&entry.section.compare(0,5,"layer")==0&&
+            std::all_of(entry.section.begin()+5,entry.section.end(),[](unsigned char c){return std::isdigit(c);});
+        if(layer&&entry.key=="network")layerModels[entry.section]=entry.value;
+    }
+    for(const auto& [section,modelName]:layerModels)
+        if(const auto* official=RetiredModelReplacement(modelName))text=Put(text,section,"Network",official);
+    return text;
+}
 struct Migration {bool ok=false,changed=false;std::string text,error;};
 inline Migration Migrate(const std::string& original,const std::string& host)
 {
@@ -176,25 +216,24 @@ inline Migration Migrate(const std::string& original,const std::string& host)
     if(!Validate(original,result.error)||!Validate(host,result.error))return result;
     if(const auto schema=Read(original,"Lemmylevni","SettingsSchema")){
         const double version=Number(*schema,-1,0,1000000);
-        if(version==Schema){result.ok=true;return result;}
+        if(version==Schema){result.text=RetireLegacyModels(original,host);result.changed=result.text!=original;result.ok=true;return result;}
         if(version<0||version>Schema){result.error="Desteklenmeyen Mochi ayar şeması; dosya değiştirilmedi.";return result;}
     }
+    result.text=RetireLegacyModels(original,host);
     auto put=[&](const std::string& section,const std::string& key,const std::string& value){result.text=Put(result.text,section,key,value);};
-    std::string model=Lower(Read(original,"Network","Model").value_or("CC_SILVER_AARDWOLD"));
+    std::string model=Lower(Read(result.text,"Network","Model").value_or("CC_SILVER_AARDWOLD"));
     const bool alias=model=="optimized"||model=="cc_silver_aardwold_optimized";
-    const bool optimized=NetworkBool(original,"Optimized",alias);
-    const bool int4=HostBool(host,"MochizukiInt4",false);
-    const bool forcedOld=HostBool(host,"MochizukiOriginalModel",false)||int4;
-    const bool experimental=!forcedOld&&(model=="experimental"||model=="cc_small_fp8_experimental");
+    const bool optimized=NetworkBool(result.text,"Optimized",alias);
+    const bool forcedOld=HostBool(host,"MochizukiOriginalModel",false);
     const bool silver=forcedOld||alias||model=="old"||model=="original"||model=="310.8"||model=="cc_silver_aardwold";
     const bool smallOptimized=!forcedOld&&model=="cc_small_fp8_optimized";
-    put("Network","Model",experimental?"CC_SMALL_FP8_EXPERIMENTAL":smallOptimized?"CC_SMALL_FP8_OPTIMIZED":
-        silver?(optimized&&!int4?"CC_SILVER_AARDWOLD_OPTIMIZED":"CC_SILVER_AARDWOLD"):"CC_SMALL_FP8");
+    put("Network","Model",smallOptimized?"CC_SMALL_FP8_OPTIMIZED":
+        silver?(optimized?"CC_SILVER_AARDWOLD_OPTIMIZED":"CC_SILVER_AARDWOLD"):"CC_SMALL_FP8");
     put("Network","Optimized",optimized?"1":"0");
-    // The legacy optimized network always used Quality. Legacy INT4 has distinct weights, not a proven Layers=1 alias.
-    put("CC_SILVER_AARDWOLD_OPTIMIZED","Layers","0");
+    // Existing official levels are explicit preferences; old Optimized without a level meant Quality.
+    if(!Read(original,"CC_SILVER_AARDWOLD_OPTIMIZED","Layers"))put("CC_SILVER_AARDWOLD_OPTIMIZED","Layers","0");
     if(!Read(original,"CC_SMALL_FP8_OPTIMIZED","Layers"))put("CC_SMALL_FP8_OPTIMIZED","Layers","0");
-    put("Lemmylevni","CompatibilityModel",int4?"legacy_int4":experimental?"experimental":"");
+    put("Lemmylevni","CompatibilityModel","");
     put("Network","Reset Warm-up",Text(std::round(NetworkNumber(original,"Reset Warm-up",0,0,8))));
     put("Network","Style Grade",HostBool(host,"MochizukiStyleGrade",true)?"1":"0");
     auto reno=[&](const char* name,double def,double lo,double hi,bool boolean){
@@ -323,10 +362,6 @@ inline RouteRequest Route(const std::string& text)
     if(preference=="compatibility")request.preference=Preference::Compatibility;
     else if(preference=="native")request.preference=Preference::Native;
     else if(preference!="auto"){request.blocked=true;request.reasons.push_back("Bilinmeyen Mochi işleme yolu.");}
-    const auto model=Lower(Read(text,"Network","Model").value_or(""));
-    const auto storedCompatibility=Lower(Read(text,"Lemmylevni","CompatibilityModel").value_or(""));
-    if(storedCompatibility=="legacy_int4"&&model=="cc_silver_aardwold")request.compatibilityModel=storedCompatibility;
-    if(model=="cc_small_fp8_experimental"||model=="experimental")request.compatibilityModel="experimental";
     auto need=[&](const std::string& reason){request.requiresNative=true;if(std::find(request.reasons.begin(),request.reasons.end(),reason)==request.reasons.end())request.reasons.push_back(reason);};
     for(const auto& entry:Entries(text)){
         if(entry.section.size()>5&&entry.section.compare(0,5,"layer")==0&&
@@ -344,10 +379,6 @@ inline RouteRequest Route(const std::string& text)
     }
     if(request.preference==Preference::Native)request.requiresNative=true;
     if(request.preference==Preference::Compatibility&&request.requiresNative){request.blocked=true;request.reasons.push_back("Uyumluluk yolu seçiliyken resmî kaynak özelliği istenmiş; ayar sessizce yok sayılmaz.");}
-    const auto layerModels=NativeLayerModels(text);
-    if(request.requiresNative&&!request.compatibilityModel.empty()&&layerModels.usesGlobal){
-        request.blocked=true;request.reasons.push_back("Seçili "+request.compatibilityModel+" özel modeli uyumluluk yolunda korunur; resmî oyun kaynağı ve katman yolu bu modeli almıyor. Başka modele dönüştürülmez.");
-    }
     if(request.requiresNative){
         const auto unsupported=[&](const char* reason){request.blocked=true;request.compatibilityExtensions=true;request.reasons.push_back(reason);};
         const auto method=Lower(Read(text,"Network","Fast Method").value_or("extrapolation"));
@@ -380,12 +411,6 @@ inline bool ValidateEdit(const std::string& previous,const std::string& edited,s
     }
     for(const auto& entry:Entries(edited))if(entry.key=="nrscreenshotkey"&&Key(entry.value)=="f5"){
         error="F5 mevcut Lemmylevni işlevine ayrıldı; ekran görüntüsü için başka tuş veya boş değer kullanın.";return false;
-    }
-    // Do not let the raw editor erase the compatibility requirement while silently retaining the same unsupported model.
-    const auto before=Read(previous,"Lemmylevni","CompatibilityModel").value_or("");
-    if(before=="legacy_int4"&&Read(edited,"Lemmylevni","CompatibilityModel").value_or("")!=before&&
-       Read(previous,"Network","Model")==Read(edited,"Network","Model")){
-        error="Eski INT4 tercihi başka bir model açıkça seçilmeden kaldırılamaz.";return false;
     }
     // Shared names do not mean shared consumers: host Reno/preprocess controls still live in
     // OptiScaler.ini. Never accept native-editor changes that a compatibility host would ignore.

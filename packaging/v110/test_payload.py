@@ -1,4 +1,4 @@
-"""Packaging must preserve old model data while providing every official asset."""
+"""Packaging preserves custom helpers and provides every official model asset."""
 import importlib.util
 from pathlib import Path
 import unittest
@@ -75,6 +75,9 @@ class PayloadRoutes(unittest.TestCase):
         original = 'prefix\n$assets=Prepare-H024Assets $Package $runtime $Game $Engine $Models $ModelDll $Binding -RuntimeGame $runtimeGame -StageRoot $stage\nsuffix\n'
         result = build.patch_transaction(original)
         self.assertIn('$assets=Prepare-Mochi110Assets ', result)
+        self.assertIn('$retiredMochi=Remove-Mochi110RetiredAssets -Runtime $runtime', result)
+        self.assertIn("-ManifestPath (Join-Path $Package 'evidence/1.1/mochi110-assets.json') -RuntimeMap $map", result)
+        self.assertLess(result.index('Prepare-Mochi110Assets'), result.index('Remove-Mochi110RetiredAssets'))
         with self.assertRaises(RuntimeError):
             build.patch_transaction(result)
         with self.assertRaises(RuntimeError):

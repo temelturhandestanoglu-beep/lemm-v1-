@@ -1,6 +1,6 @@
-# Lemmylevni 1.1 — Mochi 0.1.0 Base
+# Lemmylevni 1.1 Base R2 — Mochi 0.1.0
 
-Bu sürüm, Lemmylevni 1.04 rc2 üzerine Mochizuki DLSSNR-AMD v0.1.0 çekirdeğini ve resmî işlevlerini taşır. Konuşmalarda kullanılan “0.10” ifadesinin bu paketteki tam upstream etiketi **v0.1.0**'dır.
+Bu sürüm, Lemmylevni 1.04 rc2 üzerine Mochizuki DLSSNR-AMD v0.1.0 çekirdeğini ve resmî işlevlerini taşır. R2, ilk 1.1 paketindeki shader hazırlama çöküşünün görülen yolunu düzeltir ve istenen eski Experimental/INT4 Mixed seçeneklerini kaldırır. Konuşmalarda kullanılan “0.10” ifadesinin bu paketteki tam upstream etiketi **v0.1.0**'dır.
 
 Bu tam kurulum paketidir. Kurulum, geri alma ve kaldırma için sırasıyla `KUR.bat`, `GERI-AL.bat` ve `KALDIR.bat` kullanılır. Oyunu kapatıp `KUR.bat` ile oyun dosyasını seçin. Mevcut kurulumun üstüne kurarken kayıtlı profil korunur. Yeni paketin dosyalarını oyun klasörüne elle dağıtmayın; kurucu dosya kimliklerini, yedekleri ve model verilerini birlikte yönetir.
 
@@ -8,18 +8,26 @@ Bu tam kurulum paketidir. Kurulum, geri alma ve kaldırma için sırasıyla `KUR
 
 Mochi sayfasında **Mochi 0.1.0 işleme yolu** bölümü bulunur. Tek Mochi çekirdeği, aynı anda yalnız bir etkin kaynak yolu kullanır:
 
-- **Lemmylevni uyumluluk denetimleri:** mevcut Lemmylevni ayarları, F5 ile ilişkili entegrasyon ve eski Experimental/INT4 seçenekleri. Bu yol da yeni 0.1.0 ağ çekirdeğini kullanır.
+- **Lemmylevni uyumluluk denetimleri:** mevcut Lemmylevni ayarları, özel Fast/Neural Detail yöntemleri ve F5 ile ilişkili entegrasyon. Bu yol da yeni 0.1.0 ağ çekirdeğini kullanır.
 - **Resmî Mochi denetimlerini aç:** resmî modeller, katmanlar, RenoDX/wilsjo2 işleme, Present yolu, Frame Reuse, D3D12 Passthrough ve resmî tanılama arayüzü.
 
 **Tüm resmî ayarlar ve katman dosyası** bölümünde aynı `dlssnr-amd.ini` dosyası düzenlenebilir. Düzenlerken başka bir arayüz dosyayı değiştirmişse eski düzenleme yeni ayarların üzerine yazılmaz; dosyayı yeniden okuyup değişikliği uygulayın.
 
-Kayıtlı Lemmylevni profili ilk geçişte uyumluluk yolunda korunur. Resmî yola özel bir özelliği kullanmak için resmî denetimleri açın. Eski Experimental, eski INT4 veya uyumluluk yoluna özel bir seçenek etkinse, gerekli model/yöntem değişikliği ekranda açıklanır. Small yerine Silver gibi başka bir model ailesi sessizce seçilmez. Resmî çekirdeğin aynı model ailesinde optimize düzeyden daha düşük düzeye veya standart hesaba dönme davranışı korunur; kullanabileceği bütün ağırlıklar ve shader dosyaları önceden doğrulanır.
+Kayıtlı Lemmylevni profili ilk geçişte uyumluluk yolunda korunur. Resmî yola özel bir özelliği kullanmak için resmî denetimleri açın. Uyumluluk yoluna özel bir yöntem etkinse gerekli değişiklik ekranda açıklanır. Resmî çekirdeğin aynı model ailesinde optimize düzeyden daha düşük düzeye veya standart hesaba dönme davranışı korunur; kullanabileceği bütün ağırlıklar ve shader dosyaları önceden doğrulanır.
 
 ## Modeller ve profil geçişi
 
 Resmî Silver Aardwold, Small FP8 ve optimize modellerin verileri yeni çekirdekle birlikte gelir. Model ağırlıkları yerel, kimliği doğrulanmış NVIDIA model kaynağından hazırlanır. Kullanıcı tarafından belirtilen kaynak ve mevcut geçerli ağırlıklar korunur. Paketteki mevcut NVIDIA modeli de uygun olduğunda bu hazırlıkta kullanılabilir.
 
-Eski Experimental ve eski INT4, yeni optimize modellerle aynı değildir. Ayrı veriler olarak korunurlar. Eski Optimized Quality tercihi yeni varsayılan kaliteye dönüştürülmez. Kaydedilmiş Fast yöntemi, geçiş sayısı, çözünürlük ve `Reset Warm-up = 0` gibi tercihler anlamlarına göre taşınır. Eski ve yeni INI enum sayıları doğrudan kopyalanmaz.
+Eski Experimental seçimi resmî Small FP8'e; eski INT4 Mixed seçimi resmî Silver Aardwold'a taşınır. Bunlar aynı hesaplama olarak sunulmaz. Resmî optimize modellerin INT4 kalite düzeyleri ve Small Ultra SINK verisi korunur. Güncel şemada açıkça seçilmiş resmî model ve kalite düzeyi, dosyada kalmış eski host bayrakları yüzünden değiştirilmez.
+
+Eski Optimized Quality tercihi yeni varsayılan kaliteye dönüştürülmez. Kaydedilmiş Fast yöntemi, geçiş sayısı, çözünürlük ve `Reset Warm-up = 0` gibi tercihler anlamlarına göre taşınır. Eski ve yeni INI enum sayıları doğrudan kopyalanmaz. Kaldırılan model dosyaları yükseltmede yalnız bilinen eski içerikleriyle eşleşiyorsa temizlenir; kullanıcıya ait farklı içerikler ve geri alma yedekleri korunur.
+
+## R2 açılış düzeltmesi
+
+İlk paketten gelen iki kayıt, `temporal_post_fp32h16_grade_accel.spv` için taşıyıcı bulunamadığında sürücünün özgün SPIR-V derleme yoluna girdiğini gösterdi. İlgili çökme dökümü, hatayı pipeline capture çağrısına eşledi. R2 bu shader için mevcut uyumlu taşıyıcıyı kullanır; hızlandırılmış ACO kodunu, çalışma grubu boyutunu ve push sabitlerini korur. Bu, fiziksel GPU'da yeni paketin kabul testi yapılmış olduğu anlamına gelmez.
+
+Taşıyıcısı bulunmayan diğer ACO shader'ları için de doğrulanmış pipeline binary önbelleği kullanılır. Sürücü, GPU, shader, ACO kaydı veya derleme kimliği değiştiğinde eski kayıt yeniden kullanılmaz. İlk soğuk derleme süresiyle sonraki açılış süresi ayrı değerlendirilmelidir; ölçülmüş bir R2 FPS veya açılış yüzdesi ilan edilmez.
 
 ## F5 ve resmî ekran görüntüsü
 

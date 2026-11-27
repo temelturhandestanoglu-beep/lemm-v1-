@@ -87,7 +87,7 @@ std::string MigrationHostSettings()
         text+='\n';
     };
 #define MZ_HOST(name) add(#name,config.name.value_or_default())
-    MZ_HOST(MochizukiOriginalModel);MZ_HOST(MochizukiInt4);MZ_HOST(MochizukiHistoryStrength);
+    MZ_HOST(MochizukiOriginalModel);add("MochizukiInt4",config.PendingMochizukiInt4Migration());MZ_HOST(MochizukiHistoryStrength);
     MZ_HOST(MochizukiNoiseEveryFrame);MZ_HOST(MochizukiStyleGrade);MZ_HOST(MochizukiApplyModel);
     MZ_HOST(MochizukiPreprocess);MZ_HOST(MochizukiPreprocessExposure);MZ_HOST(MochizukiPreprocessBias);
     MZ_HOST(MochizukiPreprocessCurve);MZ_HOST(MochizukiPreprocessContrast);MZ_HOST(MochizukiPreprocessSaturation);
@@ -112,6 +112,7 @@ bool EnsureMochi010Settings(std::string& error)
         lemmy::store::WindowsOps ops(file);
         return mochi::settings110::MigrateFile(ops,host,error,&committed,&changed);
     },ReadOptions);
+    if(saved)Config::Instance()->MochizukiInt4MigrationConsumed.store(true,std::memory_order_release);
     if(saved&&changed)Backend::MochizukiSettingsChanged();
     return saved;
 }
@@ -165,26 +166,5 @@ bool OriginalModelInstalled()
     const auto& roots = StorageRoots();
     return mochi::storage::Usable(roots) &&
         std::filesystem::is_regular_file(nr::model_paths::base(roots.data / L"dlssnr-amd", false), error);
-}
-bool Int4ModelInstalled()
-{
-    const auto& roots = StorageRoots();
-    if (!mochi::storage::Usable(roots)) return false;
-    const auto data = roots.data / L"dlssnr-amd";
-    const auto root = data / L"legacy104";
-    std::error_code error;
-    const auto local = root / L"dlssnr-int4.bin";
-    const auto entry = std::filesystem::symlink_status(local, error);
-    // Match nr::legacy::old_file: a damaged selected legacy104 entry is not
-    // hidden by a valid old top-level alias.
-    const auto weights = std::filesystem::exists(entry) || (error && error != std::errc::no_such_file_or_directory)
-        ? local : data / L"dlssnr-int4.bin";
-    error.clear();
-    return std::filesystem::is_regular_file(weights, error) &&
-           std::filesystem::file_size(weights, error) > 0 && !error &&
-           std::filesystem::is_regular_file(root / L"int4" / L"settings.txt", error) &&
-           std::filesystem::is_directory(root / L"int4" / L"shaders" / L"temporal", error) &&
-           std::filesystem::is_directory(root / L"int4" / L"vit", error) &&
-           std::filesystem::is_directory(root / L"aco" / L"int4" / L"records", error);
 }
 } // namespace DlssNr::LemmylevniControls

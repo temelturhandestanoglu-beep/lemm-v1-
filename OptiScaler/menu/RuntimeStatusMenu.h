@@ -84,7 +84,7 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool activeUpscale
     in.options=LemmylevniControls::TryReadObservedOptions();
     if (in.options)
         in.options->model=LemmylevniControls::SelectedModel(in.options->model,
-            config.MochizukiOriginalModel.value_or_default(),config.MochizukiInt4.value_or_default());
+            !in.options->officialModelExplicit&&config.MochizukiOriginalModel.value_or_default(),false);
     const bool known=MochizukiFastHost::known.load();
     const auto features=MochizukiFastHost::features.load();
     in.observedWork=known && (features&MOCHIZUKI_NR_FEATURE_OBSERVED_WORK);

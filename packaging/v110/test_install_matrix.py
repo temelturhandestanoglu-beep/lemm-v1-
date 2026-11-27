@@ -6,6 +6,7 @@ Only input identity, exact inherited transport provenance and new Mochi payload 
 Synthetic game PE files are never executed.
 """
 import argparse
+from contextlib import ExitStack
 import hashlib
 import importlib.util
 import json
@@ -19,6 +20,10 @@ import time
 
 ROOT=Path(__file__).resolve().parents[2]
 CASES=['fresh-64','fresh-32','upgrade-64','upgrade-32','tampered-sr','missing-sr','tampered-core','missing-core','tampered-host','missing-host','tampered-runtime','missing-runtime','tampered-native','missing-native','tampered-official-shader','missing-official-shader','tampered-legacy-shader','missing-legacy-shader']
+RETIRED_MODEL_PINS={
+    'dlssnr-int4.bin':'22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c',
+    'dlssnr-small-experimental.bin':'8bf68796d0994b543e539ce239b2914459c0d4a53fb48dbc1bfc392b08050755',
+}
 
 def sha(path):
     with path.open('rb') as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
@@ -35,6 +40,85 @@ def link_or_copy(source,dest):
     try:os.link(source,dest)
     except OSError:shutil.copy2(source,dest)
     return dest
+
+def verified_retired_models(directory):
+    result={}
+    for name,digest in RETIRED_MODEL_PINS.items():
+        source=directory/name
+        if not source.is_file():source=directory/'legacy104'/name
+        require(source.is_file() and sha(source)==digest,'Retired model fixture identity differs: '+name)
+        result[name]=dict(path=str(source.resolve()),sha256=digest,bytes=source.stat().st_size)
+    return result
+
+
+class RetiredModelFixture:
+    """Additional assertions in the existing upgrade-32 transactions, not new commands."""
+    changed_path='dlssnr-amd/legacy104/aco/experimental/records/0401a3f73822ebd4.nrp'
+    changed_bytes=b'USER MODIFIED RETIRED RECORD\x00\xff\r\n'
+
+    def __init__(self,runtime,inputs):
+        self.runtime=runtime
+        self.inputs=inputs
+        self.models={
+            'dlssnr-amd/legacy104/dlssnr-int4.bin':RETIRED_MODEL_PINS['dlssnr-int4.bin'],
+            'dlssnr-amd/legacy104/dlssnr-small-experimental.bin':RETIRED_MODEL_PINS['dlssnr-small-experimental.bin'],
+        }
+        self.graphs={
+            'dlssnr-amd/int4/settings.txt':'bf6262a000c5f00a04e3a42e0099595cbcf83df8b834cd06527a8619b17ae52a',
+            'dlssnr-amd/aco/experimental/records/0401a3f73822ebd4.nrp':'f38d24ecb613b6911c0f519065a6754fa9712d62c11041a07159e98cac0979b2',
+        }
+        self.known=dict(self.graphs,**self.models)
+        self.phases=[]
+        self.seeded=False
+
+    def seed(self):
+        require(not self.seeded,'Retired model fixture already seeded')
+        require(all(not(self.runtime/relative).exists() for relative in self.models),
+                'Retired fixture would overwrite an existing file')
+        for relative,digest in self.graphs.items():
+            require((self.runtime/relative).is_file() and sha(self.runtime/relative)==digest,
+                    'Baseline did not install the expected old graph asset: '+relative)
+        for relative,digest in self.models.items():
+            source=Path(self.inputs[Path(relative).name]['path'])
+            require(sha(source)==digest,'Retired source changed before fixture preparation')
+            target=self.runtime/relative;target.parent.mkdir(parents=True,exist_ok=True)
+            link_or_copy(source,target)
+            require(sha(target)==digest,'Retired fixture copy differs')
+        self.seeded=True
+
+    def inspect(self,phase,*,restored=False,installed=True):
+        require(self.seeded,'Retired fixture assertions ran before seeding')
+        for relative,digest in self.known.items():
+            target=self.runtime/relative
+            require(target.is_file() and sha(target)==digest if restored else not target.exists(),
+                    phase+': retired model '+('was not restored exactly: ' if restored else 'survived cleanup: ')+relative)
+        changed=self.runtime/self.changed_path
+        require(changed.is_file() and changed.read_bytes()==self.changed_bytes,
+                phase+': user-modified retired asset changed')
+        if installed and not restored:
+            receipt=read(self.runtime/'OptiScaler/h024-assets.json')
+            require(not any(row['path'] in self.known for row in receipt['model_files']),
+                    phase+': receipt still advertises a deleted model')
+            legacy=receipt['int4']
+            require(legacy['files_ready'] is False and legacy['reason']=='retired' and
+                    legacy['int4_model_verified'] is False and legacy['hardware_verified'] is False,
+                    phase+': retired INT4 readiness is inconsistent')
+            registry=read(self.runtime/'OptiScaler/components.json')
+            model_rows=next(row['files'] for row in registry['components'] if row['id']=='models')
+            require(not any(row['path'].removeprefix('OptiScaler64/') in self.known for row in model_rows),
+                    phase+': component registry still advertises a deleted model')
+        self.phases.append(dict(name=phase,restored=restored,installed=installed,
+                                known_weights_verified=True,user_changed_preserved=True))
+
+    def finish(self,repair):
+        expected=['upgrade','rollback-upgrade','reupgrade','repeat','rollback-after-repeat','reupgrade-after-repeat']
+        if repair:expected.append('repair-missing-runtime')
+        expected.append('uninstall')
+        require([row['name'] for row in self.phases]==expected,'Retired model lifecycle coverage is incomplete')
+        return dict(requested=True,applicable=True,executed=True,passed=True,case='upgrade-32',
+                    input_files=self.inputs,seeded_files=self.models,verified_retired_files=self.known,phases=self.phases,
+                    user_changed=dict(path=self.changed_path,sha256=hashlib.sha256(self.changed_bytes).hexdigest()),
+                    additional_installer_commands=0)
 
 def verify_updated_anr(package, baseline, lock):
     spec=importlib.util.spec_from_file_location('v110_matrix_build',ROOT/'packaging/v110/build.py')
@@ -65,10 +149,18 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('package','base','pwsh','out'):parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--cases',nargs='+',choices=supported_cases)
+    parser.add_argument('--retired-models',type=Path,
+                        help='Verified old Experimental and INT4 model files, used only by upgrade-32')
     args=parser.parse_args();args.out=args.out.resolve();args.package=args.package.resolve();args.base=args.base.resolve()
     selected=args.cases or supported_cases
     require(all(not args.out.is_relative_to(root) for root in (args.package,args.base)),
             'evidence output must be outside package inputs')
+    retired_inputs={}
+    if args.retired_models:
+        args.retired_models=args.retired_models.resolve(strict=True)
+        require(args.retired_models.is_dir() and not args.out.is_relative_to(args.retired_models)
+                and not args.retired_models.is_relative_to(args.out),'Retired model inputs must be outside evidence output')
+        if 'upgrade-32' in selected:retired_inputs=verified_retired_models(args.retired_models)
     input_before={str(root):{p.relative_to(root).as_posix():sha(p) for p in root.rglob('*') if p.is_file()}
                   for root in (args.package,args.base)}
     require(not args.out.exists(),'Choose a fresh evidence directory');args.out.mkdir(parents=True)
@@ -81,6 +173,8 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
     result=dict(schema=1,version=version,source_revision=revision,passed=False,fixture_payload=info.get('fixture_build',False),
                 expected_cases=selected,cases=[],commands=[],powershell_executed=False,windows_executed=os.name=='nt',
                 gpu_executed=False,game_executed=False,anr_update=anr_identity,scope='Supplied full package bytes and actual PowerShell transactions; nonexecuted synthetic game PEs.')
+    result['retired_model_cleanup']=dict(requested=bool(args.retired_models),applicable=bool(retired_inputs),
+                                        executed=False,passed=False,case='upgrade-32',input_files=retired_inputs)
     env=dict(os.environ,POWERSHELL_TELEMETRY_OPTOUT='1',POWERSHELL_UPDATECHECK='Off',DOTNET_GCHeapHardLimit='0x20000000')
     def run(label,package,exe,action='install',mode='auto',success=True):
         started=time.monotonic()
@@ -126,8 +220,17 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
             anr=next(c for c in registry['components'] if c['id']=='anr')
             require(anr['version']=='V.B20' and len(anr['files'])==32,'whole B20 provider set not installed')
     try:
-        with tempfile.TemporaryDirectory(prefix='release110-tests-',dir=args.out.parent) as td:
-            work=Path(td);staging=work/'staging';staging.mkdir();env.update(TMPDIR=str(staging),TMP=str(staging),TEMP=str(staging))
+        with tempfile.TemporaryDirectory(prefix='release110-tests-',dir=args.out.parent) as td, ExitStack() as temporary:
+            work=Path(td)
+            external_staging=os.environ.get('LEMMYLEVNI_MATRIX_TEMP_ROOT')
+            if external_staging:
+                stage_root=Path(external_staging).resolve(strict=True)
+                require(stage_root.is_dir() and all(not stage_root.is_relative_to(root) for root in (args.package,args.base,ROOT)),
+                        'Matrix staging root must be an existing directory outside source/package inputs')
+                staging=Path(temporary.enter_context(tempfile.TemporaryDirectory(prefix='mochi110-matrix-staging-',dir=stage_root)))
+            else:
+                staging=work/'staging';staging.mkdir()
+            env.update(TMPDIR=str(staging),TMP=str(staging),TEMP=str(staging))
             for previous in (False,True):
                 for bits,api in [(64,'native'),(32,'dx9')]+([(32,'dxgi')] if test_dxgi_proxy else [])+([(32,'opengl')] if test_rebuilt_transport else []):
                     name=('upgrade-' if previous else 'fresh-')+str(bits)+('-'+api if api in ('dxgi','opengl') else '')
@@ -145,6 +248,8 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
                         'DanielMFG/data/user-model.dll':b'USER MODEL SENTINEL\x00',
                         'DanielMFG/store/settings.ini':b'[Overlay]\r\nToggleKey=255\r\n',
                     }
+                    retired=RetiredModelFixture(runtime,retired_inputs) if retired_inputs and name=='upgrade-32' else None
+                    if retired:user_files[retired.changed_path]=retired.changed_bytes
                     for relative,data in user_files.items():
                         target=runtime/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
                     (game/'save.dat').write_bytes(b'USER SAVE\x00');original=inventory(game)
@@ -232,11 +337,16 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
                     if previous:
                         run(name+'-base',args.base,exe,mode='mfg')
                         require(sr.is_file(),'baseline SR carrier missing')
+                        # Real pinned retired weights enter after the baseline
+                        # install, before the first upgrade's rollback snapshot.
+                        # The pre-existing top INT4 user-sentinel checks remain.
+                        if retired:retired.seed()
                         proxy_name={'dxgi':'dxgi.dll','opengl':'opengl32.dll'}.get(api,'d3d9.dll')
                         prior={path:sha(path) for path in (core,nr,anr,*([helper,game/proxy_name] if bits==32 else []))}
                         add_later_user_files('after-base-before-upgrade')
                         settings=(sha(ini),sha(anr_ini),sha(nr_ini))
                     run(name,args.package,exe,mode='auto' if previous else 'mfg');inspect_current(game,runtime,core,bits,api)
+                    if retired:retired.inspect('upgrade')
                     require(user_files_unchanged(),'upgrade changed user model asset')
                     if previous:require((sha(ini),sha(anr_ini),sha(nr_ini))==settings,'upgrade changed existing INI bytes')
                     add_later_user_files('after-upgrade' if previous else 'after-first-install')
@@ -246,7 +356,9 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
                         for path,digest in prior.items():require(path.is_file() and sha(path)==digest,'rollback failed to restore '+str(path))
                         require(sr.is_file() and sha(sr)==sha(args.base/'bundled/OptiScaler/streamline/nvngx_dlss.dll'),'rollback changed inherited SR')
                         require((sha(ini),sha(anr_ini),sha(nr_ini))==post_settings and user_files_unchanged(),'rollback lost settings/model data')
+                        if retired:retired.inspect('rollback-upgrade',restored=True)
                         run(name+'-reupgrade',args.package,exe);inspect_current(game,runtime,core,bits,api)
+                        if retired:retired.inspect('reupgrade')
                         require((sha(ini),sha(anr_ini),sha(nr_ini))==post_settings and user_files_unchanged(),'reupgrade lost settings/model data')
                     else:
                         first_state=read(game/'lemmylevni-h024-history/state.json')
@@ -259,20 +371,27 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
                         require(user_files_unchanged(),'reinstall after first rollback lost user data')
                     settings=(sha(ini),sha(anr_ini),sha(nr_ini))
                     run(name+'-repeat',args.package,exe);inspect_current(game,runtime,core,bits,api)
+                    if retired:retired.inspect('repeat')
                     require((sha(ini),sha(anr_ini),sha(nr_ini))==settings and user_files_unchanged(),'repeat changed settings/model asset')
                     if previous:
                         run(name+'-rollback-after-repeat',args.package,exe,action='rollback')
                         for path,digest in prior.items():require(path.is_file() and sha(path)==digest,'no-op reinstall hid real upgrade rollback: '+str(path))
                         require((sha(ini),sha(anr_ini),sha(nr_ini))==settings and user_files_unchanged(),'rollback after repeat lost user data')
+                        if retired:retired.inspect('rollback-after-repeat',restored=True)
                         run(name+'-reupgrade-after-repeat',args.package,exe);inspect_current(game,runtime,core,bits,api)
+                        if retired:retired.inspect('reupgrade-after-repeat')
                     if test_rebuilt_transport:
                         # Repair is the existing repeat-install operation, not a new installer action.
                         sr.unlink()
                         run(name+'-repair-missing-runtime',args.package,exe);inspect_current(game,runtime,core,bits,api)
+                        if retired:retired.inspect('repair-missing-runtime')
                         require((sha(ini),sha(anr_ini),sha(nr_ini))==settings and user_files_unchanged(),'repair lost settings/model data')
                     add_later_user_files('before-uninstall')
                     run(name+'-uninstall',args.package,exe,action='uninstall')
                     inspect_removed('uninstall')
+                    if retired:
+                        retired.inspect('uninstall',installed=False)
+                        result['retired_model_cleanup']=retired.finish(test_rebuilt_transport)
                     result['cases'].append(dict(name=name,passed=True,renamed_x64_proxy=bits==64,model_assets_preserved=True,user_files_preserved=True,settings_preserved=True,nr_settings_preserved=True,
                                                missing_runtime_repaired=test_rebuilt_transport,full_runtime_verified=test_rebuilt_transport,
                                                initial_install_rollback_verified=not previous,managed_files_removed=True,
@@ -325,6 +444,10 @@ def main(version='1.1', base_version='1.04', *, test_dxgi_proxy=True, test_rebui
         for root in (args.package,args.base):
             require({p.relative_to(root).as_posix():sha(p) for p in root.rglob('*') if p.is_file()}==input_before[str(root)],
                     'installer test modified package input: '+str(root))
+        for name,row in retired_inputs.items():
+            require(sha(Path(row['path']))==row['sha256'],'Installer test modified retired model input: '+name)
+        if retired_inputs:require(result['retired_model_cleanup']['passed'] is True,
+                                  'Requested retired model upgrade coverage was not completed')
         require({row['name'] for row in result['cases']}==set(selected)
                 and len(result['cases'])==len(selected),'selected installer cases incomplete or duplicated')
         result['input_immutable']=True

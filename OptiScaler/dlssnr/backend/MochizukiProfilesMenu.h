@@ -69,7 +69,6 @@ template<class Option> void ApplyOption(Option& option,const std::string& text)
 }
 struct MenuAdapter {
     Config& config;
-    bool int4Supported;
     LemmylevniControls::Options runtime;
     LemmyLut::PreparedSettings preparedLut;
     Document Capture()
@@ -78,6 +77,7 @@ struct MenuAdapter {
         if(!SafeName(result.game))result.game.clear();
         VisitHost(config,[&](const char* key,auto& option){result.host[key]=OptionText(option);});
         const auto options=LemmylevniControls::Read();
+        if(options.officialModelExplicit)result.host["MochizukiOriginalModel"]=options.model==2?"true":"false";
         if(const auto values=LemmylevniControls::Updates(options,nullptr))
             for(const auto& [key,value]:*values)result.network[key]=value;
         const auto settings=LemmyLut::Controls().CurrentSettings();
@@ -93,8 +93,11 @@ struct MenuAdapter {
     bool Prepare(const Document& value,std::string& error)
     {
         runtime=LemmylevniControls::ReadOptions(SectionText("Network",value.network));
+        // Schema1 profiles own the compatibility preferences, not native model
+        // layer sections. Preserve the document's existing official level.
+        runtime.optimizedLayers=UINT32_MAX;
         const auto flag=[&](const char* key){const auto i=value.host.find(key);return i!=value.host.end()&&(i->second=="true"||i->second=="1");};
-        runtime.model=LemmylevniControls::SelectedModel(runtime.model,flag("MochizukiOriginalModel"),flag("MochizukiInt4"));
+        runtime.model=LemmylevniControls::SelectedModel(runtime.model,flag("MochizukiOriginalModel"),false);
         const auto& roots=LemmylevniControls::StorageRoots();
         if(!mochi::storage::Usable(roots)){
             error="Mochizuki veri klasörü güvenli değil; bütün ayarlar korunuyor.";return false;
@@ -105,9 +108,6 @@ struct MenuAdapter {
         if(attributes==INVALID_FILE_ATTRIBUTES||(attributes&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY))||
            !std::filesystem::is_regular_file(model,ec)||!std::filesystem::file_size(model,ec)||ec){
             error="Profilin modeli bulunamadı; mevcut model ve bütün ayarlar korunuyor.";return false;
-        }
-        if(runtime.model==3&&(!int4Supported||!config.MochizukiAco.value_or_default()||!LemmylevniControls::Int4ModelInstalled())){
-            error="Profilin INT4 modeli veya gerekli çalışma yolu hazır değil; mevcut seçim korunuyor.";return false;
         }
         LemmyLut::Settings lut;
         if(!LemmyLut::ParseSettings(SectionText("PostNRLUT",value.lut),lut,error))return false;
@@ -128,10 +128,10 @@ struct MenuAdapter {
 struct ResultPresetAdapter : MenuAdapter {
     bool PersistNetwork(const Document& requested) {return requested.network==Capture().network;}
 };
-inline void DrawResultPreset(Config& config,bool int4Supported)
+inline void DrawResultPreset(Config& config)
 {
     static ResultPreset preset;static std::string status;
-    ResultPresetAdapter adapter{{config,int4Supported,{}, {}}};
+    ResultPresetAdapter adapter{{config,{}, {}}};
     const auto current=adapter.Capture();preset.Observe(current);
     const bool returning=preset.Active();
     if(ImGui::Button(returning?"Karşılaştırma öncesine dön":"Model Sonucunu Göster")){
@@ -156,14 +156,14 @@ inline void DrawResultPreset(Config& config,bool int4Supported)
     }
     if(!status.empty())ImGui::TextWrapped("%s",status.c_str());
 }
-inline bool Draw(Config& config,bool int4Supported)
+inline bool Draw(Config& config)
 {
     if(!ImGui::CollapsingHeader("Görünüm profilleri##MochizukiNamedProfiles"))return false;
     static char name[97]="Doğal";
     static std::string status;
     static std::vector<std::string> names;
     static std::optional<Document> previous;
-    bool applied=false;MenuAdapter adapter{config,int4Supported,{}, {}};
+    bool applied=false;MenuAdapter adapter{config,{}, {}};
     ImGui::TextWrapped("Model, Fast, görünüm, zamansal işleme, LUT ve odaklı işleme ayarlarını kaydeder. Çalışma modu, yükseltici, sağlayıcılar ve oyun kalibrasyonu korunur.");
     ImGui::TextWrapped("Yükleme görünümü hemen uygular. Ağ ayarları çalışma zamanı dosyasına yazılır; host ve LUT ayarlarını bir sonraki açılışta da kullanmak için Ayarları Kaydet ve LUT ayarlarını kaydet düğmeleri gerekir.");
     ImGui::InputText("Profil adı",name,sizeof name);

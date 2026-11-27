@@ -1,4 +1,4 @@
-# Lemmylevni 1.1 test kanıtı
+# Lemmylevni 1.1 Base R2 test kanıtı
 
 Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünlüğü kapılarından geçmeden tamamlanmış sürüm sayılmaz. Testler geçmiş bir sürümün sonuçlarını yeni sürümün sonucu olarak kullanmaz.
 
@@ -14,6 +14,9 @@ Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünl
 | Model planı | Eski/yeni derlenmiş planların boyutları, azaltma sayıları ve bütün katman kayıtları | Ağın GPU'da ürettiği görüntünün eşitliği |
 | Model verileri | Yerel kaynaktan hazırlanan model ağırlıkları ve beklenen dosya kimlikleri | Görsel kalite veya FPS ölçümü |
 | Shader/PAL | Resmî kayıtlar, gerçek üretilmiş komutların sözleşmesi, derlenebilir shader'lar | AMD donanımındaki tüm yürütme durumları |
+| R2 shader taşıyıcısı | Gerçek accelerated SPIR-V arayüzleri ve ACO makine kodu; taşıyıcı seçimi, push ve workgroup aktarımı | RX 9070 XT üzerinde çöküşün giderildiğine ilişkin oyun kabulü |
+| R2 binary önbelleği | Soğuk/sıcak çağrı, bozuk kayıt, cihaz/sürücü/derleme ayrımı, eşzamanlı yayın ve yazma hataları | Ölçülmüş fiziksel açılış süresi veya FPS kazancı |
+| Eski modellerin kaldırılması | Schema110 ve eski profil göçü, resmî kalite düzeylerinin korunması, staged dosya temizliği ve rollback | Eski ve yeni modellerin görüntü bakımından eşdeğerliği |
 | Kurucu | Asıl PowerShell kurucusuyla temiz kurulum, yükseltme, tekrar kurulum, geri alma, kaldırma ve bozuk paket reddi | Oyun başlatma |
 | Kapsam koruması | Daniel, ANR, XeFG/MFG, yardımcı süreç ve köprü dosyalarının önceki paketle kimlik karşılaştırması | Her oyunda aynı performans |
 

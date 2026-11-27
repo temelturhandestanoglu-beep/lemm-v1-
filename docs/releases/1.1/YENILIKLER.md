@@ -1,4 +1,16 @@
-# Lemmylevni 1.1 Base değişiklikleri
+# Lemmylevni 1.1 Base R2 değişiklikleri
+
+## R2 düzeltmeleri
+
+- `temporal_post_fp32h16_grade_accel.spv` için eksik ACO taşıyıcı eşlemesi tamamlandı. İlk 1.1 paketindeki çökme dökümü, bu eksikliğin ardından girilen pipeline capture çağrısını işaret eder. Gerçek hızlandırılmış makine kodu, 128 bayt push alanı ve 32×1×1 çalışma grubu korunur.
+- Taşıyıcısı bulunmayan ACO shader'larında doğrulanmış kalıcı binary önbelleği kullanılır. Anahtar, özgün SPIR-V ile ACO kaydını, gerçek taşıyıcıyı ve cihaz/sürücü/derleme kimliğini kapsar. Vulkan'ın logical-device global key değeri de anahtara katılır; farklı etkin cihaz özelliklerinin ürettiği ikililer karışmaz. Bozuk kayıt güvenli biçimde yeniden oluşturulur.
+- Eski Small Experimental ve INT4 Mixed model seçenekleri, eski ağırlık hazırlama işleri ve yalnız bu modellere ait paket verileri kaldırıldı. Geçerli resmî optimize INT4 düzeyleri korunur.
+- Eski model tercihleri aynı ailedeki resmî modele taşınır. Güncel şemadaki açık resmî model ve kalite düzeyi, eski host bayrağı tarafından ezilmez.
+- Model değişimi sırasında kontrol değerleri aynı kilitli kopyadan alınır. Ctrl+F11, optimize Silver için açık resmî model adını yazar; kalite düzeyi korunur. Model adı bulunmayan eski uyumluluk ayarlarında kayıtlı optimized tercihi kaybolmaz.
+- Hazır ve doğrulanmış model verisi yeniden kullanılırken gereksiz delta derleyicisi başlatılmaz. Resmî modeller arasında geçiş için gereken yedi ağırlığın hazırlanması korunur.
+- Yükseltme, bilinen kaldırılmış dosyaları hazırlık kopyasında temizler. Güncel resmî dosyalar, farklı içerikteki kullanıcı dosyaları, özel Fast shader'ları ve geri alma yedekleri korunur.
+
+Bu maddeler fiziksel AMD GPU'da R2 oyun kabulü veya ölçülmüş hız kazancı iddiası değildir.
 
 ## Mochi 0.1.0
 
@@ -18,11 +30,11 @@ Mochi katmanlarının geçici görüntü listesi büyürken bellek tahsisi başa
 
 ## Korunan model davranışı
 
-Optimized Quality'nin eski ve yeni ağırlık farkları karşılaştırılmıştır. Eski Small Experimental ve INT4 farklı veriler kullandığından ayrı `legacy104` verileriyle yeni çekirdeğe bağlanır. Kayıtlı kalite, Fast yöntemi, geçiş sayısı, çözünürlük ve sıfır ısınma tercihi korunur.
+Optimized Quality'nin eski ve yeni ağırlık farkları karşılaştırılmıştır. R2'de kaldırılan Small Experimental, resmî Small FP8'e; eski INT4 Mixed, resmî Silver Aardwold'a taşınır. Resmî optimize INT4 düzeyleri, kayıtlı kalite, Fast yöntemi, geçiş sayısı, çözünürlük ve sıfır ısınma tercihi korunur.
 
 ## Kapsam
 
-Mochi dışındaki tek üretim düzeltmesi mevcut Vulkan kare üretimi bağlantısındadır. HUD ayırma kapalıyken HUD düzeltmesi çalıştırılmaz; istenen HUD işlemi başarısız olursa kare üretimi sağlayıcısına başarılı hazırlık yapılmış gibi devam edilmez. Bu davranış mevcut D3D12 yoluyla eşleştirilmiştir. Yeni sağlayıcı veya özellik eklenmemiştir.
+İlk 1.1 Base'ten korunan Mochi dışındaki tek üretim düzeltmesi mevcut Vulkan kare üretimi bağlantısındadır. HUD ayırma kapalıyken HUD düzeltmesi çalıştırılmaz; istenen HUD işlemi başarısız olursa kare üretimi sağlayıcısına başarılı hazırlık yapılmış gibi devam edilmez. Bu davranış mevcut D3D12 yoluyla eşleştirilmiştir. Yeni sağlayıcı veya özellik eklenmemiştir.
 
 Diğer sağlayıcıların, x86 köprülerinin ve yardımcı sürecin teslim edilmiş dosyaları korunur. F5 çıkarılmaz; tam çözülmüş bir özellik olarak yeniden etiketlenmez. Vulkan HUD düzeltmesi, geçmiş F5 takılmalarının çözümü olarak sunulmaz.
 

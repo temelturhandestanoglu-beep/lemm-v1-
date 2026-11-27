@@ -1954,7 +1954,10 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "MochizukiStabilizerThreshold",
                      GetFloatValue(Instance()->MochizukiStabilizerThreshold.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiAco", GetBoolValue(Instance()->MochizukiAco.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "MochizukiInt4", GetBoolValue(Instance()->MochizukiInt4.value_for_config()).c_str());
+        if (Instance()->PendingMochizukiInt4Migration())
+            ini.SetValue("DlssNr", "MochizukiInt4", "true");
+        else
+            ini.Delete("DlssNr", "MochizukiInt4");
         ini.SetValue("DlssNr", "MochizukiOriginalModel",
                      GetBoolValue(Instance()->MochizukiOriginalModel.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiCascadeDetail",

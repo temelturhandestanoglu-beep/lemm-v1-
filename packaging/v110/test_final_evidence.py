@@ -11,6 +11,32 @@ def require(condition,message):
     if not condition:raise RuntimeError(message)
 
 class ActualCommandEvidence(unittest.TestCase):
+    def test_r2_requires_actual_retired_model_upgrade_and_both_rollbacks(self):
+        pins={'dlssnr-int4.bin':'a'*64,'dlssnr-small-experimental.bin':'b'*64}
+        phases=['upgrade','rollback-upgrade','reupgrade','repeat','rollback-after-repeat',
+                'reupgrade-after-repeat','repair-missing-runtime','uninstall']
+        proof=dict(requested=True,applicable=True,executed=True,passed=True,case='upgrade-32',
+                   additional_installer_commands=0,
+                   input_files={name:dict(sha256=digest,bytes=1) for name,digest in pins.items()},
+                   seeded_files={'dlssnr-amd/legacy104/'+name:digest for name,digest in pins.items()},
+                   phases=[dict(name=name,restored=name.startswith('rollback-'),installed=name!='uninstall',
+                                known_weights_verified=True,user_changed_preserved=True) for name in phases])
+        report={'retired_model_cleanup':proof};receipt=copy.deepcopy(report)
+        finalize.require_retired_upgrade(report,receipt,pins,require)
+        bad=[]
+        for field in ('requested','applicable','executed','passed'):
+            changed=copy.deepcopy(proof);changed[field]=False;bad.append(changed)
+        for values in ([],proof['phases'][:-1],proof['phases'][1:]+proof['phases'][:1]):
+            changed=copy.deepcopy(proof);changed['phases']=values;bad.append(changed)
+        changed=copy.deepcopy(proof);changed['phases'][1]['restored']=False;bad.append(changed)
+        changed=copy.deepcopy(proof);changed['phases'][2]['user_changed_preserved']=False;bad.append(changed)
+        changed=copy.deepcopy(proof);changed['input_files']['dlssnr-int4.bin']['sha256']='c'*64;bad.append(changed)
+        changed=copy.deepcopy(proof);changed['seeded_files']={};bad.append(changed)
+        for changed in bad:
+            with self.subTest(proof=changed),self.assertRaises(RuntimeError):
+                finalize.require_retired_upgrade({'retired_model_cleanup':changed},{'retired_model_cleanup':changed},pins,require)
+        with self.assertRaises(RuntimeError):finalize.require_retired_upgrade(report,{},pins,require)
+
     def test_lifecycle_requires_every_real_phase_and_distinct_logs(self):
         scenarios=('fresh-native-small','fresh-native-layers','upgrade-compatibility','upgrade-x86-compatibility')
         rows=[]

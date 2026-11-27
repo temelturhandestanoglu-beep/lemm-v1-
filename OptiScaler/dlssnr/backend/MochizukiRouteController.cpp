@@ -55,8 +55,9 @@ struct Coordinator
     bool nativeEnvironmentRequested = false;
     Coordinator()
     {
-        auto epoch = gate.Request(Adapter::Compatibility, 1);
-        gate.Publish(epoch, true, true);
+        // The worker publishes only after the old owners drain and settings
+        // migration has accepted this revision, including the first request.
+        gate.Request(Adapter::Compatibility, 1);
     }
 };
 Coordinator& Owner()
@@ -211,7 +212,7 @@ bool PrepareNativeDocument(NativeDocument& document,std::string& error)
     }
     const auto* config=Config::Instance();
     const auto selected=Assets::ResolveModelSelection(document.dataRoot,
-        config->MochizukiOriginalModel.value_or_default(),config->MochizukiInt4.value_or_default(),document.text);
+        config->MochizukiOriginalModel.value_or_default(),config->PendingMochizukiInt4Migration(),document.text);
     if(!selected.valid || !selected.native) {
         error=selected.reason.empty()?"Mochi native model seçimi doğrulanamadı.":selected.reason;return false;
     }
@@ -407,6 +408,11 @@ DWORD WINAPI Run(void*)
                             }
                         }
                     }
+                }
+                if(desired==Adapter::Compatibility) {
+                    ready=LemmylevniControls::EnsureMochi010Settings(why) &&
+                        owner.gate.Matches(desired,epoch) &&
+                        revision==owner.revision.load(std::memory_order_acquire);
                 }
                 if(ready && owner.gate.Publish(epoch,true,true)) {
                     applied=epoch; appliedAdapter=desired;

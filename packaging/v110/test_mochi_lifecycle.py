@@ -107,7 +107,7 @@ def main():
     # installer independently verify the bytes using their expected hashes.
     pins=dict(re.findall(r"^  '(dlssnr-amd/[^']+)'='([a-f0-9]{64})'$",
                          (HERE/'mochi-assets.ps1').read_text(),re.M))
-    b.require(len(pins)==11,'Incomplete production model inventory')
+    b.require(len(pins)==7,'Incomplete official model inventory or retired model included')
     for relative,digest in pins.items():
         source=args.models/relative.removeprefix('dlssnr-amd/')
         b.require(source.is_file() and not source.is_symlink() and b.sha(source)==digest,

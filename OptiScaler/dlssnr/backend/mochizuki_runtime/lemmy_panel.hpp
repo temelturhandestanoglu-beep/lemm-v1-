@@ -15,6 +15,6 @@ namespace lemmy::panel
 void Install(const std::string& folder);
 
 // What the panel shows besides the settings, from the frames (MochizukiNrRuntime.cpp, PrepareFrame).
-// network: 0 CC_SMALL_FP8, 1 CC_SMALL_FP8_EXPERIMENTAL, 2 CC_SILVER_AARDWOLD (310.8), 3 its int4 mixed.
+// network: 0 CC_SMALL_FP8, 2 CC_SILVER_AARDWOLD (310.8).
 void SetStatus(int network, uint32_t passes, float networkMs, float networkMsP95);
 } // namespace lemmy::panel

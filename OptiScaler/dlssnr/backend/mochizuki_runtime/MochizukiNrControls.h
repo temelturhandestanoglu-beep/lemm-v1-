@@ -37,9 +37,13 @@ enum MochizukiNrNetworkChoice010 {
     MOCHIZUKI_NR_NETWORK_SMALL = 2,
     MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED = 3,
     MOCHIZUKI_NR_NETWORK_SILVER_OPTIMIZED = 4,
-    MOCHIZUKI_NR_NETWORK_EXPERIMENTAL = 5,
-    MOCHIZUKI_NR_NETWORK_LEGACY_INT4 = 6
+    MOCHIZUKI_NR_NETWORK_EXPERIMENTAL = 5, /* retired input: canonical Small FP8 */
+    MOCHIZUKI_NR_NETWORK_LEGACY_INT4 = 6 /* retired input: canonical Silver Aardwold */
 };
+static inline uint32_t MochizukiNrCanonicalNetwork010(uint32_t value)
+{
+    return value==5u?2u:value==6u?1u:value<=4u?value:0u;
+}
 #define MOCHIZUKI_NR_LAYERS_INHERIT UINT32_MAX
 /* ReleaseIdle consumes context only on RELEASED. BUSY leaves the original healthy session
  * intact. Any other nonzero return requires quarantine with no retry or Destroy.
@@ -221,8 +225,8 @@ enum MochizukiNrNetworkChoice010 {
         uint32_t style_grade;
         /* 1.1: all fields below are read only when the complete tail fits and settings_semantics is 110.
          * A zero/absent discriminator preserves the legacy caller's defaults; it does not mean a different model.
-         * Experimental and legacy INT4 are distinct requests and must report unavailable when no verified new-core
-         * implementation exists. They must never select Small Optimized or Balanced by a numeric cast. */
+         * Retired Experimental/legacy INT4 wire inputs migrate to official Small/Silver respectively;
+         * they never select private weights, shaders or graph extensions. */
         uint32_t settings_semantics;
         uint32_t network_choice;             /* MochizukiNrNetworkChoice010; default INHERIT */
         uint32_t optimized_layers;           /* 0 Quality, 1 Balanced, 2 Performance, 3 Ultra; UINT32_MAX inherit */

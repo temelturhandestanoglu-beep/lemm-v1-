@@ -29,12 +29,13 @@ def load(name, path):
 c = load('contracts', HERE / 'contracts.py')
 identity = load('source_identity', ROOT / 'packaging/h025/rebuild/source_identity.py')
 legacy = load('seal', ROOT / 'packaging/v164/build.py')
-legacy.VERSION, legacy.RELEASE_BUILD = '1.1', 'base'
+legacy.VERSION, legacy.RELEASE_BUILD = '1.1', 'base-r2'
 common, require, sha, read = legacy.common, c.require, c.sha, c.read_json
 ROLES = {'core': ('OptiScaler.dll', 'opennr/OptiScaler.dll', 283),
          'nr': ('MochizukiNrRuntime.dll', 'opennr/MochizukiNrRuntime.dll', 7),
          'native': ('MochizukiNative.dll', 'opennr/MochizukiNative.dll', 42)}
 NATIVE_RUNTIME_DESTINATION = 'dlssnr-amd/lemmylevni/MochizukiNative.dll'
+RETIRED_LEGACY_PREFIXES = ('aco/experimental/', 'experimental/', 'aco/int4/', 'int4/')
 EXPORTS = {'core': '7b303a769e884742f05217f8f0b885841f11b7bc4fdc40e6760bda2cecf3a117',
            'nr': '0ee28ec2cc98dfb92213fd81d5325d6af199d7920968b674c377975a216bffc2',
            'native': hashlib.sha256(b'1\tMochizukiNativeGetApi\n').hexdigest()}
@@ -71,9 +72,12 @@ def runtime_routes(before, assets):
         name = row['destination']
         c.safe_path(name); c.safe_path(row['source'])
         if name.startswith('dlssnr-amd/'):
-            # The old runtime is not loaded. Its distinct Experimental/INT4 data
-            # and custom shaders remain inputs to the new 0.1.0 graph.
             relative = name[len('dlssnr-amd/'):]
+            # The old Experimental/INT4 graphs are retired. The new official
+            # optimized INT4 records are added below from the official payload.
+            if relative.startswith(RETIRED_LEGACY_PREFIXES):
+                continue
+            # Keep the custom runtime programs used by the new-core adapter.
             if relative.startswith('shaders/runtime/st_') or relative.startswith('shaders/runtime/fast-single-source/'):
                 rows.append(dict(row))
             row['destination'] = 'dlssnr-amd/legacy104/' + relative
@@ -91,6 +95,18 @@ def runtime_routes(before, assets):
     return sorted(rows, key=lambda row: row['destination'])
 
 
+def retired_package_files(before):
+    """An exact, bounded removal list; other providers and user data are outside it."""
+    result = set()
+    for name in before:
+        for root in ('normal/dlssnr-amd/', 'opennr/dlssnr-amd/', 'compat-assets/dlssnr-amd/'):
+            if name.startswith(root) and name[len(root):].startswith(RETIRED_LEGACY_PREFIXES):
+                result.add(name)
+    result.update(name for name in ('compat-model-tools/dlssnr-int4-weights.exe',
+                                   'compat-model-tools/dlssnr-int4.sha256') if name in before)
+    return result
+
+
 def validate_runtime_footprint(before, after):
     # H024 owns each runtime destination's first path component on x64.
     # Preserve that exact rc2 set so upgrades keep their verified snapshots.
@@ -106,7 +122,9 @@ def replace_once(text, before, after):
 
 
 def patch_transaction(text):
-    return replace_once(text, '$assets=Prepare-H024Assets ', '$assets=Prepare-Mochi110Assets ')
+    before = '$assets=Prepare-H024Assets $Package $runtime $Game $Engine $Models $ModelDll $Binding -RuntimeGame $runtimeGame -StageRoot $stage'
+    after = before.replace('Prepare-H024Assets', 'Prepare-Mochi110Assets') + "\n    $retiredMochi=Remove-Mochi110RetiredAssets -Runtime $runtime -ManifestPath (Join-Path $Package 'evidence/1.1/mochi110-assets.json') -RuntimeMap $map\n    $assets=Update-Mochi110RetiredReceipt -Assets $assets -Cleanup $retiredMochi"
+    return replace_once(text, before, after)
 
 
 def patch_components(text):
@@ -125,7 +143,7 @@ def patch_components(text):
     after = """    if(-not $pins.ContainsKey($file.path) -or $file.sha256 -cne $pins[$file.path] -or $file.architecture -cne 'data')"""
     text = replace_once(text, before, after)
     start = text.index(" $directory=Get-L20RefreshPath $Game $Stage $Layout $Roots 'dlssnr-amd'")
-    end = text.index(" foreach($name in @('dlssnr-amd/int4/settings.txt'", start)
+    end = text.index(" $receipt|Add-Member -NotePropertyName product_version", start)
     text = text[:start] + """ $selection=Get-Mochi110Selection '' -HostIni $opti -NetworkIni $network
  $required=@($selection.required)
  $pins=Get-Mochi110ModelPins
@@ -134,11 +152,9 @@ def patch_components(text):
  foreach($relative in $required){if(-not $verified[$relative]){$mochiReady=$false}}
  $receipt.available.mochizuki=$mochiReady
  $receipt|Add-Member -NotePropertyName mochi110 -NotePropertyValue (Get-Mochi110Readiness $selection $verified) -Force
- $classic=[bool]$verified['dlssnr-amd/legacy104/dlssnr.bin'];$weights=[bool]$verified['dlssnr-amd/legacy104/dlssnr-int4.bin']
- $missing=@();if(-not $classic){$missing+='dlssnr-amd/legacy104/dlssnr.bin'};if(-not $weights){$missing+='dlssnr-amd/legacy104/dlssnr-int4.bin'}
+ $retired=@{files_ready=$false;reason='retired';message='Eski INT4 Mixed kaldırıldı; resmî optimize modeller korunur.';classic_model_verified=[bool]$verified['dlssnr-amd/CC_SILVER_AARDWOLD.bin'];int4_model_verified=$false;classic_source_eligible=$false;classic_recovery_requested=$false;missing_files=@();hardware_verified=$false}
+ $receipt|Add-Member -NotePropertyName int4 -NotePropertyValue $retired -Force
 """ + text[end:]
-    for name in ('int4/settings.txt', 'int4/shaders/temporal', 'int4/vit', 'aco/int4/records'):
-        text = replace_once(text, "'dlssnr-amd/" + name + "'", "'dlssnr-amd/legacy104/" + name + "'")
     return text
 
 
@@ -146,13 +162,13 @@ def stage_installer(tree, repo):
     path = tree / 'installer/h024/install.ps1'
     text = path.read_text(encoding='utf-8-sig')
     text = replace_once(text, ". (Join-Path $PSScriptRoot 'assets.ps1')",
-                        ". (Join-Path $PSScriptRoot 'assets.ps1');. (Join-Path $PSScriptRoot 'mochi110-assets.ps1')")
+                        ". (Join-Path $PSScriptRoot 'assets.ps1');. (Join-Path $PSScriptRoot 'mochi110-assets.ps1');. (Join-Path $PSScriptRoot 'mochi110-retired-assets.ps1')")
     path.write_text(text, encoding='utf-8-sig')
     path = tree / 'installer/h024/transaction.ps1'
     text = patch_transaction(path.read_text(encoding='utf-8-sig'))
     text = replace_once(text, '    H024-OptimizedDefault $runtime',
                         '    # 1.1 preserves saved model choices; the runtime migrates their meanings atomically.')
-    text = replace_once(text, "int4=$assets['int4']}", "int4=$assets['int4'];mochi110=$assets['mochi110']}")
+    text = replace_once(text, "int4=$assets['int4']}", "int4=$assets['int4'];mochi110=$assets['mochi110'];retired_models=$retiredMochi}")
     path.write_text(text, encoding='utf-8-sig')
     for name in ('transaction.ps1', 'components.ps1', 'v156-metadata.ps1', 'diagnostics.ps1'):
         path = tree / 'installer/h024' / name
@@ -171,6 +187,7 @@ def stage_installer(tree, repo):
                for key, value in catalog.items()}
     write(path, catalog)
     shutil.copyfile(repo / 'packaging/v110/mochi-assets.ps1', tree / 'installer/h024/mochi110-assets.ps1')
+    shutil.copyfile(repo / 'packaging/v110/mochi-retired-assets.ps1', tree / 'installer/h024/mochi110-retired-assets.ps1')
 
 
 def validate_recipe(report,role):
@@ -272,7 +289,10 @@ def assemble(args):
                 (args.tests / c.safe_path(row['script'])).read_text()==expected['run'],
                 'CPU workflow evidence has a substituted or reordered step')
     before = tree_hashes(baseline)
+    removed = retired_package_files(before)
     shutil.copytree(baseline, tree)
+    for relative in sorted(removed):
+        (tree / c.safe_path(relative)).unlink()
     for relative in assets['files']:
         target = tree / 'mochi110' / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -286,7 +306,7 @@ def assemble(args):
     shutil.copyfile(args.native_build / 'nr_present_probe.exe', tree / 'opennr/nr_present_probe.exe')
     stage_installer(tree, repo)
     manifest = copy.deepcopy(original)
-    manifest.update(version='1.1', release_build='base', source_revision=snapshot['revision'],
+    manifest.update(version='1.1', release_build='base-r2', source_revision=snapshot['revision'],
                     base_release_manifest_sha256=c.BASE_MANIFEST_SHA256,
                     base_release_package_sha256='1c13db4e77c538ea121f1eb0c471905676dd4236efaf9ba85980f82cebc78ded',
                     package_kind='full-mochi-010-base',
@@ -313,7 +333,7 @@ def assemble(args):
     write(tree / 'installer/components.json', catalog)
     previous_info = read(baseline / 'BUILD-INFO.json')
     info = copy.deepcopy(previous_info)
-    info.update(product='Lemmylevni 1.1', product_version='1.1', release_build='base', source_revision=snapshot['revision'],
+    info.update(product='Lemmylevni 1.1', product_version='1.1', release_build='base-r2', source_revision=snapshot['revision'],
                 binary_source_revision=snapshot['revision'], source_ancestor=c.BASE_REVISION,
                 source_lineage='Mochi update and bounded Vulkan FG HUD guard/failure fix from exact Lemmylevni 1.04 rc2; other provider/helper bytes retained.',
                 installer_source_revision=snapshot['revision'], installer_source_manifest_sha256=identity.snapshot_digest(snapshot),
@@ -326,7 +346,7 @@ def assemble(args):
                 mochi_runtime_rebuilt=True, mochi_runtime_inherited_pinned_binary=False,
                 base_source_revision=c.BASE_REVISION, base_release_manifest_sha256=c.BASE_MANIFEST_SHA256,
                 base_critical_sha256=c.BASE_CRITICAL_SHA256,
-                release_channel='base', stable_release_accepted=False, windows_gpu_verified=False,
+                release_channel='base-r2', stable_release_accepted=False, windows_gpu_verified=False,
                 fps_gain_verified=False, ghosting_elimination_verified=False,
                 release_validation='Exact sealed package installer evidence is delivered separately with its SHA-256.',
                 regression_evidence_directory='evidence/1.1', runtime_rows=len(manifest['runtime']),
@@ -371,13 +391,15 @@ def assemble(args):
     added = set(after) - set(before)
     require(all(name.startswith(('mochi110/', 'evidence/1.1/')) or name in
                 {'opennr/MochizukiNative.dll', 'opennr/nr_present_probe.exe',
-                 'installer/h024/mochi110-assets.ps1', '1.1-YENILIKLER.md'} for name in added),
+                 'installer/h024/mochi110-assets.ps1', 'installer/h024/mochi110-retired-assets.ps1', '1.1-YENILIKLER.md'} for name in added),
             'An added package file is outside Mochi scope')
-    c.verify_preserved_files(before, after, REPLACED, added)
-    protected = {name: digest for name, digest in before.items() if name not in REPLACED}
+    c.verify_preserved_files(before, after, REPLACED, added, removed)
+    protected = {name: digest for name, digest in before.items() if name not in REPLACED and name not in removed}
     write(evidence / 'protected-baseline-files.json', dict(schema=1, baseline=c.BASE_REVISION, files=protected))
+    write(evidence / 'retired-legacy-files.json', dict(schema=1, reason='User requested removal of old Experimental and INT4 Mixed models',
+          files={name: before[name] for name in sorted(removed)}, official_optimized_int4_preserved=True))
     legacy.seal(tree, manifest)
-    c.verify_preserved_files(before, tree_hashes(tree), REPLACED, set(tree_hashes(tree)) - set(before))
+    c.verify_preserved_files(before, tree_hashes(tree), REPLACED, set(tree_hashes(tree)) - set(before), removed)
     require(identity.source_snapshot(repo) == snapshot, 'Source changed during packaging')
     result = verify_package(tree)
     print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -388,7 +410,7 @@ def verify_package(tree):
     tree = tree.resolve()
     manifest = legacy.verify_seal(tree)
     info = read(tree / 'BUILD-INFO.json')
-    require(info['product'] == 'Lemmylevni 1.1' and manifest['version'] == info['product_version'] == '1.1' and manifest['release_build'] == 'base',
+    require(info['product'] == 'Lemmylevni 1.1' and manifest['version'] == info['product_version'] == '1.1' and manifest['release_build'] == info['release_build'] == 'base-r2',
             'Wrong package version')
     require(manifest['source_revision'] == info['source_revision'] == (tree / 'SOURCE_REVISION.txt').read_text().strip(),
             'Package source identities disagree')
@@ -400,6 +422,9 @@ def verify_package(tree):
     for relative, digest in protected['files'].items():
         require(sha(tree / c.safe_path(relative)) == digest, 'Protected component changed: ' + relative)
     assets = read(tree / 'evidence/1.1/mochi110-assets.json')
+    retired = read(tree / 'evidence/1.1/retired-legacy-files.json')
+    require(all(not (tree / c.safe_path(name)).exists() for name in retired['files']),
+            'A retired legacy model asset re-entered the package')
     for relative, row in assets['files'].items():
         path = tree / 'mochi110' / c.safe_path(relative)
         require(sha(path) == row['sha256'] and path.stat().st_size == row['bytes'], 'Official asset changed')

@@ -55,13 +55,13 @@ int main()
     assert(value(interleaved.text,"RenoDX","NRFastInterleavedPreset")=="2");
 
     const auto neural=Migrate("[Network]\nModel=CC_SMALL_FP8_EXPERIMENTAL\nFast Passes=1\nFast Method=4\nFast Strength=1\nFast Saved Strength=6.5\nFast Detail Strength=.4\n","");
-    assert(value(neural.text,"Network","Model")=="CC_SMALL_FP8_EXPERIMENTAL");
+    assert(value(neural.text,"Network","Model")=="CC_SMALL_FP8");
     assert(value(neural.text,"Network","Fast Saved Strength")=="6.5");
-    assert(value(neural.text,"Lemmylevni","CompatibilityModel")=="experimental");
+    assert(value(neural.text,"Lemmylevni","CompatibilityModel").empty());
     assert(value(neural.text,"Lemmylevni","CompatibilityFast")=="neural detail");
-    assert(Route(neural.text).compatibilityModel=="experimental");
+    assert(Route(neural.text).compatibilityModel.empty());
     const auto int4=Migrate("[Network]\nModel=CC_SILVER_AARDWOLD\n", "[DlssNr]\nMochizukiInt4=true\n");
-    assert(value(int4.text,"Lemmylevni","CompatibilityModel")=="legacy_int4");
+    assert(value(int4.text,"Lemmylevni","CompatibilityModel").empty());
     assert(value(int4.text,"CC_SILVER_AARDWOLD_OPTIMIZED","Layers")=="0");
 
     const auto duplicates=Migrate("[Network]\nModel=optimized\nOptimized=1\nOptimized=0\nResetWarmup=5\nReset Warm-up=0\n[Network]\nModel=old\n", "[DlssNr]\nMochizukiRenoSdrBlackRestore=nan\nMochizukiRenoPasses=7garbage\n");
@@ -96,7 +96,7 @@ int main()
     assert(value(explicitOfficial,"RenoDX","NRFastExtrapolationPasses")=="3");
     assert(value(explicitOfficial,"Network","Model")=="CC_SMALL_FP8");
     assert(DisableCompatibilityExtensionsForNative(explicitOfficial)==explicitOfficial);
-    assert(Route(DisableCompatibilityExtensionsForNative(Put(neural.text,"Lemmylevni","Adapter","native"))).blocked);
+    assert(!Route(DisableCompatibilityExtensionsForNative(Put(neural.text,"Lemmylevni","Adapter","native"))).blocked);
     assert(lemmy::Parse(lemmy::document::Lines(Put(int4.text,"Network","Model","CC_SMALL_FP8"))).networkChoice==MOCHIZUKI_NR_NETWORK_SMALL);
 
     assert(Route(Put(migrated.text,"Layer3","Network","CC_SMALL_FP8_OPTIMIZED")).requiresNative);
@@ -135,7 +135,7 @@ int main()
     consumer=lemmy::Parse(lemmy::document::Lines(Put(Put(spatial.text,"Lemmylevni","Adapter","native"),"RenoDX","NRNoiseEveryFrame","0")));
     assert(!consumer.preHistory&&consumer.seedFixed); // an explicit 0.1.0 setting really freezes all seeds
     consumer=lemmy::Parse(lemmy::document::Lines(neural.text));
-    assert(consumer.networkChoice==MOCHIZUKI_NR_NETWORK_EXPERIMENTAL&&consumer.fast.passes==6.5f);
+    assert(consumer.networkChoice==MOCHIZUKI_NR_NETWORK_SMALL&&consumer.fast.passes==6.5f);
     consumer=lemmy::Parse(lemmy::document::Lines("[Network]\nModel=CC_SMALL_FP8_OPTIMIZED\nHistory Precision=32\nStyle Grade Acceleration=0\n[CC_SMALL_FP8_OPTIMIZED]\nLayers=3\n[RenoDX]\nNRPreHistory=0\nNRNoiseEveryFrame=0\n"));
     assert(consumer.networkChoice==MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED&&consumer.optimizedLayers==3);
     assert(!consumer.historyF16&&!consumer.styleGradeAcceleration&&!consumer.preHistory&&consumer.seedFixed);

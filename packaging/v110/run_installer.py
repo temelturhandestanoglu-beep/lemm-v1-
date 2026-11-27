@@ -26,6 +26,8 @@ def main():
     for name in ('package', 'baseline', 'pwsh', 'verified-host-fixture', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--cases', nargs='+')
+    parser.add_argument('--retired-models', type=Path,
+                        help='Pinned old Experimental/INT4 model fixture for the existing upgrade-32 case')
     args = parser.parse_args()
     for key in ('package', 'baseline', 'pwsh', 'verified_host_fixture', 'out'):
         setattr(args, key, getattr(args, key).resolve())
@@ -44,6 +46,7 @@ def main():
     argv = [str(HERE / 'test_install_matrix.py'), '--package', str(args.package),
             '--base', str(args.baseline), '--pwsh', str(args.pwsh), '--out', str(args.out)]
     if args.cases: argv += ['--cases', *args.cases]
+    if args.retired_models: argv += ['--retired-models', str(args.retired_models.resolve(strict=True))]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='mochi110-installed-host-fixture-', dir=args.out.parent) as temporary:
         location = Path(temporary) / inputs.HOST_RELATIVE
@@ -62,6 +65,7 @@ def main():
                   results_sha256=builder.sha(args.out / 'results.json'),
                   verified_host_sha256=inputs.HOST_SHA256, host_executed=False,
                   cases=len(report['cases']), commands=len(report['commands']),
+                  retired_model_cleanup=report.get('retired_model_cleanup'),
                   windows_executed=False, physical_gpu_executed=False, game_executed=False,
                   logs=[dict(path=row['log'], sha256=builder.sha(args.out / row['log'])) for row in report['commands']])
     (args.out / 'receipt.json').write_text(json.dumps(record, ensure_ascii=False, indent=2)+'\n')

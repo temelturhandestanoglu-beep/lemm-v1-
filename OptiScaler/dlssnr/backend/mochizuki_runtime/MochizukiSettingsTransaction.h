@@ -37,10 +37,11 @@ inline bool MigrateFile(lemmy::store::Ops& ops,const std::string& host,std::stri
 inline bool SaveEdit(lemmy::store::Ops& ops,const std::string& expected,const std::string& edited,
                      std::string& error,std::string* committed=nullptr,bool* changed=nullptr)
 {
-    if(!ValidateEdit(expected,edited,error))return false;
+    const auto normalized=RetireLegacyModels(edited);
+    if(!ValidateEdit(expected,normalized,error))return false;
     return Transaction(ops,[&](const std::string& original,std::string& reason)->std::optional<std::string>{
         if(original!=expected){reason="Dosya başka bir denetim tarafından değişti. Yeniden oku düğmesiyle güncel ayarları alın.";return {};}
-        return edited;
+        return normalized;
     },error,committed,changed);
 }
 } // namespace mochi::settings110

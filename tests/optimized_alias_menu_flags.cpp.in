@@ -28,11 +28,10 @@ void checkMenuFlags(const fs::path& root,Check check)
         ImGui::Begin("Network test");
         std::ifstream file(ini,std::ios::binary);
         auto lemmy=LemmylevniControls::ReadOptions(std::string(std::istreambuf_iterator<char>(file),{}));
-        lemmy.model=LemmylevniControls::SelectedModel(lemmy.model,host.MochizukiOriginalModel.value,host.MochizukiInt4.value);
+        lemmy.model=LemmylevniControls::SelectedModel(lemmy.model,!lemmy.officialModelExplicit&&host.MochizukiOriginalModel.value,false);
         const auto lemmyBeforeEdit=lemmy;
         bool lemmyChanged=false;
-        const bool oldInstalled=fs::exists(classic), int4Installed=true, acoEnabled=true, rdna3=false;
-        const char* int4Reason="unavailable";
+        const bool oldInstalled=fs::exists(classic);
         rowHeight=ImGui::GetTextLineHeight();
         rowAdvance=ImGui::GetTextLineHeightWithSpacing();
         @MENU_DRAW@
@@ -77,7 +76,7 @@ void checkMenuFlags(const fs::path& root,Check check)
     std::ofstream(classic)<<"fixture";
     std::ofstream(ini)<<"[Network]\nModel=OPTIMIZED\n";
     host.MochizukiOriginalModel.value=false;
-    frame();select(2);
+    frame();select(1);
     check(host.MochizukiOriginalModel.value&&!host.MochizukiInt4.value,
           "clicking the displayed Classic family explicitly commits host Original");
     host.MochizukiOriginalModel.value=false;host.MochizukiInt4.value=true;
@@ -88,12 +87,15 @@ void checkMenuFlags(const fs::path& root,Check check)
     host.MochizukiOriginalModel.value=false;host.MochizukiInt4.value=false;
     frame();
     const auto attempted=lemmy::store::publishAttempts;
-    lemmy::store::saveFault=lemmy::store::SaveFault::Publish;select(2);lemmy::store::saveFault=lemmy::store::SaveFault::None;
+    lemmy::store::saveFault=lemmy::store::SaveFault::Publish;select(1);lemmy::store::saveFault=lemmy::store::SaveFault::None;
     check(lemmy::store::publishAttempts==attempted+1 && !host.MochizukiOriginalModel.value &&
           !host.MochizukiInt4.value && settings.Read().model==lemmy::kSmall,
           "failed model save preserves INI and host flags");
-    select(3);
-    check(host.MochizukiOriginalModel.value && host.MochizukiInt4.value,
-          "successful explicit INT4 click applies both host flags");
+    select(1);
+    check(host.MochizukiOriginalModel.value && !host.MochizukiInt4.value && callerConfig(settings.Read(),host).network==0,
+          "successful final menu row selects official Silver, never retired INT4");
+    select(0);
+    check(!host.MochizukiOriginalModel.value && !host.MochizukiInt4.value && callerConfig(settings.Read(),host).network==1,
+          "first menu row selects official Small");
     ImGui::DestroyContext();
 }

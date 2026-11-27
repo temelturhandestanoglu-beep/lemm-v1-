@@ -10,13 +10,12 @@
 namespace lemmy {
 enum Model
 {
-    kSmall,        // CC_SMALL_FP8: the new model (310.9.16's dlssnr-small.bin)
-    kExperimental, // CC_SMALL_FP8_EXPERIMENTAL: mochi's difference on it
-    kOld,          // CC_SILVER_AARDWOLD: the old model (310.8's dlssnr.bin)
-    kModels
+    kSmall = 0,    // CC_SMALL_FP8
+    kOld = 2,      // CC_SILVER_AARDWOLD; keep the stored family number stable.
+    kModels = 3    // Slot 1 is retired input, never a selectable model.
 };
-inline constexpr const char* kModelKey[kModels] = { "CC_SMALL_FP8", "CC_SMALL_FP8_EXPERIMENTAL", "CC_SILVER_AARDWOLD" };
-inline constexpr const char* kModelLabel[kModels] = { "CC_SMALL_FP8", "CC_SMALL_FP8_EXPERIMENTAL",
+inline constexpr const char* kModelKey[kModels] = { "CC_SMALL_FP8", "CC_SMALL_FP8", "CC_SILVER_AARDWOLD" };
+inline constexpr const char* kModelLabel[kModels] = { "CC_SMALL_FP8", "CC_SMALL_FP8",
                                                       "CC_SILVER_AARDWOLD (old)" };
 
 struct Settings
@@ -25,14 +24,14 @@ struct Settings
     int model = kOld;          // [Network] Model, as written. Lemmylevni 1.5.1: the old model when the key is absent, as
                                // the page reset and the installed template (Effective: CC_SMALL_FP8 without dlssnr.bin)
     bool oldAvailable = false; // dlssnr-amd\dlssnr.bin is there (the old model can be built)
-    bool experimental = false; // CC_SMALL_FP8_EXPERIMENTAL runs
     bool original = false;     // CC_SILVER_AARDWOLD runs
     // [Network] Optimized = 1: the old model runs as CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3, Optimized layers
-    // Quality) where it can; 0, the default, as it is. OptiScaler's int4 switch keeps running int4 mixed.
+    // Quality) where it can; 0, the default, as it is.
     bool optimizedWanted = false;
     // Semantic 0.1.0 selection; never cast the legacy Model enum into upstream's network enum.
     uint32_t networkChoice = MOCHIZUKI_NR_NETWORK_INHERIT;
     uint32_t optimizedLayers = MOCHIZUKI_NR_LAYERS_INHERIT;
+    bool officialModelExplicit = false; // Schema110 canonical selection outranks retired host flags.
     bool historyF16 = true, styleGradeAcceleration = true, preHistory = true, seedFixed = false;
     int warmup = 0; // Custom [Network] Reset Warm-up preference, 0 .. 8; preserved independently of the core.
     // Lemmylevni 1.4.9 (mochi 0.0.9's Passes (fast) Interleaved): [Network] Interleaved Passes, 0 off (the default),
@@ -43,14 +42,14 @@ struct Settings
     bool InterleavedOn() const { return interleaved >= 2; }
 
     // The network that runs: the old one asked for without its file is the new one.
-    int Effective() const { return model == kOld && !oldAvailable ? kSmall : model; }
+    int Effective() const { return model == kOld && oldAvailable ? kOld : kSmall; }
     // The next one in the order (dir +1 / -1), the old one left out without its file.
     int Next(int dir) const
     {
         int m = Effective();
         do
             m = (m + kModels + (dir < 0 ? -1 : 1)) % kModels;
-        while (m == kOld && !oldAvailable);
+        while (m == 1 || (m == kOld && !oldAvailable));
         return m;
     }
 };
@@ -138,8 +137,8 @@ inline Settings Parse(const std::vector<std::string>& lines)
             const bool optimizedAlias = m == "cc_silver_aardwold_optimized" || m == "optimized";
             // Model supplies this preference only in the absence of a valid Optimized key.
             if (!hasExplicitOptimized) s.optimizedWanted = optimizedAlias;
-            s.model = m == "cc_small_fp8_experimental" || m == "experimental" ? kExperimental
-                      : optimizedAlias || m == "cc_silver_aardwold" || m == "old" || m == "310.8" || m == "original" ? kOld
+            s.model = optimizedAlias || m == "cc_silver_aardwold" || m == "old" || m == "310.8" || m == "original" ||
+                          m == "legacy_int4" || m == "cc_silver_aardwold_int4_mixed" ? kOld
                                                                                                  : kSmall;
         }
         else if (key == "optimized" && (b = Bool(v)) >= 0)
@@ -188,13 +187,23 @@ inline Settings Parse(const std::vector<std::string>& lines)
     for(const auto& line:lines)document+=line+'\n';
     using mochi::settings110::Read;
     using mochi::settings110::Number;
-    const auto model=Lower(Read(document,"Network","Model").value_or(kModelKey[s.model]));
-    s.networkChoice = s.model==kExperimental ? MOCHIZUKI_NR_NETWORK_EXPERIMENTAL
-        : model=="cc_small_fp8_optimized" ? MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED
+    const auto storedModel=Read(document,"Network","Model");
+    const auto model=Lower(storedModel.value_or(kModelKey[s.model]));
+    s.networkChoice = model=="cc_small_fp8_optimized" ? MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED
         : s.model==kOld ? (s.optimizedWanted?MOCHIZUKI_NR_NETWORK_SILVER_OPTIMIZED:MOCHIZUKI_NR_NETWORK_SILVER)
         : MOCHIZUKI_NR_NETWORK_SMALL;
-    if(model=="cc_silver_aardwold"&&Lower(Read(document,"Lemmylevni","CompatibilityModel").value_or(""))=="legacy_int4")
-        s.networkChoice=MOCHIZUKI_NR_NETWORK_LEGACY_INT4;
+    if((model=="cc_silver_aardwold"&&Lower(Read(document,"Lemmylevni","CompatibilityModel").value_or(""))=="legacy_int4")||
+       model=="legacy_int4"||model=="cc_silver_aardwold_int4_mixed"){
+        s.networkChoice=MOCHIZUKI_NR_NETWORK_SILVER;s.optimizedWanted=false;
+    }
+    s.officialModelExplicit=Read(document,"Lemmylevni","SettingsSchema").value_or("")=="110"&&
+        storedModel.has_value()&&mochi::settings110::OfficialModel(*storedModel);
+    if(s.officialModelExplicit){
+        s.networkChoice=model=="cc_small_fp8_optimized"?MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED:
+            model=="cc_silver_aardwold_optimized"?MOCHIZUKI_NR_NETWORK_SILVER_OPTIMIZED:
+            model=="cc_silver_aardwold"?MOCHIZUKI_NR_NETWORK_SILVER:MOCHIZUKI_NR_NETWORK_SMALL;
+        s.optimizedWanted=s.networkChoice==MOCHIZUKI_NR_NETWORK_SILVER_OPTIMIZED;
+    }
     const auto layersSection=s.networkChoice==MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED?
         "CC_SMALL_FP8_OPTIMIZED":"CC_SILVER_AARDWOLD_OPTIMIZED";
     if(const auto layers=Read(document,layersSection,"Layers"))

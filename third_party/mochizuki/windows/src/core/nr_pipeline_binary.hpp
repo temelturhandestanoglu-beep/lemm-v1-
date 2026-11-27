@@ -68,12 +68,23 @@ inline void configure(const std::string& dir, std::vector<std::string> shells, c
     s.aliases=std::move(aliases);
 }
 inline std::string alias_of(const std::string& name) {
-    if(selected_source) {
-        const auto it=selected_source->aliases.find(name);
-        return it==selected_source->aliases.end()?std::string():it->second;
-    }
+    const auto resolve=[&](const std::map<std::string,std::string>& aliases) {
+        const auto exact=aliases.find(name);
+        if(exact!=aliases.end())return exact->second;
+        // v0.1.0 omits the carrier alias needed by this h16 accelerated
+        // grade. Reflection proves its descriptors/formats, 128B push layout
+        // and local size equal the ordinary h16 grade. Reuse that variant's
+        // existing native carrier; create_aco still selects and splices the
+        // original accelerated record, including its code and workgroup.
+        // Do not infer aliases for other names (hp has an extra descriptor).
+        if(name!="temporal_post_fp32h16_grade_accel.spv")return std::string();
+        const std::string ordinary="temporal_post_fp32h16_grade.spv";
+        const auto base=aliases.find(ordinary);
+        return base==aliases.end()?ordinary:base->second;
+    };
+    if(selected_source)return resolve(selected_source->aliases);
     auto& s=mode();std::lock_guard<std::mutex> l(s.m);
-    auto it=s.aliases.find(name);return it==s.aliases.end()?std::string():it->second;
+    return resolve(s.aliases);
 }
 inline std::string cache_dir() {
     if(const char* p=std::getenv("NR_ACO_CACHE")) if(*p) return p;
@@ -313,7 +324,14 @@ inline VkPipeline create(VkDevice device,const VkComputePipelineCreateInfo& ci,c
     if(!cache_file.empty()) {
         VkPipelineBinaryKeyKHR key{VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR};pal::Bytes blob;
         if(load_cached(cache_file,key,blob)) {
-            try{return import_pipeline(f,device,ci,key,blob);}
+            const auto started=std::chrono::steady_clock::now();
+            try{
+                const auto pipeline=import_pipeline(f,device,ci,key,blob);
+                nr::logf("[nr] ACO binary %016llx: cache hit, import %.2f ms",
+                         static_cast<unsigned long long>(record.spv_hash),
+                         std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count());
+                return pipeline;
+            }
             catch(const std::bad_alloc&){throw;}
             catch(const VkFailure& e){
                 // A stale import may need rebuilding. Memory exhaustion and a
@@ -336,8 +354,12 @@ inline VkPipeline create(VkDevice device,const VkComputePipelineCreateInfo& ci,c
     VkPipelineCreateFlags2CreateInfoKHR flags{VK_STRUCTURE_TYPE_PIPELINE_CREATE_FLAGS_2_CREATE_INFO_KHR};
     flags.flags=VkPipelineCreateFlags2KHR(ci.flags)|VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR;flags.pNext=ci.pNext;
     auto capture_ci=ci;capture_ci.pNext=&flags;
+    nr::logf("[nr] ACO binary %016llx: cache %s; compiling driver carrier",
+             static_cast<unsigned long long>(record.spv_hash),cache_file.empty()?"disabled":"miss");
+    const auto capture_started=std::chrono::steady_clock::now();
     step("capture pipeline");
     check(vkCreateComputePipelines(device,VK_NULL_HANDLE,1,&capture_ci,nullptr,&captured.pipeline),"capture pipeline");
+    const double capture_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-capture_started).count();
     Binaries original(f);VkPipelineBinaryCreateInfoKHR bi{VK_STRUCTURE_TYPE_PIPELINE_BINARY_CREATE_INFO_KHR};bi.pipeline=captured.pipeline;
     VkPipelineBinaryHandlesInfoKHR hi{VK_STRUCTURE_TYPE_PIPELINE_BINARY_HANDLES_INFO_KHR};
     check(f.create(device,&bi,nullptr,&hi),"count captured binaries");
@@ -360,9 +382,13 @@ inline VkPipeline create(VkDevice device,const VkComputePipelineCreateInfo& ci,c
     uint64_t h=pal::hash(blob.data(),blob.size())^record.spv_hash^0x4e5250414c303031ull;
     for(uint32_t i=0;i<key.keySize;++i) {h^=i+1;h*=1099511628211ull;key.key[i]=uint8_t(h>>(8*(i%8)));}
     step("import binary");
+    const auto import_started=std::chrono::steady_clock::now();
     VkPipeline pipeline=import_pipeline(f,device,ci,key,blob);
+    const double import_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-import_started).count();
     step("pipeline created");
     if(!cache_file.empty())save_cached(cache_file,key,blob);
+    nr::logf("[nr] ACO binary %016llx: fresh capture %.2f ms, import %.2f ms",
+             static_cast<unsigned long long>(record.spv_hash),capture_ms,import_ms);
     return pipeline;
 }
 // A record reference: SPIR-V that carries OpModuleProcessed "nr-aco-record <16 hex digits>" stands for the network
@@ -417,6 +443,40 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
         p+=n;
     }
     pal::require(workgroup[0]!=0,"literal SPIR-V local size required");
+    // Both template routes cache the final imported binary. When no separate
+    // shell exists, the selected shader itself is the driver's carrier, and
+    // must enter the same identity; otherwise every run recompiles it.
+    const auto cache_for=[&](const void* carrier,size_t carrier_bytes) {
+        const std::string cache=cache_dir();
+        if(cache.empty())return std::string();
+        // Physical-device identity alone does not cover enabled features,
+        // extensions or layers that can change the logical device's PAL ABI.
+        // VK_KHR_pipeline_binary requires matching global keys for reuse.
+        const auto get_key=reinterpret_cast<PFN_vkGetPipelineKeyKHR>(vkGetDeviceProcAddr(device,"vkGetPipelineKeyKHR"));
+        if(!get_key)return std::string();
+        VkPipelineBinaryKeyKHR global{VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR};
+        const VkResult result=get_key(device,nullptr,&global);
+        if(result==VK_ERROR_OUT_OF_HOST_MEMORY || result==VK_ERROR_OUT_OF_DEVICE_MEMORY || result==VK_ERROR_DEVICE_LOST)
+            check(result,"query global pipeline key");
+        if(result!=VK_SUCCESS || !global.keySize || global.keySize>VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR)
+            return std::string(); // no verified key: neither read nor publish a disk binary
+#ifdef NR_BUILD_STAMP
+        static const char build[]=NR_BUILD_STAMP;
+#else
+        static const char build[]="lemmylevni-1.1-mochi-a0b75c37-pal2";
+#endif
+        uint64_t k[7]={pal::hash(record_bytes.data(),record_bytes.size()),pal::hash(carrier,carrier_bytes),
+                       *driver_identity,push_bytes,(uint64_t(workgroup[0])<<32)|workgroup[1],workgroup[2],
+                       pal::hash(build,sizeof build-1)};
+        // Only keySize bytes are defined; the remainder of key[] is poison.
+        std::array<uint8_t,sizeof k+sizeof global.keySize+VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR> identity{};
+        std::memcpy(identity.data(),k,sizeof k);
+        std::memcpy(identity.data()+sizeof k,&global.keySize,sizeof global.keySize);
+        std::memcpy(identity.data()+sizeof k+sizeof global.keySize,global.key,global.keySize);
+        const auto identity_size=sizeof k+sizeof global.keySize+global.keySize;
+        char b[40];std::snprintf(b,sizeof b,"%016llx.nrb",static_cast<unsigned long long>(pal::hash(identity.data(),identity_size)));
+        return cache+"/"+b;
+    };
     // The PAL container comes from the driver's own compile of a template SPIR-V with the same interface:
     // the first shell directory holding the name (NR_ACO_SHELL_DIR, or the product's aco/shell then the
     // native network shaders), else the Linux SPIR-V itself.
@@ -443,6 +503,9 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
     }
     if(!shell_path.empty()) {
         auto name=path.substr(path.find_last_of("/\\")+1);
+        const auto carrier_name=shell_path.substr(shell_path.find_last_of("/\\")+1);
+        if(carrier_name!=name)
+            nr::logf("[nr] ACO network: carrier %s -> %s",name.c_str(),carrier_name.c_str());
         auto shell=pal::load(shell_path);
         pal::require(shell.size()%4==0,"invalid shell SPIR-V size");
         std::vector<uint32_t> words(shell.size()/4);std::memcpy(words.data(),shell.data(),shell.size());
@@ -455,31 +518,18 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
                 check(vkCreateComputePipelines(device,cache,1,&shell_ci,nullptr,out),"create native shell pipeline");
             } else {
                 // The cached import is valid for this record, this template, these push/workgroup values,
-                // this GPU + driver and this build (the splice that made it: a plugin replaced by hand keeps
+                // this GPU + driver, logical-device global key and this build (the splice that made it: a plugin replaced by hand keeps
                 // the folder's aco-cache\ of an older build).
-                std::string cache_file;
-                const std::string cache=cache_dir();
-                if(!cache.empty()) {
-#ifdef NR_BUILD_STAMP
-                    static const char build[]=NR_BUILD_STAMP;
-#else
-                    static const char build[]="lemmylevni-1.1-mochi-a0b75c37-pal2";
-#endif
-                    uint64_t k[7]={pal::hash(record_bytes.data(),record_bytes.size()),pal::hash(shell.data(),shell.size()),
-                                   *driver_identity,push_bytes,(uint64_t(workgroup[0])<<32)|workgroup[1],workgroup[2],
-                                   pal::hash(build,sizeof build-1)};
-                    char b[40];std::snprintf(b,sizeof b,"%016llx.nrb",static_cast<unsigned long long>(pal::hash(k,sizeof k)));
-                    cache_file=cache+"/"+b;
-                }
+                const std::string cache_file=cache_for(shell.data(),shell.size());
                 *out=create(device,shell_ci,record,push_bytes,workgroup,cache_file);
                 if(record_push_bytes) *record_push_bytes=record.push_bytes;
             }
         }catch(...){vkDestroyShaderModule(device,module,nullptr);throw;}
         vkDestroyShaderModule(device,module,nullptr);return VK_SUCCESS;
     }
-    nr::logf("[nr] ACO network: no template for %s; the driver compiles its own SPIR-V for the container",
+    nr::logf("[nr] ACO network: no template for %s; selected SPIR-V carrier on cache miss",
              path.substr(path.find_last_of("/\\")+1).c_str());
-    *out=create(device,ci,record,push_bytes,workgroup);
+    *out=create(device,ci,record,push_bytes,workgroup,cache_for(code,bytes));
     if(record_push_bytes) *record_push_bytes=record.push_bytes;
     return VK_SUCCESS;
 }

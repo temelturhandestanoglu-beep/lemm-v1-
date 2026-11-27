@@ -18,14 +18,14 @@ producer=ROOT/'third_party/mochizuki/windows/src/core/nr_runtime.cpp'
 source=producer.read_text();runtime=RUNTIME.read_text()
 # Keep every selection, fallback, layer and pin statement verbatim. Only the
 # Vulkan host metadata/ACO capability boundary is supplied by the CPU fixture.
-legacy=source[source.index('    const bool legacy_network ='):source.index('    nr::binary::Source legacy_source;')]
-selection=source[source.index('    NetworkModel network = config.network'):source.index('    impl_->post_blend_scale =')]
+guard=source[source.index('    if (config.network < -1'):source.index('    if (config.accumulation !=')]
+selection=source[source.index('    NetworkModel network = NetworkModel::SmallFp8;'):source.index('    impl_->post_blend_scale =')]
 layers='#if NR_INT4\n'+source[source.index('    bool int4 = false;'):source.index("    // Where the pass's own cost is measured.")]
 pack=source[source.index('    // The weights as one file'):source.index("    // One pass at the frame's own extent")]
 pin=source[source.index('    std::unique_ptr<identity::FilePin> model_pin, auxiliary_pin;'):source.index('    const int built = s.build')]
 build_cfg=source[source.index('    const nr::BuildCfgScope cfg_scope('):source.index('    const nr::BuildCfgScope cfg_scope(')+source[source.index('    const nr::BuildCfgScope cfg_scope('):].index('\n')]
 code=COMMON+(ROOT/'tests/model_runtime_identity.cpp.in').read_text()
-for marker,value in {'LEGACY':legacy,'SELECT':selection,'LAYERS':layers,'PACK':pack,'BUILD_CFG':build_cfg,'PIN':pin,
+for marker,value in {'NETWORK_GUARD':guard,'SELECT':selection,'LAYERS':layers,'PACK':pack,'BUILD_CFG':build_cfg,'PIN':pin,
                      'NETWORK_MS':function(runtime,'    void NetworkMs('),
                      'TIMING_INFO':function(runtime,'    void TimingInfo('),
                      'MODEL_JSON':function((ROOT/'OptiScaler/diagnostics/DiagnosticReport.h').read_text(),'inline Json ModelJson('),
@@ -44,7 +44,7 @@ for name,flags in [('ubsan',['-O1','-g','-fsanitize=undefined','-fno-sanitize-re
         print(name,run.returncode,run.stdout[-1400:])
     else:print(name,'compile failed',built.stderr)
     results.append(row)
-sources=[producer,producer.parent/'nr_legacy_model.hpp',producer.parent/'nr_build_cfg.hpp',producer.parent/'nr_ini_network.hpp',producer.parent/'nr_ini_int4.hpp',producer.parent/'nr_native_plan.hpp',producer.parent/'nr_model_identity.hpp',producer.parent/'nr_model_paths.hpp',RUNTIME,Path(__file__),ROOT/'tests/model_runtime_identity.cpp.in',ROOT/'tests/test_mochizuki_fast_status.py',ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiModelTelemetry.h',ROOT/'OptiScaler/telemetry/ModelIdentity.h',ROOT/'OptiScaler/diagnostics/DiagnosticReport.h']
-report={'passed':all(row.get('run_exit')==0 for row in results),'results':results,'sources':{str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in sources},'portable_cpu_tested':True,'gpu_executed':False,'windows_executed':False,'scope':'Actual production selection/fallback, identity assignment, file pins, telemetry, GetInfo and report; Vulkan metadata and valid Windows read-protection boundary substituted; actual legacy preparation, selected-layer prerequisites and configuration scope execute; real POSIX FilePin hash/bytes execute and remain unprotected.'}
+sources=[producer,producer.parent/'nr_build_cfg.hpp',producer.parent/'nr_ini_network.hpp',producer.parent/'nr_ini_int4.hpp',producer.parent/'nr_native_plan.hpp',producer.parent/'nr_model_identity.hpp',producer.parent/'nr_model_paths.hpp',RUNTIME,Path(__file__),ROOT/'tests/model_runtime_identity.cpp.in',ROOT/'tests/test_mochizuki_fast_status.py',ROOT/'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiModelTelemetry.h',ROOT/'OptiScaler/telemetry/ModelIdentity.h',ROOT/'OptiScaler/diagnostics/DiagnosticReport.h']
+report={'passed':all(row.get('run_exit')==0 for row in results),'results':results,'sources':{str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in sources},'portable_cpu_tested':True,'gpu_executed':False,'windows_executed':False,'scope':'Actual production selection/fallback, identity assignment, file pins, telemetry, GetInfo and report; Vulkan metadata and valid Windows read-protection boundary substituted; actual retired raw-network rejection, selected-layer prerequisites and configuration scope execute; real POSIX FilePin hash/bytes execute and remain unprotected.'}
 (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
 raise SystemExit(0 if report['passed'] else 1)

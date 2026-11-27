@@ -138,12 +138,9 @@ MochizukiFrameSettings MochizukiFrame(const Config& cfg)
     MochizukiFrameSettings s {};
     s.passes = std::clamp(cfg.MochizukiRenoPasses.value_or_default(), 1u,
                           cfg.MochizukiRenoUnlockPasses.value_or_default() ? 30u : 4u);
-    // int4 mixed runs as ACO's machine code only: without ACO the runtime would build the default network anyway.
-    const bool int4 = cfg.MochizukiInt4.value_or_default() && cfg.MochizukiAco.value_or_default();
-    // int4 mixed is made from the 310.8 model only.
-    const bool original = int4 || cfg.MochizukiOriginalModel.value_or_default();
+    const bool original = cfg.MochizukiOriginalModel.value_or_default();
     // Cascade detail, anti-halo and the pass 3 estimate do nothing in the RenoDX stage; they go as before.
-    s.flags = (int4 ? LMXXF_NR_FRAME_FLAG_INT4 : 0) | (original ? LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL : 0) |
+    s.flags = (original ? LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL : 0) |
               (cfg.MochizukiCascadeDetail.value_or_default() ? LMXXF_NR_FRAME_FLAG_CASCADE_DETAIL : 0) |
               (cfg.MochizukiAntiHalo.value_or_default() ? LMXXF_NR_FRAME_FLAG_ANTI_HALO : 0) |
               (cfg.MochizukiPassEstimate.value_or_default() ? LMXXF_NR_FRAME_FLAG_PASS3_ESTIMATE : 0);

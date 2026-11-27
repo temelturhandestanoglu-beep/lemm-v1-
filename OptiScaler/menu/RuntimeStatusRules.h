@@ -80,8 +80,8 @@ inline std::string_view SdkRoute(XeLane lane, bool observed)
 }
 inline unsigned ModelKind(int selection)
 {
-    constexpr unsigned kinds[]={MOCHIZUKI_NR_MODEL_SMALL,MOCHIZUKI_NR_MODEL_EXPERIMENTAL,
-                                MOCHIZUKI_NR_MODEL_CLASSIC,MOCHIZUKI_NR_MODEL_INT4};
+    constexpr unsigned kinds[]={MOCHIZUKI_NR_MODEL_SMALL,MOCHIZUKI_NR_MODEL_SMALL,
+                                MOCHIZUKI_NR_MODEL_CLASSIC,MOCHIZUKI_NR_MODEL_CLASSIC};
     return selection>=0 && selection<4 ? kinds[selection] : 0u;
 }
 struct Inputs

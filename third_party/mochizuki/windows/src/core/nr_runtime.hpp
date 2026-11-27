@@ -220,10 +220,7 @@ struct RuntimeConfig {
     // CC_SMALL_FP8), 3 = CC_SILVER_AARDWOLD_OPTIMIZED (CC_SILVER_AARDWOLD_OPTIMIZED.bin and CC_SILVER_AARDWOLD_OPTIMIZED/;
     // without them, CC_SILVER_AARDWOLD).
     // CC_SMALL_FP8 needs an installed tree with CC_SMALL_FP8.bin; without it, CC_SILVER_AARDWOLD.
-    // Lemmylevni caller extensions: 4 = the original Small Experimental,
-    // 5 = original INT4 mixed. Their pinned data live in legacy104/ and they
-    // use this same graph implementation. Missing data/capability is an error;
-    // neither choice aliases an optimized 0.1.0 model or one of its levels.
+    // Values outside -1..3 are rejected. Retired caller inputs are normalized by the host before this boundary.
     int network = -1;
     // The optimized networks' level of optimized layers (networks 2 and 3, nr_ini_network.hpp): -1 = as dlssnr-amd.ini's
     // Layers in the section of the network's codename says (network 3: also DLSSNR_INT4; neither: Ultra Performance).

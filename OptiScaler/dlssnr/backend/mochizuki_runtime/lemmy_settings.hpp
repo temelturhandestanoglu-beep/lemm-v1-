@@ -2,20 +2,19 @@
 #include "nr_model_paths.hpp"
 // Lemmylevni Edition: the settings this edition adds to OpenNR's mochizuki runtime, which OptiScaler's menu does not
 // carry. They live in dlssnr-amd.ini beside MochizukiNrRuntime.dll, section [Network], under the keys mochi's own
-// Windows package uses (DLSSNR-AMD 0.0.7 Lemmylevni Edition), and are read again whenever the file changes. Three
+// Windows package uses (Mochi 0.1.0, Lemmylevni 1.1 R2), and are read again whenever the file changes. Three
 // hotkeys flip them in game and write the file, with a tone:
 //   Ctrl+F10  Passes (fast) on / off                       (high tone on, low tone off)
-//   Ctrl+F11  the network: CC_SMALL_FP8 -> CC_SMALL_FP8_EXPERIMENTAL -> CC_SILVER_AARDWOLD (310.8, when
+//   Ctrl+F11  the network: CC_SMALL_FP8 -> CC_SILVER_AARDWOLD (310.8, when
 //             dlssnr-amd\dlssnr.bin is there) -> CC_SILVER_AARDWOLD_OPTIMIZED (the same model with Optimized = 1)
 //             -> CC_SMALL_FP8   (the tone rises with each)
 //   Ctrl+F9   Halo guard + Glow guard on / off
 //
 //   [Network]
-//   Model = CC_SMALL_FP8_EXPERIMENTAL   ; or CC_SMALL_FP8, or CC_SILVER_AARDWOLD (the old model, 310.8's: needs
-//                                       ; dlssnr-amd\dlssnr.bin). OptiScaler's "Old model" switch picks it too;
-//                                       ; int4 mixed stays OptiScaler's switch
-//   Optimized = 0                       ; 1: the old model runs as CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3,
-//                                       ; Optimized layers Quality: ACO, RX 9000); int4 mixed stays as it is
+//   Model = CC_SMALL_FP8   ; or CC_SILVER_AARDWOLD (the 310.8 model: needs
+//                                       ; dlssnr-amd\CC_SILVER_AARDWOLD.bin).
+//   Optimized = 0                       ; legacy preference: 1 selects official Silver optimized Quality.
+//                                       ; Schema110 uses the explicit official Model and Layers settings.
 //   Fast Passes = 1                     ; one network pass, its answer strengthened as more passes would
 //   Fast Strength = 2                   ; 1 to 4 passes' worth (Extrapolation)
 //   Fast Match Passes = 1               ; the values fitted to a real second pass (0: mochi's)
@@ -45,7 +44,7 @@
 namespace lemmy
 {
 
-inline constexpr const char* kEdition = "Mochi 0.0.7 Lemmylevni Edition v0.7";
+inline constexpr const char* kEdition = "Mochi 0.1.0 / Lemmylevni 1.1 base-r2";
 
 // [Network] Model: the networks the panel and Ctrl+F11 go through, in order.
 namespace detail
@@ -112,7 +111,6 @@ public:
         const auto old = nr::model_paths::base(store::Utf8Path(path_).parent_path() / L"dlssnr-amd", false);
         const DWORD a = GetFileAttributesW(old.c_str());
         s.oldAvailable = a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
-        s.experimental = s.Effective() == kExperimental;
         s.original = s.Effective() == kOld;
         return s;
     }
@@ -130,7 +128,7 @@ public:
             return settings_;
         stamp_ = stamp;
         if (!loaded_)
-            nr::logf("[lemmy] %s (MochizukiNrRuntime.dll for OpenNR 0.5.9): settings from %s%s", kEdition,
+            nr::logf("[lemmy] %s (MochizukiNrRuntime.dll): settings from %s%s", kEdition,
                      path_.c_str(), stamp ? "" : " (not there: the defaults, Passes (fast) off)");
         loaded_ = true;
         settings_ = Read();
@@ -194,18 +192,19 @@ private:
         }
         else if (which == 1)
         {
-            // Four steps: the three models, then the old one again as CC_SILVER_AARDWOLD_OPTIMIZED (step kModels,
+            // Three steps: Small, Silver, then CC_SILVER_AARDWOLD_OPTIMIZED (step kModels,
             // [Network] Optimized = 1); the old model's two left out without its file.
             const int at = settings_.Effective() == kOld && settings_.optimizedWanted ? int(kModels)
                                                                                     : settings_.Effective();
             int next = at;
             do
                 next = (next + 1) % (kModels + 1);
-            while ((next == kOld || next == kModels) && !settings_.oldAvailable);
+            while (next == 1 || ((next == kOld || next == kModels) && !settings_.oldAvailable));
             const bool optimized = next == kModels;
             const int m = optimized ? int(kOld) : next;
-            ok = store::Save(store::Utf8Path(path_), {{ "Model", kModelKey[m] }, { "Optimized", optimized ? "1" : "0" }});
-            detail::Tone(optimized ? 2093 : m == kOld ? 1760 : m == kExperimental ? 1320 : 660);
+            ok = store::Save(store::Utf8Path(path_), {{ "Model", optimized ? "CC_SILVER_AARDWOLD_OPTIMIZED" : kModelKey[m] },
+                                                     { "Optimized", optimized ? "1" : "0" }});
+            detail::Tone(optimized ? 2093 : m == kOld ? 1760 : 660);
             nr::logf("[lemmy] Ctrl+F11: network %s%s",
                      optimized ? "CC_SILVER_AARDWOLD_OPTIMIZED (the old model, Optimized = 1)" : kModelLabel[m],
                      ok ? "" : " (dlssnr-amd.ini not written)");
@@ -230,10 +229,9 @@ private:
             return "CC_SILVER_AARDWOLD asked for, but dlssnr-amd\\dlssnr.bin is not there: CC_SMALL_FP8";
         if (settings_.model == kOld)
             return settings_.optimizedWanted
-                       ? "CC_SILVER_AARDWOLD_OPTIMIZED (the old model, 310.8, with Optimized = 1; int4 mixed runs instead "
-                         "with OptiScaler's int4 switch)"
+                       ? "CC_SILVER_AARDWOLD_OPTIMIZED"
                        : "CC_SILVER_AARDWOLD (the old model, 310.8)";
-        return settings_.model == kExperimental ? "CC_SMALL_FP8_EXPERIMENTAL asked for" : "CC_SMALL_FP8";
+        return settings_.networkChoice==MOCHIZUKI_NR_NETWORK_SMALL_OPTIMIZED ? "CC_SMALL_FP8_OPTIMIZED" : "CC_SMALL_FP8";
     }
 
     void Describe()

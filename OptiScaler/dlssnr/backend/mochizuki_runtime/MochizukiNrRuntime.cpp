@@ -793,7 +793,7 @@ SessionControls Sanitise(const MochizukiNrControls& c)
     if (out.reno.display_pedestal == 0) out.reno.display_pedestal = 3;
     out.semantics110 = MZ_HOLDS(&c, MochizukiNrControls, seed_fixed) && c.settings_semantics == 110;
     if (out.semantics110) {
-        out.networkChoice = c.network_choice <= 6 ? c.network_choice : 0;
+        out.networkChoice = MochizukiNrCanonicalNetwork010(c.network_choice);
         out.optimizedLayers = c.optimized_layers <= 3 ? c.optimized_layers : UINT32_MAX;
         out.historyF16 = c.history_f16 != 0;
         out.styleGradeAcceleration = c.style_grade_acceleration != 0;
@@ -1734,7 +1734,6 @@ struct NetworkKey
     uint32_t maxPasses = 1;
     bool linear = false;
     bool prep = false;      // the composition needs preprocess surfaces
-    bool int4 = false;      // the pinned legacy INT4 extension (LMXXF_NR_FRAME_FLAG_INT4)
     bool cascade = false;   // the custom detail-only stack, with multiple passes
     bool original = false;  // selected network uses the 310.8 Silver base
     bool firstPass = false; // export the actual first composed result
@@ -1745,10 +1744,7 @@ struct NetworkKey
     UINT renoWidth = 0, renoHeight = 0;
     uint32_t sourceEncoding = 0;
     float linearNits = 0.f;
-    // Explicit private RuntimeConfig extensions 4/5 retain the original legacy
-    // graph data. Official models keep their upstream 0..3 values.
-    bool experimental = false;
-    bool optimized = false;
+    // Official 0.1.0 RuntimeConfig model and optimized level; no private graphs.
     int network = 1, layers = 0;
     bool operator==(const NetworkKey&) const = default;
 };
@@ -3622,8 +3618,7 @@ struct Session
                 std::snprintf(options, sizeof options, ", in the RenoDX stage at %ux%u, %u pass%s", key.renoWidth,
                               key.renoHeight, key.maxPasses, key.maxPasses == 1 ? "" : "es");
             nr::logf("[mochizuki] building %s at %ux%u, VkFormat %d%s%s%s",
-                     key.experimental ? "CC_SMALL_FP8_EXPERIMENTAL" : key.int4 ? "LEGACY_INT4_MIXED" :
-                         nr::network_codename(key.network == 3 ? nr::network_with_layers(nr::kSilverAardwoldOptimized, key.layers) :
+                     nr::network_codename(key.network == 3 ? nr::network_with_layers(nr::kSilverAardwoldOptimized, key.layers) :
                              key.network == 2 ? nr::network_with_layers(nr::kSmallFp8Optimized, key.layers) :
                              key.network == 0 ? nr::kSilverAardwold : nr::kSmallFp8),
                      key.width, key.height, int(key.format), key.linear ? ", linear colour" : "", options,
@@ -5026,8 +5021,9 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             bool renodx = false, styleGrade = true;
             bool historyF16 = lemmySet.historyF16, styleGradeAcceleration = lemmySet.styleGradeAcceleration;
             uint32_t networkChoice = lemmySet.networkChoice, optimizedLayers = lemmySet.optimizedLayers;
+            bool explicitControl = false;
             nr::renodx::Settings reno;
-            // Lemmylevni Edition: dlssnr-amd.ini [Network] (Passes (fast), the guards, EXPERIMENTAL) and its hotkeys.
+            // Lemmylevni Edition: dlssnr-amd.ini [Network] controls and its hotkeys.
 #ifndef NR_LEMMY_NATIVE_UI
             lemmy::panel::Install(RootUtf8(DataDirectory())); // Legacy builds only; the unified build uses the host menu.
 #endif
@@ -5047,6 +5043,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
                 renodx = s->controls.renodx;
                 reno = s->controls.reno;
                 styleGrade = s->controls.styleGrade;
+                explicitControl = s->controls.semantics110 && s->controls.networkChoice != 0;
                 if (s->controls.semantics110) {
                     if (s->controls.networkChoice) networkChoice = s->controls.networkChoice;
                     if (s->controls.optimizedLayers != UINT32_MAX) optimizedLayers = s->controls.optimizedLayers;
@@ -5128,12 +5125,12 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             // Neither a network nor buffers that cannot be had now fail the session: the frame goes without NR, and
             // they are tried again as their holds say.
             s->prepWanted = s->prepWanted || model.preprocess.active();
-            const bool int4 = (info->flags & LMXXF_NR_FRAME_FLAG_INT4) != 0;
             // One pass has no later pass to change: the flag alone does not rebuild its network.
             const bool cascade = (info->flags & LMXXF_NR_FRAME_FLAG_CASCADE_DETAIL) != 0 && maxPasses > 1;
             // The old model (310.8): OptiScaler's "Old model" switch, or Lemmylevni's [Network] Model =
             // CC_SILVER_AARDWOLD (only when dlssnr-amd\dlssnr.bin is there: lemmy::Settings::original).
-            const bool original = (info->flags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) != 0 || lemmySet.original;
+            const bool original = (!lemmySet.officialModelExplicit&&
+                (info->flags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) != 0) || lemmySet.original;
             // Person protection's first pass: its own buffers and a network that keeps it, with two or more passes
             // (the RenoDX stage's: its pass 1, StageFrame::first).
             const bool firstPass =
@@ -5141,22 +5138,18 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
                     fullJob && (info->flags & LMXXF_NR_FRAME_FLAG_FIRST_PASS));
             g.firstPass = firstPass;
             NetworkKey key { g.width,       g.height, netVk,   scale,    maxPasses, linear,
-                             s->prepWanted, int4,     cascade, original, firstPass };
-            key.experimental = lemmySet.experimental && !original && !int4 && !s->vk.rdna3;
-            // CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3, Optimized layers Quality): the old model with dlssnr-amd.ini
-            // [Network] Optimized = 1 (Ctrl+F11's fourth step), read with the rest of the file whenever it changes.
-            // OptiScaler's int4 switch keeps running int4 mixed: both stay.
-            key.optimized = original && lemmySet.optimizedWanted && !int4 && !s->vk.rdna3;
+                             s->prepWanted, cascade, original, firstPass };
             // The semantic ABI is independent of both the old and upstream enum numbers.
-            if (info->flags & LMXXF_NR_FRAME_FLAG_INT4) networkChoice = 6;
-            else if (info->flags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) networkChoice = lemmySet.optimizedWanted ? 4 : 1;
-            if (!networkChoice) networkChoice = key.experimental ? 5 : key.int4 ? 6 : key.optimized ? 4 : key.original ? 1 : 2;
-            key.network = networkChoice == 1 ? 0 : networkChoice == 2 ? 1 : networkChoice == 3 ? 2 :
-                          networkChoice == 4 ? 3 : networkChoice == 5 ? 4 : 5;
+            networkChoice=MochizukiNrCanonicalNetwork010(networkChoice);
+            if(!explicitControl&&!lemmySet.officialModelExplicit){
+                // Old callers can still send the retired bit; it means the official Silver base now.
+                if (info->flags & LMXXF_NR_FRAME_FLAG_INT4) networkChoice = MOCHIZUKI_NR_NETWORK_SILVER;
+                else if (info->flags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) networkChoice = lemmySet.optimizedWanted ? 4 : 1;
+            }
+            if (!networkChoice) networkChoice = original ? lemmySet.optimizedWanted ? 4 : 1 : 2;
+            key.network = int(networkChoice)-1;
             key.layers = optimizedLayers <= 3 ? int(optimizedLayers) : 0;
-            key.experimental = networkChoice == 5; key.int4 = networkChoice == 6;
-            key.optimized = networkChoice == 4;
-            key.original = networkChoice == 1 || networkChoice == 4 || networkChoice == 6;
+            key.original = networkChoice == 1 || networkChoice == 4;
             // The RenoDX stage: its own extent, pass count, preprocess and units; the model scale and the pass extras
             // are the native route's.
             if (renodx)
@@ -5223,9 +5216,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
                 static uint32_t tick = 0;
                 if ((tick++ % 30u) == 0u)
                 {
-                    int net = key.int4 ? 3 : key.original ? 2 : 0;
-                    if (s->runtime && !key.int4 && !key.original)
-                        net = s->net.network == nr::legacy::kExperimental ? 1 : 0;
+                    const int net = key.original ? 2 : 0;
                     float med = 0.f, p95 = 0.f;
                     s->NetworkMs(med, p95);
                     lemmy::panel::SetStatus(net, key.maxPasses, med, p95);

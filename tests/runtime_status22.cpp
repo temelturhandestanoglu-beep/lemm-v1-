@@ -31,7 +31,8 @@ int main() {
         return lemmy::store::Commit(file,{{"Fast Passes","1"}},&document);
     },ReadOptions);
     cache.EndRead(previousRead,options);
-    assert(cache.Read()->model==1 && cache.Read()->fast.on);
+    assert(cache.Read()->model==0 && cache.Read()->fast.on); // Retired Experimental is now the official Small family.
+    assert(ModelKind(1)==MOCHIZUKI_NR_MODEL_SMALL && ModelKind(3)==MOCHIZUKI_NR_MODEL_CLASSIC);
     file.writable=false;
     auto changed=cache.Write([&](std::string& document) {
         return lemmy::store::Commit(file,{{"Fast Passes","0"}},&document);

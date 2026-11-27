@@ -503,10 +503,14 @@ class Config
     // only. Takes effect when the game starts again; without the driver's pipeline binaries the driver compiles as
     // before.
     CustomOptional<bool> MochizukiAco { true };
-    // With ACO: the int4 mixed network, part of it in 4-bit integers. About a tenth faster than ACO alone; the
-    // picture is close to the default network's, not the same. A change rebuilds the network in a few seconds while
-    // the frames keep the current one, without a restart.
+    // Read-only pre-R2 input. Preserve a pending true value until the Mochi
+    // document is migrated successfully; it never selects a retired graph.
     CustomOptional<bool> MochizukiInt4 { false };
+    std::atomic<bool> MochizukiInt4MigrationConsumed { false };
+    bool PendingMochizukiInt4Migration() const
+    {
+        return !MochizukiInt4MigrationConsumed.load(std::memory_order_acquire) && MochizukiInt4.value_or_default();
+    }
     // The 310.8 model instead of 310.9's new one, which runs when dlssnr-amd\dlssnr-small.bin is there; int4 mixed
     // implies it. A change rebuilds the network (LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL).
     CustomOptional<bool> MochizukiOriginalModel { false };

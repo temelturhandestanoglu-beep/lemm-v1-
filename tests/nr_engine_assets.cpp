@@ -27,10 +27,7 @@ struct Fixture {
             {"CC_SMALL_FP8_OPTIMIZED.bin","af5190597f1b5765d19b5d5881e23d3727ba0e0e2a0217d84778d90b932ac4f4"},
             {"CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin","af75dec162690b4b173317e56a28e35771c1c7247a06722dfbc0f39df424273f"},
             {"CC_SMALL_FP8_OPTIMIZED_INT4.bin","6b682c293adf820530b01def10b17fecc744698e6105f7b0dce8483308fd4bdc"},
-            {"CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin","2467c90cf3ba494783ca567ad3ed4916c6f669ebd8062105f402dfee42ee3dd2"},
-            {"legacy104/dlssnr.bin","2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd"},
-            {"legacy104/dlssnr-int4.bin","22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c"},
-            {"legacy104/dlssnr-small-experimental.bin","8bf68796d0994b543e539ce239b2914459c0d4a53fb48dbc1bfc392b08050755"}};
+            {"CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin","2467c90cf3ba494783ca567ad3ed4916c6f669ebd8062105f402dfee42ee3dd2"}};
         for(const auto& w:weights)add("model_files",std::string("dlssnr-amd/")+w.first,w.second,"weights");
     }
     void ini(const std::string& model,const std::string& adapter="compatibility",const std::string& extra=""){
@@ -105,15 +102,26 @@ int main(int argc,char** argv){
     // Old optimized saved meaning is Quality, not new native Ultra default; file bytes are unchanged.
     const std::string old="[Network]\nModel=optimized\nReset Warm-up=0\n";write(f.root/"dlssnr-amd.ini",old);assert(f.check());
     assert(!f.saw("dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin")&&read(f.root/"dlssnr-amd.ini")==old);
-    f.ini("CC_SMALL_FP8_EXPERIMENTAL");assert(f.check());assert(f.saw("dlssnr-amd/legacy104/dlssnr-small-experimental.bin"));
-    assert(f.saw("dlssnr-amd/legacy104/aco/shell-aliases.txt"));
-    const auto legacyAlias=std::find_if(std::begin(RequiredShaders),std::end(RequiredShaders),[](const auto& file){return std::string(file.path)=="dlssnr-amd/legacy104/aco/shell-aliases.txt";});
-    assert(legacyAlias!=std::end(RequiredShaders));fs::remove(f.root/legacyAlias->path);assert(!f.check());
-    write(f.root/legacyAlias->path,"shader");fs::resize_file(f.root/legacyAlias->path,legacyAlias->bytes);
-    fs::remove(f.root/"dlssnr-amd/legacy104/dlssnr-small-experimental.bin");assert(!f.check());
-    write(f.root/"dlssnr-amd/legacy104/dlssnr-small-experimental.bin","weights");
-    f.ini("CC_SMALL_FP8");assert(f.check(false,true));assert(f.saw("dlssnr-amd/legacy104/dlssnr.bin")&&f.saw("dlssnr-amd/legacy104/dlssnr-int4.bin"));
-    fs::remove(f.root/"dlssnr-amd/legacy104/dlssnr-int4.bin");assert(!f.check(false,true));write(f.root/"dlssnr-amd/legacy104/dlssnr-int4.bin","weights");
+    f.ini("CC_SMALL_FP8_EXPERIMENTAL");assert(f.check());assert(f.saw("dlssnr-amd/CC_SMALL_FP8.bin"));
+    assert(!f.saw("dlssnr-amd/legacy104/dlssnr-small-experimental.bin"));
+    for(const auto& file:RequiredShaders){
+        const std::string path=file.path;
+        assert(path.find("/experimental/")==std::string::npos&&path.find("/legacy104/int4/")==std::string::npos&&path.find("/legacy104/aco/int4/")==std::string::npos);
+    }
+    // Old custom composition shaders remain pinned even though old models are gone.
+    assert(f.saw("dlssnr-amd/legacy104/shaders/runtime/cascade_blur.spv"));
+    f.ini("CC_SMALL_FP8");assert(f.check(true,true));
+    assert(f.saw("dlssnr-amd/CC_SMALL_FP8.bin")&&!f.saw("dlssnr-amd/CC_SILVER_AARDWOLD.bin"));
+    write(f.root/"dlssnr-amd.ini","[Network]\nModel=CC_SMALL_FP8\n");assert(f.check(false,true));
+    assert(f.saw("dlssnr-amd/CC_SILVER_AARDWOLD.bin")&&!f.saw("dlssnr-amd/legacy104/dlssnr-int4.bin"));
+    f.ini("CC_SILVER_AARDWOLD","compatibility","[Lemmylevni]\nCompatibilityModel=legacy_int4\n");assert(f.check());
+    assert(f.saw("dlssnr-amd/CC_SILVER_AARDWOLD.bin")&&!f.saw("dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin"));
+    // Explicit modern official models and every layer level beat both dormant host flags.
+    for(const char* adapter:{"compatibility","native"})for(const char* model:{"CC_SILVER_AARDWOLD","CC_SMALL_FP8","CC_SMALL_FP8_OPTIMIZED","CC_SILVER_AARDWOLD_OPTIMIZED"})for(int layers=0;layers<4;++layers){
+        f.ini(model,adapter,std::string("[")+model+"]\nLayers="+std::to_string(layers)+"\n");assert(f.check(true,true));
+        assert(f.saw(std::string("dlssnr-amd/")+model+".bin"));
+        assert(!f.saw("dlssnr-amd/legacy104/dlssnr-int4.bin")&&!f.saw("dlssnr-amd/legacy104/dlssnr-small-experimental.bin"));
+    }
     // Layer ordering, disabled layers and replacement of a duplicated section match native read_chain.
     f.ini("CC_SMALL_FP8","native","[NRControl]\nLayers=1\n[Layer2]\nNetwork=CC_SILVER_AARDWOLD_OPTIMIZED\n[Layer1]\nNetwork=CC_SILVER_AARDWOLD\n[Layer2]\nEnabled=0\nNetwork=CC_SMALL_FP8_OPTIMIZED\n");
     assert(f.check());assert(f.saw("dlssnr-amd/CC_SILVER_AARDWOLD.bin")&&!f.saw("dlssnr-amd/CC_SMALL_FP8_OPTIMIZED.bin")&&!f.saw("dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED.bin"));
@@ -171,5 +179,5 @@ int main(int argc,char** argv){
     const auto dll=f.module/"MochizukiNrRuntime.dll";fs::rename(dll,area/"plain-dll");fs::create_symlink(area/"plain-dll",dll);assert(!f.check());fs::remove(dll);fs::rename(area/"plain-dll",dll);
     f.save();assert(!VerifyMochi(f.module,f.root,selected,[](const auto&,auto,const auto&){return false;}));
     assert(read(f.root/"dlssnr-amd.ini")==initialIni);fs::remove_all(area);
-    std::cout<<"Mochi 1.1 assets: actual route DLL, canonical selected weights, all optimized levels, native Small independence, layers, legacy identities, hash/corruption/symlink/split-root/watch contracts passed; controlled weight/shader fixtures, no GPU\n";
+    std::cout<<"Mochi 1.1 assets: actual route DLL, canonical selected weights, all optimized levels, native Small independence, layers, retired model migration without legacy files, hash/corruption/symlink/split-root/watch contracts passed; controlled weight/shader fixtures, no GPU\n";
 }

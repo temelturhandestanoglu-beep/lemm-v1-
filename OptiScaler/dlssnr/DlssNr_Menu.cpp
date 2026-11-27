@@ -640,7 +640,7 @@ static void ResetMochizuki(Config* c)
 {
     // The keys the page no longer shows (no effect in the RenoDX stage) go back to their defaults too.
     Unset(c->MochizukiHistoryStrength, c->MochizukiStabilizerStrength, c->MochizukiStabilizerThreshold,
-          c->MochizukiInt4, c->MochizukiOriginalModel, c->MochizukiCascadeDetail, c->MochizukiAntiHalo,
+          c->MochizukiOriginalModel, c->MochizukiCascadeDetail, c->MochizukiAntiHalo,
           c->MochizukiJitterHistory, c->MochizukiAntiHaloStrength, c->MochizukiPassEstimate, c->MochizukiApplyModel,
           c->MochizukiUseDepth, c->MochizukiDynamicResolution, c->MochizukiPreprocess, c->MochizukiPreprocessExposure,
           c->MochizukiPreprocessBias, c->MochizukiPreprocessCurve, c->MochizukiPreprocessContrast,
@@ -728,7 +728,6 @@ void RenderMenu(Config* config, float menuResScale)
         static ULONGLONG lastStoragePoll = 0;
         const auto now = GetTickCount64();
         const bool original = config->MochizukiOriginalModel.value_or_default();
-        const bool selectedInt4 = config->MochizukiInt4.value_or_default() && config->MochizukiAco.value_or_default();
         const auto refreshStorage = [&] {
             const auto next = LemmylevniControls::StorageRoots();
             const bool usable = mochi::storage::Usable(next);
@@ -743,7 +742,7 @@ void RenderMenu(Config* config, float menuResScale)
         };
         if (engineFiles.checked && now - lastStoragePoll >= 1000 && refreshStorage())
             engineFiles = {};
-        if (engineFiles.checked && storageUsable && modelSelection.Changed(runtimeRoot, original, selectedInt4, now))
+        if (engineFiles.checked && storageUsable && modelSelection.Changed(runtimeRoot, original, config->PendingMochizukiInt4Migration(), now))
             engineFiles = {};
         Backend::EngineMenu::Draw(engineFiles, Backend::ObservedSelection(),
             Backend::ParseKind(config->NrBackend.value_or_default()), config->NrEngineSwitchSupported(),
@@ -753,7 +752,7 @@ void RenderMenu(Config* config, float menuResScale)
                 result.daniel = DanielRuntime::VerifyNrAssets();
                 refreshStorage();
                 if (!storageUsable) return result;
-                const auto& selected = modelSelection.Refresh(runtimeRoot, original, selectedInt4, now);
+                const auto& selected = modelSelection.Refresh(runtimeRoot, original, config->PendingMochizukiInt4Migration(), now);
                 result.mochi = Backend::Assets::VerifyMochi(storageRoots.module, runtimeRoot, selected,
                     [](const auto& path, auto bytes, const auto& sha) {
                         Backend::CheckedAsset checked;
@@ -1025,21 +1024,14 @@ void RenderMenu(Config* config, float menuResScale)
             std::string rdna3Off;
             const uint32_t network = MochizukiNetwork(rdna3Off);
             const bool rdna3 = network != 0 || !rdna3Off.empty();
-            Appearance::Draw(*config, !rdna3);
-            Appearance::DrawResultPreset(*config, !rdna3);
+            Appearance::Draw(*config);
+            Appearance::DrawResultPreset(*config);
             auto lemmy = LemmylevniControls::Read();
             bool lemmyChanged = false;
-            const bool int4Model = config->MochizukiInt4.value_or_default();
-            lemmy.model = LemmylevniControls::SelectedModel(lemmy.model, config->MochizukiOriginalModel.value_or_default(), int4Model);
+            lemmy.model = LemmylevniControls::SelectedModel(lemmy.model,
+                !lemmy.officialModelExplicit&&config->MochizukiOriginalModel.value_or_default(), false);
             const auto lemmyBeforeEdit = lemmy;
             const bool oldInstalled = LemmylevniControls::OriginalModelInstalled();
-            const bool int4Installed = LemmylevniControls::Int4ModelInstalled();
-            const bool acoEnabled = config->MochizukiAco.value_or_default();
-            const char* int4Reason = rdna3 ? "INT4 Mixed is unavailable on the RX 7000 network."
-                : !oldInstalled ? "INT4 Mixed needs the old model dlssnr.bin. Run this package's installer."
-                : !int4Installed ? "INT4 model or shader files are incomplete. Run this package's installer again."
-                : !acoEnabled ? "Enable ACO machine code, save settings and restart the game for INT4 Mixed."
-                : "INT4 Mixed uses the old model. Its picture differs from FP8.";
             HelpMarker("Lemmylevni Edition neural rendering, using the Mochizuki Vulkan engine. "
                        "The controls below share this page; no separate NR Control window is needed. "
                        "Changes apply in game. Save Settings keeps host options for the next start; ACO needs a restart.");
@@ -1132,8 +1124,7 @@ void RenderMenu(Config* config, float menuResScale)
                                                                            : config->LmxxfTemporal.value_or_default();
             // One page: common controls stay visible, one setting per row.
             ImGui::SeparatorText("Network");
-            const bool networkSelected = LemmylevniControls::DrawNetwork(lemmy, oldInstalled,
-                oldInstalled && int4Installed && acoEnabled && !rdna3, int4Reason);
+            const bool networkSelected = LemmylevniControls::DrawNetwork(lemmy, oldInstalled);
             lemmyChanged |= networkSelected;
 
             DrawFoveationControls(config);
@@ -1445,7 +1436,6 @@ void RenderMenu(Config* config, float menuResScale)
                 else if (networkSelected)
                 {
                     const auto flags = LemmylevniControls::ModelFlags(lemmy.model);
-                    config->MochizukiInt4 = flags.int4;
                     config->MochizukiOriginalModel = flags.original;
                 }
             }

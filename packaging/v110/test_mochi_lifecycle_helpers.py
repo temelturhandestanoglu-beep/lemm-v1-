@@ -22,12 +22,11 @@ class LifecycleInputs(unittest.TestCase):
         for changed in (after.replace(b'1.125',b'1.0'),after.replace(b'exact bytes',b'changed'),after.replace(b'; comment',b'; lost')):
             self.assertNotEqual(lifecycle.profile_user_bytes(before),lifecycle.profile_user_bytes(changed))
 
-    def test_model_pools_keep_the_original_multifamily_coverage(self):
+    def test_model_pools_keep_all_official_families_without_retired_models(self):
         small={'dlssnr-amd/'+name for name in ('CC_SMALL_FP8.bin','CC_SMALL_FP8_OPTIMIZED.bin',
-            'CC_SMALL_FP8_OPTIMIZED_INT4.bin','CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin',
-            'legacy104/dlssnr-small.bin','legacy104/dlssnr-small-experimental.bin')}
+            'CC_SMALL_FP8_OPTIMIZED_INT4.bin','CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin')}
         silver={'dlssnr-amd/'+name for name in ('CC_SILVER_AARDWOLD.bin','CC_SILVER_AARDWOLD_OPTIMIZED.bin',
-            'CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin','legacy104/dlssnr.bin','legacy104/dlssnr-int4.bin')}
+            'CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin')}
         pins={name:'pin' for name in small|silver}
         self.assertEqual(set(lifecycle.scenario_models('fresh-native-small',pins)),small)
         self.assertEqual(set(lifecycle.scenario_models('fresh-native-layers',pins)),small|silver)

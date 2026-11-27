@@ -33,6 +33,8 @@ def main():
     menu_test=menu_test.replace('@MENU_SAVE@',function(menu_source,'if (lemmyChanged)'))
     profile_fixture=ROOT/'tests/optimized_alias_profile.cpp.in'
     code=fixture.read_text().replace('@MENU_TEST@',menu_test).replace('@PROFILE_TEST@',profile_fixture.read_text())
+    code=code.replace('@PENDING_ACCESSOR@',function((ROOT/'OptiScaler/Config.h').read_text(),
+                                                  '    bool PendingMochizukiInt4Migration() const'))
     for marker,source,prefix in [('PROFILE_PREPARE',menu,'    bool Prepare(const Document&'),
                                  ('SETTINGS_READ',settings,'    Settings Read() const'),
                                  ('UTF8_NAME',menu,'inline std::string Utf8Name('),
@@ -48,7 +50,7 @@ def main():
     controls_source=controls.read_text()
     compatibility=function(controls_source,'namespace DlssNr::LemmylevniControls').split('\nnamespace {\nstd::string MigrationHostSettings',1)[0]
     compatibility+='\n'+function(controls_source,'bool OriginalModelInstalled()')
-    compatibility+='\n'+function(controls_source,'bool Int4ModelInstalled()')+'\n}\n'
+    compatibility+='\n}\n'
     code=code.replace('@CONTROLS_IMPLEMENTATION@',compatibility)
     profile_source=menu.read_text()
     type_marker='struct ResultPresetAdapter'
@@ -56,16 +58,25 @@ def main():
     comparison_draw=function(profile_source,'inline void DrawResultPreset(')
     adapter_decl,= (line.strip() for line in comparison_draw.splitlines() if ' adapter{' in line)
     code=code.replace('@RESULT_ADAPTER@',comparison_type).replace('@COMPARISON_SETUP@',adapter_decl)
-    # Compile the host's actual network and INT4 decisions without constructing the Vulkan session.
+    # Compile the host's actual official-network decisions without a Vulkan session.
     source=runtime.read_text()
-    for marker,prefix in [('FRAME_INT4','const bool int4 = (info->flags'),
-                          ('FRAME_ORIGINAL','const bool original = (info->flags'),
-                          ('EXPERIMENTAL','key.experimental ='),('OPTIMIZED','key.optimized ='),
+    start=source.index('            bool historyF16 = lemmySet.historyF16')
+    end=source.index('            nr::renodx::Settings reno;',start)
+    code=code.replace('@CONTROL_INITIALIZERS@',source[start:end])
+    start=source.index('                std::lock_guard lock(s->controlsMutex);',start)
+    code=code.replace('@CONTROL_LOCK@',source[start:source.index(';',start)+1])
+    start=source.index('                styleGrade = s->controls.styleGrade;',start)+len('                styleGrade = s->controls.styleGrade;')
+    end=source.index('                model.history_strength = history;',start)
+    code=code.replace('@CONTROL_NETWORK_SNAPSHOT@',source[start:end])
+    publish=function(source,'int32_t SetControls(')
+    start=publish.index('        std::lock_guard lock(s->controlsMutex);')
+    end=publish.index('        s->modelTelemetry.SettingsChanged();',start)
+    code=code.replace('@CONTROL_PUBLISH@',publish[start:end])
+    for marker,prefix in [('FRAME_ORIGINAL','const bool original = (!lemmySet.'),
                           ('NETWORK','config.network ='),('LAYERS','config.layers =')]:
         start=source.index(prefix)
         code=code.replace('@'+marker+'@',source[start:source.index(';',start)+1])
-    # Preserve the literal semantic-to-new-core mapping, including private legacy
-    # graph extensions. No legacy enum cast or int4_mixed surrogate is exercised.
+    # Preserve production ABI canonicalization and precedence over dormant host flags.
     start=source.index('// The semantic ABI is independent')
     end=source.index('// The RenoDX stage:',start)
     code=code.replace('@SEMANTIC_SELECTION@',source[start:end])
@@ -83,7 +94,7 @@ def main():
         return built.returncode
     for name,source in [('host',unit),('assets',ROOT/'tests/nr_engine_assets.cpp')]:
         exe=out/name
-        cmd=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
+        cmd=['g++','-std=c++20','-pthread','-O1','-g','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
              '-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT),
              '-I'+str(ROOT/'external/nlohmann'),str(source),'-o',str(exe)]
         if name=='host':
@@ -96,7 +107,7 @@ def main():
         (out/(name+'-run.log')).write_text(text)
         rows.append(dict(name=name,compile_command=cmd,compile_exit=compiled.returncode,run_exit=run.returncode if run else None))
         print(name+':\n'+text,end='')
-    sources=[controls,menu,settings,backend,runtime,fixture,menu_fixture,profile_fixture,*imgui_sources,imgui/"imconfig.h",Path(__file__),ROOT/'tests/nr_engine_assets.cpp',
+    sources=[controls,menu,settings,backend,runtime,fixture,menu_fixture,profile_fixture,*imgui_sources,imgui/"imconfig.h",Path(__file__),ROOT/'tests/nr_engine_assets.cpp',ROOT/'OptiScaler/Config.h',
              ROOT/'OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h',
              ROOT/'OptiScaler/dlssnr/backend/MochizukiResultPreset.h',
              ROOT/'OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h',ROOT/'OptiScaler/dlssnr/backend/LemmylevniControls.h',

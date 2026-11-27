@@ -10,11 +10,13 @@ namespace DlssNr::LemmylevniControls
 struct Options
 {
     nr::lemmy_fast::Settings fast;
-    int model = 0; // Small, EXPERIMENTAL, original 310.8, original INT4 Mixed
+    int model = 0; // 0: Small FP8, 2: Silver Aardwold; retired input indices are normalized.
     int warmup = 0;
     int interleaved = 0;       // Lemmylevni 1.4.9: [Network] Interleaved Passes, 0 off or 2..8
     int interleavedPreset = 1; // [Network] Interleaved Preset, 1 or 2
     bool optimizedWanted = false; // Stored preference, including when the active network cannot use it.
+    uint32_t networkChoice = 0, optimizedLayers = UINT32_MAX;
+    bool officialModelExplicit = false;
 };
 Options Read();
 std::optional<Options> TryReadObservedOptions();
@@ -22,7 +24,6 @@ mochi::storage::Roots StorageRoots();
 bool Write(const Options& options);
 bool WriteChanges(const Options& options, const Options& baseline);
 bool OriginalModelInstalled();
-bool Int4ModelInstalled();
 // One-time semantic migration, called by the route owner before native initialization.
 bool EnsureMochi010Settings(std::string& error);
 bool ReadNativeConfig(std::string& text,std::string& error);

@@ -12,6 +12,9 @@ namespace DlssNr::Backend { inline void ModelChanged(Kind) {} inline void Mochiz
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mutex>
+#include <thread>
+#include <atomic>
 namespace fs=std::filesystem;
 using DWORD=uint32_t;
 constexpr DWORD INVALID_FILE_ATTRIBUTES=0xffffffffu,FILE_ATTRIBUTE_DIRECTORY=16,FILE_ATTRIBUTE_REPARSE_POINT=1024;
@@ -101,22 +104,42 @@ struct Config {
          MochizukiCascadeDetail{false}, MochizukiAntiHalo{false}, MochizukiPassEstimate{false};
     Count MochizukiRenoPasses;
     Flag NrSourceDetail;
+    std::atomic<bool> MochizukiInt4MigrationConsumed{false};
+    @PENDING_ACCESSOR@
 };
 struct MochizukiFrameSettings {uint32_t passes,flags;};
 @HOST_FRAME@
 struct CallerConfig {int network=-1,layers=-1;};
-CallerConfig callerConfig(const lemmy::Settings& lemmySet,const Config& host={},bool rdna3=false)
+CallerConfig callerConfig(const lemmy::Settings& lemmySet,const Config& host={},bool rdna3=false,uint32_t wire=0,
+                          bool replaceAfterSnapshot=false,uint32_t replacementWire=0)
 {
     const auto frame=MochizukiFrame(host);
     const auto* info=&frame;
-    struct Session {struct {bool rdna3;} vk;} session{{rdna3}};
-    const auto* s=&session;
-    uint32_t networkChoice=lemmySet.networkChoice,optimizedLayers=lemmySet.optimizedLayers;
-    @FRAME_INT4@
+    struct Session {
+        struct {bool rdna3=false;} vk;
+        std::mutex controlsMutex;
+        struct {bool semantics110=false;uint32_t networkChoice=0,optimizedLayers=2;
+                bool historyF16=true,styleGradeAcceleration=true;} controls;
+    } session;
+    session.vk.rdna3=rdna3;session.controls.semantics110=wire!=0;session.controls.networkChoice=wire;
+    auto* s=&session;
+    struct {bool pre_history=false,seed_fixed=false;} model;
+    @CONTROL_INITIALIZERS@
+    {
+        @CONTROL_LOCK@
+        @CONTROL_NETWORK_SNAPSHOT@
+    }
+    (void)historyF16;(void)styleGradeAcceleration;(void)model;
+    if(replaceAfterSnapshot){
+        auto sanitised=session.controls;
+        sanitised.semantics110=replacementWire!=0;sanitised.networkChoice=replacementWire;sanitised.optimizedLayers=1;
+        // Deterministic interleaving: a real writer thread publishes through the
+        // production SetControls lock/assignment after the job's snapshot. Join
+        // avoids introducing a test data race while exposing mixed generations.
+        std::thread writer([&]{ @CONTROL_PUBLISH@ });writer.join();
+    }
     @FRAME_ORIGINAL@
-    struct {bool original,int4,experimental,optimized;int network=-1,layers=-1;} key{original,int4,false,false};
-    @EXPERIMENTAL@
-    @OPTIMIZED@
+    struct {bool original;int network=-1,layers=-1;} key{original};
     @SEMANTIC_SELECTION@
     CallerConfig config;
     @NETWORK@
@@ -128,12 +151,11 @@ namespace DlssNr::Appearance {
 template<class Visitor> void VisitHost(::Config& config,Visitor visit) {
     visit("NrSourceDetail",config.NrSourceDetail);
     visit("MochizukiOriginalModel",config.MochizukiOriginalModel);
-    visit("MochizukiInt4",config.MochizukiInt4);
 }
 @UTF8_NAME@
 @OPTION_TEXT@
 @APPLY_OPTION@
-struct MenuAdapter {Config& config;bool int4Supported=true;LemmylevniControls::Options runtime;LemmyLut::PreparedSettings preparedLut;
+struct MenuAdapter {Config& config;LemmylevniControls::Options runtime;LemmyLut::PreparedSettings preparedLut;
 @PROFILE_CAPTURE@
 @PROFILE_PREPARE@
 @PROFILE_PERSIST@
@@ -165,12 +187,12 @@ int main(int argc,char** argv){
         Config config;
         for(const char* model:{"CC_SMALL_FP8","CC_SILVER_AARDWOLD"}){
             Appearance::Document profile;profile.network["Model"]=model;std::string error;
-            Appearance::MenuAdapter adapter{config,true,{},{}};
+            Appearance::MenuAdapter adapter{config,{},{}};
             check(adapter.Prepare(profile,error),tag+" profile prepares "+model+": "+error);
         }
     }
     // Real File::Read parses on-disk settings. Network integers below are
-    // literal new RuntimeConfig values (Silver=0, Small=1, SmallOptimized=2, SilverOptimized=3, Experimental=4, legacy INT4=5).
+    // literal new RuntimeConfig values (Silver=0, Small=1, SmallOptimized=2, SilverOptimized=3; raw retired core slots 4/5 are rejected).
     const auto ini=Util::root/"dlssnr-amd.ini";
     const lemmy::FileFixture settings{ini.string()};
     struct Case {const char* name;const char* lines;int network;bool optimized;};
@@ -187,12 +209,12 @@ int main(int argc,char** argv){
         {"last valid true", "Optimized=0\nModel=OPTIMIZED\nOptimized=true\nOptimized=oops", 3, true},
         {"alias then old", "Model=OPTIMIZED\nModel=old", 0, false},
         {"alias then small", "Model=OPTIMIZED\nModel=CC_SMALL_FP8", 1, false},
-        {"alias then experimental", "Model=OPTIMIZED\nModel=experimental", 4, false},
+        {"alias then experimental", "Model=OPTIMIZED\nModel=experimental", 1, false},
         {"official Small optimized", "Model=CC_SMALL_FP8_OPTIMIZED", 2, false},
         {"alias then unknown", "Model=OPTIMIZED\nModel=unknown", 1, false},
         {"old then alias", "Model=old\nModel=OPTIMIZED # last", 3, true},
         {"small with explicit true", "Model=small\nOptimized=on", 1, true},
-        {"experimental with explicit true", "Optimized=yes\nModel=experimental", 4, true},
+        {"experimental with explicit true", "Optimized=yes\nModel=experimental", 1, true},
         {"ignore unrelated section", "Model=OPTIMIZED\n[Other]\nOptimized=0\nModel=small", 3, true}
     };
     for(const auto& c:cases) {
@@ -219,19 +241,46 @@ int main(int argc,char** argv){
     const auto optimized=settings.Read();
     Config int4Host;int4Host.MochizukiInt4.value=true;
     const auto int4Config=callerConfig(optimized,int4Host);
-    check(int4Config.network==5,"host INT4 selects the distinct legacy graph in the new core");
+    check(int4Config.network==3 && !(MochizukiFrame(int4Host).flags&LMXXF_NR_FRAME_FLAG_INT4),"retired saved host flag cannot emit INT4 frame selection");
     int4Host.MochizukiAco.value=false;
     const auto acoOff=callerConfig(optimized,int4Host);
-    check(acoOff.network==3,"ACO off suppresses host INT4");
+    check(acoOff.network==3,"retired host flag is dormant with ACO off too");
     check(callerConfig(optimized,{},true).network==3,"RDNA3 preserves the official optimized selection for architecture admission");
     file(ini,"[Network]\nModel=CC_SMALL_FP8");
     Config originalHost;originalHost.MochizukiOriginalModel.value=true;
     check(callerConfig(settings.Read(),originalHost).network==0,"host Original overrides Small");
+    for(uint32_t wire=1;wire<=6;++wire){
+        const auto before=callerConfig(settings.Read(),originalHost,false,wire);
+        const auto changed=callerConfig(settings.Read(),originalHost,false,wire,true,0);
+        check(changed.network==before.network&&changed.layers==before.layers,
+              "later SetControls cannot turn an explicit snapshot into inherited host policy");
+    }
+    const auto inherited=callerConfig(settings.Read(),originalHost);
+    const auto replaced=callerConfig(settings.Read(),originalHost,false,0,true,3);
+    check(replaced.network==inherited.network&&replaced.layers==inherited.layers,
+          "later explicit SetControls cannot change an inherited snapshot's host policy");
+    for(bool wanted:{false,true})for(bool original:{false,true})for(bool int4:{false,true}){
+        const std::string omitted="[Network]\nOptimized="+std::string(wanted?"1":"0")+
+            "\n[CC_SILVER_AARDWOLD_OPTIMIZED]\nLayers=3\n[Lemmylevni]\nSettingsSchema=110\nAdapter=compatibility\n";
+        Config host;host.MochizukiOriginalModel=original;host.MochizukiInt4=int4;
+        const auto migrated=mochi::settings110::Migrate(omitted,"[DlssNr]\nMochizukiOriginalModel="+std::string(original?"1":"0")+
+            "\nMochizukiInt4="+std::string(int4?"1":"0")+"\n");
+        file(ini,migrated.text.c_str());const auto read=settings.Read();const auto config=callerConfig(read,host);
+        check(migrated.ok&&read.officialModelExplicit==int4&&config.network==(int4||!wanted?0:3)&&config.layers==3,
+              "omitted Model reaches actual host/core selection with implicit preference and stored level intact");
+    }
+    for(const auto& choice:std::vector<std::pair<const char*,int>>{{"CC_SILVER_AARDWOLD",0},{"CC_SMALL_FP8",1},{"CC_SMALL_FP8_OPTIMIZED",2},{"CC_SILVER_AARDWOLD_OPTIMIZED",3}}) {
+        file(ini,(std::string("[Lemmylevni]\nSettingsSchema=110\n[Network]\nModel=")+choice.first+"\n").c_str());
+        Config stale;stale.MochizukiOriginalModel=true;stale.MochizukiInt4=true;
+        check(callerConfig(settings.Read(),stale).network==choice.second,"modern official selection wins dormant flags");
+        check(callerConfig(settings.Read(),stale,false,5).network==1,"old ABI Experimental canonicalizes to Small");
+        check(callerConfig(settings.Read(),stale,false,6).network==0,"old ABI INT4 canonicalizes to Silver");
+    }
     file(ini,"[Network]\nModel=CC_SILVER_AARDWOLD_OPTIMIZED");
     // A newer name never masks an existing invalid legacy entry in a profile.
     const auto data=Util::root/"dlssnr-amd";
     Config config;Appearance::Document profile;profile.network["Model"]="CC_SMALL_FP8";
-    Appearance::MenuAdapter adapter{config,true,{},{}};std::string error;
+    Appearance::MenuAdapter adapter{config,{},{}};std::string error;
     fs::create_symlink(data/"missing-target.bin",data/"dlssnr-small.bin");
     check(!adapter.Prepare(profile,error),"dangling legacy link is not hidden by current alias");
     fs::remove(data/"dlssnr-small.bin");file(data/"dlssnr-small.bin","");

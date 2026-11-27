@@ -15,7 +15,7 @@ out = args.out.resolve()
 if out.exists() and any(out.iterdir()):
     parser.error('A new or empty evidence directory is required.')
 out.mkdir(parents=True, exist_ok=True)
-names = ['mochi110_settings', 'mochi110_native_ini', 'lemmylevni_settings_store', 'lemmylevni_page_reset',
+names = ['mochi110_settings', 'mochi110_removed_models', 'mochi110_native_ini', 'lemmylevni_settings_store', 'lemmylevni_page_reset',
          'lemmylevni_profile_roundtrip', 'mochizuki_named_profiles',
          'mochizuki_profile_transaction', 'mochizuki_result_preset']
 records = []
@@ -75,7 +75,7 @@ sources = ['OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiSettingsMigrati
            'OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h',
            'OptiScaler/dlssnr/backend/MochizukiNamedProfiles.h',
            'third_party/mochizuki/windows/src/ui/nr_ini_edit.hpp',
-           'tests/mochi110_native_ini.cpp.in', 'tests/mochi110_settings.cpp']
+           'tests/mochi110_native_ini.cpp.in', 'tests/mochi110_settings.cpp', 'tests/mochi110_removed_models.cpp']
 (out / 'results.json').write_text(json.dumps({'schema': 1, 'commands': records,
     'windows_executed': False, 'gpu_executed': False,
     'scope': 'Actual production settings migration/parser and profile behavior on CPU; controlled file publication failures. No native game evidence.',

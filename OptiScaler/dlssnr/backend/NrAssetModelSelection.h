@@ -56,15 +56,14 @@ inline const char* ModelDigest(const std::string& path){
     if(leaf=="CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin")return "af75dec162690b4b173317e56a28e35771c1c7247a06722dfbc0f39df424273f";
     if(leaf=="CC_SMALL_FP8_OPTIMIZED_INT4.bin")return "6b682c293adf820530b01def10b17fecc744698e6105f7b0dce8483308fd4bdc";
     if(leaf=="CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin")return "2467c90cf3ba494783ca567ad3ed4916c6f669ebd8062105f402dfee42ee3dd2";
-    if(leaf=="dlssnr-small-experimental.bin")return "8bf68796d0994b543e539ce239b2914459c0d4a53fb48dbc1bfc392b08050755";
-    if(leaf=="dlssnr-int4.bin")return "22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c";
     return "";
 }
 inline int SemanticModel(std::string name){
     name=mochi::settings110::Lower(std::move(name));
     if(name=="cc_silver_aardwold")return 1;if(name=="cc_small_fp8")return 2;
     if(name=="cc_small_fp8_optimized")return 3;if(name=="cc_silver_aardwold_optimized")return 4;
-    if(name=="cc_small_fp8_experimental"||name=="experimental")return 5;return 0;
+    if(name=="cc_small_fp8_experimental"||name=="experimental")return 2;
+    if(name=="legacy_int4"||name=="cc_silver_aardwold_int4_mixed")return 1;return 0;
 }
 inline bool EntryExists(const std::filesystem::path& path){
     std::error_code ec;const auto status=std::filesystem::symlink_status(path,ec);
@@ -87,7 +86,7 @@ inline ModelSelection ResolveModelSelection(const std::filesystem::path& root,bo
     if(!result.native){
         const auto settings=lemmy::Parse(lemmy::document::Lines(text));
         if(global)global=int(settings.networkChoice);
-        if(int4)global=6;else if(original)global=settings.optimizedWanted?4:1;
+        if(!settings.officialModelExplicit&&original)global=settings.optimizedWanted?4:1;
     }
     const auto silver=Layers(mochi::settings110::Read(text,"CC_SILVER_AARDWOLD_OPTIMIZED","Layers").value_or(""),result.native?3:0);
     const auto smallLayers=Layers(mochi::settings110::Read(text,"CC_SMALL_FP8_OPTIMIZED","Layers").value_or(""),0);
@@ -99,9 +98,8 @@ inline ModelSelection ResolveModelSelection(const std::filesystem::path& root,bo
         if(std::filesystem::is_regular_file(path,ec)){w.bytes=std::filesystem::file_size(path,ec);w.stamp=std::filesystem::last_write_time(path,ec);}ec.clear();
         result.weights.push_back(std::move(w));
     };
-    auto legacyFile=[&](const char* name){const auto local=data/"legacy104"/name;return EntryExists(local)?local:data/name;};
     auto addModel=[&](int model){
-        if(model<1||model>6||(result.native&&model>=5)){result.reason="Seçili model bu Mochi işleme yolunda desteklenmiyor.";return false;}
+        if(model<1||model>4){result.reason="Seçili model bu Mochi işleme yolunda desteklenmiyor.";return false;}
         if(model==1)addFile(data/"CC_SILVER_AARDWOLD.bin");
         else if(model==2)addFile(data/"CC_SMALL_FP8.bin");
         else if(model==3){
@@ -122,10 +120,6 @@ inline ModelSelection ResolveModelSelection(const std::filesystem::path& root,bo
             if(silver>=2)result.shaderMask|=kMochiSilverPerformance;
             if(silver==3)result.shaderMask|=kMochiSilverUltra;
             if(silver)addFile(data/"CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin");
-        }else if(model==5){addFile(legacyFile("dlssnr-small-experimental.bin"));result.shaderMask|=kMochiExperimental;}
-        else{
-            const auto local=nr::model_paths::base(data/"legacy104",false);
-            addFile(EntryExists(local)?local:nr::model_paths::base(data,false));addFile(legacyFile("dlssnr-int4.bin"));result.shaderMask|=kMochiLegacyInt4;
         }
         return true;
     };
@@ -134,8 +128,8 @@ inline ModelSelection ResolveModelSelection(const std::filesystem::path& root,bo
         for(const auto& name:requests.models)if(!addModel(SemanticModel(name)))return result;
         if(!requests.usesGlobal&&!requests.models.empty())global=SemanticModel(requests.models.front());
     }else if(!addModel(global))return result;
-    result.valid=true;result.classic=global==1||global==4||global==6;result.int4=global==6;
-    result.networkModel=global==5?lemmy::kExperimental:result.classic?lemmy::kOld:lemmy::kSmall;
+    result.valid=true;result.classic=global==1||global==4;result.int4=false;
+    result.networkModel=result.classic?lemmy::kOld:lemmy::kSmall;
     result.classicAvailable=std::filesystem::is_regular_file(data/"CC_SILVER_AARDWOLD.bin",ec);
     if(!result.weights.empty()){result.base=root/result.weights.front().path;result.baseType=result.weights.front().type;}
     if(result.int4&&result.weights.size()>1)result.int4Type=result.weights[1].type;

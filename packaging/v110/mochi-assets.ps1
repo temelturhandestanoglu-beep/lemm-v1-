@@ -9,10 +9,6 @@ function Get-Mochi110Pins {
   'dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin'='af75dec162690b4b173317e56a28e35771c1c7247a06722dfbc0f39df424273f'
   'dlssnr-amd/CC_SMALL_FP8_OPTIMIZED_INT4.bin'='6b682c293adf820530b01def10b17fecc744698e6105f7b0dce8483308fd4bdc'
   'dlssnr-amd/CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin'='2467c90cf3ba494783ca567ad3ed4916c6f669ebd8062105f402dfee42ee3dd2'
-  'dlssnr-amd/legacy104/dlssnr.bin'='2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd'
-  'dlssnr-amd/legacy104/dlssnr-small.bin'='7e966e2639dbec6596aa0bac3b8761137d2c40ca8cb4aca30df7ca10043c6e33'
-  'dlssnr-amd/legacy104/dlssnr-int4.bin'='22a0e2d3db1c2101a67e0d9aad066e0916afbc32cba47820f5ad24d46602319c'
-  'dlssnr-amd/legacy104/dlssnr-small-experimental.bin'='8bf68796d0994b543e539ce239b2914459c0d4a53fb48dbc1bfc392b08050755'
  }
 }
 function Get-Mochi110ModelPins { return Get-Mochi110Pins }
@@ -106,17 +102,27 @@ function Get-Mochi110Selection($Stage,[string]$HostIni='',[string]$NetworkIni=''
  if($adapter -notin @('compatibility','native','auto')){H024-Fail 'Mochi110.Adapter' ('Bilinmeyen işleme yolu: '+$adapter)}
  $layerSections=@($doc|Where-Object {$_.name -match '^layer[0-9]{1,4}$' -and [int]$_.name.Substring(5) -gt 0})
  $native=$adapter -eq 'native' -or ($adapter -eq 'auto' -and (Test-Mochi110RequiresNative $doc))
- $model=Get-Mochi110Value $doc Network Model $(if($schema){'CC_SMALL_FP8'}else{'CC_SILVER_AARDWOLD'})
- $int4=(-not $native) -and (Convert-Mochi110Bool (Get-Mochi110Value $hostDoc DlssNr MochizukiInt4 false) $false)
- $original=(-not $native) -and (Convert-Mochi110Bool (Get-Mochi110Value $hostDoc DlssNr MochizukiOriginalModel false) $false)
- $optimized=Convert-Mochi110Bool (Get-Mochi110Value $doc Network Optimized ($model -in @('optimized','CC_SILVER_AARDWOLD_OPTIMIZED'))) ($model -in @('optimized','CC_SILVER_AARDWOLD_OPTIMIZED'))
+ $storedModel=Get-Mochi110Value $doc Network Model $null
+ $model=if($null -ne $storedModel){$storedModel}elseif($schema -and $native){'CC_SMALL_FP8'}else{'CC_SILVER_AARDWOLD'}
  $compat=Get-Mochi110Value $doc Lemmylevni CompatibilityModel ''
- if($int4 -or ((-not $native) -and $compat -eq 'legacy_int4' -and $model -eq 'CC_SILVER_AARDWOLD')){$model='LEGACY_INT4'}
- elseif($original){$model=if($optimized){'CC_SILVER_AARDWOLD_OPTIMIZED'}else{'CC_SILVER_AARDWOLD'}}
- elseif(-not $schema){
+ $oldInt4=Convert-Mochi110Bool (Get-Mochi110Value $hostDoc DlssNr MochizukiInt4 false) $false
+ # Mirror settings110::RetireLegacyModels before applying the old host
+ # overrides. This reader predicts the runtime migration without writing INI.
+ $retiredInt4=($model -in @('LEGACY_INT4','CC_SILVER_AARDWOLD_INT4_MIXED')) -or
+  ($compat -eq 'legacy_int4' -and (($null -eq $storedModel) -or $model -in @('','old','original','310.8','CC_SILVER_AARDWOLD'))) -or
+  ((-not $schema -or $null -eq $storedModel) -and $oldInt4)
+ if($retiredInt4){$model='CC_SILVER_AARDWOLD'}
+ elseif($model -in @('experimental','CC_SMALL_FP8_EXPERIMENTAL')){$model='CC_SMALL_FP8'}
+ # Once migrated, an explicit official model owns the choice. A dormant old
+ # host flag must not replace an official optimized model or its quality level.
+ $explicitOfficial=$schema -and ($null -ne $storedModel -or $retiredInt4) -and ($model -in @('CC_SMALL_FP8','CC_SILVER_AARDWOLD','CC_SMALL_FP8_OPTIMIZED','CC_SILVER_AARDWOLD_OPTIMIZED'))
+ $original=(-not $native) -and (-not $explicitOfficial) -and (Convert-Mochi110Bool (Get-Mochi110Value $hostDoc DlssNr MochizukiOriginalModel false) $false)
+ $optimized=if($retiredInt4){$false}else{Convert-Mochi110Bool (Get-Mochi110Value $doc Network Optimized ($model -in @('optimized','CC_SILVER_AARDWOLD_OPTIMIZED'))) ($model -in @('optimized','CC_SILVER_AARDWOLD_OPTIMIZED'))}
+ if($original){$model=if($optimized){'CC_SILVER_AARDWOLD_OPTIMIZED'}else{'CC_SILVER_AARDWOLD'}}
+ elseif(-not $schema -or ($null -eq $storedModel -and -not $native)){
   switch -Regex ($model){
    '^(old|original|310\.8|CC_SILVER_AARDWOLD|optimized|CC_SILVER_AARDWOLD_OPTIMIZED)$'{$model=if($optimized){'CC_SILVER_AARDWOLD_OPTIMIZED'}else{'CC_SILVER_AARDWOLD'};break}
-   '^(experimental|CC_SMALL_FP8_EXPERIMENTAL)$'{$model='CC_SMALL_FP8_EXPERIMENTAL';break}
+   '^(experimental|CC_SMALL_FP8_EXPERIMENTAL)$'{$model='CC_SMALL_FP8';break}
    '^CC_SMALL_FP8_OPTIMIZED$'{$model='CC_SMALL_FP8_OPTIMIZED';break}
    default{$model='CC_SMALL_FP8'}
   }
@@ -126,8 +132,9 @@ function Get-Mochi110Selection($Stage,[string]$HostIni='',[string]$NetworkIni=''
  $requests=New-Object System.Collections.Generic.List[object]
  $add={param($Name)
   $Name=([string]$Name).ToUpperInvariant()
-  if($Name -notin @('CC_SMALL_FP8','CC_SILVER_AARDWOLD','CC_SMALL_FP8_OPTIMIZED','CC_SILVER_AARDWOLD_OPTIMIZED','CC_SMALL_FP8_EXPERIMENTAL','LEGACY_INT4')){H024-Fail 'Mochi110.SelectedModel' ('Bilinmeyen seçili model: '+$Name)}
-  if($native -and $Name -in @('CC_SMALL_FP8_EXPERIMENTAL','LEGACY_INT4')){H024-Fail 'Mochi110.SelectedModel' ('Bu özel model uyumluluk yoluna aittir: '+$Name)}
+  if($Name -in @('EXPERIMENTAL','CC_SMALL_FP8_EXPERIMENTAL')){$Name='CC_SMALL_FP8'}
+  if($Name -in @('LEGACY_INT4','CC_SILVER_AARDWOLD_INT4_MIXED')){$Name='CC_SILVER_AARDWOLD'}
+  if($Name -notin @('CC_SMALL_FP8','CC_SILVER_AARDWOLD','CC_SMALL_FP8_OPTIMIZED','CC_SILVER_AARDWOLD_OPTIMIZED')){H024-Fail 'Mochi110.SelectedModel' ('Bilinmeyen seçili model: '+$Name)}
   $layers=if($Name -eq 'CC_SILVER_AARDWOLD_OPTIMIZED'){$silverLayers}elseif($Name -eq 'CC_SMALL_FP8_OPTIMIZED'){$smallLayers}else{0}
   if(-not @($requests|Where-Object {$_.model -eq $Name -and $_.layers -eq $layers}).Count){$requests.Add(@{model=$Name;layers=$layers})}
  }
@@ -144,9 +151,6 @@ function Get-Mochi110Selection($Stage,[string]$HostIni='',[string]$NetworkIni=''
  $needed=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
  foreach($request in $requests){
   $name=$request.model
-  if($name -eq 'LEGACY_INT4'){[void]$needed.Add('dlssnr-amd/legacy104/dlssnr.bin');[void]$needed.Add('dlssnr-amd/legacy104/dlssnr-int4.bin')}
-  elseif($name -eq 'CC_SMALL_FP8_EXPERIMENTAL'){[void]$needed.Add('dlssnr-amd/legacy104/dlssnr-small-experimental.bin')}
-  else{
    [void]$needed.Add('dlssnr-amd/'+$name+'.bin')
    if($name -eq 'CC_SMALL_FP8_OPTIMIZED'){[void]$needed.Add('dlssnr-amd/CC_SMALL_FP8.bin')}
    if($name -eq 'CC_SILVER_AARDWOLD_OPTIMIZED'){[void]$needed.Add('dlssnr-amd/CC_SILVER_AARDWOLD.bin')}
@@ -154,7 +158,6 @@ function Get-Mochi110Selection($Stage,[string]$HostIni='',[string]$NetworkIni=''
     [void]$needed.Add('dlssnr-amd/'+$name+'_INT4.bin')
     if($name -eq 'CC_SMALL_FP8_OPTIMIZED'){[void]$needed.Add('dlssnr-amd/'+$name+'_INT4_SINK.bin')}
    }
-  }
  }
  return @{adapter=$(if($native){'native'}else{'compatibility'});requests=$requests.ToArray();required=@($needed|Sort-Object)}
 }
@@ -170,7 +173,6 @@ function Get-Mochi110Readiness($Selection,$VerifiedFiles,$Failures=@{}) {
  }
  $available.CC_SMALL_FP8_OPTIMIZED=$available.CC_SMALL_FP8_OPTIMIZED -and $available.CC_SMALL_FP8
  $available.CC_SILVER_AARDWOLD_OPTIMIZED=$available.CC_SILVER_AARDWOLD_OPTIMIZED -and $available.CC_SILVER_AARDWOLD
- $legacyInt4=$VerifiedFiles.ContainsKey('dlssnr-amd/legacy104/dlssnr.bin') -and $VerifiedFiles.ContainsKey('dlssnr-amd/legacy104/dlssnr-int4.bin')
  $smallUltra=$available.CC_SMALL_FP8_OPTIMIZED -and $VerifiedFiles.ContainsKey('dlssnr-amd/CC_SMALL_FP8_OPTIMIZED_INT4.bin') -and $VerifiedFiles.ContainsKey('dlssnr-amd/CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin')
  $silverInt4=$available.CC_SILVER_AARDWOLD_OPTIMIZED -and $VerifiedFiles.ContainsKey('dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin')
  return @{schema=110;upstream_commit='a0b75c37f9cb78d59fee830301607f1a5f72c875';adapter=$Selection.adapter;
@@ -178,7 +180,7 @@ function Get-Mochi110Readiness($Selection,$VerifiedFiles,$Failures=@{}) {
   missing_selected=@($Selection.required|Where-Object {-not $VerifiedFiles.ContainsKey($_)});available=$available;
   levels=@{CC_SILVER_AARDWOLD_OPTIMIZED=@($available.CC_SILVER_AARDWOLD_OPTIMIZED,$silverInt4,$silverInt4,$silverInt4);
            CC_SMALL_FP8_OPTIMIZED=@($available.CC_SMALL_FP8_OPTIMIZED,$available.CC_SMALL_FP8_OPTIMIZED,$available.CC_SMALL_FP8_OPTIMIZED,$smallUltra)};
-  legacy_experimental=$VerifiedFiles.ContainsKey('dlssnr-amd/legacy104/dlssnr-small-experimental.bin');legacy_int4=$legacyInt4;
+  legacy_experimental=$false;legacy_int4=$false;legacy_models_retired=$true;
   failures=$Failures;hardware_verified=$false}
 }
 function Invoke-Mochi110Tool($Tool,$Arguments,$Log) {
@@ -265,8 +267,6 @@ function Prepare-Mochi110Assets($Package,$Stage,$Game,$Engine,$Models,$ModelDll,
  $aliases=@{'CC_SILVER_AARDWOLD.bin'=@('CC_SILVER_AARDWOLD.bin','dlssnr.bin');'CC_SMALL_FP8.bin'=@('CC_SMALL_FP8.bin','dlssnr-small.bin')}
  foreach($relative in $pins.Keys){
   $leaf=[IO.Path]::GetFileName($relative);$names=@($leaf);if($aliases.ContainsKey($leaf)){$names=$aliases[$leaf]}
-  if($relative -eq 'dlssnr-amd/legacy104/dlssnr.bin'){$names=@('dlssnr.bin','CC_SILVER_AARDWOLD.bin')}
-  if($relative -eq 'dlssnr-amd/legacy104/dlssnr-small.bin'){$names=@('dlssnr-small.bin','CC_SMALL_FP8.bin')}
   $chosen=''
   foreach($dir in $dirs){if(-not $dir -or -not(Test-Path -LiteralPath $dir -PathType Container)){continue}
    foreach($sub in @('','legacy104')){foreach($name in $names){$candidate=Join-Path (Join-Path $dir $sub) $name;if(Test-Mochi110File $candidate $pins[$relative]){$chosen=$candidate;break}};if($chosen){break}}
@@ -311,34 +311,29 @@ function Prepare-Mochi110Assets($Package,$Stage,$Game,$Engine,$Models,$ModelDll,
    foreach($relative in @($silver,$small)){$file=Join-Path $output ([IO.Path]::GetFileName($relative));if(Test-Path -LiteralPath $file -PathType Leaf){& $install $relative $file}}
    $record=@{schema=1;model_file=$source;model_sha256=$before;model_bytes=$bytes;has_classic=(Test-Path -LiteralPath (Join-Path $output 'CC_SILVER_AARDWOLD.bin'));has_small=(Test-Path -LiteralPath (Join-Path $output 'CC_SMALL_FP8.bin'))}
   }
-  foreach($pair in @(@($silver,'dlssnr-amd/legacy104/dlssnr.bin'),@($small,'dlssnr-amd/legacy104/dlssnr-small.bin'))){if($found.ContainsKey($pair[0]) -and -not $found.ContainsKey($pair[1])){& $install $pair[1] $found[$pair[0]]}}
-  Initialize-Mochi110Delta
   $deltaJobs=@(
    @($small,'dlssnr-amd/CC_SMALL_FP8_OPTIMIZED.bin','mochi110/CC_SMALL_FP8_OPTIMIZED/CC_SMALL_FP8_OPTIMIZED.delta','5864e450d4af69bd9886e14aec3d5488314b6201658193988ba1008af1d290d1'),
-   @($silver,'dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED.bin','mochi110/CC_SILVER_AARDWOLD_OPTIMIZED/CC_SILVER_AARDWOLD_OPTIMIZED.delta','056a3702f01800498a7285ead35b41e3f21c47a1759fed60b12be75666847b07'),
-   @($small,'dlssnr-amd/legacy104/dlssnr-small-experimental.bin','compat-assets/dlssnr-amd/experimental/dlssnr-small-experimental.delta','8a2e7a655d2b6564357d31d56471607b60f467656a368a26960f138d1c961ac9'))
+   @($silver,'dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED.bin','mochi110/CC_SILVER_AARDWOLD_OPTIMIZED/CC_SILVER_AARDWOLD_OPTIMIZED.delta','056a3702f01800498a7285ead35b41e3f21c47a1759fed60b12be75666847b07'))
   foreach($job in $deltaJobs){if($found.ContainsKey($job[1]) -or -not $found.ContainsKey($job[0])){continue}
-   try{$delta=Join-Path $Package $job[2];Assert-Mochi110File $delta $job[3];$output=Join-Path $work ([IO.Path]::GetFileName($job[1]));[Lemmylevni.Mochi110Delta]::Apply($found[$job[0]],$delta,$output);& $install $job[1] $output}
+   try{Initialize-Mochi110Delta;$delta=Join-Path $Package $job[2];Assert-Mochi110File $delta $job[3];$output=Join-Path $work ([IO.Path]::GetFileName($job[1]));[Lemmylevni.Mochi110Delta]::Apply($found[$job[0]],$delta,$output);& $install $job[1] $output}
    catch{$failures[$job[1]]=$_.Exception.Message}
   }
   $int4Jobs=@(
    @('dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED.bin','dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin','CC_SILVER_AARDWOLD_OPTIMIZED',$false),
    @('dlssnr-amd/CC_SMALL_FP8_OPTIMIZED.bin','dlssnr-amd/CC_SMALL_FP8_OPTIMIZED_INT4.bin','CC_SMALL_FP8_OPTIMIZED',$false),
-   @('dlssnr-amd/CC_SMALL_FP8_OPTIMIZED.bin','dlssnr-amd/CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin','CC_SMALL_FP8_OPTIMIZED',$true),
-   @($silver,'dlssnr-amd/legacy104/dlssnr-int4.bin','legacy',$false))
+   @('dlssnr-amd/CC_SMALL_FP8_OPTIMIZED.bin','dlssnr-amd/CC_SMALL_FP8_OPTIMIZED_INT4_SINK.bin','CC_SMALL_FP8_OPTIMIZED',$true))
   foreach($job in $int4Jobs){if($found.ContainsKey($job[1]) -or -not $found.ContainsKey($job[0])){continue}
    try{
     $output=Join-Path $work ([IO.Path]::GetFileName($job[1]));$arguments=@()
-    if($job[2] -eq 'legacy'){$tool=Join-Path $Package 'compat-model-tools/dlssnr-int4-weights.exe';Assert-Mochi110File $tool '4bb465b5c4faee4063ddaae69b9006eb6c6609c6f3c2cc865668f85e9ee71580';$data=Join-Path $Package 'normal/dlssnr-amd/int4'}
-    else{$tool=Join-Path $Package 'mochi110/model-tools/dlssnr-int4-weights.exe';Assert-Mochi110File $tool 'a2eabcdb5aacb0d280073051260aa404cfd6e264e811bf847e8846db65a44730';$data=Join-Path $Package ('mochi110/dlssnr-amd/'+$job[2]+'-ultra');$arguments=@('--network',$job[2]);if($job[3]){$arguments+='--sink'}}
+    $tool=Join-Path $Package 'mochi110/model-tools/dlssnr-int4-weights.exe';Assert-Mochi110File $tool 'a2eabcdb5aacb0d280073051260aa404cfd6e264e811bf847e8846db65a44730';$data=Join-Path $Package ('mochi110/dlssnr-amd/'+$job[2]+'-ultra');$arguments=@('--network',$job[2]);if($job[3]){$arguments+='--sink'}
     Invoke-Mochi110Tool $tool @($arguments+@($found[$job[0]],$data,$output)) (Join-Path $work ([IO.Path]::GetFileName($job[1])+'.log'))
     & $install $job[1] $output
    }catch{$failures[$job[1]]=$_.Exception.Message}
   }
   foreach($relative in @($found.Keys|Sort-Object)){Assert-Mochi110File $found[$relative] $pins[$relative];$ready.files+=@{path=$relative;sha256=$pins[$relative];bytes=(Get-Item -LiteralPath $found[$relative]).Length}}
   $ready.mochi110=Get-Mochi110Readiness $selection $found $failures
-  $legacyInt4=$ready.mochi110.legacy_int4;$missing=@($ready.mochi110.missing_selected)
-  $ready.int4=@{files_ready=$legacyInt4;reason=$(if($legacyInt4){'files_ready'}else{'required_files_missing'});message='Eski INT4 seçimi yalnız legacy104 içindeki kendi doğrulanmış ağırlıklarını kullanır.';classic_model_verified=$found.ContainsKey($silver);int4_model_verified=$found.ContainsKey('dlssnr-amd/legacy104/dlssnr-int4.bin');classic_source_eligible=($record -and $record.has_classic);classic_recovery_requested=$false;missing_files=@(@('dlssnr-amd/legacy104/dlssnr.bin','dlssnr-amd/legacy104/dlssnr-int4.bin')|Where-Object {-not $found.ContainsKey($_)});hardware_verified=$false}
+  $missing=@($ready.mochi110.missing_selected)
+  $ready.int4=@{files_ready=$false;reason='retired';message='Eski INT4 Mixed kaldırıldı; resmî optimize model seçenekleri kullanılabilir.';classic_model_verified=$found.ContainsKey($silver);int4_model_verified=$false;classic_source_eligible=($record -and $record.has_classic);classic_recovery_requested=$false;missing_files=@();hardware_verified=$false}
   if($record){$ready.model_source=$record;H024-WriteJson (Join-Path $Stage 'OptiScaler/model-source.json') $record}
   $ready.mochizuki=$missing.Count -eq 0
   if(-not $ready.mochizuki){H024-Fail 'Mochi110.SelectedModelMissing' ('Seçili Mochi modeli hazırlanamadı; başka model seçilmedi: '+($missing -join ', '))}

@@ -1,5 +1,6 @@
 #pragma once
 #include "../LemmyLutSettings.h"
+#include "mochizuki_runtime/MochizukiSettingsMigration.h"
 #include <bit>
 #include <map>
 #include <set>
@@ -85,7 +86,8 @@ inline bool Valid(const Rule& rule,const std::string& value,bool allowAuto)
     if(allowAuto&&value=="auto")return true;
     switch(rule.type) {
     case Type::Boolean:return value=="0"||value=="1"||value=="true"||value=="false";
-    case Type::Model:return value=="CC_SMALL_FP8"||value=="CC_SMALL_FP8_EXPERIMENTAL"||value=="CC_SILVER_AARDWOLD";
+    case Type::Model:return value=="CC_SMALL_FP8"||value=="CC_SILVER_AARDWOLD"||
+        value=="CC_SMALL_FP8_OPTIMIZED"||value=="CC_SILVER_AARDWOLD_OPTIMIZED";
     case Type::Method:return value=="extrapolation"||value=="edit strength"||value=="neural detail";
     case Type::DynamicResolution:return value=="auto"||value=="exact"||value=="always";
     case Type::LutFile:return value.empty()||(Utf8(value)&&LemmyLut::SafeLutReference(value));
@@ -104,7 +106,7 @@ inline bool Parse(const std::string& text,Document& output,std::string& error)
     auto fail=[&](const char* message){error=message;return false;};
     if(text.size()>MaximumBytes||text.find('\0')!=std::string::npos)return fail("Profil boyut sınırını aşıyor veya bozuk.");
     Document next;std::string section,line;std::set<std::string> seen;
-    std::istringstream input(text);bool schema=false;
+    std::istringstream input(text);bool schema=false,retiredInt4=false;
     while(std::getline(input,line)) {
         if(line.size()>4096)return fail("Profil satırı çok uzun.");
         line=Trim(line);
@@ -112,7 +114,7 @@ inline bool Parse(const std::string& text,Document& output,std::string& error)
         if(line[0]=='['){if(line.back()!=']')return fail("Profil bölümü bozuk.");section=line.substr(1,line.size()-2);continue;}
         const auto equals=line.find('=');if(equals==std::string::npos)return fail("Profil ayarı bozuk.");
         const auto key=Trim(std::string_view(line).substr(0,equals));
-        const auto value=Trim(std::string_view(line).substr(equals+1));
+        auto value=Trim(std::string_view(line).substr(equals+1));
         if(!seen.insert(section+"/"+key).second)return fail("Profil anahtarı birden fazla tanımlanmış.");
         if(section=="Profile") {
             if(key=="Schema"){if(value!="1")return fail("Profil şeması desteklenmiyor.");schema=true;}
@@ -121,6 +123,13 @@ inline bool Parse(const std::string& text,Document& output,std::string& error)
             continue;
         }
         if(section=="DlssNr"||section=="Network") {
+            // Read old profiles once without retaining or serializing the removed host option.
+            if(section=="DlssNr"&&key=="MochizukiInt4"){
+                if(!Valid({"MochizukiInt4",Type::Boolean},value,true))return fail("Profil ayarının değeri geçersiz.");
+                retiredInt4=value=="true"||value=="1";continue;
+            }
+            if(section=="Network"&&key=="Model")
+                if(const auto* official=mochi::settings110::RetiredModelReplacement(value))value=official;
             const auto& rules=section=="DlssNr"?HostRules():NetworkRules();
             const auto found=std::find_if(rules.begin(),rules.end(),[&](const Rule& r){return key==r.key;});
             if(found==rules.end())continue; // Legacy Native* and all non-allowlisted keys are ignored, never executed.
@@ -140,6 +149,11 @@ inline bool Parse(const std::string& text,Document& output,std::string& error)
         }
     }
     if(!schema||next.name.empty())return fail("Profil şeması veya adı eksik.");
+    if(retiredInt4){
+        next.network["Model"]="CC_SILVER_AARDWOLD";
+        next.network["Optimized"]="0";
+        next.host["MochizukiOriginalModel"]="true";
+    }
     output=std::move(next);error.clear();return true;
 }
 inline std::string SectionText(std::string_view section,const Values& values)
