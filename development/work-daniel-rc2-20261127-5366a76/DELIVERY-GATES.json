@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+  "source_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+  "package_identity": {
+    "source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+    "source_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+    "manifest_sha256": "18d9fe36556292a64b6b425dc7185fcd86a280c7188806bd46273d3652978ca2",
+    "critical_sha256": "9ea605f284f84597b334133119d7c6c95b8c3bdb5fab747ba0525dd4a1723ead",
+    "file_inventory_sha256": "fffd901afc75a41389f5d9dd3bf07b467ba50c37942b873ab2bcb8c3b7a197b4",
+    "files": 1983,
+    "bytes": 860743171
+  },
+  "archive": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/release-rc2/Lemmylevni-1.04-rc2-Daniel-NR-Dahil.zip",
+    "bytes": 517942396,
+    "sha256": "1c13db4e77c538ea121f1eb0c471905676dd4236efaf9ba85980f82cebc78ded"
+  },
+  "recipe_archive": {
+    "path": "Lemmylevni-1.04-NR-Dahil.zip",
+    "bytes": 517942396,
+    "sha256": "1c13db4e77c538ea121f1eb0c471905676dd4236efaf9ba85980f82cebc78ded"
+  },
+  "same_bytes_as_recipe_archive": true,
+  "build_gates_summary": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-gates-summary-r2.json",
+    "bytes": 1791,
+    "sha256": "22850dc47d95fcee90e53e9fd637232cff398d53fd096b2ef13b2c7198cf2dcb"
+  },
+  "build_roles_passed": 7,
+  "workflow_groups_passed": 45,
+  "supplementary_shader_groups_passed": 3,
+  "matrix": {
+    "cases": 34,
+    "commands": 86,
+    "exit_counts": {
+      "0": 60,
+      "1": 26
+    },
+    "skipped_cases": 0
+  },
+  "lifecycle": {
+    "x64": {
+      "normal_commands": 9,
+      "settings_retry_commands": 4,
+      "all_passed": true
+    },
+    "x86": {
+      "normal_commands": 5,
+      "settings_retry_commands": 4,
+      "all_passed": true
+    }
+  },
+  "total_installer_commands": 108,
+  "resume_orchestration": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/package-rc2-serial/resume-orchestration.json",
+    "bytes": 59536,
+    "sha256": "4c38588248b67035b037dc063bb9965ba31a1e9ac8d49ec3efb17aedeb14ee73"
+  },
+  "delivery_receipt": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/package-rc2-serial/delivery/delivery-receipt.json",
+    "bytes": 9247,
+    "sha256": "3045f7dfefbc3c6f6893c895a156f728a219ea0cc2411ed362b0f35b3f0df5aa"
+  },
+  "candidate_only": true,
+  "physical_gpu_executed": false,
+  "windows_executed": false,
+  "game_executed": false,
+  "independent_final_zip_review": "passed",
+  "independent_final_audit": {
+    "path": "review/final-delivery-audit.json",
+    "bytes": 8965,
+    "sha256": "5540f6c25cfb4449d85e59386706ffcead8356fdb397633de70d02af74bb5839"
+  }
+}

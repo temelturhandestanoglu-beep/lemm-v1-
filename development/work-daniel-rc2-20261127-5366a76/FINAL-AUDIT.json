@@ -1,0 +1,214 @@
+{
+  "schema": 1,
+  "audited_utc": "2026-11-27T12:52:57.514355+00:00",
+  "read_only_product_audit": true,
+  "new_build_test_installer_executed": false,
+  "candidate_delivery_accepted": true,
+  "source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+  "source_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+  "source_clean": true,
+  "package_identity": {
+    "source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+    "source_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+    "manifest_sha256": "18d9fe36556292a64b6b425dc7185fcd86a280c7188806bd46273d3652978ca2",
+    "critical_sha256": "9ea605f284f84597b334133119d7c6c95b8c3bdb5fab747ba0525dd4a1723ead",
+    "file_inventory_sha256": "fffd901afc75a41389f5d9dd3bf07b467ba50c37942b873ab2bcb8c3b7a197b4",
+    "files": 1983,
+    "bytes": 860743171
+  },
+  "standard_identity": {
+    "source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+    "source_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+    "manifest_sha256": "4bd9a847d87aea239febc8d38413073f799ebfd97917c9b4247e5aadf44f832b",
+    "critical_sha256": "c0125e31adf8416c264204add0f8e0ff4ad7968044411479607e0640c05e0e30",
+    "file_inventory_sha256": "7eb31e9fd162239f8b3c5bad5e2e501efea6b01a2c059282e6f0172932183bd8",
+    "files": 2357,
+    "bytes": 633749646
+  },
+  "delivery_receipt": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/package-rc2-serial/delivery/delivery-receipt.json",
+    "bytes": 9247,
+    "sha256": "3045f7dfefbc3c6f6893c895a156f728a219ea0cc2411ed362b0f35b3f0df5aa"
+  },
+  "archive": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/package-rc2-serial/delivery/Lemmylevni-1.04-NR-Dahil.zip",
+    "bytes": 517942396,
+    "sha256": "1c13db4e77c538ea121f1eb0c471905676dd4236efaf9ba85980f82cebc78ded"
+  },
+  "zip_members_verified": 1983,
+  "zip_content_bytes": 860743171,
+  "zip_crc_sha_size_all_verified": true,
+  "zip_exact_inventory_regular_unencrypted_unique_casefold": true,
+  "roles": [
+    {
+      "role": "core",
+      "member": "opennr/OptiScaler.dll",
+      "build_report": {
+        "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/core/build-result.json",
+        "bytes": 3104,
+        "sha256": "df58635b5caae9e6801fda826c6ef2f788cdbe1fb58d1e39e97dc82efd014340"
+      },
+      "pe": {
+        "sha256": "3aedfef4ab472eef54ebe5d9b0eff887c7fe250835774287640579a6befdb4d4",
+        "bytes": 36956160,
+        "architecture": "x64",
+        "exports_sha256": "7b303a769e884742f05217f8f0b885841f11b7bc4fdc40e6760bda2cecf3a117"
+      },
+      "build_and_package_bytes_equal": true
+    },
+    {
+      "role": "host",
+      "member": "opennr/x86/OptiScalerDx9Host.exe",
+      "build_report": {
+        "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/host/build-result.json",
+        "bytes": 4108,
+        "sha256": "e8aee77fea9909a99ac9128a9228ca6699df74d2b644008c03a7febecc2a8e6a"
+      },
+      "pe": {
+        "sha256": "ae201219d346c9a8a9829e8eacd43def869aecfbd7345861a7ca4bfee1ed8199",
+        "bytes": 193024,
+        "architecture": "x64",
+        "exports_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "build_and_package_bytes_equal": true
+    },
+    {
+      "role": "nr-runtime",
+      "member": "opennr/MochizukiNrRuntime.dll",
+      "build_report": {
+        "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/nr/build-result.json",
+        "bytes": 4499,
+        "sha256": "623227b2937af50c3220f844c108c06314a718d6bb1dc52f26999321c9af7f3b"
+      },
+      "pe": {
+        "sha256": "165497964f6bfd55b5be2b2d46e0de10ed6bf09806aaff173ce2c9f778a0dd6a",
+        "bytes": 2613248,
+        "architecture": "x64",
+        "exports_sha256": "0ee28ec2cc98dfb92213fd81d5325d6af199d7920968b674c377975a216bffc2"
+      },
+      "build_and_package_bytes_equal": true
+    },
+    {
+      "role": "dxgi",
+      "member": "opennr/x86/dxgi.dll",
+      "build_report": {
+        "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/dxgi/build-result.json",
+        "bytes": 18919,
+        "sha256": "18214aec3e250b3be617abfd9272e87ea6e26e190ce5693c3eeec416af29791c"
+      },
+      "pe": {
+        "sha256": "80bae6aaf164191dd9d2d074a1a15933e74a590b603d944669fecbccc96e9385",
+        "bytes": 278528,
+        "architecture": "x86",
+        "exports_sha256": "45f3118acc808626ee8136899eb4be274b1e31671b25ba68b6395cdc0d70a55e"
+      },
+      "build_and_package_bytes_equal": true
+    },
+    {
+      "role": "d3d9",
+      "member": "opennr/x86/d3d9.dll",
+      "build_report": {
+        "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/d3d9/build-result.json",
+        "bytes": 8669,
+        "sha256": "8a27a5ebb1be54e05b7da164d1e69716a50c4301256ea1450366b1f73c871e98"
+      },
+      "pe": {
+        "sha256": "9a5793928297d45f717b3e991a129633cd892958188604b20d25908f83f06a31",
+        "bytes": 212480,
+        "architecture": "x86",
+        "exports_sha256": "b89ca061039ed2d48e137c70858578cf7ff4f20bd1ab384dae9471f07a354c13"
+      },
+      "build_and_package_bytes_equal": true
+    },
+    {
+      "role": "opengl32",
+      "member": "opennr/x86/opengl32.dll",
+      "build_report": {
+        "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/opengl32/build-result.json",
+        "bytes": 17490,
+        "sha256": "c8a2bc61ce6ea4880445eecb49ec7beeb0e5540da948e5722da8cabc47c30202"
+      },
+      "pe": {
+        "sha256": "30a8cc744131658cbad454fcc26c58dbe7cd84acda6256b548ecc274a654a4df",
+        "bytes": 215552,
+        "architecture": "x86",
+        "exports_sha256": "158ec56f57e06ca78eec5bebca25ec151db593c7e6fd09b695785e6fb32c9d75"
+      },
+      "build_and_package_bytes_equal": true
+    },
+    {
+      "role": "daniel-carrier",
+      "member": "opennr/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll",
+      "build_report": {
+        "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/daniel-carrier/build-result.json",
+        "bytes": 4239,
+        "sha256": "6cbfd7ba8349c4c57810a1270b9b1ccfbe9460f198d53652bd826589c10b4d40"
+      },
+      "pe": {
+        "sha256": "0215790b7c6537d747dd725d0ef65429387c5b48909a926fd3b8f0b89bd6b64d",
+        "bytes": 140288,
+        "architecture": "x64",
+        "exports_sha256": "ff293ffc9f6bf5fd0c7668205d872a31db038cf060ec1ab0eb69ec6c613d82b4"
+      },
+      "build_and_package_bytes_equal": true
+    }
+  ],
+  "carrier_sidecar": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/package-rc2-r3/Lemmylevni-1.04-NR-Dahil/opennr/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll.sha256",
+    "bytes": 65,
+    "sha256": "141f2129abe097ff83517631a50e750a7118e4e0da3f12e8ace4f19c5a9bb1ae"
+  },
+  "build_summary": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-gates-summary-r2.json",
+    "bytes": 1791,
+    "sha256": "22850dc47d95fcee90e53e9fd637232cff398d53fd096b2ef13b2c7198cf2dcb"
+  },
+  "cpu_report": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/cpu/results.json",
+    "bytes": 16670,
+    "sha256": "254c9526aecbcfd5b8cd589f334219f945e271677304c5becce4220a7313ec86"
+  },
+  "cpu_groups": 45,
+  "shader_reports": {
+    "ae-shaders": {
+      "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/ae-shaders/results.json",
+      "bytes": 2436,
+      "sha256": "4897a882c3c4fdd0d1c26e3719437b2bf7aa8ec1777271e47ea72f130c2fe8f9"
+    },
+    "motion-views": {
+      "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/motion-views/results.json",
+      "bytes": 2785,
+      "sha256": "91eb6062eccb1ae1909babb13f1d0d55fef321fe232101847a11f83631df526e"
+    },
+    "native-debug-shaders": {
+      "path": "/workspace/scratch/b4ba078c15c2/daniel104/build-rc2-r2/native-debug-shaders/results.json",
+      "bytes": 7799,
+      "sha256": "f88adced683f46ade8f88011919120451c5d49f75688190e4c80ff363ca5be65"
+    }
+  },
+  "int4_report": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/package-rc2-r3/int4-arguments.json",
+    "bytes": 665,
+    "sha256": "abaa5246b08ecb688429f1a968922ba4ac34d925973ee4a16f3903b94a1aa501"
+  },
+  "int4_native_model_generation_executed": false,
+  "copied_delivery_evidence_files": {
+    "installer-evidence": 89,
+    "x64-evidence": 20,
+    "x86-evidence": 15
+  },
+  "orchestration": {
+    "path": "/workspace/scratch/b4ba078c15c2/daniel104/package-rc2-serial/resume-orchestration.json",
+    "bytes": 59536,
+    "sha256": "4c38588248b67035b037dc063bb9965ba31a1e9ac8d49ec3efb17aedeb14ee73"
+  },
+  "orchestration_commands_verified": 13,
+  "orchestration_operations_verified": 2,
+  "orchestration_original_pins_verified": 61,
+  "serial_package_wrapper_executed": false,
+  "matrix_parent_reexecuted": false,
+  "original_matrix_parent_exit_code": 1,
+  "historical_failures_preserved": true,
+  "physical_windows_gpu_game_execution_claimed": false,
+  "separate_final_evidence_archive_audit": "pending artifact"
+}

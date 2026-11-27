@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "archive": "Lemmylevni-1.04-rc2-Dogrulama.zip",
+  "bytes": 50925373,
+  "sha256": "1cf4ddf046b8ac495ffbe23d3c7dfcbd1a0d14302e06e6855be8f308e76be606",
+  "source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+  "product_archive": {
+    "path": "Lemmylevni-1.04-NR-Dahil.zip",
+    "bytes": 517942396,
+    "sha256": "1c13db4e77c538ea121f1eb0c471905676dd4236efaf9ba85980f82cebc78ded"
+  },
+  "entry_count_including_manifest": 1004,
+  "manifest": {
+    "bytes": 177043,
+    "sha256": "3fd87fcc5bf2d28ff3cac295102f1455472a64fc9741d9b57bf0adce2bdf20ee"
+  },
+  "crc_and_all_entry_sha256_verified": true,
+  "manifest_scope": "Internal manifest covers every payload entry; external proof covers the manifest and final ZIP."
+}

@@ -1,0 +1,3 @@
+1c13db4e77c538ea121f1eb0c471905676dd4236efaf9ba85980f82cebc78ded  Lemmylevni-1.04-rc2-Daniel-NR-Dahil.zip
+3c8bc92076894ff85ca91e9a9e560e17b131224f20c3a28a27acb76d4d7c975d  DANIEL-RC2-NOTLARI.md
+1cf4ddf046b8ac495ffbe23d3c7dfcbd1a0d14302e06e6855be8f308e76be606  Lemmylevni-1.04-rc2-Dogrulama.zip

@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "created_utc": "2026-11-27T12:59:28.251022+00:00",
+  "edition": "Lemmylevni 1.04 rc2 — Daniel NR",
+  "release_channel": "candidate",
+  "user_scope": "Only Daniel NR intermittent output; user reports XeFG and other paths currently work.",
+  "product_source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+  "source_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+  "source_checkpoint": {
+    "control_commit": "f523c2f932a5cf81a1bb0d8668c95a75aa6617c3",
+    "branch": "work/daniel-rc2-20261127-5366a76",
+    "path": "development/work-daniel-rc2-20261127-5366a76",
+    "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/f523c2f932a5cf81a1bb0d8668c95a75aa6617c3/development/work-daniel-rc2-20261127-5366a76"
+  },
+  "package_identity": {
+    "source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+    "source_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+    "manifest_sha256": "18d9fe36556292a64b6b425dc7185fcd86a280c7188806bd46273d3652978ca2",
+    "critical_sha256": "9ea605f284f84597b334133119d7c6c95b8c3bdb5fab747ba0525dd4a1723ead",
+    "file_inventory_sha256": "fffd901afc75a41389f5d9dd3bf07b467ba50c37942b873ab2bcb8c3b7a197b4",
+    "files": 1983,
+    "bytes": 860743171
+  },
+  "upgrade_from_package_identity": {
+    "source_revision": "fab212075782a749a39608a410ffc29a0f935253",
+    "source_manifest_sha256": "905e1db98169beaa17e9112786c0dd79ff7051fe59cf39f91c09babdfbe09a8e",
+    "manifest_sha256": "542d7a9cb6df42f3235047cd056e2f3e6497211ce699f6179ee5a5138f648b29",
+    "critical_sha256": "71c2e2583c33ac1c2f837122b9d262efea26f9e4eb429381178cc3f2d2743ed2",
+    "file_inventory_sha256": "9515f0349571cd709c805e75ac96d4a33c2872072d9d856fe0c2b4252f319007",
+    "files": 1983,
+    "bytes": 860730573
+  },
+  "artifacts": [
+    {
+      "file_name": "Lemmylevni-1.04-rc2-Daniel-NR-Dahil.zip",
+      "bytes": 517942396,
+      "sha256": "1c13db4e77c538ea121f1eb0c471905676dd4236efaf9ba85980f82cebc78ded",
+      "library_file_id": "libfile_fde3_f-247c728d2e508191a88ea260a2938993_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-247c728d2e508191a88ea260a2938993_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "upload_status": "succeeded"
+    },
+    {
+      "file_name": "DANIEL-RC2-NOTLARI.md",
+      "bytes": 8015,
+      "sha256": "3c8bc92076894ff85ca91e9a9e560e17b131224f20c3a28a27acb76d4d7c975d",
+      "library_file_id": "libfile_fde3_f-10abe6fe55648191b1c6c5a43018ba16_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-10abe6fe55648191b1c6c5a43018ba16_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "upload_status": "succeeded"
+    },
+    {
+      "file_name": "Lemmylevni-1.04-rc2-SHA256SUMS.txt",
+      "bytes": 294,
+      "sha256": "50e5513189734240867219855a031c8d70c17226514572502dec62cee4d9fe0a",
+      "library_file_id": "libfile_fde3_f-2879d0538dd08191ac951ace530b37a9_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-2879d0538dd08191ac951ace530b37a9_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "upload_status": "succeeded"
+    },
+    {
+      "file_name": "Lemmylevni-1.04-rc2-Dogrulama.zip",
+      "bytes": 50925373,
+      "sha256": "1cf4ddf046b8ac495ffbe23d3c7dfcbd1a0d14302e06e6855be8f308e76be606",
+      "library_file_id": "libfile_fde3_f-7070f848b28c8191baf68433895d50af_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-7070f848b28c8191baf68433895d50af_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "upload_status": "succeeded"
+    }
+  ],
+  "validation": {
+    "build_roles_passed": 7,
+    "cpu_workflow_groups_passed": 45,
+    "supplementary_shader_groups_passed": 3,
+    "installer_matrix": {
+      "cases": 34,
+      "commands": 86,
+      "exit_counts": {
+        "0": 60,
+        "1": 26
+      },
+      "skipped_cases": 0
+    },
+    "lifecycle": {
+      "x64": {
+        "normal_commands": 9,
+        "settings_retry_commands": 4,
+        "all_passed": true
+      },
+      "x86": {
+        "normal_commands": 5,
+        "settings_retry_commands": 4,
+        "all_passed": true
+      }
+    },
+    "total_installer_commands": 108,
+    "zip_members_verified": 1983,
+    "all_zip_member_crc_sha256_size_verified": true,
+    "independent_product_audit_passed": true,
+    "evidence_archive": {
+      "schema": 1,
+      "archive": "Lemmylevni-1.04-rc2-Dogrulama.zip",
+      "bytes": 50925373,
+      "sha256": "1cf4ddf046b8ac495ffbe23d3c7dfcbd1a0d14302e06e6855be8f308e76be606",
+      "source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+      "product_archive": {
+        "path": "Lemmylevni-1.04-NR-Dahil.zip",
+        "bytes": 517942396,
+        "sha256": "1c13db4e77c538ea121f1eb0c471905676dd4236efaf9ba85980f82cebc78ded"
+      },
+      "entry_count_including_manifest": 1004,
+      "manifest": {
+        "bytes": 177043,
+        "sha256": "3fd87fcc5bf2d28ff3cac295102f1455472a64fc9741d9b57bf0adce2bdf20ee"
+      },
+      "crc_and_all_entry_sha256_verified": true,
+      "manifest_scope": "Internal manifest covers every payload entry; external proof covers the manifest and final ZIP."
+    }
+  },
+  "scope_comparison": {
+    "baseline_source_revision": "fab212075782a749a39608a410ffc29a0f935253",
+    "files_each": 1983,
+    "identical_files": 1931,
+    "changed_files": 52,
+    "added_files": 0,
+    "removed_files": 0,
+    "changed_runtime_paths": [
+      "opennr/OptiScaler.dll",
+      "opennr/MochizukiNrRuntime.dll",
+      "opennr/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll",
+      "opennr/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll.sha256"
+    ],
+    "distributed_ini_bin_xefg_anr_preserved": true,
+    "quality_resolution_pass_fast_reset_warmup_preserved": true
+  },
+  "provenance": {
+    "serial_package_wrapper_executed": false,
+    "matrix_parent_reexecuted": false,
+    "original_r3_matrix_parent_exit_code": 1,
+    "reused_complete_successful_shard_cases": 17,
+    "retried_complete_failed_shard_cases": 17,
+    "all_old_failures_preserved_in_evidence_archive": true,
+    "final_resume_exit_code": 0,
+    "finalizer_exit_code": 0,
+    "source_start_end_clean": true
+  },
+  "execution_limits": {
+    "windows_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false,
+    "neuralhub_host_executed": false,
+    "black_flag_continuity_measured": false,
+    "fps_gain_measured": false,
+    "stable_final_acceptance": false
+  }
+}
