@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "passed": true,
+  "scope": "Source checkpoint preservation and incremental Git bundle verification only; no product build, installer run or game execution",
+  "source": {
+    "revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+    "tree": "58be66c1ce46aabfec9625530c5f877a079e07fe",
+    "tracked_files": 9665,
+    "file_content_bytes": 494698306,
+    "canonical_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+    "history_shallow": false,
+    "reachable_commits": 338
+  },
+  "source_clean_unchanged": true,
+  "incremental_prerequisite": "dc570a7bb55138bd14921f36020459655535a40c",
+  "bundle_sha256": "b188ce1bd32dbe83d58108a69580de36fc8b636f87e75ff29226fb7d404f4c56",
+  "bundle_base64_roundtrip": true,
+  "verification": {
+    "isolated_bare_repository": true,
+    "read_only_prerequisite_object_alternate": true,
+    "all_new_required_objects_in_received_pack": true,
+    "new_required_object_count": 7,
+    "received_pack_object_count": 13,
+    "restored_commit": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+    "restored_tree": "58be66c1ce46aabfec9625530c5f877a079e07fe",
+    "restored_reachable_commits": 338,
+    "restored_history_shallow": false,
+    "patch_bytes_match": true,
+    "changed_blobs_match_manifest": true,
+    "git_fsck_strict": true
+  }
+}

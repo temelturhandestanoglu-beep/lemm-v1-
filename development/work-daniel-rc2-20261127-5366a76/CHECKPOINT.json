@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "product_version": "1.04",
+  "release_build": "rc2",
+  "release_channel": "candidate",
+  "source_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+  "source_tree": "58be66c1ce46aabfec9625530c5f877a079e07fe",
+  "source_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+  "source_parent": "dc570a7bb55138bd14921f36020459655535a40c",
+  "source_preservation_only": true,
+  "product_delivery_pending": true,
+  "physical_daniel_acceptance_verified": false,
+  "changed_paths": [
+    "packaging/v104/test_release.py",
+    "packaging/v238/settings_retry.py"
+  ],
+  "production_source_changed": false,
+  "installer_payload_source_changed": false,
+  "source": {
+    "revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+    "tree": "58be66c1ce46aabfec9625530c5f877a079e07fe",
+    "tracked_files": 9665,
+    "file_content_bytes": 494698306,
+    "canonical_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+    "history_shallow": false,
+    "reachable_commits": 338
+  },
+  "prerequisite_source": {
+    "revision": "dc570a7bb55138bd14921f36020459655535a40c",
+    "tree": "4fb6deadd6c19f3c131fae6e2450839792158a81",
+    "tracked_files": 9665,
+    "file_content_bytes": 494692334,
+    "canonical_manifest_sha256": "60769e60c8f15f1a864879e7e68cae4586c9d78abce63befb7449b510ad861da",
+    "history_shallow": false,
+    "reachable_commits": 337
+  },
+  "bundle": {
+    "file": "source.bundle",
+    "bytes": 2618,
+    "sha256": "b188ce1bd32dbe83d58108a69580de36fc8b636f87e75ff29226fb7d404f4c56",
+    "text_file": "source.bundle.b64",
+    "encoding": "base64",
+    "prerequisites": [
+      "dc570a7bb55138bd14921f36020459655535a40c"
+    ],
+    "advertised_heads": [
+      "5366a762494729e3e8c5c15e19392a5218b1ee59 HEAD"
+    ],
+    "standalone": false
+  },
+  "previous_verification": {
+    "source_revision": "dc570a7bb55138bd14921f36020459655535a40c",
+    "status": "blocked_at_x64_settings_retry_upgrade",
+    "archive": "failed-dc570a7-verification.zip",
+    "archive_bytes": 31442902,
+    "archive_sha256": "58dfdca27ac36006aba9b7a5db0c8099caa0e896d316692c96f04a2a69c8e241",
+    "reused_for_new_source_acceptance": false
+  },
+  "current_verification": {
+    "build_output": "build-rc2-r2",
+    "package_output": "package-rc2-r2",
+    "fresh_full_build_and_delivery_pending": true,
+    "fixture_only_change": true,
+    "scope": "Settings-retry core selection follows the phase package identity; same-product-version regression coverage added."
+  }
+}

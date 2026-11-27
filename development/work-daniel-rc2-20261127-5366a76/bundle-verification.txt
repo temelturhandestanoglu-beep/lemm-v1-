@@ -1,0 +1,995 @@
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-parse HEAD
+EXIT: 0
+STDOUT:
+5366a762494729e3e8c5c15e19392a5218b1ee59
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-parse HEAD^{tree}
+EXIT: 0
+STDOUT:
+58be66c1ce46aabfec9625530c5f877a079e07fe
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-parse HEAD^
+EXIT: 0
+STDOUT:
+dc570a7bb55138bd14921f36020459655535a40c
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work status --porcelain=v1 --untracked-files=all
+EXIT: 0
+STDOUT:
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-parse --is-shallow-repository
+EXIT: 0
+STDOUT:
+false
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-list --count 5366a762494729e3e8c5c15e19392a5218b1ee59
+EXIT: 0
+STDOUT:
+338
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-list --count dc570a7bb55138bd14921f36020459655535a40c
+EXIT: 0
+STDOUT:
+337
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work diff --name-only dc570a7bb55138bd14921f36020459655535a40c 5366a762494729e3e8c5c15e19392a5218b1ee59 --
+EXIT: 0
+STDOUT:
+packaging/v104/test_release.py
+packaging/v238/settings_retry.py
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-parse dc570a7bb55138bd14921f36020459655535a40c^{tree}
+EXIT: 0
+STDOUT:
+4fb6deadd6c19f3c131fae6e2450839792158a81
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work diff --binary --full-index --no-ext-diff dc570a7bb55138bd14921f36020459655535a40c 5366a762494729e3e8c5c15e19392a5218b1ee59 --
+EXIT: 0
+STDOUT:
+diff --git a/packaging/v104/test_release.py b/packaging/v104/test_release.py
+index 7c6ec1df62447086a7a5b1d84750a3633cb88ee0..4db1911155e1257c6959cbc9c911cc6aeec50ce3 100644
+--- a/packaging/v104/test_release.py
++++ b/packaging/v104/test_release.py
+@@ -1,5 +1,6 @@
+ """Reject stale release headers and bind migration to the actual prior delivery."""
+ from pathlib import Path
++import ast
+ import importlib.util
+ import hashlib
+ import sys
+@@ -131,5 +132,103 @@ static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 8) == "1.04 rc
+                 release.relabel_receipt(invalid, '2.3.6', release.builder.VERSION)
+ 
+ 
++class SettingsRetryCoreIdentityTests(unittest.TestCase):
++    def setUp(self):
++        self.release = recipe.component('nr_submit')
++        fixture = recipe.settings_fixture()
++        self.assertEqual(self.release.PREVIOUS_PRODUCT_VERSION, '1.04')
++        self.assertEqual(self.release.builder.VERSION, '1.04')
++        self.identity = dict(self.release.PREVIOUS_IDENTITY,
++                             source_revision='a' * 40, critical_sha256='a' * 64)
++        self.phases = fixture.phases(self.release, self.identity)
++
++        # Execute the actual run() selector and its immediately following guard.
++        # Only the installer/process boundary is omitted; require() and sha() are real.
++        source = Path(fixture.__file__)
++        tree = ast.parse(source.read_text(), filename=str(source))
++        run = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run')
++        loop = next(node for node in ast.walk(run)
++                    if isinstance(node, ast.For) and isinstance(node.iter, ast.Call)
++                    and isinstance(node.iter.func, ast.Name) and node.iter.func.id == 'phases')
++        selectors = [index for index, node in enumerate(loop.body)
++                     if isinstance(node, ast.Assign)
++                     and any(isinstance(target, ast.Name) and target.id == 'expected_core'
++                             for target in node.targets)]
++        self.assertEqual(len(selectors), 1, 'run() must have one installed core selector')
++        index = selectors[0]
++        guard = loop.body[index + 1]
++        self.assertIsInstance(guard, ast.Expr)
++        self.assertIsInstance(guard.value, ast.Call)
++        self.assertIsInstance(guard.value.func, ast.Attribute)
++        self.assertEqual(ast.unparse(guard.value.func), 'release.require')
++        self.boundary = compile(ast.Module(body=[loop.body[index], guard], type_ignores=[]),
++                                str(source), 'exec')
++
++        temporary = tempfile.TemporaryDirectory(prefix='settings-core-identity-')
++        self.addCleanup(temporary.cleanup)
++        root = Path(temporary.name)
++        self.previous_core = root / 'previous/opennr/OptiScaler.dll'
++        self.current_core = root / 'current/opennr/OptiScaler.dll'
++        self.core = root / 'Game with spaces/version.dll'
++        for path in (self.previous_core, self.current_core, self.core):
++            path.parent.mkdir(parents=True, exist_ok=True)
++        self.previous_core.write_bytes(b'previous 1.04 rc1 core\x00\x01')
++        self.current_core.write_bytes(b'current 1.04 rc2 core\x00\x02')
++        self.assertNotEqual(self.release.sha(self.previous_core), self.release.sha(self.current_core))
++        self.expected = {'install-previous': self.previous_core, 'upgrade': self.current_core,
++                         'retry': self.current_core, 'rollback': self.previous_core}
++        self.assertEqual([row[0] for row in self.phases], list(self.expected))
++
++    def boundary_inputs(self, row):
++        phase, package_identity, version, _ = row
++        return dict(release=self.release, previous_core=self.previous_core, current_core=self.current_core,
++                    core=self.core, phase=phase, package_identity=dict(package_identity), version=version,
++                    state={'status': 'installed', 'packageHash': package_identity['critical_sha256']},
++                    assets={'package_sha256': package_identity['critical_sha256'],
++                            'source_revision': package_identity['source_revision'], 'product_version': version})
++
++    def test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version(self):
++        for row in self.phases:
++            phase = row[0]
++            with self.subTest(phase=phase):
++                shutil.copyfile(self.expected[phase], self.core)
++                values = self.boundary_inputs(row)
++                exec(self.boundary, values)
++                self.assertEqual(values['expected_core'], self.expected[phase])
++
++    def test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes(self):
++        for row in self.phases:
++            phase = row[0]
++            wrong = self.current_core if self.expected[phase] == self.previous_core else self.previous_core
++            for payload, content in (('other-release', wrong.read_bytes()), ('corrupt', b'invalid core')):
++                with self.subTest(phase=phase, payload=payload):
++                    self.core.write_bytes(content)
++                    with self.assertRaisesRegex(RuntimeError, 'Wrong installed source, version or seal'):
++                        exec(self.boundary, self.boundary_inputs(row))
++
++    def test_actual_phase_guard_preserves_identity_source_version_and_status_checks(self):
++        mutations = (
++            ('status', {'state': {'status': 'removed'}}),
++            ('state-seal', {'state': {'packageHash': 'b' * 64}}),
++            ('assets-seal', {'assets': {'package_sha256': 'b' * 64}}),
++            ('matching-wrong-seals', {'state': {'packageHash': 'b' * 64},
++                                      'assets': {'package_sha256': 'b' * 64}}),
++            ('source', {'assets': {'source_revision': 'b' * 40}}),
++            ('version', {'assets': {'product_version': '1.03'}}),
++            ('expected-seal', {'package_identity': {'critical_sha256': 'b' * 64}}),
++            ('expected-source', {'package_identity': {'source_revision': 'b' * 40}}),
++        )
++        for row in self.phases:
++            phase = row[0]
++            shutil.copyfile(self.expected[phase], self.core)
++            for label, changes in mutations:
++                with self.subTest(phase=phase, mismatch=label):
++                    values = self.boundary_inputs(row)
++                    for key, fields in changes.items():
++                        values[key].update(fields)
++                    with self.assertRaisesRegex(RuntimeError, 'Wrong installed source, version or seal'):
++                        exec(self.boundary, values)
++
++
+ if __name__ == '__main__':
+     unittest.main()
+diff --git a/packaging/v238/settings_retry.py b/packaging/v238/settings_retry.py
+index 5b6e9242725d41125b07f98691e80f32e63e8f67..3db243d1c79bdf7b2d6302222741d7a06178352f 100644
+--- a/packaging/v238/settings_retry.py
++++ b/packaging/v238/settings_retry.py
+@@ -201,7 +201,7 @@ def run(args, engine):
+             release.require(result.returncode == 0, f'Settings {phase} failed; see {log}')
+             state = release.read(game / 'lemmylevni-h024-history/state.json')
+             assets = release.read(runtime / 'OptiScaler/h024-assets.json')
+-            expected_core = previous_core if version == release.PREVIOUS_PRODUCT_VERSION else current_core
++            expected_core = previous_core if package_identity == release.PREVIOUS_IDENTITY else current_core
+             release.require(state['status'] == 'installed'
+                             and state['packageHash'] == assets['package_sha256'] == package_identity['critical_sha256']
+                             and assets['source_revision'] == package_identity['source_revision']
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work bundle create /workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/source.bundle HEAD ^dc570a7bb55138bd14921f36020459655535a40c
+EXIT: 0
+STDOUT:
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work bundle list-heads /workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/source.bundle
+EXIT: 0
+STDOUT:
+5366a762494729e3e8c5c15e19392a5218b1ee59 HEAD
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work bundle verify /workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/source.bundle
+EXIT: 0
+STDOUT:
+The bundle contains this ref:
+5366a762494729e3e8c5c15e19392a5218b1ee59 HEAD
+The bundle requires this ref:
+dc570a7bb55138bd14921f36020459655535a40c 
+The bundle uses this hash algorithm: sha1
+
+STDERR:
+/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/source.bundle is okay
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-list --objects 5366a762494729e3e8c5c15e19392a5218b1ee59 ^dc570a7bb55138bd14921f36020459655535a40c
+EXIT: 0
+STDOUT:
+5366a762494729e3e8c5c15e19392a5218b1ee59
+58be66c1ce46aabfec9625530c5f877a079e07fe 
+4699418d7839e695b49beb5244bf06dde64f7a70 packaging
+9f560b5152f01a39845a5d65d25d91951161643e packaging/v104
+4db1911155e1257c6959cbc9c911cc6aeec50ce3 packaging/v104/test_release.py
+755f7e786dfb14605cddaafa5436a60a2f6145ab packaging/v238
+3db243d1c79bdf7b2d6302222741d7a06178352f packaging/v238/settings_retry.py
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-parse --path-format=absolute --git-path objects
+EXIT: 0
+STDOUT:
+/workspace/scratch/b4ba078c15c2/daniel104/source/.git/objects
+
+STDERR:
+
+
+COMMAND: git init --bare /workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git
+EXIT: 0
+STDOUT:
+Initialized empty Git repository in /workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git/
+
+STDERR:
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git update-ref refs/heads/prerequisite dc570a7bb55138bd14921f36020459655535a40c
+EXIT: 0
+STDOUT:
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git bundle verify /workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/source.bundle
+EXIT: 0
+STDOUT:
+The bundle contains this ref:
+5366a762494729e3e8c5c15e19392a5218b1ee59 HEAD
+The bundle requires this ref:
+dc570a7bb55138bd14921f36020459655535a40c 
+The bundle uses this hash algorithm: sha1
+
+STDERR:
+/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/source.bundle is okay
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git bundle unbundle /workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/source.bundle
+EXIT: 0
+STDOUT:
+5366a762494729e3e8c5c15e19392a5218b1ee59 HEAD
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git verify-pack -v /workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git/objects/pack/pack-adecd74163cde7c71088a7b5c211cd387f488d5e.idx
+EXIT: 0
+STDOUT:
+5366a762494729e3e8c5c15e19392a5218b1ee59 commit 262 184 12
+58be66c1ce46aabfec9625530c5f877a079e07fe tree   32 63 196 1 4fb6deadd6c19f3c131fae6e2450839792158a81
+4699418d7839e695b49beb5244bf06dde64f7a70 tree   58 91 259 1 9b3721641066534059599d00e473ce7db736d7c9
+9f560b5152f01a39845a5d65d25d91951161643e tree   28 59 350 1 5fb25b55284ad9f6f60f232885bf6e7f9e733879
+4db1911155e1257c6959cbc9c911cc6aeec50ce3 blob   4995 1890 409 1 7c6ec1df62447086a7a5b1d84750a3633cb88ee0
+755f7e786dfb14605cddaafa5436a60a2f6145ab tree   33 64 2299 1 4658f390e407ae80d8a9e28f2c77bdba4da95be0
+3db243d1c79bdf7b2d6302222741d7a06178352f blob   35 65 2363 1 5b6e9242725d41125b07f98691e80f32e63e8f67
+4fb6deadd6c19f3c131fae6e2450839792158a81 tree   735 665 2428
+9b3721641066534059599d00e473ce7db736d7c9 tree   1298 1085 3093
+5fb25b55284ad9f6f60f232885bf6e7f9e733879 tree   406 328 4178
+7c6ec1df62447086a7a5b1d84750a3633cb88ee0 blob   7707 2789 4506
+4658f390e407ae80d8a9e28f2c77bdba4da95be0 tree   865 639 7295
+5b6e9242725d41125b07f98691e80f32e63e8f67 blob   13287 4982 7934
+non delta: 7 objects
+chain length = 1: 6 objects
+/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git/objects/pack/pack-adecd74163cde7c71088a7b5c211cd387f488d5e.pack: ok
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git update-ref refs/heads/checkpoint 5366a762494729e3e8c5c15e19392a5218b1ee59
+EXIT: 0
+STDOUT:
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git rev-parse refs/heads/checkpoint^{tree}
+EXIT: 0
+STDOUT:
+58be66c1ce46aabfec9625530c5f877a079e07fe
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git rev-list --count refs/heads/checkpoint
+EXIT: 0
+STDOUT:
+338
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git rev-parse --is-shallow-repository
+EXIT: 0
+STDOUT:
+false
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git diff --binary --full-index --no-ext-diff dc570a7bb55138bd14921f36020459655535a40c 5366a762494729e3e8c5c15e19392a5218b1ee59 --
+EXIT: 0
+STDOUT:
+diff --git a/packaging/v104/test_release.py b/packaging/v104/test_release.py
+index 7c6ec1df62447086a7a5b1d84750a3633cb88ee0..4db1911155e1257c6959cbc9c911cc6aeec50ce3 100644
+--- a/packaging/v104/test_release.py
++++ b/packaging/v104/test_release.py
+@@ -1,5 +1,6 @@
+ """Reject stale release headers and bind migration to the actual prior delivery."""
+ from pathlib import Path
++import ast
+ import importlib.util
+ import hashlib
+ import sys
+@@ -131,5 +132,103 @@ static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 8) == "1.04 rc
+                 release.relabel_receipt(invalid, '2.3.6', release.builder.VERSION)
+ 
+ 
++class SettingsRetryCoreIdentityTests(unittest.TestCase):
++    def setUp(self):
++        self.release = recipe.component('nr_submit')
++        fixture = recipe.settings_fixture()
++        self.assertEqual(self.release.PREVIOUS_PRODUCT_VERSION, '1.04')
++        self.assertEqual(self.release.builder.VERSION, '1.04')
++        self.identity = dict(self.release.PREVIOUS_IDENTITY,
++                             source_revision='a' * 40, critical_sha256='a' * 64)
++        self.phases = fixture.phases(self.release, self.identity)
++
++        # Execute the actual run() selector and its immediately following guard.
++        # Only the installer/process boundary is omitted; require() and sha() are real.
++        source = Path(fixture.__file__)
++        tree = ast.parse(source.read_text(), filename=str(source))
++        run = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run')
++        loop = next(node for node in ast.walk(run)
++                    if isinstance(node, ast.For) and isinstance(node.iter, ast.Call)
++                    and isinstance(node.iter.func, ast.Name) and node.iter.func.id == 'phases')
++        selectors = [index for index, node in enumerate(loop.body)
++                     if isinstance(node, ast.Assign)
++                     and any(isinstance(target, ast.Name) and target.id == 'expected_core'
++                             for target in node.targets)]
++        self.assertEqual(len(selectors), 1, 'run() must have one installed core selector')
++        index = selectors[0]
++        guard = loop.body[index + 1]
++        self.assertIsInstance(guard, ast.Expr)
++        self.assertIsInstance(guard.value, ast.Call)
++        self.assertIsInstance(guard.value.func, ast.Attribute)
++        self.assertEqual(ast.unparse(guard.value.func), 'release.require')
++        self.boundary = compile(ast.Module(body=[loop.body[index], guard], type_ignores=[]),
++                                str(source), 'exec')
++
++        temporary = tempfile.TemporaryDirectory(prefix='settings-core-identity-')
++        self.addCleanup(temporary.cleanup)
++        root = Path(temporary.name)
++        self.previous_core = root / 'previous/opennr/OptiScaler.dll'
++        self.current_core = root / 'current/opennr/OptiScaler.dll'
++        self.core = root / 'Game with spaces/version.dll'
++        for path in (self.previous_core, self.current_core, self.core):
++            path.parent.mkdir(parents=True, exist_ok=True)
++        self.previous_core.write_bytes(b'previous 1.04 rc1 core\x00\x01')
++        self.current_core.write_bytes(b'current 1.04 rc2 core\x00\x02')
++        self.assertNotEqual(self.release.sha(self.previous_core), self.release.sha(self.current_core))
++        self.expected = {'install-previous': self.previous_core, 'upgrade': self.current_core,
++                         'retry': self.current_core, 'rollback': self.previous_core}
++        self.assertEqual([row[0] for row in self.phases], list(self.expected))
++
++    def boundary_inputs(self, row):
++        phase, package_identity, version, _ = row
++        return dict(release=self.release, previous_core=self.previous_core, current_core=self.current_core,
++                    core=self.core, phase=phase, package_identity=dict(package_identity), version=version,
++                    state={'status': 'installed', 'packageHash': package_identity['critical_sha256']},
++                    assets={'package_sha256': package_identity['critical_sha256'],
++                            'source_revision': package_identity['source_revision'], 'product_version': version})
++
++    def test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version(self):
++        for row in self.phases:
++            phase = row[0]
++            with self.subTest(phase=phase):
++                shutil.copyfile(self.expected[phase], self.core)
++                values = self.boundary_inputs(row)
++                exec(self.boundary, values)
++                self.assertEqual(values['expected_core'], self.expected[phase])
++
++    def test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes(self):
++        for row in self.phases:
++            phase = row[0]
++            wrong = self.current_core if self.expected[phase] == self.previous_core else self.previous_core
++            for payload, content in (('other-release', wrong.read_bytes()), ('corrupt', b'invalid core')):
++                with self.subTest(phase=phase, payload=payload):
++                    self.core.write_bytes(content)
++                    with self.assertRaisesRegex(RuntimeError, 'Wrong installed source, version or seal'):
++                        exec(self.boundary, self.boundary_inputs(row))
++
++    def test_actual_phase_guard_preserves_identity_source_version_and_status_checks(self):
++        mutations = (
++            ('status', {'state': {'status': 'removed'}}),
++            ('state-seal', {'state': {'packageHash': 'b' * 64}}),
++            ('assets-seal', {'assets': {'package_sha256': 'b' * 64}}),
++            ('matching-wrong-seals', {'state': {'packageHash': 'b' * 64},
++                                      'assets': {'package_sha256': 'b' * 64}}),
++            ('source', {'assets': {'source_revision': 'b' * 40}}),
++            ('version', {'assets': {'product_version': '1.03'}}),
++            ('expected-seal', {'package_identity': {'critical_sha256': 'b' * 64}}),
++            ('expected-source', {'package_identity': {'source_revision': 'b' * 40}}),
++        )
++        for row in self.phases:
++            phase = row[0]
++            shutil.copyfile(self.expected[phase], self.core)
++            for label, changes in mutations:
++                with self.subTest(phase=phase, mismatch=label):
++                    values = self.boundary_inputs(row)
++                    for key, fields in changes.items():
++                        values[key].update(fields)
++                    with self.assertRaisesRegex(RuntimeError, 'Wrong installed source, version or seal'):
++                        exec(self.boundary, values)
++
++
+ if __name__ == '__main__':
+     unittest.main()
+diff --git a/packaging/v238/settings_retry.py b/packaging/v238/settings_retry.py
+index 5b6e9242725d41125b07f98691e80f32e63e8f67..3db243d1c79bdf7b2d6302222741d7a06178352f 100644
+--- a/packaging/v238/settings_retry.py
++++ b/packaging/v238/settings_retry.py
+@@ -201,7 +201,7 @@ def run(args, engine):
+             release.require(result.returncode == 0, f'Settings {phase} failed; see {log}')
+             state = release.read(game / 'lemmylevni-h024-history/state.json')
+             assets = release.read(runtime / 'OptiScaler/h024-assets.json')
+-            expected_core = previous_core if version == release.PREVIOUS_PRODUCT_VERSION else current_core
++            expected_core = previous_core if package_identity == release.PREVIOUS_IDENTITY else current_core
+             release.require(state['status'] == 'installed'
+                             and state['packageHash'] == assets['package_sha256'] == package_identity['critical_sha256']
+                             and assets['source_revision'] == package_identity['source_revision']
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git show 5366a762494729e3e8c5c15e19392a5218b1ee59:packaging/v104/test_release.py
+EXIT: 0
+STDOUT:
+"""Reject stale release headers and bind migration to the actual prior delivery."""
+from pathlib import Path
+import ast
+import importlib.util
+import hashlib
+import sys
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+HERE = Path(__file__).resolve().parent
+PROFILE = HERE / 'recipe.py'
+sys.path.insert(0, str(PROFILE.parent))
+spec = importlib.util.spec_from_file_location('v104_release_under_test', PROFILE)
+recipe = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = recipe
+spec.loader.exec_module(recipe)
+
+
+class ReleaseContractTests(unittest.TestCase):
+    def test_current_header_is_accepted_and_old_deliveries_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'resource.h'
+            path.write_text('#define VER_FORK_VERSION "1.04"\n#define VER_FORK_RELEASE_BUILD "rc2"\n')
+            try:
+                current = recipe.require_release_header(path)
+            except RuntimeError as error:
+                self.fail(f'Current delivery header was rejected: {error}')
+            self.assertEqual(current, '1.04')
+            for old in ('1.03', '2.3.8.2', '2.3.8.3'):
+                path.write_text(f'#define VER_FORK_VERSION "{old}"\n#define VER_FORK_RELEASE_BUILD "rc2"\n')
+                with self.assertRaises(RuntimeError):
+                    recipe.require_release_header(path)
+
+    def test_previous_rc1_header_is_rejected_at_the_same_product_version(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'resource.h'
+            path.write_text('#define VER_FORK_VERSION "1.04"\n#define VER_FORK_RELEASE_BUILD "rc1"\n')
+            with self.assertRaises(RuntimeError):
+                recipe.require_release_header(path)
+
+    def test_actual_resource_keeps_upstream_file_and_new_product_versions_separate(self):
+        root = HERE.parents[1]
+        header = root / 'OptiScaler/resource.h'
+        self.assertEqual(recipe.require_release_header(header), '1.04')
+        compiler = shutil.which('c++')
+        self.assertIsNotNone(compiler, 'A C++ compiler is required for the actual version macro contract')
+        source = r'''#define OPTISCALER_BUILD_METADATA
+#define _DEBUG
+#include "resource.h"
+#include <string_view>
+constexpr unsigned file[] = {VER_FILE_VERSION};
+constexpr unsigned product[] = {VER_PRODUCT_VERSION};
+static_assert(file[0] == 10 && file[1] == 0 && file[2] == 0 && file[3] == 1);
+static_assert(product[0] == 1 && product[1] == 4 && product[2] == 0 && product[3] == 0);
+static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
+static_assert(std::string_view(VER_FORK_VERSION) == "1.04");
+static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "rc2");
+static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 8) == "1.04 rc2");
+'''
+        compiled = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
+                                   '-I', str(header.parent), '-'], input=source,
+                                  text=True, capture_output=True, timeout=30)
+        self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
+        data = (root / 'OptiScaler/OptiScaler.rc').read_bytes()
+        resource = data.decode('utf-16') if data.startswith((b'\xff\xfe', b'\xfe\xff')) else data.decode('utf-8')
+        self.assertRegex(resource, r'\bFILEVERSION\s+VER_FILE_VERSION\b')
+        self.assertRegex(resource, r'\bPRODUCTVERSION\s+VER_PRODUCT_VERSION\b')
+        self.assertRegex(resource, r'"ProductVersion",\s+VER_PRODUCT_VERSION_STR\b')
+
+    def test_same_version_upgrade_and_rollback_use_last_delivered_seal(self):
+        release = recipe.component('nr_submit')
+        old_seal = '71c2e2583c33ac1c2f837122b9d262efea26f9e4eb429381178cc3f2d2743ed2'
+        new_seal = 'a' * 64
+        phases = [('install-previous', old_seal), ('update', new_seal),
+                  ('rollback', old_seal), ('reapply', new_seal), ('uninstall', None)]
+        self.assertEqual(release.lifecycle_phases('x86', {'critical_sha256': new_seal}), {'same-version': phases})
+        x64 = release.lifecycle_phases('x64', {'critical_sha256': new_seal})
+        self.assertEqual(set(x64), {'fresh', 'same-version'})
+        self.assertEqual(x64['same-version'], phases)
+        self.assertEqual(release.PREVIOUS_SOURCE_MANIFEST, 'evidence/1.04/source-manifest.json')
+        self.assertEqual(release.PREVIOUS_INSTALLER_REVISION, 'fab212075782a749a39608a410ffc29a0f935253')
+
+    def test_capture_tools_are_bound_to_source_and_packaged_beside_instructions(self):
+        builder = recipe.component('build')
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / 'source'
+            stage = Path(temporary) / 'package'
+            snapshot = {'files': {}}
+            for relative in set(builder.release_files().values()):
+                source = root / relative
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text(relative)
+                snapshot['files'][relative] = hashlib.sha256(source.read_bytes()).hexdigest()
+            builder.stage_release_docs(stage, snapshot, repo=root)
+            for target, relative in (
+                ('capture-stability103.ps1', 'tools/capture-stability103.ps1'),
+                ('analyze-stability103.py', 'tools/analyze-stability103.py'),
+                ('OKU.md', 'docs/releases/1.04/TANILAMA.md'),
+            ):
+                self.assertEqual((stage / 'tanilama' / target).read_text(), relative)
+            self.assertEqual((stage / 'RAPOR-KAPSAMI.md').read_text(), 'docs/releases/1.04/RAPOR-KAPSAMI.md')
+            (root / 'tools/capture-stability103.ps1').write_text('edited after the build')
+            with self.assertRaisesRegex(RuntimeError, 'changed'):
+                builder.stage_release_docs(stage, snapshot, repo=root)
+
+    def test_saved_f5_is_present_before_the_upgrade_and_checked_at_rollback(self):
+        fixture = recipe.settings_fixture()
+        values = fixture.expected_profile({'DlssNr': {'Enabled': 'true'}}, Path('/test/Game'), '')
+        self.assertEqual(values['DlssNr'], {'Enabled': 'true', 'DanielNrPasses': '3', 'LegacyFlowEngine': '1'})
+        self.assertNotIn('LegacyFlowEngine', fixture.FAST)
+        release = recipe.component('nr_submit')
+        rows = fixture.phases(release, {'source_revision': 'a' * 40, 'critical_sha256': 'a' * 64})
+        old_revision = 'fab212075782a749a39608a410ffc29a0f935253'
+        old_seal = '71c2e2583c33ac1c2f837122b9d262efea26f9e4eb429381178cc3f2d2743ed2'
+        self.assertEqual([(phase, identity['source_revision'], identity['critical_sha256'], version, profile)
+                          for phase, identity, version, profile in rows],
+                         [('install-previous', old_revision, old_seal, '1.04', 'legacy.ini'),
+                          ('upgrade', 'a' * 40, 'a' * 64, '1.04', 'legacy.ini'),
+                          ('retry', 'a' * 40, 'a' * 64, '1.04', 'saved.ini'),
+                          ('rollback', old_revision, old_seal, '1.04', 'saved.ini')])
+
+    def test_receipts_relabel_exact_product_field_only(self):
+        release = recipe.component('nr_submit')
+        original = b"# Earlier 2.3.6 behavior\r\n@{product_version='2.3.6'}\r\n"
+        expected = b"# Earlier 2.3.6 behavior\r\n@{product_version='1.04'}\r\n"
+        self.assertEqual(release.relabel_receipt(original, '2.3.6', release.builder.VERSION), expected)
+        for invalid in (expected, original + original):
+            with self.assertRaises(RuntimeError):
+                release.relabel_receipt(invalid, '2.3.6', release.builder.VERSION)
+
+
+class SettingsRetryCoreIdentityTests(unittest.TestCase):
+    def setUp(self):
+        self.release = recipe.component('nr_submit')
+        fixture = recipe.settings_fixture()
+        self.assertEqual(self.release.PREVIOUS_PRODUCT_VERSION, '1.04')
+        self.assertEqual(self.release.builder.VERSION, '1.04')
+        self.identity = dict(self.release.PREVIOUS_IDENTITY,
+                             source_revision='a' * 40, critical_sha256='a' * 64)
+        self.phases = fixture.phases(self.release, self.identity)
+
+        # Execute the actual run() selector and its immediately following guard.
+        # Only the installer/process boundary is omitted; require() and sha() are real.
+        source = Path(fixture.__file__)
+        tree = ast.parse(source.read_text(), filename=str(source))
+        run = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run')
+        loop = next(node for node in ast.walk(run)
+                    if isinstance(node, ast.For) and isinstance(node.iter, ast.Call)
+                    and isinstance(node.iter.func, ast.Name) and node.iter.func.id == 'phases')
+        selectors = [index for index, node in enumerate(loop.body)
+                     if isinstance(node, ast.Assign)
+                     and any(isinstance(target, ast.Name) and target.id == 'expected_core'
+                             for target in node.targets)]
+        self.assertEqual(len(selectors), 1, 'run() must have one installed core selector')
+        index = selectors[0]
+        guard = loop.body[index + 1]
+        self.assertIsInstance(guard, ast.Expr)
+        self.assertIsInstance(guard.value, ast.Call)
+        self.assertIsInstance(guard.value.func, ast.Attribute)
+        self.assertEqual(ast.unparse(guard.value.func), 'release.require')
+        self.boundary = compile(ast.Module(body=[loop.body[index], guard], type_ignores=[]),
+                                str(source), 'exec')
+
+        temporary = tempfile.TemporaryDirectory(prefix='settings-core-identity-')
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.previous_core = root / 'previous/opennr/OptiScaler.dll'
+        self.current_core = root / 'current/opennr/OptiScaler.dll'
+        self.core = root / 'Game with spaces/version.dll'
+        for path in (self.previous_core, self.current_core, self.core):
+            path.parent.mkdir(parents=True, exist_ok=True)
+        self.previous_core.write_bytes(b'previous 1.04 rc1 core\x00\x01')
+        self.current_core.write_bytes(b'current 1.04 rc2 core\x00\x02')
+        self.assertNotEqual(self.release.sha(self.previous_core), self.release.sha(self.current_core))
+        self.expected = {'install-previous': self.previous_core, 'upgrade': self.current_core,
+                         'retry': self.current_core, 'rollback': self.previous_core}
+        self.assertEqual([row[0] for row in self.phases], list(self.expected))
+
+    def boundary_inputs(self, row):
+        phase, package_identity, version, _ = row
+        return dict(release=self.release, previous_core=self.previous_core, current_core=self.current_core,
+                    core=self.core, phase=phase, package_identity=dict(package_identity), version=version,
+                    state={'status': 'installed', 'packageHash': package_identity['critical_sha256']},
+                    assets={'package_sha256': package_identity['critical_sha256'],
+                            'source_revision': package_identity['source_revision'], 'product_version': version})
+
+    def test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version(self):
+        for row in self.phases:
+            phase = row[0]
+            with self.subTest(phase=phase):
+                shutil.copyfile(self.expected[phase], self.core)
+                values = self.boundary_inputs(row)
+                exec(self.boundary, values)
+                self.assertEqual(values['expected_core'], self.expected[phase])
+
+    def test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes(self):
+        for row in self.phases:
+            phase = row[0]
+            wrong = self.current_core if self.expected[phase] == self.previous_core else self.previous_core
+            for payload, content in (('other-release', wrong.read_bytes()), ('corrupt', b'invalid core')):
+                with self.subTest(phase=phase, payload=payload):
+                    self.core.write_bytes(content)
+                    with self.assertRaisesRegex(RuntimeError, 'Wrong installed source, version or seal'):
+                        exec(self.boundary, self.boundary_inputs(row))
+
+    def test_actual_phase_guard_preserves_identity_source_version_and_status_checks(self):
+        mutations = (
+            ('status', {'state': {'status': 'removed'}}),
+            ('state-seal', {'state': {'packageHash': 'b' * 64}}),
+            ('assets-seal', {'assets': {'package_sha256': 'b' * 64}}),
+            ('matching-wrong-seals', {'state': {'packageHash': 'b' * 64},
+                                      'assets': {'package_sha256': 'b' * 64}}),
+            ('source', {'assets': {'source_revision': 'b' * 40}}),
+            ('version', {'assets': {'product_version': '1.03'}}),
+            ('expected-seal', {'package_identity': {'critical_sha256': 'b' * 64}}),
+            ('expected-source', {'package_identity': {'source_revision': 'b' * 40}}),
+        )
+        for row in self.phases:
+            phase = row[0]
+            shutil.copyfile(self.expected[phase], self.core)
+            for label, changes in mutations:
+                with self.subTest(phase=phase, mismatch=label):
+                    values = self.boundary_inputs(row)
+                    for key, fields in changes.items():
+                        values[key].update(fields)
+                    with self.assertRaisesRegex(RuntimeError, 'Wrong installed source, version or seal'):
+                        exec(self.boundary, values)
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git show 5366a762494729e3e8c5c15e19392a5218b1ee59:packaging/v238/settings_retry.py
+EXIT: 0
+STDOUT:
+"""Verify Daniel preferences through upgrade, same-package retry and rollback."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+
+FIXTURE = 'packaging/v238/settings_retry.py'
+EVIDENCE = 'settings-retry'
+PASSES = 'DanielNrPasses'
+FAST = {'DanielNrFastEnabled': 'false', 'DanielNrFastStrength': '2.3'}
+PRIVATE = 'OptiScaler/PrivateNeuralHub'
+PRESET = '1d767b534187188f78467ff5319aa276fbe8e338218a4cade77f8ea4b88c8798'
+# Pins for the deterministic synthetic PE and user data. The two ancillary
+# INIs are the pinned 2.3.7 installed files plus the inherited fixture marker.
+GAME_SHA256 = {
+    'x64': 'cb7d1f0ac42764d4c775a2527db48bec94f0c85fdc01a47591cad9121fbfc850',
+    'x86': 'cee685356752abc4288d376d03465e30be7d82a70751425d703b415971e34d53',
+}
+USER_SHA256 = {
+    'DanielMFG/data/fg-original.bin': '16d4e3c81c02faa1d54d8c2ad0376eba12fe3ed6439677ad726ec4ad50089921',
+    'DanielMFG/data/nr-original.bin': '8c7f68fdd32db230ba79e8008ebb53fd394cb9f0b6e8e1d06425d2e883c5aa01',
+    'DanielMFG/data/index.ini': '0e7366f26d239589eaf01697803e26858cc180bdc6f5e3ae7f0f2823ac58472b',
+    'DanielMFG/store/settings.ini': '82b2593cd5b70c2757930be8896d67e161b95b6fd0f0fa62d9a1e79fc26e4973',
+    f'{PRIVATE}/data/fg-before-update.bin': 'dbd6952debb6fa5c97e707ae139fe45367bfd2068e74548e22add01550398ca0',
+    f'{PRIVATE}/data/nr-before-update.bin': '8c74dad98dd4ea870bcd2af99e2544dbf91e1b1c67961efd20bfba9bdb7fe8d2',
+    f'{PRIVATE}/data/index.ini': '97748783aaf5702d5bb4a3ee0c3f54a177cba97cd753cb3c311e3c86600cdf2e',
+    f'{PRIVATE}/runtime/neuralhub_host.dll': '2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89',
+    'dlssnr-amd.ini': '4d7daebbe65551a74c6cb30bea2a4bd3aa374f122c1bdb31c543fe0af89f6daf',
+    'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini':
+        '481572483cd93f94cc33395f6d28d0fe69d8457b27874da9285018c35463e172',
+    'RTXMFG-Universal.json': PRESET,
+    'OptiScaler/plugins/RTXMFG-Universal.json': PRESET,
+}
+
+
+def runtime_prefix(arch):
+    return 'OptiScaler64/' if arch == 'x86' else ''
+
+
+def phases(release, identity):
+    previous = release.PREVIOUS_IDENTITY
+    return (
+        ('install-previous', previous, release.PREVIOUS_PRODUCT_VERSION, 'legacy.ini'),
+        ('upgrade', identity, release.builder.VERSION, 'legacy.ini'),
+        ('retry', identity, release.builder.VERSION, 'saved.ini'),
+        ('rollback', previous, release.PREVIOUS_PRODUCT_VERSION, 'saved.ini'),
+    )
+
+
+def expected_profile(profile, game, prefix):
+    private = game / prefix / PRIVATE
+    return {**profile, 'DlssNr': {**profile['DlssNr'], PASSES: '3'},
+            'DanielMFG': {'DataPath': str(private / 'data'), 'RuntimePath': str(private / 'runtime')}}
+
+
+def set_profile(data, values, put_ini):
+    for section, keys in values.items():
+        for key, value in keys.items():
+            data = put_ini(data, section, key, value)
+    return data
+
+
+def input_binding(release, layer, identity):
+    return dict(package_identity=identity, standard_package_identity=layer.standard_identity,
+                previous_package_identity=release.PREVIOUS_IDENTITY)
+
+
+def verify_report(source, lifecycle, release, layer, identity, arch):
+    from test_nr_daniel_install import PROFILE, parse_ini, put_ini
+
+    require = release.require
+    require(not source.is_symlink() and (source / 'results.json').is_file()
+            and not (source / 'results.json').is_symlink(), 'Missing settings retry report')
+    report = release.read(source / 'results.json')
+    normal = release.read(lifecycle)
+    inputs = input_binding(release, layer, identity)
+    require(report.get('schema') == 1 and report.get('passed') is True and report.get('arch') == arch
+            and report.get('source_revision') == layer.snapshot['revision']
+            and report.get('fixture_sha256') == layer.snapshot['files'][FIXTURE] == release.sha(Path(__file__))
+            and report.get('lifecycle_sha256') == release.sha(lifecycle)
+            and all(report.get(key) == normal.get(key) == value for key, value in inputs.items())
+            and report.get('input_immutable') is normal.get('input_immutable') is True
+            and normal.get('passed') is True and normal.get('arch') == arch
+            and normal.get('source_revision') == layer.snapshot['revision']
+            and report.get('powershell_executed') is normal.get('powershell_executed') is True
+            and report.get('windows_executed') is normal.get('windows_executed')
+            and all(report.get(field) is False for field in ('game_executed', 'gpu_executed', 'neuralhub_executed')),
+            'Settings retry report differs from lifecycle inputs or execution scope')
+
+    profiles = {}
+    for name in ('legacy.ini', 'saved.ini'):
+        path = source / name
+        require(path.is_file() and not path.is_symlink(), 'Missing settings retry profile')
+        profiles[name] = path.read_bytes()
+    legacy = profiles['legacy.ini']
+    game = Path(report['fixture_game'])
+    prefix = runtime_prefix(arch)
+    require(game.is_absolute() and game.name == 'Game with spaces' and game.parent.name.startswith('nr-v238-retry-')
+            and '..' not in game.parts, 'Settings retry Daniel profile fixture path differs')
+    values = expected_profile(PROFILE, game, prefix)
+    parsed = parse_ini(legacy)
+    require(all(parsed.get(section, {}).get(key) == value for section, keys in values.items()
+                for key, value in keys.items()) and set_profile(legacy, values, put_ini) == legacy,
+            'Settings retry active Daniel profile differs')
+    require(not {key.casefold() for key in FAST} & {key.casefold() for key in parsed['DlssNr']}
+            and profiles['saved.ini'] == set_profile(legacy, {'DlssNr': FAST}, put_ini),
+            'Settings retry Daniel preferences differ')
+    profile_hashes = {name: release.digest(data) for name, data in profiles.items()}
+
+    expected = phases(release, identity)
+    rows = report.get('phases', [])
+    require(len(rows) == len(expected), 'Settings retry phase count differs')
+    relative = prefix + 'OptiScaler.ini'
+    protected = {'Game.exe': GAME_SHA256[arch], **{prefix + path: digest for path, digest in USER_SHA256.items()}}
+    for row, (phase, package, version, profile) in zip(rows, expected):
+        require(row.get('phase') == phase and row.get('version') == version
+                and row.get('source_revision') == package['source_revision']
+                and row.get('seal') == package['critical_sha256']
+                and type(row.get('exit_code')) is int and row['exit_code'] == 0,
+                'Settings retry phase differs: ' + phase)
+        require(row.get('protected_sha256') == {**protected, relative: profile_hashes[profile]},
+                'Settings retry protected bytes differ: ' + phase)
+        name = phase + '.log'
+        require(row.get('path') == name and release.companion.file_matches(source / name, row),
+                'Settings retry log differs: ' + name)
+    return report
+
+
+def save_evidence(source, target, release, layer, identity, arch):
+    retry = source / EVIDENCE
+    report = verify_report(retry, source / 'results.json', release, layer, identity, arch)
+    output = target / EVIDENCE
+    output.mkdir()
+    for name in ('results.json', 'legacy.ini', 'saved.ini', *(row['path'] for row in report['phases'])):
+        shutil.copyfile(retry / name, output / name)
+    copied = verify_report(output, target / 'results.json', release, layer, identity, arch)
+    return dict(commands=len(copied['phases']), results_sha256=release.sha(output / 'results.json'))
+
+
+def verify_inputs(args, release):
+    layer = release.open_layer(args.standard)
+    identity = release.verify_tree(args.package, layer)
+    previous = release.verify_previous(args.previous)
+    return layer, dict(package_identity=identity, standard_package_identity=layer.standard_identity,
+                       previous_package_identity=previous)
+
+
+def run(args, engine):
+    release, fixture = engine.release, engine.fixture
+    lifecycle = args.out / 'results.json'
+    inherited = release.read(lifecycle)
+    layer, identities = verify_inputs(args, release)
+    identity = identities['package_identity']
+    release.require(inherited.get('input_immutable') is True
+                    and inherited['source_revision'] == layer.snapshot['revision']
+                    and all(inherited.get(key) == value for key, value in identities.items()),
+                    'Settings retry inputs differ from the validated normal lifecycle')
+    output = args.out / EVIDENCE
+    output.mkdir()
+    prefix = runtime_prefix(args.arch)
+    profile_path = 'OptiScaler.ini'
+    current_core = args.package / 'opennr/OptiScaler.dll'
+    previous_core = args.previous / 'opennr/OptiScaler.dll'
+    rows = []
+
+    with tempfile.TemporaryDirectory(prefix='nr-v238-retry-', dir=args.out.parent) as temporary:
+        workspace = Path(temporary)
+        game = workspace / 'Game with spaces'
+        game.mkdir()
+        runtime = game / prefix
+        core = game / ('OptiScaler64/OptiScaler.dll' if prefix else 'version.dll')
+        protected = {}
+        imports, machine = (['d3d9.dll'], 0x14C) if prefix else (['vulkan-1.dll', 'version.dll'], 0x8664)
+        fixture.write_user(game, protected, 'Game.exe', fixture.fixtures.pe_bytes(imports, machine))
+        fixture.add_models(game, protected, prefix + 'DanielMFG/data', 'original')
+        fixture.write_user(game, protected, prefix + 'DanielMFG/store/settings.ini', b'[Overlay]\r\nToggleKey=255\r\n')
+        staging = workspace / 'temp'
+        staging.mkdir()
+        env = dict(os.environ, TEMP=str(staging), TMP=str(staging), TMPDIR=str(staging),
+                   POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off',
+                   DOTNET_GCHeapHardLimit='0x20000000')
+
+        def write_profile(values, evidence):
+            path = runtime / profile_path
+            settings = set_profile(path.read_bytes(), values, engine.put_ini)
+            fixture.write_user(game, protected, prefix + profile_path, settings)
+            (output / evidence).write_bytes(settings)
+
+        for phase, package_identity, version, profile in phases(release, identity):
+            is_previous = phase == 'install-previous'
+            package = args.previous if is_previous else args.package
+            action, mode = ('rollback' if phase == 'rollback' else 'install'), ('mfg' if is_previous else 'auto')
+            log = output / (phase + '.log')
+            with log.open('xb') as stream:
+                result = subprocess.run([str(args.pwsh), '-NoProfile', '-NonInteractive',
+                    '-File', str(package / 'installer/h024/install.ps1'), '-Target', str(game / 'Game.exe'),
+                    '-Action', action, '-Mode', mode], env=env, stdout=stream, stderr=subprocess.STDOUT, timeout=600)
+            release.require(result.returncode == 0, f'Settings {phase} failed; see {log}')
+            state = release.read(game / 'lemmylevni-h024-history/state.json')
+            assets = release.read(runtime / 'OptiScaler/h024-assets.json')
+            expected_core = previous_core if package_identity == release.PREVIOUS_IDENTITY else current_core
+            release.require(state['status'] == 'installed'
+                            and state['packageHash'] == assets['package_sha256'] == package_identity['critical_sha256']
+                            and assets['source_revision'] == package_identity['source_revision']
+                            and assets['product_version'] == version and release.sha(core) == release.sha(expected_core),
+                            'Wrong installed source, version or seal after settings ' + phase)
+            fixture.assert_protected(game, protected)
+            if is_previous:
+                configured = {}
+                fixture.configure(runtime, configured)
+                protected.update({prefix + name: digest for name, digest in configured.items()})
+                write_profile(expected_profile(engine.PROFILE, game, prefix), profile)
+            rows.append(dict(phase=phase, version=assets['product_version'], source_revision=assets['source_revision'],
+                             seal=assets['package_sha256'], exit_code=result.returncode, path=log.name,
+                             bytes=log.stat().st_size, sha256=release.sha(log), protected_sha256=dict(protected)))
+            if phase == 'upgrade':
+                write_profile({'DlssNr': FAST}, 'saved.ini')
+            print('Settings ' + phase + ' passed', flush=True)
+
+    after, after_identities = verify_inputs(args, release)
+    release.require(after.snapshot == layer.snapshot and after_identities == identities,
+                    'Settings retry source or package inputs changed')
+    release.write(output / 'results.json', dict(schema=1, passed=True, arch=args.arch,
+        source_revision=layer.snapshot['revision'], fixture_sha256=release.sha(Path(__file__)),
+        lifecycle_sha256=release.sha(lifecycle), powershell_executed=True, windows_executed=os.name == 'nt',
+        game_executed=False, gpu_executed=False, neuralhub_executed=False, fixture_game=str(game),
+        input_immutable=True, phases=rows, **identities))
+    verify_report(output, lifecycle, release, layer, identity, args.arch)
+
+STDERR:
+
+
+COMMAND: git --git-dir=/workspace/scratch/b4ba078c15c2/daniel104/checkpoint-5366a76/bundle-check-4t5zw4vx/repo.git fsck --strict --no-reflogs --no-dangling 5366a762494729e3e8c5c15e19392a5218b1ee59
+EXIT: 0
+STDOUT:
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work status --porcelain=v1 --untracked-files=all
+EXIT: 0
+STDOUT:
+
+STDERR:
+
+
+COMMAND: git -C /workspace/scratch/b4ba078c15c2/daniel104/work rev-parse HEAD
+EXIT: 0
+STDOUT:
+5366a762494729e3e8c5c15e19392a5218b1ee59
+
+STDERR:
+
