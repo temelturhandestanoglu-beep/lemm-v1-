@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "passed": true,
+  "reviewer": "mochi_010_source",
+  "source_revision": "ae499825672de77e17d31c022c0082edf8725b74",
+  "source_manifest_sha256": "eb0789b9964c7305216a647595d699e5b9ffbe7ca7375d640028debc7d7a9700",
+  "scope": "Independent artifact hashes, evidence ZIP CRC and every member/source hash, accepted result coverage; no product edits, installer/test reruns or archive rewrites.",
+  "started_utc": "2026-11-27T19:39:58.632279+00:00",
+  "archives": [
+    {
+      "name": "Lemmylevni-1.1-Base.zip",
+      "bytes": 644400793,
+      "sha256": "7f7dd8e41f9cb73398faaa0dc96512139abe014adfe622b463d7e0db38a8ec4b",
+      "summary_match": true
+    },
+    {
+      "name": "Lemmylevni-1.1-Test-Kanitlari.zip",
+      "bytes": 13271762,
+      "sha256": "8d79d37ae3fa0f0518f79685c65b5ff968a3ec70b63d220c9fc5e0ba4f10338c",
+      "summary_match": true
+    }
+  ],
+  "evidence_zip": {
+    "crc_passed": true,
+    "exact_member_set_passed": true,
+    "all_member_source_hashes_passed": true,
+    "member_count": 4809
+  },
+  "installer": {
+    "passed": true,
+    "cases": 40,
+    "commands": 88,
+    "original_accepted_shard_bytes_and_outcomes_match": true,
+    "shards": [
+      {
+        "source": "/workspace/library-files/lemmylevni110-validation-20261127-ae49982/installer-r5-fresh-negative",
+        "cases": 36,
+        "commands": 52,
+        "passed": true
+      },
+      {
+        "source": "/workspace/scratch/59bc61eb3971/installer-r5-final-upgrade-a",
+        "cases": 2,
+        "commands": 18,
+        "passed": true
+      },
+      {
+        "source": "/workspace/library-files/lemmylevni110-validation-20261127-ae49982/installer-r5-final-upgrade-b",
+        "cases": 2,
+        "commands": 18,
+        "passed": true
+      }
+    ],
+    "failed_or_interrupted_attempt_excluded_from_accepted_results": true,
+    "interrupted_attempt_retained_as_unaccepted_history": true,
+    "interruption_cause": "No cause inferred; no OOM attribution."
+  },
+  "active_mochi": {
+    "passed": true,
+    "scenarios": 4,
+    "commands": 22,
+    "all_command_log_hashes_match": true
+  },
+  "cpu": {
+    "passed": true,
+    "groups": 47,
+    "source_revision": "ae499825672de77e17d31c022c0082edf8725b74",
+    "source_manifest_sha256": "eb0789b9964c7305216a647595d699e5b9ffbe7ca7375d640028debc7d7a9700",
+    "all_group_script_and_log_hashes_match": true
+  },
+  "builds": {
+    "passed": true,
+    "count": 3,
+    "rows": [
+      {
+        "role": "core",
+        "translation_units": 283,
+        "sha256": "f677ae96a8e45a3c20a3931a5cd09ef9c19f08c57ad93df613a92970414ca171",
+        "bytes": 37654016,
+        "passed": true
+      },
+      {
+        "role": "nr",
+        "translation_units": 7,
+        "sha256": "156da34fe8c036176373846b48d10b9e46641cf7243e126cb6cbd6369c908efd",
+        "bytes": 2824704,
+        "passed": true
+      },
+      {
+        "role": "native",
+        "translation_units": 42,
+        "sha256": "9e89f4ca0f6d3482806cea6b2ced01019cfc8a003d7137e17a36a35196faaa67",
+        "bytes": 7974912,
+        "passed": true
+      }
+    ]
+  },
+  "supplements": {
+    "passed": true,
+    "groups": 4,
+    "plan_parity_cases": 710,
+    "all_group_log_hashes_match": true,
+    "physical_gpu_executed": false
+  },
+  "completed_utc": "2026-11-27T19:40:00.274494+00:00",
+  "summary_sha256": "a0517be5649ce460140a8b4b435e1de7403aad7868dd5cd96982bfc42cd80f78",
+  "windows_product_runtime_executed_by_review": false,
+  "physical_gpu_executed_by_review": false,
+  "tests_or_installers_rerun": false,
+  "product_source_package_or_archives_modified": false,
+  "complete_audit_sha256": "575abb45e46610d7fa589cdb5c3c47bdc028fc8b93252ab4b31a021ad81cdd96",
+  "omission": "The 4809-member inventory is omitted from this compact record; full original audit SHA-256 is recorded."
+}
