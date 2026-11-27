@@ -5,6 +5,7 @@
 #include "OptiScaler/dlssnr/backend/MochizukiNativeProvider.h"
 #include "OptiScaler/dlssnr/backend/MochizukiNativeDeferred.h"
 #include "OptiScaler/dlssnr/backend/MochizukiNativeOutput.h"
+#include "OptiScaler/dlssnr/backend/MochizukiNativeCommandLifetime.h"
 #include "third_party/mochizuki/windows/src/core/nr_frame_reuse_pending.hpp"
 #include <atomic>
 #include <cassert>
@@ -12,6 +13,19 @@
 
 using namespace mochi::native;
 int main() {
+    CommandLifetimes<int, int, int> commands;
+    commands.allocated(1, 10, 100); commands.allocated(2, 10, 200);
+    commands.observed(3, 100); // a list allocated before the resident hooks existed
+    int retired = 0;
+    commands.reset_pool(300, 10, true, [&](int) { assert(false); });
+    assert(commands.size() == 3); // equal non-dispatchable pool handles on different devices are distinct
+    commands.end_device(100, [&](int command) { assert(command == 1 || command == 3); ++retired; });
+    assert(retired == 2 && commands.size() == 1);
+    commands.reset_pool(200, 10, false, [&](int command) { assert(command == 2); ++retired; });
+    assert(retired == 3 && commands.size() == 1);
+    commands.end_device(100, [&](int) { assert(false); });
+    commands.reset_pool(200, 10, true, [&](int command) { assert(command == 2); ++retired; });
+    assert(retired == 4 && commands.size() == 0);
     OutputEvidence outputs;
     auto recorded_output = std::make_shared<nr::gpu::Recording>();
     outputs.record(7, recorded_output);

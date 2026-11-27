@@ -5710,6 +5710,7 @@ VKAPI_ATTR void VKAPI_CALL hk_destroy_device(VkDevice device, const VkAllocation
     }
     end_receipts(device, idle_proven);
     real_destroy_device(device, a);
+    nr::asi::hudcap::vk_device_ended(device);
 }
 
 VkResult create_instance_common(PFN_vkCreateInstance create, const VkInstanceCreateInfo* ci,
@@ -9221,6 +9222,7 @@ NVSDK_NGX_Result NR_NGX_MSABI hk_vk_evaluate(VkCommandBuffer cmd, const NVSDK_NG
         guard.unlock();
         return real_vk_evaluate(cmd, h, p, callback);
     }
+    nr::asi::hudcap::vk_recording_device(cmd, g_vk.dev.device);
     if (t.device && t.device != g_vk.dev.device) {   // a feature on another device than the session's: not served
         if (!t.said) {
             t.said = true;

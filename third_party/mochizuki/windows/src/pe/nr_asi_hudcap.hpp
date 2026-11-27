@@ -180,6 +180,8 @@ Frame11 d3d11_present(ID3D11Device* device, ID3D11Texture2D* back, DXGI_FORMAT f
 // Vulkan: the game's device was made (`translator`: by DXVK or vkd3d-proton - not followed: their games have their
 // D3D capture). Its creations are followed from now on.
 void vk_device(VkDevice device, bool translator);
+void vk_recording_device(VkCommandBuffer, VkDevice);
+void vk_device_ended(VkDevice);
 // What the game's device's vkCreateImage / vkCreateImageView said (followed from vk_device, not on a translator's
 // device): an image's usage (false: not seen), whether a view reorders its channels (false: identity or not seen). The
 // .asi's Vulkan route chooses its copies by them (a transfer copy where the image allows one).

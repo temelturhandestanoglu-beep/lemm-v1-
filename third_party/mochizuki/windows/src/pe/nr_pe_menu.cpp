@@ -1983,8 +1983,13 @@ void install_now() {
         }
     }
     std::wstring probe, out;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    const std::string probe_relative = "\\dlssnr-amd\\lemmylevni\\nr_present_probe.exe";
+#else
+    const std::string probe_relative = "\\dlssnr-amd\\nr_present_probe.exe";
+#endif
     {
-        probe = nr::u8::wide(folder + "\\dlssnr-amd\\nr_present_probe.exe");
+        probe = nr::u8::wide(folder + probe_relative);
         wchar_t tmp[MAX_PATH] = {};
         GetTempPathW(MAX_PATH, tmp);
         out = std::wstring(tmp) + L"dlssnr-amd-present-" + std::to_wstring(GetCurrentProcessId()) + L".txt";
@@ -1993,7 +1998,7 @@ void install_now() {
     STARTUPINFOW si{sizeof si};
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(probe.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-        say("dlssnr-amd\\nr_present_probe.exe could not be started (error " + std::to_string(GetLastError()) + "); no menu");
+        say(probe_relative + " could not be started (error " + std::to_string(GetLastError()) + "); no menu");
         return;
     }
     const DWORD waited = WaitForSingleObject(pi.hProcess, 20000);

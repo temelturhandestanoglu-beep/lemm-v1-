@@ -1,5 +1,6 @@
 #include "nr_embedded_owner.hpp"
 #include "MochizukiNativeDeferred.h"
+#include "MochizukiNativeCommandLifetime.h"
 #include <set>
 #include "nr_pe_session.hpp"
 #include "nr_frame_reuse_policy.hpp"
@@ -4385,7 +4386,7 @@ template <int I> VKAPI_ATTR void VKAPI_CALL kv_next_subpass2_khr(VkCommandBuffer
 }
 
 std::mutex lifetime_mutex;
-std::unordered_map<VkCommandBuffer, VkCommandPool> lifetime_pools;
+mochi::native::CommandLifetimes<VkCommandBuffer, VkCommandPool, VkDevice> lifetime_pools;
 PFN_vkAllocateCommandBuffers rv_allocate_cb[2]{};
 PFN_vkFreeCommandBuffers rv_free_cb[2]{};
 PFN_vkResetCommandBuffer rv_reset_cb[2]{};
@@ -4395,34 +4396,30 @@ template<int I> VKAPI_ATTR VkResult VKAPI_CALL kv_allocate_cb(VkDevice d, const 
     auto native_lease = nr::embedded::admit();
     const VkResult r = rv_allocate_cb[I](d, a, cb);
     if (r == VK_SUCCESS) { std::lock_guard<std::mutex> guard(lifetime_mutex);
-        for (uint32_t i = 0; i < a->commandBufferCount; ++i) lifetime_pools[cb[i]] = a->commandPool; }
+        for (uint32_t i = 0; i < a->commandBufferCount; ++i) lifetime_pools.allocated(cb[i], a->commandPool, d); }
     return r;
 }
 template<int I> VKAPI_ATTR void VKAPI_CALL kv_free_cb(VkDevice d, VkCommandPool p, uint32_t n, const VkCommandBuffer* cb) {
     auto native_lease = nr::embedded::admit();
     rv_free_cb[I](d, p, n, cb);
     std::lock_guard<std::mutex> guard(lifetime_mutex);
-    for (uint32_t i = 0; i < n; ++i) { nr::gpu::reset(cb[i]); lifetime_pools.erase(cb[i]); }
+    for (uint32_t i = 0; i < n; ++i) { nr::gpu::reset(cb[i]); lifetime_pools.freed(cb[i]); }
 }
 template<int I> VKAPI_ATTR VkResult VKAPI_CALL kv_reset_cb(VkCommandBuffer cb, VkCommandBufferResetFlags f) {
     auto native_lease = nr::embedded::admit();
     const VkResult r = rv_reset_cb[I](cb, f); if (r == VK_SUCCESS) nr::gpu::reset(cb); return r;
 }
-void reset_pool_recordings(VkCommandPool pool, bool destroy) {
+void reset_pool_recordings(VkDevice device, VkCommandPool pool, bool destroy) {
     std::lock_guard<std::mutex> guard(lifetime_mutex);
-    for (auto i = lifetime_pools.begin(); i != lifetime_pools.end();) {
-        if (i->second != pool) { ++i; continue; }
-        nr::gpu::reset(i->first);
-        if (destroy) i = lifetime_pools.erase(i); else ++i;
-    }
+    lifetime_pools.reset_pool(device, pool, destroy, [](VkCommandBuffer cmd) { nr::gpu::reset(cmd); });
 }
 template<int I> VKAPI_ATTR VkResult VKAPI_CALL kv_reset_pool(VkDevice d, VkCommandPool p, VkCommandPoolResetFlags f) {
     auto native_lease = nr::embedded::admit();
-    const VkResult r = rv_reset_pool[I](d, p, f); if (r == VK_SUCCESS) reset_pool_recordings(p, false); return r;
+    const VkResult r = rv_reset_pool[I](d, p, f); if (r == VK_SUCCESS) reset_pool_recordings(d, p, false); return r;
 }
 template<int I> VKAPI_ATTR void VKAPI_CALL kv_destroy_pool(VkDevice d, VkCommandPool p, const VkAllocationCallbacks* a) {
     auto native_lease = nr::embedded::admit();
-    rv_destroy_pool[I](d, p, a); reset_pool_recordings(p, true);
+    rv_destroy_pool[I](d, p, a); reset_pool_recordings(d, p, true);
 }
 
 // `name` in the Vulkan loader hooked with detours [0] (its export) and [1] (its vkGetDeviceProcAddr's, when another).
@@ -4459,6 +4456,15 @@ bool vk_lifetime(VkDevice device) {
     ok = NR_VK_HOOK(device, "vkDestroyCommandPool", kv_destroy_pool, rv_destroy_pool) && ok;
     ok = NR_VK_HOOK(device, "vkCmdExecuteCommands", kv_execute_commands, rv_execute_commands) && ok;
     return ok;
+}
+void vk_recording_device(VkCommandBuffer cmd, VkDevice device) {
+    if (!cmd || !device) return;
+    std::lock_guard<std::mutex> guard(lifetime_mutex);
+    lifetime_pools.observed(cmd, device);
+}
+void vk_device_ended(VkDevice device) {
+    std::lock_guard<std::mutex> guard(lifetime_mutex);
+    lifetime_pools.end_device(device, [](VkCommandBuffer cmd) { nr::gpu::reset(cmd); });
 }
 
 void vk_device(VkDevice device, bool translator) {
