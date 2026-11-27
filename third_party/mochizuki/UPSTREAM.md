@@ -1,3 +1,9 @@
+# Lemmylevni 1.1 source migration
+
+Complete official v0.1.0 source is pinned by `provenance/mochi110-upstream.json`. The historical notes below describe the inherited rc2 adapter, not the current upstream core. Local adaptations must be recorded separately. Full runtime integration is in progress.
+
+---
+
 # mochizuki0323/DLSSNR-AMD
 
 The Vulkan network behind `MochizukiNrRuntime.dll` (`NrBackend=mochizuki`).

@@ -19,11 +19,13 @@
 // Two things this is not, yet: every family - `--report` says which - and the
 // OptiScaler entry point. The arenas are already the shapes that adapter wants.
 #if NR_INT4
+#include "nr_path_u8.hpp"
 #include "nr_build_cfg.hpp"
 #endif
 #include "nr_shader_manifest.hpp"
 #include "nr_activation_lut.hpp"
 #include "nr_log.hpp"
+#include "nr_vram_tag.hpp"
 #include "nrvk.hpp"
 #include "telemetry.hpp"
 #include "tinlayout.hpp"
@@ -37,7 +39,6 @@
 #include <cstddef>
 #include <fstream>
 #include <iostream>
-#include <atomic>
 #include <map>
 #include <mutex>
 #if NR_INT4
@@ -48,9 +49,6 @@
 #include <string>
 #include <functional>
 #include <vector>
-
-// nr_runtime.hpp: a host's stop flag for the build on this thread.
-namespace nr { thread_local const std::atomic<bool>* build_cancel = nullptr; }
 
 // The ViT GEMM's wide tile, `NR_MTILE`/`NR_NTILE` in gemm1x1.comp. It is a
 // shader constant that the host's grid arithmetic also needs, so the shader
@@ -171,10 +169,6 @@ static std::vector<uint8_t> g_tc_nobar;
 static std::vector<uint32_t> g_tc_words;
 static std::vector<size_t> g_tc_err;   // error words, as indices into g_tc_words
 static size_t g_tc_base = 0;
-static bool g_rdna3 = false;   // this build's Context::rdna3
-// RDNA3 keeps the barriers unless NR_TCHAIN=1: on an RX 7900 XT (Windows driver) the chained
-// 720p runs gave a darker picture that changed from run to run; the 9070 XT, forced onto the
-// same network, is bit-identical with and without them, so it is gfx11's side.
 static bool tchain_active(bool rdna3 = false) {
     if (!NR_TCHAIN_TILES || g_chain_epoch_word == 0xFFFFFFFFu) return false;
     const char* e = std::getenv("NR_TCHAIN");
@@ -185,9 +179,6 @@ static bool tchain_active(bool rdna3 = false) {
         return !(e && *e && std::atoi(e) == 0);
     }
 }
-// The Linux network's kernel set (linux/shaders/<arch>/pipelines.json): ACO's, and RDNA3's, which the
-// driver compiles. Its tile counters, C=512 projections and frame tick differ from the Windows network's.
-static bool linux_network() { return g_rdna3 || !nr::binary::directory().empty(); }
 // Which barriers a tile counter replaces. C=512: attn -> its projection ->
 // ffwd3 -> FFN projection -> attn. ViT: expand -> contraction -> QKV, and
 // attention -> projection -> the next expand (QKV -> attention needs every
@@ -195,9 +186,12 @@ static bool linux_network() { return g_rdna3 || !nr::binary::directory().empty()
 // exists, so this looks only at the kernels; the build checks the data offsets.
 static bool tchain_kern(const std::string& k);
 #if NR_INT4
-// int4 mixed: per Swin block whether its MLP weights took the hard-swish fold, and the e_off values that are int4
+// CC_SILVER_AARDWOLD_OPTIMIZED's int4 layers: per Swin block whether its MLP weights took the hard-swish fold, and the e_off values that are int4
 // records (never packed as matrices).
 static std::map<int, bool> g_hs_folded;
+// The blocks whose Swin layer got its int4 QKV tables (record words 10-12; NR_SWQ4 pipelines read them): the guard
+// below refuses an int4-QKV pipeline on any other block (its words would be 0 - the tables read from the buffer's start)
+static std::set<int> g_qkv4_blocks;
 static std::set<uint32_t> g_swi4_eoff;
 // The int4 pipelines are their base kernels for every table keyed on kernel names.
 static std::string i4base(const std::string& k) {
@@ -213,6 +207,41 @@ static std::string i4base(const std::string& k) {
 #else
 #define NR_KBASE(k) (k)
 #endif
+// CC_SMALL_FP8_OPTIMIZED Performance (marker vit-kv-pool.txt, build_network.py --network CC_SMALL_FP8_OPTIMIZED-performance): the ViT layers
+// whose attention reads pooled keys and values, and per head the pooling factor (2, 4, 8, 16: 1 / f of the keys; 0:
+// all of them), at frames whose ViT has at least min_tokens tokens (4K class; the ViT attention is quadratic in them).
+// Read per graph build; vit_kvpool.comp pools, vit_attn.comp (NR_VKPOOL) reads.
+struct VitKvPool { size_t min_tokens = 0; std::map<int, std::array<float, 32>> heads; };
+static VitKvPool g_vkpool;
+// CC_SMALL_FP8_OPTIMIZED: the ViT raster's padding is all computed from the image's edge, none of it plain zeros
+// (2560x1440, 2720x1530, 2240x1260, 1707x960, 5120x1440). There a few heads attend almost only to the padding tokens, and
+// on some content that "sink" sits between two configurations: the key / value pooling and int4 noise in the early ViT
+// blocks tip it (5120x1440 Performance 40.3 dB / Ultra 43.0 vs 48.2). Where any padding token is plain zeros, the sink
+// holds on to those and nothing tips (measured at 11 extents). Set per graph build.
+static bool g_vit_sink = false;
+static const float* vkpool_heads(int block, size_t tokens) {   // null: the layer's attention reads every key
+    const auto it = g_vkpool.heads.find(block);
+    return it == g_vkpool.heads.end() || tokens < g_vkpool.min_tokens || g_vit_sink ? nullptr : it->second.data();
+}
+// CC_SMALL_FP8_OPTIMIZED (marker vit-tail.txt, every level): a ViT token raster that ends in rows whose C=512 sources lie
+// past the C=512 grid (4K: rows 34-35 of 36) holds those tokens all zero at the first ViT block (FinalHead never writes
+// them) and equal to each other at every later block (a token's update reads only itself and the keys every token
+// shares). So does a column past the grid (1080p: columns 30-31 of 32), so where the raster has both, the last token
+// before the zero rows (a zero column's) stands for them already. The ViT then computes g_vit_tail tokens - the first
+// 64-token tile past that token, 0 = all of them: its GEMMs and the attention's queries stop there, and the attention
+// (vit_attn.comp NR_VTAIL) and the key / value pooling read the keys and values past it as its last token, which equals
+// them. The decoder reads none of those rows. The output is the full computation's byte for byte.
+static uint32_t g_vit_tail = 0;
+// CC_SMALL_FP8_OPTIMIZED Ultra Performance (marker vit-int4.txt, "min_tokens N"): the ViT's int4 layers run on frames
+// whose ViT has at least N tokens; below, every lookup of the int4 tables comes back empty and the network runs as
+// Performance. At a sink raster (g_vit_sink) they read the tables and weights of NR_I4_DIR_SINK / NR_I4_WEIGHTS_SINK
+// instead (the later blocks only, calibrated with the padding rows), or none without them.
+static bool g_i4_off = false;
+#if NR_INT4
+static const char* i4_dir() {
+    return g_i4_off ? nullptr : nr::build_cfg(g_vit_sink ? "NR_I4_DIR_SINK" : "NR_I4_DIR");
+}
+#endif
 static bool tchain_pair(const std::string& p, const std::string& q) {
 #if NR_INT4
     if (i4base(p) != p || i4base(q) != q) return tchain_pair(i4base(p), i4base(q));
@@ -223,7 +252,7 @@ static bool tchain_pair(const std::string& p, const std::string& q) {
     auto vp = [](const std::string& k) { return k == "gemmproj" || k == "gemmprojw" || k == "gemmprojt"; };
     auto up = [](const std::string& k) { return k == "fswinpup256" || k == "fswinpup128" || k == "fswinpup64"; };
     const uint32_t kinds = std::getenv("NR_TCHAIN_KINDS")   // diagnostic: bit per group below
-        ? uint32_t(std::strtoul(std::getenv("NR_TCHAIN_KINDS"), nullptr, 0)) : (linux_network() ? 0x1ffu : 0x1u);
+        ? uint32_t(std::strtoul(std::getenv("NR_TCHAIN_KINDS"), nullptr, 0)) : (nr::binary::directory().empty() ? 0x1u : 0x1ffu);
     // diagnostic NR_TCHAIN_C512=<bits>: 1 attn -> projection, 2 projection -> FFN, 4 FFN -> projection, 8 projection -> attn
     static const uint32_t c512 = std::getenv("NR_TCHAIN_C512") ? uint32_t(std::strtoul(std::getenv("NR_TCHAIN_C512"), nullptr, 0)) : 0xFu;
     return ((kinds & 1) && (((c512 & 1) && p == "attn" && g(q)) || ((c512 & 2) && g(p) && f(q)) ||
@@ -244,10 +273,12 @@ static bool tchain_pair(const std::string& p, const std::string& q) {
 // after their push block as this file declares it (gemm1x1 pipelines therefore
 // all build NR_GEMM_REMAP_PC=1, so their block ends with `remap` like PushGemm).
 static bool tchain_kern(const std::string& k00) {
-    // the decoder's copies (CC_SMALL_FP8_EXPERIMENTAL's fswin32nhd; CC_SILVER_AARDWOLD_OPTIMIZED's block-routes.txt)
-    // chain like their base kernels
+    // the decoder's copies (block-routes.txt, CC_SMALL_FP8_OPTIMIZED's fswin32nhd) chain like their base kernels
     if (k00 == "fswin32d" || k00 == "fswin32v") return tchain_kern("fswin32");
     if (k00 == "fswin32nhd" || k00 == "fswin32nhv") return tchain_kern("fswin32nh");
+    // Optimized layers Performance: encoder block 2 keeps its real attention on these copies (route "e")
+    if (k00 == "fswin32e") return tchain_kern("fswin32");
+    if (k00 == "fswin32nhe") return tchain_kern("fswin32nh");
 #if NR_INT4
     {   // the int4 pipelines and the hard-swish route's "<kern>p" (NR_HS_ROUTE) chain like their base kernels
         std::string k = i4base(k00);
@@ -257,7 +288,7 @@ static bool tchain_kern(const std::string& k00) {
     }
 #endif
     const std::string& k = k00;
-    if (linux_network()) {
+    if (!nr::binary::directory().empty()) {
         std::string base = k;
         if (base.size() > 2 && base.compare(base.size()-2, 2, "nh") == 0) base.resize(base.size()-2);
         return base == "attn" || base == "gemmprojc" || base == "ffwd3" || base == "ffwd3w" ||
@@ -333,6 +364,14 @@ bool flag(int c, char** v, const char* k) {
     for (int i = 1; i < c; ++i) if (!std::strcmp(v[i], k)) return true;
     return false;
 }
+// The network's SPIR-V: --spv-dir; with ACO Mode on, the bundle's (int4 layers: its int4 folder, nr::binary::directory),
+// unless --spv-dir-aco says --spv-dir is ACO SPIR-V itself (CC_SMALL_FP8_OPTIMIZED's CC_SMALL_FP8_OPTIMIZED/shaders, its
+// records among the bundle's). Without that CC_SMALL_FP8_OPTIMIZED ran CC_SMALL_FP8's programs on its own weights.
+std::string network_spv_dir(int c, char** v) {
+    std::string d = arg(c, v, "--spv-dir", "build");
+    if (!nr::binary::directory().empty() && !flag(c, v, "--spv-dir-aco")) d = nr::binary::directory() + "/shaders";
+    return d;
+}
 // The per-layer and scoring tools read values by slot after the frame; they
 // keep the one-value-one-slot layout (no arena reuse) and the plain repacks.
 bool slot_reading_diagnostic(int c, char** v) {
@@ -346,8 +385,10 @@ bool slot_reading_diagnostic(int c, char** v) {
 // (linux/package/model-tools/pack_model.py). Paths under `root` are looked up by their
 // relative name instead of opened; entries are read on demand, so peak memory
 // is what it was with loose files.
+// A pack may hold a variant's own copies of some entries as "<variant>/<name>" (CC_SILVER_AARDWOLD_OPTIMIZED's
+// Performance levels: "performance/"); with --model-pack-variant those are read in place of <name>.
 struct ModelPack {
-    std::string root, file;
+    std::string root, file, variant;
     std::map<std::string, std::pair<uint64_t, uint64_t>> index;   // name -> offset, size
 };
 ModelPack g_pack;
@@ -379,7 +420,8 @@ std::vector<uint8_t> slurp(const std::string& p) {
         (p[g_pack.root.size()] == '/' || p[g_pack.root.size()] == '\\')) {
         std::string name = p.substr(g_pack.root.size() + 1);
         for (char& c : name) if (c == '\\') c = '/';
-        const auto it = g_pack.index.find(name);
+        auto it = g_pack.variant.empty() ? g_pack.index.end() : g_pack.index.find(g_pack.variant + "/" + name);
+        if (it == g_pack.index.end()) it = g_pack.index.find(name);
         if (it == g_pack.index.end()) return {};
         std::ifstream f(nr::u8::path(g_pack.file), std::ios::binary);
         std::vector<uint8_t> v(size_t(it->second.second));
@@ -394,7 +436,7 @@ std::vector<uint8_t> slurp(const std::string& p) {
 #if NR_INT4
 }
 
-// ---- int4_mixed: weight-free correction tables -------------------------------------------------------------------
+// ---- int4 layers: weight-free correction tables -------------------------------------------------------------------
 // The int4 weights are GPTQ solutions of the user's own (DLL) weights, so they are never shipped. What is shipped per
 // matrix (<prefix>.fix.bin + <prefix>.mu.bin) carries no weight value: per row the clip step index, per weight the GPTQ
 // correction (-1/0/+1, rarely more) against plain rounding, and per input channel two calibration means. From the
@@ -410,7 +452,7 @@ static float i4_e4m3(uint8_t c) {   // the solver's table: both NaN codes read a
     return (c & 0x80) ? -v : v;
 }
 struct I4Mat { std::vector<uint8_t> q; std::vector<uint8_t> sc; };   // q: int8 [N][K4]; sc: f32 [2][N] (s, c)
-// dlssnr-int4.bin: "NRI4WGT1", u32 entry count, u64 FNV-1a of everything after this header; per entry u32 name length,
+// CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin: "NRI4WGT1", u32 entry count, u64 FNV-1a of everything after this header; per entry u32 name length,
 // name, u32 N, u32 K4, u64 key, q [N*K4/2] (two -8..7 values a byte, low nibble first), sc [2N] f32. Written by the install-time generator (--int4-weights-out).
 struct I4Entry { std::string name; uint32_t N, K4; uint64_t key; std::vector<uint8_t> q, sc;
                  uint64_t at = 0; };   // the store: where the entry's q (packed) and sc start in the file; q, sc empty
@@ -458,7 +500,7 @@ static void i4_store_reset() { g_i4_store.reset(); g_i4_store_read = false; }
 static const I4Store* i4_store() {
     if (g_i4_store_read) return g_i4_store.get();
     g_i4_store_read = true;
-    const char* path = nr::build_cfg("NR_I4_WEIGHTS");
+    const char* path = nr::build_cfg(g_vit_sink ? "NR_I4_WEIGHTS_SINK" : "NR_I4_WEIGHTS");
     if (!path) return nullptr;
     // Checked in one pass with a small buffer, and only each entry's place in the file kept: i4_obtain reads a
     // matrix when the build reaches it, so the file is never in host memory as a whole.
@@ -501,7 +543,7 @@ static const I4Store* i4_store() {
     g_i4_store = std::move(st);
     return g_i4_store.get();
 }
-// Whether a matrix has int4 weights: its recovery tables, or (installed) an entry in dlssnr-int4.bin.
+// Whether a matrix has int4 weights: its recovery tables, or (installed) an entry in CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin.
 static bool i4_have(const std::string& prefix) {
     if (std::filesystem::exists(prefix + ".fix.bin")) return true;
     const I4Store* st = i4_store();
@@ -511,14 +553,14 @@ static I4Mat i4_obtain(const std::string& prefix, const std::vector<uint8_t>& ws
                        const std::vector<uint8_t>& aqb) {
     I4Mat r;
     if (wsel.size() != N * K4 || aqb.size() != K4 * 8 || (B > 1 && K4 % size_t(B))) throw std::runtime_error("int4 table: shapes " + prefix);
-    // Installed int4_mixed: the weights come from dlssnr-amd/dlssnr-int4.bin, which the installer made with this
+    // Installed int4 layers: the weights come from dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin, which the installer made with this
     // same decoder (NR_I4_WEIGHTS; the recovery tables are not installed). An entry holds the weights and the key of
     // what they were made from - this model's weights and these input quantisers - so a different model never
     // matches and the build stops (exact runs).
     if (const I4Store* st = i4_store()) {
         const auto it = st->entries.find(std::filesystem::path(prefix).filename().string());
         if (it == st->entries.end() || it->second.N != N || it->second.K4 != K4 || it->second.key != i4_key(wsel, aqb, N, K4, B))
-            throw std::runtime_error("int4 weights: " + std::filesystem::path(prefix).filename().string() + " is not in dlssnr-int4.bin or was made from another model");
+            throw std::runtime_error("int4 weights: " + std::filesystem::path(prefix).filename().string() + " is not in CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin or was made from another model");
         std::vector<uint8_t> nib(size_t(N) * K4 / 2);
         r.sc.resize(size_t(N) * 8);
         std::ifstream f(nr::u8::path(st->path), std::ios::binary);
@@ -1088,8 +1130,6 @@ struct PushUps {
 // act_lo/act_hi: the activation arena's device address, for vit_attn.comp's NR_VBDA (Windows);
 // filled once the arena exists, zero when the device has no bufferDeviceAddress.
 struct PushVAttn { uint32_t x_off, o_off, tokens, s_off, mode, act_lo, act_hi; };
-static_assert(offsetof(PushGemm, act_lo) == static_cast<uint32_t>(nr::ArenaPushOffset::Gemm));
-static_assert(offsetof(PushVAttn, act_lo) == static_cast<uint32_t>(nr::ArenaPushOffset::VitAttention));
 struct PushImgIn {
     uint32_t o_off, w_off, tiles_x, W, H, slot;
     float gate, bias_x, bias_y, scale_x, scale_y, post_x, post_y;
@@ -1383,6 +1423,9 @@ private:
 struct NrSession {
     nrvk::Context ctx;
     nrvk::Buffer act{}, wgt{};
+    // RDNA3: the arenas' FP16 twins, which hold the e4m3 values as FP16 elements at the
+    // same element index (nrvk::Context::fp16_twin; shaders reach them by block name).
+    nrvk::Buffer act_e{}, wgt_e{};
     nrvk::Context::Image tex_in{}, surf0{}, surf1{};
     // `--lazy-images` (the runtime): tex_in and surf0 are 1x1 stand-ins of the same kind until a frame takes the copy
     // path (Runtime::Impl::materialize makes them then, real_tex_in / real_surf0). A frame sampled in place and its
@@ -1476,7 +1519,7 @@ struct NrSession {
     std::vector<const Step*> run;
     std::map<int, size_t> reader_tokens;   // block -> tokens of whoever reads it
     std::map<int, int> last_layer;   // block -> its final layer
-    // The ViT blocks (CCVit1D*): 310.8 b31..b38, 310.9 small b11..b18. The block
+    // The ViT blocks (CCVit1D*): 310.8 b31..b38, 310.9 (CC_SMALL_FP8) b11..b18. The block
     // before them ends in the C512 FinalHead, the one after is the decoder input.
     int vit_first = -1, vit_last = -1, vit_last_layer = -1;
     std::function<int(const Step&)> x_src;
@@ -1504,6 +1547,9 @@ struct NrSession {
     // The weight blob past weights_end (noise field, records) and a hash of the weights before it.
     std::vector<uint8_t> tail;
     uint64_t weights_hash = 0;
+    // A plan's whole weight blob (the weights, then the tail at weights_end), for a caller that uploads it itself (the
+    // the D3D12 passthrough: nr::plan_d3d12_network); null: not kept.
+    std::vector<uint8_t>* weights_out = nullptr;
     size_t arena_total = 0;   // the activation arena's bytes (values, sync words, tile counters)
     void keep_tail(const WeightBlob& wblob);
     std::shared_ptr<const struct GraphCore> make_core(int argc, char** argv, const std::string& spv_dir);
@@ -1522,21 +1568,20 @@ struct NrSession {
 // one recording interleaved with work that needs it kept (the session's: the networks of the kinds not running). `loaded`
 // is the plan (GraphCore::id) it was last zeroed for, in recording order: any other records NrSession::retarget's fill
 // first. An id, not an address: a freed plan's address can come back for another.
-// RDNA3: an arena's FP16 twin (nrvk::Context::fp16_twin) goes with the arena, twice its bytes.
-inline void free_buffer(VkDevice device, nrvk::Buffer& b) {
-    if (b.mapped) vkUnmapMemory(device, b.memory);
-    if (b.handle) vkDestroyBuffer(device, b.handle, nullptr);
-    if (b.memory) vkFreeMemory(device, b.memory, nullptr);
-    b = nrvk::Buffer{};
-}
-
 struct GraphAct {
     VkDevice device{};
     nrvk::Buffer buf{};
-    nrvk::Buffer twin{};   // RDNA3
+    nrvk::Buffer twin{};
     size_t cap{};
     uint64_t loaded{};
-    ~GraphAct() { free_buffer(device, buf); free_buffer(device, twin); }
+    ~GraphAct() {
+        if (buf.mapped) vkUnmapMemory(device, buf.memory);
+        if (buf.handle) vkDestroyBuffer(device, buf.handle, nullptr);
+        if (buf.memory) vkFreeMemory(device, buf.memory, nullptr);
+        if (twin.mapped) vkUnmapMemory(device, twin.memory);
+        if (twin.handle) vkDestroyBuffer(device, twin.handle, nullptr);
+        if (twin.memory) vkFreeMemory(device, twin.memory, nullptr);
+    }
 };
 
 // The activation and weight arenas of one full build, freed with the last runtime that uses them.
@@ -1547,7 +1592,7 @@ struct GraphArenas {
     VkDevice device{};
     std::shared_ptr<GraphAct> act;   // possibly another network's too (GraphAct)
     nrvk::Buffer wgt{};
-    nrvk::Buffer wgt_twin{};   // RDNA3: wgt's FP16 twin, never offloaded (download_network_weights)
+    nrvk::Buffer wgt_e{};
     size_t wgt_cap{}, weights_end{};
     uint64_t weights_hash{};
     uint64_t loaded{};   // GraphCore::id whose tail and noise fields the weight buffer holds, 0 none
@@ -1569,8 +1614,12 @@ struct GraphArenas {
     size_t act_want{};
     ~GraphArenas() {
         if (noise.device) noise.destroy();
-        free_buffer(device, wgt);
-        free_buffer(device, wgt_twin);
+        if (wgt.mapped) vkUnmapMemory(device, wgt.memory);
+        if (wgt.handle) vkDestroyBuffer(device, wgt.handle, nullptr);
+        if (wgt.memory) vkFreeMemory(device, wgt.memory, nullptr);
+        if (wgt_e.mapped) vkUnmapMemory(device, wgt_e.memory);
+        if (wgt_e.handle) vkDestroyBuffer(device, wgt_e.handle, nullptr);
+        if (wgt_e.memory) vkFreeMemory(device, wgt_e.memory, nullptr);
     }
 };
 
@@ -1579,26 +1628,18 @@ struct GraphArenas {
 struct GraphStaging {
     VkDevice device{};
     nrvk::Buffer buf{};
-    nrvk::Buffer twin{};   // RDNA3: the same ranges as FP16 (e4m3_to_f16), at twice the offsets
     std::vector<VkBufferCopy> ranges;
-    ~GraphStaging() { free_buffer(device, buf); free_buffer(device, twin); }
+    ~GraphStaging() {
+        if (buf.mapped) vkUnmapMemory(device, buf.memory);
+        if (buf.handle) vkDestroyBuffer(device, buf.handle, nullptr);
+        if (buf.memory) vkFreeMemory(device, buf.memory, nullptr);
+    }
 };
-
-// RDNA3: e4m3 codes as the FP16 values the twins hold. Bytes of f16/f32/u32 data decode to garbage, and nothing
-// reads them through an e4m3 view.
-static void e4m3_to_f16(const uint8_t* in, uint16_t* out, size_t n) {
-    static const std::array<uint16_t, 256> table = [] {
-        std::array<uint16_t, 256> t{};
-        for (int i = 0; i < 256; ++i) t[size_t(i)] = tin::f_to_f16(tin::e4m3_to_f(uint8_t(i)));
-        return t;
-    }();
-    for (size_t i = 0; i < n; ++i) out[i] = table[in[i]];
-}
 
 // ---- one lowered network, several source extents (the resize path) ----------
 //
 // The native plan pads the source to its working extent (nr_native_plan.cpp: 1918x1078 and 1920x1080 are both
-// 1920x1152 for the small model), and everything a build lowers - the dispatches, the arena layout, the weight blob
+// 1920x1152 for CC_SMALL_FP8), and everything a build lowers - the dispatches, the arena layout, the weight blob
 // with its records and noise field - is a function of the working extent alone, except three things: the pre block's
 // source extent (PushPreImage source_W/H), the images sized by it (tex_in, surf0, surf1), and the dead padded rows
 // trimmed below the picture (g_post_out_h). Measured 2026-10-18: identical weight blob and dispatches but for the
@@ -1654,7 +1695,6 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     // A build lays out its own persistent sync words; an epoch word left from a
     // previous build (another extent) would point into the old layout.
     g_chain_epoch_word = 0xFFFFFFFFu;
-    g_rdna3 = ctx.rdna3;
     // Where the build's seconds go. Closed phase by phase and logged once at the
     // end through nr::logf, which is the only route that reaches a game's log.
     nr::PhaseTimer timer;
@@ -1678,13 +1718,19 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         std::string why;
         if (!open_model_pack(pack, unp, &why)) { std::fprintf(stderr, "%s\n", why.c_str()); return 1; }
         std::printf("model pack: %s (%zu entries)\n", pack, g_pack.index.size());
+        if (const char* v = arg(argc, argv, "--model-pack-variant")) {
+            g_pack.variant = v;
+            size_t n = 0;
+            for (const auto& e : g_pack.index) n += e.first.compare(0, g_pack.variant.size() + 1, g_pack.variant + "/") == 0;
+            if (!n) { std::fprintf(stderr, "the model pack has no %s entries (run the installer again)\n", v); return 1; }
+            std::printf("model pack variant %s: %zu entries\n", v, n);
+        }
     }
     const std::string accumulation=arg(argc,argv,"--accumulation","fp32");
     if (accumulation!="fp32" && accumulation!="round-fp16") {
         std::fprintf(stderr,"--accumulation must be fp32 or round-fp16\n");return 1;
     }
-    std::string spv_dir = arg(argc, argv, "--spv-dir", "build");
-    if (!nr::binary::directory().empty()) spv_dir = nr::binary::directory() + "/shaders";
+    std::string spv_dir = network_spv_dir(argc, argv);
     if(accumulation=="round-fp16") spv_dir += "/round-fp16";
     std::ifstream policy_file(nr::u8::path(spv_dir+"/accumulation.txt"));
     std::string built_policy;
@@ -1723,10 +1769,24 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         }
     }
     const bool swin_bias_f16 = swin_bias_storage == "fp16";
-    // CC_SMALL_FP8_EXPERIMENTAL (linux/build/build_network.py --experimental, Linux 0.0.8): fixed-attention.txt lists
-    // the pipelines whose window attention is a fixed probability table (NR_FIXP); the table follows each one-head
-    // C=32 layer's bias.
-    const bool fixed_attention = std::filesystem::exists(std::filesystem::path(spv_dir + "/fixed-attention.txt"));
+    // CC_SMALL_FP8_OPTIMIZED (build_network.py --network CC_SMALL_FP8_OPTIMIZED): fixed-attention.txt lists the pipelines whose window
+    // attention is a fixed probability table (NR_FIXP); the table follows each one-head C=32 layer's bias.
+    const bool fixed_attention = std::filesystem::exists(spv_dir + "/fixed-attention.txt");
+    g_vkpool = {};
+    if (const std::string vm = spv_dir + "/vit-kv-pool.txt"; std::filesystem::exists(vm)) {
+        std::ifstream f(nr::u8::path(vm));
+        std::string key, code;
+        int block = 0;
+        if (!(f >> key >> g_vkpool.min_tokens) || key != "min_tokens")
+            throw std::runtime_error("vit-kv-pool.txt: no min_tokens line");
+        while (f >> block >> code) {
+            if (code.size() != 32 || code.find_first_not_of("01234") != std::string::npos)
+                throw std::runtime_error("vit-kv-pool.txt: block " + std::to_string(block) + " needs 32 digits 0-4");
+            std::array<float, 32> h{};
+            for (int i = 0; i < 32; ++i) h[size_t(i)] = code[size_t(i)] == '0' ? 0.0f : float(1 << (code[size_t(i)] - '0'));
+            g_vkpool.heads[block] = h;
+        }
+    }
     std::printf("Swin position bias storage: %s; FP32 logit addition\n", swin_bias_storage.c_str());
     const uint32_t repeats = uint32_t(std::atoi(arg(argc, argv, "--repeats", "1")));
     const uint32_t warm = uint32_t(std::atoi(arg(argc, argv, "--warmup", "0")));
@@ -1784,10 +1844,11 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     g_host_shapes = host_boundary;
     g_nohi.clear(); g_audit_bias.clear();
 #if NR_INT4
-    // the int4 state too - one process may build the exact and the int4_mixed network in turn ([Int4Mixed] Hotkey)
+    // the int4 state too - one process may build a network with and one without int4 layers in turn (an Optimized
+    // layers switch)
     // The installed int4 weights file is read once per build (the arena probe build inside it uses the same copy) and
     // let go when the build ends, as are the ViT weight copies: nothing int4 stays in host memory after a build.
-    g_hs_folded.clear(); g_swi4_eoff.clear();
+    g_hs_folded.clear(); g_qkv4_blocks.clear(); g_swi4_eoff.clear();
     if (!arena_probe) { g_i4_wsave.clear(); i4_store_reset(); }
     struct I4OutScope {
         std::string path; std::vector<I4Entry> list; bool out = false, top = false;
@@ -1813,6 +1874,58 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             vit_last = s.block; vit_last_layer = s.layer;
         }
     if (vit_first < 0) throw std::runtime_error("plan has no ViT blocks");
+    // ---- the ViT raster's padding (CC_SMALL_FP8_OPTIMIZED; the working extent's own, so a network shared by the resize
+    // path's other source extents decides the same): rows / columns at or past the working extent's C=512 cells (ih,
+    // iw) but inside the C=512 grid (hc, wc) are padding computed with the image's edge in b9 / b10's windows; past the
+    // grid, padding of plain zeros.
+    {
+        g_vit_tail = 0; g_i4_off = false; g_vit_sink = false;
+        int hw = 0, ww = 0, hc = 0, wc = 0, rh = 0, rw = 0;
+        for (const Step& s : plan) {
+            if (s.block == 0 && s.layer == 0) { hw = s.W; ww = s.H; }
+            if (s.block == vit_first - 1 && s.layer == 0) { hc = s.W; wc = s.H; }
+            if (s.block == vit_first && s.layer == 0) { rh = s.W; rw = s.H; }
+        }
+        const int ih = (hw + 31) / 32, iw = (ww + 31) / 32;
+        const int zr = (ih + 1) / 2, zc = (iw + 1) / 2, gr = (hc + 1) / 2, gc = (wc + 1) / 2;
+        const int edge_rows = std::max(0, std::min(rh, gr) - zr), zero_rows = std::max(0, rh - std::max(zr, gr));
+        const int edge_cols = std::max(0, std::min(rw, gc) - zc), zero_cols = std::max(0, rw - std::max(zc, gc));
+        const bool small_fp8_optimized = std::filesystem::exists(spv_dir + "/vit-tail.txt");   // the marker of all its levels
+        if (small_fp8_optimized && zero_rows > 0) {
+            // the token that stands for the zero rows: their first, or with zero columns the one before it (its row's
+            // last, a zero column's)
+            const uint32_t rep = uint32_t(std::max(zr, gr) * rw) - (zero_cols > 0 ? 1u : 0u);
+            const uint32_t m = (rep + 1u + 63u) / 64u * 64u;
+            if (m < uint32_t(rh * rw)) g_vit_tail = m;
+        }
+        g_vit_sink = small_fp8_optimized && (edge_rows > 0 || edge_cols > 0) && zero_rows == 0 && zero_cols == 0;
+        // ... and of those, the ones with an edge-padded COLUMN only (2720x1530, 2240x1260): there any change in the ViT
+        // (the sink pre block below, even int4 on its last five blocks) drifts away over a moving scene, the error growing
+        // frame by frame through the history (4K DL:TB capture resized: 52 -> 38 dB in 98 frames); the plain Performance
+        // network holds (52). With an edge-padded row (2560x1440, 5120x1440, 1707x960) both hold.
+        const bool sink_cols_only = g_vit_sink && edge_rows == 0;
+        if (const std::string im = spv_dir + "/vit-int4.txt"; std::filesystem::exists(im)) {
+            std::ifstream f(nr::u8::path(im));
+            std::string key; size_t min_tokens = 0;
+            if (!(f >> key >> min_tokens) || key != "min_tokens") throw std::runtime_error("vit-int4.txt: no min_tokens line");
+            g_i4_off = size_t(rh) * size_t(rw) < min_tokens || sink_cols_only;
+        }
+        // CC_SMALL_FP8_OPTIMIZED Performance / Ultra Performance: where every padding token comes from the image's edge
+        // (1440p class: none of plain zeros), a few ViT heads that attend almost only to them pass any error of the
+        // pre block on to every token; the pack's "<variant>-sink/" entries hold a pre block fitted for that (its
+        // window means kept), read there in place of "<variant>/" (not at the column-only rasters, see above).
+        if (g_vit_sink && !sink_cols_only && !g_pack.variant.empty() && g_pack.variant.find('-') == std::string::npos) {
+            const std::string v = g_pack.variant + "-sink";
+            const auto it = g_pack.index.lower_bound(v + "/");
+            if (it != g_pack.index.end() && it->first.compare(0, v.size() + 1, v + "/") == 0) g_pack.variant = v;
+        }
+        std::printf("ViT raster %dx%d: padding rows %d edge / %d zero, columns %d / %d; tokens computed %u%s%s%s\n", rw, rh,
+                    edge_rows, zero_rows, edge_cols, zero_cols, g_vit_tail ? g_vit_tail : uint32_t(rh * rw),
+                    g_vit_sink ? "; padding all from the image's edge (sink raster)" : "",
+                    g_i4_off ? (sink_cols_only ? "; int4 layers off (edge-padded columns only)" : "; int4 layers off (vit-int4.txt)") : "",
+                    g_pack.variant.size() > 5 && g_pack.variant.compare(g_pack.variant.size() - 5, 5, "-sink") == 0
+                        ? "; pack variant at the edge-padded raster" : "");
+    }
 
     // ---- what runs ---------------------------------------------------------
     for (const Step& s : plan) {
@@ -1981,13 +2094,16 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         const size_t stored_tokens = s.type.rfind("CCVit1D",0)==0
             ? align(size_t(s.tokens),32) : size_t(s.tokens);
         size_t n = stored_tokens * size_t(sh.fam == F_NONE ? s.co : sh.N);
+        // ViT key/value pooling: the pooled keys and values follow the QKV tokens in its own slot, a region a factor
+        if (s.type == "CCVit1DQKV" && vkpool_heads(s.block, size_t(s.tokens)))
+            for (size_t f = 2; f <= 16; f *= 2) n += align(size_t(s.tokens) / f, 32) * size_t(sh.N);
 #if NR_INT4
         // NR_I4_DIR: the contraction's and the projection's output also carry an int4 copy
         // (M x N/2 bytes, after the e4m3 tensor) for the next GEMM.
-        if (nr::build_cfg("NR_I4_DIR") && (s.type == "CCVit1DFfnContract" || s.type == "CCVit1DProjection"))
+        if (i4_dir() && (s.type == "CCVit1DFfnContract" || s.type == "CCVit1DProjection"))
             n += stored_tokens * size_t(sh.N) / 2;
         // C=512: the tile grid's tokens (the GEMM's M), e4m3 then the int4 copy.
-        if (nr::build_cfg("NR_I4_DIR") && (s.type == "CCSplitSwin16HFfwdProj" || s.type == "CCSplitSwin16HProj")) {
+        if (i4_dir() && (s.type == "CCSplitSwin16HFfwdProj" || s.type == "CCSplitSwin16HProj")) {
             const size_t mt = std::max(stored_tokens, size_t(tiles_of(s.H)) * size_t(tiles_of(s.W)) * 16);
             n = std::max(n, mt * size_t(sh.N) * 3 / 2);
         }
@@ -2089,8 +2205,8 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     for (const auto& kv : vsize) if (kv.second) plain_total += align(kv.second, 256);
     if (reuse) {
         NrSession probe;
+        probe.ctx.set_arch(ctx.arch);
         probe.arena_probe = true;
-        probe.ctx.rdna3 = ctx.rdna3;
         const nr::LogSink sink = nr::g_log_sink;
         const uint32_t epoch_word = g_chain_epoch_word;
         nr::set_log_sink([](const char*) {});
@@ -2274,15 +2390,12 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         if (!built.count("ffwd_fm2_min")) built["ffwd_fm2_min"] = 0;
         if (!built.count("post_alpha")) built["post_alpha"] = 0;
         if (!built.count("tchain")) built["tchain"] = 0;
-        // `kswap` (RDNA3, NR_OP_KSWAP in linux/shaders/rdna3/fswin_t.comp): the fused Swin kernels build
-        // operands from accumulators with every k pair swapped in the upper lane half, and the weight
-        // tiles they multiply those operands by have to be stored the same way; see the repack below.
-        // Only the RDNA3 network has it, and the RDNA3 host runs nothing else.
+        // `kswap` (RDNA3, NR_OP_KSWAP in fswin_t.comp): the fused Swin kernels build operands from
+        // accumulators with every k pair swapped in the upper lane half, and the weight tiles they
+        // multiply those operands by have to be stored the same way; see the repack below.
         if (!built.count("kswap")) built["kswap"] = 0;
-        if (built.at("kswap") != (ctx.rdna3 ? 1u : 0u)) {
-            std::fprintf(stderr, "%s: %s\n", path.c_str(), ctx.rdna3 ? "not the RDNA3 network (no kswap)"
-                                                                     : "the RDNA3 network needs the RDNA3 host");
-            return 1;
+        if (built.at("kswap") && !ctx.rdna3) {
+            std::fprintf(stderr, "kswap shaders need the RDNA3 host\n"); return 1;
         }
         kswap = built.at("kswap");
         if (!built.count("ffwd_gmajor")) built["ffwd_gmajor"] = 0;
@@ -2346,7 +2459,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         const Step& s = *ps;
         const Shape sh = shape_of(s);
         Disp d{&s};
-        char base[256];
+        char base[1024];   // (UTF-8 paths: 3 bytes a CJK letter)
         if (sh.fam == F_FSWIN || sh.fam == F_DS || sh.fam == F_UPS) {
             const bool pre = s.type == "CCTinlayoutFusedPreBlockSwin1H";
             const bool post = s.type == "CCTinlayoutFusedPostBlockSwin1H";
@@ -2361,7 +2474,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             const int Kc = heads > 1 ? C : H;
             PushFSwin p{};
 #if NR_INT4
-            // int4 mixed: the hard-swish's output scale (fswin_t NR_ACT_HS=2 drops it) folded into the weights that
+            // int4 layers: the hard-swish's output scale (fswin_t NR_ACT_HS=2 drops it) folded into the weights that
             // read the hidden - the middle (heads > 1) or the contraction (one head) - re-rounded to e4m3. NR_HS_FOLD
             // for the wide layers, NR_HS_FOLD32 for C=32, NR_HS_FOLDPP for the pre and post blocks; NR_HS_FOLD_BLOCKS
             // (b+b+..), when set, the only blocks that take any fold.
@@ -2388,7 +2501,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 load_e4m3_requantised(std::string(base) + ".mlp_expand.bin", size_t(H) * C).data(),
                 size_t(H), size_t(C)), 256));
 #if NR_INT4
-            // int4 mixed, NR_SWI4_DIR: the multi-head MLP's expansion on int4 (fswin_t NR_SWI4). Files
+            // int4 layers, NR_SWI4_DIR: the multi-head MLP's expansion on int4 (fswin_t NR_SWI4). Files
             // b<block>l<layer>.x.aq.bin (C (1/step, zero)) and the .ex recovery tables (i4_obtain); with .y.aq.bin and
             // the .qkv tables also the QKV projection (fswin_t NR_SWQ4). e_off then points at the record
             // {magic, quantiser vec2 index, W4 bytes, scale index, .., QKV quantiser, QKV W4, QKV scales}.
@@ -2400,7 +2513,13 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                     const auto wex = slurp(std::string(base) + ".mlp_expand.bin");
                     if (wex.size() < H4 * K4) throw std::runtime_error("NR_SWI4_DIR: expand weights");
                     const std::vector<uint8_t> wsel(wex.begin(), wex.begin() + std::ptrdiff_t(H4 * K4));
-                    const I4Mat imx = i4_obtain(std::string(nb) + ".ex", wsel, H4, K4, 1, aqb);
+                    // the expansion input's rotation (fswin_t NR_SWI4_ROT, int4 settings.txt): the weights made in the
+                    // rotated basis (i4_obtain's normalised block Hadamard; its tables carry the same size), the
+                    // quantisers' 1/step divided by sqrt(B) for the kernel's unnormalised butterfly (below)
+                    int swrot = 1;
+                    if (const char* r = nr::build_cfg("NR_SWI4_ROT")) swrot = std::atoi(r) > 1 ? std::atoi(r) : 1;
+                    if (swrot != 1 && swrot != 8) throw std::runtime_error("NR_SWI4_ROT: 8 or nothing");
+                    const I4Mat imx = i4_obtain(std::string(nb) + ".ex", wsel, H4, K4, swrot, aqb);
                     const auto& q = imx.q; const auto& scb = imx.sc;
                     if (aqb.size() != K4 * 8 || q.size() != H4 * K4 || scb.size() != H4 * 8 || C % 64)
                         throw std::runtime_error("NR_SWI4_DIR: file sizes");
@@ -2437,7 +2556,13 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                     };
                     const uint32_t w4 = pairrec(q, H4, K4);
                     const uint32_t si = f16pairs(scb, H4);
-                    const uint32_t qi = quantiser(aqb);
+                    std::vector<uint8_t> aqs = aqb;
+                    if (swrot > 1) {
+                        std::vector<float> a(aqs.size() / 4); std::memcpy(a.data(), aqs.data(), aqs.size());
+                        for (size_t c = 0; c < a.size() / 2; ++c) a[2 * c] = float(double(a[2 * c]) / std::sqrt(double(swrot)));
+                        std::memcpy(aqs.data(), a.data(), aqs.size());
+                    }
+                    const uint32_t qi = quantiser(aqs);
                     uint32_t rv[17] = {0x34495753u, qi, w4, si, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
                     if (std::filesystem::exists(std::string(nb) + ".y.aq.bin")) {
                         rv[10] = quantiser(slurp(std::string(nb) + ".y.aq.bin"));
@@ -2450,6 +2575,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                         const I4Mat imq = i4_obtain(std::string(nb) + ".qkv", qsel, N3, K4, 1, yaq);
                         rv[11] = pairrec(imq.q, N3, K4);
                         rv[12] = f16pairs(imq.sc, N3);
+                        g_qkv4_blocks.insert(s.block);
                     }
                     std::vector<uint8_t> rec(256, 0);
                     std::memcpy(rec.data(), rv, sizeof rv);
@@ -3487,8 +3613,13 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             }
             std::vector<float> hscale(32);
             std::memcpy(hscale.data(), qrec.data(), 128);
+            // ViT key/value pooling: the heads' factors after the temperatures (vit_attn.comp NR_VKPOOL), mode bit 16
+            const float* const pooled = vkpool_heads(s.block, size_t(s.W) * size_t(s.H));
+            if (pooled) hscale.insert(hscale.end(), pooled, pooled + 32);
             p.s_off = uint32_t(put_f32(hscale) / 4);
             p.mode = vattn_mode & ~1u; // QKV has already normalized and scaled Q/K
+            if (pooled) p.mode |= 0x10000u;
+            if (g_vit_tail) p.mode |= g_vit_tail / 16u << 20;   // vit_attn.comp NR_VTAIL: M / 16
             d.kern = "vitattn";
             // One workgroup per (**tile of 32 query tokens**, head). One query
             // per workgroup was correct and read every byte of K and V 1980
@@ -3500,7 +3631,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             // sets from the same constant. A mismatch is a kernel that quietly computes a
             // fraction of the sequence, so both ends are a knob rather than a
             // constant on one side.
-            d.gx = (p.tokens + vattn_qt - 1u) / vattn_qt;
+            d.gx = ((g_vit_tail ? g_vit_tail : p.tokens) + vattn_qt - 1u) / vattn_qt;   // the queries stop at the tail
             d.gy = 32u;   // 32 heads of dim 32; the plan's `heads` is blockDim.y
             d.gz = 1;
             d.push.resize(sizeof p);
@@ -3603,12 +3734,10 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 std::vector<float> sc(16, 1.0f);
                 for (size_t h = 0; h < 16 && 4 * h + 4 <= tail.size(); ++h)
                     std::memcpy(&sc[h], &tail[4 * h], 4);
-                // CC_SILVER_AARDWOLD_OPTIMIZED (marker <spv-dir>/const-heads.txt; mochi's 0.0.8.3): heads whose P is
-                // 1/64 for every input (all bias entries + 1.2|s| + 0.05 <= -6.25: every exponential at the lower
-                // clamp) carry 0x7FC00001 in their scale slot; attn.comp (NR_CONSTH) then skips their Q/K projection
-                // and softmax. The same result bit for bit.
-                if (std::filesystem::exists(std::filesystem::path(spv_dir + "/const-heads.txt")) &&
-                    attn_bias.size() == 16u * 4096u) {
+                // CC_SILVER_AARDWOLD_OPTIMIZED (marker <spv-dir>/const-heads.txt): heads whose P is 1/64 for
+                // every input (all bias entries + 1.2|s| + 0.05 <= -6.25: every exponential at the lower clamp)
+                // carry 0x7FC00001 in their scale slot; attn.comp then skips their Q/K projection and softmax.
+                if (std::filesystem::exists(spv_dir + "/const-heads.txt") && attn_bias.size() == 16u * 4096u) {
                     int nconst = 0;
                     for (int h = 0; h < 16; ++h) {
                         const double L = 1.2 * std::fabs(double(sc[size_t(h)])) + 0.05;
@@ -3633,7 +3762,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
 #if NR_INT4
             // NR_I4_DIR: the QKV projection on int4 (b<b>.attn.w4.bin [1536][512], .attn.sc.bin [2][1536]);
             // its input is the FFN projection's int4 side copy. pc.w_off -> {magic, X offset, W4, scale index}.
-            if (const char* idir = nr::build_cfg("NR_I4_DIR")) {
+            if (const char* idir = i4_dir()) {
                 char fn[512]; std::snprintf(fn, sizeof fn, "%s/b%d.attn", idir, s.block);
                 if (i4_have(fn)) {
                     char an[512]; std::snprintf(an, sizeof an, "%s/b%d.attn.aq.bin", idir, s.block);
@@ -3715,7 +3844,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             const size_t M = (s.type.rfind("CCSplitSwin16H", 0) == 0 &&
                               !flag(argc, argv, "--ffwd-full"))
                 ? size_t(tiles_of(s.H)) * size_t(tiles_of(s.W)) * 16
-                : size_t(s.tokens);
+                : g_vit_tail && s.type.rfind("CCVit1D", 0) == 0 ? size_t(g_vit_tail) : size_t(s.tokens);
             // `--no-resid B:L` runs this step as a plain projection. A residual
             // that should not be there is not a small error: at b023l3 the
             // residual's rms is 11.7 against a reference output of 4.91, so
@@ -3740,7 +3869,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 }
             }
             if (s.type == "CCVit1DQKV") {
-                char record_path[256];
+                char record_path[1024];
                 std::snprintf(record_path, sizeof record_path,
                               "%s/inventory/weights/block%d.layer%d.layer.bin",
                               unp.c_str(), s.block, s.layer);
@@ -3756,16 +3885,16 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                             w[(which*1024+row)*1024+k] = record[vit_qkv_weight_byte(which,row,k)];
             }
 #if NR_INT4
-            // int4_mixed: the ViT weights as the solver saw them (canonical [N][K] e4m3), for the correction tables.
+            // int4 layers: the ViT weights as the solver saw them (canonical [N][K] e4m3), for the correction tables.
             // Kept only for the expansion and the QKV, which read them below and then drop them.
-            if (nr::build_cfg("NR_I4_DIR") && (s.type == "CCVit1DFfnExpand" || s.type == "CCVit1DQKV") &&
+            if (i4_dir() && (s.type == "CCVit1DFfnExpand" || s.type == "CCVit1DQKV") &&
                 w.size() >= N * K)
                 g_i4_wsave[{s.block, s.layer}] = std::vector<uint8_t>(w.begin(), w.begin() + std::ptrdiff_t(N * K));
             // int4 helpers. A [N][K] int8 (-8..7) matrix -> nibble pairs, tile-blocked or in the
             // NR_I4_PAIR records; a side quantiser (1/step, zero) per
             // rotated channel -> the kernel's (a / sqrt(B), zero + 1.5*2^23) for an unnormalised H_B.
             auto i4file = [&](const char* fmt, int b) {
-                const char* idir = nr::build_cfg("NR_I4_DIR"); if (!idir) return std::vector<uint8_t>();
+                const char* idir = i4_dir(); if (!idir) return std::vector<uint8_t>();
                 char fn[512], nm[64]; std::snprintf(nm, sizeof nm, fmt, b); std::snprintf(fn, sizeof fn, "%s/%s", idir, nm);
                 return std::filesystem::exists(fn) ? slurp(fn) : std::vector<uint8_t>();
             };
@@ -3799,7 +3928,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             int i4_k4 = 0;
             std::vector<uint8_t> i4_w4;
             std::vector<float> i4_aq, i4_sc;
-            if (const char* idir = nr::build_cfg("NR_I4_DIR"))
+            if (const char* idir = i4_dir())
                 if (s.type == "CCVit1DFfnExpand" || s.type == "CCVit1DFfnContract") {
                     char fn[512];
                     std::snprintf(fn, sizeof fn, "%s/b%d.perm.bin", idir, s.block);
@@ -3941,13 +4070,13 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             // 1080p -8 us, 1440p -24, 4K -35 over the 31 dispatches.
             // Windows: off. Under LLPC gemmprojc takes 169 VGPRs (gemmproj 70) and the 31
             // dispatches cost 0.58 ms at 1080p instead of 0.32 (measured); NR_PROJC=1 for A/B.
-            const bool projc = linux_network() ||
+            const bool projc = !nr::binary::directory().empty() ||
                 (std::getenv("NR_PROJC") && *std::getenv("NR_PROJC") == '1');
             if (projc && d.kern == "gemmproj" && s.type.rfind("CCSplitSwin16H", 0) == 0) d.kern = "gemmprojc";
             // The C=512 projections on their own name, gemmproj5 (gemmproj's code built with the tile
             // counters and the M-major order), so the C=512 chain can take them; the ViT keeps gemmproj.
             // NR_PROJ5=0 keeps gemmproj.
-            const bool proj5 = !linux_network() &&
+            const bool proj5 = nr::binary::directory().empty() &&
                 !(std::getenv("NR_PROJ5") && *std::getenv("NR_PROJ5") == '0');
             if (proj5 && d.kern == "gemmproj" && s.type.rfind("CCSplitSwin16H", 0) == 0 &&
                 std::filesystem::exists(spv_dir + "/g_gemmproj5.spv")) d.kern = "gemmproj5";
@@ -3997,7 +4126,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 }
                 if (s.type == "CCVit1DFfnExpand" && d.kern == "gemmvact4") {
                     std::vector<uint8_t> q, scb;
-                    if (const char* idir = nr::build_cfg("NR_I4_DIR")) {
+                    if (const char* idir = i4_dir()) {
                         char pf[512]; std::snprintf(pf, sizeof pf, "%s/b%d.ex", idir, s.block);
                         const auto sv = g_i4_wsave.find({s.block, s.layer});
                         const auto pb = i4file("b%d.perm.bin", s.block);
@@ -4047,7 +4176,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             p.o_off=uint32_t(voff[pool_key(s.block)]/2); // FP16 element offset
             d.kern="gemmvqkv";
             std::memcpy(d.push.data(),&p,sizeof p);
-            char record_path[256];
+            char record_path[1024];
             std::snprintf(record_path,sizeof record_path,"%s/inventory/weights/block%d.layer%d.layer.bin",
                           unp.c_str(),s.block,s.layer);
             const auto rec=slurp(record_path);
@@ -4062,7 +4191,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                         std::filesystem::exists(spv_dir + "/g_gemmvqkvnorms.spv")) ? "gemmvqkvnorms" : "gemmvqkvnorm";
 #if NR_INT4
                 // NR_I4_DIR: the QKV reads the contraction's int4 copy (b<b>.qkv.w4.bin / .qkv.sc.bin).
-                if (const char* idir = nr::build_cfg("NR_I4_DIR")) {
+                if (const char* idir = i4_dir()) {
                     char fn[512];
                     std::snprintf(fn, sizeof fn, "%s/b%d.qkv", idir, s.block);
                     const auto sv = g_i4_wsave.find({s.block, s.layer});
@@ -4094,8 +4223,28 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
 #endif
                 std::memcpy(d.push.data(),&p,sizeof p);
                 disp.push_back(std::move(d));
+                // ViT key/value pooling: one vit_kvpool.comp dispatch (y = the shape) between the QKV and the attention
+                if (const float* vk = vkpool_heads(s.block, size_t(s.tokens))) {
+                    if (uint32_t(s.H) * uint32_t(s.W) != uint32_t(s.tokens) || s.W % 4 || s.H % 4 || p.N != 3072)
+                        throw std::runtime_error("ViT key/value pooling: unexpected token raster");
+                    uint32_t hmask = 0, codes[2] = {0, 0}, flags = 1u;   // bit 0: the pooled keys back to unit length
+                    for (int h = 0; h < 32; ++h) {
+                        if (vk[h] < 2.0f) continue;
+                        const uint32_t c = vk[h] == 2.0f ? 0u : vk[h] == 4.0f ? 1u : vk[h] == 8.0f ? 2u : 3u;
+                        hmask |= 1u << h; codes[h / 16] |= c << (2 * (h % 16)); flags |= 256u << c;
+                    }
+                    if (g_vit_tail) flags |= g_vit_tail / 16u << 16;   // bits 16..31: tokens past M read as token M - 1
+                    const uint32_t pw[7] = {pn.dst, uint32_t(s.H), uint32_t(s.W), hmask, flags, codes[0], codes[1]};
+                    static_assert(sizeof pw == sizeof(PushPool), "vit_kvpool.comp's push is created with PushPool's size");
+                    Disp pd{&s}; pd.kern = "poolvkv";
+                    pd.gx = (uint32_t(s.tokens) / 2u + 31u) / 32u * 32u; pd.gy = 4u; pd.gz = 1;   // the 1x2 region with its padding
+                    pd.push.resize(sizeof pw); std::memcpy(pd.push.data(), pw, sizeof pw);
+                    disp.push_back(std::move(pd));
+                }
                 continue;
             }
+            if (vkpool_heads(s.block, size_t(s.tokens)))
+                throw std::runtime_error("ViT key/value pooling needs the fused QKV norm (qkv_fused_norm 1)");
             disp.push_back(std::move(d));
             Disp norm{&s}; norm.kern="qkvnorm";
             // 32 lanes own one (token, head) and a 256-thread workgroup owns
@@ -4178,8 +4327,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     if (weight_layout != 0) {
         size_t packed_count=0;
         std::set<uint32_t> binary_packed_attn;
-        // `plain_tiles` (RDNA3): the two tiles of a pair stay adjacent but each keeps its
-        // [row][k] order; the lane-owned order below is a gfx12 fragment register layout.
+        std::set<uint32_t> kswapped; size_t kswap_count=0;
         auto pack_matrix=[&](uint32_t offset,size_t N,size_t K,bool plain_tiles=false) {
             const size_t bytes=N*K;
             if(N%32 || K%16 || size_t(offset)+bytes>wblob.size())
@@ -4198,12 +4346,11 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         };
         // Layout 2 extends layout 1 with the three grouped FFWD matrices.
         const bool pack_ffwd = weight_layout >= 2;
-        std::set<uint32_t> kswapped; size_t kswap_count=0;
         for(const auto& pd:disp) {
-            // The Linux network's attention (ACO's, RDNA3's) reads N-pair QKV weights. Native
+            // The default Linux ACO attention reads N-pair QKV weights. Native
             // Windows attention retains the original layout, including when
             // selected as a diagnostic shell in an otherwise ACO graph.
-            if (linux_network() && pd.kern=="attn" &&
+            if (!nr::binary::directory().empty() && pd.kern=="attn" &&
                 !nr::binary::native_shell("g_attn.spv")) {
                 PushAttn p{};
                 if(pd.push.size()<sizeof p)throw std::runtime_error("binary attention push mismatch");
@@ -4215,9 +4362,9 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 PushFfwd3 p{};
                 if(pd.push.size()!=sizeof p) throw std::runtime_error("packed FFWD push mismatch");
                 std::memcpy(&p,pd.push.data(),sizeof p);
-                pack_matrix(p.a_off,FF_GROUPS*FF_R,FF_K,g_rdna3);
-                pack_matrix(p.q0_off,FF_GROUPS*FF_J,FF_R,g_rdna3);
-                pack_matrix(p.q2_off,FF_GROUPS*FF_OUT,FF_J,g_rdna3);
+                pack_matrix(p.a_off,FF_GROUPS*FF_R,FF_K,ctx.rdna3);
+                pack_matrix(p.q0_off,FF_GROUPS*FF_J,FF_R,ctx.rdna3);
+                pack_matrix(p.q2_off,FF_GROUPS*FF_OUT,FF_J,ctx.rdna3);
                 continue;
             }
 #if NR_INT4
@@ -4239,13 +4386,13 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             }
             uint32_t C=0;
             // RDNA3: the fused Swin kernels read plain tile-blocked [row][k] tiles. With `kswap`
-            // (NR_OP_KSWAP in fswin_t.comp) the WMMA computes the odd rows of a 16x16 tile from the
-            // upper lane half, whose register-built operands hold every k pair swapped, so the odd
-            // rows of the weight tiles that multiply such an operand are stored with their k pairs
-            // swapped too. Which tiles those are is a property of each kernel: a tile against an
-            // operand loaded from LDS or the arena stays plain. The swap is a permutation of the
-            // tile's bytes; the products are the same products.
-            if(g_rdna3 && pd.kern.rfind("fswin",0)==0) {
+            // (NR_OP_KSWAP in fswin_t.comp, measured in linux/test/wmma_half_probe) the WMMA computes
+            // the odd rows of a 16x16 tile from the upper lane half, whose register-built operands
+            // hold every k pair swapped, so the odd rows of the weight tiles that multiply such an
+            // operand are stored with their k pairs swapped too. Which tiles those are is a property
+            // of each kernel: a tile against an operand loaded from LDS or the arena stays plain.
+            // The swap is a permutation of the tile's bytes; the products are the same products.
+            if(ctx.rdna3 && pd.kern.rfind("fswin",0)==0) {
                 if(!kswap) continue;
                 PushFSwin p{};
                 if(pd.push.size()<sizeof p) throw std::runtime_error("kswap: Swin push mismatch");
@@ -4265,10 +4412,6 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 };
                 const std::string& k=pd.kern;
                 if(k.size()>=2 && k.compare(k.size()-2,2,"32")==0) {
-                    // The one-head body: x is a register operand only where the kernel reads an
-                    // f16 image or blend (NR_INPUT_F16); the hidden activations, y against the Q
-                    // and K rows, and the context are register operands in every C=32 kernel. V
-                    // is X . Wv^T with the weight tile as the B operand (NR_V_SWAP): plain.
                     if(k=="fswinimagepreds32" || k=="fswinimagepost32" || k=="fswinfusedup32")
                         swap_odd_rows(p.e_off,128,32);
                     else if(k!="fswin32" && k!="fswinds32" && k!="fswindsp32")
@@ -4277,7 +4420,6 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                     swap_odd_rows(p.qkv_off,64,32);
                     swap_odd_rows(p.op_off,32,32);
                 } else {
-                    // The head-split body (C >= 64): every operand but the middle's comes from LDS.
                     for(uint32_t c:{64u,128u,256u}) {
                         const std::string suffix=std::to_string(c);
                         if(k.size()>=suffix.size() && k.compare(k.size()-suffix.size(),suffix.size(),suffix)==0) C=c;
@@ -4308,7 +4450,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             if(pd.push.size()<sizeof p) throw std::runtime_error("packed Swin push mismatch");
             std::memcpy(&p,pd.push.data(),sizeof p);
 #if NR_INT4
-            if (!g_swi4_eoff.count(p.e_off))   // int4 mixed: an int4 expansion is a record, not a matrix
+            if (!g_swi4_eoff.count(p.e_off))   // int4 layers: an int4 expansion is a record, not a matrix
 #endif
             pack_matrix(p.e_off,4*C,C);
             pack_matrix(p.mid_off,C,128);
@@ -4317,7 +4459,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             pack_matrix(p.op_off,C,C);
         }
         std::printf("N-pair FP8 weight layout: %zu matrices\n",packed_count);
-        if(kswap) std::printf("k-pair swap (kswap): odd rows of %zu Swin weight matrices\n",kswap_count);
+        if(kswap) nr::logf("k-pair swap (kswap): odd rows of %zu Swin weight matrices",kswap_count);   // (in the log: RDNA3 reports)
     }
 
     //
@@ -4333,17 +4475,12 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     //
     // Off for every flag that reasons per step: they dispatch, seed or time
     // individual layers and a merged run has no individual layers left.
-    //
-    // RDNA3 runs every layer as its own dispatch unless NR_RDNA3_PERSIST=1, as it keeps the barriers the tile
-    // counters would drop (tchain_active): its persistent runs share data between workgroups of one dispatch, and
-    // on the RX 7800 XT the network changed from run to run at every size; the 9070 XT forced onto that network
-    // runs out of its waits with the 310.8 model at 1600x900 and up (0.6 s a frame), and its output is the same
-    // without them wherever they finish.
     {
-        const char* rdna3_persist = std::getenv("NR_RDNA3_PERSIST");
-        const bool asked_off = flag(argc, argv, "--no-persist") ||
-            (std::getenv("NR_NO_PERSIST") && *std::getenv("NR_NO_PERSIST")) ||
-            (g_rdna3 && !(rdna3_persist && std::atoi(rdna3_persist) != 0));
+        // Persistent Swin workgroup loops on RDNA3 have spin/barrier deadlock issues at resolutions >= 1080p
+        // causing GPU TDR (display resets). On RDNA3 default to off (opt-in with NR_PERSIST=1); on RDNA4 default to on.
+        const bool asked_off = ctx.rdna3
+            ? (!(std::getenv("NR_PERSIST") && *std::getenv("NR_PERSIST") == '1') || flag(argc, argv, "--no-persist"))
+            : (flag(argc, argv, "--no-persist") || (std::getenv("NR_NO_PERSIST") && *std::getenv("NR_NO_PERSIST")));
         const char* per_step_flags[] = {"--only", "--seed-dir", "--no-barrier-after",
                                         "--barrier-stride"};
         bool per_step = flag(argc, argv, "--oracle") || flag(argc, argv, "--no-barrier") ||
@@ -4681,7 +4818,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         };
         // **Inside a dependency-driven persistent run, a layer's output takes the bytes of the output two layers
         // before it.** A run executes all its layers at once, so the values made and read inside it are all live
-        // across its one dispatch - and in a tile-counter stretch held to its end (4K original model: the C=128
+        // across its one dispatch - and in a tile-counter stretch held to its end (4K CC_SILVER_AARDWOLD: the C=128
         // run's five and the C=256 run's seven, 142 MB, to the C=512 stretch's end). But a window of layer L+1 starts
         // only once every window of layer L overlapping it has finished (the DF queue: its producers, release /
         // acquire counters), and those are exactly the windows that read layer L-1's output where it writes: a
@@ -4834,7 +4971,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         // whose lifetime it meets (the greedy-by-size arena planner of TensorFlow Lite). The rules are the first
         // fit's, as a pair rule: two values share bytes only when one's last dispatch comes before the other's first,
         // and a slot smaller than NR_ARENA_COLD_MAX that comes second only NR_ARENA_COLD dispatches after that.
-        // The smaller arena of the two is kept (the first fit on a tie): 4K small model 596 -> 566 MB, the first
+        // The smaller arena of the two is kept (the first fit on a tie): 4K CC_SMALL_FP8 596 -> 566 MB, the first
         // fit's holes between long-lived values.
         {
             struct Placed { int a, z; size_t off, size; };
@@ -4955,7 +5092,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     g_tc_err.clear();
     tc_expect.clear(); tc_pair.clear(); tc_err.clear(); tc_base = 0; tc_words = 0;
     if (NR_TCHAIN_TILES) {
-        const bool on = tchain_active();
+        const bool on = tchain_active(ctx.rdna3);
         act_total = align(act_total, 256);
         g_tc_base = act_total / 4;
         // The frame counter: ticked by the frame's first fswin32 (a real barrier
@@ -4966,7 +5103,7 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         size_t tick = disp.size();
         for (size_t i = 0; i < disp.size() && tick == disp.size(); ++i)
             if (disp[i].kern == "fswin32" || disp[i].kern == "fswin32nh") {
-                if (linux_network()) tick = i;
+                if (!nr::binary::directory().empty()) tick = i;
                 else if (std::filesystem::exists(spv_dir + "/g_" + disp[i].kern + "t.spv")) {
                     disp[i].kern += "t"; tick = i;
                 }
@@ -5074,7 +5211,8 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
                 for (uint32_t k = 0; k < P.gx * (mw.first / 16u); ++k) t.at(k) = ent(k, P.gy * mw.second);
             } else if (P.kern == "vitattn") {                            // a workgroup a query tile and head
                 PushVAttn pv{}; std::memcpy(&pv, P.push.data(), sizeof pv);
-                for (uint32_t k = 0; k < (pv.tokens + 15u) / 16u; ++k) t.at(k) = ent(k, P.gy);
+                const uint32_t nq = (pv.mode >> 20) ? (pv.mode >> 20) : (pv.tokens + 15u) / 16u;   // NR_VTAIL: M / 16
+                for (uint32_t k = 0; k < nq; ++k) t.at(k) = ent(k, P.gy);
             } else if (P.kern == "fswindsp32" || P.kern.rfind("fswinpds", 0) == 0) {   // DS windows -> next-level tiles
                 PushFSwin fs{}; PushDsProj dp{}; uint32_t gx = P.gx, gy = P.gy;
                 if (P.kern == "fswindsp32") {
@@ -5210,16 +5348,34 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         act_shared = given_act && given_act->device == ctx.device && given_act->cap >= act_bytes;
         if (act_shared) {
             arenas->act = given_act;
+            if (ctx.rdna3 && !given_act->twin.handle) {
+                given_act->twin = ctx.buffer(VkDeviceSize(given_act->cap) * 2);
+            }
             nr::logf("activation arena: taken over from another network (%.1f MB, this one needs %.1f MB)",
                      double(given_act->cap) / 1e6, double(act_bytes) / 1e6);
         } else {
             const size_t room = size_t(double(act_bytes) * std::max(1.0, act_slack) + 255) / 256 * 256;
             auto a = std::make_shared<GraphAct>();
-            a->device = ctx.device; a->buf = ctx.buffer(room, false, /*device_address=*/true); a->cap = room;
+            {
+                nr::vram::Scope kind(nr::vram::kActivations);
+                a->device = ctx.device; a->buf = ctx.buffer(room, false, /*device_address=*/true); a->cap = room;
+                if (ctx.rdna3) a->twin = ctx.buffer(VkDeviceSize(room) * 2);
+            }
             arenas->act = std::move(a);
         }
         arenas->act_need = act_bytes;
-        act = arenas->act->buf; wgt = ctx.buffer(std::max(wgt_bytes, wblob.size()));
+        {
+            nr::vram::Scope kind(nr::vram::kWeights);
+            act = arenas->act->buf; wgt = ctx.buffer(std::max(wgt_bytes, wblob.size()));
+            if (ctx.rdna3) {
+                act_e = arenas->act->twin;
+                arenas->wgt_e = ctx.buffer(VkDeviceSize(std::max(wgt_bytes, wblob.size())) * 2);
+                wgt_e = arenas->wgt_e;
+                ctx.fp16_twin[act.handle] = act_e.handle; ctx.fp16_twin[wgt.handle] = wgt_e.handle;
+                nr::logf("fp16 twins for e4m3 data: activation %.1f MB, weights %.1f MB",
+                         double(act_bytes) * 2 / 1e6, double(wblob.size()) * 2 / 1e6);
+            }
+        }
         // vit_attn.comp NR_VBDA reads V through a buffer_reference: the arena's address goes into
         // every vitattn push block (PushVAttn::act_lo/act_hi).
         nr::logf("[nr] activation arena through its device address: %s",
@@ -5227,14 +5383,6 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         put_act_address(disp, act.address);
         arenas->device = ctx.device; arenas->wgt = wgt;
         arenas->wgt_cap = std::max(wgt_bytes, wblob.size()); arenas->weights_end = weights_end;
-        if (ctx.rdna3) {
-            // A taken arena keeps its twin; one without (never on one device) gets its own.
-            if (!arenas->act->twin.handle) arenas->act->twin = ctx.buffer(VkDeviceSize(arenas->act->cap) * 2);
-            arenas->wgt_twin = ctx.buffer(VkDeviceSize(arenas->wgt_cap) * 2);
-            ctx.fp16_twin[act.handle] = arenas->act->twin.handle; ctx.fp16_twin[wgt.handle] = arenas->wgt_twin.handle;
-            nr::logf("[nr] fp16 twins for e4m3 data: activation %.1f MB, weights %.1f MB",
-                     double(arenas->act->cap) * 2 / 1e6, double(arenas->wgt_cap) * 2 / 1e6);
-        }
         ctx.pin = &arenas->pipelines;
         noise_jobs = g_noise_jobs;
         if (!make_images(argc, argv)) return 1;
@@ -5297,10 +5445,16 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             wblob.read(size_t(off), dst, size_t(n));
         });
         if (ctx.rdna3) {
+            // Every byte read as an e4m3 code. Regions that hold f16/f32/u32 data decode to
+            // garbage here, and nothing reads them through an e4m3 view.
+            std::array<uint16_t, 256> to_f16{};
+            for (int i = 0; i < 256; ++i) to_f16[size_t(i)] = tin::f_to_f16(tin::e4m3_to_f(uint8_t(i)));
             std::vector<uint8_t> codes(size_t(nrvk::Context::kStageBytes / 2));
-            ctx.upload_with(arenas->wgt_twin, 0, VkDeviceSize(wblob.size()) * 2, [&](VkDeviceSize off, VkDeviceSize n, uint8_t* dst) {
-                wblob.read(size_t(off / 2), codes.data(), size_t(n / 2));
-                e4m3_to_f16(codes.data(), reinterpret_cast<uint16_t*>(dst), size_t(n / 2));
+            ctx.upload_with(wgt_e, 0, VkDeviceSize(wblob.size()) * 2, [&](VkDeviceSize off, VkDeviceSize n, uint8_t* dst) {
+                const size_t count = size_t(n / 2);
+                wblob.read(size_t(off / 2), codes.data(), count);
+                uint16_t* out = reinterpret_cast<uint16_t*>(dst);
+                for (size_t i = 0; i < count; ++i) out[i] = to_f16[codes[i]];
             });
         }
         // The extent tail is kept for the resize path (GraphCore::tail); the rest of the host copy is not needed
@@ -5402,11 +5556,11 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         int n = 0;
         for (Disp& d : disp)
             if ((d.kern == "fswin32" || d.kern == "fswinimagepreds32" || d.kern == "fswin32t" ||
-                 (linux_network() && (d.kern == "fswindsp32" || d.kern == "fswinfusedup32"))) && d.s &&
+                 (!nr::binary::directory().empty() && (d.kern == "fswindsp32" || d.kern == "fswinfusedup32"))) && d.s &&
                 g_nohi.count({d.s->block, d.s->layer})) {
                 // The ACO upsample variant needs a complete, unshifted grid,
                 // matching the Linux source's qualification for this binary.
-                if (linux_network() && d.kern == "fswinfusedup32") {
+                if (!nr::binary::directory().empty() && d.kern == "fswinfusedup32") {
                     PushFSwin p{}; std::memcpy(&p, d.push.data(), sizeof p);
                     if (p.shift || p.shift_y || p.tiles_x != 2u*d.gx || p.tiles_y != 2u*d.gy) continue;
                 }
@@ -5417,11 +5571,11 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
         if (n) std::printf("exp upper clamp dead (weights): %d C=32 dispatches\n", n);
     }
     // Decoder layers on pipelines of their own, so they can differ from the encoder's layers of the same kernel.
-    // CC_SILVER_AARDWOLD_OPTIMIZED (mochi's 0.0.8.3): block-routes.txt (build_network.py, the overlay's "routes"), lines
+    // CC_SILVER_AARDWOLD_OPTIMIZED: block-routes.txt (build_network.py, the overlay's "routes"), lines
     // "<suffix> <kernel>... : <block>...": a dispatch of one of those blocks on one of those kernels runs on
-    // "<kernel><suffix>". Without it, CC_SMALL_FP8_EXPERIMENTAL's rule: the plain C=32 layers after the ViT on
+    // "<kernel><suffix>". Without it, CC_SMALL_FP8_OPTIMIZED's rule: the plain C=32 layers after the ViT on
     // fswin32nhd when the network has it (fixed attention on the decoder's only).
-    if (const std::string rf = spv_dir + "/block-routes.txt"; std::filesystem::exists(std::filesystem::path(rf))) {
+    if (const std::string rf = spv_dir + "/block-routes.txt"; std::filesystem::exists(rf)) {
         std::ifstream f(nr::u8::path(rf));
         std::string line;
         while (std::getline(f, line)) {
@@ -5435,15 +5589,13 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             int n = 0;
             for (Disp& d : disp)
                 if (d.s && blocks.count(d.s->block) && kernels.count(d.kern) &&
-                    std::filesystem::exists(std::filesystem::path(spv_dir + "/g_" + d.kern + suffix + ".spv"))) {
-                    d.kern += suffix; ++n; }
+                    std::filesystem::exists(spv_dir + "/g_" + d.kern + suffix + ".spv")) { d.kern += suffix; ++n; }
             std::printf("block route %s: %d dispatches\n", line.c_str(), n);
         }
     } else {
         int n = 0;
         for (Disp& d : disp)
-            if (d.s && d.s->block >= 22 && d.kern == "fswin32nh" &&
-                std::filesystem::exists(std::filesystem::path(spv_dir + "/g_fswin32nhd.spv"))) {
+            if (d.s && d.s->block >= 22 && d.kern == "fswin32nh" && std::filesystem::exists(spv_dir + "/g_fswin32nhd.spv")) {
                 d.kern = "fswin32nhd"; ++n; }
         if (n) std::printf("decoder C=32 pipeline: %d dispatches\n", n);
     }
@@ -5486,6 +5638,28 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
             }
             if (!bad.empty()) throw std::runtime_error("hard-swish fold / pipeline mismatch:" + bad);
             nr::logf("hard-swish guard: %zu pipelines, folds consistent", hs.size());
+        }
+    }
+    // guard: a pipeline built with the int4 QKV products (spv marker int4-qkv.txt: NR_SWQ4) runs only layers that have
+    // their int4 QKV tables. Ultra has them for the encoder's C=256 layers only; with persistent runs off (RDNA3's
+    // default) the decoder's C=256 layers ran the same plain kernel with record words 0 and read garbage tables - a wrong
+    // picture and no error (RDNA3 OPTIMIZED Ultra, 0.0.8.4-t17). block-routes.txt gives the encoder its own pipeline.
+    {
+        const std::string qm = spv_dir + "/int4-qkv.txt";
+        if (std::filesystem::exists(qm)) {
+            std::set<std::string> q4;
+            { std::ifstream f(nr::u8::path(qm)); std::string k; while (f >> k) q4.insert(k); }
+            std::string bad;
+            for (const Disp& d : disp) {
+                if (!q4.count(d.kern)) continue;
+                std::vector<int> blocks;
+                if (d.lo >= 0) for (int q = d.lo; q <= d.hi; ++q) blocks.push_back(run[size_t(q)]->block);
+                else if (d.s) blocks.push_back(d.s->block);
+                for (int b : blocks)
+                    if (!g_qkv4_blocks.count(b)) bad += " b" + std::to_string(b) + "@" + d.kern;
+            }
+            if (!bad.empty()) throw std::runtime_error("int4 QKV pipeline on a layer without its int4 QKV tables:" + bad);
+            nr::logf("int4 QKV guard: %zu pipelines, %zu layers with tables, consistent", q4.size(), g_qkv4_blocks.size());
         }
     }
 #endif
@@ -5598,6 +5772,10 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     }
     // A plan ends here (the resize path): what it lowered, for build_shared.
     if (plan_only) {
+        if (weights_out) {
+            weights_out->assign(wblob.size(), 0);
+            if (!weights_out->empty()) wblob.read(0, weights_out->data(), weights_out->size());
+        }
         keep_tail(wblob);
         core = make_core(argc, argv, spv_dir);
         return 4;
@@ -5647,8 +5825,10 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     // is exactly zero". Fill now, disarm, and every later submit keeps what the
     // seeder put there.
     runner.zero_buffer = act.handle;
+    if (ctx.rdna3) {
+        runner.zero_twin = act_e.handle; runner.zero_twin_bytes = VkDeviceSize(act_total) * 2;
+    }
     runner.zero_bytes = VkDeviceSize(act_total);
-    if (ctx.rdna3) { runner.zero_twin = arenas->act->twin.handle; runner.zero_twin_bytes = VkDeviceSize(act_total) * 2; }
     // **What arena reuse has to keep zero** (diagnostics, off unless asked for,
     // one-value-one-slot layout). NR_ARENA_UNWRITTEN=1 fills the values with a
     // pattern, runs one frame and lists every slot's bytes that were never
@@ -5712,9 +5892,9 @@ int NrSession::build(int argc, char** argv, const std::vector<Step>* prepared_pl
     if (!act_shared) runner.run_graph({}, 1);
     runner.poison.clear();
     runner.zero_buffer = VK_NULL_HANDLE;
-    runner.zero_bytes = 0;
     runner.zero_twin = VK_NULL_HANDLE;
     runner.zero_twin_bytes = 0;
+    runner.zero_bytes = 0;
     // Diagnostic NR_DUP=k1,k2: run those kernels twice back to back (idempotent
     // layers only), so the second copy shows the kernel with warm caches.
     const std::string dupk = std::getenv("NR_DUP") ? std::string(",") + std::getenv("NR_DUP") + "," : "";
@@ -5795,12 +5975,6 @@ std::shared_ptr<const GraphCore> NrSession::make_core(int argc, char** argv, con
         st->buf = ctx.buffer(bytes, true);
         for (const VkBufferCopy& r : st->ranges)
             std::memcpy(static_cast<uint8_t*>(st->buf.mapped) + r.dstOffset, tail.data() + r.srcOffset, r.size);
-        if (ctx.rdna3) {
-            st->twin = ctx.buffer(VkDeviceSize(bytes) * 2, true);
-            for (const VkBufferCopy& r : st->ranges)
-                e4m3_to_f16(tail.data() + r.srcOffset,
-                            reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(st->twin.mapped) + r.dstOffset * 2), size_t(r.size));
-        }
     }
     c->staging = std::move(st);
     return c;
@@ -5818,16 +5992,15 @@ void NrSession::retarget(VkCommandBuffer cmd) {
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &mb, 0, nullptr,
                          0, nullptr);
     // The arena as a build leaves it (zero), the tail as it uploads it, the noise fields as it fills them.
-    if (zero) vkCmdFillBuffer(cmd, act.handle, 0, (VkDeviceSize(c.act_total) + 3) / 4 * 4, 0);
-    if (zero && arenas->act->twin.handle) vkCmdFillBuffer(cmd, arenas->act->twin.handle, 0, VkDeviceSize(c.act_total + 3) / 4 * 8, 0);
+    if (zero) {
+        vkCmdFillBuffer(cmd, act.handle, 0, (VkDeviceSize(c.act_total) + 3) / 4 * 4, 0);
+        if (ctx.rdna3 && act_e.handle)
+            vkCmdFillBuffer(cmd, act_e.handle, 0, ((VkDeviceSize(c.act_total) * 2) + 3) / 4 * 4, 0);
+    }
     if (tail && c.staging && c.staging->buf.handle) {
         std::vector<VkBufferCopy> r = c.staging->ranges;
         for (VkBufferCopy& x : r) { std::swap(x.srcOffset, x.dstOffset); x.dstOffset += c.weights_end; }
         vkCmdCopyBuffer(cmd, c.staging->buf.handle, wgt.handle, uint32_t(r.size()), r.data());
-        if (c.staging->twin.handle && arenas->wgt_twin.handle) {
-            for (VkBufferCopy& x : r) { x.srcOffset *= 2; x.dstOffset *= 2; x.size *= 2; }
-            vkCmdCopyBuffer(cmd, c.staging->twin.handle, arenas->wgt_twin.handle, uint32_t(r.size()), r.data());
-        }
     }
     if (tail && !c.noise.empty() && !c.noise_in_buffer) {   // (in its own buffer: NrSession::noise_buf)
         mb.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -5909,24 +6082,8 @@ bool NrSession::make_images(int argc, char** argv) {
 void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::string>& chain) {
     for (const Disp& d : disp) {
         if (kern.count(d.kern)) continue;
-        // A host going away (nr::build_cancel) stops here, between two
-        // pipelines, and keeps what was compiled so far for its next start.
-        if (nr::build_cancel && nr::build_cancel->load()) {
-            ctx.save_pipeline_cache();
-            throw std::runtime_error("NR build cancelled");
-        }
         struct Tick { ~Tick() { ++nr::g_build_pipes_done; } } tick;
         std::string p = spv_dir + "/g_" + d.kern + ".spv";
-        // RX 7000 kits (local patches 22-24), diagnostic only: NR_RDNA3_ATTN / NR_RDNA3_VITATTN = <file>.spv runs that
-        // SPIR-V (same bindings and push block) in place of the shipped g_attn.spv / g_vitattn.spv.
-        if (ctx.rdna3 && (d.kern == "attn" || d.kern == "vitattn")) {
-            const char* e = std::getenv(d.kern == "attn" ? "NR_RDNA3_ATTN" : "NR_RDNA3_VITATTN");
-            const std::string mode = e ? e : "";
-            if (mode.size() > 4 && mode.compare(mode.size() - 4, 4, ".spv") == 0 && std::ifstream(nr::u8::path(mode)).good()) {
-                p = mode;
-                nr::logf("[nr] RDNA3 %s: %s", d.kern.c_str(), p.c_str());
-            }
-        }
         // The Windows network's vitattn and residual GEMMs read through the arena's device
         // address (NR_VBDA, NR_RBDA); a device without bufferDeviceAddress runs the
         // storage-buffer build of the same kernel, g_<name>nobda.spv.
@@ -5976,8 +6133,7 @@ void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::s
                                 {&surf0, &surf1, &tex_in});
         else if (d.kern == "vitattn")
             kern[d.kern].create(ctx, p, {act.handle, wgt.handle, act.handle},
-                                sizeof(PushVAttn) + (chain.count(d.kern) ? 16 : 0) + (NR_TCHAIN_TILES ? 4 : 0),
-                                {}, nr::ArenaPushOffset::VitAttention);
+                                sizeof(PushVAttn) + (chain.count(d.kern) ? 16 : 0) + (NR_TCHAIN_TILES ? 4 : 0));
         else if (d.kern.rfind("upsblend", 0) == 0)
             kern[d.kern].create(ctx, p, {act.handle, wgt.handle}, sizeof(PushUps));
         else if (NR_KBASE(d.kern) == "attn")
@@ -5991,7 +6147,7 @@ void NrSession::create_kernels(const std::string& spv_dir, const std::set<std::s
             kern[d.kern].create(ctx, p, {act.handle, act.handle, act.handle, wgt.handle,
                                          wgt.handle, act.handle, wgt.handle, act.handle},
                                 sizeof(PushGemm) + (chain.count(d.kern) ? 16 : 0) +
-                                (NR_TCHAIN_TILES && tchain_kern(d.kern) ? 4 : 0), {}, nr::ArenaPushOffset::Gemm);
+                                (NR_TCHAIN_TILES && tchain_kern(d.kern) ? 4 : 0));
     }
     for (const Disp& d : disp)   // a push longer than its pipeline's range reads garbage past the end
         if (kern.count(d.kern) && d.push.size() > kern.at(d.kern).push_range)
@@ -6007,8 +6163,7 @@ int NrSession::build_shared(int argc, char** argv) {
     const uint32_t sw = uint32_t(std::atoi(arg(argc, argv, "--source-width", "0")));
     const uint32_t sh = uint32_t(std::atoi(arg(argc, argv, "--source-height", "0")));
     // The directory build() reads: ACO Mode's bundle when it is on, the round-fp16 builds below it.
-    std::string spv_dir = arg(argc, argv, "--spv-dir", "build");
-    if (!nr::binary::directory().empty()) spv_dir = nr::binary::directory() + "/shaders";
+    std::string spv_dir = network_spv_dir(argc, argv);
     if (std::string(arg(argc, argv, "--accumulation", "fp32")) == "round-fp16") spv_dir += "/round-fp16";
     if (!sw || !sh || sh > c.source_h || spv_dir != c.spv_dir)
         throw std::runtime_error("shared network: not this source extent's");
@@ -6027,9 +6182,8 @@ int NrSession::build_shared(int argc, char** argv) {
     tc_base = c.tc_base; tc_words = c.tc_words; tc_err = c.tc_err; tc_expect = c.tc_expect; tc_pair = c.tc_pair;
     arenas = slot; act = arenas->act->buf; wgt = arenas->wgt;
     if (ctx.rdna3) {
-        if (!arenas->act->twin.handle || !arenas->wgt_twin.handle)
-            throw std::runtime_error("shared network: the network memory has no FP16 twins");
-        ctx.fp16_twin[act.handle] = arenas->act->twin.handle; ctx.fp16_twin[wgt.handle] = arenas->wgt_twin.handle;
+        act_e = arenas->act->twin; wgt_e = arenas->wgt_e;
+        ctx.fp16_twin[act.handle] = act_e.handle; ctx.fp16_twin[wgt.handle] = wgt_e.handle;
     }
     put_act_address(disp, act.address);   // the slot's arena, which need not be the one the core was built in
     core = share;
@@ -6206,7 +6360,7 @@ int main(int argc, char** argv) try {
             for (const Step* r : run)
                 if (r->block == ds_only && shape_of(*r).fam == F_DS) dss = r;
             if (!dss) { std::fprintf(stderr, "block %d is not a _ds layer\n", ds_only); return 1; }
-            char cap[256];
+            char cap[1024];
             std::snprintf(cap, sizeof cap, host_boundary ? "%s/b%03dl%d_o1.bin" : "%s/b%03dl%d_skip.bin",
                           score_dir, dss->block, dss->layer);
             const std::vector<uint8_t> sk = slurp(cap);
@@ -6408,7 +6562,7 @@ int main(int argc, char** argv) try {
                 const Step& s2 = *d.s;
                 if (d.kern.rfind("imgin", 0) == 0 || d.kern.rfind("pool", 0) == 0 || d.kern.rfind("upsblend", 0) == 0 ||
                 d.kern == "upsview" || d.kern == "decups" || d.kern == "repack" || d.kern == "qkvnorm" || d.kern == "gemmds" || d.kern == "gemmups" || d.kern == "gemmups16") continue;
-                char cap[256];
+                char cap[1024];
                 std::snprintf(cap, sizeof cap, "%s/b%03dl%d.bin", seed_dir, s2.block, s2.layer);
                 const std::vector<uint8_t> ref = slurp(cap);
                 if (ref.empty()) {
@@ -6427,7 +6581,7 @@ int main(int argc, char** argv) try {
                 }
                 if (host_boundary && (s2.type == "CCSplitSwin16HProjPool" ||
                                       (s2.block == vit_first && s2.layer == 0))) {
-                    char sidepath[256];
+                    char sidepath[1024];
                     std::snprintf(sidepath, sizeof sidepath, "%s/b%03dl%d_o1.bin",
                                   seed_dir, s2.block, s2.layer);
                     const auto side = slurp(sidepath);
@@ -7033,7 +7187,7 @@ int main(int argc, char** argv) try {
                 d.kern == "upsview" || d.kern == "decups" || d.kern == "repack" || d.kern == "qkvnorm" || d.kern == "gemmds" || d.kern == "gemmups" || d.kern == "gemmups16") continue;
             if (!oracle && (only_b >= 0 ? !(s2.block == only_b && s2.layer == only_l)
                                         : s2.block < seed_step->block)) continue;
-            char cap[256];
+            char cap[1024];
             std::snprintf(cap, sizeof cap, "%s/b%03dl%d.bin",
                           score_dir, s2.block, s2.layer);
             const std::vector<uint8_t> ref = slurp(cap);
@@ -7393,7 +7547,7 @@ int main(int argc, char** argv) try {
         return 0;
     }
     nrvk::Telemetry tel;
-    tel.dir = nrvk::Telemetry::find(0x1002, 0x7550);
+    tel.dir = nrvk::Telemetry::find(ctx.gpu_vendor_id, ctx.gpu_device_id);
     // `--per-layer` times every dispatch inside the real frame, rather than
     // modelling the frame as "each family's kernel, run alone, times its layer
     // count" the way a per-family frame model does. The two disagree wherever the

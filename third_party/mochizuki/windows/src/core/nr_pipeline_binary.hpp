@@ -4,7 +4,6 @@
 #include "nr_log.hpp"
 #include "nr_build_cfg.hpp"
 #include <vulkan/vulkan.h>
-#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -12,7 +11,6 @@
 #include "nr_path_u8.hpp"   // UTF-8 paths (a game folder with any letters)
 #include <map>
 #include <mutex>
-#include <optional>
 #include <set>
 
 namespace nr::binary {
@@ -27,6 +25,7 @@ struct Mode {
     std::vector<std::string> shells;   // template SPIR-V directories, searched in order
     std::string cache;                 // where imported binaries are kept between runs; empty: none
     std::map<std::string,std::string> aliases;   // a template's name -> the native SPIR-V that serves as it
+    uint64_t identity = 0;             // the GPU and driver the device was made on (cache key part)
 };
 inline Mode& mode() { static Mode s; return s; }
 // The bundle's own ACO network of RDNA3 (nr_gpu_arch.hpp) in its rdna3 folder: its records, its SPIR-V, its templates
@@ -59,21 +58,8 @@ inline std::string cache_dir() {
     if(const char* p=std::getenv("NR_ACO_CACHE")) if(*p) return p;
     auto& s=mode();std::lock_guard<std::mutex> l(s.m);return s.cache;
 }
-// A failed ACO build may retry the same supported network with the driver compiler.
-// Keep that choice local to this construction: disabling process-wide ACO would
-// also change unrelated sessions and ACO-only model selections.
-inline thread_local bool driver_compiler_only = false;
-struct DriverCompilerScope {
-    bool previous;
-    explicit DriverCompilerScope(bool enable = true) : previous(driver_compiler_only) {
-        driver_compiler_only = previous || enable;
-    }
-    ~DriverCompilerScope() { driver_compiler_only = previous; }
-    DriverCompilerScope(const DriverCompilerScope&) = delete;
-    DriverCompilerScope& operator=(const DriverCompilerScope&) = delete;
-};
+inline uint64_t identity() { auto& s=mode();std::lock_guard<std::mutex> l(s.m);return s.identity; }
 inline std::string directory() {
-    if(driver_compiler_only)return "";
     auto& s=mode();std::lock_guard<std::mutex> l(s.m);
     if(s.disabled)return "";
     std::string dir;
@@ -83,9 +69,6 @@ inline std::string directory() {
     // Each build selects its own records; changing the network never changes the process mode.
     if(!dir.empty() && nr::build_cfg("NR_I4_WEIGHTS")) dir+="/int4";
 #endif
-    // Lemmylevni keeps its existing per-build experimental and Quality-optimized bundles.
-    if(!dir.empty() && nr::build_cfg("NR_EXPERIMENTAL")) dir+="/experimental";
-    if(!dir.empty() && nr::build_cfg("NR_OPTIMIZED")) dir+="/optimized";
     return dir;
 }
 inline void disable(const std::string& why) {
@@ -99,20 +82,12 @@ inline std::vector<std::string> shell_dirs() {
     auto& s=mode();std::lock_guard<std::mutex> l(s.m);return s.shells;
 }
 inline std::mutex devices_mutex;
-inline std::map<VkDevice,uint64_t> enabled_devices;
-inline void mark(VkDevice d,uint64_t driver_identity) {
-    std::lock_guard<std::mutex> l(devices_mutex);enabled_devices[d]=driver_identity;
-}
+inline std::set<VkDevice> enabled_devices;
+inline void mark(VkDevice d) {std::lock_guard<std::mutex> l(devices_mutex);enabled_devices.insert(d);}
 inline void forget(VkDevice d) {std::lock_guard<std::mutex> l(devices_mutex);enabled_devices.erase(d);}
-inline std::optional<uint64_t> identity(VkDevice d) {
-    std::lock_guard<std::mutex> l(devices_mutex);
-    const auto it=enabled_devices.find(d);
-    if(it==enabled_devices.end())return std::nullopt;
-    return it->second;
-}
-inline bool enabled(VkDevice d) {return identity(d).has_value();}
+inline bool enabled(VkDevice d) {std::lock_guard<std::mutex> l(devices_mutex);return enabled_devices.count(d)!=0;}
 // A failure of ACO's machine code itself (no record for the SPIR-V, its template, the driver refusing the import):
-// a compatible build may retry once in a DriverCompilerScope, without changing the selected model. What is not
+// the build that met it turns ACO Mode off for the process and builds again with the driver's compiler. What is not
 // one - the device or the host out of memory, a lost device - stays the error it is: that build fails as it would
 // without ACO, and the next one tries ACO's machine code again.
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
@@ -121,24 +96,15 @@ struct VkFailure : std::runtime_error {
     VkFailure(const std::string& what,VkResult r) : std::runtime_error(what),result(r) {}
 };
 inline void check(VkResult r,const char* what) {
-    // The local host's recovery classifier shares nrvk::check's text contract.
-    if(r!=VK_SUCCESS)throw VkFailure(std::string(what)+": VkResult="+std::to_string(int(r)),r);
+    if(r!=VK_SUCCESS)throw VkFailure(std::string(what)+": "+std::to_string(int(r)),r);
 }
 struct Features {
     VkPhysicalDevicePipelineBinaryFeaturesKHR pb{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_FEATURES_KHR};
     VkPhysicalDeviceMaintenance5FeaturesKHR m5{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR};
     bool active=false;
-    uint64_t driver_identity=0; // Saved with this logical device after vkCreateDevice succeeds.
-    std::string unavailable_reason;
-    void CommitFailure() const { if(!unavailable_reason.empty())disable(unavailable_reason); }
     // A GPU, driver or device chain that cannot take the ACO network turns it off for the process
     // (disable): the device is created as it would be without it, never refused.
-    void prepare(VkPhysicalDevice physical,VkDeviceCreateInfo& ci,std::vector<const char*>& extensions,
-                 bool commit_failure=true) {
-        unavailable_reason.clear();
-        // Candidate probing must not change another device/session's compiler
-        // mode before this candidate has successfully created its logical device.
-        auto reject=[&](const char* reason){unavailable_reason=reason;if(commit_failure)CommitFailure();};
+    void prepare(VkPhysicalDevice physical,VkDeviceCreateInfo& ci,std::vector<const char*>& extensions) {
         if(directory().empty())return;
         VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
         VkPhysicalDeviceProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,&drv};
@@ -152,17 +118,17 @@ struct Features {
                 nr::logf("[nr] ACO network: the loader reports %s, and no AMD driver in the process lists this GPU",said.c_str());
         }
         if(props.properties.vendorID!=0x1002 || drv.driverID!=VK_DRIVER_ID_AMD_PROPRIETARY)
-            return reject("the ACO network needs AMD's own Windows Vulkan driver");
+            return disable("the ACO network needs AMD's own Windows Vulkan driver");
         uint32_t n=0;
-        if(vkEnumerateDeviceExtensionProperties(physical,nullptr,&n,nullptr)!=VK_SUCCESS)return reject("cannot list the device extensions");
+        if(vkEnumerateDeviceExtensionProperties(physical,nullptr,&n,nullptr)!=VK_SUCCESS)return disable("cannot list the device extensions");
         std::vector<VkExtensionProperties> have(n);
-        if(vkEnumerateDeviceExtensionProperties(physical,nullptr,&n,have.data())!=VK_SUCCESS)return reject("cannot list the device extensions");
+        if(vkEnumerateDeviceExtensionProperties(physical,nullptr,&n,have.data())!=VK_SUCCESS)return disable("cannot list the device extensions");
         auto listed=[&](const char* name){for(uint32_t i=0;i<n;++i)if(!std::strcmp(have[i].extensionName,name))return true;return false;};
         if(!listed(VK_KHR_PIPELINE_BINARY_EXTENSION_NAME) || !listed(VK_KHR_MAINTENANCE_5_EXTENSION_NAME))
-            return reject("the driver has no VK_KHR_pipeline_binary / VK_KHR_maintenance5");
+            return disable("the driver has no VK_KHR_pipeline_binary / VK_KHR_maintenance5");
         pb.pNext=&m5;VkPhysicalDeviceFeatures2 q{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,&pb};
         vkGetPhysicalDeviceFeatures2(physical,&q);
-        if(!pb.pipelineBinaries || !m5.maintenance5)return reject("the driver offers no pipelineBinaries / maintenance5");
+        if(!pb.pipelineBinaries || !m5.maintenance5)return disable("the driver offers no pipelineBinaries / maintenance5");
         // The chain is ours (our own device's, or the copy of a game's that vkdevice::augment makes): a structure that
         // leaves the two features off has them turned on here rather than ACO Mode turned off for the whole process
         // (a game's VkPhysicalDeviceVulkan14Features commonly says maintenance5 = false for nothing).
@@ -179,9 +145,12 @@ struct Features {
         if(!have_m5){m5.pNext=const_cast<void*>(ci.pNext);ci.pNext=&m5;}
         if(!have_pb){pb.pNext=const_cast<void*>(ci.pNext);ci.pNext=&pb;}
         ci.enabledExtensionCount=uint32_t(extensions.size());ci.ppEnabledExtensionNames=extensions.data();active=true;
-        uint64_t id=pal::hash(props.properties.pipelineCacheUUID,VK_UUID_SIZE);
-        id^=(uint64_t(props.properties.driverVersion)<<32)^props.properties.deviceID;
-        driver_identity=pal::hash(&id,sizeof id);
+        {
+            auto& st=mode();std::lock_guard<std::mutex> l(st.m);
+            uint64_t id=pal::hash(props.properties.pipelineCacheUUID,VK_UUID_SIZE);
+            id^=(uint64_t(props.properties.driverVersion)<<32)^props.properties.deviceID;
+            st.identity=pal::hash(&id,sizeof id);
+        }
         nr::logf("[nr] ACO network: pipeline binaries on %s, %s (driverVersion 0x%08x)",props.properties.deviceName,
                  drv.driverInfo,props.properties.driverVersion);
     }
@@ -221,10 +190,9 @@ inline bool network_path(const std::string& path) {
 }
 // Diagnostic control: compile selected shell kernels with LLPC while retaining
 // the same graph, buffers and push constants used by the ACO run.
-inline bool native_shell(const std::string& path) {
+inline bool native_shell(const std::string& name) {
     const char* selected=std::getenv("NR_ACO_NATIVE_KERNELS");
     if(!selected || !*selected)return false;
-    const auto name=path.substr(path.find_last_of("/\\")+1);
     std::string list(selected);size_t start=0;
     while(start<=list.size()) {
         auto end=list.find(',',start);auto token=list.substr(start,end-start);
@@ -248,31 +216,16 @@ inline bool load_cached(const std::string& file,VkPipelineBinaryKeyKHR& key,pal:
     return bool(in) && check==pal::hash(blob.data(),blob.size());
 }
 inline void save_cached(const std::string& file,const VkPipelineBinaryKeyKHR& key,const pal::Bytes& blob) {
-    // Reserve a private sibling directory atomically, including across game processes.
-    // Stale staging files or directories belong to their creator and are skipped.
-    static std::atomic<uint64_t> next{0};
-    const auto target=nr::u8::path(file);
-    std::filesystem::path staging;
-    std::error_code ec;
-    do {
-        staging=target;
-        staging+=".tmp."+std::to_string(next.fetch_add(1,std::memory_order_relaxed));
-        if(std::filesystem::create_directory(staging,ec))break;
-        if(ec && ec!=std::errc::file_exists)return;
-    } while(true);
-    const auto tmp=staging/"data";
-    std::ofstream out(tmp,std::ios::binary|std::ios::trunc);
-    if(out) {
+    const std::string tmp=file+".tmp";
+    {
+        std::ofstream out(nr::u8::path(tmp),std::ios::binary|std::ios::trunc);if(!out)return;
         const uint32_t version=1,key_size=key.keySize;const uint64_t size=blob.size(),check=pal::hash(blob.data(),blob.size());
         out.write("NRAC",4);out.write(reinterpret_cast<const char*>(&version),4);out.write(reinterpret_cast<const char*>(&key_size),4);
         out.write(reinterpret_cast<const char*>(key.key),VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR);
         out.write(reinterpret_cast<const char*>(&size),8);out.write(reinterpret_cast<const char*>(blob.data()),std::streamsize(size));
-        out.write(reinterpret_cast<const char*>(&check),8);
-        out.close();
-        if(out)std::filesystem::rename(tmp,target,ec);
+        out.write(reinterpret_cast<const char*>(&check),8);if(!out)return;
     }
-    std::filesystem::remove(tmp,ec);
-    std::filesystem::remove(staging,ec);
+    nr::u8::remove(file);nr::u8::rename(tmp,file);
 }
 inline VkPipeline import_pipeline(Functions& f,VkDevice device,const VkComputePipelineCreateInfo& ci,
                                   const VkPipelineBinaryKeyKHR& key_in,const pal::Bytes& blob) {
@@ -294,15 +247,7 @@ inline VkPipeline create(VkDevice device,const VkComputePipelineCreateInfo& ci,c
     if(!cache_file.empty()) {
         VkPipelineBinaryKeyKHR key{VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR};pal::Bytes blob;
         if(load_cached(cache_file,key,blob)) {
-            try{return import_pipeline(f,device,ci,key,blob);}
-            catch(const std::bad_alloc&){throw;}
-            catch(const VkFailure& e){
-                // A stale import may need rebuilding. Memory exhaustion and a
-                // lost device cannot be repaired by allocating another container.
-                if(e.result==VK_ERROR_OUT_OF_HOST_MEMORY || e.result==VK_ERROR_OUT_OF_DEVICE_MEMORY ||
-                   e.result==VK_ERROR_DEVICE_LOST)throw;
-            }
-            catch(const std::exception&){}   // an incompatible cached import is made again below
+            try{return import_pipeline(f,device,ci,key,blob);}catch(const std::exception&){}   // made again below
         }
     }
     Captured captured(f);
@@ -374,19 +319,13 @@ inline uint64_t record_reference(const uint32_t* code,size_t bytes) {
     return 0;
 }
 inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkComputePipelineCreateInfo& ci,const std::string& dir,
-                           const std::string& path,const uint32_t* code,size_t bytes,VkPipeline* out,uint32_t push_bytes,
-                           std::optional<uint32_t>* record_push_bytes,bool diagnostic_native) {
-    const auto driver_identity=identity(device);
-    pal::require(driver_identity.has_value(),"binary mode was not enabled when this device was created");
+                           const std::string& path,const uint32_t* code,size_t bytes,VkPipeline* out,uint32_t push_bytes) {
+    pal::require(enabled(device),"binary mode was not enabled when this device was created");
     const uint64_t ref=record_reference(code,bytes);
     auto h=ref?ref:pal::hash(code,bytes);
     const auto record_bytes=pal::load(dir+"/records/"+keyname(h));
     auto record=pal::Record::parse(record_bytes);
     pal::require(record.spv_hash==h,"SPIR-V record mismatch");
-    // Validate before either a cache import or any driver template compilation.
-    // splice() checks this too, but a cache hit does not call splice().
-    pal::require(push_bytes<=128 && push_bytes%4==0 && record.push_bytes<=push_bytes,
-                 "unsupported pipeline push range");
     std::array<uint32_t,3> workgroup{};
     for(size_t p=5;p<bytes/4;) {
         auto n=code[p]>>16,op=code[p]&65535u;
@@ -431,7 +370,7 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
         VkShaderModule module{};check(vkCreateShaderModule(device,&sm,nullptr,&module),"create shell module");
         auto shell_ci=ci;shell_ci.stage.module=module;
         try{
-            if(diagnostic_native) {
+            if(native_shell(name)) {
                 std::fprintf(stderr,"ACO diagnostic native shell: %s\n",name.c_str());
                 check(vkCreateComputePipelines(device,cache,1,&shell_ci,nullptr,out),"create native shell pipeline");
             } else {
@@ -444,36 +383,29 @@ inline VkResult create_aco(VkDevice device,VkPipelineCache cache,const VkCompute
 #ifdef NR_BUILD_STAMP
                     static const char build[]=NR_BUILD_STAMP;
 #else
-                    static const char build[]="lemmylevni-2.0-mochi-9503f6b-pal2";
+                    static const char build[]="unstamped";
 #endif
                     uint64_t k[7]={pal::hash(record_bytes.data(),record_bytes.size()),pal::hash(shell.data(),shell.size()),
-                                   *driver_identity,push_bytes,(uint64_t(workgroup[0])<<32)|workgroup[1],workgroup[2],
+                                   identity(),push_bytes,(uint64_t(workgroup[0])<<32)|workgroup[1],workgroup[2],
                                    pal::hash(build,sizeof build-1)};
                     char b[40];std::snprintf(b,sizeof b,"%016llx.nrb",static_cast<unsigned long long>(pal::hash(k,sizeof k)));
                     cache_file=cache+"/"+b;
                 }
                 *out=create(device,shell_ci,record,push_bytes,workgroup,cache_file);
-                if(record_push_bytes) *record_push_bytes=record.push_bytes;
             }
         }catch(...){vkDestroyShaderModule(device,module,nullptr);throw;}
         vkDestroyShaderModule(device,module,nullptr);return VK_SUCCESS;
     }
     nr::logf("[nr] ACO network: no template for %s; the driver compiles its own SPIR-V for the container",
              path.substr(path.find_last_of("/\\")+1).c_str());
-    *out=create(device,ci,record,push_bytes,workgroup);
-    if(record_push_bytes) *record_push_bytes=record.push_bytes;
-    return VK_SUCCESS;
+    *out=create(device,ci,record,push_bytes,workgroup);return VK_SUCCESS;
 }
 inline VkResult create_or_default(VkDevice device,VkPipelineCache cache,const VkComputePipelineCreateInfo& ci,
-                                 const std::string& path,const uint32_t* code,size_t bytes,VkPipeline* out,uint32_t push_bytes,
-                                 std::optional<uint32_t>* record_push_bytes=nullptr,
-                                 const std::string& dir=directory(),
-                                 std::optional<bool> diagnostic_native=std::nullopt) {
-    if(record_push_bytes) record_push_bytes->reset();
+                                 const std::string& path,const uint32_t* code,size_t bytes,VkPipeline* out,uint32_t push_bytes) {
+    auto dir=directory();
     if(dir.empty() || !network_path(path))return vkCreateComputePipelines(device,cache,1,&ci,nullptr,out);
     try {
-        return create_aco(device,cache,ci,dir,path,code,bytes,out,push_bytes,record_push_bytes,
-                          diagnostic_native ? *diagnostic_native : native_shell(path));
+        return create_aco(device,cache,ci,dir,path,code,bytes,out,push_bytes);
     } catch(const Error&) {
         throw;
     } catch(const std::bad_alloc&) {

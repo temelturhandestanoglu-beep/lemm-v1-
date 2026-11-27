@@ -14,14 +14,12 @@
 #include "nr_path_u8.hpp"
 #include "nr_gpu_arch.hpp"
 #include "nr_gpu_completion.hpp"
-#include "nr_owned_build104.hpp"
 #include "nr_log.hpp"   // (nrvk::blit's lines; the int4 path's too)
 #if NR_INT4
 #include "nr_build_cfg.hpp"
 #endif
 #include <vulkan/vulkan.h>
 #include "nr_pipeline_binary.hpp"
-#include "nr_aco_push.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -36,7 +34,6 @@
 #include <stdexcept>
 #include <string>
 #include <algorithm>
-#include <set>
 #include <vector>
 #ifdef NR_PIPELINE_STATS
 #include <chrono>
@@ -58,13 +55,14 @@ inline void check(VkResult r, const char* what) {
     if (r == VK_SUCCESS) return;
     std::string text = std::string(what) + ": VkResult=" + std::to_string(r);
     if (r == VK_ERROR_OUT_OF_HOST_MEMORY || r == VK_ERROR_MEMORY_MAP_FAILED) throw HostMemoryError(std::move(text));
-    throw std::runtime_error(text);
+    throw nr::binary::VkFailure(text, r);   // with its result: a build tells video memory running short from the rest
 }
 #define NRVK_CHECK(expr) ::nrvk::check((expr), #expr)
+// The network the device's architecture runs (nr_gpu_arch.hpp): RDNA4's e4m3 operands go to the FP8 matrix
+// instructions, RDNA3's (gfx11 has none) travel as FP16 through the FP16 ones with FP32 accumulation (its network
+// ships as ACO's machine code, windows/data/aco/rdna3). Context::rdna3 says which; the host lowering (weight packing, the FP16
+// twins) follows it at run time, so one program serves both.
 
-// Every buffer Context::buffer made and its size, for MZ_KCAP (diagnostic, nr_runtime.cpp).
-inline std::map<VkBuffer, VkDeviceSize>& buffer_sizes() { static std::map<VkBuffer, VkDeviceSize> m; return m; }
-inline std::mutex& buffer_sizes_lock() { static std::mutex m; return m; }
 struct Buffer {
     VkBuffer handle{};
     VkDeviceMemory memory{};
@@ -76,7 +74,7 @@ struct Buffer {
 
 // Device memory several runtimes' images take turns in (the resize path): two regions; a runtime built at a new frame
 // size takes its images from the region the size before it did not use, so the memory of the sizes a game's dynamic
-// resolution leaves behind is reused at once instead of waiting for their retirement. A region's previous runtime is
+// resolution leaves behind is reused after its recordings finish and are reset. A region's previous runtime is
 // stale from then on (`gen`) and never recorded again; its images alias the new ones, which the GPU sees in order
 // after a full barrier (the new runtime's first transitions are from UNDEFINED). An image that does not fit takes
 // memory of its own, and `need` says how big the regions should have been.
@@ -87,6 +85,7 @@ struct ImageHeap {
     VkDeviceSize region_cap{};
     VkDeviceSize cursor[2]{};
     uint64_t gen[2]{};
+    nr::gpu::Uses uses[2];   // executable or pending recordings also retain aliased memory regions
     VkDeviceSize need[2]{};   // bytes the region's runtime asked for, fitted or not
     ImageHeap() = default;
     ImageHeap(const ImageHeap&) = delete;
@@ -97,9 +96,35 @@ struct ImageHeap {
 struct SharedPipeline;   // below; Context::pin
 
 struct Context {
-    // RDNA3 (gfx11) has no FP8: the RDNA3 network (linux/shaders/rdna3) holds the e4m3 values as
-    // FP16 operands. Set before `adopt` (RuntimeConfig::rdna3).
+    // The GPU's architecture (nr_gpu_arch.hpp), set by set_arch before adopt (create asks the GPU itself). Unknown
+    // until then: adopt and create refuse a context without a supported one, so no network is built for a GPU by
+    // default. `rdna3` is the lowering it selects (RDNA3's FP16 matrices and twins, its weight packing), set only by
+    // set_arch.
+    nr::arch::GpuArch arch = nr::arch::GpuArch::unknown;
     bool rdna3 = false;
+    bool set_arch(nr::arch::GpuArch a, std::string* why = nullptr) {
+        switch (a) {
+        case nr::arch::GpuArch::rdna4: arch = a; rdna3 = false; return true;
+        case nr::arch::GpuArch::rdna3: arch = a; rdna3 = true; return true;
+        case nr::arch::GpuArch::unknown: case nr::arch::GpuArch::rdna1: case nr::arch::GpuArch::rdna2: break;
+        }
+        arch = nr::arch::GpuArch::unknown; rdna3 = false;
+        if (why) *why = std::string("NR has no network for this GPU's architecture (") + nr::arch::name(a) + ")";
+        return false;
+    }
+    const char* target_name() const {
+        switch (arch) {
+        case nr::arch::GpuArch::rdna4: return "RDNA4 (FP8 matrices)";
+        case nr::arch::GpuArch::rdna3: return "RDNA3 (FP16 matrices)";
+        case nr::arch::GpuArch::unknown: case nr::arch::GpuArch::rdna1: case nr::arch::GpuArch::rdna2: break;
+        }
+        return "no architecture set";
+    }
+    bool target_float8() const { return arch == nr::arch::GpuArch::rdna4; }
+    VkComponentTypeKHR target_matrix_ab() const {
+        return rdna3 ? VK_COMPONENT_TYPE_FLOAT16_KHR : VK_COMPONENT_TYPE_FLOAT8_E4M3_EXT;
+    }
+
     // RDNA3: an arena's FP16 twin, which holds its e4m3 values as FP16 elements at the same
     // element index. Empty on RDNA4.
     std::map<VkBuffer, VkBuffer> fp16_twin;
@@ -115,6 +140,7 @@ struct Context {
     // an adopted device says so through HostDevice::buffer_device_address.
     bool buffer_device_address = false;
     std::string gpu_name, driver_name;
+    uint32_t gpu_vendor_id = 0, gpu_device_id = 0;   // telemetry and logs look the device up by ID
     bool device_local_host_visible = false;
     // A queue borrowed from a host API (vkd3d-proton, DXVK) is externally
     // synchronised by that API's own lock. When set, the lock is taken around
@@ -133,9 +159,8 @@ struct Context {
     bool pipeline_stats = false;
 #endif
 
-    // The RX 9070 XT. NR_GPU overrides with a physical-device index, which is
-    // the only reason to run on anything else: the iGPU at 1002:13c0 shares
-    // /dev/dri and would otherwise be a silent wrong answer.
+    // Which device the network runs on (the standalone tools'): NR_GPU picks by enumeration index; without it the
+    // one AMD GPU whose architecture has a network (nr_gpu_arch.hpp) - more than one is an error that names them.
     void create() {
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
         app.pApplicationName = "DLSS-NR-on-AMD";
@@ -149,17 +174,25 @@ struct Context {
         std::vector<VkPhysicalDevice> devices(count);
         NRVK_CHECK(vkEnumeratePhysicalDevices(instance, &count, devices.data()));
         const char* forced = getenv("NR_GPU");
+        std::string seen;
         for (uint32_t i = 0; i < count; ++i) {
-            VkPhysicalDeviceProperties p;
+            VkPhysicalDeviceProperties p{};
             vkGetPhysicalDeviceProperties(devices[i], &p);
-            const bool want = forced ? (i == uint32_t(atoi(forced)))
-                                     : (p.vendorID == 0x1002 && p.deviceID == 0x7550);
+            const nr::arch::GpuArch a = forced || p.vendorID != 0x1002 ? nr::arch::GpuArch::unknown : nr::arch::of(devices[i], nullptr, false);   // (looking among GPUs: not the hand setting)
+            const bool want = forced ? i == uint32_t(atoi(forced)) : nr::arch::has_network(a);
             if (!want) continue;
-            if (physical) throw std::runtime_error("more than one candidate GPU; set NR_GPU");
+            if (physical)
+                throw std::runtime_error("more than one candidate GPU: " + seen + " and " + p.deviceName + "; set NR_GPU");
             physical = devices[i];
             gpu_name = p.deviceName;
+            gpu_vendor_id = p.vendorID; gpu_device_id = p.deviceID;
+            seen = p.deviceName;
         }
-        if (!physical) throw std::runtime_error("RX 9070 XT (1002:7550) not found; set NR_GPU");
+        if (!physical) throw std::runtime_error("no RDNA4 or RDNA3 GPU found; set NR_GPU");
+        {
+            std::string how, why;
+            if (!set_arch(nr::arch::of(physical, &how), &why)) throw std::runtime_error(why + ": " + how);
+        }
 
         require_matrix_config();
 
@@ -173,10 +206,11 @@ struct Context {
         VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
         features.pNext = &coop; coop.pNext = &fp8; fp8.pNext = &f11; f11.pNext = &f12; f12.pNext = &f13;
         vkGetPhysicalDeviceFeatures2(physical, &features);
+        const bool no_fp8 = !target_float8();
         struct { bool have; const char* name; } required[] = {
             {bool(coop.cooperativeMatrix),            "cooperativeMatrix"},
-            {bool(fp8.shaderFloat8),                  "shaderFloat8"},
-            {bool(fp8.shaderFloat8CooperativeMatrix), "shaderFloat8CooperativeMatrix"},
+            {no_fp8 || bool(fp8.shaderFloat8),                  "shaderFloat8"},
+            {no_fp8 || bool(fp8.shaderFloat8CooperativeMatrix), "shaderFloat8CooperativeMatrix"},
             {bool(f12.storageBuffer8BitAccess),       "storageBuffer8BitAccess"},
             {bool(f12.shaderFloat16),                 "shaderFloat16"},
             {bool(f12.shaderInt8),                    "shaderInt8"},
@@ -191,7 +225,9 @@ struct Context {
         coop = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR};
         coop.cooperativeMatrix = VK_TRUE;
         fp8 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT8_FEATURES_EXT};
-        fp8.shaderFloat8 = VK_TRUE; fp8.shaderFloat8CooperativeMatrix = VK_TRUE;
+        // The FP8 features are the rdna4-fp8 target's; rdna3-fp16 leaves the struct zeroed in
+        // the chain — explicitly disabled, not silently absent.
+        if (target_float8()) fp8.shaderFloat8 = fp8.shaderFloat8CooperativeMatrix = VK_TRUE;
         f11 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
         f11.storageBuffer16BitAccess = VK_TRUE;
         f12 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
@@ -260,12 +296,11 @@ struct Context {
         wml.pNext = nullptr;
         wml.workgroupMemoryExplicitLayoutScalarBlockLayout = VK_FALSE;
         if (have_wml) f13.pNext = &wml;
-        const char* exts[] = {VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME,
-                              VK_EXT_SHADER_FLOAT8_EXTENSION_NAME,
-                              VK_KHR_WORKGROUP_MEMORY_EXPLICIT_LAYOUT_EXTENSION_NAME};
+        std::vector<const char*> ext_list{VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME};
+        if (target_float8()) ext_list.push_back(VK_EXT_SHADER_FLOAT8_EXTENSION_NAME);
+        if (have_wml) ext_list.push_back(VK_KHR_WORKGROUP_MEMORY_EXPLICIT_LAYOUT_EXTENSION_NAME);
         VkDeviceCreateInfo di{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
         di.pNext = &coop; di.queueCreateInfoCount = 1; di.pQueueCreateInfos = &qi;
-        std::vector<const char*> ext_list(exts, exts + (have_wml ? 3 : 2));
         // Our pipelines ask for no robust buffer / image access (Kernel::create); the feature that allows it.
         VkPhysicalDevicePipelineRobustnessFeaturesEXT prf{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES_EXT};
         {
@@ -321,7 +356,7 @@ struct Context {
         nr::binary::Features binary_features;
         binary_features.prepare(physical, di, ext_list);
         NRVK_CHECK(vkCreateDevice(physical, &di, nullptr, &device));
-        if (binary_features.active) nr::binary::mark(device, binary_features.driver_identity);
+        if (binary_features.active) nr::binary::mark(device);
         vkGetDeviceQueue(device, family, 0, &queue);
         vkGetPhysicalDeviceMemoryProperties(physical, &mem);
     }
@@ -339,12 +374,13 @@ struct Context {
     // instead of failing silently. A build that quietly does a lesser thing is
     // the failure mode this whole project is organised against.
     bool adopt(VkInstance inst, VkPhysicalDevice phys, VkDevice dev,
-               VkQueue q, uint32_t qfamily, std::string* why = nullptr) {
+               VkQueue q, uint32_t qfamily, bool robustness_enabled, std::string* why = nullptr) {
         instance = inst; physical = phys; device = dev; queue = q; family = qfamily;
         auto no = [&](const char* n) {
             if (why) *why = n;
             return false;
         };
+        if (!nr::arch::has_network(arch)) return no("the GPU's architecture was not set (nr_gpu_arch.hpp)");
         VkPhysicalDeviceCooperativeMatrixFeaturesKHR c{
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR};
         VkPhysicalDeviceShaderFloat8FeaturesEXT f8{
@@ -359,16 +395,13 @@ struct Context {
         // memory blocks (NR_UPS_ALIAS), which needs this extension.
         VkPhysicalDeviceWorkgroupMemoryExplicitLayoutFeaturesKHR wml{
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_WORKGROUP_MEMORY_EXPLICIT_LAYOUT_FEATURES_KHR};
-        VkPhysicalDevicePipelineRobustnessFeaturesEXT prf{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES_EXT};
         VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
-        f2.pNext = &c; c.pNext = &f8; f8.pNext = &v11; v11.pNext = &v12; v12.pNext = &v13; v13.pNext = &wml; wml.pNext = &prf;
+        f2.pNext = &c; c.pNext = &f8; f8.pNext = &v11; v11.pNext = &v12; v12.pNext = &v13; v13.pNext = &wml;
         vkGetPhysicalDeviceFeatures2(physical, &f2);
-        // DXVK and vkd3d-proton create their devices with robustBufferAccess2 and without this feature; RADV
-        // compiles a pipeline by its own VkPipelineRobustnessCreateInfo whether or not the device enabled it.
-        pipeline_robustness = prf.pipelineRobustness;
+        pipeline_robustness = robustness_enabled;
         if (!c.cooperativeMatrix)             return no("cooperativeMatrix");
-        if (!rdna3 && !f8.shaderFloat8)                 return no("shaderFloat8");
-        if (!rdna3 && !f8.shaderFloat8CooperativeMatrix) return no("shaderFloat8CooperativeMatrix");
+        if (target_float8() && !f8.shaderFloat8)                 return no("shaderFloat8");
+        if (target_float8() && !f8.shaderFloat8CooperativeMatrix) return no("shaderFloat8CooperativeMatrix");
         if (!v11.storageBuffer16BitAccess)    return no("storageBuffer16BitAccess");
         if (!v12.storageBuffer8BitAccess)     return no("storageBuffer8BitAccess");
         if (!v12.shaderFloat16)               return no("shaderFloat16");
@@ -386,6 +419,7 @@ struct Context {
         vkGetPhysicalDeviceProperties2(physical, &props);
         driver_name = std::string(drv.driverName) + " / " + drv.driverInfo;
         timestamp_period = props.properties.limits.timestampPeriod;
+        gpu_vendor_id = props.properties.vendorID; gpu_device_id = props.properties.deviceID;
         // The same requirement `create` makes, and for the same reason: the
         // coopmat properties are reported per subgroup size and every fragment
         // size in this port is a wave32 one.
@@ -398,7 +432,7 @@ struct Context {
     }
     // `destroy` must not tear down a device it did not create.
     bool adopted = false;
-    // The driver has VK_EXT_pipeline_robustness: Kernel::create compiles every pipeline without robust buffer and
+    // The device enabled pipelineRobustness: Kernel::create compiles every pipeline without robust buffer and
     // image access. Every access of ours is in bounds, so the output is the same; on a device with
     // robustBufferAccess2 (DXVK, vkd3d-proton) the robust pipelines are slower.
     bool pipeline_robustness = false;
@@ -471,38 +505,46 @@ struct Context {
 
     // The extensions and features a host `vkCreateDevice` has to have enabled
     // for `adopt` to succeed. A layer adds these to the application's own
-    // create info on the way through; nothing else can.
-    static const char* const* required_device_extensions(uint32_t& n) {
-        static const char* const e[] = {VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME,
-                                        VK_EXT_SHADER_FLOAT8_EXTENSION_NAME};
-        n = 2;
-        return e;
+    // create info on the way through; nothing else can. The FP8 extension is
+    // the rdna4-fp8 target's.
+    const char* const* required_device_extensions(uint32_t& n) const {
+        static const char* const with_fp8[] = {VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME,
+                                               VK_EXT_SHADER_FLOAT8_EXTENSION_NAME};
+        static const char* const without_fp8[] = {VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME};
+        if (target_float8()) { n = 2; return with_fp8; }
+        n = 1;
+        return without_fp8;
     }
 
-    // The FP8 configuration the whole port rests on. Asserting it here means a
-    // driver that quietly stops reporting it fails at startup with a name,
-    // rather than in a kernel with wrong numbers.
-    void require_matrix_config() const {
+    // The 16x16x16 subgroup configuration with FP32 accumulation the target multiplies in;
+    // the operand type comes from the target (e4m3 on gfx12, f16 on gfx11). Shared by
+    // require_matrix_config and the rdna3 default device pick.
+    static bool has_matrix_config(VkInstance inst, VkPhysicalDevice pd, VkComponentTypeKHR ab) {
         auto query = reinterpret_cast<PFN_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR>(
-            vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR"));
-        if (!query) throw std::runtime_error("vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR absent");
+            vkGetInstanceProcAddr(inst, "vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR"));
+        if (!query) return false;
         uint32_t n = 0;
-        NRVK_CHECK(query(physical, &n, nullptr));
+        if (query(pd, &n, nullptr) != VK_SUCCESS || !n) return false;
         std::vector<VkCooperativeMatrixPropertiesKHR> p(
             n, {VK_STRUCTURE_TYPE_COOPERATIVE_MATRIX_PROPERTIES_KHR});
-        NRVK_CHECK(query(physical, &n, p.data()));
-        // RDNA3 has no FP8: the e4m3 values travel as FP16 operands.
-        const VkComponentTypeKHR operand = rdna3 ? VK_COMPONENT_TYPE_FLOAT16_KHR : VK_COMPONENT_TYPE_FLOAT8_E4M3_EXT;
+        if (query(pd, &n, p.data()) != VK_SUCCESS) return false;
         for (const auto& m : p)
             if (m.MSize == 16 && m.NSize == 16 && m.KSize == 16 &&
-                m.scope == VK_SCOPE_SUBGROUP_KHR &&
-                m.AType == operand &&
-                m.BType == operand &&
+                m.scope == VK_SCOPE_SUBGROUP_KHR && m.AType == ab && m.BType == ab &&
                 m.CType == VK_COMPONENT_TYPE_FLOAT32_KHR &&
                 m.ResultType == VK_COMPONENT_TYPE_FLOAT32_KHR && !m.saturatingAccumulation)
-                return;
-        throw std::runtime_error(rdna3 ? "f16 x f16 -> fp32 16x16x16 subgroup config not reported"
-                                       : "e4m3 x e4m3 -> fp32 16x16x16 subgroup config not reported");
+                return true;
+        return false;
+    }
+
+    // The configuration the whole port rests on. Asserting it here means a driver that quietly
+    // stops reporting it fails at startup with a name, rather than in a kernel with wrong numbers.
+    void require_matrix_config() const {
+        if (has_matrix_config(instance, physical, target_matrix_ab())) return;
+        if (!vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR"))
+            throw std::runtime_error("vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR absent");
+        throw std::runtime_error(std::string(target_name())
+                                 + ": 16x16x16 subgroup matrix configuration not reported");
     }
 
     // Arenas are plain DEVICE_LOCAL, never host-visible, and the host reaches
@@ -530,67 +572,42 @@ struct Context {
                      VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
         if (device_address) info.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
         NRVK_CHECK(vkCreateBuffer(device, &info, nullptr, &b.handle));
-        bool memory_owned = false, registered = false;
-        try {
-            VkMemoryRequirements req;
-            vkGetBufferMemoryRequirements(device, b.handle, &req);
-            const VkMemoryPropertyFlags want =
-                host_visible ? (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
-                             : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-            const VkMemoryPropertyFlags reject =
-                host_visible ? 0 : VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
-            uint32_t type = mem.memoryTypeCount;
-            for (uint32_t i = 0; i < mem.memoryTypeCount; ++i) {
-                const VkMemoryPropertyFlags f = mem.memoryTypes[i].propertyFlags;
-                if ((req.memoryTypeBits & (1u << i)) && (f & want) == want && !(f & reject)) {
-                    type = i; break;
-                }
+        VkMemoryRequirements req;
+        vkGetBufferMemoryRequirements(device, b.handle, &req);
+        const VkMemoryPropertyFlags want =
+            host_visible ? (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
+                         : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+        const VkMemoryPropertyFlags reject =
+            host_visible ? 0 : VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
+        uint32_t type = mem.memoryTypeCount;
+        for (uint32_t i = 0; i < mem.memoryTypeCount; ++i) {
+            const VkMemoryPropertyFlags f = mem.memoryTypes[i].propertyFlags;
+            if ((req.memoryTypeBits & (1u << i)) && (f & want) == want && !(f & reject)) {
+                type = i; break;
             }
-            // A device with no non-host-visible heap (an iGPU) has nothing to fall
-            // back to, and a silent fallback is what this whole comment is about.
-            if (type == mem.memoryTypeCount)
-                throw std::runtime_error(host_visible ? "no host-visible memory type"
-                                                      : "no device-local, non-host-visible memory type");
-            VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-            alloc.allocationSize = req.size; alloc.memoryTypeIndex = type;
-            VkMemoryAllocateFlagsInfo flags{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
-            flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-            if (device_address) alloc.pNext = &flags;
-            // Which allocation failed says more than the bare VkResult: an out of memory with VRAM
-            // to spare is a size, a type or a heap, not the budget.
-            if (const VkResult r = vkAllocateMemory(device, &alloc, nullptr, &b.memory); r != VK_SUCCESS)
-                ::nrvk::check(r, ("vkAllocateMemory (buffer of " + std::to_string(req.size >> 20) + " MB, type " +
-                                  std::to_string(type) + ", heap " + std::to_string(mem.memoryTypes[type].heapIndex) +
-                                  (host_visible ? ", host visible" : ", device local") +
-                                  (device_address ? ", device address)" : ")")).c_str());
-            memory_owned = true;
-            NRVK_CHECK(vkBindBufferMemory(device, b.handle, b.memory, 0));
-            {   // MZ_KCAP (nr_runtime.cpp) copies whole bound buffers
-                std::lock_guard<std::mutex> guard(buffer_sizes_lock());
-                buffer_sizes()[b.handle] = bytes;
-                registered = true;
-            }
-            if (device_address) {
-                VkBufferDeviceAddressInfo ai{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
-                ai.buffer = b.handle;
-                b.address = vkGetBufferDeviceAddress(device, &ai);
-            }
-            if (host_visible) {
-                NRVK_CHECK(vkMapMemory(device, b.memory, 0, bytes, 0, &b.mapped));
-                std::memset(b.mapped, 0, bytes);
-            }
-            return b;
-        } catch (...) {
-            if (registered) {
-                std::lock_guard<std::mutex> guard(buffer_sizes_lock());
-                buffer_sizes().erase(b.handle);
-            }
-            vkDestroyBuffer(device, b.handle, nullptr);
-            // Failed allocation/map outputs convey no ownership. Free only a
-            // successful allocation; vkFreeMemory also releases any mapping.
-            if (memory_owned) vkFreeMemory(device, b.memory, nullptr);
-            throw;
         }
+        // A device with no non-host-visible heap (an iGPU) has nothing to fall
+        // back to, and a silent fallback is what this whole comment is about.
+        if (type == mem.memoryTypeCount)
+            throw std::runtime_error(host_visible ? "no host-visible memory type"
+                                                  : "no device-local, non-host-visible memory type");
+        VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        alloc.allocationSize = req.size; alloc.memoryTypeIndex = type;
+        VkMemoryAllocateFlagsInfo flags{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
+        flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+        if (device_address) alloc.pNext = &flags;
+        NRVK_CHECK(vkAllocateMemory(device, &alloc, nullptr, &b.memory));
+        NRVK_CHECK(vkBindBufferMemory(device, b.handle, b.memory, 0));
+        if (device_address) {
+            VkBufferDeviceAddressInfo ai{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
+            ai.buffer = b.handle;
+            b.address = vkGetBufferDeviceAddress(device, &ai);
+        }
+        if (host_visible) {
+            NRVK_CHECK(vkMapMemory(device, b.memory, 0, bytes, 0, &b.mapped));
+            std::memset(b.mapped, 0, bytes);
+        }
+        return b;
     }
 
     // Staged transfers. Setup path only - no attempt at overlap.
@@ -770,10 +787,6 @@ struct Context {
     std::vector<VkImageMemoryBarrier> pending;
     // Inside a recording: a pipeline not made yet (SharedPipeline) throws instead of compiling.
     bool registry_only = false;
-    // A runtime pins its compiler/record selection after applying its build
-    // configuration. Lazy kernels and resize reuse must retain that selection
-    // after the construction thread's DriverCompilerScope has ended.
-    std::optional<std::string> aco_record_directory;
     // Device memory every image made so far asked for.
     uint64_t image_bytes = 0;
     // Kept alive here as well as by the kernels (a network memory keeps every pipeline its runtimes used, so one built
@@ -788,47 +801,27 @@ struct Context {
     template <typename F>
     void one_shot(F&& cb) {
         if (defer_transitions) throw std::runtime_error("a submit during construction inside a recording");
-        const auto* owner = nr::OwnedBuildScope104::Current();
-        if (owner && owner->Cancelled()) throw std::runtime_error("stopped: the session is being destroyed");
         VkCommandPoolCreateInfo cpi{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
         cpi.queueFamilyIndex = family;
-        VkCommandPool pool{};
-        VkFence fence{};
-        bool poolOwned = false, fenceOwned = false;
-        try {
-            NRVK_CHECK(vkCreateCommandPool(device, &cpi, nullptr, &pool));
-            poolOwned = true;
-            VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
-            cai.commandPool = pool; cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-            cai.commandBufferCount = 1;
-            VkCommandBuffer cmd;
-            NRVK_CHECK(vkAllocateCommandBuffers(device, &cai, &cmd));
-            VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-            bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-            NRVK_CHECK(vkBeginCommandBuffer(cmd, &bi));
-            cb(cmd);
-            NRVK_CHECK(vkEndCommandBuffer(cmd));
-            VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-            si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
-            VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-            NRVK_CHECK(vkCreateFence(device, &fi, nullptr, &fence));
-            fenceOwned = true;
-            submit(si, fence);
-            const VkResult waited = vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull);
-            // Only the explicitly owned async constructor may retain its
-            // stack beyond the initial bound. Cancellation is not completion.
-            if (owner) owner->RetainSubmitted(device, fence, waited);
-            check(waited, "vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull)");
-        } catch (...) {
-            if (owner) {
-                // No submit was accepted, or RetainSubmitted has proved that
-                // the accepted work no longer owns these objects. Failed API
-                // output handles are never promoted to owned handles.
-                if (fenceOwned) vkDestroyFence(device, fence, nullptr);
-                if (poolOwned) vkDestroyCommandPool(device, pool, nullptr);
-            }
-            throw;
-        }
+        VkCommandPool pool;
+        NRVK_CHECK(vkCreateCommandPool(device, &cpi, nullptr, &pool));
+        VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+        cai.commandPool = pool; cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        cai.commandBufferCount = 1;
+        VkCommandBuffer cmd;
+        NRVK_CHECK(vkAllocateCommandBuffers(device, &cai, &cmd));
+        VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+        bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+        NRVK_CHECK(vkBeginCommandBuffer(cmd, &bi));
+        cb(cmd);
+        NRVK_CHECK(vkEndCommandBuffer(cmd));
+        VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+        si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
+        VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+        VkFence fence;
+        NRVK_CHECK(vkCreateFence(device, &fi, nullptr, &fence));
+        submit(si, fence);
+        NRVK_CHECK(vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull));
         vkDestroyFence(device, fence, nullptr);
         vkDestroyCommandPool(device, pool, nullptr);
     }
@@ -926,7 +919,6 @@ struct Context {
     }
 
     void destroy(Buffer& b) {
-        { std::lock_guard<std::mutex> guard(buffer_sizes_lock()); buffer_sizes().erase(b.handle); }
         if (b.mapped) vkUnmapMemory(device, b.memory);
         vkDestroyBuffer(device, b.handle, nullptr);
         vkFreeMemory(device, b.memory, nullptr);
@@ -1008,7 +1000,6 @@ struct SharedPipeline {
     VkDescriptorSetLayout dsl{};
     VkPipelineLayout layout{};
     VkPipeline pipeline{};
-    std::optional<uint32_t> record_push_bytes; // Empty for driver SPIR-V and native-shell diagnostics.
     SharedPipeline() = default;
     SharedPipeline(const SharedPipeline&) = delete;
     SharedPipeline& operator=(const SharedPipeline&) = delete;
@@ -1041,14 +1032,11 @@ struct Kernel {
     std::vector<VkDescriptorPoolSize> pool_sizes;
     std::vector<uint32_t> binding_ids;   // every binding of the set (the RDNA3 aliases' too)
     std::vector<VkBuffer> buffers;       // the buffer bindings' buffers as bound (twins in place), in binding order
-    uint32_t aco_push_gap{}; // Offset of the Windows arena address omitted from compact layouts.
+    uint32_t aco_push_gap{}; // ACO INT4 uses Linux's push layout, omitting Windows's arena address.
     // RDNA3: which bindings read the FP16 twin of their arena and which are raw alias views, and the
     // context's twin map. A second descriptor set over this layout (nr_runtime.cpp kernel_set) has to
     // bind the same way `create` does, or the kernel reads and writes an arena in the wrong format.
     std::vector<uint32_t> twin_bindings, alias_bindings;
-    // MZ_KCAP (diagnostic): the SPIR-V file and what `create` bound, binding by binding.
-    std::string spirv;
-    std::vector<std::pair<uint32_t, VkBuffer>> bound_buffers;
     const std::map<VkBuffer, VkBuffer>* twin_map{};
     void push_constants(VkCommandBuffer cmd, uint32_t bytes, const void* data) const {
         if (!bytes) return;
@@ -1057,10 +1045,11 @@ struct Kernel {
             return;
         }
         if (bytes < aco_push_gap + 8 || bytes > 128)
-            throw std::runtime_error("invalid compact push block");
+            throw std::runtime_error("invalid ACO INT4 push block");
         std::array<uint8_t,128> compact{};
-        std::memcpy(compact.data(), data, bytes);
-        nr::aco_compact_push(compact.data(), bytes, aco_push_gap);
+        std::memcpy(compact.data(), data, aco_push_gap);
+        std::memcpy(compact.data()+aco_push_gap, static_cast<const uint8_t*>(data)+aco_push_gap+8,
+                    bytes-aco_push_gap-8);
         // Keep the pipeline layout's declared range, including its zeroed tail.
         vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, bytes, compact.data());
     }
@@ -1077,28 +1066,34 @@ struct Kernel {
     static constexpr uint32_t kAliasBase = 16;
     void create(Context& ctx, const std::string& spirv_path,
                 const std::vector<VkBuffer>& bindings, uint32_t push_bytes,
-                const std::vector<Context::Image*>& images = {},
-                nr::ArenaPushOffset arena = nr::ArenaPushOffset::None) {
+                const std::vector<Context::Image*>& images = {}) {
         device = ctx.device;
         push_range = push_bytes;
+#if NR_INT4
+        if (!nr::binary::directory().empty() && nr::build_cfg("NR_I4_WEIGHTS")) {
+            const auto name=spirv_path.substr(spirv_path.find_last_of("/\\")+1);
+            if (!nr::binary::native_shell(name))
+                aco_push_gap=name.rfind("g_gemm",0)==0 && push_bytes>=88 ? 80u : name=="g_vitattn.spv" ? 20u : 0u;
+        }
+#endif
+        const std::vector<uint32_t> code = read_spirv(spirv_path);
         std::vector<VkBuffer> bound(bindings);
-        // RDNA3: the e4m3 bindings get their arena's FP16 twin. Alias bindings (kAliasBase + k)
-        // are raw-word views of the buffer at binding k and always get that buffer itself.
-        std::vector<std::pair<uint32_t, VkBuffer>> aliases;
-        if (ctx.rdna3) {
-            std::set<uint32_t> declared;
-            const std::set<uint32_t> e4m3 = e4m3_view_bindings(read_spirv(spirv_path), &declared);
-            twin_map = &ctx.fp16_twin;
-            twin_bindings.assign(e4m3.begin(), e4m3.end());
+        std::set<uint32_t> declared;
+        const std::set<uint32_t> e4m3 = e4m3_view_bindings(code, &declared);
+        twin_map = &ctx.fp16_twin;
+        twin_bindings.assign(e4m3.begin(), e4m3.end());
+        if (!ctx.fp16_twin.empty())
             for (uint32_t b : e4m3) {
                 const auto twin = b < bound.size() ? ctx.fp16_twin.find(bound[b]) : ctx.fp16_twin.end();
                 if (twin != ctx.fp16_twin.end()) bound[b] = twin->second;
             }
-            for (uint32_t b : declared)
-                if (b >= kAliasBase && b - kAliasBase < bindings.size())
-                    aliases.push_back({b, bindings[b - kAliasBase]});
-            for (const auto& alias : aliases) alias_bindings.push_back(alias.first);
-        }
+        // Alias bindings (kAliasBase + k) are raw-word views of the buffer at binding k and
+        // always get that buffer itself, never its FP16 twin.
+        std::vector<std::pair<uint32_t, VkBuffer>> aliases;
+        for (uint32_t b : declared)
+            if (b >= kAliasBase && b - kAliasBase < bindings.size())
+                aliases.push_back({b, bindings[b - kAliasBase]});
+        for (const auto& alias : aliases) alias_bindings.push_back(alias.first);
         const uint32_t nb = uint32_t(bindings.size());
         const uint32_t ni = uint32_t(images.size());
         const uint32_t na = uint32_t(aliases.size());
@@ -1113,15 +1108,9 @@ struct Kernel {
         for (uint32_t i = 0; i < na; ++i)
             lb[nb + ni + i] = {aliases[i].first, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
         // The shared part: found by device, file, binding types, push range and robustness, or made here.
-        const auto record_dir = ctx.aco_record_directory ? *ctx.aco_record_directory : nr::binary::directory();
-        const bool diagnostic_native = !record_dir.empty() && nr::binary::network_path(spirv_path) &&
-                                       nr::binary::native_shell(spirv_path);
         std::string key = std::to_string(reinterpret_cast<uintptr_t>(device)) + "|" + spirv_path + "|" +
                           std::to_string(push_bytes) + "|" + (ctx.pipeline_robustness ? "r" : "-") + "|";
-        key += std::to_string(record_dir.size()) + ":" + record_dir + "|";
-        if (diagnostic_native) key += "native-shell|";
         for (const auto& b : lb) key += char('0' + int(b.descriptorType));
-        for (uint32_t i = 0; i < na; ++i) key += "|" + std::to_string(aliases[i].first);
         {
             std::lock_guard<std::mutex> guard(shared_pipelines_lock());
             auto it = shared_pipelines().find(key);
@@ -1131,27 +1120,13 @@ struct Kernel {
         if (!shared) {
             auto made = std::make_shared<SharedPipeline>();
             made->device = device;
-            make_pipeline(ctx, spirv_path, push_bytes, lb, *made, record_dir, diagnostic_native);
+            make_pipeline(ctx, spirv_path, push_bytes, lb, *made);
             std::lock_guard<std::mutex> guard(shared_pipelines_lock());
             auto& slot = shared_pipelines()[key];
             shared = slot.lock();   // another thread made it meanwhile: theirs, ours goes
             if (!shared) { slot = made; shared = made; }
         }
         module = shared->module; dsl = shared->dsl; layout = shared->layout; pipeline = shared->pipeline;
-        aco_push_gap = 0;
-        if (shared->record_push_bytes) {
-            const uint32_t gap = static_cast<uint32_t>(arena);
-            if (nr::aco_needs_compact_push(gap, push_bytes, *shared->record_push_bytes)) aco_push_gap = gap;
-        } else if (ctx.rdna3) {
-            // Keep the local driver-compiled shader ABI, including full-layout alternative ViT shaders.
-            const auto name = spirv_path.substr(spirv_path.find_last_of("/\\") + 1);
-            if (name.rfind("g_gemm", 0) == 0 && push_bytes >= 88) aco_push_gap = 80;
-            else if (name == "g_vitattn.spv" && push_bytes >= 28) aco_push_gap = 20;
-        }
-        spirv = spirv_path;
-        bound_buffers.clear();
-        for (uint32_t i = 0; i < nb; ++i) bound_buffers.push_back({i, bound[i]});
-        for (const auto& alias : aliases) bound_buffers.push_back(alias);
         if (ctx.pin) {   // a memory's runtimes are built on two threads (inside frames, in the background)
             std::lock_guard<std::mutex> guard(shared_pipelines_lock());
             if (std::find(ctx.pin->begin(), ctx.pin->end(), shared) == ctx.pin->end()) ctx.pin->push_back(shared);
@@ -1204,8 +1179,7 @@ struct Kernel {
 
     // The shared part of create: layouts, module, pipeline (an ACO record or the driver's compile).
     void make_pipeline(Context& ctx, const std::string& spirv_path, uint32_t push_bytes,
-                       const std::vector<VkDescriptorSetLayoutBinding>& lb, SharedPipeline& out,
-                       const std::string& record_dir, bool diagnostic_native) {
+                       const std::vector<VkDescriptorSetLayoutBinding>& lb, SharedPipeline& out) {
         VkDescriptorSetLayoutCreateInfo li{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
         li.bindingCount = uint32_t(lb.size()); li.pBindings = lb.data();
         NRVK_CHECK(vkCreateDescriptorSetLayout(device, &li, nullptr, &out.dsl));
@@ -1236,8 +1210,7 @@ struct Kernel {
         if (ctx.pipeline_robustness) cpi.pNext = &robustness;
 #ifndef NR_PIPELINE_STATS
         NRVK_CHECK(nr::binary::create_or_default(device, ctx.pipeline_cache, cpi, spirv_path,
-                                                code.data(), code.size() * 4, &out.pipeline, push_bytes,
-                                                &out.record_push_bytes, record_dir, diagnostic_native));
+                                                code.data(), code.size() * 4, &out.pipeline, push_bytes));
 #else
         if (ctx.pipeline_stats) cpi.flags |= VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR;
         // NR_DUMP_IR=<dir> (evaluation builds): also capture the driver's internal representations
@@ -1247,8 +1220,7 @@ struct Kernel {
             cpi.flags |= VK_PIPELINE_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_KHR;
         const auto t0 = std::chrono::steady_clock::now();
         const VkResult made = nr::binary::create_or_default(device, (dump_ir && *dump_ir) ? VK_NULL_HANDLE : ctx.pipeline_cache,
-                                                       cpi, spirv_path, code.data(), code.size() * 4, &out.pipeline, push_bytes,
-                                                       &out.record_push_bytes, record_dir, diagnostic_native);
+                                                       cpi, spirv_path, code.data(), code.size() * 4, &out.pipeline, push_bytes);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         const std::string base = spirv_path.substr(spirv_path.find_last_of("/\\") + 1);
         std::printf("pipeline %s: %s in %.1f ms", base.c_str(), made == VK_SUCCESS ? "built" : "FAILED", ms);
@@ -1518,10 +1490,7 @@ struct Runner {
         VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
         si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
         ctx->submit(si, fence);
-        const VkResult waited = vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull);
-        if (const auto* owner = nr::OwnedBuildScope104::Current())
-            owner->RetainSubmitted(ctx->device, fence, waited);
-        check(waited, "vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull)");
+        NRVK_CHECK(vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull));
         uint64_t ts[2] = {0, 0};
         NRVK_CHECK(vkGetQueryPoolResults(ctx->device, queries, 0, 2, sizeof(ts), ts, sizeof(uint64_t),
                                          VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT));
@@ -1711,10 +1680,7 @@ struct Runner {
         VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
         si.commandBufferCount = 1; si.pCommandBuffers = &cmd;
         ctx->submit(si, fence);
-        const VkResult waited = vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull);
-        if (const auto* owner = nr::OwnedBuildScope104::Current())
-            owner->RetainSubmitted(ctx->device, fence, waited);
-        check(waited, "vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull)");
+        NRVK_CHECK(vkWaitForFences(ctx->device, 1, &fence, VK_TRUE, 30000000000ull));
         uint64_t ts[2] = {0, 0};
         NRVK_CHECK(vkGetQueryPoolResults(ctx->device, queries, 0, 2, sizeof(ts), ts,
                                          sizeof(uint64_t),

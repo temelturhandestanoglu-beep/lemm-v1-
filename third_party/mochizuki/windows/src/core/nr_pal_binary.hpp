@@ -1,4 +1,4 @@
-// CPU-only gfx11/gfx12 PAL code-object adapter (upstream v0.0.9). No Vulkan or driver dependency.
+// CPU-only gfx1200/gfx1201 PAL code-object adapter. No Vulkan or driver dependency.
 #pragma once
 #include <algorithm>
 #include <array>
@@ -128,7 +128,6 @@ struct Record {
         require(n<=32 && sz && sz%4==0 && uint64_t(96)+8*n+sz==b.size(),"adapter record sizes");
         if (v1) {
             for(size_t i=76;i<96;++i)require(b[i]==0,"adapter reserved field");
-            require(!(r.rsrc2 & 1u), "NRPAL001 cannot describe scratch memory");
             r.mach = 0;
             r.scratch_bytes = 0;
             r.scratch_en = false;
@@ -190,18 +189,10 @@ inline bool is_gfx12(uint32_t m) {
     return m == 0x48 || m == 0x4e;
 }
 
-// Lemmylevni host compatibility: query before choosing an optional ACO record set.
-inline bool takes_machine(uint32_t mach) { return is_gfx11(mach) || is_gfx12(mach); }
-
 // Incoming pointers are saved before argument copies; the body keeps its
 // relative branch offsets and uses m0 for the 32-bit address high word.
 inline Bytes prologue(const Record& r, unsigned descriptor_slot = 33, uint32_t mach = 0x4e, unsigned push_base = 1) {
     require(push_base>=1 && 4*push_base<=64,"push base out of range");   // its byte offset an inline constant
-    // RDNA3 ISA 3.5.3.4/Table 11 places TG_SIZE after enabled TGID SGPRs.
-    // This adapter does not implement that combined layout. Refuse it so the
-    // existing ACO compatibility fallback uses the driver's compiler instead.
-    require(!(is_gfx11(mach) && (r.rsrc2 & (7u << 7)) && (r.rsrc2 & (1u << 10))),
-            "gfx11 TGID with TG_SIZE is unsupported");
     Bytes b;Arguments a(r,descriptor_slot,push_base);
     auto mov=[&](unsigned dst,unsigned src){word(b,0xbe800000|(dst<<16)|src);};
     if(a.spill>=0)mov(96,a.spill);
