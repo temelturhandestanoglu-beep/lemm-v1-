@@ -1,0 +1,332 @@
+{
+  "schema": 1,
+  "product": "Lemmylevni",
+  "version": "1.1",
+  "release_build": "base",
+  "delivered_utc": "2026-11-27T19:51:01.024613+00:00",
+  "source": {
+    "commit": "ae499825672de77e17d31c022c0082edf8725b74",
+    "tree": "bcf443efc81591b80a88d4e46f3f1a13b3a16f78",
+    "manifest_sha256": "eb0789b9964c7305216a647595d699e5b9ffbe7ca7375d640028debc7d7a9700",
+    "upstream": "https://gitlab.com/mochizuki0323/DLSSNR-AMD",
+    "upstream_version": "v0.1.0",
+    "upstream_commit": "a0b75c37f9cb78d59fee830301607f1a5f72c875",
+    "tracked_files": 11699,
+    "recovery_bundle_sha256": "727e115717b69bd1a40a667ad59d4bc96e497b8aa5fc12f3d207cd79be4cf8fa",
+    "recovery_bundle_repository_path": "development/mochi-1.1/source-ae49982.bundle.b64",
+    "recovery_metadata_repository_path": "development/mochi-1.1/SOURCE-ae49982.json",
+    "source_commit_is_not_a_native_commit_in_this_control_repository": true
+  },
+  "package_identity": {
+    "schema": 1,
+    "version": "1.1",
+    "source_revision": "ae499825672de77e17d31c022c0082edf8725b74",
+    "files": 4728,
+    "protected_files": 1963,
+    "bytes": 1188122482,
+    "critical_sha256": "a486018da9fab13662649424ad46d1b1f343c39e2d26dc49d4df8283a36ed6e1",
+    "manifest_sha256": "03dc3ee3ba1f87377888427e4232f9e3cae457731be09b9c65246289cc4d2034",
+    "physical_gpu_verified": false,
+    "passed": true
+  },
+  "original_archives": [
+    {
+      "name": "Lemmylevni-1.1-Base.zip",
+      "bytes": 644400793,
+      "sha256": "7f7dd8e41f9cb73398faaa0dc96512139abe014adfe622b463d7e0db38a8ec4b"
+    },
+    {
+      "name": "Lemmylevni-1.1-Test-Kanitlari.zip",
+      "bytes": 13271762,
+      "sha256": "8d79d37ae3fa0f0518f79685c65b5ff968a3ec70b63d220c9fc5e0ba4f10338c"
+    }
+  ],
+  "downloads": [
+    {
+      "source_name": "Lemmylevni-1.1-Indirme-1.zip",
+      "delivered_name": "Lemmylevni-1.1-Indirme-1.zip",
+      "bytes": 402656880,
+      "sha256": "60ecacf595f2030925856b55988121db6f069bc150ec4ca9c4ddd847ac545a30",
+      "library_file_id": "libfile_fde3_f-8ec6fbc392708191b77f4ddf6f9374c3_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-8ec6fbc392708191b77f4ddf6f9374c3_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "status": "succeeded"
+    },
+    {
+      "source_name": "Lemmylevni-1.1-Indirme-2.zip",
+      "delivered_name": "Lemmylevni-1.1-Indirme-2.zip",
+      "bytes": 241747761,
+      "sha256": "1594ead98a45e0cb337a37ecca0c56adec21559d259a139a4ae60f67c760d222",
+      "library_file_id": "libfile_fde3_f-2f4b5ca84df0819196a80dbae16a0c0d_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-2f4b5ca84df0819196a80dbae16a0c0d_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "status": "succeeded"
+    },
+    {
+      "source_name": "Lemmylevni-1.1-Test-Kanitlari.zip",
+      "delivered_name": "Lemmylevni-1.1-Test-Kanitlari.zip",
+      "bytes": 13271762,
+      "sha256": "8d79d37ae3fa0f0518f79685c65b5ff968a3ec70b63d220c9fc5e0ba4f10338c",
+      "library_file_id": "libfile_fde3_f-0eb777c06d8081919903a9851d1063ae_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-0eb777c06d8081919903a9851d1063ae_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "status": "succeeded"
+    },
+    {
+      "source_name": "Lemmylevni-1.1-Dogrulama.json",
+      "delivered_name": "Lemmylevni-1.1-Dogrulama.json",
+      "bytes": 1660,
+      "sha256": "a0517be5649ce460140a8b4b435e1de7403aad7868dd5cd96982bfc42cd80f78",
+      "library_file_id": "libfile_fde3_f-058e12ad549881918dc36901d20991dd_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-058e12ad549881918dc36901d20991dd_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "status": "succeeded"
+    },
+    {
+      "source_name": "SHA256SUMS.txt",
+      "delivered_name": "SHA256SUMS(20261127-195015).txt",
+      "bytes": 190,
+      "sha256": "e737525b0a0c186e392577e425e31203f675b21e02390f174fe597759094365d",
+      "library_file_id": "libfile_fde3_f-1a14b7fba86c819185acf0883f810563_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-1a14b7fba86c819185acf0883f810563_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "status": "succeeded"
+    },
+    {
+      "source_name": "TRANSFER-VERIFICATION.json",
+      "delivered_name": "TRANSFER-VERIFICATION.json",
+      "bytes": 1481,
+      "sha256": "a26eab54981cf5e282254e012aa92a2483fec8b13ab26a29ac153197c8511ec2",
+      "library_file_id": "libfile_fde3_f-02252c7a7a50819190cd41f24243d84b_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-02252c7a7a50819190cd41f24243d84b_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+      "status": "succeeded"
+    }
+  ],
+  "distribution": {
+    "method": "two standard ZIP download containers containing raw .001/.002 parts and an offline verified PowerShell merger",
+    "both_download_containers_required": true,
+    "original_archive": {
+      "name": "Lemmylevni-1.1-Base.zip",
+      "bytes": 644400793,
+      "sha256": "7f7dd8e41f9cb73398faaa0dc96512139abe014adfe622b463d7e0db38a8ec4b"
+    },
+    "transfer_verification": {
+      "schema": 1,
+      "passed": true,
+      "original_archive": {
+        "name": "Lemmylevni-1.1-Base.zip",
+        "bytes": 644400793,
+        "sha256": "7f7dd8e41f9cb73398faaa0dc96512139abe014adfe622b463d7e0db38a8ec4b"
+      },
+      "parts": [
+        {
+          "name": "Lemmylevni-1.1-Base.zip.001",
+          "bytes": 402653184,
+          "sha256": "137a58a265bcaa81bc95ba89726991815cbcfbc7281cbd7829f70fb1307fc0d4"
+        },
+        {
+          "name": "Lemmylevni-1.1-Base.zip.002",
+          "bytes": 241747609,
+          "sha256": "7b7cbd79570d7123bf8d2f4907f2bc78fd15891f5655c9e5c3d4790eae532d6b"
+        }
+      ],
+      "download_containers": [
+        {
+          "name": "Lemmylevni-1.1-Indirme-1.zip",
+          "bytes": 402656880,
+          "sha256": "60ecacf595f2030925856b55988121db6f069bc150ec4ca9c4ddd847ac545a30",
+          "members": [
+            "Lemmylevni-1.1-Base.zip.001",
+            "BIRLESTIR.bat",
+            "BIRLESTIR.ps1",
+            "BIRLESTIRME-OKU.md",
+            "TRANSFER-MANIFEST.json",
+            "MERGE-TEST.json"
+          ],
+          "crc_and_all_member_hashes_verified": true
+        },
+        {
+          "name": "Lemmylevni-1.1-Indirme-2.zip",
+          "bytes": 241747761,
+          "sha256": "1594ead98a45e0cb337a37ecca0c56adec21559d259a139a4ae60f67c760d222",
+          "members": [
+            "Lemmylevni-1.1-Base.zip.002"
+          ],
+          "crc_and_all_member_hashes_verified": true
+        }
+      ],
+      "merge_tests_passed": true,
+      "merge_test_sha256": "2e5b87feb06bdb7af18ae04a3c81c377e58e9c46f647b440bb6b2cf7c10f0249",
+      "original_product_and_evidence_archives_unchanged": true
+    },
+    "merge_test": {
+      "passed": true,
+      "utc": "2026-11-27T19:47:05.846952+00:00",
+      "script_sha256": "b0ddfefe8fd341d439cdf588ed399349f9c41310cddfc90278ed3c28c01d9acd",
+      "cases": [
+        {
+          "name": "actual_full_part_concatenation",
+          "passed": true,
+          "bytes": 644400793,
+          "sha256": "7f7dd8e41f9cb73398faaa0dc96512139abe014adfe622b463d7e0db38a8ec4b",
+          "powershell_executed": true
+        },
+        {
+          "name": "existing_valid_archive_idempotent",
+          "passed": true,
+          "exit_code": 0,
+          "output": "Tam ZIP zaten mevcut ve SHA-256 dogrulamasi gecti.\n"
+        },
+        {
+          "name": "missing-parts",
+          "passed": true,
+          "exit_code": 1,
+          "existing_archive_preserved": true,
+          "partial_output_absent": true,
+          "output": "HATA: Eksik parca: Lemmylevni-1.1-Base.zip.001\n"
+        },
+        {
+          "name": "corrupted-part",
+          "passed": true,
+          "exit_code": 1,
+          "existing_archive_preserved": true,
+          "partial_output_absent": true,
+          "output": "Dogrulaniyor: Lemmylevni-1.1-Base.zip.001\nHATA: Parcanin SHA-256 degeri yanlis; yeniden indirin: Lemmylevni-1.1-Base.zip.001\n"
+        },
+        {
+          "name": "unrelated-existing-archive",
+          "passed": true,
+          "exit_code": 1,
+          "existing_archive_preserved": true,
+          "partial_output_absent": true,
+          "output": "HATA: Ayni adla farkli bir dosya mevcut. Dosyanizi baska yere tasiyip tekrar deneyin; uzerine yazilmadi.\n"
+        }
+      ],
+      "windows_cmd_executed": false,
+      "scope": "Actual PowerShell merge logic and byte identity; Windows batch launch syntax reviewed, not executed."
+    }
+  },
+  "accepted_validation": {
+    "installer": {
+      "passed": true,
+      "cases": 40,
+      "commands": 88,
+      "original_accepted_shard_bytes_and_outcomes_match": true,
+      "shards": [
+        {
+          "source": "/workspace/library-files/lemmylevni110-validation-20261127-ae49982/installer-r5-fresh-negative",
+          "cases": 36,
+          "commands": 52,
+          "passed": true
+        },
+        {
+          "source": "/workspace/scratch/59bc61eb3971/installer-r5-final-upgrade-a",
+          "cases": 2,
+          "commands": 18,
+          "passed": true
+        },
+        {
+          "source": "/workspace/library-files/lemmylevni110-validation-20261127-ae49982/installer-r5-final-upgrade-b",
+          "cases": 2,
+          "commands": 18,
+          "passed": true
+        }
+      ],
+      "failed_or_interrupted_attempt_excluded_from_accepted_results": true,
+      "interrupted_attempt_retained_as_unaccepted_history": true,
+      "interruption_cause": "No cause inferred; no OOM attribution."
+    },
+    "installer_command_outcomes": {
+      "successful_transaction_commands": 60,
+      "expected_rejection_commands": 28
+    },
+    "active_mochi": {
+      "passed": true,
+      "scenarios": 4,
+      "commands": 22,
+      "all_command_log_hashes_match": true
+    },
+    "cpu": {
+      "passed": true,
+      "groups": 47,
+      "source_revision": "ae499825672de77e17d31c022c0082edf8725b74",
+      "source_manifest_sha256": "eb0789b9964c7305216a647595d699e5b9ffbe7ca7375d640028debc7d7a9700",
+      "all_group_script_and_log_hashes_match": true
+    },
+    "builds": {
+      "passed": true,
+      "count": 3,
+      "rows": [
+        {
+          "role": "core",
+          "translation_units": 283,
+          "sha256": "f677ae96a8e45a3c20a3931a5cd09ef9c19f08c57ad93df613a92970414ca171",
+          "bytes": 37654016,
+          "passed": true
+        },
+        {
+          "role": "nr",
+          "translation_units": 7,
+          "sha256": "156da34fe8c036176373846b48d10b9e46641cf7243e126cb6cbd6369c908efd",
+          "bytes": 2824704,
+          "passed": true
+        },
+        {
+          "role": "native",
+          "translation_units": 42,
+          "sha256": "9e89f4ca0f6d3482806cea6b2ced01019cfc8a003d7137e17a36a35196faaa67",
+          "bytes": 7974912,
+          "passed": true
+        }
+      ]
+    },
+    "supplements": {
+      "passed": true,
+      "groups": 4,
+      "plan_parity_cases": 710,
+      "all_group_log_hashes_match": true,
+      "physical_gpu_executed": false
+    },
+    "official_feature_mapping": {
+      "official_default_settings": 217,
+      "additional_official_settings": 185,
+      "setting_bindings": 402,
+      "feature_entries": 30
+    },
+    "verified_model_generation": {
+      "fresh_cpu_generated_weights": 11,
+      "original_generation_executed_on_prior_r4_source": true,
+      "generation_rerun_on_r5": false,
+      "unchanged_input_and_helper_applicability_verified": true,
+      "original_result_sha256": "64a5e3947afadfb293f9df5a83c3d76e422ba1f8e02093e228d614f94bcb705b",
+      "applicability_sha256": "8afd2c2cba09ba9b2cf8c94c23c69babeb10e0f6b91ef3a97e5c53271975ff68"
+    },
+    "verification_only_storage_branch": {
+      "commit": "deb3e33f69be863221c68306891deb930c52b573",
+      "production_source_unchanged": true,
+      "original_installer_cases_commands_and_assertions_unchanged": true,
+      "only_temporary_directory_placement_and_context_cleanup_changed": true,
+      "bundle_sha256": "20d5f946081a4419cf1a4f5a8125bc4437076b437c2569e1cb5f5a07a781e1fb"
+    },
+    "independent_artifact_review": {
+      "passed": true,
+      "complete_audit_sha256": "575abb45e46610d7fa589cdb5c3c47bdc028fc8b93252ab4b31a021ad81cdd96",
+      "compact_audit_sha256": "1920e1d960260f25b944873a3400010a3cf0819371753f892f6bda91d6110f3d",
+      "repository_path": "development/mochi-1.1/FINAL-ARTIFACT-REVIEW.json",
+      "evidence_zip_members": 4809,
+      "crc_and_all_member_hashes_verified": true
+    }
+  },
+  "limits": {
+    "windows_product_runtime_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false,
+    "stable_release_accepted": false,
+    "f5_included": true,
+    "f5_game_specific_behavior_claimed_fixed": false,
+    "cpu_and_software_vulkan_are_not_physical_gpu_acceptance": true,
+    "failed_and_interrupted_prior_attempts_preserved_as_unaccepted_history": true
+  },
+  "installation_tr": [
+    "İki indirme ZIP dosyasını indirin ve ikisinin içeriğini aynı klasöre çıkarın.",
+    "Aynı klasörde iki .001/.002 parçası ve BIRLESTIR.bat/BIRLESTIR.ps1 bulunmalıdır. BIRLESTIR.bat dosyasını çalıştırın.",
+    "Oluşan ve SHA-256 ile doğrulanan Lemmylevni-1.1-Base.zip dosyasını tamamen çıkarın.",
+    "Oyunu kapatın. KUR.bat dosyasını çalıştırın, kurulum için 1 seçeneğini ve oyun EXE dosyasını seçin. Yükseltmede mevcut ayarları korumak için 0 otomatik seçeneğini kullanın."
+  ],
+  "release_summary_sha256": "a0517be5649ce460140a8b4b435e1de7403aad7868dd5cd96982bfc42cd80f78"
+}
