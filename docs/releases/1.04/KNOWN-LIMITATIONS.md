@@ -1,14 +1,14 @@
-# 1.04 rc1 açık sınırları
+# 1.04 rc2 açık sınırları
 
-**Kullanıcının yeni talebiyle teslim edilen 1.04 rc1 deneme adayı; stabil final kabulü yoktur.** 27 Kasım 2026 tarihli deneme talebi, önceki teslim yasağını bu aday için kaldırır. Güncel düzeltmeler ve kapanmamış nedenler `UNRELEASED-LOG-FIXES.md` içinde tutulur. Yerel test, derleme ve kurulum doğrulaması fiziksel oyun kabulünü sağlamaz.
+## 27 Kasım son kullanıcı geri bildirimi
 
-## 27 Kasım kullanıcı düzeltmesi ve yeni günlükler
+Kullanıcı XeFG'nin sorunsuz çalıştığını, diğer yolların da şu an çalıştığını ve yalnız Daniel'in arada çıktı verdiğini bildirdi. Bu aday Daniel sürekliliğine odaklanır. Önceki XeFG arızası aşağıdaki tarihsel kayıtlarla yeniden güncel sorun ilan edilmez.
 
-Mochi'nin hazır olmaması artık ana açık sorun değildir. Yeni birleşik günlükte üç ayrı oturum 16,5 / 14,4 / 1,7 saniyede `ready` durumuna ulaşır. Son Space Marine oturumu ANR / DLSSG replacement yolundadır; 23 özet penceresinde 6138/6138 NR-modified input kaydı vardır. Bunlar modelin ve giriş yolunun çalıştığını destekler; fiziksel görüntülenen FPS ölçümü değildir. Aşağıdaki eski kısa Mochi oturumu tarihsel gözlemdir.
+Son Black Flag PID 3368 kaydı rc1/fab2120 kaynağına aittir. Host 1.922 kayıt / 1.922 GPU ilerlemesi bildirir. `amd_nr_frames` örneklenmiş bir günlük olduğundan output/result_unavailable satır oranı bütün karelerin başarı oranı değildir. Space Marine'in Mochizuki sonuçları Daniel sayısına eklenmez.
 
-XeMFG açılınca ağır sunum hızı düşüşü ve Black Flag'de Daniel'in çalışmaması açık kalır. Yeni Black Flag oturumundaki 1996 XeFG Present kaydının tamamı unprepared/unmatched, üretilmiş kare ve SDK iç sunum hata sayısı sıfırdır; Daniel Dispatch hataları buna rağmen sürer. Dolayısıyla Daniel arızasını XeFG'nin iç sunum hatasının sonucu saymak için kanıt yoktur. Eski dosya önekleri ve birebir tekrarlar yeni hata diye ikinci kez sayılmaz.
+rc2'nin üç işlik havuzu ürünün kendi kaynak ve descriptor ömrünü korur. Kapalı NeuralHub hostunun gerçek oyundaki iç descriptor davranışı ve ekrana çıkan süreklilik burada çalıştırılmadı. Ek alan ayrılamazsa hazırlanabilen bir veya iki tam kaliteli alanla devam edilir. Havuz doluysa yeni iş beklemeden reddedilir; sınırsız GPU backlog veya her koşulda her kare NR garantisi yoktur. Daniel FG hazır olduğunda tek iş sınırı korunur; shared NR/FG gate genişletilmez.
 
-Kullanıcı F5 akıcılığını öncelikten çıkarmıştır. Model/kalite/çözünürlük/pass/Fast/Reset Warm-up seçenekleri ve INI dosyaları değiştirilmez. İzin bu deneme adayının kullanıcıya teslimini kapsar; XeMFG veya Daniel'in oyun içinde düzeldiği iddiasını kapsamaz.
+Model, kalite, çözünürlük, gerçek pass, Fast Strength, Reset Warm-up ve INI tercihleri korunur. F5 akıcılığı kullanıcının önceki talebiyle kapsam dışıdır. Bu adayın fiziksel Daniel başarısı yalnız kaynak/CPU testiyle ilan edilmez.
 
 Bu dağıtım stabil final kabulü taşımaz. Raporda istenen Windows/RX 9070 XT, üç oyundaki karşılaştırma, gerçek ekran sınıflandırması, her oyunda 60 dakika koşu ve sürücü/TDR denetimi burada çalıştırılmadı. Fiziksel FPS kazancı, ghosting giderilmesi, beklenmeyen tek kare oranının %1 altında olması ve her normal Present'in 100 ms altında kalması doğrulanmış değildir.
 

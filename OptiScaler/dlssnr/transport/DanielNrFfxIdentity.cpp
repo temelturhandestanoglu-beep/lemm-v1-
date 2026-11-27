@@ -24,7 +24,8 @@ constexpr char Name[]="Lemmylevni public FFX identity copy adapter 2.3.6 (not AM
 struct Context {
     ComPtr<ID3D12Device> device;
     unsigned width=0,height=0;
-    // The backend rebinds only after the previous dispatch fence or explicit discard.
+    // This temporary reference covers the current recording only. Before rebinding,
+    // the backend retains its own source reference through the submitted job's fence.
     ComPtr<ID3D12Resource> recordedSource;
     bool armed=false;
     ComPtr<IUnknown> expectedSource, expectedTarget;
@@ -96,6 +97,19 @@ extern "C" __declspec(dllexport) std::uint32_t LemmylevniFfxCopyObserve(ffxConte
     std::lock_guard lock(mutex);auto* c=Owned(h);
     if(!c||!out||out->size!=sizeof(*out)||out->abi!=2)return FFX_API_RETURN_ERROR_PARAMETER;
     *out=c->observation;return FFX_API_RETURN_OK;
+}
+extern "C" __declspec(dllexport) std::uint32_t LemmylevniFfxCopyRetainSource(
+    ffxContext* h,std::uint64_t contextId,std::uint64_t cookie,void* list,void** out) {
+    if(!out)return FFX_API_RETURN_ERROR_PARAMETER;
+    *out=nullptr;
+    std::lock_guard lock(mutex);auto* c=Owned(h);
+    if(!c || !contextId || !cookie || !list || c->observation.contextId!=contextId ||
+       c->observation.frameCookie!=cookie || c->expectedList!=list ||
+       !c->observation.copyRecorded || c->observation.lastResult!=FFX_API_RETURN_OK || !c->recordedSource)
+        return FFX_API_RETURN_ERROR_PARAMETER;
+    auto* source=c->recordedSource.Get();
+    source->AddRef();*out=source;
+    return FFX_API_RETURN_OK;
 }
 extern "C" ffxReturnCode_t ffxCreateContext(ffxContext* h,ffxCreateContextDescHeader* head,const ffxAllocationCallbacks* mem) {
     if(!h||*h||!head||mem)return FFX_API_RETURN_ERROR_PARAMETER;

@@ -17,8 +17,11 @@
 
 struct IUnknown {
     unsigned references = 1;
-    void AddRef() { ++references; }
-    void Release() { assert(references > 1); --references; }
+    bool heap = false;
+    unsigned* destroyed = nullptr;
+    virtual ~IUnknown() { if (destroyed) ++*destroyed; }
+    void AddRef() { assert(references); ++references; }
+    void Release() { assert(references); if (!--references && heap) delete this; }
     virtual int QueryInterface(IUnknown** out) { *out = this; AddRef(); return 0; }
 };
 namespace Microsoft::WRL {
@@ -90,6 +93,15 @@ struct ID3D12GraphicsCommandList : ID3D12DeviceChild {
 
 // @PRODUCTION_CARRIER@
 
+// An old carrier has no source-ownership export. Keep that snapshot executable:
+// its fallback reports no retained resource, so the ownership assertions fail
+// at runtime instead of making the red proof a missing-symbol compiler error.
+template<class = void>
+std::uint32_t LemmylevniFfxCopyRetainSource(ffxContext*,std::uint64_t,std::uint64_t,void*,void** out) {
+    if (out) *out=nullptr;
+    return FFX_API_RETURN_ERROR_PARAMETER;
+}
+
 int main() {
     ID3D12Device device;
     std::array<IUnknown,4> identities;
@@ -120,13 +132,14 @@ int main() {
         return obs;
     };
     uint64_t cookie=0;
-    auto bind=[&](ID3D12Resource* source,ID3D12Resource* target){
-        return LemmylevniFfxCopyBind(&context,++cookie,source,target,&list);
+    auto bind=[&](ID3D12Resource* source,ID3D12Resource* target,ID3D12GraphicsCommandList* command=nullptr){
+        return LemmylevniFfxCopyBind(&context,++cookie,source,target,command?command:&list);
     };
-    auto dispatch=[&](ID3D12Resource* source,ID3D12Resource* target) {
-        list.transitions.clear(); list.copies=list.selfCopies=0;
+    auto dispatch=[&](ID3D12Resource* source,ID3D12Resource* target,ID3D12GraphicsCommandList* command=nullptr) {
+        auto* recording=command?command:&list;
+        recording->transitions.clear(); recording->copies=recording->selfCopies=0;
         ffxDispatchDescUpscale d{};
-        d.header.type=FFX_API_DISPATCH_DESC_TYPE_UPSCALE; d.commandList=&list;
+        d.header.type=FFX_API_DISPATCH_DESC_TYPE_UPSCALE; d.commandList=recording;
         d.color.resource=source; d.color.state=FFX_API_RESOURCE_STATE_COMPUTE_READ;
         d.output.resource=target; d.output.state=FFX_API_RESOURCE_STATE_UNORDERED_ACCESS;
         d.renderSize=d.upscaleSize={8,8};
@@ -176,7 +189,84 @@ int main() {
     rejectBinding("bind source identity unavailable",&original,&output,&original);
     rejectBinding("bind target identity unavailable",&original,&output,&output);
     exercise("healthy frame after all failed bindings",&neural,&output,true,true);
+
+    auto rejectRetain=[&](const char* name,ffxContext* handle,std::uint64_t id,std::uint64_t frame,void* command){
+        void* held=&foreign;
+        const auto before=neural.references;
+        const auto rc=LemmylevniFfxCopyRetainSource(handle,id,frame,command,&held);
+        expect(rc==FFX_API_RETURN_ERROR_PARAMETER && !held && neural.references==before,name);
+    };
+    const auto ready=observation();
+    expect(ready.abi==2,"source retention preserves observation ABI 2");
+    rejectRetain("null context clears retained output",nullptr,ready.contextId,cookie,&list);
+    ffxContext empty=nullptr;
+    rejectRetain("empty context clears retained output",&empty,ready.contextId,cookie,&list);
+    ffxContext unknown=&foreign;
+    rejectRetain("foreign context clears retained output",&unknown,ready.contextId,cookie,&list);
+    rejectRetain("stale context generation cannot retain source",&context,ready.contextId+1,cookie,&list);
+    rejectRetain("zero context generation cannot retain source",&context,0,cookie,&list);
+    rejectRetain("stale cookie cannot retain source",&context,ready.contextId,cookie-1,&list);
+    rejectRetain("zero cookie cannot retain source",&context,ready.contextId,0,&list);
+    ID3D12GraphicsCommandList laterList;
+    laterList.device=&device;
+    rejectRetain("wrong list cannot retain source",&context,ready.contextId,cookie,&laterList);
+    rejectRetain("null list cannot retain source",&context,ready.contextId,cookie,nullptr);
+    const auto beforeNull=neural.references;
+    expect(LemmylevniFfxCopyRetainSource(&context,ready.contextId,cookie,&list,nullptr)==FFX_API_RETURN_ERROR_PARAMETER &&
+           neural.references==beforeNull,"null retained output is rejected without AddRef");
+
+    // An invalid dispatch header leaves the previous copyRecorded bit intact.
+    // Successful-copy-only retention must also inspect the last returned code.
+    ffxDispatchDescHeader unsupported{};
+    unsupported.type=~std::uint64_t{0};
+    assert(ffxDispatch(&context,&unsupported)!=FFX_API_RETURN_OK);
+    assert(observation().copyRecorded==1);
+    rejectRetain("failed last dispatch cannot retain an older successful copy",&context,ready.contextId,cookie,&list);
+    assert(bind(&original,&output)==FFX_API_RETURN_OK);
+    rejectRetain("bound but unrecorded copy cannot retain source",&context,ready.contextId,cookie,&list);
+    assert(dispatch(&original,&output)==FFX_API_RETURN_OK);
+    void* plain=nullptr;
+    const auto originalBefore=original.references;
+    const auto plainCode=LemmylevniFfxCopyRetainSource(&context,ready.contextId,cookie,&list,&plain);
+    expect(plainCode==FFX_API_RETURN_OK && plain==&original && original.references==originalBefore+1,
+           "successful passthrough retains the concrete source resource");
+    if(plain)static_cast<ID3D12Resource*>(plain)->Release();
+
+    unsigned deadA=0,deadB=0;
+    auto* sourceA=new ID3D12Resource;
+    sourceA->device=&device;sourceA->identity=&identities[2];sourceA->heap=true;sourceA->destroyed=&deadA;
+    auto* sourceB=new ID3D12Resource;
+    sourceB->device=&device;sourceB->identity=&identities[3];sourceB->heap=true;sourceB->destroyed=&deadB;
+    assert(bind(&original,&output)==FFX_API_RETURN_OK);
+    assert(dispatch(sourceA,&output)==FFX_API_RETURN_OK);
+    const auto firstCookie=cookie;
+    void* heldA=nullptr;
+    const auto firstBefore=sourceA->references;
+    const auto firstCode=LemmylevniFfxCopyRetainSource(&context,ready.contextId,firstCookie,&list,&heldA);
+    expect(firstCode==FFX_API_RETURN_OK && heldA==sourceA && sourceA->references==firstBefore+1,
+           "retained neural source is concrete and AddRef owned");
+    void* again=nullptr;
+    const auto repeatBefore=sourceA->references;
+    const auto repeatCode=LemmylevniFfxCopyRetainSource(&context,ready.contextId,firstCookie,&list,&again);
+    expect(repeatCode==FFX_API_RETURN_OK && again==sourceA && sourceA->references==repeatBefore+1,
+           "repeated retrieval grants a separate owned reference");
+    if(again)static_cast<ID3D12Resource*>(again)->Release();
+    sourceA->Release(); // The host releases its reference; only carrier/caller remain.
+    assert(bind(&original,&output,&laterList)==FFX_API_RETURN_OK);
+    expect(deadA==0,"caller-owned neural source survives the next Bind");
+    rejectRetain("new Bind invalidates the previous cookie and list",&context,ready.contextId,firstCookie,&list);
+    assert(dispatch(sourceB,&output,&laterList)==FFX_API_RETURN_OK);
+    void* heldB=nullptr;
+    const auto secondCode=LemmylevniFfxCopyRetainSource(&context,ready.contextId,cookie,&laterList,&heldB);
+    expect(secondCode==FFX_API_RETURN_OK && heldB==sourceB,"second dispatch retains its own source");
+    sourceB->Release();
+    auto stale=context;
     assert(ffxDestroyContext(&context,nullptr)==FFX_API_RETURN_OK && !context);
+    expect(deadA==0 && deadB==0,"caller references survive carrier context destruction");
+    rejectRetain("destroyed context cannot acquire another source",&stale,ready.contextId,cookie,&laterList);
+    if(heldA)static_cast<ID3D12Resource*>(heldA)->Release();
+    if(heldB)static_cast<ID3D12Resource*>(heldB)->Release();
+    expect(deadA==1 && deadB==1,"last caller release destroys each retained resource exactly once");
     bool balanced=device.references==1 && list.references==1;
     for(auto* image:images) balanced &= image->references==1;
     for(const auto& id:identities) balanced &= id.references==1;

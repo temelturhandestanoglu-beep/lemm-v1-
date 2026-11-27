@@ -1,4 +1,20 @@
-# 1.04 rc1 deneme adayı — günlük incelemesi
+# 1.04 rc2 — son Daniel incelemesi
+
+## Güncel kapsam
+
+Son kullanıcı talebi: “XEFG sorunsuz çalışıyor, daniel arada bir çıktı veriyor sadece daniele kanalize ol diğer her şey şuanlık çalışıyor.” XeFG ve diğer yollar çalışıyor kabul edilerek yalnız Daniel düzeltildi.
+
+Yeni 18 dosya ayrı oturumlara bölündü. `OptiScaler(20261127-094107).log` Space Marine / Mochizuki; `OptiScaler(20261127-094147).log` Black Flag / Daniel, PID 3368. İkisi de rc1/fab2120. Son Daniel host süreci 1.922 kayıt ve GPU ilerlemesi bildirir. CC çalışma süreleri yaklaşık 7,3–7,4 ms, HT yaklaşık 11,6–12,0 ms; bunlar toplam frame kuyruğu gecikmesi değildir. Model geçişi ve ilk hazırlık ayrı olaylardır. Eski süreçteki late-reset uyarıları güncel Daniel oturumuna taşınmaz.
+
+Kaynakta yeni RecordOwned'un önceki gönderilmiş kaydı fence bitene kadar reddettiği doğrulandı. RED regresyonu ilk işi gönderip GPU tamamlanmasını tutarken ikinci güncel karenin çıktısını alamadı. rc2 bunu üç ayrı iş kaynağıyla giderir; CPU beklemesi eklemez, hiçbir kaynak kendi covering fence'inden önce yeniden kullanılmaz. Gerçek host copy source'unun ömrü yeni exact-retain export'uyla tutulur. Güncel safha/erteleme ayrıntısı normal fallback için de kayda geçer.
+
+Bu mekanizma bütün sampled result_unavailable satırlarının tek fiziksel nedeni olarak kanıtlanmış değildir. Gerçek Black Flag sürekliliği ve private host iç tamponlaması adayın oyun içi sonucu ile doğrulanmalıdır. Test ve paket kanıtı aynı yeni kaynak revizyonuna bağlanır.
+
+## Tarihsel rc1 incelemesi
+
+Aşağıdaki bölüm önceki teslim kararını ve o sıradaki arızaları korur; güncel kullanıcı kapsamını değiştirmez.
+
+### 1.04 rc1 deneme adayı — günlük incelemesi
 
 ## Durum
 

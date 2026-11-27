@@ -4,8 +4,12 @@
 #include <atomic>
 #include <cassert>
 #include <chrono>
+#include <iostream>
+#include <limits>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
+#include <string>
 
 using UINT=unsigned;
 using DWORD=unsigned;
@@ -13,6 +17,9 @@ using DXGI_FORMAT=unsigned;
 using HMODULE=void*;
 using LPCWSTR=const wchar_t*;
 constexpr auto ImageFormat=1u,DXGI_FORMAT_UNKNOWN=0u,D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE=2u;
+constexpr auto DXGI_FORMAT_R16G16_FLOAT=3u,DXGI_FORMAT_R32G32B32A32_FLOAT=4u;
+constexpr auto D3D12_RESOURCE_DIMENSION_TEXTURE2D=2u,D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS=1u,
+    D3D12_RESOURCE_FLAG_NONE=0u;
 constexpr auto GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=1u;
 #define WINAPI
 #define LOG_DEBUG(...) ((void)0)
@@ -31,18 +38,49 @@ void RunWorker(){assert(queued);auto fn=std::exchange(queued,nullptr);try{fn(arg
 template<class T> struct Ptr{
     std::shared_ptr<T> object{};
     T* Get()const{return object.get();}
+    T* operator->()const{return object.get();}
+    explicit operator bool()const{return object!=nullptr;}
     void Reset(){object.reset();}
 };
-struct Device{};
+struct D3D12_RESOURCE_DESC{
+    unsigned Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    std::uint64_t Width=32;
+    unsigned Height=24,DepthOrArraySize=1,MipLevels=1,Format=ImageFormat,Flags=0;
+    struct{unsigned Count=1,Quality=0;}SampleDesc;
+};
 struct Image{
-    struct Desc {unsigned Width=32,Height=24,Format=ImageFormat,Flags=0;} desc;
-    int id=0;Desc GetDesc()const{return desc;}
+    D3D12_RESOURCE_DESC desc;
+    int id=0;D3D12_RESOURCE_DESC GetDesc()const{return desc;}
+};
+struct Device{
+    struct Allocation{std::uint64_t SizeInBytes;};
+    std::uint64_t imageBytes=24;
+    Allocation GetResourceAllocationInfo(unsigned node,unsigned count,const D3D12_RESOURCE_DESC* desc){
+        assert(node==0&&count==1&&desc&&desc->Width&&desc->Height);
+        return {imageBytes};
+    }
 };
 bool Texture(Image* image,Device*,UINT w,UINT h){return image && w<=image->desc.Width && h<=image->desc.Height;}
-bool ColourFormat(unsigned format){return format==ImageFormat;}
-unsigned StagingFormat(unsigned){return DXGI_FORMAT_UNKNOWN;}
+bool ColourFormat(unsigned format){return format==ImageFormat||format==5;}
+unsigned StagingFormat(unsigned format){return format==5?6:DXGI_FORMAT_UNKNOWN;}
+namespace nr::fast{unsigned low(unsigned value){return (value+3)/4;}}
 namespace AmdPreSr{
-struct ColorEncoding{explicit ColorEncoding(Device*){}};
+struct ColorEncoding{
+    static inline unsigned creations=0,preparations=0,failPrepareAt=0;
+    Device* device;Ptr<Image> output;
+    explicit ColorEncoding(Device* owner):device(owner){++creations;}
+    void Prepare(UINT w,UINT h){
+        ++preparations;
+        if(preparations==failPrepareAt)throw std::runtime_error("conversion output allocation failed");
+        if(!output||output->desc.Width!=w||output->desc.Height!=h){
+            output.object=std::make_shared<Image>();output->desc.Width=w;output->desc.Height=h;
+        }
+    }
+    std::uint64_t AllocationBytes()const{
+        if(!output)return 0;
+        const auto desc=output->GetDesc();return device->GetResourceAllocationInfo(0,1,&desc).SizeInBytes;
+    }
+};
 struct Frame{
     Image* colour=nullptr;
     UINT width=32,height=24;
@@ -55,36 +93,59 @@ bool NrReady(){return true;}
 bool NrCarrierHooksReady(){return true;}
 std::mutex& ApiMutex(){static std::mutex m;return m;}
 struct Request{float strength;};
-Request CommittedNrFastRequest(){return {1.f};}
+float strength=1.f;
+Request CommittedNrFastRequest(){return {strength};}
 }
 namespace DlssNr::Backend{
 std::atomic<void*> contextOwner{nullptr};
 struct DanielNrBackend{
     struct Impl{
-        bool stopped=false,broken=false,exiting=false,recreate=false,submissionStarted=false;
-        bool retired=true,recording=false,complete=false,context=false;
+        bool stopped=false,broken=false,exiting=false,recreate=false;
+        bool retired=true,context=false;
         std::atomic<bool> background=false;
         std::recursive_mutex mutex;
         Ptr<Device> device{std::make_shared<Device>()};
-        Ptr<Image> output,staging;
         std::optional<WorkspaceKey> prepared;
-        std::unique_ptr<AmdPreSr::ColorEncoding> convert;
         std::chrono::steady_clock::time_point prepareRetryAfter{};
-        struct Fast{bool Prepare(Device*,UINT,UINT){return true;}void Release(){}} fast;
-        struct Workspace{Ptr<Image> output,staging;Fast fast;};
-        NrWorkspaceCache<Workspace,2> inactive{100};
+        struct Fast{
+            static inline unsigned preparations=0;
+            bool prepared=false;
+            bool Prepare(Device*,UINT,UINT){++preparations;prepared=true;return true;}
+            std::uint64_t AllocationBytes(Device* device)const{return prepared?4*device->imageBytes:0;}
+        };
+        struct Workspace{Ptr<Image> output,staging;std::unique_ptr<AmdPreSr::ColorEncoding> convert;Fast fast;};
+        struct Slot{Workspace work;bool recording=false,complete=false;};
+        static constexpr unsigned SlotCount=3;
+        std::array<Slot,SlotCount> slots;
+        unsigned activeSlot=SlotCount,capacity=SlotCount;
+        using WorkspaceBank=std::array<Workspace,SlotCount>;
+        NrWorkspaceCache<WorkspaceBank,2> inactive{100};
         std::uint64_t headroom=400;
+        const char* status="";
         int last=0,allocations=0,destroys=0;
-        void Poll(){if(complete)recording=false;}
+        unsigned fitCalls=0,failFitAt=0;
+        @CURRENT@
+        @CONSTCURRENT@
+        @LIVEJOBS@
+        @HASWORK@
+        @TAKE@
+        @RESTORE@
+        // Fence completion is the controlled boundary. The production readiness
+        // and worker methods must observe every retained slot through HasWork.
+        void Poll(){for(unsigned i=0;i<SlotCount;++i)if(slots[i].complete){
+            slots[i].recording=slots[i].complete=false;if(activeSlot==i)activeSlot=SlotCount;
+        }}
         std::uint64_t Headroom()const{return headroom;}
-        std::uint64_t WorkspaceBytes()const{return output.Get()?24:0;}
+        @BYTES@
         @JOB@
-        std::uint64_t RequiredBytes(const Job&)const{return 24;}
-        bool DestroyContext(bool){assert(!recording);context=false;++destroys;return true;}
+        @REQUIRED@
+        bool DestroyContext(bool){assert(!HasWork());context=false;++destroys;return true;}
         bool EnsureContext(UINT,UINT,bool){contextOwner=this;context=true;return true;}
-        bool Fit(Ptr<Image>& image,unsigned,UINT w,UINT h,bool){
+        bool Fit(Ptr<Image>& image,unsigned format,UINT w,UINT h,bool uav){
+            if(++fitCalls==failFitAt)return false;
             if(!image.Get()){image.object=std::make_shared<Image>();image.object->id=++allocations;}
-            image.object->desc.Width=w;image.object->desc.Height=h;return true;
+            image.object->desc.Width=w;image.object->desc.Height=h;image.object->desc.Format=format;
+            image.object->desc.Flags=uav?D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS:0;return true;
         }
         @WORKER@
         @SCHEDULE@
@@ -96,26 +157,100 @@ struct DanielNrBackend{
 @PREPARE@
 @RETIRE@
 }
-int main(){
+int main(int argc,char** argv){
     using namespace DlssNr::Backend;
     DanielNrBackend host; auto& s=*host.impl;
     Image source; AmdPreSr::Frame f;f.colour=&source;
     constexpr auto pending=Live::Preparation::Deferred,ready=Live::Preparation::Ready;
+    if(argc==2){
+        const std::string scenario=argv[1];
+        assert(scenario=="partial-fit"||scenario=="partial-convert");
+        source.desc.Format=5;DanielRuntime::strength=2.f;
+        if(scenario=="partial-fit")s.failFitAt=3; // first slot output+staging complete; second output fails
+        else AmdPreSr::ColorEncoding::failPrepareAt=2; // second slot's conversion allocation throws
+        assert(host.PrepareAsync(f,1)==pending);RunWorker();
+        if(host.PrepareAsync(f,1)!=ready){
+            std::cerr<<"FAIL "<<scenario<<": second workspace failure hid the fully prepared first workspace\n";return 1;
+        }
+        assert(s.capacity==1&&s.prepared&&s.context&&!s.retired);
+        const auto& work=s.slots[0].work;
+        assert(work.output&&work.staging&&work.convert&&work.fast.prepared&&s.WorkspaceBytes()==168);
+        assert(DanielRuntime::strength==2.f&&work.convert->output->desc.Width==32&&work.convert->output->desc.Height==24);
+        for(unsigned i=1;i<3;++i)assert(!s.slots[i].work.output&&!s.slots[i].work.staging&&!s.slots[i].work.convert);
+        const auto output=work.output->id,allocations=s.allocations,destroys=s.destroys;
+        s.slots[0].recording=true;
+        assert(s.LiveJobs()==1&&!host.RetireGeneration()&&s.slots[0].work.output->id==output);
+        s.slots[0].complete=true;
+        assert(host.PrepareAsync(f,1)==ready&&!s.HasWork()&&s.capacity==1);
+        assert(s.slots[0].work.output->id==output&&s.allocations==allocations&&s.destroys==destroys&&!queued);
+        assert(!host.RetireGeneration());RunWorker();assert(host.RetireGeneration());
+        std::cout<<"PASS "<<scenario<<" retained full selected quality and reused the completed first workspace\n";return 0;
+    }
+    assert(argc==1);
     for(unsigned i=0;i<100;++i)assert(host.PrepareAsync(f,1)==pending);
     assert(threads==1 && s.allocations==0);RunWorker();
-    assert(host.PrepareAsync(f,1)==ready && s.allocations==1);
-    const auto old=s.output.Get()->id;
-    f.width=16;s.recording=true;
+    assert(host.PrepareAsync(f,1)==ready && s.allocations==3 && s.WorkspaceBytes()==72);
+    const std::array old{s.slots[0].work.output->id,s.slots[1].work.output->id,s.slots[2].work.output->id};
+    assert(old[0]!=old[1]&&old[1]!=old[2]&&old[0]!=old[2]);
+    for(auto& slot:s.slots)slot.recording=true;
+    assert(!s.Current()&&s.LiveJobs()==3&&s.HasWork());
+    const auto before=s.destroys;
+    // Readiness is independent of admission: a full, already-prepared bank
+    // needs no new worker; RecordOwned owns the free-slot admission check.
+    assert(host.PrepareAsync(f,1)==ready&&!queued&&s.allocations==3);
+    assert(host.PrepareAsync(f,2)==pending&&!queued&&s.destroys==before);
+    f.width=16;
     for(unsigned i=0;i<100;++i)assert(host.PrepareAsync(f,1)==pending && !host.RetireGeneration());
-    assert(!queued && s.output.Get()->id==old);
-    s.complete=true;assert(host.PrepareAsync(f,1)==pending);RunWorker();
-    assert(host.PrepareAsync(f,1)==ready && s.allocations==2 && s.inactive.Bytes()==24);
+    assert(!queued&&s.destroys==before);
+    for(unsigned i=0;i<3;++i)assert(s.slots[i].work.output->id==old[i]);
+    s.slots[0].complete=s.slots[1].complete=true;
+    assert(host.PrepareAsync(f,1)==pending&&s.LiveJobs()==1&&!s.Current()&&!queued);
+    assert(!host.RetireGeneration()&&s.destroys==before&&s.allocations==3);
+    s.slots[2].complete=true;assert(host.PrepareAsync(f,1)==pending);RunWorker();
+    assert(host.PrepareAsync(f,1)==ready && s.allocations==6 && s.inactive.Bytes()==72);
+    assert(s.WorkspaceBytes()==144&&AmdPreSr::ColorEncoding::creations==3&&AmdPreSr::ColorEncoding::preparations==3);
+    std::cout<<"PASS live bank drains every retained slot; conversion bytes counted\n";
     f.width=32;assert(host.PrepareAsync(f,1)==pending);RunWorker();
-    assert(host.PrepareAsync(f,1)==ready && s.output.Get()->id==old && s.allocations==2);
+    assert(host.PrepareAsync(f,1)==ready && s.allocations==6&&s.WorkspaceBytes()==72);
+    for(unsigned i=0;i<3;++i)assert(s.slots[i].work.output->id==old[i]);
+    assert(s.inactive.Bytes()==0); // the 144-byte conversion bank exceeds this 100-byte inactive cap
     s.headroom=1;f.width=24;assert(host.PrepareAsync(f,1)==pending);RunWorker();
-    assert(host.PrepareAsync(f,1)==ready && s.allocations==3 && s.inactive.Bytes()==0);
+    assert(host.PrepareAsync(f,1)==ready && s.allocations==9 && s.inactive.Bytes()==0);
     f.width=32;assert(host.PrepareAsync(f,2)==pending);RunWorker();
-    assert(host.PrepareAsync(f,2)==ready && s.output.Get()->id!=old);
+    assert(host.PrepareAsync(f,2)==ready && s.allocations==12);
+    for(unsigned i=0;i<3;++i)assert(s.slots[i].work.output->id!=old[i]);
     assert(!host.RetireGeneration());RunWorker();
-    assert(host.RetireGeneration() && !s.output.Get() && !s.prepared && !s.inactive.Bytes());
+    assert(host.RetireGeneration() && !s.prepared && !s.inactive.Bytes());
+    for(const auto& slot:s.slots)assert(!slot.work.output&&!slot.work.staging&&!slot.work.convert);
+    std::cout<<"PASS complete bank cache reuse, budget eviction and epoch retirement\n";
+
+    DanielNrBackend enhanced;auto& e=*enhanced.impl;f.width=32;
+    assert(enhanced.PrepareAsync(f,1)==pending);RunWorker();
+    assert(enhanced.PrepareAsync(f,1)==ready&&e.WorkspaceBytes()==72);
+    // With 550 bytes of headroom, a 504-byte requested bank leaves only 46:
+    // the old 72-byte bank must be evicted. Omitting converter memory would
+    // incorrectly reserve only 432 and retain the old bank within 118 bytes.
+    e.headroom=550;source.desc.Format=5;DanielRuntime::strength=2.f;
+    const auto conversions=AmdPreSr::ColorEncoding::creations;
+    assert(enhanced.PrepareAsync(f,1)==pending);RunWorker();
+    assert(enhanced.PrepareAsync(f,1)==ready&&e.allocations==9&&e.WorkspaceBytes()==504&&e.inactive.Bytes()==0);
+    assert(AmdPreSr::ColorEncoding::creations==conversions+3&&DanielNrBackend::Impl::Fast::preparations==3);
+    const DanielNrBackend::Impl::Job job{&e,nullptr,*e.prepared,false,6,true,false,true};
+    assert(e.RequiredBytes(job)==504);
+    for(const auto& slot:e.slots)assert(slot.work.output&&slot.work.staging&&slot.work.convert&&slot.work.fast.prepared);
+    std::cout<<"PASS actual RequiredBytes reserves conversion, staging and Fast for three workspaces\n";
+
+    // The worker itself must not move or destroy a bank if an old submitted
+    // slot is still retained, even when there is no active CPU recording.
+    e.slots[2].recording=true;const auto destroys=e.destroys;
+    assert(!e.Current()&&e.Schedule({&e,nullptr,{},true,0,false,false,false}));RunWorker();
+    assert(e.destroys==destroys&&e.prepared&&e.context&&e.WorkspaceBytes()==504&&e.LiveJobs()==1);
+    e.slots[2].complete=true;
+    // Checked arithmetic preserves the driver's unknown/overflow sentinel.
+    e.device->imageBytes=std::numeric_limits<std::uint64_t>::max();
+    assert(e.WorkspaceBytes()==std::numeric_limits<std::uint64_t>::max());
+    assert(e.RequiredBytes(job)==std::numeric_limits<std::uint64_t>::max());
+    e.device->imageBytes=24;
+    assert(!enhanced.RetireGeneration());RunWorker();assert(enhanced.RetireGeneration());
+    std::cout<<"PASS worker retained-job guard and saturated allocation accounting\n";
 }

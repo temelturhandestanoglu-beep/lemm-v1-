@@ -1,0 +1,230 @@
+{
+  "compile_exit_code": 0,
+  "compile_command": [
+    "c++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-pthread",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-I/workspace/scratch/b4ba078c15c2/daniel104/work/OptiScaler",
+    "/workspace/scratch/b4ba078c15c2/daniel104/prepare-root-check/prepare.cpp",
+    "-o",
+    "/workspace/scratch/b4ba078c15c2/daniel104/prepare-root-check/prepare"
+  ],
+  "cases": [
+    {
+      "case": "daniel-ready",
+      "exit_code": 0,
+      "output": "PASS daniel-ready real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-no-substitution",
+      "exit_code": 0,
+      "output": "PASS daniel-no-substitution real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-partial",
+      "exit_code": 0,
+      "output": "PASS daniel-partial real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-busy",
+      "exit_code": 0,
+      "output": "PASS daniel-busy real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-no-native-probe",
+      "exit_code": 0,
+      "output": "PASS daniel-no-native-probe real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-progress-after-prepare",
+      "exit_code": 0,
+      "output": "PASS daniel-progress-after-prepare real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-context-reuse",
+      "exit_code": 0,
+      "output": "PASS daniel-context-reuse real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-runtime-pending",
+      "exit_code": 0,
+      "output": "PASS daniel-runtime-pending real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-hooks-unavailable",
+      "exit_code": 0,
+      "output": "PASS daniel-hooks-unavailable real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-device-broken",
+      "exit_code": 0,
+      "output": "PASS daniel-device-broken real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-stopped",
+      "exit_code": 0,
+      "output": "PASS daniel-stopped real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-exiting",
+      "exit_code": 0,
+      "output": "PASS daniel-exiting real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-invalid-size",
+      "exit_code": 0,
+      "output": "PASS daniel-invalid-size real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-missing-colour",
+      "exit_code": 0,
+      "output": "PASS daniel-missing-colour real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-foreign-colour",
+      "exit_code": 0,
+      "output": "PASS daniel-foreign-colour real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-unsupported-colour",
+      "exit_code": 0,
+      "output": "PASS daniel-unsupported-colour real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-multisample",
+      "exit_code": 0,
+      "output": "PASS daniel-multisample real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-context-failure",
+      "exit_code": 0,
+      "output": "PASS daniel-context-failure real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-output-failure",
+      "exit_code": 0,
+      "output": "PASS daniel-output-failure real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-staging-failure",
+      "exit_code": 0,
+      "output": "PASS daniel-staging-failure real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-converter-failure",
+      "exit_code": 0,
+      "output": "PASS daniel-converter-failure real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-srgb-staging",
+      "exit_code": 0,
+      "output": "PASS daniel-srgb-staging real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-denied-srv-staging",
+      "exit_code": 0,
+      "output": "PASS daniel-denied-srv-staging real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-pending-receipt",
+      "exit_code": 0,
+      "output": "PASS daniel-pending-receipt real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-submitted-inactive",
+      "exit_code": 0,
+      "output": "PASS daniel-submitted-inactive real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-failed-fit-retry",
+      "exit_code": 0,
+      "output": "PASS daniel-failed-fit-retry real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-failed-context-retry",
+      "exit_code": 0,
+      "output": "PASS daniel-failed-context-retry real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-failed-converter-retry",
+      "exit_code": 0,
+      "output": "PASS daniel-failed-converter-retry real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-failed-layout-change",
+      "exit_code": 0,
+      "output": "PASS daniel-failed-layout-change real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-fast-recovery",
+      "exit_code": 0,
+      "output": "PASS daniel-fast-recovery real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-fast-ready",
+      "exit_code": 0,
+      "output": "PASS daniel-fast-ready real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-capacity-fit",
+      "exit_code": 0,
+      "output": "PASS daniel-capacity-fit real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "daniel-capacity-convert",
+      "exit_code": 0,
+      "output": "PASS daniel-capacity-convert real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "mochi-hot-session-cold-model",
+      "exit_code": 0,
+      "output": "PASS mochi-hot-session-cold-model real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "mochi-builder",
+      "exit_code": 0,
+      "output": "PASS mochi-builder real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "mochi-feature",
+      "exit_code": 0,
+      "output": "PASS mochi-feature real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "mochi-unavailable",
+      "exit_code": 0,
+      "output": "PASS mochi-unavailable real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "mochi-guides",
+      "exit_code": 0,
+      "output": "PASS mochi-guides real_prepare_bodies=true no_gpu_submission=true\n"
+    },
+    {
+      "case": "mochi-depth-stencil",
+      "exit_code": 0,
+      "output": "PASS mochi-depth-stencil real_prepare_bodies=true no_gpu_submission=true\n"
+    }
+  ],
+  "production_sha256": {
+    "OptiScaler/dlssnr/backend/DanielNrBackend.cpp": "d9fc0d0352d64829934c21e79c4f86268f0d3e011aae61320bbea73b86803f87",
+    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "57b241a55521f559a34fc669dc1e33595f6f9373e4d7897974e2863e3675846d"
+  },
+  "real_record_gate_sha256": {
+    "ID3D12Resource* DanielNrBackend::RecordOwned(": "12b3bdba2f98bb2770d9ae1cb53a20533e8eac12670fbf205a72e661e7dd1935",
+    "void DanielNrBackend::Submitted(": "cd62ae5566bf53eab3da5357732dec4ba39fa506bc9c3ccb19a1a031544ece86"
+  },
+  "native_protocol_model": "pre.1 external recording serial and consecutive GPU marker completion; no DLL execution",
+  "windows_executed": false,
+  "gpu_executed": false,
+  "real_host_executed": false
+}

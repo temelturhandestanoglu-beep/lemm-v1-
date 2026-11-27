@@ -1,0 +1,245 @@
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+using UINT = unsigned;
+using HRESULT = std::int32_t;
+using D3D12_RESOURCE_STATES = unsigned;
+constexpr HRESULT E_OUTOFMEMORY = static_cast<HRESULT>(0x8007000Eu);
+#define FAILED(value) ((value) < 0)
+#define IID_PPV_ARGS(value) value
+constexpr UINT D3D12_HEAP_TYPE_DEFAULT=1, D3D12_HEAP_FLAG_NONE=0,
+    D3D12_RESOURCE_DIMENSION_TEXTURE2D=3, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS=4,
+    D3D12_RESOURCE_BARRIER_TYPE_TRANSITION=0, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES=~0u,
+    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=64, D3D12_RESOURCE_STATE_UNORDERED_ACCESS=8,
+    D3D12_SRV_DIMENSION_TEXTURE2D=4, D3D12_UAV_DIMENSION_TEXTURE2D=4,
+    D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV=0, D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING=5768,
+    DXGI_FORMAT_R16G16B16A16_FLOAT=10, DXGI_FORMAT_R8G8B8A8_TYPELESS=27,
+    DXGI_FORMAT_R8G8B8A8_UNORM=28, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB=29,
+    DXGI_FORMAT_B8G8R8A8_UNORM=87, DXGI_FORMAT_B8G8R8A8_TYPELESS=90,
+    DXGI_FORMAT_B8G8R8A8_UNORM_SRGB=91;
+
+void Need(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
+struct IUnknown {
+    unsigned references=1;
+    virtual ~IUnknown()=default;
+    void AddRef() { ++references; }
+    void Release() { Need(references!=0,"unbalanced Release"); if (!--references) delete this; }
+};
+namespace Microsoft::WRL {
+template<class T> class ComPtr {
+    T* pointer=nullptr;
+public:
+    ComPtr()=default;
+    explicit ComPtr(T* value):pointer(value) { if(pointer)pointer->AddRef(); }
+    ComPtr(const ComPtr&)=delete;
+    ComPtr& operator=(const ComPtr&)=delete;
+    ~ComPtr() { Reset(); }
+    void Reset() { if(pointer)std::exchange(pointer,nullptr)->Release(); }
+    void Attach(T* value) { Reset();pointer=value; }
+    T* Get() const { return pointer; }
+    T* operator->() const { return pointer; }
+    explicit operator bool() const { return pointer!=nullptr; }
+    T** operator&() { Reset();return &pointer; }
+};
+}
+struct D3D12_HEAP_PROPERTIES { UINT Type=0; };
+struct D3D12_RESOURCE_DESC {
+    UINT Dimension=0;
+    std::uint64_t Width=0;
+    UINT Height=0,DepthOrArraySize=0,MipLevels=0,Format=0;
+    struct { UINT Count=0,Quality=0; } SampleDesc;
+    UINT Flags=0;
+};
+struct ID3D12Resource: IUnknown {
+    static inline unsigned live=0;
+    D3D12_RESOURCE_DESC desc;
+    explicit ID3D12Resource(const D3D12_RESOURCE_DESC& value):desc(value) { ++live; }
+    ~ID3D12Resource() override { --live; }
+    D3D12_RESOURCE_DESC GetDesc() const { return desc; }
+};
+struct D3D12_RESOURCE_ALLOCATION_INFO { std::uint64_t SizeInBytes=0,Alignment=0; };
+struct D3D12_CPU_DESCRIPTOR_HANDLE { std::uintptr_t ptr=0; };
+struct D3D12_GPU_DESCRIPTOR_HANDLE { std::uint64_t ptr=0; };
+struct D3D12_SHADER_RESOURCE_VIEW_DESC {
+    UINT Format=0,ViewDimension=0,Shader4ComponentMapping=0;
+    struct { UINT MipLevels=0; } Texture2D;
+};
+struct D3D12_UNORDERED_ACCESS_VIEW_DESC { UINT Format=0,ViewDimension=0; };
+struct ID3D12DescriptorHeap: IUnknown {
+    D3D12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandleForHeapStart() { return {128}; }
+    D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandleForHeapStart() { return {1024}; }
+};
+struct ID3D12RootSignature: IUnknown {};
+struct ID3D12PipelineState: IUnknown {};
+struct D3D12_RESOURCE_BARRIER {
+    UINT Type=0;
+    struct { ID3D12Resource* pResource=nullptr;UINT Subresource=0,StateBefore=0,StateAfter=0; } Transition;
+};
+struct ID3D12Device: IUnknown {
+    unsigned allocations=0,queries=0,descriptorWrites=0;
+    bool refuse=false;
+    std::uint64_t returnedBytes=196608;
+    D3D12_RESOURCE_DESC allocated{},queried{};
+    ID3D12Resource* srvSource=nullptr;
+    ID3D12Resource* uavTarget=nullptr;
+    UINT srvFormat=0;
+    HRESULT CreateCommittedResource(const D3D12_HEAP_PROPERTIES* heap,UINT flags,
+        const D3D12_RESOURCE_DESC* desc,UINT state,void* clear,ID3D12Resource** result) {
+        ++allocations;*result=nullptr;
+        Need(heap->Type==1 && flags==0 && state==64 && !clear,"allocation heap or initial state changed");
+        Need(desc->Dimension==3 && desc->Format==10 && desc->MipLevels==1 &&
+             desc->DepthOrArraySize==1 && desc->SampleDesc.Count==1 && desc->SampleDesc.Quality==0 &&
+             desc->Flags==4,"conversion output allocation layout changed");
+        allocated=*desc;
+        if(refuse)return E_OUTOFMEMORY;
+        *result=new ID3D12Resource(*desc);return 0;
+    }
+    D3D12_RESOURCE_ALLOCATION_INFO GetResourceAllocationInfo(UINT mask,UINT count,const D3D12_RESOURCE_DESC* desc) {
+        Need(mask==0 && count==1,"allocation query node mask/count changed");
+        ++queries;queried=*desc;return {returnedBytes,65536};
+    }
+    UINT GetDescriptorHandleIncrementSize(UINT type) { Need(type==0,"wrong descriptor heap type");return 32; }
+    void CreateShaderResourceView(ID3D12Resource* image,const D3D12_SHADER_RESOURCE_VIEW_DESC* view,D3D12_CPU_DESCRIPTOR_HANDLE cpu) {
+        Need(cpu.ptr==128 && view->ViewDimension==4 && view->Shader4ComponentMapping==5768 &&
+             view->Texture2D.MipLevels==1,"conversion SRV layout changed");
+        ++descriptorWrites;srvSource=image;srvFormat=view->Format;
+    }
+    void CreateUnorderedAccessView(ID3D12Resource* image,void* counter,const D3D12_UNORDERED_ACCESS_VIEW_DESC* view,D3D12_CPU_DESCRIPTOR_HANDLE cpu) {
+        Need(image && !counter && cpu.ptr==160 && view->Format==10 && view->ViewDimension==4,
+             "conversion UAV layout changed");
+        ++descriptorWrites;uavTarget=image;
+    }
+};
+struct ID3D12GraphicsCommandList {
+    std::vector<D3D12_RESOURCE_BARRIER> barriers;
+    std::array<UINT,4> constants{};
+    std::array<UINT,3> groups{};
+    unsigned dispatches=0,bindings=0;
+    void ResourceBarrier(UINT count,const D3D12_RESOURCE_BARRIER* value) {
+        Need(count==1 && value->Type==0 && value->Transition.Subresource==~0u,"barrier layout changed");
+        barriers.push_back(*value);
+    }
+    void SetDescriptorHeaps(UINT count,ID3D12DescriptorHeap* const* heaps) { Need(count==1 && *heaps,"missing heap");++bindings; }
+    void SetComputeRootSignature(ID3D12RootSignature* value) { Need(value,"missing root");++bindings; }
+    void SetPipelineState(ID3D12PipelineState* value) { Need(value,"missing pipeline");++bindings; }
+    void SetComputeRootDescriptorTable(UINT index,D3D12_GPU_DESCRIPTOR_HANDLE gpu) { Need(index==0 && gpu.ptr==1024,"descriptor table changed");++bindings; }
+    void SetComputeRoot32BitConstants(UINT index,UINT count,const UINT* values,UINT offset) {
+        Need(index==1 && count==4 && offset==0,"root constants changed");
+        for(unsigned i=0;i<4;++i)constants[i]=values[i];
+    }
+    void Dispatch(UINT x,UINT y,UINT z) { ++dispatches;groups={x,y,z}; }
+};
+
+namespace AmdPreSr {
+class ColorEncoding {
+    Microsoft::WRL::ComPtr<ID3D12Device> device;
+    Microsoft::WRL::ComPtr<ID3D12RootSignature> root;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> pipeline;
+    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> heap;
+    Microsoft::WRL::ComPtr<ID3D12Resource> output;
+    @CHECK@
+    @BARRIER@
+public:
+    explicit ColorEncoding(ID3D12Device* owner):device(owner) {
+        root.Attach(new ID3D12RootSignature);
+        pipeline.Attach(new ID3D12PipelineState);
+        heap.Attach(new ID3D12DescriptorHeap);
+    }
+    @PREPARE@
+    @BYTES@
+    @RUN@
+};
+}
+// Old headers compile and run: no preparation API meant no background allocation.
+template<class Encoding> void Prepare(Encoding& value,UINT w,UINT h) {
+    if constexpr(requires { value.Prepare(w,h); })value.Prepare(w,h);
+}
+template<class Encoding> std::uint64_t Bytes(const Encoding& value) {
+    if constexpr(requires { value.AllocationBytes(); })return value.AllocationBytes();
+    return 0;
+}
+D3D12_RESOURCE_DESC SourceDesc() {
+    D3D12_RESOURCE_DESC d{};d.Dimension=3;d.Width=13;d.Height=9;d.DepthOrArraySize=d.MipLevels=1;
+    d.Format=91;d.SampleDesc.Count=1;return d;
+}
+
+int main(int argc,char** argv) try {
+    Need(argc==2,"expected scenario");const std::string scenario=argv[1];
+    ID3D12Device device;
+    {
+        AmdPreSr::ColorEncoding encoding(&device);
+        ID3D12Resource source(SourceDesc());
+        ID3D12GraphicsCommandList list;
+        if(scenario=="empty") {
+            Need(Bytes(encoding)==0 && device.queries==0,"empty conversion queried or reported an allocation");
+        } else if(scenario=="prewarmed-run") {
+            Prepare(encoding,13,9);
+            Need(device.descriptorWrites==0,"background preparation recorded descriptors");
+            device.refuse=true;
+            auto* output=encoding.Run(&list,&source,128,13,9,1,false);
+            Need(output && device.allocations==1 && list.dispatches==1,
+                 "prepared Run allocated again or failed to record");
+        } else if(scenario=="reuse-resize") {
+            Prepare(encoding,13,9);Prepare(encoding,13,9);
+            Need(device.allocations==1,"same-size preparation allocated again or prepared nothing");
+            auto* first=encoding.Run(&list,&source,128,13,9,1,false);
+            auto* reused=encoding.Run(&list,&source,128,13,9,1,false);
+            Need(first==reused && device.allocations==1,"same-size Run replaced its prepared output");
+            Prepare(encoding,29,9);
+            Need(device.allocations==2 && device.allocated.Width==29 && device.allocated.Height==9,
+                 "width change did not prepare a new output");
+            Prepare(encoding,29,17);
+            Need(device.allocations==3 && device.allocated.Width==29 && device.allocated.Height==17,
+                 "height change did not prepare a new output");
+            Need(ID3D12Resource::live==2,"resized conversion retained an unowned old output");
+        } else if(scenario=="allocation-failure") {
+            Prepare(encoding,13,9);device.refuse=true;
+            bool thrown=false;
+            try { Prepare(encoding,29,9); }
+            catch(const std::runtime_error& error) {
+                thrown=true;Need(std::string(error.what())=="CreateCommittedResource(RGBA16F) HRESULT=0x8007000E",
+                                 "allocation failure lost its operation or actual HRESULT");
+            }
+            Need(thrown,"failed background allocation did not throw");
+            Need(Bytes(encoding)==0 && device.queries==0 && ID3D12Resource::live==1,
+                 "failed allocation exposed a stale or bogus output");
+            Need(list.dispatches==0 && device.descriptorWrites==0,"failed preparation recorded GPU work");
+            device.refuse=false;Prepare(encoding,29,9);
+            Need(device.allocations==3 && Bytes(encoding)==196608,"retry did not prepare a new owned output");
+        } else if(scenario=="exact-bytes") {
+            Prepare(encoding,13,9);
+            Need(Bytes(encoding)==196608 && device.queries==1,"bytes were estimated instead of queried");
+            Need(device.queried.Width==13 && device.queried.Height==9 && device.queried.Format==10 &&
+                 device.queried.Flags==4,"allocation accounting did not query the actual owned output");
+            device.returnedBytes=std::numeric_limits<std::uint64_t>::max();
+            Need(Bytes(encoding)==std::numeric_limits<std::uint64_t>::max(),"UINT64_MAX allocation result was truncated or hidden");
+        } else if(scenario=="run-contract") {
+            // This passes on baseline and candidate: preparation refactor must
+            // preserve raw BGRA views, root constants, dispatch and restoration.
+            auto* output=encoding.Run(&list,&source,128,13,9,3,true);
+            Need(output && device.allocations==1 && device.descriptorWrites==2 &&
+                 device.srvSource==&source && device.srvFormat==87 && device.uavTarget==output,
+                 "Run changed raw conversion views");
+            Need(list.constants==std::array<UINT,4>{13,9,3,1} && list.groups==std::array<UINT,3>{2,2,1} &&
+                 list.dispatches==1 && list.bindings==4,"Run changed constants or dispatch");
+            Need(list.barriers.size()==4,"Run changed source/output barrier count");
+            const std::array<ID3D12Resource*,4> images{&source,output,output,&source};
+            const std::array<UINT,4> before{128,64,8,64},after{64,8,64,128};
+            for(unsigned i=0;i<4;++i)Need(list.barriers[i].Transition.pResource==images[i] &&
+                list.barriers[i].Transition.StateBefore==before[i] && list.barriers[i].Transition.StateAfter==after[i],
+                "Run changed source/output state restoration");
+        } else throw std::runtime_error("unknown scenario");
+    }
+    Need(ID3D12Resource::live==0 && device.references==1,"conversion ownership leaked");
+    std::cout<<"PASS "<<scenario<<'\n';return 0;
+} catch(const std::exception& error) {
+    std::cerr<<"FAIL "<<(argc>1?argv[1]:"arguments")<<": "<<error.what()<<'\n';return 1;
+}

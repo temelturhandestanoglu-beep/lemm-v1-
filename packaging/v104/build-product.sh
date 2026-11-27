@@ -26,7 +26,7 @@ revision=$(git rev-parse HEAD)
 [[ -z $(git status --porcelain=v1 --untracked-files=all) ]]
 [[ "$output/" != "$repo/"* && ! -e "$output" && ! -L "$output" ]]
 grep -Fxq '#define VER_FORK_VERSION "1.04"' OptiScaler/resource.h
-grep -Fxq '#define VER_FORK_RELEASE_BUILD "rc1"' OptiScaler/resource.h
+grep -Fxq '#define VER_FORK_RELEASE_BUILD "rc2"' OptiScaler/resource.h
 test -x "$support/sm5/compiler/compile.exe"
 test -x "$support/sm5/assets/wibo-x86_64"
 test -x "$tool_root/glslang-16.5.0/glslang"

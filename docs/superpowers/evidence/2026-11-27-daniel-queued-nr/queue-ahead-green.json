@@ -1,0 +1,153 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "case": "convert",
+      "exit_code": 0,
+      "output": "a\u015fama=PrepareColour dispatch=\u00e7a\u011fr\u0131lmad\u0131 kabul=0 kay\u0131t=1 ba\u011flam=37 liste=0x7f00d1f00080 kuyruk=0x7f00d1f01eb8 renk=0x7f00d1f003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=St13runtime_error ayr\u0131nt\u0131=CreateCommittedResource(RGBA16F) HRESULT=0x8007000E\n"
+    },
+    {
+      "case": "bind",
+      "exit_code": 0,
+      "output": "a\u015fama=Bind dispatch=\u00e7a\u011fr\u0131lmad\u0131 kabul=0 kay\u0131t=1 ba\u011flam=37 liste=0x7febdb900080 kuyruk=0x7febdb901eb8 renk=0x7febdb9003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=LemmylevniFfxCopyBind FFX=0x00000006\n"
+    },
+    {
+      "case": "dispatch-throw",
+      "exit_code": 0,
+      "output": "a\u015fama=Dispatch dispatch=girildi kabul=0 kay\u0131t=1 ba\u011flam=37 liste=0x7f14a1b00080 kuyruk=0x7f14a1b01eb8 renk=0x7f14a1b003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=St13runtime_error ayr\u0131nt\u0131=carrier-dispatch-fault\n"
+    },
+    {
+      "case": "dispatch-reject",
+      "exit_code": 0,
+      "output": "a\u015fama=Dispatch dispatch=d\u00f6nd\u00fc API=0x00000003 kabul=0 kay\u0131t=1 ba\u011flam=37 liste=0x7f341a100080 kuyruk=0x7f341a101eb8 renk=0x7f341a1003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=Daniel NR: ta\u015f\u0131y\u0131c\u0131 dispatch \u00e7a\u011fr\u0131s\u0131n\u0131 reddetti\n"
+    },
+    {
+      "case": "observe",
+      "exit_code": 0,
+      "output": "a\u015fama=Observe dispatch=d\u00f6nd\u00fc API=0x00000000 kabul=1 kay\u0131t=1 ba\u011flam=37 liste=0x7f71c4500080 kuyruk=0x7f71c4501eb8 renk=0x7f71c45003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=LemmylevniFfxCopyObserve FFX=0x00000005\n"
+    },
+    {
+      "case": "foreign-exception",
+      "exit_code": 0,
+      "output": "a\u015fama=Dispatch dispatch=girildi kabul=0 kay\u0131t=1 ba\u011flam=37 liste=0x7f227a500080 kuyruk=0x7f227a501eb8 renk=0x7f227a5003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=bilinmeyen ayr\u0131nt\u0131=bilinmeyen C++ istisnas\u0131\n"
+    },
+    {
+      "case": "restore",
+      "exit_code": 0,
+      "output": "a\u015fama=RestoreColour dispatch=d\u00f6nd\u00fc API=0x00000000 kabul=1 kay\u0131t=1 ba\u011flam=37 liste=0x7f561d700080 kuyruk=0x7f561d701eb8 renk=0x7f561d7003f0 doku=1920x1080 format=10 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=St13runtime_error ayr\u0131nt\u0131=source-restore-error\n"
+    },
+    {
+      "case": "invalid",
+      "exit_code": 0,
+      "output": "a\u015fama=ValidateResources dispatch=\u00e7a\u011fr\u0131lmad\u0131 kabul=0 kay\u0131t=0 ba\u011flam=0 liste=0x7f4be3d00080 kuyruk=0x7f4be3d01eb8 renk=0x7f4be3d003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x3000 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=Daniel NR: renk dokusu/boyut/cihaz desteklenmiyor\n"
+    },
+    {
+      "case": "success",
+      "exit_code": 0,
+      "output": "a\u015fama=Complete dispatch=d\u00f6nd\u00fc API=0x00000000 kabul=1 kay\u0131t=1 ba\u011flam=37 liste=0x7f7548300080 kuyruk=0x7f7548301eb8 renk=0x7f75483003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=-\n"
+    },
+    {
+      "case": "unsubstituted",
+      "exit_code": 0,
+      "output": "a\u015fama=Complete dispatch=d\u00f6nd\u00fc API=0x00000000 kabul=1 kay\u0131t=1 ba\u011flam=37 liste=0x7f5584f00080 kuyruk=0x7f5584f01eb8 renk=0x7f5584f003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=-\n"
+    },
+    {
+      "case": "output-oom",
+      "exit_code": 0,
+      "output": "a\u015fama=PrepareOutput dispatch=\u00e7a\u011fr\u0131lmad\u0131 kabul=0 kay\u0131t=0 ba\u011flam=37 liste=0x7ff88f500080 kuyruk=0x7ff88f501eb8 renk=0x7ff88f5003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=CreateCommittedResource HRESULT=0x8007000E\n"
+    },
+    {
+      "case": "context-throw",
+      "exit_code": 0,
+      "output": "a\u015fama=PrepareContext dispatch=\u00e7a\u011fr\u0131lmad\u0131 kabul=0 kay\u0131t=0 ba\u011flam=0 liste=0x7fc346900080 kuyruk=0x7fc346901eb8 renk=0x7fc3469003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=St13runtime_error ayr\u0131nt\u0131=context-fault\n"
+    },
+    {
+      "case": "long-message",
+      "exit_code": 0,
+      "output": "a\u015fama=Dispatch dispatch=girildi kabul=0 kay\u0131t=1 ba\u011flam=37 liste=0x7f8a6d500080 kuyruk=0x7f8a6d501eb8 renk=0x7f8a6d5003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=St13runtime_error ayr\u0131nt\u0131=err line zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n"
+    },
+    {
+      "case": "busy",
+      "exit_code": 0,
+      "output": "a\u015fama=WaitPriorSubmission dispatch=\u00e7a\u011fr\u0131lmad\u0131 kabul=0 kay\u0131t=0 ba\u011flam=0 liste=0x7f5bf4900080 kuyruk=0x7f5bf4901eb8 renk=0x7f5bf49003f0 doku=0x0 format=0 flags=0x0 \u00f6rnek=0 giri\u015fDurumu=0x80 render=1920x1080 bekleme=unsubmitted canl\u0131\u0130\u015f=1 t\u00fcr=- ayr\u0131nt\u0131=-\n"
+    },
+    {
+      "case": "queue-deferred",
+      "exit_code": 0,
+      "output": "a\u015fama=ResolveQueue dispatch=\u00e7a\u011fr\u0131lmad\u0131 kabul=0 kay\u0131t=0 ba\u011flam=0 liste=0x7fd0a7b00080 kuyruk=0x7fd0a7b01eb8 renk=0x7fd0a7b003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=-\n"
+    },
+    {
+      "case": "escaped-list",
+      "exit_code": 0,
+      "output": "a\u015fama=Complete dispatch=d\u00f6nd\u00fc API=0x00000000 kabul=1 kay\u0131t=1 ba\u011flam=37 liste=0x7f34c6900080 kuyruk=0x7f34c6901eb8 renk=0x7f34c69003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=-\n"
+    },
+    {
+      "case": "receipt-submit",
+      "exit_code": 0,
+      "output": "a\u015fama=Complete dispatch=d\u00f6nd\u00fc API=0x00000000 kabul=1 kay\u0131t=1 ba\u011flam=37 liste=0x7fcae3900080 kuyruk=0x7fcae3901eb8 renk=0x7fcae39003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=-\n"
+    },
+    {
+      "case": "queued-frames",
+      "exit_code": 0,
+      "output": "PASS three current frames queued with zero CPU fence waits; fourth bounded\n"
+    },
+    {
+      "case": "retain-failure",
+      "exit_code": 0,
+      "output": "a\u015fama=RetainSource dispatch=d\u00f6nd\u00fc API=0x00000000 kabul=1 kay\u0131t=1 ba\u011flam=37 liste=0x7f1ae5f00080 kuyruk=0x7f1ae5f01eb8 renk=0x7f1ae5f003f0 doku=2560x1440 format=28 flags=0x0 \u00f6rnek=1 giri\u015fDurumu=0x80 render=1920x1080 bekleme=none canl\u0131\u0130\u015f=0 t\u00fcr=- ayr\u0131nt\u0131=LemmylevniFfxCopyRetainSource FFX=0x00000005\n"
+    },
+    {
+      "case": "queued-retention",
+      "exit_code": 0,
+      "output": "PASS exact per-job resource retention, recycling and receipt completion\n"
+    },
+    {
+      "case": "queued-completion",
+      "exit_code": 0,
+      "output": "PASS exact per-job resource retention, recycling and receipt completion\n"
+    },
+    {
+      "case": "queued-unsubmitted",
+      "exit_code": 0,
+      "output": "PASS one active unsubmitted job\n"
+    },
+    {
+      "case": "fg-busy",
+      "exit_code": 0,
+      "output": "PASS Daniel FG retains one-flight admission\n"
+    },
+    {
+      "case": "queued-signal-failure",
+      "exit_code": 0,
+      "output": "PASS failed timeline retains every uncertain job\n"
+    },
+    {
+      "case": "queued-device-removed",
+      "exit_code": 0,
+      "output": "PASS failed timeline retains every uncertain job\n"
+    },
+    {
+      "case": "queued-discard",
+      "exit_code": 0,
+      "output": "PASS partial discard preserves earlier GPU work\n"
+    },
+    {
+      "case": "queued-generation",
+      "exit_code": 0,
+      "output": "PASS eight generation/layout changes drain all jobs\n"
+    },
+    {
+      "case": "queued-list-reuse",
+      "exit_code": 0,
+      "output": "PASS live list cannot be recorded twice\n"
+    },
+    {
+      "case": "queued-capacity",
+      "exit_code": 0,
+      "output": "PASS capacity-one keeps exact-quality reuse without partial slot allocation\n"
+    }
+  ],
+  "source_sha256": "d9fc0d0352d64829934c21e79c4f86268f0d3e011aae61320bbea73b86803f87",
+  "generated_sha256": "c3f714e3c37aefd9fc044f818ab1d27a36cdf48a846ffdfe54d316338049e24e",
+  "scope": "Production record, submit, fence retirement, context destruction and resource ownership bodies at controlled DX12/FFX boundaries; no game or private host execution."
+}

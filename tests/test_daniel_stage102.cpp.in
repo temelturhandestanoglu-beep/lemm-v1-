@@ -4,6 +4,7 @@
 #include "dlssnr/transport/DanielNrFfxApi.h"
 #include "dlssnr/transport/sdk/upscalers/include/ffx_upscale.h"
 #include <atomic>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -13,6 +14,9 @@
 #include <stdexcept>
 #include <string>
 #include <typeinfo>
+#include <utility>
+#include <cassert>
+#include <optional>
 
 using UINT = unsigned;
 using HRESULT = int32_t;
@@ -35,32 +39,49 @@ constexpr auto ImageFormat=DXGI_FORMAT_R16G16B16A16_FLOAT;
 struct D3D12_RESOURCE_DESC { unsigned Dimension=2; uint64_t Width=2560; unsigned Height=1440,DepthOrArraySize=1,
     MipLevels=1,Format=28,Flags=0; struct {unsigned Count=1,Quality=0;} SampleDesc; };
 struct D3D12_HEAP_PROPERTIES { unsigned Type=0,CreationNodeMask=0,VisibleNodeMask=0; };
-struct ID3D12Resource { D3D12_RESOURCE_DESC desc; auto GetDesc() const {return desc;} };
+struct RefTracked {
+    unsigned references=1;
+    void AddRef(){assert(references);++references;}
+    void Release(){assert(references);--references;}
+};
+struct ID3D12Resource : RefTracked { D3D12_RESOURCE_DESC desc; auto GetDesc() const {return desc;} };
 struct D3D12_TEXTURE_COPY_LOCATION {ID3D12Resource* pResource; unsigned Type;};
 struct D3D12_BOX {unsigned left,top,front,right,bottom,back;};
-struct ID3D12GraphicsCommandList {
+struct ID3D12GraphicsCommandList : RefTracked {
     unsigned GetType(){return D3D12_COMMAND_LIST_TYPE_DIRECT;}
     template<class... T> void CopyTextureRegion(T...){}
 };
 using ID3D12CommandList=ID3D12GraphicsCommandList;
 struct FixtureFence {uint64_t completed=0;uint64_t GetCompletedValue()const{return completed;}};
-struct ID3D12CommandQueue{HRESULT Signal(FixtureFence*,uint64_t){return 0;}};
+struct ID3D12CommandQueue{bool failSignal=false;HRESULT Signal(FixtureFence*,uint64_t){return failSignal?-1:0;}};
 @FIND@
 bool SameObject(ID3D12CommandQueue* a,ID3D12CommandQueue* b){return a==b;}
-template<class T> struct Ptr { T* p=nullptr; T* Get()const{return p;} T* operator->()const{return p;}
-    explicit operator bool()const{return p!=nullptr;} void Reset(){p=nullptr;}
-    T** ReleaseAndGetAddressOf(){p=nullptr;return &p;}
-    T** operator&(){return &p;} void operator=(T* v){p=v;} };
+template<class T> struct Ptr {
+    T* p=nullptr;
+    Ptr()=default;Ptr(T* v){*this=v;}
+    Ptr(const Ptr& v){*this=v.p;}
+    Ptr(Ptr&& v)noexcept:p(std::exchange(v.p,nullptr)){}
+    ~Ptr(){Reset();}
+    T* Get()const{return p;} T* operator->()const{return p;}
+    explicit operator bool()const{return p!=nullptr;}
+    void Reset(){if(p){if constexpr(requires{p->Release();})p->Release();p=nullptr;}}
+    T** ReleaseAndGetAddressOf(){Reset();return &p;}
+    T** operator&(){Reset();return &p;}
+    Ptr& operator=(T* v){if(v){if constexpr(requires{v->AddRef();})v->AddRef();}Reset();p=v;return *this;}
+    Ptr& operator=(const Ptr& v){return *this=v.p;}
+    Ptr& operator=(Ptr&& v)noexcept{Reset();p=std::exchange(v.p,nullptr);return *this;}
+    void Attach(T* v){Reset();p=v;}
+};
 template<class T>using ComPtr=Ptr<T>;
 std::string scenario;
 int dispatched=0;
 ID3D12Resource *input=nullptr;
 struct ID3D12Device {
-    ID3D12Resource allocations[4];unsigned created=0;
+    ID3D12Resource allocations[64];unsigned created=0;
     HRESULT CreateCommittedResource(D3D12_HEAP_PROPERTIES*,unsigned,D3D12_RESOURCE_DESC* desc,unsigned,
                                     void*,ID3D12Resource** out){
         if(scenario=="output-oom" || (scenario=="convert" && created==1))return static_cast<HRESULT>(0x8007000eu);
-        if(created==4)throw std::runtime_error("fixture allocation capacity exceeded");
+        if(created==64)throw std::runtime_error("fixture allocation capacity exceeded");
         auto& image=allocations[created++];image.desc=*desc;*out=&image;return 0;
     }
 };
@@ -79,14 +100,20 @@ struct ColorEncoding {
     ID3D12Device* device;Ptr<ID3D12Resource> output;
     explicit ColorEncoding(ID3D12Device* d):device(d){}
     @CHECK@
-    ID3D12Resource* Run(ID3D12GraphicsCommandList*,ID3D12Resource*,unsigned,UINT w,UINT h,unsigned,bool){
+    void Prepare(UINT w,UINT h){
         @ALLOCATION@
+    }
+    ID3D12Resource* lastSource=nullptr;unsigned writes=0;
+    ID3D12Resource* Run(ID3D12GraphicsCommandList*,ID3D12Resource* source,unsigned,UINT w,UINT h,unsigned,bool){
+        Prepare(w,h);lastSource=source;++writes;
         return output.Get();
     }
 };
 }
 namespace DanielRuntime {
 bool NrReady(){return true;} bool NrCarrierHooksReady(){return true;}
+bool FgReady(){return scenario=="fg-busy";}
+void NrContextDestroyed(){}
 bool IsHostCaller(const void*){return true;}
 auto& ApiMutex(){static std::recursive_mutex m;return m;}
 struct Request {float strength=1.f;bool Covers(const Request&) const {return true;}};
@@ -97,6 +124,8 @@ void CancelNrList(ID3D12GraphicsCommandList*){}}
 }
 namespace DlssNr::Backend {
 namespace DanielFast{
+struct Dx12{ID3D12Resource* Target(){return nullptr;}void Release(){}
+    template<class... T>ID3D12Resource* Record(T...){return nullptr;}};
 template<class T>bool AliasesFrame(ID3D12Resource*,const T&,ID3D12Resource*,ID3D12Resource*,bool(*)(ID3D12Resource*,ID3D12Resource*)){return false;}
 bool Eligible(const NrFrameReceipt&,bool,float){return false;}
 }
@@ -105,22 +134,27 @@ struct DanielNrBackend {
     struct Impl {
         std::atomic<bool> background=false;std::recursive_mutex mutex;std::atomic<bool> exiting{false};
         std::atomic<bool> resetRequested=false;std::atomic<ID3D12CommandList*> watched{nullptr};
-        bool submissionStarted=false,recreate=false;uint64_t nextFence=0; FixtureFence actualFence; Ptr<FixtureFence> fence{&actualFence};
+        bool recreate=false,destroyFailed=false;uint64_t nextFence=0; FixtureFence actualFence; Ptr<FixtureFence> fence{&actualFence};
         bool recordDeferred=false,stopped=false,broken=false,reset=true;
         std::chrono::steady_clock::time_point retryAfter{},lastFrame{},fastRetryAfter{};
-        NrFrameReceipt pending,last;const char* status="";
+        NrFrameReceipt last;const char* status="";
         ID3D12Device actual;ID3D12CommandQueue ownedQueue;
         Ptr<ID3D12Device> device{&actual};Ptr<ID3D12CommandQueue> queue{&ownedQueue};
-        Ptr<ID3D12GraphicsCommandList> recording;
-        Ptr<ID3D12Resource> colour,motion,depth,exposure,output,staging;
-        ID3D12Resource outputStorage,stagingStorage;
-        std::unique_ptr<AmdPreSr::ColorEncoding> convert;
-        struct Fast{ID3D12Resource* Target(){return nullptr;}void Release(){}
-            template<class... T>ID3D12Resource* Record(T...){return nullptr;}}fast;
+        std::array<ID3D12Resource,32> hostSources;
+        @SLOT_TYPES@
+        static constexpr unsigned SlotCount=3;
+        std::array<Slot,SlotCount> slots;
+        using WorkspaceBank=std::array<Workspace,SlotCount>;
+        std::optional<int> prepared;
+        unsigned activeSlot=SlotCount,capacity=SlotCount;
+        @SLOT_HELPERS@
         ffxContext context=this;uint64_t contextId=37;bool contextDispatchObserved=false;
+        unsigned destroys=0;
+        PfnFfxDestroyContext destroy=[](ffxContext* c,const ffxAllocationCallbacks*)->uint32_t{
+            ++static_cast<Impl*>(*c)->destroys;*c=nullptr;return 0;
+        };
         @POLL@
         @RELEASE@
-        bool OwnsList(ID3D12CommandList* list){return list && recording.Get()==list;} void Publish(){last=pending;}
         bool EnsureContext(UINT,UINT,bool,NrFrameReceipt* =nullptr){
             if(scenario=="context-throw")throw std::runtime_error("context-fault");
             return true;
@@ -140,9 +174,14 @@ struct DanielNrBackend {
         }
         uint32_t observe(ffxContext*,LemmyFfxCopyObservation* o){
             if(scenario=="observe")return 5;
-            o->moduleId=1;o->contextId=contextId;o->frameCookie=pending.cookie;
+            o->moduleId=1;o->contextId=contextId;o->frameCookie=Current()->pending.cookie;
             o->width=1920;o->height=1080;o->copyRecorded=1;o->sourceSubstituted=scenario!="unsubstituted";o->lastResult=0;
             return 0;
+        }
+        uint32_t retainSource(ffxContext*,uint64_t,uint64_t,void*,void** out){
+            *out=nullptr;if(scenario=="retain-failure")return 5;
+            auto* source=&hostSources.at(static_cast<unsigned>(dispatched-1));
+            source->AddRef();*out=source;return 0;
         }
         @PREPARE@
     } storage;
@@ -172,17 +211,170 @@ template<class Receipt>bool InconsistentReceiptRejected(Receipt r){
 void Need(bool ok,const char* reason){if(!ok)throw std::runtime_error(reason);}
 int main(int argc,char** argv) try {
     Need(argc==2,"missing case");scenario=argv[1];
+    // Synthetic COM objects must outlive the backend's held references.
+    std::array<ID3D12GraphicsCommandList,4> commands;
+    std::array<ID3D12Resource,4> colours;
+    ID3D12GraphicsCommandList list,previous;ID3D12Resource colour;
     DlssNr::Backend::DanielNrBackend backend;
-    ID3D12GraphicsCommandList list;ID3D12Resource colour;input=&colour;
+    if((scenario.starts_with("queued-") && scenario!="queued-frames") || scenario=="fg-busy") {
+        const auto selectedCase=scenario;
+        auto& impl=*backend.impl;
+        if(selectedCase=="queued-capacity")impl.capacity=1;
+        const bool conversion=selectedCase=="queued-retention";
+        auto frame=[&](unsigned i){
+            auto& source=colours[i];source.desc.Format=conversion?DXGI_FORMAT_R8G8B8A8_UNORM:ImageFormat;
+            source.desc.Width=1920;source.desc.Height=1080;
+            AmdPreSr::Frame f;f.colour=&source;f.width=1920;f.height=1080;f.colourState=ReadState;
+            f.identity={4,17+i,0,2,0};f.nrEpoch=9;return f;
+        };
+        auto record=[&](unsigned i){return backend.RecordOwned(&commands[i],frame(i),{});};
+        auto submit=[&](unsigned i){
+            ID3D12CommandList* batch[]{&commands[i]};
+            backend.Submitting(impl.queue.Get(),1,batch);backend.Submitted(impl.queue.Get(),1,batch);
+        };
+        auto* first=record(0);Need(first!=nullptr,"first job rejected");
+        const auto firstCookie=impl.last.cookie;
+        if(selectedCase=="queued-unsubmitted") {
+            Need(record(1)==nullptr && dispatched==1 && impl.Current()==&impl.slots[0],"unsubmitted vendor job was lapped");
+            Need(impl.last.deferReason==DlssNr::Backend::NrDeferReason::Unsubmitted &&
+                 impl.slots[0].pending.cookie==firstCookie,"unsubmitted job identity was overwritten");
+            backend.DiscardRecorded(&commands[0]);Need(!impl.HasWork(),"unsubmitted discard retained a false flight");
+            std::cout<<"PASS one active unsubmitted job\n";return 0;
+        }
+        submit(0);Need(!impl.Current() && impl.LiveJobs()==1,"successful signal did not close only the active record");
+        if(selectedCase=="queued-capacity"){
+            Need(record(1)==nullptr && dispatched==1 && impl.last.deferReason==DlssNr::Backend::NrDeferReason::PoolFull,
+                 "an unprepared partial workspace was admitted");
+            const auto allocations=impl.actual.created;
+            impl.actualFence.completed=1;impl.Poll();
+            Need(record(1)==first && impl.actual.created==allocations && impl.capacity==1,
+                 "complete full-quality workspace did not recycle under memory pressure");
+            std::cout<<"PASS capacity-one keeps exact-quality reuse without partial slot allocation\n";return 0;
+        }
+        if(selectedCase=="fg-busy") {
+            Need(record(1)==nullptr && dispatched==1 && impl.last.deferReason==DlssNr::Backend::NrDeferReason::SharedFg,
+                 "Daniel FG conservative gate was removed");
+            impl.actualFence.completed=1;impl.Poll();Need(record(1)!=nullptr,"Daniel FG did not recover after drain");
+            std::cout<<"PASS Daniel FG retains one-flight admission\n";return 0;
+        }
+        if(selectedCase=="queued-list-reuse") {
+            Need(backend.RecordOwned(&commands[0],frame(1),{})==nullptr && dispatched==1 &&
+                 impl.last.deferReason==DlssNr::Backend::NrDeferReason::ListInFlight,"in-flight command list reused");
+            std::cout<<"PASS live list cannot be recorded twice\n";return 0;
+        }
+        if(selectedCase=="queued-generation") {
+            for(unsigned change=0;change<8;++change){
+                auto f=frame(1);
+                switch(change){
+                case 0:++f.nrEpoch;break;
+                case 1:++f.identity.sessionGeneration;break;
+                case 2:++f.identity.swapchainGeneration;break;
+                case 3:--f.width;break;
+                case 4:colours[1].desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM;break;
+                case 5:colours[1].desc.Flags=D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;break;
+                case 6:++colours[1].desc.Width;break;
+                case 7:impl.recreate=true;break;
+                }
+                Need(!backend.RecordOwned(&commands[1],f,{}) && dispatched==1 &&
+                     impl.last.deferReason==DlssNr::Backend::NrDeferReason::GenerationDrain,"live context accepted another generation/layout");
+                colours[1].desc.Flags=0;
+            }
+            Need(!impl.DestroyContext() && !impl.destroys,"live context was destroyed by direct caller");
+            impl.actualFence.completed=1;impl.Poll();
+            Need(impl.DestroyContext() && impl.destroys==1,"drained context could not retire");
+            std::cout<<"PASS eight generation/layout changes drain all jobs\n";return 0;
+        }
+        if(selectedCase=="queued-discard")scenario="dispatch-reject";
+        auto* second=record(1);
+        if(selectedCase=="queued-discard") {
+            Need(!second && impl.Current() && impl.Current()->pending.mustDiscard,"partial vendor record was accepted");
+            backend.DiscardRecorded(&commands[1]);
+            Need(impl.LiveJobs()==1 && impl.recreate && !impl.DestroyContext() && !impl.destroys,
+                 "discard destroyed earlier submitted work");
+            scenario=selectedCase;impl.retryAfter={};
+            Need(!record(2) && dispatched==2,"discard history was reused before older jobs drained");
+            impl.actualFence.completed=1;impl.Poll();Need(impl.DestroyContext() && impl.destroys==1,"discard did not retire after exact drain");
+            std::cout<<"PASS partial discard preserves earlier GPU work\n";return 0;
+        }
+        Need(second && second!=first,"second current job did not own a separate output");
+        if(selectedCase=="queued-signal-failure")impl.ownedQueue.failSignal=true;
+        submit(1);
+        const auto secondReceipt=impl.last;
+        if(selectedCase=="queued-signal-failure" || selectedCase=="queued-device-removed"){
+            impl.actualFence.completed=UINT64_MAX;impl.Poll();
+            Need(impl.broken && impl.LiveJobs()==2 && impl.slots[0].recordedSource && impl.slots[1].recordedSource,
+                 "unknown completion released live resources");
+            Need(!record(2) && dispatched==2 && !impl.DestroyContext() && !impl.destroys,
+                 "quarantined timeline allowed new work or context destruction");
+            if(selectedCase=="queued-signal-failure")Need(impl.Current() && !impl.slots[1].pending.fenceValue,
+                "failed signal manufactured completion or lost the uncertain active job");
+            std::cout<<"PASS failed timeline retains every uncertain job\n";return 0;
+        }
+        Need(impl.LiveJobs()==2 && impl.actualFence.completed==0,"test accidentally drained GPU work");
+        colours[0].Release();colours[1].Release();
+        impl.hostSources[0].Release();impl.hostSources[1].Release();
+        Need(colours[0].references==1 && colours[1].references==1 && impl.hostSources[0].references==1 &&
+             impl.hostSources[1].references==1,"backend did not retain the exact per-job input/host source");
+        if(conversion){
+            auto* a=impl.slots[0].work.convert.get();auto* b=impl.slots[1].work.convert.get();
+            Need(a && b && a!=b && a->lastSource==&colours[0] && b->lastSource==&colours[1] && a->writes==1 && b->writes==1,
+                 "second job overwrote the first conversion descriptor owner");
+            Need(a->output.Get()!=b->output.Get(),"conversion outputs alias across pending jobs");
+        }
+        impl.Poll();Need(impl.LiveJobs()==2,"unsignaled completion retired an output before its consumers");
+        impl.actualFence.completed=1;impl.Poll();
+        Need(impl.LiveJobs()==1 && colours[0].references==0 && impl.hostSources[0].references==0 &&
+             colours[1].references==1 && impl.hostSources[1].references==1,"fence retired the wrong job's resources");
+        Need(impl.last.cookie==secondReceipt.cookie && impl.last.output.resource==secondReceipt.output.resource &&
+             !impl.last.fenceCompleted,"older fence completion corrupted the newest receipt");
+        auto* third=record(2);Need(third==first && third!=second,"free workspace did not recycle independently");
+        submit(2);
+        const auto thirdCookie=impl.last.cookie;
+        impl.actualFence.completed=2;impl.Poll();
+        Need(impl.last.cookie==thirdCookie && !impl.last.fenceCompleted && impl.LiveJobs()==1,
+             "old completion prematurely retired a recycled workspace");
+        impl.actualFence.completed=3;impl.Poll();Need(!impl.HasWork() && impl.last.fenceCompleted,"final covering fence did not drain");
+        std::cout<<"PASS exact per-job resource retention, recycling and receipt completion\n";return 0;
+    }
+    if(scenario=="queued-frames") {
+        // Drive the actual record/submit boundary with a delayed GPU fence.
+        // CPU queue-ahead is legal; every accepted job must keep its own image.
+        std::array<ID3D12Resource*,3> outputs{};
+        auto& impl=*backend.impl;
+        for(unsigned i=0;i<4;++i) {
+            auto& colour=colours[i];colour.desc.Format=ImageFormat;
+            colour.desc.Width=1920;colour.desc.Height=1080;
+            AmdPreSr::Frame frame;frame.colour=&colour;frame.width=1920;frame.height=1080;
+            frame.colourState=ReadState;frame.identity={4,17+i,0,2,0};frame.nrEpoch=9;
+            auto* image=backend.RecordOwned(&commands[i],frame,{});
+            if(i==3) {
+                Need(!image && dispatched==3,"full pool overwrote live work or dispatched a fourth job");
+                break;
+            }
+            Need(image!=nullptr,i?"already submitted prior GPU work blocked the next current frame":"first job did not record");
+            for(unsigned j=0;j<i;++j)Need(image!=outputs[j],"pending jobs reused one output workspace");
+            outputs[i]=image;
+            ID3D12CommandList* batch[]{&commands[i]};
+            backend.Submitting(impl.queue.Get(),1,batch);
+            backend.Submitted(impl.queue.Get(),1,batch);
+            Need(impl.last.SubmittedOutput(frame.identity,9,reinterpret_cast<uintptr_t>(image),
+                reinterpret_cast<uintptr_t>(&commands[i]),reinterpret_cast<uintptr_t>(impl.queue.Get())),
+                "queued output lost its exact submission proof");
+            Need(impl.actualFence.completed==0,"fixture accidentally waited or completed the GPU");
+        }
+        std::cout<<"PASS three current frames queued with zero CPU fence waits; fourth bounded\n";
+        return 0;
+    }
+    input=&colour;
     AmdPreSr::Frame f;f.colour=&colour;f.width=1920;f.height=1080;f.colourState=128;
     if(scenario=="invalid")f.height=3000;
     if(scenario=="restore"){colour.desc.Format=10;colour.desc.Width=1920;colour.desc.Height=1080;}
-    ID3D12GraphicsCommandList previous;
     if(scenario=="busy"){
-        backend.impl->recording=&previous;
-        backend.impl->pending.cookie=86;
-        backend.impl->pending.fenceValue=73;
-        backend.impl->pending.queueSubmitted=true;
+        backend.impl->activeSlot=0;
+        backend.impl->slots[0].recording=&previous;
+        backend.impl->slots[0].pending.cookie=86;
+        backend.impl->slots[0].pending.fenceValue=73;
+        backend.impl->slots[0].pending.queueSubmitted=true;
     }
     f.identity={4,17,0,2,0};f.nrEpoch=9;
     auto* output=backend.RecordOwned(&list,f,{});
@@ -205,19 +397,19 @@ int main(int argc,char** argv) try {
         backend.Submitting(impl.queue.Get(),1,lists);
         if(scenario=="escaped-list"){
             backend.DiscardRecorded(&list);
-            Need(impl.recording.Get()==&list,"escaped list was discarded before post-submit signal");
+            Need(impl.slots[0].recording.Get()==&list,"escaped list was discarded before post-submit signal");
         }
         backend.Submitted(impl.queue.Get(),1,lists);
-        Need(impl.pending.fenceValue==1 && impl.recording.Get()==&list,"before fence completion");
+        Need(impl.slots[0].pending.fenceValue==1 && impl.slots[0].recording.Get()==&list,"before fence completion");
         const auto image=reinterpret_cast<uintptr_t>(output), cmd=reinterpret_cast<uintptr_t>(&list), queue=reinterpret_cast<uintptr_t>(impl.queue.Get());
         Need(impl.last.SubmittedOutput(f.identity,9,image,cmd,queue),"exact signaled output unavailable");
         auto stale=f.identity; ++stale.renderFrameId;
         Need(!impl.last.SubmittedOutput(stale,9,image,cmd,queue) &&
              !impl.last.SubmittedOutput(f.identity,9,image+1,cmd,queue) &&
              !impl.last.SubmittedOutput(f.identity,10,image,cmd,queue),"stale record published");
-        impl.Poll();Need(impl.recording.Get()==&list,"incomplete fence released owned resources");
+        impl.Poll();Need(impl.slots[0].recording.Get()==&list,"incomplete fence released owned resources");
         impl.actualFence.completed=1;impl.Poll();
-        Need(!impl.recording.Get() && impl.last.fenceCompleted,"completed submission did not retire");
+        Need(!impl.slots[0].recording.Get() && impl.last.fenceCompleted,"completed submission did not retire");
         return 0;
     }
     if(scenario=="success" || scenario=="unsubstituted"){
@@ -230,9 +422,9 @@ int main(int argc,char** argv) try {
     if(scenario=="busy" || scenario=="queue-deferred"){
         Need(!r.cookie && !r.mustDiscard && dispatched==0,"deferred call reused a receipt or executed work");
         if(scenario=="busy"){
-            const auto& lease=backend.impl->pending;
+            const auto& lease=backend.impl->slots[0].pending;
             Need(lease.cookie==86 && lease.fenceValue==73 && lease.queueSubmitted &&
-                 backend.impl->recording.Get()==&previous,"unfinished lease was replaced by telemetry");
+                 backend.impl->slots[0].recording.Get()==&previous,"unfinished lease was replaced by telemetry");
             has("WaitPriorSubmission");
         }else has("ResolveQueue");
         has("dispatch=çağrılmadı");return 0;
@@ -259,6 +451,7 @@ int main(int argc,char** argv) try {
         has("dispatch=döndü");
         if(scenario=="dispatch-reject"){has("Dispatch");has("API=0x00000003");}
         if(scenario=="observe"){has("Observe");has("API=0x00000000");has("0x00000005");}
+        if(scenario=="retain-failure"){has("RetainSource");has("API=0x00000000");has("0x00000005");}
         if(scenario=="restore"){has("RestoreColour");has("source-restore-error");}
     }
     return 0;

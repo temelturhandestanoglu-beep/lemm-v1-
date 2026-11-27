@@ -15,6 +15,7 @@
 #include "../transport/sdk/upscalers/include/ffx_upscale.h"
 #include "../transport/sdk/api/include/dx12/ffx_api_dx12.h"
 #include <atomic>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <mutex>
@@ -100,28 +101,59 @@ struct DanielNrBackend::Impl
     ComPtr<ID3D12Device> device;
     ComPtr<ID3D12CommandQueue> queue;
     ComPtr<ID3D12Fence> fence;
-    ComPtr<ID3D12GraphicsCommandList> recording;
-    ComPtr<ID3D12Resource> colour, motion, depth, exposure, output, staging;
-    std::unique_ptr<AmdPreSr::ColorEncoding> convert;
-    DanielFast::Dx12 fast;
     std::chrono::steady_clock::time_point fastRetryAfter {};
     PfnFfxCreateContext create = nullptr;
     PfnFfxDestroyContext destroy = nullptr;
     PfnFfxDispatch dispatch = nullptr;
     LemmyFfxCopyBindFn bind = nullptr;
     LemmyFfxCopyObserveFn observe = nullptr;
+    LemmyFfxCopyRetainSourceFn retainSource = nullptr;
     // Native hooks can retain the addresses of this context and public descriptors.
     ffxContext context = nullptr;
     ffxCreateContextDescUpscale upscale {};
     ffxCreateBackendDX12Desc backend {};
     std::uint64_t contextId = 0, nextFence = 0;
-    NrFrameReceipt pending, last;
+    NrFrameReceipt last;
     bool broken = false, reset = true, stopped = false, destroyFailed = false, recreate = false;
     std::atomic<bool> active{false};
-    bool recordDeferred=false, submissionStarted=false;
+    bool recordDeferred=false;
     bool contextDispatchObserved=false;
-    struct Workspace { ComPtr<ID3D12Resource> output, staging; DanielFast::Dx12 fast; };
-    NrWorkspaceCache<Workspace,2> inactive{96ull*1024*1024};
+    struct Workspace {
+        ComPtr<ID3D12Resource> output, staging;
+        std::unique_ptr<AmdPreSr::ColorEncoding> convert;
+        DanielFast::Dx12 fast;
+    };
+    struct Slot {
+        Workspace work;
+        ComPtr<ID3D12GraphicsCommandList> recording;
+        ComPtr<ID3D12Resource> colour, motion, depth, exposure, recordedSource;
+        NrFrameReceipt pending;
+        bool submissionStarted=false;
+    };
+    // Matches the existing three private pre-SR reservations. No CPU fence wait
+    // is allowed under the caller's shared submission/lifecycle locks.
+    static constexpr unsigned SlotCount=3;
+    std::array<Slot,SlotCount> slots;
+    unsigned activeSlot=SlotCount;
+    unsigned capacity=SlotCount;
+    using WorkspaceBank=std::array<Workspace,SlotCount>;
+    NrWorkspaceCache<WorkspaceBank,2> inactive{96ull*1024*1024};
+    Slot* Current() { return activeSlot<SlotCount?&slots[activeSlot]:nullptr; }
+    const Slot* Current() const { return activeSlot<SlotCount?&slots[activeSlot]:nullptr; }
+    unsigned LiveJobs() const {
+        unsigned count=0;
+        for(const auto& slot:slots)if(slot.recording)++count;
+        return count;
+    }
+    bool HasWork() const { return LiveJobs()!=0; }
+    WorkspaceBank TakeWorkspaces() {
+        WorkspaceBank bank;
+        for(unsigned i=0;i<SlotCount;++i)bank[i]=std::move(slots[i].work);
+        return bank;
+    }
+    void RestoreWorkspaces(WorkspaceBank bank) {
+        for(unsigned i=0;i<SlotCount;++i)slots[i].work=std::move(bank[i]);
+    }
     std::optional<WorkspaceKey> prepared;
     std::atomic<bool> background{false};
     bool retired=true;
@@ -135,12 +167,18 @@ struct DanielNrBackend::Impl
         return budget.Budget>budget.CurrentUsage?budget.Budget-budget.CurrentUsage:0;
     }
     std::uint64_t WorkspaceBytes()const {
-        auto total=fast.AllocationBytes(device.Get());
-        for(auto* image:{output.Get(),staging.Get()}) if(image){
-            auto desc=image->GetDesc();
-            const auto bytes=device->GetResourceAllocationInfo(0,1,&desc).SizeInBytes;
-            if(bytes>UINT64_MAX-total)return UINT64_MAX;
-            total+=bytes;
+        std::uint64_t total=0;
+        const auto add=[&](std::uint64_t bytes){
+            total=bytes>UINT64_MAX-total?UINT64_MAX:total+bytes;
+        };
+        for(const auto& slot:slots){
+            const auto& work=slot.work;
+            add(work.fast.AllocationBytes(device.Get()));
+            if(work.convert)add(work.convert->AllocationBytes());
+            for(auto* image:{work.output.Get(),work.staging.Get()}) if(image){
+                auto desc=image->GetDesc();
+                add(device->GetResourceAllocationInfo(0,1,&desc).SizeInBytes);
+            }
         }
         return total;
     }
@@ -158,13 +196,14 @@ struct DanielNrBackend::Impl
         };
         add(width,height,ImageFormat,true);
         if(job.stage!=DXGI_FORMAT_UNKNOWN)add(width,height,job.stage,false);
+        if(job.convert)add(width,height,ImageFormat,true);
         if(job.useFast){
             add(width,height,DXGI_FORMAT_R16G16_FLOAT,true);
             add(width,height,ImageFormat,true);
             const auto w=nr::fast::low(width),h=nr::fast::low(height);
             add(w,h,DXGI_FORMAT_R32G32B32A32_FLOAT,true);add(w,h,DXGI_FORMAT_R32G32B32A32_FLOAT,true);
         }
-        return bytes;
+        return bytes>UINT64_MAX/SlotCount?UINT64_MAX:bytes*SlotCount;
     }
     static DWORD WINAPI Worker(void* opaque) {
         auto job=std::unique_ptr<Job>(static_cast<Job*>(opaque));
@@ -176,12 +215,12 @@ struct DanielNrBackend::Impl
             const auto headroom=s.Headroom();
             s.inactive.Trim(headroom);
             const auto bytes=s.prepared?s.WorkspaceBytes():0;
-            if(!s.exiting && !s.recording && s.DestroyContext(true)){
+            if(!s.exiting && !s.HasWork() && s.DestroyContext(true)){
                 if(s.prepared)
-                    s.inactive.Store(*s.prepared,{s.output,s.staging,s.fast},bytes,headroom,[&]{
-                        return !s.broken && !s.recording && !s.submissionStarted;
+                    s.inactive.Store(*s.prepared,s.TakeWorkspaces(),bytes,headroom,[&]{
+                        return !s.broken && !s.HasWork();
                     });
-                s.prepared.reset();s.output.Reset();s.staging.Reset();s.fast.Release();s.convert.reset();
+                s.prepared.reset();s.RestoreWorkspaces({});
                 s.last={};s.retired=true;
                 if(job->retire){
                     s.inactive.Trim(0); // model/owner retired, no reusable descriptor from its epoch
@@ -198,19 +237,36 @@ struct DanielNrBackend::Impl
                     }
                     if(DanielRuntime::NrCarrierHooksReady() && s.EnsureContext(key.width,key.height,job->inverted)){
                         s.retired=false;
-                        if(cached){
-                            s.output=std::move(cached->output);s.staging=std::move(cached->staging);s.fast=std::move(cached->fast);
+                        if(cached)s.RestoreWorkspaces(std::move(*cached));
+                        s.capacity=0;
+                        for(auto& slot:s.slots){
+                            auto& work=slot.work;
+                            bool ready=false;
+                            try {
+                                ready=s.Fit(work.output,ImageFormat,key.width,key.height,true) &&
+                                    (job->stage==DXGI_FORMAT_UNKNOWN || s.Fit(work.staging,job->stage,key.width,key.height,false));
+                                if(ready && job->convert){
+                                    if(!work.convert)work.convert=std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
+                                    work.convert->Prepare(key.width,key.height);
+                                }
+                                if(ready && job->useFast)ready=work.fast.Prepare(s.device.Get(),key.width,key.height);
+                            }catch(...){ready=false;}
+                            if(!ready)break;
+                            ++s.capacity;
                         }
-                        if(s.Fit(s.output,ImageFormat,key.width,key.height,true) &&
-                           (job->stage==DXGI_FORMAT_UNKNOWN || s.Fit(s.staging,job->stage,key.width,key.height,false))){
-                            if(job->convert)s.convert=std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
-                            if(!job->useFast || s.fast.Prepare(s.device.Get(),key.width,key.height))s.prepared=key;
+                        // An optional extra workspace must not disable a fully
+                        // prepared full-quality one. Never admit a partial slot.
+                        for(unsigned i=s.capacity;i<SlotCount;++i)s.slots[i].work={};
+                        if(s.capacity){
+                            s.prepared=key;s.prepareRetryAfter={};
+                            s.status=s.capacity==SlotCount?"Daniel NR: üç çalışma alanı hazır":
+                                "Daniel NR: sınırlı çalışma alanı kapasitesiyle hazır";
                         }
                     }
                     if(!s.prepared)s.prepareRetryAfter=std::chrono::steady_clock::now()+std::chrono::milliseconds(500);
                 }
-                LOG_DEBUG("Daniel NR workspace cached_bytes={} cache_limit={} headroom_bytes={} evictions={} retired={}",
-                          s.inactive.Bytes(),s.inactive.Limit(),headroom,s.inactive.Evictions(),s.retired);
+                LOG_DEBUG("Daniel NR workspace cached_bytes={} cache_limit={} headroom_bytes={} evictions={} retired={} capacity={}",
+                          s.inactive.Bytes(),s.inactive.Limit(),headroom,s.inactive.Evictions(),s.retired,s.capacity);
             }
         }catch(...){
             std::lock_guard lock(s.mutex);
@@ -245,16 +301,18 @@ struct DanielNrBackend::Impl
             status = "Daniel NR: DIRECT kuyruk/cihaz/fence doğrulanamadı";
         }
     }
-    void ReleaseInputs()
+    void ReleaseInputs(Slot& slot)
     {
-        watched.store(nullptr,std::memory_order_release);
-        recording.Reset(); colour.Reset(); motion.Reset(); depth.Reset(); exposure.Reset();
-        pending = {};
-        submissionStarted=false;
+        if(Current()==&slot){
+            watched.store(nullptr,std::memory_order_release);
+            activeSlot=SlotCount;
+        }
+        slot.recording.Reset(); slot.colour.Reset(); slot.motion.Reset(); slot.depth.Reset(); slot.exposure.Reset();
+        slot.recordedSource.Reset();slot.pending={};slot.submissionStarted=false;
     }
     void Poll()
     {
-        if (!pending.queueSubmitted || !pending.fenceValue || broken) return;
+        if (!HasWork() || broken) return;
         const auto completed = fence->GetCompletedValue();
         if (completed == UINT64_MAX)
         {
@@ -262,15 +320,15 @@ struct DanielNrBackend::Impl
             status = "Daniel NR: GPU cihazı kaybedildi; kaynaklar tutuluyor";
             return;
         }
-        if (pending.CoveredBy(completed))
-        {
-            if (last.cookie == pending.cookie) last.fenceCompleted = true;
-            ReleaseInputs();
+        for(auto& slot:slots)if(slot.pending.CoveredBy(completed)){
+            if (last.cookie == slot.pending.cookie) last.fenceCompleted = true;
+            ReleaseInputs(slot);
         }
     }
     bool DestroyContext(bool keepWorkspace=false)
     {
-        if (destroyFailed) return false;
+        // Also protects callers that did not enter through PrepareAsync.
+        if (destroyFailed || HasWork()) return false;
         if (context && (!destroy || destroy(&context, nullptr) != FFX_API_RETURN_OK))
         {
             broken = true; destroyFailed = true;
@@ -279,7 +337,7 @@ struct DanielNrBackend::Impl
         }
         if(contextId)DanielRuntime::NrContextDestroyed();
         context = nullptr; contextId = 0; reset = true; recreate = false;
-        if(!keepWorkspace){ fast.Release(); output.Reset(); staging.Reset(); }
+        if(!keepWorkspace){ RestoreWorkspaces({}); prepared.reset(); }
         return true;
     }
     bool EnsureContext(UINT w, UINT h, bool inverted, NrFrameReceipt* diagnostic = nullptr)
@@ -296,7 +354,7 @@ struct DanielNrBackend::Impl
             // A live owner on another actual device cannot be evicted by a
             // candidate which merely reached preparation first.
             if(previous->active && !SameObject(previous->device.Get(),device.Get()))return false;
-            if (previous->recording || !previous->DestroyContext())
+            if (previous->HasWork() || !previous->DestroyContext())
             {
                 status = "Daniel NR: önceki bağlamın GPU kaydı bekleniyor";
                 return false;
@@ -315,7 +373,8 @@ struct DanielNrBackend::Impl
         dispatch = CarrierExport<PfnFfxDispatch>("ffxDispatch");
         bind = CarrierExport<LemmyFfxCopyBindFn>("LemmylevniFfxCopyBind");
         observe = CarrierExport<LemmyFfxCopyObserveFn>("LemmylevniFfxCopyObserve");
-        if (!create || !destroy || !dispatch || !bind || !observe) {
+        retainSource = CarrierExport<LemmyFfxCopyRetainSourceFn>("LemmylevniFfxCopyRetainSource");
+        if (!create || !destroy || !dispatch || !bind || !observe || !retainSource) {
             if (diagnostic) diagnostic->SetError("Taşıyıcıda gerekli public FFX işlevi bulunamadı");
             return false;
         }
@@ -357,7 +416,7 @@ struct DanielNrBackend::Impl
             std::unique_lock lock(old->mutex,std::try_to_lock);
             if(!lock || old->background || old->broken || old->exiting)return;
             old->Poll();
-            if(old->context && !old->recording)
+            if(old->context && !old->HasWork())
                 old->Schedule({old,nullptr,{},true,DXGI_FORMAT_UNKNOWN,false,false,false});
         });
         DanielRuntime::NrContextCreated();
@@ -381,22 +440,22 @@ struct DanielNrBackend::Impl
         if (FAILED(hr) && diagnostic) diagnostic->SetCode("CreateCommittedResource", "HRESULT", static_cast<uint32_t>(hr));
         return SUCCEEDED(hr);
     }
-    ID3D12Resource* PrepareColour(ID3D12GraphicsCommandList* list, const AmdPreSr::Frame& f, DXGI_FORMAT stageFormat)
+    ID3D12Resource* PrepareColour(Workspace& work, ID3D12GraphicsCommandList* list, const AmdPreSr::Frame& f, DXGI_FORMAT stageFormat)
     {
         ID3D12Resource* source = f.colour;
         auto state = f.colourState;
         if (stageFormat != DXGI_FORMAT_UNKNOWN)
         {
             Transition(list, source, state, D3D12_RESOURCE_STATE_COPY_SOURCE);
-            Transition(list, staging.Get(), ReadState, D3D12_RESOURCE_STATE_COPY_DEST);
+            Transition(list, work.staging.Get(), ReadState, D3D12_RESOURCE_STATE_COPY_DEST);
             D3D12_TEXTURE_COPY_LOCATION from {}, to {};
-            from.pResource = source; to.pResource = staging.Get();
+            from.pResource = source; to.pResource = work.staging.Get();
             from.Type = to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
             const D3D12_BOX box {0, 0, 0, f.width, f.height, 1};
             list->CopyTextureRegion(&to, 0, 0, 0, &from, &box);
-            Transition(list, staging.Get(), D3D12_RESOURCE_STATE_COPY_DEST, ReadState);
+            Transition(list, work.staging.Get(), D3D12_RESOURCE_STATE_COPY_DEST, ReadState);
             Transition(list, source, D3D12_RESOURCE_STATE_COPY_SOURCE, state);
-            source = staging.Get(); state = ReadState;
+            source = work.staging.Get(); state = ReadState;
         }
         if (source->GetDesc().Format == ImageFormat && source->GetDesc().Width == f.width &&
             source->GetDesc().Height == f.height)
@@ -405,10 +464,10 @@ struct DanielNrBackend::Impl
             return source;
         }
         // Mode 1 preserves numeric RGB and alpha. No resampling, tone map or transfer function.
-        return convert->Run(list, source, state, f.width, f.height, 1, false);
+        return work.convert->Run(list, source, state, f.width, f.height, 1, false);
     }
-    bool OwnsList(ID3D12CommandList* list) const { return list && recording.Get() == list; }
-    void Publish() { last = pending; }
+    bool OwnsList(ID3D12CommandList* list) const { return list && Current() && Current()->recording.Get()==list; }
+    void Publish(const Slot& slot) { last = slot.pending; }
 };
 
 DanielNrBackend::DanielNrBackend(ID3D12Device* device, ID3D12CommandQueue* queue, const std::filesystem::path&)
@@ -437,7 +496,14 @@ Live::Preparation DanielNrBackend::PrepareAsync(const AmdPreSr::Frame& frame,std
     const WorkspaceKey key{frame.identity.sessionGeneration,frame.identity.swapchainGeneration,epoch,layout,
         frame.width,frame.height,static_cast<UINT>(desc.Format),static_cast<UINT>(desc.Flags)};
     if(s.prepared==key && !s.recreate && contextOwner.load()==&s)return Result::Ready;
-    if(s.recording || std::chrono::steady_clock::now()<s.prepareRetryAfter)return Result::Deferred;
+    if(s.HasWork()){
+        s.status="Daniel NR: önceki neslin GPU işleri tamamlanıyor";
+        return Result::Deferred;
+    }
+    if(std::chrono::steady_clock::now()<s.prepareRetryAfter){
+        s.status="Daniel NR: başarısız hazırlığın yeniden deneme aralığı bekleniyor";
+        return Result::Deferred;
+    }
     auto stage=StagingFormat(desc.Format);
     if(stage==DXGI_FORMAT_UNKNOWN && (desc.Flags&D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE))stage=desc.Format;
     return s.Schedule({&s,nullptr,key,false,stage,convert,frame.depthInverted,useFast})?Result::Deferred:Result::Failed;
@@ -447,7 +513,7 @@ bool DanielNrBackend::RetireGeneration()
     auto& s=*impl;std::unique_lock lock(s.mutex,std::try_to_lock);
     if(!lock || s.background)return false;
     s.Poll();
-    if(s.recording || s.broken || s.exiting)return false;
+    if(s.HasWork() || s.broken || s.exiting)return false;
     if(s.retired && !s.context)return true;
     s.Schedule({&s,nullptr,{},true,DXGI_FORMAT_UNKNOWN,false,false,false});
     return false;
@@ -455,7 +521,7 @@ bool DanielNrBackend::RetireGeneration()
 bool DanielNrBackend::Quiescent()
 {
     std::unique_lock lock(impl->mutex,std::try_to_lock);if(!lock || impl->background)return false;impl->Poll();
-    return !impl->recording && !impl->broken && !impl->exiting;
+    return !impl->HasWork() && !impl->broken && !impl->exiting;
 }
 void DanielNrBackend::SetActive(bool active)
 {
@@ -465,7 +531,7 @@ bool DanielNrBackend::Rebind(ID3D12CommandQueue* queue)
 {
     auto& s=*impl;std::unique_lock lock(s.mutex,std::try_to_lock);if(!lock || s.background)return false;s.Poll();
     if(SameObject(s.queue.Get(),queue))return !s.stopped && !s.broken;
-    if(s.recording || s.broken || s.stopped || !queue ||
+    if(s.HasWork() || s.broken || s.stopped || !queue ||
         queue->GetDesc().Type!=D3D12_COMMAND_LIST_TYPE_DIRECT || !OnDevice(s.device.Get(),queue))return false;
     if(!s.retired || s.context){
         s.Schedule({&s,nullptr,{},true,DXGI_FORMAT_UNKNOWN,false,false,false});
@@ -479,7 +545,7 @@ Live::Preparation DanielNrBackend::Prepare(const AmdPreSr::Frame& frame)
     auto& s=*impl;std::lock_guard lock(s.mutex);s.Poll();
     if(s.broken || s.stopped || s.exiting || !frame.width || !frame.height ||
         frame.width>16384 || frame.height>16384)return Result::Failed;
-    if(s.recording || !DanielRuntime::NrReady())return Result::Deferred;
+    if(s.HasWork() || !DanielRuntime::NrReady())return Result::Deferred;
     std::unique_lock api(DanielRuntime::ApiMutex(),std::try_to_lock);
     if(!api.owns_lock())return Result::Deferred;
     if(!DanielRuntime::NrCarrierHooksReady())return Result::Failed;
@@ -513,14 +579,28 @@ Live::Preparation DanielNrBackend::Prepare(const AmdPreSr::Frame& frame)
     try
     {
         if(!s.EnsureContext(frame.width,frame.height,frame.depthInverted))return failed();
-        if(!s.Fit(s.output,ImageFormat,frame.width,frame.height,true) ||
-            (stageFormat!=DXGI_FORMAT_UNKNOWN && !s.Fit(s.staging,stageFormat,frame.width,frame.height,false)))
-        {
+        s.capacity=0;
+        for(auto& slot:s.slots){
+            auto& work=slot.work;
+            bool ready=false;
+            try {
+                ready=s.Fit(work.output,ImageFormat,frame.width,frame.height,true) &&
+                    (stageFormat==DXGI_FORMAT_UNKNOWN || s.Fit(work.staging,stageFormat,frame.width,frame.height,false));
+                if(ready && (desc.Format!=ImageFormat || desc.Width!=frame.width || desc.Height!=frame.height)){
+                    if(!work.convert)work.convert=std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
+                    work.convert->Prepare(frame.width,frame.height);
+                }
+                const bool useFast=DanielRuntime::CommittedNrFastRequest().strength>1.f;
+                if(ready && useFast)ready=work.fast.Prepare(s.device.Get(),frame.width,frame.height);
+            }catch(...){ready=false;}
+            if(!ready)break;
+            ++s.capacity;
+        }
+        for(unsigned i=s.capacity;i<Impl::SlotCount;++i)s.slots[i].work={};
+        if(!s.capacity){
             s.status="Daniel NR: taşıyıcı kaynakları hazırlanamadı";
             return failed();
         }
-        if((desc.Format!=ImageFormat || desc.Width!=frame.width || desc.Height!=frame.height) && !s.convert)
-            s.convert=std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
         s.prepareRetryAfter={};
         s.status="Daniel NR: taşıyıcı hazır, gerçek kayıt bekleniyor";
         return Result::Ready;
@@ -557,13 +637,26 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
     s.last.stage = NrRecordStage::RuntimeReady;
     if (s.stopped || s.broken || !DanielRuntime::NrReady() ||
         std::chrono::steady_clock::now() < s.retryAfter) return nullptr;
-    if (s.recording)
+    s.last.liveJobs=s.LiveJobs();
+    if (s.Current() || (s.HasWork() && DanielRuntime::FgReady()))
     {
         s.last.stage = NrRecordStage::WaitPriorSubmission;
+        s.last.deferReason=s.Current()?NrDeferReason::Unsubmitted:NrDeferReason::SharedFg;
         s.recordDeferred=true;
-        s.status = "Daniel NR: önceki komut listesinin gönderimi/fence bekleniyor";
+        s.status = "Daniel NR: gönderilmemiş kayıt veya ortak Daniel FG sırası bekleniyor";
         return nullptr;
     }
+    unsigned selected=0;
+    while(selected<s.capacity && s.slots[selected].recording)++selected;
+    if(selected==s.capacity){
+        s.last.stage=NrRecordStage::WaitPriorSubmission;
+        s.last.deferReason=NrDeferReason::PoolFull;
+        s.recordDeferred=true;
+        s.status="Daniel NR: hazır GPU çalışma alanlarının tümü kullanımda";
+        return nullptr;
+    }
+    auto& job=s.slots[selected];
+    auto& work=job.work;
     s.last.stage = NrRecordStage::AcquireCarrier;
     std::unique_lock api(DanielRuntime::ApiMutex(), std::try_to_lock);
     if (!api.owns_lock() || !DanielRuntime::NrCarrierHooksReady())
@@ -575,9 +668,9 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
     s.last.stage = NrRecordStage::ValidateResources;
     bool owned = false;
     auto recordException = [&](const char* detail, const char* type) {
-        auto& receipt = owned ? s.pending : s.last;
+        auto& receipt = owned ? job.pending : s.last;
         receipt.SetError(detail, type);
-        if (owned) { receipt.mustDiscard = true; s.Publish(); }
+        if (owned) { receipt.mustDiscard = true; s.Publish(job); }
         s.status = "Daniel NR: kaynak hazırlama veya kayıt başarısız";
     };
     try
@@ -590,6 +683,27 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
             return nullptr;
         }
         const auto desc = f.colour->GetDesc();
+        // Direct callers must obey the same generation/layout drain as PrepareAsync.
+        // A frame/cookie may change; the context's resources and model epoch may not.
+        for(const auto& previous:s.slots)if(previous.recording){
+            const auto& lease=previous.pending;
+            if(previous.recording.Get()==list){
+                s.last.stage=NrRecordStage::WaitPriorSubmission;
+                s.last.deferReason=NrDeferReason::ListInFlight;
+                s.recordDeferred=true;
+                return nullptr;
+            }
+            if(lease.nrEpoch!=f.nrEpoch || lease.input.identity.sessionGeneration!=f.identity.sessionGeneration ||
+               lease.input.identity.swapchainGeneration!=f.identity.swapchainGeneration ||
+               lease.renderWidth!=f.width || lease.renderHeight!=f.height || lease.format!=desc.Format ||
+               lease.flags!=desc.Flags || lease.allocationWidth!=desc.Width || lease.allocationHeight!=desc.Height ||
+               s.recreate){
+                s.last.stage=NrRecordStage::WaitPriorSubmission;
+                s.last.deferReason=NrDeferReason::GenerationDrain;
+                s.recordDeferred=true;
+                return nullptr;
+            }
+        }
         s.last.allocationWidth = desc.Width; s.last.allocationHeight = desc.Height;
         s.last.format = desc.Format; s.last.flags = desc.Flags; s.last.sampleCount = desc.SampleDesc.Count;
         if (!Texture(f.colour, s.device.Get(), f.width, f.height) || !ColourFormat(desc.Format))
@@ -610,32 +724,36 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
             return nullptr;
         }
         struct Reservation {Impl& state;ID3D12GraphicsCommandList* list;
-            ~Reservation(){if(!state.recording)DanielRuntime::Gpu::CancelNrList(list);}} reservation{s,list};
+            ~Reservation(){if(!state.Current())DanielRuntime::Gpu::CancelNrList(list);}} reservation{s,list};
         s.last.stage = NrRecordStage::PrepareContext;
-        if (!s.EnsureContext(f.width, f.height, f.depthInverted, &s.last)) return nullptr;
+        if (!s.EnsureContext(f.width, f.height, f.depthInverted, &s.last)) {
+            if(s.HasWork()){s.last.deferReason=NrDeferReason::GenerationDrain;s.recordDeferred=true;}
+            return nullptr;
+        }
         s.last.contextGeneration = s.contextId;
         s.last.stage = NrRecordStage::PrepareOutput;
-        if (!s.Fit(s.output, ImageFormat, f.width, f.height, true, &s.last)) return nullptr;
+        if (!s.Fit(work.output, ImageFormat, f.width, f.height, true, &s.last)) return nullptr;
         if (stageFormat != DXGI_FORMAT_UNKNOWN) {
             s.last.stage = NrRecordStage::PrepareStaging;
-            if (!s.Fit(s.staging, stageFormat, f.width, f.height, false, &s.last)) return nullptr;
+            if (!s.Fit(work.staging, stageFormat, f.width, f.height, false, &s.last)) return nullptr;
         }
-        if (convert && !s.convert) {
+        if (convert && !work.convert) {
             s.last.stage = NrRecordStage::CreateConversion;
-            s.convert = std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
+            work.convert = std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
         }
-        s.recording = list;
+        s.activeSlot=selected;
+        job.recording = list;
         s.watched.store(list,std::memory_order_release);
         owned = true;
-        s.pending = s.last;
-        s.pending.cookie = ++nextCookie;
-        s.pending.nrEpoch = f.nrEpoch;
-        s.pending.input.identity = f.identity;
+        job.pending = s.last;
+        job.pending.cookie = ++nextCookie;
+        job.pending.nrEpoch = f.nrEpoch;
+        job.pending.input.identity = f.identity;
         using Role=FrameLifecycle::ResourceRole;
-        s.pending.InputView(Role::Color,reinterpret_cast<std::uintptr_t>(f.colour),f.colourState);
-        s.pending.mustDiscard = true;
-        s.pending.stage = NrRecordStage::PrepareGuides;
-        s.colour = f.colour;
+        job.pending.InputView(Role::Color,reinterpret_cast<std::uintptr_t>(f.colour),f.colourState);
+        job.pending.mustDiscard = true;
+        job.pending.stage = NrRecordStage::PrepareGuides;
+        job.colour = f.colour;
         // Do not describe low-resolution/mismatched guides as full-size guides.
         // The host receives null descriptors for absent inputs exactly as supplied.
         auto guide = [&](ID3D12Resource* r, UINT w, UINT h) -> ID3D12Resource* {
@@ -643,34 +761,34 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
                 (r->GetDesc().Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)) return nullptr;
             return r;
         };
-        s.motion = guide(f.motion, f.width, f.height);
-        s.depth = f.depth == f.motion ? nullptr : guide(f.depth, f.width, f.height);
-        s.exposure = f.exposure == f.motion || f.exposure == f.depth ? nullptr : guide(f.exposure, 1, 1);
-        s.pending.InputView(Role::Motion,reinterpret_cast<std::uintptr_t>(s.motion.Get()),f.motionState);
-        s.pending.InputView(Role::Depth,reinterpret_cast<std::uintptr_t>(s.depth.Get()),f.depthState);
-        s.pending.InputView(Role::Exposure,reinterpret_cast<std::uintptr_t>(s.exposure.Get()),f.exposureState);
-        s.pending.stage = NrRecordStage::PrepareColour;
-        auto* source = s.PrepareColour(list, f, stageFormat);
-        s.pending.stage = NrRecordStage::Bind;
-        const auto bound = s.bind(&s.context, s.pending.cookie, source, s.output.Get(), list);
+        job.motion = guide(f.motion, f.width, f.height);
+        job.depth = f.depth == f.motion ? nullptr : guide(f.depth, f.width, f.height);
+        job.exposure = f.exposure == f.motion || f.exposure == f.depth ? nullptr : guide(f.exposure, 1, 1);
+        job.pending.InputView(Role::Motion,reinterpret_cast<std::uintptr_t>(job.motion.Get()),f.motionState);
+        job.pending.InputView(Role::Depth,reinterpret_cast<std::uintptr_t>(job.depth.Get()),f.depthState);
+        job.pending.InputView(Role::Exposure,reinterpret_cast<std::uintptr_t>(job.exposure.Get()),f.exposureState);
+        job.pending.stage = NrRecordStage::PrepareColour;
+        auto* source = s.PrepareColour(work, list, f, stageFormat);
+        job.pending.stage = NrRecordStage::Bind;
+        const auto bound = s.bind(&s.context, job.pending.cookie, source, work.output.Get(), list);
         if (bound != FFX_API_RETURN_OK)
         {
-            s.pending.SetCode("LemmylevniFfxCopyBind", "FFX", bound);
-            s.status = "Daniel NR: taşıyıcı kayıt bağlantısı reddedildi"; s.Publish(); return nullptr;
+            job.pending.SetCode("LemmylevniFfxCopyBind", "FFX", bound);
+            s.status = "Daniel NR: taşıyıcı kayıt bağlantısı reddedildi"; s.Publish(job); return nullptr;
         }
-        s.pending.stage = NrRecordStage::TransitionInputs;
-        Transition(list, s.motion.Get(), f.motionState, ReadState);
-        Transition(list, s.depth.Get(), f.depthState, ReadState);
-        Transition(list, s.exposure.Get(), f.exposureState, ReadState);
-        Transition(list, s.output.Get(), ReadState, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        s.pending.stage = NrRecordStage::PrepareDispatch;
+        job.pending.stage = NrRecordStage::TransitionInputs;
+        Transition(list, job.motion.Get(), f.motionState, ReadState);
+        Transition(list, job.depth.Get(), f.depthState, ReadState);
+        Transition(list, job.exposure.Get(), f.exposureState, ReadState);
+        Transition(list, work.output.Get(), ReadState, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        job.pending.stage = NrRecordStage::PrepareDispatch;
         ffxDispatchDescUpscale d {};
         d.header.type = FFX_API_DISPATCH_DESC_TYPE_UPSCALE;
         d.commandList = list; d.color = ffxApiGetResourceDX12(source);
-        d.output = ffxApiGetResourceDX12(s.output.Get(), FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
-        d.depth = ffxApiGetResourceDX12(s.depth.Get());
-        d.motionVectors = ffxApiGetResourceDX12(s.motion.Get());
-        d.exposure = ffxApiGetResourceDX12(s.exposure.Get());
+        d.output = ffxApiGetResourceDX12(work.output.Get(), FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
+        d.depth = ffxApiGetResourceDX12(job.depth.Get());
+        d.motionVectors = ffxApiGetResourceDX12(job.motion.Get());
+        d.exposure = ffxApiGetResourceDX12(job.exposure.Get());
         d.renderSize = d.upscaleSize = {f.width, f.height};
         d.motionVectorScale = {f.motionScaleX, f.motionScaleY};
         d.jitterOffset = {f.jitterX, f.jitterY};
@@ -681,8 +799,8 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         d.reset = f.reset || s.reset;
         d.cameraNear = .1f; d.cameraFar = 1000.f; d.cameraFovAngleVertical = 1; d.viewSpaceToMetersFactor = 1;
         const auto startRequest = DanielRuntime::CommittedNrFastRequest();
-        s.pending.stage = NrRecordStage::Dispatch;
-        s.pending.dispatchState = NrDispatchState::Entered;
+        job.pending.stage = NrRecordStage::Dispatch;
+        job.pending.dispatchState = NrDispatchState::Entered;
         ffxReturnCode_t dispatchResult;
         {
             namespace Stage = Lemmylevni::Diagnostics::Stage103;
@@ -693,53 +811,62 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
             dispatchResult = s.dispatch(&s.context, &d.header);
             timing.Returned(dispatchResult, dispatchResult == FFX_API_RETURN_OK);
         }
-        s.pending.ReturnedDispatch(dispatchResult);
-        if (!s.pending.apiAccepted)
+        job.pending.ReturnedDispatch(dispatchResult);
+        if (!job.pending.apiAccepted)
         {
             s.status = "Daniel NR: taşıyıcı dispatch çağrısını reddetti";
-            s.pending.SetError(s.status);
-            s.Publish(); return nullptr;
+            job.pending.SetError(s.status);
+            s.Publish(job); return nullptr;
         }
-        s.pending.stage = NrRecordStage::Observe;
+        job.pending.stage = NrRecordStage::Observe;
         LemmyFfxCopyObservation o;
         const auto observed = s.observe(&s.context, &o);
         if (observed != FFX_API_RETURN_OK || o.moduleId != 1 ||
-            !s.pending.Matches(o.frameCookie, o.contextId, reinterpret_cast<std::uintptr_t>(list),
+            !job.pending.Matches(o.frameCookie, o.contextId, reinterpret_cast<std::uintptr_t>(list),
                                reinterpret_cast<std::uintptr_t>(s.queue.Get())) ||
             (o.sourceSubstituted && !DanielRuntime::IsHostCaller(reinterpret_cast<const void*>(o.dispatchCaller))) ||
             o.width != f.width || o.height != f.height || o.lastResult != FFX_API_RETURN_OK || !o.copyRecorded)
         {
             s.status = "Daniel NR: public kayıt eksik; liste atılmalı";
-            if (observed != FFX_API_RETURN_OK) s.pending.SetCode("LemmylevniFfxCopyObserve", "FFX", observed);
-            else if (o.lastResult != FFX_API_RETURN_OK) s.pending.SetCode("observation.lastResult", "FFX", o.lastResult);
-            else s.pending.SetError("Kaynak, bağlam, çağıran, boyut veya kopya doğrulanamadı");
-            s.Publish(); return nullptr;
+            if (observed != FFX_API_RETURN_OK) job.pending.SetCode("LemmylevniFfxCopyObserve", "FFX", observed);
+            else if (o.lastResult != FFX_API_RETURN_OK) job.pending.SetCode("observation.lastResult", "FFX", o.lastResult);
+            else job.pending.SetError("Kaynak, bağlam, çağıran, boyut veya kopya doğrulanamadı");
+            s.Publish(job); return nullptr;
         }
-        s.pending.stage = NrRecordStage::TransitionOutputs;
-        Transition(list, s.output.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, ReadState);
-        Transition(list, s.exposure.Get(), ReadState, f.exposureState);
-        Transition(list, s.depth.Get(), ReadState, f.depthState);
-        Transition(list, s.motion.Get(), ReadState, f.motionState);
-        s.pending.copyRecorded = true; s.pending.sourceSubstituted = o.sourceSubstituted != 0;
-        s.pending.mustDiscard = false; s.lastFrame = now; s.reset = false;
-        s.status = s.pending.HasPublicOutput() ? "Daniel NR: host kaynak değişimi ve kopya kaydedildi"
+        job.pending.stage = NrRecordStage::RetainSource;
+        void* retained=nullptr;
+        const auto retainedCode=s.retainSource(&s.context,s.contextId,job.pending.cookie,list,&retained);
+        if(retainedCode!=FFX_API_RETURN_OK || !retained){
+            job.pending.SetCode("LemmylevniFfxCopyRetainSource", "FFX", retainedCode);
+            s.status="Daniel NR: gerçek host kopya kaynağının ömrü doğrulanamadı";
+            s.Publish(job);return nullptr;
+        }
+        job.recordedSource.Attach(static_cast<ID3D12Resource*>(retained));
+        job.pending.stage = NrRecordStage::TransitionOutputs;
+        Transition(list, work.output.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, ReadState);
+        Transition(list, job.exposure.Get(), ReadState, f.exposureState);
+        Transition(list, job.depth.Get(), ReadState, f.depthState);
+        Transition(list, job.motion.Get(), ReadState, f.motionState);
+        job.pending.copyRecorded = true; job.pending.sourceSubstituted = o.sourceSubstituted != 0;
+        job.pending.mustDiscard = false; s.lastFrame = now; s.reset = false;
+        s.status = job.pending.HasPublicOutput() ? "Daniel NR: host kaynak değişimi ve kopya kaydedildi"
                                               : "Daniel NR: host kaynak değişimi bekleniyor";
-        auto* result = s.pending.HasPublicOutput() ? s.output.Get() : nullptr;
-        s.pending.stage = NrRecordStage::OptionalFilter;
+        auto* result = job.pending.HasPublicOutput() ? work.output.Get() : nullptr;
+        job.pending.stage = NrRecordStage::OptionalFilter;
         const auto request = DanielRuntime::CommittedNrFastRequest();
         if (request.strength > 1.f)
         {
             const char* detail = "Son kayıtta aynı kare için Daniel çıktısı doğrulanamadı.";
             if (result && !request.Covers(startRequest))
                 detail = "Geçiş isteği bu kayıt sırasında değişti; hızlı filtre sonraki kareyi bekliyor.";
-            else if (result && DanielFast::AliasesFrame(s.fast.Target(), f, source, result, SameObject))
+            else if (result && DanielFast::AliasesFrame(work.fast.Target(), f, source, result, SameObject))
                 detail = "Hızlı filtre hedefi bu karede girdi olarak kullanıldı; Daniel çıktısı korundu.";
-            else if (DanielFast::Eligible(s.pending, f.danielEncodedSdr, request.strength))
+            else if (DanielFast::Eligible(job.pending, f.danielEncodedSdr, request.strength))
             {
                 // Setup returns before recording any optional commands on failure.
                 // The backend owns all intermediate allocations while recording is pending.
                 auto* enhanced = now >= s.fastRetryAfter
-                    ? s.fast.Record(s.device.Get(), list, source, result, f.width, f.height, request.strength) : nullptr;
+                    ? work.fast.Record(s.device.Get(), list, source, result, f.width, f.height, request.strength) : nullptr;
                 if (enhanced) {
                     result = enhanced;
                     detail = "Son doğrulanmış karede hızlı filtre komutları kaydedildi.";
@@ -753,22 +880,22 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
             s.status = detail;
             DanielRuntime::Shared::lastFastRecording.store(detail);
         }
-        else s.fast.Release();
-        s.pending.stage = NrRecordStage::RestoreColour;
+        else work.fast.Release();
+        job.pending.stage = NrRecordStage::RestoreColour;
         if (source == f.colour) Transition(list, f.colour, ReadState, f.colourState);
-        auto& output = s.pending.output;
+        auto& output = job.pending.output;
         output.identity=f.identity;
         output.resource=reinterpret_cast<std::uintptr_t>(result);
-        output.producerQueue=s.pending.queueIdentity;
-        output.commandList=s.pending.listIdentity;
+        output.producerQueue=job.pending.queueIdentity;
+        output.commandList=job.pending.listIdentity;
         output.resourceGeneration=s.contextId;
         // Bind assigned this cookie to this exact list, input, output and context.
-        output.recordingGeneration=output.descriptorGeneration=s.pending.cookie;
+        output.recordingGeneration=output.descriptorGeneration=job.pending.cookie;
         output.trackedState=output.expectedState=ReadState;
         output.stateKnown=result!=nullptr;
         output.lifetime=FrameLifecycle::ResourceLifetime::Owned;
-        s.pending.stage = NrRecordStage::Complete;
-        s.Publish();
+        job.pending.stage = NrRecordStage::Complete;
+        s.Publish(job);
         return result;
     }
     catch (const std::exception& e) { recordException(e.what(), typeid(e).name()); }
@@ -783,63 +910,72 @@ NrFrameReceipt DanielNrBackend::LastReceipt() const
 bool DanielNrBackend::MustDiscard(ID3D12CommandList* list) const
 {
     if(impl->watched.load()!=list)return false;
-    std::lock_guard guard(impl->mutex); return impl->OwnsList(list) && impl->pending.mustDiscard;
+    std::lock_guard guard(impl->mutex); return impl->OwnsList(list) && impl->Current()->pending.mustDiscard;
 }
 void DanielNrBackend::DiscardRecorded(ID3D12CommandList* list)
 {
     if(!list || impl->watched.load()!=list)return;
     std::lock_guard guard(impl->mutex);
-    if (impl->OwnsList(list) && !impl->pending.queueSubmitted && !impl->submissionStarted)
+    auto* job=impl->Current();
+    if (impl->OwnsList(list) && !job->pending.queueSubmitted && !job->submissionStarted)
     {
-        DanielRuntime::Gpu::CancelNrList(impl->recording.Get());
+        DanielRuntime::Gpu::CancelNrList(job->recording.Get());
         // The vendor may have advanced CPU-side resource/history state even
         // though none of its GPU commands were executed. Recreate after discard.
-        if (impl->pending.mustDiscard)
+        if (job->pending.mustDiscard)
         {
             impl->retryAfter = std::chrono::steady_clock::now() + std::chrono::seconds(1);
             impl->status = "Daniel NR: eksik kayıt atıldı; bağlam yeniden kurulacak";
         }
         impl->recreate = true;
-        impl->ReleaseInputs(); impl->last = {}; impl->reset = true;
+        impl->ReleaseInputs(*job); impl->last = {}; impl->reset = true;
     }
 }
 int DanielNrBackend::PendingListIndex(UINT n, ID3D12CommandList* const* lists) const
 {
     if(FindList(impl->watched.load(),n,lists)<0)return -1;
     std::lock_guard guard(impl->mutex);
-    if (impl->pending.queueSubmitted || impl->pending.mustDiscard) return -1;
-    return FindList(impl->recording.Get(), n, lists);
+    const auto* job=impl->Current();
+    if (!job || job->pending.queueSubmitted || job->pending.mustDiscard) return -1;
+    return FindList(job->recording.Get(), n, lists);
 }
 void DanielNrBackend::Submitting(ID3D12CommandQueue*, UINT n, ID3D12CommandList* const* lists)
 {
     auto& s=*impl;if(FindList(s.watched.load(),n,lists)<0)return;std::lock_guard guard(s.mutex);
-    if (FindList(s.recording.Get(),n,lists)>=0) s.submissionStarted=true;
+    auto* job=s.Current();
+    if (job && FindList(job->recording.Get(),n,lists)>=0) job->submissionStarted=true;
 }
 void DanielNrBackend::SubmissionDeclined(ID3D12CommandList* list)
 {
     if(!list || impl->watched.load()!=list)return;
     std::lock_guard guard(impl->mutex);
-    if (impl->OwnsList(list) && !impl->pending.queueSubmitted) impl->submissionStarted=false;
+    if (impl->OwnsList(list) && !impl->Current()->pending.queueSubmitted) impl->Current()->submissionStarted=false;
 }
 void DanielNrBackend::Submitted(ID3D12CommandQueue* queue, UINT n, ID3D12CommandList* const* lists)
 {
     auto& s = *impl;if(FindList(s.watched.load(),n,lists)<0)return; std::lock_guard guard(s.mutex);
-    if (s.pending.queueSubmitted || FindList(s.recording.Get(), n, lists) < 0) return;
-    s.pending.queueSubmitted = true;
-    if (s.pending.mustDiscard || !SameObject(queue, s.queue.Get()) || s.nextFence >= UINT64_MAX - 1 ||
+    auto* job=s.Current();
+    if (!job || job->pending.queueSubmitted || FindList(job->recording.Get(), n, lists) < 0) return;
+    auto& pending=job->pending;
+    pending.queueSubmitted = true;
+    if (pending.mustDiscard || !SameObject(queue, s.queue.Get()) || s.nextFence >= UINT64_MAX - 1 ||
         FAILED(queue->Signal(s.fence.Get(), ++s.nextFence)))
     {
         s.broken = true;
         s.status = "Daniel NR: gönderim/fence doğrulanamadı; kaynaklar tutuluyor";
     }
     else {
-        s.pending.fenceValue = s.nextFence;
-        s.pending.output.producerQueue=reinterpret_cast<std::uintptr_t>(queue);
-        s.pending.output.completionFence=reinterpret_cast<std::uintptr_t>(s.fence.Get());
-        s.pending.output.completionValue=s.nextFence;
-        s.pending.output.submitted=true;
+        pending.fenceValue = s.nextFence;
+        pending.output.producerQueue=reinterpret_cast<std::uintptr_t>(queue);
+        pending.output.completionFence=reinterpret_cast<std::uintptr_t>(s.fence.Get());
+        pending.output.completionValue=s.nextFence;
+        pending.output.submitted=true;
+        // Completion releases the slot, not this CPU boundary. Clear only the
+        // unsubmitted-record watch so another free workspace can be recorded.
+        s.watched.store(nullptr,std::memory_order_release);
+        s.activeSlot=Impl::SlotCount;
     }
-    if (s.last.cookie == s.pending.cookie) s.Publish();
+    if (s.last.cookie == pending.cookie) s.Publish(*job);
 }
 void DanielNrBackend::TraceBoundary(const std::string&) {}
 bool DanielNrBackend::Shutdown()
@@ -848,7 +984,7 @@ bool DanielNrBackend::Shutdown()
     if (s.exiting.load(std::memory_order_acquire) || s.background.load()) return false;
     std::lock_guard guard(s.mutex);
     s.Poll();
-    if (s.recording) return false; // Caller may retry after its queue drains.
+    if (s.HasWork()) return false; // Caller may retry after all jobs drain.
     std::unique_lock api(DanielRuntime::ApiMutex(), std::try_to_lock);
     if (!api.owns_lock() || !s.DestroyContext()) return false;
     s.stopped = true; // A refused migration leaves the original queue usable.
@@ -856,7 +992,7 @@ bool DanielNrBackend::Shutdown()
     contextOwner.compare_exchange_strong(expected, nullptr);
     // Deferred application callbacks may still reference this stopped facade.
     // Once its covering fence and context teardown succeeded they need no GPU objects.
-    s.convert.reset(); s.fence.Reset(); s.queue.Reset(); s.device.Reset();
+    s.inactive.Trim(0);s.RestoreWorkspaces({});s.fence.Reset();s.queue.Reset();s.device.Reset();
     return true;
 }
 void DanielNrBackend::OnProcessExit()
@@ -868,7 +1004,10 @@ void DanielNrBackend::InvalidateHistory() { impl->resetRequested.store(true,std:
 std::string DanielNrBackend::Status() const { return RuntimeStatus(); }
 std::string DanielNrBackend::RuntimeStatus() const
 {
-    std::unique_lock guard(impl->mutex,std::try_to_lock);if(!guard)return "Daniel NR: hazırlık sürüyor"; return DanielRuntime::NrReady() ? impl->status : DanielRuntime::NrStatus();
+    std::unique_lock guard(impl->mutex,std::try_to_lock);
+    if(!guard)return "Daniel NR: başka bir işlem sürüyor";
+    if(impl->background)return "Daniel NR: çalışma alanı hazırlığı sürüyor";
+    return DanielRuntime::NrReady() ? impl->status : DanielRuntime::NrStatus();
 }
 bool DanielNrBackend::GraphicsRestartNeeded(UINT) const { return DanielRuntime::NrSettingsRestartNeeded(); }
 } // namespace DlssNr::Backend

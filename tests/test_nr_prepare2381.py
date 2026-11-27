@@ -14,9 +14,9 @@ CASES=('daniel-ready','daniel-no-substitution','daniel-partial','daniel-busy',
        'daniel-exiting','daniel-invalid-size','daniel-missing-colour','daniel-foreign-colour',
        'daniel-unsupported-colour','daniel-multisample','daniel-context-failure',
        'daniel-output-failure','daniel-staging-failure','daniel-converter-failure',
-       'daniel-srgb-staging','daniel-denied-srv-staging','daniel-pending-receipt',
+       'daniel-srgb-staging','daniel-denied-srv-staging','daniel-pending-receipt','daniel-submitted-inactive',
        'daniel-failed-fit-retry','daniel-failed-context-retry','daniel-failed-converter-retry',
-       'daniel-failed-layout-change','daniel-fast-recovery',
+       'daniel-failed-layout-change','daniel-fast-recovery','daniel-fast-ready','daniel-capacity-fit','daniel-capacity-convert',
        'mochi-hot-session-cold-model','mochi-builder','mochi-feature','mochi-unavailable','mochi-guides','mochi-depth-stencil')
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
@@ -27,6 +27,9 @@ def main():
         ('Live::Preparation DanielNrBackend::Prepare(', 'void DanielNrBackend::DiscardRecorded('))
     helpers='\n'.join(function(bodies[daniel],signature) for signature in
         ('bool Texture(', 'DXGI_FORMAT StagingFormat(', 'bool ColourFormat('))
+    slot_helpers='\n'.join(function(bodies[daniel],signature) for signature in
+        ('Slot* Current()', 'const Slot* Current()', 'unsigned LiveJobs()', 'bool HasWork()',
+         'bool OwnsList(', 'void ReleaseInputs('))
     m='\n'.join(function(bodies[mochi],signature) for signature in
         ('DWORD WINAPI LmxxfBackend::PrepareSessionWorker(', 'Live::Preparation LmxxfBackend::Prepare('))
     start=bodies[mochi].index('    const bool temporalOn =',bodies[mochi].index('ID3D12Resource* LmxxfBackend::RecordImpl('))
@@ -40,6 +43,7 @@ def main():
             function(bodies[mochi],'Live::Preparation LmxxfBackend::PrepareAsync('),m))
     source=out/'prepare.cpp';source.write_text((ROOT/'tests/nr_prepare2381.cpp.in').read_text()
         .replace('// @DANIEL@',d).replace('// @DANIEL_HELPERS@',helpers)
+        .replace('// @DANIEL_SLOT_HELPERS@',slot_helpers)
         .replace('// @MODEL_TYPES@',types).replace('// @MOCHI@',m).replace('// @RECORD_GUIDES@',guides))
     binary=out/'prepare';command=['c++','-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',
         '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(ROOT/'OptiScaler'),str(source),'-o',str(binary)]

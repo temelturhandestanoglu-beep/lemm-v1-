@@ -8,7 +8,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 SHARED = HERE.parent / 'v236'
-VERSION, RELEASE_BUILD = '1.04', 'rc1'
+VERSION, RELEASE_BUILD = '1.04', 'rc2'
 INSTALLER_VALIDATION = 'packaging/v104/recipe.py'
 COMPANION_DOCS = 'docs/releases/1.04'
 SUPPLEMENTAL_FILES = {'UNRELEASED-LOG-FIXES.md': 'docs/releases/1.04/UNRELEASED-LOG-FIXES.md', 'UPSTREAM-KAYNAKLARI.md': 'docs/releases/1.04/UPSTREAM-KAYNAKLARI.md', 'RAPOR-KAPSAMI.md': 'docs/releases/1.04/RAPOR-KAPSAMI.md', 'tanilama/capture-stability103.ps1': 'tools/capture-stability103.ps1', 'tanilama/analyze-stability103.py': 'tools/analyze-stability103.py', 'tanilama/analyze-stability102.py': 'tools/analyze-stability102.py', 'tanilama/OKU.md': 'docs/releases/1.04/TANILAMA.md', 'tanilama/stability103/README.md': 'tools/stability103/README.md', 'tanilama/stability103/build-native.py': 'tools/stability103/build-native.py', 'tanilama/stability103/matrix.json': 'tools/stability103/matrix.json', 'tanilama/stability103/native.cpp': 'tools/stability103/native.cpp', 'tanilama/stability103/run-matrix.py': 'tools/stability103/run-matrix.py', 'tanilama/stability103/run-native.py': 'tools/stability103/run-native.py', 'tanilama/stability103/window-actions.ps1': 'tools/stability103/window-actions.ps1'}
@@ -23,8 +23,15 @@ STATIC_LIBRARY_SHA256 = {
         'fa57595eaa9e1cf248043c1b8abbd4d2d3dfb7fd964ca2dc1dbdf000036d96db',
 }
 RELEASE_CHANNEL = 'candidate'
-UPGRADE_VERSION = '1.03'
-UPGRADE_PACKAGE_IDENTITY = {'source_revision': '82267b8a0402b99c930b62a4b70336cfeccb5040', 'source_manifest_sha256': 'e87797f4686d0fbf6e14250a4d5fc5513bd6fef7aaf45bf3d6ece7303470fdfa', 'manifest_sha256': 'a6a1fb15861aed6a94e8a7569eb98641eb889477ebcecd809e7259865282edb1', 'critical_sha256': '8ae23021cf5447e08b06ced08eaa20e049cdc559f7f2742166522d2b85c78ab7', 'file_inventory_sha256': '3e09ec38e3aa7015aea636c9108e08fa2499658e6118b0bdf903fc3ef2c43b53', 'files': 1979, 'bytes': 860560996}
+UPGRADE_VERSION = '1.04'
+UPGRADE_PACKAGE_IDENTITY = {
+    'source_revision': 'fab212075782a749a39608a410ffc29a0f935253',
+    'source_manifest_sha256': '905e1db98169beaa17e9112786c0dd79ff7051fe59cf39f91c09babdfbe09a8e',
+    'manifest_sha256': '542d7a9cb6df42f3235047cd056e2f3e6497211ce699f6179ee5a5138f648b29',
+    'critical_sha256': '71c2e2583c33ac1c2f837122b9d262efea26f9e4eb429381178cc3f2d2743ed2',
+    'file_inventory_sha256': '9515f0349571cd709c805e75ac96d4a33c2872072d9d856fe0c2b4252f319007',
+    'files': 1983, 'bytes': 860730573,
+}
 UPGRADE_INSTALLER_REVISION = UPGRADE_PACKAGE_IDENTITY['source_revision']
 
 # Historical validation helpers import their original sibling fixtures by name.
@@ -87,7 +94,7 @@ def component(name):
 
 def settings_fixture():
     fixture = load('settings_retry', directory=HERE.parent / 'v238')
-    # Give the 1.03 user a saved F5 selection before the first upgrade. The
+    # Give the 1.04 rc1 user a saved F5 selection before the first upgrade. The
     # original fixture already checks exact INI bytes across all four phases.
     previous_profile = fixture.expected_profile
 

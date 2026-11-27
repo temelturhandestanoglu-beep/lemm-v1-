@@ -370,7 +370,7 @@ HMODULE LoadNrCarrier(KernelBaseProxy::PFN_LoadLibraryExW load,
     if(!name||std::string_view(name)!="Lemmylevni public FFX identity copy adapter 2.3.6 (not AMD FSR)")
         throw std::runtime_error("NR copy adapter public kimliği eşleşmiyor");
     for(const auto* entry:{"ffxCreateContext","ffxDispatch","ffxConfigure","ffxQuery","ffxDestroyContext",
-                           "LemmylevniFfxCopyBind","LemmylevniFfxCopyObserve"})
+                           "LemmylevniFfxCopyBind","LemmylevniFfxCopyObserve","LemmylevniFfxCopyRetainSource"})
         if(!getProc(carrier,entry))throw std::runtime_error("NR copy adapter public exportu eksik");
     HMODULE pinned=nullptr;
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,

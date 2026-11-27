@@ -58,11 +58,22 @@ namespace AmdPreSr{
 struct Frame{ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr,*exposure=nullptr;UINT width=1280,height=720,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
     D3D12_RESOURCE_STATES colourState=1,motionState=2,depthState=3;float motionScaleX=1,motionScaleY=1,jitterX=0,jitterY=0;bool depthInverted=false,afterUpscale=false;};
 struct Settings{bool firstPass=false,rawGuidesForActivation=false;};
-struct ColorEncoding{static inline bool fail=false;static inline unsigned creations=0;explicit ColorEncoding(Device*){++creations;if(fail)throw std::runtime_error("conversion create failed");}};
+struct ColorEncoding{
+    static inline bool fail=false;static inline unsigned creations=0,prepareCalls=0,failPrepareAt=0;
+    UINT width=0,height=0;unsigned preparations=0;
+    explicit ColorEncoding(Device*){++creations;if(fail)throw std::runtime_error("conversion create failed");}
+    void Prepare(UINT w,UINT h){
+        ++preparations;
+        if(++prepareCalls==failPrepareAt)throw std::runtime_error("conversion allocation failed");
+        width=w;height=h;
+    }
+};
 }
 namespace DlssNr::Submission{struct SuppressProxyWrap{SuppressProxyWrap(){}~SuppressProxyWrap(){}};}
 namespace DanielRuntime{
     bool ready=true,hooks=true;std::recursive_mutex apiMutex;unsigned cancelled=0;
+    float fastStrength=1.f;struct FastRequest{float strength;};
+    FastRequest CommittedNrFastRequest(){return {fastStrength};}
     bool NrReady(){return ready;}bool NrCarrierHooksReady(){return hooks;}std::recursive_mutex& ApiMutex(){return apiMutex;}
     namespace Gpu{void CancelNrList(ID3D12GraphicsCommandList*){++cancelled;}}
 }
@@ -86,20 +97,44 @@ struct HostProgress{
 struct DanielNrBackend{
     struct Impl{
         std::recursive_mutex mutex;Device actual;Ptr<Device> device{&actual};
-        Ptr<ID3D12GraphicsCommandList> recording,prepareList;Ptr<ID3D12CommandAllocator> prepareAllocator;
-        std::atomic<ID3D12CommandList*> watched{nullptr};bool submissionStarted=false,broken=false,stopped=false,exiting=false,recordDeferred=false,recreate=false,reset=false;
+        struct Fast{
+            UINT width=0,height=0;unsigned preparations=0;
+            bool Prepare(Device*,UINT w,UINT h){++preparations;width=w;height=h;return true;}
+        };
+        struct Workspace{
+            Ptr<ID3D12Resource> output,staging;
+            std::unique_ptr<AmdPreSr::ColorEncoding> convert;
+            Fast fast;
+            ID3D12Resource outputStorage,stagingStorage;
+        };
+        struct Slot{
+            Workspace work;
+            Ptr<ID3D12GraphicsCommandList> recording;
+            Ptr<ID3D12Resource> colour,motion,depth,exposure,recordedSource;
+            NrFrameReceipt pending;
+            bool submissionStarted=false;
+        };
+        static constexpr unsigned SlotCount=3;
+        std::array<Slot,SlotCount> slots;
+        unsigned activeSlot=SlotCount,capacity=SlotCount;
+        std::atomic<ID3D12CommandList*> watched{nullptr};bool broken=false,stopped=false,exiting=false,recordDeferred=false,recreate=false,reset=false;
         const char* status="";std::chrono::steady_clock::time_point probeAfter{},retryAfter{},prepareRetryAfter{};
-        NrFrameReceipt pending,last;unsigned released=0,contexts=0,contextAttempts=0,fitAttempts=0;bool context=false,contextAvailable=true;
-        ID3D12Resource outputStorage,stagingStorage;Ptr<ID3D12Resource> output,staging;
-        bool outputAvailable=true,stagingAvailable=true;std::unique_ptr<AmdPreSr::ColorEncoding> convert;
-        void Poll(){}bool OwnsList(ID3D12CommandList* list){return list&&recording.Get()==list;}
-        void ReleaseInputs(){Need(DanielRuntime::cancelled>released,"input lease released before cancellation");++released;recording.Reset();pending={};}
+        NrFrameReceipt last;unsigned contexts=0,contextAttempts=0,fitAttempts=0,failFitAt=0;bool context=false,contextAvailable=true;
+        bool outputAvailable=true,stagingAvailable=true;
+        void Poll(){}
+        // @DANIEL_SLOT_HELPERS@
         bool EnsureContext(UINT,UINT,bool){++contextAttempts;if(!contextAvailable)return false;if(!context||recreate){++contexts;context=true;recreate=false;}return true;}
         bool Fit(Ptr<ID3D12Resource>& image,DXGI_FORMAT format,UINT w,UINT h,bool){
-            ++fitAttempts;
-            const bool isOutput=std::addressof(image)==std::addressof(output);
-            if(!(isOutput?outputAvailable:stagingAvailable))return false;
-            image=isOutput?&outputStorage:&stagingStorage;image->desc.Format=format;image->desc.Width=w;image->desc.Height=h;return true;
+            if(++fitAttempts==failFitAt)return false;
+            for(auto& slot:slots){
+                auto& work=slot.work;
+                const bool isOutput=std::addressof(image)==std::addressof(work.output);
+                if(!isOutput&&std::addressof(image)!=std::addressof(work.staging))continue;
+                if(!(isOutput?outputAvailable:stagingAvailable))return false;
+                image=isOutput?&work.outputStorage:&work.stagingStorage;
+                image->desc.Format=format;image->desc.Width=w;image->desc.Height=h;return true;
+            }
+            throw std::runtime_error("preparation allocated outside its owned workspace bank");
         }
     };
     std::unique_ptr<Impl> impl=std::make_unique<Impl>();
@@ -107,8 +142,9 @@ struct DanielNrBackend{
     ID3D12Resource* RecordOwned(ID3D12GraphicsCommandList* list,const AmdPreSr::Frame& frame,const AmdPreSr::Settings&){
         ++records;Need(impl->EnsureContext(frame.width,frame.height,frame.depthInverted),"record context failed");
         progress.Record(list);
-        impl->watched.store(list);impl->recording=list;impl->pending={1,1,reinterpret_cast<std::uintptr_t>(list),1,0,true,substitute,true,false,false,partial,0};
-        impl->pending.ReturnedDispatch(0);
+        impl->activeSlot=0;auto& slot=impl->slots[0];
+        impl->watched.store(list);slot.recording=list;slot.pending={1,1,reinterpret_cast<std::uintptr_t>(list),1,0,true,substitute,true,false,false,partial,0};
+        slot.pending.ReturnedDispatch(0);
         return partial?nullptr:&output;
     }
     Live::Preparation Prepare(const AmdPreSr::Frame&);
@@ -174,8 +210,16 @@ int main(int argc,char** argv){try{
         ID3D12GraphicsCommandList inFlight;
         if(name=="daniel-no-substitution")host.substitute=false;
         if(name=="daniel-partial")host.partial=true;
-        if(name=="daniel-busy"||name=="daniel-pending-receipt")host.impl->recording=&inFlight;
-        if(name=="daniel-pending-receipt")host.impl->pending.cookie=79;
+        if(name=="daniel-busy"||name=="daniel-pending-receipt"){
+            host.impl->activeSlot=0;host.impl->slots[0].recording=&inFlight;
+        }
+        if(name=="daniel-pending-receipt")host.impl->slots[0].pending.cookie=79;
+        if(name=="daniel-submitted-inactive"){
+            auto& slot=host.impl->slots[2];slot.recording=&inFlight;
+            slot.pending.cookie=79;slot.pending.queueSubmitted=true;slot.pending.fenceValue=33;
+            host.impl->context=true;host.impl->recreate=true;
+            Need(!host.impl->Current()&&host.impl->LiveJobs()==1,"inactive submitted case did not retain exactly one job");
+        }
         if(name=="daniel-no-native-probe")host.impl->actual.refuseLists=true;
         if(name=="daniel-runtime-pending")DanielRuntime::ready=false;
         if(name=="daniel-hooks-unavailable")DanielRuntime::hooks=false;
@@ -193,6 +237,13 @@ int main(int argc,char** argv){try{
         if(name=="daniel-converter-failure"){colour.desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM;AmdPreSr::ColorEncoding::fail=true;}
         if(name=="daniel-srgb-staging")colour.desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
         if(name=="daniel-denied-srv-staging")colour.desc.Flags=D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
+        const bool limited=name=="daniel-capacity-fit"||name=="daniel-capacity-convert";
+        if(name=="daniel-fast-ready"||limited)DanielRuntime::fastStrength=2.f;
+        if(limited){
+            colour.desc.Format=DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+            if(name=="daniel-capacity-fit")host.impl->failFitAt=3;
+            else AmdPreSr::ColorEncoding::failPrepareAt=2;
+        }
         if(name.starts_with("daniel-failed-")){
             const bool context=name=="daniel-failed-context-retry",converter=name=="daniel-failed-converter-retry";
             if(context)host.impl->contextAvailable=false;
@@ -220,16 +271,18 @@ int main(int argc,char** argv){try{
         if(name=="daniel-fast-recovery"){
             colour.sameDevice=false;Need(host.Prepare(frame)==Result::Failed,"foreign resource accepted");colour.sameDevice=true;
             DanielRuntime::hooks=false;Need(host.Prepare(frame)==Result::Failed,"missing carrier hook accepted");DanielRuntime::hooks=true;
-            host.impl->recording=&inFlight;Need(host.Prepare(frame)==Result::Deferred,"unfinished recording bypassed");host.impl->recording.Reset();
+            host.impl->activeSlot=0;host.impl->slots[0].recording=&inFlight;
+            Need(host.Prepare(frame)==Result::Deferred,"unfinished recording bypassed");
+            host.impl->slots[0].recording.Reset();host.impl->activeSlot=host.impl->SlotCount;
             Need(host.Prepare(frame)==Result::Ready,"fast guard refusal poisoned the resource failure retry timer");
             Need(host.records==0&&!host.progress.issued,"fast guard recovery entered neural recording");
             std::cout<<"PASS "<<name<<" real_prepare_bodies=true no_gpu_submission=true\n";return 0;
         }
         const auto result=host.Prepare(frame);
-        const bool deferred=name=="daniel-busy"||name=="daniel-pending-receipt"||name=="daniel-runtime-pending";
+        const bool deferred=name=="daniel-busy"||name=="daniel-pending-receipt"||name=="daniel-submitted-inactive"||name=="daniel-runtime-pending";
         const bool ready=name=="daniel-ready"||name=="daniel-no-substitution"||name=="daniel-partial"||
             name=="daniel-no-native-probe"||name=="daniel-progress-after-prepare"||name=="daniel-context-reuse"||
-            name=="daniel-srgb-staging"||name=="daniel-denied-srv-staging";
+            name=="daniel-srgb-staging"||name=="daniel-denied-srv-staging"||name=="daniel-fast-ready"||limited;
         Need(result==(deferred?Result::Deferred:ready?Result::Ready:Result::Failed),"capability preparation reported the wrong outcome");
         if(name=="daniel-progress-after-prepare"){
             ID3D12GraphicsCommandList actual;host.RecordOwned(&actual,frame,settings);host.progress.Execute(&actual);
@@ -239,20 +292,54 @@ int main(int argc,char** argv){try{
         Need(!DanielRuntime::cancelled,"capability preparation manufactured then cancelled a vendor recording");
         Need(!host.impl->actual.allocations&&!host.impl->actual.listCreations,"capability preparation allocated a throwaway GPU command list");
         Need(!host.impl->last.HasPublicOutput(),"capability readiness fabricated a public NR output receipt");
+        if(ready){
+            Need(host.impl->capacity==(limited?1u:3u),"readiness lost a full workspace or admitted a partial one");
+            for(unsigned i=0;i<host.impl->capacity;++i){const auto& slot=host.impl->slots[i];
+                Need(slot.work.output&&slot.work.output->desc.Width==frame.width&&slot.work.output->desc.Height==frame.height,
+                    "readiness published before every admitted workspace output was prepared");
+            }
+        }
+        if(name=="daniel-fast-ready"||limited)for(unsigned i=0;i<host.impl->capacity;++i){
+            const auto& fast=host.impl->slots[i].work.fast;
+            Need(fast.preparations==1&&fast.width==frame.width&&fast.height==frame.height&&DanielRuntime::fastStrength==2.f,
+                "selected Fast quality was not prepared on each admitted workspace");
+        }
+        if(limited){
+            const auto& work=host.impl->slots[0].work;
+            Need(work.staging&&work.convert&&work.convert->width==frame.width&&work.convert->height==frame.height,
+                "extra workspace failure disabled the fully prepared first conversion workspace");
+            for(unsigned i=1;i<3;++i)Need(!host.impl->slots[i].work.output&&!host.impl->slots[i].work.staging&&
+                !host.impl->slots[i].work.convert&&!host.impl->slots[i].work.fast.preparations,
+                "failed workspace suffix remained eligible after partial preparation");
+        }
+        if(name=="daniel-ready")Need(host.impl->fitAttempts==3,"readiness did not prepare all three private outputs");
         if(name=="daniel-context-reuse"){
             for(unsigned i=0;i<200;++i)Need(host.Prepare(frame)==Result::Ready,"prepared context spuriously deferred while the old owner drains");
             Need(host.impl->contexts==1&&host.records==0,"capability polling recreated contexts or recorded vendor work");
         }
         if(name=="daniel-srgb-staging"){
-            Need(host.impl->staging&&host.impl->staging->desc.Format==DXGI_FORMAT_R8G8B8A8_TYPELESS&&host.impl->convert,
-                "sRGB source lost its same-size numeric staging/conversion preparation");
+            Need(host.impl->fitAttempts==6&&AmdPreSr::ColorEncoding::creations==3,
+                "sRGB readiness did not prepare three independent output/staging/converter workspaces");
+            for(const auto& slot:host.impl->slots){const auto& work=slot.work;
+                Need(work.staging&&work.staging->desc.Format==DXGI_FORMAT_R8G8B8A8_TYPELESS&&work.convert&&
+                    work.convert->preparations==1&&work.convert->width==frame.width&&work.convert->height==frame.height,
+                    "sRGB source lost its same-size numeric staging/conversion preparation");
+            }
         }
         if(name=="daniel-denied-srv-staging"){
-            Need(host.impl->staging&&host.impl->staging->desc.Format==ImageFormat&&!host.impl->convert,
-                "denied-SRV source lost its same-format staging preparation");
+            for(const auto& slot:host.impl->slots)Need(slot.work.staging&&slot.work.staging->desc.Format==ImageFormat&&!slot.work.convert,
+                    "denied-SRV source lost its same-format staging preparation");
         }
-        if(name=="daniel-pending-receipt")Need(host.impl->pending.cookie==79&&host.impl->recording.Get()==&inFlight,
+        if(name=="daniel-pending-receipt")Need(host.impl->slots[0].pending.cookie==79&&host.impl->slots[0].recording.Get()==&inFlight,
             "preparation replaced an unfinished actual recording receipt");
+        if(name=="daniel-submitted-inactive"){
+            const auto& slot=host.impl->slots[2];
+            Need(slot.pending.cookie==79&&slot.pending.queueSubmitted&&slot.pending.fenceValue==33&&
+                slot.recording.Get()==&inFlight&&!host.impl->Current()&&host.impl->LiveJobs()==1,
+                "preparation replaced a submitted job without an active recording");
+            Need(!host.impl->contextAttempts&&!host.impl->fitAttempts&&!AmdPreSr::ColorEncoding::creations&&
+                host.impl->context&&host.impl->recreate,"preparation recreated context or allocated while a submitted slot remained live");
+        }
         if(ready&&name!="daniel-progress-after-prepare")Need(std::string(host.impl->status).find("gerçek kayıt bekleniyor")!=std::string::npos,
             "capability status claimed observed NR execution");
     }else{

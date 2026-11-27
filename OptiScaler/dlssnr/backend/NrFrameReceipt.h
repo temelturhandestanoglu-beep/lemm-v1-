@@ -9,15 +9,26 @@ namespace DlssNr::Backend
 enum class NrRecordStage {
     Idle, RuntimeReady, WaitPriorSubmission, AcquireCarrier, ValidateResources, ResolveQueue, PrepareContext, PrepareOutput, PrepareStaging,
     CreateConversion, PrepareGuides, PrepareColour, Bind, TransitionInputs, PrepareDispatch,
-    Dispatch, Observe, TransitionOutputs, OptionalFilter, RestoreColour, Complete
+    Dispatch, Observe, RetainSource, TransitionOutputs, OptionalFilter, RestoreColour, Complete
 };
 enum class NrDispatchState { NotCalled, Entered, Returned };
+enum class NrDeferReason { None, Unsubmitted, PoolFull, SharedFg, GenerationDrain, ListInFlight };
+inline const char* NrDeferName(NrDeferReason reason) {
+    switch(reason){
+    case NrDeferReason::Unsubmitted:return "unsubmitted";
+    case NrDeferReason::PoolFull:return "pool_full";
+    case NrDeferReason::SharedFg:return "daniel_fg_order";
+    case NrDeferReason::GenerationDrain:return "generation_drain";
+    case NrDeferReason::ListInFlight:return "list_in_flight";
+    default:return "none";
+    }
+}
 inline const char* NrStageName(NrRecordStage stage)
 {
     static constexpr const char* names[] = {
         "Idle", "RuntimeReady", "WaitPriorSubmission", "AcquireCarrier", "ValidateResources", "ResolveQueue", "PrepareContext", "PrepareOutput", "PrepareStaging",
         "CreateConversion", "PrepareGuides", "PrepareColour", "Bind", "TransitionInputs", "PrepareDispatch",
-        "Dispatch", "Observe", "TransitionOutputs", "OptionalFilter", "RestoreColour", "Complete"
+        "Dispatch", "Observe", "RetainSource", "TransitionOutputs", "OptionalFilter", "RestoreColour", "Complete"
     };
     static_assert(sizeof(names) / sizeof(names[0]) == static_cast<unsigned>(NrRecordStage::Complete) + 1);
     return names[static_cast<unsigned>(stage)];
@@ -64,6 +75,8 @@ struct NrFrameReceipt
 
     NrRecordStage stage = NrRecordStage::Idle;
     NrDispatchState dispatchState = NrDispatchState::NotCalled;
+    NrDeferReason deferReason = NrDeferReason::None;
+    unsigned liveJobs=0;
     std::uintptr_t colourIdentity = 0;
     std::uint64_t allocationWidth = 0;
     std::uint32_t allocationHeight = 0, format = 0, flags = 0, colourState = 0;
@@ -109,12 +122,13 @@ struct NrFrameReceipt
         Diagnostic diagnostic;
         std::snprintf(diagnostic.text, sizeof(diagnostic.text),
             "aşama=%s dispatch=%s%s kabul=%u kayıt=%llu bağlam=%llu liste=%p kuyruk=%p renk=%p "
-            "doku=%llux%u format=%u flags=0x%X örnek=%u girişDurumu=0x%X render=%ux%u tür=%s ayrıntı=%s",
+            "doku=%llux%u format=%u flags=0x%X örnek=%u girişDurumu=0x%X render=%ux%u bekleme=%s canlıİş=%u tür=%s ayrıntı=%s",
             NrStageName(stage), call, api, static_cast<unsigned>(apiAccepted),
             static_cast<unsigned long long>(cookie), static_cast<unsigned long long>(contextGeneration),
             reinterpret_cast<void*>(listIdentity), reinterpret_cast<void*>(queueIdentity),
             reinterpret_cast<void*>(colourIdentity), static_cast<unsigned long long>(allocationWidth),
             allocationHeight, format, flags, sampleCount, colourState, renderWidth, renderHeight,
+            NrDeferName(deferReason),liveJobs,
             exceptionType[0] ? exceptionType : "-", error[0] ? error : "-");
         return diagnostic;
     }

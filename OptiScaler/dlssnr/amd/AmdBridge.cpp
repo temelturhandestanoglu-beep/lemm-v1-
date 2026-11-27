@@ -641,7 +641,18 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             } else if(foveationPass)foveationPass->Idle();
             const bool warped=input.colour!=frame.colour;
             input.identity=frame.identity;input.nrEpoch=frame.nrEpoch;
-            if(runtime->PrepareAsync(input,input.nrEpoch)!=DlssNr::Backend::Live::Preparation::Ready)return;
+            const auto preparation=runtime->PrepareAsync(input,input.nrEpoch);
+            if(preparation!=DlssNr::Backend::Live::Preparation::Ready){
+                static uint64_t lastPreparationLog=0; // frameMutex
+                const auto now=GetTickCount64();
+                if(!lastPreparationLog || now-lastPreparationLog>=2000){
+                    lastPreparationLog=now;
+                    LOG_INFO("Daniel NR pre-SR hazırlık bekleniyor: girişSırası={} kaynakNesli={} sonuç={} durum={}",
+                             serial,epoch,preparation==DlssNr::Backend::Live::Preparation::Deferred?"ertelendi":"başarısız",
+                             runtime->RuntimeStatus());
+                }
+                return;
+            }
             input.danielEncodedSdr = encodedSdr;
             auto* result=runtime->RecordOwned(producer,input,settings);
             const auto receipt=runtime->LastReceipt();
@@ -653,6 +664,15 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
                     lastFailureLog=now;
                     LOG_WARN("Daniel NR pre-SR kayıt hatası: girişSırası={} kaynakNesli={} listeAtılmalı={} {}",
                              serial,epoch,discard,receipt.DiagnosticText().text);
+                }
+            }
+            else if(!result) {
+                static uint64_t lastDeferredLog=0; // frameMutex; normal fallback is not a recording error.
+                const auto now=GetTickCount64();
+                if(!lastDeferredLog || now-lastDeferredLog>=2000){
+                    lastDeferredLog=now;
+                    LOG_INFO("Daniel NR pre-SR çıktı bekleniyor: girişSırası={} kaynakNesli={} hostKaynakDeğişti={} {}",
+                             serial,epoch,receipt.sourceSubstituted,receipt.DiagnosticText().text);
                 }
             }
             if(discard) {

@@ -1,0 +1,31 @@
+{
+  "passed": false,
+  "run_exit": 1,
+  "command": [
+    "c++",
+    "-std=c++20",
+    "-O1",
+    "-g1",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-I/workspace/scratch/b4ba078c15c2/daniel104/work/OptiScaler/dlssnr/transport",
+    "/workspace/scratch/b4ba078c15c2/daniel104/carrier-retain-red/carrier.cpp",
+    "-o",
+    "/workspace/scratch/b4ba078c15c2/daniel104/carrier-retain-red/carrier"
+  ],
+  "inputs": {
+    "/workspace/scratch/b4ba078c15c2/daniel104/source/OptiScaler/dlssnr/transport/DanielNrFfxIdentity.cpp": "c9b69fea4ad815c19c9f85e62ad75777cb5003eca6392312c25f878dc284f3a1",
+    "tests/daniel_carrier_resource_identity.cpp.in": "f7761be0c88c586f2d1bf6d807476a71ae8349415d6d9bfabadf94bf25c5703c",
+    "OptiScaler/dlssnr/transport/sdk/api/include/dx12/ffx_api_dx12.h": "c9afbc3c4c673723e9e5369a666f0ff54560543b5a93537f8ff453bf1c3bf530",
+    "OptiScaler/dlssnr/transport/DanielNrCopyPolicy.h": "895b5df3222ee72c29402a99c9a3140aac5e68c36df00940345362324793419c",
+    "OptiScaler/dlssnr/transport/DanielNrFfxApi.h": "e6a5581b9eb7e99df4d2e878c3dabe4a148ecd6b2fa79d7903e52d7937ba1419",
+    "OptiScaler/dlssnr/transport/sdk/upscalers/include/ffx_upscale.h": "65be36d5653eb71c10379e0204f7bb7cd6a8aeec96e6f8cffc5f59ffeb1f89bf",
+    "OptiScaler/dlssnr/transport/sdk/api/include/ffx_api.h": "a68534cdf20fbe58b2cbf409730e0525ad173ac30c9e3b3a7d216dc941d3efe6",
+    "OptiScaler/dlssnr/transport/sdk/api/include/ffx_api_types.h": "cc0adc0ffc804dd7cd03c39c15581b575e416383177ffe95060201d52cc0fc49",
+    "tests/test_daniel_carrier_resource_identity.py": "be4e39cb8014cf002b350ee41e7ba6e3d094f597c373284ecdcb788a799137c0"
+  },
+  "source_snapshot": "/workspace/scratch/b4ba078c15c2/daniel104/source/OptiScaler/dlssnr/transport/DanielNrFfxIdentity.cpp",
+  "scope": "Whole production carrier, real FFX structures, counted COM lifetimes and command recording; no GPU execution."
+}

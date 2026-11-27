@@ -17,6 +17,10 @@ def main():
     cpp = (ROOT / 'OptiScaler/dlssnr/backend/DanielNrBackend.cpp').read_text()
     unit = (ROOT / 'tests/nr_workspace103.cpp.in').read_text()
     for marker, signature in {
+        'CURRENT': 'Slot* Current()', 'CONSTCURRENT': 'const Slot* Current()',
+        'LIVEJOBS': 'unsigned LiveJobs()', 'HASWORK': 'bool HasWork()',
+        'TAKE': 'WorkspaceBank TakeWorkspaces()', 'RESTORE': 'void RestoreWorkspaces(',
+        'BYTES': 'std::uint64_t WorkspaceBytes()', 'REQUIRED': 'std::uint64_t RequiredBytes(',
         'JOB': 'struct Job {', 'WORKER': 'static DWORD WINAPI Worker(',
         'SCHEDULE': 'bool Schedule(Job args)', 'PREPARE': 'Live::Preparation DanielNrBackend::PrepareAsync(',
         'RETIRE': 'bool DanielNrBackend::RetireGeneration(',
@@ -25,7 +29,7 @@ def main():
     source = args.out / 'workspace.cpp'
     source.write_text(unit)
     for name, path, arguments in (
-        ('workspace', source, [()]),
+        ('workspace', source, [(), ('partial-fit',), ('partial-convert',)]),
         ('cache', ROOT/'tests/nr_resource_cache103.cpp', [()]),
         ('generation', ROOT/'tests/nr_generation103.cpp', [('model',), ('receipt',)]),
     ):

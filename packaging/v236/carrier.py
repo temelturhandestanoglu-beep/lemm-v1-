@@ -17,7 +17,8 @@ PATHS = (RUNTIME_PATH, RUNTIME_PATH + '.sha256')
 SOURCE = Path('OptiScaler/dlssnr/transport/DanielNrFfxIdentity.cpp')
 RECIPE = Path('packaging/v236/carrier.py')
 EXPORTS = sorted(('ffxCreateContext', 'ffxDestroyContext', 'ffxConfigure', 'ffxQuery', 'ffxDispatch',
-                  'LemmylevniFfxCopyIdentity', 'LemmylevniFfxCopyBind', 'LemmylevniFfxCopyObserve'))
+                  'LemmylevniFfxCopyIdentity', 'LemmylevniFfxCopyBind', 'LemmylevniFfxCopyObserve',
+                  'LemmylevniFfxCopyRetainSource'))
 EXPORTS_SHA256 = hashlib.sha256(''.join(f'{n}\t{name}\n' for n, name in enumerate(EXPORTS, 1)).encode()).hexdigest()
 
 

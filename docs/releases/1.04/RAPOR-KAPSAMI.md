@@ -1,6 +1,6 @@
-# 1.04 rc1 — araştırma raporunun karşılığı
+# 1.04 rc2 — araştırma raporunun karşılığı
 
-Girdi: deep-research-report.md; SHA-256 16797c845bde26b62819edfc8bc255f8e145e3057656386bc6f8e16a30be943f. Raporun 1.03 rc1 değerlendirmesi aşağıdaki kaynak değişikliklerine ve açık kabul sınırlarına eşlenmiştir. Bu dağıtım 1.04 rc1 adayını oluşturur; fiziksel final kabulü yerine geçmez.
+Girdi: deep-research-report.md; SHA-256 16797c845bde26b62819edfc8bc255f8e145e3057656386bc6f8e16a30be943f. Raporun 1.03 rc1 değerlendirmesi aşağıdaki kaynak değişikliklerine ve açık kabul sınırlarına eşlenmiştir. rc1 tabanındaki rapor karşılıkları aşağıda korunur. Son kullanıcı geri bildirimi üzerine rc2 yalnız Daniel NR kuyruk sürekliliğini ve ilgili kaynak ömrünü değiştirir; XeFG çalışıyor olarak bildirilmiştir. Bu dağıtım 1.04 rc2 adayını oluşturur; fiziksel final kabulü yerine geçmez.
 
 ## Öncelik matrisi
 

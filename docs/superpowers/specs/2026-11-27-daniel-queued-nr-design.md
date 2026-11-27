@@ -18,7 +18,7 @@ The carrier adds an exact context/cookie/list checked AddRef export for its actu
 
 All context/model/layout/depth/device/queue ownership changes require all live slots to drain, including direct `RecordOwned` calls that bypass asynchronous preparation. Discard cannot destroy a context used by earlier submitted slots. LastReceipt remains per-call and can only acquire completion from its own cookie.
 
-Three workspaces are prepared in the background, matching `ReservationRing::count == 3`. The inactive cache stores a whole drained bank. Memory accounting includes conversion outputs and all selected Fast resources. Allocation failure never lowers quality, model, resolution, passes, or Fast strength. No per-frame resource allocation is introduced on the prepared path.
+Up to three complete workspaces are prepared in the background, matching `ReservationRing::count == 3`. If an extra workspace fails allocation, retain the fully prepared prefix (one or two slots) at exactly the requested quality and admit only that capacity; a failed partial slot is never usable. The inactive cache stores a whole drained bank. Memory accounting includes conversion outputs and all selected Fast resources. Allocation failure never lowers quality, model, resolution, passes, or Fast strength. No per-frame resource allocation is introduced on the prepared path.
 
 When Daniel FG is ready, retain the previous conservative one-job admission; the shared NR/FG ordering layer stays unchanged. XeFG is a different provider and does not imply Daniel FG readiness. No shared submission ordering or XeFG/Mochi/ANR behavior changes.
 

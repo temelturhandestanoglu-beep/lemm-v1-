@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "baseline": "fab212075782a749a39608a410ffc29a0f935253",
+  "scope": "Pre-freeze controlled boundary red/green evidence, not physical game acceptance. Final complete workflow/build/package evidence is separately tied to the final clean source revision.",
+  "files": [
+    {
+      "path": "input-identities.json",
+      "bytes": 3896,
+      "sha256": "4efa2d2749ae500b8a35fb33f38c584300160cd209a209434e67bf247560c4ef"
+    },
+    {
+      "path": "queue-ahead-red.log",
+      "bytes": 69,
+      "sha256": "4ad9ff202dab224d80ea4681117471d5c3c0a8b376e047baa9f18732a2bce75e"
+    },
+    {
+      "path": "queue-ahead-green.json",
+      "bytes": 9833,
+      "sha256": "c3cc0590b13b10954056446ae14ca7ac8f795396815332e36e404d8b12ed656a"
+    },
+    {
+      "path": "carrier-retention-red.json",
+      "bytes": 1931,
+      "sha256": "149869114a813a18bb53827807bbff8593f82c6367eaafce456524f12eca3a85"
+    },
+    {
+      "path": "carrier-retention-green.json",
+      "bytes": 1783,
+      "sha256": "01c599d2c3fc48aae8c336c537bf58fb38c1e4eca532e71ebc9f28891f024406"
+    },
+    {
+      "path": "conversion-preparation-red.json",
+      "bytes": 1574,
+      "sha256": "b7c94b7c2d49ecac498655ffa4ea64240b3659135638abdd1ca71223af1d759d"
+    },
+    {
+      "path": "conversion-preparation-green.json",
+      "bytes": 1579,
+      "sha256": "29cad6f605e6daf2d24a37a74c33ccd547261c2c7b8b92acd078bb7801ac1b0a"
+    },
+    {
+      "path": "capacity-red.json",
+      "bytes": 631,
+      "sha256": "b3cc224d907c44a564b7321bbaf23df27c6e81bb46a581be3626d60319d8eb08"
+    },
+    {
+      "path": "capacity-fit-red.log",
+      "bytes": 82,
+      "sha256": "2d09381e9dc9a69dadc44386c47407c27ce55e90ac55009bb68c7f6a50e1a97a"
+    },
+    {
+      "path": "capacity-conversion-red.log",
+      "bytes": 86,
+      "sha256": "7a8629eaef50cd37b6eebc9f532c40acf17aa9608f8a9e19eccaba581ab7de8d"
+    },
+    {
+      "path": "workspace-green.log",
+      "bytes": 601,
+      "sha256": "8dde1c1df49b5cb57b7fdaa31fa33078bf4efccd9eb2369576739dffbcc1e082"
+    },
+    {
+      "path": "preparation-green.json",
+      "bytes": 7793,
+      "sha256": "f77b58ce9f0e3468c040e8680b878e4efe8bdbb3792171bb49e9637633c391c2"
+    },
+    {
+      "path": "source-recovery.json",
+      "bytes": 781,
+      "sha256": "c1fa3e5a87a71ddbcb6f50cb399258a9df184461eb4666627b80257d875135b4"
+    }
+  ]
+}

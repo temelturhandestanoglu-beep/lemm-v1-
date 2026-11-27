@@ -1,8 +1,10 @@
-# Lemmylevni 1.04 rc1 — deneme adayı
+# Lemmylevni 1.04 rc2 — Daniel NR deneme adayı
 
-**Kullanıcı talebiyle hazırlanmış deneme adayı.** Kullanıcının 27 Kasım 2026 tarihli “O zaman çıkar madem bakalım düzelmiş mi.” talimatı bu adayın teslimine izin verir. Önceki sürüm 1.03 rc1'dir. XeMFG açılınca yaşanan sunum hızı düşüşü ve Black Flag Resynced'de Daniel Dispatch istisnası için kaynak düzeltmeleri vardır; yeni adayın oyun içi FPS ve NR görüntü sonucu henüz ölçülmemiştir. 27 Kasım günlükleri Mochi'nin hazır çalıştığını ve Space Marine'de ANR yolunun girdileri işlediğini gösterir. F5 akıcılığı kullanıcının isteğiyle öncelikten çıkarılmıştır. Güncel inceleme `UNRELEASED-LOG-FIXES.md` içindedir.
+Bu adayın odağı Daniel'in aralıklı NR çıktısıdır. Kullanıcı 27 Kasım 2026 tarihli son geri bildiriminde XeFG ve diğer yolların çalıştığını bildirdi. Taban, kullanıcıya teslim edilmiş **1.04 rc1 / fab212075782a749a39608a410ffc29a0f935253** kaynağıdır.
 
-Bu aday, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve derleyici hata yollarını düzeltir. Tam NR paketi ve tek KUR girişi korunur. Fiziksel Windows/RX 9070 XT oyun kabulü tamamlanmamıştır; stabil final onayı yoktur. Paketin kesin kaynak kimliği ve aynı kaynağa bağlı derleme/test sonuçları `SOURCE_REVISION.txt`, `BUILD-INFO.json` ve `TEST-SONUCLARI.json` içinde yer alır.
+Daniel daha önce, GPU'ya gönderilmiş önceki işin tamamlanmasını görmeden yeni kareyi kaydetmiyordu. Bu aday aynı kuyrukta en fazla üç ayrı çalışma alanı tutar. Her işin girdileri, gerçek host kopya kaynağı, çıktı dokusu ve descriptor'ları kendi producer + effects tamamlanma işaretine kadar korunur. Normal kayıt yoluna CPU fence beklemesi eklenmez. Güncel kare kanıtı olmayan eski NR çıktısı yeni kareye taşınmaz.
+
+Kullanıcının rc1 Black Flag günlüğünde son Daniel süreci 1.922 kaydı ve GPU ilerlemesini tamamlıyor; sorun hiç başlamama değil, süreklilik. Yeni adayın gerçek oyundaki süreklilik sonucu henüz ölçülmedi. Kaynak düzeltmesi, kontrollü kuyruk/ömür testleri ve gerçek oyun sonucu ayrı kanıtlardır. Kesin kaynak ve doğrulama kimlikleri `SOURCE_REVISION.txt`, `BUILD-INFO.json` ve `TEST-SONUCLARI.json` içindedir.
 
 ## Kurulum
 
@@ -11,9 +13,17 @@ Bu aday, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve d
 3. Kurucu mevcut kurulumu ve yükseltme/yedekleme işlemini yönetir. Farklı sürümlerin DLL'lerini elle karıştırmayın.
 4. Geri almak için GERI-AL.bat kullanın. KALDIR.bat modun kurduğu dosyaları kaldırır.
 
-1.03'ten yükseltme, geri alma ve yeniden uygulama gerçek önceki paketin byte kimliğiyle doğrulanır. Mevcut INI, özel model yolları, bağımsız NR profilleri, Fast ve Reset Warm-up tercihleri korunur. Model, kalite, render çözünürlüğü ve pass sayısı otomatik düşürülmez.
+Teslim edilmiş 1.04 rc1'den rc2'ye güncelleme, geri alma ve yeniden uygulama gerçek önceki paketin byte kimliğiyle doğrulanır. Mevcut INI, özel model yolları, bağımsız NR profilleri, Fast ve Reset Warm-up tercihleri korunur. Model, kalite, render çözünürlüğü ve pass sayısı otomatik düşürülmez.
 
-## Bu sürümde
+## rc2 kapsamı
+
+- Üç slot doluysa, bir kayıt henüz gönderilmemişse veya nesil değişiyorsa yeni Daniel işi güvenli biçimde ertelenir.
+- Model, boyut, cihaz ve kuyruk değişimi bütün canlı işleri bekler; Signal hatası ve aygıt kaybında belirsiz kaynaklar bırakılmaz.
+- Daniel FG hostu da etkinse önceki tek iş sıralaması korunur. XeFG seçimi bu koşulu açmaz.
+- Dönüşüm kaynakları arka planda hazırlanır; bütün alanların bellek hesabına dönüşüm çıktıları da katılır. Bellek yalnız bir veya iki tam alana yetiyorsa o kapasite kullanılır; kalite düşürülmez.
+- Günlük, havuz doluluğunu, gönderilmemiş işi ve nesil geçişini gerçek kayıt hatasından ayırır.
+
+## rc1 tabanından korunan değişiklikler
 
 - FSR4 özel otomatik pozlama, ayrı fiziksel Data/Exposure yuvaları ve gerçek Execute sırasında sıralanan temporal geçmiş kullanır. Geçerli kuyruk senkronizasyonunda eski listenin replay edilmesi başka kaydın Data/Exposure yuvasını kullanmaz; tamamlanması kanıtlanamayan hata sınırları KNOWN-LIMITATIONS.md içinde açıklanır.
 - AE hazırlığı başarısızsa desteklenen mevcut renk/çıktı yolu gerçek kareyi üretir. Eksik veya eski exposure başarılı FSR girdisi olarak sunulmaz. SDK güncellemesi atlanırsa yalnız sonraki başarılı FSR güncellemesinde bir kez history reset uygulanır; normal akışın reset davranışı korunur.
@@ -22,7 +32,7 @@ Bu aday, 1.03 rc1 üzerine rapordaki kaynak ömrü, gönderim, başlangıç ve d
 - Açık query, predication, render pass ve güvensiz bundle durumlarında NR split uygulanmaz; sonraki güvenli kayıtta toparlanır.
 - XeFG/XeLL yarım başlangıcı, export denetimi ve ReShade gerçek aygıt eşlemesi sertleştirildi.
 - XeFG sunum sahipliği pacing ve yerel mutex beklemesinden sonra alınır. Aynı canonical owner üzerindeki SDK işlemi ve fiziksel Present ayrı rollerle yürür; yeniden giriş ve generation doğrulamaları korunur.
-- Daniel'in iç içe komut gönderimleri ortak recursive gönderim kilidiyle sıralanır. Gerçek hostun ilk NR çıktısının başarıyla üretildiği henüz ölçülmemiştir.
+- Daniel'in iç içe komut gönderimleri ortak recursive gönderim kilidiyle sıralanır. Son rc1 saha kaydında Daniel GPU işleri tamamlanmaktadır; rc2 sürekliliği ayrıca doğrulanmalıdır.
 - Emekli swapchain sahibi yeniden Claim/Present/Frame üretemez; bekleyen GPU kaynakları kanıtlı tamamlanmaya kadar korunur.
 - ACO push aralığı sürücüye ulaşmadan denetlenir. Desteklenen base FP8 modellerinde derleyici uyumsuzluğu, aynı ayarlarla tek bir native derleyici yeniden denemesine izin verir.
 - İlk Daniel NR çağrısı ayrı ölçülür. İzlenen GPU kopyalarının tepe belleği, yenileme ve ret sayaçları tanılamaya eklendi.

@@ -3,6 +3,7 @@
 #include <d3dcompiler.h>
 #include <wrl/client.h>
 #include <stdexcept>
+#include <cstdint>
 #include <cstring>
 #include <cstdio>
 namespace AmdPreSr
@@ -73,8 +74,7 @@ class ColorEncoding
         hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
         Check(d->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&heap)), "CreateDescriptorHeap");
     }
-    ID3D12Resource* Run(ID3D12GraphicsCommandList* c, ID3D12Resource* src, D3D12_RESOURCE_STATES state, UINT w, UINT h,
-                        UINT mode, bool inverse)
+    void Prepare(UINT w, UINT h)
     {
         if (!output || output->GetDesc().Width != w || output->GetDesc().Height != h)
         {
@@ -94,6 +94,17 @@ class ColorEncoding
                                                   D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, nullptr,
                                                   IID_PPV_ARGS(&output)), "CreateCommittedResource(RGBA16F)");
         }
+    }
+    std::uint64_t AllocationBytes() const
+    {
+        if (!output) return 0;
+        const auto desc = output->GetDesc();
+        return device->GetResourceAllocationInfo(0, 1, &desc).SizeInBytes;
+    }
+    ID3D12Resource* Run(ID3D12GraphicsCommandList* c, ID3D12Resource* src, D3D12_RESOURCE_STATES state, UINT w, UINT h,
+                        UINT mode, bool inverse)
+    {
+        Prepare(w, h);
         auto format = src->GetDesc().Format;
         // Request raw channel values, avoiding automatic sRGB decoding twice.
         if (format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || format == DXGI_FORMAT_R8G8B8A8_TYPELESS)

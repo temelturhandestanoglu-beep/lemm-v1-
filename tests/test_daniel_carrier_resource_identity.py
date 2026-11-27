@@ -16,6 +16,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--source-snapshot", type=Path,
+                        help="Use an older carrier body with the current fixture for a behavioral red check")
     args = parser.parse_args()
     repo = args.repo.resolve()
     out = args.out.resolve()
@@ -23,7 +25,7 @@ def main():
         parser.error("--out must be outside the source checkout")
     out.mkdir(exist_ok=True, parents=True)
     transport = repo / "OptiScaler/dlssnr/transport"
-    source = transport / "DanielNrFfxIdentity.cpp"
+    source = args.source_snapshot.resolve() if args.source_snapshot else transport / "DanielNrFfxIdentity.cpp"
     dx12 = transport / "sdk/api/include/dx12/ffx_api_dx12.h"
     fixture = repo / "tests/daniel_carrier_resource_identity.cpp.in"
     body = source.read_text()
@@ -47,8 +49,10 @@ def main():
              transport / "sdk/upscalers/include/ffx_upscale.h", transport / "sdk/api/include/ffx_api.h",
              transport / "sdk/api/include/ffx_api_types.h", Path(__file__)]
     report = {"passed": run.returncode == 0, "run_exit": run.returncode, "command": command,
-              "inputs": {str(p.relative_to(repo)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
-              "scope": "Whole production carrier, real FFX structures, synthetic COM and command recording; no GPU execution."}
+              "inputs": {str(p.relative_to(repo)) if p.is_relative_to(repo) else str(p):
+                         hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
+              "source_snapshot": str(source) if args.source_snapshot else None,
+              "scope": "Whole production carrier, real FFX structures, counted COM lifetimes and command recording; no GPU execution."}
     (out / "results.json").write_text(json.dumps(report, indent=2) + "\n")
     return run.returncode
 

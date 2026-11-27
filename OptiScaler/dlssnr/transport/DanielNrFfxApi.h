@@ -15,5 +15,9 @@ struct LemmyFfxCopyObservation {
 };
 using LemmyFfxCopyBindFn=std::uint32_t(*)(ffxContext*,std::uint64_t,void*,void*,void*);
 using LemmyFfxCopyObserveFn=std::uint32_t(*)(ffxContext*,LemmyFfxCopyObservation*);
+// On success, the caller owns one concrete ID3D12Resource reference and keeps it
+// until its recorded GPU work retires. Each successful call adds one reference;
+// the output is null on failure. This separate export leaves observation ABI 2 intact.
+using LemmyFfxCopyRetainSourceFn=std::uint32_t(*)(ffxContext*,std::uint64_t,std::uint64_t,void*,void**);
 using LemmyFfxCopyIdentityFn=const char*(*)();
 

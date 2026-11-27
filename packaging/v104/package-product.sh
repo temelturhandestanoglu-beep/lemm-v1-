@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -ne 8 ]]; then
-    echo "Usage: $0 <build> <new-output> <2.3.1-zip> <2.3.1-tree> <1.03-nr-tree> <official-nvidia-dir> <pwsh> <verified-neuralhub-host-fixture>" >&2
+    echo "Usage: $0 <build> <new-output> <2.3.1-zip> <2.3.1-tree> <1.04-rc1-nr-tree> <official-nvidia-dir> <pwsh> <verified-neuralhub-host-fixture>" >&2
     exit 2
 fi
 
@@ -16,7 +16,7 @@ official=$(realpath -- "$6")
 pwsh=$(realpath -- "$7")
 verified_host=$(realpath -- "$8")
 recipe=packaging/v104/recipe.py
-standard="$output/standard/Lemmylevni-1.04-rc1"
+standard="$output/standard/Lemmylevni-1.04-rc2"
 package="$output/Lemmylevni-1.04-NR-Dahil"
 export PYTHONDONTWRITEBYTECODE=1
 cd -- "$repo"
