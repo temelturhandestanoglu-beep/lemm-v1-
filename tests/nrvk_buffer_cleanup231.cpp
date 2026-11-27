@@ -8,7 +8,7 @@
 
 namespace {
 struct InjectedAllocationFailure : std::bad_alloc {
-    const char* what() const noexcept override { return "registry allocation injection"; }
+    const char* what() const noexcept override { return "diagnostic allocation injection"; }
 };
 bool fail_next_allocation = false;
 }
@@ -37,13 +37,12 @@ constexpr VkDeviceSize requested_bytes = 37;
 constexpr VkDeviceSize allocation_bytes = (VkDeviceSize(4) << 20) + 128;
 constexpr VkDeviceAddress returned_address = 0x123456789abcdef0ULL;
 enum class Failure { None, CreateHost, CreateDevice, NoType, AllocateHost,
-                     AllocateDevice, Bind, Registry, Map, MapHost };
+                     AllocateDevice, Bind, Diagnostic, Map, MapHost };
 enum class Event { Create, Requirements, Allocate, Bind, Address, Map, Unmap, Destroy, Free };
 struct State {
     Failure failure = Failure::None;
     bool host = false, bda = false;
     bool buffer_live = false, memory_live = false, memory_mapped = false;
-    bool destroy_saw_registered = false;
     int invalid_calls = 0;
     VkBufferUsageFlags usage = 0;
     VkDeviceSize buffer_bytes = 0, alloc_bytes = 0, map_bytes = 0;
@@ -85,44 +84,37 @@ void reset(Failure failure, bool host, bool bda = false) {
     state.bda = bda;
     state.data.fill(0xa5);
     fail_next_allocation = false;
-    nrvk::buffer_sizes().clear();
-    nrvk::buffer_sizes()[unrelated_buffer] = 91;
-    (void)nrvk::buffer_sizes_lock();
 }
 void expect_no_retained_resources() {
     require(!state.buffer_live, "created VkBuffer leaked after failed construction");
     require(!state.memory_live, "allocated VkDeviceMemory leaked after failed construction");
     require(!state.memory_mapped, "host mapping retained after cleanup");
     require(state.invalid_calls == 0, "invalid Vulkan call: failed output used or ownership/order broken");
-    require(!state.destroy_saw_registered, "buffer destroyed while diagnostic registration remained");
-    require(nrvk::buffer_sizes().count(buffer_handle) == 0, "stale diagnostic buffer_sizes registration");
-    require(nrvk::buffer_sizes().size() == 1 && nrvk::buffer_sizes().at(unrelated_buffer) == 91,
-            "unrelated diagnostic registration was changed");
 }
 void run_failure(Failure failure, bool host, const char* expected, bool expect_host,
                  bool bda = false) {
     reset(failure, host, bda);
     auto ctx = context();
-    bool caught = false, host_error = false, registry_error = false;
+    bool caught = false, host_error = false, diagnostic_error = false;
     std::string message;
     try { (void)ctx.buffer(requested_bytes, host, bda); }
-    catch (const InjectedAllocationFailure& e) { caught = registry_error = true; message = e.what(); }
+    catch (const InjectedAllocationFailure& e) { caught = diagnostic_error = true; message = e.what(); }
     catch (const nrvk::HostMemoryError& e) { caught = host_error = true; message = e.what(); }
     catch (const std::runtime_error& e) { caught = true; message = e.what(); }
     require(caught, "construction error did not propagate");
     require(message == expected, "original exception message changed");
     require(host_error == expect_host, "HostMemoryError classification changed");
-    require(registry_error == (failure == Failure::Registry), "original exception type was lost");
-    require(!fail_next_allocation, "registry failure injection was not reached");
+    require(diagnostic_error == (failure == Failure::Diagnostic), "original exception type was lost");
+    require(!fail_next_allocation, "diagnostic failure injection was not reached");
     expect_no_retained_resources();
     using E = Event;
     if (failure == Failure::CreateHost || failure == Failure::CreateDevice)
         expect_events({E::Create});
     else if (failure == Failure::NoType)
         expect_events({E::Create, E::Requirements, E::Destroy});
-    else if (failure == Failure::AllocateHost || failure == Failure::AllocateDevice)
+    else if (failure == Failure::AllocateHost || failure == Failure::AllocateDevice || failure == Failure::Diagnostic)
         expect_events({E::Create, E::Requirements, E::Allocate, E::Destroy});
-    else if (failure == Failure::Bind || failure == Failure::Registry)
+    else if (failure == Failure::Bind)
         expect_events({E::Create, E::Requirements, E::Allocate, E::Bind, E::Destroy, E::Free});
     else if (bda)
         expect_events({E::Create, E::Requirements, E::Allocate, E::Bind, E::Address,
@@ -145,7 +137,6 @@ void run_success(bool host, bool requested_address, bool capability) {
     require(state.allocation_flags == (address ? VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT : 0),
             "device address allocation flag changed");
     require(b.address == (address ? returned_address : 0), "device address result changed");
-    require(nrvk::buffer_sizes().at(b.handle) == 37, "successful buffer was not registered");
     require(state.invalid_calls == 0 && state.buffer_live && state.memory_live,
             "successful buffer was prematurely released");
     require((b.mapped == state.data.data()) == host && state.memory_mapped == host,
@@ -194,8 +185,9 @@ VKAPI_ATTR VkResult VKAPI_CALL vkAllocateMemory(VkDevice d, const VkMemoryAlloca
         state.valid(flags->sType == VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO && !flags->pNext);
         state.allocation_flags = flags->flags;
     }
-    if (state.failure == Failure::AllocateHost || state.failure == Failure::AllocateDevice) {
+    if (state.failure == Failure::AllocateHost || state.failure == Failure::AllocateDevice || state.failure == Failure::Diagnostic) {
         *out = handle<VkDeviceMemory>(0xbad0);
+        if (state.failure == Failure::Diagnostic) fail_next_allocation = true;
         return state.failure == Failure::AllocateHost ? VK_ERROR_OUT_OF_HOST_MEMORY : VK_ERROR_OUT_OF_DEVICE_MEMORY;
     }
     *out = memory_handle;
@@ -207,7 +199,6 @@ VKAPI_ATTR VkResult VKAPI_CALL vkBindBufferMemory(VkDevice d, VkBuffer b, VkDevi
     state.valid(d == device && b == buffer_handle && m == memory_handle && !offset &&
                 state.buffer_live && state.memory_live);
     if (state.failure == Failure::Bind) return VK_ERROR_OUT_OF_DEVICE_MEMORY;
-    if (state.failure == Failure::Registry) fail_next_allocation = true;
     return VK_SUCCESS;
 }
 VKAPI_ATTR VkDeviceAddress VKAPI_CALL vkGetBufferDeviceAddress(VkDevice d, const VkBufferDeviceAddressInfo* info) {
@@ -237,7 +228,6 @@ VKAPI_ATTR void VKAPI_CALL vkDestroyBuffer(VkDevice d, VkBuffer b, const VkAlloc
     if (!b) return;
     state.record(Event::Destroy);
     state.valid(d == device && b == buffer_handle && !allocator && state.buffer_live);
-    state.destroy_saw_registered = nrvk::buffer_sizes().count(b) != 0;
     if (b == buffer_handle) state.buffer_live = false;
 }
 VKAPI_ATTR void VKAPI_CALL vkFreeMemory(VkDevice d, VkDeviceMemory m, const VkAllocationCallbacks* allocator) {
@@ -265,7 +255,7 @@ int main(int argc, char** argv) {
             "vkAllocateMemory (buffer of 4 MB, type 1, heap 7, device local, device address): VkResult=-2", false, true);
         else if (c == "bind") run_failure(Failure::Bind, false,
             "vkBindBufferMemory(device, b.handle, b.memory, 0): VkResult=-2", false);
-        else if (c == "registry") run_failure(Failure::Registry, false, "registry allocation injection", false);
+        else if (c == "diagnostic-allocation") run_failure(Failure::Diagnostic, false, "diagnostic allocation injection", false);
         else if (c == "map") run_failure(Failure::Map, true,
             "vkMapMemory(device, b.memory, 0, bytes, 0, &b.mapped): VkResult=-5", true);
         else if (c == "map-host") run_failure(Failure::MapHost, true,

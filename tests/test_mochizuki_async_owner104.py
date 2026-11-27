@@ -15,7 +15,9 @@ import subprocess
 
 SOURCE='OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
 CASES=['two-sessions','serve-old','cancel-deferred','thread-start-failure','module-acquire-failure',
-       'normal-join','detached-owner','timeout-build','device-lost-build']
+       'normal-join','detached-owner','timeout-build','device-lost-build',
+       'scaled-working-extent','renodx-working-extent','layers-model-key',
+       'float-preprocess-format','float-multipass-format']
 
 
 def body(src, signature):
@@ -49,6 +51,8 @@ def main():
     pieces['MODULE']=body(src,'    void ReleaseBuilderModule()') if '    void ReleaseBuilderModule()' in src else ''
     begin=src.index('struct NrError : std::runtime_error')
     pieces['ERRORS']=src[begin:src.index('void Check(HRESULT',begin)]
+    wilsjo=repo/'third_party/mochizuki/windows/src/core/nr_wilsjo2.cpp'
+    pieces['WORK_EXTENT']=body(wilsjo.read_text(),'void work_extent(float scale, uint32_t width, uint32_t height,')
     fixture=Path(__file__).with_name('mochizuki_async_owner104.cpp.in')
     code=fixture.read_text()
     for key,value in pieces.items():
@@ -62,6 +66,7 @@ def main():
     binary=out/'owner-test'
     command=['g++','-std=c++20','-O1','-g','-DNR_INT4=1','-Wall','-Werror',
              '-Wno-missing-field-initializers','-Wno-unused-parameter','-Wno-misleading-indentation',
+             '-Wno-class-memaccess', # upstream Wilsjo2 packs its trivially copyable constants using memcpy
              '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer',
              '-fno-pie','-no-pie','-pthread','-I'+str(out),'-I'+str(fixture.parent),
              '-I'+str(h.parent),'-I'+str(repo/'external/vulkan/include'),'-I'+str(repo),
@@ -76,7 +81,8 @@ def main():
             text=r.stdout+r.stderr;(out/(case+'.log')).write_text(text)
             rows.append(dict(case=case,exit_code=r.returncode,output=text))
             print(('PASS' if r.returncode==0 else 'FAIL'),case,text.strip())
-    tracked=[repo/SOURCE,h,fixture,Path(__file__),fixture.with_name('mochizuki_pending_upload104.cpp')]
+    tracked=[repo/SOURCE,h,fixture,Path(__file__),fixture.with_name('mochizuki_pending_upload104.cpp'),
+             wilsjo,h.with_name('nr_wilsjo2.hpp'),h.with_name('nr_build_cancel.hpp')]
     owned=h.with_name('nr_owned_build104.hpp')
     if owned.exists():tracked.append(owned)
     receipt=dict(scope=__doc__,source_ref=a.source_ref,

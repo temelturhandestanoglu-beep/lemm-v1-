@@ -2,7 +2,7 @@
 """Exercise actual Context::buffer/destroy with Vulkan failure injection.
 
 Compiles the entire production header, unchanged, against repository Vulkan
-headers. Checks resource ownership, poison error outputs, registration rollback,
+headers. Checks resource ownership, poison error outputs, diagnostic allocation failure,
 original exception type/message and unchanged successful allocation semantics.
 The fake Vulkan boundary does not execute a GPU or the Windows driver.
 """
@@ -15,7 +15,7 @@ import subprocess
 
 SOURCE = 'third_party/mochizuki/windows/src/core/nrvk.hpp'
 CASES = ['create-host', 'create-device', 'no-device-type', 'no-host-type',
-         'allocate-host', 'allocate-device', 'bind', 'registry', 'map', 'map-host',
+         'allocate-host', 'allocate-device', 'bind', 'diagnostic-allocation', 'map', 'map-host',
          'success-device', 'success-host', 'success-address', 'success-host-address',
          'success-disabled-address', 'failure-retry']
 

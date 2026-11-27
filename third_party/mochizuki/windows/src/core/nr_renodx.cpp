@@ -752,15 +752,24 @@ struct Stage::Impl {
         ci.tiling = VK_IMAGE_TILING_OPTIMAL;
         ci.usage = usage | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         check(vkCreateImage(device, &ci, nullptr, &im.handle), "image");
-        VkMemoryRequirements req{}; vkGetImageMemoryRequirements(device, im.handle, &req);
-        im.memory = allocate(req, "an image");
-        check(vkBindImageMemory(device, im.handle, im.memory, 0), "bind");
-        VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-        vi.image = im.handle; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = f;
-        vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        check(vkCreateImageView(device, &vi, nullptr, &im.view), "view");
-        fresh.push_back(im.handle);
-        return im;
+        try {
+            VkMemoryRequirements req{}; vkGetImageMemoryRequirements(device, im.handle, &req);
+            im.memory = allocate(req, "an image");
+            check(vkBindImageMemory(device, im.handle, im.memory, 0), "bind");
+            VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+            vi.image = im.handle; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = f;
+            vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            VkImageView view{};
+            check(vkCreateImageView(device, &vi, nullptr, &view), "view");
+            im.view = view;
+            fresh.push_back(im.handle);
+            return im;
+        } catch (...) {
+            // Only successful allocations are owned. No commands reference this
+            // image until it has joined fresh and been returned to the caller.
+            destroy(im);
+            throw;
+        }
     }
     VkDeviceMemory allocate(const VkMemoryRequirements& req, const char* what) {
         uint32_t type = mem.memoryTypeCount;

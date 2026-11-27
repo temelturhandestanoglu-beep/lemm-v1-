@@ -4,6 +4,8 @@
 #undef main
 #include "nr_runtime.hpp"
 #include "nr_ini_network.hpp"
+#include "nr_wilsjo2.hpp"
+#include "nr_build_cancel.hpp"
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiCompilerFallback.h"
 #include <system_error>
 
@@ -40,7 +42,9 @@ struct NativeThread104 {
     bool joinable()const{return real.joinable();}void join(){real.join();}void detach(){real.detach();}
 };
 namespace native_model104 {using namespace std;using thread=NativeThread104;}
-namespace nr {thread_local const std::atomic<bool>* build_cancel=nullptr;}
+namespace nr::wilsjo2 {
+@WORK_EXTENT@
+}
 ULONGLONG GetTickCount64(){return 1;}
 std::wstring DataDirectory(){return L"test";}
 std::string RootUtf8(const std::wstring&){return "test";}
@@ -56,6 +60,7 @@ struct NetworkKey {
     bool linear=false,prep=false,int4=false,optimized=true,original=false,experimental=false,
          cascade=false,firstPass=false,renodx=false;
     float scale=1.f;
+    int network=3,layers=0;
     bool operator==(const NetworkKey&)const=default;
 };
 struct Geometry {UINT width=1920,height=1080;bool operator==(const Geometry&)const=default;};
@@ -66,13 +71,18 @@ struct Vulkan {
     VkDevice device=dev;VkQueue queue=h<VkQueue>(13),buildQueue=::queue;UINT family=0;
     bool bufferDeviceAddress=false,rdna3=false,rdna3Aco=false;
 };
+static uint32_t expectedConfigWidth=1920,expectedConfigHeight=1080;
+static VkFormat expectedConfigFormat=VK_FORMAT_R16G16B16A16_SFLOAT;
 struct ProductRuntime {
     std::shared_ptr<nr::ActArenaRef> act_arena(){return {};}
     ProductRuntime()=default;
-    ProductRuntime(const nr::HostDevice& host,const nr::RuntimeConfig& config,const nr::TemporalConfig&,
+    ProductRuntime(const nr::HostDevice& host,const nr::RuntimeConfig& config,const nr::TemporalConfig& temporal,
                    const NetworkKey& key,const Vulkan&){
-        require(config.network==3&&config.width==key.width&&config.height==key.height&&
-                config.model_scale==key.scale&&config.max_passes==key.maxPasses,"effective model/settings changed");
+        require(config.network==key.network&&config.layers==key.layers&&
+                config.width==expectedConfigWidth&&config.height==expectedConfigHeight&&
+                config.colour_format==expectedConfigFormat&&temporal.enable&&config.motion_point,
+                "effective v0.1.0 model/settings or composition extent changed");
+        require(nr::build_cancel!=nullptr,"builder did not install actual cancellation scope");
         StackOwner stack;
         nrvk::Context ctx;ctx.device=host.device;ctx.queue=host.queue;ctx.family=0;
         ctx.mem.memoryTypeCount=1;ctx.mem.memoryTypes[0]={VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,0};
@@ -155,6 +165,20 @@ int main(int argc,char** argv){
     try {
         require(argc==2,"case required");const std::string name=argv[1];
         NetworkKey request;Geometry geometry;ID3D12Resource colour;std::string why;
+        if(name=="scaled-working-extent"){
+            request.width=1919;request.height=1079;request.scale=.625f;
+            expectedConfigWidth=1199;expectedConfigHeight=674;
+        } else if(name=="renodx-working-extent"){
+            request.renodx=true;request.renoWidth=1280;request.renoHeight=720;
+            request.scale=.75f;request.maxPasses=3;
+            expectedConfigWidth=1280;expectedConfigHeight=720;
+        } else if(name=="layers-model-key"){
+            request.network=2;request.layers=3;
+        } else if(name=="float-preprocess-format"){
+            request.prep=true;expectedConfigFormat=VK_FORMAT_R32G32B32A32_SFLOAT;
+        } else if(name=="float-multipass-format"){
+            request.maxPasses=2;expectedConfigFormat=VK_FORMAT_R32G32B32A32_SFLOAT;
+        }
         s.target.assign(size_t(totalBytes),0xa5);s.name="complete";
         if(name=="two-sessions"||name=="serve-old"||name=="cancel-deferred"){
             Session first,second;s.parkFirst=true;
@@ -188,7 +212,8 @@ int main(int argc,char** argv){
             require(moduleRefs==1&&available(),"failed native start leaked module/admission lease");
             failModule=false;owner.EnsureNetwork(request,geometry,&colour,why);finish(owner);
             require(owner.built&&moduleRefs==1,"retry after native failure did not recover");
-        } else if(name=="normal-join"){
+        } else if(name=="normal-join"||name=="scaled-working-extent"||name=="renodx-working-extent"||
+                  name=="layers-model-key"||name=="float-preprocess-format"||name=="float-multipass-format"){
             Session owner;owner.EnsureNetwork(request,geometry,&colour,why);finish(owner);
             require(owner.built&&!owner.buildError[0]&&workerStarts==1&&moduleGets==1&&moduleFrees==1&&moduleRefs==1,"normal join module ownership incorrect");
             require(available()&&!freedFromWorker,"normal join leaked owner or freed executing module");

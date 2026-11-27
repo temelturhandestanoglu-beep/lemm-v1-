@@ -579,42 +579,58 @@ struct Context {
                      VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
         if (device_address) info.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
         NRVK_CHECK(vkCreateBuffer(device, &info, nullptr, &b.handle));
-        VkMemoryRequirements req;
-        vkGetBufferMemoryRequirements(device, b.handle, &req);
-        const VkMemoryPropertyFlags want =
-            host_visible ? (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
-                         : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-        const VkMemoryPropertyFlags reject =
-            host_visible ? 0 : VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
-        uint32_t type = mem.memoryTypeCount;
-        for (uint32_t i = 0; i < mem.memoryTypeCount; ++i) {
-            const VkMemoryPropertyFlags f = mem.memoryTypes[i].propertyFlags;
-            if ((req.memoryTypeBits & (1u << i)) && (f & want) == want && !(f & reject)) {
-                type = i; break;
+        bool memory_owned = false;
+        try {
+            VkMemoryRequirements req;
+            vkGetBufferMemoryRequirements(device, b.handle, &req);
+            const VkMemoryPropertyFlags want =
+                host_visible ? (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)
+                             : VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+            const VkMemoryPropertyFlags reject =
+                host_visible ? 0 : VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
+            uint32_t type = mem.memoryTypeCount;
+            for (uint32_t i = 0; i < mem.memoryTypeCount; ++i) {
+                const VkMemoryPropertyFlags f = mem.memoryTypes[i].propertyFlags;
+                if ((req.memoryTypeBits & (1u << i)) && (f & want) == want && !(f & reject)) {
+                    type = i; break;
+                }
             }
+            // A device with no non-host-visible heap (an iGPU) has nothing to fall
+            // back to, and a silent fallback is what this whole comment is about.
+            if (type == mem.memoryTypeCount)
+                throw std::runtime_error(host_visible ? "no host-visible memory type"
+                                                      : "no device-local, non-host-visible memory type");
+            VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+            alloc.allocationSize = req.size; alloc.memoryTypeIndex = type;
+            VkMemoryAllocateFlagsInfo flags{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
+            flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+            if (device_address) alloc.pNext = &flags;
+            // Which allocation failed says more than the bare VkResult: an out of memory with VRAM
+            // to spare is a size, a type or a heap, not the budget.
+            if (const VkResult r = vkAllocateMemory(device, &alloc, nullptr, &b.memory); r != VK_SUCCESS)
+                ::nrvk::check(r, ("vkAllocateMemory (buffer of " + std::to_string(req.size >> 20) + " MB, type " +
+                                  std::to_string(type) + ", heap " + std::to_string(mem.memoryTypes[type].heapIndex) +
+                                  (host_visible ? ", host visible" : ", device local") +
+                                  (device_address ? ", device address)" : ")")).c_str());
+            memory_owned = true;
+            NRVK_CHECK(vkBindBufferMemory(device, b.handle, b.memory, 0));
+            if (device_address) {
+                VkBufferDeviceAddressInfo ai{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
+                ai.buffer = b.handle;
+                b.address = vkGetBufferDeviceAddress(device, &ai);
+            }
+            if (host_visible) {
+                NRVK_CHECK(vkMapMemory(device, b.memory, 0, bytes, 0, &b.mapped));
+                std::memset(b.mapped, 0, bytes);
+            }
+            return b;
+        } catch (...) {
+            vkDestroyBuffer(device, b.handle, nullptr);
+            // Failed allocation/map outputs convey no ownership. Free only a
+            // successful allocation; vkFreeMemory also releases any mapping.
+            if (memory_owned) vkFreeMemory(device, b.memory, nullptr);
+            throw;
         }
-        // A device with no non-host-visible heap (an iGPU) has nothing to fall
-        // back to, and a silent fallback is what this whole comment is about.
-        if (type == mem.memoryTypeCount)
-            throw std::runtime_error(host_visible ? "no host-visible memory type"
-                                                  : "no device-local, non-host-visible memory type");
-        VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-        alloc.allocationSize = req.size; alloc.memoryTypeIndex = type;
-        VkMemoryAllocateFlagsInfo flags{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
-        flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-        if (device_address) alloc.pNext = &flags;
-        NRVK_CHECK(vkAllocateMemory(device, &alloc, nullptr, &b.memory));
-        NRVK_CHECK(vkBindBufferMemory(device, b.handle, b.memory, 0));
-        if (device_address) {
-            VkBufferDeviceAddressInfo ai{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
-            ai.buffer = b.handle;
-            b.address = vkGetBufferDeviceAddress(device, &ai);
-        }
-        if (host_visible) {
-            NRVK_CHECK(vkMapMemory(device, b.memory, 0, bytes, 0, &b.mapped));
-            std::memset(b.mapped, 0, bytes);
-        }
-        return b;
     }
 
     // Staged transfers. Setup path only - no attempt at overlap.

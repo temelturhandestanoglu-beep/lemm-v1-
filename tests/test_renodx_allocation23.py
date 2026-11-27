@@ -58,6 +58,7 @@ def main() -> int:
     repo, out = args.repo.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     paths = [SOURCE, "tests/renodx_allocation23.cpp.in", "tests/test_renodx_allocation23.py",
+             "third_party/mochizuki/windows/src/core/nr_vram_tag.hpp",
              "external/vulkan/include/vulkan/vulkan_core.h", "external/vulkan/include/vulkan/vk_platform.h"]
     inputs = {name: (repo / name).read_bytes() for name in paths}
     generated, source = inputs[paths[1]], inputs[SOURCE]
@@ -93,6 +94,7 @@ def main() -> int:
     (out / "input-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     command = [os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-Wall", "-Wextra", "-Werror",
                "-Wno-unused-parameter", "-Wno-missing-field-initializers", "-I" + str(repo / "external/vulkan/include"),
+               "-I" + str(repo / "third_party/mochizuki/windows/src/core"),
                str(cpp), "-o", str(exe)]
     (out / "compile.json").write_text(json.dumps(command, indent=2) + "\n")
     build = subprocess.run(command, capture_output=True, text=True)

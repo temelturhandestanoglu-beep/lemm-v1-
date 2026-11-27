@@ -1,6 +1,7 @@
 // Exact RenoDX resource-ownership functions on a deterministic Vulkan API ledger.
 // No Vulkan driver, GPU queue, shader, model, or pixel output is executed here.
 #include <vulkan/vulkan_core.h>
+#include "nr_vram_tag.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <iomanip>
@@ -50,6 +51,8 @@ VKAPI_ATTR void VKAPI_CALL vkGetImageMemoryRequirements(VkDevice,VkImage image,V
     Get(Id(image),"image");*req={4096,256,1};EventAt("memory-requirements",Id(image));
 }
 VKAPI_ATTR VkResult VKAPI_CALL vkAllocateMemory(VkDevice,const VkMemoryAllocateInfo* info,const VkAllocationCallbacks*,VkDeviceMemory* memory){
+    Require(nr::vram::t_tag.kind==nr::vram::kRenoDX&&nr::vram::t_tag.owner==-1&&nr::vram::t_tag.build==19,
+            "RenoDX allocation has wrong actual VRAM tag");
     Require(info->sType==VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO&&info->allocationSize==4096&&info->memoryTypeIndex==0,"wrong memory allocation");
     *memory=VK_NULL_HANDLE;
     if(Hit("allocate")){EventAt("allocate-memory-failed");return VK_ERROR_OUT_OF_DEVICE_MEMORY;}
@@ -114,11 +117,14 @@ int main(int argc,char** argv){
     const std::vector<std::string> allowed{"none","create","allocate","bind","view","fresh","no-memory-type"};
     if(std::find(allowed.begin(),allowed.end(),name)==allowed.end())return 2;
     fault=name;
+    nr::vram::t_tag={nr::vram::kMenu,7,19};
     Owner owner;if(name=="no-memory-type")owner.mem.memoryTypeCount=0;
     Image image;std::string exceptionType,error;
     try{image=owner.make_image(17,9,VK_FORMAT_R16G16B16A16_SFLOAT,VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_STORAGE_BIT);}
     catch(const std::bad_alloc& e){exceptionType="bad_alloc";error=e.what();}
     catch(const std::exception& e){exceptionType="runtime_error";error=e.what();}
+    Require(nr::vram::t_tag.kind==nr::vram::kMenu&&nr::vram::t_tag.owner==7&&nr::vram::t_tag.build==19,
+            "RenoDX allocation did not restore caller VRAM tag");
     const auto firstEvents=events;const auto firstAlive=Alive();
     std::vector<uint64_t> firstFresh;for(auto value:owner.fresh)firstFresh.push_back(Id(value));
     const bool returnedValid=image.handle&&image.memory&&image.view&&image.w==17&&image.h==9&&image.format==VK_FORMAT_R16G16B16A16_SFLOAT;
