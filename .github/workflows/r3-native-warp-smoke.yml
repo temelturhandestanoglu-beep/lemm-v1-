@@ -1,0 +1,39 @@
+name: R3 audit - native Windows WARP capability smoke
+on:
+  push:
+    branches: ['audit/r3-native-warp-smoke-20261128']
+    paths:
+      - '.github/workflows/r3-native-warp-smoke.yml'
+      - 'validation/r3-native-warp-smoke/**'
+permissions:
+  contents: read
+concurrency:
+  group: audit-r3-native-warp-smoke-20261128
+  cancel-in-progress: false
+jobs:
+  native-warp-smoke:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - name: Checkout isolated capability inputs
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            validation/r3-native-warp-smoke
+      - name: Compile and execute real D3D12 WARP readback
+        shell: pwsh
+        run: |
+          & ./validation/r3-native-warp-smoke/run.ps1 -SourceRoot "$PWD/validation/r3-native-warp-smoke" -OutDirectory "$env:RUNNER_TEMP/r3-native-warp-smoke"
+      - name: Print bounded native evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $root="$env:RUNNER_TEMP/r3-native-warp-smoke"
+          if (Test-Path -LiteralPath $root) {
+            Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -in '.json','.log' } | ForEach-Object {
+              $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+              Write-Output "NATIVE_SMOKE_EVIDENCE $($_.Name) bytes=$($_.Length) sha256=$hash"
+              if ($_.Length -le 65536) { Get-Content -LiteralPath $_.FullName }
+            }
+          }

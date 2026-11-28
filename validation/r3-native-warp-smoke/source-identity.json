@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "scope": "native-environment-smoke",
+  "physical_gpu": false,
+  "neural_inference": false,
+  "r3_product_executed": false,
+  "expected_fnv1a64": "8250757cd3fb3725",
+  "verified_bytes": 4096,
+  "files": [
+    {
+      "path": "smoke.cpp",
+      "bytes": 9261,
+      "sha256": "daf6e6fd83f8056280b051dcdf3956dac872ff6ac67129eaca45f489d77d7694"
+    },
+    {
+      "path": "run.ps1",
+      "bytes": 5009,
+      "sha256": "2f029718b40be883e7480894856fd0bc66ad2a63a5871447ce7dd1b51a6271b5"
+    }
+  ],
+  "workflow_sha256": "5d5a50016ce4dbcaa5676a8f18e907c2fa3846ef3563bc3558cdb25710cda310",
+  "base_control_commit": "0db662f175a8f1b95b6e8ff4528190aa1dac37b5",
+  "branch": "audit/r3-native-warp-smoke-20261128"
+}
