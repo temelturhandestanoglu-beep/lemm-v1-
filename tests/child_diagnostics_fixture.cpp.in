@@ -160,7 +160,7 @@ LegacyGuideSafety::FrameStamp submittedFrame{};
 bool f5QualityResume=false,f5LocalConfidence=false,preparedMotion=false,preparedDepth=false;
 // Current motion receipt validation is exercised by test_present_guide_safety;
 // this child lifetime fixture supplies a completed host guide frame boundary.
-template<class Owner>bool FinishExport(const Owner&,bool){return bool(motion)&&bool(depth);}
+template<class Owner>bool FinishExport(const Owner&,bool,const void* = nullptr){return bool(motion)&&bool(depth);}
 @GUIDE_RESET@
 @GUIDE_CONFIDENCE@
 };

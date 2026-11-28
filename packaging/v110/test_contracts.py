@@ -90,7 +90,8 @@ class ScopeGate(unittest.TestCase):
             'tests/test_ffx_guide_gap.py', 'tests/test_guide_export_diagnostics.py',
             'tests/test_mochi010_menu_replay.py', 'tests/test_mochi_native_menu_semantics.py',
             'tests/test_mochi_live_settings.py', 'tests/test_mochi_live_values.py',
-            'tests/test_xefg_recovery_liveness.py'])
+            'tests/test_xefg_recovery_liveness.py',
+            'tests/child_diagnostics_fixture.cpp.in', 'tests/gl_child_lifetime_fixture.cpp.in'])
         for name in ('docs/superpowers/plans/2026-11-28-unrelated.md',
                      'tests/test_mochi_live_other_provider.py',
                      'tests/test_xefg_recovery_unreviewed.py',

@@ -33,8 +33,11 @@ mochi::settings110::RouteRequest NativeRouteRequest() {
 }
 }
 namespace DlssNr::Backend { @OPEN_FUNCTION@ }
+// Windows SDK rpcndr.h exposes this macro in the production translation unit.
+#define small char
 #include "@MENU_HEADER@"
 #include "@WRAPPER_HEADER@"
+#undef small
 
 struct Item {
     ImGuiID id{};

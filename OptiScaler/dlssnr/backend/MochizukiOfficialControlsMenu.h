@@ -256,16 +256,16 @@ inline void DrawNetwork(Draft& d) {
     Choice(d, "Genel model##Mochi010Model", "Network", "Model", "CC_SMALL_FP8",
         {"CC_SMALL_FP8", "CC_SILVER_AARDWOLD", "CC_SMALL_FP8_OPTIMIZED", "CC_SILVER_AARDWOLD_OPTIMIZED"});
     const auto model = mochi::settings110::Lower(d.Get("Network", "Model", "CC_SMALL_FP8"));
-    const bool small = model == "cc_small_fp8_optimized", silver = model == "cc_silver_aardwold_optimized";
-    ImGui::BeginDisabled(!small && !silver);
+    const bool smallOptimized = model == "cc_small_fp8_optimized", silverOptimized = model == "cc_silver_aardwold_optimized";
+    ImGui::BeginDisabled(!smallOptimized && !silverOptimized);
     const char* quality[] = {"Quality", "Balanced", "Performance", "Ultra Performance"};
-    const auto section = small ? "CC_SMALL_FP8_OPTIMIZED" : "CC_SILVER_AARDWOLD_OPTIMIZED";
-    const auto saved = d.Get(section, "Layers", small ? "0" : "3");
-    auto level = mochi::settings110::Layers(saved, small ? 0u : 3u);
-    if (small && level == 1) level = 0; // Native Small maps Balanced to Quality; do not rewrite the saved key.
+    const auto section = smallOptimized ? "CC_SMALL_FP8_OPTIMIZED" : "CC_SILVER_AARDWOLD_OPTIMIZED";
+    const auto saved = d.Get(section, "Layers", smallOptimized ? "0" : "3");
+    auto level = mochi::settings110::Layers(saved, smallOptimized ? 0u : 3u);
+    if (smallOptimized && level == 1) level = 0; // Native Small maps Balanced to Quality; do not rewrite the saved key.
     if (ImGui::BeginCombo("Optimized seviyesi##Mochi010OptimizedLayers", quality[level])) {
         for (unsigned i = 0; i < 4; ++i) {
-            if (small && i == 1) continue;
+            if (smallOptimized && i == 1) continue;
             if (ImGui::Selectable(quality[i], i == level)) d.Set(section, "Layers", std::to_string(i));
         }
         ImGui::EndCombo();

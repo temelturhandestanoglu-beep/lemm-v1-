@@ -176,6 +176,7 @@ SOURCE_FILES = {
     'tests/test_mochi010_menu_replay.cpp.in', 'tests/test_mochi010_menu_replay.py',
     'tests/test_mochi_live_settings.py', 'tests/test_mochi_live_values.py',
     'tests/test_mochi_native_menu_semantics.py', 'tests/test_xefg_recovery_liveness.py',
+    'tests/child_diagnostics_fixture.cpp.in', 'tests/gl_child_lifetime_fixture.cpp.in',
 }
 
 

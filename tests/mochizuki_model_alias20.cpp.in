@@ -1,8 +1,9 @@
 #include "OptiScaler/dlssnr/backend/LemmylevniControlsSettings.h"
 #include "OptiScaler/dlssnr/backend/ObservedNrOptions.h"
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiSettingsTransaction.h"
+#include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiLiveSettings.h"
 #include "OptiScaler/dlssnr/backend/Selector.h"
-namespace DlssNr::Backend { inline void ModelChanged(Kind) {} inline void MochizukiSettingsChanged() noexcept {} }
+namespace DlssNr::Backend { inline void ModelChanged(Kind) {} inline void MochizukiSettingsChanged() noexcept {} inline void MochizukiLiveSettingsChanged() noexcept {} }
 #include "OptiScaler/dlssnr/backend/MochizukiResultPreset.h"
 // Windows RPC headers define this token before the runtime includes our helper.
 #define small char

@@ -83,6 +83,8 @@ namespace AmdPresentExperimental {
         bool lastUsesF5=false;
         LegacyGuideSafety::FrameStamp lastGuideFrame{},submittedGuideFrame{};
         LegacyGuideSafety::Decision lastGuideSafety{};
+        // Diagnostic storage is opaque here; export observations are covered by test_guide_export_diagnostics.
+        int lastGuideExport=0;
         Lemmylevni::FrameProvenance::Token frameToken{};
         Context(ID3D12Device* d,ID3D12CommandQueue* q){
             device=d;queue=q;motion=&::motion;depth=&::depth;fence=&fenceStorage;
