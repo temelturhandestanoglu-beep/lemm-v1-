@@ -71,12 +71,19 @@ inline std::string alias_of(const std::string& name) {
     const auto resolve=[&](const std::map<std::string,std::string>& aliases) {
         const auto exact=aliases.find(name);
         if(exact!=aliases.end())return exact->second;
+        // v0.1.0 also omits the native carrier for the opt-in NR_HPASS=1
+        // accelerated grade. Match the official hotfix's exact alias. The
+        // original ci.layout (including hp storage-image binding 11) stays
+        // in both capture and import; only the carrier module is replaced.
+        // The selected hp record, 128B push range and workgroup stay intact.
+        if(name=="temporal_post_fp32hp_grade_accel.spv")
+            return std::string("temporal_post_fp32_grade_accel.spv");
         // v0.1.0 omits the carrier alias needed by this h16 accelerated
         // grade. Reflection proves its descriptors/formats, 128B push layout
         // and local size equal the ordinary h16 grade. Reuse that variant's
         // existing native carrier; create_aco still selects and splices the
         // original accelerated record, including its code and workgroup.
-        // Do not infer aliases for other names (hp has an extra descriptor).
+        // Do not infer aliases for any other names.
         if(name!="temporal_post_fp32h16_grade_accel.spv")return std::string();
         const std::string ordinary="temporal_post_fp32h16_grade.spv";
         const auto base=aliases.find(ordinary);

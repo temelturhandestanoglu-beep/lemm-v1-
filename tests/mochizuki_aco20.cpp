@@ -412,22 +412,32 @@ int main(int argc, char** argv) {
           m.aliases["temporal_post_fp32hp_grade.spv"]="temporal_post_fp32_grade.spv"; }
         expect(nr::binary::alias_of("temporal_post_fp32h16_grade_accel.spv") == "temporal_post_fp32_grade.spv",
                "validated h16 temporal alias was not resolved");
-        expect(nr::binary::alias_of("temporal_post_fp32hp_grade_accel.spv").empty(),
-               "packed-history shader with an extra descriptor got an inferred alias");
+        expect(nr::binary::alias_of("temporal_post_fp32hp_grade_accel.spv") == "temporal_post_fp32_grade_accel.spv",
+               "opt-in hp acceleration did not resolve the exact native carrier");
         expect(nr::binary::alias_of("temporal_post_fp32_grade_accel.spv").empty(),
                "unaffected native acceleration route was changed");
         expect(nr::binary::alias_of("other_grade_accel.spv").empty(), "unvalidated shader got an inferred alias");
         { auto& m=nr::binary::mode(); std::lock_guard<std::mutex> l(m.m);
-          m.aliases["temporal_post_fp32h16_grade_accel.spv"]="explicit-accelerated.spv"; }
+          m.aliases["temporal_post_fp32h16_grade_accel.spv"]="explicit-accelerated.spv";
+          m.aliases["temporal_post_fp32hp_grade_accel.spv"]="explicit-hp.spv"; }
         expect(nr::binary::alias_of("temporal_post_fp32h16_grade_accel.spv") == "explicit-accelerated.spv",
                "configured accelerated alias lost priority");
+        expect(nr::binary::alias_of("temporal_post_fp32hp_grade_accel.spv") == "explicit-hp.spv",
+               "configured hp alias lost priority");
         nr::binary::Source local;
         local.aliases["temporal_post_fp32h16_grade.spv"]="selected-grade.spv";
         { nr::binary::SourceScope scope(&local);
           expect(nr::binary::alias_of("temporal_post_fp32h16_grade_accel.spv") == "selected-grade.spv",
-                 "selected source used another model's global alias"); }
+                 "selected source used another model's global alias");
+          expect(nr::binary::alias_of("temporal_post_fp32hp_grade_accel.spv") == "temporal_post_fp32_grade_accel.spv",
+                 "selected hp source used another model's global override");
+          local.aliases["temporal_post_fp32hp_grade_accel.spv"]="selected-hp.spv";
+          expect(nr::binary::alias_of("temporal_post_fp32hp_grade_accel.spv") == "selected-hp.spv",
+                 "selected hp source lost explicit alias priority"); }
         expect(nr::binary::alias_of("temporal_post_fp32h16_grade_accel.spv") == "explicit-accelerated.spv",
                "selected source leaked outside its scope");
+        expect(nr::binary::alias_of("temporal_post_fp32hp_grade_accel.spv") == "explicit-hp.spv",
+               "selected hp source leaked outside its scope");
     });
     run("record_reference_keeps_its_own_interface", [&] {
         const auto dir = root / "reference"; configure(dir); const auto w = spirv(true);

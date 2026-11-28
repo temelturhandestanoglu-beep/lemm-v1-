@@ -9998,8 +9998,8 @@
       "reason": "Bind profile-style GPU/NRControl reads to the same accepted document; unavailable never falls through to disk; retain standalone binary UTF-16/BOM parser semantics"
     },
     "windows/src/core/nr_pipeline_binary.hpp": {
-      "sha256": "6b70f75303e411bd5fcdf8e89784711a7df3e7cf867d188ade4e25b609fdfcd8",
-      "reason": "Keep legacy record/shell/alias sources scoped to a build and its lazy kernels; Validate record ABI before cached import; report actual record push size; Bind import-cache identity to source/template/record/push/workgroup/build/driver/GPU data and publish via exclusive temporary directories without exposing partial blobs R2: reuse the existing verified h16 grade carrier for its accelerated record, cache no-template captures, and separate persistent binaries using the driver-provided logical-device global key; preserve fatal Vulkan errors and atomic publication."
+      "sha256": "7bb250e73ac6b01938ae12e895893996b53c0b3b1d6eb5aa9dd2e1d6270f58bc",
+      "reason": "Keep legacy record/shell/alias sources scoped to a build and its lazy kernels; Validate record ABI before cached import; report actual record push size; Bind import-cache identity to source/template/record/push/workgroup/build/driver/GPU data and publish via exclusive temporary directories without exposing partial blobs R2: reuse the existing verified h16 grade carrier for its accelerated record, cache no-template captures, and separate persistent binaries using the driver-provided logical-device global key; preserve fatal Vulkan errors and atomic publication. Exact opt-in NR_HPASS=1 accelerated alias follows official hotfix c538883e, retaining the original pipeline layout including binding 11, push range and accelerated record."
     },
     "windows/src/core/nr_renodx.cpp": {
       "sha256": "c47d60625826a5671341f0e08b6da2a60e57963fa808b143109f977269cda794",
