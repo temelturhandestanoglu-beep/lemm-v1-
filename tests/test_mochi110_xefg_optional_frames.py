@@ -106,6 +106,24 @@ int main(int argc,char**argv){
   good=good&&sdkSource==Calls{{98,98},{99,99},{100,wanted},{100,wanted},{101,wantedNext}};
   std::cout<<"first="<<depth.content<<" optional="<<optional.content<<" next="<<nextDepth.content<<" ";
   for(const auto&[id,sourceId]:sdkSource)std::cout<<"constants"<<id<<"="<<sourceId<<" ";
+ }else if(mode=="promised-constants-overwrite"){
+  r.warm(98);r.tag(98,type);r.warm(99);r.tag(99,type);
+  fgd::selected_lag=lag;r.constants(100);
+  const uint32_t source=lag==1?99u:98u;
+  r.constants(source+4); // Same constants-ring slot as the promised source; no resource tag.
+  fgd::selected_lag=lag==1?2:1;r.constants(100);
+  const auto depth=r.tag(100,1),motion=r.tag(100,2),optional=r.tag(100,type);
+  good=!depth.original&&!motion.original&&!optional.original&&
+       depth.content==source&&motion.content==source&&optional.content==source;
+  expected={{98,0},{99,0},{100,0},{source+4,1},{100,0}};
+  good=good&&sdkSource==Calls{{98,98},{99,99},{100,source},{source+4,lag==1?103u:100u},{100,source}};
+  for(const auto&[id,sourceId]:sdkSource)std::cout<<"constants"<<id<<"="<<sourceId<<" ";
+ }else if(mode=="zero-lag-reset-ack"){
+  const uint32_t source=100-lag;
+  r.warm(source);fgd::selected_lag=lag;r.tag(100,type);
+  fgd::selected_lag=0;r.constants(100); // A pre-existing fallback still needs an actual reset acknowledgement.
+  fgd::selected_lag=lag;r.constants(100);
+  expected={{source,0},{100,1},{100,0}};
  }else if(mode=="context-isolation"){
   Replay other;const uint32_t source=100-lag;
   r.warm(source);other.warm(source);fgd::selected_lag=lag;
@@ -217,6 +235,7 @@ def main():
         for name in ['source-overwrite','wrap-source-overwrite','lag-transition',
                      'reset-alias','wrap-reset-alias','accepted-reset-consumed','failed-constants-retry',
                      'reentrant-fallback','recreated-context-fallback','repeated-constants-lag',
+                     'promised-constants-overwrite','zero-lag-reset-ack',
                      'context-isolation','cancel-reset','forget-reset','reset-capacity',
                      'reset-overflow','overflow-cancel','overflow-forget','no-optional','warm-optional']
         for kind in [0,3] for lag in [1,2]]

@@ -26,7 +26,7 @@ class CurrentVersionContract(unittest.TestCase):
 constexpr unsigned file[] = {VER_FILE_VERSION};
 constexpr unsigned product[] = {VER_PRODUCT_VERSION};
 static_assert(file[0] == 10 && file[1] == 0 && file[2] == 0 && file[3] == 1);
-static_assert(product[0] == 1 && product[1] == 1 && product[2] == 0 && product[3] == 4);
+static_assert(product[0] == 1 && product[1] == 1 && product[2] == 0 && product[3] == 5);
 static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
 static_assert(std::string_view(VER_FORK_VERSION) == "1.1");
 static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5");

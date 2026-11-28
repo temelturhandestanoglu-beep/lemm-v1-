@@ -11,10 +11,11 @@ the default-disabled FrameReuse setting, or the available providers/bridges.
 
 - Native optional HUD/UI input copies must keep the same source frame and lag
   already promised by constants for depth/motion. Later captures must not
-  overwrite any of those promised source slots.
+  overwrite any of those promised source slots or the copied constants payload.
 - Fallback reset records belong to the full 32-bit present ID. IDs 100 and 104
   must coexist. A rejected constants call must not consume its reset record;
   a new fallback recorded during an unlocked SDK call must also survive it.
+  A lag-to-zero transition must acknowledge an existing record with a real reset.
 - Reset bookkeeping is bounded at 256 IDs. Saturation conservatively resets
   affected context history until explicit cancellation/context retirement;
   it must not silently evict an unconsumed reset or release GPU ownership.

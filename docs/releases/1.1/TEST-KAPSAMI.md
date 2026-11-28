@@ -4,7 +4,7 @@ Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünl
 
 ## R5 hedefli regresyonlar
 
-`test_mochi110_xefg_optional_frames.py`, gerçek native ring/constants/yaşam döngüsü gövdelerinde 76 senaryo; `test_mochi110_xefg_status.py`, gerçek native tag/UI bookkeeping gövdelerinde 16 senaryo; `test_mochi110_xefg_admission_status.py`, ana sağlayıcının kaynak/Dispatch gövdelerinde 56 senaryo içerir. Var olan 56 native reset/sahiplik senaryosu ayrıca korunur. Sayılar CPU kontrollü senaryolardır; oyun, fiziksel GPU veya vendor DLL testi sayısı değildir. Başarı sonucu güncel commit'e bağlı makine okunabilir rapordan alınır.
+`test_mochi110_xefg_optional_frames.py`, gerçek native ring/constants/yaşam döngüsü gövdelerinde 84 senaryo; `test_mochi110_xefg_status.py`, gerçek native tag/UI bookkeeping gövdelerinde 16 senaryo; `test_mochi110_xefg_admission_status.py`, ana sağlayıcının kaynak/Dispatch gövdelerinde 56 senaryo içerir. Var olan 56 native reset/sahiplik senaryosu ayrıca korunur. Sayılar CPU kontrollü senaryolardır; oyun, fiziksel GPU veya vendor DLL testi sayısı değildir. Başarı sonucu güncel commit'e bağlı makine okunabilir rapordan alınır.
 
 Yeni testler warnings/negatif hatalar, tam kare ID, sarım, reentrant SDK callback, aynı adresle bağlam yeniden kurulması, kaynak yuvasının erken ezilmesi, gecikme geçişi ve sınırlı reset takibini sınar. Geç ilk UI sırası ayrı, kabul toplamına katılmayan bilinen hata karakterizasyonudur.
 

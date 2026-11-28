@@ -1,6 +1,6 @@
 # R5 Stability Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Correct reproduced XeFG frame identity and API-result handling defects and deliver a verified 1.1 Base R5 package.
 
@@ -35,11 +35,11 @@
 
 **Interfaces:** Preserve `xd::tag`, `xefg_constants`, `xefg_tag` and lifecycle entry points. Reset record versions identify an exact fallback occurrence across an unlocked SDK callback.
 
-- [ ] Add/run real-code regressions: 100/104 reset collision; optional source overwrite; lag transition; failed constants retry; callback reentrancy; cancellation; ID wrap; overflow; positive warnings.
-- [ ] Preserve all four source types in `slot` and use promised lag for all types in `tag`.
-- [ ] Replace four reset flags with bounded full-ID/version records; consume only the matching record after nonnegative SDK completion; clear on explicit cancellation/retirement.
-- [ ] Change the two native UI/HUD-less result admission checks to reject only negative results.
-- [ ] Run the new regressions and all 56 existing native cases; commit the corrected behavior and tests.
+- [x] Add/run real-code regressions: 100/104 reset collision; optional source overwrite; lag transition; failed constants retry; callback reentrancy; cancellation; ID wrap; overflow; positive warnings.
+- [x] Preserve all four source types in `slot` and use promised lag for all types in `tag`.
+- [x] Replace four reset flags with bounded full-ID/version records; consume only the matching record after nonnegative SDK completion; clear on explicit cancellation/retirement.
+- [x] Change the two native UI/HUD-less result admission checks to reject only negative results.
+- [x] Run the new regressions and all 56 existing native cases; commit the corrected behavior and tests.
 
 ### Task 2: Main provider API result admission
 
@@ -49,9 +49,9 @@
 
 **Interfaces:** Existing `SetResource`/`TagStoredResource` and frame-preparation return/state behavior; no provider API or display telemetry changes.
 
-- [ ] Reproduce nonnegative-warning rejection/poisoning with real production function fixtures.
-- [ ] Correct only the proven admission comparisons and verify zero/positive/negative results and retry/cleanup behavior.
-- [ ] Run adjacent frame-admission regressions; commit changes and test evidence.
+- [x] Reproduce nonnegative-warning rejection/poisoning with real production function fixtures.
+- [x] Correct only the proven admission comparisons and verify zero/positive/negative results and retry/cleanup behavior.
+- [x] Run adjacent frame-admission regressions; commit changes and test evidence.
 
 ### Task 3: Review, release identity and package
 

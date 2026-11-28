@@ -168,7 +168,9 @@ int main(int argc,char**argv){
   }else{
    r.warm(102);fgd::selected_lag=2;const auto d=r.tag(104,1),m=r.tag(104,2);
    good=!retained&&!d.original&&!m.original&&d.content==102&&m.content==102;
-   expected.emplace_back(102,0);
+   // The callback already recorded a fallback for 102. Its later lag-zero
+   // constants must acknowledge that reset before the record can be consumed.
+   expected.emplace_back(102,1);
   }
  }else if(mode=="handoff"){
   xefg_deferred_supported.insert(sdkTag);r.warm(98);fgd::selected_lag=2;r.constants(100);

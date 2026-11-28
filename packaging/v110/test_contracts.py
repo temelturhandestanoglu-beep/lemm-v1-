@@ -95,7 +95,17 @@ class ScopeGate(unittest.TestCase):
         for name in ('docs/superpowers/plans/2026-11-28-unrelated.md',
                      'tests/test_mochi_live_other_provider.py',
                      'tests/test_xefg_recovery_unreviewed.py',
-                     'OptiScaler/framegen/xefg/XeFG_Dx12.cpp'):
+                     'OptiScaler/framegen/xefg/XeFG_Dx12.h'):
+            with self.subTest(name=name), self.assertRaisesRegex(contracts.GateError, 'scope'):
+                contracts.verify_source_scope([name])
+
+    def test_reviewed_r5_admission_scope_is_exact(self):
+        contracts.verify_source_scope([
+            'OptiScaler/framegen/xefg/XeFG_Dx12.cpp',
+            'docs/superpowers/specs/2026-11-28-r5-stability-design.md',
+            'docs/superpowers/plans/2026-11-28-r5-stability.md'])
+        for name in ('OptiScaler/framegen/xefg/XeFG_Dx12.h',
+                     'docs/superpowers/plans/2026-11-28-r5-provider-rewrite.md'):
             with self.subTest(name=name), self.assertRaisesRegex(contracts.GateError, 'scope'):
                 contracts.verify_source_scope([name])
 

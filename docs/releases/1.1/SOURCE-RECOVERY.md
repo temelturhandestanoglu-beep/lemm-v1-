@@ -26,7 +26,7 @@ R4, doğrulanmış R3 commit'i `b0d0fde51ccbe7d0bfa90487f0103cf7288f4849` üzeri
 
 [R3 kaynak geri kurma kaydı](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/102c757d5acfffc58c4d289bf68b0117d24a4346/development/audit-r3-20261128/recovery)
 
-Güncel `AKTARIM.md` ve R4 teslim kaydı, bu temelin üzerine uygulanacak R4 Git bundle'ını, SHA-256 değerini ve son commit'i gösterir. Önce R3 geri kurma betiğinin sabitlediği arşivler doğrulanır; ardından R4 bundle'ı doğrulanıp tam ürün commit'i seçilir. Son ağacın kimliği bu paketin `source-manifest.json` dosyasıyla eşleşmelidir. Oturuma özgü `/tmp` veya çalışma klasörü, kalıcı kaynak adresi olarak kullanılmaz.
+R4 teslim kaydı, bu temelin üzerine uygulanacak R4 Git bundle'ını, SHA-256 değerini ve son commit'i gösterir. Önce R3 geri kurma betiğinin sabitlediği arşivler doğrulanır; ardından R4 bundle'ı doğrulanıp tam R4 ürün commit'i seçilir. Bu aşamadaki ağaç R4 checkpoint'inin kaynak manifestiyle eşleşmelidir. Sonraki R5 bundle'ı uygulandıktan sonra bu R5 paketinin `source-manifest.json` dosyasıyla karşılaştırılır. Oturuma özgü `/tmp` veya çalışma klasörü, kalıcı kaynak adresi olarak kullanılmaz.
 
 İlk R4 kaynak adayı `2db4dac248ff9604afdd8bc24ffa7d69fbff904f`, kullanıcı resmî hotfix'in yararlı düzeltmelerini istemeden önce sabitlenmiştir. Bu ara adayın yayımlanmış kurtarma kaydı ve testleri tarihçedir; final paketin `SOURCE_REVISION.txt` kimliği yerine kullanılamaz. Güncel teslim kaydındaki son bundle ve manifest esas alınır.
 

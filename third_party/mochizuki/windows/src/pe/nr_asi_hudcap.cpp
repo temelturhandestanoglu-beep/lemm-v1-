@@ -2384,7 +2384,10 @@ constexpr size_t kResetFrames = 256; // bounded unfinished fallback identities, 
 struct Ctx {
     Slot slots[kTypes][kRing];
     // A source can feed two in-flight frames, one at each supported lag.
-    struct GuideReader { uint64_t token = 0; unsigned calls = 0; bool accepted = false; };
+    struct GuideReader {
+        uint64_t token = 0; unsigned calls = 0; bool accepted = false;
+        uint8_t constants[kConstants]{}; // promised bytes outlive reuse of the independent constants ring
+    };
     GuideReader guide_readers[kRing][2]{};
     uint8_t constants[kRing][kConstants] = {};
     uint32_t constant_id[kRing] = {};
@@ -2416,9 +2419,10 @@ void mark_reset(Ctx& c, uint32_t id) {
         log("[nr] XeSS frame-reuse fallback tracking is full: history remains reset until cancellation or context retirement");
     }
 }
-uint64_t reserve_guides(Ctx::GuideReader& reader) {
+uint64_t reserve_guides(Ctx::GuideReader& reader, const uint8_t* constants) {
     if (!reader.token) {
         reader.token = ++next_reader_token;
+        std::memcpy(reader.constants, constants, kConstants);
         ++guide_reservations;
     }
     ++reader.calls;
@@ -2601,11 +2605,13 @@ int32_t xefg_constants(PFN_XefgConstants real, void* caller, void* sc, uint32_t 
         // promised to this ID. A later frame can still use the new live lag.
         if (xd::promised(c, id, 1)) k = 1;
         else if (xd::promised(c, id, 2)) k = 2;
+        const auto* promised = k && k <= 2 && xd::promised(c, id, k)
+            ? &c.guide_readers[(id - k) % xd::kRing][k - 1] : nullptr;
         const uint32_t now = id % xd::kRing, before = (id + xd::kRing - k) % xd::kRing;
         std::memcpy(c.constants[now], constants, xd::kConstants);
         c.constant_id[now] = id; c.constant_valid[now] = true;
-        const bool have = c.constant_valid[before] && c.constant_id[before] + k == id;
-        std::memcpy(use, have ? c.constants[before] : c.constants[now], xd::kConstants);
+        const bool have = promised || (c.constant_valid[before] && c.constant_id[before] + k == id);
+        std::memcpy(use, promised ? promised->constants : have ? c.constants[before] : c.constants[now], xd::kConstants);
         if (const auto reset = c.reset_frames.find(id); reset != c.reset_frames.end()) reset_token = reset->second;
         const bool fallback = reset_token || c.reset_overflow;
         // Constants may arrive before this frame's resource tags. Both
@@ -2615,13 +2621,15 @@ int32_t xefg_constants(PFN_XefgConstants real, void* caller, void* sc, uint32_t 
         const auto& motion = c.slots[2][before];
         const bool guides = depth.res && depth.valid && depth.id + k == id &&
                             motion.res && motion.valid && motion.id + k == id;
-        if (k && (!have || fallback || !guides)) { const uint32_t one = 1; std::memcpy(use + xd::kResetAt, &one, 4); }
+        // A fallback recorded before a lag-to-zero transition still needs to be
+        // acknowledged with an actual reset, not merely a successful SDK call.
+        if (reset_token || (k && (!have || fallback || !guides))) { const uint32_t one = 1; std::memcpy(use + xd::kResetAt, &one, 4); }
         if (k && k <= 2 && have && guides && !fallback && tracks_present && xd::observed_proxies.count(sc)) {
             uint32_t reset;
             std::memcpy(&reset, use + xd::kResetAt, sizeof(reset));
             if (!reset) {
                 reader_lag = k;
-                reader_token = xd::reserve_guides(c.guide_readers[before][k - 1]);
+                reader_token = xd::reserve_guides(c.guide_readers[before][k - 1], use);
             }
         }
         static std::atomic<int> said{0};

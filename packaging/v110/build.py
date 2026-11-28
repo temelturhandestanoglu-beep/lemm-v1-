@@ -346,7 +346,7 @@ def assemble(args):
     info = copy.deepcopy(previous_info)
     info.update(product='Lemmylevni 1.1', product_version='1.1', release_build='base-r5', source_revision=snapshot['revision'],
                 binary_source_revision=snapshot['revision'], source_ancestor=c.BASE_REVISION,
-                source_lineage='Mochi update and bounded Vulkan FG HUD guard/failure fix from exact Lemmylevni 1.04 rc2; other provider/helper bytes retained.',
+                source_lineage='Mochi update, bounded Vulkan FG HUD guard/failure fix and R5 XeFG input/status admission fixes from exact Lemmylevni 1.04 rc2; other provider/helper payloads retained.',
                 installer_source_revision=snapshot['revision'], installer_source_manifest_sha256=identity.snapshot_digest(snapshot),
                 installer_validation='packaging/v110/run_installer.py', installer_base_package_sha256=manifest['base_release_package_sha256'],
                 rebuilt_components=['core', 'nr-runtime', 'mochi-native'],
