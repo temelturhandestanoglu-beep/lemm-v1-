@@ -1,0 +1,59 @@
+{
+  "files": [
+    {
+      "name": "OptiScaler(20261128-204829).log",
+      "bytes": 33033,
+      "sha256": "ffb99863ecf684a85f085f2253ef73286876630bfb1da374d405886e8dac3639"
+    },
+    {
+      "name": "RTXMFG-Universal.status(20261128-204836).json",
+      "bytes": 12246,
+      "sha256": "897faeda96a1b60267f7ee967fe6ef83e7782a98ea7954d2858a13fb7463d88b"
+    },
+    {
+      "name": "dxgi-x86(20261128-204830).log",
+      "bytes": 8803,
+      "sha256": "96b261b1359eaa99f5416e4997fe80df8b878f87658e8e5c5620bdd38cfd85ed"
+    },
+    {
+      "name": "dx9-host(20261128-204829).log",
+      "bytes": 4186,
+      "sha256": "d23e2949740f2b1366aeed4db0ac0429618da82d54dda9bcf1c3391e99af143c"
+    },
+    {
+      "name": "RTXMFG-optiscalerdx9host-077FE9E037D97E11(20261128-204829).log",
+      "bytes": 26845,
+      "sha256": "c7ccab337f110db37aeea213913e1e0f125c9dcdff8f83ff938b3b71bdd42252"
+    },
+    {
+      "name": "mochizuki_nr(20261128-204829).log",
+      "bytes": 38894,
+      "sha256": "2440df7bac9e445e8e98f92a81a05e8ab188456be4fe5ba2cd90493007955d6c"
+    }
+  ],
+  "verified_core": "000512c3ee8a",
+  "latest_provider": "XeFG",
+  "latest_host_pid": 1424,
+  "latest_session": 3541942029123585,
+  "host_lost_local_times": [
+    "23:47:03.881",
+    "23:48:04.539"
+  ],
+  "latest_xefg_window": {
+    "time": "23:48:02.662",
+    "presents": 119,
+    "sdk_interpolated": 105,
+    "sdk_errors": 0,
+    "before_first_real_nr_submission": true
+  },
+  "nr_warm_prepare_seconds": 1.9,
+  "last_native_nr_submission": {
+    "time": "23:48:04.258",
+    "frame": 66,
+    "evidence": "submitted-not-completed"
+  },
+  "status_heartbeat_utc_seconds": 1795898870,
+  "status_is_startup_not_final": true,
+  "observed_host_lost_root_cause": "unknown",
+  "confirmed_fixed_from_user_logs": false
+}

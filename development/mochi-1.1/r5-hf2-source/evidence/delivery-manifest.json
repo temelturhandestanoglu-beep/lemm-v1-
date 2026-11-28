@@ -1,0 +1,48 @@
+{
+  "release": "1.1 base-r5-hf2",
+  "source_commit": "43546e726a21f476821dba3357043e17deb9cd22",
+  "source_manifest_sha256": "9a6437ec8938089d6fb384b4645ffd89544ac823dc3d592ca54041180ccca9e4",
+  "payload": {
+    "OptiScaler64/OptiScaler.dll": {
+      "sha256": "d953bf36e7fd129c700df8184afff1918df1cd04d6456cb828729d8beb17c2d5",
+      "bytes": 37711872,
+      "architecture": "x64",
+      "exports_sha256": "6c8f4fa0cf105b9f3a7a4cae1915de636f8311ee084e0dc36644adcc545ac28d"
+    },
+    "OptiScaler64/OptiScalerDx9Host.exe": {
+      "sha256": "e82c7773fec9ad5ebabd0f9bd9bb7448ba095812f6073c1f077b3497cf007552",
+      "bytes": 200704,
+      "architecture": "x64",
+      "exports_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "dxgi.dll": {
+      "sha256": "3d642eb87d8db1e0813b33d802b198e1f811081192a0641f1d9116fedaf312e2",
+      "bytes": 291328,
+      "architecture": "x86",
+      "exports_sha256": "45f3118acc808626ee8136899eb4be274b1e31671b25ba68b6395cdc0d70a55e"
+    }
+  },
+  "archive": "/workspace/library-files/lemmylevni-r5-hf2-20261128/delivery/Mochi-R5-HF2.zip",
+  "archive_bytes": 10479242,
+  "archive_sha256": "c95b90726e80d14234d1f97d4a7232ef42d7e85ce3fc55ea89b61f623d2e312d",
+  "full_clean_core_build": true,
+  "compiled_translation_units": 283,
+  "reused_objects": 0,
+  "existing_core_exports_unchanged": true,
+  "new_core_export": {
+    "name": "LemmylevniAttachHostProgress",
+    "ordinal": 1459
+  },
+  "proxy_export_abi_unchanged": true,
+  "import_module_sets_unchanged": true,
+  "regression_groups_passed": 15,
+  "independent_review": {
+    "critical": 0,
+    "important": 0
+  },
+  "gpu_or_game_execution": false,
+  "observed_host_lost_confirmed_fixed": false,
+  "verified_fix": "Lifecycle request timeout before any WriteFile attempt no longer kills healthy host; no fabricated ACK or resource reuse.",
+  "copy_target": "Extract into Black Ops II game directory, preserving OptiScaler64 subdirectory.",
+  "rollback": "Back up and restore these exact three original files together."
+}

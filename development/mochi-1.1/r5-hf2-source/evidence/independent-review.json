@@ -1,0 +1,25 @@
+{
+  "critical": 0,
+  "important": 0,
+  "reviewer": "/root/hf2_final_review",
+  "base": "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+  "scope": "Independent read-only final source review, before final Windows cross-build",
+  "reviewed": [
+    "zero-wire worker/Poll race",
+    "local pending/text retirement without fabricated ACK",
+    "partial I/O hard safety",
+    "fixed ABI and optional authenticated named mapping",
+    "TLS binding and cleanup",
+    "bounded double-buffer snapshots after host termination",
+    "SDK/NR call and mutex lifetime preservation",
+    "source export pinned @1459"
+  ],
+  "limits": [
+    "Observed two HostLost root causes unknown",
+    "terminal=0/localHardExpired is a local deadline decision, not a completed worker report",
+    "single authenticated host presentation thread only",
+    "no actual Windows kernel/GPU/game run"
+  ],
+  "reviewed_header_sha256": "f64c8da61da1b890078ff51bbd7c95eb669998078c2a6480b07e741a08178100",
+  "reviewed_bridge_sha256": "f3ef856382867993fecca1dc878853e7bf20624e4bcdb99d6e2c99854234fa85"
+}

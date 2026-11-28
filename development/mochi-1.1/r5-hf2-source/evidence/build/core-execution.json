@@ -1,0 +1,27 @@
+{
+  "role": "core",
+  "command": [
+    "python3",
+    "-B",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/packaging/h025/rebuild/build-optiscaler-cross.py",
+    "--repo",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "--out",
+    "/workspace/library-files/lemmylevni-r5-hf2-20261128/build/core",
+    "--tools-root",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools",
+    "--jobs",
+    "4",
+    "--clean",
+    "--shader-compiler",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/sm5/compiler/compile.exe",
+    "--windows-runner",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/sm5/assets/wibo-x86_64"
+  ],
+  "cwd": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+  "started_utc": "2026-11-28T21:34:01.444694+00:00",
+  "finished_utc": "2026-11-28T21:42:33.846587+00:00",
+  "seconds": 512.402,
+  "exit_code": 0,
+  "source_commit": "43546e726a21f476821dba3357043e17deb9cd22"
+}

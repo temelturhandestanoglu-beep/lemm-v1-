@@ -1,0 +1,20 @@
+{
+  "role": "host",
+  "command": [
+    "python3",
+    "-B",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tools/build-dx9-host-cross.py",
+    "--repo",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "--toolchain",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools",
+    "--out",
+    "/workspace/library-files/lemmylevni-r5-hf2-20261128/build/host"
+  ],
+  "cwd": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+  "started_utc": "2026-11-28T21:26:35.132287+00:00",
+  "finished_utc": "2026-11-28T21:26:39.254916+00:00",
+  "seconds": 4.123,
+  "exit_code": 0,
+  "source_commit": "43546e726a21f476821dba3357043e17deb9cd22"
+}

@@ -1,0 +1,6 @@
+tree 4027a0de4fdbd5e1f04a18aaf7e4e76f025177c6
+parent 000512c3ee8a0e8dc6db5a396562ace22b37136d
+author Codex <codex@openai.com> 1795901175 +0300
+committer Codex <codex@openai.com> 1795901175 +0300
+
+Preserve host failure phases and retire lifecycle frames never posted

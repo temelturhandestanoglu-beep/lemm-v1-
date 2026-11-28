@@ -1,0 +1,204 @@
+{
+  "source_commit": "43546e726a21f476821dba3357043e17deb9cd22",
+  "passed": true,
+  "sanitizer_note": "AddressSanitizer and UndefinedBehaviorSanitizer remain enabled where configured; LeakSanitizer disabled because it cannot operate under this executor ptrace environment.",
+  "groups": [
+    {
+      "name": "host-progress",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_host_progress_r5hf2.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/host-progress"
+      ],
+      "exit_code": 0,
+      "seconds": 5.19,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/host-progress.log"
+    },
+    {
+      "name": "exchange-hf2",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_exchange_hf2.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/exchange-hf2"
+      ],
+      "exit_code": 0,
+      "seconds": 5.769,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/exchange-hf2.log"
+    },
+    {
+      "name": "bridge-unposted",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_bridge_not_issued_r5hf2.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/bridge-unposted"
+      ],
+      "exit_code": 0,
+      "seconds": 1.77,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/bridge-unposted.log"
+    },
+    {
+      "name": "host-deadline103",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_host_deadline103.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/host-deadline103"
+      ],
+      "exit_code": 0,
+      "seconds": 5.051,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/host-deadline103.log"
+    },
+    {
+      "name": "core-phases",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_host_progress_core.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/core-phases"
+      ],
+      "exit_code": 0,
+      "seconds": 0.966,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/core-phases.log"
+    },
+    {
+      "name": "nr-phases",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_host_progress_nr.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/nr-phases"
+      ],
+      "exit_code": 0,
+      "seconds": 1.973,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/nr-phases.log"
+    },
+    {
+      "name": "bridge-hf1",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_xefg_bridge_admission_r5hf1.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/bridge-hf1"
+      ],
+      "exit_code": 0,
+      "seconds": 4.338,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/bridge-hf1.log"
+    },
+    {
+      "name": "xefg-recovery",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_xefg_recovery_liveness.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/xefg-recovery"
+      ],
+      "exit_code": 0,
+      "seconds": 1.433,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/xefg-recovery.log"
+    },
+    {
+      "name": "xefg-frame-admission",
+      "command": [
+        "python3",
+        "-B",
+        "tests/xefg_frame_admission_140.py"
+      ],
+      "exit_code": 0,
+      "seconds": 12.385,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/xefg-frame-admission.log"
+    },
+    {
+      "name": "xefg-host-session",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_xefg_host_session.py"
+      ],
+      "exit_code": 0,
+      "seconds": 1.017,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/xefg-host-session.log"
+    },
+    {
+      "name": "anr-bridge-markers",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_anr_bridge_markers.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.616,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/anr-bridge-markers.log"
+    },
+    {
+      "name": "anr-shortcut",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_bridge_anr_shortcut.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/anr-shortcut"
+      ],
+      "exit_code": 0,
+      "seconds": 1.521,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/anr-shortcut.log"
+    },
+    {
+      "name": "xefg-present-admission",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_xefg_present_admission104.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/xefg-present-admission"
+      ],
+      "exit_code": 0,
+      "seconds": 6.685,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/xefg-present-admission.log"
+    },
+    {
+      "name": "hf2-export-contract",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "packaging/v110",
+        "-p",
+        "test_hf2_export_contract.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.164,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/hf2-export-contract.log"
+    },
+    {
+      "name": "historical-contracts",
+      "command": [
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "packaging/v110",
+        "-p",
+        "test_historical_contracts.py"
+      ],
+      "exit_code": 0,
+      "seconds": 3.582,
+      "log": "/workspace/library-files/lemmylevni-r5-hf2-20261128/evidence/regressions-committed/historical-contracts.log"
+    }
+  ]
+}

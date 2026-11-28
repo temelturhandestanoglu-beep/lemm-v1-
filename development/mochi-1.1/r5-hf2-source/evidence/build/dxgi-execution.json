@@ -1,0 +1,22 @@
+{
+  "role": "dxgi",
+  "command": [
+    "python3",
+    "-B",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tools/build-dxgi-proxy-cross.py",
+    "--repo",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "--toolchain",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools",
+    "--out",
+    "/workspace/library-files/lemmylevni-r5-hf2-20261128/build/dxgi",
+    "--kind",
+    "dxgi"
+  ],
+  "cwd": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+  "started_utc": "2026-11-28T21:26:35.140587+00:00",
+  "finished_utc": "2026-11-28T21:26:46.874807+00:00",
+  "seconds": 11.734,
+  "exit_code": 0,
+  "source_commit": "43546e726a21f476821dba3357043e17deb9cd22"
+}
