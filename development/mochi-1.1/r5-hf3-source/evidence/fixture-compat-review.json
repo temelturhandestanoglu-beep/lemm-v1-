@@ -1,0 +1,287 @@
+{
+  "schema": 1,
+  "created_utc": "2026-11-28T22:32:29.626311+00:00",
+  "reviewer": "/root/hf3_settings_ui_trace",
+  "worktree": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+  "base_commit": "eb9acb5bf3cd8ceb8187c5fe8d1ffaf65c3a063f",
+  "scope": "Read-only independent review of B11+C4 fixture compatibility changes; own A6 changes excluded.",
+  "verdict": "no_critical_or_important_findings",
+  "critical": [],
+  "important": [],
+  "reviewed_files": [
+    {
+      "path": "tests/daniel_idle24.cpp.in",
+      "sha256": "218116970da90da81e3c28b2e526c1c617084c9f33da4a3dd92729fd8e1b00e8",
+      "baseline_sha256": "2f6e500ece175a388264892f9fade61b63233007b566c562add6a275447bc017"
+    },
+    {
+      "path": "tests/legacy_fsr/stage237.cpp.in",
+      "sha256": "020637daf12722255ac6042353b24c390ec20cf5f587355aaa05a28bb1a3a272",
+      "baseline_sha256": "9a54c169e6d5a6fc09648343e87eae3de53bfdcf89a86154d390a20b05e44efb"
+    },
+    {
+      "path": "tests/streamline_present_boundary102.cpp.in",
+      "sha256": "9444a7462302a3fc94bbc47e0fc226ed2e20eac8b8ee57562709ccabe59695bc",
+      "baseline_sha256": "8bf30f2ee2ecea1bb371ac58b775f6b9f5f43fed5eb2fbc3ba9a50a2475a922d"
+    },
+    {
+      "path": "tests/test_acceptance103_faults.py",
+      "sha256": "b266e3537b6d315588bec6544bb38c7a093e24a83f9062cd148a4ae2025598dc",
+      "baseline_sha256": "8e3fe004668937b692d9c01265d13b397bb0c2bd2ace900c378da009c62978f7"
+    },
+    {
+      "path": "tests/test_anr_guide_hold.py",
+      "sha256": "cffb679e4e8eb7c5985a7f20c28b94909670be6ae59ddf1ba84eb2eaa3825373",
+      "baseline_sha256": "93ad4d2086d5a1eeed0caaf75b2afefb0b704ce99a6072a28b8920749689c4c4"
+    },
+    {
+      "path": "tests/test_daniel_idle24.py",
+      "sha256": "b217cdbed4d38ff9f88577a2b7751fc606317aca399e7667d10dfab1d8bedc1a",
+      "baseline_sha256": "04da237d3f6eb5da4f3fbc24018b2c927ec07b2e483114415e62c8547f1405f3"
+    },
+    {
+      "path": "tests/test_depth_perf24.py",
+      "sha256": "461f57e98002a488f3f0406b360b59bfbf3728adb7a079ef04601313e273c91c",
+      "baseline_sha256": "6e4b091ab6d7e842bcf2fa1b47b0b77b9f323923e08a2860a64d37a4c3ad939e"
+    },
+    {
+      "path": "tests/test_fg_source_timing159.py",
+      "sha256": "a100d1aa4e6bc93bff8983ac7ca90991e8e0400a91b9e51356412344c6ab3783",
+      "baseline_sha256": "1abb31b1a7e49d25afe1dbc25be58e8dff798b52f3f9439478316e0e94172b40"
+    },
+    {
+      "path": "tests/test_fsr_admission_1472.py",
+      "sha256": "a2964e8d34d0c5c8fdda31efc3bfff7cc0f387583e057d9809ec691b4d32af16",
+      "baseline_sha256": "2393f34b9913c785a311cc653d8d766cce3707b0d96090883644cc8def5370c7"
+    },
+    {
+      "path": "tests/test_native_guide_lease2382.py",
+      "sha256": "2e623a4868f179f85f23c5ac04b3086aa86e2cdb042068df3facc9a9401d5a78",
+      "baseline_sha256": "8df7e1805a72a1c802c9894896bc7ed05795b90806202bfddbce8fb65a56a1a1"
+    },
+    {
+      "path": "tests/test_native_guides162.py",
+      "sha256": "d2e6bfdf7be6dcf30b2ef0eaca71b06e049273410f616a78a3469521cc92656d",
+      "baseline_sha256": "e63f6b2b0fb213fc40a959e21b8dd99cd447488668fab6463a0d4dd7681050a3"
+    },
+    {
+      "path": "tests/test_nr_live_diagnostics.py",
+      "sha256": "b915104bdc49a7c3d68750754d26d35641561c8365ce2d00a68d3b121b48de45",
+      "baseline_sha256": "6806761fa0d71d6c3d03305bc716b13877fe8480c6ffb155d979fda24b078608"
+    },
+    {
+      "path": "tests/test_present_submission_boundary.py",
+      "sha256": "54942d79450b08384394de93c9733f3100081b4de98d491975380da2cab51d7f",
+      "baseline_sha256": "8cb62a66400b6ed88330ce4eb6d2776235c03934bb967f4dc2cf67a521ed2e62"
+    },
+    {
+      "path": "tests/test_runtime_status22.py",
+      "sha256": "2f67a4c5c8a7d238ae2ab86cb6700da48cef2cd8471e1f75bbca78505b8a8902",
+      "baseline_sha256": "ce2859295323cd61fc08e571d099a3398fe5eb5301bde13a86662b697b94690e"
+    },
+    {
+      "path": "tests/xefg_cut_ownership_140.py",
+      "sha256": "6fd2d2dafd759459bb8a8aa7e62c2d7ce5ecd28c08ee7e451e7767767b2d1034",
+      "baseline_sha256": "c53626ce6d789ec8f24d87efa403c6d1ec947a8b0b24ae59211c0d148f2486b5"
+    }
+  ],
+  "reviewed_diff_sha256": "e6c1d71db6282f88f7858dc17ad90e0fc82bd794e151a9e309a72e4b342f5f12",
+  "production_unchanged": true,
+  "source_files_written_by_reviewer": false,
+  "git_diff_check_exit_code": 0,
+  "assertion_checks": [
+    {
+      "path": "tests/daniel_idle24.cpp.in",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 0,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/legacy_fsr/stage237.cpp.in",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 0,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/streamline_present_boundary102.cpp.in",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 0,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_acceptance103_faults.py",
+      "previous_python_assert_nodes": 2,
+      "current_python_assert_nodes": 2,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_anr_guide_hold.py",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 0,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_daniel_idle24.py",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 0,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_depth_perf24.py",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 1,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_fg_source_timing159.py",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 0,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_fsr_admission_1472.py",
+      "previous_python_assert_nodes": 2,
+      "current_python_assert_nodes": 2,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_native_guide_lease2382.py",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 0,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_native_guides162.py",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 0,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_nr_live_diagnostics.py",
+      "previous_python_assert_nodes": 3,
+      "current_python_assert_nodes": 4,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_present_submission_boundary.py",
+      "previous_python_assert_nodes": 0,
+      "current_python_assert_nodes": 0,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/test_runtime_status22.py",
+      "previous_python_assert_nodes": 4,
+      "current_python_assert_nodes": 4,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    },
+    {
+      "path": "tests/xefg_cut_ownership_140.py",
+      "previous_python_assert_nodes": 2,
+      "current_python_assert_nodes": 2,
+      "removed_or_modified_python_assert_nodes": 0,
+      "removed_or_modified_cpp_assertion_lines": 0
+    }
+  ],
+  "source_preservation_checks": {
+    "fsr_main_body_unchanged": true,
+    "fsr_main_body_sha256": "ba7ebdaa643ca23ddcd5897afb2b996a1f04cdb7db9e1b2c3c54e31339e70871",
+    "fsr_preexisting_production_sections_unchanged": [
+      "GUIDE_RESET",
+      "CALLER",
+      "DEPTH",
+      "FSR",
+      "COPY",
+      "NEURAL_INIT",
+      "NEURAL",
+      "STAGE",
+      "STOPPED",
+      "WAIT"
+    ],
+    "fsr_added_section": "OWNED_MUTEX: actual production class definitions",
+    "fsr_receipt_section_hashes_match_current_source": true,
+    "depth_capture_anchor": {
+      "source": "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp",
+      "first_line": 704,
+      "last_line": 748,
+      "sha256": "af94761e118f5e8d4ea41c79fa300b697ee49eaa81637699cee795b5a88ce3ad",
+      "stops_at_enclosing_wait_if": true,
+      "complete_capture_and_end_for_retained": true
+    },
+    "anr_missing_bridge_full_block_in_generated_fixture": true,
+    "anr_visible_present_full_block_in_generated_fixture": true,
+    "anr_generated_fixture": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/attempt4/group-16/runner/release22/fg/test_anr_guide_hold/fixture.cpp",
+    "anr_generated_fixture_sha256": "184a028f69cb0020b84e9ca6f7e50f45b99d4ec975ae3b03e6af6a33e0416714"
+  },
+  "boundary_review": [
+    {
+      "area": "Portable HostProgress",
+      "assessment": "Real production header supplies Scope and Call. Ordinary Linux inclusion has no bound writer; Call still executes and forwards the callback result. No fake HostProgress Scope/Call or removal of wrapper statements."
+    },
+    {
+      "area": "B ANR/Daniel missing-guide fixtures",
+      "assessment": "The actual missing-guide block is kept. Objects are DLSSG_Dx12, including tests that vary the output enum; dynamic_cast to the separate XeFG_Dx12 placeholder is null. Unexpected XeFG SkipPresentAdmission, HUD PresentEnd or busy-owner finishTrace access aborts rather than reporting success. Existing DLSSG hold/off/busy assertions remain."
+    },
+    {
+      "area": "B firstAnrCall",
+      "assessment": "Only the one-shot diagnostic sink outside the selected OuterPresent span is modeled as call-through. The full production visible-present expression and HostProgress wrapper remain. Logger one-shot behavior is not claimed by these lifecycle tests."
+    },
+    {
+      "area": "C FSR caller",
+      "assessment": "The complete production caller, including the real ANR diagnostic lambda and current missing-guide logic, is retained. Actual OwnedMutex, OptionsProvider and StreamlineInputGeneration satisfy newly referenced dependencies. OS last-error/thread and logger remain external boundaries. Main creates a base FG object; added XeFG/HUD helpers do not replace assertions or turn unexpected busy/HUD handoffs into success."
+    },
+    {
+      "area": "C FG reset",
+      "assessment": "destroy_at/construct_at resets the same live base FG used by every existing case after adding the non-copyable atomic StreamlineInputGeneration member. Main test body and all 68 expectations are unchanged; no derived FG object is passed through reset in this fixture."
+    },
+    {
+      "area": "Depth extraction endpoint",
+      "assessment": "Both changed selectors stop at the start of the new HostProgress-wrapped wait if, at the original semantic boundary. The depth capture predicates, Capture/CaptureView calls and EndFor branches are retained; positional assertions were added."
+    }
+  ],
+  "evidence_checked": {
+    "b_summary": {
+      "path": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/summary.json",
+      "sha256": "6a1e5985c4255295271d33b28ff6f145e51a7cef3ff97b8dc1ed12347c3a9808",
+      "six_group_receipts_exit_zero": true,
+      "final_file_hashes_match": true,
+      "final_native_lease_passed": true
+    },
+    "c_summary": {
+      "path": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-c/results.json",
+      "sha256": "106eae06dc093dadb5977557d2de3e3838f463d7fbcf34e9bedef8b874e1792c",
+      "final_file_hashes_match": true,
+      "legacy_fsr_cases": 19,
+      "streamline_cases": 34,
+      "fsr_expectations": 68,
+      "all_12_fault_ids_passed": true,
+      "complete_groups": [
+        34,
+        43
+      ],
+      "group44_fault_suite_and_package_checked": true
+    },
+    "original_failure_logs": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu"
+  },
+  "limits": [
+    "Review and receipt verification only; the reviewer did not rerun the whole 47-group workflow.",
+    "These are Linux CPU fixtures with controlled D3D/SDK/OS/logging boundaries, not Windows, physical GPU or game verification.",
+    "Disabled diagnostic binding and ANR logger call-through do not validate Windows mapping, logger persistence, first-use timing or native XeFG admission behavior.",
+    "Some historical --repo replays intentionally use the current fixture checkout HostProgress header; the default checkout path and final native-lease receipt were verified.",
+    "C did not repeat group44 as a single shell step; its complete acceptance-fault suite and trailing package tests passed separately."
+  ],
+  "ready_for_parent_integration": true
+}

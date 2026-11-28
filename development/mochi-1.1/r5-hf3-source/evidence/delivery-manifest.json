@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "release": "1.1 base-r5-hf3-runtime",
+  "source_commit": "e0419abf2e98fce63f99b32e9db349fe404280e2",
+  "source_manifest_sha256": "bf470d435b4aa334a61a07282e9ae02a44c74a5d898e735ce8aa3e84b7a72f68",
+  "payload": {
+    "OptiScaler64/MochizukiNrRuntime.dll": {
+      "bytes": 2772480,
+      "sha256": "74688e815a07dc61d7701cfa3a7fd85c7e2e36c187f05a28ae6fb89afdf8f08a",
+      "architecture": "x64"
+    }
+  },
+  "archive": "/workspace/library-files/lemmylevni-r5-hf3-20261129/delivery/Mochi-R5-HF3.zip",
+  "archive_bytes": 1077225,
+  "archive_sha256": "e6dbc74f29d632f6e86b22cb1f3ef87713d5c8034ea85c62c421c1c5c6b10a69",
+  "compiled_translation_units": 7,
+  "full_clean_runtime_build": true,
+  "reused_objects": 0,
+  "runtime_edition_embedded": "Mochi 0.1.0 / Lemmylevni 1.1 base-r5-hf3",
+  "build_stamp_pal_hash": "b45987207fa8a977",
+  "build_stamp_hash_embedded": true,
+  "existing_runtime_exports_unchanged": true,
+  "import_module_sets_unchanged": true,
+  "workflow_groups_passed": 47,
+  "independent_review": {
+    "critical": 0,
+    "important": 0
+  },
+  "reviewed_existing_fixture_compatibility_files": 21,
+  "physical_gpu_or_game_executed": false,
+  "observed_game_failure_confirmed_fixed": false,
+  "scope": "Prepare selected Interleaved Stage pipelines/images in the existing background builder; key/admission guards, bounded insufficient-budget response, depth-view cleanup.",
+  "remaining_boundary": "Native neural feature-history and descriptor allocation remains lazy; physical driver/game timing is unmeasured.",
+  "install": "Extract into the Black Ops II game directory over HF2, preserving OptiScaler64.",
+  "rollback": "Restore the backed-up OptiScaler64/MochizukiNrRuntime.dll."
+}

@@ -1,0 +1,100 @@
+{
+  "baseline_commit": "43546e726a21f476821dba3357043e17deb9cd22",
+  "reported_symptom": "Changing settings disables Opti and Insert",
+  "inputs": [
+    {
+      "name": "OptiScaler(20261128-215458).log",
+      "bytes": 28063,
+      "sha256": "4d168ef7fbdb0a3e2911527b5ce10c4ff6f78b6d61b166bf46274d59ef6c9117"
+    },
+    {
+      "name": "OptiScaler.previous(20261128-215505).log",
+      "bytes": 146341,
+      "sha256": "4f4c8d36c533c05f332489769f7670890d6ff71865ddeac088d7bee65a059d10"
+    },
+    {
+      "name": "RTXMFG-Universal.status(20261128-215505).json",
+      "bytes": 12246,
+      "sha256": "66e2ecd8b8e4ff3957a3e637ee59b3402b6b07a619175621238d81ee38d9226f"
+    },
+    {
+      "name": "RTXMFG-optiscalerdx9host-077FE9E037D97E11(20261128-215459).log",
+      "bytes": 26507,
+      "sha256": "d17b1279f086e84460ecf29a62c8ba4d38af1de8d291a6b6e32c2197c2947f02"
+    },
+    {
+      "name": "RTXMFG-optiscalerdx9host-077FE9E037D97E11.previous(5).log",
+      "bytes": 46523,
+      "sha256": "ae01625f18a831bfb99b3cae6e3581ff76bd30c7441036b8751b228789e05ac8"
+    },
+    {
+      "name": "dlssnr-amd(20261128-215505).ini",
+      "bytes": 2944,
+      "sha256": "da1f4f89dc9d5eaad421b7b561c09cbc12d4019a5c88176d9f1d26090ddfc130"
+    },
+    {
+      "name": "dx9-host(20261128-215459).log",
+      "bytes": 7564,
+      "sha256": "98bf27c83ee4257d4f618839d5b5381c14df48d1aa9a8ebad5910ee9dce25667"
+    },
+    {
+      "name": "dxgi-x86(20261128-215459).log",
+      "bytes": 19781,
+      "sha256": "089cff3f353b28902d526165c5de9c4f3c959e4c136757075a93b42193c0a265"
+    },
+    {
+      "name": "mochizuki_nr(20261128-215459).log",
+      "bytes": 71513,
+      "sha256": "85e0bca7798b2732d9bf27b142417360033f2fb0d47b147978b84da6ff148679"
+    }
+  ],
+  "observations": {
+    "hf2_loaded": true,
+    "new_host_loss_count": 2,
+    "phase": "NrEnqueue",
+    "write_attempted": true,
+    "local_hard_expired": true,
+    "ipc_hard_ms": 200,
+    "interleaved_requested_passes": 3,
+    "preset": 1,
+    "exact_vulkan_call_unproven": true
+  },
+  "sessions": [
+    {
+      "pid": 20384,
+      "session": 6126674407063553,
+      "host_lost_local": "2026-11-29 00:53:21.990 Europe/Istanbul",
+      "ipc_frame": 3022,
+      "render_frame": 4753,
+      "phase": "NrEnqueue",
+      "phase_age_ms": 172,
+      "write_attempted": true,
+      "terminal": false,
+      "local_hard_expired": true
+    },
+    {
+      "pid": 6636,
+      "session": 6141889604747265,
+      "host_lost_local": "2026-11-29 00:54:12.443 Europe/Istanbul",
+      "ipc_frame": 125,
+      "render_frame": 2295,
+      "phase": "NrEnqueue",
+      "phase_age_ms": 187,
+      "write_attempted": true,
+      "terminal": false,
+      "local_hard_expired": true
+    }
+  ],
+  "source_findings": [
+    "The bridge deliberately terminates/quarantines the host on the observed 200 ms hard timeout; the menu and Insert handling live in that host.",
+    "The final runtime messages in both new sessions precede Stage Interleaved allocation; the later depth-mode message is absent. Individual driver call duration is unmeasured.",
+    "Actual Stage regression on the HF2 baseline reproduces 8 pipeline creations, 29 image creations and 29 memory allocations during first Interleaved recording at 3 slots/preset 1.",
+    "Stage destructor omitted the borrowed depth VkImageView; the image and memory are owned externally and must not be destroyed by Stage.",
+    "Stage VkResult errors lacked the marker expected by the background builder classifier, making allocation failure a permanent Other hold instead of OOM recovery."
+  ],
+  "remaining_limits": [
+    "No Windows process, physical RX 9070 XT, game session or driver timing was executed in this environment.",
+    "Native neural per-feature history image/descriptor creation remains lazy after the Stage preparation interval identified by the logs.",
+    "HF2 no-write request retirement is unrelated to these two requests: both had already attempted WriteFile."
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "source_tree": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+  "base_commit": "eb9acb5bf3cd8ceb8187c5fe8d1ffaf65c3a063f",
+  "files": {
+    "tests/legacy_fsr/stage237.cpp.in": "020637daf12722255ac6042353b24c390ec20cf5f587355aaa05a28bb1a3a272",
+    "tests/streamline_present_boundary102.cpp.in": "9444a7462302a3fc94bbc47e0fc226ed2e20eac8b8ee57562709ccabe59695bc",
+    "tests/test_acceptance103_faults.py": "b266e3537b6d315588bec6544bb38c7a093e24a83f9062cd148a4ae2025598dc",
+    "tests/test_fsr_admission_1472.py": "a2964e8d34d0c5c8fdda31efc3bfff7cc0f387583e057d9809ec691b4d32af16"
+  },
+  "production_changes": false,
+  "main_hotfix_worktree_edited_by_this_agent": false,
+  "assertions_weakened": false,
+  "fsr_main_test_body_unchanged_sha256": "2e95805fb551b0504ec178418d3003f01362f87eb2b1d5adfcb6a426b1b7cee3",
+  "legacy_fsr_cases": 19,
+  "legacy_fsr_all_pass": true,
+  "streamline_cases": 34,
+  "streamline_all_pass": true,
+  "fsr_admission_pass": true,
+  "fsr_admission_assertions": 68,
+  "acceptance_faults": {
+    "F01": true,
+    "F02": true,
+    "F03": true,
+    "F04": true,
+    "F05": true,
+    "F06": true,
+    "F12": true,
+    "F07": true,
+    "F08": true,
+    "F09": true,
+    "F11": true,
+    "F10": true
+  },
+  "acceptance_fault_suite_pass": true,
+  "complete_group34": {
+    "group": 34,
+    "exit": 0,
+    "seconds": 17.510041241999716,
+    "cwd": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+    "script": "/workspace/library-files/lemmylevni-r5-hf3-20261129/build/cpu/34.sh",
+    "log": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-c/group-34-green/console.log"
+  },
+  "complete_group43": {
+    "group": 43,
+    "exit": 0,
+    "seconds": 28.251387088996125,
+    "cwd": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+    "script": "/workspace/library-files/lemmylevni-r5-hf3-20261129/build/cpu/43.sh",
+    "log": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-c/group-43/console.log"
+  },
+  "group44_post_faults_package": {
+    "exit": 0,
+    "seconds": 4.848358401999576,
+    "cwd": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+    "command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "packaging/v110",
+      "-p",
+      "test_*.py",
+      "-v"
+    ]
+  },
+  "full_group44_repeated": false,
+  "physical_gpu_executed": false
+}

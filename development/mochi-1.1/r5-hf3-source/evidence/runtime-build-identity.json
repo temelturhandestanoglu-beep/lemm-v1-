@@ -1,0 +1,11 @@
+{
+  "source_commit": "e0419abf2e98fce63f99b32e9db349fe404280e2",
+  "runtime_edition": "Mochi 0.1.0 / Lemmylevni 1.1 base-r5-hf3",
+  "edition_embedded": true,
+  "compile_definitions_checked": 7,
+  "commands_sha256": "f9d492cfc964cb86afbc7528d1df326cf185bf727149867d8fdc7d5ee6a38cb1",
+  "build_stamp_pal_hash": "b45987207fa8a977",
+  "build_stamp_hash_embedded": true,
+  "raw_source_revision_string_embedded": false,
+  "explanation": "The optimizer retains the cache-identity hash of NR_BUILD_STAMP; a raw commit literal is not required by this runtime."
+}

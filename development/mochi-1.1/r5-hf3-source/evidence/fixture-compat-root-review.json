@@ -1,0 +1,20 @@
+{
+  "reviewer": "/root",
+  "critical": 0,
+  "important": 0,
+  "scope": "Independent parent review of the six A-owned fixture compatibility files; production bodies, test assertions and extraction boundaries preserved.",
+  "reviewed_files": {
+    "tests/source_continuity_140.cpp": "5cd7306e01c72e252be8fe2d010c91c8f08ae05551a051ea344e9904dabf799f",
+    "tests/test_daniel_binding_retry.py": "0f88b9a49f22162aeff9844881c7a148accc0573fab1b6cf24ca5e8e364d004a",
+    "tests/test_daniel_inner_nonblocking.py": "a747260a546aa3a504a6b07dde65c41e2f45e90799fa2364097ce9399fb8e886",
+    "tests/test_daniel_nonblocking_config_s12.py": "665757ff244fbc38265b609b3bc8f77cb46f8a69367e2331db0f56b7519371ab",
+    "tests/test_daniel_menu_lease.py": "7e400963536886f3042104c0d19ff0adb8e71a1b0981b305ecf1a28e51d014ce",
+    "tests/xefg_cut_event_140.py": "7b4527bc2c5e15690f111096ad414f9e786b4c33173ce6f7b731e200000333b5"
+  },
+  "notes": [
+    "Actual portable HostProgress header is included; Scope/Call implementation is not replaced.",
+    "The binding replay disables only its out-of-scope ANR first-use logger and forwards the complete original callback.",
+    "Existing assertions and source extraction spans are unchanged; evidence adds header identities."
+  ],
+  "physical_gpu_executed": false
+}

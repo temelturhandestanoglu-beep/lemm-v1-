@@ -1,0 +1,142 @@
+{
+  "scope": "Actual Session build/admission/abandon methods; modeled OS, allocator and Vulkan boundary.\n\nCopies the complete method bodies without textual changes. Only StartBuild's\nstd::thread type is routed through a native-thread wrapper to inject a creation\nfailure. Real CPU threads, mutexes and condition variables execute. This is not\na Windows/GPU test or reproduction of the uploaded Space Marine session.\n",
+  "source_ref": null,
+  "source_commit": "43546e726a21f476821dba3357043e17deb9cd22",
+  "source_sha256": "5834785f3030ef2361d22129b3cba0333c9e21b99ddf2282cfcf1650384ad185",
+  "exact_method_sha256": {
+    "CORE": "78c5aa125867cea59970892d27da0adc04fa8db3441f98ebbfba3337bd00ae73",
+    "SERVES": "fe1250bb61dd008ae4baee83711acc6e6807771427459d765ee2e91bea839ceb",
+    "ENSURE": "2f74e1f3ef44f4a6a4d755c24d0005dba0008e49bdc538c5e2717645190d030f",
+    "START": "7b87cd26aaf49fe5533387c277809112f3f7542d66b9444fc7165f0f4b46a66f",
+    "BUILD": "f4a145c331139961f9ab10e278e2218e5401d2ce194119a195d550bf440b57a5",
+    "ABANDON": "9c45476f576abc76ec78176d4a7d6e884443235f3c3efc3f753d190c03f6173f",
+    "END": "484e76dd86b4b6929b671a5251db5f6c2c94f667664aba535484072219417c46",
+    "JOIN": "3c09092670f55192a5fb4f8edafde56fc7850c4155a879e7d60cba0716ebc31f",
+    "MODULE": "5df9176713abd49797870c325a01626e2adbd1bef4f3f53e5a2efca9f55aff1e",
+    "ERRORS": "23988449f620011c6153bf956cd649cb03e5a712bd4cc319bdbaf5bde913fc6c",
+    "WORK_EXTENT": "3b663d1a5d097f22c3227d2311c6be3b6ffd902dc68407d786dccb47aa1644be"
+  },
+  "file_sha256": {
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "5834785f3030ef2361d22129b3cba0333c9e21b99ddf2282cfcf1650384ad185",
+    "third_party/mochizuki/windows/src/core/nrvk.hpp": "b894202c8b2e7d835907dfed24b31254ea629fb2fcd8efb476bfde5cc115635e",
+    "tests/mochizuki_async_owner104.cpp.in": "d7b45bb5d2fa831199107fbe4f608e67d5a521634f00fd72a357d701822931d1",
+    "tests/test_mochizuki_async_owner104.py": "26c8e3c3e018c073f3ee296a1d25f2055f06ff7c60c4d8b4422b6eb8b86aa77f",
+    "tests/mochizuki_pending_upload104.cpp": "c1142b30a1590dbc1aa7824d7af3402b80c79bdf79642dbaf4a5d7dca82573dd",
+    "third_party/mochizuki/windows/src/core/nr_wilsjo2.cpp": "b3eb2988297c95eb8ccb1e7451f7a71710ef1ee8cbe0be28d4020c074c71219d",
+    "third_party/mochizuki/windows/src/core/nr_wilsjo2.hpp": "7b3c2c40ff7bcca38e624713c0d815b0579ddf65e5af39f8275f18b592cf23b7",
+    "third_party/mochizuki/windows/src/core/nr_build_cancel.hpp": "613daa3457baf7bd538f438793e54cf396f947de3a12596be4f8681f7a6cde2d",
+    "third_party/mochizuki/windows/src/core/nr_owned_build104.hpp": "9a86a8d516a4fddf207bacf760c84ebf2d8bae459c87cbe2edae0608d123252d"
+  },
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-DNR_INT4=1",
+    "-Wall",
+    "-Werror",
+    "-Wno-missing-field-initializers",
+    "-Wno-unused-parameter",
+    "-Wno-misleading-indentation",
+    "-Wno-class-memaccess",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "-I/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-async-owner-green",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/third_party/mochizuki/windows/src/core",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/external/vulkan/include",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-async-owner-green/owner.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-async-owner-green/owner-test"
+  ],
+  "compile_exit": 0,
+  "cases": [
+    {
+      "case": "two-sessions",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\n[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\nPASS two-sessions workers=2 exits=2 module_refs=1 module_gets=2 module_frees=2\n"
+    },
+    {
+      "case": "serve-old",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\n[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97; the frames keep the current one meanwhile\nPASS serve-old workers=2 exits=2 module_refs=1 module_gets=2 module_frees=2\n"
+    },
+    {
+      "case": "cancel-deferred",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\n[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\nPASS cancel-deferred workers=2 exits=2 module_refs=1 module_gets=2 module_frees=2\n"
+    },
+    {
+      "case": "thread-start-failure",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\n[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\nPASS thread-start-failure workers=1 exits=1 module_refs=1 module_gets=2 module_frees=2\n"
+    },
+    {
+      "case": "module-acquire-failure",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\nPASS module-acquire-failure workers=1 exits=1 module_refs=1 module_gets=2 module_frees=1\n"
+    },
+    {
+      "case": "normal-join",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\nPASS normal-join workers=1 exits=1 module_refs=1 module_gets=1 module_frees=1\n"
+    },
+    {
+      "case": "detached-owner",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\n[mochizuki] Destroy during the network build: it did not stop within 0 s; its thread ends the session once it returns\n[mochizuki] the network build at 1920x1080 stopped after 0.1 s: the session is being destroyed\n[mochizuki] the session Destroy left to the network build ended on the build's thread, 0.0 s after Destroy\nPASS detached-owner workers=1 exits=1 module_refs=1 module_gets=1 module_frees=0\n"
+    },
+    {
+      "case": "timeout-build",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\n[mochizuki] async build submission returned VkResult=2; retaining its owner until this fence completes or reports device loss (no resubmit)\n[mochizuki] retained async build fence settled with VkResult=0; original VkResult=2 still fails this build\n[mochizuki] network build failed at 1920x1080: vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull): VkResult=2 (timeout)\nPASS timeout-build workers=1 exits=1 module_refs=1 module_gets=1 module_frees=1\n"
+    },
+    {
+      "case": "device-lost-build",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\n[mochizuki] async build submission returned VkResult=2; retaining its owner until this fence completes or reports device loss (no resubmit)\n[mochizuki] retained async build fence settled with VkResult=-4; original VkResult=2 still fails this build\n[mochizuki] network build failed at 1920x1080: vkWaitForFences(device, 1, &fence, VK_TRUE, 30000000000ull): VkResult=2 (device lost)\nPASS device-lost-build workers=1 exits=1 module_refs=1 module_gets=1 module_frees=1\n"
+    },
+    {
+      "case": "scaled-working-extent",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1919x1079, VkFormat 97, model scale 0.62, up to 1 passes\nPASS scaled-working-extent workers=1 exits=1 module_refs=1 module_gets=1 module_frees=1\n"
+    },
+    {
+      "case": "renodx-working-extent",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97, in the RenoDX stage at 1280x720, 3 passes\nPASS renodx-working-extent workers=1 exits=1 module_refs=1 module_gets=1 module_frees=1\n"
+    },
+    {
+      "case": "layers-model-key",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SMALL_FP8_OPTIMIZED at 1920x1080, VkFormat 97\nPASS layers-model-key workers=1 exits=1 module_refs=1 module_gets=1 module_frees=1\n"
+    },
+    {
+      "case": "float-preprocess-format",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97\nPASS float-preprocess-format workers=1 exits=1 module_refs=1 module_gets=1 module_frees=1\n"
+    },
+    {
+      "case": "float-multipass-format",
+      "exit_code": 0,
+      "output": "[mochizuki] building CC_SILVER_AARDWOLD_OPTIMIZED at 1920x1080, VkFormat 97, model scale 1.00, up to 2 passes\nPASS float-multipass-format workers=1 exits=1 module_refs=1 module_gets=1 module_frees=1\n"
+    }
+  ],
+  "physical_gpu": false,
+  "windows": false,
+  "uploaded_game_reproduced": false,
+  "asan_ubsan": true,
+  "leak_sanitizer": false,
+  "modeled_boundaries": [
+    "Vulkan calls",
+    "Win32 module references",
+    "thread constructor failure",
+    "ProductRuntime setup work",
+    "Session teardown GPU/frame work"
+  ]
+}

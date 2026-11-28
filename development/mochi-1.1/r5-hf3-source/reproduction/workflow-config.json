@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "1.1",
+  "release_build": "base-r5-hf3-runtime",
+  "source_root": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+  "build_root": "/workspace/library-files/lemmylevni-r5-hf3-20261129/build",
+  "validation_root": "/workspace/library-files/lemmylevni-r5-hf3-20261129/validation",
+  "toolchain_root": "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain",
+  "cpu_workers": 4,
+  "minimum_workflow_steps": 47,
+  "exclusive_cpu_steps": {
+    "36": "2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)",
+    "41": "2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU ve yazılımsal Vulkan)"
+  }
+}

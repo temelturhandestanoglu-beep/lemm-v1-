@@ -1,0 +1,28 @@
+{
+  "command": [
+    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+    "-B",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/packaging/h025/rebuild/build-mochizuki-cross.py",
+    "--repo",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "--out",
+    "/workspace/library-files/lemmylevni-r5-hf3-20261129/build/nr",
+    "--tools-root",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools",
+    "--glslang",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools/glslang-16.5.0/bin/glslangValidator",
+    "--jobs",
+    "3",
+    "--clean"
+  ],
+  "cwd": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+  "source_commit": "e0419abf2e98fce63f99b32e9db349fe404280e2",
+  "started_utc": "2026-11-28T22:32:47.052031+00:00",
+  "finished_utc": "2026-11-28T22:33:30.763964+00:00",
+  "seconds": 43.712,
+  "exit_code": 0,
+  "console_log": "/workspace/library-files/lemmylevni-r5-hf3-20261129/build/nr-console.log",
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

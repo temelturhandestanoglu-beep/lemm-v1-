@@ -1,0 +1,178 @@
+{
+  "scope": "Execute real HF3 request/admission bodies with deterministic external boundaries.\n\nProduction NetworkKey, PrepareFrame's key and job snapshot, Serves,\nEnsureNetwork, BuildFailed, AdmitNetwork, NetworkEstimate and exception classifiers\nare copied unchanged. Real Stage::check exceptions cross into real KindOf.\nThe asynchronous builder/completion, GPU ownership, VRAM measurements and preset\nenvironment lookup are controlled boundaries. This is no Windows/GPU/game test.\n",
+  "source_ref": null,
+  "stage_source_ref": null,
+  "source_sha256": "5834785f3030ef2361d22129b3cba0333c9e21b99ddf2282cfcf1650384ad185",
+  "stage_sha256": "de33b9210b82da00bab17baf75567a737e775c2bccb4279748ccd6412284d9f5",
+  "generated_sha256": "d65652d2245567e80824739a9aaa9920fa04d2e3e5b08d61459b1b8388daa023",
+  "exact_body_sha256": {
+    "KEY": "cd7607fa03d2c2bc6d78bab7dbb7dd94ccd3542c932deb8df76d6165e936a059",
+    "MAKE_KEY": "1b93b73b501267318dcbaac69aa4ff63a06ce79d228510c7130d24dc36d2ce26",
+    "JOB_SNAPSHOT": "8f82e72f72d34859fedcc84217cd44587c40c98153dbd5f671962fa3c2f07060",
+    "MEMORY_CONSTANTS": "0817a02ca19fd2ec8b763adbd041bf6260f12eca510dd5b230e4a0b8280c5835",
+    "WORKING_RESOLUTION": "05d9351d5ee074a0fc597d6c4ebf052da7440107e9fc4b21a64570737dea016b",
+    "ERROR_CLASSIFIERS": "23988449f620011c6153bf956cd649cb03e5a712bd4cc319bdbaf5bde913fc6c",
+    "STAGE_CHECK": "744b3a20d122ec2914dddc25ac438b0d23ecf7158385c598977ba591c0694344",
+    "SERVES": "fe1250bb61dd008ae4baee83711acc6e6807771427459d765ee2e91bea839ceb",
+    "ENSURE": "2f74e1f3ef44f4a6a4d755c24d0005dba0008e49bdc538c5e2717645190d030f",
+    "ADMIT": "3ff7464b3cb95ea8864dffa4eed22c44bdf8eb463596910351a31d25eb0798b9",
+    "BUILD_FAILED": "643c63025b677a6cd7a5972f28aa8e50bfbec6de5c2d54eab0cebb77990fcf21",
+    "ESTIMATE": "8eedf03ae6aa5acd62b48e00fce04cee979d48fe9f6e87e0f12d401c74afeb5e"
+  },
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Werror",
+    "-Wno-missing-field-initializers",
+    "-Wno-unused-parameter",
+    "-Wno-misleading-indentation",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/third_party/mochizuki/windows/src/core",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/external/vulkan/include",
+    "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-admission-green/interleaved_admission.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-admission-green/interleaved-admission"
+  ],
+  "compile_exit": 0,
+  "cases": [
+    {
+      "case": "request-key",
+      "exit_code": 0,
+      "output": "PASS request-key\n"
+    },
+    {
+      "case": "off-canonical",
+      "exit_code": 0,
+      "output": "PASS off-canonical\n"
+    },
+    {
+      "case": "startup",
+      "exit_code": 0,
+      "output": "PASS startup\n"
+    },
+    {
+      "case": "off-to-on",
+      "exit_code": 0,
+      "output": "PASS off-to-on\n"
+    },
+    {
+      "case": "on-to-off",
+      "exit_code": 0,
+      "output": "PASS on-to-off\n"
+    },
+    {
+      "case": "slot-change",
+      "exit_code": 0,
+      "output": "PASS slot-change\n"
+    },
+    {
+      "case": "preset-change",
+      "exit_code": 0,
+      "output": "PASS preset-change\n"
+    },
+    {
+      "case": "rapid-reverse",
+      "exit_code": 0,
+      "output": "PASS rapid-reverse\n"
+    },
+    {
+      "case": "equal-request",
+      "exit_code": 0,
+      "output": "PASS equal-request\n"
+    },
+    {
+      "case": "failed-build",
+      "exit_code": 0,
+      "output": "[mochizuki] the network at 1920x1080 is not built again until the frame's extent, format or settings change\nPASS failed-build\n"
+    },
+    {
+      "case": "busy-admission",
+      "exit_code": 0,
+      "output": "PASS busy-admission\n"
+    },
+    {
+      "case": "budget-refusal",
+      "exit_code": 0,
+      "output": "PASS budget-refusal\n"
+    },
+    {
+      "case": "budget-reclaim",
+      "exit_code": 0,
+      "output": "PASS budget-reclaim\n"
+    },
+    {
+      "case": "stale-budget-refusal",
+      "exit_code": 0,
+      "output": "PASS stale-budget-refusal\n"
+    },
+    {
+      "case": "old-key-compatible",
+      "exit_code": 0,
+      "output": "PASS old-key-compatible\n"
+    },
+    {
+      "case": "no-motion",
+      "exit_code": 0,
+      "output": "PASS no-motion\n"
+    },
+    {
+      "case": "preset-override",
+      "exit_code": 0,
+      "output": "PASS preset-override\n"
+    },
+    {
+      "case": "memory-estimate",
+      "exit_code": 0,
+      "output": "PASS memory-estimate\n"
+    },
+    {
+      "case": "stage-host-oom",
+      "exit_code": 0,
+      "output": "PASS stage-host-oom\n"
+    },
+    {
+      "case": "stage-device-oom",
+      "exit_code": 0,
+      "output": "PASS stage-device-oom\n"
+    },
+    {
+      "case": "stage-device-lost",
+      "exit_code": 0,
+      "output": "PASS stage-device-lost\n"
+    },
+    {
+      "case": "stage-timeout",
+      "exit_code": 0,
+      "output": "PASS stage-timeout\n"
+    },
+    {
+      "case": "stage-other-error",
+      "exit_code": 0,
+      "output": "PASS stage-other-error\n"
+    },
+    {
+      "case": "stage-success",
+      "exit_code": 0,
+      "output": "PASS stage-success\n"
+    }
+  ],
+  "physical_gpu": false,
+  "windows": false,
+  "uploaded_game_reproduced": false,
+  "asan_ubsan": true,
+  "controlled_boundaries": [
+    "builder start/completion and Install",
+    "GPU ownership retirement",
+    "VRAM measurements/reclamation",
+    "preset environment lookup"
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "scope": "Execute real HF3 request/admission bodies with deterministic external boundaries.\n\nProduction NetworkKey, PrepareFrame's key and job snapshot, Serves,\nEnsureNetwork, BuildFailed, AdmitNetwork and NetworkEstimate are copied unchanged.\nThe asynchronous builder/completion, GPU ownership, VRAM measurements and preset\nenvironment lookup are controlled boundaries. This is no Windows/GPU/game test.\n",
+  "source_ref": null,
+  "source_sha256": "e540b74f47cda4b973329ffa12fb35be5a89e0d3d96c406551f35b97a7117d97",
+  "exact_body_sha256": {
+    "KEY": "718fb895f08691ecb6add2570a1bb60da75f65fae21bc7a8581464eb62434b05",
+    "MAKE_KEY": "0d36a771fc3ef583975a7daf889f105aa3f60264ccc1f57f4e87de167807f1f7",
+    "JOB_SNAPSHOT": "3fb7b9f3d7f793fa70937d258978bc54b28037d4c7c4955b671ac81ba088bef3",
+    "MEMORY_CONSTANTS": "0817a02ca19fd2ec8b763adbd041bf6260f12eca510dd5b230e4a0b8280c5835",
+    "WORKING_RESOLUTION": "05d9351d5ee074a0fc597d6c4ebf052da7440107e9fc4b21a64570737dea016b",
+    "SERVES": "737993a73c4a04944e624da138c26730b31f19fea7d8add1931a4c1a510b2139",
+    "ENSURE": "2f74e1f3ef44f4a6a4d755c24d0005dba0008e49bdc538c5e2717645190d030f",
+    "ADMIT": "4cbddfa2f936bccfcad42659eddb6f62a2c2a50aa12e2a2904204ed33b15c481",
+    "BUILD_FAILED": "643c63025b677a6cd7a5972f28aa8e50bfbec6de5c2d54eab0cebb77990fcf21",
+    "ESTIMATE": "9a75ed936f83a3e1be14b3c04d6a144d868ae095af1875b949a1ee7b4da1a31a"
+  },
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Werror",
+    "-Wno-missing-field-initializers",
+    "-Wno-unused-parameter",
+    "-Wno-misleading-indentation",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-fno-pie",
+    "-no-pie",
+    "-pthread",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/third_party/mochizuki/windows/src/core",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/external/vulkan/include",
+    "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-admission-red/interleaved_admission.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-admission-red/interleaved-admission"
+  ],
+  "compile_exit": 0,
+  "cases": [
+    {
+      "case": "request-key",
+      "exit_code": 1,
+      "output": "FAIL off and Interleaved share the resource key\n"
+    },
+    {
+      "case": "off-canonical",
+      "exit_code": 0,
+      "output": "PASS off-canonical\n"
+    },
+    {
+      "case": "startup",
+      "exit_code": 1,
+      "output": "FAIL cold startup did not request IL preparation\n"
+    },
+    {
+      "case": "off-to-on",
+      "exit_code": 1,
+      "output": "FAIL unprepared Interleaved request was accepted\n"
+    },
+    {
+      "case": "on-to-off",
+      "exit_code": 1,
+      "output": "FAIL unprepared Interleaved request was accepted\n"
+    },
+    {
+      "case": "slot-change",
+      "exit_code": 1,
+      "output": "FAIL unprepared Interleaved request was accepted\n"
+    },
+    {
+      "case": "preset-change",
+      "exit_code": 1,
+      "output": "FAIL unprepared Interleaved request was accepted\n"
+    },
+    {
+      "case": "rapid-reverse",
+      "exit_code": 1,
+      "output": "FAIL A to B bypassed readiness\n"
+    },
+    {
+      "case": "equal-request",
+      "exit_code": 0,
+      "output": "PASS equal-request\n"
+    },
+    {
+      "case": "failed-build",
+      "exit_code": 1,
+      "output": "FAIL failed path began by serving unprepared B\n"
+    },
+    {
+      "case": "busy-admission",
+      "exit_code": 1,
+      "output": "FAIL busy admission served incompatible IL settings\n"
+    },
+    {
+      "case": "budget-refusal",
+      "exit_code": 1,
+      "output": "FAIL low budget admitted unprepared IL\n"
+    },
+    {
+      "case": "budget-reclaim",
+      "exit_code": 1,
+      "output": "FAIL IL budget policy synchronously reclaimed the active runtime\n"
+    },
+    {
+      "case": "stale-budget-refusal",
+      "exit_code": 1,
+      "output": "FAIL B transition did not build\n"
+    },
+    {
+      "case": "old-key-compatible",
+      "exit_code": 0,
+      "output": "PASS old-key-compatible\n"
+    },
+    {
+      "case": "no-motion",
+      "exit_code": 1,
+      "output": "FAIL missing motion silently disabled requested IL resources\n"
+    },
+    {
+      "case": "preset-override",
+      "exit_code": 1,
+      "output": "FAIL job snapshot ignored effective environment preset\n"
+    },
+    {
+      "case": "memory-estimate",
+      "exit_code": 1,
+      "output": "FAIL admission omits selected IL textures/neural histories\n"
+    }
+  ],
+  "physical_gpu": false,
+  "windows": false,
+  "uploaded_game_reproduced": false,
+  "asan_ubsan": true,
+  "controlled_boundaries": [
+    "builder start/completion and Install",
+    "GPU ownership retirement",
+    "VRAM measurements/reclamation",
+    "preset environment lookup"
+  ]
+}

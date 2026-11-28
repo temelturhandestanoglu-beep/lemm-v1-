@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "revision": "e0419abf2e98fce63f99b32e9db349fe404280e2",
+  "tree": "adc43deaf3cb1f40571b24468509d99993b78f66",
+  "source_manifest_sha256": "bf470d435b4aa334a61a07282e9ae02a44c74a5d898e735ce8aa3e84b7a72f68",
+  "clean": true,
+  "scope": "Full committed CPU workflow; NR runtime-only hotfix, existing HF2 core retained",
+  "adapter_sha256": "41edf499ae7b88161148e1d4069e0668a3d685900c67f389122cb90b1179eb87",
+  "workflow_runner_sha256": "4ba9a131863db7755a958f67162b1e8711510b96b2b3380592660c02e2a13d45",
+  "tool_context_sha256": "ec7c0b388db127c27c844d413a3639b33ba51ee32af7205fe40679a9f8230ed6"
+}

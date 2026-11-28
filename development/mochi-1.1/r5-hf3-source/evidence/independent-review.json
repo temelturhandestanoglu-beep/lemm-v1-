@@ -1,0 +1,116 @@
+{
+  "schema": "hf3-independent-review-1",
+  "reviewer": "/root/hf3_host_diagnosis",
+  "generated_utc": "2026-11-28T22:15:46.733960+00:00",
+  "baseline_commit": "43546e726a21f476821dba3357043e17deb9cd22",
+  "reviewed_branch": "work/mochi-1.1-r5-hf3-interleaved-20261129",
+  "status": "approved_for_scoped_hotfix_build_and_game_trial",
+  "critical": 0,
+  "important": 0,
+  "count_semantics": "Unresolved findings at the reviewed file hashes. One important finding was resolved during this review.",
+  "reviewed_files": {
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "5834785f3030ef2361d22129b3cba0333c9e21b99ddf2282cfcf1650384ad185",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp": "20320791a123b0c793454704ae908f2c9194902773af491324069e6090a23320",
+    "third_party/mochizuki/windows/src/core/nr_renodx.cpp": "de33b9210b82da00bab17baf75567a737e775c2bccb4279748ccd6412284d9f5",
+    "third_party/mochizuki/windows/src/core/nr_renodx.hpp": "b725a8d4be4e4fa9ad52e266cb0732618fc040dd1b2d1a8629a98e8712f0bdd5",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp": "99ebef56977cece8311598aff622f5ec2c74dc580490c9d0101df79fe2ee1a80",
+    "third_party/mochizuki/windows/src/core/nr_runtime.cpp": "601ce040c22187075f22c6c8ae7e0aa089b1f60e658c6e6dc1dcb48c54aace58",
+    "third_party/mochizuki/windows/src/core/nr_runtime.hpp": "1c524d2eb3e8a88c995596255a6ac7ecc428687ca37355db0483ae9e783ee9c3",
+    "tests/renodx_interleaved_hf3.cpp": "a308e115f18f3a6516a6173878e4d71da6be1a5a7f28d1d58457134d1790dd1c",
+    "tests/test_renodx_interleaved_hf3.py": "34fd6f54ce03327987ea357bfceb4cce89238d08860eab2c4614428edfe2bc27",
+    "tests/test_hf3_interleaved_admission.py": "910a9a6a987edb7b41f3420118a528357d5863eddb6de74c4f0f5b38a13355e2",
+    "tests/test_nr_product_runtime_cleanup231.py": "6a13d712f9b5eb9fac819ea17dda15645f1047f28143bd6f43e7f31d71415797",
+    "tests/mochizuki_async_owner104.cpp.in": "d7b45bb5d2fa831199107fbe4f608e67d5a521634f00fd72a357d701822931d1",
+    "tests/nr_vram_replacement136.py": "06950a30e28f8aea22af2f6507a801dc4649cbf415739f44a5fdd20298af0f9b",
+    ".github/workflows/birim-testleri.yml": "1515b742142016b22d01e9a14efe6389fffd169d2b636bc1e68aa7f276b49d82",
+    "provenance/mochi110-upstream.json": "72d39163478a10ca4ab3f83d547536bd1eb82d4bc94dc0bce5757eab47bdb8fc",
+    "docs/superpowers/plans/2026-11-29-hf3-interleaved-preparation.md": "4d9394c7c5983536ddaf0f3b9125c2eec09adc8c4ad5987d5b413639ad02a0b6"
+  },
+  "scope": "Independent read-only review of HF3 production changes, their affected owner/admission paths, focused regression fixtures, error propagation, and source adaptation metadata. No production edits or builds were performed by this reviewer. Test receipts were independently read and checked against current source/body hashes; running the full workflow, Windows build, binary and package validation remains the parent agent responsibility.",
+  "findings": [
+    {
+      "id": "HF3-R1",
+      "severity": "important",
+      "status": "resolved",
+      "title": "Stage Vulkan errors must reach existing typed build recovery",
+      "problem": "The original Stage check() emitted a bare numeric VkResult. KindOf(std::exception) only parses VkResult=, so an out-of-memory failure while preparing Interleaved would become Other and hold the unchanged build key indefinitely instead of using the existing bounded OOM retry/recovery policy.",
+      "locations": [
+        "third_party/mochizuki/windows/src/core/nr_renodx.cpp:47",
+        "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp:413",
+        "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp:3344"
+      ],
+      "resolution": "Stage check() now emits : VkResult=. No recovery budget or device-lost policy was weakened.",
+      "verification": {
+        "red_receipt": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-stage-errors-red/results.json",
+        "red_failures": 4,
+        "red_cases": 6,
+        "green_receipt": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-admission-green/results.json",
+        "green_error_cases": 6,
+        "all_error_cases_passed": true,
+        "real_production_check_and_classifier_bodies_match": true
+      }
+    }
+  ],
+  "reviewed_behaviors": [
+    "The background ProductRuntime constructor prepares precisely the immutable requested Interleaved count/effective preset before publishing the runtime. The same NR_IL_PRESET resolver is used for key derivation, preparation, and recording.",
+    "Stage preparation allocates selected pipelines, their grade variant and images without recording/submitting/waiting for GPU commands or manufacturing GPU completion. Images remain fresh until the first actual command recording.",
+    "Prepared Stage admission runs before GPU-use touching/recording and rejects mismatched selections. A preparation failure poisons the Stage; neither retry nor recording can use a partial resource prefix. ProductRuntime failure cleanup retains its existing owner/destructor chain.",
+    "Temporary missing motion invalidates Interleaved logical history while preserving prepared resources. Reset and steady scheduling, prepared-image first transitions, motion gap/resume, preset normalization and injected Vulkan/CPU failures are exercised by the real Stage fixture.",
+    "Serves now requires matching Interleaved count/preset on every existing compatible-runtime path. A completed stale B build may still enter Install, as before, but cannot serve a different Interleaved A request; the subsequent rebuild/retirement uses the existing ownership path. No stale-runtime destruction was moved onto the frame thread.",
+    "For an Interleaved contract change, failed memory admission skips the existing synchronous Drain/reclaim branches. The unchanged compatible runtime remains available for rollback, while Refused/Retry remains key-specific. Non-Interleaved reclaim behavior is preserved.",
+    "The VRAM estimate includes Interleaved full-resolution surfaces, rounded six-level pyramids, preset-2 low-frequency surfaces, worst-size debug surface, extra FP32 feature histories and an alignment allowance. History images use unpadded config extents; padded estimate extents are conservative.",
+    "Borrowed depth cleanup destroys the Stage-owned VkImageView only; it does not destroy the game-owned depth image or memory. Existing owner fences remain the destruction precondition.",
+    "The grade shader binaries newly prepared unconditionally for selected Interleaved already exist in the prior mochi110 package. The one-DLL target does not require newly generated shader assets.",
+    "Existing test adaptations add the new key fields without removing prior assertions. Workflow entries add focused suites. Source provenance changes preserve upstream pins and update only the two already-adapted Stage file hashes/reasons."
+  ],
+  "evidence": [
+    {
+      "path": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/stage-green/results.json",
+      "sha256": "f20b21f8ac49d7365404cd5fe5cefe7c5c632fed89a751b4a91d7df0d667cd62",
+      "reported_passed": 28,
+      "reported_total": 28,
+      "reviewer_verified_receipt_and_current_inputs": true
+    },
+    {
+      "path": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-admission-green/results.json",
+      "sha256": "18756f55f215434aa871b2f9921710ba691995d3112517b930f803fc090228af",
+      "reported_passed": 24,
+      "reported_total": 24,
+      "reviewer_verified_receipt_and_current_inputs": true
+    },
+    {
+      "path": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-constructor-green/results.json",
+      "sha256": "90b46cbcc948ea60606c8a28a7d4167c27b69c43e13804e069569461851c7106",
+      "reported_passed": 49,
+      "reported_total": 49,
+      "reviewer_verified_receipt_and_current_inputs": true
+    },
+    {
+      "path": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/runtime-async-owner-green/results.json",
+      "sha256": "66e0373acd6e7195c2465bbf5d37e392a49e0ec50b32c758983479a7835a9bb8",
+      "reported_passed": 14,
+      "reported_total": 14,
+      "reviewer_verified_receipt_and_current_inputs": true
+    }
+  ],
+  "limitations": [
+    "No physical Windows/GPU/game run was performed here. Modeled Vulkan fixtures prove CPU-side control flow, ownership and preparation placement, not shader pixels, GPU scheduling, driver latency, achieved FPS, or that the original user-visible freeze cannot recur.",
+    "The logs prove a hard-deadline quarantine in NrEnqueue after a write attempt. Their last motion line and absent following depth-mode line strongly implicate Stage first-use Interleaved preparation; they do not measure the exact blocked Vulkan call.",
+    "Core Runtime first use of features 1..N still creates extra temporal history images and descriptor pools/sets in record_engine. Its variant() reuses existing pipelines. This occurs after the Stage depth-mode log and therefore after the observed stalled interval. HF3 does not make all first-frame recording allocation-free.",
+    "Other existing lazy paths, including non-Interleaved processing and history precision changes, are outside this scoped fix. The original IPC deadlines and fatal device-loss behavior remain.",
+    "With follow_input_res=true, a motion outage can still change working_resolution from guide extent to configured scale and trigger the existing background network rebuild. The new count/preset resource contract itself is independent of motion availability.",
+    "A stale completed build is still installed internally before a newer request is rebuilt. The proven guarantee is that incompatible Interleaved settings do not record against it, not that stale Install never occurs.",
+    "The VRAM reserve is a conservative policy estimate rather than measured per-driver allocation size. On an insufficient-memory contract change NR can remain unavailable until real headroom or a compatible rollback is available.",
+    "Final full-workflow results, Windows PE/import/export validation, release commit/source manifest and delivery-byte checks must be supplied by the parent build/package process after this review."
+  ],
+  "verification": {
+    "git_diff_check_exit": 0,
+    "final_stage_input_hashes_match": true,
+    "final_runtime_source_hash_matches": true,
+    "final_error_check_classifier_body_hashes_match": true,
+    "final_product_constructor_input_hashes_match": true,
+    "final_async_owner_runtime_hash_matches": true,
+    "physical_gpu": false,
+    "reviewer_executed_builds": false
+  }
+}

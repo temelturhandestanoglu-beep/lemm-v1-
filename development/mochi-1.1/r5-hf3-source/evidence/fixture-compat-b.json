@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "created_utc": "2026-11-28T22:29:22.425892+00:00",
+  "agent": "/root/hf3_host_diagnosis",
+  "worktree": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+  "base_commit": "eb9acb5bf3cd8ceb8187c5fe8d1ffaf65c3a063f",
+  "scope": "CPU fixture compatibility only; groups 15/16/17/21/22/27",
+  "passed": true,
+  "groups": [
+    {
+      "group": 15,
+      "exit_code": 0,
+      "duration_seconds": 7.481,
+      "script": "/workspace/library-files/lemmylevni-r5-hf3-20261129/build/cpu/15.sh",
+      "script_sha256": "d1e2650a7740c77c9e1abfc08ab82d05f91e4a27208f7b5d9a110210d2dcf235",
+      "cwd": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+      "log": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/group-15/run.log",
+      "receipt": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/group-15/receipt.json",
+      "current_script_location": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/15.sh"
+    },
+    {
+      "group": 16,
+      "command": [
+        "bash",
+        "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/16.sh"
+      ],
+      "cwd": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+      "script_sha256": "06003e2dbcf09dc944a7c067eb6c40423750dcf3d0a4bc6e3a61051a8c1c0c74",
+      "exit_code": 0,
+      "duration_s": 28.895,
+      "log": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/attempt4/group-16/run.log",
+      "receipt": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/attempt4/group-16/receipt.json",
+      "current_script_location": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/16.sh"
+    },
+    {
+      "group": 17,
+      "exit_code": 0,
+      "duration_seconds": 15.561,
+      "script": "/workspace/library-files/lemmylevni-r5-hf3-20261129/build/cpu/17.sh",
+      "script_sha256": "71f861021f1e3dc4dfbdc6274938b3818fcac80c326b933fbe8ad9a966524d08",
+      "cwd": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+      "log": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/group-17/run.log",
+      "receipt": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/group-17/receipt.json",
+      "current_script_location": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/17.sh"
+    },
+    {
+      "group": 21,
+      "command": [
+        "bash",
+        "/workspace/library-files/lemmylevni-r5-hf3-20261129/build/cpu/21.sh"
+      ],
+      "cwd": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+      "script_sha256": "56384d9b81594a8e4eafff9f0572288531431f9354f803349b6003083d24219d",
+      "exit_code": 0,
+      "duration_s": 19.213,
+      "log": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/attempt2/group-21/run.log",
+      "receipt": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/attempt2/group-21/receipt.json",
+      "current_script_location": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/21.sh"
+    },
+    {
+      "group": 22,
+      "exit_code": 0,
+      "duration_seconds": 11.36,
+      "script": "/workspace/library-files/lemmylevni-r5-hf3-20261129/build/cpu/22.sh",
+      "script_sha256": "820c2362af69fd4b3deedae191d4c3400bce31ff31a2bb82f46a2ddc9ea21237",
+      "cwd": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+      "log": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/group-22/run.log",
+      "receipt": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/group-22/receipt.json",
+      "current_script_location": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/22.sh"
+    },
+    {
+      "group": 27,
+      "command": [
+        "bash",
+        "/workspace/library-files/lemmylevni-r5-hf3-20261129/build/cpu/27.sh"
+      ],
+      "cwd": "/workspace/library-files/lemmylevni-r5-hf3-20261129/source-fixture-compat",
+      "script_sha256": "0979f09f736ba3ebcfaa49d03db0ab99bdcf13dbfc5f8d1fcdb0b39a48091c7f",
+      "exit_code": 0,
+      "duration_s": 13.769,
+      "log": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/attempt2/group-27/run.log",
+      "receipt": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/attempt2/group-27/receipt.json",
+      "current_script_location": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/27.sh"
+    }
+  ],
+  "files_sha256": {
+    "tests/daniel_idle24.cpp.in": "218116970da90da81e3c28b2e526c1c617084c9f33da4a3dd92729fd8e1b00e8",
+    "tests/test_anr_guide_hold.py": "cffb679e4e8eb7c5985a7f20c28b94909670be6ae59ddf1ba84eb2eaa3825373",
+    "tests/test_daniel_idle24.py": "b217cdbed4d38ff9f88577a2b7751fc606317aca399e7667d10dfab1d8bedc1a",
+    "tests/test_depth_perf24.py": "461f57e98002a488f3f0406b360b59bfbf3728adb7a079ef04601313e273c91c",
+    "tests/test_fg_source_timing159.py": "a100d1aa4e6bc93bff8983ac7ca90991e8e0400a91b9e51356412344c6ab3783",
+    "tests/test_native_guides162.py": "d2e6bfdf7be6dcf30b2ef0eaca71b06e049273410f616a78a3469521cc92656d",
+    "tests/test_native_guide_lease2382.py": "2e623a4868f179f85f23c5ac04b3086aa86e2cdb042068df3facc9a9401d5a78",
+    "tests/test_nr_live_diagnostics.py": "b915104bdc49a7c3d68750754d26d35641561c8365ce2d00a68d3b121b48de45",
+    "tests/test_present_submission_boundary.py": "54942d79450b08384394de93c9733f3100081b4de98d491975380da2cab51d7f",
+    "tests/test_runtime_status22.py": "2f67a4c5c8a7d238ae2ab86cb6700da48cef2cd8471e1f75bbca78505b8a8902",
+    "tests/xefg_cut_ownership_140.py": "6fd2d2dafd759459bb8a8aa7e62c2d7ce5ecd28c08ee7e451e7767767b2d1034"
+  },
+  "diff_sha256": "01e6afa8a78905777dafb6c218e2298427349e13260bad2fc649394f1eb58cc2",
+  "git_diff_check_exit_code": 0,
+  "non_test_diff": "",
+  "production_unchanged_against_review": true,
+  "production_sha256": {
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "5834785f3030ef2361d22129b3cba0333c9e21b99ddf2282cfcf1650384ad185",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp": "20320791a123b0c793454704ae908f2c9194902773af491324069e6090a23320",
+    "third_party/mochizuki/windows/src/core/nr_renodx.cpp": "de33b9210b82da00bab17baf75567a737e775c2bccb4279748ccd6412284d9f5",
+    "third_party/mochizuki/windows/src/core/nr_renodx.hpp": "b725a8d4be4e4fa9ad52e266cb0732618fc040dd1b2d1a8629a98e8712f0bdd5",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp": "99ebef56977cece8311598aff622f5ec2c74dc580490c9d0101df79fe2ee1a80",
+    "third_party/mochizuki/windows/src/core/nr_runtime.cpp": "601ce040c22187075f22c6c8ae7e0aa089b1f60e658c6e6dc1dcb48c54aace58",
+    "third_party/mochizuki/windows/src/core/nr_runtime.hpp": "1c524d2eb3e8a88c995596255a6ac7ecc428687ca37355db0483ae9e783ee9c3"
+  },
+  "native_lease_final_receipt": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/fixture-compat-b/native-lease-final/results.json",
+  "changes": [
+    "Use the actual portable HostProgress.h in affected generated fixtures; no new HostProgress stub.",
+    "Find the original capture-block endpoint at the enclosing if statement of the now-wrapped _WaitDx11ThenDx12 call, retaining the complete capture block.",
+    "Retain full missing-guide bridge logic; absent XeFG and HUD external boundaries abort if accidentally reached.",
+    "Provide call-through for the one-shot logging sink outside the extracted OuterPresent scope; the extracted real HostProgress wrapper remains intact.",
+    "Replace the pre-existing HostProgress stub include in the present-submission fixture with the production header."
+  ],
+  "assertions_removed_or_relaxed": false,
+  "commit_created": false,
+  "limitations": [
+    "Linux CPU boundary replay; no physical game, graphics-driver or GPU execution.",
+    "The one-shot firstAnrCall logger is modeled as an external sink; logger implementation behavior is outside these existing admission tests.",
+    "Attempt 3 group 16 completed its test log but its receipt writer failed because the parent moved the script path; the complete group was rerun successfully in attempt 4.",
+    "Other agents own separate fixture edits in this shared compatibility worktree."
+  ],
+  "baseline_failure_logs": {
+    "15": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/15.log",
+    "16": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/16.log",
+    "17": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/17.log",
+    "21": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/21.log",
+    "22": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/22.log",
+    "27": "/workspace/library-files/lemmylevni-r5-hf3-20261129/evidence/initial-committed-run-eb9acb5/build/cpu/27.log"
+  }
+}

@@ -1,0 +1,1707 @@
+diff --git a/.github/workflows/birim-testleri.yml b/.github/workflows/birim-testleri.yml
+index aa54c46f1dc986c9c6a1c1dbbfd3636f0d424834..2fa3a74c6a02a60b052c0e140aaa37914aed8763 100644
+--- a/.github/workflows/birim-testleri.yml
++++ b/.github/workflows/birim-testleri.yml
+@@ -490,6 +490,8 @@ jobs:
+           python3 -B tests/test_mochi110_native_config.py --out "$EVIDENCE/native-config"
+           python3 -B tests/test_mochi110_runtime_safety.py
+           python3 -B tests/test_mochi110_allocation_rollback.py --out "$EVIDENCE/allocation-rollback"
++          python3 -B tests/test_renodx_interleaved_hf3.py --out "$EVIDENCE/interleaved-preparation-hf3"
++          python3 -B tests/test_hf3_interleaved_admission.py --out "$EVIDENCE/interleaved-admission-hf3"
+           python3 -B tests/test_mochi110_composition_ownership.py --out "$EVIDENCE/composition-ownership"
+           python3 -B tests/test_mochi110_xefg_reset_order.py --out "$EVIDENCE/xefg-native-reset-order"
+           python3 -B tests/test_mochi110_xefg_optional_frames.py --out "$EVIDENCE/xefg-optional-frames"
+diff --git a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp
+index a85dbdae5a27b0febafda1c099e9a9ea9572c271..c350529239c7b486fd72d8d045b666a0b598b36c 100644
+--- a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp
++++ b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp
+@@ -56,6 +56,7 @@ struct ProductRuntime : nr::Runtime
+                 sc.settings.source_encoding = key.sourceEncoding; sc.settings.linear_unit_nits = key.linearNits;
+                 if (key.firstPass) sc.first_format = VK_FORMAT_R32G32B32A32_SFLOAT;
+                 reno = std::make_unique<nr::renodx::Stage>(h, sc);
++                reno->prepare_interleaved(key.renoInterleavedPasses, key.renoInterleavedPreset);
+                 fast = std::make_unique<mochi110::Fast>(composition, config.root + "/dlssnr-amd/shaders/runtime",
+                                                       config.width, config.height);
+             } else {
+diff --git a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp
+index 955ae8f8c504517f5a892ca3fd2cb4e75dece396..5dfb51fc39f8c466d10d17408c12d1f02b388a20 100644
+--- a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp
++++ b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp
+@@ -1746,6 +1746,9 @@ struct NetworkKey
+     float linearNits = 0.f;
+     // Official 0.1.0 RuntimeConfig model and optimized level; no private graphs.
+     int network = 1, layers = 0;
++    // Interleaved resources are prepared by the owned background builder. Zero/zero is off; a selected mode
++    // retains its resources even when this particular frame has no motion vectors.
++    uint32_t renoInterleavedPasses = 0, renoInterleavedPreset = 0;
+     bool operator==(const NetworkKey&) const = default;
+ };
+ 
+@@ -2966,7 +2969,32 @@ struct Session
+         const UINT64 composition = key.renodx ? width * height * 48 :
+             UINT64(key.width) * key.height * 32 + model(UINT(width)) * model(UINT(height)) *
+                 (96 + (key.prep ? 128 : 0) + (key.maxPasses > 1 ? 64 : 0) + (key.cascade ? 32 : 0));
+-        return kNetworkFixedBytes + activations + scaled + reno + first + twins + composition;
++        UINT64 interleaved = 0;
++        if (key.renoInterleavedPasses)
++        {
++            const UINT64 slots = key.renoInterleavedPasses;
++            // Stage::ensure_il: full-size base/trust/rings/composition/history/depth and double increments,
++            // plus the worst-size diagnostic image. Each of the six pyramid levels is rounded up separately.
++            interleaved = (70 + 16 * slots) * width * height;
++            UINT64 pw = width, ph = height, pyramidPixels = 0;
++            for (unsigned level = 0; level < 6; ++level)
++            {
++                pw = (pw + 1) / 2;
++                ph = (ph + 1) / 2;
++                pyramidPixels += pw * ph;
++            }
++            interleaved += 8 * (slots + 1) * pyramidPixels;
++            const bool laterPreset = key.renoInterleavedPreset == 2;
++            if (laterPreset)
++                interleaved += 32 * ((width + 7) / 8) * ((height + 7) / 8);
++            // N feature histories share a spare: N+1 total, versus the two already in the base estimate.
++            // FP32 and padded model extents bound either history format; their allocation still belongs to core.
++            interleaved += 16 * (slots - 1) * model(UINT(width)) * model(UINT(height));
++            // Allocation alignment allowance per Stage texture and additional core history. The existing margin
++            // and measured-growth maximum still apply; this is a conservative reserve, not driver calibration.
++            interleaved += (23 + 2 * slots + (laterPreset ? 2 : 0) + slots - 1) * (64ull << 10);
++        }
++        return kNetworkFixedBytes + activations + scaled + reno + first + twins + composition + interleaved;
+     }
+ 
+     // What the network for `key` costs in VRAM: the estimate, or what building or releasing it measured when that was
+@@ -3355,11 +3383,13 @@ struct Session
+         return std::move(runtime);
+     }
+ 
+-    // The runtime serves a frame of `key`'s extent and colour format: all a frame needs of it while a build for the
+-    // new model scale, pass count or colour encoding runs (keep serving).
++    // Compatible old model settings may keep serving during a build. Interleaved mode/count/preset must already
++    // be prepared: passing a different request to that stage would put pipeline/image preparation on the frame.
+     bool Serves(const NetworkKey& key) const
+     {
+-        return runtime && net.width == key.width && net.height == key.height && net.format == key.format;
++        return runtime && net.width == key.width && net.height == key.height && net.format == key.format &&
++            net.renoInterleavedPasses == key.renoInterleavedPasses &&
++            net.renoInterleavedPreset == key.renoInterleavedPreset;
+     }
+ 
+     // A finished build's network (built, for buildKey) becomes the frames'. The one they kept meanwhile is taken in the
+@@ -3423,7 +3453,11 @@ struct Session
+         const UINT64 need = NetworkNeed(key, g);
+         static constexpr char networkPurpose[]="the network";
+         bool admitted = VramAdmits(need, key.width, key.height, networkPurpose, why, &buildBaseUsage);
+-        if (!admitted && (!buried.empty() || Releasing()))
++        // A new Interleaved resource contract must return unavailable promptly under memory pressure too. Keep
++        // the current owner for an immediate settings rollback; normal Refused/Retry waits for real headroom.
++        const bool interleavedChange = net.renoInterleavedPasses != key.renoInterleavedPasses ||
++            net.renoInterleavedPreset != key.renoInterleavedPreset;
++        if (!admitted && !interleavedChange && (!buried.empty() || Releasing()))
+         {
+             // Not beside them: what was retired already goes first, after a drain of both sides (the drain lets the
+             // releaser free the networks), then the check again.
+@@ -3432,7 +3466,7 @@ struct Session
+             admitted = VramAdmits(need, key.width, key.height, networkPurpose, why, &buildBaseUsage);
+         }
+         const bool freeGeometry = geometry.width && !(geometry == g);
+-        if (!admitted && (runtime || freeGeometry))
++        if (!admitted && !interleavedChange && (runtime || freeGeometry))
+         {
+             // Then what the frames hold, but only when freeing it would make room: the game takes back what is
+             // freed, so a network given up for one that is then refused leaves nothing, not even the way back (OpenGL
+@@ -5155,6 +5189,22 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
+             // are the native route's.
+             if (renodx)
+             {
++                // Resolve the immutable request before admission. The builder key and the later job snapshot
++                // must describe the same resources, including the legacy INI and research preset override.
++                if (lemmySet.InterleavedOn())
++                {
++                    reno.passes_mode = 1;
++                    reno.fast_method = 0;
++                    reno.fast_interleaved_passes = uint32_t(lemmySet.interleaved);
++                    reno.fast_interleaved_preset = uint32_t(lemmySet.interleavedPreset);
++                }
++                if (reno.passes_mode == 1 && reno.fast_method == 0)
++                {
++                    reno.fast_interleaved_passes = std::clamp(reno.fast_interleaved_passes, 2u, 8u);
++                    reno.fast_interleaved_preset = nr::renodx::resolve_interleaved_preset(reno.fast_interleaved_preset);
++                    key.renoInterleavedPasses = reno.fast_interleaved_passes;
++                    key.renoInterleavedPreset = reno.fast_interleaved_preset;
++                }
+                 key.renodx = true;
+                 nr::renodx::working_resolution(reno, g.width, g.height, motionW, motionH, &key.renoWidth,
+                                                &key.renoHeight);
+@@ -5298,11 +5348,6 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
+             next.fastAttempt = fastAttempt;
+             next.reno = reno;
+             next.reno.passes = served;
+-            if (lemmySet.InterleavedOn()) {
+-                next.reno.passes_mode = 1; next.reno.fast_method = 0;
+-                next.reno.fast_interleaved_passes = uint32_t(lemmySet.interleaved);
+-                next.reno.fast_interleaved_preset = uint32_t(lemmySet.interleavedPreset);
+-            }
+             next.renoExposure = exposure;
+             next.styleGrade = styleGrade;
+             s->modelTelemetry.PreparedColour(MochizukiColour::Active(
+diff --git a/OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp b/OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp
+index 504932d3be2d0b6ceb96dc6480dda6453d375790..8ca2f2fd2e28df4021d38eab362f586121c4917b 100644
+--- a/OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp
++++ b/OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp
+@@ -44,7 +44,7 @@
+ namespace lemmy
+ {
+ 
+-inline constexpr const char* kEdition = "Mochi 0.1.0 / Lemmylevni 1.1 base-r2";
++inline constexpr const char* kEdition = "Mochi 0.1.0 / Lemmylevni 1.1 base-r5-hf3";
+ 
+ // [Network] Model: the networks the panel and Ctrl+F11 go through, in order.
+ namespace detail
+diff --git a/docs/superpowers/plans/2026-11-29-hf3-interleaved-preparation.md b/docs/superpowers/plans/2026-11-29-hf3-interleaved-preparation.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..aabe533d39b924d246a121a24440f0ab48ada110
+--- /dev/null
++++ b/docs/superpowers/plans/2026-11-29-hf3-interleaved-preparation.md
+@@ -0,0 +1,24 @@
++# HF3: prepare Interleaved before accepting a frame
++
++Baseline: 43546e726a21f476821dba3357043e17deb9cd22 (HF2). User reports that changing settings makes Opti and Insert disappear.
++
++## Evidence and boundary
++Both new user sessions reach NrEnqueue after enabling/requesting Interleaved 3/preset 1 and are terminated at the existing 200 ms IPC hard deadline. Their last runtime line precedes ensure_il; the subsequent depth-mode line is absent. ensure_il synchronously builds at least eight pipelines plus full-resolution images during Stage::record. Exact driver call duration was not measured. Insert lives in the terminated host, so key remapping is irrelevant.
++
++## Chosen correction
++Move requested Interleaved pipeline AND image preparation into the existing owned background network builder. Include Interleaved slots/preset in the requested resource key. Never serve an unprepared runtime for a new Interleaved request; while preparing, return the existing unavailable/bypass result without killing the host. Keep source model, quality, Fast strength, warmup and user settings unchanged. Preserve original 75/200 ms IPC bounds, exchange ownership, quarantine, ACK validation, GPU fences and final-image accounting.
++
++### Task 1: reproduce real stage behavior before edits
++Use the actual Windows nr_renodx.cpp with controlled Vulkan boundaries (or software Vulkan) to demonstrate that first use/preset/slot changes allocate pipelines/images on the frame thread. Capture a failing behavioral regression, not a source-text assertion. Include startup with Interleaved selected and live off-to-on transition.
++
++### Task 2: background stage preparation
++In third_party/mochizuki/windows/src/core/nr_renodx.hpp and .cpp add a preparation API used by ProductRuntime before publication. Prepare selected preset, grade variant, pp/mv pipelines and the requested slot count without submitting GPU commands; keep image layout transitions for the first command recording. Preserve prepared images when a frame temporarily lacks motion; invalidate logical history instead. Enforce readiness so a mismatching native request cannot silently trigger new heavyweight frame-time preparation. Keep non-prepared stage consumers compatible. Test partial construction/failure cleanup, no fake completion, no allocations during valid prepared recording and missing-motion recovery.
++
++### Task 3: runtime selection/admission
++In MochizukiNrRuntime.cpp and MochizukiComposition110.hpp derive immutable requested Interleaved resources before EnsureNetwork, include them in NetworkKey and Serves compatibility, prepare them in ProductRuntime constructor on existing builder. Account for reserved resources in VRAM admission. Reject insufficient-budget Interleaved resource-contract transitions through the existing retry path without entering synchronous Drain/ReleasesDone; retain the old runtime so reverting the setting can use it. Prevent current settings from bypassing the selected ready resource key. Cover off-to-on, preset/count changes, rapidly reversed settings, build failure, and temporary missing motion. Existing lastFinished/releaser ownership remains authoritative.
++
++### Task 4: review, build, deliver
++Independently review changes. Add the focused stage/runtime regressions to the existing CPU workflow and run its complete committed groups, including allocation/Interleaved/model-selection/settings tests, alongside a clean Windows-target build of only the changed runtime DLL. Update explicit adapted-source provenance if a pinned file changes; do not loosen historical gates. Verify PE architecture, unchanged export ABI/import module sets, source manifest and delivery bytes. Package only necessary file(s) with correct game-relative path. Save exact artifact, private source checkpoint and Notion continuation state. Do not claim real GPU/game acceptance or certainty about the individual blocked Vulkan call.
++
++## Remaining boundary
++The native neural runtime can still allocate per-feature temporal images and descriptor sets when the Interleaved network callback first runs. This occurs after the depth-mode message that is absent in both user failures and does not compile compute pipelines. No safe host-only feature preparation API exists; dummy command recording would alter layout/history/ownership. HF3 removes Stage Interleaved preparation from recording, not all possible first-frame costs or every cause of an IPC timeout.
+diff --git a/provenance/mochi110-upstream.json b/provenance/mochi110-upstream.json
+index f4b4b50190f367744467bb2be146e8e12b116e66..8a85c3e5c837ec22a95f71dfb7a07a374409b6cc 100644
+--- a/provenance/mochi110-upstream.json
++++ b/provenance/mochi110-upstream.json
+@@ -10002,12 +10002,12 @@
+       "reason": "Keep legacy record/shell/alias sources scoped to a build and its lazy kernels; Validate record ABI before cached import; report actual record push size; Bind import-cache identity to source/template/record/push/workgroup/build/driver/GPU data and publish via exclusive temporary directories without exposing partial blobs R2: reuse the existing verified h16 grade carrier for its accelerated record, cache no-template captures, and separate persistent binaries using the driver-provided logical-device global key; preserve fatal Vulkan errors and atomic publication. Exact opt-in NR_HPASS=1 accelerated alias follows official hotfix c538883e, retaining the original pipeline layout including binding 11, push range and accelerated record."
+     },
+     "windows/src/core/nr_renodx.cpp": {
+-      "sha256": "c47d60625826a5671341f0e08b6da2a60e57963fa808b143109f977269cda794",
+-      "reason": "Own partially constructed stage resources through Impl destruction and local buffer/program/pool transactions; rollback allocation/map failures; Export the first composed real pass and preprocess meter to caller-owned resources; preserve custom interleaved motion/depth/reset diagnostics"
++      "sha256": "de33b9210b82da00bab17baf75567a737e775c2bccb4279748ccd6412284d9f5",
++      "reason": "Own partially constructed stage resources through Impl destruction and local buffer/program/pool transactions; rollback allocation/map failures; Export the first composed real pass and preprocess meter to caller-owned resources; preserve custom interleaved motion/depth/reset diagnostics HF3 prepares selected Interleaved pipelines (including grade acceleration) and images in the existing owned builder before publication; records only fresh-image transitions on the first real command buffer, retains resources across missing-motion gaps, rejects mismatching or partially prepared stages, closes the borrowed depth-view cleanup gap, and preserves VkResult error classification for OOM/device-loss handling."
+     },
+     "windows/src/core/nr_renodx.hpp": {
+-      "sha256": "7d026fff6e529efed5330352461ee43cc1769dbbc8c6bdc34f7962210aa6ffbc",
+-      "reason": "Optional first-pass output, preprocess-meter copy and detailed interleaved facts API for the custom host"
++      "sha256": "b725a8d4be4e4fa9ad52e266cb0732618fc040dd1b2d1a8629a98e8712f0bdd5",
++      "reason": "Optional first-pass output, preprocess-meter copy and detailed interleaved facts API for the custom host HF3 exposes one-time pre-record Interleaved preparation and the shared effective-preset resolver; non-prepared legacy consumers retain their lazy behavior."
+     },
+     "windows/src/core/nr_runtime.cpp": {
+       "sha256": "601ce040c22187075f22c6c8ae7e0aa089b1f60e658c6e6dc1dcb48c54aace58",
+diff --git a/tests/daniel_idle24.cpp.in b/tests/daniel_idle24.cpp.in
+index c23310c7c843e457c4c0fa6c34525ba44d3e807c..d2c81867b062f98e35d159e9ad0f73c50679114b 100644
+--- a/tests/daniel_idle24.cpp.in
++++ b/tests/daniel_idle24.cpp.in
+@@ -78,6 +78,9 @@ static void RunOuter(const std::string& route, const std::string& test)
+         {
+             auto* _fg = &presenter;
+             auto* _dx12Device = &dxDevice;
++            const bool dx11HudfixPresent = false;
++            constexpr int DXGI_ERROR_WAS_STILL_DRAWING = static_cast<int>(0x887A000Au);
++            const auto finishTrace = [](int, Drop::Failure) { std::abort(); };
+             // @bridge_pre@
+             afterPre = Counts {};
+             // @bridge_evaluate@
+diff --git a/tests/legacy_fsr/stage237.cpp.in b/tests/legacy_fsr/stage237.cpp.in
+index d2792c540e2013a50f6db74fb24154203bf5da94..64596a2a0f9b3562264fb9c84e1ca9d350731185 100644
+--- a/tests/legacy_fsr/stage237.cpp.in
++++ b/tests/legacy_fsr/stage237.cpp.in
+@@ -5,6 +5,7 @@
+ #include <algorithm>
+ #include <memory>
+ #include <utility>
++#include "diagnostics/HostProgress.h"
+ #include "telemetry/FramePacing.h"
+ #include "dlssnr/amd/MotionEvidence.h"
+ namespace MotionEvidence=AmdPresentExperimental::MotionEvidence;
+diff --git a/tests/mochizuki_async_owner104.cpp.in b/tests/mochizuki_async_owner104.cpp.in
+index 066349b4d29388c2d0a68a23fe3fe42c940484b6..5f795235a69c39587ccd017f7e9f80d6a0da6cfe 100644
+--- a/tests/mochizuki_async_owner104.cpp.in
++++ b/tests/mochizuki_async_owner104.cpp.in
+@@ -61,6 +61,7 @@ struct NetworkKey {
+          cascade=false,firstPass=false,renodx=false;
+     float scale=1.f;
+     int network=3,layers=0;
++    uint32_t renoInterleavedPasses=0,renoInterleavedPreset=0;
+     bool operator==(const NetworkKey&)const=default;
+ };
+ struct Geometry {UINT width=1920,height=1080;bool operator==(const Geometry&)const=default;};
+diff --git a/tests/nr_vram_replacement136.py b/tests/nr_vram_replacement136.py
+index a6cb1bd57e91f60c75d68a9174d9e3ac1044afff..6bbcbab5b21ba015e851438855cc4f76b78b09bf 100644
+--- a/tests/nr_vram_replacement136.py
++++ b/tests/nr_vram_replacement136.py
+@@ -15,7 +15,7 @@ code=r'''
+ #include <cassert>
+ using UINT=unsigned;using UINT64=std::uint64_t;constexpr UINT64 MB=1ull<<20;
+ UINT64 GetTickCount64(){return 1;}namespace nr{template<class...T>void logf(T...){}}
+-struct K {UINT width=1920,height=1080;UINT64 bytes=0;};
++struct K {UINT width=1920,height=1080;UINT64 bytes=0;UINT renoInterleavedPasses=0,renoInterleavedPreset=0;};
+ struct G {UINT width=1920;bool operator==(const G&)const=default;};
+ struct Stats {template<class...T>void Memory(T...){}template<class...T>void Retry(T...){}void Clear(){}};
+ struct Hold {UINT64 until=0;void Refused(K,const char*){}};
+diff --git a/tests/renodx_interleaved_hf3.cpp b/tests/renodx_interleaved_hf3.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..31f94a60e69aa90a0bb8505502daf7f2031b7179
+--- /dev/null
++++ b/tests/renodx_interleaved_hf3.cpp
+@@ -0,0 +1,239 @@
++// Actual RenoDX Stage with only Vulkan and the neural-network callback modeled.
++// Catches first-use compilation/allocation on the recording thread, missing
++// preset/grade preparation, prepared-resource retirement on a motion gap, and
++// partial preparation leaks. No shader, GPU or Windows driver is executed.
++#include <vulkan/vulkan.h>
++#define vkCmdPipelineBarrier allocation_ledger_barrier
++#include "mochi110_allocation_ledger.hpp"
++#undef vkCmdPipelineBarrier
++#include "nr_renodx.hpp"
++#include "nr_gpu_completion.hpp"
++#include <algorithm>
++#include <memory>
++
++namespace boundary {
++inline size_t commands=0, descriptors=0;
++inline std::array<unsigned,4096> initialized{};
++inline bool preparing=false;
++void command(VkCommandBuffer cmd) {
++    alloc_test::require(cmd!=VK_NULL_HANDLE,"a GPU command was recorded without a command buffer");
++    alloc_test::require(!preparing,"preparation recorded GPU commands");
++    ++commands;
++}
++}
++extern "C" {
++VKAPI_ATTR void VKAPI_CALL vkCmdPipelineBarrier(VkCommandBuffer c,VkPipelineStageFlags,VkPipelineStageFlags,VkDependencyFlags,uint32_t,const VkMemoryBarrier*,uint32_t,const VkBufferMemoryBarrier*,uint32_t count,const VkImageMemoryBarrier* barriers) {
++    boundary::command(c);
++    for(uint32_t n=0;n<count;++n){const auto& b=barriers[n];
++        if(b.oldLayout==VK_IMAGE_LAYOUT_UNDEFINED&&b.newLayout==VK_IMAGE_LAYOUT_GENERAL){
++            alloc_test::require(alloc_test::get(alloc_test::id(b.image),alloc_test::Kind::Image)!=nullptr,"transition used a dead image");
++            ++boundary::initialized[alloc_test::index(alloc_test::id(b.image))];
++        }
++    }
++}
++VKAPI_ATTR VkResult VKAPI_CALL vkAllocateDescriptorSets(VkDevice,const VkDescriptorSetAllocateInfo* info,VkDescriptorSet* out) {
++    using namespace alloc_test;get(id(info->descriptorPool),Kind::DescriptorPool);
++    for(uint32_t i=0;i<info->descriptorSetCount;++i){get(id(info->pSetLayouts[i]),Kind::Dsl);out[i]=handle<VkDescriptorSet>(0x100000+(++boundary::descriptors));}
++    return VK_SUCCESS;
++}
++VKAPI_ATTR VkResult VKAPI_CALL vkFreeDescriptorSets(VkDevice,VkDescriptorPool,uint32_t,const VkDescriptorSet*) {return VK_SUCCESS;}
++VKAPI_ATTR VkResult VKAPI_CALL vkResetDescriptorPool(VkDevice,VkDescriptorPool p,VkDescriptorPoolResetFlags) {alloc_test::get(alloc_test::id(p),alloc_test::Kind::DescriptorPool);return VK_SUCCESS;}
++VKAPI_ATTR void VKAPI_CALL vkUpdateDescriptorSets(VkDevice,uint32_t,const VkWriteDescriptorSet*,uint32_t,const VkCopyDescriptorSet*) {}
++VKAPI_ATTR void VKAPI_CALL vkCmdBindPipeline(VkCommandBuffer c,VkPipelineBindPoint,VkPipeline p) {boundary::command(c);alloc_test::get(alloc_test::id(p),alloc_test::Kind::Pipeline);}
++VKAPI_ATTR void VKAPI_CALL vkCmdBindDescriptorSets(VkCommandBuffer c,VkPipelineBindPoint,VkPipelineLayout p,uint32_t,uint32_t,const VkDescriptorSet*,uint32_t,const uint32_t*) {boundary::command(c);alloc_test::get(alloc_test::id(p),alloc_test::Kind::Layout);}
++VKAPI_ATTR void VKAPI_CALL vkCmdPushConstants(VkCommandBuffer c,VkPipelineLayout p,VkShaderStageFlags,uint32_t,uint32_t,const void*) {boundary::command(c);alloc_test::get(alloc_test::id(p),alloc_test::Kind::Layout);}
++VKAPI_ATTR void VKAPI_CALL vkCmdDispatch(VkCommandBuffer c,uint32_t x,uint32_t y,uint32_t z) {boundary::command(c);alloc_test::require(x&&y&&z,"zero dispatch extent");}
++VKAPI_ATTR void VKAPI_CALL vkCmdCopyImage(VkCommandBuffer c,VkImage,VkImageLayout,VkImage,VkImageLayout,uint32_t,const VkImageCopy*) {boundary::command(c);}
++VKAPI_ATTR void VKAPI_CALL vkCmdClearColorImage(VkCommandBuffer c,VkImage,VkImageLayout,const VkClearColorValue*,uint32_t,const VkImageSubresourceRange*) {boundary::command(c);}
++VKAPI_ATTR void VKAPI_CALL vkCmdBlitImage(VkCommandBuffer c,VkImage,VkImageLayout,VkImage,VkImageLayout,uint32_t,const VkImageBlit*,VkFilter) {boundary::command(c);}
++VKAPI_ATTR void VKAPI_CALL vkCmdCopyBuffer(VkCommandBuffer c,VkBuffer,VkBuffer,uint32_t,const VkBufferCopy*) {boundary::command(c);}
++VKAPI_ATTR void VKAPI_CALL vkCmdCopyImageToBuffer(VkCommandBuffer c,VkImage,VkImageLayout,VkBuffer,uint32_t,const VkBufferImageCopy*) {boundary::command(c);}
++VKAPI_ATTR void VKAPI_CALL vkCmdFillBuffer(VkCommandBuffer c,VkBuffer,VkDeviceSize,VkDeviceSize,uint32_t) {boundary::command(c);}
++VKAPI_ATTR void VKAPI_CALL vkCmdResetQueryPool(VkCommandBuffer c,VkQueryPool,uint32_t,uint32_t) {boundary::command(c);}
++VKAPI_ATTR void VKAPI_CALL vkCmdWriteTimestamp(VkCommandBuffer c,VkPipelineStageFlagBits,VkQueryPool,uint32_t) {boundary::command(c);}
++VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceProperties(VkPhysicalDevice,VkPhysicalDeviceProperties* out) {*out={};out->limits.timestampPeriod=1.f;}
++VKAPI_ATTR VkResult VKAPI_CALL vkCreateQueryPool(VkDevice,const VkQueryPoolCreateInfo*,const VkAllocationCallbacks*,VkQueryPool*) {return VK_ERROR_FEATURE_NOT_PRESENT;}
++VKAPI_ATTR VkResult VKAPI_CALL vkGetQueryPoolResults(VkDevice,VkQueryPool,uint32_t,uint32_t,size_t,void*,VkDeviceSize,VkQueryResultFlags) {return VK_NOT_READY;}
++VKAPI_ATTR VkResult VKAPI_CALL vkMapMemory(VkDevice,VkDeviceMemory,VkDeviceSize,VkDeviceSize,VkMemoryMapFlags,void**) {return VK_ERROR_MEMORY_MAP_FAILED;}
++}
++
++namespace {
++using namespace alloc_test;
++using nr::renodx::Stage;
++using nr::renodx::StageConfig;
++using nr::renodx::StageFrame;
++using nr::renodx::Settings;
++constexpr uint32_t W=65,H=47;
++// The baseline lacks this API. Keep the baseline's actual first-record behavior
++// executable so RED is a behavioral assertion, not a compilation failure.
++template<class T> bool prepare(T& stage,uint32_t slots,uint32_t preset) {
++    if constexpr(requires(T& s){s.prepare_interleaved(slots,preset);}) {
++        stage.prepare_interleaved(slots,preset);return true;
++    } else return false;
++}
++struct Heavy {size_t pipelines=0,images=0,memory=0;size_t total()const{return pipelines+images+memory;}};
++Heavy made_since(size_t first) {
++    Heavy h;
++    for(size_t i=first+1;i<=s.next;++i){const auto kind=s.objects[i].kind;
++        h.pipelines+=kind==Kind::Pipeline;h.images+=kind==Kind::Image;h.memory+=kind==Kind::Memory;}
++    return h;
++}
++void no_heavy_since(size_t first) {
++    const auto h=made_since(first);
++    if(h.total()) throw std::runtime_error("recording performed heavyweight first-use work: pipelines="+std::to_string(h.pipelines)+" images="+std::to_string(h.images)+" memory="+std::to_string(h.memory));
++}
++nr::HostDevice host() {nr::HostDevice h;h.device=device();h.physical=handle<VkPhysicalDevice>(13);return h;}
++StageConfig config(const char* shaders,uint32_t slots,uint32_t preset) {
++    StageConfig c;c.shaders=shaders;c.width=c.nr_width=W;c.height=c.nr_height=H;
++    c.frame_format=VK_FORMAT_R8G8B8A8_UNORM;c.present=1;c.settings.passes=1;
++    c.settings.passes_mode=slots?1:0;c.settings.fast_method=0;
++    c.settings.fast_interleaved_passes=slots?slots:3;c.settings.fast_interleaved_preset=preset;
++    c.settings.detail_stability=1;return c;
++}
++struct Input {
++    VkImage colour=make<VkImage>(Kind::Image),motion=make<VkImage>(Kind::Image),depth=make<VkImage>(Kind::Image);
++    ~Input(){kill(id(depth),Kind::Image);kill(id(motion),Kind::Image);kill(id(colour),Kind::Image);}
++    StageFrame frame(bool vectors=true,bool grade=false)const {
++        StageFrame f;f.colour.image=colour;f.colour.format=VK_FORMAT_R8G8B8A8_UNORM;f.colour.width=W;f.colour.height=H;
++        f.colour.before=f.colour.after=VK_IMAGE_LAYOUT_GENERAL;
++        f.colour.usage=VK_IMAGE_USAGE_STORAGE_BIT|VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
++        f.output=f.colour;f.after_upscale=false;
++        if(vectors){f.motion=f.colour;f.motion.image=motion;f.motion.format=VK_FORMAT_R16G16_SFLOAT;f.motion_scale_x=f.motion_scale_y=1.f;
++            f.depth=f.colour;f.depth.image=depth;f.depth.format=VK_FORMAT_R32_SFLOAT;}
++        f.style_grade=grade;f.style_grade_accel=grade;return f;
++    }
++};
++struct FrameResult {unsigned calls=0,resets=0,histories=0;uint32_t ran=0;};
++FrameResult record(Stage& stage,StageFrame frame) {
++    const auto ticket=std::make_shared<nr::gpu::Recording>();
++    nr::gpu::Scope scope(ticket);FrameResult result;
++    try {
++        result.ran=stage.record(handle<VkCommandBuffer>(17),frame,[&](uint32_t,const nr::ColourFrame&,const nr::ColourFrame&,bool reset){
++            ++result.calls;result.resets+=reset;result.histories+=stage.network_motion().history.image!=VK_NULL_HANDLE;
++        });
++    } catch(...) {ticket->seal();throw;}
++    // This boundary discards recorded GPU commands; sealing with no submission
++    // is the production owner's explicit never-submitted receipt, not GPU proof.
++    ticket->seal();return result;
++}
++void ready(Stage& stage,uint32_t slots,uint32_t preset) {
++    const auto cmds=boundary::commands,submits=nr::gpu::submissions.load();
++    boundary::preparing=true;
++    try{const bool api=prepare(stage,slots,preset);(void)api;}
++    catch(...){boundary::preparing=false;throw;}
++    boundary::preparing=false;
++    require(boundary::commands==cmds&&!s.submits&&!s.waits&&nr::gpu::submissions.load()==submits,"preparation fabricated GPU work or completion");
++}
++void first_record(const char* shaders,uint32_t slots,uint32_t preset,bool grade,bool gap,bool cold_gap,bool legacy) {
++    s.reset();boundary::commands=boundary::descriptors=0;boundary::initialized={};
++    {
++        Input input;auto cfg=config(shaders,slots,preset);if(grade)cfg.settings.style=1;
++        Stage stage(host(),cfg);const auto preparation_start=s.next;if(!legacy)ready(stage,slots,preset);
++        const auto preparation_end=s.next;
++        const auto prepared_transitions=[&](unsigned expected){
++            for(size_t i=preparation_start+1;i<=preparation_end;++i)if(s.objects[i].kind==Kind::Image){
++                require(s.objects[i].alive,"prepared image was retired during a motion gap");
++                require(boundary::initialized[i]==expected,"prepared image did not receive exactly one first-record transition");
++            }
++        };
++        prepared_transitions(0);
++        if(cold_gap){const auto first=s.next;auto absent=record(stage,input.frame(false,grade));require(absent.calls==1,"missing motion did not preserve one-pass fallback");if(!legacy)no_heavy_since(first);}
++        auto frame=input.frame(true,grade);if(legacy)frame.depth={};
++        const auto first=s.next;auto result=record(stage,frame);
++        require(result.calls==slots&&result.ran==slots&&result.resets==slots,"initial Interleaved record did not reset every requested slot");
++        require(stage.facts().interleaved&&stage.facts().il_motion&&stage.facts().il_depth==!legacy,"Interleaved guide facts absent");
++        if(legacy)require(made_since(first).total()>0,"unprepared consumer lost its legacy lazy path");else no_heavy_since(first);
++        prepared_transitions(1);
++        const auto steady_start=s.next;auto steady=record(stage,frame);
++        require(steady.calls==1&&steady.resets==0&&steady.histories==1&&!stage.facts().il_reset,"steady Interleaved frame did not use one scheduled slot and its history");
++        if(!legacy)no_heavy_since(steady_start);
++        prepared_transitions(1);
++        if(gap){
++            const auto held=s.next;auto absent=record(stage,input.frame(false,grade));require(absent.calls==1,"motion gap lost fallback");no_heavy_since(held);
++            const auto resumed=s.next;auto returned=record(stage,input.frame(true,grade));
++            require(returned.calls==slots&&returned.resets==slots&&stage.facts().il_reset,"motion return reused stale Interleaved history");no_heavy_since(resumed);
++            prepared_transitions(1);
++        }
++    }
++    empty();require(!s.submits,"Stage submitted GPU work");
++}
++void depth_borrow_cleanup(const char* shaders) {
++    s.reset();{
++        Input input;Stage stage(host(),config(shaders,3,1));record(stage,input.frame());
++    }empty();
++}
++void preset_resolution(const char* shaders,uint32_t override_preset) {
++    for(const uint32_t configured:{0u,1u,2u,99u}){
++        const auto expected=override_preset?override_preset:configured==1u||configured==2u?configured:nr::fast::kDefaultInterleavedPreset;
++        require(nr::renodx::resolve_interleaved_preset(configured)==expected,"effective preset changed the environment/default semantics");
++        s.reset();{
++            Input input;Stage stage(host(),config(shaders,3,configured));const auto start=s.next;ready(stage,3,configured);
++            const auto made=made_since(start);
++            require(made.pipelines==(expected==1u?14u:16u)&&made.images==(expected==1u?29u:31u),"preparation did not select exactly the effective preset and its grade variant");
++            const auto first=s.next;auto result=record(stage,input.frame());require(result.calls==3,"resolved preset failed to record");no_heavy_since(first);
++        }empty();
++    }
++}
++void mismatch(const char* shaders,uint32_t initial,uint32_t requested,uint32_t first_preset,uint32_t new_preset) {
++    s.reset();{
++        Input input;auto cfg=config(shaders,initial,first_preset);Stage stage(host(),cfg);ready(stage,initial,first_preset);
++        auto change=cfg.settings;change.passes_mode=requested?1:0;change.fast_interleaved_passes=requested;change.fast_interleaved_preset=new_preset;stage.set(change);
++        const auto before=s.next,commands=boundary::commands;bool caught=false;
++        try{record(stage,input.frame());}catch(const std::exception&){caught=true;}
++        require(caught,"unprepared Interleaved request was accepted");no_heavy_since(before);
++        require(boundary::commands==commands,"unprepared request recorded partial GPU work");
++    }empty();
++}
++void after_record(const char* shaders) {
++    s.reset();{
++        Input input;auto cfg=config(shaders,3,1);Stage stage(host(),cfg);ready(stage,3,1);record(stage,input.frame());
++        const auto before=s.next;bool caught=false;
++        try{require(prepare(stage,2,2),"preparation API absent");}catch(const std::exception&){caught=true;}
++        require(caught,"preparation accepted a stage that already recorded");no_heavy_since(before);
++    }empty();
++}
++void preparation_fault(const char* shaders,uint32_t preset,size_t api_fault,long cpu_fault,bool need_fault,size_t* calls,long* cpp) {
++    s.reset();{
++        Stage stage(host(),config(shaders,3,preset));
++        s.api_calls=0;s.fail_api=api_fault;cpp_at=cpu_fault;cpp_calls=0;bool caught=false;
++        try{require(prepare(stage,3,preset),"preparation API absent");}catch(const std::exception&){caught=true;}
++        cpp_at=-1;if(calls)*calls=s.api_calls;if(cpp)*cpp=cpp_calls;
++        require(caught==need_fault,"preparation outcome did not match injected failure");
++        if(api_fault)require(s.injected,"preparation Vulkan fault site not reached");
++        if(cpu_fault>0)require(cpp_failed,"preparation CPU fault site not reached");
++        require(!s.submits&&!s.waits,"preparation performed GPU work");
++        if(caught){
++            s.fail_api=0;const auto before=s.next,commands=boundary::commands;bool retry=false,recording=false;
++            try{prepare(stage,3,preset);}catch(const std::exception&){retry=true;}
++            try{record(stage,StageFrame{});}catch(const std::exception&){recording=true;}
++            require(retry&&recording,"partially prepared stage admitted retry or recording");no_heavy_since(before);
++            require(boundary::commands==commands,"partially prepared stage recorded GPU work");
++        }
++    }empty();
++}
++void faults(const char* shaders,uint32_t preset,bool cpu) {
++    size_t sites=0;long allocations=0;preparation_fault(shaders,preset,0,0,false,&sites,&allocations);
++    if(cpu)for(long n=1;n<=allocations;++n)preparation_fault(shaders,preset,0,n,true,nullptr,nullptr);
++    else for(size_t n=1;n<=sites;++n)preparation_fault(shaders,preset,n,-1,true,nullptr,nullptr);
++    preparation_fault(shaders,preset,0,-1,false,nullptr,nullptr);
++    std::cout<<" fault_sites="<<(cpu?allocations:long(sites));
++}
++}
++int main(int argc,char** argv){try{
++    require(argc==3,"case and shader directory required");std::string name=argv[1];
++    unsigned preset=1,slots=3;if(name.find("-2-")!=std::string::npos)preset=2;
++    if(name.ends_with("-2"))slots=2;else if(name.ends_with("-8"))slots=8;
++    if(name=="mismatch-off-on")mismatch(argv[2],0,3,1,1);
++    else if(name=="mismatch-count")mismatch(argv[2],3,8,1,1);
++    else if(name=="mismatch-preset")mismatch(argv[2],3,3,1,2);
++    else if(name=="mismatch-on-off")mismatch(argv[2],3,0,1,1);
++    else if(name=="after-record")after_record(argv[2]);
++    else if(name=="depth-borrow-cleanup")depth_borrow_cleanup(argv[2]);
++    else if(name.starts_with("preset-"))preset_resolution(argv[2],name=="preset-env-1"?1u:name=="preset-env-2"?2u:0u);
++    else if(name.starts_with("fault-gpu"))faults(argv[2],preset,false);
++    else if(name.starts_with("fault-cpu"))faults(argv[2],preset,true);
++    else first_record(argv[2],slots,preset,name.find("grade")!=std::string::npos,name.find("gap")!=std::string::npos,name.find("cold-gap")!=std::string::npos,name.starts_with("legacy"));
++    std::cout<<" PASS "<<name<<" commands="<<boundary::commands<<"\n";return 0;
++}catch(const std::exception& e){cpp_at=-1;boundary::preparing=false;std::cerr<<"FAIL "<<(argc>1?argv[1]:"case")<<": "<<e.what()<<" live="<<s.live()<<" invalid="<<s.violations<<"\n";
++    for(size_t n=1;n<=s.next;++n)if(s.objects[n].alive)std::cerr<<" live_handle="<<base+n<<" kind="<<int(s.objects[n].kind)<<" parent="<<s.objects[n].parent<<"\n";
++    return 1;}}
+diff --git a/tests/source_continuity_140.cpp b/tests/source_continuity_140.cpp
+index 9b25fe833979e380d2bb73b67a428ca9d4b8e4ce..2ab5a11fe78bb7fcaba7dd946d6f21a5fd21b31e 100644
+--- a/tests/source_continuity_140.cpp
++++ b/tests/source_continuity_140.cpp
+@@ -8,6 +8,7 @@
+ #include "../OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
+ #include "../OptiScaler/with_dx12/BridgeCopyPolicy.h"
+ #include "../OptiScaler/telemetry/FrameDropTrace.h"
++#include "../OptiScaler/diagnostics/HostProgress.h"
+ #if __has_include("PresentContinuity.h")
+ #include "PresentContinuity.h"
+ #endif
+diff --git a/tests/streamline_present_boundary102.cpp.in b/tests/streamline_present_boundary102.cpp.in
+index a361766e0e111ecb1f295c78ce1c768ab16b1ba1..c2c6d76aae1d3b8c8e0b9d9547e671342971e054 100644
+--- a/tests/streamline_present_boundary102.cpp.in
++++ b/tests/streamline_present_boundary102.cpp.in
+@@ -1,5 +1,6 @@
+ #include "tests/xefg_streamline_input_140_runtime.h"
+ #include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
++#include "OptiScaler/diagnostics/HostProgress.h"
+ #include <string>
+ // @collector@
+ 
+diff --git a/tests/test_acceptance103_faults.py b/tests/test_acceptance103_faults.py
+index 93c318a41069c576fa690815ba630d856cf55fa5..3bb409937f3ebcfd6b723b55dd9b2ab4defdbe87 100644
+--- a/tests/test_acceptance103_faults.py
++++ b/tests/test_acceptance103_faults.py
+@@ -83,7 +83,7 @@ def main():
+     assert probe in driver
+     cpp=out/"destroy/delayed.cpp";cpp.write_text("".join(globs[k] for k in ("header","owned","fixture","bodies"))+driver)
+     native=out/"destroy/delayed"
+-    compile_ok=run("build-destroy",["c++","-include",ROOT/"OptiScaler/framegen/xefg/XeFGPresentObservation.h","-include",
++    compile_ok=run("build-destroy",["c++","-include",ROOT/"OptiScaler/diagnostics/HostProgress.h","-include",ROOT/"OptiScaler/framegen/xefg/XeFGPresentObservation.h","-include",
+         ROOT/"OptiScaler/framegen/xefg/XeFGCutContinuity.h","-include",ROOT/"OptiScaler/misc/StageTiming103.h","-std=c++20","-O1","-pthread",
+         "-I"+str(ROOT/"external/xess/inc/xess_fg"),cpp,"-o",native])
+     results["F10"]=False
+diff --git a/tests/test_anr_guide_hold.py b/tests/test_anr_guide_hold.py
+index d07c896589423ec9a8fdec19fa5e9c3b294bf9fd..98442b3d879b292283e6079e18e36ee132f749b3 100644
+--- a/tests/test_anr_guide_hold.py
++++ b/tests/test_anr_guide_hold.py
+@@ -238,7 +238,22 @@ else:
+     raw_setting=bridge.rfind('            const bool fgEnabled =',offset,begin)
+     if raw_setting >= 0:begin=raw_setting
+     end=bridge.index('            FG_Constants constants',begin)
+-    out+='\nvoid MissingBridge(DLSSG_Dx12& f,bool dlssg=true,bool usable=false){DLSSG_Common* _fg=&f;'+bridge[begin:end]+'}\n'
++    # Preserve the complete current missing-guide block. These lifecycle cases
++    # own only DLSSG, so an unrelated XeFG admission/Present boundary must fail
++    # if reached rather than supplying a replacement implementation.
++    out=out.replace('struct Hudfix_Dx11{static void ResetCounters(){}};',
++                    'struct Hudfix_Dx11{static void ResetCounters(){} static void PresentEnd(){std::abort();}};')
++    out+='''
++struct XeFG_Dx12 : DLSSG_Common {
++    OwnedMutex Mutex;
++    void SkipPresentAdmission(){std::abort();}
++};
++void MissingBridge(DLSSG_Dx12& f,bool dlssg=true,bool usable=false){
++DLSSG_Common* _fg=&f;
++const bool dx11HudfixPresent=false;
++constexpr int DXGI_ERROR_WAS_STILL_DRAWING=static_cast<int>(0x887A000Au);
++const auto finishTrace=[](int,Drop::Failure){std::abort();};
++'''+bridge[begin:end]+'}\n'
+     native=(root/'OptiScaler/menu/menu_overlay_dx.cpp').read_text()
+     native_missing=fn(native,'    if (!usable && !cutOwner')
+     out+='\nvoid MissingNative(DLSSG_Dx12& f,bool usable=false,bool dlssg=true){\n'
+@@ -294,6 +309,10 @@ struct OuterChain{DLSSG_Dx12& f;bool prepare;int Present(unsigned,unsigned){++si
+ int OuterPresent(DLSSG_Dx12& f,bool prepare=false){
+  bool dlssg=true;DLSSG_Common* _fg=&f;OuterChain chain{f,prepare};auto* _fgSwapChain=&chain;unsigned SyncInterval=0,Flags=0;
+  const bool traceEnabled=sim::traceEnabled;auto& trace=sim::outerTrace;
++ // The one-shot logger is an external sink. Preserve its call-through and
++ // the actual HostProgress wrapper in the extracted visible-present body.
++ const bool anrTagsAcceptedThisFrame=false;
++ const auto firstAnrCall=[](unsigned,const char*,bool,auto&& call){return call();};
+  // Recovery is a separate boundary covered by test_bridge_recovery_162.py.
+  // Preserve its non-presented result while observing the real hold branch's reason.
+  auto presentReal=[](const char*,Drop::Failure reason){++sim::fallbacks;sim::fallbackReason=reason;return DXGI_ERROR_WAS_STILL_DRAWING;};
+@@ -698,6 +717,7 @@ with context as tmp:
+     # the new recorder header to exercise its original lifecycle behavior.
+     fixture_root=Path(__file__).resolve().parents[1]
+     command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),'-I',str(fixture_root/'tests'),'-I',str(fixture_root/'external/streamline'),'-I',str(fixture_root/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
++    command[1:1]=['-include',str(fixture_root/'OptiScaler/diagnostics/HostProgress.h')]
+     if a.hooks: command[1:1]=['-I',str(a.hooks.resolve().parents[1])]
+     compile_result=subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+     run_result=subprocess.run([str(binary)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) if compile_result.returncode==0 else None
+diff --git a/tests/test_daniel_binding_retry.py b/tests/test_daniel_binding_retry.py
+index 642a50a25996e77d763e9905cce86782689c7f2f..9bb0f1d98a5a1c763c64cfe3350e61d4aef57f44 100644
+--- a/tests/test_daniel_binding_retry.py
++++ b/tests/test_daniel_binding_retry.py
+@@ -43,6 +43,7 @@ FIXTURE = r'''
+ #include <condition_variable>
+ #include <mutex>
+ #include <limits>
++#include "../OptiScaler/diagnostics/HostProgress.h"
+ #define TEST_WRAPPER_OWNER103
+ #include "fg_lifecycle_boundary103.h"
+ // @BOUNDARY@
+@@ -154,6 +155,10 @@ HRESULT PresentBridge(IDXGISwapChain* _fgSwapChain,UINT Flags)
+ {
+     const UINT SyncInterval=2;
+     const bool traceEnabled=false;
++    // This binding replay has no ANR guide-tagging stage. Its optional first-use
++    // log sink is disabled; preserve the complete production Present call below.
++    const bool anrTagsAcceptedThisFrame=false;
++    const auto firstAnrCall=[](unsigned,const char*,bool,auto&& call){return call();};
+     // @BRIDGE_PRESENT@
+     (void)visibleStarted;
+     return result;
+@@ -598,6 +603,8 @@ def main():
+         'factory':'OptiScaler/hooks/DxgiFactory_Hooks.cpp',
+         'mutex':'OptiScaler/OwnedMutex.h',
+         'bridge':'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp',
++        'progress':'OptiScaler/diagnostics/HostProgress.h',
++        'progress_state':'OptiScaler/diagnostics/HostProgressState.h',
+     }.items()}
+     source={key:path.read_text() for key,path in paths.items()}
+     boundary=(root/'tests/daniel_swapchain_interop_win32_fake.h').read_text().replace('#pragma once','')
+diff --git a/tests/test_daniel_idle24.py b/tests/test_daniel_idle24.py
+index b9e59579a05942a00514e778312801d096f422c1..94962c1132bb6834762f750b9f4338f9f40987c2 100644
+--- a/tests/test_daniel_idle24.py
++++ b/tests/test_daniel_idle24.py
+@@ -67,6 +67,16 @@ def main():
+     repo, out = args.repo.resolve(), args.out.resolve()
+     out.mkdir(parents=True, exist_ok=True)
+     fixture, functions = compose(repo)
++    # Keep the current outer missing-guide block intact. All cases below own a
++    # DLSSG object; reaching a XeFG/HUD continuation is an unexpected boundary.
++    fixture = fixture.replace('struct Hudfix_Dx11{static void ResetCounters(){}};',
++                              'struct Hudfix_Dx11{static void ResetCounters(){} static void PresentEnd(){std::abort();}};')
++    fixture += '''
++struct XeFG_Dx12 : DLSSG_Common {
++    OwnedMutex Mutex;
++    void SkipPresentAdmission(){std::abort();}
++};
++'''
+     template = Path(__file__).with_name("daniel_idle24.cpp.in")
+     boundary, driver = template.read_text().split("// @DRIVER@")
+     fixture = fixture.replace("struct StreamlineProxy{", "struct BaseStreamlineProxy{", 1)
+@@ -82,6 +92,7 @@ def main():
+     cpp.write_text(fixture + driver)
+     binary = out / "daniel-idle"
+     command = ["g++", "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-Wno-unused-parameter",
++               "-include", str(Path(__file__).resolve().parents[1] / "OptiScaler/diagnostics/HostProgress.h"),
+                "-Wno-unused-variable", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+                "-fno-pie", "-no-pie", "-pthread", "-I" + str(repo / "OptiScaler"),
+                "-I" + str(repo / "external/streamline"), "-I" + str(repo / "external/nvngx_dlss_sdk"),
+diff --git a/tests/test_daniel_inner_nonblocking.py b/tests/test_daniel_inner_nonblocking.py
+index f80aae726032a40dbc625db064d42868d3b51ecd..0a59a317961cb029d90b42ffd7c55566cc898bd0 100644
+--- a/tests/test_daniel_inner_nonblocking.py
++++ b/tests/test_daniel_inner_nonblocking.py
+@@ -31,7 +31,7 @@ def main():
+     parsed=ast.parse((repo/'tests/test_wrapper_nonblocking_s1.py').read_text())
+     fixture=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign)
+                  and any(isinstance(t,ast.Name) and t.id=='FIXTURE' for t in n.targets))
+-    fixture=f'#include "{repo / "tests/native_owner103_boundary_fake.h"}"\n'+fixture[:fixture.index('int main(')]
++    fixture=f'#include "{repo / "tests/native_owner103_boundary_fake.h"}"\n#include <diagnostics/HostProgress.h>\n'+fixture[:fixture.index('int main(')]
+     spy_start=fixture.index('struct MutexSpy{');spy_end=fixture.index('// @mutex@',spy_start)
+     fixture=fixture[:spy_start]+fixture[spy_end:]
+     fixture=fixture.replace('#include <iostream>','#include <iostream>\n#include <future>\n#include <chrono>\n#include <framegen/StreamlineInputGeneration.h>')
+@@ -127,7 +127,8 @@ int main(int argc,char**argv){try{
+                 print(name,entry,run.returncode,row['output'].strip(),flush=True)
+     report=dict(compile_exit_code=build.returncode,command=command,cases=rows,
+         production_sha256={str(path.relative_to(repo)):hashlib.sha256(path.read_bytes()).hexdigest()
+-            for path in [repo/'OptiScaler/wrapped/wrapped_swapchain.cpp',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/OwnedMutex.h']},
++            for path in [repo/'OptiScaler/wrapped/wrapped_swapchain.cpp',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/OwnedMutex.h',
++                         repo/'OptiScaler/diagnostics/HostProgress.h',repo/'OptiScaler/diagnostics/HostProgressState.h']},
+         extracted_sha256={name:hashlib.sha256(value.encode()).hexdigest() for name,value in [('PresentImpl',present),('Present1Impl',present1),('early_nonblocking',early),('source_match',match),('lock_block',lock),('unlock_block',unlock),('OwnedMutex',mutex)]},
+         scope='Complete actual wrapper methods + actual FGHooks FG mutex acquisition/release blocks + actual OwnedMutex. Intervening LocalPresent/FGPresent frame preparation and native graphics are substitutes. Does not execute the complete FGPresent body.',
+         windows_executed=False,gpu_executed=False,real_host_executed=False)
+diff --git a/tests/test_daniel_menu_lease.py b/tests/test_daniel_menu_lease.py
+index 8845d04808c7c5ba4e2b1cb9b415e9bbb1de4775..78dcab6b34b7d7d111a256eace0089e88191177c 100644
+--- a/tests/test_daniel_menu_lease.py
++++ b/tests/test_daniel_menu_lease.py
+@@ -24,7 +24,7 @@ def main():
+     mutex=mutex[mutex.index('class OwnedMutex'):]
+     fixture=re.sub(r'struct OwnedTryLockGuard\{[^\n]+\n','',fixture)
+     fixture=re.sub(r'struct DummyMutex\{[^\n]+\n',mutex+'\nusing DummyMutex=OwnedMutex;\n',fixture)
+-    fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <shared_mutex>\n#include <thread>\n'+fixture
++    fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <diagnostics/HostProgress.h>\n#include <shared_mutex>\n#include <thread>\n'+fixture
+     fixture=fixture.replace('struct State{','struct DLSSG_Dx12;struct State{')
+     assert 'DLSSG_Common* currentFG=nullptr;' in fixture
+     fixture=fixture.replace('DLSSG_Common* currentFG=nullptr;','DLSSG_Dx12* currentFG=nullptr;')
+@@ -102,7 +102,7 @@ int main(int argc,char**argv){try{if(argc!=2)return 2;return Run(argv[1]);}catch
+             rows.append(row);print(case,row['exit_code'],row['output'].strip(),flush=True)
+             (out/(case+'.log')).write_text(row['output'])
+     report=dict(compile_exit_code=build.returncode,command=cmd,cases=rows,scope=__doc__,
+-        production_sha256={str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [repo/'OptiScaler/OwnedMutex.h',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/menu/menu_overlay_dx.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp']},
++        production_sha256={str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [repo/'OptiScaler/OwnedMutex.h',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/menu/menu_overlay_dx.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp',repo/'OptiScaler/diagnostics/HostProgress.h',repo/'OptiScaler/diagnostics/HostProgressState.h']},
+         windows_executed=False,gpu_executed=False,real_host_executed=False)
+     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
+     return int(bool(build.returncode) or len(rows)!=len(cases) or any(r['exit_code'] for r in rows))
+diff --git a/tests/test_daniel_nonblocking_config_s12.py b/tests/test_daniel_nonblocking_config_s12.py
+index 66aba32fd1fd80e4f00aba93de4ce6d229094905..e470ad97874bd2a1161e31081e4f2f15441d8160 100644
+--- a/tests/test_daniel_nonblocking_config_s12.py
++++ b/tests/test_daniel_nonblocking_config_s12.py
+@@ -11,7 +11,7 @@ mutex=(repo/'OptiScaler/OwnedMutex.h').read_text();mutex=mutex[mutex.index('clas
+ # real OwnedMutex and both real RAII guards instead.
+ fixture=re.sub(r'struct OwnedTryLockGuard\{[^\n]+\n','',fixture)
+ fixture=re.sub(r'struct DummyMutex\{[^\n]+\n',mutex+'\nusing DummyMutex=OwnedMutex;\n',fixture)
+-fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <shared_mutex>\n#include <thread>\n#include <future>\n#include <iostream>\n'+fixture
++fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <diagnostics/HostProgress.h>\n#include <shared_mutex>\n#include <thread>\n#include <future>\n#include <iostream>\n'+fixture
+ assert 'DLSSG_Common* currentFG=nullptr;' in fixture
+ fixture=fixture.replace('struct State{','struct DLSSG_Dx12;struct State{').replace('DLSSG_Common* currentFG=nullptr;','DLSSG_Dx12* currentFG=nullptr;')
+ fixture=fixture.replace('void*currentFGSwapchain=this;','IUnknown* currentFGSwapchain=reinterpret_cast<IUnknown*>(this);')
+@@ -77,5 +77,5 @@ else:
+  for setting in ['true','false']:
+   r=subprocess.run([str(binary),setting],capture_output=True,text=True,timeout=10,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0','LSAN_OPTIONS':'detect_leaks=0'})
+   row=dict(setting=setting,exit_code=r.returncode,output=r.stdout+r.stderr);rows.append(row);print(row)
+-(out/'daniel_mutex_off_results.json').write_text(json.dumps(dict(compile_exit=build.returncode,command=cmd,cases=rows,source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),production_sha256={str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [repo/'OptiScaler/OwnedMutex.h',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/menu/menu_overlay_dx.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp']},production_functions=['FGHooks early DLSSG admission','MenuOverlayDx state-evaluation routing','DLSSG_Dx12 EvaluateState and EvaluateStateUnderLock','OwnedMutex'],boundaries='CPU composition only; full FGPresent/Menu and native graphics are not executed'),indent=2)+'\n')
++(out/'daniel_mutex_off_results.json').write_text(json.dumps(dict(compile_exit=build.returncode,command=cmd,cases=rows,source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),production_sha256={str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [repo/'OptiScaler/OwnedMutex.h',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/menu/menu_overlay_dx.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp',repo/'OptiScaler/diagnostics/HostProgress.h',repo/'OptiScaler/diagnostics/HostProgressState.h']},production_functions=['FGHooks early DLSSG admission','MenuOverlayDx state-evaluation routing','DLSSG_Dx12 EvaluateState and EvaluateStateUnderLock','OwnedMutex'],boundaries='CPU composition only; full FGPresent/Menu and native graphics are not executed'),indent=2)+'\n')
+ raise SystemExit(int(bool(build.returncode) or any(x['exit_code'] for x in rows)))
+diff --git a/tests/test_depth_perf24.py b/tests/test_depth_perf24.py
+index 8443e2e48ba7ac04a6393ffb0c6bc742b2f45cfb..e137061d3105dbac27c3a439fdcb972fc8f47026 100644
+--- a/tests/test_depth_perf24.py
++++ b/tests/test_depth_perf24.py
+@@ -53,12 +53,19 @@ def bridge_unit(files):
+     for old, new in replacements.items():
+         boundary = substitute_once(boundary, old, new)
+     unit = (TESTS / "depth_perf24_bridge.cpp.in").read_text()
++    # HF2 wraps the following wait in HostProgress::Call. Keep the entire
++    # capture block unchanged and stop at that statement's actual beginning.
++    bridge = files[BRIDGE]
++    capture_start = bridge.index("    ID3D12Resource* realDepth = nullptr;")
++    wait_call = bridge.index("_WaitDx11ThenDx12()", capture_start)
++    wait_start = bridge.rfind("\n    if (!", capture_start, wait_call) + 1
++    assert capture_start < wait_start < wait_call
+     inserts = {
+         "BOUNDARIES": boundary,
+         "GPU": without_includes(files[FENCE] + "\n" + files[RETIRE]),
+         "OWNER": without_includes(files[CROSSING]),
+         "IS_TARGET": next(line for line in files[PRESENT].splitlines() if line.startswith("inline bool IsTarget()")),
+-        "CAPTURE_BLOCK": between(files[BRIDGE], "    ID3D12Resource* realDepth = nullptr;", "    if (!_WaitDx11ThenDx12())"),
++        "CAPTURE_BLOCK": bridge[capture_start:wait_start],
+     }
+     for key, value in inserts.items():
+         unit = substitute_once(unit, "// @" + key + "@", value)
+@@ -139,6 +146,7 @@ def main():
+         binary = args.out / name
+         cpp.write_text(unit)
+         cmd = [os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
++               "-include", str(TESTS.parent / "OptiScaler/diagnostics/HostProgress.h"),
+                "-Wno-unused-parameter", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+                "-fno-omit-frame-pointer", "-no-pie", str(cpp), "-o", str(binary)]
+         build = subprocess.run(cmd, capture_output=True, text=True)
+diff --git a/tests/test_fg_source_timing159.py b/tests/test_fg_source_timing159.py
+index 24c5e5217ee5ed32e436806e4713716843567964..5f0067c34e367364d4fe554ab08855e82e554c55 100644
+--- a/tests/test_fg_source_timing159.py
++++ b/tests/test_fg_source_timing159.py
+@@ -214,5 +214,6 @@ unit=unit.replace('// @MUTEX@', '#define LOG_WARN(...)\n'+mutex[mutex.index('cla
+ with tempfile.TemporaryDirectory() as t:
+     f=Path(t)/'timing.cpp';f.write_text(unit);exe=f.with_suffix('')
+     subprocess.run([os.environ.get('CXX','c++'),'-std=c++20','-O2','-Wall','-Werror',
++                    '-include',str(Path(__file__).resolve().parents[1]/'OptiScaler/diagnostics/HostProgress.h'),
+                     '-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I',str(root),str(f),'-o',str(exe)],check=True)
+     raise SystemExit(subprocess.run([str(exe)]).returncode)
+diff --git a/tests/test_fsr_admission_1472.py b/tests/test_fsr_admission_1472.py
+index 08304dc0a35d03d6b492e95b83cc78434ed44fee..c7a28066db3a4aa5774d187180f3556d279e64c2 100644
+--- a/tests/test_fsr_admission_1472.py
++++ b/tests/test_fsr_admission_1472.py
+@@ -3,7 +3,7 @@
+ 
+ The real Present call-site block, Frame FSR block, PrepareGuides depth admission,
+ Stage early exits and final FSR image-copy block are extracted without rewriting
+-conditions. D3D/SDK/NR calls are boundary doubles: this is not GPU execution.
++conditions. D3D/SDK/NR and OS/logger calls are boundary doubles: this is not GPU execution.
+ The regression is a missing FSR-only caller admission; expectations are literal.
+ """
+ import hashlib
+@@ -36,7 +36,9 @@ def production():
+     caller = (ROOT / 'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp').read_text()
+     present = (ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
+     stage = (ROOT / 'OptiScaler/dlssnr/amd/LegacyFsrStage.cpp').read_text()
++    owned = (ROOT / 'OptiScaler/OwnedMutex.h').read_text()
+     return {
++        'OWNED_MUTEX': owned[owned.index('class OwnedMutex'):],
+         'GUIDE_RESET': block(present, '    bool ResetForNativeFg() const'),
+         'CALLER': between(caller, '    const bool fgHookedPresenter =', '    // The game-facing DX11 swapchain'),
+         'DEPTH': between(present, '        const bool cornerDepth=realDepth', '        ID3D12DescriptorHeap* heaps[]'),
+@@ -53,14 +55,20 @@ def production():
+ FIXTURE = r'''
+ #include <algorithm>
+ #include <atomic>
++#include <chrono>
+ #include <cstdint>
+ #include <cstdio>
+ #include <filesystem>
+ #include <memory>
+ #include <optional>
++#include <shared_mutex>
+ #include <stdexcept>
+ #include <string>
+ #include <string_view>
++#include <thread>
++#include "diagnostics/HostProgress.h"
++#include "framegen/dlssg/OptionsProvider.h"
++#include "framegen/StreamlineInputGeneration.h"
+ #include "dlssnr/amd/LegacyGuideSafety.h"
+ #include "framegen/FinalImageHistory.h"
+ #include "telemetry/FrameProvenance.h"
+@@ -74,14 +82,28 @@ constexpr int D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_NON_PIXEL_SHAD
+ constexpr int DXGI_FORMAT_R8G8B8A8_UNORM=1, DXGI_FORMAT_B8G8R8A8_UNORM=2,
+  DXGI_FORMAT_R10G10B10A2_UNORM=3, DXGI_FORMAT_R32_FLOAT=4;
+ constexpr int D3D12_RESOURCE_DIMENSION_TEXTURE2D=2, E_FAIL=-1;
++constexpr int DXGI_ERROR_WAS_STILL_DRAWING=static_cast<std::int32_t>(0x887A000Au);
+ #define FAILED(x) ((x)<0)
+ #define IID_PPV_ARGS(x) (x)
+ template<class... Args> void Log(Args&&...){}
+ namespace magic_enum {template<class T>std::string_view enum_name(T){return {};}}
+ #define LOG_WARN(...) Log(__VA_ARGS__)
+ #define LOG_INFO(...) Log(__VA_ARGS__)
++// Actual ownership classes; their Windows SysUtils include is the only omitted dependency.
++// @OWNED_MUTEX@
+ void Check(int hr) { if (FAILED(hr)) throw std::runtime_error("boundary failure"); }
+ UINT64 GetTickCount64() { return 1; }
++// OS and logging boundaries used by the unchanged ANR first-use diagnostic wrapper.
++using DWORD=std::uint32_t;
++DWORD lastError=0;
++DWORD GetLastError(){return lastError;}
++void SetLastError(DWORD value){lastError=value;}
++DWORD GetCurrentThreadId(){return 1;}
++namespace spdlog {
++ struct logger {virtual ~logger()=default;template<class... A>void info(A&&...) {}};
++ struct async_logger:logger {void flush(){}};
++ std::shared_ptr<logger> default_logger(){return {};}
++}
+ template<class T> struct Ptr {
+  T* p=nullptr; Ptr()=default; Ptr(T* v):p(v){} T* Get()const{return p;}
+  T* operator->()const{return p;} explicit operator bool()const{return p!=nullptr;}
+@@ -114,11 +136,12 @@ struct Config {
+ };
+ enum class FGOutput{XeFG,DLSSG,Other}; enum class FGInput{Upscaler,Other};
+ enum class SwapchainInteropApi{Dx11wDx12,None};
+-enum class FGNvngxReplacement {None,Daniel};
++enum class FGNvngxReplacement {None,Daniel,Custom};
+ struct State {
+- void* currentFGSwapchain=nullptr;void* currentFeature=nullptr;
++ void* currentFGSwapchain=nullptr;void* currentFeature=nullptr;void* currentFG=nullptr;
+  bool fgChanged=false,isShuttingDown=false;
+  FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
++ std::string activeFgNvngxCustom;
+  FGOutput activeFgOutput=FGOutput::XeFG;FGInput activeFgInput=FGInput::Upscaler;
+  SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
+  static State& Instance(){static State s;return s;}
+@@ -131,6 +154,8 @@ namespace DlssNr {
+ namespace NC=Lemmylevni::NrContinuity;
+ namespace FGHooks {inline bool external=false;bool IsDx12InteropPresentSC(void*){return external;}}
+ namespace MenuOverlayDx {void SpaceFrameGeneration(){}}
++namespace Hudfix_Dx11 {void PresentEnd(){throw std::runtime_error("unexpected HUD boundary in FSR fixture");}}
++namespace Drop=Lemmylevni::Telemetry::FrameDrop;
+ struct DXGI_SWAP_CHAIN_DESC {struct {UINT Width=1920,Height=1080;} BufferDesc;};
+ struct Swapchain {void GetDesc(DXGI_SWAP_CHAIN_DESC* d){*d={};}};
+ namespace FG_Flags {constexpr unsigned DisplayResolutionMVs=1,InvertedDepth=2;}
+@@ -139,6 +164,7 @@ enum class FG_ResourceValidity{UntilPresent};enum class FG_ResourceType{Velocity
+ struct Dx12Resource{UINT width=0,height=0;unsigned state=0;FG_ResourceValidity validity{};FG_ResourceType type{};ID3D12Resource* resource=nullptr;};
+ struct FG {
+  bool active=false,paused=false;int starts=0,evaluations=0,tags=0;ID3D12CommandQueue q;
++ StreamlineInputGeneration streamlineInputGeneration;
+  std::shared_ptr<fg::FinalImageHistory> history=std::make_shared<fg::FinalImageHistory>();
+  fg::FinalImageHistory& FinalImageHistory(){return *history;}
+  UINT64 FrameCount(){return starts;}int GetIndex(){return starts%fg::FinalImageHistory::SlotCount;}
+@@ -149,7 +175,7 @@ struct FG {
+  void SetCameraValues(float,float,float,float){} void SetMVScale(float,float){}void SetJitter(float,float){}
+  void SetReset(int){}void SetInterpolationRect(UINT,UINT){}bool SetResource(Dx12Resource*){++tags;return true;}
+ };
+-struct XeFG_Dx12:FG {bool RecoverableAdmission(){return false;}};
++struct XeFG_Dx12:FG {OwnedMutex Mutex;unsigned skipped=0;bool RecoverableAdmission(){return false;}void SkipPresentAdmission(){++skipped;}};
+ struct DLSSG_Dx12:FG {void PauseForMissingHostGuides(){paused=true;}};
+ // Ordinary DX11 is the default; explicit caller-gate cases also select BridgeHost.
+ struct Dx11DepthCrossing {inline static bool host=false;static bool BridgeHost(){return host;}};
+@@ -258,9 +284,15 @@ struct Presenter {
+  Swapchain swap;FG* _fg=nullptr;Swapchain* _fgSwapChain=&swap;ID3D12Device* _dx12Device=&deviceA;
+  bool _upscaleActive=false;Upscale* _upscale=nullptr;Crossing _depthCrossing;double _presentReturnedMs=0;
+  unsigned _guideMisses=0;UINT64 _lastGuideWarningMs=0;
++ std::atomic<std::uint32_t> _anrFirstUseStages{0};
+  Lemmylevni::Telemetry::FrameDrop::Frame trace;
+  bool Present(ID3D12Resource* realDepth){
+   const bool traceEnabled=true;const UINT64 traceStartNs=0;trace={};
++  // These FSR cases do not enter native XeFG's busy-owner/HUD handoff.
++  // Fail if the production flow unexpectedly reaches that external boundary.
++  const bool dx11HudfixPresent=false;
++  const auto finishTrace=[](int,Lemmylevni::Telemetry::FrameDrop::Failure)->bool{
++   throw std::runtime_error("unexpected native XeFG busy-owner handoff in FSR fixture");};
+ // @CALLER@
+   return attemptedOwnedRender;
+  }
+@@ -274,8 +306,10 @@ void reset(Presenter& p,FG& fg){
+  // Restore self-pointers after moving the fixture into its stable address.
+  auto& c=AmdPresentExperimental::context;c.input=&c.inputResource;c.motion=&c.motionResource;c.depth=&c.depthResource;
+  c.cmd=&c.command;c.fence=&c.ownedFence;c.queue=&c.ownQueue;
+- fg=FG{};p._fg=&fg;p._upscaleActive=false;p._upscale=nullptr;
++ std::destroy_at(&fg);std::construct_at(&fg);p._fg=&fg;p._upscaleActive=false;p._upscale=nullptr;
++ p._anrFirstUseStages=0;
+  State::Instance().currentFGSwapchain=p._fgSwapChain;AmdPresentExperimental::LegacyFsr::PendingSource={};
++ State::Instance().currentFG=&fg;
+ }
+ int main(){
+  Presenter p;FG fg;ID3D12Resource realDepth;
+@@ -367,7 +401,7 @@ class FsrAdmission1472Test(unittest.TestCase):
+             out.mkdir(parents=True, exist_ok=True)
+             cpp, binary = out / 'fsr-admission.cpp', out / 'fsr-admission'
+             cpp.write_text(unit)
+-            command = ['g++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-I'+str(ROOT/'OptiScaler'),
++            command = ['g++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-pthread', '-I'+str(ROOT/'OptiScaler'),
+                        '-fsanitize=undefined', '-fno-sanitize-recover=all', str(cpp), '-o', str(binary)]
+             build = subprocess.run(command, capture_output=True, text=True)
+             (out / 'compile.log').write_text(build.stdout + build.stderr)
+@@ -380,7 +414,7 @@ class FsrAdmission1472Test(unittest.TestCase):
+                 'production_sections_sha256': {name: hashlib.sha256(s.encode()).hexdigest() for name, s in sections.items()},
+                 'gpu_executed': False, 'windows_executed': False, 'amd_dll_executed': False,
+                 'scope': 'Unmodified extracted production caller, depth-validation, FSR, NR admission, copy and queue-admission control flow.',
+-                'boundary_doubles': ['D3D resources/queues', 'AMD SDK dispatch result', 'NR model call', 'FG backend'],
++                'boundary_doubles': ['D3D resources/queues', 'AMD SDK dispatch result', 'NR model call', 'FG backend', 'OS last-error/thread', 'logger'],
+             }, indent=2) + '\n')
+             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+ 
+diff --git a/tests/test_hf3_interleaved_admission.py b/tests/test_hf3_interleaved_admission.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf7b159e57021ab788fea0c910a21a6d9ae257c8
+--- /dev/null
++++ b/tests/test_hf3_interleaved_admission.py
+@@ -0,0 +1,363 @@
++#!/usr/bin/env python3
++"""Execute real HF3 request/admission bodies with deterministic external boundaries.
++
++Production NetworkKey, PrepareFrame's key and job snapshot, Serves,
++EnsureNetwork, BuildFailed, AdmitNetwork, NetworkEstimate and exception classifiers
++are copied unchanged. Real Stage::check exceptions cross into real KindOf.
++The asynchronous builder/completion, GPU ownership, VRAM measurements and preset
++environment lookup are controlled boundaries. This is no Windows/GPU/game test.
++"""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import subprocess
++
++from test_lmxxf_own_submit import function
++
++SOURCE = 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
++CASES = ['request-key', 'off-canonical', 'startup', 'off-to-on', 'on-to-off',
++         'slot-change', 'preset-change', 'rapid-reverse', 'equal-request',
++         'failed-build', 'busy-admission', 'budget-refusal', 'budget-reclaim', 'stale-budget-refusal',
++         'old-key-compatible', 'no-motion', 'preset-override', 'memory-estimate',
++         'stage-host-oom', 'stage-device-oom', 'stage-device-lost', 'stage-timeout',
++         'stage-other-error', 'stage-success']
++
++FIXTURE = r'''
++#include "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsCore.h"
++#include "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h"
++#include "nr_renodx.hpp"
++#include "nr_owned_build104.hpp"
++#include <cmath>
++#include <cstdio>
++#include <cstring>
++#include <iostream>
++#include <mutex>
++#include <optional>
++#include <stdexcept>
++using UINT=unsigned; using UINT64=uint64_t; using ULONGLONG=uint64_t;
++using HRESULT=long;
++constexpr HRESULT S_OK=0,DXGI_ERROR_DEVICE_REMOVED=-11,DXGI_ERROR_DEVICE_RESET=-12,DXGI_ERROR_DEVICE_HUNG=-13,
++    ERROR_TIMEOUT=1460,E_OUTOFMEMORY=-15,E_INVALIDARG=-16;
++HRESULT HRESULT_FROM_WIN32(HRESULT value){return value;}
++constexpr uint32_t kMaxPasses=30;
++constexpr unsigned LMXXF_NR_FRAME_FLAG_INT4=1, LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL=2;
++constexpr unsigned kDrainWaitMs=99;
++uint64_t GetTickCount64(){return 1;}
++void require(bool value,const char* message){if(!value)throw std::runtime_error(message);}
++uint32_t presetOverride=0;
++namespace nr::renodx {
++// The environment boundary is controlled here. Stage's real resolver and Vulkan
++// preparation are exercised by the separate real-Stage regression.
++uint32_t resolve_interleaved_preset(uint32_t configured){
++    return presetOverride ? presetOverride : configured==1 || configured==2 ? configured : fast::kDefaultInterleavedPreset;
++}
++@WORKING_RESOLUTION@
++}
++@KEY@;
++@MEMORY_CONSTANTS@
++struct Geometry {UINT width=1920,height=1080;bool operator==(const Geometry&)const=default;};
++struct Snapshot {NetworkKey key;nr::renodx::Settings reno;};
++Snapshot request(nr::renodx::Settings reno={},lemmy::Settings lemmySet={},
++                 UINT motionW=1920,UINT motionH=1080,bool renodx=true) {
++    Geometry g;
++    VkFormat netVk=VK_FORMAT_R16G16B16A16_SFLOAT;
++    float scale=1;uint32_t maxPasses=1,networkChoice=2,optimizedLayers=0,served=1;
++    bool linear=false,cascade=false,original=false,firstPass=false,explicitControl=false,lemmySingle=false;
++    struct {bool prepWanted=false;} session;auto* s=&session;
++    struct {unsigned flags=0;} frameInfo;auto* info=&frameInfo;
++    @MAKE_KEY@
++    struct {nr::renodx::Settings reno;} next;
++    @JOB_SNAPSHOT@
++    return {key,next.reno};
++}
++Snapshot il(unsigned count=3,unsigned preset=1) {
++    nr::renodx::Settings settings;
++    settings.passes_mode=1; settings.fast_method=0;
++    settings.fast_interleaved_passes=count; settings.fast_interleaved_preset=preset;
++    return request(settings);
++}
++@ERROR_CLASSIFIERS@
++namespace stage_boundary {
++@STAGE_CHECK@
++}
++struct ID3D12Resource{};
++struct FrameBuffers {Geometry geometry;int resultDesc=0;};
++struct ProductRuntime {NetworkKey prepared;explicit ProductRuntime(NetworkKey key):prepared(key){}};
++struct Hold {
++    struct {bool Matches(const NetworkKey&)const{return false;}std::string message;} oom;
++    bool held=false,memoryReason=false,again=false;uint64_t until=0;std::string message="build failed";
++    NetworkKey key;
++    template<class K>bool Holds(const K& candidate,uint64_t)const {
++        if constexpr (std::is_same_v<K,NetworkKey>)return held && key==candidate;
++        return false;
++    }
++    uint64_t Failed(NetworkKey failed,NrError::Kind,const char*){key=failed;held=true;return 0;}
++    void Refused(NetworkKey refused,const char*){key=refused;held=true;memoryReason=true;}
++};
++struct Session {
++    struct {int queue=1,buildQueue=2;bool rdna3=false;} vk;
++    struct {uint64_t networkMb=0;} hooks;
++    struct {void Retry(uint64_t,unsigned){}void Clear(){}} modelTelemetry;
++    struct {void join(){}} builder;
++    std::mutex buildMutex,submitMutex;
++    std::unique_ptr<ProductRuntime> runtime,built;
++    std::unique_ptr<FrameBuffers> builtBuffers;
++    NetworkKey net,buildKey;Geometry geometry;
++    std::optional<nr::OwnedBuildLease104> lease;
++    bool building=false,buildDone=false,infoBuilding=false;
++    std::string rdna3Off;Hold buildHold,geometryHold;
++    NrError::Kind buildErrorKind=NrError::Other;char buildError[64]="controlled build failure";
++    uint64_t buildBaseUsage=0;
++    bool enough=true,reclaimFits=false,releasing=false;
++    std::vector<int> buried;
++    unsigned starts=0,installs=0,taken=0,drains=0,releases=0,checks=0;
++    void ready(NetworkKey key){net=key;runtime=std::make_unique<ProductRuntime>(key);}
++    void complete(bool success=true){
++        require(building,"completion without a build");
++        if(success)built=std::make_unique<ProductRuntime>(buildKey);
++        buildDone=true;lease.reset();
++    }
++    void ReleaseBuilderModule(){}
++    void Install(){require(bool(built),"install without built runtime");runtime=std::move(built);net=buildKey;++installs;}
++    template<class H,class F>bool Recover(H&,F&&,uint64_t*){return false;}
++    uint64_t NetworkNeed(const NetworkKey&,const Geometry&){return 100;}
++    uint64_t NetworkBytes(const NetworkKey&){return 80;}
++    uint64_t FrameBytes(const Geometry&){return 10;}
++    void RetireGeometry(){geometry={0,0};}
++    int ResultDesc(ID3D12Resource*){return 1;}
++    void RememberError(const char*){}void NoteError(const char*){}
++    void LogNetworkTime(const char*){}void ReleaseGeometry(){geometry={0,0};}
++    void Drain(){++drains;}void ReleasesDone(unsigned){++releases;}
++    bool Releasing(){return releasing;}
++    bool VramAdmits(uint64_t,UINT,UINT,const char*,std::string& why,uint64_t* = nullptr,
++                    uint64_t reclaim=0,bool =false) {
++        ++checks;why="controlled low VRAM";
++        return enough || (reclaimFits && (reclaim || drains));
++    }
++    std::unique_ptr<ProductRuntime> TakeNetwork(const char*,uint64_t& finished){
++        ++taken;finished=17;return std::move(runtime);
++    }
++    void ReleaseLater(std::unique_ptr<ProductRuntime>,uint64_t){}
++    void StartBuild(std::unique_ptr<ProductRuntime> old,uint64_t finished,
++                    std::unique_ptr<FrameBuffers> buffers,bool keep,nr::OwnedBuildLease104 admission) {
++        require(bool(admission),"builder has no owned admission");
++        if(old)require(finished==17,"old network lost its last-use fence");
++        if(keep)require(bool(runtime),"keep lost the runtime");
++        ++starts;building=infoBuilding=true;lease.emplace(std::move(admission));
++        builtBuffers=std::move(buffers);
++    }
++    @ESTIMATE@
++    @BUILD_FAILED@
++    @SERVES@
++    @ADMIT@
++    @ENSURE@
++};
++bool ensure(Session& s,const Snapshot& value) {
++    Geometry geometry;ID3D12Resource colour;std::string why;
++    const bool result=s.EnsureNetwork(value.key,geometry,&colour,why);
++    if(result)require(s.runtime && s.runtime->prepared==s.net,"unpublished runtime served");
++    return result;
++}
++void switch_case(const Snapshot& before,const Snapshot& after) {
++    Session s;s.ready(before.key);
++    require(!ensure(s,after),"unprepared Interleaved request was accepted");
++    require(s.starts==1 && s.buildKey==after.key,"requested resources not sent to builder");
++    require(!ensure(s,after) && s.starts==1,"pending request bypassed readiness or duplicated build");
++    s.complete();require(ensure(s,after),"prepared request never became ready");
++    require(s.net==after.key && s.installs==1,"wrong prepared key installed");
++}
++int main(int argc,char** argv) {
++    try {
++        require(argc==2,"case required");std::string name=argv[1];
++        const auto off=request(),a=il(),b=il(4),c=il(3,2);
++        if(name.starts_with("stage-")) {
++            const VkResult result=name=="stage-host-oom"?VK_ERROR_OUT_OF_HOST_MEMORY:
++                name=="stage-device-oom"?VK_ERROR_OUT_OF_DEVICE_MEMORY:
++                name=="stage-device-lost"?VK_ERROR_DEVICE_LOST:
++                name=="stage-timeout"?VK_TIMEOUT:
++                name=="stage-other-error"?VK_ERROR_INITIALIZATION_FAILED:VK_SUCCESS;
++            const NrError::Kind expected=name=="stage-host-oom" || name=="stage-device-oom"?NrError::OutOfMemory:
++                name=="stage-device-lost"?NrError::DeviceLost:name=="stage-timeout"?NrError::Timeout:NrError::Other;
++            bool threw=false;
++            try {stage_boundary::check(result,"memory");}
++            catch(const std::exception& error) {
++                threw=true;
++                require(KindOf(error)==expected,"Stage exception lost its recoverable Vulkan error kind");
++            }
++            require(threw==(result!=VK_SUCCESS),"Stage success/failure contract changed");
++        } else if(name=="request-key") {
++            require(!(off.key==a.key),"off and Interleaved share the resource key");
++            require(!(a.key==b.key) && !(a.key==c.key),"slot/preset omitted from resource key");
++            lemmy::Settings ini;ini.interleaved=4;ini.interleavedPreset=2;
++            const auto legacy=request({},ini);require(legacy.key==il(4,2).key,"legacy override happens after admission");
++            require(legacy.reno.fast_interleaved_passes==4 && legacy.reno.fast_interleaved_preset==2,
++                    "job snapshot disagrees with requested resources");
++        } else if(name=="off-canonical") {
++            nr::renodx::Settings settings;settings.fast_interleaved_passes=8;settings.fast_interleaved_preset=2;
++            require(request(settings).key==off.key,"inactive IL settings rebuild non-IL resources");
++            settings.passes_mode=1;settings.fast_method=1;
++            const auto other=request(settings);settings.fast_interleaved_passes=2;settings.fast_interleaved_preset=1;
++            require(request(settings).key==other.key,"another Fast method retained IL resource settings");
++            require(il(1).key==il(2).key && il(99).key==il(8).key,"IL slot bounds differ between request and recording");
++        } else if(name=="startup") {
++            Session s;require(!ensure(s,a) && s.starts==1,"cold selected IL was ready before build");
++            require(s.buildKey==a.key && !(s.buildKey==off.key),"cold startup did not request IL preparation");
++            s.complete();require(ensure(s,a) && s.starts==1,"cold preparation was not published");
++        } else if(name=="off-to-on")switch_case(off,a);
++        else if(name=="on-to-off")switch_case(a,off);
++        else if(name=="slot-change")switch_case(a,b);
++        else if(name=="preset-change")switch_case(a,c);
++        else if(name=="rapid-reverse") {
++            Session s;s.ready(a.key);require(!ensure(s,b),"A to B bypassed readiness");
++            require(!ensure(s,a) && s.starts==1,"pending B served A after old owner was taken");
++            s.complete();require(!ensure(s,a),"stale completed B served reversed A settings");
++            require(s.installs==1 && s.starts==2 && s.buildKey==a.key,"reverse did not start A preparation");
++            require(!ensure(s,c) && s.starts==2,"second rapid request started a concurrent builder");
++            s.complete();require(!ensure(s,c),"completed A served newest C settings");
++            require(s.starts==3 && s.buildKey==c.key,"newest settings snapshot was lost");
++            s.complete();require(ensure(s,c),"latest completed key not accepted");
++        } else if(name=="equal-request") {
++            Session s;s.ready(a.key);for(int i=0;i<10;++i)require(ensure(s,a),"equal settings became unavailable");
++            require(s.starts==0 && s.taken==0,"equal settings rebuilt or retired current resources");
++        } else if(name=="failed-build") {
++            Session s;s.ready(a.key);require(!ensure(s,b),"failed path began by serving unprepared B");
++            s.complete(false);require(!ensure(s,b),"failed build was treated as ready");
++            require(!s.runtime && !s.building && s.starts==1 && s.buildHold.held,"failed key not held");
++            require(!ensure(s,b) && s.starts==1,"failed unchanged key retried immediately");
++            require(!ensure(s,a) && s.starts==2,"previous key could not recover after failed switch");
++            s.complete();require(ensure(s,a),"rollback build never became ready");
++        } else if(name=="busy-admission") {
++            Session s;s.ready(a.key);auto other=nr::OwnedBuildLease104::TryAcquire();
++            require(bool(other),"test admission unavailable");auto* original=s.runtime.get();
++            require(!ensure(s,b),"busy admission served incompatible IL settings");
++            require(s.runtime.get()==original && s.starts==0 && s.taken==0,"busy admission changed ownership");
++            require(ensure(s,a),"busy admission blocked existing matching key");
++        } else if(name=="budget-reclaim") {
++            Session s;s.ready(a.key);s.enough=false;s.reclaimFits=true;s.buried.push_back(1);s.releasing=true;
++            Geometry g;std::string why;
++            require(!s.AdmitNetwork(b.key,g,why),"IL budget policy synchronously reclaimed the active runtime");
++            require(s.drains==0 && s.releases==0 && s.runtime,"IL budget policy waited or discarded rollback");
++            Session legacy;legacy.ready(off.key);legacy.enough=false;legacy.reclaimFits=true;
++            require(legacy.AdmitNetwork(off.key,g,why) && legacy.drains==1,
++                    "legacy non-IL synchronous reclaim behavior changed");
++        } else if(name=="budget-refusal") {
++            Session s;s.ready(a.key);s.enough=false;s.reclaimFits=true;s.buried.push_back(1);s.releasing=true;
++            auto* original=s.runtime.get();
++            require(!ensure(s,b),"low budget admitted unprepared IL");
++            require(s.drains==0 && s.releases==0,"IL switch blocked the frame on synchronous reclamation");
++            require(s.runtime.get()==original && s.taken==0 && s.starts==0,"budget refusal discarded rollback runtime");
++            require(ensure(s,a),"rollback after low budget was unavailable");
++        } else if(name=="stale-budget-refusal") {
++            Session s;s.ready(a.key);require(!ensure(s,b),"B transition did not build");s.complete();
++            s.enough=false;s.reclaimFits=true;
++            require(!ensure(s,a),"stale B completion served A under budget pressure");
++            require(s.installs==1 && s.starts==1 && s.drains==0,"stale completion blocked/rebuilt during budget refusal");
++            require(s.runtime && s.net==b.key,"refusal did not retain the completed runtime");
++            require(ensure(s,b),"matching completed runtime could not be restored");
++        } else if(name=="old-key-compatible") {
++            auto changed=off;changed.key.network=0;
++            Session s;s.ready(off.key);require(ensure(s,changed),"legacy non-IL compatible serving regressed");
++            require(s.starts==1 && s.runtime && s.net==off.key,"compatible model transition discarded old runtime");
++            auto more=off;more.key.network=2;require(ensure(s,more),"pending model build cannot serve non-IL key");
++            s.complete();require(ensure(s,changed),"non-IL model completion not installed");
++        } else if(name=="no-motion") {
++            auto settings=a.reno;const auto absent=request(settings,{},0,0);
++            require(absent.key==a.key,"temporary missing motion changed prepared IL resources");
++            require(!(absent.key==off.key),"missing motion silently disabled requested IL resources");
++            Session s;s.ready(a.key);require(ensure(s,absent) && s.starts==0,"motion outage rebuilt prepared runtime");
++        } else if(name=="preset-override") {
++            presetOverride=2;const auto one=il(3,1),two=il(3,2);
++            require(one.key==two.key,"effective environment preset disagrees with resource key");
++            require(one.reno.fast_interleaved_preset==2,"job snapshot ignored effective environment preset");
++        } else if(name=="memory-estimate") {
++            Session s;const auto base=s.NetworkEstimate(off.key),three=s.NetworkEstimate(a.key);
++            // Independently derived minimum: selected image pixels, six ceil-half
++            // pyramid levels, debug worst case and extra FP32 neural histories.
++            constexpr uint64_t p=1920ull*1080;
++            const uint64_t minimum=(62+16*3+8)*p + 8*4*(960ull*540+480*270+240*135+120*68+60*34+30*17)
++                + 16*(3-1)*p;
++            require(three>=base+minimum,"admission omits selected IL textures/neural histories");
++            require(s.NetworkEstimate(b.key)>three,"slot count does not increase reserved VRAM");
++            require(s.NetworkEstimate(c.key)>three,"preset 2 extra surfaces are not reserved");
++            s.hooks.networkMb=123;require(s.NetworkEstimate(b.key)==(123ull<<20),"test budget override changed");
++        } else throw std::runtime_error("unknown case");
++        std::cout<<"PASS "<<name<<'\n';return 0;
++    } catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
++}
++'''
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--source-ref')
++    parser.add_argument('--stage-source-ref', help='Run exact Stage helpers from this revision (RED evidence).')
++    parser.add_argument('--cases', nargs='*', choices=CASES)
++    args = parser.parse_args()
++    repo, out = args.repo.resolve(), args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    source = (subprocess.check_output(['git', 'show', f'{args.source_ref}:{SOURCE}'], cwd=repo, text=True)
++              if args.source_ref else (repo/SOURCE).read_text())
++    stage_path = 'third_party/mochizuki/windows/src/core/nr_renodx.cpp'
++    stage = (subprocess.check_output(['git','show',f'{args.stage_source_ref}:{stage_path}'], cwd=repo, text=True)
++             if args.stage_source_ref else (repo/stage_path).read_text())
++    key_start = source.index('            NetworkKey key {')
++    job_start = source.index('            next.reno = reno;')
++    constant_start = source.index('constexpr UINT64 kNetworkFixedBytes')
++    error_start = source.index('struct NrError : std::runtime_error')
++    pieces = {
++        'KEY': function(source, 'struct NetworkKey'),
++        'MAKE_KEY': source[key_start:source.index('            std::string why;', key_start)],
++        'JOB_SNAPSHOT': source[job_start:source.index('            next.renoExposure = exposure;', job_start)],
++        'MEMORY_CONSTANTS': source[constant_start:source.index('constexpr UINT64 kFramePixelBytes', constant_start)],
++        'WORKING_RESOLUTION': function(stage, 'void working_resolution('),
++        'ERROR_CLASSIFIERS': source[error_start:source.index('void Check(HRESULT', error_start)],
++        'STAGE_CHECK': function(stage, 'void check(VkResult'),
++    }
++    for token, marker in [('SERVES','bool Serves('), ('ENSURE','bool EnsureNetwork('),
++                          ('ADMIT','bool AdmitNetwork('), ('BUILD_FAILED','void BuildFailed('),
++                          ('ESTIMATE','UINT64 NetworkEstimate(')]:
++        pieces[token] = function(source, marker)
++    code = FIXTURE
++    for key, value in pieces.items():
++        assert code.count('@'+key+'@') == 1
++        code = code.replace('@'+key+'@', value)
++        (out/(key+'.body')).write_text(value)
++    cpp, exe = out/'interleaved_admission.cpp', out/'interleaved-admission'
++    cpp.write_text(code)
++    command = ['g++','-std=c++20','-O1','-g','-Wall','-Werror','-Wno-missing-field-initializers',
++               '-Wno-unused-parameter','-Wno-misleading-indentation', '-fsanitize=address,undefined',
++               '-fno-sanitize-recover=all','-fno-omit-frame-pointer','-fno-pie','-no-pie','-pthread',
++               '-I'+str(repo),'-I'+str(repo/'third_party/mochizuki/windows/src/core'),
++               '-I'+str(repo/'external/vulkan/include'), str(cpp),'-o',str(exe)]
++    compiled = subprocess.run(command, capture_output=True, text=True)
++    (out/'compile.log').write_text(compiled.stdout+compiled.stderr)
++    rows = []
++    if compiled.returncode:
++        print(compiled.stderr)
++    else:
++        for case in args.cases or CASES:
++            result = subprocess.run([str(exe), case], capture_output=True, text=True, timeout=10,
++                                    env={**os.environ, 'ASAN_OPTIONS':'detect_leaks=0'})
++            output = result.stdout+result.stderr
++            (out/(case+'.log')).write_text(output)
++            rows.append(dict(case=case, exit_code=result.returncode, output=output))
++            print(('PASS' if result.returncode == 0 else 'FAIL'), case, output.strip())
++    receipt = dict(scope=__doc__, source_ref=args.source_ref, stage_source_ref=args.stage_source_ref,
++                   source_sha256=hashlib.sha256(source.encode()).hexdigest(),
++                   stage_sha256=hashlib.sha256(stage.encode()).hexdigest(),
++                   generated_sha256=hashlib.sha256(code.encode()).hexdigest(),
++                   exact_body_sha256={k:hashlib.sha256(v.encode()).hexdigest() for k,v in pieces.items()},
++                   compile_command=command, compile_exit=compiled.returncode, cases=rows,
++                   physical_gpu=False, windows=False, uploaded_game_reproduced=False, asan_ubsan=True,
++                   controlled_boundaries=['builder start/completion and Install', 'GPU ownership retirement',
++                                          'VRAM measurements/reclamation', 'preset environment lookup'])
++    (out/'results.json').write_text(json.dumps(receipt, indent=2)+'\n')
++    return int(compiled.returncode != 0 or any(row['exit_code'] for row in rows))
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/tests/test_native_guide_lease2382.py b/tests/test_native_guide_lease2382.py
+index a0abf0407075d657ea02091d09b970a8d5d51250..5e3a6e3bab2ec9f4f25b70000bb0aecbec1fbe82 100644
+--- a/tests/test_native_guide_lease2382.py
++++ b/tests/test_native_guide_lease2382.py
+@@ -102,6 +102,7 @@ int main(){
+     source.write_text(unit)
+     binary = source.with_suffix('')
+     command = ['g++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-pthread',
++               '-include', str(Path(__file__).resolve().parents[1] / 'OptiScaler/diagnostics/HostProgress.h'),
+                '-fsanitize=undefined', '-fno-sanitize-recover=all', str(source), '-o', str(binary)]
+     build = subprocess.run(command, capture_output=True, text=True)
+     (out / 'compile.log').write_text(build.stdout + build.stderr)
+diff --git a/tests/test_native_guides162.py b/tests/test_native_guides162.py
+index faf3338be1fce2c1ddf49b5b656ce514ad1a765e..241d81a422b342713e9adf33baca51a7f4d34356 100644
+--- a/tests/test_native_guides162.py
++++ b/tests/test_native_guides162.py
+@@ -39,7 +39,7 @@ def run(out):
+         fixture='#define HAS_NATIVE_GUIDES\n'+fixture
+     out.mkdir(parents=True,exist_ok=True)
+     unit=out/'replay.cpp';unit.write_text(fixture)
+-    result=subprocess.run(['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),str(unit),'-o',str(out/'replay')],text=True,capture_output=True)
++    result=subprocess.run(['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),'-include',str(ROOT/'OptiScaler/diagnostics/HostProgress.h'),str(unit),'-o',str(out/'replay')],text=True,capture_output=True)
+     (out/'build.log').write_text(result.stdout+result.stderr)
+     if result.returncode: print(result.stderr);return 1
+     results=[]
+diff --git a/tests/test_nr_live_diagnostics.py b/tests/test_nr_live_diagnostics.py
+index db7b71a623e9a19f29607d508064e37c5577dbf7..27428effb9967b08346d45463f3f35e6ab89552e 100644
+--- a/tests/test_nr_live_diagnostics.py
++++ b/tests/test_nr_live_diagnostics.py
+@@ -18,6 +18,7 @@ class LiveDiagnostics(unittest.TestCase):
+             binary = Path(directory) / "test"
+             source.write_text(body)
+             built = subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
++                                    "-include", str(ROOT / "OptiScaler/diagnostics/HostProgress.h"),
+                                     "-I" + str(ROOT), str(source), "-o", str(binary)],
+                                    capture_output=True, text=True)
+             self.assertEqual(built.returncode, 0, built.stderr)
+@@ -83,7 +84,11 @@ int main(){Context c;c.Run();
+     def test_bridge_depth_capture_uses_the_present_queue_without_an_fg_provider(self):
+         text = (ROOT / "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp").read_text()
+         start = text.index("    ID3D12Resource* realDepth = nullptr;")
+-        end = text.index("    if (!_WaitDx11ThenDx12())", start)
++        # HF2 wraps the following wait in HostProgress::Call. Preserve the
++        # complete capture block and stop at the start of that if statement.
++        wait_call = text.index("_WaitDx11ThenDx12()", start)
++        end = text.rfind("\n    if (!", start, wait_call) + 1
++        self.assertTrue(start < end < wait_call)
+         self.run_cpp(r'''
+ #include <cstdio>
+ using UINT=unsigned;
+diff --git a/tests/test_nr_product_runtime_cleanup231.py b/tests/test_nr_product_runtime_cleanup231.py
+index fb068079b5027845cdc541abe66cb576b9a2751e..73c72987d8b2b3a9a4a4e58f13eb2993de8c1e6b 100644
+--- a/tests/test_nr_product_runtime_cleanup231.py
++++ b/tests/test_nr_product_runtime_cleanup231.py
+@@ -39,6 +39,7 @@ struct Injected : std::runtime_error {
+ int fail_at=0, calls=0, memory_type_at=0, memory_type_calls=0, next_id=1;
+ int base_live=0, stage_live=0, w2_live=0, fast_live=0, stack_live=0, context_live=0;
+ int composition_fault_ordinal=0, next_composition_id=1000;
++unsigned interleaved_preparations=0, expected_slots=0, expected_preset=0;
+ std::string composition_fault;
+ std::map<std::string,int> composition_calls;
+ std::map<uintptr_t,std::string> composition_live;
+@@ -194,6 +195,12 @@ struct StageConfig {
+ struct Stage {
+     Stage(const HostDevice&, const StageConfig&) { witness_create("reno",stage_live); }
+     ~Stage() { witness_release("reno",stage_live); }
++    void prepare_interleaved(uint32_t slots, uint32_t preset) {
++        inject("interleaved-prepare");
++        ++interleaved_preparations;
++        if (slots!=expected_slots || preset!=expected_preset) violations.push_back("wrong-interleaved-resources");
++        lifetime_events.push_back("prepare-interleaved");
++    }
+     bool exports_first() const { return export_first; }
+ };
+ }
+@@ -262,6 +269,7 @@ struct NetworkKey {
+     uint32_t width=1920,height=1080,renoWidth=1920,renoHeight=1080,sourceEncoding=0,maxPasses=1;
+     float linearNits=0;
+     VkFormat format=VK_FORMAT_R16G16B16A16_SFLOAT;
++    uint32_t renoInterleavedPasses=0,renoInterleavedPreset=0;
+ };
+ @IMAGE@
+ @PRODUCT_RUNTIME@
+@@ -272,7 +280,10 @@ void print_strings(const std::vector<std::string>& values) {
+ }
+ void make_product(const nr::HostDevice& host, const nr::RuntimeConfig& config,
+                   const nr::TemporalConfig& temporal, const NetworkKey& key, Vulkan& vk, int variant) {
++    const auto prepared_before=interleaved_preparations;
+     ProductRuntime product(host,config,temporal,key,vk);
++    if ((variant==7 || variant==8) && interleaved_preparations!=prepared_before+1)
++        throw std::runtime_error("selected Interleaved resources were not prepared before publication");
+     if (variant==6) {
+         auto active=std::make_unique<ProductRuntime::Surface>();
+         active->image=product.composition.image(4,4,config.colour_format,true); active->owned=true;
+@@ -293,6 +304,8 @@ int main(int argc, char** argv) {
+     NetworkKey key; key.renodx=variant!=1 && variant!=4 && variant!=5;
+     key.maxPasses=(variant==4 || variant==5)?3:1; key.cascade=variant==5;
+     key.firstPass=variant!=2; export_first=variant!=3;
++    key.renoInterleavedPasses=expected_slots=variant==7?3:variant==8?8:0;
++    key.renoInterleavedPreset=expected_preset=variant==7?1:variant==8?2:0;
+     Image owner;
+     try {
+         if (mode=="product") { make_product(host,config,temporal,key,vk,variant); }
+@@ -438,6 +451,10 @@ def main() -> int:
+     add("product-wilsjo2-passes", variant=4, handles=both, images=[1, 2], meters=4, witnesses=["stack", "w2"])
+     add("product-wilsjo2-cascade", variant=5, handles=both, images=[1, 2], meters=4, witnesses=["stack", "w2"])
+     add("product-active-and-retired-surfaces", variant=6, handles=both, images=[3, 4, 1, 2], meters=4, witnesses=["fast", "reno"])
++    add("product-interleaved-3-preset-1", variant=7, handles=both, images=[1, 2], meters=4, witnesses=["fast", "reno"])
++    add("product-interleaved-8-preset-2", variant=8, handles=both, images=[1, 2], meters=4, witnesses=["fast", "reno"])
++    add("product-interleaved-prepare-failure", variant=7, point="interleaved-prepare", ordinal=1,
++        tag=43, images=[1, 2], witnesses=["reno"])
+     for ordinal in (1, 2):
+         add(f"composition-image-{ordinal}", point="composition-image", ordinal=ordinal, tag=43,
+             images=list(range(1, ordinal)))
+diff --git a/tests/test_present_submission_boundary.py b/tests/test_present_submission_boundary.py
+index c1f1743b3afd32247d306b317a1b152a96e99e1c..48595d1ade0e5644cc38d4017cc371428ae0f200 100644
+--- a/tests/test_present_submission_boundary.py
++++ b/tests/test_present_submission_boundary.py
+@@ -26,7 +26,7 @@ def main():
+     unit=Path(__file__).with_name('present_submission_boundary.cpp.in').read_text()
+     for k,v in sections.items():unit=unit.replace('// @PRODUCTION_'+k+'@',v)
+     cpp=out/'present-boundary.cpp';cpp.write_text(unit);binary=out/'present-boundary'
+-    command=['c++', '-include', str(root/'tests/host_progress_boundary_stub.h'),'-std=c++20','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(binary)]
++    command=['c++', '-include', str(root/'OptiScaler/diagnostics/HostProgress.h'),'-std=c++20','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(binary)]
+     r=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr);records=[]
+     if r.returncode==0:
+         for case in CASES:
+diff --git a/tests/test_renodx_interleaved_hf3.py b/tests/test_renodx_interleaved_hf3.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d7b0216d4c0acfffda1b5284c9786c5d1fb5313
+--- /dev/null
++++ b/tests/test_renodx_interleaved_hf3.py
+@@ -0,0 +1,66 @@
++#!/usr/bin/env python3
++"""Real Windows RenoDX Stage preparation/recording, modeled Vulkan boundaries.
++
++The full production implementation runs unchanged. Shader bytes and external
++GPU API/handles are modeled, and the neural-network callback counts scheduling.
++This proves CPU-side preparation, admission and ownership, not GPU pixels,
++driver compilation time, model execution or physical game acceptance.
++"""
++from pathlib import Path
++import argparse
++import hashlib
++import json
++import os
++import re
++import struct
++import subprocess
++
++
++def main():
++    parser=argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--out',type=Path,required=True)
++    parser.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1])
++    parser.add_argument('--case',action='append')
++    args=parser.parse_args();repo=args.repo.resolve();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
++    core=repo/'third_party/mochizuki/windows/src/core'
++    source=core/'nr_renodx.cpp';snapshot=out/'renodx_under_test.cpp';snapshot.write_bytes(source.read_bytes())
++    shaders=out/'shaders';shaders.mkdir(exist_ok=True)
++    names=sorted(set(re.findall(r'\bload\(\s*(?:m\.)?programs\[[^\]]+\],\s*"([^"]+)"',source.read_text())))
++    for name in names:(shaders/('renodx_'+name+'.spv')).write_bytes(struct.pack('<5I',0x07230203,0x10000,0,1,0))
++    cases=args.case or [f'prepared-{p}-{n}' for p in (1,2) for n in (2,3,8)]+[
++        'grade-1-3','grade-2-3','gap-1-3','gap-2-3','cold-gap-1-3','cold-gap-2-3',
++        'mismatch-off-on','mismatch-on-off','mismatch-count','mismatch-preset','after-record','depth-borrow-cleanup',
++        'legacy-1-3','legacy-2-3','fault-gpu-1-3','fault-gpu-2-3','fault-cpu-1-3','fault-cpu-2-3',
++        'preset-default','preset-env-1','preset-env-2','preset-invalid-env']
++    exe=out/'renodx-hf3-test'
++    command=[os.environ.get('CXX','g++'),'-std=c++20','-O1','-g','-pthread','-DNR_EMBEDDED_OWNER=1',
++        '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer',
++        '-fno-pie','-no-pie','-ffunction-sections','-fdata-sections','-Wl,--gc-sections',
++        '-I'+str(out),'-I'+str(core),'-I'+str(repo/'tests'),'-I'+str(repo/'external/vulkan/include'),
++        str(repo/'tests/renodx_interleaved_hf3.cpp'),str(snapshot),'-o',str(exe)]
++    built=subprocess.run(command,capture_output=True,text=True)
++    (out/'compile.log').write_text(built.stdout+built.stderr)
++    results=[]
++    if built.returncode:print('COMPILE FAIL',built.stderr[-6000:])
++    else:
++        for case in cases:
++            env={k:v for k,v in os.environ.items() if not k.startswith('NR_')}
++            env.update(ASAN_OPTIONS='detect_leaks=0',LSAN_OPTIONS='detect_leaks=0')
++            if case in ('preset-env-1','preset-env-2'):env['NR_IL_PRESET']=case[-1]+'-legacy-first-character'
++            elif case=='preset-invalid-env':env['NR_IL_PRESET']='9'
++            run=subprocess.run([str(exe),case,str(shaders)],capture_output=True,text=True,timeout=60,env=env)
++            text=run.stdout+run.stderr;(out/(case+'.log')).write_text(text)
++            results.append(dict(case=case,exit_code=run.returncode,output=text))
++            print(text.strip() if run.returncode else text.strip().splitlines()[-1])
++    tracked=[source,core/'nr_renodx.hpp',core/'nr_gpu_completion.hpp',repo/'tests/mochi110_allocation_ledger.hpp',
++        repo/'tests/renodx_interleaved_hf3.cpp',Path(__file__)]
++    report=dict(scope=__doc__,inputs={str(f.relative_to(repo)):hashlib.sha256(f.read_bytes()).hexdigest() for f in tracked},
++        command=command,compile_exit=built.returncode,cases=results,total=len(cases),
++        passed=sum(r['exit_code']==0 for r in results),physical_gpu=False,windows=False,asan_ubsan=True,
++        leak_sanitizer=False,shader_fixtures=names)
++    (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
++    print(f"{report['passed']}/{report['total']} cases passed")
++    return int(built.returncode!=0 or report['passed']!=report['total'])
++
++
++if __name__=='__main__':raise SystemExit(main())
+diff --git a/tests/test_runtime_status22.py b/tests/test_runtime_status22.py
+index 3ec4c50b0ed67b4a0a4d315a8e050373ac499e83..4739f9cf99236b1b4b58ce80fa3ac0e6249487f0 100644
+--- a/tests/test_runtime_status22.py
++++ b/tests/test_runtime_status22.py
+@@ -86,6 +86,7 @@ int main() {
+                          .replace('// MENU',body(menu_header,'inline void IdleRow(')))
+         binary=Path(tmp)/'boundary'
+         subprocess.run(['g++','-std=c++20','-pthread','-I',str(root),'-O1','-g','-Wall','-Wextra','-Werror',
++                        '-include',str(root/'OptiScaler/diagnostics/HostProgress.h'),
+                         '-fsanitize=address,undefined','-fno-omit-frame-pointer',str(cache),'-o',str(binary)],check=True)
+         failures=[]
+         for case in ('warm','unsupported','immediate','delayed'):
+diff --git a/tests/xefg_cut_event_140.py b/tests/xefg_cut_event_140.py
+index bd8ada44300fa99566173045bc0f1ec1d9bed001..787b8f5a7954fc30cef6ddcc5607745ed3887cf2 100644
+--- a/tests/xefg_cut_event_140.py
++++ b/tests/xefg_cut_event_140.py
+@@ -10,7 +10,9 @@ def function(src,sig):
+ def run(code):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d); (p/'test.cpp').write_text(code)
+-  subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-I',str(ROOT),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
++  subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-I',str(ROOT),
++                  '-include',str(ROOT/'OptiScaler/diagnostics/HostProgress.h'),
++                  str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+   subprocess.run([str(p/'test')],check=True,timeout=20)
+ if '--baseline' in sys.argv:
+  s=subprocess.check_output(['git','show','30c6e9f456767a0bffc17e7bbef61fc3ba63231e:OptiScaler/menu/menu_overlay_dx.cpp'],cwd=ROOT,text=True)
+diff --git a/tests/xefg_cut_ownership_140.py b/tests/xefg_cut_ownership_140.py
+index 1b3644d8a03ac3c24457ed1b21743685e092402f..adcb0fc2243f16f49fc5c840dc0dfde6f4f642a2 100644
+--- a/tests/xefg_cut_ownership_140.py
++++ b/tests/xefg_cut_ownership_140.py
+@@ -172,5 +172,5 @@ int main(){
+ '''
+ with tempfile.TemporaryDirectory() as d:
+  p=Path(d);(p/'test.cpp').write_text(code)
+- subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
++ subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-include',str(ROOT/'OptiScaler/diagnostics/HostProgress.h'),'-I',str(ROOT),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+  subprocess.run([str(p/'test')],check=True,timeout=20)
+diff --git a/third_party/mochizuki/windows/src/core/nr_renodx.cpp b/third_party/mochizuki/windows/src/core/nr_renodx.cpp
+index 495fc718570557b8f634a0ec1d7c8df89c5c114d..ee71ff61c6b66c5fd02eed4fc09f5038128cfa5b 100644
+--- a/third_party/mochizuki/windows/src/core/nr_renodx.cpp
++++ b/third_party/mochizuki/windows/src/core/nr_renodx.cpp
+@@ -31,12 +31,21 @@
+ #include <vector>
+ 
+ namespace nr::renodx {
++
++uint32_t resolve_interleaved_preset(uint32_t configured) {
++    static const uint32_t preset_env = [] {
++        const char* e = std::getenv("NR_IL_PRESET");
++        return e && (e[0] == '1' || e[0] == '2') ? uint32_t(e[0] - '0') : 0u;
++    }();
++    return preset_env ? preset_env : configured == 1u || configured == 2u ? configured : fast::kDefaultInterleavedPreset;
++}
++
+ namespace {
+ 
+ namespace codec = ::renodx::dlss5::codec;
+ 
+ void check(VkResult r, const char* what) {
+-    if (r != VK_SUCCESS) throw std::runtime_error(std::string("RenoDX stage: ") + what + " " + std::to_string(r));
++    if (r != VK_SUCCESS) throw std::runtime_error(std::string("RenoDX stage: ") + what + ": VkResult=" + std::to_string(r));
+ }
+ 
+ int64_t now_ns() {
+@@ -635,8 +644,12 @@ struct Stage::Impl {
+     uint32_t il_cur = 0, il_frame = 0, il_ring_cur = 0, il_last[kIlSlots] = {}, il_slots = 0, il_bcur = 0;
+     bool il_valid = false;
+     bool il_depth_const = false;   // (il_depth[il_dcur] holds the constant nearness of a frame without the game's depth)
++    // A prepared native stage admits only the build's selection. Keep attempted
++    // separate from ready: a failed allocation prefix must never be reused.
++    bool il_preparation_attempted = false, il_prepared = false, recording_started = false;
++    uint32_t prepared_il_slots = 0, prepared_il_preset = 0;
+     Stage::NetworkMotion network_motion;   // what Stage::network_motion() reports inside a Network call
+-    void ensure_il(VkCommandBuffer cmd, uint32_t nw, uint32_t nh, uint32_t slots, uint32_t preset) {
++    void allocate_il(uint32_t nw, uint32_t nh, uint32_t slots, uint32_t preset) {
+         if (preset == 1u) { if (!programs[kIl0].pipeline) load(programs[kIl0], "il0", 96, 0x3Bu); }
+         else if (!programs[kIl].pipeline) load(programs[kIl], "il", 96, 0x7Bu);
+         if (!programs[kIlPp].pipeline) load(programs[kIlPp], "il_pp", 28);
+@@ -670,12 +683,20 @@ struct Stage::Impl {
+             }
+             il_slots = slots; il_valid = false;
+         }
++    }
++    void ensure_il(VkCommandBuffer cmd, uint32_t nw, uint32_t nh, uint32_t slots, uint32_t preset) {
++        if (il_preparation_attempted) {
++            if (!il_prepared || slots != prepared_il_slots || preset != prepared_il_preset ||
++                il_slots != slots || il_preset != preset || il_base.w != nw || il_base.h != nh)
++                throw std::runtime_error("RenoDX stage: Interleaved resources do not match the prepared stage");
++        } else allocate_il(nw, nh, slots, preset);
+         init_fresh(cmd);
+     }
+-    // Interleaved's program with the Style grade in closed form (renodx_il_ga.spv / renodx_il0_ga.spv), made when a frame
+-    // first grades with Style Grade Acceleration on
++    // Interleaved's program with the Style grade in closed form. Prepared
++    // stages compile it on the builder; legacy consumers retain first-use load.
+     void ensure_il_ga(P program) {
+         if (programs[program].pipeline) return;
++        if (il_prepared) throw std::runtime_error("RenoDX stage: Interleaved grade program was not prepared");
+         if (program == kIlGa) load(programs[kIlGa], "il_ga", 96, 0x7Bu);
+         else load(programs[kIl0Ga], "il0_ga", 96, 0x3Bu);
+     }
+@@ -1414,6 +1435,25 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
+ 
+ Stage::~Stage() = default;
+ 
++void Stage::prepare_interleaved(uint32_t slots, uint32_t preset) {
++    Impl& m = *impl_;
++    if (m.recording_started || m.il_preparation_attempted)
++        throw std::logic_error("RenoDX stage: Interleaved preparation requires a new unused stage");
++    if (slots != 0u && (slots < 2u || slots > Impl::kIlSlots))
++        throw std::invalid_argument("RenoDX stage: Interleaved preparation needs zero or 2..8 slots");
++    m.il_preparation_attempted = true;
++    m.prepared_il_slots = slots;
++    m.prepared_il_preset = slots ? resolve_interleaved_preset(preset) : 0u;
++    if (slots) {
++        m.allocate_il(m.cfg.nr_width, m.cfg.nr_height, slots, m.prepared_il_preset);
++        m.ensure_il_ga(m.prepared_il_preset == 1u ? Impl::kIl0Ga : Impl::kIlGa);
++    }
++    // All images remain in fresh until a real command buffer is recorded.
++    // If any step above throws, the destructor owns its completed prefix, but
++    // neither recording nor another preparation may use this partial stage.
++    m.il_prepared = true;
++}
++
+ Stage::Impl::~Impl() {
+     Impl& m = *this;
+     m.destroy(m.first_out);
+@@ -1425,6 +1465,7 @@ Stage::Impl::~Impl() {
+         if (b.in) vkDestroyImageView(m.device, b.in, nullptr);
+         if (b.out) vkDestroyImageView(m.device, b.out, nullptr);
+         if (b.motion) vkDestroyImageView(m.device, b.motion, nullptr);
++        if (b.depth) vkDestroyImageView(m.device, b.depth, nullptr);
+         if (b.pool) vkDestroyDescriptorPool(m.device, b.pool, nullptr);
+     }
+     for (Image* im : {&m.original, &m.work0, &m.work_a, &m.work_b, &m.proxy, &m.neural, &m.look_out, &m.decoded,
+@@ -1543,7 +1584,7 @@ uint32_t Stage::record_split(VkCommandBuffer cmd, const StageFrame& fr, const Ne
+     return record_impl(cmd, fr, network, continuation);
+ }
+ 
+-void Stage::touch_submission() { impl_->gpu_uses.touch(); }
++void Stage::touch_submission() { impl_->recording_started = true; impl_->gpu_uses.touch(); }
+ 
+ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Network& network,
+                             const Continuation& continuation) {
+@@ -1556,10 +1597,18 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
+         }
+     };
+     Impl& m = *impl_;
++    const Settings& s = m.settings;
++    if (m.il_preparation_attempted) {
++        const uint32_t selected = s.passes_mode == 1u && s.fast_method == 0u
++                                      ? std::clamp(s.fast_interleaved_passes, 2u, Impl::kIlSlots) : 0u;
++        if (!m.il_prepared || selected != m.prepared_il_slots ||
++            (selected && resolve_interleaved_preset(s.fast_interleaved_preset) != m.prepared_il_preset))
++            throw std::runtime_error("RenoDX stage: Interleaved selection needs a newly prepared stage");
++    }
++    m.recording_started = true;
+     m.gpu_uses.touch();
+     ++m.recordings;
+     m.collect();
+-    const Settings& s = m.settings;
+     const uint32_t W = m.cfg.width, H = m.cfg.height, NW = m.cfg.nr_width, NH = m.cfg.nr_height;
+     const uint32_t gx = (W + 15) / 16, gy = (H + 15) / 16, nx = (NW + 15) / 16, ny = (NH + 15) / 16;
+     const uint32_t passes = stack_passes(s);
+@@ -1945,8 +1994,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
+     const bool il_chosen = s.passes_mode == 1u && s.fast_method == 0u;
+     const bool il_on = il_chosen && fast_motion;
+     // Interleaved's preset: 1 = 0.0.8.4's method, 2 = the later one (research NR_IL_PRESET=1|2 over the setting)
+-    static const uint32_t il_preset_env = [] { const char* e = std::getenv("NR_IL_PRESET"); return e && (e[0] == '1' || e[0] == '2') ? uint32_t(e[0] - '0') : 0u; }();
+-    const uint32_t il_preset = il_preset_env ? il_preset_env : s.fast_interleaved_preset == 1u || s.fast_interleaved_preset == 2u ? s.fast_interleaved_preset : fast::kDefaultInterleavedPreset;
++    const uint32_t il_preset = resolve_interleaved_preset(s.fast_interleaved_preset);
+     const uint32_t fast_slot = s.fast_method == 0u ? 0u : s.fast_method == 4u ? 2u : s.fast_method - 1u;   // the chosen method's own settings (Edit strength: none)
+     // Feedback / Hybrid need the motion vectors too: without them they do not run either (one network pass, said)
+     const bool fast_history = s.fast_method == 2u || s.fast_method == 3u;   // Feedback / Hybrid (Edit strength: none)
+@@ -1973,7 +2021,13 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
+     m.facts.interleaved = il_on;
+     m.facts.il_motion = il_on && fast_motion;
+     m.facts.il_depth = il_on && fr.depth.image && s.fast_interleaved_depth_disocclusion;
+-    if (!il_on && m.il_slots) m.retire_il();
++    if (!il_on && m.il_slots) {
++        if (m.il_prepared) {
++            // Missing motion is a temporary one-pass fallback. Preserve the
++            // builder's resources, but never resume with stale temporal data.
++            m.il_valid = m.il_lf_valid = m.il_depth_const = false;
++        } else m.retire_il();
++    }
+     if (!fast) {
+         for (Image* im : {&m.st_fineh, &m.st_fbadd, &m.st_d0, &m.st_d1, &m.st_t0, &m.st_t1, &m.st_g0, &m.st_g1, &m.st_f0[0], &m.st_f0[1], &m.st_f1[0], &m.st_f1[1]}) m.retire(*im);
+         m.st_valid = false;
+diff --git a/third_party/mochizuki/windows/src/core/nr_renodx.hpp b/third_party/mochizuki/windows/src/core/nr_renodx.hpp
+index ef6f20c895eac2858705b997c4eee604e5bd5dea..780e11de4c8065be224fe8d4a1e35dee3da600aa 100644
+--- a/third_party/mochizuki/windows/src/core/nr_renodx.hpp
++++ b/third_party/mochizuki/windows/src/core/nr_renodx.hpp
+@@ -22,6 +22,10 @@
+ 
+ namespace nr::renodx {
+ 
++// One effective preset for both the runtime's preparation key and recording.
++// Preserves the research NR_IL_PRESET=1|2 override, sampled once per process.
++uint32_t resolve_interleaved_preset(uint32_t configured);
++
+ // RenoDX's own settings, under its own ini names (NR...), with its defaults (dlssnr.hpp namespace
+ // defaults). With the option on they are all of NR's settings: the route's own (OptiScaler's NR page,
+ // [DlssNr]) stop applying. Not here: what has no counterpart in this network (preset, UI correction), frame
+@@ -229,6 +233,13 @@ public:
+ 
+     // The settings for the next frame (read once per frame).
+     void set(const Settings&);
++    // Prepare the selected Interleaved pipelines (including Style Grade
++    // Acceleration) and images before publishing a new stage. slots is 0 for
++    // disabled, otherwise 2..8. Call once, before any recording/submission use.
++    // This records no GPU commands: fresh-image transitions stay with the first
++    // real recording. A failed preparation or a different selection requires a
++    // new stage. Consumers that never call this retain the legacy lazy path.
++    void prepare_interleaved(uint32_t slots, uint32_t preset);
+     // 0 SDR (legacy codec), 1 linear HDR, 2 PQ: what this frame format and flag resolve to.
+     uint8_t hdr_mode() const;
+     bool exports_first() const;
