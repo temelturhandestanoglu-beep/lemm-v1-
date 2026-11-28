@@ -1,0 +1,12 @@
+{
+  "OptiScaler/dlssnr/amd/PresentExperimental.h": "e0426946bf79bca6fcc7cec7d4ba1ac0e047e64a7df864bee4b7020c62270939",
+  "OptiScaler/dlssnr/amd/MotionEvidence.h": "eed47ba53154f7c3649537f901deabde3be0ae8366ac476ce73c0cff05edb21c",
+  "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "171464f05faab93d1188b0280234e7f439908a9892a5fc76b354e14b41722d84",
+  "OptiScaler/dlssnr/backend/LmxxfBackend.h": "30d05d6c437663655f8123cf391797a5a58cc084652e4241e24f2b654b17b14c",
+  "tests/present_guide_safety_fixture.cpp.in": "c6552d7760a2ef629bdc3f409b4a4750d985c70e08661b149e9b298c1da6b1d4",
+  "tests/test_guide_export_diagnostics.py": "2fd54b808d02466873584277df306198e3dfc26f071835b2d32ff5f82bd29ef7",
+  "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
+  "tests/native_guides162_fixture.cpp.in": "1815790f7e50e87f100a43cc493389819f98666db5ec9e05084317fff632f662",
+  "tests/f5_history_reuse_s9_fixture.cpp.in": "467b5161f004ecfaedc5c4afc9b092a19d9210649e8dd6015e9a072cd16bb191",
+  "tests/test_xefg_bridge_admission_r5hf1.cpp.in": "5cb1daa6a257eb591ec64ef0452955d61121f84f6bc2bbb3ade6bc9ca3cced7c"
+}

@@ -1,0 +1,19 @@
+{
+  "critical": 0,
+  "important": 0,
+  "minor": 0,
+  "sha256": {
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/diagnostics/HostProgress.h": "38c73a86900d35564200a5ea053a952baf891846ffb50a6f87415d4bab1f37b0",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/diagnostics/HostProgressState.h": "1f4eed8744f1f57e913a02156cf4b56b33a48549e765f4da16c6016dded6d890",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/diagnostics/CoreGuideDetails.h": "a351ea14925468675c282a0bacd4c0de2ed0e3d66488510c8ddd3a30917eb42b",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/dlssnr/amd/PresentExperimental.h": "f23112f42905e5a6a30ce67085c33d2ff0d0f1741dec4e52eead4408b04da9c2",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp": "72b3de618623435248ff71c6738a0d20c66fc58092bc7b171e83ccb9ce12fbb6",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "171464f05faab93d1188b0280234e7f439908a9892a5fc76b354e14b41722d84",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/host_progress_win_boundary/consumer.cpp.in": "4b7d95ced8c44d555e11d4b930efae5771f8c2ccacb2e0a61b1ea49ffef4e483",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/test_host_progress_hf4.py": "296dc12b53f1fa9a1b9abf38cf25519603ebf65540fac678fc63379cb2a4f24e",
+    "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics-integration/consumer-red.log": "f70a99536102dffa7e7f333f384b2846ae56296632791de632d800522bcca07c",
+    "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics-integration/hf4.log": "1a6489e0993aae39ca34fbbffc94ab8d39409be1625e5a07dd47348025028d5e",
+    "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics-integration/legacy.log": "cba841e19df0c7f919f5fb4cea3d6f20d408e65c0975d1469ded942b301e83f1"
+  },
+  "ready": true
+}

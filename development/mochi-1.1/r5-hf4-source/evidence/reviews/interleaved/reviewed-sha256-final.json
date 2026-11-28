@@ -1,0 +1,12 @@
+{
+  "third_party/mochizuki/windows/src/core/nr_renodx.cpp": "b2aa19ccdc5bbf433e3e77df0ba5fa69f2f68de864e380c4162299e245c183ed",
+  "tests/renodx_interleaved_hf3.cpp": "7112f7ddefcaa0715d9cf4a93a0fc8e70bfa91e3f6c4004024a273e0d760bc23",
+  "tests/test_renodx_interleaved_hf3.py": "25ce6155957659aef8575852a4d685556c9258347f8378c27a73d477141764f2",
+  "third_party/mochizuki/windows/shaders/renodx-fast/il.comp": "679e23cf4563f5cef5363e96dbbe00828b082cdd900cd9617721945b341e9552",
+  "third_party/mochizuki/windows/shaders/renodx-fast/il0.comp": "91aa1f67fe788b772410f261f377e94406f4ff5375c6d1bec83c1836115d67d3",
+  "third_party/mochizuki/windows/shaders/renodx-fast/il_pp.comp": "fff06c33f148ffc6aab676c4533b8cac0043e54aec7cbeeb895217a4f5791ee9",
+  ".superpowers/sdd/2026-11-29-hf4-guide-completion/task-2-report.md": "8df627ff0c8318bad1f817045ad570c5d8cd8c513004f1127d1b6aafc652ff95",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/interleaved/trust-red/results.json": "3ba3f6831a7240065014e8c6772748da317c65aecd9b4ff9b9706aa0c3b2206f",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/interleaved/trust-green/results.json": "6dfb29e1911cbc41ecd1902bae029a9badc2376d90c96e17261d1cea01aa68d8",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/interleaved/green-admission/results.json": "2867fbae971772b8c7011ad977d395d6536fd8d9bfbc31cc8c3b5c3bd314ada6"
+}

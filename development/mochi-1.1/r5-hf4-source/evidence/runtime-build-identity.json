@@ -1,0 +1,11 @@
+{
+  "source_commit": "06222f809475575e7edabd990bdbf56f089eaabc",
+  "runtime_edition": "Mochi 0.1.0 / Lemmylevni 1.1 base-r5-hf4",
+  "edition_embedded": true,
+  "compile_definitions_checked": 7,
+  "commands_sha256": "d1cf9b93cc83d3d56896c06531f9e4f8394b34eeadcf262cfe16456373149e39",
+  "build_stamp_pal_hash": "53f37a470bfdcc8b",
+  "build_stamp_hash_embedded": true,
+  "raw_source_revision_string_embedded": false,
+  "explanation": "NR_BUILD_STAMP is retained as the optimized pal::hash cache-identity value."
+}

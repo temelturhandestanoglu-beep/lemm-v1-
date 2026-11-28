@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "revision": "06222f809475575e7edabd990bdbf56f089eaabc",
+  "tree": "496895f045eb17bae6c4541a2ea703839ae1dbc3",
+  "source_manifest_sha256": "d69e91dedf683bfe7591821e389f1fe40c2781e1096049ba6c3835fd9fee489e",
+  "clean": true,
+  "scope": "Full committed CPU workflow; clean core and NR runtime hotfix, existing HF2 bridge retained",
+  "adapter_sha256": "781bf51772b0be0f2bc89017385758e3c13b45f5ef2d3a73f95ce597b6898ead",
+  "workflow_runner_sha256": "4ba9a131863db7755a958f67162b1e8711510b96b2b3380592660c02e2a13d45",
+  "tool_context_sha256": "ec7c0b388db127c27c844d413a3639b33ba51ee32af7205fe40679a9f8230ed6"
+}

@@ -1,0 +1,6 @@
+tree 496895f045eb17bae6c4541a2ea703839ae1dbc3
+parent 64eb916841dab051fd268a6f8592b1a07419dedf
+author Codex <codex@openai.com> 1795909261 +0300
+committer Codex <codex@openai.com> 1795909261 +0300
+
+Align current release contract with HF4 and clarify capacity documentation

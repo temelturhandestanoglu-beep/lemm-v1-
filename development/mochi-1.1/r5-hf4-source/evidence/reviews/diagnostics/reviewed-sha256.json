@@ -1,0 +1,20 @@
+{
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/diagnostics/HostProgress.h": "38c73a86900d35564200a5ea053a952baf891846ffb50a6f87415d4bab1f37b0",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/diagnostics/CoreGuideDetails.h": "4d57497c558122c5ab3b8e2aeec2b4312f6cef80f98a5ba0a353a55702f77790",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/diagnostics/HostProgressState.h": "1f4eed8744f1f57e913a02156cf4b56b33a48549e765f4da16c6016dded6d890",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/test_host_progress_hf4.py": "19c879ba5415ba893d30712ca6ec9b7d77a5fc352a738f63883a91315d66c643",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/host_progress_win_boundary/windows.h": "d110862ab291a95e119055171de9289516eff32d8af09dcaf3ba312011663b0e",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/host_progress_win_boundary/details.cpp": "c8debf6ab217e6542dd60d07b5c62729adefec45f6621ccf03f762db6f3422b3",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/host_progress_win_boundary/status.cpp.in": "43ce00f84f506a6983cf13274046930c546778c4cb478151d6143ba3542a40fa",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/.superpowers/sdd/2026-11-29-hf4-guide-completion/task-3-report.md": "737c57db16d9f1776502eb078594cf885801b950d48ae8591155ae0207e89576",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/docs/superpowers/specs/2026-11-29-hf4-guide-completion.md": "9ab793097e29122e4adc13db771c4ec3f7432a0ceeb092f16fd874df38e22564",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/docs/superpowers/plans/2026-11-29-hf4-guide-completion.md": "2cccb8dcc35ee08f3f33ccfb74953ce508624ff90ea6723fb36b67085fdbc046",
+  "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "eedbd7a8ab0e0b47594393fd9d94a36c9f59e19db61659c08132872046aa7374",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics/present-instrumentation.patch": "14662fc434ee8ae8b2cc076884e3f5f1d4308d8af3d73b7a28b96a923a523293",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics/tmp/base.h": "3552941601920151e07dd3c6ece294f7e469c76a8244b0942a7c378c1c3392e4",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics/tmp/patched.h": "4fcd7d47731c42707cb0d845f597e091c447772d574ffbae9cd43e35484ffea7",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics/red.log": "d479ce7ebcb9a2bd46a001e60069ebf9a3f6b97290aae009c5c490c54a8a173f",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics/red-status.log": "0844f8e8061209e01d615c36a6b800ec6dba2d2e32addcaa0cdc4c3562d1931f",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics/green.log": "df79cf71598458ff3a05e31cc5ecd6c44c507e2c2652c643988d356a739d407a",
+  "/workspace/library-files/lemmylevni-r5-hf4-20261129/evidence/diagnostics/legacy.log": "cba841e19df0c7f919f5fb4cea3d6f20d408e65c0975d1469ded942b301e83f1"
+}

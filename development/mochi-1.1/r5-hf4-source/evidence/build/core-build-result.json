@@ -1,0 +1,73 @@
+{
+  "file": "/workspace/library-files/lemmylevni-r5-hf4-20261129/build/core/OptiScaler.dll",
+  "bytes": 37749760,
+  "sha256": "0dc0e2bed3d101b18a308508035356ab39be5e44b6bc26858f2f695ef5635d24",
+  "compiler": "Ubuntu clang version 20.1.2 (0ubuntu1~24.04.3)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools/windows-cross/usr/lib/llvm-20/bin\n",
+  "compiled_translation_units": 283,
+  "source_revision": "06222f809475575e7edabd990bdbf56f089eaabc",
+  "runtime_tested": false,
+  "controlled_incremental_rebuild": null,
+  "source_manifest_sha256": "d69e91dedf683bfe7591821e389f1fe40c2781e1096049ba6c3835fd9fee489e",
+  "source_manifest_sha256_after": "d69e91dedf683bfe7591821e389f1fe40c2781e1096049ba6c3835fd9fee489e",
+  "source_file_count": 11772,
+  "source_matches_revision": true,
+  "source_unchanged": true,
+  "full_clean_build": true,
+  "build_script_sha256": "4fce31c668e055be26781266b6b2a6abf980a4d1000986eb0d98b7a88e84a2f5",
+  "f5_smooth_shader": {
+    "passed": true,
+    "shader_compiled": true,
+    "source_unchanged": true,
+    "profile": "cs_5_0",
+    "entrypoint": "Smooth",
+    "bytecode_sha256": "b81a254d1ff7f9767e929ce3b811d0df6478fb7e8465adc8d32cac628462b5c4",
+    "bytes": 138516,
+    "compiler": {
+      "api": "D3DCompile",
+      "driver_sha256": "a38afd5c812ed28c40e177e3855fc7f925ad88a97c166792213cf0722167094e",
+      "driver_source_sha256": "85fa6e61512c4fe42d19537e4e98ff9f37d71860d6ee4882503c64e744bd8be4",
+      "d3dcompiler_47_sha256": "0ae6e52072857c3acfde53b98f56c3c6d9bd0e7b09f247ae7f40bfd451593c4c"
+    }
+  },
+  "f5_match_shader": {
+    "passed": true,
+    "shader_compiled": true,
+    "source_unchanged": true,
+    "profile": "cs_5_0",
+    "entrypoint": "Match",
+    "bytecode_sha256": "3f82f2d3ad6734d4b43e974600c6360ac1d76ea5961171a030aba43eba8a0e21",
+    "bytes": 179528,
+    "compiler": {
+      "api": "D3DCompile",
+      "driver_sha256": "a38afd5c812ed28c40e177e3855fc7f925ad88a97c166792213cf0722167094e",
+      "driver_source_sha256": "85fa6e61512c4fe42d19537e4e98ff9f37d71860d6ee4882503c64e744bd8be4",
+      "d3dcompiler_47_sha256": "0ae6e52072857c3acfde53b98f56c3c6d9bd0e7b09f247ae7f40bfd451593c4c"
+    }
+  },
+  "daniel_fast_shaders": {
+    "passed": true,
+    "profile": "cs_5_0",
+    "embedded_in_dll": true,
+    "source_sha256": "8b2b2c9716147a9f765d5ca93de176df45f0b9d168c33b68597df9f459e62eb3",
+    "embedded_header_sha256": "5bd3f6c77f71cf9b89215386576c55676b6dfff9fa0db4afc710a333400fcfda",
+    "entrypoints": {
+      "Prep": {
+        "bytes": 5508,
+        "sha256": "96ae09245cb65151819a944627ad948584046fcbe2e5057de1711632d56c02e4"
+      },
+      "Coefficients": {
+        "bytes": 2640,
+        "sha256": "ea80ea184702c4503fc5a37aef4a3d624a3a82b0d80d828e0287e2fbee530262"
+      },
+      "Mean": {
+        "bytes": 2444,
+        "sha256": "372a8ea9e97c7ece9c05a87265bd2137a501f473c68b01d42aa362b47ebe5ca2"
+      },
+      "Apply": {
+        "bytes": 16028,
+        "sha256": "f96f59f5ec61d4861176f475cfa5cda694b7304291812f85e2e37b0e10ef84b0"
+      }
+    }
+  },
+  "passed": true
+}

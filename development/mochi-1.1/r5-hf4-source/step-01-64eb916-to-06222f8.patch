@@ -1,0 +1,46 @@
+diff --git a/packaging/v110/test_historical_contracts.py b/packaging/v110/test_historical_contracts.py
+index 1476825aa4305a3f941780df24f634dcdc33739e..15606aed2688adccae4024c150f09a2ca5ed05b0 100644
+--- a/packaging/v110/test_historical_contracts.py
++++ b/packaging/v110/test_historical_contracts.py
+@@ -17,7 +17,7 @@ class CurrentVersionContract(unittest.TestCase):
+     def test_actual_resource_keeps_upstream_file_and_new_product_versions_separate(self):
+         header = ROOT / 'OptiScaler/resource.h'
+         text = header.read_text(encoding='utf-8-sig')
+-        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5-hf2')]:
++        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5-hf4')]:
+             self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
+         compiler = shutil.which('c++')
+         self.assertIsNotNone(compiler)
+@@ -31,8 +31,8 @@ static_assert(file[0] == 10 && file[1] == 0 && file[2] == 0 && file[3] == 1);
+ static_assert(product[0] == 1 && product[1] == 1 && product[2] == 0 && product[3] == 5);
+ static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
+ static_assert(std::string_view(VER_FORK_VERSION) == "1.1");
+-static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5-hf2");
+-static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 base-r5-hf2");
++static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5-hf4");
++static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 base-r5-hf4");
+ '''
+         result = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
+                                  '-I', str(header.parent), '-'], input=source, text=True,
+@@ -56,7 +56,7 @@ def flatten(suite):
+ def load_tests(loader, tests, pattern):
+     # Every historical test is retained verbatim except its assertion that the
+     # *current* header still says 1.04 rc2. The replacement checks all the same
+-    # file/product boundaries with the current 1.1 base-r5-hf2 identity.
++    # file/product boundaries with the current 1.1 base-r5-hf4 identity.
+     suite, replaced, adapted = unittest.TestSuite(), 0, 0
+     sys.path.insert(0, str(HERE.parent / 'v104'))
+     for path in sorted((HERE.parent / 'v104').glob('test_*.py')):
+diff --git a/provenance/mochi110-upstream.json b/provenance/mochi110-upstream.json
+index 49d359de670530735997099243f771adea0a75ed..917a7098a91d0956d4b6ecf900cf2b1b0a4e33f2 100644
+--- a/provenance/mochi110-upstream.json
++++ b/provenance/mochi110-upstream.json
+@@ -10007,7 +10007,7 @@
+     },
+     "windows/src/core/nr_renodx.hpp": {
+       "sha256": "7f2965807e969644b32fb762a3f8d31bc274070826ea2d2efd12f2dc7ec92917",
+-      "reason": "Optional first-pass output, preprocess-meter copy and detailed interleaved facts API for the custom host HF3 exposes one-time pre-record Interleaved preparation and the shared effective-preset resolver; non-prepared legacy consumers retain their lazy behavior. HF4 exposes active seeded-slot and installed-capacity state without changing runtime DLL ABI."
++      "reason": "Optional first-pass output, preprocess-meter copy and detailed interleaved facts API for the custom host HF3 exposes one-time pre-record Interleaved preparation and the shared effective-preset resolver; non-prepared legacy consumers retain their lazy behavior. HF4 documents that prepare_interleaved can reuse a prepared stage for off or for counts from 2 through its installed capacity at the same preset."
+     },
+     "windows/src/core/nr_runtime.cpp": {
+       "sha256": "601ce040c22187075f22c6c8ae7e0aa089b1f60e658c6e6dc1dcb48c54aace58",

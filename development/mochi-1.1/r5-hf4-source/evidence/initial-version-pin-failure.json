@@ -1,0 +1,65 @@
+{
+  "source_commit": "64eb916841dab051fd268a6f8592b1a07419dedf",
+  "stopped_utc": "2026-11-28T23:41:01.181830+00:00",
+  "reason": "CurrentVersionContract expected HF2 while frozen core edition is correctly HF4; fix exact current version pin and minor provenance wording together.",
+  "runtime_clean_build_exit": 0,
+  "core_execution_exit": 130,
+  "workflow_execution_exit": 130,
+  "core_units_before_stop": 83,
+  "completed_workflow_groups": [
+    {
+      "index": 1,
+      "exit": 0
+    },
+    {
+      "index": 2,
+      "exit": 0
+    },
+    {
+      "index": 3,
+      "exit": 0
+    },
+    {
+      "index": 4,
+      "exit": 0
+    },
+    {
+      "index": 5,
+      "exit": 0
+    },
+    {
+      "index": 6,
+      "exit": 0
+    },
+    {
+      "index": 7,
+      "exit": 0
+    },
+    {
+      "index": 8,
+      "exit": 0
+    },
+    {
+      "index": 9,
+      "exit": 0
+    },
+    {
+      "index": 11,
+      "exit": 0
+    },
+    {
+      "index": 12,
+      "exit": 0
+    },
+    {
+      "index": 24,
+      "exit": 0
+    },
+    {
+      "index": 44,
+      "exit": 1
+    }
+  ],
+  "release_ready": false,
+  "never_published_as_delivery": true
+}

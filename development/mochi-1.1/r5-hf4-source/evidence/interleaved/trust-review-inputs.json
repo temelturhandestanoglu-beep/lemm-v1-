@@ -1,0 +1,26 @@
+{
+  "third_party/mochizuki/windows/src/core/nr_renodx.cpp": {
+    "reviewed_sha256": "fac47c79fc7b4bef857bf2c68efabff2053860caf8253724e279494d57cc047e",
+    "final_sha256": "b2aa19ccdc5bbf433e3e77df0ba5fa69f2f68de864e380c4162299e245c183ed"
+  },
+  "tests/renodx_interleaved_hf3.cpp": {
+    "reviewed_sha256": "60b0d9ee143e9454dd064be09742fb9578fd01fb71f9e25e86d295a7f058ec20",
+    "final_sha256": "7112f7ddefcaa0715d9cf4a93a0fc8e70bfa91e3f6c4004024a273e0d760bc23"
+  },
+  "tests/test_renodx_interleaved_hf3.py": {
+    "reviewed_sha256": "2656f0c0f56b697b4d0e7831edbb89c278c2bd32cfa226f8c18f5e607acaeac9",
+    "final_sha256": "25ce6155957659aef8575852a4d685556c9258347f8378c27a73d477141764f2"
+  },
+  "third_party/mochizuki/windows/shaders/renodx-fast/il.comp": {
+    "reviewed_sha256": "679e23cf4563f5cef5363e96dbbe00828b082cdd900cd9617721945b341e9552",
+    "final_sha256": "679e23cf4563f5cef5363e96dbbe00828b082cdd900cd9617721945b341e9552"
+  },
+  "third_party/mochizuki/windows/shaders/renodx-fast/il0.comp": {
+    "reviewed_sha256": "91aa1f67fe788b772410f261f377e94406f4ff5375c6d1bec83c1836115d67d3",
+    "final_sha256": "91aa1f67fe788b772410f261f377e94406f4ff5375c6d1bec83c1836115d67d3"
+  },
+  "third_party/mochizuki/windows/shaders/renodx-fast/il_pp.comp": {
+    "reviewed_sha256": "fff06c33f148ffc6aab676c4533b8cac0043e54aec7cbeeb895217a4f5791ee9",
+    "final_sha256": "fff06c33f148ffc6aab676c4533b8cac0043e54aec7cbeeb895217a4f5791ee9"
+  }
+}

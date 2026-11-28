@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "version": "1.1",
+  "release_build": "base-r5-hf4",
+  "source_root": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+  "build_root": "/workspace/library-files/lemmylevni-r5-hf4-20261129/build",
+  "validation_root": "/workspace/library-files/lemmylevni-r5-hf4-20261129/validation",
+  "toolchain_root": "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain",
+  "cpu_workers": 4,
+  "minimum_workflow_steps": 48,
+  "exclusive_cpu_steps": {
+    "36": "2.3.6 F5 Trust shader kar\u015f\u0131la\u015ft\u0131rmas\u0131 (yaz\u0131l\u0131msal Vulkan)",
+    "41": "2.3.8.1 canl\u0131 NR ge\u00e7i\u015fi, haz\u0131rl\u0131k ve g\u00f6r\u00fcnt\u00fc boyutu (CPU ve yaz\u0131l\u0131msal Vulkan)"
+  }
+}

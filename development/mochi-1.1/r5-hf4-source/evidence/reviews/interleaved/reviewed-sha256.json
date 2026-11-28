@@ -1,0 +1,18 @@
+{
+  "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "d2f2405ca973fb5d6532e352a1b4fb93a20e52fbbac3282574962ec3c737931e",
+  "third_party/mochizuki/windows/src/core/nr_renodx.cpp": "fac47c79fc7b4bef857bf2c68efabff2053860caf8253724e279494d57cc047e",
+  "third_party/mochizuki/windows/src/core/nr_renodx.hpp": "7f2965807e969644b32fb762a3f8d31bc274070826ea2d2efd12f2dc7ec92917",
+  "tests/renodx_interleaved_hf3.cpp": "60b0d9ee143e9454dd064be09742fb9578fd01fb71f9e25e86d295a7f058ec20",
+  "tests/test_renodx_interleaved_hf3.py": "2656f0c0f56b697b4d0e7831edbb89c278c2bd32cfa226f8c18f5e607acaeac9",
+  "tests/test_hf3_interleaved_admission.py": "b9d04c07f457836b63e4449184da49d5f79f4f8d1c6d4c5e943ae04f4b3339ed",
+  "tests/test_mochizuki_async_owner104.py": "393193b4e7809bb7bc65e47fb876d5dc02472647d2cbba126a7155072c34c35f",
+  "tests/mochizuki_async_owner104.cpp.in": "6dc44abe1fd661e736a1556c46e7add6e80d31ec637bd3e6f006de29696040ec",
+  "tests/test_mochizuki_fast_admission.py": "3942ac90e19c0cf8c213378deb64e977a73539426d0f4a2b8ea3e87f511dc87f",
+  "tests/frame_admission_140.cpp": "37b348bff6a07d669bcd0029a4c4bd1ee9e097e5e015e449d82d23cb119e92dc",
+  "third_party/mochizuki/windows/shaders/renodx-fast/il.comp": "679e23cf4563f5cef5363e96dbbe00828b082cdd900cd9617721945b341e9552",
+  "third_party/mochizuki/windows/shaders/renodx-fast/il0.comp": "91aa1f67fe788b772410f261f377e94406f4ff5375c6d1bec83c1836115d67d3",
+  "third_party/mochizuki/windows/shaders/renodx-fast/il_pp.comp": "fff06c33f148ffc6aab676c4533b8cac0043e54aec7cbeeb895217a4f5791ee9",
+  ".superpowers/sdd/2026-11-29-hf4-guide-completion/task-2-report.md": "03e17fd4c732cc9ea6d8950cf93456cf3fc498146155d3c498f562de5604ea33",
+  "docs/superpowers/specs/2026-11-29-hf4-guide-completion.md": "9ab793097e29122e4adc13db771c4ec3f7432a0ceeb092f16fd874df38e22564",
+  "docs/superpowers/plans/2026-11-29-hf4-guide-completion.md": "2cccb8dcc35ee08f3f33ccfb74953ce508624ff90ea6723fb36b67085fdbc046"
+}

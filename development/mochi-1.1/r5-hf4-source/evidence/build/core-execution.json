@@ -1,0 +1,29 @@
+{
+  "command": [
+    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+    "-B",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/packaging/h025/rebuild/build-optiscaler-cross.py",
+    "--repo",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "--out",
+    "/workspace/library-files/lemmylevni-r5-hf4-20261129/build/core",
+    "--tools-root",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools",
+    "--jobs",
+    "4",
+    "--clean",
+    "--shader-compiler",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/sm5/compiler/compile.exe",
+    "--windows-runner",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/sm5/assets/wibo-x86_64"
+  ],
+  "cwd": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+  "source_commit": "06222f809475575e7edabd990bdbf56f089eaabc",
+  "started_utc": "2026-11-28T23:41:26.703093+00:00",
+  "finished_utc": "2026-11-28T23:51:40.039992+00:00",
+  "seconds": 613.337,
+  "exit_code": 0,
+  "console_log": "/workspace/library-files/lemmylevni-r5-hf4-20261129/build/core-console.log",
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

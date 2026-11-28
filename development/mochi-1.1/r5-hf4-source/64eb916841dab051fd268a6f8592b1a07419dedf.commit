@@ -1,0 +1,8 @@
+tree bf043f0810a7a634ea5cf8f6edd9ae9250977ff0
+parent e0419abf2e98fce63f99b32e9db349fe404280e2
+author Codex <codex@openai.com> 1795908880 +0300
+committer Codex <codex@openai.com> 1795908880 +0300
+
+Fix guide completion coupling and bounded Interleaved recovery for R5 HF4
+
+Publish current completed motion/depth snapshots independently of NR retirement, retain prepared IL capacity and seed one fresh slot per valid frame. Preserve native/post export ownership, initialize Trust readers, and expose compatible CoreGuides substage diagnostics without blocking on status readers.
