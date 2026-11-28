@@ -10007,7 +10007,7 @@
     },
     "windows/src/core/nr_renodx.hpp": {
       "sha256": "7f2965807e969644b32fb762a3f8d31bc274070826ea2d2efd12f2dc7ec92917",
-      "reason": "Optional first-pass output, preprocess-meter copy and detailed interleaved facts API for the custom host HF3 exposes one-time pre-record Interleaved preparation and the shared effective-preset resolver; non-prepared legacy consumers retain their lazy behavior. HF4 exposes active seeded-slot and installed-capacity state without changing runtime DLL ABI."
+      "reason": "Optional first-pass output, preprocess-meter copy and detailed interleaved facts API for the custom host HF3 exposes one-time pre-record Interleaved preparation and the shared effective-preset resolver; non-prepared legacy consumers retain their lazy behavior. HF4 documents that prepare_interleaved can reuse a prepared stage for off or for counts from 2 through its installed capacity at the same preset."
     },
     "windows/src/core/nr_runtime.cpp": {
       "sha256": "601ce040c22187075f22c6c8ae7e0aa089b1f60e658c6e6dc1dcb48c54aace58",
