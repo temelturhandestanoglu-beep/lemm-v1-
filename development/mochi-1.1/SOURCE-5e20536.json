@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "kind": "incremental-source-checkpoint",
+  "release": "Lemmylevni 1.1 Base R3",
+  "source_revision": "5e20536dcd8210b813ae4598e9792de561f348b8",
+  "source_tree": "50a6519f4ed22a934fbeb0b3b1cd4b67e78eb5bd",
+  "source_manifest_sha256": "f6b8a71e1fa9852eb48111232a068076271a51123b623fa8bbe87f6cb155e254",
+  "source_files": 11724,
+  "base_revision": "72e931ec1d9e614985c1aebc5025df8a12641616",
+  "base_checkpoint_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/mochi-1.1-20261127/development/mochi-1.1/SOURCE-72e931e.json",
+  "bundle_file": "source-5e20536.bundle.b64",
+  "bundle_encoding": "base64",
+  "bundle_bytes": 71443,
+  "bundle_sha256": "489463ecb2088a7a9da0f94741b61855df8840d92290063a84d1a9935ac98fbc",
+  "encoded_sha256": "07cfbe745f9c09eda469a6fc4302ca947beb55ed43946a5f1ec449abf156349d",
+  "official_mochi_version": "v0.1.0",
+  "official_mochi_source": "a0b75c37f9cb78d59fee830301607f1a5f72c875",
+  "git_bundle_verify_passed": true,
+  "validation": "Source checkpoint only. Final fresh build, CPU, installer and release acceptance is recorded separately in DELIVERY-R3.json.",
+  "summary": [
+    "Retain safe FFX resources across same-source gaps, preserving unsubmitted/fence/warm-up protection.",
+    "Preserve active compatibility sessions for strictly validated live Fast/Interleaved settings.",
+    "Expose buffered official Mochi controls without silently changing adapter/model/quality.",
+    "Preserve stable 1.04 Mochi/XeMFG baseline behavior and Daniel payload; add bounded guide export evidence."
+  ],
+  "commits": [
+    "5e20536dcd8210b813ae4598e9792de561f348b8 build(release): register reviewed R3 continuity evidence scope",
+    "4ab19a2248bc72aa6ad67c66434459166df40cdb fix(nr): preserve live settings and expose official Mochi controls",
+    "d103e60192258a0bfbc506aa688465e76ba0b7c4 fix(nr): retain safe FFX resources across source frame gaps"
+  ]
+}
