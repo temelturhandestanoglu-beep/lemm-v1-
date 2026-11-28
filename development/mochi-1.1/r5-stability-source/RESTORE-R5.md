@@ -8,15 +8,15 @@ Bu checkpoint, tam R4 Git geçmişine iki aşamalı doğrulamayla R5 kaynak fark
 |---|---|
 | R4 başlangıç commit | `257ba6b7946b1d23c61d966cf9cc860a74802e07` |
 | R4 başlangıç tree | `0c8292cfc7bdc2c5e10bcd38a3e6da9069dd90a4` |
-| R5 ürün commit | `96e43862ef675bd31ae1190d2cc7cf6744b7dc9b` |
-| R5 ürün tree | `0fa167a8568048097027c733be5715d25d29bab2` |
-| Takip edilen dosya / içerik baytı | 11741 / 755503715 |
-| Ulaşılabilir commit | 371; yeni commit: 2 |
-| R4 uyumlu canonical manifest SHA-256 | `5fb4ecd5acab27f64341ac8e8a753fd39d0475117d0b75da3e8466b40d1a5b87` |
-| Tam dosya envanteri SHA-256 | `c1bd7f45b70454956b9c9d1e2cdcf93e2d602fc9de85153468cc6a31e256a657` |
-| Git bundle SHA-256 | `c5fc06b3d9b7362e2449dec760bdd03373fbe2935cc084caaee546719a83b767` |
-| CHECKPOINT-R5.json SHA-256 | `e0af7d71e7e229e413c9f5cb016a5cfa277beaea63e4026921467adceaae5b4d` |
-| RESTORE-R5.py SHA-256 | `ecd6951474b38257557238e01ea5f528632b7fb8ac47777090b51bfcdd73c2d2` |
+| R5 ürün commit | `7cb87d4125354a22355b99505aa9195dd85d0245` |
+| R5 ürün tree | `d9fa033134677bf0be58c463146d942a7e40e68d` |
+| Takip edilen dosya / içerik baytı | 11741 / 755504035 |
+| Ulaşılabilir commit | 372; yeni commit: 3 |
+| R4 uyumlu canonical manifest SHA-256 | `aeef3b377ab430e26e9656a5be6a0556be57c11adc7d54562566a4f4aa3188aa` |
+| Tam dosya envanteri SHA-256 | `f27fb2b1564d7bf842ac1c6ae620a96c840a5fb84d329dcfeabe6eb2152dbb22` |
+| Git bundle SHA-256 | `da1e553442e24be230da04583956d8b717c45d1d95a721be14937dbc05e70400` |
+| CHECKPOINT-R5.json SHA-256 | `f4f3ed9ac4b4369f052813e7f81bb31e1eb0901d034f7c014b35033365d70baf` |
+| RESTORE-R5.py SHA-256 | `28782d20a2a79253262b7f7e6a3e5eb25a0d6ed96259956b851a33fcd653cf89` |
 
 Başlangıç kaynağı [sabit R4 kurtarma checkpoint'inden](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/735ded6ccc24fc00bcde749445bfc9de10f4f642/development/mochi-1.1/r4-hotfix-source) elde edilir. R4 tarifi R3 tam geçmişini nasıl kuracağınızı da gösterir. R4 oyun ZIP'i tam kaynak arşivi değildir.
 

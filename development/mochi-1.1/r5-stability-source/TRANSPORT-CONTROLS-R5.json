@@ -7,7 +7,7 @@
       "passed": true,
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Size/SHA-256 mismatch: parts/source-96e4386.bundle.001.b64\n",
+      "stderr": "Size/SHA-256 mismatch: parts/source-7cb87d4.bundle.001.b64\n",
       "receipt_created": false,
       "original_replayed_head_preserved": true
     },
@@ -30,8 +30,8 @@
       "original_replayed_head_preserved": true
     }
   ],
-  "checkpoint_sha256": "e0af7d71e7e229e413c9f5cb016a5cfa277beaea63e4026921467adceaae5b4d",
-  "source_revision": "96e43862ef675bd31ae1190d2cc7cf6744b7dc9b",
+  "checkpoint_sha256": "f4f3ed9ac4b4369f052813e7f81bb31e1eb0901d034f7c014b35033365d70baf",
+  "source_revision": "7cb87d4125354a22355b99505aa9195dd85d0245",
   "scope": "Actual checkpoint rejection behavior; no product runtime test.",
   "windows_runtime_executed": false,
   "physical_gpu_executed": false,
