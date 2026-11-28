@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "completed_utc": "2026-11-28T12:36:26.212545+00:00",
+  "decision": "approve_narrow_hotfix_source_freeze_not_release_acceptance",
+  "blocking_findings": [],
+  "reviewed_r3_base": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+  "reviewed_git_head": "2db4dac248ff9604afdd8bc24ffa7d69fbff904f",
+  "source_revision": "257ba6b7946b1d23c61d966cf9cc860a74802e07",
+  "source_tree": "0c8292cfc7bdc2c5e10bcd38a3e6da9069dd90a4",
+  "candidate_source_path": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+  "candidate_files_sha256": {
+    ".github/workflows/birim-testleri.yml": "6f919fe350fb4c2ba39f5e36e216b22c4dea9781301e7738e79adbfb994d1251",
+    "OptiScaler/dlssnr/backend/MochizukiNativeDeferred.h": "3ee456c9b2406ef13eb131b9b2b8e4b4cc1cd834b8119005598f22b571c41b25",
+    "OptiScaler/dlssnr/backend/NrMochiShaderFiles.h": "295456562f240cddeafeeb874d1e748ce84bb2a2a39796ce21d8c5cfa6fd0606",
+    "OptiScaler/resource.h": "157d10b33253c90870d6fcbe03cdc52bfd25158963f12aed080d34058cbb0791",
+    "docs/releases/1.1/OKU.md": "4ccf85b865cf00030205e23800468c8e1a0096489461fbf3a8b3c8c3c0aa1caf",
+    "docs/releases/1.1/SINIRLAR.md": "32dce254b3b8b7767e7c3dc044b53cb46e614661649c092bd409badc30578c88",
+    "docs/releases/1.1/SOURCE-RECOVERY.md": "4f2377f8daea803f42392e47d4e212f644ee0b18543ddc73d7bf82a863b8e547",
+    "docs/releases/1.1/TEST-KAPSAMI.md": "3e98d92b58a72fd9b952d38eb7b26ed163bf62f945bc11bdb4a9f12ab5df18d9",
+    "docs/releases/1.1/YENILIKLER.md": "dc4a9699de4d5c44da03b7ab4a972cac42d549c69412915518db564de46a9560",
+    "docs/superpowers/plans/2026-11-28-r4-stability-continuation.md": "42183dfabbbe99f85e9cb937f63ea2555ecf05bfab2f0a8bce2d044e9c2b99e1",
+    "docs/superpowers/specs/2026-11-28-r4-continuation.md": "8cddeb20cd415091da87ab73e93d317519b27b2be2b3e3aed5bb3cb68b37b686",
+    "packaging/v110/aco_templates.py": "b6c48243c72ec72f6b6d13c3b847fcb0f3fc6f12df2d714d413b224bf78d1cea",
+    "packaging/v110/build.py": "4b8351f898a101ba9e19dc4c354c303b77bb7d8ef967a4405b721b9a4041b21d",
+    "packaging/v110/contracts.py": "0dcacca205aa266d64d1532f6df8704f04347d8c78157b13b03142e1c477eeb1",
+    "packaging/v110/finalize.py": "cbfd4aae9b4f3ce474339befc1616bda971ca548df26debe5df5b818ace5fe5a",
+    "packaging/v110/recipe.py": "bd1325741682c0078445a3eadaa480796cc3903497ebccd9b3e2430a3937664d",
+    "packaging/v110/test_aco_templates.py": "c281d054f41b0f6b7c6aba0a0299acb03c73883e4f10df4a5636fccca8109aa2",
+    "packaging/v110/test_contracts.py": "3457279e9e6595d5825510af9882d9799c1d6cb80b832174e1ae222129f426f6",
+    "packaging/v110/test_historical_contracts.py": "5609bc51dea03ece34f773fb726e0bedb30e234048e7bc5d5c897b714e15f439",
+    "provenance/mochi110-assets.json": "02d6b002f40731545dfe1e313b77e4ab45f9c7cb0e0806d468cb94d0874e4409",
+    "provenance/mochi110-hotfix.json": "5bf8025c0b126c735344a2d49e35755c45e513efc72203b04d651f6779ba5585",
+    "provenance/mochi110-upstream.json": "cec04407c1860297b76aa357cd27a7fd35e2ceafacac0c68a99f8d143d630ac4",
+    "tests/mochi110_aco_pipeline_package.cpp": "3964bb0465e7c66259a5e436f3ceb7f902d88e086539621ec6d0ed6019b3ab5e",
+    "tests/mochi110_hotfix_hooks.cpp.in": "416242ae0784e8b01a373b021c42cf1849f4b6282567b25111c5e5255dd65545",
+    "tests/mochizuki_aco20.cpp": "1e7175f8b489a820ce33be02a5b3d5585579f38d6f369296901980b3bb2dc997",
+    "tests/test_mochi110_aco_pipeline_package.py": "6b8ff16930592c1bf32b6298cfb124d81e761a14f98e3a9a9c403e1ab7215275",
+    "tests/test_mochi110_hotfix_geometry.py": "6da3a96c1c4174c30554260a8d990212dd5c25bdc6207c2bcf8377ea27d86585",
+    "tests/test_mochi110_hotfix_hooks.py": "1245ab28f653d85c9e4f34c796b8b3cf6c4a0a3512e8140876b82739e39f5342",
+    "tests/test_mochi110_xefg_reset_order.py": "f3de8ce78d63ec55e88077042f3a09eef7c8932b0221098fecb113ca5ece9050",
+    "third_party/mochizuki/windows/src/core/nr_pipeline_binary.hpp": "7bb250e73ac6b01938ae12e895893996b53c0b3b1d6eb5aa9dd2e1d6270f58bc",
+    "third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp": "28d4e065bf6f6b4aca844688f08949cb402a186f7aab32c6f629b02527f1118a",
+    "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp": "226b3e606395859a910a46cf0fe7537b331d37387e3066bebaa7d5a5d29c2bf5"
+  },
+  "hotfix_receipts": {
+    "source-audit": {
+      "path": "source-audit/SOURCE-AUDIT.md",
+      "sha256": "1621bfe9bb253f412e7533a1b27ceb256457f3271687662de22d599ff5d18223"
+    },
+    "source-audit-inputs": {
+      "path": "source-audit/SOURCE-AUDIT-INPUTS.json",
+      "sha256": "e05c065f7e509e0a586f38519fa3e00c4a010f6eb9f9d3d6b806efd047f0a594"
+    },
+    "aco-integration": {
+      "path": "aco/R4-ACO-HOTFIX-INTEGRATION-FINAL.json",
+      "sha256": "83dc94c94e418f7e92d63684147f0dc7e492df338df925e887733a8887855610"
+    },
+    "geometry-final": {
+      "path": "geometry/motion-final-candidate/results.json",
+      "sha256": "42086199c996092bdc9101c9b33294fa3bb8a321ff9885cf31975261bd84c0f8"
+    },
+    "hooks-final": {
+      "path": "fresh-review/hooks/results.json",
+      "sha256": "b14185c7216416eb23135e8340fb7e105e0eb12134659b5e5c74d2b9fb4af3f6"
+    },
+    "independent-hotfix-review": {
+      "path": "fresh-review/FINAL-SOURCE-REVIEW.json",
+      "sha256": "ad20bf8dee2286b77c059ce862e0e25f05f23fdf595de6acde806b07703f2aa1"
+    },
+    "independent-native-geometry": {
+      "path": "final-native-geometry-review.json",
+      "sha256": "4ccbef085d7c911ad6f6842b36f74402e6e69a34421a5e4d1add23531fb0cc2b"
+    },
+    "independent-aco-review": {
+      "path": "aco-independent/final-review.json",
+      "sha256": "8bd602dcfdb686e7a9be64144825baf695a1ed0e0fa5a412fc2357d4d36bcabf"
+    },
+    "geometry-baseline-red": {
+      "path": "geometry/motion-frozen-baseline/results.json",
+      "sha256": "125e07f65889e218c504077174e755f280567b45f72ffc643d8aa8b13a0b9166"
+    },
+    "geometry-rejected": {
+      "path": "geometry/REJECTED-INCOMPATIBLE-CANDIDATE.md",
+      "sha256": "70be705a5e690c494b8e74adbcf8e5fa1347881ac140e57ae2b027a160c23118"
+    },
+    "geometry-rejected-host": {
+      "path": "geometry-independent/host-new/host-oracle-results.json",
+      "sha256": "04f5ef9def0bdb08340ad993b6d169f530792a6514f872dc3a544f75c1f0164c"
+    },
+    "geometry-rejected-extended": {
+      "path": "geometry-independent/extended-new/extended-results.json",
+      "sha256": "0046874a66f915ba5d31b32da6db8daad3645fe1a8b9bf3b347d2798e3612160"
+    },
+    "geometry-current-host": {
+      "path": "geometry/host-origin-final/host-oracle-results.json",
+      "sha256": "b938f678b4969222e4d3f85f89b195e2432c45c35f4fdc6e603723689649d4dd"
+    },
+    "geometry-current-extended": {
+      "path": "geometry-independent/extended-final/extended-results.json",
+      "sha256": "d4f451e05d5a8ecdcef246cf14559ac8f74545bcc20e3df74c1b019de8133b4d"
+    },
+    "geometry-scope": {
+      "path": "geometry/motion-scope.json",
+      "sha256": "1a1c6db04ea69642f5e3be34de5c8b54f09b22f1898154c3dc8fdf5aa351758e"
+    },
+    "windows-sdk-abi": {
+      "path": "hooks-independent-review/windows-sdk-abi.json",
+      "sha256": "4b6d3bf79f9f60985fab3d3b36eabe5723a63490496cb308b1c04e16d27a6342"
+    }
+  },
+  "review_scope": "Independent read-only semantic review of 2db4dac to final working-tree hotfix delta, with exact unchanged pins inherited from prior R3-to-R4 review. Full changed-from-R3 inventory is pinned for continuity; it is not a fresh semantic review of every earlier correction.",
+  "review_conclusions": [
+    {
+      "paths": [
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp:808",
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp:4715",
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp:6924",
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp:7025"
+      ],
+      "conclusion": "Four canonical NGX motion-vector Subrect.Base key sites and two widened high-resolution bound checks; prior create/evaluate dimensions and output-origin logic remain intact."
+    },
+    {
+      "paths": [
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp:3933",
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp:3944",
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp:3974",
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp:3997"
+      ],
+      "conclusion": "Per-kind registration and conditional vtable stores isolate non-system folded function bodies. Original function is assigned before publication; failed entry writes do not consume detour slots; competing entry writes are preserved; system Present ownership and factory failure behavior remain explicit."
+    },
+    {
+      "paths": [
+        "packaging/v110/aco_templates.py:44",
+        "packaging/v110/aco_templates.py:63",
+        "packaging/v110/build.py:283"
+      ],
+      "conclusion": "Coverage reads only shipped catalog members and follows exact-name then explicit-alias template lookup. Normal and INT4 namespaces remain separate. Physically present unshipped carriers cannot satisfy the gate."
+    },
+    {
+      "paths": [
+        "provenance/mochi110-assets.json",
+        "OptiScaler/dlssnr/backend/NrMochiShaderFiles.h",
+        "tests/mochi110_aco_pipeline_package.cpp",
+        "tests/test_mochi110_aco_pipeline_package.py"
+      ],
+      "conclusion": "Only two catalog aliases differ from the pre-hotfix payload. Each is 1148 bytes, SHA-256 5260e342c3590d6fca4690819169f80e44257c224a61bdc0f6efc814f7843dd9. Original records/shaders/models/default INI and legacy/reference pins are preserved. Reviewed 8-case package oracle binds four distinct normal/INT4 records and validates cold/warm carrier import, scoped aliases, original 11/12 binding interfaces and 128-byte push range."
+    },
+    {
+      "paths": [
+        "provenance/mochi110-hotfix.json",
+        "provenance/mochi110-upstream.json",
+        "docs/releases/1.1/SINIRLAR.md",
+        "docs/releases/1.1/SOURCE-RECOVERY.md",
+        "docs/releases/1.1/TEST-KAPSAMI.md"
+      ],
+      "conclusion": "Metadata describes selected adaptations on v0.1.0, separately identifies c538883 hotfix and pre-hotfix 2db4dac candidate, excludes rejected geometry normalization and keeps physical runtime acceptance unclaimed."
+    }
+  ],
+  "set_aside_behaviors": [
+    {
+      "behavior": "Upstream create/evaluate dimension normalization and output-subrect opt-in",
+      "reason": "Actual local host oracles reproduced missing-create-flag output-origin and live ExtendedLimits regressions; current host/native ABI and geometry retained."
+    },
+    {
+      "behavior": "Pre-existing reversed-size default interpretation and missing/dynamic evaluate-size history divergences",
+      "reason": "Present before this hotfix; fixing them would require coordinated host/native behavior work. Explicitly documented, not counted fixed."
+    },
+    {
+      "behavior": "Standalone MotionVectorResourceBarrier key and hexadecimal parsing changes",
+      "reason": "Packaged embedded route receives the existing correct host state snapshot; no demonstrated embedded user defect requiring a standalone parser transplant."
+    },
+    {
+      "behavior": "Elapsed-time/eight-Present deferred resource retention",
+      "reason": "Does not replace strict recording/fence completion proof; current bounded source reservations and GPU ownership are preserved."
+    },
+    {
+      "behavior": "Late optional HUD/UI and modulo-colliding optional fallback defects",
+      "reason": "Known reproducible earlier control-flow faults remain outside the selected corrections and are documented."
+    },
+    {
+      "behavior": "OpenRR, direct-record routing, Vulkan device classification and OptiScaler nightly/provider API migration",
+      "reason": "Broader provider/host behavior changes than the authorized narrow stability hotfix; existing Daniel and XeFG/MFG paths preserved."
+    },
+    {
+      "behavior": "Standalone Documents relocation and related save-error UI, language/model-tool rebuilds",
+      "reason": "Existing host settings and cache ownership differ; no mechanical replacement of the product roots or tools."
+    },
+    {
+      "behavior": "Standalone Windows/Linux installer and upstream package/source-note replacements",
+      "reason": "Product retains its own installer and reproducible recovery chain; only two selected data overlays are imported."
+    }
+  ],
+  "remaining_release_gates": [
+    "Run the complete current 47-group workflow and three clean owned Windows-target builds against the frozen revision.",
+    "Run complete package, installer/lifecycle, R3 upgrade/exact rollback, sealed archive integrity and final artifact review against the new package."
+  ],
+  "historical_review": {
+    "path": "../final-source-review.json",
+    "sha256": "3cab55c50e660b46d413cbf76a2a1712c60824b67e8d71bb3dc9483a585c20bf"
+  },
+  "windows_runtime_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false,
+  "source_frozen": false
+}
