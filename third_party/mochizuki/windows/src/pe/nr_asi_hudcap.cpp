@@ -2384,7 +2384,10 @@ struct Ctx {
     uint8_t constants[kRing][kConstants] = {};
     uint32_t constant_id[kRing] = {};
     bool constant_valid[kRing] = {};
-    bool reset = false;              // a frame handed over undelayed: its constants reset frame generation's history
+    // A resource fallback belongs to its presentId, including when callers
+    // provide neighboring frames out of order before either Present.
+    uint32_t reset_id[kRing] = {};
+    bool reset_valid[kRing] = {};
     std::vector<Pending> pending;    // copies at the Present (resources valid until it, tagged without a command list)
 };
 std::mutex m;
@@ -2476,7 +2479,8 @@ void tag(void* sc, ID3D12GraphicsCommandList* list, uint32_t id, const XefgResou
                 "the copy of %u, %s)", r.type == 0 ? "HUD-less" : r.type == 1 ? "depth" : r.type == 2 ? "motion vector" : "UI",
                 k, id, before.id, list ? "copied on the tag's command list" : "copied at the Present");
     } else {
-        c.reset = true;      // the frame before has none: handed over as tagged, frame generation's history reset
+        c.reset_id[id % kRing] = id;
+        c.reset_valid[id % kRing] = true; // this frame was handed over without its delayed copy
     }
 }
 void flush(Ctx& c,ID3D12GraphicsCommandList* list,bool proxy_only) {
@@ -2543,12 +2547,20 @@ int32_t xefg_constants(PFN_XefgConstants real, void* caller, void* sc, uint32_t 
         c.constant_id[now] = id; c.constant_valid[now] = true;
         const bool have = c.constant_valid[before] && c.constant_id[before] + k == id;
         std::memcpy(use, have ? c.constants[before] : c.constants[now], xd::kConstants);
-        if (k && (!have || c.reset)) { const uint32_t one = 1; std::memcpy(use + xd::kResetAt, &one, 4); }
+        const bool fallback = c.reset_valid[now] && c.reset_id[now] == id;
+        // Constants may arrive before this frame's resource tags. Both
+        // mandatory delayed guides must already exist with the same source
+        // identity; a later tag cannot repair constants already given to XeFG.
+        const auto& depth = c.slots[1][before];
+        const auto& motion = c.slots[2][before];
+        const bool guides = depth.res && depth.valid && depth.id + k == id &&
+                            motion.res && motion.valid && motion.id + k == id;
+        if (k && (!have || fallback || !guides)) { const uint32_t one = 1; std::memcpy(use + xd::kResetAt, &one, 4); }
         static std::atomic<int> said{0};
         if (have && said.fetch_add(1) == 0)
             log("[nr] even frames with XeSS frame generation: its frame constants are handed over %u frame(s) later "
                 "(presentId %u: those of %u)", k, id, id - k);
-        c.reset = false;
+        if (fallback) c.reset_valid[now] = false;
     }
     return real(sc, id, use);
 }

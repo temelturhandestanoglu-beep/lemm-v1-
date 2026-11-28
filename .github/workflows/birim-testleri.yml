@@ -491,6 +491,7 @@ jobs:
           python3 -B tests/test_mochi110_runtime_safety.py
           python3 -B tests/test_mochi110_allocation_rollback.py --out "$EVIDENCE/allocation-rollback"
           python3 -B tests/test_mochi110_composition_ownership.py --out "$EVIDENCE/composition-ownership"
+          python3 -B tests/test_mochi110_xefg_reset_order.py --out "$EVIDENCE/xefg-native-reset-order"
           for test in mochi110_native_owner mochi110_native_receipts mochi110_native_network test_mochi110_native_states test_mochi110_route_gate mochi110_removed_models; do
             c++ -std=c++20 -O2 -g -pthread -fsanitize=undefined -fno-sanitize-recover=all -I. -Iexternal/vulkan/include -Ithird_party/mochizuki/windows/src/core "tests/$test.cpp" -o "$EVIDENCE/$test"
             "$EVIDENCE/$test"
