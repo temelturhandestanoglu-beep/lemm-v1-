@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "passed": true,
+  "source_recovery_passed": true,
+  "strict_fsck_passed": true,
+  "strict_fsck_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "source_only": true,
+  "source_revision": "96e43862ef675bd31ae1190d2cc7cf6744b7dc9b",
+  "source_tree": "0fa167a8568048097027c733be5715d25d29bab2",
+  "source_files": 11741,
+  "source_bytes": 755503715,
+  "source_manifest_sha256": "5fb4ecd5acab27f64341ac8e8a753fd39d0475117d0b75da3e8466b40d1a5b87",
+  "source_inventory_sha256": "c1bd7f45b70454956b9c9d1e2cdcf93e2d602fc9de85153468cc6a31e256a657",
+  "baseline_revision": "257ba6b7946b1d23c61d966cf9cc860a74802e07",
+  "incremental_commits": [
+    "bdcff2fb31d8299ee7988e944589b0a555db7df5",
+    "96e43862ef675bd31ae1190d2cc7cf6744b7dc9b"
+  ],
+  "reachable_commits": 371,
+  "history_shallow": false,
+  "bundle_sha256": "c5fc06b3d9b7362e2449dec760bdd03373fbe2935cc084caaee546719a83b767",
+  "checkpoint_sha256": "e0af7d71e7e229e413c9f5cb016a5cfa277beaea63e4026921467adceaae5b4d",
+  "restore_helper_sha256": "ecd6951474b38257557238e01ea5f528632b7fb8ac47777090b51bfcdd73c2d2",
+  "target_existed_before_bundle": false,
+  "shared_object_alternates_used": false,
+  "working_tree_materialized": false,
+  "working_tree_files_and_modes_verified": false,
+  "source_clean": null,
+  "verification_mode": "git-objects-and-tree-modes",
+  "windows_runtime_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

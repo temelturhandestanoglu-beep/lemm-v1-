@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "source_revision": "96e43862ef675bd31ae1190d2cc7cf6744b7dc9b",
+  "scope": "Local source checkpoint publication inventory; excludes this inventory itself and later remote-publication receipt.",
+  "files": [
+    {
+      "path": "CHECKPOINT-R5.json",
+      "bytes": 9163,
+      "sha256": "e0af7d71e7e229e413c9f5cb016a5cfa277beaea63e4026921467adceaae5b4d",
+      "git_blob": "efcfb08d5b02f0cbcb869573757f8c717100d241",
+      "mode": "100644"
+    },
+    {
+      "path": "RESTORE-R5.md",
+      "bytes": 4131,
+      "sha256": "7f769f06308c43c5a217c1891040e7718444e1d242b165c7498f3c7672698059",
+      "git_blob": "3062355008913dc0acd21ed0c9c94ab20af98bee",
+      "mode": "100644"
+    },
+    {
+      "path": "RESTORE-R5.py",
+      "bytes": 14005,
+      "sha256": "ecd6951474b38257557238e01ea5f528632b7fb8ac47777090b51bfcdd73c2d2",
+      "git_blob": "ec1729aabc43fc6fab88de32b5685b382a337156",
+      "mode": "100644"
+    },
+    {
+      "path": "SOURCE-R5-REPLAY.json",
+      "bytes": 1463,
+      "sha256": "1da930e618f6919831c716fea8304c297975f6d33807bfc9429ca44073502289",
+      "git_blob": "b13363741bd4c11ebe2de22418e54f69d552d0c0",
+      "mode": "100644"
+    },
+    {
+      "path": "TRANSPORT-CONTROLS-R5.json",
+      "bytes": 1177,
+      "sha256": "e88d6b492e28218b559f36af314451556b837ed01a2d2c2c9b1ff53d5ee6ecf0",
+      "git_blob": "3dd4426d0bd9c1b7f440825d94bd3160648f0304",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-96e4386.bundle.001.b64",
+      "bytes": 35316,
+      "sha256": "565bab6a1173738090f2e166af9bb8b9c1860cb6682c53da96c82b2760ee542c",
+      "git_blob": "b9a95c54d440b709634cb404f3c393ed56f67ab1",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.001.b64",
+      "bytes": 48000,
+      "sha256": "49c670a9740c0a11c594e19e182811f89af2e3b7d71a64fbdc11669cd2cca8d2",
+      "git_blob": "e216910a86d808d77053aef963035066997758e7",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.002.b64",
+      "bytes": 48000,
+      "sha256": "ea1359173bf9bc77b3ac4dec3bb39f952b0791d3b891b16211263f7b66f1aeea",
+      "git_blob": "dbe49a7dfe537c7ba8c9f048bb38aa4f91deb6cc",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.003.b64",
+      "bytes": 48000,
+      "sha256": "d9168967d85970cf17413f31cbb52f7fe53763280bc967c10cb707e07b30d193",
+      "git_blob": "095a826289fb47f0e0582e8ed3f476399a4d7f65",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.004.b64",
+      "bytes": 48000,
+      "sha256": "595e64b903752941f0c9e64a53851c601f16884acd6e971369a530355091e293",
+      "git_blob": "906fd49987d0326229e7a8c83b9cb58a7f9a821f",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.005.b64",
+      "bytes": 48000,
+      "sha256": "e9a8b22f2f0f77a969e3af7a1171b0b4ea4c769fb96516d09329d641fb9711be",
+      "git_blob": "28dba871d844074ced730cc0a3330f00b1f0e74f",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.006.b64",
+      "bytes": 48000,
+      "sha256": "bb69fabb47cdfcfb2a3d32f5fa4b7aeff970132f489548d24509a1af301a038e",
+      "git_blob": "7df8b599ee235a78a20c69c9027074da26021f20",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.007.b64",
+      "bytes": 48000,
+      "sha256": "faf51a2c1b8ec01629f728b3b5deb5200e009c9bc25f2074e04620ac6317fe54",
+      "git_blob": "83f4fa35a5d169b897f29c590e8a23ad79a0e9df",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.008.b64",
+      "bytes": 48000,
+      "sha256": "05dedc400c33e62ffdce28b98148fea40ae81db89200e4bddf5499a84249060d",
+      "git_blob": "176ff4236497d2b7c1399c77f74351af0cf2b33e",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.009.b64",
+      "bytes": 48000,
+      "sha256": "063d39f5ef991665255c01d618a80f2ed7673e5af41dcc21e70e3ee3f8d57786",
+      "git_blob": "0606566294d72d4521363b88c6cce9ea83d1d0ac",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.010.b64",
+      "bytes": 48000,
+      "sha256": "e7b52200af6191012da30367b8390b5890e037d2f1f2f5f8b94c969e0031e6e1",
+      "git_blob": "6741f678e4910ed03be93234d7170819ed2fdc04",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.011.b64",
+      "bytes": 48000,
+      "sha256": "5cab94e0ce25a027387a54b568e85d1756ac39380d9e19be2b91ce90f8f76e35",
+      "git_blob": "34e67bb57fdd039013e56b233d94838a7635a339",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.012.b64",
+      "bytes": 48000,
+      "sha256": "bbbcfdaa82b718456dbd2c67f3ebe4e0929757cc35ad3a2edf27dd3143a11296",
+      "git_blob": "70c626bedb6a97cc88bc43911b2cdc228a8b8e0a",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.013.b64",
+      "bytes": 48000,
+      "sha256": "4e2ba1d4de6b6144c9fd931a98a431c463a07f43b7a5648a0af4c2dda4dd3096",
+      "git_blob": "a5e5b95786f9375d191fa9a8aacb9f9d78999bd2",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.014.b64",
+      "bytes": 48000,
+      "sha256": "36119e23fc6dc2772d17dd8de36fcacd56d9f24f062aa2bc52b5a5b9bc35f3b6",
+      "git_blob": "72906c1ded09dbeb607dd6bb55b6c218369e793d",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.015.b64",
+      "bytes": 48000,
+      "sha256": "d07776ebdb86ab7c701b6e76cdd6c10a7865d8a46aafa77f867435bd9fa47671",
+      "git_blob": "d0b101642e8ad7c1e8eeadd33309fe32458368b9",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.016.b64",
+      "bytes": 48000,
+      "sha256": "b4ff89ef743a96aff8c08c4586532cedad342bd845e2588f43d7efe0d1dac849",
+      "git_blob": "8fc5e087013cde9b976de04712405802ad5cd9f6",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.017.b64",
+      "bytes": 48000,
+      "sha256": "6e5979c8d7903b313635d07c60a9090538ee4c0b78a0a043d537ad5310ddc30f",
+      "git_blob": "215370f38c705e5f45784960069e1398c88db98e",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.018.b64",
+      "bytes": 48000,
+      "sha256": "001402cb4bee877f3d0aa920b3149b515129a4411990141bce9e110c81392b6a",
+      "git_blob": "b3deb9c5bcedb52f84e5a1345533a591fcc69032",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.019.b64",
+      "bytes": 48000,
+      "sha256": "bbd7df928aad1819c0b669ad923eb1bc4052aac604407e429f902075624bffee",
+      "git_blob": "4a88e8736eca501eee8c2634985b79fbd1382dc6",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.020.b64",
+      "bytes": 48000,
+      "sha256": "8dc6f4b207dc7344acc2982d5c25051b51b46455898b72f945f516f189dcfd24",
+      "git_blob": "c909be35bafbcb79c82c7f600b738f40f9cff4ff",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.021.b64",
+      "bytes": 48000,
+      "sha256": "ab16098e482b63979d4489d83a22cfb526d8f14c4406fb966e32dac8ef5b0010",
+      "git_blob": "ce60365c6936380957082a1b09b2f4a168e766ae",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.022.b64",
+      "bytes": 48000,
+      "sha256": "c2945bd075efdadcf064bf6f34394d4f85497cff5679b178dd1a814957dce33b",
+      "git_blob": "3c2d2fc5770865cca026b4a99e8fd7c1f77b61e8",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.023.b64",
+      "bytes": 48000,
+      "sha256": "3dbe87205f07bcd64f6262f239351253d762ce1cae28e345d85cea6cea2d02b3",
+      "git_blob": "f0f8d23c20b3b76313b1a3bdbadcad26b0261998",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.024.b64",
+      "bytes": 48000,
+      "sha256": "f6e8227c5f3166c348d010a53b98bfcef7d3c56bc36ed7ba529ca5efc6e3c433",
+      "git_blob": "936b6c90d1705f866335103a3ae47123fe59b467",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.025.b64",
+      "bytes": 48000,
+      "sha256": "ddffe45d4088ba2faa6ed494bf8c93c36a361c43f13617cb825256f33475a483",
+      "git_blob": "430059a402b944b6beaa6d353594d93b0770b140",
+      "mode": "100644"
+    },
+    {
+      "path": "parts/source-inventory.json.gz.026.b64",
+      "bytes": 20876,
+      "sha256": "85024640df5b9dd888c29aa14d49babf9a424a254c7bab10694646a92a57dea7",
+      "git_blob": "5d8a0babe7049e2af51e61097bbe57fdfe32379e",
+      "mode": "100644"
+    }
+  ],
+  "source_replay_receipt": "SOURCE-R5-REPLAY.json",
+  "negative_controls_receipt": "TRANSPORT-CONTROLS-R5.json",
+  "remote_publication_verified": false
+}

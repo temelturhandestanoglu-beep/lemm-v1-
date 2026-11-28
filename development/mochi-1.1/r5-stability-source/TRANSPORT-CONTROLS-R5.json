@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "passed": true,
+  "cases": [
+    {
+      "case": "corrupt-part",
+      "passed": true,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "Size/SHA-256 mismatch: parts/source-96e4386.bundle.001.b64\n",
+      "receipt_created": false,
+      "original_replayed_head_preserved": true
+    },
+    {
+      "case": "changed-metadata",
+      "passed": true,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "Checkpoint differs from pinned helper: source_files\n",
+      "receipt_created": false,
+      "original_replayed_head_preserved": true
+    },
+    {
+      "case": "existing-output",
+      "passed": true,
+      "exit_code": 1,
+      "stdout": "",
+      "stderr": "Pinned helper, new output and new receipt are required\n",
+      "receipt_created": false,
+      "original_replayed_head_preserved": true
+    }
+  ],
+  "checkpoint_sha256": "e0af7d71e7e229e413c9f5cb016a5cfa277beaea63e4026921467adceaae5b4d",
+  "source_revision": "96e43862ef675bd31ae1190d2cc7cf6744b7dc9b",
+  "scope": "Actual checkpoint rejection behavior; no product runtime test.",
+  "windows_runtime_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

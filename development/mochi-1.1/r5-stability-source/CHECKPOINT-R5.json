@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "kind": "incremental-source-checkpoint",
+  "release": "Lemmylevni 1.1 Base R5",
+  "version": "1.1",
+  "release_build": "base-r5",
+  "baseline_revision": "257ba6b7946b1d23c61d966cf9cc860a74802e07",
+  "baseline_tree": "0c8292cfc7bdc2c5e10bcd38a3e6da9069dd90a4",
+  "baseline_reachable_commits": 369,
+  "baseline_source_manifest_sha256": "041827720a0cd493dfec97f8fa1dc02bc17a8216031b2ebfc78176dd910ce071",
+  "source_revision": "96e43862ef675bd31ae1190d2cc7cf6744b7dc9b",
+  "source_tree": "0fa167a8568048097027c733be5715d25d29bab2",
+  "source_files": 11741,
+  "source_bytes": 755503715,
+  "source_manifest_sha256": "5fb4ecd5acab27f64341ac8e8a753fd39d0475117d0b75da3e8466b40d1a5b87",
+  "source_inventory_sha256": "c1bd7f45b70454956b9c9d1e2cdcf93e2d602fc9de85153468cc6a31e256a657",
+  "incremental_commits": [
+    "bdcff2fb31d8299ee7988e944589b0a555db7df5",
+    "96e43862ef675bd31ae1190d2cc7cf6744b7dc9b"
+  ],
+  "reachable_commits": 371,
+  "bundle_sha256": "c5fc06b3d9b7362e2449dec760bdd03373fbe2935cc084caaee546719a83b767",
+  "baseline_recovery_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/735ded6ccc24fc00bcde749445bfc9de10f4f642/development/mochi-1.1/r4-hotfix-source",
+  "baseline_recovery_checkpoint": "735ded6ccc24fc00bcde749445bfc9de10f4f642",
+  "bundle": {
+    "name": "source-96e4386.bundle",
+    "codec": "base64",
+    "raw": {
+      "bytes": 26487,
+      "sha256": "c5fc06b3d9b7362e2449dec760bdd03373fbe2935cc084caaee546719a83b767"
+    },
+    "transport": {
+      "bytes": 26487,
+      "sha256": "c5fc06b3d9b7362e2449dec760bdd03373fbe2935cc084caaee546719a83b767"
+    },
+    "encoded": {
+      "bytes": 35316,
+      "sha256": "565bab6a1173738090f2e166af9bb8b9c1860cb6682c53da96c82b2760ee542c"
+    },
+    "parts": [
+      {
+        "file": "parts/source-96e4386.bundle.001.b64",
+        "index": 1,
+        "offset": 0,
+        "bytes": 35316,
+        "sha256": "565bab6a1173738090f2e166af9bb8b9c1860cb6682c53da96c82b2760ee542c"
+      }
+    ]
+  },
+  "source_file_manifest": {
+    "name": "source-inventory.json.gz",
+    "codec": "gzip+base64",
+    "raw": {
+      "bytes": 3270953,
+      "sha256": "a3db99298fc56c32ab39a99d33e799f913d042a6680bfaac0ee3b336086184ad"
+    },
+    "transport": {
+      "bytes": 915655,
+      "sha256": "4f3809ee7f52138aeec293309c857468675d3c773697c5c0a7b0eae5606080d9"
+    },
+    "encoded": {
+      "bytes": 1220876,
+      "sha256": "a129e28169f8e08beab02b7a5f8accebdc589d3e65ba3f148f6fb344547625a9"
+    },
+    "parts": [
+      {
+        "file": "parts/source-inventory.json.gz.001.b64",
+        "index": 1,
+        "offset": 0,
+        "bytes": 48000,
+        "sha256": "49c670a9740c0a11c594e19e182811f89af2e3b7d71a64fbdc11669cd2cca8d2"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.002.b64",
+        "index": 2,
+        "offset": 48000,
+        "bytes": 48000,
+        "sha256": "ea1359173bf9bc77b3ac4dec3bb39f952b0791d3b891b16211263f7b66f1aeea"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.003.b64",
+        "index": 3,
+        "offset": 96000,
+        "bytes": 48000,
+        "sha256": "d9168967d85970cf17413f31cbb52f7fe53763280bc967c10cb707e07b30d193"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.004.b64",
+        "index": 4,
+        "offset": 144000,
+        "bytes": 48000,
+        "sha256": "595e64b903752941f0c9e64a53851c601f16884acd6e971369a530355091e293"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.005.b64",
+        "index": 5,
+        "offset": 192000,
+        "bytes": 48000,
+        "sha256": "e9a8b22f2f0f77a969e3af7a1171b0b4ea4c769fb96516d09329d641fb9711be"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.006.b64",
+        "index": 6,
+        "offset": 240000,
+        "bytes": 48000,
+        "sha256": "bb69fabb47cdfcfb2a3d32f5fa4b7aeff970132f489548d24509a1af301a038e"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.007.b64",
+        "index": 7,
+        "offset": 288000,
+        "bytes": 48000,
+        "sha256": "faf51a2c1b8ec01629f728b3b5deb5200e009c9bc25f2074e04620ac6317fe54"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.008.b64",
+        "index": 8,
+        "offset": 336000,
+        "bytes": 48000,
+        "sha256": "05dedc400c33e62ffdce28b98148fea40ae81db89200e4bddf5499a84249060d"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.009.b64",
+        "index": 9,
+        "offset": 384000,
+        "bytes": 48000,
+        "sha256": "063d39f5ef991665255c01d618a80f2ed7673e5af41dcc21e70e3ee3f8d57786"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.010.b64",
+        "index": 10,
+        "offset": 432000,
+        "bytes": 48000,
+        "sha256": "e7b52200af6191012da30367b8390b5890e037d2f1f2f5f8b94c969e0031e6e1"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.011.b64",
+        "index": 11,
+        "offset": 480000,
+        "bytes": 48000,
+        "sha256": "5cab94e0ce25a027387a54b568e85d1756ac39380d9e19be2b91ce90f8f76e35"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.012.b64",
+        "index": 12,
+        "offset": 528000,
+        "bytes": 48000,
+        "sha256": "bbbcfdaa82b718456dbd2c67f3ebe4e0929757cc35ad3a2edf27dd3143a11296"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.013.b64",
+        "index": 13,
+        "offset": 576000,
+        "bytes": 48000,
+        "sha256": "4e2ba1d4de6b6144c9fd931a98a431c463a07f43b7a5648a0af4c2dda4dd3096"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.014.b64",
+        "index": 14,
+        "offset": 624000,
+        "bytes": 48000,
+        "sha256": "36119e23fc6dc2772d17dd8de36fcacd56d9f24f062aa2bc52b5a5b9bc35f3b6"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.015.b64",
+        "index": 15,
+        "offset": 672000,
+        "bytes": 48000,
+        "sha256": "d07776ebdb86ab7c701b6e76cdd6c10a7865d8a46aafa77f867435bd9fa47671"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.016.b64",
+        "index": 16,
+        "offset": 720000,
+        "bytes": 48000,
+        "sha256": "b4ff89ef743a96aff8c08c4586532cedad342bd845e2588f43d7efe0d1dac849"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.017.b64",
+        "index": 17,
+        "offset": 768000,
+        "bytes": 48000,
+        "sha256": "6e5979c8d7903b313635d07c60a9090538ee4c0b78a0a043d537ad5310ddc30f"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.018.b64",
+        "index": 18,
+        "offset": 816000,
+        "bytes": 48000,
+        "sha256": "001402cb4bee877f3d0aa920b3149b515129a4411990141bce9e110c81392b6a"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.019.b64",
+        "index": 19,
+        "offset": 864000,
+        "bytes": 48000,
+        "sha256": "bbd7df928aad1819c0b669ad923eb1bc4052aac604407e429f902075624bffee"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.020.b64",
+        "index": 20,
+        "offset": 912000,
+        "bytes": 48000,
+        "sha256": "8dc6f4b207dc7344acc2982d5c25051b51b46455898b72f945f516f189dcfd24"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.021.b64",
+        "index": 21,
+        "offset": 960000,
+        "bytes": 48000,
+        "sha256": "ab16098e482b63979d4489d83a22cfb526d8f14c4406fb966e32dac8ef5b0010"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.022.b64",
+        "index": 22,
+        "offset": 1008000,
+        "bytes": 48000,
+        "sha256": "c2945bd075efdadcf064bf6f34394d4f85497cff5679b178dd1a814957dce33b"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.023.b64",
+        "index": 23,
+        "offset": 1056000,
+        "bytes": 48000,
+        "sha256": "3dbe87205f07bcd64f6262f239351253d762ce1cae28e345d85cea6cea2d02b3"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.024.b64",
+        "index": 24,
+        "offset": 1104000,
+        "bytes": 48000,
+        "sha256": "f6e8227c5f3166c348d010a53b98bfcef7d3c56bc36ed7ba529ca5efc6e3c433"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.025.b64",
+        "index": 25,
+        "offset": 1152000,
+        "bytes": 48000,
+        "sha256": "ddffe45d4088ba2faa6ed494bf8c93c36a361c43f13617cb825256f33475a483"
+      },
+      {
+        "file": "parts/source-inventory.json.gz.026.b64",
+        "index": 26,
+        "offset": 1200000,
+        "bytes": 20876,
+        "sha256": "85024640df5b9dd888c29aa14d49babf9a424a254c7bab10694646a92a57dea7"
+      }
+    ]
+  },
+  "restore_helper": {
+    "file": "RESTORE-R5.py",
+    "bytes": 14005,
+    "sha256": "ecd6951474b38257557238e01ea5f528632b7fb8ac47777090b51bfcdd73c2d2"
+  },
+  "source_manifest_algorithm": "SHA256(canonical schema1 {revision, files:path->sha256}); compatible with R4",
+  "source_inventory_algorithm": "SHA256(canonical schema2 {revision, tree, files:path->{mode,git_blob,bytes,sha256}})",
+  "scope": "Generated source transport only; replay and remote publication require separate observed receipts.",
+  "replay_executed": false,
+  "remote_publication_verified": false,
+  "windows_runtime_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}
