@@ -1,0 +1,8 @@
+tree 592eb14568cc9bfbb13b64ca4a3129f449c3bd68
+parent 7cb87d4125354a22355b99505aa9195dd85d0245
+author Codex <codex@openai.com> 1795897604 +0300
+committer Codex <codex@openai.com> 1795897604 +0300
+
+fix: retain XeFG bridge admission during pending guide recovery
+
+Use confirmed-Off recovery under a narrow try-lock; retain current-frame and resource-lifetime validation. Add bounded first-use ANR bridge diagnostics without changing deadlines or settings. R5 HF1 core-only test patch.

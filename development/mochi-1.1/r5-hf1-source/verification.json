@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "passed": true,
+  "verified_at_utc": "2026-11-28T20:32:33.240288+00:00",
+  "baseline_commit": "7cb87d4125354a22355b99505aa9195dd85d0245",
+  "expected_tree": "592eb14568cc9bfbb13b64ca4a3129f449c3bd68",
+  "reproduced_tree": "592eb14568cc9bfbb13b64ca4a3129f449c3bd68",
+  "expected_commit": "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+  "reproduced_commit": "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+  "verification_commands": [
+    "git read-tree 7cb87d4125354a22355b99505aa9195dd85d0245",
+    "git apply --cached --binary r5-to-r5-hf1.patch",
+    "git write-tree",
+    "git hash-object -t commit 000512c3ee8a0e8dc6db5a396562ace22b37136d.commit"
+  ],
+  "temporary_index_outside_source": true,
+  "temporary_object_directory_outside_source": true,
+  "source_object_directory_used_read_only_as_alternate": true,
+  "temporary_verification_directory_removed": true,
+  "real_index_sha256_before": "bfcd41ba744b56d23ecf6c72ac26c7ff1459465e93fde30de81a577eefd2b51c",
+  "real_index_sha256_after": "bfcd41ba744b56d23ecf6c72ac26c7ff1459465e93fde30de81a577eefd2b51c",
+  "real_index_unchanged": true,
+  "head_before": "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+  "head_after": "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+  "head_unchanged": true,
+  "tracked_status_before": "clean",
+  "tracked_status_after": "clean",
+  "changed_worktree_paths_unchanged": true,
+  "raw_commit_utf8_valid": true,
+  "compile_executed": false,
+  "test_executed": false,
+  "github_write_executed": false
+}

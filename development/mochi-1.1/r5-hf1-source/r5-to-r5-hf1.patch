@@ -1,0 +1,715 @@
+diff --git a/OptiScaler/resource.h b/OptiScaler/resource.h
+index fb3a129a81b808959de9a29a6c3362200aeca8a8..1ea34de2d88f7cf7b433f44da22428ab01f33668 100644
+--- a/OptiScaler/resource.h
++++ b/OptiScaler/resource.h
+@@ -30,7 +30,7 @@
+ // show. VER_MAJOR/MINOR/HOTFIX above stay the upstream base: the update check compares them with
+ // upstream's latest release, and they are the DLL's file version.
+ #define VER_FORK_VERSION "1.1"
+-#define VER_FORK_RELEASE_BUILD "base-r5"
++#define VER_FORK_RELEASE_BUILD "base-r5-hf1"
+ #define VER_FORK_LABEL VER_FORK_VERSION " " VER_FORK_RELEASE_BUILD
+ #ifndef VER_FORK_TAG
+ #define VER_FORK_TAG "-lemmylevni"
+diff --git a/OptiScaler/with_dx12/dx11_with_dx12_sc.cpp b/OptiScaler/with_dx12/dx11_with_dx12_sc.cpp
+index 5955b34fb6adbe697a59e10259ff5e6a7fce955c..a04347918c4081261990d9e5dfd70bbe60856135 100644
+--- a/OptiScaler/with_dx12/dx11_with_dx12_sc.cpp
++++ b/OptiScaler/with_dx12/dx11_with_dx12_sc.cpp
+@@ -1,6 +1,8 @@
+ #include "pch.h"
+ #include <framegen/HostFgSwitchSettings.h>
+ #include <framegen/dlssg/DLSSG_Dx12.h>
++#include <framegen/dlssg/OptionsProvider.h>
++#include <framegen/lifecycle/FrameBundle.h>
+ #include <framegen/nvngx/Nvngx_FG.h>
+ #include <framegen/nvngx/DanielSwapchainInterop.h>
+ #include <misc/QueueIdle.h>
+@@ -33,6 +35,9 @@
+ #include <d3d12.h>
+ #include <dxgi1_6.h>
+ #include <mutex>
++#include <chrono>
++#include <type_traits>
++#include <spdlog/async_logger.h>
+ 
+ #pragma intrinsic(_ReturnAddress)
+ 
+@@ -748,6 +753,64 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
+     // Entered with NR and frame generation both off as well: EvaluateState below is what turns XeFG off (as on D3D12),
+     // and skipping it left XeFG generating, and the pacing hooks on, after Active was unticked.
+     const bool dlssg = State::Instance().activeFgOutput == FGOutput::DLSSG;
++    const auto& anrState = State::Instance();
++    const bool traceAnrFirstUse = dlssg && Dx11DepthCrossing::BridgeHost() &&
++        anrState.activeFgInput == FGInput::Upscaler && anrState.currentFG == _fg &&
++        anrState.currentFGSwapchain == _fgSwapChain &&
++        DlssgOptions::IdentifyProvider(anrState.activeFgNvngx == FGNvngxReplacement::Daniel,
++                                      anrState.activeFgNvngx == FGNvngxReplacement::Custom,
++                                      anrState.activeFgNvngxCustom) == DlssgOptions::ProviderIdentity::Anr;
++    bool anrTagsAcceptedThisFrame = false;
++    // Record each boundary once. A missing end record locates a process interruption;
++    // it is not proof of an SDK exception. Preserve both the return value and last error.
++    const auto firstAnrCall = [&](std::uint32_t bit, const char* stage, bool eligible, auto&& call)
++    {
++        if (!eligible || (_anrFirstUseStages.fetch_or(bit, std::memory_order_relaxed) & bit))
++            return call();
++        const DWORD beforeError = GetLastError();
++        const auto identity = FrameLifecycle::ImportedFrame().value_or(FrameLifecycle::FrameIdentity{});
++        const auto providerGeneration = _fg->streamlineInputGeneration.Get();
++        const auto fgFrame = _fg->FrameCount();
++        const auto owner = reinterpret_cast<std::uintptr_t>(this);
++        const auto thread = GetCurrentThreadId();
++        const auto logger = spdlog::default_logger();
++        const auto asyncLogger = std::dynamic_pointer_cast<spdlog::async_logger>(logger);
++        try
++        {
++            if (logger)
++            {
++                logger->info("ANR-FIRST stage={} event=begin owner={:x} tid={} providerGeneration={} "
++                             "fgFrame={} hostSession={} hostRender={} hostPresent={} hostGeneration={} viewport={}",
++                             stage, owner, thread, providerGeneration, fgFrame, identity.sessionGeneration,
++                             identity.renderFrameId, identity.presentId, identity.swapchainGeneration,
++                             identity.viewportId);
++                // Enqueue a flush only for an async logger; never add a synchronous disk wait here.
++                if (asyncLogger) asyncLogger->flush();
++            }
++        }
++        catch (...) {}
++        const auto started = std::chrono::steady_clock::now();
++        SetLastError(beforeError);
++        const auto result = call();
++        const DWORD afterError = GetLastError();
++        const auto cpuUs = std::chrono::duration_cast<std::chrono::microseconds>(
++            std::chrono::steady_clock::now() - started).count();
++        try
++        {
++            if (logger)
++            {
++                logger->info("ANR-FIRST stage={} event=end owner={:x} tid={} providerGeneration={} fgFrame={} "
++                             "hostPresent={} resultKind={} rawResult=0x{:08X} cpuUs={}",
++                             stage, owner, thread, providerGeneration, fgFrame, identity.presentId,
++                             std::is_same_v<std::decay_t<decltype(result)>, bool> ? "bool" : "HRESULT",
++                             static_cast<std::uint32_t>(result), cpuUs);
++                if (asyncLogger) asyncLogger->flush();
++            }
++        }
++        catch (...) {}
++        SetLastError(afterError);
++        return result;
++    };
+     Lemmylevni::FrameProvenance::Token deliveredFrame{};
+     UINT64 deliveryId=0;
+     bool attemptedOwnedRender = false;
+@@ -868,7 +931,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
+         }
+         // Lemmylevni (1.2 behaviour, from source): a frame whose guides failed only the safety check (scene cut, low
+         // confidence) keeps XeFG running on them instead of switching it off and on, which reset its pacing several
+-        // times a second. Frames without valid motion still switch it off.
++        // times a second. Frames without valid motion must still suppress interpolation; the bridge's temporary
++        // guide gaps use XeFG's confirmed-Off admission recovery instead of retiring the local provider.
+         const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
+         const bool interpolationReset = Dx11DepthCrossing::BridgeHost() ? guides.bridgeReset :
+             guides.ResetForNativeFg();
+@@ -889,9 +953,26 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
+             const bool fgEnabled = Config::Instance()->FGEnabled.value_or_default();
+             if (!usable)
+             {
++                auto* xefg = !dlssg && Dx11DepthCrossing::BridgeHost() ?
++                    dynamic_cast<XeFG_Dx12*>(_fg) : nullptr;
+                 auto* anr = dlssg && Dx11DepthCrossing::BridgeHost() ?
+                     dynamic_cast<DLSSG_Dx12*>(_fg) : nullptr;
+-                if (anr && fgEnabled &&
++                if (xefg && xefg->IsActive() && fgEnabled &&
++                    Config::Instance()->IsFGEnabled() && !State::Instance().fgChanged &&
++                    !State::Instance().isShuttingDown)
++                {
++                    // Suppression clears admission slots. Serialize that change with native FG Present,
++                    // but never wait on a busy/reentrant provider or carry this lease into EvaluateState.
++                    OwnedTryLockGuard admissionLock(xefg->Mutex, 2);
++                    if (!admissionLock)
++                    {
++                        if (dx11HudfixPresent)
++                            Hudfix_Dx11::PresentEnd();
++                        return finishTrace(DXGI_ERROR_WAS_STILL_DRAWING, Drop::Failure::GuideSuspension);
++                    }
++                    xefg->SkipPresentAdmission();
++                }
++                else if (anr && fgEnabled &&
+                     Config::Instance()->IsFGEnabled() && !State::Instance().fgChanged &&
+                     !State::Instance().isShuttingDown)
+                     anr->PauseForMissingHostGuides();
+@@ -942,10 +1023,13 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
+                 resource.validity = FG_ResourceValidity::UntilPresent;
+                 resource.type = FG_ResourceType::Velocity;
+                 resource.resource = guides.motion.Get();
+-                const bool motionTagged = _fg->SetResource(&resource);
++                const bool motionTagged = firstAnrCall(1u, "motion-tag", traceAnrFirstUse,
++                                                       [&] { return _fg->SetResource(&resource); });
+                 resource.type = FG_ResourceType::Depth;
+                 resource.resource = guides.depth.Get();
+-                const bool depthTagged = _fg->SetResource(&resource);
++                const bool depthTagged = firstAnrCall(2u, "depth-tag", traceAnrFirstUse,
++                                                      [&] { return _fg->SetResource(&resource); });
++                anrTagsAcceptedThisFrame = traceAnrFirstUse && motionTagged && depthTagged;
+                 if (motionTagged && depthTagged) {
+                     deliveredFrame=guides.provenance;
+                     Lemmylevni::FrameProvenance::Published.Handoff(deliveredFrame,deliveryId,GetTickCount64());
+@@ -999,7 +1083,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
+         return presentReal("ANR guide suspension", Drop::Failure::GuideSuspension);
+     const auto visibleStarted = traceEnabled ? Util::MillisecondsNow() : 0;
+     DanielSwapchainInterop::RetryPending(_fgSwapChain);
+-    auto result = _fgSwapChain->Present(SyncInterval, Flags);
++    auto result = firstAnrCall(4u, "visible-present", anrTagsAcceptedThisFrame,
++                               [&] { return _fgSwapChain->Present(SyncInterval, Flags); });
+     if (traceEnabled)
+     {
+         trace.visiblePresentMs = Util::MillisecondsNow() - visibleStarted;
+diff --git a/OptiScaler/with_dx12/dx11_with_dx12_sc.h b/OptiScaler/with_dx12/dx11_with_dx12_sc.h
+index 4a994ef831fef665726271f68f07618d5f150e38..6cfafd3a1214096dfbd5113f4c20b33419ab5448 100644
+--- a/OptiScaler/with_dx12/dx11_with_dx12_sc.h
++++ b/OptiScaler/with_dx12/dx11_with_dx12_sc.h
+@@ -5,6 +5,7 @@
+ #include <telemetry/FrameDropTrace.h>
+ #include <dlssnr/backend/LegacyFrameHistory.h>
+ #include <memory>
++#include <atomic>
+ #include "SysUtils.h"
+ #include <Config.h>
+ 
+@@ -177,6 +178,8 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final :
+     UINT _presentFallbacks = 0;
+     UINT _guideMisses = 0;
+     ULONGLONG _lastGuideWarningMs = 0;
++    // First ANR use only: motion, depth, then the first accepted pair's visible Present.
++    std::atomic<std::uint32_t> _anrFirstUseStages { 0 };
+     // When the game's last Present returned: what the game renders in until the next one is XeFG's frame time.
+     double _presentReturnedMs = 0;
+     std::uint64_t _dropSequence = 0;
+diff --git a/docs/superpowers/plans/2026-11-28-r5-hf1.md b/docs/superpowers/plans/2026-11-28-r5-hf1.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..12aeefa57c5ec8fad86e113378fddc776e009526
+--- /dev/null
++++ b/docs/superpowers/plans/2026-11-28-r5-hf1.md
+@@ -0,0 +1,27 @@
++# R5 HF1 — minimal user test patch
++
++## Goal
++
++Deliver only the changed Windows core DLL for testing over the existing R5 installation. The user's BOII XeFG log shows repeated enable/disable while motion production is pending. The later ANR host exit is a separate, unresolved failure: the existing log does not establish which SDK call or process failure caused it.
++
++## Scope and invariants
++
++- Route temporary missing XeFG bridge guides through the existing admission suppression/recovery path instead of retiring and blindly reactivating the provider.
++- Preserve strict current-frame identity, completed-fence, resource-lifetime, confirmed-Off and prepared-Present checks.
++- Preserve explicit user Off, shutdown, provider-change and ANR-specific behavior.
++- Add bounded, first-use ANR SDK-stage diagnostics to locate the unresolved host exit without changing SDK behavior or timeout budgets.
++- Keep all models, quality, resolution, Fast/pass/warmup settings, proxy, host and NR runtime unchanged.
++- Use a distinct `base-r5-hf1` core identity. Do not rebuild the full installer or redistribute model assets.
++
++## Work
++
++1. Reproduce the guide fault using the actual bridge/provider production bodies. Retain RED evidence for pending-context loss and premature SDK reactivation; verify stale/failed-Off/explicit-Off guards.
++2. Apply the smallest admission change and run the same tests GREEN. Exercise existing XeFG recovery, host-session and ANR bridge boundary regressions.
++3. Add first-use ANR stage begin/end timing records; independent review must check that diagnostics do not change ordering or error handling.
++4. Independently review the diff. Commit the final source before compiling so the DLL's source identity is exact.
++5. Perform a fresh Windows-target core build in a new output directory. Check PE architecture, exports, source identity and artifact hash; retain build/test evidence.
++6. Package one changed DLL with concise copy instructions and rollback/hash information. Save and deliver one minimal archive. State that real-game validation is pending and HostLost is not yet a confirmed fix.
++
++## Evidence boundaries
++
++CPU tests execute production logic with SDK/D3D boundary doubles. The cross-build verifies Windows-target compilation/linking, not physical GPU execution. User-side BOII/Space Marine testing is the next runtime validation. Do not claim that pending GPU work became faster, that all FG frames now generate, or that the ANR host exit is fixed.
+diff --git a/packaging/v110/test_historical_contracts.py b/packaging/v110/test_historical_contracts.py
+index c7d75cac0a5ee2e1557e995517ac8cfc0c2d4b0c..e11cc28c8f669dd71a5d6dc05600aee22e5a9491 100644
+--- a/packaging/v110/test_historical_contracts.py
++++ b/packaging/v110/test_historical_contracts.py
+@@ -15,7 +15,7 @@ class CurrentVersionContract(unittest.TestCase):
+     def test_actual_resource_keeps_upstream_file_and_new_product_versions_separate(self):
+         header = ROOT / 'OptiScaler/resource.h'
+         text = header.read_text(encoding='utf-8-sig')
+-        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5')]:
++        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5-hf1')]:
+             self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
+         compiler = shutil.which('c++')
+         self.assertIsNotNone(compiler)
+@@ -29,8 +29,8 @@ static_assert(file[0] == 10 && file[1] == 0 && file[2] == 0 && file[3] == 1);
+ static_assert(product[0] == 1 && product[1] == 1 && product[2] == 0 && product[3] == 5);
+ static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
+ static_assert(std::string_view(VER_FORK_VERSION) == "1.1");
+-static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5");
+-static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 11) == "1.1 base-r5");
++static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5-hf1");
++static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 base-r5-hf1");
+ '''
+         result = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
+                                  '-I', str(header.parent), '-'], input=source, text=True,
+@@ -54,7 +54,7 @@ def flatten(suite):
+ def load_tests(loader, tests, pattern):
+     # Every historical test is retained verbatim except its assertion that the
+     # *current* header still says 1.04 rc2. The replacement checks all the same
+-    # file/product boundaries with the current 1.1 base-r5 identity.
++    # file/product boundaries with the current 1.1 base-r5-hf1 identity.
+     suite, replaced = unittest.TestSuite(), 0
+     sys.path.insert(0, str(HERE.parent / 'v104'))
+     for path in sorted((HERE.parent / 'v104').glob('test_*.py')):
+diff --git a/tests/test_xefg_bridge_admission_r5hf1.cpp.in b/tests/test_xefg_bridge_admission_r5hf1.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..3bc59f5774c63f336cd5a48d2a62f911921a4de9
+--- /dev/null
++++ b/tests/test_xefg_bridge_admission_r5hf1.cpp.in
+@@ -0,0 +1,327 @@
++#include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
++#include "OptiScaler/framegen/xefg/XeFGFrameAdmission.h"
++#include "OptiScaler/framegen/xefg/XeFGCutContinuity.h"
++#include "OptiScaler/framegen/FinalImageHistory.h"
++#include "OptiScaler/dlssnr/amd/MotionEvidence.h"
++#include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
++#include <algorithm>
++#include <atomic>
++#include <iostream>
++#include <map>
++#include <mutex>
++#include <optional>
++#include <shared_mutex>
++#include <stdexcept>
++#include <string>
++#include <thread>
++#include <vector>
++using UINT=unsigned; using UINT64=std::uint64_t; using ID3D12Device=int;
++using xefg_swapchain_result_t=int;
++constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0, XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED=-3,
++              XEFG_SWAPCHAIN_RESULT_ERROR_OPERATION_IN_PROGRESS=-9;
++constexpr unsigned BUFFER_COUNT=4;
++constexpr int D3D12_RESOURCE_STATE_COMMON=0;
++constexpr int DXGI_ERROR_WAS_STILL_DRAWING=static_cast<int>(0x887A000Au);
++#define LOG_INFO(...) do{}while(false)
++#define LOG_DEBUG(...) do{}while(false)
++#define LOG_TRACE(...) do{}while(false)
++#define LOG_WARN(...) do{}while(false)
++#define LOG_ERROR(...) do{}while(false)
++#define LOG_FUNC(...) do{}while(false)
++// Real ownership/try-lock classes; only their Windows SysUtils include is excluded.
++// @@PRODUCTION_OWNED_MUTEX@@
++void check(bool value,const std::string& message){if(!value)throw std::runtime_error(message);}
++UINT64 GetTickCount64(){return 1000;}
++namespace std {template<class... A> string format(const char*,A&&...){return {};}}
++namespace magic_enum {template<class T> std::string enum_name(T){return {};}}
++namespace xefg_diag {
++std::string lastActivate,lastState;double lastActivateMs=0,lastStateMs=0;
++unsigned activateLines=0,stateLines=0;
++bool Due(std::string&,const std::string&,double&,unsigned&){return false;}
++}
++struct Flag{bool value=false;bool value_or_default()const{return value;}};
++struct Config {
++    Flag FGXeFGDepthInverted{},FGOnlyAcceptFirstHudless{},FGXeFGIgnoreInitChecks{},DlssNrPresent{true},FGEnabled{true};
++    bool enabled=true;
++    bool IsFGEnabled()const{return enabled&&FGEnabled.value;}
++    static Config* Instance(){static Config config;return &config;}
++};
++enum class FGInput{Upscaler,ForceXeLL};
++enum class FGNvngxReplacement{None,Daniel};
++namespace GameQuirk{constexpr unsigned ForceFGRenderSizeMVs=1;}
++struct Feature{unsigned RenderWidth()const{return 1920;}unsigned DisplayWidth()const{return 1920;}};
++struct State {
++    FGInput activeFgInput=FGInput::Upscaler;
++    FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
++    bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;
++    Feature* currentFeature=nullptr;unsigned gameQuirks=0;void* currentFGSwapchain=reinterpret_cast<void*>(1);
++    static State& Instance(){static State state;return state;}
++};
++namespace LegacyLatency{bool CheckTimelineOwner(){return true;}UINT64 FrameId(){return 100;}}
++namespace Dx11DepthCrossing{bool BridgeHost(){return true;}}
++namespace Util{double MillisecondsNow(){return 1000.;}}
++namespace Hudfix_Dx12{void ResetCounters(){}}
++namespace Hudfix_Dx11{inline unsigned presentEnds=0;void ResetCounters(){}void PresentEnd(){++presentEnds;}}
++namespace MenuOverlayDx{void SpaceFrameGeneration(){}}
++namespace Lemmylevni::FrameProvenance {
++struct Token{};
++struct Publication{template<class... T>void Handoff(T...) {}};
++inline Publication Published;
++}
++namespace XeFGProxy {
++struct Call{void* context;bool enabled;int result;};
++inline std::vector<Call> calls;inline bool failOff=false,sdkOn=true;
++int Set(void* context,bool enabled){
++    check(context!=nullptr,"SDK request must carry the live context");
++    const int result=!enabled&&failOff?-1:0;
++    calls.push_back({context,enabled,result});if(result==0)sdkOn=enabled;return result;
++}
++auto SetEnabled(){return &Set;}bool InitXeFG(){return true;}
++unsigned offCalls(){return std::count_if(calls.begin(),calls.end(),[](const auto& c){return !c.enabled;});}
++unsigned onCalls(){return std::count_if(calls.begin(),calls.end(),[](const auto& c){return c.enabled;});}
++}
++enum class FG_ResourceType{Depth,Velocity,HudlessColor,UIColor};
++enum class FG_ResourceValidity{ValidNow,ValidButMakeCopy,UntilPresent,UntilPresentFromDispatch};
++struct Resource {
++    struct Desc{unsigned Width=1920,Height=1080;};Desc desc;
++    Desc GetDesc()const{return desc;}
++};
++struct Dx12Resource {
++    Resource* resource=nullptr;int frameIndex=-1;
++    unsigned width=1920,height=1080,left=0,top=0;void* cmdList=nullptr;
++    FG_ResourceType type=FG_ResourceType::Depth;
++    FG_ResourceValidity validity=FG_ResourceValidity::UntilPresent;
++    bool waitingExecution=false;int state=D3D12_RESOURCE_STATE_COMMON;
++};
++namespace FG_Flags{constexpr unsigned InvertedDepth=1,InfiniteDepth=2;}
++struct FG_Constants{unsigned flags=0,displayWidth=0,displayHeight=0;};
++template<class T>struct Ptr {
++    T* ptr=nullptr;Ptr()=default;Ptr(T* value):ptr(value){}
++    T* Get()const{return ptr;}T* operator->()const{return ptr;}
++    explicit operator bool()const{return ptr!=nullptr;}void Reset(){ptr=nullptr;}
++};
++struct Queue{};struct Command{};
++struct Fence{UINT64 completed=0;UINT64 GetCompletedValue()const{return completed;}};
++namespace AmdPresentExperimental {
++// @@PRODUCTION_GUIDE_TYPES@@
++struct Owner {
++    FrameLifecycle::MotionEstimate motionEstimate{};
++    LegacyGuideSafety::Decision lastGuideSafety{};
++    Ptr<Queue> queue;Ptr<Fence> fence,postFence;Ptr<Command> postCmd;
++    UINT64 guideEpoch=2,serial=5,postSerial=9;
++    bool postGuides=true,postSubmissionUnconfirmed=false;
++    GuideExportObservation observation{};
++};
++struct Guides {
++    bool lowConfidence=false,bridgeReset=false,reset=false,depthReversed=false;
++    bool preparedMotion=true,preparedDepth=true;
++    unsigned width=1920,height=1080,outputWidth=1920,outputHeight=1080;
++    Lemmylevni::FrameProvenance::Token provenance{};
++    LegacyGuideSafety::FrameStamp submittedFrame{};
++    FrameLifecycle::MotionEstimate estimate{};
++    FrameLifecycle::ResourceReceipt deliveredMotion{};
++    FrameLifecycle::ResetReason resetReason=FrameLifecycle::ResetReason::None;
++    Ptr<Resource> motion,depth;
++    bool ResetForNativeFg()const{return reset||bridgeReset;}
++// @@PRODUCTION_FINISH_EXPORT@@
++};
++}
++class IFGFeature {
++public:
++    virtual ~IFGFeature()=default;
++    OwnedMutex Mutex;
++    fg::FinalImageHistory history;
++    virtual bool IsActive()const=0;
++    virtual bool IsPaused()const{return false;}
++    virtual void Deactivate()=0;
++    virtual UINT64 StartNewFrame(bool=false)=0;
++    virtual int GetIndex()const=0;
++    virtual UINT64 FrameCount()const=0;
++    virtual void* FrameGenerationContext()const=0;
++    virtual void EvaluateState(ID3D12Device*,FG_Constants&)=0;
++    virtual bool SetResource(Dx12Resource*)=0;
++    fg::FinalImageHistory& FinalImageHistory(){return history;}
++    bool lastResetArgument=false;
++    void SetReset(bool value){lastResetArgument=value;}
++    void SetFrameTimeDelta(double){}void SetCameraValues(float,float,float,float){}
++    void SetMVScale(float,float){}void SetJitter(float,float){}void SetInterpolationRect(unsigned,unsigned){}
++};
++class DLSSG_Dx12:public IFGFeature {
++public:
++    bool IsActive()const override{return false;}void Deactivate()override{}
++    UINT64 StartNewFrame(bool=false)override{return 0;}int GetIndex()const override{return 0;}
++    UINT64 FrameCount()const override{return 0;}void* FrameGenerationContext()const override{return nullptr;}
++    void EvaluateState(ID3D12Device*,FG_Constants&)override{}bool SetResource(Dx12Resource*)override{return false;}
++    void PauseForMissingHostGuides(){}
++};
++class XeFG_Dx12:public IFGFeature {
++public:
++    std::uint64_t _admissionEpoch=1,_frameCount=1,_suppressedThrough=0,_probeCompleteSerial=0;
++    bool _swapchainDestroyUncertain=false,_admissionFailed=false,_admissionSuppressed=false,
++         _admissionRejected=false,_interpolationFailed=false,_presentPrepared=false,
++         _infiniteDepth=false,_generationOff=false,_initializedReversedDepth=false;
++    bool _isActive=true,_waitingNewFrameData=false;unsigned _lastDispatchedFrame=0;
++    std::atomic<bool> _destroyCallInProgress=false;
++    std::shared_mutex _resourceMutex[BUFFER_COUNT];
++    std::map<int,bool> _resourceReady[BUFFER_COUNT],_frameResources[BUFFER_COUNT];
++    bool _noUi[BUFFER_COUNT]{},_noHudless[BUFFER_COUNT]{},_noDistortionField[BUFFER_COUNT]{},
++         _waitingExecute[BUFFER_COUNT]{},_uiCommandListResetted[BUFFER_COUNT]{};
++    xefg::SlotAdmission _admissionSlots[BUFFER_COUNT]{};
++    void* _swapChainContext=this;void* _fgContext=this;
++    std::atomic<unsigned> _lastPresentedFrames{2};
++    enum class SdkGeneration{Off,On,LatencyOnly,Uncertain};
++    std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::On};
++    xefg::CutContinuity _finalImageContinuity;xefg::GenerationAccess _generationAccess;
++    struct {void Bind(UINT64,UINT64){}}_legacyLatencyIds;
++    struct {void Restart(){}void Reset(){}}_dynamicCount,_dynamicCap;
++    std::optional<int> _depthInvert;
++    unsigned _fgFramePresentId=0,_lastFGFramePresentId=0,_targetFrame=0;
++    unsigned resourcePreparationEntries=0;
++    int GetIndex()const override{return _frameCount%BUFFER_COUNT;}
++    UINT64 FrameCount()const override{return _frameCount;}
++    unsigned LatencyFrameId(UINT64 frame)const{return static_cast<unsigned>(frame);}
++    bool IsActive()const override{return _isActive;}bool IsLowResMV()const{return true;}
++    void* FrameGenerationContext()const override{return _fgContext;}
++    void EvaluateState(ID3D12Device*,FG_Constants&)override;
++    void EvaluateStateUnderLock(ID3D12Device*,FG_Constants&);
++    void CreateContext(ID3D12Device*,FG_Constants&){throw std::runtime_error("unexpected context rebuild");}
++    void DestroyFGContext(){throw std::runtime_error("unexpected context retirement");}
++    void UpdateTarget(){}void ReleaseResourceCopies(){}
++    bool SubmitUICommandList(UINT){return true;}
++    bool TryDeactivate();void Deactivate()override;void Activate();
++    UINT64 StartNewFrame(bool explicitFrameIdentity=false)override;void NewFrame();
++    xefg_swapchain_result_t SetSdkEnabled(bool,bool* deferred=nullptr);
++    bool PresentSafe(bool)const;bool OpenAdmissionSlot(int);bool SuppressAdmission();bool RearmAdmission();
++    bool SetResourceInternal(Dx12Resource*);bool SetResource(Dx12Resource*)override;
++    bool SetResourceForFrame(const xefg::FrameKey&,Dx12Resource*);
++    std::optional<xefg::FrameKey> BindSourceFrame(std::uint64_t,std::uint32_t);
++    void BeginPresentAdmission();void SkipPresentAdmission();
++    bool RecoverableAdmission()const{return !_admissionFailed&&(_admissionRejected||_admissionSuppressed);}
++};
++// @@PRODUCTION_PROVIDER@@
++struct DXGI_SWAP_CHAIN_DESC{struct{unsigned Width=1920,Height=1080;}BufferDesc;};
++struct Swapchain{void GetDesc(DXGI_SWAP_CHAIN_DESC* out)const{*out={};}};
++namespace Drop{enum class Failure{None,GuideSuspension};}
++inline Drop::Failure lastFailure=Drop::Failure::None;
++int BridgeFrame(IFGFeature* _fg,AmdPresentExperimental::Guides& guides,bool ready,bool dlssg=false,bool dx11HudfixPresent=false){
++    const bool traceEnabled=false;struct{bool historyReset=false;}trace;
++    const bool traceAnrFirstUse=false;
++    bool anrTagsAcceptedThisFrame=false;
++    const auto firstAnrCall=[](unsigned,const char*,bool,auto&& call){return call();};
++    UINT64 deliveryId=0;Lemmylevni::FrameProvenance::Token deliveredFrame;
++    double _presentReturnedMs=0;ID3D12Device device=1;auto* _dx12Device=&device;
++    Swapchain swap;auto* _fgSwapChain=&swap;
++    const auto finishTrace=[](int result,Drop::Failure failure=Drop::Failure::None){lastFailure=failure;return result;};
++// @@PRODUCTION_BRIDGE@@
++    return 0; // The following actual DXGI Present is outside this CPU admission fixture.
++}
++struct Export {
++    Queue queue;Command command;Fence fence{4},postFence{9};Resource motion,depth;
++    AmdPresentExperimental::Owner owner;AmdPresentExperimental::Guides guides;
++    Export(UINT64 frame=5,bool completed=false){
++        using namespace FrameLifecycle;
++        owner.queue={&queue};owner.fence={&fence};owner.postFence={&postFence};owner.postCmd={&command};
++        owner.serial=frame;fence.completed=completed?frame:frame-1;
++        guides.submittedFrame={{1,3},2,frame,1920,1080,{12,frame+20,100,3,0}};
++        guides.motion={&motion};guides.depth={&depth};
++        auto& e=owner.motionEstimate;e.current=guides.submittedFrame.identity;e.previous=e.current;
++        --e.previous.renderFrameId;e.source=MotionSource::Ffx;
++        auto& r=e.motion;r.identity=e.current;r.resource=reinterpret_cast<std::uintptr_t>(&motion);
++        r.producerQueue=reinterpret_cast<std::uintptr_t>(&queue);r.completionFence=reinterpret_cast<std::uintptr_t>(&fence);
++        r.commandList=reinterpret_cast<std::uintptr_t>(&command);r.completionValue=frame;r.resourceGeneration=2;
++        r.recordingGeneration=r.descriptorGeneration=frame;r.stateKnown=r.submitted=true;r.lifetime=ResourceLifetime::Owned;
++    }
++    bool Finish(){return guides.FinishExport(owner,false,&owner.observation);}
++};
++int pendingFrame(XeFG_Dx12& fg,UINT64 serial=5,bool hudfix=false){
++    Export e(serial,false);const bool ready=e.Finish();
++    check(!ready&&!e.guides.motion&&!e.guides.depth,"pending export cannot furnish guide textures");
++    check(e.owner.observation.receiptStatus==FrameLifecycle::Rejection::ProducerPending,"fixture must exercise real producer-pending gate");
++    return BridgeFrame(&fg,e.guides,ready,false,hudfix);
++}
++void readyFrame(XeFG_Dx12& fg,UINT64 serial){
++    Export e(serial,true);check(e.Finish(),"same-frame completed export must be accepted");
++    BridgeFrame(&fg,e.guides,true);
++}
++int main(int argc,char** argv){try{
++    check(argc==2,"one case required");const std::string name=argv[1];XeFG_Dx12 fg;
++    const auto context=fg.FrameGenerationContext();
++    if(name=="pending-preserves-context"){
++        pendingFrame(fg);
++        check(fg.IsActive(),"temporary producer-pending retired local XeFG activity instead of suppressing admission");
++        check(fg.FrameGenerationContext()==context,"temporary guide gap replaced the live context");
++        check(fg._sdkGeneration==XeFG_Dx12::SdkGeneration::Off&&!XeFGProxy::sdkOn,"real-only fallback requires confirmed SDK Off");
++        check(fg.PresentSafe(false),"confirmed Off must permit safe real-only presentation");
++        check(fg.Mutex.getOwner()==0&&!fg.Mutex.isOwnedByCurrentThread(),"suppression scope retained the feature lock");
++        check(fg.resourcePreparationEntries==0,"pending export reached GPU resource-preparation boundary");
++    }else if(name=="pending-burst-one-off"){
++        for(UINT64 serial=5;serial<105;++serial)pendingFrame(fg,serial);
++        check(XeFGProxy::offCalls()==1&&XeFGProxy::onCalls()==0,"pending burst must emit exactly one Off and no On");
++        check(fg.IsActive()&&fg._admissionSuppressed,"pending burst must retain retryable provider admission state");
++        check(fg.PresentSafe(false)&&fg.resourcePreparationEntries==0,"pending burst must remain real-only without resource admission");
++    }else if(name=="confirmed-pair-recovery"){
++        for(UINT64 serial=5;serial<105;++serial)pendingFrame(fg,serial);
++        readyFrame(fg,105);
++        check(XeFGProxy::onCalls()==0,"first confirmed pair bypassed metadata probe and blindly enabled SDK");
++        check(fg._probeCompleteSerial!=0&&fg._admissionSuppressed,"first confirmed current pair must complete only the recovery probe");
++        check(fg.resourcePreparationEntries==0,"recovery probe cannot submit guide resources");
++        readyFrame(fg,106);
++        check(XeFGProxy::offCalls()==1&&XeFGProxy::onCalls()==1,"following confirmed pair must rearm once");
++        check(fg.IsActive()&&!fg._admissionSuppressed&&XeFGProxy::sdkOn,"current confirmed pair did not restore live admission");
++        check(fg.resourcePreparationEntries==2,"only current motion and depth may enter resource preparation");
++        check(fg.lastResetArgument,"recovery must retain required history reset until a prepared presentation");
++        check(!fg.PresentSafe(false)&&fg.PresentSafe(true),"enabled SDK must require prepared input");
++        check(fg.Mutex.getOwner()==0&&!fg.Mutex.isOwnedByCurrentThread(),"recovery retained the feature lock before native Present");
++    }else if(name=="stale-export-stays-real"){
++        pendingFrame(fg);Export e(6,true);++e.guides.submittedFrame.identity.renderFrameId;
++        check(!e.Finish()&&!e.guides.motion&&!e.guides.depth,"completed fence must not legalize a foreign frame identity");
++        BridgeFrame(&fg,e.guides,false);
++        check(XeFGProxy::onCalls()==0&&fg.resourcePreparationEntries==0,"stale completed guide reactivated or entered resource preparation");
++        check(fg._probeCompleteSerial==0,"stale guide cannot seed the recovery probe");
++        check(fg.PresentSafe(false),"stale guide must preserve acknowledged real-only fallback");
++    }else if(name=="failed-off-refuses-present"){
++        XeFGProxy::failOff=true;pendingFrame(fg);
++        check(!fg.PresentSafe(false)&&fg._sdkGeneration==XeFG_Dx12::SdkGeneration::Uncertain,"failed Off must not authorize native real-only forwarding");
++        check(fg.FrameGenerationContext()==context&&fg.resourcePreparationEntries==0,"failed Off must retain context and reject resources");
++    }else if(name=="explicit-off-remains-off"){
++        Config::Instance()->FGEnabled.value=false;Config::Instance()->enabled=false;
++        pendingFrame(fg);
++        check(!fg.IsActive()&&fg.PresentSafe(false)&&!XeFGProxy::sdkOn,"explicit user Off must deactivate safely");
++        readyFrame(fg,6);
++        check(!fg.IsActive()&&XeFGProxy::onCalls()==0,"available guides must not override explicit user Off");
++    }else if(name=="foreign-owner-defers"){
++        std::atomic<bool> held=false;
++        std::jthread blocker([&](std::stop_token stop){
++            OwnedLockGuard owner(fg.Mutex,2);held.store(true,std::memory_order_release);
++            while(!stop.stop_requested())std::this_thread::yield();
++        });
++        while(!held.load(std::memory_order_acquire))std::this_thread::yield();
++        const auto result=pendingFrame(fg,5,true);
++        check(result==DXGI_ERROR_WAS_STILL_DRAWING&&lastFailure==Drop::Failure::GuideSuspension,
++              "foreign feature owner must defer the current frame without entering SDK transition");
++        check(XeFGProxy::calls.empty()&&!fg._admissionSuppressed&&fg.IsActive(),
++              "foreign feature owner did not protect SDK/admission state");
++        check(fg.Mutex.getOwner()==2&&!fg.Mutex.isOwnedByCurrentThread(),
++              "failed try-lock stole or released another thread's operation label");
++        check(Hudfix_Dx11::presentEnds==1,"deferred frame must finish its existing Hudfix interval exactly once");
++        blocker.request_stop();blocker.join();
++        check(fg.Mutex.getOwner()==0,"foreign owner did not release its own lock");
++    }else if(name=="same-thread-reentry-defers"){
++        {
++            OwnedLockGuard outer(fg.Mutex,2);
++            const auto result=pendingFrame(fg);
++            check(result==DXGI_ERROR_WAS_STILL_DRAWING&&lastFailure==Drop::Failure::GuideSuspension,
++                  "same-thread reentry must defer rather than recurse into the nonrecursive feature mutex");
++            check(XeFGProxy::calls.empty()&&!fg._admissionSuppressed&&fg.IsActive(),
++                  "same-thread reentry mutated the outer admission transaction");
++            check(fg.Mutex.getOwner()==2&&fg.Mutex.isOwnedByCurrentThread(),
++                  "failed reentry released the outer feature lease");
++            check(Hudfix_Dx11::presentEnds==0,"no Hudfix interval was opened for this source");
++        }
++        check(fg.Mutex.getOwner()==0,"outer same-thread owner failed to release");
++    }else throw std::runtime_error("unknown case");
++    std::cout<<"{\"case\":\""<<name<<"\",\"off_requests\":"<<XeFGProxy::offCalls()
++             <<",\"on_requests\":"<<XeFGProxy::onCalls()<<",\"resource_preparation_entries\":"
++             <<fg.resourcePreparationEntries<<",\"real_sdk_executed\":false}"<<std::endl;
++    return 0;
++}catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<std::endl;return 1;}}
+diff --git a/tests/test_xefg_bridge_admission_r5hf1.py b/tests/test_xefg_bridge_admission_r5hf1.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b13286b7418a9ba98f1d1e810d549cb317b39f47
+--- /dev/null
++++ b/tests/test_xefg_bridge_admission_r5hf1.py
+@@ -0,0 +1,124 @@
++#!/usr/bin/env python3
++"""Execute the bridge's real missing-guide branch with real XeFG recovery code.
++
++Regression: temporary unavailable guide exports must not retire the local XeFG
++provider, bypass its confirmed-Off metadata probe, and blindly Activate on the
++next source. The test compiles unchanged production bodies; only D3D/SDK/clock
++boundaries are doubles. SetResourceInternal runs through its complete admission
++prefix, then records entry to the unexecuted GPU-resource preparation boundary.
++No SDK, shader, GPU execution or physical display result is claimed.
++"""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import subprocess
++
++
++def block(source, signature, start=0):
++    begin = source.index(signature, start)
++    end = source.index("{", begin) + 1
++    depth = 1
++    while depth:
++        depth += (source[end] == "{") - (source[end] == "}")
++        end += 1
++    return source[begin:end]
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument("--out", type=Path, required=True)
++    args = parser.parse_args()
++    repo, out = args.repo.resolve(), args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    source_paths = {
++        "provider": repo / "OptiScaler/framegen/xefg/XeFG_Dx12.cpp",
++        "bridge": repo / "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp",
++        "guides": repo / "OptiScaler/dlssnr/amd/PresentExperimental.h",
++        "feature": repo / "OptiScaler/framegen/IFGFeature.cpp",
++        "feature12": repo / "OptiScaler/framegen/IFGFeature_Dx12.cpp",
++        "owned_mutex": repo / "OptiScaler/OwnedMutex.h",
++    }
++    raw = {name: path.read_text() for name, path in source_paths.items()}
++    signatures = (
++        "xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(",
++        "bool XeFG_Dx12::PresentSafe(",
++        "bool XeFG_Dx12::TryDeactivate(",
++        "void XeFG_Dx12::Deactivate(",
++        "void XeFG_Dx12::Activate(",
++        "void XeFG_Dx12::EvaluateState(",
++        "void XeFG_Dx12::EvaluateStateUnderLock(",
++        "bool XeFG_Dx12::OpenAdmissionSlot(",
++        "std::optional<xefg::FrameKey> XeFG_Dx12::BindSourceFrame(",
++        "bool XeFG_Dx12::SetResourceForFrame(",
++        "bool XeFG_Dx12::SetResource(",
++        "bool XeFG_Dx12::SuppressAdmission(",
++        "bool XeFG_Dx12::RearmAdmission(",
++        "void XeFG_Dx12::BeginPresentAdmission(",
++        "void XeFG_Dx12::SkipPresentAdmission(",
++    )
++    bodies = {signature: block(raw["provider"], signature) for signature in signatures}
++    bodies["StartNewFrame"] = block(raw["feature"], "UINT64 IFGFeature::StartNewFrame(").replace(
++        "IFGFeature::StartNewFrame(", "XeFG_Dx12::StartNewFrame(", 1)
++    bodies["NewFrame"] = block(raw["feature12"], "void IFGFeature_Dx12::NewFrame(").replace(
++        "IFGFeature_Dx12::NewFrame(", "XeFG_Dx12::NewFrame(", 1)
++    prefix = raw["provider"][raw["provider"].index("bool XeFG_Dx12::SetResourceInternal("):]
++    prefix = prefix[:prefix.index("    if (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor)")]
++    bodies["SetResourceInternal admission prefix"] = prefix
++    prefix += "    ++resourcePreparationEntries; return true;\n}\n"
++    bridge_begin = raw["bridge"].index("        const bool usable = ready ||")
++    bridge_owner = block(raw["bridge"], "        if (_fg && State::Instance().activeFgInput", bridge_begin)
++    bridge_end = raw["bridge"].index(bridge_owner, bridge_begin) + len(bridge_owner)
++    bridge = raw["bridge"][bridge_begin:bridge_end]
++    export_body = block(raw["guides"], "    template<class Owner> bool FinishExport(")
++    export_begin = raw["guides"].index("enum class GuideExportResult")
++    export_types = raw["guides"][export_begin:raw["guides"].index("struct Context;", export_begin)]
++    fixture = Path(__file__).with_suffix(".cpp.in").read_text()
++    owned_mutex = raw["owned_mutex"][raw["owned_mutex"].index("class OwnedMutex"):]
++    unit = (fixture.replace("// @@PRODUCTION_OWNED_MUTEX@@", owned_mutex)
++            .replace("// @@PRODUCTION_GUIDE_TYPES@@", export_types)
++            .replace("// @@PRODUCTION_FINISH_EXPORT@@", export_body)
++            .replace("// @@PRODUCTION_PROVIDER@@", "\n".join(
++                body for name, body in bodies.items() if name != "SetResourceInternal admission prefix") + "\n" + prefix)
++            .replace("// @@PRODUCTION_BRIDGE@@", bridge))
++    cpp, binary = out / "bridge-admission.cpp", out / "bridge-admission"
++    cpp.write_text(unit)
++    command = ["g++", "-std=c++20", "-O1", "-g", "-pthread", "-fsanitize=address,undefined",
++               "-fno-sanitize-recover=all", "-fno-pie", "-no-pie", "-I", str(repo), str(cpp), "-o", str(binary)]
++    built = subprocess.run(command, text=True, capture_output=True)
++    (out / "compile.log").write_text(built.stdout + built.stderr)
++    cases = []
++    if built.returncode:
++        print(built.stderr)
++    else:
++        for name in ["pending-preserves-context", "pending-burst-one-off", "confirmed-pair-recovery",
++                     "stale-export-stays-real", "failed-off-refuses-present", "explicit-off-remains-off",
++                     "foreign-owner-defers", "same-thread-reentry-defers"]:
++            try:
++                result = subprocess.run([str(binary), name], text=True, capture_output=True, timeout=10,
++                                        env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0"})
++                case = dict(case=name, exit_code=result.returncode, stdout=result.stdout, stderr=result.stderr)
++            except subprocess.TimeoutExpired:
++                case = dict(case=name, exit_code=124, stdout="", stderr="test exceeded 10 seconds; possible lock lifetime/deadlock regression\n")
++            cases.append(case)
++            print(json.dumps(case), flush=True)
++    report = dict(
++        source_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip(),
++        compile_command=command, compile_exit=built.returncode, cases=cases,
++        production_sha256={name: hashlib.sha256(text.encode()).hexdigest() for name, text in raw.items()},
++        extracted_sha256={**{name: hashlib.sha256(body.encode()).hexdigest() for name, body in bodies.items()},
++                          "bridge": hashlib.sha256(bridge.encode()).hexdigest(),
++                          "OwnedMutex classes": hashlib.sha256(owned_mutex.encode()).hexdigest(),
++                          "FinishExport": hashlib.sha256(export_body.encode()).hexdigest()},
++        production_unchanged=all(path.read_text() == raw[name] for name, path in source_paths.items()),
++        gpu_executed=False, real_sdk_executed=False,
++        scope="Real bridge admission, provider state/SDK request transitions, current-frame guide export validation; D3D/SDK API boundaries doubled",
++    )
++    (out / "results.json").write_text(json.dumps(report, indent=2) + "\n")
++    raise SystemExit(built.returncode or int(any(case["exit_code"] for case in cases)))
++
++
++if __name__ == "__main__":
++    main()

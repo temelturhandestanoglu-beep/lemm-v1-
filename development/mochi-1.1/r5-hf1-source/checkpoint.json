@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "product": "Lemmylevni",
+  "version": "1.1",
+  "release_build": "base-r5-hf1",
+  "baseline": {
+    "commit": "7cb87d4125354a22355b99505aa9195dd85d0245",
+    "tree": "d9fa033134677bf0be58c463146d942a7e40e68d",
+    "recovery_repository": "temelturhandestanoglu-beep/lemm-v1-",
+    "recovery_checkpoint_commit": "dbaacae77839d14b68e6e13060543ba7ca77bfe8",
+    "recovery_checkpoint_path": "development/mochi-1.1/r5-stability-source",
+    "recovery_checkpoint_git_tree": "2151a1ec449438a7adbdfe96ada73c31419b6951"
+  },
+  "head": {
+    "commit": "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+    "tree": "592eb14568cc9bfbb13b64ca4a3129f449c3bd68",
+    "parents": [
+      "7cb87d4125354a22355b99505aa9195dd85d0245"
+    ]
+  },
+  "delta_command": [
+    "git",
+    "diff",
+    "--binary",
+    "--full-index",
+    "7cb87d4125354a22355b99505aa9195dd85d0245",
+    "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+    "--"
+  ],
+  "changed_paths": [
+    {
+      "path": "OptiScaler/resource.h",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old": {
+        "git_blob": "fb3a129a81b808959de9a29a6c3362200aeca8a8",
+        "sha256": "c10dfc186cd641dcd606dd479155474ea263f8145a723da4a4fa9958b0172f02",
+        "bytes": 2484
+      },
+      "new": {
+        "git_blob": "1ea34de2d88f7cf7b433f44da22428ab01f33668",
+        "sha256": "24c107e8c5040834a33547051fbae638c1941b16ff25689ae2691f1bff007bb7",
+        "bytes": 2488
+      }
+    },
+    {
+      "path": "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old": {
+        "git_blob": "5955b34fb6adbe697a59e10259ff5e6a7fce955c",
+        "sha256": "dccb8bc2cae23ffc4066b75210abd7b72c33bb2c29664599cb308631878aef87",
+        "bytes": 117890
+      },
+      "new": {
+        "git_blob": "a04347918c4081261990d9e5dfd70bbe60856135",
+        "sha256": "3cbbd4279d52664a36a9874d2e3c64af117e5b8adacfc662d62ae6287bad69a1",
+        "bytes": 122965
+      }
+    },
+    {
+      "path": "OptiScaler/with_dx12/dx11_with_dx12_sc.h",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old": {
+        "git_blob": "4a994ef831fef665726271f68f07618d5f150e38",
+        "sha256": "5e7389f7a3c82cb2ca73a9aa5ab8fa5a9e3dbcfcf2b550b0049d0f2091b4946e",
+        "bytes": 9413
+      },
+      "new": {
+        "git_blob": "6cfafd3a1214096dfbd5113f4c20b33419ab5448",
+        "sha256": "cbf8d18392531fed398eba4fb2f873bcd7b88830dee454f9b06f8c1a5a0f9e89",
+        "bytes": 9578
+      }
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-28-r5-hf1.md",
+      "status": "A",
+      "old_mode": "000000",
+      "new_mode": "100644",
+      "old": null,
+      "new": {
+        "git_blob": "12aeefa57c5ec8fad86e113378fddc776e009526",
+        "sha256": "38a982311005044bc70f972f5bc13fd6362237f5ac9c2cc85dd1f4209df3ab79",
+        "bytes": 2475
+      }
+    },
+    {
+      "path": "packaging/v110/test_historical_contracts.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old": {
+        "git_blob": "c7d75cac0a5ee2e1557e995517ac8cfc0c2d4b0c",
+        "sha256": "a2f119dde8dc5297e5a6c15164ef5d5c8790ad5d85e49174da6f1fbe1b1ad327",
+        "bytes": 3533
+      },
+      "new": {
+        "git_blob": "e11cc28c8f669dd71a5d6dc05600aee22e5a9491",
+        "sha256": "4c60f63a924ce3b9abebff46fc09abfd98034250e69fdf9506ad260a9e40981a",
+        "bytes": 3549
+      }
+    },
+    {
+      "path": "tests/test_xefg_bridge_admission_r5hf1.cpp.in",
+      "status": "A",
+      "old_mode": "000000",
+      "new_mode": "100644",
+      "old": null,
+      "new": {
+        "git_blob": "3bc59f5774c63f336cd5a48d2a62f911921a4de9",
+        "sha256": "8c2a2691994e86da12111c05f19acfec95e882d2220305fb66e39e4eb7803a08",
+        "bytes": 20154
+      }
+    },
+    {
+      "path": "tests/test_xefg_bridge_admission_r5hf1.py",
+      "status": "A",
+      "old_mode": "000000",
+      "new_mode": "100644",
+      "old": null,
+      "new": {
+        "git_blob": "b13286b7418a9ba98f1d1e810d549cb317b39f47",
+        "sha256": "6010906b5791b4148171ad1b094e17e3682a96fb55cf2f0ef9798b7dcd72dae9",
+        "bytes": 7062
+      }
+    }
+  ],
+  "files": {
+    "r5-to-r5-hf1.patch": {
+      "sha256": "f776055488e31f19d4e2e951503cd0089bfc45277a28bb45304777c01e94d5d4",
+      "bytes": 44208
+    },
+    "000512c3ee8a0e8dc6db5a396562ace22b37136d.commit": {
+      "sha256": "25fd7078060cc14e181569e9c8ba3587adf2fff6c3e96f856be8fd4afd09d562",
+      "bytes": 482,
+      "encoding": "UTF-8",
+      "git_object_type": "commit"
+    },
+    "verification.json": {
+      "sha256": "35c2d911203ee00cdb4bb924d7fed8d489607bf35186cfa61ae9ce23c46e139b",
+      "bytes": 1491
+    }
+  },
+  "scope": "Exact source delta and raw commit only; no rebuilt binaries, model assets, or full source archive."
+}
