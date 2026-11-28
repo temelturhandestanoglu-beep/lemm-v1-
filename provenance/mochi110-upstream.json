@@ -10026,8 +10026,8 @@
       "reason": "Strong rollback for failed buffer/image allocation, bind/map/view/sampler/transition and heap bookkeeping; Retain accepted setup/runner submits until their actual fence succeeds or device loss, including builders without OwnedBuildScope104; Keep lazy ACO source identity, alias layouts and record push metadata with the context/shared pipeline; compact arena pushes from explicit ABI evidence; Register actual driver identity with pipeline-binary support"
     },
     "windows/src/pe/nr_asi_hudcap.cpp": {
-      "sha256": "b8e571e6579713329a7daed6591b89463862fd7281cfaac9c8f908d8ac496f93",
-      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Native XeSS Frame Reuse resets are keyed by presentId and check exact mandatory depth/motion history even when constants arrive first. Standalone route remains separate."
+      "sha256": "28d4e065bf6f6b4aca844688f08949cb402a186f7aab32c6f629b02527f1118a",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Native XeSS Frame Reuse resets are keyed by presentId and check exact mandatory depth/motion history even when constants arrive first. Keep the promised mandatory source through the selected proxy Present or cancellation, roll back rejected SDK constants, and discard superseded or cancelled delayed copies. Standalone route remains separate."
     },
     "windows/src/pe/nr_asi_hudcap.hpp": {
       "sha256": "8e338385c6cd3e5fad3dea2c821810b969689ae4c4f56f479852831a2b7e2f09",

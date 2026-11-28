@@ -1,6 +1,7 @@
 #pragma once
 #include "nr_gpu_completion.hpp"
 #include <map>
+#include <optional>
 #include <tuple>
 
 namespace mochi::native {
@@ -30,6 +31,12 @@ public:
     }
     void select(const void* context, uint64_t frame) {
         std::lock_guard lock(mutex_); selected_[reinterpret_cast<uintptr_t>(context)] = frame;
+    }
+    std::optional<uint64_t> selected_frame(const void* context) const {
+        std::lock_guard lock(mutex_);
+        const auto it = selected_.find(reinterpret_cast<uintptr_t>(context));
+        if (it == selected_.end()) return std::nullopt;
+        return it->second;
     }
     std::vector<Entry> take(const void* context) {
         std::lock_guard lock(mutex_);
