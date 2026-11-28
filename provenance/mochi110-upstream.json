@@ -10034,8 +10034,8 @@
       "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
     },
     "windows/src/pe/nr_asi_main.cpp": {
-      "sha256": "b0daaebbd57c363becb6570d2a5263df45c64455db81eee709f9be7cba0419e5",
-      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+      "sha256": "226b3e606395859a910a46cf0fe7537b331d37387e3066bebaa7d5a5d29c2bf5",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Selected v0.1.0-hotfix adaptations: canonical NGX motion subrect keys, overflow-safe high-resolution motion bounds, per-kind non-system DXGI vtable hooks, and original-slot owner lookup. Local host geometry/output origin and provider ABI are preserved; see mochi110-hotfix.json. Standalone route remains separate."
     },
     "windows/src/pe/nr_d3d12_direct_state.cpp": {
       "sha256": "19f6ff090711fa4d859ab413ffed1619aaf37681240b4355813251a4773ceda4",

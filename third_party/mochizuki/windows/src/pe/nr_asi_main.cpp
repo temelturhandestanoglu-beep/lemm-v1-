@@ -804,11 +804,12 @@ bool read_frame(const NVSDK_NGX_Parameter* p, const Tracked& t, Frame& f) {
     f.depth_rect = {get_uint(p, "DLSS.Input.Depth.Subrect.Base.X"), get_uint(p, "DLSS.Input.Depth.Subrect.Base.Y"),
                     f.render_w, f.render_h};
     const bool low_res_mv = !f.flags_known || (f.flags & kFlagMvLowRes) != 0;
-    f.motion_rect = {get_uint(p, "DLSS.Input.MV.SubrectBase.X"), get_uint(p, "DLSS.Input.MV.SubrectBase.Y"),
+    f.motion_rect = {get_uint(p, "DLSS.Input.MV.Subrect.Base.X"), get_uint(p, "DLSS.Input.MV.Subrect.Base.Y"),
                      low_res_mv ? f.render_w : f.out_w, low_res_mv ? f.render_h : f.out_h};
     if (!low_res_mv && f.motion) {   // display-size vectors declared that the resource cannot hold: the part it holds (0.0.7's)
         const D3D12_RESOURCE_DESC md = f.motion->GetDesc();
-        if (f.motion_rect.x + f.motion_rect.width > md.Width || f.motion_rect.y + f.motion_rect.height > md.Height) {
+        if (uint64_t(f.motion_rect.x) + f.motion_rect.width > md.Width ||
+            uint64_t(f.motion_rect.y) + f.motion_rect.height > md.Height) {
             static int said = 0;
             if (said++ < 2)
                 log("[nr] the game says its motion vectors are at the output's size (%ux%u) but they are %llux%u: the part "
@@ -3552,10 +3553,9 @@ void on_shown(IDXGISwapChain* sc, ID3D12CommandQueue* queue) {
 // and as RenoDX's pre-FG composition runs NR once a game frame before DLSS-G. Found through the game's dxgi.dll
 // (OptiScaler as dxgi.dll): CreateDXGIFactory*, its factories' CreateSwapChain*, and the swap chains returned to the
 // game (only the outermost creation: the ones frame generation makes inside it are under OptiScaler); every function
-// hooked once. MinHook patches the function itself; each hooked function gets a detour of its own (an instance of the
-// templates below) holding its own original, written by MH_CreateHook before the hook is enabled - so a call that
-// arrives the moment the hook goes live finds it, and so does one through an object whose vtable someone else (an
-// overlay) has since pointed elsewhere.
+// hooked once. Each hooked function gets a detour of its own (an instance of the templates below) holding its own
+// original, written before the hook goes live - so a call that arrives the moment it does finds it. The system's DXGI
+// functions are patched in place by MinHook (hook_slot); any other module's only through the vtable slot.
 std::mutex g_sc_lock;
 std::unordered_map<IDXGISwapChain*, ID3D12CommandQueue*> g_game_swapchains;   // the game's, with its queue (AddRef)
 std::unordered_map<IDXGISwapChain*, ID3D11Device*> g_game_swapchains11;       // a D3D11 game's, with its device (AddRef)
@@ -3573,8 +3573,9 @@ enum DetourKind { kDetourPresent, kDetourPresent1, kDetourCreate, kDetourCreateH
 constexpr int kDetoursPerKind = 8;   // functions of one kind: one per class of swap chain / factory the game makes
 void* g_detour_original[kDetourKinds][kDetoursPerKind] = {};   // never cleared: a hook is never removed
 int g_detours_used[kDetourKinds] = {};                         // g_sc_lock
-std::unordered_map<void*, int> g_hooked_functions;             // hooked (or not hookable) function -> instance, -1 not
-                                                                // hookable, -2 hooked by NR Control (g_sc_lock)
+std::unordered_map<void*, int> g_hooked_functions[kDetourKinds];   // per kind: hooked (or not hookable) function ->
+                                                                   // instance, -1 not hookable, -2 hooked by NR
+                                                                   // Control (g_sc_lock)
 
 // FSR frame generation paces its presents by a moving average of the last frames' times (FidelityFX SDK,
 // FrameInterpolationSwapchainDX12.cpp interpolationThread: half the average less its variance), and starts that average
@@ -3927,12 +3928,90 @@ void* detour_of(DetourKind kind, int k) {
 }
 static_assert(kDetoursPerKind == 8, "detour_of lists eight instances");
 
-// The function in `object`'s vtable `slot`, hooked with the next free detour of `kind` (once per function). False when
-// it runs unhooked.
-bool hook_slot(void* object, int slot, DetourKind kind) {
-    void* fn = (*reinterpret_cast<void***>(object))[slot];
+// What `object`'s vtable `slot` calls: the slot's function, or - when hook_slot pointed the slot at one of the detours
+// above - that detour's original (the class's own function).
+void* slot_function(void* object, int slot) {
     std::lock_guard<std::mutex> guard(g_sc_lock);
-    if (const auto it = g_hooked_functions.find(fn); it != g_hooked_functions.end()) return it->second != -1;
+    void* const fn = (*reinterpret_cast<void***>(object))[slot];
+    for (int kind = 0; kind < kDetourKinds; ++kind)
+        for (int k = 0; k < kDetoursPerKind; ++k)
+            if (fn == detour_of(DetourKind(kind), k) && g_detour_original[kind][k]) return g_detour_original[kind][k];
+    return fn;
+}
+
+// Only recognize graphics implementations loaded from the system directory. A game can
+// ship a different dxgi.dll, including another wrapper next to OptiScaler.
+bool system_function(void* fn, HMODULE* owner, std::wstring* name) {
+    *owner = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            static_cast<LPCWSTR>(fn), owner) || !*owner || *owner == g_opti) return false;
+    wchar_t path[MAX_PATH]{}, system_dir[MAX_PATH]{};
+    const DWORD path_length = GetModuleFileNameW(*owner, path, MAX_PATH);
+    const UINT directory_length = GetSystemDirectoryW(system_dir, MAX_PATH);
+    if (!path_length || path_length >= MAX_PATH || !directory_length || directory_length >= MAX_PATH) return false;
+    std::wstring full(path), directory(system_dir);
+    const auto normalize = [](std::wstring& value) {
+        // GetModuleFileNameW preserves the loader's path spelling, including DOS short names and the extended prefix.
+        if (value.find(L'~') != std::wstring::npos) {
+            wchar_t expanded[MAX_PATH]{};
+            const DWORD n = GetLongPathNameW(value.c_str(), expanded, MAX_PATH);
+            if (n && n < MAX_PATH) value = expanded;
+        }
+        if (value.compare(0, 4, LR"(\\?\)") == 0) value.erase(0, 4);
+        for (wchar_t& ch : value) ch = wchar_t(std::towlower(ch));
+    };
+    normalize(full);
+    normalize(directory);
+    const size_t cut = full.find_last_of(L"\\/");
+    *name = cut == std::wstring::npos ? full : full.substr(cut + 1);
+    if (cut == std::wstring::npos || full.compare(0, cut, directory) != 0) return false;
+    return *name == L"dxgi.dll" || *name == L"d3d11.dll" || *name == L"d3d12.dll" || *name == L"d3d12core.dll" ||
+           *name == L"d3d10core.dll" || *name == L"d3d10_1.dll" || *name == L"d3d10.dll" ||
+           name->rfind(L"dxvk", 0) == 0 || name->rfind(L"vkd3d", 0) == 0;
+}
+
+// One vtable entry pointed at `value`. A class's table is read-only data: made writable for the store, then put back.
+bool write_slot(void** entry, void* expected, void* value) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!VirtualQuery(entry, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
+        (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
+    const DWORD prot = mbi.Protect & 0xff;
+    const bool writable = prot == PAGE_READWRITE || prot == PAGE_WRITECOPY || prot == PAGE_EXECUTE_READWRITE ||
+                          prot == PAGE_EXECUTE_WRITECOPY;
+    const bool exec = prot == PAGE_EXECUTE || prot == PAGE_EXECUTE_READ;
+    DWORD was = 0;
+    if (!writable && !VirtualProtect(entry, sizeof(void*), exec ? PAGE_EXECUTE_READWRITE : PAGE_READWRITE, &was))
+        return false;
+    const bool installed = InterlockedCompareExchangePointer(entry, value, expected) == expected;
+    if (!writable && !VirtualProtect(entry, sizeof(void*), was, &was))
+        log("[nr] Present layers: could not restore a DXGI vtable page's protection");
+    return installed;
+}
+
+// `object`'s vtable `slot` hooked with the next free detour of `kind` (each function once). False when it runs
+// unhooked. The system's functions are patched in place by MinHook, so every call of one reaches its detour. Any other
+// module's (the game's executable, a frame generator, OptiScaler, another wrapper) only through the slot: its code may be
+// one body shared with unrelated functions (MSVC's /OPT:ICF folds identical ones), and patched in place every caller of
+// that body ran the detour with its arguments taken as the method's - in Black Myth Wukong an audio thread's call through
+// a body its FSR 3 proxy's Present1 shared, its pointers cut to the UINTs of Present1 (0xC0000005).
+bool hook_slot(void* object, int slot, DetourKind kind) {
+    void** const entry = *reinterpret_cast<void***>(object) + slot;
+    std::lock_guard<std::mutex> guard(g_sc_lock);
+    void* const fn = *entry;
+    std::unordered_map<void*, int>& hooked = g_hooked_functions[kind];   // (a body folded into two kinds: one detour each)
+    for (int k = 0; k < g_detours_used[kind]; ++k)
+        if (fn == detour_of(kind, k)) return true;   // the slot leads to our detour already (another object of the class)
+    HMODULE owner = nullptr;
+    std::wstring name;
+    const bool in_place = system_function(fn, &owner, &name);
+    if (const auto it = hooked.find(fn); it != hooked.end()) {
+        if (in_place || it->second < 0) return it->second != -1;
+        // the same function in another table (another class's, or an object's own copy): this slot to its detour too
+        if (write_slot(entry, fn, detour_of(kind, it->second))) return true;
+        log("[nr] Present layers: a DXGI function could not be hooked (slot %d, its vtable unavailable or changed); they run under "
+            "OptiScaler's Present", slot);
+        return false;
+    }
     if (kind == kDetourPresent || kind == kDetourPresent1) {
         // The system's DXGI's Present (no wrapper between the game and it) is NR Control's to hook (nr_pe_menu.cpp, from
         // its own thread: hooking it here too would race it); its hook calls on_present / on_present11, the same place.
@@ -3940,39 +4019,37 @@ bool hook_slot(void* object, int slot, DetourKind kind) {
         // handed - with OptiScaler's FSR frame generation on, amd_fidelityfx_framegeneration_dx12.dll's, whose Present
         // takes the game's frames and presents them and the generated ones from a thread of its own. Left to the
         // system's Present, the layers ran there on every present, generated ones too, at twice the cost.
-        HMODULE owner = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           static_cast<LPCWSTR>(fn), &owner);
-        if (owner != g_opti) {
-            wchar_t path[MAX_PATH] = {};
-            if (owner) GetModuleFileNameW(owner, path, MAX_PATH);
-            std::wstring name = path;
-            if (const size_t cut = name.find_last_of(L"\\/"); cut != std::wstring::npos) name = name.substr(cut + 1);
-            for (wchar_t& c : name) c = wchar_t(std::towlower(c));
-            const bool system = !owner || name == L"dxgi.dll" || name == L"d3d11.dll" || name == L"d3d12.dll" ||
-                                name == L"d3d12core.dll" || name == L"d3d10core.dll" || name == L"d3d10_1.dll" ||
-                                name == L"d3d10.dll" || name.rfind(L"dxvk", 0) == 0 || name.rfind(L"vkd3d", 0) == 0;
-            if (system) {
-                g_hooked_functions[fn] = -2;
-                return true;
-            }
+        if (in_place) {
+            hooked[fn] = -2;
+            return true;
+        }
+        if (owner != g_opti)
             log("[nr] Present layers: the game's swap chain is %s's (frame generation's, or another wrapper's): its "
                 "Present (slot %d) hooked", nr::u8::narrow(name).c_str(), slot);
-        }
     }
     if (g_detours_used[kind] >= kDetoursPerKind) {
-        g_hooked_functions[fn] = -1;
+        hooked[fn] = -1;
         log("[nr] Present layers: more than %d DXGI functions of one kind (slot %d); this one runs unhooked",
             kDetoursPerKind, slot);
         return false;
     }
     const int k = g_detours_used[kind];
-    const MH_STATUS created = MH_CreateHook(fn, detour_of(kind, k), &g_detour_original[kind][k]);
-    g_hooked_functions[fn] = -1;
-    if (created == MH_ERROR_ALREADY_CREATED) {   // the system's Present, hooked by NR Control: the same place
-        g_hooked_functions[fn] = -2;
+    if (!in_place) {
+        g_detour_original[kind][k] = fn;   // before the slot leads to the detour
+        if (!write_slot(entry, fn, detour_of(kind, k))) {
+            g_detour_original[kind][k] = nullptr;
+            log("[nr] Present layers: a DXGI function could not be hooked (slot %d, its vtable unavailable or changed); they run "
+                "under OptiScaler's Present", slot);
+            return false;
+        }
+        ++g_detours_used[kind];
+        hooked[fn] = k;
         return true;
     }
+    const MH_STATUS created = MH_CreateHook(fn, detour_of(kind, k), &g_detour_original[kind][k]);
+    hooked[fn] = -1;
+    // NR Control's system Present was handled above. A factory hook already owned by
+    // a different component does not establish that our callback receives its calls.
     if (created != MH_OK) {
         log("[nr] Present layers: a DXGI function could not be hooked (slot %d, %s); they run under OptiScaler's Present",
             slot, MH_StatusToString(created));
@@ -3985,7 +4062,7 @@ bool hook_slot(void* object, int slot, DetourKind kind) {
             slot, MH_StatusToString(e));
         return false;
     }
-    g_hooked_functions[fn] = k;
+    hooked[fn] = k;
     return true;
 }
 
@@ -4067,7 +4144,7 @@ void adopt_swapchain(IUnknown* device, IDXGISwapChain* sc) {
         slot = queue;
     }
     {   // whose Present this is: a frame generator's (fg_library_name) or not; the game's newest chain decides
-        void* fn = (*reinterpret_cast<void***>(sc))[8];
+        void* fn = slot_function(sc, 8);
         HMODULE owner = nullptr;
         wchar_t path[MAX_PATH] = {};
         if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -4635,7 +4712,7 @@ nr::asi::Wilsjo2Frame wilsjo2_frame(const NVSDK_NGX_Parameter* p, const Frame& f
     w.depth_rect = guide_subrect(f.depth, f.subrect_w, f.subrect_h, get_uint(p, "DLSS.Input.Depth.Subrect.Base.X"),
                                  get_uint(p, "DLSS.Input.Depth.Subrect.Base.Y"));
     w.motion_rect = guide_subrect(f.motion, low_res_mv ? f.subrect_w : f.out_w, low_res_mv ? f.subrect_h : f.out_h,
-                                  get_uint(p, "DLSS.Input.MV.SubrectBase.X"), get_uint(p, "DLSS.Input.MV.SubrectBase.Y"));
+                                  get_uint(p, "DLSS.Input.MV.Subrect.Base.X"), get_uint(p, "DLSS.Input.MV.Subrect.Base.Y"));
     return w;
 }
 
@@ -6844,11 +6921,12 @@ bool read_frame_dims(const NVSDK_NGX_Parameter* p, VkFrame& f, const CreateSizes
     f.depth_rect = {get_uint(p, "DLSS.Input.Depth.Subrect.Base.X"), get_uint(p, "DLSS.Input.Depth.Subrect.Base.Y"), f.render_w,
                     f.render_h};
     const bool low_res_mv = !f.flags_known || (f.flags & kFlagMvLowRes) != 0;
-    f.motion_rect = {get_uint(p, "DLSS.Input.MV.SubrectBase.X"), get_uint(p, "DLSS.Input.MV.SubrectBase.Y"),
+    f.motion_rect = {get_uint(p, "DLSS.Input.MV.Subrect.Base.X"), get_uint(p, "DLSS.Input.MV.Subrect.Base.Y"),
                      low_res_mv ? f.render_w : f.out_w, low_res_mv ? f.render_h : f.out_h};
     if (!low_res_mv && f.motion) {   // display-size vectors declared that the image cannot hold: the part it holds (0.0.7's)
         const auto& mi = f.motion->Resource.ImageViewInfo;
-        if (f.motion_rect.x + f.motion_rect.width > mi.Width || f.motion_rect.y + f.motion_rect.height > mi.Height) {
+        if (uint64_t(f.motion_rect.x) + f.motion_rect.width > mi.Width ||
+            uint64_t(f.motion_rect.y) + f.motion_rect.height > mi.Height) {
             static int said = 0;
             if (said++ < 2)
                 log("[nr] the game says its motion vectors are at the output's size (%ux%u) but they are %ux%u: the part "
@@ -6944,7 +7022,7 @@ nr::asi::Wilsjo2VkFrame wilsjo2_vk_frame(const NVSDK_NGX_Parameter* p, const VkF
     w.depth_rect = vk_guide_subrect(f.depth, f.subrect_w, f.subrect_h, get_uint(p, "DLSS.Input.Depth.Subrect.Base.X"),
                                     get_uint(p, "DLSS.Input.Depth.Subrect.Base.Y"));
     w.motion_rect = vk_guide_subrect(f.motion, low_res_mv ? f.subrect_w : f.out_w, low_res_mv ? f.subrect_h : f.out_h,
-                                     get_uint(p, "DLSS.Input.MV.SubrectBase.X"), get_uint(p, "DLSS.Input.MV.SubrectBase.Y"));
+                                     get_uint(p, "DLSS.Input.MV.Subrect.Base.X"), get_uint(p, "DLSS.Input.MV.Subrect.Base.Y"));
     return w;
 }
 // As wilsjo2_before_ok: the colour at origin 0 and a valid active extent (`aw` x `ah`).

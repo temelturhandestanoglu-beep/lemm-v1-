@@ -1,0 +1,182 @@
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <cwchar>
+#include <cwctype>
+#include <iostream>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+using UINT=unsigned;using DWORD=unsigned;using HRESULT=int;using HMODULE=void*;using HWND=void*;using LPCWSTR=const wchar_t*;
+#define STDMETHODCALLTYPE
+#define SUCCEEDED(result) ((result)>=0)
+constexpr UINT DXGI_PRESENT_TEST=1;
+struct IDXGISwapChain {void** table;};struct IDXGISwapChain1:IDXGISwapChain{};
+struct IDXGIFactory{void** table;};struct IDXGIFactory2:IDXGIFactory{};
+struct DXGI_SWAP_CHAIN_DESC{};struct DXGI_SWAP_CHAIN_DESC1{};struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC{};
+struct DXGI_PRESENT_PARAMETERS{};struct IDXGIOutput{};struct IUnknown{};
+
+std::mutex g_sc_lock;thread_local int t_creating=0;
+std::unordered_map<void*,HMODULE> owners;
+std::unordered_map<HMODULE,std::wstring> paths;
+int opti_module,game_module,system_module,local_module;
+HMODULE g_opti=&opti_module;
+constexpr DWORD MAX_PATH=260,GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4,GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT=2;
+bool GetModuleHandleExW(DWORD,LPCWSTR fn,HMODULE*out){*out=owners[const_cast<wchar_t*>(fn)];return *out!=nullptr;}
+DWORD GetModuleFileNameW(HMODULE h,wchar_t*out,DWORD size){
+    const auto&path=paths.at(h);std::wcsncpy(out,path.c_str(),size);return static_cast<DWORD>(path.size());
+}
+std::wstring system_directory=L"C:\\Windows\\System32";
+unsigned GetSystemDirectoryW(wchar_t*out,unsigned size){
+    std::wcsncpy(out,system_directory.c_str(),size);return system_directory.size();
+}
+unsigned GetLongPathNameW(const wchar_t* path,wchar_t*out,unsigned size){
+    const std::wstring expanded=LR"(C:\Windows Custom\System32\DXGI.DLL)";
+    if(std::wstring(path)!=LR"(C:\WINDOW~1\System32\DXGI.DLL)") return 0;
+    std::wcsncpy(out,expanded.c_str(),size);return expanded.size();
+}
+constexpr DWORD MEM_COMMIT=0x1000,PAGE_NOACCESS=1,PAGE_READONLY=2,PAGE_READWRITE=4,PAGE_WRITECOPY=8;
+constexpr DWORD PAGE_EXECUTE=16,PAGE_EXECUTE_READ=32,PAGE_EXECUTE_READWRITE=64,PAGE_EXECUTE_WRITECOPY=128,PAGE_GUARD=256;
+struct MEMORY_BASIC_INFORMATION{DWORD State=MEM_COMMIT,Protect=PAGE_READONLY;};
+void** denied=nullptr;void** contested=nullptr;void* replacement=nullptr;
+std::unordered_map<void*,DWORD> protections;
+size_t VirtualQuery(void*entry,MEMORY_BASIC_INFORMATION*out,size_t n){
+    out->State=MEM_COMMIT;out->Protect=protections.contains(entry)?protections.at(entry):PAGE_READONLY;return n;
+}
+bool VirtualProtect(void*entry,size_t,DWORD value,DWORD*was){
+    if(entry==denied)return false;
+    *was=protections.contains(entry)?protections.at(entry):PAGE_READONLY;protections[entry]=value;
+    if(entry==contested){*contested=replacement;contested=nullptr;}
+    return true;
+}
+void* InterlockedExchangePointer(void**entry,void*value){void* old=*entry;*entry=value;return old;}
+void* InterlockedCompareExchangePointer(void**entry,void*value,void*expected){
+    void* old=*entry;if(old==expected)*entry=value;return old;
+}
+using MH_STATUS=int;constexpr int MH_OK=0,MH_ERROR_ALREADY_CREATED=1;
+std::unordered_map<void*,void*> defined,enabled;
+bool fail_enable=false;
+MH_STATUS MH_CreateHook(void*fn,void*detour,void**original){
+    if(defined.contains(fn))return MH_ERROR_ALREADY_CREATED;
+    *original=fn;defined.emplace(fn,detour);return MH_OK;
+}
+MH_STATUS MH_EnableHook(void*fn){if(fail_enable)return 2;enabled.emplace(fn,defined.at(fn));return MH_OK;}
+void MH_RemoveHook(void*fn){defined.erase(fn);}
+const char* MH_StatusToString(int){return "stub";}
+template<class...A>void log(const char*,A...){}
+namespace nr::u8{std::string narrow(const std::wstring&v){return {v.begin(),v.end()};}}
+bool admission=true,pending=false;
+std::vector<std::string> trace;
+namespace nr::embedded{bool admit(){return admission;}}
+namespace nr::pe::watchdog{void beat(){trace.push_back("beat");}}
+namespace nr::asi::hudcap{
+bool xefg_any_pending(){return pending;}
+struct PresentCall{PresentCall(){trace.push_back("enter provider");}~PresentCall(){trace.push_back("leave provider");}};
+}
+void flush_xe_present(IDXGISwapChain*){trace.push_back("flush");}
+struct PresentDepth{bool game=true;PresentDepth(void*,IDXGISwapChain*){}};
+void note_game_present(IDXGISwapChain*,void*){trace.push_back("game");}
+void game_present_before(IDXGISwapChain*){trace.push_back("before");}
+void note_queue(IUnknown*,IDXGISwapChain*){trace.push_back("queue");}
+void note_created(IDXGISwapChain*){trace.push_back("created");}
+void adopt_swapchain(IUnknown*,IDXGISwapChain*){trace.push_back("adopt");}
+
+/* ACTUAL REGISTRY */
+/* ACTUAL HOOKS */
+
+void expect(bool value,const char*what){if(!value)throw std::runtime_error(what);}
+template<class Fn>void* address(Fn fn){return reinterpret_cast<void*>(fn);}
+void* effective(void*entry){return enabled.contains(entry)?enabled.at(entry):entry;}
+using Present1=HRESULT(*)(IDXGISwapChain1*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
+HRESULT body(IDXGISwapChain1*,UINT sync,UINT,const DXGI_PRESENT_PARAMETERS*){
+    trace.push_back("original");return static_cast<int>(100+sync);
+}
+HRESULT other_body(IDXGISwapChain1*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*){return 23;}
+IDXGISwapChain created{};
+HRESULT factory(IDXGIFactory*,IUnknown*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain** out){
+    trace.push_back("factory");*out=&created;return 9;
+}
+void* observed_owner_function(IDXGISwapChain* sc){/* PRESENT OWNER LOOKUP */ return fn;}
+int main(int argc,char**argv){
+    if(argc!=2)return 2;
+    try{
+        std::string mode=argv[1];void* shared=address(body);void* create=address(factory);
+        owners[shared]=owners[create]=&game_module;
+        paths[&game_module]=L"D:\\Game\\Example.exe";paths[&opti_module]=L"D:\\Game\\dxgi.dll";
+        paths[&local_module]=L"D:\\Game\\dxgi.dll";paths[&system_module]=L"C:\\WINDOWS\\System32\\DXGI.DLL";
+        void* table[26]{};void* another[26]{};
+        table[4]=table[8]=table[22]=another[22]=shared;table[10]=create;
+        IDXGISwapChain1 sc{{table}},second{{another}};IDXGIFactory f{table};
+        auto present=[&](int slot,UINT flags=0){
+            return reinterpret_cast<Present1>(effective(table[slot]))(&sc,3,flags,nullptr);
+        };
+        if(mode=="folded-present"){
+            expect(hook_slot(&sc,22,kDetourPresent1),"proxy registration failed");
+            expect(present(4)==103&&trace==std::vector<std::string>{"original"},"unrelated shared body entered Present");
+            trace.clear();expect(present(22)==103,"forwarded HRESULT or sync changed");
+            expect(trace==std::vector<std::string>{"beat","game","before","enter provider","original","leave provider"},"proxy callback sequence");
+            expect(defined.empty(),"wrapper body was patched globally");
+        }else if(mode=="folded-method-kinds"){
+            table[10]=shared;expect(hook_slot(&sc,22,kDetourPresent1)&&hook_slot(&f,10,kDetourCreate),"method registration");
+            expect(effective(table[22])!=effective(table[10]),"distinct ABI kinds share one detour");
+            expect(table[4]==shared&&defined.empty(),"unrelated method affected");
+            expect(g_detour_original[kDetourPresent1][0]==shared&&g_detour_original[kDetourCreate][0]==shared,"wrong original");
+        }else if(mode=="factory-return"){
+            expect(hook_slot(&f,10,kDetourCreate),"factory registration");IDXGISwapChain* out=nullptr;
+            expect(reinterpret_cast<decltype(&factory)>(effective(table[10]))(&f,nullptr,nullptr,&out)==9&&out==&created,"factory result");
+            expect(trace==std::vector<std::string>{"factory","queue","created","adopt"},"creation/adoption order");
+        }else if(mode=="two-vtables"){
+            expect(hook_slot(&sc,22,kDetourPresent1)&&hook_slot(&second,22,kDetourPresent1)&&hook_slot(&sc,22,kDetourPresent1),"idempotence");
+            expect(table[22]!=shared&&another[22]==table[22]&&g_detours_used[kDetourPresent1]==1,"not installed on both slots");
+            expect(hook_slot(&sc,8,kDetourPresent)&&observed_owner_function(&sc)==shared,"lost original module identity");
+        }else if(mode=="protected-entry"){
+            denied=&table[22];expect(!hook_slot(&sc,22,kDetourPresent1),"write denial reported success");
+            expect(table[22]==shared&&g_detours_used[kDetourPresent1]==0&&enabled.empty(),"failed write consumed state");
+            expect(hook_slot(&second,22,kDetourPresent1)&&another[22]!=shared,"one failed table poisoned other table");
+        }else if(mode=="competing-writer"){
+            contested=&table[22];replacement=address(other_body);
+            expect(!hook_slot(&sc,22,kDetourPresent1),"changed entry reported installed");
+            expect(table[22]==replacement&&g_detours_used[kDetourPresent1]==0,"concurrent layer overwritten");
+            expect(protections.at(&table[22])==PAGE_READONLY,"table protection not restored");
+        }else if(mode=="system-path"||mode=="system-path-extended"||mode=="system-path-short"){
+            owners[shared]=owners[create]=&system_module;
+            if(mode=="system-path-extended") paths[&system_module]=LR"(\\?\C:\Windows\System32\dxgi.dll)";
+            if(mode=="system-path-short"){
+                system_directory=LR"(C:\Windows Custom\System32)";
+                paths[&system_module]=LR"(C:\WINDOW~1\System32\DXGI.DLL)";
+            }
+            expect(hook_slot(&sc,22,kDetourPresent1)&&defined.empty()&&table[22]==shared,"system Present left to menu");
+            expect(hook_slot(&f,10,kDetourCreate)&&hook_slot(&f,10,kDetourCreate),"system factory registration");
+            expect(table[10]==create&&enabled.size()==1&&enabled.at(create)!=create,"system factory path changed");
+        }else if(mode=="local-dxgi"||mode=="local-dxgi-extended"){
+            owners[shared]=&local_module;
+            if(mode=="local-dxgi-extended") paths[&local_module]=LR"(\\?\D:\Game\dxgi.dll)";
+            expect(hook_slot(&sc,22,kDetourPresent1)&&table[22]!=shared&&enabled.empty(),"local proxy classified as the system DXGI");
+        }else if(mode=="present-lease"||mode=="test-present"){
+            owners[shared]=&opti_module;pending=true;xe_proxies_seen.store(true);
+            expect(hook_slot(&sc,22,kDetourPresent1),"OptiScaler proxy registration");
+            admission=false;const bool test=mode=="test-present";
+            expect(present(22,test?DXGI_PRESENT_TEST:0)==103,"unadmitted call failed to forward");
+            expect(trace==(test?std::vector<std::string>{"original"}:std::vector<std::string>{"flush","original"}),"lease/TEST changed provider flush");
+        }else if(mode=="admitted-pending"){
+            pending=true;xe_proxies_seen.store(true);
+            expect(hook_slot(&sc,22,kDetourPresent1)&&present(22)==103,"admitted pending failed");
+            expect(trace==std::vector<std::string>{"beat","game","before","flush","enter provider","original","leave provider"},
+                   "admitted provider flush and original reordered");
+            trace.clear();expect(present(22,DXGI_PRESENT_TEST)==103,"TEST return");
+            expect(trace==std::vector<std::string>{"beat","enter provider","original","leave provider"},"TEST flushed work");
+        }else if(mode=="foreign-system-hook"){
+            owners[create]=&system_module;void* peer=address(other_body);defined[create]=enabled[create]=peer;
+            expect(!hook_slot(&f,10,kDetourCreate),"unowned system factory hook reported as ours");
+            expect(defined.at(create)==peer&&enabled.at(create)==peer&&g_detours_used[kDetourCreate]==0,
+                   "foreign hook removed or replaced");
+        }else if(mode=="system-failure"){
+            owners[create]=&system_module;fail_enable=true;
+            expect(!hook_slot(&f,10,kDetourCreate)&&enabled.empty()&&defined.empty()&&table[10]==create,"failed system enable left hook");
+        }else{return 2;}
+        std::cout<<mode<<" PASS\n";return 0;
+    }catch(const std::exception&e){std::cout<<argv[1]<<" FAIL "<<e.what()<<"\n";return 1;}
+}

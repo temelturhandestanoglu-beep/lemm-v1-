@@ -2,6 +2,8 @@
 
 Bu sürüm, Lemmylevni 1.04 rc2 üzerine Mochizuki DLSSNR-AMD v0.1.0 çekirdeğini ve resmî işlevlerini taşır. R4, yüksek hassasiyetli shader taşıyıcısını ve native Frame Reuse kare kimliği/sıfırlama sırasını düzeltir. R3'ün NR sürekliliği ve görünür resmî menüleri, R2'nin shader hazırlığı ve eski Experimental/INT4 Mixed seçeneklerinin kaldırılması korunur. Konuşmalarda kullanılan “0.10” ifadesinin bu paketteki tam upstream etiketi **v0.1.0**'dır.
 
+R4 ayrıca resmî **v0.1.0-hotfix** kaynağından seçilen Mochi düzeltmelerini içerir: hareket vektörü dokusunun başlangıç konumu, bu alana ait taşmaya dayanıklı sınır denetimi, sistem dışı DXGI kancalarının yalnız ilgili arayüz yuvasına uygulanması ve iki hızlandırılmış temporal shader'ın resmî taşıyıcı eşlemeleri. Paket hazırlanırken eksik native taşıyıcılar da denetlenir. Ayrıntılı kaynak ve kapsam kaydı `evidence/1.1/mochi110-hotfix.json` içindedir.
+
 Bu tam kurulum paketidir. Kurulum, geri alma ve kaldırma için sırasıyla `KUR.bat`, `GERI-AL.bat` ve `KALDIR.bat` kullanılır. Oyunu kapatıp `KUR.bat` ile oyun dosyasını seçin. Mevcut kurulumun üstüne kurarken kayıtlı profil korunur. Yeni paketin dosyalarını oyun klasörüne elle dağıtmayın; kurucu dosya kimliklerini, yedekleri ve model verilerini birlikte yönetir.
 
 ## Mochi denetimleri
@@ -36,6 +38,8 @@ Eski Optimized Quality tercihi yeni varsayılan kaliteye dönüştürülmez. Kay
 ## R4: yüksek hassasiyet ve Frame Reuse
 
 `NR_HPASS=1` yolundaki `temporal_post_fp32hp_grade_accel.spv`, doğrulanmış `temporal_post_fp32_grade_accel.spv` taşıyıcısına eşlenir. Taşıyıcı shader daha küçük bir bağlama kümesi kullanır; asıl hızlandırılmış pipeline'ın 12 bağlamalı düzeni, ACO makine kodu, özgün iş grubu ve push sabitleri korunur. Bu değişiklik model, kalite veya varsayılan işleme yolunu değiştirmez.
+
+Normal ve resmî optimize INT4 paketlerindeki açık eşleme listeleri, H16 ve HP hızlandırılmış temporal shader'ları hotfix'in aynı native taşıyıcısına yöneltir. H16'nın önceki R2/R4 genel taşıyıcı seçimi böylece resmî hotfix ile hizalanır. Asıl hızlandırılmış ACO makine kodu ve model ağırlıkları değişmez.
 
 Native Frame Reuse'un incelenen depth/motion yolunda sıfırlama kararı, sabitler sağlayıcıya gönderilmeden önce verilir. Gecikmeli hareket/derinlik geçmişinin kare kimliği denetlenir; başka kareye ait sıfırlama işareti tüketilmez. Kullanılacağı taahhüt edilen rehberler ilgili Present'e kadar sonraki karelerin yazımından korunur. Ertelenmiş kopya yalnız kendi yakalama kimliği hâlâ geçerliyse çalışır. Başarısız sağlayıcı çağrısı, iptal ve bağlam temizliği ayrı ele alınır. Ayrıntılı çağrı sırası ve kaynak ömrü kanıtı ayrı test sonuçlarındadır. Geç isteğe bağlı UI girdilerine ait açık sınırlar `KNOWN-LIMITATIONS.md` içindedir. Bu CPU kontrolleri fiziksel XeFG sunum kabulü değildir.
 

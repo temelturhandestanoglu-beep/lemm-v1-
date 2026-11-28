@@ -101,33 +101,33 @@ void verify_import(const Record& record) {
            "Kernel import did not retain the original set-0/push ABI");
 }
 
-void exercise(const fs::path& assets, const fs::path& cache, bool hp, bool explicit_hotfix_alias,
-              bool local_source) {
+void exercise(const fs::path& assets, const fs::path& records_root, const fs::path& cache,
+              bool hp, bool local_source) {
     const std::string name = hp ? "temporal_post_fp32hp_grade_accel.spv" :
                                   "temporal_post_fp32h16_grade_accel.spv";
-    const auto shader_path = assets / "CC_SILVER_AARDWOLD_OPTIMIZED/shaders/temporal" / name;
+    const auto shader_path = records_root / "shaders/temporal" / name;
     const auto source = load(shader_path.string());
     expect(cooperative_matrix(source), "release input did not contain cooperative matrix capability");
-    const auto record = Record::parse(load((assets / "aco/records" /
+    const auto record = Record::parse(load((records_root / "records" /
         nr::binary::keyname(hash(source.data(), source.size()))).string()));
     expect(record.push_bytes == 128, "release record push ABI changed");
     expect(!fs::exists(cache), "test requires a fresh cache directory");
     fs::create_directories(cache);
-    auto mapping = aliases(assets / "aco/shell-aliases.txt");
-    const auto package_mapping = mapping;
-    if (explicit_hotfix_alias)
-        mapping[name] = "temporal_post_fp32_grade_accel.spv";
+    const auto mapping = aliases(records_root / "shell-aliases.txt");
+    const std::string expected_name = "temporal_post_fp32_grade_accel.spv";
+    expect(mapping.at(name) == expected_name, "the package alias does not name the pinned native carrier");
+    auto global_mapping = mapping;
+    if (local_source) global_mapping[name] = "temporal_post_fp32_grade.spv";
     std::vector<std::string> shells{(assets / "aco/shell").string(), (assets / "shaders").string(),
                                     (assets / "shaders/temporal").string()};
     auto& mode = nr::binary::mode();
     { std::lock_guard<std::mutex> lock(mode.m); mode.disabled = false; mode.why.clear(); }
-    nr::binary::configure((assets / "aco").string(), shells, cache.string(),
-                          local_source ? package_mapping : mapping);
+    nr::binary::configure(records_root.string(), shells, cache.string(), global_mapping);
     nr::binary::mark(device, 0x1234);
     nrvk::Context context;
     context.device = device;
     context.pipeline_robustness = true;
-    if (local_source) context.aco_source = nr::binary::Source{(assets / "aco").string(), shells, mapping};
+    if (local_source) context.aco_source = nr::binary::Source{records_root.string(), shells, mapping};
     layout_bindings.clear(); shader_modules.clear(); descriptor_writes.clear();
     captured_shader.clear(); imported_blob.clear();
     captures = imports = capture_layout_checks = import_layout_checks = 0;
@@ -159,14 +159,12 @@ void exercise(const fs::path& assets, const fs::path& cache, bool hp, bool expli
            pipeline_layout_creations == 1,
            "cold call did not capture/import using the same original ci.layout");
     verify_import(record);
-    const auto expected_name = hp ? "temporal_post_fp32_grade_accel.spv" :
-                                    "temporal_post_fp32_grade.spv";
     const auto expected_carrier = load((assets / "shaders/temporal" / expected_name).string());
     // Both Windows and Linux shaders may declare CooperativeMatrixKHR. The
     // relevant distinction is the exact native carrier's compiled source,
     // not presence of that capability alone.
     const bool carrier_is_native = captured_shader == expected_carrier;
-    std::cout << "OBSERVE " << name << " explicit_alias=" << explicit_hotfix_alias
+    std::cout << "OBSERVE " << records_root.lexically_relative(assets).generic_string() << '/' << name
               << " source_local=" << local_source << " expected_native_carrier=" << carrier_is_native
               << " captured_original_linux=" << (captured_shader == source)
               << " bindings=" << layout_bindings.size() << " original_layout=1 push=128 code_preserved=1\n";
@@ -183,9 +181,9 @@ void exercise(const fs::path& assets, const fs::path& cache, bool hp, bool expli
     expect(nr::binary::selected_source == nullptr, "context leaked its scoped alias selection");
     if (local_source) {
         std::lock_guard<std::mutex> lock(mode.m);
-        expect(mode.aliases == package_mapping, "local carrier override changed process aliases");
+        expect(mode.aliases == global_mapping, "local carrier override changed process aliases");
     }
-    expect(carrier_is_native, "cold ACO build sent the original Linux network SPIR-V instead of the native carrier");
+    expect(carrier_is_native, "cold ACO build did not use the pinned accelerated native carrier");
 }
 } // namespace
 
@@ -261,18 +259,21 @@ int main(int argc, char** argv) {
     if (argc != 3) return 2;
     const fs::path assets = argv[1], output = argv[2];
     unsigned passed = 0, failed = 0;
-    auto run = [&](const char* name, bool hp, bool explicit_alias, bool local_source) {
-        try {
-            exercise(assets, output / name, hp, explicit_alias, local_source);
-            ++passed; std::cout << "PASS " << name << '\n';
-        } catch (const std::exception& error) {
-            ++failed; std::cout << "FAIL " << name << ": " << error.what() << '\n';
+    for (const bool int4 : {false, true}) {
+        const auto records_root = assets / (int4 ? "aco/int4" : "aco");
+        for (const bool hp : {false, true}) {
+            for (const bool local_source : {false, true}) {
+                const std::string name = std::string(int4 ? "int4" : "normal") +
+                    (hp ? "_hp" : "_h16") + (local_source ? "_scoped" : "_default") + "_cold_and_warm";
+                try {
+                    exercise(assets, records_root, output / name, hp, local_source);
+                    ++passed; std::cout << "PASS " << name << '\n';
+                } catch (const std::exception& error) {
+                    ++failed; std::cout << "FAIL " << name << ": " << error.what() << '\n';
+                }
+            }
         }
-    };
-    run("h16_default_cold_and_warm", false, false, false);
-    run("h16_scoped_source_cold_and_warm", false, false, true);
-    run("hp_explicit_hotfix_alias_keeps_binding11", true, true, true);
-    run("hp_package_default_uses_native_carrier", true, false, false);
+    }
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";
     return failed ? 1 : 0;
 }

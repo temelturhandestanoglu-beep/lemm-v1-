@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "integration": "selected-official-hotfix-adaptations",
+  "base_upstream_tag": "v0.1.0",
+  "base_upstream_commit": "a0b75c37f9cb78d59fee830301607f1a5f72c875",
+  "hotfix_tag": "v0.1.0-hotfix",
+  "hotfix_commit": "c538883e79d0b13601f7ddd0d5e6e231bb619aa9",
+  "release_url": "https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/releases/v0.1.0-hotfix",
+  "release_archive": {
+    "url": "https://gitlab.com/api/v4/projects/88319462/packages/generic/dlssnr-amd/0.1.0-hotfix/DLSSNR-AMD-Vulkan-Windows-0.1.0-hotfix-preview-x86_64.zip",
+    "bytes": 321969515,
+    "sha256": "1578b007e81d85214118d2a39989cb3bf1c5cce08543571f5f67df43d3521ede"
+  },
+  "upstream_source": {
+    "windows/src/pe/nr_asi_main.cpp": {
+      "bytes": 637581,
+      "sha256": "1c3310d0f41e559fe40347f1bc23e0aea2e84c9e9fa56dcc5f175d03c7a2c0c5",
+      "git_blob": "23bc59c6efb8d2f9a3b35bb45d56a37f7c9bf482"
+    },
+    "windows/build/build_package.sh": {
+      "bytes": 31770,
+      "sha256": "bfaae755bfdb018f01696c4ec469746f70440b8ee6c61cda15f8f40b7ccfbd9e",
+      "git_blob": "9491d1fcbfc9bdfd6ac7b1aeb28796eb75356ee3"
+    }
+  },
+  "applied": [
+    {
+      "id": "motion-vector-subrect",
+      "description": "Use the official NGX Subrect.Base keys at all four native capture sites.",
+      "execution": [
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp"
+      ],
+      "tests": [
+        "tests/test_mochi110_hotfix_geometry.py"
+      ]
+    },
+    {
+      "id": "overflow-safe-motion-clipping",
+      "description": "Use widened arithmetic for high-resolution motion bounds to prevent unsigned overflow; preserve the existing local host create/evaluate dimensions, output origin and live ExtendedLimits behavior.",
+      "execution": [
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp"
+      ],
+      "tests": [
+        "tests/test_mochi110_hotfix_geometry.py"
+      ]
+    },
+    {
+      "id": "scoped-dxgi-hooks",
+      "description": "Patch non-system swapchain/factory vtable entries by method kind, retaining the separate system-DXGI path and existing embedded callback/Present ownership.",
+      "execution": [
+        "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp"
+      ],
+      "tests": [
+        "tests/test_mochi110_hotfix_hooks.py"
+      ]
+    },
+    {
+      "id": "official-accelerated-carriers",
+      "description": "Import only the exact official normal and INT4 shell-alias lists; preserve the original accelerated machine code, interface and dispatch.",
+      "assets": [
+        "dlssnr-amd/aco/shell-aliases.txt",
+        "dlssnr-amd/aco/int4/shell-aliases.txt"
+      ],
+      "tests": [
+        "tests/test_mochi110_aco_pipeline_package.py",
+        "tests/test_mochi110_aco_carrier_interface.py"
+      ]
+    },
+    {
+      "id": "native-carrier-package-coverage",
+      "description": "Fail package assembly when a cooperative-matrix network kernel lacks its required native carrier; verify normal and INT4 alias namespaces using the selected package inputs.",
+      "execution": [
+        "packaging/v110/aco_templates.py",
+        "packaging/v110/build.py"
+      ],
+      "tests": [
+        "packaging/v110/test_aco_templates.py"
+      ]
+    }
+  ],
+  "preserved": [
+    "Existing OptiScaler, Daniel, XeFG/MFG and bridge provider versions; no new OpenRR provider integration.",
+    "All shipped SPIR-V, ACO machine-code records, model deltas and official default INI bytes from the verified v0.1.0 payload.",
+    "The existing host-owned MotionVectorResourceBarrier parser and state snapshot in the embedded native route.",
+    "The existing product installer, host-owned settings roots and strict GPU recording/fence ownership; no elapsed-time resource release."
+  ],
+  "not_imported": [
+    "Full OptiScaler 2026-11-27 nightly/provider API migration",
+    "OpenRR coexistence and direct-record integration",
+    "Standalone/Linux installer replacements",
+    "Standalone Documents folder redirection and associated language/model-tool rebuilds",
+    "Upstream create/evaluate size normalization and output-subrect opt-in: actual local host comparisons reproduced output-origin and live ExtendedLimits regressions; no ABI/host rewrite in this release."
+  ],
+  "limits": [
+    "Selected hotfix integration, not a wholesale replacement of every upstream package component.",
+    "Late optional UI and modulo-colliding optional fallback defects remain separately documented.",
+    "Physical Windows, GPU, vendor DLL and game acceptance require their own execution evidence.",
+    "Pre-existing stateful dynamic/missing evaluate-size differences between the local host and native route are not fixed by this selected integration."
+  ],
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

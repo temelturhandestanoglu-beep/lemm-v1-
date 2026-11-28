@@ -6,6 +6,7 @@ Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünl
 
 | Grup | Gerçekten yürütülen kontrol | Kapsamadığı sonuç |
 |---|---|---|
+| Seçili resmî hotfix | Gerçek native NGX okuma, taşma denetimi ve DXGI kanca gövdeleri; yerel hostun mevcut boyut/orijin davranışının korunması; ortak fonksiyon gövdesi ve sistem/proxy ayrımı; normal/INT4 açık ACO eşlemeleri ve paket taşıyıcı kapsamı | Fiziksel oyun görüntüsü, OpenRR veya yeni OptiScaler nightly kabulü |
 | R4 yüksek hassasiyet taşıyıcısı | Gerçek Kernel/PAL pipeline yolu, paket shader/ACO kayıtları; arayüz, eşleme önceliği ve özgün hızlandırma kaydının korunması | Fiziksel AMD shader yürütmesi veya hız kazancı |
 | R4 native Frame Reuse | Gerçek kaynak etiketleme/sabit gönderme, Present, iptal ve bağlam kapanışı gövdeleri; gecikme 1/2, iki callback sırası, taşan kare kimliği, rezervasyon ve ertelenmiş kopya kimliği; başarısız/iç içe sağlayıcı çağrıları | Gerçek XeFG sağlayıcı DLL'si ve oyun sunumu; açık optional UI durumlarının çözümü |
 | FFX kesinti toparlaması | Gerçek sıfırlama, dispatch, scene readback ve Signal gövdeleri; kaynak korunması, altı ısınma karesi, gönderilmemiş iş ve başarısız Signal | Fiziksel GPU görüntüsü veya toparlanma süresi |

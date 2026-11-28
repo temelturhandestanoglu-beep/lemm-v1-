@@ -27,6 +27,7 @@ def load(name, path):
 
 
 c = load('contracts', HERE / 'contracts.py')
+aco_templates = load('aco_templates', HERE / 'aco_templates.py')
 identity = load('source_identity', ROOT / 'packaging/h025/rebuild/source_identity.py')
 legacy = load('seal', ROOT / 'packaging/v164/build.py')
 legacy.VERSION, legacy.RELEASE_BUILD = '1.1', 'base-r4'
@@ -279,6 +280,7 @@ def assemble(args):
         path = official / c.safe_path(relative)
         require(path.is_file() and not path.is_symlink() and path.stat().st_size == row['bytes'] and
                 sha(path) == row['sha256'], 'Official payload changed: ' + relative)
+    aco_templates.verify_native_templates(official / 'dlssnr-amd', assets['files'], require)
     for relative, row in assets['legacy104']['files'].items():
         path = baseline / c.safe_path(row['source'])
         require(path.is_file() and path.stat().st_size == row['bytes'] and sha(path) == row['sha256'],

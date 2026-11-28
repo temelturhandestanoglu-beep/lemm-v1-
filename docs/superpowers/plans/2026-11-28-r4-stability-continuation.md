@@ -69,3 +69,15 @@ Files: existing `packaging/v110` product assembly/installer/lifecycle tools. Ext
 - [ ] Update AKTARIM.md and the existing transfer ZIP, retain original historical contents and verified durable restore inputs.
 - [ ] Update established Notion memory with source/release/download identities, fresh results and remaining physical-runtime scope.
 - [ ] Deliver working links, concise installation steps, substantive changes and actual validation limits. Do not call unexecuted game acceptance successful.
+
+## User steering: selected v0.1.0-hotfix corrections
+
+The user requested useful changes from the official hotfix while the first candidate was being verified. Continue in an isolated worktree from `2db4dac`; keep its prior build/test evidence unchanged.
+
+- [x] Read the official release/tag and direct source diff; verify the actual Windows x64 archive and compare 2,635 pinned inputs. Original SPIR-V, ACO records, model deltas and default INI are unchanged.
+- [ ] Reproduce and correct the four native motion subrect key sites and overflow-safe high-resolution clipping. Preserve the local host geometry and output-origin behavior; reject the incompatible upstream create/evaluate normalization and output-subrect opt-in adaptation.
+- [ ] Reproduce and correct non-system DXGI/factory function-body aliasing using scoped vtable entries. Preserve the current proxy/context/Present and source lease boundaries.
+- [ ] Import the exact normal/INT4 alias lists and update only their catalog/runtime pins; validate cold/warm carrier behavior in both modes and block invalid package carrier coverage.
+- [ ] Independently review the combined changes and explicit upstream adaptation record; freeze a new exact revision.
+- [ ] Repeat Task3 and Task4 for the new revision and package. The pre-hotfix 47-group result is not the new revision's result.
+- [ ] Publish the updated incremental source checkpoint and use the new identity in the final handover, package evidence and project memory.

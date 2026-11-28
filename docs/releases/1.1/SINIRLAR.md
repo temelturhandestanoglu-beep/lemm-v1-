@@ -6,6 +6,10 @@ Bu paketin hazırlanması sırasında gerçek Windows, fiziksel AMD GPU ve oyun 
 
 ## Kaynak yolları
 
+Bu paket resmî v0.1.0-hotfix'in seçilmiş Mochi düzeltmelerini taşır. Bütün upstream paket bileşenlerinin değiştirildiği anlamına gelmez: OpenRR ve yeni OptiScaler nightly sağlayıcı düzeni, Linux/standalone kurucu değişiklikleri ve Documents'a otomatik kök taşıma bu alımın parçası değildir. Paketlenen embedded native yolun hareket bariyeri ayarı mevcut doğru host okuyucusundan gelir. Hotfix'in süreye dayalı eski kaynak bekletmesi yerine ürünün mevcut gerçek GPU tamamlanma denetimi korunur.
+
+Hotfix’in yeni boyut normalizasyonu ve çıktı alt dikdörtgeni için oluşturma izni şartı alınmadı. Gerçek yerel host gövdeleriyle yapılan karşılaştırmada, izin alanı eksikken çıktı konumunu sıfırlamak ve canlı `ExtendedLimits` yerine diskteki ayarı okumak mevcut davranışı bozuyordu. Önceki sürümde de bulunan, ters boyutların varsayılan ayarla yorumlanmasındaki ve değerlendirme sırasında boyut alanları eksik kaldığında kullanılan boyut geçmişindeki host/native farkları bu alımda çözülmüş sayılmaz.
+
 Mochi 0.1.0 resmî yolu ile Lemmylevni uyumluluk yolu aynı anda yeni GPU işi kabul etmez. Yol veya yapısal ayar değişirken eski işin tamamlanması beklenir. Doğrulanmış canlı uyumluluk kontrolleri mevcut oturumun sonraki kare ayarına alınır. Tamamlanması ispatlanamayan kaynak serbest bırakılmaz; geçiş bekleyebilir veya açık bir hata gösterebilir. Sadece kare sayısı ya da geçen süre, GPU tamamlanması sayılmaz.
 
 Native çekirdek, etkin çalışma dönemi boyunca host tarafından doğrulanmış tek bir ayar kopyasını okur. Dosya düzenlemesi ve model kısayolu yeni dönemi talep eder; önceki GPU işi devam ederken yeni model araya alınmaz. Doğrulanmış model ve shader dosyaları o dönem boyunca değiştirmeye karşı açık tutulur.

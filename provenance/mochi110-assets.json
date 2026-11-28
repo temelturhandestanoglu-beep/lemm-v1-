@@ -5885,8 +5885,8 @@
       "sha256": "d6050b70892eaa87e25a85fd7b84664f00c4885d14cffebb8ae26249d8950893"
     },
     "dlssnr-amd/aco/int4/shell-aliases.txt": {
-      "bytes": 1003,
-      "sha256": "ec2bfcc6fe0dfc6564504398ed7ea22505b66bce530f8db0ad078e141644b7e5"
+      "bytes": 1148,
+      "sha256": "5260e342c3590d6fca4690819169f80e44257c224a61bdc0f6efc814f7843dd9"
     },
     "dlssnr-amd/aco/rdna3/CC_SILVER_AARDWOLD_OPTIMIZED/shaders/accumulation.txt": {
       "bytes": 5,
@@ -9849,8 +9849,8 @@
       "sha256": "d6050b70892eaa87e25a85fd7b84664f00c4885d14cffebb8ae26249d8950893"
     },
     "dlssnr-amd/aco/shell-aliases.txt": {
-      "bytes": 1003,
-      "sha256": "ec2bfcc6fe0dfc6564504398ed7ea22505b66bce530f8db0ad078e141644b7e5"
+      "bytes": 1148,
+      "sha256": "5260e342c3590d6fca4690819169f80e44257c224a61bdc0f6efc814f7843dd9"
     },
     "dlssnr-amd/lang/English.txt": {
       "bytes": 143145,
@@ -10541,7 +10541,46 @@
       "sha256": "056a3702f01800498a7285ead35b41e3f21c47a1759fed60b12be75666847b07"
     }
   },
-  "adaptations": {},
+  "adaptations": {
+    "official_hotfix_aco_aliases": {
+      "kind": "selected official Windows x86_64 data overlay",
+      "full_hotfix": false,
+      "baseline_commit": "a0b75c37f9cb78d59fee830301607f1a5f72c875",
+      "baseline_tag": "v0.1.0",
+      "baseline_archive_sha256": "9f3593e730a0e2b271148ce61e5bf3e1ab938fd8b6005d5c37f05d1d7b8f18a3",
+      "upstream_commit": "c538883e79d0b13601f7ddd0d5e6e231bb619aa9",
+      "upstream_tag": "v0.1.0-hotfix",
+      "release_archive": {
+        "name": "DLSSNR-AMD-Vulkan-Windows-0.1.0-hotfix-preview-x86_64.zip",
+        "url": "https://gitlab.com/api/v4/projects/88319462/packages/generic/dlssnr-amd/0.1.0-hotfix/DLSSNR-AMD-Vulkan-Windows-0.1.0-hotfix-preview-x86_64.zip",
+        "bytes": 321969515,
+        "sha256": "1578b007e81d85214118d2a39989cb3bf1c5cce08543571f5f67df43d3521ede"
+      },
+      "files": {
+        "dlssnr-amd/aco/shell-aliases.txt": {
+          "baseline": {
+            "bytes": 1003,
+            "sha256": "ec2bfcc6fe0dfc6564504398ed7ea22505b66bce530f8db0ad078e141644b7e5"
+          },
+          "hotfix": {
+            "bytes": 1148,
+            "sha256": "5260e342c3590d6fca4690819169f80e44257c224a61bdc0f6efc814f7843dd9"
+          }
+        },
+        "dlssnr-amd/aco/int4/shell-aliases.txt": {
+          "baseline": {
+            "bytes": 1003,
+            "sha256": "ec2bfcc6fe0dfc6564504398ed7ea22505b66bce530f8db0ad078e141644b7e5"
+          },
+          "hotfix": {
+            "bytes": 1148,
+            "sha256": "5260e342c3590d6fca4690819169f80e44257c224a61bdc0f6efc814f7843dd9"
+          }
+        }
+      },
+      "reason": "Use the official accelerated native template for H16 and declare the existing matching HP mapping in both normal and INT4 records. The selected record bytes, model tools, language files and vendor binaries retain their v0.1.0 pins."
+    }
+  },
   "legacy104": {
     "baseline_revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
     "destination": "dlssnr-amd/legacy104",

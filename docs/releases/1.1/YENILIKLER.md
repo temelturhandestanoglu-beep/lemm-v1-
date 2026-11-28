@@ -1,5 +1,15 @@
 # Lemmylevni 1.1 Base R4 değişiklikleri
 
+## Resmî v0.1.0-hotfix'ten seçilen düzeltmeler
+
+- Hareket vektörü büyük bir dokunun içinde sıfır dışı X/Y konumundan başlıyorsa dört native okuma noktası doğru NGX anahtarlarını kullanır.
+- Yüksek çözünürlüklü hareket alanının sınır denetimi, koordinat toplamasının taşmasına izin vermeden yapılır. Mevcut hostun boyut, çıktı başlangıcı ve canlı `ExtendedLimits` davranışı korunur.
+- Sistem dışı DXGI swapchain/factory kancaları ilgili vtable yuvasına uygulanır. Ortak bir fonksiyon gövdesini kullanan ilgisiz oyun kodu aynı detour'a yönlendirilmez. Sistem DXGI/D3D kancaları mevcut ayrı yolu kullanır.
+- Normal ve resmî optimize INT4 ACO listeleri, H16/HP hızlandırılmış temporal shader'lar için resmî hotfix'in `temporal_post_fp32_grade_accel.spv` taşıyıcısını açıkça seçer. SPIR-V dosyaları, ACO makine kayıtları, model verisi ve resmî varsayılan INI bu alımda değişmez.
+- Paket hazırlanırken cooperative-matrix çekirdeklerinin native taşıyıcıları doğrulanır; taşıyıcısı eksik bir girdiyle sürüm oluşturulmaz.
+
+Kaynak: [Mochi v0.1.0-hotfix](https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/releases/v0.1.0-hotfix), kesin commit `c538883e79d0b13601f7ddd0d5e6e231bb619aa9`. Alınan dosya ve uyarlamalar `evidence/1.1/mochi110-hotfix.json` ile kayıtlıdır. Lemmylevni'nin host ayar sahipliği, kurucusu, sağlayıcıları ve GPU tamamlanma kayıtları korunur. OpenRR/OptiScaler nightly geçişi ve standalone kurucunun farklı klasör düzeni bu dar alımın kapsamında değildir.
+
 ## R4: ACO taşıyıcısı ve native Frame Reuse
 
 - `NR_HPASS=1` için `temporal_post_fp32hp_grade_accel.spv` taşıyıcısı, normal ve resmî optimize INT4 yoluyla uyumlu `temporal_post_fp32_grade_accel.spv` dosyasına eşlenir. Özgün ACO kaydı, 12 bağlama noktası, 128 bayt push alanı ve iş grubu bilgisi korunur. Kullanıcının açık shader eşlemeleri önceliklidir.

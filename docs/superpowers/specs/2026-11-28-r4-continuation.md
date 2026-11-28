@@ -27,3 +27,13 @@ Native Windows/GPU/game execution, physical scanout, FPS, loading time and unive
 ## Transfer requirement
 
 Replace the same user-provided AKTARIM.md and Mochi-Lemmylevni-Aktarim.zip identities, preserving their original October content as historical material. Current documents must distinguish published release, candidate, source tree/manifest, artifact hashes, evidence scope and unfinished hardware acceptance. Recovery must use durable pinned artifacts and configurable paths, not vanished session directories. Update existing Notion project memory with final verified state.
+
+## User-directed official hotfix review
+
+The user subsequently requested review and useful integration of the official `v0.1.0-hotfix` release. Its exact commit is `c538883e79d0b13601f7ddd0d5e6e231bb619aa9` (two commits and 43 paths after the original v0.1.0). The previously frozen `2db4dac248ff9604afdd8bc24ffa7d69fbff904f` tree and its 47 CPU groups/three builds are a pre-hotfix candidate, not acceptance of the new tree.
+
+Adopt the verified native motion-vector subrect key correction, overflow-safe high-resolution clipping, scoped non-system DXGI vtable hooks, and the two official normal/INT4 accelerated temporal carrier alias files. Reject the transplanted create/evaluate geometry and output-subrect opt-in changes: independent tests of the actual local host show regressions for an absent create flag and live ExtendedLimits different from the cached INI. Preserve the existing host/native ABI and geometry behavior. Preserve the original ACO records, model/shader bytes and explicit alias priority. Validate actual production behavior with RED/GREEN tests and record all selected upstream identities.
+
+Do not replace the current OptiScaler/provider binaries with the upstream nightly or add OpenRR as part of these fixes. Retain the product's existing host-owned settings, installer and strict GPU completion ledger; elapsed-time retirement from the standalone upstream is not GPU completion proof. Official defaults and model quality levels remain byte-identical. The source remains v0.1.0 with explicitly recorded hotfix adaptations rather than claiming every upstream hotfix route was imported.
+
+Commit and freeze the combined hotfix tree separately. Re-run the complete workflow and all three clean target builds against that exact final source; previous candidate results remain historical evidence only. The final handover must name the new source and distinguish the pre-hotfix checkpoint.

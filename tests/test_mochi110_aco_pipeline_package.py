@@ -35,18 +35,37 @@ def main():
         root / "third_party/mochizuki/windows/src/core/nr_pipeline_binary.hpp",
         root / "third_party/mochizuki/windows/src/core/nr_pal_binary.hpp",
     ]
-    inputs = [assets / "aco/shell-aliases.txt"]
-    for name in ["temporal_post_fp32h16_grade_accel.spv", "temporal_post_fp32hp_grade_accel.spv"]:
-        path = assets / "CC_SILVER_AARDWOLD_OPTIMIZED/shaders/temporal" / name
-        inputs.append(path)
-        # Match nr::pal::hash's historical offset, which is deliberately not
-        # the standard FNV-1a offset used by general-purpose hash utilities.
-        value = 1469598103934665603
-        for byte in path.read_bytes():
-            value = ((value ^ byte) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
-        inputs.append(assets / "aco/records" / f"{value:016x}.nrp")
+    catalog_path = root / "provenance/mochi110-assets.json"
+    sources.append(catalog_path)
+    catalog = json.loads(catalog_path.read_text())["files"]
+    inputs = []
+    record_sets = {}
+    for base in ("aco", "aco/int4"):
+        inputs.append(assets / base / "shell-aliases.txt")
+        records = []
+        for variant in ("h16", "hp"):
+            shader = assets / base / "shaders/temporal" / f"temporal_post_fp32{variant}_grade_accel.spv"
+            inputs.append(shader)
+            # The production PAL key uses this historical offset rather than
+            # the offset of the general-purpose FNV-1a variant.
+            value = 1469598103934665603
+            for byte in shader.read_bytes():
+                value = ((value ^ byte) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
+            record = assets / base / "records" / f"{value:016x}.nrp"
+            inputs.append(record)
+            records.append(str(record.relative_to(assets)))
+        record_sets[base] = records
     inputs += [assets / "shaders/temporal" / name for name in
-               ["temporal_post_fp32_grade.spv", "temporal_post_fp32_grade_accel.spv"]]
+               ("temporal_post_fp32_grade.spv", "temporal_post_fp32_grade_accel.spv")]
+    pinned = {}
+    for path in inputs:
+        name = path.relative_to(assets).as_posix()
+        expected = catalog["dlssnr-amd/" + name]
+        if path.is_symlink() or path.stat().st_size != expected["bytes"] or sha256(path) != expected["sha256"]:
+            raise RuntimeError("Package ACO input differs from its locked identity: " + name)
+        pinned[name] = expected["sha256"]
+    if len({pinned[record] for records in record_sets.values() for record in records}) != 4:
+        raise RuntimeError("Expected four distinct pinned normal and INT4 records")
     command = [
         "g++", "-std=c++20", "-O1", "-g", "-Wall", "-Wextra",
         "-Wno-missing-field-initializers", "-Wno-misleading-indentation",
@@ -57,7 +76,7 @@ def main():
     ]
     result = {
         "scope": __doc__, "sources": {str(p.relative_to(root)): sha256(p) for p in sources},
-        "inputs": {str(p.relative_to(assets)): sha256(p) for p in inputs},
+        "inputs": pinned, "record_sets": record_sets,
         "compile_command": command, "windows_executed": False, "gpu_executed": False,
     }
     compiled = subprocess.run(command, cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -72,7 +91,12 @@ def main():
         result["run_exit"] = executed.returncode
         result["observations"] = [line for line in executed.stdout.splitlines()
                                   if line.startswith(("OBSERVE ", "PASS ", "FAIL ", "RESULT "))]
-    result["passed"] = result["compile_exit"] == 0 and result["run_exit"] == 0
+    observations = result.get("observations", [])
+    result["case_counts"] = {group: sum(line.startswith("PASS " + group + "_") for line in observations)
+                             for group in ("normal", "int4")}
+    result["passed"] = (result["compile_exit"] == 0 and result["run_exit"] == 0 and
+                        result["case_counts"] == {"normal": 4, "int4": 4} and
+                        all(sha256(assets / name) == digest for name, digest in pinned.items()))
     (out / "results.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps({key: result.get(key) for key in
                       ["passed", "compile_exit", "run_exit", "observations"]}, indent=2))
