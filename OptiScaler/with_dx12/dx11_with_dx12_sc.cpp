@@ -1,6 +1,8 @@
 #include "pch.h"
 #include <framegen/HostFgSwitchSettings.h>
 #include <framegen/dlssg/DLSSG_Dx12.h>
+#include <framegen/dlssg/OptionsProvider.h>
+#include <framegen/lifecycle/FrameBundle.h>
 #include <framegen/nvngx/Nvngx_FG.h>
 #include <framegen/nvngx/DanielSwapchainInterop.h>
 #include <misc/QueueIdle.h>
@@ -33,6 +35,9 @@
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <mutex>
+#include <chrono>
+#include <type_traits>
+#include <spdlog/async_logger.h>
 
 #pragma intrinsic(_ReturnAddress)
 
@@ -748,6 +753,64 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // Entered with NR and frame generation both off as well: EvaluateState below is what turns XeFG off (as on D3D12),
     // and skipping it left XeFG generating, and the pacing hooks on, after Active was unticked.
     const bool dlssg = State::Instance().activeFgOutput == FGOutput::DLSSG;
+    const auto& anrState = State::Instance();
+    const bool traceAnrFirstUse = dlssg && Dx11DepthCrossing::BridgeHost() &&
+        anrState.activeFgInput == FGInput::Upscaler && anrState.currentFG == _fg &&
+        anrState.currentFGSwapchain == _fgSwapChain &&
+        DlssgOptions::IdentifyProvider(anrState.activeFgNvngx == FGNvngxReplacement::Daniel,
+                                      anrState.activeFgNvngx == FGNvngxReplacement::Custom,
+                                      anrState.activeFgNvngxCustom) == DlssgOptions::ProviderIdentity::Anr;
+    bool anrTagsAcceptedThisFrame = false;
+    // Record each boundary once. A missing end record locates a process interruption;
+    // it is not proof of an SDK exception. Preserve both the return value and last error.
+    const auto firstAnrCall = [&](std::uint32_t bit, const char* stage, bool eligible, auto&& call)
+    {
+        if (!eligible || (_anrFirstUseStages.fetch_or(bit, std::memory_order_relaxed) & bit))
+            return call();
+        const DWORD beforeError = GetLastError();
+        const auto identity = FrameLifecycle::ImportedFrame().value_or(FrameLifecycle::FrameIdentity{});
+        const auto providerGeneration = _fg->streamlineInputGeneration.Get();
+        const auto fgFrame = _fg->FrameCount();
+        const auto owner = reinterpret_cast<std::uintptr_t>(this);
+        const auto thread = GetCurrentThreadId();
+        const auto logger = spdlog::default_logger();
+        const auto asyncLogger = std::dynamic_pointer_cast<spdlog::async_logger>(logger);
+        try
+        {
+            if (logger)
+            {
+                logger->info("ANR-FIRST stage={} event=begin owner={:x} tid={} providerGeneration={} "
+                             "fgFrame={} hostSession={} hostRender={} hostPresent={} hostGeneration={} viewport={}",
+                             stage, owner, thread, providerGeneration, fgFrame, identity.sessionGeneration,
+                             identity.renderFrameId, identity.presentId, identity.swapchainGeneration,
+                             identity.viewportId);
+                // Enqueue a flush only for an async logger; never add a synchronous disk wait here.
+                if (asyncLogger) asyncLogger->flush();
+            }
+        }
+        catch (...) {}
+        const auto started = std::chrono::steady_clock::now();
+        SetLastError(beforeError);
+        const auto result = call();
+        const DWORD afterError = GetLastError();
+        const auto cpuUs = std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - started).count();
+        try
+        {
+            if (logger)
+            {
+                logger->info("ANR-FIRST stage={} event=end owner={:x} tid={} providerGeneration={} fgFrame={} "
+                             "hostPresent={} resultKind={} rawResult=0x{:08X} cpuUs={}",
+                             stage, owner, thread, providerGeneration, fgFrame, identity.presentId,
+                             std::is_same_v<std::decay_t<decltype(result)>, bool> ? "bool" : "HRESULT",
+                             static_cast<std::uint32_t>(result), cpuUs);
+                if (asyncLogger) asyncLogger->flush();
+            }
+        }
+        catch (...) {}
+        SetLastError(afterError);
+        return result;
+    };
     Lemmylevni::FrameProvenance::Token deliveredFrame{};
     UINT64 deliveryId=0;
     bool attemptedOwnedRender = false;
@@ -868,7 +931,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         }
         // Lemmylevni (1.2 behaviour, from source): a frame whose guides failed only the safety check (scene cut, low
         // confidence) keeps XeFG running on them instead of switching it off and on, which reset its pacing several
-        // times a second. Frames without valid motion still switch it off.
+        // times a second. Frames without valid motion must still suppress interpolation; the bridge's temporary
+        // guide gaps use XeFG's confirmed-Off admission recovery instead of retiring the local provider.
         const bool usable = ready || (guides.lowConfidence && guides.motion && guides.depth);
         const bool interpolationReset = Dx11DepthCrossing::BridgeHost() ? guides.bridgeReset :
             guides.ResetForNativeFg();
@@ -889,9 +953,26 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             const bool fgEnabled = Config::Instance()->FGEnabled.value_or_default();
             if (!usable)
             {
+                auto* xefg = !dlssg && Dx11DepthCrossing::BridgeHost() ?
+                    dynamic_cast<XeFG_Dx12*>(_fg) : nullptr;
                 auto* anr = dlssg && Dx11DepthCrossing::BridgeHost() ?
                     dynamic_cast<DLSSG_Dx12*>(_fg) : nullptr;
-                if (anr && fgEnabled &&
+                if (xefg && xefg->IsActive() && fgEnabled &&
+                    Config::Instance()->IsFGEnabled() && !State::Instance().fgChanged &&
+                    !State::Instance().isShuttingDown)
+                {
+                    // Suppression clears admission slots. Serialize that change with native FG Present,
+                    // but never wait on a busy/reentrant provider or carry this lease into EvaluateState.
+                    OwnedTryLockGuard admissionLock(xefg->Mutex, 2);
+                    if (!admissionLock)
+                    {
+                        if (dx11HudfixPresent)
+                            Hudfix_Dx11::PresentEnd();
+                        return finishTrace(DXGI_ERROR_WAS_STILL_DRAWING, Drop::Failure::GuideSuspension);
+                    }
+                    xefg->SkipPresentAdmission();
+                }
+                else if (anr && fgEnabled &&
                     Config::Instance()->IsFGEnabled() && !State::Instance().fgChanged &&
                     !State::Instance().isShuttingDown)
                     anr->PauseForMissingHostGuides();
@@ -942,10 +1023,13 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 resource.validity = FG_ResourceValidity::UntilPresent;
                 resource.type = FG_ResourceType::Velocity;
                 resource.resource = guides.motion.Get();
-                const bool motionTagged = _fg->SetResource(&resource);
+                const bool motionTagged = firstAnrCall(1u, "motion-tag", traceAnrFirstUse,
+                                                       [&] { return _fg->SetResource(&resource); });
                 resource.type = FG_ResourceType::Depth;
                 resource.resource = guides.depth.Get();
-                const bool depthTagged = _fg->SetResource(&resource);
+                const bool depthTagged = firstAnrCall(2u, "depth-tag", traceAnrFirstUse,
+                                                      [&] { return _fg->SetResource(&resource); });
+                anrTagsAcceptedThisFrame = traceAnrFirstUse && motionTagged && depthTagged;
                 if (motionTagged && depthTagged) {
                     deliveredFrame=guides.provenance;
                     Lemmylevni::FrameProvenance::Published.Handoff(deliveredFrame,deliveryId,GetTickCount64());
@@ -999,7 +1083,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         return presentReal("ANR guide suspension", Drop::Failure::GuideSuspension);
     const auto visibleStarted = traceEnabled ? Util::MillisecondsNow() : 0;
     DanielSwapchainInterop::RetryPending(_fgSwapChain);
-    auto result = _fgSwapChain->Present(SyncInterval, Flags);
+    auto result = firstAnrCall(4u, "visible-present", anrTagsAcceptedThisFrame,
+                               [&] { return _fgSwapChain->Present(SyncInterval, Flags); });
     if (traceEnabled)
     {
         trace.visiblePresentMs = Util::MillisecondsNow() - visibleStarted;

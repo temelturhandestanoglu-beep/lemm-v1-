@@ -5,6 +5,7 @@
 #include <telemetry/FrameDropTrace.h>
 #include <dlssnr/backend/LegacyFrameHistory.h>
 #include <memory>
+#include <atomic>
 #include "SysUtils.h"
 #include <Config.h>
 
@@ -177,6 +178,8 @@ class DECLSPEC_UUID("23b064bb-482d-416c-93b1-829acedfb3d0") Dx11wDx12SC final : 
     UINT _presentFallbacks = 0;
     UINT _guideMisses = 0;
     ULONGLONG _lastGuideWarningMs = 0;
+    // First ANR use only: motion, depth, then the first accepted pair's visible Present.
+    std::atomic<std::uint32_t> _anrFirstUseStages { 0 };
     // When the game's last Present returned: what the game renders in until the next one is XeFG's frame time.
     double _presentReturnedMs = 0;
     std::uint64_t _dropSequence = 0;
