@@ -114,6 +114,15 @@ class ScopeGate(unittest.TestCase):
             with self.assertRaises(contracts.GateError):
                 contracts.verify_preserved_files(before, after, {'opennr/OptiScaler.dll'}, set())
 
+    def test_reviewed_r4_plans_do_not_open_unrelated_documents(self):
+        contracts.verify_source_scope([
+            'docs/superpowers/specs/2026-11-28-r4-continuation.md',
+            'docs/superpowers/plans/2026-11-28-r4-stability-continuation.md'])
+        for name in ('docs/superpowers/specs/2026-11-28-r4-unreviewed.md',
+                     'docs/superpowers/plans/2026-11-28-r4-provider-rewrite.md'):
+            with self.subTest(name=name), self.assertRaisesRegex(contracts.GateError, 'scope'):
+                contracts.verify_source_scope([name])
+
 
 if __name__ == '__main__':
     unittest.main()

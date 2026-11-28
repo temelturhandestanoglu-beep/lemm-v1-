@@ -1,6 +1,6 @@
-# Lemmylevni 1.1 Base R3 — Mochi 0.1.0
+# Lemmylevni 1.1 Base R4 — Mochi 0.1.0
 
-Bu sürüm, Lemmylevni 1.04 rc2 üzerine Mochizuki DLSSNR-AMD v0.1.0 çekirdeğini ve resmî işlevlerini taşır. R3, NR çalışırken görülen gereksiz oturum yenilemeleri ve hareket motorunun tekrar kurulması için dar kapsamlı süreklilik düzeltmeleri içerir. R2 shader hazırlama düzeltmesi ve eski Experimental/INT4 Mixed seçeneklerinin kaldırılması korunur. Konuşmalarda kullanılan “0.10” ifadesinin bu paketteki tam upstream etiketi **v0.1.0**'dır.
+Bu sürüm, Lemmylevni 1.04 rc2 üzerine Mochizuki DLSSNR-AMD v0.1.0 çekirdeğini ve resmî işlevlerini taşır. R4, yüksek hassasiyetli shader taşıyıcısını ve native Frame Reuse kare kimliği/sıfırlama sırasını düzeltir. R3'ün NR sürekliliği ve görünür resmî menüleri, R2'nin shader hazırlığı ve eski Experimental/INT4 Mixed seçeneklerinin kaldırılması korunur. Konuşmalarda kullanılan “0.10” ifadesinin bu paketteki tam upstream etiketi **v0.1.0**'dır.
 
 Bu tam kurulum paketidir. Kurulum, geri alma ve kaldırma için sırasıyla `KUR.bat`, `GERI-AL.bat` ve `KALDIR.bat` kullanılır. Oyunu kapatıp `KUR.bat` ile oyun dosyasını seçin. Mevcut kurulumun üstüne kurarken kayıtlı profil korunur. Yeni paketin dosyalarını oyun klasörüne elle dağıtmayın; kurucu dosya kimliklerini, yedekleri ve model verilerini birlikte yönetir.
 
@@ -33,11 +33,17 @@ Eski Experimental seçimi resmî Small FP8'e; eski INT4 Mixed seçimi resmî Sil
 
 Eski Optimized Quality tercihi yeni varsayılan kaliteye dönüştürülmez. Kaydedilmiş Fast yöntemi, geçiş sayısı, çözünürlük ve `Reset Warm-up = 0` gibi tercihler anlamlarına göre taşınır. Eski ve yeni INI enum sayıları doğrudan kopyalanmaz. Kaldırılan model dosyaları yükseltmede yalnız bilinen eski içerikleriyle eşleşiyorsa temizlenir; kullanıcıya ait farklı içerikler ve geri alma yedekleri korunur.
 
-## R3 süreklilik düzeltmesi
+## R4: yüksek hassasiyet ve Frame Reuse
+
+`NR_HPASS=1` yolundaki `temporal_post_fp32hp_grade_accel.spv`, doğrulanmış `temporal_post_fp32_grade_accel.spv` taşıyıcısına eşlenir. Taşıyıcı shader daha küçük bir bağlama kümesi kullanır; asıl hızlandırılmış pipeline'ın 12 bağlamalı düzeni, ACO makine kodu, özgün iş grubu ve push sabitleri korunur. Bu değişiklik model, kalite veya varsayılan işleme yolunu değiştirmez.
+
+Native Frame Reuse'un incelenen depth/motion yolunda sıfırlama kararı, sabitler sağlayıcıya gönderilmeden önce verilir. Gecikmeli hareket/derinlik geçmişinin kare kimliği denetlenir; başka kareye ait sıfırlama işareti tüketilmez. Kullanılacağı taahhüt edilen rehberler ilgili Present'e kadar sonraki karelerin yazımından korunur. Ertelenmiş kopya yalnız kendi yakalama kimliği hâlâ geçerliyse çalışır. Başarısız sağlayıcı çağrısı, iptal ve bağlam temizliği ayrı ele alınır. Ayrıntılı çağrı sırası ve kaynak ömrü kanıtı ayrı test sonuçlarındadır. Geç isteğe bağlı UI girdilerine ait açık sınırlar `KNOWN-LIMITATIONS.md` içindedir. Bu CPU kontrolleri fiziksel XeFG sunum kabulü değildir.
+
+## R3'ten taşınan süreklilik düzeltmesi
 
 Uyumluluk yolunda Fast/Neural Detail/Interleaved değişimi aktif oturumu kapatmadan sonraki ayar kopyasına aktarılır. Model veya native çalışma yolu değişimi hâlâ mevcut GPU işinin tamamlanmasını bekler. Geçici kare atlamalarında FFX geçmişi sıfırlanır; sağlıklı hesaplama kaynakları yeniden oluşturulmaz. Kesintiden sonraki geçersiz hareket girdileri yine reddedilir.
 
-Kullanıcının son R2 oturumunu kendisinin kapattığı doğrulanmıştır. O kayıt NR kesintisi incelemesine aittir; yeni bir çökme olarak sınıflandırılmaz. R3 fiziksel oyun koşusu bu hazırlama ortamında yapılamaz.
+Kullanıcının son R2 oturumunu kendisinin kapattığı doğrulanmıştır. O kayıt NR kesintisi incelemesine aittir; yeni bir çökme olarak sınıflandırılmaz. R4 fiziksel oyun koşusu bu hazırlama ortamında yapılamaz.
 
 ## R2'den taşınan açılış düzeltmesi
 
@@ -60,4 +66,5 @@ Bu çalışma ortamında gerçek Windows sürücüsü ve fiziksel GPU üzerinde 
 - Önceki ürün: Lemmylevni 1.04 rc2, `5366a762494729e3e8c5c15e19392a5218b1ee59`.
 - Yeni Mochi kaynağı: [DLSSNR-AMD v0.1.0](https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/tree/a0b75c37f9cb78d59fee830301607f1a5f72c875), `a0b75c37f9cb78d59fee830301607f1a5f72c875`.
 - Bu paketin kesin ürün commit'i: `SOURCE_REVISION.txt`.
+- Kaynağın geri kurulması ve hangi kanıtın bu sürüme ait olduğu: `SOURCE-RECOVERY.md`.
 - Upstream ve ürün uyarlamalarının dosya kimlikleri: `evidence/1.1/mochi110-upstream.json`.

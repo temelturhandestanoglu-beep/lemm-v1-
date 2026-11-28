@@ -167,6 +167,9 @@ SOURCE_FILES = {
     # Only their reviewed tests/plans are added; provider production scope is unchanged.
     'docs/superpowers/plans/2026-11-28-nr-continuity-spec.md',
     'docs/superpowers/plans/2026-11-28-nr-continuity.md',
+    # R4 continues the reviewed ACO/native Frame Reuse repair only.
+    'docs/superpowers/specs/2026-11-28-r4-continuation.md',
+    'docs/superpowers/plans/2026-11-28-r4-stability-continuation.md',
     'tests/f5_history_reuse_s9_fixture.cpp.in', 'tests/present_guide_safety_fixture.cpp.in',
     'tests/guide_export_baseline_r2.cpp.in',
     'tests/mochi_live_identity.cpp.in', 'tests/mochi_live_settings.cpp.in',

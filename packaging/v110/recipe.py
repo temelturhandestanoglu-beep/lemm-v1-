@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 HERE = Path(__file__).resolve().parent
-VERSION, RELEASE_BUILD = '1.1', 'base-r3'
+VERSION, RELEASE_BUILD = '1.1', 'base-r4'
 RESOURCE = Path('OptiScaler/resource.h')
 
 

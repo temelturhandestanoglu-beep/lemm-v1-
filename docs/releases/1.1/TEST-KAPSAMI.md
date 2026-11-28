@@ -1,4 +1,4 @@
-# Lemmylevni 1.1 Base R3 test kanıtı
+# Lemmylevni 1.1 Base R4 test kanıtı
 
 Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünlüğü kapılarından geçmeden tamamlanmış sürüm sayılmaz. Testler geçmiş bir sürümün sonuçlarını yeni sürümün sonucu olarak kullanmaz.
 
@@ -6,11 +6,13 @@ Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünl
 
 | Grup | Gerçekten yürütülen kontrol | Kapsamadığı sonuç |
 |---|---|---|
+| R4 yüksek hassasiyet taşıyıcısı | Gerçek Kernel/PAL pipeline yolu, paket shader/ACO kayıtları; arayüz, eşleme önceliği ve özgün hızlandırma kaydının korunması | Fiziksel AMD shader yürütmesi veya hız kazancı |
+| R4 native Frame Reuse | Gerçek kaynak etiketleme/sabit gönderme, Present, iptal ve bağlam kapanışı gövdeleri; gecikme 1/2, iki callback sırası, taşan kare kimliği, rezervasyon ve ertelenmiş kopya kimliği; başarısız/iç içe sağlayıcı çağrıları | Gerçek XeFG sağlayıcı DLL'si ve oyun sunumu; açık optional UI durumlarının çözümü |
 | FFX kesinti toparlaması | Gerçek sıfırlama, dispatch, scene readback ve Signal gövdeleri; kaynak korunması, altı ısınma karesi, gönderilmemiş iş ve başarısız Signal | Fiziksel GPU görüntüsü veya toparlanma süresi |
 | Canlı ayar sürekliliği | Gerçek atomik yazıcı, dosya gözlemcisi, route gate, retirement gövdeleri; Fast/Interleaved canlı geçişi ve yapısal değişim reddi | Oyundaki görsel kesinti oranı |
 | Canlı ayar değerleri | Her iki belgedeki bütün tekrarlar; geçerli enum/aralık, bozuk sayılar, NaN/sonsuzluk, native yöntemlerin alternatif yazımları; UBSan ve fast-math | Sürücü üzerinde işleme |
 | Resmî menü | Gerçek ImGui fare etkileşimi ve gerçek atomik ayar yazımı; sekmeler, koşullu alanlar, katman/global bağları, başarısız yayın ve eşzamanlı editör | Oyunun swapchain'inde menü çizimi veya görüntü etkisi |
-| 1.04 süreklilik karşılaştırması | Mochi/XeMFG değişikliklerinin kaynak ve koşul karşılaştırması; Daniel kaynakları ve paket yükü kimlikleri | 1.04 ile R3 arasında fiziksel oyun performans eşitliği |
+| 1.04 süreklilik karşılaştırması | Mochi/XeMFG değişikliklerinin kaynak ve koşul karşılaştırması; Daniel kaynakları ve paket yükü kimlikleri | 1.04 ile R4 arasında fiziksel oyun performans eşitliği |
 | Rehber tanılaması | Gerçek dışa aktarım gövdesi; geçerli/geçersiz kimlik, pending/device-lost ve post-fence ayrımı; aynı kabul ve poll davranışı | XeFG SDK'sının fiziksel sunum sonucu |
 | Kaynak kimliği | Bütün resmî kaynak dosyaları, uyarlama hash'leri, kesin ürün commit'i | Çalışma anında GPU doğruluğu |
 | Derleme | Ana DLL, Mochi ağ adaptörü, bütün resmî native kaynak birimleri ve bağlantı | Windows üzerinde DLL yükleme/oyun çalıştırma |
@@ -36,4 +38,4 @@ Adres ve tanımsız davranış denetimleri, uygulanabildiği testlerde etkin kal
 
 `physical_gpu_executed=false`, `game_executed=false` ve benzeri alanlar özellikle korunur. Başarılı simülasyon sayısı, gerçek oyun testi sayısı değildir.
 
-R2→R3 yükseltme ve geri alma ayrıca yeni paket üzerinde yürütülür. Önceki R2 Base 1.1 altı işlem senaryosu ve yedi model üretimi tarihsel kanıttır; yeni sürümde yeniden yürütülmüş gibi sayılmaz. Güncel model dosyalarının kimlikleri yeni pakette yeniden doğrulanır.
+R3→R4 yükseltme ve geri alma ayrıca yeni paket üzerinde yürütülür. Önceki R2/R3 raporları tarihsel kanıttır; R4'te yeniden yürütülmüş gibi sayılmaz. Güncel kurulum matrisi ve aktif yaşam döngüsü için ayrı R4 sonuçları gerekir. Bu kurulum testleri önceden hazırlanmış, SHA-256 kimliği doğrulanmış model verilerini kullanır. Model üretimi ve girdi kökeni ayrı kanıttır; yeniden kimlik doğrulaması, modelin Windows üzerinde yeniden üretildiği anlamına gelmez.

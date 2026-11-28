@@ -1,4 +1,15 @@
-# Lemmylevni 1.1 Base R3 değişiklikleri
+# Lemmylevni 1.1 Base R4 değişiklikleri
+
+## R4: ACO taşıyıcısı ve native Frame Reuse
+
+- `NR_HPASS=1` için `temporal_post_fp32hp_grade_accel.spv` taşıyıcısı, normal ve resmî optimize INT4 yoluyla uyumlu `temporal_post_fp32_grade_accel.spv` dosyasına eşlenir. Özgün ACO kaydı, 12 bağlama noktası, 128 bayt push alanı ve iş grubu bilgisi korunur. Kullanıcının açık shader eşlemeleri önceliklidir.
+- Native Frame Reuse sıfırlama kararı, gerçek depth/motion geçmişinin kare kimlikleriyle sabitler gönderilmeden önce hesaplanır. Dört yuvalı geçmişte başka kareye ait reset işareti kullanılamaz; kaynak etiketi önce veya sonra gelse de aynı kare için doğru çağrı sırası aranır.
+- Sabitler gönderildikten sonra kullanılacak zorunlu rehber yuvasının gelecekteki bir kare tarafından ezilmesi engellenir. Gecikme ayarı değişse de taahhüt edilmiş kaynak kimliği korunur. Rezervasyon ilgili sağlayıcı Present'i, başarısız çağrı veya iptal/bağlam kapanışıyla yönetilir; GPU kaynak ömrü ayrıca mevcut tamamlanma kayıtlarına bağlı kalır.
+- Ertelenmiş kopyalar yakalama sürümünü doğrular. İptal edilmiş veya aynı yuvada daha yeni yakalamayla değiştirilmiş bir kopya, yeni kare verisini geri ezemez.
+- Testler beklenen sağlayıcı çağrısının gerçekten yapıldığını, tekil kaldığını ve doğru kareyi taşıdığını denetler. Eksik çağrı, varsayılan sıfır değeriyle başarılı kabul edilmez.
+- Paket sürümü `1.1 base-r4` olarak ayrılır. Kaynak kurtarma belgesi güncel paketin kimliğine yönelir; 1.04 belgesi yeni kaynakmış gibi teslim edilmez.
+
+R3'ün iki düzeltme öncesi kaynak ağacı karşılaştırma girdisidir. R4 sonuçları son kaynak commit'inden yeniden üretilir. Geç isteğe bağlı UI girdisi ve sıra dışı optional fallback işareti taşması bu düzeltmelerle kapanmış sayılmaz; ayrıntılar `KNOWN-LIMITATIONS.md` içindedir. Fiziksel Windows/AMD GPU oyun kabulü, F5'in bütün oyunlarda düzelmesi veya yeni FPS/açılış kazancı iddiası yoktur.
 
 ## R3: NR sürekliliği
 

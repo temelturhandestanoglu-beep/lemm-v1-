@@ -42,7 +42,7 @@ def require_retired_upgrade(report,receipt,pins,require):
     require(proof and receipt.get('retired_model_cleanup')==proof and
             all(proof.get(key) is True for key in ('requested','applicable','executed','passed')) and
             proof.get('case')=='upgrade-32' and proof.get('additional_installer_commands')==0,
-            'R3 requires actual retired-model cleanup evidence from the existing upgrade-32 transactions')
+            'R4 requires actual retired-model cleanup evidence from the existing upgrade-32 transactions')
     inputs=proof.get('input_files',{})
     require(set(inputs)==set(pins) and all(inputs[name].get('sha256')==digest and
             isinstance(inputs[name].get('bytes'),int) and inputs[name]['bytes']>0 for name,digest in pins.items()) and
@@ -96,26 +96,26 @@ def main():
     b.require(not args.out.exists() and all(not args.out.is_relative_to(path) and not path.is_relative_to(args.out) for path in inputs),
               'Choose a fresh delivery directory disjoint from the package, evidence and source')
     args.out.mkdir(parents=True)
-    package_zip=args.out/'Lemmylevni-1.1-Base-R3.zip'
+    package_zip=args.out/'Lemmylevni-1.1-Base-R4.zip'
     package_files=b.tree_hashes(args.package)
     with zipfile.ZipFile(package_zip,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6,allowZip64=True) as archive:
-        for relative in sorted(package_files):archive.write(args.package/relative,'Lemmylevni-1.1-Base-R3/'+relative)
+        for relative in sorted(package_files):archive.write(args.package/relative,'Lemmylevni-1.1-Base-R4/'+relative)
     with zipfile.ZipFile(package_zip) as archive:
         b.require(archive.testzip() is None,'Final ZIP failed its CRC check')
         b.require(len(archive.infolist())==len(package_files),'Final ZIP file count differs')
         for entry in archive.infolist():
-            relative=entry.filename.removeprefix('Lemmylevni-1.1-Base-R3/')
+            relative=entry.filename.removeprefix('Lemmylevni-1.1-Base-R4/')
             with archive.open(entry) as stream:digest=hashlib.file_digest(stream,'sha256').hexdigest()
             b.require(relative in package_files and digest==package_files[relative],'Final ZIP contains different bytes')
     b.require(b.verify_package(args.package)==identity and b.identity.source_snapshot(ROOT)==frozen,
               'Package/source changed during finalization')
-    evidence_zip=args.out/'Lemmylevni-1.1-R3-Test-Kanitlari.zip'
+    evidence_zip=args.out/'Lemmylevni-1.1-R4-Test-Kanitlari.zip'
     with zipfile.ZipFile(evidence_zip,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
         for label,directory in (('installer',args.installer),('active-mochi',args.mochi_lifecycle)):
             for path in sorted(directory.rglob('*')):
                 b.require(not path.is_symlink(),'Linked evidence file')
                 if path.is_file():archive.write(path,label+'/'+path.relative_to(directory).as_posix())
-    summary=dict(schema=1,product='Lemmylevni',version='1.1',release_build='base-r3',package_identity=identity,
+    summary=dict(schema=1,product='Lemmylevni',version='1.1',release_build='base-r4',package_identity=identity,
         source_revision=frozen['revision'],upstream_commit=b.c.UPSTREAM_COMMIT,
         full_package=True,zip_crc_and_all_file_hashes_verified=True,
         installer_cases=len(report['cases']),installer_commands=len(report['commands']),
@@ -127,7 +127,7 @@ def main():
         limits=['Physical Windows GPU/game acceptance was not executed.',
                 'F5 remains included; its visual/game-specific acceptance is not claimed.',
                 'Existing verified model weights were used by active installer lifecycle tests; model generation is separate evidence.'])
-    (args.out/'Lemmylevni-1.1-R3-Dogrulama.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n')
+    (args.out/'Lemmylevni-1.1-R4-Dogrulama.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n')
     (args.out/'SHA256SUMS.txt').write_text(''.join(row['sha256']+'  '+row['name']+'\n' for row in summary['files']))
     print(json.dumps(summary,ensure_ascii=False,indent=2))
     return 0
