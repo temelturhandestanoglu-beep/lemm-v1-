@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "kind": "standalone-full-history-source-bundle",
+  "revision": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+  "tree": "ffca9eaa076b8765eda9718462696140572b77bc",
+  "source_manifest_sha256": "5fd48750ab8a0f1b26f310339b57f2a6edb5238a9bf4b35d6550998b5b77e386",
+  "tracked_files": 11724,
+  "reachable_commits": 364,
+  "bundle": "Lemmylevni-1.1-R3-standalone.bundle",
+  "bundle_bytes": 384738451,
+  "bundle_sha256": "1541f9fd1cb1bf5285d13d32522a0c775cde0a0e6d2893a864cc425743ce7c93",
+  "bundle_ref": "refs/heads/recovery/r3-baseline-20261128",
+  "prerequisites": [],
+  "previous_source_recovery_receipt": "../source-recovery-receipts/FINAL-R3-SOURCE.json",
+  "physical_gpu_executed": false,
+  "empty_repository_verification": {
+    "passed": true,
+    "fetch_and_strict_fsck": true,
+    "alternates": false,
+    "prior_git_objects": false,
+    "reachable_commits": 364,
+    "log_sha256": "87f6ff4f8229cab82bd44b3d242e36767902e9d1bcf1346362ed4aea112a35dd"
+  }
+}

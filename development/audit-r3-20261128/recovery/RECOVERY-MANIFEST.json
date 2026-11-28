@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "generated_utc": "2026-11-28T10:37:42.622772+00:00",
+  "release": "Lemmylevni 1.1 Base R3",
+  "source": {
+    "revision": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+    "tree": "ffca9eaa076b8765eda9718462696140572b77bc",
+    "tracked_files": 11724,
+    "file_content_bytes": 755331063,
+    "canonical_manifest_sha256": "5fd48750ab8a0f1b26f310339b57f2a6edb5238a9bf4b35d6550998b5b77e386",
+    "history_shallow": false,
+    "reachable_commits": 364
+  },
+  "source_unchanged": true,
+  "source_recovery_passed": true,
+  "independent_replay_passed": true,
+  "independent_replay_steps": 31,
+  "standalone_bundle": {
+    "schema": 1,
+    "kind": "standalone-full-history-source-bundle",
+    "revision": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+    "tree": "ffca9eaa076b8765eda9718462696140572b77bc",
+    "source_manifest_sha256": "5fd48750ab8a0f1b26f310339b57f2a6edb5238a9bf4b35d6550998b5b77e386",
+    "tracked_files": 11724,
+    "reachable_commits": 364,
+    "bundle": "Lemmylevni-1.1-R3-standalone.bundle",
+    "bundle_bytes": 384738451,
+    "bundle_sha256": "1541f9fd1cb1bf5285d13d32522a0c775cde0a0e6d2893a864cc425743ce7c93",
+    "bundle_ref": "refs/heads/recovery/r3-baseline-20261128",
+    "prerequisites": [],
+    "previous_source_recovery_receipt": "../source-recovery-receipts/FINAL-R3-SOURCE.json",
+    "physical_gpu_executed": false,
+    "empty_repository_verification": {
+      "passed": true,
+      "fetch_and_strict_fsck": true,
+      "alternates": false,
+      "prior_git_objects": false,
+      "reachable_commits": 364,
+      "log_sha256": "87f6ff4f8229cab82bd44b3d242e36767902e9d1bcf1346362ed4aea112a35dd"
+    }
+  },
+  "artifact_scope": "Source recovery only; no build, Windows runtime, physical GPU or game execution.",
+  "publication_status": "Prepared locally. Parent agent owns publication of repo-backed code to the private GitHub control repository; no duplicate Library source upload.",
+  "requirements": [
+    "Linux/POSIX",
+    "Python 3.12+",
+    "Git",
+    "Exact two input archives",
+    "Fresh non-overlapping source/evidence destinations"
+  ],
+  "inputs": [
+    {
+      "name": "Lemmylevni-2.3.1-final-Kaynak.zip",
+      "bytes": 476652992,
+      "sha256": "970e8122f9e89517f29fe9df33c76b93ab5b0aeca9d4722adcce80e4bc54e94c",
+      "library_file_id": "libfile_fde3_f-5c726c875f6c8191a9f7fe5f6fc1d1ac_9b76d0a6c7548191b8ed6c61adf04117",
+      "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-5c726c875f6c8191a9f7fe5f6fc1d1ac_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+    },
+    {
+      "name": "mochi-v010-official-original.tar.gz",
+      "bytes": 200601309,
+      "sha256": "6ac7ee8738af33b5b839e3926880cf5997184f328170c13650fd6ca796466cf9",
+      "url": "https://gitlab.com/api/v4/projects/88319462/repository/archive.tar.gz?sha=v0.1.0",
+      "commit": "a0b75c37f9cb78d59fee830301607f1a5f72c875"
+    }
+  ],
+  "control_files": 195,
+  "control_inputs": "CONTROL-INPUTS.json",
+  "source_chain": [
+    {
+      "stage": "2.3.1",
+      "revision": "53b9e562554b82da8e551e7a71b0ae05b99b976a"
+    },
+    {
+      "stage": "fps",
+      "revision": "bdcdbb83815aac0e4651bdc50376f8bd8c9b1306"
+    },
+    {
+      "stage": "2.3.7 final",
+      "revision": "b5159982b03b3ae060efac51284dace26d69400f"
+    },
+    {
+      "stage": "2.3.7 Daniel",
+      "revision": "fabf2633a28f2a3a88f929a0bf61e06428fe5a73"
+    },
+    {
+      "stage": "2.3.8 integrated",
+      "revision": "db4365a4acaaeae8f4da425e7565c6e4b5c79420"
+    },
+    {
+      "stage": "2.3.8.2",
+      "revision": "0971c53f3e23ab6bd5cbc286b2601902d38264e5"
+    },
+    {
+      "stage": "1.0",
+      "revision": "caadef6a691b1e7758b3612127760f76db24d363"
+    },
+    {
+      "stage": "1.02",
+      "revision": "11e61de0e013d894f4ff7e43965a00a2bd48b2df"
+    },
+    {
+      "stage": "1.03",
+      "revision": "82267b8a0402b99c930b62a4b70336cfeccb5040"
+    },
+    {
+      "stage": "1.04",
+      "revision": "5910e7798627cae0ad60171974ad2b47a433f48d"
+    },
+    {
+      "stage": "1.04 logs",
+      "revision": "22987b6ece6f3682afacdbfeeead997368ae122e"
+    },
+    {
+      "stage": "1.04 XeFG",
+      "revision": "1eb4c77e1252eed6b360142b54aef11b9c1fcfca"
+    },
+    {
+      "stage": "1.04 candidate",
+      "revision": "fab212075782a749a39608a410ffc29a0f935253"
+    },
+    {
+      "stage": "Daniel rc2",
+      "revision": "dc570a7bb55138bd14921f36020459655535a40c"
+    },
+    {
+      "stage": "Daniel rc2 final",
+      "revision": "5366a762494729e3e8c5c15e19392a5218b1ee59"
+    },
+    {
+      "stage": "official v0.1.0 import",
+      "revision": "05fa4e0ae10db5abe53692f4629d77a2b279c96e"
+    },
+    {
+      "stage": "1.1 Base",
+      "revision": "ae499825672de77e17d31c022c0082edf8725b74"
+    },
+    {
+      "stage": "1.1 R2",
+      "revision": "72e931ec1d9e614985c1aebc5025df8a12641616"
+    },
+    {
+      "stage": "1.1 R3",
+      "revision": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849"
+    }
+  ],
+  "files": [
+    {
+      "name": "RESTORE-R3.py",
+      "bytes": 5808712,
+      "sha256": "b81872c3c2ba7c9fbbad54caa06a77b5b8766cab45e010e0d2f7acedb4d5bf26"
+    },
+    {
+      "name": "RESTORE-R3.md",
+      "bytes": 9125,
+      "sha256": "56a6348797ab220dac4de9dec3efb0c7f9fcbe3cf84d292850290d0284906496"
+    },
+    {
+      "name": "CONTROL-INPUTS.json",
+      "bytes": 96742,
+      "sha256": "90365dc476c5903e8320d0f6597453060c0f26fb649cdcaabf0a2979128cc106"
+    },
+    {
+      "name": "SOURCE-CHECKPOINT.json",
+      "bytes": 974,
+      "sha256": "564cf36ca43228b94609f632e7f37d1db45c68055e7fbad8aa2fb211dc906a4f"
+    },
+    {
+      "name": "INITIAL-R3-SOURCE.json",
+      "bytes": 903,
+      "sha256": "15919b51838ee710e65f2c434e7e2687f416a1d3a11f4c2ac1de2bf5c97f7a27"
+    },
+    {
+      "name": "independent-recovery-result.json",
+      "bytes": 22666,
+      "sha256": "f1213f0837d6fe0ae61bdcad66f7ea73dbe3c55f0514867f53cd1d1d3f04c57e"
+    },
+    {
+      "name": "independent-replay-evidence.zip",
+      "bytes": 18986,
+      "sha256": "7041a43455534a9c7a8a68711b34204292151bb123ce66afa19d49f02f80bc25"
+    },
+    {
+      "name": "empty-bundle-verification.log",
+      "bytes": 453,
+      "sha256": "87f6ff4f8229cab82bd44b3d242e36767902e9d1bcf1346362ed4aea112a35dd"
+    }
+  ]
+}

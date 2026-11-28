@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "source_root": "/workspace/scratch/0aab21fe56bf/r3-source",
+  "source": {
+    "revision": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+    "tree": "ffca9eaa076b8765eda9718462696140572b77bc",
+    "tracked_files": 11724,
+    "file_content_bytes": 755331063,
+    "canonical_manifest_sha256": "5fd48750ab8a0f1b26f310339b57f2a6edb5238a9bf4b35d6550998b5b77e386",
+    "history_shallow": false,
+    "reachable_commits": 364
+  },
+  "all_tracked_git_blobs_bytes_modes_verified": true,
+  "strict_fsck": true,
+  "source_controls_ref": "0db662f175a8f1b95b6e8ff4528190aa1dac37b5",
+  "base_archive_sha256": "970e8122f9e89517f29fe9df33c76b93ab5b0aeca9d4722adcce80e4bc54e94c",
+  "official_archive_sha256": "6ac7ee8738af33b5b839e3926880cf5997184f328170c13650fd6ca796466cf9",
+  "build_executed": false,
+  "windows_runtime_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

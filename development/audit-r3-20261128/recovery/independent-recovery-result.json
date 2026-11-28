@@ -1,0 +1,554 @@
+{
+  "schema": 1,
+  "passed": true,
+  "source_only": true,
+  "steps": [
+    {
+      "name": "base231",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/base/Lemmylevni-2.3.1-final-Kaynak/restore.py",
+        "--out",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/base231.log",
+      "log_sha256": "e048a184ed74ea7592b05067adcd8c35e5ba60ae99b56157e37b37e9a3ce3c71"
+    },
+    {
+      "name": "fps-verify",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "bundle",
+        "verify",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/fps/product-delta.bundle"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/fps-verify.log",
+      "log_sha256": "c233352eed4a0f73a2f64daf90e600031314f4d558824077173a0c13552ca34a"
+    },
+    {
+      "name": "fps-fetch",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "fetch",
+        "--no-tags",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/fps/product-delta.bundle",
+        "refs/heads/fps-verify-target"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/fps-fetch.log",
+      "log_sha256": "40d57fe98e87a5367e9eb830ddba7684880d99b9fde54e3d0904044de1adb13b"
+    },
+    {
+      "name": "fps-checkout",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "checkout",
+        "--detach",
+        "FETCH_HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/fps-checkout.log",
+      "log_sha256": "47cf6fd1f0b9da8f5c04c2b0b917aeed41a10dcb12655817a6c5d50de97b2a9e"
+    },
+    {
+      "name": "advance2382",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/recovery-v2382/advance.py",
+        "--repo",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "--checkpoints",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/checkpoints",
+        "--scratch",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/decoded2382",
+        "--spec",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/recovery-v2382/source.json",
+        "--receipt",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/advance2382.json"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/advance2382.log",
+      "log_sha256": "95fa4cc39fb4cb82692ca34cee5db919ef75e51281cd11c92d2f8d405b67fda1"
+    },
+    {
+      "name": "recovery-v100-20261126",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/recovery-v100-20261126/apply_delta.py",
+        "--repo",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "--receipt",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/recovery-v100-20261126.json"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/recovery-v100-20261126.log",
+      "log_sha256": "b03b99b29f7980c02edc3fc5ec4a6254308ec925631251b3839a1b7a275b19ba"
+    },
+    {
+      "name": "recovery-v102-20261126",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/recovery-v102-20261126/apply_delta.py",
+        "--repo",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "--receipt",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/recovery-v102-20261126.json"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/recovery-v102-20261126.log",
+      "log_sha256": "b4d80440ce8b94290659879506ad1ab1bc3268e258d6c443713a508395c51d73"
+    },
+    {
+      "name": "recovery-v103-20261126",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/recovery-v103-20261126/apply_delta.py",
+        "--repo",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "--receipt",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/recovery-v103-20261126.json"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/recovery-v103-20261126.log",
+      "log_sha256": "5a1bb338f0ab0b67c3dcf9c3f659eff5518e32495b9eeb3216c046372e83ba6b"
+    },
+    {
+      "name": "recovery-v104-20261126",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/recovery-v104-20261126/apply_delta.py",
+        "--repo",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "--receipt",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/recovery-v104-20261126.json"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/recovery-v104-20261126.log",
+      "log_sha256": "6723b526bda83acd18c70895ab1b1edc027421f2fa9d45ec4549c177d7882c4c"
+    },
+    {
+      "name": "work-v104-logs-20261126",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/work-v104-logs-20261126/apply_delta.py",
+        "--repo",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "--receipt",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/work-v104-logs-20261126.json"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-v104-logs-20261126.log",
+      "log_sha256": "58581eab35e770bfb9331c3429bf4605507bd20471594fd54d0dd86675c07e63"
+    },
+    {
+      "name": "work-v104-xefg-20261127",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/work-v104-xefg-20261127/apply_delta.py",
+        "--repo",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "--receipt",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/work-v104-xefg-20261127.json"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-v104-xefg-20261127.log",
+      "log_sha256": "42e2cf50936c082b096bccdf09b25664dc2b8a2eae5b814baf0543d483ad54dc"
+    },
+    {
+      "name": "work-v104-candidate-20261127-fab2120-verify",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "bundle",
+        "verify",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/work-v104-candidate-20261127-fab2120/source.bundle"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-v104-candidate-20261127-fab2120-verify.log",
+      "log_sha256": "e4b72173c4f7178ecd8308c1f44c4257d275939700931169ff185c4cd0056f1c"
+    },
+    {
+      "name": "work-v104-candidate-20261127-fab2120-fetch",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "fetch",
+        "--no-tags",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/work-v104-candidate-20261127-fab2120/source.bundle",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-v104-candidate-20261127-fab2120-fetch.log",
+      "log_sha256": "42fd3663c20709f57ca5015f71fafb8ffa49a586512a2323d565b22f6c968570"
+    },
+    {
+      "name": "work-v104-candidate-20261127-fab2120-checkout",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "checkout",
+        "--detach",
+        "FETCH_HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-v104-candidate-20261127-fab2120-checkout.log",
+      "log_sha256": "5597019411e871ddb0c5949ba3ed76cf24f955ef38af7c8ffa6c1be076a569d8"
+    },
+    {
+      "name": "work-daniel-rc2-20261127-dc570a7-verify",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "bundle",
+        "verify",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/work-daniel-rc2-20261127-dc570a7/source.bundle"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-daniel-rc2-20261127-dc570a7-verify.log",
+      "log_sha256": "0a789f19392ea082a6f28ebcac8d1bcd95f70b7d452d49fbd82adb035870826f"
+    },
+    {
+      "name": "work-daniel-rc2-20261127-dc570a7-fetch",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "fetch",
+        "--no-tags",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/work-daniel-rc2-20261127-dc570a7/source.bundle",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-daniel-rc2-20261127-dc570a7-fetch.log",
+      "log_sha256": "653807f1f1880785d2ca1e0dfebeda7cfd20a82f28c7906afbf7592c711bf122"
+    },
+    {
+      "name": "work-daniel-rc2-20261127-dc570a7-checkout",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "checkout",
+        "--detach",
+        "FETCH_HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-daniel-rc2-20261127-dc570a7-checkout.log",
+      "log_sha256": "3a68ac01ed1e50d9e4ac9203256552e87dd5ca830f7930c60fc5af19f9cced05"
+    },
+    {
+      "name": "work-daniel-rc2-20261127-5366a76-verify",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "bundle",
+        "verify",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/work-daniel-rc2-20261127-5366a76/source.bundle"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-daniel-rc2-20261127-5366a76-verify.log",
+      "log_sha256": "b3e398b07d743f6f1b739f439cfc17347c64556bcc7c72b924b72557284470f7"
+    },
+    {
+      "name": "work-daniel-rc2-20261127-5366a76-fetch",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "fetch",
+        "--no-tags",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/work-daniel-rc2-20261127-5366a76/source.bundle",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-daniel-rc2-20261127-5366a76-fetch.log",
+      "log_sha256": "a03010b76b28645c59c7f9320206a01218ddb81789382dfffa6d4247da5aedc2"
+    },
+    {
+      "name": "work-daniel-rc2-20261127-5366a76-checkout",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "checkout",
+        "--detach",
+        "FETCH_HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/work-daniel-rc2-20261127-5366a76-checkout.log",
+      "log_sha256": "fa5a4bd1d34f4812b41b5097c2312de643328a7d6f295bdf95e2d80c36ace349"
+    },
+    {
+      "name": "official-import",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "-B",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/mochi-1.1/recover-mochi110-import.py",
+        "restore",
+        "--repo",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "--official-source",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/official/DLSSNR-AMD-v0.1.0-a0b75c37f9cb78d59fee830301607f1a5f72c875",
+        "--metadata",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/mochi-1.1/mochi110-import.json.gz"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/official-import.log",
+      "log_sha256": "42ce2dabe7eb203e9a18886ed92e2f1d345bad3c2eae98345b3d11531bb38d24"
+    },
+    {
+      "name": "ae49982-verify",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "bundle",
+        "verify",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/mochi-1.1/source-ae49982.bundle"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/ae49982-verify.log",
+      "log_sha256": "26f94c3745847e37baa06e28e93318c072c2163396189123e0fca2044720374a"
+    },
+    {
+      "name": "ae49982-fetch",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "fetch",
+        "--no-tags",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/mochi-1.1/source-ae49982.bundle",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/ae49982-fetch.log",
+      "log_sha256": "33621c3a0e0b172e4148d12912b19c15a4f3160e220de89fedbc0df025184753"
+    },
+    {
+      "name": "ae49982-checkout",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "checkout",
+        "--detach",
+        "FETCH_HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/ae49982-checkout.log",
+      "log_sha256": "2972191a6725686a196c2e3341bd3460ada922ef5f74fb9142d5633341e0fc1c"
+    },
+    {
+      "name": "72e931e-verify",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "bundle",
+        "verify",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/mochi-1.1/source-72e931e.bundle"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/72e931e-verify.log",
+      "log_sha256": "d172b90063666365f177edb691fa13c4e044edc955acaed30a226ebc10c19143"
+    },
+    {
+      "name": "72e931e-fetch",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "fetch",
+        "--no-tags",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/mochi-1.1/source-72e931e.bundle",
+        "refs/heads/work/mochi-1.1-r2-receipt-20261127"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/72e931e-fetch.log",
+      "log_sha256": "1f99f60830be0431f291bdab6620c34866f9f45afff439c5ff0f8a36a26cd591"
+    },
+    {
+      "name": "72e931e-checkout",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "checkout",
+        "--detach",
+        "FETCH_HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/72e931e-checkout.log",
+      "log_sha256": "d08c44f9299c86b4510d00739257d4313a58fcfb39a13309f93137ec43897129"
+    },
+    {
+      "name": "b0d0fde-verify",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "bundle",
+        "verify",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/mochi-1.1/source-b0d0fde.bundle"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/b0d0fde-verify.log",
+      "log_sha256": "fab0a86df6574f6633661edd516856224b946e02366c55e4577fd1a72c416139"
+    },
+    {
+      "name": "b0d0fde-fetch",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "fetch",
+        "--no-tags",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/controls/development/mochi-1.1/source-b0d0fde.bundle",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/b0d0fde-fetch.log",
+      "log_sha256": "12b37fd0c82a3659807b7d0c613f18ea080e634be30a1559c69805a9cd7185a0"
+    },
+    {
+      "name": "b0d0fde-checkout",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "checkout",
+        "--detach",
+        "FETCH_HEAD"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/b0d0fde-checkout.log",
+      "log_sha256": "2e517c8fc488717d3a86e4373e0a3841635bd320cc7281fd0bb821afbb78b183"
+    },
+    {
+      "name": "final-fsck",
+      "command": [
+        "git",
+        "-C",
+        "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+        "fsck",
+        "--full",
+        "--strict",
+        "--no-reflogs"
+      ],
+      "exit_code": 0,
+      "log": "/workspace/scratch/0aab21fe56bf/r3-independent-replay-evidence/logs/final-fsck.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "started_utc": "2026-11-28T10:30:13.505123+00:00",
+  "out": "/workspace/scratch/0aab21fe56bf/r3-independent-replay",
+  "control_commit": "0db662f175a8f1b95b6e8ff4528190aa1dac37b5",
+  "chain_commit": "68cb4fdde722944b765e97f220c0ce773e754125",
+  "fps_commit": "d1e92e277a69722e67c3a6d6f1be4d0256078ce6",
+  "windows_runtime_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false,
+  "build_executed": false,
+  "control_files": 195,
+  "source_states": [
+    {
+      "revision": "bdcdbb83815aac0e4651bdc50376f8bd8c9b1306",
+      "tree": "f8c333f1101d288612ab820e1f849300873e4004",
+      "tracked_files": 8789,
+      "file_content_bytes": 489017142,
+      "canonical_manifest_sha256": "f4a3fa738c251348f668aad7b98cce2693b2e71d2a8ef31b7bd7be8b5e5bc9c7",
+      "history_shallow": false,
+      "reachable_commits": 174
+    },
+    {
+      "revision": "fab212075782a749a39608a410ffc29a0f935253",
+      "tree": "2a15c97983b4ec16c7caf8d89dd1d75dc5d8b5c2",
+      "tracked_files": 9646,
+      "file_content_bytes": 494584399,
+      "canonical_manifest_sha256": "905e1db98169beaa17e9112786c0dd79ff7051fe59cf39f91c09babdfbe09a8e",
+      "history_shallow": false,
+      "reachable_commits": 335
+    },
+    {
+      "revision": "dc570a7bb55138bd14921f36020459655535a40c",
+      "tree": "4fb6deadd6c19f3c131fae6e2450839792158a81",
+      "tracked_files": 9665,
+      "file_content_bytes": 494692334,
+      "canonical_manifest_sha256": "60769e60c8f15f1a864879e7e68cae4586c9d78abce63befb7449b510ad861da",
+      "history_shallow": false,
+      "reachable_commits": 337
+    },
+    {
+      "revision": "5366a762494729e3e8c5c15e19392a5218b1ee59",
+      "tree": "58be66c1ce46aabfec9625530c5f877a079e07fe",
+      "tracked_files": 9665,
+      "file_content_bytes": 494698306,
+      "canonical_manifest_sha256": "1bac642e8d00db0a2b146c9e5fca42c4f668878ed82a8a6455e00e1fb238282d",
+      "history_shallow": false,
+      "reachable_commits": 338
+    },
+    {
+      "revision": "ae499825672de77e17d31c022c0082edf8725b74",
+      "tree": "bcf443efc81591b80a88d4e46f3f1a13b3a16f78",
+      "tracked_files": 11699,
+      "file_content_bytes": 755123127,
+      "canonical_manifest_sha256": "eb0789b9964c7305216a647595d699e5b9ffbe7ca7375d640028debc7d7a9700",
+      "history_shallow": false,
+      "reachable_commits": 357
+    },
+    {
+      "revision": "72e931ec1d9e614985c1aebc5025df8a12641616",
+      "tree": "0e06e70064ea73becf4e4bf10e7d65601c2b0840",
+      "tracked_files": 11709,
+      "file_content_bytes": 755128461,
+      "canonical_manifest_sha256": "0b290d67792151e066d086230248654687fe1d6787724d961441bf8f3d3aaae9",
+      "history_shallow": false,
+      "reachable_commits": 360
+    },
+    {
+      "revision": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+      "tree": "ffca9eaa076b8765eda9718462696140572b77bc",
+      "tracked_files": 11724,
+      "file_content_bytes": 755331063,
+      "canonical_manifest_sha256": "5fd48750ab8a0f1b26f310339b57f2a6edb5238a9bf4b35d6550998b5b77e386",
+      "history_shallow": false,
+      "reachable_commits": 364
+    }
+  ],
+  "source": {
+    "revision": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+    "tree": "ffca9eaa076b8765eda9718462696140572b77bc",
+    "tracked_files": 11724,
+    "file_content_bytes": 755331063,
+    "canonical_manifest_sha256": "5fd48750ab8a0f1b26f310339b57f2a6edb5238a9bf4b35d6550998b5b77e386",
+    "history_shallow": false,
+    "reachable_commits": 364
+  },
+  "source_clean": true,
+  "finished_utc": "2026-11-28T10:32:11.612215+00:00",
+  "script_sha256": "b81872c3c2ba7c9fbbad54caa06a77b5b8766cab45e010e0d2f7acedb4d5bf26",
+  "base_archive_sha256": "970e8122f9e89517f29fe9df33c76b93ab5b0aeca9d4722adcce80e4bc54e94c",
+  "official_archive_sha256": "6ac7ee8738af33b5b839e3926880cf5997184f328170c13650fd6ca796466cf9"
+}
