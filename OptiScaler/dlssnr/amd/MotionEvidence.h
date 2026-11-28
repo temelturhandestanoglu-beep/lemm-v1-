@@ -33,6 +33,26 @@ inline Rejection Validate(const MotionEstimate& estimate,const FrameIdentity& cu
     return estimate.source==MotionSource::None?Rejection::ResourceMissing:Rejection::None;
 }
 
+// A fence value only describes its own timeline. Keep the producing list and input
+// identity with the observation used to admit this frame's readback and export.
+struct Completion {
+    FrameIdentity identity{};
+    std::uintptr_t queue=0,fence=0,list=0;
+    std::uint64_t serial=0,epoch=0,value=0;
+    std::uintptr_t depthResource=0;
+
+    Rejection ValidateExport(const MotionEstimate& estimate,const FrameIdentity& current,
+                             std::uintptr_t consumer,std::uint64_t generation,std::uint64_t frameSerial) const {
+        const auto status=Validate(estimate,current,consumer,value,generation,frameSerial);
+        if(status!=Rejection::None)return status;
+        const auto& r=estimate.motion;
+        if(identity!=current || serial!=frameSerial || epoch!=generation)return Rejection::FrameMismatch;
+        if(queue!=consumer || queue!=r.producerQueue || fence!=r.completionFence ||
+           list!=r.commandList || serial!=r.completionValue)return Rejection::OwnerConflict;
+        return Rejection::None;
+    }
+};
+
 inline bool NativePairReady(const FrameIdentity& current,const ResourceReceipt& motion,const ResourceReceipt& depth,
                             std::uintptr_t queue,std::uint64_t mvCompleted,std::uint64_t depthCompleted) {
     return motion.nativeGameSource && depth.nativeGameSource && motion.resource!=depth.resource &&

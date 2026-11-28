@@ -61,7 +61,7 @@ namespace Lemmylevni::FrameProvenance{struct Pub{void Completed(std::uintptr_t,U
 struct Option{bool value_or_default(){return true;}};struct Config{Option LegacyFsrNative;static Config* Instance(){static Config c;return &c;}};
 enum class SwapchainInteropApi{Dx11wDx12};struct State{SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;static State& Instance(){static State s;return s;}};
 namespace Util{double MillisecondsNow(){return 100;}}
-namespace LegacyFsr{struct Flag{void store(bool){}}PublishedLayout;struct Inputs{Command* cmd=nullptr;Device* device=nullptr;Queue* queue=nullptr;Fence* fence=nullptr;ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr,*target=nullptr;int format=0,targetState=0,colourState=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;UINT width=0,height=0,renderWidth=0,renderHeight=0;bool requested=false,legacyOrigin=false,realDepth=false,flowValid=false,depthReversed=false,cut=false,keepNativeGuides=false;UINT64 stream=0,generation=0;double nowMs=0;};struct Stage{bool apply=true,discard=false;unsigned rescale=0,draws=0,finishes=0;Inputs seen{};bool Record(Inputs in){seen=in;if(apply){++draws;if(!in.keepNativeGuides)++rescale;}return apply;}bool Stretch(Inputs){++draws;return true;}bool RescaleGuides(Inputs){++rescale;return true;}bool DiscardList(){return discard;}std::string TakeLog(){return {};}void Finish(bool){++finishes;}};}
+namespace LegacyFsr{struct Flag{void store(bool){}}PublishedLayout;struct Inputs{Command* cmd=nullptr;Device* device=nullptr;Queue* queue=nullptr;Fence* fence=nullptr;ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr,*target=nullptr;int format=0,targetState=0,colourState=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;UINT width=0,height=0,renderWidth=0,renderHeight=0;bool requested=false,legacyOrigin=false,realDepth=false,flowValid=false,depthReversed=false,cut=false,keepNativeGuides=false;UINT64 stream=0,generation=0;double nowMs=0;};struct Stage{bool apply=true,discard=false;unsigned rescale=0,draws=0,finishes=0;Inputs seen{};bool Record(Inputs in){seen=in;if(apply){++draws;if(!in.keepNativeGuides)++rescale;}return apply;}bool Stretch(Inputs){++draws;return true;}bool RescaleGuides(Inputs){++rescale;return true;}bool DiscardList(){return discard;}std::string TakeLog(){return {};}ID3D12Resource fullMotion,fullDepth;ID3D12Resource* FullMotion(){return &fullMotion;}ID3D12Resource* FullDepth(){return &fullDepth;}void Finish(bool){++finishes;}};}
 
 struct StageReplay {
     unsigned allocated=0,dispatched=0,drawn=0;ComPtr<ID3D12Resource> output;
@@ -86,6 +86,9 @@ struct Context{
     bool guideResetPending=false;unsigned liveGuideStart=0;unsigned RemainingGuideBudget(){return 0;}
     Device d;Queue q;Fence f;Allocator a;Command c;ID3D12Resource m,z,frame,target;
     ComPtr<Device> device{&d};ComPtr<Queue> queue{&q};ComPtr<Fence> fence{&f},postFence{&d.f};ComPtr<Allocator> postAllocator{&a};ComPtr<Command> postCmd{&c};
+    // @@POST_PROOF@@
+    PostGuideSubmission postGuideSubmission{};ComPtr<ID3D12Resource> lastExportedMotion,lastExportedDepth;
+    bool snapshotRecorded=false;ComPtr<ID3D12Resource> snapshotMotion,snapshotDepth;
     ComPtr<ID3D12Resource> motion{&m},depth{&z},heldBack,postFrame,postTarget,postMotion,postDepth;
     UINT width=640,height=360,postWidth=0,postHeight=0;UINT64 serial=1,postSerial=0,guideEpoch=1;
     bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false,postGuides=false,postNativeGuides=false,postDepthReversed=false;
@@ -186,7 +189,29 @@ void CheckAdmissionInterleavings(){
     std::cout<<checks<<" main/post admission interleavings ";
 }
 int main(int argc,char** argv){try{std::string t=argv[1];Context c;
-if(t=="leased-resize"){
+if(t=="retire-export-pair"){
+    c.lastExportedMotion=&c.m;c.lastExportedDepth=&c.z;c.postGuideSubmission.serial=9;
+    const auto callerMotion=c.lastExportedMotion,callerDepth=c.lastExportedDepth;
+    auto retained=[&]{return c.lastExportedMotion.Get()==&c.m && c.lastExportedDepth.Get()==&c.z && c.postGuideSubmission.serial==9;};
+    c.guidesLeased=true;c.ResetSize();Require(retained(),"live SDK lease dropped the last exported pair");
+    c.guidesLeased=false;c.postSerial=2;c.ResetSize();Require(retained(),"pending post dropped the last exported pair");
+    c.d.f.completed=c.postSerial;c.f.completed=0;c.ResetSize();Require(retained(),"pending main dropped the last exported pair");
+    c.f.completed=c.serial;c.postSubmissionUnconfirmed=true;c.ResetSize();Require(retained(),"quarantine released export references");
+    c.postSubmissionUnconfirmed=false;c.ResetSize();
+    Require(!c.lastExportedMotion && !c.lastExportedDepth && !c.postGuideSubmission.serial &&
+            callerMotion.Get()==&c.m && callerDepth.Get()==&c.z,"safe retirement lost caller reference or retained the export");
+}else if(t=="record-native" || t=="record-scaled"){
+    const bool native=t=="record-native";Require(c.Post(native) && c.postGuides,"post submission failed");
+    const auto& p=c.postGuideSubmission;
+    Require(p.native==native && p.serial==c.postSerial && p.frame.serial==c.serial && p.frame.epoch==c.guideEpoch &&
+        p.frame.source==c.guideSource && p.queue==reinterpret_cast<std::uintptr_t>(c.queue.Get()) &&
+        p.list==reinterpret_cast<std::uintptr_t>(c.postCmd.Get()) && p.fence==reinterpret_cast<std::uintptr_t>(c.postFence.Get()) &&
+        p.motion==reinterpret_cast<std::uintptr_t>(native?c.motion.Get():c.legacyFsr.FullMotion()) &&
+        p.depth==reinterpret_cast<std::uintptr_t>(native?c.depth.Get():c.legacyFsr.FullDepth()),
+        "receipt did not use both resources and timeline of the actually recorded post pass");
+    c.d.f.completed=c.postSerial;c.q.failSignal=true;try{c.Post(native);}catch(...){}
+    Require(!c.postGuideSubmission.serial && !c.postGuides && c.postSubmissionUnconfirmed,"failed signal retained previous proof");
+}else if(t=="leased-resize"){
         context=&c;c.guidesLeased=true;
         c.BeforeResize();c.ResetSize();Require(!c.sizeResets && c.guideResizePending,"leased guide storage recycled");
         Require(!Follow(&c.d,&c.q) && !c.sizeResets,"leased context selected as writer");

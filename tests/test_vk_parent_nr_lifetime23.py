@@ -122,7 +122,7 @@ def main():
         if part not in code:
             raise RuntimeError('production extraction was changed')
     cpp.write_text(code)
-    command = ['c++', '-std=c++20', '-O1', '-g', '-pthread', '-fsanitize=undefined',
+    command = ['c++', '-include', str(root/'tests/present_progress_fixture.h'), '-std=c++20', '-O1', '-g', '-pthread', '-fsanitize=undefined',
                '-fno-sanitize-recover=all', '-I' + str(root / 'OptiScaler'), str(cpp), '-o', str(binary)]
     compiled = subprocess.run(command, capture_output=True, text=True)
     (out / 'compile.log').write_text(compiled.stdout + compiled.stderr)

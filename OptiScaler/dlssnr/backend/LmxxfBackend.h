@@ -211,7 +211,7 @@ class LmxxfBackend final : public Host
     // SDK acceptance, not proof of neural dispatch or GPU completion. Valid
     // producer/consumer fallback lists still run when EnqueueHip refuses the job.
     using BeforeOwnConsumer = void (*)(void*,ID3D12CommandList*,const MochizukiNrInfo*) noexcept;
-    struct OwnSubmission { bool producerExecuted=false, consumerExecuted=false; };
+    struct OwnSubmission { bool producerExecuted=false, consumerExecuted=false, producerSignaled=false; };
     // Called synchronously after enqueue/current capability-gated proof, with the
     // output-copy list still open. Append selected work and Close, or throw.
     // Return true only for exact current observed model work; capture uses the
@@ -221,6 +221,7 @@ class LmxxfBackend final : public Host
     using FinishOwnConsumer = std::function<bool(const MochizukiNrInfo*)>;
     bool SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
                         BeforeOwnConsumer beforeConsumer=nullptr,void* consumerContext=nullptr,
-                        const FinishOwnConsumer& finishConsumer={},OwnSubmission* outcome=nullptr);
+                        const FinishOwnConsumer& finishConsumer={},OwnSubmission* outcome=nullptr,
+                        ID3D12Fence* producerFence=nullptr,std::uint64_t producerValue=0);
 };
 } // namespace DlssNr::Backend

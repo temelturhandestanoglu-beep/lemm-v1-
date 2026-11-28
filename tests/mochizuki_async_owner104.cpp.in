@@ -63,6 +63,7 @@ struct NetworkKey {
     int network=3,layers=0;
     uint32_t renoInterleavedPasses=0,renoInterleavedPreset=0;
     bool operator==(const NetworkKey&)const=default;
+    @CAPACITY_METHODS@
 };
 struct Geometry {UINT width=1920,height=1080;bool operator==(const Geometry&)const=default;};
 struct ID3D12Resource{};

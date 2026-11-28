@@ -405,6 +405,7 @@ struct Context {
     ComPtr<ID3D12CommandQueue> danielQueue;
     bool lastGuideSubmissionProven=false,lastNeuralEnqueued=false;
     ComPtr<ID3D12GraphicsCommandList> cmd;
+    bool snapshotAllocationAttempted=false,snapshotRecorded=false;ComPtr<ID3D12Fence> snapshotFence;ComPtr<ID3D12Resource> snapshotMotion,snapshotDepth,lastExportedMotion,lastExportedDepth;struct{}postGuideSubmission;
     ComPtr<ID3D12Fence> fence,postFence;
     ComPtr<ID3D12Resource> input,motion,depth,output,borrowedCanvas,layerOriginal,layerHeld;
     ComPtr<ID3D12Resource> flowInput,flowSparse,flowScd,flowScdReadback;
@@ -505,7 +506,7 @@ struct Context {
         // @SUBMIT_FAILURE@
         // @SUBMIT_SIGNAL@
         // @SUBMIT_GUIDE_ASSOCIATION@
-        (void)motionSubmissionProven;lastGuideSubmissionProven=guideSubmissionProven;lastNeuralEnqueued=neuralEnqueued;
+        (void)guideFence;(void)motionSubmissionProven;lastGuideSubmissionProven=guideSubmissionProven;lastNeuralEnqueued=neuralEnqueued;
         return true;
     }
     void Complete(){fence->completed=serial;}

@@ -44,7 +44,7 @@
 namespace lemmy
 {
 
-inline constexpr const char* kEdition = "Mochi 0.1.0 / Lemmylevni 1.1 base-r5-hf3";
+inline constexpr const char* kEdition = "Mochi 0.1.0 / Lemmylevni 1.1 base-r5-hf4";
 
 // [Network] Model: the networks the panel and Ctrl+F11 go through, in order.
 namespace detail

@@ -74,6 +74,8 @@
 
 namespace AmdPresentExperimental
 {
+namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
+using GuideDetail = GuideProgress::CoreGuideDetail;
 using Microsoft::WRL::ComPtr;
 using Lemmylevni::Telemetry::GuideStage;
 inline void SetMotionDebugView(int view){native::motion_debug::Set(view);}
@@ -135,6 +137,14 @@ struct GuideExportObservation {
     bool mainChecked=false,postChecked=false;
     std::uint64_t completed=0,required=0,postCompleted=0,postRequired=0;
 };
+// Captured from the list that actually read/restored the original guides or
+// wrote the scaled pair. The SDK-facing offer is validated against this record.
+struct PostGuideSubmission {
+    LegacyGuideSafety::FrameStamp frame{};
+    std::uintptr_t queue=0,list=0,fence=0,motion=0,depth=0;
+    std::uint64_t serial=0;
+    bool native=false;
+};
 struct Context;
 inline bool ClaimDanielSource(Context* owner);
 inline void ReleaseDanielSource(Context* owner);
@@ -161,6 +171,10 @@ struct Context
     ComPtr<ID3D12Fence> started;
     UINT64 startSerial = 0;
     ComPtr<ID3D12Resource> input, motion, depth, output, heldBack;
+    ComPtr<ID3D12Resource> snapshotMotion,snapshotDepth,lastExportedMotion,lastExportedDepth;
+    ComPtr<ID3D12Fence> snapshotFence;
+    bool snapshotAllocationAttempted=false,snapshotRecorded=false;
+    MotionEvidence::Completion guideCompletion{};
     // The bridge owns this canvas and writes it before Render. Its external writer must prove both our main
     // and later post work idle before overwrite/replacement, including pipelined and NR-off frames.
     ComPtr<ID3D12Resource> borrowedCanvas;
@@ -199,6 +213,20 @@ struct Context
     void ResetMotionData() {
         previousGuideInput={};motionEstimate={};
         debugPass.RetireInputs();heldNative={};usingNative=false;
+    }
+    void CopyGuideSnapshot(ID3D12Resource* source,ID3D12Resource* snapshot) {
+        Transition(cmd.Get(),source,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_SOURCE);
+        Transition(cmd.Get(),snapshot,D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_COPY_DEST);
+        cmd->CopyResource(snapshot,source);
+        Transition(cmd.Get(),snapshot,D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_COMMON);
+        Transition(cmd.Get(),source,D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    }
+    bool RecordGuideSnapshots(bool requested) {
+        if(!requested || !snapshotMotion || !snapshotDepth)return false;
+        GuideProgress::Scope progress(GuideDetail::GuideSnapshotCopy);
+        CopyGuideSnapshot(motion.Get(),snapshotMotion.Get());
+        CopyGuideSnapshot(depth.Get(),snapshotDepth.Get());
+        return true;
     }
     void CopyNativeMotion() {
         const auto state=static_cast<D3D12_RESOURCE_STATES>(heldNative.mvReceipt.trackedState);
@@ -299,24 +327,26 @@ struct Context
     ComPtr<ID3D12GraphicsCommandList> postCmd;
     ComPtr<ID3D12Fence> postFence;
     UINT64 postSerial=0;
+    PostGuideSubmission postGuideSubmission{};
     // Execute may have reached the driver even if Signal/Execute reports failure. Keep every borrowed resource
     // and block all Context/Stage reuse until an actual covering post fence can prove completion.
     bool postSubmissionUnconfirmed=false;
     ComPtr<ID3D12Resource> postFrame,postTarget,postMotion,postDepth;
     bool WaitForPost(DWORD ms = 4000)
     {
+        GuideProgress::Scope progress(GuideDetail::PostWait);
         if(postSubmissionUnconfirmed)return false;
         if(!postFence)return true;
-        auto completed=postFence->GetCompletedValue();
+        auto completed=GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return postFence->GetCompletedValue(); });
         if(completed==UINT64_MAX)return false;
         if(completed<postSerial){
             if(!ms)return false;
             HANDLE done=CreateEventW(nullptr,FALSE,FALSE,nullptr);
             if(!done)return false;
-            const bool signaled=SUCCEEDED(postFence->SetEventOnCompletion(postSerial,done)) &&
-                                WaitForSingleObject(done,ms)==WAIT_OBJECT_0;
+            const bool signaled=SUCCEEDED(GuideProgress::Call(GuideDetail::PostFenceArm, [&] { return postFence->SetEventOnCompletion(postSerial,done); })) &&
+                                GuideProgress::Call(GuideDetail::PostFenceWait, [&] { return WaitForSingleObject(done,ms); })==WAIT_OBJECT_0;
             CloseHandle(done);
-            completed=postFence->GetCompletedValue();
+            completed=GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return postFence->GetCompletedValue(); });
             if(!signaled || completed==UINT64_MAX || completed<postSerial)return false;
         }
         postFrame.Reset();postTarget.Reset();postMotion.Reset();postDepth.Reset();
@@ -355,19 +385,20 @@ struct Context
     bool PostUpscale(ID3D12Resource* frame,ID3D12Resource* target,DlssNr::LegacyFrame::SourceStamp source,bool frameRan,
                      bool preferNativeXeFgGuides=false)
     {
-        postGuides=false;postNativeGuides=false;
-        if(!frame || !target || !motion || !depth)return false;
+        GuideProgress::Scope progress(GuideDetail::PostUpscale);
+        postGuides=false;postNativeGuides=false;postGuideSubmission={};
+        if(!frame || !target || !motion || !depth || postSerial>=UINT64_MAX-1)return false;
         const auto td=target->GetDesc();
         if(!postFence){
             DlssNr::Submission::SuppressProxyWrap privateList;
             Check(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&postFence)));
             Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&postAllocator)));
             Check(device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,postAllocator.Get(),nullptr,IID_PPV_ARGS(&postCmd)));
-            Check(postCmd->Close());
+            Check(GuideProgress::Call(GuideDetail::PostListClose, [&] { return postCmd->Close(); }));
         }
         if(!WaitForPost(liveGuideStart?RemainingGuideBudget():250u))return false;
-        Check(postAllocator->Reset());
-        Check(postCmd->Reset(postAllocator.Get(),nullptr));
+        Check(GuideProgress::Call(GuideDetail::PostAllocatorReset, [&] { return postAllocator->Reset(); }));
+        Check(GuideProgress::Call(GuideDetail::PostListReset, [&] { return postCmd->Reset(postAllocator.Get(),nullptr); }));
         LegacyFsr::Inputs fi{};
         fi.cmd=postCmd.Get();fi.device=device.Get();fi.queue=queue.Get();fi.fence=postFence.Get();
         fi.colour=frame;fi.depth=depth.Get();fi.motion=motion.Get();
@@ -387,16 +418,16 @@ struct Context
         Transition(postCmd.Get(),frame,D3D12_RESOURCE_STATE_PRESENT,read);
         Transition(postCmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         Transition(postCmd.Get(),depth.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-        const bool applied=legacyFsr.Record(fi);
+        const bool applied=GuideProgress::Call(GuideDetail::FsrRecord, [&] { return legacyFsr.Record(fi); });
         bool guidesReady=applied,drawn=applied;
         if(!legacyFsr.DiscardList() && !applied){
-            drawn=legacyFsr.Stretch(fi);
-            guidesReady=drawn && fi.flowValid && (fi.keepNativeGuides || legacyFsr.RescaleGuides(fi));
+            drawn=GuideProgress::Call(GuideDetail::FsrStretch, [&] { return legacyFsr.Stretch(fi); });
+            guidesReady=drawn && fi.flowValid && (fi.keepNativeGuides || GuideProgress::Call(GuideDetail::GuideRescale, [&] { return legacyFsr.RescaleGuides(fi); }));
         }
         if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO("{}",line);
         if(legacyFsr.DiscardList() || !drawn){
             // Nothing usable was recorded: the list is dropped, never executed.
-            const auto closed=postCmd->Close();
+            const auto closed=GuideProgress::Call(GuideDetail::PostListClose, [&] { return postCmd->Close(); });
             legacyFsr.Finish(false);
             Check(closed);
             return false;
@@ -404,13 +435,25 @@ struct Context
         Transition(postCmd.Get(),depth.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COMMON);
         Transition(postCmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COMMON);
         Transition(postCmd.Get(),frame,read,D3D12_RESOURCE_STATE_PRESENT);
-        Check(postCmd->Close());
+        Check(GuideProgress::Call(GuideDetail::PostListClose, [&] { return postCmd->Close(); }));
         ID3D12CommandList* lists[]={postCmd.Get()};
+        PostGuideSubmission recorded{};
+        if(guidesReady && frameRan && LegacyGuideSafety::Valid(submittedGuideFrame) &&
+           submittedGuideFrame.source==source && guideSource==source &&
+           submittedGuideFrame.epoch==guideEpoch && submittedGuideFrame.serial==serial) {
+            auto* recordedMotion=fi.keepNativeGuides?fi.motion:legacyFsr.FullMotion();
+            auto* recordedDepth=fi.keepNativeGuides?fi.depth:legacyFsr.FullDepth();
+            recorded={submittedGuideFrame,reinterpret_cast<std::uintptr_t>(fi.queue),
+                reinterpret_cast<std::uintptr_t>(fi.cmd),reinterpret_cast<std::uintptr_t>(fi.fence),
+                reinterpret_cast<std::uintptr_t>(recordedMotion),reinterpret_cast<std::uintptr_t>(recordedDepth),
+                postSerial+1,fi.keepNativeGuides};
+        }
         postFrame=frame;postTarget=target;postMotion=motion;postDepth=depth;
         postSubmissionUnconfirmed=true;
-        queue->ExecuteCommandLists(1,lists);
-        Check(queue->Signal(postFence.Get(),++postSerial));
+        GuideProgress::Call(GuideDetail::QueueExecute, [&] { return queue->ExecuteCommandLists(1,lists); });
+        Check(GuideProgress::Call(GuideDetail::PostSignal, [&] { return queue->Signal(postFence.Get(),++postSerial); }));
         postSubmissionUnconfirmed=false;
+        postGuideSubmission=recorded;
         legacyFsr.Finish(true);
         postGuides=guidesReady;postNativeGuides=guidesReady && fi.keepNativeGuides;
         postWidth=fi.width;postHeight=fi.height;
@@ -434,7 +477,7 @@ struct Context
         }
         if (frameSubmissionUnconfirmed)
             return false;
-        const auto completed = fence->GetCompletedValue();
+        const auto completed = GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); });
         Lemmylevni::FrameProvenance::Published.Completed(reinterpret_cast<std::uintptr_t>(this), completed, GetTickCount64());
         if (completed == UINT64_MAX)
             return false;
@@ -445,10 +488,10 @@ struct Context
         if (!done)
             return false;
         const bool signaled =
-            SUCCEEDED(fence->SetEventOnCompletion(serial, done)) && WaitForSingleObject(done, ms) == WAIT_OBJECT_0;
+            SUCCEEDED(GuideProgress::Call(GuideDetail::FrameFenceArm, [&] { return fence->SetEventOnCompletion(serial, done); })) && GuideProgress::Call(GuideDetail::FrameFenceWait, [&] { return WaitForSingleObject(done, ms); }) == WAIT_OBJECT_0;
         CloseHandle(done);
         // An event wake alone is not proof that this frame finished on a live device.
-        const auto finished = fence->GetCompletedValue();
+        const auto finished = GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); });
         Lemmylevni::FrameProvenance::Published.Completed(reinterpret_cast<std::uintptr_t>(this), finished, GetTickCount64());
         return signaled && finished != UINT64_MAX && finished >= serial;
     }
@@ -474,8 +517,8 @@ struct Context
         if (stopped && !timedOut)
             return;
         stopped = true;
-        timedOut = fence->GetCompletedValue() != UINT64_MAX &&
-                   (!postFence || postFence->GetCompletedValue() != UINT64_MAX);
+        timedOut = GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }) != UINT64_MAX &&
+                   (!postFence || GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return postFence->GetCompletedValue(); }) != UINT64_MAX);
         status = timedOut ? std::string("NR without upscaling: GPU timeout ") + what +
                                 "; NR goes on once that frame finishes"
                           : std::string("NR without upscaling: the D3D12 device was removed; NR is off");
@@ -489,7 +532,7 @@ struct Context
             return false;
         if (!stopped)
             return true;
-        const auto completed = fence->GetCompletedValue();
+        const auto completed = GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); });
         if (!timedOut || completed == UINT64_MAX || completed < serial)
             return false;
         heldBack.Reset();
@@ -506,16 +549,18 @@ struct Context
     // GPU may still read it, so it is kept until Resume sees the frame finish.
     void ReleaseBackBuffer(DWORD ms = 4000)
     {
+        GuideProgress::Scope progress(GuideDetail::ReleaseBackBuffer);
         const bool done = WaitForFrame(ms);
         if (!done)
             TimedOut("on NR's frame; the backbuffer is kept until it finishes");
         // A permanent live-queue failure is not completion. On device removal
         // release only the game's buffer; pass/runtime leases stay retained.
-        if (done || fence->GetCompletedValue() == UINT64_MAX)
+        if (done || GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }) == UINT64_MAX)
             heldBack.Reset();
     }
     void BeforeResize()
     {
+        GuideProgress::Scope progress(GuideDetail::BeforeResize);
         // A completed GL resource-frame has no game swapchain buffer to release.
         // Its child can still own motion/depth on a private SDK queue.
         if (guidesLeased.load())
@@ -524,7 +569,7 @@ struct Context
             return;
         }
         // The game's ResizeBuffers fails while NR holds one of its buffers.
-        if (heldBack && fence->GetCompletedValue() < serial)
+        if (heldBack && GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }) < serial)
             LOG_WARN(
                 "NR without upscaling: a resize waits up to 4 s for NR's frame, which holds the game's backbuffer");
         ReleaseBackBuffer();
@@ -538,6 +583,7 @@ struct Context
     bool UpdateNr(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,
                   DlssNr::LegacyFrame::SourceStamp source,const std::filesystem::path& directory)
     {
+        GuideProgress::Scope progress(GuideDetail::NrSelection);
         namespace B=DlssNr::Backend;
         if(!source.identity || !source.generation)return false;
         B::MochizukiFrameOwnerScope mochiOwnerScope(nrOwner,nrRetirementPending);
@@ -639,6 +685,7 @@ struct Context
     }
     void PollNrRetirement()
     {
+        GuideProgress::Scope progress(GuideDetail::Retirement);
         DlssNr::Backend::MochizukiFrameOwnerScope mochiOwnerScope(nrOwner,nrRetirementPending);
         if(danielReleasePending && !guidesLeased.load() && WaitForFrame(0) &&
            (!danielSession || (danielSession->Quiescent() && danielSession->RetireGeneration()))){
@@ -683,6 +730,7 @@ struct Context
     }
     void PollSourceRetirement()
     {
+        GuideProgress::Scope progress(GuideDetail::Retirement);
         PollNrRetirement();
         if(!sourceRetired || sourceReleased || nrRetirementPending || guidesLeased.load() || !WaitForFrame(0))return;
         if((danielSession && (!danielSession->Quiescent() || !danielSession->RetireGeneration())) ||
@@ -716,10 +764,11 @@ struct Context
     // Motion/depth stay leased to XeFG; discard must not replace that lease.
     void ResetGuideHistory(bool retainHistoryResources = false)
     {
+        GuideProgress::Scope progress(GuideDetail::GuideHistoryReset);
         ResetMotionData();
         const bool keepFlow = retainHistoryResources && flowCreated && !flowFailed && !flowRecordingPending;
         if (!keepFlow) {
-            if (flowCreated) OptiFfxOpticalflowContextDestroy(&flowContext);
+            if (flowCreated) GuideProgress::Call(GuideDetail::FfxDestroy, [&] { return OptiFfxOpticalflowContextDestroy(&flowContext); });
             flowCreated = false;
             flowRecordingPending = false;
             flowInput.Reset();
@@ -738,9 +787,9 @@ struct Context
         // Unsubmitted recordings advanced resource state tracking without execution;
         // temporal Reset cannot roll those states back, so rebuild after this fence.
         if (f5Flow) {
-            f5Flow->ReadSceneCut(false);
-            if (retainHistoryResources && !f5Flow->Failed() && !f5Flow->HasUnsubmittedRecording()) f5Flow->Reset();
-            else f5Flow.reset();
+            GuideProgress::Call(GuideDetail::F5Readback, [&] { return f5Flow->ReadSceneCut(false); });
+            if (retainHistoryResources && !f5Flow->Failed() && !f5Flow->HasUnsubmittedRecording()) GuideProgress::Call(GuideDetail::F5Reset, [&] { return f5Flow->Reset(); });
+            else GuideProgress::Call(GuideDetail::F5Destroy, [&] { return f5Flow.reset(); });
         }
         flowContinuity.Clear();
         flowSignature = UINT_MAX;
@@ -763,10 +812,11 @@ struct Context
     {
         Context& owner;
         bool mayBeSubmitted=false;
-        ~GuideRecordingGuard(){if(!mayBeSubmitted)owner.ResetGuideHistory();}
+        ~GuideRecordingGuard(){if(!mayBeSubmitted){GuideProgress::Scope progress(GuideDetail::GuideRollback);owner.ResetGuideHistory();}}
     };
     void ResetSize()
     {
+        GuideProgress::Scope progress(GuideDetail::ResetSize);
         // Direct reset callers must not retire resources referenced by a later post list.
         if (guidesLeased.load())
         {
@@ -775,6 +825,7 @@ struct Context
         }
         guideResizePending = false;
         if(!WaitForFrame(0)){resizeMissed=true;return;}
+        lastExportedMotion.Reset();lastExportedDepth.Reset();postGuideSubmission={};
         // ResetSize is reached after the actual owner fence. Retire only query
         // work whose own fence proves completion; discard any old measurements.
         (void)stageTimer.Poll();
@@ -795,6 +846,7 @@ struct Context
         ResetGuideHistory();
         input.Reset();
         output.Reset();
+        snapshotMotion.Reset();snapshotDepth.Reset();snapshotAllocationAttempted=false;
         borrowedCanvas.Reset();
         layerOriginal.Reset();layerHeld.Reset();lastLayerInput=false;
         if (motion)
@@ -811,13 +863,14 @@ struct Context
     }
     Context(ID3D12Device* d, ID3D12CommandQueue* q) : device(d), queue(q)
     {
+        GuideProgress::Scope progress(GuideDetail::Resources);
         {
             // This private NR list is submitted through the physical queue path.
             // Keep game-list wrapping enabled without wrapping our owned list.
             DlssNr::Submission::SuppressProxyWrap privateList;
             Check(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator)));
             Check(d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr, IID_PPV_ARGS(&cmd)));
-            Check(cmd->Close());
+            Check(GuideProgress::Call(GuideDetail::ListClose, [&] { return cmd->Close(); }));
         }
         Check(d->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)));
         Check(d->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&started)));
@@ -854,6 +907,7 @@ struct Context
     }
     ComPtr<ID3D12Resource> Texture(DXGI_FORMAT f, D3D12_RESOURCE_FLAGS flags, UINT w = 0, UINT h = 0)
     {
+        GuideProgress::Scope progress(GuideDetail::Resources);
         D3D12_HEAP_PROPERTIES hp {};
         hp.Type = D3D12_HEAP_TYPE_DEFAULT;
         D3D12_RESOURCE_DESC r {};
@@ -878,6 +932,7 @@ struct Context
             return false;
         try
         {
+            GuideProgress::Scope progress(GuideDetail::Resources);
             flowScratch.resize(ffxGetScratchMemorySizeDX12(FFX_OPTICALFLOW_CONTEXT_COUNT));
             FfxOpticalflowContextDescription desc {};
             desc.resolution = { width, height };
@@ -992,6 +1047,7 @@ struct Context
     }
     bool RecordFlow(bool realDepth)
     {
+        GuideProgress::Scope progress(GuideDetail::FfxRecord);
         if (!FlowReady())
             return false;
         auto table = flowHeap->GetGPUDescriptorHandleForHeapStart();
@@ -1027,7 +1083,7 @@ struct Context
         dispatch.backbufferTransferFunction = FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SRGB;
         dispatch.minMaxLuminance = { 0.f, 1.f };
         flowRecordingPending = true;
-        const auto flowResult = OptiFfxOpticalflowContextDispatch(&flowContext, &dispatch);
+        const auto flowResult = GuideProgress::Call(GuideDetail::FfxDispatch, [&] { return OptiFfxOpticalflowContextDispatch(&flowContext, &dispatch); });
         if (flowResult != FFX_OK)
         {
             if (!flowFailed)
@@ -1062,13 +1118,14 @@ struct Context
     }
     bool ReadSceneCut(bool consume = true, bool currentOnly = false)
     {
+        GuideProgress::Scope progress(GuideDetail::FfxReadback);
         if (!sceneReadbackPending)
             return false;
         if (consume)
             sceneReadbackPending = false;
         void* mapped = nullptr;
         const D3D12_RANGE range { 0, 2 * sizeof(UINT) };
-        Check(flowScdReadback->Map(0, &range, &mapped));
+        Check(GuideProgress::Call(GuideDetail::FfxMap, [&] { return flowScdReadback->Map(0, &range, &mapped); }));
         UINT scd[2] {};
         std::memcpy(scd, mapped, sizeof(scd));
         const D3D12_RANGE written { 0, 0 };
@@ -1079,6 +1136,7 @@ struct Context
     }
     void QueueSceneCut()
     {
+        GuideProgress::Scope progress(GuideDetail::FfxCopyReadback);
         if (!flowCreated || flowFailed || flowFrames <= 6)
             return;
         Transition(cmd.Get(), flowScd.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -1102,6 +1160,7 @@ struct Context
     GuideFrame PrepareGuides(ID3D12Resource* realDepth,DlssNr::LegacyFrame::SourceStamp source,bool neural,
                              UINT renderWidth=0,UINT renderHeight=0,Dx12SceneDepth::GuideLease* lease=nullptr)
     {
+        GuideProgress::Scope progress(GuideDetail::GuidePrepare);
         // Upscaling layout: the depth has the game's size and goes to the top-left of the full-size texture.
         const bool cornerDepth=realDepth && renderWidth && renderHeight;
         if (cornerDepth)
@@ -1203,7 +1262,7 @@ struct Context
             // this frame's densification and downstream history, but not the
             // consecutive color pair or its pending scene-cut measurement.
             if (usingNative || useF5 || (flowSignature & 257u) != 0) {
-                if (f5Flow) f5Flow->Reset();
+                if (f5Flow) GuideProgress::Call(GuideDetail::F5Reset, [&] { return f5Flow->Reset(); });
                 flowFrames = 0;
                 sceneReadbackPending = false;
             }
@@ -1221,9 +1280,9 @@ struct Context
                 if (!f5Flow->Init(device.Get())) LOG_WARN("F5 motion: {}", f5Flow->Error());
                 else LOG_INFO("NR-TRANSIENT-3 spatial cut guard available={}", f5Flow->TransientGuardAvailable());
             }
-            sceneCut = f5Flow->ReadSceneCut();
-            flowValid = f5Flow->Record(cmd.Get(), input.Get(), format, lastDepthReal ? depth.Get() : nullptr,
-                                        depthReversed, motion.Get(), width, height, flowSettings,lastGuideFrame);
+            sceneCut = GuideProgress::Call(GuideDetail::F5Readback, [&] { return f5Flow->ReadSceneCut(); });
+            flowValid = GuideProgress::Call(GuideDetail::F5Record, [&] { return f5Flow->Record(cmd.Get(), input.Get(), format, lastDepthReal ? depth.Get() : nullptr,
+                                        depthReversed, motion.Get(), width, height, flowSettings,lastGuideFrame); });
         } else {
             flowValid = RecordFlow(lastDepthReal);
             sceneCut = ReadSceneCut();
@@ -1232,10 +1291,12 @@ struct Context
         const bool guideReset = flowContinuity.Update(signature, flowValid, false);
         return {flowValid, guideReset, sceneCut, useF5, depthReversed};
     }
-    void UpdateGuideSafety(bool useF5,bool sceneCut,bool submissionProven=true)
+    void UpdateGuideSafety(bool useF5,bool sceneCut,bool submissionProven=true,bool currentReadbackReady=true)
     {
+        GuideProgress::Scope progress(GuideDetail::GuideSafety);
         lastUsesF5=useF5;
         lastGuideSafety=submissionProven && useF5 && f5Flow ? f5Flow->Safety(lastGuideFrame) : LegacyGuideSafety::Decision{};
+        if(lastGuideSafety.currentFrame && !currentReadbackReady)lastGuideSafety={};
         lastMfgEligible=submissionProven && !stopped && lastFlowValid &&
             (!useF5 || (lastGuideSafety.currentFrame && lastGuideSafety.eligible && lastGuideSafety.fgUsable));
         if(!submissionProven || !lastFlowValid || stopped)
@@ -1308,6 +1369,7 @@ struct Context
         return preview;
     }
     void PublishGuideEstimate(bool proven,ID3D12GraphicsCommandList* list,bool useF5,bool currentCutFlag) {
+        GuideProgress::Scope progress(GuideDetail::GuideProof);
         using namespace FrameLifecycle;
         if(proven)lastSubmittedIdentity=lastGuideFrame.identity;
         const auto previous=previousGuideInput;
@@ -1323,8 +1385,8 @@ struct Context
         e.source=usingNative?MotionSource::Native:useF5?MotionSource::F5:MotionSource::Ffx;
         e.sceneCut=currentCutFlag;
         auto& r=e.motion;
-        r.identity=e.current;r.resource=reinterpret_cast<std::uintptr_t>(motion.Get());
-        r.producerQueue=reinterpret_cast<std::uintptr_t>(queue.Get());r.completionFence=reinterpret_cast<std::uintptr_t>(fence.Get());
+        r.identity=e.current;r.resource=reinterpret_cast<std::uintptr_t>(snapshotRecorded?snapshotMotion.Get():motion.Get());
+        r.producerQueue=reinterpret_cast<std::uintptr_t>(queue.Get());r.completionFence=reinterpret_cast<std::uintptr_t>(snapshotRecorded?snapshotFence.Get():fence.Get());
         r.commandList=reinterpret_cast<std::uintptr_t>(list);r.completionValue=serial;r.resourceGeneration=guideEpoch;
         r.recordingGeneration=r.descriptorGeneration=serial;r.trackedState=r.expectedState=D3D12_RESOURCE_STATE_COMMON;
         r.lifetime=ResourceLifetime::Owned;r.stateKnown=r.submitted=true;r.nativeGameSource=usingNative;
@@ -1337,7 +1399,7 @@ struct Context
         }
         guideSafetyReport.estimate=e;
         guideSafetyReport.producerStatus=MotionEvidence::Validate(e,lastGuideFrame.identity,r.producerQueue,
-            fence->GetCompletedValue(),guideEpoch,serial);
+            guideCompletion.value,guideEpoch,serial);
         if(guideSafetyReport.producerStatus!=Rejection::None)lastMfgEligible=guideSafetyReport.mfgEligible=false;
     }
     void BypassSource(DlssNr::LegacyFrame::SourceStamp source,bool invalidateGuides=true)
@@ -1370,6 +1432,7 @@ struct Context
                Dx12SceneDepth::GuideLease* lease=nullptr, GuideStage* stage=nullptr,
                std::uintptr_t nativeChain=0,FrameLifecycle::FrameIdentity callerFrame={},const NativeMotionPair* nativePair=nullptr)
     {
+        GuideProgress::Scope progress(GuideDetail::FrameBody);
         // Busy/stopped frames can return before Stage::Record sees the user's off interval.
         // This only marks CPU state. The next admitted recording retires the old FSR context.
         if (!Config::Instance()->LegacyFsrNative.value_or_default())
@@ -1397,7 +1460,7 @@ struct Context
         else if(callerFrame.Valid())
             currentIdentity=boundFrame && *boundFrame==callerFrame?callerFrame:FrameLifecycle::FrameIdentity{};
         else currentIdentity=boundFrame.value_or(FrameLifecycle::FrameIdentity{resourceSession,frameToken.sequence,0,source.generation,0});
-        motionEstimate={};
+        motionEstimate={};snapshotRecorded=false;guideCompletion={};
         observation.frameSequence=frameToken.sequence;
         const auto observedDesc = back->GetDesc();
         observation.width = static_cast<unsigned>(observedDesc.Width);
@@ -1421,6 +1484,7 @@ struct Context
             GuideStage submitStage=GuideStage::Submission;
             int exceptions = std::uncaught_exceptions();
             ~ContinuityGuard() noexcept {
+                GuideProgress::Scope progress(GuideDetail::ContinuityPublish);
                 try {
                     if (stage) {
                         *stage = Lemmylevni::Telemetry::FrameGuideStage(value.outcome,
@@ -1493,7 +1557,7 @@ struct Context
             }
         } continuityGuard{observation, observationDetail, *this, stage};
         struct HistoryGuard { Context& owner; DlssNr::LegacyFrame::SourceStamp source; bool kept=false,guideSubmitted=false;
-            ~HistoryGuard(){if(!kept)owner.BypassSource(source,!guideSubmitted || owner.stopped);} } historyGuard{*this,source};
+            ~HistoryGuard(){GuideProgress::Scope progress(GuideDetail::FrameFinalization);if(!kept)owner.BypassSource(source,!guideSubmitted || owner.stopped);} } historyGuard{*this,source};
         lastMfgEligible=lastUsesF5=false;lastGuideSafety={};lastGuideFrame={};
         currentCut={};submittedGuideFrame={};
         guideSafetyReport={reinterpret_cast<std::uintptr_t>(this),{},{},false,false,0};
@@ -1527,15 +1591,15 @@ struct Context
         bool previousFrameReady=false;
         {NC::CpuSpan wait(observation.waitUs);
          previousFrameReady=Lemmylevni::Diagnostics::HostProgress::Call(
-             Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait,
+             Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait, GuideDetail::FramePriorWait,
              [&] { return WaitForFrame(frameGrant()); });}
         auto admission=Pacing::State::Ready;
         if (!previousFrameReady)
         {
-            const auto postAdmission=postFence?Pacing::Classify(postFence->GetCompletedValue(),postSerial,
+            const auto postAdmission=postFence?Pacing::Classify(GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return postFence->GetCompletedValue(); }),postSerial,
                 postSubmissionUnconfirmed,waitBudget):Pacing::State::Ready;
             admission=postAdmission!=Pacing::State::Ready?postAdmission:
-                Pacing::Classify(fence->GetCompletedValue(),serial,frameSubmissionUnconfirmed,waitBudget);
+                Pacing::Classify(GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }),serial,frameSubmissionUnconfirmed,waitBudget);
             // A fence can complete between the budgeted wait and the classification above.
             // Finalize the same ownership checks without waiting again, including post resources.
             if (admission==Pacing::State::Ready && !WaitForFrame(0))
@@ -1572,6 +1636,7 @@ struct Context
         if (!sameSource) ++telemetryEpoch;
         if (measure)
         {
+            GuideProgress::Scope progress(GuideDetail::Telemetry);
             if (!sameSource) telemetry.ResetContext(telemetryId);
             telemetry.SetContext(telemetryId);
             telemetry.SetSourceEpoch(telemetryId,telemetryEpoch);
@@ -1599,7 +1664,7 @@ struct Context
             (void)stageTimer.Init(device.Get());
         }
         telemetrySource = source;
-        if (guides) LegacyLatency::Prepare(device.Get());
+        if (guides) GuideProgress::Call(GuideDetail::Telemetry, [&] { return LegacyLatency::Prepare(device.Get()); });
         heldBack.Reset();
         if (serial >= retiredUntil)
         {
@@ -1649,14 +1714,28 @@ struct Context
             status = "NR without upscaling: output size changed; waiting for swapchain reset";
             return false;
         }
+        // Prepare once per size as soon as the split route is requested, including
+        // a later enable on an existing Context; model readiness is not required.
+        if(guides && pipelined && neural && !snapshotAllocationAttempted &&
+           DlssNr::Backend::MochizukiFrameRequest(DlssNr::Backend::RequestedSelection()).kind==DlssNr::Backend::Kind::Mochizuki) {
+            snapshotAllocationAttempted=true;
+            try {
+                if(!snapshotFence)Check(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&snapshotFence)));
+                snapshotMotion=Texture(DXGI_FORMAT_R16G16_FLOAT,D3D12_RESOURCE_FLAG_NONE);
+                snapshotDepth=Texture(DXGI_FORMAT_R32_FLOAT,D3D12_RESOURCE_FLAG_NONE);
+            } catch(const std::exception&) {
+                // The ordinary guide resources still follow the general frame fence.
+                snapshotMotion.Reset();snapshotDepth.Reset();
+            }
+        }
         FollowGuideSource(source);
         debugPass.RetireInputs();heldBack.Reset();heldNative={};
         usingNative=nativePair && nativePair->mv.Get()!=motion.Get() && nativePair->depth.Get()!=depth.Get() &&
             nativePair->Accept(currentIdentity,device.Get(),queue.Get(),width,height);
         if(usingNative){heldNative=*nativePair;realDepth=heldNative.depth.Get();}
         bool record=false; // Set only after this real source accepts a prepared target.
-        Check(allocator->Reset());
-        Check(cmd->Reset(allocator.Get(), nullptr));
+        Check(GuideProgress::Call(GuideDetail::AllocatorReset, [&] { return allocator->Reset(); }));
+        Check(GuideProgress::Call(GuideDetail::ListReset, [&] { return cmd->Reset(allocator.Get(), nullptr); }));
         GuideRecordingGuard guideWork{*this};
         if (postLut) postLut->Reset(cmd.Get(),true);
         if (sourceDetail) sourceDetail->Reset(cmd.Get(),true);
@@ -1692,7 +1771,7 @@ struct Context
         LegacyFsr::PublishedLayout.store(upscaleLayout);
         CaptureBorrowedCanvas(upscaleLayout?upscaleSource.canvas:
             (upscaleSource.nrFirst && upscaleSource.canvas==back?back:nullptr));
-        cmd->CopyResource(input.Get(), upscaleLayout?upscaleSource.canvas:nrInput);
+        GuideProgress::Call(GuideDetail::InputCopy, [&] { return cmd->CopyResource(input.Get(), upscaleLayout?upscaleSource.canvas:nrInput); });
         Transition(cmd.Get(), nrInput, D3D12_RESOURCE_STATE_COPY_SOURCE, nrInputState);
         Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
@@ -1734,14 +1813,14 @@ struct Context
                         LegacyFsr::PublishedGpuMs.store(static_cast<float>(ms.value()));
                 legacyFsrTimer->Start(cmd.Get());
             }
-            fsrApplied=upscaleSource.nrFirst?false:legacyFsr.Record(fi);
+            fsrApplied=upscaleSource.nrFirst?false:GuideProgress::Call(GuideDetail::FsrRecord, [&] { return legacyFsr.Record(fi); });
             if(fi.requested)legacyFsrTimer->End(cmd.Get());
             if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO("{}",line);
             // A failed SDK dispatch may have recorded part of its work: this list is dropped, never submitted.
             if(!upscaleSource.nrFirst && legacyFsr.DiscardList()){
                 // No Execute has been reached. Retire the whole recording, including the
                 // input copies and optical flow. GuideRecordingGuard rolls back their history.
-                const auto closed=cmd->Close();
+                const auto closed=GuideProgress::Call(GuideDetail::ListClose, [&] { return cmd->Close(); });
                 legacyFsr.Finish(false);
                 if(lease)lease->DiscardUnsubmitted();
                 Check(closed);
@@ -1766,7 +1845,7 @@ struct Context
             Transition(cmd.Get(), nrInput, D3D12_RESOURCE_STATE_COPY_SOURCE, nrInputState);
             Transition(cmd.Get(), input.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
             // NR and XeFG keep their guides: resampled to the stretched frame. Without that this frame has none.
-            if(!flowValid || !legacyFsr.RescaleGuides(fi)){
+            if(!flowValid || !GuideProgress::Call(GuideDetail::GuideRescale, [&] { return legacyFsr.RescaleGuides(fi); })){
                 flowValid=false;lastDepthReal=false;
                 observation.flowValid=false;fsrObservation.estimatedFlow=false;fsrObservation.capturedDepth=false;
             }
@@ -1891,13 +1970,14 @@ struct Context
                     Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator2)));
                     Check(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator2.Get(), nullptr,
                                                     IID_PPV_ARGS(&cmd2)));
-                    Check(cmd2->Close());
+                    Check(GuideProgress::Call(GuideDetail::ListClose, [&] { return cmd2->Close(); }));
                 }
-                Check(cmd->Close());
+                snapshotRecorded=RecordGuideSnapshots(guides && pipelined && flowValid);
+                Check(GuideProgress::Call(GuideDetail::ListClose, [&] { return cmd->Close(); }));
                 std::swap(cmd, cmd2);
                 std::swap(allocator, allocator2);
-                Check(allocator->Reset());
-                Check(cmd->Reset(allocator.Get(), nullptr));
+                Check(GuideProgress::Call(GuideDetail::AllocatorReset, [&] { return allocator->Reset(); }));
+                Check(GuideProgress::Call(GuideDetail::ListReset, [&] { return cmd->Reset(allocator.Get(), nullptr); }));
                 if (postLut) postLut->Reset(cmd.Get(),true);
                 if (sourceDetail) sourceDetail->Reset(cmd.Get(),true);
         if (colourGuard) colourGuard->Reset(cmd.Get(),true);
@@ -1941,7 +2021,7 @@ struct Context
             {
                 // This is our unsubmitted list. Retire the entire recording,
                 // including input/guide writes; never execute a vendor fragment.
-                const auto closed=cmd->Close();
+                const auto closed=GuideProgress::Call(GuideDetail::ListClose, [&] { return cmd->Close(); });
                 daniel->DiscardRecorded(cmd.Get());
                 Check(closed);
                 observation.outcome=NC::Outcome::ConsumerFailed;
@@ -2030,11 +2110,11 @@ struct Context
                         stabilizer = std::make_unique<AmdPreSr::ResidualStabilizer>(device.Get());
                     ID3D12Resource* historyRejection = CurrentRejectionMask(useF5,flowValid && !upscaled); // F5's mask is in the unscaled layout
                     const bool safeHistory = flowValid && (lastDepthReal || historyRejection);
-                    auto stabilized = stabilizer->Record(cmd.Get(), f, result,
+                    auto stabilized = GuideProgress::Call(GuideDetail::StabilizerRecord, [&] { return stabilizer->Record(cmd.Get(), f, result,
                         daniel ? danielResidualHistory.CanBlend(preparedIdentity,observation.at,safeHistory,f.reset) :
                             (proof && residualHistory.passes == proof->fast_real_passes &&
                              residualHistory.CanBlend(preparedIdentity, observation.at, safeHistory, f.reset)),
-                        std::clamp(strength, 0.f, 1.f), std::clamp(threshold, .5f, 8.f), historyRejection);
+                        std::clamp(strength, 0.f, 1.f), std::clamp(threshold, .5f, 8.f), historyRejection); });
                     residualRecorded = stabilized != result;
                     result = stabilized;
                 }
@@ -2063,7 +2143,7 @@ struct Context
                 {
                     if (!colourGuard) colourGuard = new AmdPreSr::NrColourGuard::Dx12(device.Get(), fence.Get(), telemetryId);
                     colourGuard->Observe(true);
-                    result = colourGuard->Record(cmd.Get(), input.Get(), result, width, height, colourLimit, preparedIdentity,manualColour);
+                    result = GuideProgress::Call(GuideDetail::ColourRecord, [&] { return colourGuard->Record(cmd.Get(), input.Get(), result, width, height, colourLimit, preparedIdentity,manualColour); });
                 }
                 else if (colourRequested && !colourSupported)
                 {
@@ -2081,11 +2161,11 @@ struct Context
                             transport==DlssNr::LegacyFrame::Transport::Dx9, sourceSdr))
                 {
                     if (!sourceDetail) sourceDetail = new AmdPreSr::NrSourceDetail::Dx12(device.Get(), fence.Get(), telemetryId);
-                    result = sourceDetail->Record(cmd.Get(), input.Get(), result, width, height, detailStrength, preparedIdentity);
+                    result = GuideProgress::Call(GuideDetail::SourceDetailRecord, [&] { return sourceDetail->Record(cmd.Get(), input.Get(), result, width, height, detailStrength, preparedIdentity); });
                 }
                 if (!postLut) postLut = new LemmyLut::Dx12(device.Get());
                 const bool lutSdr=sourceSdr;
-                result = postLut->Record(cmd.Get(),result,width,height,lutSdr);
+                result = GuideProgress::Call(GuideDetail::PostLutRecord, [&] { return postLut->Record(cmd.Get(),result,width,height,lutSdr); });
             }
             if(modified && useLayers){
                 if(!layers)layers=new AmdPreSr::NrLayers::Dx12(device.Get(),fence.Get(),reinterpret_cast<std::uintptr_t>(this));
@@ -2120,7 +2200,7 @@ struct Context
                 if (auto ms = neuralTimer->ReadGpuTime(queue.Get()); ms.has_value() && ms.value() > .1)
                     DlssNr::AmdBridge::ReportNeuralMs(static_cast<float>(ms.value()));
             }
-            Check(cmd->Close());
+            Check(GuideProgress::Call(GuideDetail::ListClose, [&] { return cmd->Close(); }));
             consumerClosed=true;
             stableLast = modified;
             if (colourGuard && colourGuard->WantsAdmission(cmd.Get())) {
@@ -2142,7 +2222,7 @@ struct Context
                 // frame and release only this unsubmitted recording's claims.
                 // A genuinely invalid native list still follows the hard D3D
                 // failure path: it cannot safely be reused on the next frame.
-                if (!consumerClosed) Check(cmd->Close());
+                if (!consumerClosed) Check(GuideProgress::Call(GuideDetail::ListClose, [&] { return cmd->Close(); }));
                 if(sourceDetail)sourceDetail->DiscardUnsubmitted(cmd.Get());
                 if(colourGuard)colourGuard->DiscardUnsubmitted(cmd.Get());
                 if(layers)layers->DiscardUnsubmitted(cmd.Get());
@@ -2155,7 +2235,7 @@ struct Context
             }
         }
         ID3D12CommandList* lists[] = { cmd.Get() };
-        Check(queue->Signal(started.Get(), ++startSerial));
+        Check(GuideProgress::Call(GuideDetail::StartSignal, [&] { return queue->Signal(started.Get(), ++startSerial); }));
         // Held only once GPU work reads it: a failure before this point leaves the game's buffer alone.
         if (!pipelined)
             heldBack = back;
@@ -2166,13 +2246,14 @@ struct Context
         if (frameSubmissionUnconfirmed || serial>=UINT64_MAX-1) Check(E_FAIL);
         frameSubmissionUnconfirmed=true;
         if(lease) lease->BeforeSubmit();
-        bool neuralEnqueued=false,guideSubmissionProven=false;
+        bool neuralEnqueued=false,guideSubmissionProven=false,guideSignalSucceeded=false;
         const auto submitStart=NC::CpuNowNs();
         if (producer)
         {
             DlssNr::Backend::LmxxfBackend::OwnSubmission submitted;
             neuralEnqueued=mochizuki->SubmitOwnLists(queue.Get(), producer.Get(), cmd.Get(),
-                nullptr,nullptr,finishConsumer,&submitted);
+                nullptr,nullptr,finishConsumer,&submitted,snapshotRecorded?snapshotFence.Get():nullptr,serial+1);
+            guideSignalSucceeded=submitted.producerSignaled;
             guideSubmissionProven=submitted.producerExecuted && submitted.consumerExecuted;
         }
         else
@@ -2180,8 +2261,8 @@ struct Context
             if (daniel) daniel->Submitting(queue.Get(),1,lists);
             danielRecording.escaped=true; // Exceptions may follow a partial native submission.
             bool executed=true;
-            if (daniel && publicReceipt.cookie) executed=DanielRuntime::Gpu::ExecuteOwned(queue.Get(),1,lists);
-            else queue->ExecuteCommandLists(1,lists);
+            if (daniel && publicReceipt.cookie) executed=GuideProgress::Call(GuideDetail::QueueExecute, [&] { return DanielRuntime::Gpu::ExecuteOwned(queue.Get(),1,lists); });
+            else GuideProgress::Call(GuideDetail::QueueExecute, [&] { return queue->ExecuteCommandLists(1,lists); });
             if (!executed) {
                 if(daniel)daniel->SubmissionDeclined(cmd.Get());
                 danielRecording.escaped=false; // ExecuteOwned guarantees no forwarding on false.
@@ -2263,7 +2344,7 @@ struct Context
         }
 
         const auto frameSignal=Lemmylevni::Diagnostics::HostProgress::Call(
-            Lemmylevni::Diagnostics::HostProgress::Phase::NrSignal,
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrSignal, GuideDetail::FrameSignal,
             [&] { return queue->Signal(fence.Get(), ++serial); });
         continuityGuard.submitStage=FAILED(frameSignal) ? GuideStage::Signal : GuideStage::OwnershipHandoff;
         if(lease) lease->FrameSignal(fence.Get(),serial,frameSignal);
@@ -2280,9 +2361,15 @@ struct Context
         Lemmylevni::FrameProvenance::Published.Submitted(frameToken,serial,
             observation.outcome==NC::Outcome::SubmittedReal,observation.resultFrame);
         auto* guideList=producer?producer.Get():cmd.Get();
-        bool motionSubmissionProven=guideSubmissionProven;
-        if(guideSubmissionProven && useF5 && f5Flow)
-            motionSubmissionProven=f5Flow->Submitted(queue.Get(),guideList,fence.Get(),serial);
+        auto* guideFence=snapshotRecorded?snapshotFence.Get():fence.Get();
+        bool motionSubmissionProven=guideSubmissionProven && (!snapshotRecorded || guideSignalSucceeded);
+        if(guideSubmissionProven && useF5 && f5Flow) {
+            // A failed early signal still leaves the F5 readbacks owned by the
+            // real frame signal. Register that lifetime, but withhold this export.
+            auto* readbackFence=motionSubmissionProven?guideFence:fence.Get();
+            const bool registered=f5Flow->Submitted(queue.Get(),guideList,readbackFence,serial);
+            motionSubmissionProven=motionSubmissionProven && registered;
+        }
         if(guideSubmissionProven)flowRecordingPending=false;
         historyGuard.guideSubmitted=guideSubmissionProven;
         if(guideSubmissionProven && lastGuideFrame.serial==serial)submittedGuideFrame=lastGuideFrame;
@@ -2290,27 +2377,31 @@ struct Context
         if (!pipelined || guides)
         {
             const auto completionWaitStart=NC::CpuNowNs();
-            if(guides) {
+            if(guides && !snapshotRecorded) {
                 if(Lemmylevni::Diagnostics::HostProgress::Call(
-                    Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait,
+                    Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait, GuideDetail::FrameCompletionWait,
                     [&] { return WaitForFrame(frameGrant()); }))heldBack.Reset();
-            } else ReleaseBackBuffer();
+            } else if(!pipelined)ReleaseBackBuffer();
             observation.completionWaitUs=NC::ElapsedUs(completionWaitStart);
-            observation.completionWaited=true;
-            // The existing wait completed this frame's readback. Peek for current
-            // FG now, preserving the pending result for next frame's NR reset.
-            const auto completed = fence->GetCompletedValue();
-            if (guideSubmissionProven && !stopped && completed != UINT64_MAX && completed >= serial)
+            observation.completionWaited=!snapshotRecorded;
+            // Read current cut evidence only from the completion used by export.
+            // Leave it available for the next NR history decision.
+            const auto completed=GuideProgress::Call(GuideDetail::GuideFenceRead, [&] { return guideFence->GetCompletedValue(); });
+            guideCompletion={lastGuideFrame.identity,reinterpret_cast<std::uintptr_t>(queue.Get()),
+                reinterpret_cast<std::uintptr_t>(guideFence),reinterpret_cast<std::uintptr_t>(guideList),
+                serial,guideEpoch,completed,reinterpret_cast<std::uintptr_t>(snapshotRecorded?snapshotDepth.Get():depth.Get())};
+            if (motionSubmissionProven && !stopped && completed != UINT64_MAX && completed >= serial)
             {
-                const bool freshCut = !usingNative && (useF5 ? f5Flow->CurrentSceneCut(lastGuideFrame) : ReadSceneCut(false,true));
+                const bool freshCut = !usingNative && (useF5 ? GuideProgress::Call(GuideDetail::F5Readback, [&] { return f5Flow->CurrentSceneCut(lastGuideFrame); }) : ReadSceneCut(false,true));
                 currentSceneCut=freshCut;
                 if(freshCut && LegacyGuideSafety::Valid(submittedGuideFrame) && submittedGuideFrame.serial==serial)
                     currentCut={submittedGuideFrame.source,submittedGuideFrame.epoch,submittedGuideFrame.serial};
             }
         }
         // An older completed sample keeps its identity and cannot validate this frame's guide.
-        if(fence->GetCompletedValue()==UINT64_MAX)lastGuideFrame.boundaryReason=FrameLifecycle::ResetReason::DeviceRemoved;
-        UpdateGuideSafety(useF5,currentSceneCut,motionSubmissionProven);
+        if(guideCompletion.value==UINT64_MAX)lastGuideFrame.boundaryReason=FrameLifecycle::ResetReason::DeviceRemoved;
+        UpdateGuideSafety(useF5,currentSceneCut,motionSubmissionProven,
+            !guides || (guideCompletion.value!=UINT64_MAX && guideCompletion.value>=serial));
         PublishGuideEstimate(motionSubmissionProven,guideList,useF5,currentSceneCut);
         if (!stopped)
             status = std::string("NR without upscaling (") +
@@ -2621,10 +2712,10 @@ struct Guides
     {
         return reset || bridgeReset;
     }
-    template<class Owner> bool FinishExport(const Owner& owner,bool postScaled,
+    template<class Owner> bool FinishExport(Owner& owner,bool postScaled,
                                            GuideExportObservation* observation=nullptr) {
         Lemmylevni::Diagnostics::HostProgress::Scope progress(
-            Lemmylevni::Diagnostics::HostProgress::Phase::NrGuideExport);
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrGuideExport, GuideDetail::Export);
         estimate=owner.motionEstimate;resetReason=owner.lastGuideSafety.temporalReason;
         deliveredMotion=estimate.motion;
         auto& receipt=deliveredMotion;
@@ -2637,37 +2728,62 @@ struct Guides
         bool ready=false;
         if(motion && depth) {
             exported.mainChecked=true;
-            exported.completed=owner.fence->GetCompletedValue();
+            exported.completed=owner.guideCompletion.value;
             exported.required=estimate.motion.completionValue;
-            exported.receiptStatus=MotionEvidence::Validate(estimate,submittedFrame.identity,queue,
-                exported.completed,owner.guideEpoch,owner.serial);
+            exported.receiptStatus=owner.guideCompletion.ValidateExport(estimate,submittedFrame.identity,queue,
+                owner.guideEpoch,owner.serial);
             ready=exported.receiptStatus==FrameLifecycle::Rejection::None;
             exported.result=ready?GuideExportResult::Ready:GuideExportResult::MotionRejected;
         }
-        if(ready && postScaled) {
-            // The colour-layout conversion is another producer. Never compare its fence
-            // value against the guide/statistics fence, even on a common command queue.
-            auto post=receipt;
-            post.resource=reinterpret_cast<std::uintptr_t>(motion.Get());
-            post.commandList=reinterpret_cast<std::uintptr_t>(owner.postCmd.Get());
-            post.completionFence=reinterpret_cast<std::uintptr_t>(owner.postFence.Get());
-            post.recordingGeneration=post.descriptorGeneration=post.completionValue=owner.postSerial;
-            post.submitted=owner.postGuides && !owner.postSubmissionUnconfirmed;
-            exported.postChecked=true;
-            exported.postCompleted=owner.postFence->GetCompletedValue();
-            exported.postRequired=post.completionValue;
-            exported.receiptStatus=FrameLifecycle::Validate(submittedFrame.identity,post,
-                {queue,exported.postCompleted,owner.guideEpoch,owner.postSerial,true});
-            ready=exported.receiptStatus==FrameLifecycle::Rejection::None;
+        std::uintptr_t expectedDepth=owner.guideCompletion.depthResource;
+        if(ready && (postScaled || nativeGuideLayout)) {
+            const auto& recorded=owner.postGuideSubmission;
+            const bool independent=nativeGuideLayout && owner.snapshotRecorded;
+            const auto expectedFence=reinterpret_cast<std::uintptr_t>(owner.postFence.Get());
+            const auto expectedList=reinterpret_cast<std::uintptr_t>(owner.postCmd.Get());
+            const bool matches=owner.postGuides && !owner.postSubmissionUnconfirmed && !(nativeGuideLayout && postScaled) &&
+                LegacyGuideSafety::Valid(recorded.frame) && LegacyGuideSafety::SameFrame(recorded.frame,submittedFrame) &&
+                recorded.native==nativeGuideLayout && recorded.serial && recorded.serial==owner.postSerial &&
+                recorded.queue==queue && recorded.list && recorded.list==expectedList &&
+                recorded.fence && recorded.fence==expectedFence && recorded.motion && recorded.depth &&
+                recorded.motion!=recorded.depth &&
+                (!nativeGuideLayout || independent || (recorded.motion==receipt.resource && recorded.depth==expectedDepth));
+            if(!matches) {
+                ready=false;
+                exported.receiptStatus=owner.postSubmissionUnconfirmed?FrameLifecycle::Rejection::ProducerUnsubmitted:
+                    FrameLifecycle::Rejection::OwnerConflict;
+            } else {
+                exported.postChecked=true;
+                exported.postCompleted=GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return owner.postFence->GetCompletedValue(); });
+                if(independent) {
+                    // Post only read the original pair. These separate COMMON
+                    // snapshots remain valid while a healthy post list is pending.
+                    ready=exported.postCompleted!=UINT64_MAX &&
+                        recorded.motion!=receipt.resource && recorded.depth!=receipt.resource &&
+                        recorded.motion!=expectedDepth && recorded.depth!=expectedDepth;
+                    if(!ready)exported.receiptStatus=exported.postCompleted==UINT64_MAX?
+                        FrameLifecycle::Rejection::DeviceRemoved:FrameLifecycle::Rejection::OwnerConflict;
+                } else {
+                    // The post list is the final writer/state-restoring producer.
+                    receipt.resource=recorded.motion;expectedDepth=recorded.depth;
+                    receipt.commandList=recorded.list;receipt.completionFence=recorded.fence;
+                    receipt.recordingGeneration=receipt.descriptorGeneration=receipt.completionValue=recorded.serial;
+                    exported.postRequired=recorded.serial;
+                    exported.receiptStatus=FrameLifecycle::Validate(submittedFrame.identity,receipt,
+                        {queue,exported.postCompleted,owner.guideEpoch,owner.postSerial,true});
+                    ready=exported.receiptStatus==FrameLifecycle::Rejection::None;
+                }
+            }
             exported.result=ready?GuideExportResult::Ready:GuideExportResult::PostRejected;
-            receipt=post;
         }
-        if(!ready || receipt.resource!=reinterpret_cast<std::uintptr_t>(motion.Get())) {
+        if(!ready || receipt.resource!=reinterpret_cast<std::uintptr_t>(motion.Get()) ||
+           expectedDepth!=reinterpret_cast<std::uintptr_t>(depth.Get())) {
             if(ready)exported.result=GuideExportResult::ResourceMismatch;
             if(observation)*observation=exported;
             motion.Reset();depth.Reset();preparedMotion=preparedDepth=false;
             return false;
         }
+        owner.lastExportedMotion=motion;owner.lastExportedDepth=depth;
         if(observation)*observation=exported;
         return true;
     }
@@ -2682,7 +2798,10 @@ struct Lock
     std::lock_guard<std::mutex> work { mutex };
     ~Lock()
     {
-        std::lock_guard g(shownMutex);
+        GuideProgress::Scope progress(GuideDetail::StatusPublish);
+        // A preempted status reader must not delay the presenting thread.
+        std::unique_lock g(shownMutex, std::try_to_lock);
+        if (!g.owns_lock()) return;
         shown = status;
         shownGuideSafety = guideSafetyReport;
     }
@@ -2709,7 +2828,7 @@ inline void BypassSourceUnlocked(DlssNr::LegacyFrame::SourceStamp source);
 struct SourceAttempt {
     DlssNr::LegacyFrame::SourceStamp source;
     bool entered = false;
-    ~SourceAttempt() { if (!entered) BypassSourceUnlocked(source); }
+    ~SourceAttempt() { GuideProgress::Scope progress(GuideDetail::RenderFinalization); if (!entered) BypassSourceUnlocked(source); }
 };
 // realDepth: the frame's depth on the queue's device (COMMON, ready for the queue), the D3D11 frame generation route's
 // in the bridge host (with_dx12/dx11_depth_crossing.h); null for the estimated depth.
@@ -2720,11 +2839,12 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                    bool preferNativeXeFgGuides = false,Dx12SceneDepth::GuideLease* lease=nullptr,
                    FrameLifecycle::FrameIdentity callerFrame={},const NativeMotionPair* nativePair=nullptr)
 {
+    GuideProgress::Scope progress(GuideDetail::RenderBody);
     const auto g=Lemmylevni::Diagnostics::HostProgress::Call(
         Lemmylevni::Diagnostics::HostProgress::Phase::NrRenderLock,
         [] { return Lock{}; });
     if(lease) realDepth=lease->Source(queue);
-    SourceAttempt attempt{DlssNr::LegacyFrame::SwapchainSource(sc)};
+    SourceAttempt attempt{GuideProgress::Call(GuideDetail::SourceLookup, [&] { return DlssNr::LegacyFrame::SwapchainSource(sc); })};
     GuideStage unusedStage{};
     if (guides) { *guides = {}; guides->attemptedSource = attempt.source; }
     auto& stage = guides ? guides->stage : unusedStage;
@@ -2736,17 +2856,18 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         stage = GuideStage::Swapchain;
         if (!sc) return false;
         ComPtr<IDXGISwapChain3> swap;
-        Check(sc->QueryInterface(IID_PPV_ARGS(&swap)));
+        Check(GuideProgress::Call(GuideDetail::SwapchainQuery, [&] { return sc->QueryInterface(IID_PPV_ARGS(&swap)); }));
         stage = GuideStage::Device;
         ComPtr<ID3D12Device> d;
-        Check(queue->GetDevice(IID_PPV_ARGS(&d)));
+        Check(GuideProgress::Call(GuideDetail::DeviceQuery, [&] { return queue->GetDevice(IID_PPV_ARGS(&d)); }));
         stage = GuideStage::Follow;
-        if (!FollowSource(d.Get(), queue, attempt.source))
+        if (!GuideProgress::Call(GuideDetail::FollowSource, [&] { return FollowSource(d.Get(), queue, attempt.source); }))
             return false;
         // Without the runtime on this device only frame generation's guides are left to make.
         stage = GuideStage::BackBuffer;
         ComPtr<ID3D12Resource> b;
-        Check(swap->GetBuffer(swap->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&b)));
+        const auto backIndex = GuideProgress::Call(GuideDetail::BackBufferIndex, [&] { return swap->GetCurrentBackBufferIndex(); });
+        Check(GuideProgress::Call(GuideDetail::BackBufferGet, [&] { return swap->GetBuffer(backIndex, IID_PPV_ARGS(&b)); }));
         stage = GuideStage::FrameSetup;
         const LayerInput* acceptedLayer=nullptr;
         if(layer && layer->texture && Config::Instance()->NrHudLayers.value_or_default()){
@@ -2778,7 +2899,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         }
         const UINT64 serialBefore=context->serial;
         context->Frame(frame, D3D12_RESOURCE_STATE_PRESENT, directory, s, realDepth, neural, guides != nullptr,
-                       DlssNr::LegacyFrame::Transport::Dx12, DlssNr::LegacyFrame::SwapchainSrgb(sc),
+                       DlssNr::LegacyFrame::Transport::Dx12, GuideProgress::Call(GuideDetail::FrameSetup, [&] { return DlssNr::LegacyFrame::SwapchainSrgb(sc); }),
                        attempt.source, frameUse, acceptedLayer,lease,guides ? &stage : nullptr,
                        reinterpret_cast<std::uintptr_t>(sc),callerFrame,nativePair);
         if(nrFirst){
@@ -2788,7 +2909,8 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
             const bool shown=ran && context->PostUpscale(frame,b.Get(),attempt.source,true,preferNativeXeFgGuides);
             LegacyFsr::PublishedLayout.store(true);
             if(!shown || !context->postGuides)return false; // the plainly stretched frame stays; no guides for it
-            if(guides && !context->postNativeGuides && !context->WaitForPost(context->RemainingGuideBudget()))return false;
+            if(guides && !(context->postNativeGuides && context->snapshotRecorded) &&
+               !context->WaitForPost(context->RemainingGuideBudget()))return false;
         }
         if (guides && !context->stopped && context->lastFlowValid)
         {
@@ -2815,6 +2937,10 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
             }
             guides->motion = context->motion;
             guides->depth = context->depth;
+            if(context->snapshotRecorded){
+                guides->motion=context->snapshotMotion;
+                guides->depth=context->snapshotDepth;
+            }
             guides->width = context->width;
             guides->height = context->height;
             guides->outputWidth = context->width;
@@ -2908,7 +3034,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
         if(!FollowSource(device,queue,source)){
             // The outgoing queue or its SDK reader may be waiting for this Present to return.
             if(copyBackPending && context && !context->stopped && !context->frameSubmissionUnconfirmed &&
-               context->fence->GetCompletedValue()!=UINT64_MAX &&
+               GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return context->fence->GetCompletedValue(); })!=UINT64_MAX &&
                (context->guidesLeased.load() || !context->WaitForFrame(0)))*copyBackPending=true;
             return false;
         }
@@ -2924,7 +3050,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             // The GPU still owns its resources, even after the live Present budget expires.
             if(guides){
                 if(copyBackPending && !context->frameSubmissionUnconfirmed &&
-                   context->fence->GetCompletedValue()!=UINT64_MAX)*copyBackPending=true;
+                   GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return context->fence->GetCompletedValue(); })!=UINT64_MAX)*copyBackPending=true;
                 return false;
             }
             context->TimedOut("on NR's frame");
@@ -2940,6 +3066,10 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             guides->submittedFrame = context->submittedGuideFrame;
             guides->motion = context->motion;
             guides->depth = context->depth;
+            if(context->snapshotRecorded){
+                guides->motion=context->snapshotMotion;
+                guides->depth=context->snapshotDepth;
+            }
             guides->width = context->width;
             guides->height = context->height;
             guides->outputWidth = context->width;
@@ -3049,6 +3179,7 @@ struct Bridge11
     }
     void BeforeResize()
     {
+        GuideProgress::Scope progress(GuideDetail::BeforeResize);
         if (engine)
             engine->BeforeResize();
         if (!stopped && (!engine || !engine->stopped))
@@ -3645,8 +3776,8 @@ inline Guides LastGuides()
     if (context)
     {
         guides.provenance = context->frameToken;
-        guides.motion = context->motion;
-        guides.depth = context->depth;
+        guides.motion = context->lastExportedMotion;
+        guides.depth = context->lastExportedDepth;
     }
     return guides;
 }

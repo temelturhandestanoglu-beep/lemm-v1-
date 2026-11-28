@@ -1175,7 +1175,8 @@ bool LmxxfBackend::RecordConsumer(ID3D12GraphicsCommandList* consumer)
 
 bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* producer, ID3D12CommandList* consumer,
                                 BeforeOwnConsumer beforeConsumer,void* consumerContext,
-                                const FinishOwnConsumer& finishConsumer,OwnSubmission* outcome)
+                                const FinishOwnConsumer& finishConsumer,OwnSubmission* outcome,
+                                ID3D12Fence* producerFence,std::uint64_t producerValue)
 {
     if(outcome)*outcome={};
     const auto lock = Lemmylevni::Diagnostics::HostProgress::Call(
@@ -1209,7 +1210,14 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
     };
     try {
         if (guides) guides->Submitting(1, &producer);
-        q->ExecuteCommandLists(1, &producer);
+        Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::CoreGuideDetail::QueueExecute,
+            [&] { q->ExecuteCommandLists(1, &producer); });
+        const bool signaled=producerFence && producerValue && producerValue!=UINT64_MAX &&
+            SUCCEEDED(Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::CoreGuideDetail::GuideSignal,
+                [&] { return q->Signal(producerFence,producerValue); }));
+        if(outcome)outcome->producerSignaled=signaled;
         if (guides) guides->Submitted(q, 1, &producer);
         if(outcome)outcome->producerExecuted=true;
         if (pendingJobInfo.job)
@@ -1235,6 +1243,7 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         if(enqueueAccepted&&!observed)SetStatus("mochizuki: observed model work unsupported/unknown; original frame retained");
         const bool acceptedWork=finishConsumer ? Lemmylevni::Diagnostics::HostProgress::Call(
             Lemmylevni::Diagnostics::HostProgress::Phase::NrFinishConsumer,
+            Lemmylevni::Diagnostics::HostProgress::CoreGuideDetail::ConsumerFinalize,
             [&] { return finishConsumer(observed?&proof:nullptr); }) :
             observed&&proof.fast_real_passes>0;
         if(beforeConsumer)beforeConsumer(consumerContext,consumer,observed?&proof:nullptr);

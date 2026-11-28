@@ -58,7 +58,7 @@ def main():
     cpp = out / 'stage237.cpp'
     cpp.write_text(unit)
     binary = out / 'stage237'
-    cxx = ['g++', '-std=c++20', '-O1', '-g', '-fsanitize=address,undefined',
+    cxx = ['g++', '-include', str(ROOT/'tests/present_progress_fixture.h'), '-std=c++20', '-O1', '-g', '-fsanitize=address,undefined',
            '-fno-sanitize-recover=all', '-fno-omit-frame-pointer', '-no-pie',
            '-D__declspec(x)=', '-I' + str(ROOT), '-I' + str(ROOT / 'OptiScaler'),
            str(cpp), *(str(SDK / (s + '.cpp')) for s in ('sdk_dispatch141', 'native_guard', 'policy')),

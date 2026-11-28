@@ -19,7 +19,8 @@ struct alignas(64) Storage { std::array<std::byte, 320> bytes {}; };
 struct Handle { std::shared_ptr<Storage> storage; };
 inline std::unordered_map<std::wstring, std::weak_ptr<Storage>> named;
 inline std::unordered_map<void*, std::vector<std::shared_ptr<Storage>>> views;
-inline DWORD error = 0, process = 42, thread = 43;
+inline thread_local DWORD error = 0, thread = 43;
+inline DWORD process = 42;
 inline std::uint64_t now = 1000;
 inline unsigned creates = 0, opens = 0, handles = 0;
 }

@@ -29,9 +29,18 @@ constexpr int E_FAIL=-1;
 constexpr int LMXXF_NR_OK=0;
 namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; uint64_t CpuNowNs(){return 1;}uint64_t ElapsedUs(uint64_t){return 1;}}
 UINT64 currentTick=700;UINT64 GetTickCount64(){return currentTick;}
-struct ID3D12Resource {uint64_t recordedSource=0;};
-struct Device {};struct Command {int closeResult=0;int Close(){return closeResult;}};using ID3D12CommandList=Command;using ID3D12GraphicsCommandList=Command;
-constexpr int D3D12_RESOURCE_STATE_COMMON=0;
+enum {D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+      D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_COPY_DEST};
+struct ID3D12Resource {uint64_t recordedSource=0;int state=D3D12_RESOURCE_STATE_COMMON;};
+struct Device {};struct Command {unsigned copies=0;void CopyResource(ID3D12Resource* dest,ID3D12Resource* source){
+    if(source->state!=D3D12_RESOURCE_STATE_COPY_SOURCE || dest->state!=D3D12_RESOURCE_STATE_COPY_DEST)
+        throw std::logic_error("copy in wrong state");
+    ++copies;dest->recordedSource=source->recordedSource;
+}int closeResult=0;int Close(){return closeResult;}};using ID3D12CommandList=Command;using ID3D12GraphicsCommandList=Command;
+void Transition(Command*,ID3D12Resource* resource,int before,int after){
+    if(resource->state!=before)throw std::logic_error("wrong snapshot barrier");
+    resource->state=after;
+}
 template<class T> struct Ptr {
     T* pointer=nullptr;Ptr(T* p=nullptr):pointer(p){}T* Get()const{return pointer;}T* operator->()const{return pointer;}
     Ptr& operator=(T* p){pointer=p;return *this;}
@@ -42,10 +51,10 @@ struct Queue {
     unsigned refs=1;
     void AddRef(){++refs;}
     void Release(){if (refs<=1) throw std::logic_error("unexpected queue release"); --refs;}
-    bool fail=false,throwExecute=false;
+    bool fail=false,throwExecute=false,failSnapshot=false,completeSnapshot=false;Fence* early=nullptr;
     unsigned executes=0,signals=0;
     Fence* lastSignalFence=nullptr;UINT64 lastSignalValue=0;
-    int Signal(Fence* fence,UINT64 value){++signals;lastSignalFence=fence;lastSignalValue=value;if(fail)return -1;fence->signaled=value;return 0;}
+    int Signal(Fence* fence,UINT64 value){++signals;lastSignalFence=fence;lastSignalValue=value;if(fail || (early==fence && failSnapshot))return -1;fence->signaled=value;if(early==fence && completeSnapshot)fence->completed=value;return 0;}
     void ExecuteCommandLists(UINT,Command**){++executes;if(throwExecute)throw std::runtime_error("Execute may have submitted before failing");}
 };
 // Observe the optional native-depth lease boundary, not its resource/fence policy.
@@ -64,13 +73,13 @@ struct GuideSubmissionSpy {
         ++discards;
     }
     void FrameSignal(Fence* f,UINT64 v,int hr){
-        if(!queue||begins!=finishes+discards+1||queue->executes<=executeAtBegin||queue->signals!=signalAtBegin+1||
+        if(!queue||begins!=finishes+discards+1||queue->executes<=executeAtBegin||queue->signals!=signalAtBegin+(queue->early?2:1)||
            queue->lastSignalFence!=f||queue->lastSignalValue!=v||hr!=(queue->fail?-1:0))
             throw std::logic_error("guide lease signal identity or ordering changed");
         ++finishes;fence=f;value=v;result=hr;
     }
 };
-using ID3D12CommandQueue=Queue;
+using ID3D12Fence=Fence;using ID3D12CommandQueue=Queue;
 namespace DlssNr::Backend {
 struct DanielNrBackend {
     unsigned submitting=0,submitted=0,discards=0;
@@ -205,11 +214,11 @@ struct Context {
         ++waits;fenceStorage.completed=fenceStorage.signaled;return true;
     }
     void TimedOut(const char*){}
-    Device deviceStorage;Command commandStorage;ID3D12Resource resourceStorage;
+    Device deviceStorage;Command commandStorage;ID3D12Resource resourceStorage,depthStorage;
     Fence fenceStorage;Queue queueStorage;
     Ptr<Device> device{&deviceStorage};Ptr<Command> cmd{&commandStorage};
     Ptr<Fence> fence{&fenceStorage};Ptr<Queue> queue{&queueStorage};
-    Ptr<ID3D12Resource> input{&resourceStorage},motion{&resourceStorage},depth{&resourceStorage};
+    Ptr<ID3D12Resource> input{&resourceStorage},motion{&resourceStorage},depth{&depthStorage};
     Ptr<ID3D12Resource> heldBack;
     Ptr<ID3D12Resource> flowInput,flowSparse,flowScd,flowScdReadback;
     std::unique_ptr<F5LegacyFlow> f5Flow;
@@ -230,6 +239,11 @@ struct Context {
     struct {bool depthReversed=false;} heldNative;
     bool completePipelined=false;
     bool usingNative=false,postGuides=true,postSubmissionUnconfirmed=false;
+    bool snapshotRecorded=false,requestSnapshots=false;Ptr<Fence> snapshotFence;
+    Command snapshotCommand;
+    // @@PRODUCTION_COPY_SNAPSHOTS@@
+    Ptr<ID3D12Resource> snapshotMotion,snapshotDepth,lastExportedMotion,lastExportedDepth;
+    MotionEvidence::Completion guideCompletion;PostGuideSubmission postGuideSubmission{};
     Ptr<Fence> postFence{&fenceStorage};Ptr<Command> postCmd{&commandStorage};uint64_t postSerial=0;
     void CopyNativeMotion(){if(!usingNative)throw std::runtime_error("unexpected native copy");}
     FrameLifecycle::FrameIdentity lastSubmittedIdentity{};
@@ -286,6 +300,12 @@ struct Context {
         bool guides=true;const auto frameGrant=[&]{return pipe&&!completePipelined?0u:1u;};
         GuideRecordingGuard guideWork{*this};
         Ptr<Command> producer{provider ? &commandStorage : nullptr};
+        if(requestSnapshots){
+            cmd=&snapshotCommand;
+            snapshotRecorded=RecordGuideSnapshots(provider && pipe && lastFlowValid);
+            if(snapshotRecorded)producer=cmd;
+            cmd=&commandStorage;
+        }
         auto* back=&resourceStorage;Command* lists[]={&commandStorage};
         const bool measure=false;ID3D12Resource* result=nullptr;
         namespace Telemetry=Lemmylevni::Telemetry;Telemetry::ModelIdentity frameModel;
@@ -338,13 +358,22 @@ struct Context {
 };
 // @@PRODUCTION_GUIDES@@
 struct SourceAttempt {DlssNr::LegacyFrame::SourceStamp source;};
-Context* context=nullptr;
+Context* context=nullptr;struct Lock{};
+// @@PRODUCTION_LAST_EXPORT@@
 using ID3D12Device=Device;
 std::vector<Context*> contexts;
 // @@PRODUCTION_SELECT_OWNER@@
 bool ExportSwap(Guides* guides,bool nrFirst=false,unsigned serialAdvance=1){
     const auto serialBefore=context->serial-std::min<std::uint64_t>(context->serial,serialAdvance);
     SourceAttempt attempt{context->guideSource};
+    if(nrFirst){
+        context->postSerial=context->serial;
+        const bool native=context->postNativeGuides;
+        context->postGuideSubmission={context->submittedGuideFrame,reinterpret_cast<std::uintptr_t>(context->queue.Get()),
+            reinterpret_cast<std::uintptr_t>(context->postCmd.Get()),reinterpret_cast<std::uintptr_t>(context->postFence.Get()),
+            reinterpret_cast<std::uintptr_t>(native?context->motion.Get():context->legacyFsr.FullMotion()),
+            reinterpret_cast<std::uintptr_t>(native?context->depth.Get():context->legacyFsr.FullDepth()),context->postSerial,native};
+    }
 // @@PRODUCTION_SWAP_EXPORT@@
     return false;
 }
@@ -391,7 +420,64 @@ int main(int argc,char** argv){
     using namespace AmdPresentExperimental;
     try {
         Require(argc==2,"A case is required");const std::string test=argv[1];Context c;context=&c;
-        if(test=="daniel-guides-only"){
+        if(test.starts_with("split-")){
+            const bool f5=test=="split-f5",missing=test=="split-no-snapshot-fallback";
+            Config::Instance()->LegacyFlowEngine.value=f5?1:0;
+            Fence early;ID3D12Resource z,exportMv,exportZ;c.depth=&z;
+            c.motion->state=c.depth->state=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+            c.motion->recordedSource=71;c.depth->recordedSource=93;
+            c.requestSnapshots=true;c.snapshotFence=&early;c.snapshotMotion=&exportMv;
+            if(!missing){c.snapshotDepth=&exportZ;c.queue->early=&early;}
+            c.queue->completeSnapshot=true;c.completePipelined=missing;
+            c.Step({71,3},true,true);c.Step({71,3},true,true);
+            if(test=="split-pending")c.queue->completeSnapshot=false;
+            if(test=="split-signal-failure")c.queue->failSnapshot=true;
+            if(test=="split-current-cut")c.ffiCut=true;
+            c.Step({71,3},true,true);
+            if(missing){
+                Require(!c.snapshotRecorded && c.fenceStorage.completed==c.serial &&
+                        !c.snapshotCommand.copies,"snapshot allocation fallback used early proof");
+            }else{
+                Require(c.snapshotCommand.copies==6 && c.waits==0 && c.fenceStorage.completed<c.serial,
+                        "snapshot blocked on NR or copy count incorrect");
+                Require(c.motion->state==D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE &&
+                        c.depth->state==D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE &&
+                        exportMv.state==D3D12_RESOURCE_STATE_COMMON && exportZ.state==D3D12_RESOURCE_STATE_COMMON &&
+                        exportMv.recordedSource==71 && exportZ.recordedSource==93,"copy or end states incorrect");
+                Require(c.guideLease.fence==c.fence.Get() && c.guideLease.value==c.serial,
+                        "early completion released NR/native-depth ownership");
+            }
+            Queue foreign;const auto originalQueue=c.queue;
+            if(test=="split-other-queue")c.queue=&foreign;
+            if(test=="split-other-fence")c.guideCompletion.fence=reinterpret_cast<uintptr_t>(c.fence.Get());
+            if(test=="split-other-depth")c.snapshotDepth=c.depth;
+            if(test=="split-other-list")c.guideCompletion.list=reinterpret_cast<uintptr_t>(c.cmd.Get());
+            if(test=="split-other-frame")++c.guideCompletion.identity.renderFrameId;
+            if(test=="split-other-epoch")++c.guideCompletion.epoch;
+            if(test=="split-pending")early.completed=c.serial; // too late for current cut/quality
+            Guides result;const bool ready=ExportSwap(&result);
+            const bool expected=test=="split-ready" || f5 || missing;
+            Require(ready==expected,"wrong split guide admission");
+            if(test=="split-current-cut"){
+                Require(result.cut.submitSerial==c.serial && result.bridgeReset &&
+                        c.lastGuideSafety.reason==LegacyGuideSafety::Reason::SceneCut,
+                        "completed producer cut was lost before SDK reset");
+            }else if(!expected)Require(!result.motion && !result.depth,"unproven split textures escaped export");
+            if(expected){
+                Require(result.motion.Get()==(missing?c.motion.Get():&exportMv) &&
+                        result.depth.Get()==(missing?c.depth.Get():&exportZ),"wrong exported resource");
+                const auto retained=LastGuides();
+                Require(retained.motion.Get()==result.motion.Get() && retained.depth.Get()==result.depth.Get(),
+                        "shutdown retained NR input instead of the last SDK export");
+                if(!missing){
+                    GuideReadLease lease;Guides gl;ExportResource(&gl,&lease);
+                    Require(lease.Held() && !Follow(c.device.Get(),&foreign),"SDK-held guides re-used on foreign queue");
+                    lease.Release();
+                    Require(!Follow(c.device.Get(),&foreign),"snapshot fence released pending main-frame owner");
+                }
+            }
+            c.queue=originalQueue;
+        }else if(test=="daniel-guides-only"){
             c.danielSession=std::make_unique<DlssNr::Backend::DanielNrBackend>(c.device.Get(),c.queue.Get(),c.danielDirectory);
             c.daniel=c.danielSession.get();
             c.mochizuki=nullptr;

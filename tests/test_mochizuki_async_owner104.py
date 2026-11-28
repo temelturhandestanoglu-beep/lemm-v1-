@@ -48,6 +48,8 @@ def main():
                 'BUILD':'    void Build(', 'ABANDON':'    bool Abandon()',
                 'END':'    static void EndAbandoned(', 'JOIN':'    void JoinBuilder()'}
     pieces={key:body(src,sig) for key,sig in signatures.items()}
+    pieces['CAPACITY_METHODS']='\n'.join(body(src, sig) for sig in
+        ('    bool HasInterleavedCapacity(', '    bool Covers(') if sig in src)
     pieces['MODULE']=body(src,'    void ReleaseBuilderModule()') if '    void ReleaseBuilderModule()' in src else ''
     begin=src.index('struct NrError : std::runtime_error')
     pieces['ERRORS']=src[begin:src.index('void Check(HRESULT',begin)]

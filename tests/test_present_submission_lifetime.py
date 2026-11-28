@@ -19,7 +19,7 @@ def main():
     unit=Path(__file__).with_name('present_submission_lifetime.cpp.in').read_text()
     for k,v in sections.items():unit=unit.replace('// @PRODUCTION_'+k+'@',v)
     cpp=out/'present-submission.cpp';cpp.write_text(unit);binary=out/'present-submission'
-    command=['c++','-I',str(root),'-std=c++20','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all',str(cpp),'-o',str(binary)]
+    command=['c++', '-include', str(root/'tests/present_progress_fixture.h'),'-I',str(root),'-std=c++20','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all',str(cpp),'-o',str(binary)]
     compile=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(compile.stdout+compile.stderr)
     records=[]
     if compile.returncode==0:

@@ -69,7 +69,7 @@ def main():
     path = a.production; body = path.read_text()
     rendered, calls = render(body)
     source = out/'source-owner.cpp'; source.write_text(rendered); binary = out/'source-owner'
-    command = ['c++','-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',
+    command = ['c++', '-include', str(ROOT/'tests/present_progress_fixture.h'),'-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',
                '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie',
                '-I'+str(ROOT/'OptiScaler'),str(source),'-o',str(binary)]
     built = subprocess.run(command,capture_output=True,text=True)

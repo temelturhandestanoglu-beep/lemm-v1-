@@ -17,6 +17,7 @@ void Check(int result,const char*){Check(result);}
 void VkCheck(VkResult result,const char*){if(result!=VK_SUCCESS)throw std::runtime_error("vkQueueSubmit failed");}
 namespace nr {void logf(const char*,...) {}}
 struct Producer {
+ struct {unsigned renoInterleavedPasses=0;} net;
  struct {uint64_t dropSubmitAt=0;} hooks;
  bool inFlight[1]={false};VkFence done[1]={nullptr};
  struct {void* fence=nullptr;} fromVk;
@@ -57,7 +58,9 @@ struct Session {std::mutex jobMutex;struct {unsigned state=LMXXF_NR_JOB_NR_COMPL
 void* JobHandle(uintptr_t gen){return reinterpret_cast<void*>(gen);}
 #include "retire.inc"
 struct ID3D12CommandList {int id;std::function<void()> execute;};
-struct ID3D12CommandQueue {std::vector<int> executions;void ExecuteCommandLists(int,ID3D12CommandList** list){executions.push_back((*list)->id);if((*list)->execute)(*list)->execute();}};
+struct ID3D12Fence{};
+#define SUCCEEDED(x) ((x)>=0)
+struct ID3D12CommandQueue {int Signal(ID3D12Fence*,uint64_t){return 0;}std::vector<int> executions;void ExecuteCommandLists(int,ID3D12CommandList** list){executions.push_back((*list)->id);if((*list)->execute)(*list)->execute();}};
 struct Capture {
  bool accepted=false,active=true;void Fail(const char*){active=false;}bool Active(){return active;}
  template<class F>void Attempt(F f){f();}
@@ -84,9 +87,9 @@ public:
  std::atomic<ID3D12CommandList*> pendingList{nullptr};std::mutex jobMutex;Capture* capture=nullptr;
  void InvalidateFastInfo(unsigned){}void SetStatus(const char*){}
  using BeforeOwnConsumer = void(*)(void*,ID3D12CommandList*,const MochizukiNrInfo*) noexcept;
- struct OwnSubmission {bool producerExecuted=false,consumerExecuted=false;};
+ struct OwnSubmission {bool producerExecuted=false,consumerExecuted=false,producerSignaled=false;};
  using FinishOwnConsumer=std::function<bool(const MochizukiNrInfo*)>;
- bool SubmitOwnLists(ID3D12CommandQueue*,ID3D12CommandList*,ID3D12CommandList*,BeforeOwnConsumer=nullptr,void* =nullptr,const FinishOwnConsumer& ={},OwnSubmission* =nullptr);
+ bool SubmitOwnLists(ID3D12CommandQueue*,ID3D12CommandList*,ID3D12CommandList*,BeforeOwnConsumer=nullptr,void* =nullptr,const FinishOwnConsumer& ={},OwnSubmission* =nullptr,ID3D12Fence* =nullptr,std::uint64_t=0);
 };
 #include "submit.inc"
 #include "frame_admission_140_present.h"

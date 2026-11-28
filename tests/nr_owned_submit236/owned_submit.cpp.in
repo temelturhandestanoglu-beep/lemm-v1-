@@ -13,9 +13,22 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 #include <dlssnr/submission/SubmissionHooks.h>
 #include <framegen/nvngx/DanielRuntimeGpu.h>
+// The standalone WARP probe has no game-host journal. Forward each real D3D
+// operation exactly once at the same lexical boundary as the extracted source.
+enum class GuideDetail {
+    Resources, ListClose, PostListClose
+};
+namespace GuideProgress {
+struct Scope { explicit Scope(GuideDetail) noexcept {} };
+template<class Function> decltype(auto) Call(GuideDetail, Function&& call) {
+    return std::forward<Function>(call)();
+}
+}
+
 
 using Microsoft::WRL::ComPtr;
 namespace Hooks = DlssNr::Submission::Hooks;

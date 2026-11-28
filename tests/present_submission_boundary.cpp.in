@@ -20,7 +20,7 @@ constexpr int LMXXF_NR_OK=0;
 namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; static uint64_t CpuNowNs(){return 1;}static uint64_t ElapsedUs(uint64_t){return 1;}}
 
 void Check(HRESULT value){if(value<0)throw std::runtime_error("injected D3D failure");}
-struct ID3D12CommandList{};struct Cmd:ID3D12CommandList{};struct Fence{};
+struct ID3D12CommandList{};struct Cmd:ID3D12CommandList{};struct Fence{};using ID3D12Fence=Fence;
 template<class T>struct Ptr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}explicit operator bool()const{return p!=nullptr;}void Reset(){p=nullptr;}};
 struct ID3D12CommandQueue{
  bool failSignal=false,throwExecute=false,throwConsumer=false;unsigned executed=0,signals=0,refs=1;std::uint64_t signaled=0;
@@ -81,6 +81,7 @@ struct Context{
   void FrameSignal(Fence* f,std::uint64_t v,HRESULT hr){++finishes;fence=f;value=v;result=hr;}
  } guideLease;
  Queue q;Fence f;Cmd consumer,producerList;Backend backend;Pass pass;
+ bool snapshotRecorded=false;Ptr<Fence> snapshotFence;
  Ptr<Queue> queue{&q};Ptr<Fence> fence{&f};Ptr<Cmd> cmd{&consumer};Backend* mochizuki=&backend;Pass* sourceDetail=&pass;
  bool frameSubmissionUnconfirmed=false,guideAccepted=false;std::uint64_t serial=7;
  Context(){q.beforeExecute=[this]{if(guideLease.begins!=1)throw std::runtime_error("guide not notified before physical execution");};}
@@ -116,7 +117,7 @@ struct Context{
   // @PRODUCTION_BEGIN@
   // @PRODUCTION_SIGNAL@
   // The following F5 publication branch is outside this submission fixture.
-  (void)guideList;(void)motionSubmissionProven;
+  (void)guideFence;(void)guideList;(void)motionSubmissionProven;
   guideAccepted=guideSubmissionProven;
   (void)neuralEnqueued;
   return true;

@@ -18,7 +18,7 @@ from test_lmxxf_own_submit import function
 
 SOURCE = 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp'
 CASES = ['request-key', 'off-canonical', 'startup', 'off-to-on', 'on-to-off',
-         'slot-change', 'preset-change', 'rapid-reverse', 'equal-request',
+         'slot-change', 'capacity-contract', 'preset-change', 'rapid-reverse', 'equal-request',
          'failed-build', 'busy-admission', 'budget-refusal', 'budget-reclaim', 'stale-budget-refusal',
          'old-key-compatible', 'no-motion', 'preset-override', 'memory-estimate',
          'stage-host-oom', 'stage-device-oom', 'stage-device-lost', 'stage-timeout',
@@ -206,17 +206,19 @@ int main(int argc,char** argv) {
             require(s.buildKey==a.key && !(s.buildKey==off.key),"cold startup did not request IL preparation");
             s.complete();require(ensure(s,a) && s.starts==1,"cold preparation was not published");
         } else if(name=="off-to-on")switch_case(off,a);
-        else if(name=="on-to-off")switch_case(a,off);
+        else if(name=="on-to-off") {
+            Session s;s.ready(a.key);s.enough=false;auto* owner=s.runtime.get();
+            for(auto active:{off,a,il(2),off})require(ensure(s,active),"installed capacity did not serve selection");
+            require(s.runtime.get()==owner && s.net==a.key && !s.starts && !s.checks && !s.taken,"IL toggle changed installed allocation or budget");
+        }
         else if(name=="slot-change")switch_case(a,b);
         else if(name=="preset-change")switch_case(a,c);
         else if(name=="rapid-reverse") {
             Session s;s.ready(a.key);require(!ensure(s,b),"A to B bypassed readiness");
             require(!ensure(s,a) && s.starts==1,"pending B served A after old owner was taken");
-            s.complete();require(!ensure(s,a),"stale completed B served reversed A settings");
-            require(s.installs==1 && s.starts==2 && s.buildKey==a.key,"reverse did not start A preparation");
-            require(!ensure(s,c) && s.starts==2,"second rapid request started a concurrent builder");
-            s.complete();require(!ensure(s,c),"completed A served newest C settings");
-            require(s.starts==3 && s.buildKey==c.key,"newest settings snapshot was lost");
+            s.complete();require(ensure(s,a),"completed larger capacity failed smaller selection");
+            require(s.installs==1 && s.starts==1 && s.net==b.key,"smaller selection replaced actual capacity");
+            require(!ensure(s,c) && s.starts==2,"new preset needs a distinct owner");
             s.complete();require(ensure(s,c),"latest completed key not accepted");
         } else if(name=="equal-request") {
             Session s;s.ready(a.key);for(int i=0;i<10;++i)require(ensure(s,a),"equal settings became unavailable");
@@ -252,10 +254,29 @@ int main(int argc,char** argv) {
         } else if(name=="stale-budget-refusal") {
             Session s;s.ready(a.key);require(!ensure(s,b),"B transition did not build");s.complete();
             s.enough=false;s.reclaimFits=true;
-            require(!ensure(s,a),"stale B completion served A under budget pressure");
+            require(ensure(s,a),"usable larger capacity rejected under budget pressure");
             require(s.installs==1 && s.starts==1 && s.drains==0,"stale completion blocked/rebuilt during budget refusal");
             require(s.runtime && s.net==b.key,"refusal did not retain the completed runtime");
             require(ensure(s,b),"matching completed runtime could not be restored");
+        } else if(name=="capacity-contract") {
+            Session s;s.ready(a.key);
+            auto active=il(2).key;
+            require(s.net.Covers(active) && s.Serves(active),"compatible smaller selection rejected");
+            for(auto field:{&NetworkKey::width,&NetworkKey::height,&NetworkKey::renoWidth,&NetworkKey::renoHeight,&NetworkKey::maxPasses,&NetworkKey::sourceEncoding}) {
+                auto changed=active;++(changed.*field);
+                require(!s.net.Covers(changed) && !s.Serves(changed),"reused a different extent or layout");
+            }
+            for(auto field:{&NetworkKey::network,&NetworkKey::layers}) {
+                auto changed=active;++(changed.*field);
+                require(!s.net.Covers(changed) && !s.Serves(changed),"reused a different model or quality");
+            }
+            for(auto field:{&NetworkKey::linear,&NetworkKey::prep,&NetworkKey::cascade,&NetworkKey::original,&NetworkKey::firstPass,&NetworkKey::renodx}) {
+                auto changed=active;changed.*field=!(changed.*field);
+                require(!s.net.Covers(changed) && !s.Serves(changed),"reused a different model contract");
+            }
+            auto changed=active;changed.format=VK_FORMAT_UNDEFINED;require(!s.net.Covers(changed),"reused a different format");
+            changed=active;changed.scale+=.25f;require(!s.net.Covers(changed),"reused a different scale");
+            changed=active;changed.linearNits+=1.f;require(!s.net.Covers(changed),"reused different working units");
         } else if(name=="old-key-compatible") {
             auto changed=off;changed.key.network=0;
             Session s;s.ready(off.key);require(ensure(s,changed),"legacy non-IL compatible serving regressed");

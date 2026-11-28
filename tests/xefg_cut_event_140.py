@@ -11,7 +11,7 @@ def run(code):
  with tempfile.TemporaryDirectory() as d:
   p=Path(d); (p/'test.cpp').write_text(code)
   subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-I',str(ROOT),
-                  '-include',str(ROOT/'OptiScaler/diagnostics/HostProgress.h'),
+                  '-include',str(ROOT/'tests/present_progress_fixture.h'),
                   str(p/'test.cpp'),'-o',str(p/'test')],check=True)
   subprocess.run([str(p/'test')],check=True,timeout=20)
 if '--baseline' in sys.argv:
@@ -279,11 +279,13 @@ if '--baseline' not in sys.argv:
  completion=header[a:b]
  run(r'''#include "OptiScaler/framegen/xefg/XeFGCutContinuity.h"
 #include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
+#include "OptiScaler/dlssnr/amd/MotionEvidence.h"
 #include <cassert>
 using namespace AmdPresentExperimental;
 namespace NC{inline uint64_t CpuNowNs(){return 0;}inline uint64_t ElapsedUs(uint64_t){return 0;}}
 struct Context{
  struct {uint64_t completionWaitUs=0;bool completionWaited=false;}observation;
+ bool snapshotRecorded=false;MotionEvidence::Completion guideCompletion{};struct{void* Get(){return this;}}queue,snapshotDepth,depth;
  bool guides=false,usingNative=false;unsigned frameGrant(){return 0;}bool WaitForFrame(unsigned){return true;}struct{void Reset(){}}heldBack;
  bool pipelined=false,guideSubmissionProven=true,stopped=false,useF5=false,lastReset=false;
  uint64_t serial=5;unsigned reads=0,existingWaits=0;
@@ -292,7 +294,7 @@ struct Context{
  xefg::SceneCutEvidence currentCut{};
  struct F5{bool ReadSceneCut(bool){return true;}bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&){return true;}}f5Object;F5* f5Flow=&f5Object;
  void ReleaseBackBuffer(){++existingWaits;}bool ReadSceneCut(bool,bool=false){++reads;return true;}
- void Run(){
+ void Run(){auto* guideFence=fence;auto* guideList=this;const auto guideEpoch=lastGuideFrame.epoch;const bool motionSubmissionProven=guideSubmissionProven;
 '''+completion+r'''lastReset=currentSceneCut;} };
 int main(){for(unsigned mode=0;mode<7;++mode){Context c;
  if(mode==1)c.pipelined=true;if(mode==2)c.guideSubmissionProven=false;if(mode==3)c.stopped=true;

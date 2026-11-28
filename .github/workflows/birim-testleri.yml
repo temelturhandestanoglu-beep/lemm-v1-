@@ -511,6 +511,12 @@ jobs:
           mkdir -p "$EVIDENCE"
           python3 -B tests/test_custom_fg_runtime.py --out "$EVIDENCE/custom-fg-runtime"
           python3 -B tests/test_nvngx_vulkan_hud110.py --out "$EVIDENCE/vulkan-hud"
+      - name: 1.1 HF4 CoreGuides alt aşama ve durum okuyucu sürekliliği (CPU)
+        run: |
+          set -euo pipefail
+          EVIDENCE="$RUNNER_TEMP/release110-hf4"
+          mkdir -p "$EVIDENCE"
+          python3 -B tests/test_host_progress_hf4.py --out "$EVIDENCE/host-progress"
       - name: Sunum regresyon kanıtları
         if: always()
         uses: actions/upload-artifact@v4
@@ -536,6 +542,7 @@ jobs:
             ${{ runner.temp }}/release103/
             ${{ runner.temp }}/release104/
             ${{ runner.temp }}/release110/
+            ${{ runner.temp }}/release110-hf4/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/

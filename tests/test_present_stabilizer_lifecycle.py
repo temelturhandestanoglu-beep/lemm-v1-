@@ -94,7 +94,7 @@ def main():
         (out / (name + '.cpp.txt')).write_text(section + '\n')
     unit, binary = out / 'stabilizer-lifecycle.cpp', out / 'stabilizer-lifecycle'
     unit.write_text(unit_text)
-    command = ['c++', '-std=c++20', '-O1', '-g', '-fsanitize=undefined',
+    command = ['c++', '-include', str(root/'tests/present_progress_fixture.h'), '-std=c++20', '-O1', '-g', '-fsanitize=undefined',
                '-fno-sanitize-recover=all', '-I' + str(root / 'OptiScaler'), str(unit), '-o', str(binary)]
     compiled = subprocess.run(command, capture_output=True, text=True)
     (out / 'compile.log').write_text(compiled.stdout + compiled.stderr)

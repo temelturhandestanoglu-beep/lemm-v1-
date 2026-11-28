@@ -24,7 +24,7 @@ def main():
     source=out/'live-adapter.cpp';source.write_text((ROOT/'tests/nr_live_adapter2381.cpp.in').read_text()
         .replace('// @CONFIG@',settings).replace('// @SELECTOR@',selected).replace('// @OWNER_METHODS@',owner)
         .replace('// @SOURCE_REGISTRY@',registry))
-    binary=out/'live-adapter';command=['c++','-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',
+    binary=out/'live-adapter';command=['c++','-include',str(ROOT/'tests/present_progress_fixture.h'),'-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',
         '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(ROOT/'OptiScaler'),str(source),'-o',str(binary)]
     built=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(built.stdout+built.stderr);records=[]
     if built.returncode:print(built.stderr)

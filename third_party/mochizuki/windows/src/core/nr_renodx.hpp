@@ -237,7 +237,8 @@ public:
     // Acceleration) and images before publishing a new stage. slots is 0 for
     // disabled, otherwise 2..8. Call once, before any recording/submission use.
     // This records no GPU commands: fresh-image transitions stay with the first
-    // real recording. A failed preparation or a different selection requires a
+    // real recording. Off and 2..slots of this preset reuse this capacity.
+    // A failed preparation, a larger count or a different active preset requires a
     // new stage. Consumers that never call this retain the legacy lazy path.
     void prepare_interleaved(uint32_t slots, uint32_t preset);
     // 0 SDR (legacy codec), 1 linear HDR, 2 PQ: what this frame format and flag resolve to.

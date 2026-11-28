@@ -1,5 +1,6 @@
 #pragma once
 #include "HostProgressState.h"
+#include "CoreGuideDetails.h"
 #include <utility>
 
 #if defined(_WIN32) && !defined(LMV_HOST_PROGRESS_TEST)
@@ -162,27 +163,39 @@ inline void MarkFailure(Phase phase, std::uint32_t code) noexcept
 }
 class Scope
 {
-    Phase previous = Phase::Idle;
-    std::uint64_t session = 0, frame = 0;
-  public:
-    explicit Scope(Phase phase) noexcept
+    Snapshot parent;
+    Shared* view = nullptr;
+    void Enter(Phase phase, CoreGuideDetail detail, bool inheritPhase) noexcept
     {
         [[maybe_unused]] PreserveLastError preserve;
-        Snapshot value;
-        if (!Current(value)) return;
-        previous = value.phase; session = value.session; frame = value.frame;
-        value.phase = phase; value.enteredAt = Now();
-        if (!Publish(*writerView, value, writerProcess, writerThread)) frame = 0;
+        if (!Current(parent)) return;
+        if (inheritPhase && parent.phase != Phase::CoreGuides &&
+            (parent.detail & 0xffffff00u) != 0x47000000u) return;
+        auto value = parent;
+        value.phase = inheritPhase ? parent.phase : phase;
+        value.detail = static_cast<std::uint32_t>(detail);
+        value.enteredAt = Now();
+        if (Publish(*writerView, value, writerProcess, writerThread)) view = writerView;
     }
+  public:
+    explicit Scope(Phase phase, CoreGuideDetail detail = CoreGuideDetail::None) noexcept
+    {
+        Enter(phase, detail, false);
+    }
+    explicit Scope(CoreGuideDetail detail) noexcept { Enter(Phase::Idle, detail, true); }
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
     ~Scope()
     {
         [[maybe_unused]] PreserveLastError preserve;
-        if (!frame) return;
+        if (!view || writerView != view) return;
         Snapshot value;
-        if (!Current(value) || value.frame != frame || value.session != session) return;
-        value.phase = previous; value.enteredAt = Now();
+        if (!Current(value) || value.session != parent.session || value.generation != parent.generation ||
+            value.frame != parent.frame || value.render != parent.render || value.present != parent.present ||
+            value.viewport != parent.viewport || value.thread != parent.thread) return;
+        value.phase = parent.phase;
+        value.detail = parent.detail;
+        value.enteredAt = parent.enteredAt;
         (void)Publish(*writerView, value, writerProcess, writerThread);
     }
 };
@@ -191,4 +204,15 @@ template<class Function> decltype(auto) Call(Phase phase, Function&& function)
     Scope scope(phase);
     return std::forward<Function>(function)();
 }
+template<class Function> decltype(auto) Call(Phase phase, CoreGuideDetail detail, Function&& function)
+{
+    Scope scope(phase, detail);
+    return std::forward<Function>(function)();
+}
+template<class Function> decltype(auto) Call(CoreGuideDetail detail, Function&& function)
+{
+    Scope scope(detail);
+    return std::forward<Function>(function)();
+}
+
 }

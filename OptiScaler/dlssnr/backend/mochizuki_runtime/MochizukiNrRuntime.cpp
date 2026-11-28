@@ -1750,6 +1750,21 @@ struct NetworkKey
     // retains its resources even when this particular frame has no motion vectors.
     uint32_t renoInterleavedPasses = 0, renoInterleavedPreset = 0;
     bool operator==(const NetworkKey&) const = default;
+    bool HasInterleavedCapacity(const NetworkKey& requested) const
+    {
+        return !requested.renoInterleavedPasses ||
+               (requested.renoInterleavedPasses <= renoInterleavedPasses &&
+                requested.renoInterleavedPreset == renoInterleavedPreset);
+    }
+    bool Covers(const NetworkKey& requested) const
+    {
+        if (!HasInterleavedCapacity(requested))
+            return false;
+        NetworkKey active = *this;
+        active.renoInterleavedPasses = requested.renoInterleavedPasses;
+        active.renoInterleavedPreset = requested.renoInterleavedPreset;
+        return active == requested;
+    }
 };
 
 // A network and, with the RenoDX stage, the stage around it, whose images go with the network's: the stage and its 1x1
@@ -3387,9 +3402,12 @@ struct Session
     // be prepared: passing a different request to that stage would put pipeline/image preparation on the frame.
     bool Serves(const NetworkKey& key) const
     {
-        return runtime && net.width == key.width && net.height == key.height && net.format == key.format &&
-            net.renoInterleavedPasses == key.renoInterleavedPasses &&
-            net.renoInterleavedPreset == key.renoInterleavedPreset;
+        if (!runtime)
+            return false;
+        if (net.renoInterleavedPasses != key.renoInterleavedPasses)
+            return net.Covers(key);
+        return net.width == key.width && net.height == key.height && net.format == key.format &&
+               net.renodx == key.renodx && net.HasInterleavedCapacity(key);
     }
 
     // A finished build's network (built, for buildKey) becomes the frames'. The one they kept meanwhile is taken in the
@@ -3541,7 +3559,7 @@ struct Session
         }
         if (built)
             Install();
-        if (runtime && net == key)
+        if (runtime && net.Covers(key))
             return true;
         // Reserve the sole async builder before retiring geometry, taking the
         // old network or publishing a new buildKey. A retained pending upload
@@ -4269,9 +4287,10 @@ struct Session
         // Interleaved (Lemmylevni 1.4.9) runs one network pass a frame, but each of its slots keeps a feature of its own.
         const uint32_t count =
             rs.passes_mode == 1 && rs.fast_method == 0 ? std::min(rs.fast_interleaved_passes, 8u) : nr::renodx::stack_passes(rs);
-        for (uint32_t k = count; k < runtime->renoPasses; ++k)
+        const uint32_t retained = std::max(count, net.renoInterleavedPasses);
+        for (uint32_t k = retained; k < runtime->renoPasses; ++k)
             runtime->release_feature(k + 1);
-        runtime->renoPasses = count;
+        runtime->renoPasses = retained;
         runtime->reno->set(rs);
         nr::renodx::StageFrame sf;
         sf.colour = sf.output = frame.colour;
@@ -4372,7 +4391,9 @@ struct Session
             ck.pre_history = rs.pre_history;
             ck.history_strength = job.history;
             ck.seed_fixed = job.controls.seed_fixed || !rs.noise_every_frame;
-            const auto r = runtime->RecordNetwork(c, e, ck, job.fastPlan, job.warmup, pass);
+            // Seeding is spread across valid frames, including when ordinary passes request warm-up repeats.
+            const bool seed = reset && runtime->reno->facts().interleaved;
+            const auto r = runtime->RecordNetwork(c, e, ck, job.fastPlan, seed ? 0 : job.warmup, pass);
             calls += r.frame.network_dispatches;
             observedPasses += r.frame.applied;
             consumed |= r.history_consumed;
@@ -5228,12 +5249,12 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             }
             // A reduced old runtime cannot serve a fallback stack or its first output.
             // Wait for the requested key instead of silently clipping real work.
-            if (lemmyFast && !(s->net == key))
+            if (lemmyFast && !s->net.Covers(key))
             {
                 s->fastTelemetry.Wait(fastAttempt, MOCHIZUKI_NR_FAST_NETWORK_BUILDING, GetTickCount64());
                 return Fail(LMXXF_NR_UNAVAILABLE, "Fast fallback: waiting for the requested network/stage resources");
             }
-            if (prepareOnly && !(s->net == key))
+            if (prepareOnly && !s->net.Covers(key))
                 return Fail(LMXXF_NR_UNAVAILABLE, "Live NR: requested model is still building; previous model cannot accept the switch");
             nr::ColourFrame fastInput;
             fastInput.format = renodx ? VK_FORMAT_R16G16B16A16_SFLOAT : netVk;

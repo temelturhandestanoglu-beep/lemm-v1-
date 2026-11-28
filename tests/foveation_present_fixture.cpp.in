@@ -49,7 +49,7 @@ struct GuideSubmissionSpy {
         ++finishes;
     }
 };
-using ID3D12CommandQueue=Queue;
+using ID3D12Fence=Fence;using ID3D12CommandQueue=Queue;
 struct Backend;
 namespace DlssNr::Backend {using LmxxfBackend=::Backend;}
 struct Device {template<class... T> int CreateCommandAllocator(T...){return 0;}
@@ -225,6 +225,8 @@ struct Context {
     FrameLifecycle::FrameIdentity CurrentFrameIdentity() const {return suppliedIdentity;}
     ComPtr<Queue> danielQueue{&queueStorage};
     std::uint64_t danielCookie=0, startSerial=0;
+    bool guides=false;bool RecordGuideSnapshots(bool){return false;}
+    bool snapshotRecorded=false;ComPtr<Fence> snapshotFence;
     Fence startFence;ComPtr<Fence> started{&startFence};
     std::string status;
     void InvalidateNeuralHistory(){if(mochizuki)mochizuki->InvalidateHistory();if(daniel)daniel->InvalidateHistory();}

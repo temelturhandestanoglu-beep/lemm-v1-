@@ -1,0 +1,49 @@
+#include <atomic>
+#include <cassert>
+#include <functional>
+#include <future>
+#include <thread>
+#include "windows.h"
+#define _WIN32 1
+#include "diagnostics/HostProgress.h"
+
+namespace P = Lemmylevni::Diagnostics::HostProgress;
+using D = P::CoreGuideDetail;
+
+int main()
+{
+    P::Mapping parent;
+    assert(parent.Create(L"hf4-consumer", 41, 987));
+    parent.SetHost(42);
+    assert(P::Attach(L"hf4-consumer", 41));
+    assert(P::BeginFrame(987, 1, 3, 4, 5, 1, 1200));
+    P::Scope outer(P::Phase::CoreGuides, D::FrameBody);
+    std::promise<void> blocked, inspected;
+    auto ready = blocked.get_future();
+    auto release = inspected.get_future();
+    std::atomic<bool> exact{false};
+    std::thread reader([&] {
+        ready.get();
+        P::Snapshot current;
+        exact = P::Read(*parent.View(), current) &&
+                current.phase == P::Phase::NrFinishConsumer &&
+                current.detail == static_cast<unsigned>(D::ListClose);
+        inspected.set_value();
+    });
+    struct Info { unsigned fast_real_passes = 1; } proof;
+    const bool observed = true;
+    std::function<bool(const Info*)> finishConsumer = [&](const Info* value) {
+        assert(value == &proof);
+        return P::Call(D::ListClose, [&] {
+            blocked.set_value();
+            release.get();
+            return true;
+        });
+    };
+    @ACCEPTED_WORK@
+    reader.join();
+    assert(acceptedWork && exact.load());
+    P::Snapshot restored;
+    assert(P::Read(*parent.View(), restored));
+    assert(restored.phase == P::Phase::CoreGuides && restored.detail == static_cast<unsigned>(D::FrameBody));
+}

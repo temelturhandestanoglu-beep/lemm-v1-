@@ -49,7 +49,7 @@ def main():
         unit = unit.replace('// @' + marker + '@', value)
     cpp, exe = out/'native.cpp', out/'native'
     cpp.write_text(unit)
-    subprocess.run(['c++', '-std=c++20', '-O1', '-fsanitize=undefined', '-fno-sanitize-recover=all',
+    subprocess.run(['c++', '-include', str(ROOT/'tests/present_progress_fixture.h'), '-std=c++20', '-O1', '-fsanitize=undefined', '-fno-sanitize-recover=all',
                     '-I'+str(backend), cpp, '-o', exe], check=True)
     result = subprocess.run([exe], text=True, capture_output=True)
     (out/'results.json').write_text(json.dumps(dict(exit_code=result.returncode, cases=result.stdout.splitlines(),

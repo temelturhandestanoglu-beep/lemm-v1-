@@ -31,12 +31,15 @@ class Admission(unittest.TestCase):
         runtime = (ROOT / 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiComposition110.hpp').read_text()
         host = (ROOT / 'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp').read_text()
         preflight = function(runtime, 'bool fast_available(').replace('bool fast_available', 'bool Fixture::fast_available')
-        callback = host[host.index('            nr::EngineFrame e = frame;'):host.index('            const auto r = runtime->RecordNetwork', host.index('            nr::EngineFrame e = frame;'))]
+        callback = host[host.index('            nr::EngineFrame e = frame;'):host.index('            calls += r.frame.network_dispatches;', host.index('            nr::EngineFrame e = frame;'))]
+        warm_loop = runtime[runtime.index('        const bool cold ='):runtime.index('        if (result.frame.applied && e.motion.image)')]
         code = r'''
 #include "nr_runtime.hpp"
 #include "nr_renodx.hpp"
 #include "nr_fast_frame_plan.hpp"
 #include <cstdio>
+#include <algorithm>
+#include <set>
 using namespace nr;
 struct Fixture {
     struct FastResource { bool built = true, detail_built = true;
@@ -56,23 +59,39 @@ struct Runtime::Impl {};
 Runtime::Runtime(const HostDevice&, const RuntimeConfig&) {}
 Runtime::~Runtime() = default;
 void Runtime::set_style_grade(bool) {}
+EngineResult Runtime::record_engine(VkCommandBuffer,const EngineFrame&,const Controls&) {
+    EngineResult r{};r.frame.applied=true;r.frame.network_dispatches=1;return r;
 }
+RecordResult Runtime::record(VkCommandBuffer,const ColourFrame&,const Controls&,bool) {
+    RecordResult r{};r.applied=true;r.network_dispatches=1;return r;
+}
+}
+namespace mochi110 {void copy(VkCommandBuffer,const ColourFrame&,const ColourFrame&) {}}
 struct StageBoundary {
+    renodx::Stage::Facts observed;
+    renodx::Stage::Facts facts() const { return observed; }
     renodx::Stage::NetworkMotion network_motion() const { return {}; }
 };
 struct ProductRuntime : Runtime {
     StageBoundary stage;
     StageBoundary* reno = &stage;
+    std::set<uint64_t> warmedFeatures;
+    EngineResult RecordNetwork(VkCommandBuffer cmd,EngineFrame e,Controls c,const lemmy_fast::FramePlan&,int warmup,uint32_t) {
+''' + warm_loop + r'''
+        return result;
+    }
     ProductRuntime() : Runtime(HostDevice{}, RuntimeConfig{}) {}
 };
-struct Job { Controls controls; lemmy_fast::FramePlan fastPlan; bool styleGrade = true; float history = 1.f; };
-struct Pass { uint64_t feature; Controls controls; bool reset; const lemmy_fast::FramePlan* plan; };
-Pass select(const renodx::Settings& rs, uint32_t pass, const Job& job, bool reset) {
+struct Job { int warmup=3; Controls controls; lemmy_fast::FramePlan fastPlan; bool styleGrade = true; float history = 1.f; };
+struct Pass { uint64_t feature; Controls controls; bool reset; const lemmy_fast::FramePlan* plan; unsigned calls; };
+Pass select(const renodx::Settings& rs, uint32_t pass, const Job& job, bool reset, bool interleaved=false) {
+    VkCommandBuffer c{};
     auto runtime = std::make_unique<ProductRuntime>();
-    EngineFrame frame;
+    runtime->stage.observed.interleaved=interleaved;
+    EngineFrame frame;frame.motion.image=reinterpret_cast<VkImage>(1);
     ColourFrame proxy, neural;
 ''' + callback + r'''
-    return {e.feature, ck, e.reset, &job.fastPlan};
+    return {e.feature, ck, e.reset, &job.fastPlan,r.frame.network_dispatches};
 }
 int failures = 0;
 void check(bool ok, const char* name) {
@@ -134,6 +153,8 @@ int main() {
         rs.pass_skin_structure[k] = .4f + .2f * k;
         rs.pass_auto_mask[k] = true;
     }
+    check(select(rs,1,job,true,true).calls==1,"Interleaved reset seeds once with positive warmup");
+    check(select(rs,1,job,true,false).calls==4,"normal reset retains three requested warmup repeats");
     for (unsigned n : {2u, 4u}) {
         f.resource.built = true;
         const auto ready = lemmy_fast::plan(request, n, &f, f.fast_available(colour, controls));

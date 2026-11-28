@@ -22,20 +22,29 @@ OBSERVER = r'''
 #include <cstdint>
 #include <utility>
 #include <stdexcept>
+#include "OptiScaler/diagnostics/CoreGuideDetails.h"
 namespace Lemmylevni::Diagnostics::HostProgress {
 enum class Phase : std::uint32_t {None, NrSubmitLock, NrEnqueue, NrInfo,
     NrFinishConsumer, NrConsumerExecute, NrRetire, NrException};
 inline Phase current=Phase::None, failure=Phase::None;
+inline CoreGuideDetail detail=CoreGuideDetail::None;
 inline unsigned failures=0;
 inline std::uint32_t failureCode=0;
 struct Scope {
     Phase previous;
-    explicit Scope(Phase p) noexcept : previous(current) {current=p;}
-    ~Scope() {current=previous;}
+    CoreGuideDetail previousDetail;
+    explicit Scope(Phase p,CoreGuideDetail d=CoreGuideDetail::None) noexcept :
+        previous(current),previousDetail(detail) {current=p;detail=d;}
+    explicit Scope(CoreGuideDetail d) noexcept : Scope(current,d) {}
+    ~Scope() {current=previous;detail=previousDetail;}
 };
-template<class F> decltype(auto) Call(Phase p,F&& f)
+template<class Tag,class F> decltype(auto) Call(Tag p,F&& f)
     noexcept(noexcept(std::forward<F>(f)())) {
     Scope scope(p);return std::forward<F>(f)();
+}
+template<class F> decltype(auto) Call(Phase phase,CoreGuideDetail d,F&& f)
+    noexcept(noexcept(std::forward<F>(f)())) {
+    Scope scope(phase,d);return std::forward<F>(f)();
 }
 inline void MarkFailure(Phase p,std::uint32_t code) noexcept {
     failure=p;failureCode=code;++failures;
@@ -84,6 +93,7 @@ struct ObservedMutex {
                 const bool accepted=backend.SubmitOwnLists(q,p,c,nullptr,nullptr,
                     [&](const MochizukiNrInfo* proof){
                         RequirePhase(Progress::Phase::NrFinishConsumer);++finishes;
+                        check(Progress::detail==Progress::CoreGuideDetail::ConsumerFinalize,"consumer detail lost");
                         check(proof&&proof->fast_real_passes==1,"proof changed before consumer");
                         if(name=="progress-throw")throw std::runtime_error("injected finish");
                         return true;

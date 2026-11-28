@@ -18,7 +18,7 @@ class LiveDiagnostics(unittest.TestCase):
             binary = Path(directory) / "test"
             source.write_text(body)
             built = subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
-                                    "-include", str(ROOT / "OptiScaler/diagnostics/HostProgress.h"),
+                                    "-include", str(ROOT / "tests/present_progress_fixture.h"),
                                     "-I" + str(ROOT), str(source), "-o", str(binary)],
                                    capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stderr)
@@ -58,13 +58,13 @@ int main(){Context c;auto f=c.Build(true);
     def test_current_completion_wait_is_measured_without_extra_waits(self):
         text = PRESENT.read_text()
         start = text.index("        if (!pipelined || guides)", text.index("        bool currentSceneCut=false;"))
-        end = text.index("            // The existing wait completed", start)
+        end = text.index("            // Read current cut evidence", start)
         self.run_cpp(r'''
 #include <cstdint>
 #include <cstdio>
 std::uint64_t clockNs=1000000;
 namespace NC {std::uint64_t CpuNowNs(){return clockNs;}std::uint64_t ElapsedUs(std::uint64_t start){return (clockNs-start)/1000;}}
-struct Context {bool pipelined=false,guides=false;unsigned waits=0;
+struct Context {bool pipelined=false,guides=false,snapshotRecorded=false;unsigned waits=0;
  struct {std::uint64_t completionWaitUs=0;bool completionWaited=false;}observation;
  // This telemetry probe supplies no FG guide consumer. Its separately tested
  // bounded completion branch stays in the extracted production expression.

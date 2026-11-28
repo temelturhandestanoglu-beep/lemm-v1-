@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as d:
     (temp/'colour.inc').write_text(colour)
     (temp/'decision.inc').write_text(between(present,'            modelAdmitted=applyModel', '            if (foveated'))
     (temp/'consumer.inc').write_text(between(present,'            if (modified && applyModel','            if (record && mochizuki)'))
-    (temp/'quarantine.inc').write_text(between(present,'        if (frameSubmissionUnconfirmed)\n','        const auto completed = fence'))
+    (temp/'quarantine.inc').write_text(between(present,'        if (frameSubmissionUnconfirmed)\n','        const auto completed = '))
     backend=(ROOT/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
     (temp/'submit.inc').write_text(function(backend,'bool LmxxfBackend::SubmitOwnLists('))
     if args.mutation:

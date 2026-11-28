@@ -8,7 +8,10 @@ from pathlib import Path
 import subprocess
 from test_lmxxf_own_submit import idle_queue_tracking
 
-CASES = ('foreign-gl-guide-reader', 'record-stamp', 'signal-before-registration', 'completed-recovery', 'unsafe-keeps-nr',
+HF4_CASES = ('split-ready', 'split-f5', 'split-pending', 'split-signal-failure', 'split-current-cut',
+             'split-other-queue', 'split-other-fence', 'split-other-epoch', 'split-other-list',
+             'split-other-frame', 'split-other-depth', 'split-no-snapshot-fallback')
+CASES = HF4_CASES + ('foreign-gl-guide-reader', 'record-stamp', 'signal-before-registration', 'completed-recovery', 'unsafe-keeps-nr',
          'unknown-keeps-nr', 'current-cut', 'pipelined-delayed','pipelined-completed','native-pair-skips-f5','cross-queue-present-cycle', 'source-reset', 'generation-reset',
          'configuration-reset', 'owned-bypass-deferred', 'foreign-bypass', 'refused-nr-keeps-guides',
          'unsubmitted-discard', 'possibly-submitted-retained', 'submit-exception-retained', 'signal-failure', 'ffx-compatibility', 'ffx-depth-transition',
@@ -57,6 +60,8 @@ def sections(text):
         'export_observation_field': 'GuideExportObservation lastGuideExport{};' if guide_export_types(text) else '',
         'select_owner': block(text,'inline bool Follow('),
         'reset': block(text, '    void ResetGuideHistory('),
+        'copy_snapshots': block(text,'    void CopyGuideSnapshot(') + '\n' + block(text,'    bool RecordGuideSnapshots('),
+        'last_export': block(text,'inline Guides LastGuides()'),
         'estimate': block(text,'    void PublishGuideEstimate('),
         'layout': block(text, '    bool ObserveGuideLayout('),
         'advance': block(text, '    void AdvanceSourceEpoch()'),
@@ -85,7 +90,9 @@ def sections(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--hf4', action='store_true')
     args = parser.parse_args()
+    selected=HF4_CASES if args.hf4 else CASES
     root = Path(__file__).resolve().parents[1]
     out = args.out.resolve(); out.mkdir(parents=True, exist_ok=False)
     source = root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
@@ -113,14 +120,14 @@ def main():
     (out / 'compile.log').write_text(build.stdout + build.stderr)
     records = []
     if build.returncode == 0:
-        for case in CASES:
+        for case in selected:
             run = subprocess.run([str(binary), case], capture_output=True, text=True)
             record = {'case': case, 'exit_code': run.returncode, 'output': run.stdout + run.stderr}
             records.append(record); (out / (case + '.log')).write_text(record['output'])
             print(case, 'exit=' + str(run.returncode), record['output'].strip(), flush=True)
     else:
         print(build.stderr)
-    report = {'passed': build.returncode == 0 and len(records) == len(CASES) and all(r['exit_code'] == 0 for r in records),
+    report = {'passed': build.returncode == 0 and len(records) == len(selected) and all(r['exit_code'] == 0 for r in records),
               'compile_command': command, 'compile_exit_code': build.returncode,
               'source_sha256': hashlib.sha256(before).hexdigest(), 'source_unchanged': source.read_bytes() == before,
               'production_sections': list(body),

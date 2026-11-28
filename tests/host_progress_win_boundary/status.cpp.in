@@ -1,0 +1,67 @@
+// At its allocation boundary, suspend the real Status() copy while its reader lock is held.
+#include <atomic>
+#include <cassert>
+#include <chrono>
+#include <cstdlib>
+#include <future>
+#include <mutex>
+#include <new>
+#include <string>
+#include <thread>
+#include "diagnostics/HostProgress.h"
+
+namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
+using GuideDetail = GuideProgress::CoreGuideDetail;
+thread_local bool pauseAllocation = false;
+std::atomic_bool readerInside{false}, releaseReader{false};
+
+void* operator new(std::size_t size)
+{
+    if (pauseAllocation) {
+        pauseAllocation = false;
+        readerInside.store(true);
+        readerInside.notify_one();
+        releaseReader.wait(false);
+    }
+    if (auto* result = std::malloc(size ? size : 1)) return result;
+    throw std::bad_alloc();
+}
+void operator delete(void* allocation) noexcept { std::free(allocation); }
+void operator delete(void* allocation, std::size_t) noexcept { std::free(allocation); }
+
+std::mutex mutex;
+std::string status(400, 'a');
+struct GuideSafetySnapshot { unsigned serial; };
+GuideSafetySnapshot guideSafetyReport{1};
+@STATUS_SOURCE@
+
+int main()
+{
+    std::thread reader([] {
+        pauseAllocation = true;
+        const auto observed = Status();
+        assert(observed == std::string(400, 'a'));
+    });
+    readerInside.wait(false);
+    std::promise<void> entered, finished;
+    auto started = entered.get_future(), published = finished.get_future();
+    std::thread writer([&] {
+        {
+            Lock graphics;
+            status.assign(400, 'b');
+            guideSafetyReport.serial = 2;
+            entered.set_value();
+        }
+        finished.set_value();
+    });
+    started.get();
+    const bool independent = published.wait_for(std::chrono::milliseconds(300)) == std::future_status::ready;
+    releaseReader.store(true);
+    releaseReader.notify_one();
+    writer.join();
+    reader.join();
+    if (!independent) return 1; // writer needed an unrelated reader to resume
+    assert(shown == std::string(400, 'a') && shownGuideSafety.serial == 0);
+    { Lock next; } // both cached copies refresh together at the next publication
+    assert(Status() == status && GuideSafetyStatus().serial == 2);
+}

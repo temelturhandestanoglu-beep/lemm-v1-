@@ -138,7 +138,7 @@ int main(){
     compiler = shutil.which("clang++") or shutil.which("g++")
     if not compiler:
         raise RuntimeError("A C++20 compiler is required")
-    build = subprocess.run([compiler, "-std=c++20", "-O0", str(out / "owned_submit_cpu.cpp"), "-o", str(out / "owned_submit_cpu")], capture_output=True, text=True)
+    build = subprocess.run([compiler, "-include", str(repo/'tests/present_progress_fixture.h'), "-std=c++20", "-O0", str(out / "owned_submit_cpu.cpp"), "-o", str(out / "owned_submit_cpu")], capture_output=True, text=True)
     (out / "build.log").write_text(build.stdout + build.stderr)
     if build.returncode:
         print(build.stdout + build.stderr)

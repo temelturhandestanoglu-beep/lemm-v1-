@@ -4,17 +4,31 @@
 // partial preparation leaks. No shader, GPU or Windows driver is executed.
 #include <vulkan/vulkan.h>
 #define vkCmdPipelineBarrier allocation_ledger_barrier
+#define vkCreateImage allocation_ledger_create_image
 #include "mochi110_allocation_ledger.hpp"
+#undef vkCreateImage
 #undef vkCmdPipelineBarrier
 #include "nr_renodx.hpp"
 #include "nr_gpu_completion.hpp"
 #include <algorithm>
 #include <memory>
+#include <set>
 
 namespace boundary {
 inline size_t commands=0, descriptors=0;
 inline std::array<unsigned,4096> initialized{};
 inline bool preparing=false;
+inline bool clearing=false;
+inline unsigned last_clear_count=0,clear_batches=0;
+inline std::set<VkImage> cleared;
+inline unsigned pyramid_steps=0,pyramid_count=0,pyramid_groups=0;
+inline bool pyramid_push=false;
+struct TrustTrace {
+    bool active=false, before=false, cleared=false, ready=false;
+    VkImage image{};
+    unsigned neutral=0, writer=0, fill=0, debug=0;
+    void frame(){before=cleared=ready=false;neutral=writer=fill=debug=0;}
+} trust;
 void command(VkCommandBuffer cmd) {
     alloc_test::require(cmd!=VK_NULL_HANDLE,"a GPU command was recorded without a command buffer");
     alloc_test::require(!preparing,"preparation recorded GPU commands");
@@ -22,9 +36,33 @@ void command(VkCommandBuffer cmd) {
 }
 }
 extern "C" {
-VKAPI_ATTR void VKAPI_CALL vkCmdPipelineBarrier(VkCommandBuffer c,VkPipelineStageFlags,VkPipelineStageFlags,VkDependencyFlags,uint32_t,const VkMemoryBarrier*,uint32_t,const VkBufferMemoryBarrier*,uint32_t count,const VkImageMemoryBarrier* barriers) {
+VKAPI_ATTR VkResult VKAPI_CALL vkCreateImage(VkDevice device,const VkImageCreateInfo* info,const VkAllocationCallbacks* callbacks,VkImage* image) {
+    auto result=allocation_ledger_create_image(device,info,callbacks,image);
+    if(result==VK_SUCCESS && boundary::trust.active && boundary::preparing && info->format==VK_FORMAT_R16_SFLOAT){
+        alloc_test::require(!boundary::trust.image,"ambiguous prepared R16F Trust image");
+        boundary::trust.image=*image;
+    }
+    return result;
+}
+VKAPI_ATTR void VKAPI_CALL vkCmdPipelineBarrier(VkCommandBuffer c,VkPipelineStageFlags src,VkPipelineStageFlags dst,VkDependencyFlags,uint32_t memory_count,const VkMemoryBarrier* memory,uint32_t,const VkBufferMemoryBarrier*,uint32_t count,const VkImageMemoryBarrier* barriers) {
     boundary::command(c);
+    if(memory_count && src==VK_PIPELINE_STAGE_ALL_COMMANDS_BIT && dst==VK_PIPELINE_STAGE_TRANSFER_BIT &&
+       memory->srcAccessMask==(VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT) &&
+       memory->dstAccessMask==VK_ACCESS_TRANSFER_WRITE_BIT) {
+        boundary::clearing=true;boundary::cleared.clear();
+    }
+    if(boundary::clearing && memory_count && src==VK_PIPELINE_STAGE_TRANSFER_BIT && dst==VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT &&
+       memory->srcAccessMask==VK_ACCESS_TRANSFER_WRITE_BIT && memory->dstAccessMask==(VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT)) {
+        boundary::last_clear_count=boundary::cleared.size();++boundary::clear_batches;boundary::clearing=false;
+    }
     for(uint32_t n=0;n<count;++n){const auto& b=barriers[n];
+        auto& t=boundary::trust;
+        if(t.active && t.image && b.image==t.image && b.oldLayout==VK_IMAGE_LAYOUT_GENERAL && b.newLayout==VK_IMAGE_LAYOUT_GENERAL) {
+            if(src==VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT && dst==VK_PIPELINE_STAGE_TRANSFER_BIT &&
+               b.srcAccessMask==(VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT) && b.dstAccessMask==VK_ACCESS_TRANSFER_WRITE_BIT)t.before=true;
+            if(t.cleared && src==VK_PIPELINE_STAGE_TRANSFER_BIT && dst==VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT &&
+               b.srcAccessMask==VK_ACCESS_TRANSFER_WRITE_BIT && b.dstAccessMask==(VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT))t.ready=true;
+        }
         if(b.oldLayout==VK_IMAGE_LAYOUT_UNDEFINED&&b.newLayout==VK_IMAGE_LAYOUT_GENERAL){
             alloc_test::require(alloc_test::get(alloc_test::id(b.image),alloc_test::Kind::Image)!=nullptr,"transition used a dead image");
             ++boundary::initialized[alloc_test::index(alloc_test::id(b.image))];
@@ -41,10 +79,44 @@ VKAPI_ATTR VkResult VKAPI_CALL vkResetDescriptorPool(VkDevice,VkDescriptorPool p
 VKAPI_ATTR void VKAPI_CALL vkUpdateDescriptorSets(VkDevice,uint32_t,const VkWriteDescriptorSet*,uint32_t,const VkCopyDescriptorSet*) {}
 VKAPI_ATTR void VKAPI_CALL vkCmdBindPipeline(VkCommandBuffer c,VkPipelineBindPoint,VkPipeline p) {boundary::command(c);alloc_test::get(alloc_test::id(p),alloc_test::Kind::Pipeline);}
 VKAPI_ATTR void VKAPI_CALL vkCmdBindDescriptorSets(VkCommandBuffer c,VkPipelineBindPoint,VkPipelineLayout p,uint32_t,uint32_t,const VkDescriptorSet*,uint32_t,const uint32_t*) {boundary::command(c);alloc_test::get(alloc_test::id(p),alloc_test::Kind::Layout);}
-VKAPI_ATTR void VKAPI_CALL vkCmdPushConstants(VkCommandBuffer c,VkPipelineLayout p,VkShaderStageFlags,uint32_t,uint32_t,const void*) {boundary::command(c);alloc_test::get(alloc_test::id(p),alloc_test::Kind::Layout);}
-VKAPI_ATTR void VKAPI_CALL vkCmdDispatch(VkCommandBuffer c,uint32_t x,uint32_t y,uint32_t z) {boundary::command(c);alloc_test::require(x&&y&&z,"zero dispatch extent");}
+VKAPI_ATTR void VKAPI_CALL vkCmdPushConstants(VkCommandBuffer c,VkPipelineLayout p,VkShaderStageFlags,uint32_t,uint32_t bytes,const void* data) {
+    boundary::command(c);alloc_test::get(alloc_test::id(p),alloc_test::Kind::Layout);
+    auto& t=boundary::trust;
+    if(t.active && bytes==96){
+        uint32_t ip[24];std::memcpy(ip,data,sizeof(ip));
+        const uint32_t mode=ip[8],flags=ip[11];
+        if(flags&268435456u){
+            if(mode==0 && (flags&652u)){++t.writer;t.ready=true;}
+            if((mode==0 && (flags&536870912u)) || mode==4){
+                ++t.fill;alloc_test::require(t.ready,"fill/pyramid reads Trust without current-frame producer");
+            }
+            if(mode==1 && (flags&262144u) && !(flags&(2097152u|4194304u))){
+                ++t.debug;alloc_test::require(t.ready,"debug reads Trust without current-frame producer");
+            }
+        }
+    }
+    uint32_t pp[7]{};
+    if(bytes==sizeof(pp))std::memcpy(pp,data,sizeof(pp));
+    boundary::pyramid_push=bytes==sizeof(pp) && pp[4]==1 && pp[2]==(pp[0]+1)/2 && pp[3]==(pp[1]+1)/2 && pp[5]>=1 && pp[5]<=8;
+    if(boundary::pyramid_push){boundary::pyramid_count=pp[5];boundary::pyramid_groups=(pp[2]*pp[5]+15)/16;}
+}
+VKAPI_ATTR void VKAPI_CALL vkCmdDispatch(VkCommandBuffer c,uint32_t x,uint32_t y,uint32_t z) {
+    boundary::command(c);alloc_test::require(x&&y&&z,"zero dispatch extent");
+    if(boundary::pyramid_push){++boundary::pyramid_steps;alloc_test::require(x==boundary::pyramid_groups,"packed pyramid dispatched wrong slot width");}
+}
 VKAPI_ATTR void VKAPI_CALL vkCmdCopyImage(VkCommandBuffer c,VkImage,VkImageLayout,VkImage,VkImageLayout,uint32_t,const VkImageCopy*) {boundary::command(c);}
-VKAPI_ATTR void VKAPI_CALL vkCmdClearColorImage(VkCommandBuffer c,VkImage,VkImageLayout,const VkClearColorValue*,uint32_t,const VkImageSubresourceRange*) {boundary::command(c);}
+VKAPI_ATTR void VKAPI_CALL vkCmdClearColorImage(VkCommandBuffer c,VkImage image,VkImageLayout layout,const VkClearColorValue* value,uint32_t,const VkImageSubresourceRange*) {
+    boundary::command(c);
+    auto& t=boundary::trust;
+    if(t.active && image==t.image){
+        alloc_test::require(t.before && layout==VK_IMAGE_LAYOUT_GENERAL && value->float32[0]==1.f,"Trust clear missing prior dependency or neutral value");
+        ++t.neutral;t.cleared=true;
+    }
+    if(boundary::clearing){
+        alloc_test::require(layout==VK_IMAGE_LAYOUT_GENERAL && value->uint32[0]==0 && value->uint32[1]==0 && value->uint32[2]==0 && value->uint32[3]==0,"increment not cleared to neutral");
+        alloc_test::require(boundary::cleared.insert(image).second,"same increment cleared twice");
+    }
+}
 VKAPI_ATTR void VKAPI_CALL vkCmdBlitImage(VkCommandBuffer c,VkImage,VkImageLayout,VkImage,VkImageLayout,uint32_t,const VkImageBlit*,VkFilter) {boundary::command(c);}
 VKAPI_ATTR void VKAPI_CALL vkCmdCopyBuffer(VkCommandBuffer c,VkBuffer,VkBuffer,uint32_t,const VkBufferCopy*) {boundary::command(c);}
 VKAPI_ATTR void VKAPI_CALL vkCmdCopyImageToBuffer(VkCommandBuffer c,VkImage,VkImageLayout,VkBuffer,uint32_t,const VkBufferImageCopy*) {boundary::command(c);}
@@ -103,13 +175,14 @@ struct Input {
         f.style_grade=grade;f.style_grade_accel=grade;return f;
     }
 };
-struct FrameResult {unsigned calls=0,resets=0,histories=0;uint32_t ran=0;};
+struct FrameResult {unsigned calls=0,resets=0,histories=0;uint32_t ran=0,slot=0;};
 FrameResult record(Stage& stage,StageFrame frame) {
     const auto ticket=std::make_shared<nr::gpu::Recording>();
     nr::gpu::Scope scope(ticket);FrameResult result;
     try {
-        result.ran=stage.record(handle<VkCommandBuffer>(17),frame,[&](uint32_t,const nr::ColourFrame&,const nr::ColourFrame&,bool reset){
-            ++result.calls;result.resets+=reset;result.histories+=stage.network_motion().history.image!=VK_NULL_HANDLE;
+        result.ran=stage.record(handle<VkCommandBuffer>(17),frame,[&](uint32_t slot,const nr::ColourFrame&,const nr::ColourFrame&,bool reset){
+            result.slot=slot;
+            ++result.calls;result.resets+=reset;result.histories+=(stage.network_motion().history.image!=VK_NULL_HANDLE || stage.network_motion().use);
         });
     } catch(...) {ticket->seal();throw;}
     // This boundary discards recorded GPU commands; sealing with no submission
@@ -139,20 +212,43 @@ void first_record(const char* shaders,uint32_t slots,uint32_t preset,bool grade,
         prepared_transitions(0);
         if(cold_gap){const auto first=s.next;auto absent=record(stage,input.frame(false,grade));require(absent.calls==1,"missing motion did not preserve one-pass fallback");if(!legacy)no_heavy_since(first);}
         auto frame=input.frame(true,grade);if(legacy)frame.depth={};
-        const auto first=s.next;auto result=record(stage,frame);
-        require(result.calls==slots&&result.ran==slots&&result.resets==slots,"initial Interleaved record did not reset every requested slot");
+        const auto first=s.next;const auto batches=boundary::clear_batches;auto result=record(stage,frame);
+        require(boundary::clear_batches==batches+1 && boundary::last_clear_count==slots*2,"reset did not clear both increment banks with covering barriers");
+        require(result.calls==1&&result.ran==1&&result.resets==1&&!result.histories&&!result.slot,"initial Interleaved frame must seed just slot zero");
         require(stage.facts().interleaved&&stage.facts().il_motion&&stage.facts().il_depth==!legacy,"Interleaved guide facts absent");
         if(legacy)require(made_since(first).total()>0,"unprepared consumer lost its legacy lazy path");else no_heavy_since(first);
         prepared_transitions(1);
-        const auto steady_start=s.next;auto steady=record(stage,frame);
+        const auto steady_start=s.next;
+        for(unsigned slot=1;slot<slots;++slot){
+            auto seed=record(stage,frame);
+            require(seed.calls==1 && seed.slot==slot && seed.resets==1 && !seed.histories && stage.facts().il_reset,"seed frame reused history or ran wrong slot");
+        }
+        auto steady=record(stage,frame);
         require(steady.calls==1&&steady.resets==0&&steady.histories==1&&!stage.facts().il_reset,"steady Interleaved frame did not use one scheduled slot and its history");
         if(!legacy)no_heavy_since(steady_start);
         prepared_transitions(1);
+        if (!legacy) {
+            auto cut=frame;cut.reset=true;
+            auto first_after_cut=record(stage,cut);
+            require(first_after_cut.calls==1 && first_after_cut.slot==0 && first_after_cut.resets==1 && !first_after_cut.histories,"explicit reset retained slot history");
+            auto disabled=cfg.settings;disabled.nr_enabled=false;stage.set(disabled);
+            auto bypass=record(stage,frame);
+            require(!bypass.calls && !stage.facts().interleaved && !stage.facts().il_reset,"bypass claimed a previous IL submission");
+            stage.set(cfg.settings);
+            auto resumed=record(stage,frame);
+            require(resumed.calls==1 && resumed.slot==0 && resumed.resets==1 && !resumed.histories,"bypass did not invalidate slot history");
+            no_heavy_since(steady_start);
+        }
         if(gap){
             const auto held=s.next;auto absent=record(stage,input.frame(false,grade));require(absent.calls==1,"motion gap lost fallback");no_heavy_since(held);
             const auto resumed=s.next;auto returned=record(stage,input.frame(true,grade));
-            require(returned.calls==slots&&returned.resets==slots&&stage.facts().il_reset,"motion return reused stale Interleaved history");no_heavy_since(resumed);
+            require(returned.calls==1&&returned.resets==1&&!returned.histories&&!returned.slot&&stage.facts().il_reset,"motion return reused stale Interleaved history");no_heavy_since(resumed);
             prepared_transitions(1);
+            for(unsigned repeat=0;repeat<3;++repeat) {
+                auto lost=record(stage,input.frame(false,grade));require(lost.calls==1 && !stage.facts().interleaved,"interrupted seed lost fallback");
+                auto fresh=record(stage,input.frame(true,grade));require(fresh.calls==1 && fresh.slot==0 && fresh.resets==1 && !fresh.histories,"gap during seeding did not restart from zero");
+            }
+            no_heavy_since(resumed);
         }
     }
     empty();require(!s.submits,"Stage submitted GPU work");
@@ -170,7 +266,7 @@ void preset_resolution(const char* shaders,uint32_t override_preset) {
             Input input;Stage stage(host(),config(shaders,3,configured));const auto start=s.next;ready(stage,3,configured);
             const auto made=made_since(start);
             require(made.pipelines==(expected==1u?14u:16u)&&made.images==(expected==1u?29u:31u),"preparation did not select exactly the effective preset and its grade variant");
-            const auto first=s.next;auto result=record(stage,input.frame());require(result.calls==3,"resolved preset failed to record");no_heavy_since(first);
+            const auto first=s.next;auto result=record(stage,input.frame());require(result.calls==1&&result.resets==1,"resolved preset failed to record");no_heavy_since(first);
         }empty();
     }
 }
@@ -222,11 +318,43 @@ void faults(const char* shaders,uint32_t preset,bool cpu) {
 int main(int argc,char** argv){try{
     require(argc==3,"case and shader directory required");std::string name=argv[1];
     unsigned preset=1,slots=3;if(name.find("-2-")!=std::string::npos)preset=2;
-    if(name.ends_with("-2"))slots=2;else if(name.ends_with("-8"))slots=8;
+    if(name.back()>='2' && name.back()<='8')slots=unsigned(name.back()-'0');
     if(name=="mismatch-off-on")mismatch(argv[2],0,3,1,1);
     else if(name=="mismatch-count")mismatch(argv[2],3,8,1,1);
     else if(name=="mismatch-preset")mismatch(argv[2],3,3,1,2);
-    else if(name=="mismatch-on-off")mismatch(argv[2],3,0,1,1);
+    else if(name.starts_with("trust-")) {
+        auto& t=boundary::trust;t.active=true;s.reset();{
+            Input input;auto cfg=config(argv[2],3,preset);Stage stage(host(),cfg);ready(stage,3,preset);
+            require(t.image!=VK_NULL_HANDLE,"missing prepared Trust input");
+            const bool fill=name.find("debug-only")==std::string::npos && name.find("disabled")==std::string::npos;
+            const bool debug=name.find("fill-only")==std::string::npos && name.find("disabled")==std::string::npos;
+            bool previous=false;unsigned frame=0;
+            for(bool depth:{false,true,true,false,true,true}) {
+                t.frame();auto f=input.frame();if(!depth)f.depth={};
+                record(stage,f);
+                const bool moved=frame++>0,writer=moved && depth && previous;
+                require(t.writer==unsigned(writer),"Trust depth producer consumed discontinuous depth");
+                require(t.fill==(moved && fill?2u:0u) && t.debug==unsigned(moved && debug),"requested Trust readers missing");
+                require(t.neutral==unsigned(moved && !writer && (fill||debug)),"missing or redundant neutral Trust initialization");
+                previous=depth;
+            }
+        }empty();
+    }
+    else if(name.starts_with("capacity-")) {
+        s.reset();{
+            Input input;auto cfg=config(argv[2],3,preset);Stage stage(host(),cfg);ready(stage,3,preset);
+            for(unsigned count:{3u,0u,3u,2u,0u,2u}) {
+                auto settings=cfg.settings;settings.passes_mode=count?1:0;settings.fast_interleaved_passes=count;stage.set(settings);
+                auto before=s.next;
+                for(unsigned i=0;i<=count;++i){
+                    auto steps=boundary::pyramid_steps;auto r=record(stage,input.frame());require(r.calls==1 && r.ran==1,"capacity transition burst");
+                    if(count && i>0)require(boundary::pyramid_steps==steps+5 && boundary::pyramid_count==std::min(i+1,count),"packed pyramid used allocation capacity instead of active slots");
+                    if(count)require(r.slot==i%count && r.resets==(i<count) && r.histories==(i==count),"capacity transition stale history or wrong slot");
+                }
+                no_heavy_since(before);
+            }
+        }empty();
+    }
     else if(name=="after-record")after_record(argv[2]);
     else if(name=="depth-borrow-cleanup")depth_borrow_cleanup(argv[2]);
     else if(name.starts_with("preset-"))preset_resolution(argv[2],name=="preset-env-1"?1u:name=="preset-env-2"?2u:0u);

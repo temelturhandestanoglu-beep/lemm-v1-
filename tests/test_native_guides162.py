@@ -16,6 +16,7 @@ def run(out):
     fixture=Path(__file__).with_name('native_guides162_fixture.cpp.in').read_text()
     sections={
         'SUBMISSION_TLS':'namespace DlssNr::Submission {\n'+tls[tls_begin:tls_end]+'\n}',
+        'POST_PROOF':block(source,'struct PostGuideSubmission {')+';',
         'POST':block(source,'    bool PostUpscale('),
         'RENDER_POST':block(source,'        if(nrFirst){',source.index('const UINT64 serialBefore=context->serial;')),
         'STAGE_ALLOCATION':stage[stage.index('        const bool wantsUpscale'):stage.index('        if (!runtime ||')],
@@ -32,7 +33,7 @@ def run(out):
         'RESUME':block(source,'    bool Resume()'),
         'WAIT_POST':block(source,'    bool WaitForPost(') if '    bool WaitForPost(' in source else 'bool WaitForPost(DWORD=4000){return true;}',
     }
-    fixture='// @@SUBMISSION_TLS@@\n'+fixture
+    fixture='namespace GuideProgress=Lemmylevni::Diagnostics::HostProgress;\nusing GuideDetail=GuideProgress::CoreGuideDetail;\n// @@SUBMISSION_TLS@@\n'+fixture
     for name,value in sections.items():fixture=fixture.replace('// @@'+name+'@@',value)
     # An absent new argument is intentional baseline compatibility, not a replacement implementation.
     if 'bool preferNativeXeFgGuides' in sections['POST']:
@@ -43,7 +44,7 @@ def run(out):
     (out/'build.log').write_text(result.stdout+result.stderr)
     if result.returncode: print(result.stderr);return 1
     results=[]
-    for case in ['leased-resize','busy','removed','false-wake','completed','failed-signal','execute-throw','main-does-not-cover-post','resume-post-busy','native-off','native-on','native-odd','native-anisotropic','native-one','native-stale','native-foreign','native-epoch','native-serial','native-token','native-skipped','native-mismatch','native-missing','native-stretch','post-busy-budget','admission-interleavings','render-skipped-no-stale','queue-change','resize','direct-reset','stage-native','stage-full','stage-nontarget','stage-nontarget-native-request']:
+    for case in ['retire-export-pair','record-native','record-scaled','leased-resize','busy','removed','false-wake','completed','failed-signal','execute-throw','main-does-not-cover-post','resume-post-busy','native-off','native-on','native-odd','native-anisotropic','native-one','native-stale','native-foreign','native-epoch','native-serial','native-token','native-skipped','native-mismatch','native-missing','native-stretch','post-busy-budget','admission-interleavings','render-skipped-no-stale','queue-change','resize','direct-reset','stage-native','stage-full','stage-nontarget','stage-nontarget-native-request']:
         r=subprocess.run([str(out/'replay'),case],text=True,capture_output=True)
         results.append(dict(case=case,exit=r.returncode,output=r.stdout+r.stderr));print(case,r.returncode,(r.stdout+r.stderr).strip())
     tls_unchanged=tls_path.read_text()==tls

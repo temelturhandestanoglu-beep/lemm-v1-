@@ -18,7 +18,7 @@ def main():
     body=block(text,'            if (modified)',start)
     decision=text[text.index('            modelAdmitted=applyModel',text.index('const auto finishConsumer =')):text.index('            if (foveated && result)',text.index('const auto finishConsumer ='))]
     unit=out/'present-source-detail.cpp';unit.write_text(Path(__file__).with_name('present_source_detail.cpp.in').read_text().replace('// @PRODUCTION_RESOLVE@',body).replace('// @PRODUCTION_DECISION@',decision));binary=out/'test'
-    command=['c++','-std=c++20','-Wall','-Wextra','-Werror','-Wno-unused-parameter','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(unit),'-o',str(binary)]
+    command=['c++', '-include', str(root/'tests/present_progress_fixture.h'),'-std=c++20','-Wall','-Wextra','-Werror','-Wno-unused-parameter','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(unit),'-o',str(binary)]
     r=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr)
     records=[]
     if r.returncode==0:

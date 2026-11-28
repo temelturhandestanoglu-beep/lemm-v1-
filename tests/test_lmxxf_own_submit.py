@@ -51,7 +51,14 @@ std::vector<std::string> events;
 unsigned invalidations=0;
 void InvalidateFastInfo(unsigned){++invalidations;}
 struct ID3D12CommandList{const char* name;};
+struct ID3D12Fence{bool fail=false;std::uint64_t value=0;};
+#define SUCCEEDED(x) ((x)>=0)
 struct ID3D12CommandQueue{
+    int Signal(ID3D12Fence* fence,std::uint64_t value){
+        events.emplace_back("snapshot-signal");
+        if(fence->fail)return -1;
+        fence->value=value;return 0;
+    }
     unsigned executions=0;
     void ExecuteCommandLists(UINT count,ID3D12CommandList* const* lists){
         ++executions;
@@ -141,6 +148,14 @@ int main(int argc,char** argv){
                        "game guide fence must cover actual private producer under logical game identity");
             return 0;
         }
+        if(name=="snapshot-signal-success" || name=="snapshot-signal-failure"){
+            LmxxfBackend::OwnSubmission outcome{};ID3D12Fence fence;fence.fail=name=="snapshot-signal-failure";
+            check(backend.SubmitOwnLists(q,p,c,nullptr,nullptr,{},&outcome,&fence,42),"early signal changed valid NR enqueue");
+            check(events==std::vector<std::string>{"producer","snapshot-signal","enqueue","consumer","retire"},"early signal did not follow producer before enqueue");
+            check(outcome.producerExecuted && outcome.consumerExecuted && outcome.producerSignaled==!fence.fail &&
+                  fence.value==(fence.fail?0:42),"failed signal reported readiness or changed owner submission");
+            return 0;
+        }
         if(name=="guide-submission-order"||name=="guide-enqueue-refusal"){
             LmxxfBackend::GuideBoundary guide;backend.guides=&guide;
             if(name=="guide-enqueue-refusal")sdkResult=LMXXF_NR_FAILED;
@@ -197,7 +212,7 @@ int main(int argc,char** argv){
 }
 '''
 
-CASES=('game-guide-success','game-guide-refusal','game-guide-invalid','guide-submission-order','guide-enqueue-refusal','consumer-throw','missing-capability','planned-only','pre-timing-info','timing-info','short-info','success','no-pending','enqueue-failure','enqueue-failure-no-error-export',
+CASES=('snapshot-signal-success','snapshot-signal-failure','game-guide-success','game-guide-refusal','game-guide-invalid','guide-submission-order','guide-enqueue-refusal','consumer-throw','missing-capability','planned-only','pre-timing-info','timing-info','short-info','success','no-pending','enqueue-failure','enqueue-failure-no-error-export',
        'null-queue','null-producer','null-consumer','missing-session','missing-enqueue','missing-retire')
 
 

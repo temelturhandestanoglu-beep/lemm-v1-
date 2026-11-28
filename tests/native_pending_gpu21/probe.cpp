@@ -22,6 +22,19 @@
 #include "production/FrameProvenance.h"
 
 using Microsoft::WRL::ComPtr;
+// The standalone WARP probe has no game-host journal. Forward each real D3D
+// operation exactly once at the same lexical boundary as the extracted source.
+enum class GuideDetail {
+    PostWait, PostFenceRead, PostFenceArm, PostFenceWait,
+    FrameFenceRead, FrameFenceArm, FrameFenceWait, ReleaseBackBuffer
+};
+namespace GuideProgress {
+struct Scope { explicit Scope(GuideDetail) noexcept {} };
+template<class Function> decltype(auto) Call(GuideDetail, Function&& call) {
+    return std::forward<Function>(call)();
+}
+}
+
 
 static void Require(bool condition, const char* message)
 {

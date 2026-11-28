@@ -68,7 +68,7 @@ struct Context {
  static inline std::atomic_bool guidesLeased=false;
  Lemmylevni::FrameProvenance::Token frameToken{1,2,3,4,5};
  bool pipelined=false,stopped=false,lastFlowValid=false,lastReset=false,lastMfgEligible=false,lastGuideDepthReversed=false,lastBridgeReset=true;
- bool lastUsesF5=false;
+ bool lastUsesF5=false,snapshotRecorded=false;ID3D12Resource* snapshotMotion=nullptr;ID3D12Resource* snapshotDepth=nullptr;
  LegacyGuideSafety::Decision lastGuideSafety{};
  LegacyGuideSafety::FrameStamp submittedGuideFrame{{7,9},1,1,1920,1080},lastGuideFrame=submittedGuideFrame;
  ID3D12Resource* motion=&mv;ID3D12Resource* depth=&dep;unsigned width=1920,height=1080;

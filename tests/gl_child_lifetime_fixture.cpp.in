@@ -72,7 +72,7 @@ namespace AmdPresentExperimental {
         void AdvanceSourceEpoch() {}
         ComPtr<ID3D12Device> device;
         ComPtr<ID3D12CommandQueue> queue;
-        ComPtr<ID3D12Resource> motion,depth,heldBack;
+        ComPtr<ID3D12Resource> motion,depth,heldBack,snapshotMotion,snapshotDepth;bool snapshotRecorded=false;
         ComPtr<ID3D12Fence> fence;
         ID3D12Fence fenceStorage;
         uint64_t serial=0;

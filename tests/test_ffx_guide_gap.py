@@ -187,7 +187,7 @@ struct Context {
         struct {GuideStage submitStage=GuideStage::Submission;}continuityGuard;
         Lease* lease=nullptr;
         struct {NC::Outcome outcome=NC::Outcome::SubmittedUnknown;std::uint64_t resultFrame=0;}observation;
-        const bool useF5=false;Ptr<Command> producer;
+        const bool useF5=false,snapshotRecorded=false,guideSignalSucceeded=false;Ptr<Fence> snapshotFence;Ptr<Command> producer;
         struct {bool guideSubmitted=false;}historyGuard;
 // @@SIGNAL@@
     }

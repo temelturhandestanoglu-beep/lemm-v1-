@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare real FinishExport against an optional diagnostic-only proposal.
 
-The unchanged production body always runs as a reference. Real MotionEvidence
+The frozen pre-diagnostic body runs as a reference for stable timelines. Real MotionEvidence
 and FrameLifecycle validation stay compiled in. Only COM pointer/fence/clock
 boundaries are doubles; getters count every call. This does not execute a GPU.
 """
@@ -27,6 +27,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
 parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--proposal", type=Path)
+parser.add_argument("--hf4", action="store_true")
+parser.add_argument("--post-review", action="store_true")
 
 args = parser.parse_args()
 repo, out = args.repo.resolve(), args.out.resolve()
@@ -75,14 +77,27 @@ template<class T> struct Ptr {
 struct Texture{};struct Queue{};struct Command{};
 struct Fence { UINT64 completed=0; mutable unsigned polls=0; UINT64 GetCompletedValue()const{++polls;return completed;} };
 namespace AmdPresentExperimental {
+#if !HAS_PINNED_COMPLETION
+struct TestCompletion {
+    FrameLifecycle::FrameIdentity identity{};
+    std::uintptr_t queue=0,fence=0,list=0;
+    std::uint64_t serial=0,epoch=0,value=0;std::uintptr_t depthResource=0;
+};
+#else
+using TestCompletion=MotionEvidence::Completion;
+#endif
 // @TYPES@
+#if !HAS_POST_PROOF
+struct PostGuideSubmission {LegacyGuideSafety::FrameStamp frame{};std::uintptr_t queue=0,list=0,fence=0,motion=0,depth=0;std::uint64_t serial=0;bool native=false;};
+#endif
 LegacyGuideSafety::Snapshot guideSafetyReport{};
 struct Owner {
     FrameLifecycle::MotionEstimate motionEstimate{};
     LegacyGuideSafety::Decision lastGuideSafety{};
     Ptr<Queue> queue;Ptr<Fence> fence,postFence;Ptr<Command> postCmd;
+    PostGuideSubmission postGuideSubmission{};TestCompletion guideCompletion{};Ptr<Texture> lastExportedMotion,lastExportedDepth;
     UINT64 guideEpoch=2,serial=5,postSerial=9;
-    bool postGuides=true,postSubmissionUnconfirmed=false;
+    bool postGuides=true,postSubmissionUnconfirmed=false,snapshotRecorded=false;
     GuideExportObservation lastGuideExport{};
     bool lastMfgEligible=false,lastUsesF5=false;
     LegacyGuideSafety::FrameStamp lastGuideFrame{},submittedGuideFrame{};
@@ -97,7 +112,7 @@ struct OriginalGuides {
     FrameLifecycle::ResourceReceipt deliveredMotion{};
     LegacyGuideSafety::FrameStamp submittedFrame{};
     Ptr<Texture> motion,depth;
-    bool preparedMotion=true,preparedDepth=true;
+    bool preparedMotion=true,preparedDepth=true,nativeGuideLayout=false;
 // @ORIGINAL@
 };
 struct CandidateGuides {
@@ -106,7 +121,7 @@ struct CandidateGuides {
     FrameLifecycle::ResourceReceipt deliveredMotion{};
     LegacyGuideSafety::FrameStamp submittedFrame{};
     Ptr<Texture> motion,depth;
-    bool preparedMotion=true,preparedDepth=true;
+    bool preparedMotion=true,preparedDepth=true,nativeGuideLayout=false;
 // @CANDIDATE@
 };
 }
@@ -114,8 +129,8 @@ using namespace AmdPresentExperimental;
 using namespace FrameLifecycle;
 void check(bool okay,const std::string& message){if(!okay)throw std::runtime_error(message);}
 struct Trial {
-    Texture motion,depth,foreign,converted;
-    Queue queue;Command command;Fence fence{5},postFence{9};
+    Texture motion,depth,foreign,converted,convertedDepth;
+    Queue queue;Command command;Fence fence{5},producerFence{5},postFence{9};
     Owner owner;
     LegacyGuideSafety::FrameStamp frame{{1,3},2,5,1920,1080,{12,25,100,3,0}};
     bool postScaled=false;
@@ -135,6 +150,8 @@ struct Trial {
         auto& e=owner.motionEstimate;auto& r=e.motion;
         if(name=="pending"){fence.completed=4;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::ProducerPending;}
         else if(name=="complete"){}
+        else if(name=="split-completed-nr-pending"){fence.completed=4;r.completionFence=reinterpret_cast<std::uintptr_t>(&producerFence);}
+        else if(name=="pending-at-cut-late-at-export"){expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::ProducerPending;}
         else if(name=="device-removed"){fence.completed=UINT64_MAX;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::DeviceRemoved;}
         else if(name=="current-frame-mismatch"){++e.current.renderFrameId;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::FrameMismatch;}
         else if(name=="stale-resource"){++r.resourceGeneration;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::ResourceStale;}
@@ -145,11 +162,19 @@ struct Trial {
         else if(name=="missing-motion"){offeredMotion=nullptr;expected=GuideExportResult::MissingTextures;expectedReceipt=Rejection::ResourceMissing;expectedMainPolls=0;}
         else if(name=="missing-depth"){offeredDepth=nullptr;expected=GuideExportResult::MissingTextures;expectedReceipt=Rejection::ResourceMissing;expectedMainPolls=0;}
         else if(name=="resource-pointer-mismatch"){offeredMotion=&foreign;expected=GuideExportResult::ResourceMismatch;}
-        else if(name.starts_with("post-")){
-            postScaled=true;offeredMotion=&converted;expectedPostPolls=1;
+        else if(name.starts_with("review-")){
+            postScaled=name.starts_with("review-full-");
+            if(postScaled){offeredMotion=&converted;offeredDepth=&convertedDepth;}
+            owner.snapshotRecorded=name.starts_with("review-snapshot-");
+            if(name.ends_with("-pending"))postFence.completed=8;
+            if(name.ends_with("-removed"))postFence.completed=UINT64_MAX;
+            if(name.ends_with("-foreign-motion"))offeredMotion=&motion;
+            if(name.ends_with("-foreign-depth"))offeredDepth=&foreign;
+        }else if(name.starts_with("post-")){
+            postScaled=true;offeredMotion=&converted;offeredDepth=&convertedDepth;expectedPostPolls=1;
             if(name=="post-complete"){}
             else if(name=="post-pending"){postFence.completed=8;expected=GuideExportResult::PostRejected;expectedReceipt=Rejection::ProducerPending;}
-            else if(name=="post-unsubmitted"){owner.postSubmissionUnconfirmed=true;expected=GuideExportResult::PostRejected;expectedReceipt=Rejection::ProducerUnsubmitted;}
+            else if(name=="post-unsubmitted"){expectedPostPolls=0;owner.postSubmissionUnconfirmed=true;expected=GuideExportResult::PostRejected;expectedReceipt=Rejection::ProducerUnsubmitted;}
             else if(name=="post-removed"){postFence.completed=UINT64_MAX;expected=GuideExportResult::PostRejected;expectedReceipt=Rejection::DeviceRemoved;}
             else if(name=="post-main-pending"){fence.completed=4;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::ProducerPending;expectedPostPolls=0;}
             else throw std::runtime_error("unknown post case");
@@ -162,17 +187,45 @@ int main(int argc,char** argv){try{
     CandidateGuides candidate;candidate.submittedFrame=t.frame;candidate.motion={t.offeredMotion};candidate.depth={t.offeredDepth};
     const bool before=original.FinishExport(t.owner,t.postScaled);
     const auto oldMain=t.fence.polls,oldPost=t.postFence.polls;t.fence.polls=t.postFence.polls=0;
+    const auto& receipt=t.owner.motionEstimate.motion;
+    t.owner.guideCompletion={t.frame.identity,reinterpret_cast<std::uintptr_t>(&t.queue),receipt.completionFence,
+        receipt.commandList,5,2,name=="split-completed-nr-pending"?t.producerFence.completed:name=="pending-at-cut-late-at-export"?4:t.fence.completed,reinterpret_cast<std::uintptr_t>(&t.depth)};
+    candidate.nativeGuideLayout=name.starts_with("review-original-") || name.starts_with("review-snapshot-");
+    auto& post=t.owner.postGuideSubmission;
+    post={t.frame,reinterpret_cast<std::uintptr_t>(&t.queue),reinterpret_cast<std::uintptr_t>(&t.command),
+        reinterpret_cast<std::uintptr_t>(&t.postFence),reinterpret_cast<std::uintptr_t>(t.postScaled || t.owner.snapshotRecorded?&t.converted:&t.motion),
+        reinterpret_cast<std::uintptr_t>(t.postScaled || t.owner.snapshotRecorded?&t.convertedDepth:&t.depth),
+        9,candidate.nativeGuideLayout};
+    if(name.ends_with("-wrong-frame"))++post.frame.identity.renderFrameId;
+    if(name.ends_with("-wrong-epoch"))++post.frame.epoch;
+    if(name.ends_with("-wrong-queue"))++post.queue;
+    if(name.ends_with("-wrong-fence"))++post.fence;
+    if(name.ends_with("-wrong-list"))++post.list;
+    if(name.ends_with("-wrong-serial"))++post.serial;
     const bool after=// @CALL@;
+    if(name.starts_with("review-")){
+        const bool expect=name.ends_with("-complete") || name=="review-snapshot-pending";
+        check(after==expect,"wrong post producer admission: "+name);
+        if(after && !t.owner.snapshotRecorded)check(candidate.deliveredMotion.completionFence==
+            reinterpret_cast<std::uintptr_t>(&t.postFence),"issued old main fence as last state-restoring producer");
+        if(!after)check(!candidate.motion && !candidate.depth,"wrong resources survived rejection");
+        return 0;
+    }
+    if(name=="split-completed-nr-pending" || name=="pending-at-cut-late-at-export"){
+        check(after==(t.expected==GuideExportResult::Ready),"guide snapshot export must follow its current readback observation: "+name);
+        check(t.fence.polls==0,"export re-polled full frame completion");
+        return 0;
+    }
     check(before==after,"acceptance changed: "+name);
     check(bool(original.motion)==bool(candidate.motion)&&bool(original.depth)==bool(candidate.depth),"texture export changed: "+name);
     check(original.preparedMotion==candidate.preparedMotion&&original.preparedDepth==candidate.preparedDepth,"prepared flags changed: "+name);
-    check(original.deliveredMotion.resource==candidate.deliveredMotion.resource&&
+    check(name=="post-unsubmitted" || (original.deliveredMotion.resource==candidate.deliveredMotion.resource&&
           original.deliveredMotion.completionFence==candidate.deliveredMotion.completionFence&&
           original.deliveredMotion.completionValue==candidate.deliveredMotion.completionValue&&
-          original.deliveredMotion.descriptorGeneration==candidate.deliveredMotion.descriptorGeneration,
+          original.deliveredMotion.descriptorGeneration==candidate.deliveredMotion.descriptorGeneration),
           "delivered receipt changed: "+name);
-    check(oldMain==t.fence.polls&&oldPost==t.postFence.polls,"extra fence polls: "+name);
-    check(t.fence.polls==t.expectedMainPolls&&t.postFence.polls==t.expectedPostPolls,"short-circuit changed: "+name);
+    check(t.fence.polls==0&&(name=="post-unsubmitted"?0:oldPost)==t.postFence.polls,"export must use the stored main completion: "+name);
+    check(oldMain==t.expectedMainPolls&&t.postFence.polls==t.expectedPostPolls,"short-circuit changed: "+name);
     check(after==(t.expected==GuideExportResult::Ready),"wrong fixture acceptance expectation: "+name);
     // Existing two-argument callers must retain the same behavior and poll count.
     const auto retainedBeforeNull=t.owner.lastGuideExport;
@@ -180,7 +233,7 @@ int main(int argc,char** argv){try{
     withoutObserver.motion={t.offeredMotion};withoutObserver.depth={t.offeredDepth};
     t.fence.polls=t.postFence.polls=0;
     check(withoutObserver.FinishExport(t.owner,t.postScaled)==before,"observerless acceptance changed: "+name);
-    check(t.fence.polls==oldMain&&t.postFence.polls==oldPost,"observerless fence polls changed: "+name);
+    check(t.fence.polls==0&&t.postFence.polls==(name=="post-unsubmitted"?0:oldPost),"observerless fence polls changed: "+name);
     check(t.owner.lastGuideExport.observedTick==retainedBeforeNull.observedTick&&
           t.owner.lastGuideExport.result==retainedBeforeNull.result,"observerless call replaced retained observation: "+name);
 #if REQUIRE_DIAGNOSTICS
@@ -210,12 +263,15 @@ unit = unit.replace("// @CALL@", call)
 cpp, binary = out / "actual_finish_export.cpp", out / "actual_finish_export"
 cpp.write_text(unit)
 command = ["g++", '-include', str(repo/'tests/host_progress_boundary_stub.h'), "-std=c++20", "-O1", "-g", "-pthread", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
-           "-fno-pie", "-no-pie", "-DREQUIRE_DIAGNOSTICS=1", "-I", str(repo), str(cpp), "-o", str(binary)]
+           "-fno-pie", "-no-pie", "-DREQUIRE_DIAGNOSTICS=1", "-DHAS_POST_PROOF="+str(int("struct PostGuideSubmission" in types)), "-DHAS_PINNED_COMPLETION="+str(int("struct Completion {" in (repo/"OptiScaler/dlssnr/amd/MotionEvidence.h").read_text())), "-I", str(repo), str(cpp), "-o", str(binary)]
 build = subprocess.run(command, capture_output=True, text=True)
 (out / "compile.log").write_text(build.stdout + build.stderr)
 names = ["pending", "complete", "device-removed", "current-frame-mismatch", "stale-resource",
          "stale-descriptor", "unsubmitted", "no-command-list", "F5-confidence-missing", "missing-motion", "missing-depth",
          "resource-pointer-mismatch", "post-complete", "post-pending", "post-unsubmitted", "post-removed", "post-main-pending"]
+hf4_cases = ["split-completed-nr-pending", "pending-at-cut-late-at-export"]
+review_cases = ["review-"+layout+"-"+state for layout in ("original","snapshot") for state in ("pending","removed","complete")] + ["review-full-foreign-motion","review-full-foreign-depth","review-full-wrong-frame","review-full-wrong-epoch","review-full-wrong-queue","review-full-wrong-fence","review-full-wrong-list","review-full-wrong-serial","review-full-complete"]
+names = review_cases if args.post_review else hf4_cases if args.hf4 else names + hf4_cases + review_cases
 cases = []
 if build.returncode:
     print(build.stderr)

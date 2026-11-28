@@ -19,7 +19,7 @@ sections={'COPY':block(bridge,'bool Dx11wDx12SC::_CopyDx11SharedToDx12FGBackBuff
 unit=Path(__file__).with_name('canvas_lifetime162.cpp.in').read_text()
 for k,v in sections.items():unit=unit.replace('// @'+k+'@',v)
 cpp=a.out/'canvas.cpp';cpp.write_text(unit);exe=a.out/'canvas'
-build=subprocess.run(['c++','-std=c++20','-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(exe)],capture_output=True,text=True)
+build=subprocess.run(['c++', '-include', str(root/'tests/present_progress_fixture.h'),'-std=c++20','-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(exe)],capture_output=True,text=True)
 (a.out/'compile.log').write_text(build.stdout+build.stderr)
 if build.returncode:print(build.stderr);raise SystemExit(1)
 results=[]
@@ -37,7 +37,7 @@ if a.mutations:
  for name,old,new,case in mutations:
   assert old in unit,name
   changed=a.out/(name+'.cpp');changed.write_text(unit.replace(old,new));binary=a.out/name
-  build=subprocess.run(['c++','-std=c++20','-O1','-I'+str(root/'OptiScaler'),str(changed),'-o',str(binary)],capture_output=True,text=True)
+  build=subprocess.run(['c++', '-include', str(root/'tests/present_progress_fixture.h'),'-std=c++20','-O1','-I'+str(root/'OptiScaler'),str(changed),'-o',str(binary)],capture_output=True,text=True)
   run=subprocess.run([str(binary),case],capture_output=True,text=True) if build.returncode==0 else None
   rejected=run is not None and run.returncode==1 and ('caller admitted unsafe Canvas' in run.stderr or 'budget exceeded' in run.stderr)
   results.append(dict(case='mutation:'+name,exit=0 if rejected else 1,build=build.returncode,output=run.stdout+run.stderr if run else build.stderr))

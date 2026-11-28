@@ -106,7 +106,8 @@ struct Fence{UINT64 completed=0;UINT64 GetCompletedValue()const{return completed
 namespace AmdPresentExperimental {
 // @@PRODUCTION_GUIDE_TYPES@@
 struct Owner {
-    FrameLifecycle::MotionEstimate motionEstimate{};
+    FrameLifecycle::MotionEstimate motionEstimate{};MotionEvidence::Completion guideCompletion{};PostGuideSubmission postGuideSubmission{};bool snapshotRecorded=false;
+    Ptr<Resource> lastExportedMotion,lastExportedDepth;
     LegacyGuideSafety::Decision lastGuideSafety{};
     Ptr<Queue> queue;Ptr<Fence> fence,postFence;Ptr<Command> postCmd;
     UINT64 guideEpoch=2,serial=5,postSerial=9;
@@ -114,7 +115,7 @@ struct Owner {
     GuideExportObservation observation{};
 };
 struct Guides {
-    bool lowConfidence=false,bridgeReset=false,reset=false,depthReversed=false;
+    bool nativeGuideLayout=false,lowConfidence=false,bridgeReset=false,reset=false,depthReversed=false;
     bool preparedMotion=true,preparedDepth=true;
     unsigned width=1920,height=1080,outputWidth=1920,outputHeight=1080;
     Lemmylevni::FrameProvenance::Token provenance{};
@@ -230,6 +231,8 @@ struct Export {
         auto& r=e.motion;r.identity=e.current;r.resource=reinterpret_cast<std::uintptr_t>(&motion);
         r.producerQueue=reinterpret_cast<std::uintptr_t>(&queue);r.completionFence=reinterpret_cast<std::uintptr_t>(&fence);
         r.commandList=reinterpret_cast<std::uintptr_t>(&command);r.completionValue=frame;r.resourceGeneration=2;
+        owner.guideCompletion={r.identity,r.producerQueue,r.completionFence,r.commandList,frame,2,
+            fence.completed,reinterpret_cast<std::uintptr_t>(&depth)};
         r.recordingGeneration=r.descriptorGeneration=frame;r.stateKnown=r.submitted=true;r.lifetime=ResourceLifetime::Owned;
     }
     bool Finish(){return guides.FinishExport(owner,false,&owner.observation);}

@@ -44,7 +44,7 @@ def production():
         'DEPTH': between(present, '        const bool cornerDepth=realDepth', '        ID3D12DescriptorHeap* heaps[]'),
         'FSR': between(present, '        struct FsrFinish{', '        const bool upscaled=upscaleLayout;'),
         'COPY': block(present, '            if (!modified && fsrApplied && !useLayers)'),
-        'NEURAL_INIT': between(present, '        bool record=false;', '        Check(allocator->Reset());'),
+        'NEURAL_INIT': between(present, '        bool record=false;', '        Check(GuideProgress::Call(GuideDetail::AllocatorReset,'),
         'NEURAL': between(present, '        const bool selectedNr=UpdateNr(', '        // No RenoDX composition here'),
         'STAGE': between(stage, '        Finish(false); // a recording', '        const std::uint32_t flags ='),
         'STOPPED': block(present[present.index('    bool Frame(ID3D12Resource* back'):], '        if (stopped && !Resume())'),
@@ -67,6 +67,8 @@ FIXTURE = r'''
 #include <string_view>
 #include <thread>
 #include "diagnostics/HostProgress.h"
+namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
+using GuideDetail = GuideProgress::CoreGuideDetail;
 #include "framegen/dlssg/OptionsProvider.h"
 #include "framegen/StreamlineInputGeneration.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
