@@ -6,6 +6,8 @@ Mustafa reports that NR repeatedly drops out. He manually closed the game; the s
 
 The R2 log contains repeated queue-budget skips, guide resets, and same-model session rebuilds after menu edits. XeFG initially generates frames; its final reporting windows mostly lack ready guides. These observations do not identify every late guide rejection because the old diagnostic omits the producer rejection reason.
 
+During implementation Mustafa additionally requested visible Mochi 0.1.0 controls in the host menu, then clarified that 1.04 is the stability reference for **Mochi and XeMFG together**, not just Daniel. Compare the actual 1.04 source/package and preserve Daniel while continuing the NR repair. A modern core alone is insufficient if its controls are hidden.
+
 ## Required behavior
 
 - A same-source, completed FFX guide-history reset must use the SDK reset flag and retain a healthy context and its allocations. Keep the SDK's six invalid warm-up dispatches and never export stale motion.
@@ -14,6 +16,10 @@ The R2 log contains repeated queue-budget skips, guide resets, and same-model se
 - Live control changes must update settings identity when their behavior changes. Atomic INI writes, R2 migration and revision safety remain intact.
 - Bounded diagnostics must distinguish pending producer work from invalid guide metadata. They must not alter admission or create per-frame log traffic.
 - Keep model selection, resolution, official optimized INT4, F5, and all unrelated features. No larger wait budget, stale-guide fallback, arbitrary quality downgrade or unbounded wait.
+- Put discoverable official network/memory, layers, Fast/Frame Reuse and Present/HUD controls near engine selection. Bind to real official keys and actual selected processing/layer; keep all original controls available in the native window and advanced editor.
+- Buffer typed changes until explicit Apply using the existing locked document compare-and-swap. Opening a menu/window must not select an adapter, model or quality. Compatibility users can inspect the tabs with unavailable widgets disabled. Explain real input requirements without claiming configuration proves available motion or successful processing.
+- Materializing the first layer must retain current global processing/image settings; subsequent layer copies start disabled without shared hotkeys. Preserve original model/quality and unrelated bytes.
+- Use 1.04 as the Mochi/XeMFG continuity reference and separately verify Daniel source/payload preservation. Do not characterize long-standing 1.04 behavior as a newly introduced R2 bug.
 
 ## Acceptance and limits
 

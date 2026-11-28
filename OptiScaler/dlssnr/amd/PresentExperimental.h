@@ -112,6 +112,28 @@ inline void Transition(ID3D12GraphicsCommandList* c, ID3D12Resource* r, D3D12_RE
     v.Transition = { r, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, a, b };
     c->ResourceBarrier(1, &v);
 }
+// CPU observations only. Retain the last export beyond the next Frame's safety
+// reset so ContinuityGuard can report it with its own source, identity and time.
+enum class GuideExportResult { Unobserved, Ready, MissingTextures, MotionRejected, PostRejected, ResourceMismatch };
+inline const char* GuideExportName(GuideExportResult result) {
+    switch(result) {
+    case GuideExportResult::Ready: return "ready";
+    case GuideExportResult::MissingTextures: return "missing-textures";
+    case GuideExportResult::MotionRejected: return "motion-rejected";
+    case GuideExportResult::PostRejected: return "post-rejected";
+    case GuideExportResult::ResourceMismatch: return "resource-mismatch";
+    default: return "unobserved";
+    }
+}
+struct GuideExportObservation {
+    LegacyGuideSafety::FrameStamp frame{};
+    FrameLifecycle::FrameIdentity estimateCurrent{};
+    std::uint64_t observedTick=0;
+    GuideExportResult result=GuideExportResult::Unobserved;
+    FrameLifecycle::Rejection receiptStatus=FrameLifecycle::Rejection::IdentityMissing;
+    bool mainChecked=false,postChecked=false;
+    std::uint64_t completed=0,required=0,postCompleted=0,postRequired=0;
+};
 struct Context;
 inline bool ClaimDanielSource(Context* owner);
 inline void ReleaseDanielSource(Context* owner);
@@ -169,6 +191,7 @@ struct Context
     LegacyGuideSafety::FrameStamp previousGuideInput{};
     FrameLifecycle::FrameIdentity lastSubmittedIdentity{};
     FrameLifecycle::MotionEstimate motionEstimate{};
+    GuideExportObservation lastGuideExport{};
     NativeMotionPair heldNative{};
     bool usingNative=false;
     native::motion_debug::Pass debugPass;
@@ -1421,6 +1444,28 @@ struct Context
                             v.context,v.cpuTotalUs,v.waitUs,v.guideUs,v.recordUs,v.submitUs,v.intervalCount,
                             v.intervalP50Ms,v.intervalP95Ms,v.intervalMaxMs,v.resultAgeKnown,v.resultAgeMs,v.resultFrame,
                             v.lastResetFlags,v.lastResetAt,DroppedLogMessages(),v.stageSamples,v.cpuMaxUs,v.waitMaxUs,v.guideMaxUs,v.recordMaxUs,v.submitMaxUs,v.completionWaitUs,v.completionWaitMaxUs,v.completionWaited);
+                        // FinishExport runs after this guard, so the retained export can
+                        // be from an earlier input. Its own identity/time stay explicit.
+                        const auto& producer=guideSafetyReport;
+                        const bool producerObserved=producer.context==value.context && producer.observedTick &&
+                            LegacyGuideSafety::Valid(producer.frame) &&
+                            LegacyGuideSafety::SameFrame(producer.frame,owner.lastGuideFrame);
+                        const auto& exported=owner.lastGuideExport;
+                        const auto exportNow=GetTickCount64();
+                        const bool exportAgeKnown=exported.observedTick && exported.observedTick<=exportNow;
+                        const auto& identity=exported.frame.identity;
+                        const auto& estimate=exported.estimateCurrent;
+                        LOG_INFO("NR-GUIDE-EXPORT ctx={} producerObserved={} producerStatus={} producerSource={}/{} producerEpoch={} producerSerial={} producerAt={} "
+                                 "exportStatus={} exportReceipt={} exportSource={}/{} exportEpoch={} exportSerial={} exportAt={} exportAgeKnown={} exportAgeMs={} "
+                                 "exportIdentity={}/{}/{}/{}/{} estimateIdentity={}/{}/{}/{}/{} mainChecked={} completed={} required={} postChecked={} postCompleted={} postRequired={} evidence=CPU-fence-observation-not-GPU-duration",
+                            value.context,producerObserved,producerObserved?FrameLifecycle::Name(producer.producerStatus):"unobserved",
+                            producer.frame.source.identity,producer.frame.source.generation,producer.frame.epoch,producer.frame.serial,producer.observedTick,
+                            GuideExportName(exported.result),FrameLifecycle::Name(exported.receiptStatus),
+                            exported.frame.source.identity,exported.frame.source.generation,exported.frame.epoch,exported.frame.serial,
+                            exported.observedTick,exportAgeKnown,exportAgeKnown?exportNow-exported.observedTick:0,
+                            identity.sessionGeneration,identity.renderFrameId,identity.presentId,identity.swapchainGeneration,identity.viewportId,
+                            estimate.sessionGeneration,estimate.renderFrameId,estimate.presentId,estimate.swapchainGeneration,estimate.viewportId,
+                            exported.mainChecked,exported.completed,exported.required,exported.postChecked,exported.postCompleted,exported.postRequired);
                         const auto p=Lemmylevni::FrameProvenance::Published.Read(GetTickCount64());
                         LOG_INFO("NR-PROVENANCE-136 source={}/{} input={} completed={} runtime={} observedAt={} ageKnown={} ageMs={} fgDelivery={} presentAccepted={} evidence=consumer-fence-observed-not-scanout",
                             p.current.token.source,p.current.token.generation,p.current.token.sequence,p.completed.token.sequence,
@@ -2568,13 +2613,27 @@ struct Guides
     {
         return reset || bridgeReset;
     }
-    template<class Owner> bool FinishExport(const Owner& owner,bool postScaled) {
+    template<class Owner> bool FinishExport(const Owner& owner,bool postScaled,
+                                           GuideExportObservation* observation=nullptr) {
         estimate=owner.motionEstimate;resetReason=owner.lastGuideSafety.temporalReason;
         deliveredMotion=estimate.motion;
         auto& receipt=deliveredMotion;
         const auto queue=reinterpret_cast<std::uintptr_t>(owner.queue.Get());
-        bool ready=motion && depth && MotionEvidence::Validate(estimate,submittedFrame.identity,queue,
-            owner.fence->GetCompletedValue(),owner.guideEpoch,owner.serial)==FrameLifecycle::Rejection::None;
+        GuideExportObservation exported{};
+        exported.frame=submittedFrame;exported.estimateCurrent=estimate.current;
+        exported.observedTick=observation?GetTickCount64():0;
+        exported.result=GuideExportResult::MissingTextures;
+        exported.receiptStatus=FrameLifecycle::Rejection::ResourceMissing;
+        bool ready=false;
+        if(motion && depth) {
+            exported.mainChecked=true;
+            exported.completed=owner.fence->GetCompletedValue();
+            exported.required=estimate.motion.completionValue;
+            exported.receiptStatus=MotionEvidence::Validate(estimate,submittedFrame.identity,queue,
+                exported.completed,owner.guideEpoch,owner.serial);
+            ready=exported.receiptStatus==FrameLifecycle::Rejection::None;
+            exported.result=ready?GuideExportResult::Ready:GuideExportResult::MotionRejected;
+        }
         if(ready && postScaled) {
             // The colour-layout conversion is another producer. Never compare its fence
             // value against the guide/statistics fence, even on a common command queue.
@@ -2584,14 +2643,22 @@ struct Guides
             post.completionFence=reinterpret_cast<std::uintptr_t>(owner.postFence.Get());
             post.recordingGeneration=post.descriptorGeneration=post.completionValue=owner.postSerial;
             post.submitted=owner.postGuides && !owner.postSubmissionUnconfirmed;
-            ready=FrameLifecycle::Validate(submittedFrame.identity,post,
-                {queue,owner.postFence->GetCompletedValue(),owner.guideEpoch,owner.postSerial,true})==FrameLifecycle::Rejection::None;
+            exported.postChecked=true;
+            exported.postCompleted=owner.postFence->GetCompletedValue();
+            exported.postRequired=post.completionValue;
+            exported.receiptStatus=FrameLifecycle::Validate(submittedFrame.identity,post,
+                {queue,exported.postCompleted,owner.guideEpoch,owner.postSerial,true});
+            ready=exported.receiptStatus==FrameLifecycle::Rejection::None;
+            exported.result=ready?GuideExportResult::Ready:GuideExportResult::PostRejected;
             receipt=post;
         }
         if(!ready || receipt.resource!=reinterpret_cast<std::uintptr_t>(motion.Get())) {
+            if(ready)exported.result=GuideExportResult::ResourceMismatch;
+            if(observation)*observation=exported;
             motion.Reset();depth.Reset();preparedMotion=preparedDepth=false;
             return false;
         }
+        if(observation)*observation=exported;
         return true;
     }
 };
@@ -2776,8 +2843,8 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                 LegacyGuideSafety::SameFrame(context->lastGuideFrame,guides->submittedFrame);
             guides->ApplyF5Confidence(context->lastUsesF5,safety,context->lastGuideFrame,context->pipelined);
             if (context->lastMfgEligible)
-                return guides->FinishExport(*context,nrFirst && !guides->nativeGuideLayout);
-            guides->FinishExport(*context,nrFirst && !guides->nativeGuideLayout);
+                return guides->FinishExport(*context,nrFirst && !guides->nativeGuideLayout,&context->lastGuideExport);
+            guides->FinishExport(*context,nrFirst && !guides->nativeGuideLayout,&context->lastGuideExport);
         }
     }
     catch (const std::exception& e)
@@ -2858,7 +2925,7 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
             guides->reset = guides->reset || layoutChanged;
             guides->depthReversed = context->lastGuideDepthReversed;
             guides->ApplyF5Confidence(context->lastUsesF5,context->lastGuideSafety,context->lastGuideFrame,context->pipelined);
-            guides->FinishExport(*context,false);
+            guides->FinishExport(*context,false,&context->lastGuideExport);
             if (lease && guides->motion && guides->depth)
                 lease->Acquire(context->guidesLeased);
         }

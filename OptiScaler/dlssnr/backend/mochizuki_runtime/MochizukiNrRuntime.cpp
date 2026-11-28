@@ -5056,7 +5056,8 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
                 // SetControls calls do not change this published generation.
                 s->modelTelemetry.PrepareSettings({nr::lemmy_fast::settings_key(lemmySet.fast),
                     uint32_t(lemmySet.warmup),info->flags,framePasses,std::bit_cast<uint32_t>(detail),
-                    std::bit_cast<uint32_t>(colourStrength),uint32_t(lemmySet.Effective())});
+                    std::bit_cast<uint32_t>(colourStrength),uint32_t(lemmySet.Effective()),
+                    uint32_t(lemmySet.interleaved),uint32_t(lemmySet.interleavedPreset)});
             }
             // Keep the requested stack when building the network/stage and first-pass
             // output. Fast can reduce this job only after the selected runtime admits it.

@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import subprocess
 from test_custom_fg_runtime import block
+from test_present_guide_safety import guide_export_types
 
 
 def main():
@@ -30,7 +31,7 @@ def main():
     source = {key: (root/'OptiScaler'/path).read_text() for key, path in paths.items()}
     sections = {'SAFETY': block(source['flow'], 'LegacyGuideSafety::Decision F5LegacyFlow::Safety('),
                 'UPDATE': block(source['context'], '    void UpdateGuideSafety('),
-                'GUIDES': block(source['context'], 'struct Guides\n')+';',
+                'GUIDES': guide_export_types(source['context']) + block(source['context'], 'struct Guides\n')+';',
                 'SET_RESET': block(source['feature'], 'void IFGFeature::SetReset(')}
     swap = source['context'].split('inline bool Render(', 1)[1].split('inline bool RenderResource(', 1)[0]
     sections['LAYOUT'] = block(source['context'], '    bool ObserveGuideLayout(')

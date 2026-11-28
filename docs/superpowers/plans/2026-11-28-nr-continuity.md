@@ -45,19 +45,35 @@
 
 **Interfaces:** Existing atomic `Transaction` original/committed documents and coordinator invalidation. A shared conservative predicate classifies live-only compatible documents; unclassified changes use the existing invalidation path.
 
-- [ ] Reproduce unnecessary route/session retirement on a Fast-only edit, including file timestamp observation; expect R2 to invalidate the route.
-- [ ] Prove the exact live key set against runtime polling and network-key construction, then implement the conservative classifier and notification/watcher use. Preserve native and structural drains.
-- [ ] Test model/adapter/unknown/invalid changes, interleaved settings identity, concurrent callback/watcher ordering and first observation. Expect live changes to retain the route and structural changes to close it.
-- [ ] Run existing settings transaction, config snapshot, model writer, migration and route tests; commit only after green results.
+- [x] Reproduce unnecessary route/session retirement on a Fast-only edit, including file timestamp observation; expect R2 to invalidate the route.
+- [x] Prove the exact live key set against runtime polling and network-key construction, then implement the conservative classifier and notification/watcher use. Preserve native and structural drains.
+- [x] Test model/adapter/unknown/invalid changes, interleaved settings identity, concurrent callback/watcher ordering and first observation. Expect live changes to retain the route and structural changes to close it.
+- [x] Run existing settings transaction, config snapshot, model writer, migration and route tests; commit only after green results.
 
-### Task 3: Diagnose remaining guide rejection and deliver the corrected package
+### Task 3: Diagnose remaining guide rejection
 
 **Files:** Existing rate-limited NR guide diagnostic; release metadata and release notes; committed workflow if needed to run new regressions.
 
 **Interfaces:** Existing `FrameLifecycle::Rejection`, producer serial/fence and guide epoch; unchanged admission contract.
 
-- [ ] Verify XeFG recovery after long missing-guide intervals using its actual production admission body; change it only if this exposes a concrete defect.
-- [ ] Add the producer rejection reason and actual fence evidence to the existing bounded diagnostic, retaining all rejection gates.
+- [x] Verify XeFG recovery after long missing-guide intervals using its actual production admission body; change it only if this exposes a concrete defect.
+- [x] Add the producer rejection reason and actual fence evidence to the existing bounded diagnostic, retaining all rejection gates.
+
+### Task 4: Expose official controls and compare the working 1.04 baseline
+
+**Files:** `MochizukiOfficialControlsMenu.h`, `MochizukiNativeSettingsMenu.h`, `DlssNr_Menu.cpp`, native window request; actual ImGui regression. No Daniel backend change without a reproduced regression.
+
+- [x] Reproduce missing typed controls with real ImGui item/mouse replay, not a symbol-presence assertion.
+- [x] Implement buffered, explicitly applied controls with real official keys and four navigable tabs. Keep adapter election separate from opening the native window; prevent hidden writes while inspecting controls.
+- [x] Verify compatibility/blocked route behavior, exact enum values, model/quality preservation, selected-layer/global bindings, Frame Reuse conflicts, layer materialization/copy, failed write and concurrent editor retry.
+- [ ] Compare 1.04 Mochi/XeMFG source and packet ownership/continuity changes; preserve Daniel and verify the actual R3 companion payload before delivery.
+
+### Task 5: Review, freeze and deliver
+
+**Files:** Release metadata/notes; committed workflow; external source-bound runners and validation evidence.
+
+**Pre-freeze review:** Independent review closed with no open Critical/Important findings. Its invalid-live-value case is covered by 382 cases in each of UBSan/fast-math; valid wilsjo2 duplicate-auto/empty inheritance is covered by actual upstream parsers and actual menu replay. Current focused menu evidence is 36 scenarios / 346 checks; actual native parser materialization is 5 scenarios. Full frozen-source release gates below remain distinct.
+
 - [ ] Obtain a fresh full-branch review, address material findings with regressions, freeze source, and run the complete committed workflow plus relevant supplemental cases.
 - [ ] Build core/native/runtime from the frozen source, assemble and validate the real package/installer, preserve rollback and old configuration, and produce readable test evidence and checksums.
 - [ ] Save the package and source checkpoint; report completed behavior and physical GPU verification limits accurately.

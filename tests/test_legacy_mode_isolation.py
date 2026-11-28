@@ -47,7 +47,7 @@ using UINT=unsigned;
 constexpr int D3D12_RESOURCE_STATE_COMMON=0;
 namespace AmdPreSr { struct Settings {}; }
 template<class T>struct Ptr {T* value=nullptr;Ptr()=default;Ptr(T* p):value(p){}Ptr& operator=(T* p){value=p;return *this;}operator T*()const{return value;}void Reset(){value=nullptr;}};
-struct Guides { template<class Owner>bool FinishExport(const Owner&,bool){return motion && depth;}
+struct Guides { template<class Owner>bool FinishExport(const Owner&,bool,const void* = nullptr){return motion && depth;}
  Ptr<ID3D12Resource> motion,depth;unsigned width=0,height=0,outputWidth=0,outputHeight=0;
  bool nativeGuideLayout=false,reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;
  bool f5LocalConfidence=false,preparedMotion=false,preparedDepth=false;
@@ -58,6 +58,8 @@ struct Lock {};
 struct SourceAttempt { DlssNr::LegacyFrame::SourceStamp source;bool entered=false; };
 ID3D12Resource mv,dep;
 struct Context {
+ // Export validation is a boundary in this mode-isolation fixture; its separate actual-body suite verifies diagnostics.
+ int lastGuideExport=0;
  static inline std::atomic_bool guidesLeased=false;
  Lemmylevni::FrameProvenance::Token frameToken{1,2,3,4,5};
  bool pipelined=false,stopped=false,lastFlowValid=false,lastReset=false,lastMfgEligible=false,lastGuideDepthReversed=false,lastBridgeReset=true;

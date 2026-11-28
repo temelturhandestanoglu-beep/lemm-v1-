@@ -1,0 +1,534 @@
+#include "LemmylevniControlsSettings.h"
+#include "ObservedNrOptions.h"
+#include "mochizuki_runtime/LemmylevniSettingsWin.h"
+#include "mochizuki_runtime/MochizukiSettingsTransaction.h"
+#include "imgui.h"
+#include "imgui_internal.h"
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace DlssNr::Backend {
+inline unsigned notifications = 0, opens = 0;
+void MochizukiSettingsChanged() noexcept { ++notifications; }
+std::uint64_t MochizukiSettingsGeneration() noexcept { return notifications; }
+bool MochizukiOpenNativeControls() noexcept;
+std::string MochizukiRouteStatus() { return "Controlled native route boundary"; }
+struct TestRouteOwner { std::atomic<bool> openControls{false}; };
+TestRouteOwner& Owner() { static TestRouteOwner owner; return owner; }
+void MochizukiStartRoutes() noexcept { ++opens; }
+void Wake() {}
+void Status(const std::string&) {}
+}
+namespace DlssNr::LemmylevniControls {
+namespace {
+ObservedNrOptions observed;
+std::filesystem::path File() { return "/fixture/dlssnr-amd.ini"; }
+}
+@HOST_FUNCTIONS@
+mochi::settings110::RouteRequest NativeRouteRequest() {
+    return mochi::settings110::Route(fake::files.at("/fixture/dlssnr-amd.ini"));
+}
+}
+namespace DlssNr::Backend { @OPEN_FUNCTION@ }
+#include "@MENU_HEADER@"
+#include "@WRAPPER_HEADER@"
+
+struct Item {
+    ImGuiID id{};
+    std::string label;
+    ImRect rect{};
+    ImGuiItemFlags flags{};
+    ImGuiItemStatusFlags status{};
+};
+static std::map<ImGuiID, Item> items;
+void ImGuiTestEngineHook_ItemAdd(ImGuiContext* ctx, ImGuiID id, const ImRect& rect, const ImGuiLastItemData* data) {
+    auto& item = items[id]; item.id = id; item.rect = rect;
+    item.flags = data ? data->ItemFlags : ctx->CurrentItemFlags;
+    // This vendored ImGui BeginCombo has ItemAdd but no ItemInfo(label) hook.
+    // Resolve only actual submitted IDs with ImGui's real current ID stack.
+    // No widget is fabricated: a missing production Combo submits no matching ID.
+    for (const char* label : {"Geçmiş hassasiyeti##Mochi010HistoryPrecision", "Resmî Fast yöntemi##Mochi010FastMethod",
+                              "Optimized seviyesi##Mochi010OptimizedLayers", "İncelenen görüntü##Mochi010InspectLayer",
+                              "Tanılama görüntüsü##Mochi010DebugView"})
+        if (ctx->CurrentWindow && ctx->CurrentWindow->IDStack.Size && ctx->CurrentWindow->GetID(label) == id) item.label = label;
+}
+void ImGuiTestEngineHook_ItemInfo(ImGuiContext* ctx, ImGuiID id, const char* label, ImGuiItemStatusFlags flags) {
+    auto& item = items[id]; item.id = id; item.label = label ? label : ""; item.status = flags;
+    if (ctx->LastItemData.ID == id) item.flags = ctx->LastItemData.ItemFlags;
+}
+void ImGuiTestEngineHook_Log(ImGuiContext*, const char*, ...) {}
+const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*, ImGuiID id) {
+    const auto it = items.find(id); return it == items.end() ? nullptr : it->second.label.c_str();
+}
+
+static bool native = true;
+static bool wrapper = false, captureLog = false;
+static std::string renderedText;
+static unsigned failures = 0;
+static void check(bool pass, const char* message) {
+    std::printf("%s %s\n", pass ? "PASS" : "FAIL", message); failures += !pass;
+}
+static std::string& document() { return fake::files.at("/fixture/dlssnr-amd.ini"); }
+static std::string value(const char* section, const char* key) {
+    return mochi::settings110::Read(document(), section, key).value_or("<missing>");
+}
+static std::vector<std::string> sequence(const char* section, const char* key) {
+    std::vector<std::string> result;
+    for (const auto& entry : mochi::settings110::Entries(document()))
+        if (entry.section == mochi::settings110::Lower(section) && entry.key == mochi::settings110::Key(key))
+            result.push_back(entry.value);
+    return result;
+}
+static bool pending() { using namespace DlssNr::LemmylevniControls; @PENDING@ }
+static void frame() {
+    items.clear();
+    ImGui::NewFrame();
+    ImGui::SetNextWindowPos(ImVec2(10,10));
+    ImGui::SetNextWindowSize(ImVec2(1300,3900));
+    ImGui::Begin("Mochi controls replay", nullptr, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse);
+    using namespace DlssNr::LemmylevniControls;
+    if (captureLog) ImGui::LogToBuffer();
+    if (wrapper) DrawNativeSettings(); else { @DRAW@ }
+    if (captureLog) { renderedText = GImGui->LogBuffer.c_str(); ImGui::LogFinish(); }
+    ImGui::End(); ImGui::Render();
+}
+static Item rawFind(const std::string& suffix) {
+    for (const auto& [id, item] : items) {
+        (void)id;
+        if (suffix.starts_with("##") ? item.label.ends_with(suffix) : item.label.find(suffix) != std::string::npos) return item;
+    }
+    return {};
+}
+static void clickItem(const Item& item) {
+    auto& io = ImGui::GetIO();
+    const auto center = item.rect.GetCenter();
+    io.AddMousePosEvent(center.x, center.y); frame();
+    io.AddMouseButtonEvent(0, true); frame();
+    io.AddMouseButtonEvent(0, false); frame(); frame();
+}
+static Item find(const std::string& suffix, bool report = true) {
+    auto item = rawFind(suffix);
+    if (item.id) return item;
+    // Real tab navigation: inactive tabs deliberately do not submit their controls.
+    const char* tab = nullptr;
+    if (suffix == "##Mochi010HistoryPrecision" || suffix == "##Mochi010MemoryGuard") tab = "Ağ ve bellek";
+    else if (suffix == "##Mochi010Layers" || suffix == "##Mochi010AddLayer") tab = "Katmanlar";
+    else if (suffix == "##Mochi010FastMethod" || suffix == "##Mochi010FrameReuse") tab = "Kare işleme";
+    else if (suffix == "##Mochi010InspectLayer" || suffix == "##Mochi010DebugView") tab = "Present ve HUD";
+    if (tab) {
+        const auto target = rawFind(tab);
+        if (target.id) { clickItem(target); item = rawFind(suffix); }
+        if (item.id) return item;
+    }
+    if (report) { std::printf("FAIL real menu did not render required widget: %s\n", suffix.c_str()); ++failures; }
+    return {};
+}
+static bool click(const std::string& suffix) {
+    const auto item = find(suffix);
+    if (!item.id) return false;
+    clickItem(item);
+    return true;
+}
+static void apply() { click("##Mochi010ApplyControls"); }
+static void invariants(const std::string& adapter = "native") {
+    check(value("Lemmylevni", "Adapter") == adapter, "editing does not change the selected adapter");
+    check(value("Network", "Model") == "CC_SMALL_FP8_OPTIMIZED", "editing does not change the selected model");
+    check(value("CC_SMALL_FP8_OPTIMIZED", "Layers") == "3", "editing does not change optimized model quality");
+    check(value("Future", "Untouched") == "keep ; a preserved comment" ||
+          document().find("Untouched = keep ; a preserved comment") != std::string::npos,
+          "editing preserves unrelated key and comment bytes");
+    check(DlssNr::Backend::opens == 0, "ordinary edits do not request the native window");
+    check(fake::handles == 0 && fake::locked == 0, "settings handles and locks are released");
+}
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    const std::string test = argv[1];
+    wrapper = test.rfind("wrapper-", 0) == 0;
+    native = test != "disabled-compatibility" && test != "open-keeps-adapter" && test != "wrapper-blocked-compatibility";
+    fake::files["/fixture/dlssnr-amd.ini"] =
+        std::string("[Lemmylevni]\nSettingsSchema = 110\nAdapter = ") + (native ? "native" : "compatibility") +
+        "\n[Network]\nModel = CC_SMALL_FP8_OPTIMIZED\nHistory Precision = 16\nMemory Guard = 0\n"
+        "[CC_SMALL_FP8_OPTIMIZED]\nLayers = 3\n"
+        "[RenoDX]\nEnabled = 1\nNRHookPoint = 2\nNRFrameReuse = 0\nNRPassesMode = legacy\nNRFastMethod = 1\n"
+        "[NRControl]\nLayers = 0\n[Future]\nUntouched = keep ; a preserved comment\n";
+    if (test == "missing-global-processing")
+        document().replace(document().find("Enabled = 1\n"), std::strlen("Enabled = 1\n"), "");
+    if (test == "wrapper-blocked-compatibility")
+        document() = mochi::settings110::Put(document(), "RenoDX", "NRFrameReuse", "1");
+    if (test == "layer-frame-reuse" || test == "clone-layer-disabled") {
+        document() += "[Layer1]\nEnabled = 1\nProcessing = RenoDX\nPlacement = present\nNRFrameReuse = 0\n"
+                      "NRPassesMode = legacy\nNRFastMethod = 1\nNRIntensity = 0.64\nNRPasses = 3\n"
+                      "ToggleKey = F9\nNetwork = CC_SMALL_FP8_OPTIMIZED\nUnknownLayer = retained\n"
+                      "[Layer2]\nEnabled = 1\nProcessing = wilsjo2\nPlacement = present\nFrameReuse = 0\n";
+    }
+    if (test == "materialize-renodx") {
+        document() = mochi::settings110::Put(document(), "RenoDX", "NRHookPoint", "1");
+        for (const auto& [key, setting] : {std::pair{"NeuralUplift", "0"}, {"NRToggleKey", "F6"},
+                                           {"NROutputRect", "1"}, {"NRScreenshotKey", "F8"},
+                                           {"NRIntensity", "0.64"}, {"NRPasses", "3"}})
+            document() = mochi::settings110::Put(document(), "RenoDX", key, setting);
+    }
+    if (test == "materialize-wilsjo2") {
+        document() = mochi::settings110::Put(document(), "RenoDX", "Enabled", "0");
+        document() += "[wilsjo2]\nRunBeforeSR = 0\nFrameReuse = 0\nPassesMode = legacy\nFastMethod = 1\n"
+                      "Intensity = 0.64\nPasses = 3\n";
+    }
+    if (test == "wilsjo2-layer-frame-reuse" || test == "wilsjo2-fast-feedback")
+        document() += "[Layer1]\nEnabled = 1\nProcessing = wilsjo2\nPlacement = present\nFrameReuse = 0\n"
+                      "PassesMode = fast\nFastMethod = 1\n";
+    if (test == "wilsjo2-named-feedback")
+        document() += "[Layer1]\nEnabled = 1\nProcessing = wilsjo2\nPlacement = present\nFrameReuse = 0\n"
+                      "PassesMode = fast\nFastMethod = feedback\n";
+    if (test.starts_with("wilsjo2-duplicate-") || test == "wilsjo2-layer-duplicate-auto-state") {
+        const bool layer = test == "wilsjo2-layer-duplicate-auto-state";
+        document() = mochi::settings110::Put(document(), "RenoDX", "Enabled", "0");
+        const auto noop = test == "wilsjo2-duplicate-empty-materialization" ? "" : "auto";
+        document() += layer ? "[Layer1]\nEnabled = 1\nProcessing = wilsjo2\nProcessing = auto\nPlacement = present\nPlacement = auto\n" : "[wilsjo2]\n";
+        document() += std::string("Passes = 3\nPasses = ") + noop + "\nIntensity = 0.2\nIntensity = " + noop +
+                      "\nFrameReuse = 1\nFrameReuse = " + noop + "\nPassesMode = fast\nFastMethod = feedback\nFastMethod = " + noop + "\n";
+        if (test == "wilsjo2-duplicate-auto-placement") {
+            document() = mochi::settings110::Put(document(), "wilsjo2", "FrameReuse", "0");
+            document() += "RunBeforeSR = 0\nRunBeforeSR = auto\n";
+        }
+    }
+    if (test == "small-balanced-display")
+        document() = mochi::settings110::Put(document(), "CC_SMALL_FP8_OPTIMIZED", "Layers", "1");
+    if (test == "duplicate-layer-edit")
+        document() += "[Layer1]\nNRFrameReuse = 1\n[Layer1]\nEnabled = 1\nProcessing = RenoDX\nPlacement = present\n"
+                      "NRPassesMode = legacy\nNRFastMethod = 1\n";
+    if (test == "duplicate-global-materialization") {
+        document() = mochi::settings110::Put(document(), "RenoDX", "NRIntensity", "0.2");
+        document() = mochi::settings110::Put(document(), "RenoDX", "NRPasses", "3");
+        document() += "[RenoDX]\nEnabled = 1\nNRHookPoint = 1\nNRIntensity = 0.8\nNRPasses = 5\n";
+    }
+    if (test == "wilsjo2-global-frame-reuse") {
+        document() = mochi::settings110::Put(document(), "RenoDX", "Enabled", "0");
+        document() += "[wilsjo2]\nRunBeforeSR = 0\nFrameReuse = 0\nPassesMode = legacy\nFastMethod = 1\n";
+    }
+    if (test == "wilsjo2-global-auto-present" || test == "wilsjo2-global-missing-present") {
+        document() = mochi::settings110::Put(document(), "RenoDX", "Enabled", "0");
+        document() += "[wilsjo2]\nFrameReuse = 0\nPassesMode = legacy\nFastMethod = 1\n";
+        if (test == "wilsjo2-global-auto-present") document() += "RunBeforeSR = auto\n";
+    }
+    if (test == "visible-native" || test == "fast-hybrid")
+        document() = mochi::settings110::Put(document(), "RenoDX", "NRPassesMode", "fast");
+    if (test == "interleaved-conflict" || test == "clear-existing-reuse-conflict") {
+        document() = mochi::settings110::Put(document(), "RenoDX", "NRPassesMode", "fast");
+        document() = mochi::settings110::Put(document(), "RenoDX", "NRFastMethod", "0");
+    }
+    if (test == "interleaved-selection-conflict" || test == "clear-existing-reuse-conflict") {
+        document() = mochi::settings110::Put(document(), "RenoDX", "NRPassesMode", "fast");
+        document() = mochi::settings110::Put(document(), "RenoDX", "NRFrameReuse", "1");
+    }
+    ImGui::CreateContext();
+    auto& io = ImGui::GetIO();
+    io.IniFilename = nullptr; io.DisplaySize = ImVec2(1400,4000); io.DeltaTime = 1.f/60.f;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    io.Fonts->AddFontDefault();
+    GImGui->TestEngineHookItems = true;
+    frame(); frame();
+    const auto initial = document();
+    if (test == "visible-native") {
+        for (const char* key : {"##Mochi010HistoryPrecision", "##Mochi010MemoryGuard", "##Mochi010FastMethod",
+                                "##Mochi010FrameReuse", "##Mochi010Layers"}) {
+            const auto item = find(key);
+            if (item.id) check(!(item.flags & ImGuiItemFlags_Disabled), "native requested control is an editable real widget");
+        }
+        check(fake::publishCalls == 0 && document() == initial, "merely viewing the menu does not publish settings");
+        invariants();
+    } else if (test == "disabled-compatibility") {
+        for (const char* key : {"##Mochi010HistoryPrecision", "##Mochi010MemoryGuard", "##Mochi010FrameReuse"}) {
+            const auto item = find(key);
+            if (item.id) check((item.flags & ImGuiItemFlags_Disabled) != 0, "native control stays visible but disabled on compatibility");
+        }
+        click("##Mochi010MemoryGuard");
+        check(document() == initial && !pending() && fake::publishCalls == 0,
+              "clicking disabled native controls cannot alter compatibility settings");
+        invariants("compatibility");
+    } else if (test == "memory-publication") {
+        if (click("##Mochi010MemoryGuard")) {
+            check(document() == initial && pending() && fake::publishCalls == 0, "checkbox edit stays buffered until Apply");
+            apply();
+            check(value("Network", "Memory Guard") == "1", "Apply publishes Memory Guard to the real native key");
+            check(!pending() && fake::publishCalls == 1 && DlssNr::Backend::notifications == 1,
+                  "one Apply is one committed transaction and owner notification");
+            for (int i = 0; i < 8; ++i) frame();
+            check(fake::publishCalls == 1, "unchanged menu redraws do not republish settings");
+        }
+        invariants();
+    } else if (test == "history-precision") {
+        if (click("##Mochi010HistoryPrecision") && click("32")) {
+            check(document() == initial, "precision selection is buffered"); apply();
+            check(value("Network", "History Precision") == "32", "32-bit selection persists 32, not combo index 1");
+        }
+        invariants();
+    } else if (test == "global-frame-reuse" || test == "layer-frame-reuse" ||
+               test == "missing-global-processing" || test == "wilsjo2-layer-frame-reuse") {
+        if (click("##Mochi010FrameReuse")) {
+            check(document() == initial, "Frame Reuse change is buffered"); apply();
+            const bool wilsjo2 = test == "wilsjo2-layer-frame-reuse";
+            const bool layered = test == "layer-frame-reuse" || wilsjo2;
+            check(value(layered ? "Layer1" : "RenoDX", wilsjo2 ? "FrameReuse" : "NRFrameReuse") == "1",
+                  "Frame Reuse reaches the selected actual processing section and key");
+            if (layered) {
+                check(value("RenoDX", "NRFrameReuse") == "0", "layer edit does not overwrite the dormant global setting");
+                if (!wilsjo2) check(value("Layer2", "FrameReuse") == "0", "layer edit preserves the other processing layer");
+            }
+        }
+        invariants();
+    } else if (test == "wilsjo2-global-frame-reuse") {
+        if (click("##Mochi010FrameReuse") && pending()) apply();
+        check(value("wilsjo2", "FrameReuse") == "0", "global wilsjo2 before/after processing cannot enable Present-only Frame Reuse");
+        check(value("wilsjo2", "RunBeforeSR") == "0" && value("RenoDX", "NRHookPoint") == "2",
+              "unavailable Frame Reuse cannot rewrite placement or unrelated global RenoDX setting");
+        invariants();
+    } else if (test == "wilsjo2-global-auto-present" || test == "wilsjo2-global-missing-present") {
+        if (click("##Mochi010FrameReuse")) {
+            check(document() == initial && pending(), "global wilsjo2 Present edit remains buffered"); apply();
+            check(value("wilsjo2", "FrameReuse") == "1", "auto or missing RunBeforeSR means global wilsjo2 Present");
+            check(value("RenoDX", "NRFrameReuse") == "0", "global wilsjo2 edit preserves dormant RenoDX reuse setting");
+        }
+        invariants();
+    } else if (test == "fast-hybrid" || test == "wilsjo2-fast-feedback") {
+        const bool wilsjo2 = test == "wilsjo2-fast-feedback";
+        if (click("##Mochi010FastMethod") && click(wilsjo2 ? "Feedback" : "Hybrid")) {
+            check(document() == initial && pending(), "Fast method selection remains a draft until Apply"); apply();
+            check(value(wilsjo2 ? "Layer1" : "RenoDX", wilsjo2 ? "FastMethod" : "NRFastMethod") == (wilsjo2 ? "2" : "3"),
+                  "Fast selection publishes the real official method number to the correct processing section");
+            if (wilsjo2) check(value("RenoDX", "NRFastMethod") == "1", "wilsjo2 Fast edit preserves dormant RenoDX method");
+        }
+        invariants();
+    } else if (test == "interleaved-conflict") {
+        if (click("##Mochi010FrameReuse") && pending()) apply();
+        check(value("RenoDX", "NRFrameReuse") == "0", "Frame Reuse is not enabled alongside Interleaved");
+        check(value("RenoDX", "NRFastMethod") == "0" && value("RenoDX", "NRPassesMode") == "fast",
+              "conflict handling preserves the user's Interleaved method");
+        invariants();
+    } else if (test == "interleaved-selection-conflict") {
+        if (click("##Mochi010FastMethod") && click("Interleaved") && pending()) apply();
+        check(value("RenoDX", "NRFastMethod") == "1", "Interleaved cannot be selected while Frame Reuse is active");
+        check(value("RenoDX", "NRFrameReuse") == "1", "method conflict does not silently turn Frame Reuse off");
+        invariants();
+    } else if (test == "clear-existing-reuse-conflict") {
+        if (click("##Mochi010FrameReuse")) apply();
+        check(value("RenoDX", "NRFrameReuse") == "0", "a preexisting Frame Reuse conflict can be repaired by turning it off");
+        check(value("RenoDX", "NRFastMethod") == "0", "repair preserves the selected Interleaved method");
+        invariants();
+    } else if (test == "publication-failure") {
+        if (click("##Mochi010MemoryGuard")) {
+            fake::badPublish = true; apply();
+            check(document() == initial && pending(), "failed atomic publication keeps the previous document and editable draft");
+            check(DlssNr::Backend::notifications == 0, "failed publication does not notify the route owner");
+            fake::badPublish = false; apply();
+            check(value("Network", "Memory Guard") == "1" && !pending(), "explicit retry publishes the original draft");
+        }
+        invariants();
+    } else if (test == "concurrent-edit") {
+        if (click("##Mochi010MemoryGuard")) {
+            document() = mochi::settings110::Put(document(), "Future", "External", "kept");
+            const auto concurrent = document(); apply();
+            check(document() == concurrent && pending(), "stale Apply cannot overwrite another editor's document");
+            click("##Mochi010ReloadControls");
+            check(document() == concurrent && !pending(), "Reload discards stale draft and keeps the external edit");
+        }
+        invariants();
+    } else if (test == "materialize-renodx" || test == "materialize-wilsjo2") {
+        const bool wilsjo2 = test == "materialize-wilsjo2";
+        if (click("##Mochi010AddLayer")) {
+            check(document() == initial && pending(), "explicit layer creation is buffered until Apply"); apply();
+            check(value("Layer1", "Enabled") == "1", "materialized Layer1 preserves the existing processing instance");
+            check(value("Layer1", "Processing") == (wilsjo2 ? "wilsjo2" : "RenoDX"), "materialization preserves active processing");
+            check(value("Layer1", "Placement") == (wilsjo2 ? "after" : "before"), "materialization preserves effective placement");
+            check(value("Layer1", wilsjo2 ? "Intensity" : "NRIntensity") == "0.64" &&
+                  value("Layer1", wilsjo2 ? "Passes" : "NRPasses") == "3", "existing effect strength and passes move with the original layer");
+            check(value("Layer1", "Network") == "<missing>" || value("Layer1", "Network").empty(),
+                  "new materialized layer keeps global model inheritance");
+            check(value("NRControl", "Layers") == "0", "materialization does not activate multilayer processing");
+            for (const char* key : {"NeuralUplift", "NRToggleKey", "NRHookPoint", "NROutputRect", "NRScreenshotKey", "RunBeforeSR"})
+                check(value("Layer1", key) == "<missing>", "chain-global settings are not copied into the processing layer");
+        }
+        invariants();
+    } else if (test == "clone-layer-disabled") {
+        if (click("##Mochi010AddLayer")) {
+            check(document() == initial && pending(), "cloning is an explicit buffered action"); apply();
+            check(value("Layer3", "Enabled") == "0", "cloned layer starts disabled");
+            check(value("Layer3", "Processing") == "RenoDX" && value("Layer3", "Placement") == "present",
+                  "clone preserves selected layer processing and placement");
+            check(value("Layer3", "NRIntensity") == "0.64" && value("Layer3", "NRPasses") == "3" &&
+                  value("Layer3", "UnknownLayer") == "retained", "clone retains selected layer settings including unknown extensions");
+            check(value("Layer3", "ToggleKey") == "<missing>" || value("Layer3", "ToggleKey").empty(),
+                  "disabled clone cannot be enabled by the original layer shortcut");
+            check(value("Layer1", "Enabled") == "1" && value("Layer1", "ToggleKey") == "F9" &&
+                  value("Layer2", "Processing") == "wilsjo2" && value("Layer2", "FrameReuse") == "0",
+                  "cloning leaves existing layers and their shortcut unchanged");
+            check(value("NRControl", "Layers") == "0", "cloning does not activate the multilayer chain");
+        }
+        invariants();
+    } else if (test == "wilsjo2-named-feedback") {
+        const auto reuse = find("##Mochi010FrameReuse");
+        if (reuse.id) check(!(reuse.flags & ImGuiItemFlags_Disabled), "official named Feedback is not mistaken for Interleaved");
+        if (click("##Mochi010FrameReuse")) apply();
+        check(value("Layer1", "FrameReuse") == "1" && value("Layer1", "FastMethod") == "feedback",
+              "Frame Reuse saves without rewriting the valid named Fast method");
+        invariants();
+    } else if (test == "wilsjo2-duplicate-auto-state" || test == "wilsjo2-layer-duplicate-auto-state") {
+        const bool layer = test == "wilsjo2-layer-duplicate-auto-state";
+        const char* section = layer ? "Layer1" : "wilsjo2";
+        const auto reuse = find("##Mochi010FrameReuse");
+        if (reuse.id) check((reuse.status & ImGuiItemStatusFlags_Checked) != 0 && !(reuse.flags & ImGuiItemFlags_Disabled),
+                           "later auto preserves the active Frame Reuse value and Present placement");
+        captureLog = true; frame(); captureLog = false;
+        check(renderedText.find("Feedback") != std::string::npos, "later auto preserves the displayed native Feedback method");
+        check(document() == initial && !pending() && fake::publishCalls == 0, "reading duplicate auto values never rewrites them");
+        if (click("##Mochi010FastMethod") && click("Interleaved")) apply();
+        check(document() == initial && !pending() && fake::publishCalls == 0,
+              "actual Interleaved selection is blocked by the effective earlier Frame Reuse value");
+        if (click("##Mochi010MemoryGuard")) apply();
+        check(value("Network", "Memory Guard") == "1" && fake::publishCalls == 1,
+              "an unrelated explicit edit still commits once");
+        check(sequence(section, "FrameReuse") == std::vector<std::string>({"1", "auto"}) &&
+              sequence(section, "FastMethod") == std::vector<std::string>({"feedback", "auto"}),
+              "unrelated Apply preserves the ordered native duplicate no-op settings");
+        click("##Mochi010ReloadControls");
+        const auto after = find("##Mochi010FrameReuse");
+        if (after.id) check((after.status & ImGuiItemStatusFlags_Checked) != 0,
+                           "actual Reload keeps the inherited effective Frame Reuse value");
+        invariants();
+    } else if (test == "wilsjo2-duplicate-auto-materialization" || test == "wilsjo2-duplicate-empty-materialization") {
+        const std::string noop = test == "wilsjo2-duplicate-empty-materialization" ? "" : "auto";
+        if (click("##Mochi010AddLayer")) {
+            check(document() == initial && pending(), "duplicate no-op materialization remains buffered until Apply");
+            apply();
+        }
+        check(sequence("Layer1", "Passes") == std::vector<std::string>({"3", noop}) &&
+              sequence("Layer1", "Intensity") == std::vector<std::string>({"0.2", noop}),
+              "materialized layer preserves the ordered explicit strength and pass values before native no-ops");
+        check(sequence("Layer1", "FrameReuse") == std::vector<std::string>({"1", noop}) &&
+              sequence("Layer1", "FastMethod") == std::vector<std::string>({"feedback", noop}),
+              "materialized layer preserves ordered Frame Reuse and Feedback inheritance");
+        check(value("Layer1", "Processing") == "wilsjo2" && value("Layer1", "Placement") == "present" &&
+              value("Layer1", "Enabled") == "1" && value("NRControl", "Layers") == "0",
+              "materialization retains the current single wilsjo2 Present stage");
+        const auto reuse = find("##Mochi010FrameReuse");
+        if (reuse.id) check((reuse.status & ImGuiItemStatusFlags_Checked) != 0,
+                           "newly materialized layer displays its effective inherited Frame Reuse value");
+        captureLog = true; frame(); captureLog = false;
+        check(renderedText.find("Feedback") != std::string::npos, "newly materialized layer displays its effective Feedback method");
+        invariants();
+    } else if (test == "wilsjo2-duplicate-auto-placement") {
+        const auto reuse = find("##Mochi010FrameReuse");
+        if (reuse.id) check((reuse.flags & ImGuiItemFlags_Disabled) != 0,
+                           "RunBeforeSR false followed by auto remains after-SR, so Present-only reuse is disabled");
+        click("##Mochi010FrameReuse");
+        check(document() == initial && !pending(), "disabled reuse cannot rewrite the retained after-SR placement");
+        if (click("##Mochi010AddLayer")) apply();
+        check(value("Layer1", "Placement") == "after" && value("Layer1", "Processing") == "wilsjo2",
+              "materialization preserves placement from the earlier valid RunBeforeSR value");
+        check(value("Layer1", "RunBeforeSR") == "<missing>", "global placement aliases are not copied into Layer1");
+        invariants();
+    } else if (test == "small-balanced-display") {
+        captureLog = true; frame(); captureLog = false;
+        check(renderedText.find("Quality") != std::string::npos && renderedText.find("Balanced") == std::string::npos,
+              "Small's historical Balanced alias displays the Quality level it actually runs");
+        check(value("CC_SMALL_FP8_OPTIMIZED", "Layers") == "1" && document() == initial && fake::publishCalls == 0,
+              "displaying a canonical quality label never rewrites the saved preference");
+    } else if (test == "inspect-layer-debug") {
+        const auto debug = find("##Mochi010DebugView");
+        if (debug.id) check((debug.flags & ImGuiItemFlags_Disabled) != 0, "network debug is visibly unavailable for the final-picture target");
+        if (click("##Mochi010InspectLayer") && click("Layer1 (genel ayarlar)")) {
+            const auto enabledDebug = find("##Mochi010DebugView");
+            if (enabledDebug.id) check(!(enabledDebug.flags & ImGuiItemFlags_Disabled), "selecting a real processing layer enables its debug views");
+            if (click("##Mochi010DebugView") && click("Ağ çıktısı")) {
+                check(document() == initial, "inspection target and mode remain one buffered edit"); apply();
+                check(value("Inspect", "Layer") == "1" && value("Inspect", "DebugView") == "2",
+                      "Apply saves both the actual inspection layer and network-output debug mode");
+            }
+        }
+        invariants();
+    } else if (test == "duplicate-layer-edit") {
+        const auto reuse = find("##Mochi010FrameReuse");
+        if (reuse.id) check(!(reuse.status & ImGuiItemStatusFlags_Checked), "the last whole Layer1 section wins over the earlier reuse key");
+        if (click("##Mochi010FrameReuse")) apply();
+        click("##Mochi010ReloadControls");
+        const auto reloaded = find("##Mochi010FrameReuse");
+        if (reloaded.id) check((reloaded.status & ImGuiItemStatusFlags_Checked) != 0,
+                              "edited key survives re-reading the effective final duplicate layer section");
+        check(!pending() && fake::publishCalls == 1, "a missing key is inserted into the effective section and committed once");
+        invariants();
+    } else if (test == "duplicate-global-materialization") {
+        if (click("##Mochi010AddLayer")) apply();
+        check(value("Layer1", "NRIntensity") == "0.2" && value("Layer1", "NRPasses") == "3" &&
+              value("Layer1", "Placement") == "present", "materialization copies the first official global section, preserving the active picture");
+        invariants();
+    } else if (test == "wrapper-typed-draft") {
+        if (click("##Mochi010MemoryGuard")) {
+            const auto route = find("Lemmylevni uyumluluk denetimleri");
+            if (route.id) check((route.flags & ImGuiItemFlags_Disabled) != 0, "typed draft disables the real wrapper route button");
+            click("Lemmylevni uyumluluk denetimleri");
+            const auto nativeRoute = find("Resmî oyun kaynağına geç");
+            if (nativeRoute.id) check((nativeRoute.flags & ImGuiItemFlags_Disabled) != 0, "typed draft disables the other real route button");
+            click("Resmî oyun kaynağına geç");
+            const auto open = find("Resmî pencereyi aç");
+            if (open.id) check((open.flags & ImGuiItemFlags_Disabled) != 0, "typed draft cannot open another editing window");
+            if (click("##Mochi010Ini")) {
+                const auto raw = find("##Mochi010Document");
+                if (raw.id) check((raw.flags & ImGuiItemFlags_Disabled) != 0, "typed draft disables the actual raw INI input");
+            }
+            check(document() == initial && pending(), "wrapper navigation cannot publish or discard a typed draft");
+            apply(); check(value("Network", "Memory Guard") == "1", "wrapper Apply commits the exact typed draft");
+        }
+        invariants();
+    } else if (test == "wrapper-raw-draft") {
+        if (click("##Mochi010Ini") && click("##Mochi010Document")) {
+            io.AddKeyEvent(ImGuiMod_Ctrl, true); io.AddKeyEvent(ImGuiKey_A, true); frame();
+            io.AddKeyEvent(ImGuiKey_A, false); io.AddKeyEvent(ImGuiMod_Ctrl, false); frame();
+            const auto edited = initial + "; actual raw editor draft\n";
+            io.AddInputCharactersUTF8(edited.c_str()); frame(); frame();
+            const auto memory = find("##Mochi010MemoryGuard");
+            if (memory.id) check((memory.flags & ImGuiItemFlags_Disabled) != 0, "raw edit disables the actual typed control");
+            const auto route = find("Lemmylevni uyumluluk denetimleri");
+            if (route.id) check((route.flags & ImGuiItemFlags_Disabled) != 0, "raw edit disables processing-route changes");
+            click("Lemmylevni uyumluluk denetimleri");
+            const auto nativeRoute = find("Resmî oyun kaynağına geç");
+            if (nativeRoute.id) check((nativeRoute.flags & ImGuiItemFlags_Disabled) != 0, "raw edit disables the other processing-route button");
+            click("Resmî oyun kaynağına geç");
+            check(document() == initial && fake::publishCalls == 0, "raw keyboard editing does not publish without Apply");
+            click("##Mochi010Apply");
+            check(document().find("; actual raw editor draft") != std::string::npos && fake::publishCalls == 1,
+                  "actual raw Apply publishes the edited document once");
+            const auto unlocked = find("##Mochi010MemoryGuard");
+            if (unlocked.id) check(!(unlocked.flags & ImGuiItemFlags_Disabled), "typed editor resumes after raw Apply");
+        }
+        invariants();
+    } else if (test == "wrapper-blocked-compatibility") {
+        const auto request = DlssNr::LemmylevniControls::NativeRouteRequest();
+        check(request.blocked && request.requiresNative, "real route parser rejects compatibility with active native-only Frame Reuse");
+        for (const char* key : {"##Mochi010MemoryGuard", "##Mochi010FrameReuse", "##Mochi010Layers"}) {
+            const auto item = find(key);
+            if (item.id) check((item.flags & ImGuiItemFlags_Disabled) != 0, "blocked wrapper keeps real native widgets visible and disabled across tabs");
+            click(key);
+        }
+        click("Resmî pencereyi aç");
+        check(document() == initial && !pending() && fake::publishCalls == 0 && !DlssNr::Backend::Owner().openControls.load(),
+              "blocked native controls and window clicks cannot publish or change processing route");
+        invariants("compatibility");
+    } else if (test == "open-keeps-adapter") {
+        const bool opened = DlssNr::Backend::MochizukiOpenNativeControls();
+        check(!opened, "opening native controls is unavailable while compatibility is selected");
+        check(document() == initial && fake::publishCalls == 0, "opening controls cannot elect a different processing adapter");
+        check(!DlssNr::Backend::Owner().openControls.load(), "unavailable native window does not enqueue an open request");
+    } else if (test == "native-open-keeps-settings") {
+        const bool opened = DlssNr::Backend::MochizukiOpenNativeControls();
+        check(opened && DlssNr::Backend::Owner().openControls.load(), "native request may enqueue its real controls window");
+        check(document() == initial && fake::publishCalls == 0, "opening the selected native window does not publish settings");
+    } else { std::printf("unknown case\n"); ++failures; }
+    if (failures) {
+        std::puts("Rendered real widget labels:");
+        for (const auto& [id,item] : items) { (void)id; if (!item.label.empty()) std::puts(item.label.c_str()); }
+    }
+    ImGui::DestroyContext();
+    return failures ? 1 : 0;
+}

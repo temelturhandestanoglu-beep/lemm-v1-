@@ -13,6 +13,7 @@ import re
 import subprocess
 
 from test_custom_fg_runtime import block
+from test_present_guide_safety import guide_export_types
 
 
 CASES = (
@@ -236,7 +237,7 @@ def main():
     swap = present[present.index('inline bool Render('):present.index('inline bool RenderResource(')]
     start = native.index('        auto quality=xefg::GuideQuality::Ready;')
     sections = {
-        'GUIDES': block(present, 'struct Guides\n') + ';',
+        'GUIDES': guide_export_types(present) + block(present, 'struct Guides\n') + ';',
         'UPDATE': block(present, '    void UpdateGuideSafety('),
         'EXPORT': swap[swap.index('            guides->reset = context->lastReset;'):
                        swap.index('            if (context->lastMfgEligible)')],

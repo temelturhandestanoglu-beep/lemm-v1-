@@ -1,4 +1,4 @@
-# 1.1 Base R2 — doğrulanan kapsam ve açık koşullar
+# 1.1 Base R3 — doğrulanan kapsam ve açık koşullar
 
 ## Oyun ve donanım sonucu
 
@@ -6,11 +6,13 @@ Bu paketin hazırlanması sırasında gerçek Windows, fiziksel AMD GPU ve oyun 
 
 ## Kaynak yolları
 
-Mochi 0.1.0 resmî yolu ile Lemmylevni uyumluluk yolu aynı anda yeni GPU işi kabul etmez. Yol veya ayar değişirken eski işin tamamlanması beklenir. Tamamlanması ispatlanamayan kaynak serbest bırakılmaz; geçiş bekleyebilir veya açık bir hata gösterebilir. Sadece kare sayısı ya da geçen süre, GPU tamamlanması sayılmaz.
+Mochi 0.1.0 resmî yolu ile Lemmylevni uyumluluk yolu aynı anda yeni GPU işi kabul etmez. Yol veya yapısal ayar değişirken eski işin tamamlanması beklenir. Doğrulanmış canlı uyumluluk kontrolleri mevcut oturumun sonraki kare ayarına alınır. Tamamlanması ispatlanamayan kaynak serbest bırakılmaz; geçiş bekleyebilir veya açık bir hata gösterebilir. Sadece kare sayısı ya da geçen süre, GPU tamamlanması sayılmaz.
 
 Native çekirdek, etkin çalışma dönemi boyunca host tarafından doğrulanmış tek bir ayar kopyasını okur. Dosya düzenlemesi ve model kısayolu yeni dönemi talep eder; önceki GPU işi devam ederken yeni model araya alınmaz. Doğrulanmış model ve shader dosyaları o dönem boyunca değiştirmeye karşı açık tutulur.
 
 Resmî katman, Frame Reuse ve Passthrough ayarlarının çalışma yolu açıkça belirtilir. Uyumluluk yoluna özel Neural Detail tercihi korunur; desteklemediği resmî yolda uygulanmış gibi gösterilmez. Eski Experimental ve INT4 Mixed seçenekleri R2'de kaldırılmıştır; aynı ailedeki resmî modele yapılan göç ayrı bir davranış değişikliğidir.
+
+Yeni dört sekmedeki denetimler ayar isteğini kaydeder. Resmî çalışma yolunun etkinleşmesi, oyunun gerekli hareket/derinlik girdilerini verdiği veya seçilen yöntemin o karede çalıştığı anlamına gelmez. Canlı giriş/çalışma durumu resmî pencerenin Engine data ve Status bölümlerindedir. 1.04 ile kaynak ve paket eşitliği, yeni çekirdeğin fiziksel oyunda aynı sürede çalışacağı iddiası değildir.
 
 ## Resmî işlevlerin kendi koşulları
 
@@ -20,7 +22,12 @@ Resmî katman, Frame Reuse ve Passthrough ayarlarının çalışma yolu açıkç
 - Resmî optimize INT4 düzeyleri korunur. Eksik, bozuk veya yanlış hash taşıyan seçili ağırlık kullanılmaz.
 - F5'in önceki kararsız yolları korunmuştur. Resmî ekran görüntüsü F5'i devralmaz.
 
-## Tanılama sınırı
+## NR sürekliliği ve tanılama sınırı
+
+R2 oturumunda NR atlamaları ve aynı modelin yeniden kurulması görüldü; kullanıcı oyunu kendisi kapattığını belirtti. R3, CPU testlerinde yeniden üretilen gereksiz oturum kapatma ve FFX kaynaklarını tekrar oluşturma davranışlarını düzeltir. R2'nin son bölümündeki bütün rehber retlerinin nedeni eski kayıttan tek tek belirlenemez. Yeni dışa aktarım gözlemi bekleyen GPU işini kimlik ve kaynak hatalarından ayırır. Fence kontrolü, zaman bütçesi, çözünürlük ve model kalitesi değiştirilmez.
+
+İlk altı FFX ısınma dispatch'i, sahne/kaynak kesintileri ve gerçek GPU gecikmeleri sırasında güvenli gerçek-kare kullanımı sürer. CPU başarısı, fiziksel oyunda hiç NR kesintisi olmayacağının kanıtı değildir.
+
 
 İlk 1.1 paketinin RX 9070 XT / AMD 26.11.2 kaydı, eksik h16 grade-accel taşıyıcısı sonrasında `vkCreateComputePipelines` capture çağrısında erişim ihlalini gösterir. R2 aynı hesaplama için mevcut taşıyıcıya yönelir. CPU API testleri ve gerçek shader/ACO dosyalarının arayüz-splice testleri bu değişikliğin kapsamını doğrular; gerçek AMD sürücüsündeki oyun çalıştırmasının yerine geçmez. İlk kayıtta ağ pipeline hazırlığı 51,48 saniye, ikinci kayıtta 0,18 saniyedir: mevcut ağ önbelleği çalışmaktadır. R2'nin hız etkisi bu iki eski sürüm ölçümünden hesaplanmaz.
 

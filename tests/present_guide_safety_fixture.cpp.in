@@ -234,6 +234,7 @@ struct Context {
     void CopyNativeMotion(){if(!usingNative)throw std::runtime_error("unexpected native copy");}
     FrameLifecycle::FrameIdentity lastSubmittedIdentity{};
     FrameLifecycle::FrameIdentity CurrentFrameIdentity()const{return {71,frameToken.sequence,0,guideSource.generation,0};}
+    // @@PRODUCTION_EXPORT_OBSERVATION_FIELD@@
     FrameLifecycle::MotionEstimate motionEstimate{};LegacyGuideSafety::FrameStamp previousGuideInput{};
     void ResetMotionData(){previousGuideInput={};motionEstimate={};}
     // @@PRODUCTION_ESTIMATE@@

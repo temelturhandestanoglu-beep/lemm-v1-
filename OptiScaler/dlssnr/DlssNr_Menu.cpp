@@ -762,6 +762,11 @@ void RenderMenu(Config* config, float menuResScale)
             }, [&](Backend::Kind next, bool available) { config->QueueNrEngine(next, available); });
         ImGui::Separator();
 
+        // Keep new official controls discoverable even when Mochi assets are missing or
+        // its owner is still preparing. Daniel's page and selection remain independent.
+        const bool mochiSelected=Backend::ParseKind(config->NrBackend.value_or_default())==Backend::Kind::Mochizuki;
+        const bool officialControlsOwn=mochiSelected&&LemmylevniControls::DrawNativeSettings();
+
         if (Backend::ActiveKindFromConfig() == Backend::Kind::Daniel ||
             Backend::ParseKind(config->NrBackend.value_or_default()) == Backend::Kind::Daniel)
         {
@@ -1020,7 +1025,7 @@ void RenderMenu(Config* config, float menuResScale)
         {
             ImGui::NewLine();
             ImGui::TextDisabled("Lemmylevni neural rendering");
-            if(LemmylevniControls::DrawNativeSettings())return;
+            if(officialControlsOwn)return;
             std::string rdna3Off;
             const uint32_t network = MochizukiNetwork(rdna3Off);
             const bool rdna3 = network != 0 || !rdna3Off.empty();

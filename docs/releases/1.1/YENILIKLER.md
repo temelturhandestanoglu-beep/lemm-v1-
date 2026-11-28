@@ -1,6 +1,25 @@
-# Lemmylevni 1.1 Base R2 değişiklikleri
+# Lemmylevni 1.1 Base R3 değişiklikleri
 
-## R2 düzeltmeleri
+## R3: NR sürekliliği
+
+- Aynı görüntü kaynağındaki kısa kesintiden sonra sağlıklı FidelityFX Optical Flow bağlamı ve tamponları korunur. SDK kendi geçmiş sıfırlamasını yapar; ilk altı geçersiz hareket karesi yine kare üretimine verilmez. Kaynak değişimi, başarısız veya gönderilmemiş kayıtlar için kaynak sahipliği ve yıkıcı sıfırlama korunur.
+- Uyumluluk yolundaki Fast, Neural Detail ve Interleaved ayarları, dosyaya atomik yazıldıktan sonra çalışan NR oturumu tarafından okunur. Bu değişiklikler artık bütün oturumu gereksiz yere kapatmaz. Model, katman, native yol ve tanınmayan değişiklikler mevcut güvenli boşaltma sürecini kullanır. Ağın gerçek boyutu veya geçiş düzeni değişirse çalışma zamanı gerekli ağı yine oluşturabilir.
+- Interleaved geçiş sayısı ve preset değişimleri, hazır karenin ayar kimliğine işlenir. Gelecekteki bir ayar, önceki işi yeniden etiketlemez.
+- Rehber dışa aktarımında bekleyen üretici, kaynak/kimlik uyuşmazlığı ve sonradan ölçekleme reddi ayrı tanılanır. Kayıt, kendi kare kimliği ve yaşıyla mevcut iki saniyelik rapor aralığında tutulur; kabul kontrolleri gevşetilmez.
+
+Bu düzeltmelerin CPU testleri gerçek üretim kodu üzerinde yürütülür. Fiziksel RX 9070 XT üzerinde R3 oyun kabulü veya ölçülmüş kesinti/FPS kazancı iddiası yoktur.
+
+## R3: Görünür Mochi 0.1.0 denetimleri
+
+Yeni resmî ayarlar, motor seçiminin altında başlangıçta açık bir bölümde sunulur. Ağ ve bellek, Katmanlar, Kare işleme, Present ve HUD sekmeleri gerçek INI anahtarlarına bağlıdır. Resmî Fast enum değerleri Lemmylevni uzantılarının enum değerleriyle karıştırılmaz. wilsjo2 ve RenoDX seçimleri kendi genel bölümünü veya seçilmiş gerçek LayerN bölümünü düzenler.
+
+Ayarlar yalnız Uygula ile, kilitli ve eşzamanlı dosya değişimini denetleyen işlemle kaydedilir. Menüyü veya resmî pencereyi açmak model, kalite ya da işleme yolunu değiştirmez. İlk katman mevcut görüntü ayarlarını korur; yeni kopyalar kapalı ve ortak kısayolsuz başlar. Frame Reuse için Present/Interleaved çakışması gösterilir; menüde seçilmiş olması hareket girdisinin geldiği anlamına gelmez. Tam resmî pencere ve ileri INI düzenleyicisi korunur.
+
+## 1.04 kararlılık referansı
+
+1.04, Mochi ve XeMFG'nin birlikte çalışması için kaynak karşılaştırmasının başlangıcıdır. XeFG kabul/toparlanma, düşük gecikme ve kare saati kaynakları korunur. Yeni koordinatörde canlı uyumluluk ayarlarının tüm oturumu boşaltması, 1.04'ün canlı ayar davranışına uygun olarak daraltılır. Aynı kaynakta FFX bağlamını yok etme davranışı 1.04'te de bulunduğundan yalnız R2'de eklenmiş bir hata olarak sunulmaz. Daniel'e özel kaynak ve yardımcı yükler ayrıca kimlik karşılaştırmasından geçirilir.
+
+## R2'den taşınan düzeltmeler
 
 - `temporal_post_fp32h16_grade_accel.spv` için eksik ACO taşıyıcı eşlemesi tamamlandı. İlk 1.1 paketindeki çökme dökümü, bu eksikliğin ardından girilen pipeline capture çağrısını işaret eder. Gerçek hızlandırılmış makine kodu, 128 bayt push alanı ve 32×1×1 çalışma grubu korunur.
 - Taşıyıcısı bulunmayan ACO shader'larında doğrulanmış kalıcı binary önbelleği kullanılır. Anahtar, özgün SPIR-V ile ACO kaydını, gerçek taşıyıcıyı ve cihaz/sürücü/derleme kimliğini kapsar. Vulkan'ın logical-device global key değeri de anahtara katılır; farklı etkin cihaz özelliklerinin ürettiği ikililer karışmaz. Bozuk kayıt güvenli biçimde yeniden oluşturulur.

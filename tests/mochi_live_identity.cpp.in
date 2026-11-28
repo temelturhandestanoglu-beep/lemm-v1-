@@ -1,0 +1,71 @@
+#include "mochizuki_runtime/MochizukiModelTelemetry.h"
+#include "mochizuki_runtime/MochizukiCompletion.h"
+#include "mochizuki_runtime/LemmylevniSettingsCore.h"
+#include "third_party/mochizuki/windows/src/core/nr_fast_frame_plan.hpp"
+#include <bit>
+#include <iostream>
+
+struct Session { DlssNr::MochizukiModel::Telemetry modelTelemetry; };
+void Prepare(Session* s, lemmy::Settings lemmySet)
+{
+    if (lemmySet.InterleavedOn()) lemmySet.fast.on = false;
+    struct FrameInfo { uint32_t flags = 0; } frame;
+    const FrameInfo* info = &frame;
+    uint32_t framePasses = 1;
+    float detail = 1, colourStrength = 1;
+    @PRODUCTION_SETTINGS_STATEMENT@
+}
+
+int main()
+{
+    Session session;
+    nr::identity::LoadedModel model;
+    model.kind = MOCHIZUKI_NR_MODEL_CLASSIC;
+    session.modelTelemetry.Install(model, 2560, 1440, 2560, 1440, 1);
+    lemmy::Settings settings;
+    settings.fast.on = false;
+    settings.interleaved = 3;
+    settings.interleavedPreset = 1;
+    MochizukiNrInfo previous {};
+    Prepare(&session, settings);
+    session.modelTelemetry.CopyTo(previous);
+    unsigned failures = 0;
+    for (unsigned test = 0; test < 4; ++test)
+    {
+        const char* names[] = { "interleaved-count", "interleaved-preset", "interleaved-off", "unchanged" };
+        if (test == 0) settings.interleaved = 5;
+        if (test == 1) settings.interleavedPreset = 2;
+        if (test == 2) settings.interleaved = 0;
+        Prepare(&session, settings);
+        MochizukiNrInfo now {};
+        session.modelTelemetry.CopyTo(now);
+        const bool changed = now.model_settings_generation > previous.model_settings_generation;
+        const bool retained = now.model_generation == previous.model_generation;
+        const bool ok = retained && (changed == (test != 3));
+        failures += !ok;
+        std::cout << "{\"case\":\"" << names[test] << "\",\"old_settings\":" << previous.model_settings_generation
+                  << ",\"new_settings\":" << now.model_settings_generation << ",\"model_retained\":" << retained
+                  << ",\"pass\":" << ok << "}\n";
+        previous = now;
+    }
+
+    // A late old completion keeps its immutable settings identity after the
+    // next Interleaved job has been prepared. It cannot be relabelled as new.
+    MochizukiCompletion::Telemetry<2> completion;
+    const auto oldSettings = previous.model_settings_generation;
+    const MochizukiCompletion::Identity oldJob { 1, 7, 42, previous.model_generation, oldSettings, 7 };
+    completion.Prepared(oldJob, 0, true);
+    completion.Submitted(0, oldJob, 0, true);
+    settings.interleaved = 4;
+    Prepare(&session, settings);
+    MochizukiNrInfo next {};
+    session.modelTelemetry.CopyTo(next);
+    completion.Prepared({ 1, 8, 43, next.model_generation, next.model_settings_generation, 8 }, 0, true);
+    completion.Complete(0, true, 900);
+    completion.CopyTo(next, false);
+    const bool correct = next.prepared_settings_generation > oldSettings &&
+        next.completed_settings_generation == oldSettings && next.completed_frame == 42 && next.prepared_frame == 43;
+    failures += !correct;
+    std::cout << "{\"case\":\"late-completion-keeps-old-settings\",\"pass\":" << correct << "}\n";
+    return failures ? 1 : 0;
+}

@@ -1,0 +1,394 @@
+#include "LemmylevniControlsSettings.h"
+#include "ObservedNrOptions.h"
+#include "mochizuki_runtime/LemmylevniSettingsWin.h"
+#include "mochizuki_runtime/MochizukiSettingsTransaction.h"
+#include "mochizuki_runtime/MochizukiLiveSettings.h"
+#include "MochizukiRouteGate.h"
+#include <atomic>
+#include <chrono>
+#include <functional>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <tuple>
+
+namespace fixture {
+std::filesystem::path dataRoot = "/fixture";
+std::filesystem::path File() { return dataRoot / "dlssnr-amd.ini"; }
+}
+
+namespace DlssNr::Backend {
+enum class Kind : unsigned { Off = 0, Mochizuki = 2 };
+struct Node {
+    bool supported = true, retireRequested = false;
+    unsigned arms = 0;
+    void Arm() { ++arms; }
+};
+struct LmxxfBackend {
+    std::mutex recordMutex, jobMutex;
+    std::atomic<bool> preparingModel { false }, preparingSession { false };
+    bool idleLeased = false, idleQuarantined = false, cancelling = false, migrateTo = false;
+    struct { void* job = nullptr; } pendingJobInfo;
+    void* session = reinterpret_cast<void*>(1);
+    Node node;
+    Node* idleNode = &node;
+    bool Quiescent();
+    bool RetireGeneration();
+    void SetLiveDemand(bool) {}
+};
+struct MochizukiRouteRegistration {
+    std::mutex lifetime;
+    LmxxfBackend* host = nullptr;
+    bool quarantined = false;
+};
+using MochiRoute::Adapter;
+struct Coordinator {
+    MochiRoute::Gate gate;
+    std::atomic<uint64_t> revision { 1 };
+    std::atomic<bool> compatibilityRequested { true };
+    std::mutex registrationsMutex;
+    std::vector<std::shared_ptr<MochizukiRouteRegistration>> registrations;
+};
+std::unique_ptr<Coordinator> state;
+Coordinator& Owner() { return *state; }
+std::atomic<uint64_t> selection { 6 };
+std::atomic<uint64_t>& Selection() { return selection; }
+void Wake() noexcept {}
+void MochizukiStartRoutes() noexcept {}
+void MochizukiSelectionChanged() noexcept;
+void MochizukiLiveSettingsChanged() noexcept;
+@PRODUCTION_BACKEND@
+}
+
+namespace DlssNr::LemmylevniControls {
+namespace {
+ObservedNrOptions observed;
+std::filesystem::path File() { return fixture::File(); }
+}
+mochi::storage::Roots StorageRoots()
+{
+    mochi::storage::Roots roots;
+    roots.data = fixture::dataRoot;
+    return roots;
+}
+@PRODUCTION_HOST@
+}
+
+namespace stamp_fs {
+std::filesystem::file_time_type stamp {};
+bool failed = false;
+std::filesystem::file_time_type last_write_time(const std::filesystem::path& path, std::error_code& error)
+{
+    if (failed || !fake::files.contains(path.string())) error = std::make_error_code(std::errc::io_error);
+    else error.clear();
+    return stamp;
+}
+}
+namespace DlssNr::Backend {
+void PollStamp(std::filesystem::file_time_type& fileStamp, std::filesystem::path& filePath,
+               bool& haveStamp, std::optional<std::string>& fileDocument)
+{
+    @PRODUCTION_WATCHER@
+}
+}
+
+namespace {
+namespace B = DlssNr::Backend;
+namespace C = DlssNr::LemmylevniControls;
+namespace S = mochi::settings110;
+unsigned failures = 0;
+void Check(const std::string& name, bool pass)
+{
+    failures += !pass;
+    std::cout << "{\"case\":\"" << name << "\",\"pass\":" << pass << "}\n";
+}
+
+// Literal complete compatibility settings, including every live writer's key.
+// Unknown/model/section bytes deliberately coexist with those live controls.
+const std::string baseline =
+    "; untouched comment\n[Lemmylevni]\nSettingsSchema=110\nAdapter=compatibility\nCompatibilityFast=\nCompatibilityModel=\n"
+    "[Network]\nModel=CC_SILVER_AARDWOLD\nOptimized=0\nFast Passes=1\nFast Method=extrapolation\n"
+    "Fast Strength=2\nFast Saved Strength=2\nFast Detail Strength=0.25\nFast Match Passes=1\nFast Edit Strength=2\n"
+    "Halo Guard=1\nGlow Guard=1\nReset Warm-up=0\nInterleaved Passes=0\nInterleaved Preset=1\n"
+    "[CC_SILVER_AARDWOLD_OPTIMIZED]\nLayers=0\n[RenoDX]\nNRPassesMode=fast\nNRFastMethod=1\n"
+    "NRFastExtrapolationPasses=2\nNRFastEditStrength=2\nNRFastInterleavedPasses=3\nNRFastInterleavedPreset=1\n"
+    "[Future]\nUnknown=keep\n";
+const std::string minimal =
+    "[Lemmylevni]\nSettingsSchema=110\nAdapter=compatibility\n[Network]\nModel=CC_SILVER_AARDWOLD\nFast Passes=0\nFast Strength=2\n";
+std::unique_ptr<B::LmxxfBackend> host;
+struct WatchState {
+    std::filesystem::file_time_type stamp {};
+    std::filesystem::path path;
+    bool have = false;
+    std::optional<std::string> document;
+} watcher;
+void Watch() { B::PollStamp(watcher.stamp, watcher.path, watcher.have, watcher.document); }
+void Reset(const std::string& document = baseline)
+{
+    fixture::dataRoot = "/fixture";
+    fake::files.clear(); fake::ids.clear();
+    fake::files[fixture::File().string()] = document;
+    fake::badRead = fake::badFlush = fake::badPublish = fake::timeout = fake::abandoned = fake::destructiveReplace = false;
+    fake::bytesBeforeFailure = -1; fake::publishCalls = 0; fake::failPublishCall = 0;
+    stamp_fs::stamp = {}; stamp_fs::failed = false;
+    watcher = {};
+    fake::afterPublish = [] { stamp_fs::stamp += std::chrono::seconds(1); };
+    B::state = std::make_unique<B::Coordinator>();
+    B::selection = 6;
+    host = std::make_unique<B::LmxxfBackend>();
+    auto registration = std::make_shared<B::MochizukiRouteRegistration>();
+    registration->host = host.get();
+    B::state->registrations.push_back(registration);
+    const auto epoch = B::state->gate.Request(B::Adapter::Compatibility, 1);
+    if (!B::state->gate.Publish(epoch, true, true)) throw std::runtime_error("Fixture publication failed");
+    (void)C::Read();
+}
+bool Admitted()
+{
+    const bool held = B::state->gate.AcquireCompatibility();
+    if (held) B::state->gate.ReleaseCompatibility();
+    return held;
+}
+bool Healthy()
+{
+    return Admitted() && B::state->revision.load() == 1 && (B::selection.load() >> 2) == 1 &&
+        !host->node.retireRequested && host->node.arms == 0;
+}
+bool DrainRequested()
+{
+    const bool wasClosed = !Admitted();
+    B::DrainCompatibility();
+    return wasClosed && host->node.retireRequested && host->node.arms == 1;
+}
+void ExternalWrite(const std::string& document)
+{
+    fake::files[fixture::File().string()] = document;
+    stamp_fs::stamp += std::chrono::seconds(1);
+}
+}
+
+int main()
+{
+    // These cases distinguish recognized live changes from all other bytes.
+    struct LiveKey { const char* section; const char* key; const char* value; };
+    const LiveKey keys[] = {
+        { "Network", "Fast Passes", "0" }, { "Network", "Fast Method", "edit strength" },
+        { "Network", "Fast Edit Strength", "1.5" }, { "Network", "Fast Strength", "3" },
+        { "Network", "Fast Saved Strength", "5" }, { "Network", "Fast Detail Strength", ".7" },
+        { "Network", "Fast Match Passes", "0" }, { "Network", "Halo Guard", ".4" },
+        { "Network", "Glow Guard", ".3" }, { "Network", "Reset Warm-up", "2" },
+        { "Network", "Interleaved Passes", "3" }, { "Network", "Interleaved Preset", "2" },
+        { "Lemmylevni", "CompatibilityFast", "neural detail" }, { "RenoDX", "NRPassesMode", "legacy" },
+        { "RenoDX", "NRFastMethod", "4" }, { "RenoDX", "NRFastExtrapolationPasses", "3" },
+        { "RenoDX", "NRFastEditStrength", "1.5" }, { "RenoDX", "NRFastInterleavedPasses", "5" },
+        { "RenoDX", "NRFastInterleavedPreset", "2" },
+    };
+    for (const auto& key : keys)
+        Check(std::string("classifier-live-") + key.section + "-" + key.key,
+            S::LiveCompatibilityEdit(baseline, S::Put(baseline, key.section, key.key, key.value)));
+    Check("classifier-identical", S::LiveCompatibilityEdit(baseline, baseline));
+    const auto automatic = S::Put(baseline, "Lemmylevni", "Adapter", "auto");
+    Check("classifier-automatic-compatibility", S::LiveCompatibilityEdit(automatic,
+        S::Put(automatic, "Network", "Fast Strength", "4")));
+    const std::string bom = "\xEF\xBB\xBF" + baseline;
+    Check("classifier-retains-bom", S::LiveCompatibilityEdit(bom, S::Put(bom, "Network", "Fast Strength", "3")));
+
+    struct Denied { const char* name; std::string before, after; };
+    const auto native = S::Put(minimal, "Lemmylevni", "Adapter", "native");
+    const auto duplicateUnknown = baseline + "[Extra]\nValue=1\nValue=2\n";
+    auto editedDuplicate = duplicateUnknown;
+    editedDuplicate.replace(editedDuplicate.find("Value=1"), 7, "Value=3");
+    const auto wrongSection = baseline + "[Extra]\nFast Strength=2\n";
+    std::vector<Denied> denied {
+        { "malformed-after", baseline, baseline + "[Broken\n" },
+        { "malformed-before", baseline + "[Broken\n", baseline },
+        { "nul-after", baseline, baseline + std::string("\0", 1) },
+        { "nul-before", baseline + std::string("\0", 1), baseline },
+        { "oversize-after", baseline, baseline + std::string(S::MaximumBytes + 1, ' ') },
+        { "oversize-before", baseline + std::string(S::MaximumBytes + 1, ' '), baseline },
+        { "wrong-schema", baseline, S::Put(baseline, "Lemmylevni", "SettingsSchema", "999") },
+        { "old-schema", minimal, "[Network]\nModel=CC_SILVER_AARDWOLD\nFast Strength=3\n" },
+        { "native-both", native, S::Put(native, "Network", "Fast Strength", "3") },
+        { "compatibility-to-native", minimal, native },
+        { "native-to-compatibility", native, minimal },
+        { "model", baseline, S::Put(baseline, "Network", "Model", "CC_SMALL_FP8") },
+        { "optimized-preference", baseline, S::Put(baseline, "Network", "Optimized", "1") },
+        { "layers", baseline, S::Put(baseline, "CC_SILVER_AARDWOLD_OPTIMIZED", "Layers", "2") },
+        { "unknown", baseline, S::Put(baseline, "Future", "Unknown", "changed") },
+        { "unknown-added", baseline, baseline + "[Extra]\nNew=1\n" },
+        { "duplicated-unknown", duplicateUnknown, editedDuplicate },
+        { "key-wrong-section", wrongSection, S::Put(wrongSection, "Extra", "Fast Strength", "3") },
+        { "unclassified-fast-fine", baseline, S::Put(baseline, "Network", "Fast Fine", "1") },
+        { "native-fast-method", baseline, S::Put(baseline, "RenoDX", "NRFastMethod", "2") },
+        { "unrelated-comment", baseline, "; different comment\n" + baseline },
+        { "bom-removed", bom, baseline },
+        { "new-native-layer", baseline, baseline + "[Layer1]\nNetwork=CC_SMALL_FP8\n" },
+    };
+    for (const auto& test : denied)
+        Check(std::string("classifier-denies-") + test.name, !S::LiveCompatibilityEdit(test.before, test.after));
+
+    // All host-exposed live options go through actual SaveObserved and its
+    // transaction, then the unchanged production gate/retirement functions.
+    using Edit = std::function<void(C::Options&)>;
+    const std::vector<std::pair<const char*, Edit>> edits {
+        { "fast-off", [](auto& o) { o.fast.on = false; } },
+        { "edit-method", [](auto& o) { o.fast.method = nr::lemmy_fast::kEditStrength; } },
+        { "neural-detail-method", [](auto& o) { o.fast.method = nr::lemmy_fast::kNeuralDetail; } },
+        { "fast-strength", [](auto& o) { o.fast.passes = 3; } },
+        { "fast-edit-strength", [](auto& o) { o.fast.edit_strength = 1.5f; } },
+        { "fast-match", [](auto& o) { o.fast.match = false; } },
+        { "halo-guard", [](auto& o) { o.fast.halo_guard = .4f; } },
+        { "glow-guard", [](auto& o) { o.fast.glow_guard = .3f; } },
+        { "warmup", [](auto& o) { o.warmup = 2; } },
+        { "interleaved-on", [](auto& o) { o.interleaved = 3; } },
+        { "interleaved-preset", [](auto& o) { o.interleavedPreset = 2; } },
+    };
+    for (const auto& [name, edit] : edits) {
+        Reset(); Watch();
+        const auto before = C::Read(); auto next = before; edit(next);
+        const bool saved = C::WriteChanges(next, before);
+        const bool admissionBeforeWatcher = Healthy();
+        Watch();
+        Check(std::string("host-live-") + name, saved && admissionBeforeWatcher && Healthy());
+    }
+    {
+        Reset(S::Put(S::Put(baseline, "Network", "Fast Method", "neural detail"),
+            "Lemmylevni", "CompatibilityFast", "neural detail")); Watch();
+        const auto before = C::Read(); auto next = before; next.fast.detail_strength = .7f;
+        const bool saved = C::WriteChanges(next, before); Watch();
+        Check("host-live-neural-detail-strength", saved && Healthy() && C::Read().fast.detail_strength == .7f);
+    }
+    Reset(); Watch();
+    { const auto o = C::Read(); Check("host-no-op", C::WriteChanges(o, o) && Healthy() && fake::publishCalls == 0); }
+    Reset(); Watch();
+    { auto next = C::Read(); next.fast.passes = 3;
+      const bool saved = C::Write(next); Watch();
+      Check("host-full-snapshot-live", saved && Healthy()); }
+    Reset(); Watch();
+    {
+        auto next = C::Read(); next.fast.passes = 3;
+        // A transient read failure invalidates the observation receipt but the
+        // transaction still sees an intact current document under its lock.
+        fake::badRead = true; (void)C::Read(); fake::badRead = false;
+        const bool saved = C::Write(next); Watch();
+        Check("host-full-snapshot-live-without-observed-receipt", saved && Healthy());
+    }
+    for (unsigned failure = 0; failure < 3; ++failure) {
+        Reset(); Watch();
+        const auto before = C::Read(); auto next = before;
+        if (failure == 2) next.model = 0; else next.fast.passes = 3;
+        fake::bytesBeforeFailure = failure == 0 ? 0 : -1;
+        fake::badPublish = failure != 0;
+        const bool saved = C::WriteChanges(next, before); Watch();
+        Check("host-failed-publication-" + std::to_string(failure),
+            !saved && Healthy() && fake::files[fixture::File().string()] == baseline && fake::locked == 0);
+    }
+    Reset(); Watch();
+    { const auto before = C::Read(); auto next = before; next.model = 0;
+      Check("host-model-change-drains", C::WriteChanges(next, before) && DrainRequested()); }
+    Reset(); Watch();
+    { std::string error; const auto edited = S::Put(baseline, "Future", "Unknown", "changed");
+      Check("host-native-editor-still-drains", C::SaveNativeConfig(baseline, edited, error) && DrainRequested()); }
+    Reset(); Watch(); B::MochizukiSettingsChanged();
+    Check("full-notification-still-drains", DrainRequested());
+
+    for (const auto& key : keys) {
+        Reset(); Watch();
+        ExternalWrite(S::Put(baseline, key.section, key.key, key.value)); Watch();
+        Check(std::string("watcher-live-") + key.section + "-" + key.key, Healthy());
+    }
+    Reset(); Watch(); ExternalWrite(baseline); Watch();
+    Check("watcher-identical-document", Healthy());
+    for (const auto& [section, key, value] : std::vector<std::tuple<const char*, const char*, const char*>> {
+        { "Network", "Model", "CC_SMALL_FP8" }, { "CC_SILVER_AARDWOLD_OPTIMIZED", "Layers", "2" },
+        { "Future", "Unknown", "changed" }, { "Lemmylevni", "Adapter", "native" } }) {
+        Reset(); Watch(); ExternalWrite(S::Put(baseline, section, key, value)); Watch();
+        Check(std::string("watcher-structural-") + section + "-" + key, DrainRequested());
+    }
+
+    // Last-write-time errors close admission. A failed content read must not
+    // acknowledge that timestamp: the same timestamp is retried after recovery.
+    Reset(); Watch(); stamp_fs::failed = true; Watch();
+    Check("watcher-timestamp-error", DrainRequested() && !watcher.have && !watcher.document);
+    Reset(); Watch(); fake::files.erase(fixture::File().string()); Watch();
+    Check("watcher-missing-file", DrainRequested() && !watcher.have && !watcher.document);
+    Reset(); Watch();
+    ExternalWrite(S::Put(baseline, "Network", "Fast Strength", "3"));
+    const auto priorStamp = watcher.stamp; const auto priorDoc = watcher.document;
+    fake::badRead = true; Watch();
+    const bool rejectedRead = !Admitted() && watcher.stamp == priorStamp && watcher.document == priorDoc;
+    fake::badRead = false; Watch();
+    Check("watcher-read-failure-retries-same-stamp", rejectedRead && watcher.stamp == stamp_fs::stamp &&
+        watcher.document == fake::files[fixture::File().string()] && !Admitted());
+    Reset(); Watch(); ExternalWrite(baseline + "[Broken\n"); Watch();
+    Check("watcher-malformed-keeps-last-good-snapshot", !Admitted() && watcher.document == baseline &&
+        watcher.stamp != stamp_fs::stamp);
+    Reset(); Watch();
+    fixture::dataRoot = "/different"; fake::files[fixture::File().string()] = baseline; Watch();
+    Check("watcher-data-root-change", DrainRequested());
+
+    // Publication and watcher orderings. The second variant observes the
+    // actual committed document before SaveObserved calls its notification.
+    for (unsigned order = 0; order < 2; ++order) {
+        Reset(); Watch(); bool healthyInsidePublication = true;
+        if (order) fake::afterPublish = [&] {
+            stamp_fs::stamp += std::chrono::seconds(1); Watch(); healthyInsidePublication = Healthy();
+        };
+        const auto before = C::Read(); auto next = before; next.fast.passes = 3;
+        const bool saved = C::WriteChanges(next, before);
+        const bool healthyBeforeWatch = Healthy(); Watch();
+        Check(order ? "watcher-before-notification" : "notification-before-watcher",
+            saved && healthyInsidePublication && healthyBeforeWatch && Healthy());
+    }
+    Reset(); Watch();
+    {
+        bool allSaved = true;
+        for (unsigned index = 0; index < 12; ++index) {
+            const auto before = C::Read(); auto next = before;
+            next.fast.match = !next.fast.match; next.interleavedPreset = next.interleavedPreset == 1 ? 2 : 1;
+            allSaved &= C::WriteChanges(next, before);
+            if (index % 3 == 2) Watch();
+        }
+        Watch(); Check("consecutive-safe-writes-coalesce", allSaved && Healthy());
+    }
+    Reset(); Watch();
+    {
+        auto before = C::Read(); auto next = before; next.fast.passes = 3;
+        const bool first = C::WriteChanges(next, before);
+        ExternalWrite(S::Put(fake::files[fixture::File().string()], "Future", "Unknown", "external"));
+        before = C::Read(); next = before; next.fast.match = false;
+        const bool second = C::WriteChanges(next, before);
+        Watch();
+        Check("coalesced-structural-edit-not-hidden-by-safe-save", first && second && DrainRequested() &&
+            S::Read(fake::files[fixture::File().string()], "Future", "Unknown").value_or("") == "external");
+    }
+    Reset(); Watch();
+    {
+        std::string error; const auto structural = S::Put(baseline, "Future", "Unknown", "changed");
+        const bool first = C::SaveNativeConfig(baseline, structural, error);
+        const auto before = C::Read(); auto next = before; next.fast.passes = 3;
+        const bool second = C::WriteChanges(next, before);
+        Check("safe-save-cannot-reopen-structural-transition", first && second && !Admitted() &&
+            !B::state->gate.Publish(1, true, true) && DrainRequested());
+    }
+    Reset(); Watch();
+    {
+        const bool lease = B::state->gate.AcquireCompatibility();
+        const auto before = C::Read(); auto next = before; next.fast.passes = 3;
+        const bool saved = C::WriteChanges(next, before); Watch();
+        Check("safe-edit-keeps-inflight-lease", lease && saved && Healthy() && B::state->gate.CompatibilityLeases() == 1);
+        B::state->gate.ReleaseCompatibility();
+    }
+    Reset(); Watch();
+    {
+        const bool lease = B::state->gate.AcquireCompatibility();
+        const auto before = C::Read(); auto next = before; next.model = 0;
+        const bool saved = C::WriteChanges(next, before);
+        const bool waits = !B::DrainCompatibility() && host->node.arms == 0;
+        B::state->gate.ReleaseCompatibility();
+        Check("structural-edit-waits-for-inflight-lease", lease && saved && waits && DrainRequested());
+    }
+    Check("file-handles-and-locks-released", fake::handles == 0 && fake::locked == 0);
+    return failures ? 1 : 0;
+}

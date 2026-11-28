@@ -1,4 +1,4 @@
-# Lemmylevni 1.1 Base R2 test kanıtı
+# Lemmylevni 1.1 Base R3 test kanıtı
 
 Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünlüğü kapılarından geçmeden tamamlanmış sürüm sayılmaz. Testler geçmiş bir sürümün sonuçlarını yeni sürümün sonucu olarak kullanmaz.
 
@@ -6,6 +6,12 @@ Paket kaynak, özellik eşlemesi, derleme, mevcut regresyonlar ve dosya bütünl
 
 | Grup | Gerçekten yürütülen kontrol | Kapsamadığı sonuç |
 |---|---|---|
+| FFX kesinti toparlaması | Gerçek sıfırlama, dispatch, scene readback ve Signal gövdeleri; kaynak korunması, altı ısınma karesi, gönderilmemiş iş ve başarısız Signal | Fiziksel GPU görüntüsü veya toparlanma süresi |
+| Canlı ayar sürekliliği | Gerçek atomik yazıcı, dosya gözlemcisi, route gate, retirement gövdeleri; Fast/Interleaved canlı geçişi ve yapısal değişim reddi | Oyundaki görsel kesinti oranı |
+| Canlı ayar değerleri | Her iki belgedeki bütün tekrarlar; geçerli enum/aralık, bozuk sayılar, NaN/sonsuzluk, native yöntemlerin alternatif yazımları; UBSan ve fast-math | Sürücü üzerinde işleme |
+| Resmî menü | Gerçek ImGui fare etkileşimi ve gerçek atomik ayar yazımı; sekmeler, koşullu alanlar, katman/global bağları, başarısız yayın ve eşzamanlı editör | Oyunun swapchain'inde menü çizimi veya görüntü etkisi |
+| 1.04 süreklilik karşılaştırması | Mochi/XeMFG değişikliklerinin kaynak ve koşul karşılaştırması; Daniel kaynakları ve paket yükü kimlikleri | 1.04 ile R3 arasında fiziksel oyun performans eşitliği |
+| Rehber tanılaması | Gerçek dışa aktarım gövdesi; geçerli/geçersiz kimlik, pending/device-lost ve post-fence ayrımı; aynı kabul ve poll davranışı | XeFG SDK'sının fiziksel sunum sonucu |
 | Kaynak kimliği | Bütün resmî kaynak dosyaları, uyarlama hash'leri, kesin ürün commit'i | Çalışma anında GPU doğruluğu |
 | Derleme | Ana DLL, Mochi ağ adaptörü, bütün resmî native kaynak birimleri ve bağlantı | Windows üzerinde DLL yükleme/oyun çalıştırma |
 | CPU ve hata enjeksiyonu | Üretim ayar/yaşam döngüsü kodu, sahiplik, eşzamanlılık, iptal, hata ve sürüm geçişi | Fiziksel sürücünün bütün davranışları |
@@ -29,3 +35,5 @@ Kurulum raporu ayrı teslim edilir. Raporun `package_identity.critical_sha256` a
 Adres ve tanımsız davranış denetimleri, uygulanabildiği testlerde etkin kalır. Bu ortamda LeakSanitizer süreç izleme kısıtı nedeniyle çalışamadığında `detect_leaks=0` kullanımı sonuçta açıkça kaydedilir; bu koşul altında bellek sızıntısı testinden geçtiği söylenmez.
 
 `physical_gpu_executed=false`, `game_executed=false` ve benzeri alanlar özellikle korunur. Başarılı simülasyon sayısı, gerçek oyun testi sayısı değildir.
+
+R2→R3 yükseltme ve geri alma ayrıca yeni paket üzerinde yürütülür. Önceki R2 Base 1.1 altı işlem senaryosu ve yedi model üretimi tarihsel kanıttır; yeni sürümde yeniden yürütülmüş gibi sayılmaz. Güncel model dosyalarının kimlikleri yeni pakette yeniden doğrulanır.

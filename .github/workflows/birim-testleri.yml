@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/stabilization-s1"
           mkdir -p "$EVIDENCE"
-          for test in test_daniel_wrapped_present test_daniel_present_failure test_daniel_options_cache_s7 test_anr_live_options2381 test_daniel_cache_boundaries_s7 test_owned_mutex_threads_s1 test_wrapper_nonblocking_s1 test_swapchain_reentry_s5 test_streamline_status_s6 test_xefg_shutdown_s8 test_xefg_lifecycle_failures test_xefg_menu_retirement test_xefg_recovery_1472 test_bridge_final_release_157 test_host_fg_switch test_dynamic_mfg test_mochi_presented_telemetry; do
+          for test in test_daniel_wrapped_present test_daniel_present_failure test_daniel_options_cache_s7 test_anr_live_options2381 test_daniel_cache_boundaries_s7 test_owned_mutex_threads_s1 test_wrapper_nonblocking_s1 test_swapchain_reentry_s5 test_streamline_status_s6 test_xefg_shutdown_s8 test_xefg_lifecycle_failures test_xefg_menu_retirement test_xefg_recovery_1472 test_xefg_recovery_liveness test_bridge_final_release_157 test_host_fg_switch test_dynamic_mfg test_mochi_presented_telemetry; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
       - name: Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)
@@ -65,7 +65,7 @@ jobs:
           set -euo pipefail
           EVIDENCE="$RUNNER_TEMP/stabilization-s9"
           mkdir -p "$EVIDENCE"
-          for test in test_f5_photo_cost_s9 test_smooth_region163 test_f5_guide_safety test_f5_repaired_admission test_f5_continuity test_present_guide_safety test_present_submission_lifetime test_f5_history_reuse_s9; do
+          for test in test_f5_photo_cost_s9 test_smooth_region163 test_f5_guide_safety test_f5_repaired_admission test_f5_continuity test_present_guide_safety test_present_submission_lifetime test_f5_history_reuse_s9 test_ffx_guide_gap test_guide_export_diagnostics; do
             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
           done
           python3 tests/test_f5_smooth_bytecode163.py 2>&1 | tee "$EVIDENCE/test_f5_smooth_bytecode163.log"
@@ -481,6 +481,10 @@ jobs:
           mkdir -p "$EVIDENCE"
           python3 -B tests/test_mochi110_settings.py --out "$EVIDENCE/settings"
           python3 -B tests/test_mochi110_model_writers.py --out "$EVIDENCE/model-writers"
+          python3 -B tests/test_mochi_live_settings.py --out "$EVIDENCE/live-settings"
+          python3 -B tests/test_mochi_live_values.py --out "$EVIDENCE/live-values"
+          python3 -B tests/test_mochi010_menu_replay.py --out "$EVIDENCE/official-menu"
+          python3 -B tests/test_mochi_native_menu_semantics.py --out "$EVIDENCE/official-menu-semantics"
           python3 -B -m unittest discover -s tests -p 'test_mochi110_feature_controls.py' -v
           python3 -B tests/test_mochi110_config_snapshot.py --out "$EVIDENCE/config-snapshot"
           python3 -B tests/test_mochi110_native_config.py --out "$EVIDENCE/native-config"

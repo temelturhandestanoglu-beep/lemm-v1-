@@ -3,6 +3,7 @@
 #include "Selector.h"
 #include "mochizuki_runtime/LemmylevniSettingsWin.h"
 #include "mochizuki_runtime/MochizukiSettingsTransaction.h"
+#include "mochizuki_runtime/MochizukiLiveSettings.h"
 #include "MochizukiRouteController.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_model_paths.hpp"
 #include <Util.h>
@@ -59,16 +60,22 @@ static bool SaveObserved(const Options& options, const Options* baseline)
     if (!updates || file.empty()) return false;
     if (updates->empty()) return true;
     const auto previous = observed.Read();
+    bool liveCommit=false;
     const bool saved = observed.Write([&](std::string& committed) {
         lemmy::store::WindowsOps ops(file);
         std::string error;
         return mochi::settings110::Transaction(ops,[&](const std::string& original,std::string&)->std::optional<std::string>{
-            return CompatibilityDocument(original,options,baseline);
+            auto next=CompatibilityDocument(original,options,baseline);
+            liveCommit=next && mochi::settings110::LiveCompatibilityEdit(original,*next);
+            return next;
         },error,&committed);
     },ReadOptions);
-    if (saved && (baseline ? baseline->model != options.model : !previous || previous->model != options.model))
+    if (saved && !liveCommit && (baseline ? baseline->model != options.model : !previous || previous->model != options.model))
         Backend::ModelChanged(Backend::Kind::Mochizuki);
-    if(saved)Backend::MochizukiSettingsChanged();
+    if(saved) {
+        if(liveCommit)Backend::MochizukiLiveSettingsChanged();
+        else Backend::MochizukiSettingsChanged();
+    }
     return saved;
 }
 bool Write(const Options& options) { return SaveObserved(options,nullptr); }

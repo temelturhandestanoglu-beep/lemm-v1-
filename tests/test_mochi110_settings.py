@@ -38,7 +38,8 @@ fixture.write_text('''#include "LemmylevniControlsSettings.h"
 #include "ObservedNrOptions.h"
 #include "mochizuki_runtime/LemmylevniSettingsWin.h"
 #include "mochizuki_runtime/MochizukiSettingsTransaction.h"
-namespace DlssNr::Backend {enum class Kind {Mochizuki};void ModelChanged(Kind) {} void MochizukiSettingsChanged() noexcept {}}
+#include "mochizuki_runtime/MochizukiLiveSettings.h"
+namespace DlssNr::Backend {enum class Kind {Mochizuki};void ModelChanged(Kind) {} void MochizukiSettingsChanged() noexcept {} void MochizukiLiveSettingsChanged() noexcept {}}
 namespace DlssNr::LemmylevniControls {
 namespace {ObservedNrOptions observed;std::filesystem::path File(){return "/fixture/dlssnr-amd.ini";}}
 ''' + '\n'.join(production_function(host, marker) for marker in

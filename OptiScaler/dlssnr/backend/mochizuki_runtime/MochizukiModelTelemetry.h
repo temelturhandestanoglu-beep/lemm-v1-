@@ -9,6 +9,7 @@ namespace DlssNr::MochizukiModel {
 struct FrameSettings {
     uint64_t fastKey=0;
     uint32_t warmup=0,flags=0,passes=0,detailBits=0,colourBits=0,networkChoice=0;
+    uint32_t interleavedPasses=0,interleavedPreset=0;
     bool operator==(const FrameSettings&) const = default;
 };
 class Telemetry {

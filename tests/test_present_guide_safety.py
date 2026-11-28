@@ -27,6 +27,15 @@ def block(text, marker, start=0):
     return text[begin:end]
 
 
+def guide_export_types(text):
+    """Keep the real diagnostic declarations with every extracted Guides body."""
+    marker = 'enum class GuideExportResult'
+    if marker not in text:
+        return ''
+    start = text.index(marker)
+    return text[start:text.index('struct Context;', start)]
+
+
 def sections(text):
     frame = text.index('    bool Frame(ID3D12Resource* back,')
     prepare = block(text, '    GuideFrame PrepareGuides(')
@@ -43,8 +52,9 @@ def sections(text):
         'guides': (block(text, 'struct Guides\n')+';').replace('ComPtr<','Ptr<'),
         'source_sdr': re.search(r'const bool sourceSdr\s*=[^;]+;', text[frame:]).group(),
         'fast_sdr': re.search(r'f\.danielEncodedSdr\s*=[^;]+;', text[frame:]).group(),
-        'snapshot': (block(text, 'struct GuideSafetySnapshot') + ';') if 'struct GuideSafetySnapshot' in text else
-                    text[text.index('using GuideSafetySnapshot='):].split(';', 1)[0] + ';',
+        'snapshot': guide_export_types(text) + ((block(text, 'struct GuideSafetySnapshot') + ';') if 'struct GuideSafetySnapshot' in text else
+                    text[text.index('using GuideSafetySnapshot='):].split(';', 1)[0] + ';'),
+        'export_observation_field': 'GuideExportObservation lastGuideExport{};' if guide_export_types(text) else '',
         'select_owner': block(text,'inline bool Follow('),
         'reset': block(text, '    void ResetGuideHistory('),
         'estimate': block(text,'    void PublishGuideEstimate('),

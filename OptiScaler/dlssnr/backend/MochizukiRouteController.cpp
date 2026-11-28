@@ -6,6 +6,7 @@
 #include "MochizukiNativeNetwork.h"
 #include "MochizukiNativeStates.h"
 #include "MochizukiIdle.h"
+#include "mochizuki_runtime/MochizukiLiveSettings.h"
 #include "LemmylevniControls.h"
 #include "NrCheckedAsset.h"
 #include "NrEngineAssets.h"
@@ -319,18 +320,29 @@ DWORD WINAPI Run(void*)
     Adapter appliedAdapter=Adapter::Compatibility;
     std::filesystem::file_time_type fileStamp{};
     std::filesystem::path filePath;
+    std::optional<std::string> fileDocument;
     bool haveStamp=false;
     for(;;) {
         if(Idle::processTerminating) return 0;
         try {
             std::error_code error;
             const auto path=LemmylevniControls::StorageRoots().data/L"dlssnr-amd.ini";
-            if(!filePath.empty() && path!=filePath) {Invalidate();haveStamp=false;}
+            if(!filePath.empty() && path!=filePath) {Invalidate();haveStamp=false;fileDocument.reset();}
             filePath=path;
             const auto stamp=std::filesystem::last_write_time(path,error);
-            if(!error && haveStamp && stamp!=fileStamp) Invalidate();
-            if(!error) { fileStamp=stamp; haveStamp=true; }
-            else if(haveStamp) {Invalidate();haveStamp=false;}
+            if(!error && (!haveStamp || stamp!=fileStamp)) {
+                std::string document,detail;
+                if(LemmylevniControls::ReadNativeConfig(document,detail)) {
+                    if(haveStamp && (!fileDocument || (*fileDocument!=document &&
+                       !mochi::settings110::LiveCompatibilityEdit(*fileDocument,document))))Invalidate();
+                    fileDocument=std::move(document);
+                    fileStamp=stamp;haveStamp=true;
+                } else {
+                    // Do not acknowledge a timestamp whose content could not
+                    // be read. Keep the old snapshot and retry conservatively.
+                    if(haveStamp)Invalidate();
+                }
+            } else if(error && haveStamp) {Invalidate();haveStamp=false;fileDocument.reset();}
             const auto revision=owner.revision.load(std::memory_order_acquire);
             const auto selection=RequestedSelection();
             const auto profile=Config::Instance()->NrProfile(selection.kind);
@@ -464,6 +476,12 @@ void MochizukiSettingsChanged() noexcept
     ModelChanged(Kind::Mochizuki);
     MochizukiStartRoutes();
 }
+void MochizukiLiveSettingsChanged() noexcept
+{
+    // Invalidate/ModelChanged would retire the whole compatibility session.
+    // Its runtime polls these controls into the next immutable frame snapshot.
+    try { Wake(); } catch(...) {}
+}
 std::uint64_t MochizukiSettingsGeneration() noexcept { return Owner().revision.load(std::memory_order_acquire); }
 bool MochizukiNativeDrained() noexcept { return Owner().nativeDrained.load(std::memory_order_acquire); }
 bool MochizukiCompatibilityRequested() noexcept { return Owner().compatibilityRequested.load(std::memory_order_acquire); }
@@ -479,8 +497,11 @@ std::string MochizukiRouteStatus()
 bool MochizukiOpenNativeControls() noexcept
 {
     try {
-        std::string error;
-        if(!LemmylevniControls::SelectNativeAdapter("native",error)) { Status(error); return false; }
+        const auto request=LemmylevniControls::NativeRouteRequest();
+        if(request.blocked || (request.preference!=mochi::settings110::Preference::Native &&
+            !(request.preference==mochi::settings110::Preference::Automatic && request.requiresNative))) {
+            Status("Resmî pencere için önce resmî kaynak yolunu seçin."); return false;
+        }
         Owner().openControls.store(true,std::memory_order_release);
         MochizukiStartRoutes(); Wake(); return true;
     } catch(...) { return false; }

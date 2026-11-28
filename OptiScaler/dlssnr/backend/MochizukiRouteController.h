@@ -11,6 +11,9 @@ class LmxxfBackend;
 // Called after an atomic settings transaction; never waits for a GPU or loads a
 // DLL on the menu thread. Generation changes invalidate route admission first.
 void MochizukiSettingsChanged() noexcept;
+// A committed edit proven to contain only live compatibility controls. This
+// wakes the file observer but never reopens or supersedes a pending generation.
+void MochizukiLiveSettingsChanged() noexcept;
 std::uint64_t MochizukiSettingsGeneration() noexcept;
 bool MochizukiOpenNativeControls() noexcept;
 std::string MochizukiRouteStatus();
