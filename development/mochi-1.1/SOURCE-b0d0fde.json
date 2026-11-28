@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "kind": "incremental-source-checkpoint",
+  "release": "Lemmylevni 1.1 Base R3",
+  "source_revision": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+  "source_tree": "ffca9eaa076b8765eda9718462696140572b77bc",
+  "source_manifest_sha256": "5fd48750ab8a0f1b26f310339b57f2a6edb5238a9bf4b35d6550998b5b77e386",
+  "source_files": 11724,
+  "base_revision": "72e931ec1d9e614985c1aebc5025df8a12641616",
+  "base_checkpoint_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/work/mochi-1.1-20261127/development/mochi-1.1/SOURCE-72e931e.json",
+  "bundle_file": "source-b0d0fde.bundle.b64",
+  "bundle_encoding": "base64",
+  "bundle_bytes": 90981,
+  "bundle_sha256": "1d96c8a7cd6ed8a466bbd29fdcc91df05906c958e1c1ea94cf7acf5ebad6b9f6",
+  "encoded_sha256": "4cbcddacc8a32971b9f7e26bce00acefc5c06336cec4c6da280e1bd3cdf80f2e",
+  "official_mochi_version": "v0.1.0",
+  "official_mochi_source": "a0b75c37f9cb78d59fee830301607f1a5f72c875",
+  "git_bundle_verify_passed": true,
+  "validation": "Source checkpoint only. Final fresh build, CPU, installer and release acceptance is recorded separately in DELIVERY-R3.json.",
+  "summary": [
+    "Retain safe FFX resources across same-source gaps, preserving unsubmitted/fence/warm-up protection.",
+    "Preserve active compatibility sessions for strictly validated live Fast/Interleaved settings.",
+    "Expose buffered official Mochi controls without silently changing adapter/model/quality.",
+    "Preserve stable 1.04 Mochi/XeMFG baseline behavior and Daniel payload; add bounded guide export evidence.",
+    "Handle Windows SDK macro collision and update controlled fixture interfaces without weakening assertions."
+  ],
+  "commits": [
+    "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849 fix(build): handle Windows SDK macros and refresh continuity fixtures",
+    "5e20536dcd8210b813ae4598e9792de561f348b8 build(release): register reviewed R3 continuity evidence scope",
+    "4ab19a2248bc72aa6ad67c66434459166df40cdb fix(nr): preserve live settings and expose official Mochi controls",
+    "d103e60192258a0bfbc506aa688465e76ba0b7c4 fix(nr): retain safe FFX resources across source frame gaps"
+  ]
+}
