@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "passed": true,
+  "source_recovery_passed": true,
+  "strict_fsck_passed": true,
+  "strict_fsck_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "source_only": true,
+  "source_revision": "2db4dac248ff9604afdd8bc24ffa7d69fbff904f",
+  "source_tree": "97a1541d529fe034102cf9b3eef0ff39fdfe2cbf",
+  "source_files": 11730,
+  "baseline_revision": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+  "source_manifest_sha256": "d5c4259995553aee7afdc69eab2b35625af3972a263e070d44fd6c2fb49462d4",
+  "source_manifest_file_sha256": "c738924110d604d6d4fbbd7669f84230b4abbe2f95c3089ac618d8987f677543",
+  "source_clean": true,
+  "incremental_commits": [
+    "798e23439fd91b084acac2965995847a0a0f9bdb",
+    "f9a7acdd6c5c2bf3fa0f611220b63015b740ad8f",
+    "8134c293fd839c055acaecd0bbc0c2f48a33478c",
+    "2db4dac248ff9604afdd8bc24ffa7d69fbff904f"
+  ],
+  "reachable_commits": 368,
+  "history_shallow": false,
+  "bundle": {
+    "name": "source-2db4dac.bundle",
+    "codec": "base64",
+    "raw": {
+      "bytes": 33245,
+      "sha256": "b1674227100ef89da4d75c9c3d84a2e2d9bdfcbc2e7cdd1e193c9db891d94626"
+    },
+    "transport": {
+      "bytes": 33245,
+      "sha256": "b1674227100ef89da4d75c9c3d84a2e2d9bdfcbc2e7cdd1e193c9db891d94626"
+    },
+    "encoded": {
+      "bytes": 44328,
+      "sha256": "699867fe7fe328b910ca1e1a22ffdcef35f85fd9e62d541674d4dfdd8625b279"
+    },
+    "parts": [
+      {
+        "file": "parts/source-2db4dac.bundle.001.b64",
+        "bytes": 44328,
+        "sha256": "699867fe7fe328b910ca1e1a22ffdcef35f85fd9e62d541674d4dfdd8625b279"
+      }
+    ]
+  },
+  "source_file_manifest": {
+    "name": "source-manifest.json.gz",
+    "codec": "gzip+base64",
+    "raw": {
+      "bytes": 1732167,
+      "sha256": "c738924110d604d6d4fbbd7669f84230b4abbe2f95c3089ac618d8987f677543"
+    },
+    "transport": {
+      "bytes": 568106,
+      "sha256": "04b32e503143b306cd5ba42a318ecbfdaa6b76649d081a121d97b3d55b2028a6"
+    },
+    "encoded": {
+      "bytes": 757476,
+      "sha256": "0f5bdbe34c2e92fc6707a937a57b64bf9f39b4526bab18f8af81a2ff949b2cdd"
+    },
+    "parts": [
+      {
+        "file": "parts/source-manifest.json.gz.001.b64",
+        "bytes": 48000,
+        "sha256": "2d4ebad86d5979bcbb829924c9e43dd76c3ed6e754ed00aeebd9ae4d169b5d80"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.002.b64",
+        "bytes": 48000,
+        "sha256": "48befdbaa0f038d87e757bf662e13c79d2d4010dd69e3c7bf4cc20818640bcf1"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.003.b64",
+        "bytes": 48000,
+        "sha256": "85fe96e89340440c6468c1375cf2086c3a98b6e7fdccf41db9ab357de874a529"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.004.b64",
+        "bytes": 48000,
+        "sha256": "20908f395c8acab902209c757d45414a34a5b7602f965c9d4744781512a80c40"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.005.b64",
+        "bytes": 48000,
+        "sha256": "9072fcb3dcee4c4ebf0bc2e17cd528a0d8342c3a7bd31d3a0d7bd5dce5ab6cc3"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.006.b64",
+        "bytes": 48000,
+        "sha256": "622c6a8b9d4f03dfb1e9a1fc10ca524fa219ea9d6e1068898c1b237e1c642fc6"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.007.b64",
+        "bytes": 48000,
+        "sha256": "33d97a461ebd25038ffbfc01ec2a40e2af27083fc161706aa7ef206b5946709b"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.008.b64",
+        "bytes": 48000,
+        "sha256": "383909d18d34e13adfcf52c7fca8dd78b7090806b1daa525047ca7d3b32a7ea3"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.009.b64",
+        "bytes": 48000,
+        "sha256": "36f163f6b4887c1ace676515eab628ab89cc3a9afadf765de75fa5d8a8d245c4"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.010.b64",
+        "bytes": 48000,
+        "sha256": "e30370840ae7cd1ddb4cd5497a4dd5f5ed9be537f18a625061f8902901ab9b9d"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.011.b64",
+        "bytes": 48000,
+        "sha256": "8f89fdb1c01ed81a9d8d9637f6986746e587dcd6135243b6d22ca88138ae3da7"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.012.b64",
+        "bytes": 48000,
+        "sha256": "c8d6c5109a8b9a43f8794f9b88361be9dd5b6385bc5e1c6a6c61692195ad2894"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.013.b64",
+        "bytes": 48000,
+        "sha256": "6787b71fa151da8f597065e3cde57013169351d883ee61be8d1d8e854b0159fd"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.014.b64",
+        "bytes": 48000,
+        "sha256": "98e487d6d0703664347c19df5250a49a33698e8d35c3e1f23554de931b79de36"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.015.b64",
+        "bytes": 48000,
+        "sha256": "43d1812b43972cef35667b70b344724f011358792da2fec36050cbf212ed767c"
+      },
+      {
+        "file": "parts/source-manifest.json.gz.016.b64",
+        "bytes": 37476,
+        "sha256": "7f8393fd3445e8164044264313da9dd09463ae47d64c305f1bd79f8361d42c66"
+      }
+    ]
+  },
+  "windows_runtime_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

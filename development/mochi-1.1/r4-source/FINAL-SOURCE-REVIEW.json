@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "completed_utc": "2026-11-28T11:51:49.395770+00:00",
+  "decision": "approve_narrow_pre_freeze_source_scope",
+  "blocking_findings": [],
+  "reviewed_git_head": "f9a7acdd6c5c2bf3fa0f611220b63015b740ad8f",
+  "reviewed_r3_base": "b0d0fde51ccbe7d0bfa90487f0103cf7288f4849",
+  "worktree_frozen_or_committed": false,
+  "candidate_source_path": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4",
+  "candidate_files_sha256": {
+    ".github/workflows/birim-testleri.yml": "19ab9561d2b67af4b24cd557fc00e7efd33591040a30c784e5eac95e9c29652c",
+    "OptiScaler/dlssnr/backend/MochizukiNativeDeferred.h": "3ee456c9b2406ef13eb131b9b2b8e4b4cc1cd834b8119005598f22b571c41b25",
+    "OptiScaler/resource.h": "157d10b33253c90870d6fcbe03cdc52bfd25158963f12aed080d34058cbb0791",
+    "docs/releases/1.1/OKU.md": "b24e1c3a90aaaccc1ce5618ac4be304f9803bdda1c26121c96859cccdbde66e7",
+    "docs/releases/1.1/SINIRLAR.md": "6f5161b1b5b9b3477f201cc392c294d5bf4959b960d70fa1da73fe6b16e599c0",
+    "docs/releases/1.1/SOURCE-RECOVERY.md": "31ff17cdf8ec8c022ef6bdca1b08973456ddc4821f155b89258769e8bfd9fb64",
+    "docs/releases/1.1/TEST-KAPSAMI.md": "6884ae60111d0893b6ddda06a77a8d8a4f201b5719edde4a6b054ee72e911c17",
+    "docs/releases/1.1/YENILIKLER.md": "bd24355d9e5a7ba6a99cf55cb41cf3538de880fb1ee48ce458de0df21fa51118",
+    "docs/superpowers/plans/2026-11-28-r4-stability-continuation.md": "fcc0120a38661375dd6337adf8c44473af89cfa41365c0052aaba3709674945b",
+    "docs/superpowers/specs/2026-11-28-r4-continuation.md": "12e8ef98c3433f6839edaf201931f59e854b5a3fca590d194649adbec35a68a8",
+    "packaging/v110/build.py": "5371ff966fec20ae946218f21b65a1a55d54e7e254c8726fffd9b5f75450e3eb",
+    "packaging/v110/contracts.py": "0dcacca205aa266d64d1532f6df8704f04347d8c78157b13b03142e1c477eeb1",
+    "packaging/v110/finalize.py": "cbfd4aae9b4f3ce474339befc1616bda971ca548df26debe5df5b818ace5fe5a",
+    "packaging/v110/recipe.py": "bd1325741682c0078445a3eadaa480796cc3903497ebccd9b3e2430a3937664d",
+    "packaging/v110/test_contracts.py": "3457279e9e6595d5825510af9882d9799c1d6cb80b832174e1ae222129f426f6",
+    "packaging/v110/test_historical_contracts.py": "5609bc51dea03ece34f773fb726e0bedb30e234048e7bc5d5c897b714e15f439",
+    "provenance/mochi110-upstream.json": "f18251ee9728086539bf13eb0ee7cc555be7beae0537d14e11271a6b953ddbaf",
+    "tests/mochi110_aco_pipeline_package.cpp": "162a063b82008bf0aa414a7bb89cc6083c19636f8bf9cff6d9a91f2c1a4e3fdc",
+    "tests/mochizuki_aco20.cpp": "1e7175f8b489a820ce33be02a5b3d5585579f38d6f369296901980b3bb2dc997",
+    "tests/test_mochi110_aco_pipeline_package.py": "8da96afcf3e55489792a9f8d515a1c929fb793bfcd57f64e4859cf2dbab5d4a1",
+    "tests/test_mochi110_xefg_reset_order.py": "f3de8ce78d63ec55e88077042f3a09eef7c8932b0221098fecb113ca5ece9050",
+    "third_party/mochizuki/windows/src/core/nr_pipeline_binary.hpp": "7bb250e73ac6b01938ae12e895893996b53c0b3b1d6eb5aa9dd2e1d6270f58bc",
+    "third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp": "28d4e065bf6f6b4aca844688f08949cb402a186f7aab32c6f629b02527f1118a"
+  },
+  "native_receipts": {
+    "baseline-final": {
+      "path": "/workspace/library-files/lemmylevni-r4-resume-20261128/evidence/native-edge/baseline-final/results.json",
+      "sha256": "0cdccc982dbf1b4bed1f78e6b1cba77ddb2630dfd584e16f412e6ad948d04703",
+      "cases": 56,
+      "passed": 33,
+      "failed": 23,
+      "source_sha256": "b8e571e6579713329a7daed6591b89463862fd7281cfaac9c8f908d8ac496f93",
+      "test_sha256": "f3de8ce78d63ec55e88077042f3a09eef7c8932b0221098fecb113ca5ece9050",
+      "deferred_header_sha256": "7ed42ea3e3ef0741015bf92b63562d94d78a32ef0980df5484b2d57497d867ec",
+      "compiled_unit_sha256": "8639770f4d69a8cf43c063cadc2bb3f6d64e7cd0b850a8d1b0057cf580d62cff",
+      "executable_sha256": "2734863881aa2194ee4177fc577a5737a4f531f883f23bc64f718c71b258b276"
+    },
+    "candidate-final": {
+      "path": "/workspace/library-files/lemmylevni-r4-resume-20261128/evidence/native-edge/candidate-final/results.json",
+      "sha256": "c04d825b8c8d1543ffdecfb31c33a5f783d83e8ebfe11417c4709c5501381436",
+      "cases": 56,
+      "passed": 56,
+      "failed": 0,
+      "source_sha256": "28d4e065bf6f6b4aca844688f08949cb402a186f7aab32c6f629b02527f1118a",
+      "test_sha256": "f3de8ce78d63ec55e88077042f3a09eef7c8932b0221098fecb113ca5ece9050",
+      "deferred_header_sha256": "3ee456c9b2406ef13eb131b9b2b8e4b4cc1cd834b8119005598f22b571c41b25",
+      "compiled_unit_sha256": "da5c7eaabefdf7c9b7ca25fa4d0dbe2f5ca270a52859387102fe8ae84443b62b",
+      "executable_sha256": "ecab25baeaee479eda98e1e6be7444eb941535cf94777e060234dc9f1465cc44"
+    },
+    "optional-r3": {
+      "path": "/workspace/library-files/lemmylevni-r4-resume-20261128/evidence/native-edge/optional-r3/results.json",
+      "sha256": "8b884624522708543cdfb83f93bc45d06156451d19a5276b56d41a010b8f1062",
+      "cases": 2,
+      "passed": 0,
+      "failed": 2,
+      "source_sha256": "80fd2f130fa77397b7f7c7ffd31faff174e26b478b2b89cd9dfa802a96b83f9f",
+      "test_sha256": "7e7f14b03cbbb5f6db9027906d396408fb1860d92170d71848403121ee62de1e",
+      "deferred_header_sha256": "7ed42ea3e3ef0741015bf92b63562d94d78a32ef0980df5484b2d57497d867ec",
+      "compiled_unit_sha256": "f2c51519a0c5585aa01624cad7110f706d3828d041683d8b9fdbb3d6b769704a",
+      "executable_sha256": "389ca8b43fbd3d520e8f0419b701a195f86e2fd372b95088cfc43a752e52f2a5"
+    },
+    "optional-candidate": {
+      "path": "/workspace/library-files/lemmylevni-r4-resume-20261128/evidence/native-edge/optional-candidate/results.json",
+      "sha256": "a29d56ae9243e9f65fea5a67a1b5db58166e607f5f3fbadc23f4fd83375591c5",
+      "cases": 2,
+      "passed": 0,
+      "failed": 2,
+      "source_sha256": "28d4e065bf6f6b4aca844688f08949cb402a186f7aab32c6f629b02527f1118a",
+      "test_sha256": "7e7f14b03cbbb5f6db9027906d396408fb1860d92170d71848403121ee62de1e",
+      "deferred_header_sha256": "3ee456c9b2406ef13eb131b9b2b8e4b4cc1cd834b8119005598f22b571c41b25",
+      "compiled_unit_sha256": "a917bb958076220ec7345d9453b8b50348ace19ff268508398c562259b6b4b32",
+      "executable_sha256": "7babe0188748d30d98e96f95e3776568da1a29b49000e5e963ff0ecb7dd0db44"
+    }
+  },
+  "independently_replayed_native_scenarios": {
+    "baseline_final": 56,
+    "candidate_final": 56,
+    "known_optional_faults_r3": 2,
+    "known_optional_faults_candidate": 2,
+    "exit_codes_and_output_match": true
+  },
+  "fresh_checks": {
+    "official_mochi_source": {
+      "passed": 3,
+      "failed": 0
+    },
+    "packaging_contracts": {
+      "passed": 13,
+      "failed": 0
+    },
+    "candidate_scope_gate_paths": 23,
+    "git_diff_check_exit": 0,
+    "package_python_syntax_passed": true
+  },
+  "version": {
+    "product": "1.1 base-r4",
+    "numeric_product": [
+      1,
+      1,
+      0,
+      4
+    ],
+    "upstream_file": [
+      10,
+      0,
+      0,
+      1
+    ],
+    "upstream_update": "10.0.0"
+  },
+  "review_findings": [
+    "The native oracle compares the full ordered SDK callback vector and distinct source-resource content. The final emitted C++ unit matches the earlier green unit byte for byte. Additional receipt hashes bind the final test, source, deferred header, and compiled fixture.",
+    "Required depth/motion captures retain their promised source through slot collisions and lag changes on observed proxy routes. Pending-copy revisions reject obsolete work and cancellation invalidates a never-copied current slot.",
+    "Failed SDK constants calls release reader reservations only when no concurrent/reentrant call succeeded. Exact-context Present uses the last successful SetPresentId. Source promise retirement keeps independent deferred GPU recordings and strict fence ownership in force.",
+    "ACO exact native-carrier mapping matches both pinned upstream alias lists. Runtime retains original 12-binding pipeline layout, binding 11, 128-byte push range, selected accelerated record and its workgroup.",
+    "SOURCE-RECOVERY.md replaces the package-root donor file and points to exact package source/build identities and durable recovery chain. Candidate scope adds only the two named planning files and keeps negative scope fixtures."
+  ],
+  "known_limits": [
+    "The optional late UI and same-modulo-four optional fallback cases remain reproducible on R3 and this candidate and are explicitly documented. No claim is made about all HUD/UI call orders.",
+    "A successfully supplied constants frame that is never selected/presented or cancelled can keep a bounded reservation and lead to later missed captures/reset; CPU age/Present counts are not GPU completion evidence.",
+    "Controlled fixtures do not establish the physical graphics driver, XeFG binary, real game or GPU result. This review precedes final freeze, product build, installer/lifecycle validation and release acceptance."
+  ],
+  "official_contract_sources": [
+    "https://github.com/intel/xess/blob/main/doc/xess_fg_developer_guide_english.md",
+    "https://docs.vulkan.org/spec/latest/chapters/interfaces.html",
+    "https://docs.vulkan.org/spec/latest/chapters/descriptorsets.html",
+    "https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/blob/c538883e79d0b13601f7ddd0d5e6e231bb619aa9/windows/data/aco/shell-aliases.txt",
+    "https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/blob/c538883e79d0b13601f7ddd0d5e6e231bb619aa9/windows/data/aco/int4/shell-aliases.txt"
+  ]
+}
