@@ -163,6 +163,19 @@ SOURCE_FILES = {
     'tests/custom_fg_runtime.cpp.in', 'tests/test_nvngx_vulkan_hud110.py',
     'docs/superpowers/specs/2026-11-27-mochi110-design.md',
     'docs/superpowers/plans/2026-11-27-mochi110.md',
+    # R3's user-authorized NR continuity repair and visible official controls.
+    # Only their reviewed tests/plans are added; provider production scope is unchanged.
+    'docs/superpowers/plans/2026-11-28-nr-continuity-spec.md',
+    'docs/superpowers/plans/2026-11-28-nr-continuity.md',
+    'tests/f5_history_reuse_s9_fixture.cpp.in', 'tests/present_guide_safety_fixture.cpp.in',
+    'tests/guide_export_baseline_r2.cpp.in',
+    'tests/mochi_live_identity.cpp.in', 'tests/mochi_live_settings.cpp.in',
+    'tests/test_f5_confidence102.py', 'tests/test_f5_continuity.py',
+    'tests/test_ffx_guide_gap.py', 'tests/test_guide_export_diagnostics.py',
+    'tests/test_legacy_mode_isolation.py', 'tests/test_present_guide_safety.py',
+    'tests/test_mochi010_menu_replay.cpp.in', 'tests/test_mochi010_menu_replay.py',
+    'tests/test_mochi_live_settings.py', 'tests/test_mochi_live_values.py',
+    'tests/test_mochi_native_menu_semantics.py', 'tests/test_xefg_recovery_liveness.py',
 }
 
 

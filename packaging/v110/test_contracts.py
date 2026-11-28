@@ -83,6 +83,21 @@ class ScopeGate(unittest.TestCase):
             with self.subTest(name=name), self.assertRaisesRegex(contracts.GateError, 'scope'):
                 contracts.verify_source_scope([name])
 
+    def test_reviewed_r3_continuity_evidence_keeps_exact_scope(self):
+        contracts.verify_source_scope([
+            'docs/superpowers/plans/2026-11-28-nr-continuity-spec.md',
+            'docs/superpowers/plans/2026-11-28-nr-continuity.md',
+            'tests/test_ffx_guide_gap.py', 'tests/test_guide_export_diagnostics.py',
+            'tests/test_mochi010_menu_replay.py', 'tests/test_mochi_native_menu_semantics.py',
+            'tests/test_mochi_live_settings.py', 'tests/test_mochi_live_values.py',
+            'tests/test_xefg_recovery_liveness.py'])
+        for name in ('docs/superpowers/plans/2026-11-28-unrelated.md',
+                     'tests/test_mochi_live_other_provider.py',
+                     'tests/test_xefg_recovery_unreviewed.py',
+                     'OptiScaler/framegen/xefg/XeFG_Dx12.cpp'):
+            with self.subTest(name=name), self.assertRaisesRegex(contracts.GateError, 'scope'):
+                contracts.verify_source_scope([name])
+
     def test_binary_name_is_not_enough_to_authorize_replacement(self):
         before = {'opennr/MochizukiNrRuntime.dll': 'old',
                   'compat-assets/OptiScaler/libxess_fg.dll': 'protected'}
