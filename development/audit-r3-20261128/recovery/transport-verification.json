@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "tests": [
+    {
+      "name": "same-length-corrupted-base64-part",
+      "passed": true,
+      "exit_code": 1,
+      "output_created": false,
+      "rejection": "Encoded hash differs"
+    },
+    {
+      "name": "all-30-parts-exact-reconstruction",
+      "passed": true,
+      "bytes": 5808712,
+      "sha256": "b81872c3c2ba7c9fbbad54caa06a77b5b8766cab45e010e0d2f7acedb4d5bf26",
+      "exit_code": 0
+    },
+    {
+      "name": "existing-output-preserved",
+      "passed": true,
+      "exit_code": 1
+    }
+  ],
+  "manifest_sha256": "312429bef12ca0169d75e88eac021bdc06e32a1e1b6877d801f7da7b2baf9201",
+  "assembler_sha256": "dc512970b543e3af94b8a09b57df3a491d62d062818ea0bd12320f62c66159d7"
+}

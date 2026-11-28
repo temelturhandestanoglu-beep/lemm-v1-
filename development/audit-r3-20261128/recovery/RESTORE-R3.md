@@ -52,6 +52,22 @@ Beklenen son çıktı: `passed: true`, yukarıdaki yedi kaynak alanının tam e�
 
 Script 195 özgün kurtarma girdisini sıkıştırılmış olarak içerir. Her girdi dosya boyutu, Git blob kimliği ve moduyla doğrulanır; girdiler `CONTROL-INPUTS.json` içinde sabit GitHub commitleri ve yollarıyla listelenir. Ürün kaynak gövdelerinde değişiklik yapmaz; mevcut tarihsel kaynak geçişlerini uygular.
 
+### Büyük dosya okuması engellenirse: küçük parçalar
+
+Tek dosyalı script [sabit GitHub checkpoint'ine](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/627e80398a0ba3270eea1afa4a653ea8a444f484) kaydedildi. Büyük body içeriğinin connector üzerinden geri okunması reddedildi; bu ilk yükleme için tam remote bayt doğrulaması iddia edilmez. Aynı 5808712 baytlık scripti geri kurmak için ek küçük parça taşıması hazırlanmıştır.
+
+`ASSEMBLE-RESTORE.py` ile `restore-r3-parts/PARTS-MANIFEST.json` ve o manifestteki 30 `.b64` dosyası alınır. İlk 29 dosyanın her biri 262144 bayt, sonuncusu 142776 bayttır. Bu yeni küçük dosyaların kalıcı checkpoint ve remote readback sonucu ana aktarım belgesine ayrıca eklenir; henüz yapılmamış yayın doğrulanmış sayılmaz.
+
+```bash
+python3 -B ASSEMBLE-RESTORE.py \
+  --parts-directory restore-r3-parts \
+  --out RESTORE-R3.py
+```
+
+Çıktı yolu önceden bulunmamalıdır. Birleştirici manifestin sabit SHA-256 değerini, tam 30 parça envanterini, sıra/offset/boyutları, her encoded/decoded hash'i ve son scriptin tam SHA-256 değerini doğrulamadan dosya oluşturmaz. `PARTS-MANIFEST.json` SHA-256: `312429bef12ca0169d75e88eac021bdc06e32a1e1b6877d801f7da7b2baf9201`. Birleştirici SHA-256: `dc512970b543e3af94b8a09b57df3a491d62d062818ea0bd12320f62c66159d7`.
+
+Bu taşıma yerelde üç koşulla sınandı: 30 parçadan özgün scriptin bayt bayt aynı geri kurulması; boyutu değişmeyen bozuk base64 parçasının çıktı üretmeden reddi; mevcut çıktı dosyasının korunması. Kanıt `transport-verification.json`. Yeniden oluşan script, Yol A'daki aynı iki arşivle çalıştırılır; özgün script veya kaynak kurtarma kimliği değişmez.
+
 ## Yol B: Doğrulanmış tam bundle mevcutsa
 
 Bu tur oluşturulan bağımsız bundle, başka bir Git deposu veya önkoşul commit gerektirmez. Henüz kalıcı yayımlanma adresi bu belgenin kapsamına dahil değildir; başka bir oturumda dosyanın gerçekten mevcut olduğu doğrulanmalıdır.
