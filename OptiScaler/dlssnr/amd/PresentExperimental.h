@@ -204,6 +204,9 @@ struct Context
     ComPtr<ID3D12RootSignature> flowRoot;
     ComPtr<ID3D12PipelineState> flowDensify;
     bool flowCreated = false, flowFailed = false;
+    // FFX advances internal state while recording. Only a proven submission and
+    // its covering Signal make that state reusable after the owner fence.
+    bool flowRecordingPending = false;
     bool sceneReadbackPending = false;
     UINT flowFrames = 0;
     std::unique_ptr<F5LegacyFlow> f5Flow;
@@ -687,12 +690,22 @@ struct Context
     }
     // Only called after the owner's fence, or for an unsubmitted recording.
     // Motion/depth stay leased to XeFG; discard must not replace that lease.
-    void ResetGuideHistory(bool retainF5 = false)
+    void ResetGuideHistory(bool retainHistoryResources = false)
     {
         ResetMotionData();
-        if (flowCreated)
-            OptiFfxOpticalflowContextDestroy(&flowContext);
-        flowCreated = false;
+        const bool keepFlow = retainHistoryResources && flowCreated && !flowFailed && !flowRecordingPending;
+        if (!keepFlow) {
+            if (flowCreated) OptiFfxOpticalflowContextDestroy(&flowContext);
+            flowCreated = false;
+            flowRecordingPending = false;
+            flowInput.Reset();
+            flowSparse.Reset();
+            flowScd.Reset();
+            flowScdReadback.Reset();
+        }
+        // The next FFX dispatch resets its luma/SCD histories in place. The SDK
+        // still suppresses the first six dispatches; retaining PSOs is not proof
+        // that a motion pair survived the missed source frame.
         flowFrames = 0;
         // This path already owns completion (or an unsubmitted recording).
         // Collect a completed first-failure packet before resetting its producer.
@@ -702,16 +715,12 @@ struct Context
         // temporal Reset cannot roll those states back, so rebuild after this fence.
         if (f5Flow) {
             f5Flow->ReadSceneCut(false);
-            if (retainF5 && !f5Flow->Failed() && !f5Flow->HasUnsubmittedRecording()) f5Flow->Reset();
+            if (retainHistoryResources && !f5Flow->Failed() && !f5Flow->HasUnsubmittedRecording()) f5Flow->Reset();
             else f5Flow.reset();
         }
         flowContinuity.Clear();
         flowSignature = UINT_MAX;
         sceneReadbackPending = false;
-        flowInput.Reset();
-        flowSparse.Reset();
-        flowScd.Reset();
-        flowScdReadback.Reset();
         lastDepthReal = false;
         InvalidateResidualHistory();
         guideSource={};++guideEpoch;lastGuideFrame={};lastGuideSafety={};
@@ -993,6 +1002,7 @@ struct Context
         dispatch.reset = flowFrames == 0;
         dispatch.backbufferTransferFunction = FFX_API_BACKBUFFER_TRANSFER_FUNCTION_SRGB;
         dispatch.minMaxLuminance = { 0.f, 1.f };
+        flowRecordingPending = true;
         const auto flowResult = OptiFfxOpticalflowContextDispatch(&flowContext, &dispatch);
         if (flowResult != FFX_OK)
         {
@@ -2222,6 +2232,7 @@ struct Context
         bool motionSubmissionProven=guideSubmissionProven;
         if(guideSubmissionProven && useF5 && f5Flow)
             motionSubmissionProven=f5Flow->Submitted(queue.Get(),guideList,fence.Get(),serial);
+        if(guideSubmissionProven)flowRecordingPending=false;
         historyGuard.guideSubmitted=guideSubmissionProven;
         if(guideSubmissionProven && lastGuideFrame.serial==serial)submittedGuideFrame=lastGuideFrame;
         bool currentSceneCut=false;

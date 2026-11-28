@@ -213,7 +213,7 @@ struct Context {
     Ptr<ID3D12Resource> heldBack;
     Ptr<ID3D12Resource> flowInput,flowSparse,flowScd,flowScdReadback;
     std::unique_ptr<F5LegacyFlow> f5Flow;
-    int flowContext=0,format=28;bool flowCreated=false,flowFailed=false,sceneReadbackPending=false;
+    int flowContext=0,format=28;bool flowCreated=false,flowFailed=false,flowRecordingPending=false,sceneReadbackPending=false;
     UINT flowFrames=0,flowSignature=UINT_MAX,width=10,height=10;
     UINT postWidth=20,postHeight=20;LegacyFsr::Stage legacyFsr;
     bool postNativeGuides=false,guideLayoutKnown=false,lastNativeGuideLayout=false;

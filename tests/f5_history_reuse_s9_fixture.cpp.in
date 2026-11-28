@@ -416,7 +416,7 @@ struct Context {
     int flowContext=0,format=28,lastFoveationGrid=0,timingModel=0;
     UINT width=10,height=10,flowFrames=0,flowSignature=UINT_MAX;
     UINT64 serial=0,postSerial=0,guideEpoch=1,retiredUntil=0,sourceDetailGeneration=1,telemetryEpoch=1,timingEpoch=0;
-    bool flowCreated=false,sceneReadbackPending=false,lastDepthReal=false,guideResetPending=false;
+    bool flowCreated=false,flowFailed=false,flowRecordingPending=false,sceneReadbackPending=false,lastDepthReal=false,guideResetPending=false;
     bool lastMfgEligible=false,lastUsesF5=false,lastFlowValid=false,stopped=false;
     bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false,resizeMissed=false;
     bool timingNeuralSubmitted=false,lastLayerInput=false,stableLast=false,validatedDepth=false;
