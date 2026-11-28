@@ -238,7 +238,22 @@ else:
     raw_setting=bridge.rfind('            const bool fgEnabled =',offset,begin)
     if raw_setting >= 0:begin=raw_setting
     end=bridge.index('            FG_Constants constants',begin)
-    out+='\nvoid MissingBridge(DLSSG_Dx12& f,bool dlssg=true,bool usable=false){DLSSG_Common* _fg=&f;'+bridge[begin:end]+'}\n'
+    # Preserve the complete current missing-guide block. These lifecycle cases
+    # own only DLSSG, so an unrelated XeFG admission/Present boundary must fail
+    # if reached rather than supplying a replacement implementation.
+    out=out.replace('struct Hudfix_Dx11{static void ResetCounters(){}};',
+                    'struct Hudfix_Dx11{static void ResetCounters(){} static void PresentEnd(){std::abort();}};')
+    out+='''
+struct XeFG_Dx12 : DLSSG_Common {
+    OwnedMutex Mutex;
+    void SkipPresentAdmission(){std::abort();}
+};
+void MissingBridge(DLSSG_Dx12& f,bool dlssg=true,bool usable=false){
+DLSSG_Common* _fg=&f;
+const bool dx11HudfixPresent=false;
+constexpr int DXGI_ERROR_WAS_STILL_DRAWING=static_cast<int>(0x887A000Au);
+const auto finishTrace=[](int,Drop::Failure){std::abort();};
+'''+bridge[begin:end]+'}\n'
     native=(root/'OptiScaler/menu/menu_overlay_dx.cpp').read_text()
     native_missing=fn(native,'    if (!usable && !cutOwner')
     out+='\nvoid MissingNative(DLSSG_Dx12& f,bool usable=false,bool dlssg=true){\n'
@@ -294,6 +309,10 @@ struct OuterChain{DLSSG_Dx12& f;bool prepare;int Present(unsigned,unsigned){++si
 int OuterPresent(DLSSG_Dx12& f,bool prepare=false){
  bool dlssg=true;DLSSG_Common* _fg=&f;OuterChain chain{f,prepare};auto* _fgSwapChain=&chain;unsigned SyncInterval=0,Flags=0;
  const bool traceEnabled=sim::traceEnabled;auto& trace=sim::outerTrace;
+ // The one-shot logger is an external sink. Preserve its call-through and
+ // the actual HostProgress wrapper in the extracted visible-present body.
+ const bool anrTagsAcceptedThisFrame=false;
+ const auto firstAnrCall=[](unsigned,const char*,bool,auto&& call){return call();};
  // Recovery is a separate boundary covered by test_bridge_recovery_162.py.
  // Preserve its non-presented result while observing the real hold branch's reason.
  auto presentReal=[](const char*,Drop::Failure reason){++sim::fallbacks;sim::fallbackReason=reason;return DXGI_ERROR_WAS_STILL_DRAWING;};
@@ -698,6 +717,7 @@ with context as tmp:
     # the new recorder header to exercise its original lifecycle behavior.
     fixture_root=Path(__file__).resolve().parents[1]
     command=['c++','-std=c++20','-O1','-Wall','-fsanitize=undefined','-fno-sanitize-recover=all','-I',str(fixture_root/'OptiScaler'),'-I',str(fixture_root/'tests'),'-I',str(fixture_root/'external/streamline'),'-I',str(fixture_root/'external/nvngx_dlss_sdk'),str(source),'-o',str(binary)]
+    command[1:1]=['-include',str(fixture_root/'OptiScaler/diagnostics/HostProgress.h')]
     if a.hooks: command[1:1]=['-I',str(a.hooks.resolve().parents[1])]
     compile_result=subprocess.run(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     run_result=subprocess.run([str(binary)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True) if compile_result.returncode==0 else None

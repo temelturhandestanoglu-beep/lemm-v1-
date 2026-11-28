@@ -1,5 +1,6 @@
 #include "tests/xefg_streamline_input_140_runtime.h"
 #include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
+#include "OptiScaler/diagnostics/HostProgress.h"
 #include <string>
 // @collector@
 

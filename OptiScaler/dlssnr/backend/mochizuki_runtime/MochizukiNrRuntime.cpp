@@ -1746,6 +1746,9 @@ struct NetworkKey
     float linearNits = 0.f;
     // Official 0.1.0 RuntimeConfig model and optimized level; no private graphs.
     int network = 1, layers = 0;
+    // Interleaved resources are prepared by the owned background builder. Zero/zero is off; a selected mode
+    // retains its resources even when this particular frame has no motion vectors.
+    uint32_t renoInterleavedPasses = 0, renoInterleavedPreset = 0;
     bool operator==(const NetworkKey&) const = default;
 };
 
@@ -2966,7 +2969,32 @@ struct Session
         const UINT64 composition = key.renodx ? width * height * 48 :
             UINT64(key.width) * key.height * 32 + model(UINT(width)) * model(UINT(height)) *
                 (96 + (key.prep ? 128 : 0) + (key.maxPasses > 1 ? 64 : 0) + (key.cascade ? 32 : 0));
-        return kNetworkFixedBytes + activations + scaled + reno + first + twins + composition;
+        UINT64 interleaved = 0;
+        if (key.renoInterleavedPasses)
+        {
+            const UINT64 slots = key.renoInterleavedPasses;
+            // Stage::ensure_il: full-size base/trust/rings/composition/history/depth and double increments,
+            // plus the worst-size diagnostic image. Each of the six pyramid levels is rounded up separately.
+            interleaved = (70 + 16 * slots) * width * height;
+            UINT64 pw = width, ph = height, pyramidPixels = 0;
+            for (unsigned level = 0; level < 6; ++level)
+            {
+                pw = (pw + 1) / 2;
+                ph = (ph + 1) / 2;
+                pyramidPixels += pw * ph;
+            }
+            interleaved += 8 * (slots + 1) * pyramidPixels;
+            const bool laterPreset = key.renoInterleavedPreset == 2;
+            if (laterPreset)
+                interleaved += 32 * ((width + 7) / 8) * ((height + 7) / 8);
+            // N feature histories share a spare: N+1 total, versus the two already in the base estimate.
+            // FP32 and padded model extents bound either history format; their allocation still belongs to core.
+            interleaved += 16 * (slots - 1) * model(UINT(width)) * model(UINT(height));
+            // Allocation alignment allowance per Stage texture and additional core history. The existing margin
+            // and measured-growth maximum still apply; this is a conservative reserve, not driver calibration.
+            interleaved += (23 + 2 * slots + (laterPreset ? 2 : 0) + slots - 1) * (64ull << 10);
+        }
+        return kNetworkFixedBytes + activations + scaled + reno + first + twins + composition + interleaved;
     }
 
     // What the network for `key` costs in VRAM: the estimate, or what building or releasing it measured when that was
@@ -3355,11 +3383,13 @@ struct Session
         return std::move(runtime);
     }
 
-    // The runtime serves a frame of `key`'s extent and colour format: all a frame needs of it while a build for the
-    // new model scale, pass count or colour encoding runs (keep serving).
+    // Compatible old model settings may keep serving during a build. Interleaved mode/count/preset must already
+    // be prepared: passing a different request to that stage would put pipeline/image preparation on the frame.
     bool Serves(const NetworkKey& key) const
     {
-        return runtime && net.width == key.width && net.height == key.height && net.format == key.format;
+        return runtime && net.width == key.width && net.height == key.height && net.format == key.format &&
+            net.renoInterleavedPasses == key.renoInterleavedPasses &&
+            net.renoInterleavedPreset == key.renoInterleavedPreset;
     }
 
     // A finished build's network (built, for buildKey) becomes the frames'. The one they kept meanwhile is taken in the
@@ -3423,7 +3453,11 @@ struct Session
         const UINT64 need = NetworkNeed(key, g);
         static constexpr char networkPurpose[]="the network";
         bool admitted = VramAdmits(need, key.width, key.height, networkPurpose, why, &buildBaseUsage);
-        if (!admitted && (!buried.empty() || Releasing()))
+        // A new Interleaved resource contract must return unavailable promptly under memory pressure too. Keep
+        // the current owner for an immediate settings rollback; normal Refused/Retry waits for real headroom.
+        const bool interleavedChange = net.renoInterleavedPasses != key.renoInterleavedPasses ||
+            net.renoInterleavedPreset != key.renoInterleavedPreset;
+        if (!admitted && !interleavedChange && (!buried.empty() || Releasing()))
         {
             // Not beside them: what was retired already goes first, after a drain of both sides (the drain lets the
             // releaser free the networks), then the check again.
@@ -3432,7 +3466,7 @@ struct Session
             admitted = VramAdmits(need, key.width, key.height, networkPurpose, why, &buildBaseUsage);
         }
         const bool freeGeometry = geometry.width && !(geometry == g);
-        if (!admitted && (runtime || freeGeometry))
+        if (!admitted && !interleavedChange && (runtime || freeGeometry))
         {
             // Then what the frames hold, but only when freeing it would make room: the game takes back what is
             // freed, so a network given up for one that is then refused leaves nothing, not even the way back (OpenGL
@@ -5155,6 +5189,22 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             // are the native route's.
             if (renodx)
             {
+                // Resolve the immutable request before admission. The builder key and the later job snapshot
+                // must describe the same resources, including the legacy INI and research preset override.
+                if (lemmySet.InterleavedOn())
+                {
+                    reno.passes_mode = 1;
+                    reno.fast_method = 0;
+                    reno.fast_interleaved_passes = uint32_t(lemmySet.interleaved);
+                    reno.fast_interleaved_preset = uint32_t(lemmySet.interleavedPreset);
+                }
+                if (reno.passes_mode == 1 && reno.fast_method == 0)
+                {
+                    reno.fast_interleaved_passes = std::clamp(reno.fast_interleaved_passes, 2u, 8u);
+                    reno.fast_interleaved_preset = nr::renodx::resolve_interleaved_preset(reno.fast_interleaved_preset);
+                    key.renoInterleavedPasses = reno.fast_interleaved_passes;
+                    key.renoInterleavedPreset = reno.fast_interleaved_preset;
+                }
                 key.renodx = true;
                 nr::renodx::working_resolution(reno, g.width, g.height, motionW, motionH, &key.renoWidth,
                                                &key.renoHeight);
@@ -5298,11 +5348,6 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             next.fastAttempt = fastAttempt;
             next.reno = reno;
             next.reno.passes = served;
-            if (lemmySet.InterleavedOn()) {
-                next.reno.passes_mode = 1; next.reno.fast_method = 0;
-                next.reno.fast_interleaved_passes = uint32_t(lemmySet.interleaved);
-                next.reno.fast_interleaved_preset = uint32_t(lemmySet.interleavedPreset);
-            }
             next.renoExposure = exposure;
             next.styleGrade = styleGrade;
             s->modelTelemetry.PreparedColour(MochizukiColour::Active(

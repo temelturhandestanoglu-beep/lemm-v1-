@@ -67,6 +67,16 @@ def main():
     repo, out = args.repo.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     fixture, functions = compose(repo)
+    # Keep the current outer missing-guide block intact. All cases below own a
+    # DLSSG object; reaching a XeFG/HUD continuation is an unexpected boundary.
+    fixture = fixture.replace('struct Hudfix_Dx11{static void ResetCounters(){}};',
+                              'struct Hudfix_Dx11{static void ResetCounters(){} static void PresentEnd(){std::abort();}};')
+    fixture += '''
+struct XeFG_Dx12 : DLSSG_Common {
+    OwnedMutex Mutex;
+    void SkipPresentAdmission(){std::abort();}
+};
+'''
     template = Path(__file__).with_name("daniel_idle24.cpp.in")
     boundary, driver = template.read_text().split("// @DRIVER@")
     fixture = fixture.replace("struct StreamlineProxy{", "struct BaseStreamlineProxy{", 1)
@@ -82,6 +92,7 @@ def main():
     cpp.write_text(fixture + driver)
     binary = out / "daniel-idle"
     command = ["g++", "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-Wno-unused-parameter",
+               "-include", str(Path(__file__).resolve().parents[1] / "OptiScaler/diagnostics/HostProgress.h"),
                "-Wno-unused-variable", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                "-fno-pie", "-no-pie", "-pthread", "-I" + str(repo / "OptiScaler"),
                "-I" + str(repo / "external/streamline"), "-I" + str(repo / "external/nvngx_dlss_sdk"),

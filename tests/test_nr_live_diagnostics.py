@@ -18,6 +18,7 @@ class LiveDiagnostics(unittest.TestCase):
             binary = Path(directory) / "test"
             source.write_text(body)
             built = subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
+                                    "-include", str(ROOT / "OptiScaler/diagnostics/HostProgress.h"),
                                     "-I" + str(ROOT), str(source), "-o", str(binary)],
                                    capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stderr)
@@ -83,7 +84,11 @@ int main(){Context c;c.Run();
     def test_bridge_depth_capture_uses_the_present_queue_without_an_fg_provider(self):
         text = (ROOT / "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp").read_text()
         start = text.index("    ID3D12Resource* realDepth = nullptr;")
-        end = text.index("    if (!_WaitDx11ThenDx12())", start)
+        # HF2 wraps the following wait in HostProgress::Call. Preserve the
+        # complete capture block and stop at the start of that if statement.
+        wait_call = text.index("_WaitDx11ThenDx12()", start)
+        end = text.rfind("\n    if (!", start, wait_call) + 1
+        self.assertTrue(start < end < wait_call)
         self.run_cpp(r'''
 #include <cstdio>
 using UINT=unsigned;

@@ -39,7 +39,7 @@ def run(out):
         fixture='#define HAS_NATIVE_GUIDES\n'+fixture
     out.mkdir(parents=True,exist_ok=True)
     unit=out/'replay.cpp';unit.write_text(fixture)
-    result=subprocess.run(['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),str(unit),'-o',str(out/'replay')],text=True,capture_output=True)
+    result=subprocess.run(['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),'-include',str(ROOT/'OptiScaler/diagnostics/HostProgress.h'),str(unit),'-o',str(out/'replay')],text=True,capture_output=True)
     (out/'build.log').write_text(result.stdout+result.stderr)
     if result.returncode: print(result.stderr);return 1
     results=[]

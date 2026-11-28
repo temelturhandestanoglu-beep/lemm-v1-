@@ -490,6 +490,8 @@ jobs:
           python3 -B tests/test_mochi110_native_config.py --out "$EVIDENCE/native-config"
           python3 -B tests/test_mochi110_runtime_safety.py
           python3 -B tests/test_mochi110_allocation_rollback.py --out "$EVIDENCE/allocation-rollback"
+          python3 -B tests/test_renodx_interleaved_hf3.py --out "$EVIDENCE/interleaved-preparation-hf3"
+          python3 -B tests/test_hf3_interleaved_admission.py --out "$EVIDENCE/interleaved-admission-hf3"
           python3 -B tests/test_mochi110_composition_ownership.py --out "$EVIDENCE/composition-ownership"
           python3 -B tests/test_mochi110_xefg_reset_order.py --out "$EVIDENCE/xefg-native-reset-order"
           python3 -B tests/test_mochi110_xefg_optional_frames.py --out "$EVIDENCE/xefg-optional-frames"

@@ -11,7 +11,7 @@ mutex=(repo/'OptiScaler/OwnedMutex.h').read_text();mutex=mutex[mutex.index('clas
 # real OwnedMutex and both real RAII guards instead.
 fixture=re.sub(r'struct OwnedTryLockGuard\{[^\n]+\n','',fixture)
 fixture=re.sub(r'struct DummyMutex\{[^\n]+\n',mutex+'\nusing DummyMutex=OwnedMutex;\n',fixture)
-fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <shared_mutex>\n#include <thread>\n#include <future>\n#include <iostream>\n'+fixture
+fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <diagnostics/HostProgress.h>\n#include <shared_mutex>\n#include <thread>\n#include <future>\n#include <iostream>\n'+fixture
 assert 'DLSSG_Common* currentFG=nullptr;' in fixture
 fixture=fixture.replace('struct State{','struct DLSSG_Dx12;struct State{').replace('DLSSG_Common* currentFG=nullptr;','DLSSG_Dx12* currentFG=nullptr;')
 fixture=fixture.replace('void*currentFGSwapchain=this;','IUnknown* currentFGSwapchain=reinterpret_cast<IUnknown*>(this);')
@@ -77,5 +77,5 @@ else:
  for setting in ['true','false']:
   r=subprocess.run([str(binary),setting],capture_output=True,text=True,timeout=10,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0','LSAN_OPTIONS':'detect_leaks=0'})
   row=dict(setting=setting,exit_code=r.returncode,output=r.stdout+r.stderr);rows.append(row);print(row)
-(out/'daniel_mutex_off_results.json').write_text(json.dumps(dict(compile_exit=build.returncode,command=cmd,cases=rows,source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),production_sha256={str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [repo/'OptiScaler/OwnedMutex.h',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/menu/menu_overlay_dx.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp']},production_functions=['FGHooks early DLSSG admission','MenuOverlayDx state-evaluation routing','DLSSG_Dx12 EvaluateState and EvaluateStateUnderLock','OwnedMutex'],boundaries='CPU composition only; full FGPresent/Menu and native graphics are not executed'),indent=2)+'\n')
+(out/'daniel_mutex_off_results.json').write_text(json.dumps(dict(compile_exit=build.returncode,command=cmd,cases=rows,source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),production_sha256={str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [repo/'OptiScaler/OwnedMutex.h',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/menu/menu_overlay_dx.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp',repo/'OptiScaler/diagnostics/HostProgress.h',repo/'OptiScaler/diagnostics/HostProgressState.h']},production_functions=['FGHooks early DLSSG admission','MenuOverlayDx state-evaluation routing','DLSSG_Dx12 EvaluateState and EvaluateStateUnderLock','OwnedMutex'],boundaries='CPU composition only; full FGPresent/Menu and native graphics are not executed'),indent=2)+'\n')
 raise SystemExit(int(bool(build.returncode) or any(x['exit_code'] for x in rows)))

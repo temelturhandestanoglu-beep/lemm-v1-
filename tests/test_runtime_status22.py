@@ -86,6 +86,7 @@ int main() {
                          .replace('// MENU',body(menu_header,'inline void IdleRow(')))
         binary=Path(tmp)/'boundary'
         subprocess.run(['g++','-std=c++20','-pthread','-I',str(root),'-O1','-g','-Wall','-Wextra','-Werror',
+                        '-include',str(root/'OptiScaler/diagnostics/HostProgress.h'),
                         '-fsanitize=address,undefined','-fno-omit-frame-pointer',str(cache),'-o',str(binary)],check=True)
         failures=[]
         for case in ('warm','unsupported','immediate','delayed'):

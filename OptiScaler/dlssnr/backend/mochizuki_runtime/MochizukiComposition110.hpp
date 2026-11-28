@@ -56,6 +56,7 @@ struct ProductRuntime : nr::Runtime
                 sc.settings.source_encoding = key.sourceEncoding; sc.settings.linear_unit_nits = key.linearNits;
                 if (key.firstPass) sc.first_format = VK_FORMAT_R32G32B32A32_SFLOAT;
                 reno = std::make_unique<nr::renodx::Stage>(h, sc);
+                reno->prepare_interleaved(key.renoInterleavedPasses, key.renoInterleavedPreset);
                 fast = std::make_unique<mochi110::Fast>(composition, config.root + "/dlssnr-amd/shaders/runtime",
                                                       config.width, config.height);
             } else {

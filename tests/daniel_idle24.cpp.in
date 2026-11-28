@@ -78,6 +78,9 @@ static void RunOuter(const std::string& route, const std::string& test)
         {
             auto* _fg = &presenter;
             auto* _dx12Device = &dxDevice;
+            const bool dx11HudfixPresent = false;
+            constexpr int DXGI_ERROR_WAS_STILL_DRAWING = static_cast<int>(0x887A000Au);
+            const auto finishTrace = [](int, Drop::Failure) { std::abort(); };
             // @bridge_pre@
             afterPre = Counts {};
             // @bridge_evaluate@

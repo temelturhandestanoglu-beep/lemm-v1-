@@ -31,7 +31,7 @@ def main():
     parsed=ast.parse((repo/'tests/test_wrapper_nonblocking_s1.py').read_text())
     fixture=next(ast.literal_eval(n.value) for n in parsed.body if isinstance(n,ast.Assign)
                  and any(isinstance(t,ast.Name) and t.id=='FIXTURE' for t in n.targets))
-    fixture=f'#include "{repo / "tests/native_owner103_boundary_fake.h"}"\n'+fixture[:fixture.index('int main(')]
+    fixture=f'#include "{repo / "tests/native_owner103_boundary_fake.h"}"\n#include <diagnostics/HostProgress.h>\n'+fixture[:fixture.index('int main(')]
     spy_start=fixture.index('struct MutexSpy{');spy_end=fixture.index('// @mutex@',spy_start)
     fixture=fixture[:spy_start]+fixture[spy_end:]
     fixture=fixture.replace('#include <iostream>','#include <iostream>\n#include <future>\n#include <chrono>\n#include <framegen/StreamlineInputGeneration.h>')
@@ -127,7 +127,8 @@ int main(int argc,char**argv){try{
                 print(name,entry,run.returncode,row['output'].strip(),flush=True)
     report=dict(compile_exit_code=build.returncode,command=command,cases=rows,
         production_sha256={str(path.relative_to(repo)):hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in [repo/'OptiScaler/wrapped/wrapped_swapchain.cpp',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/OwnedMutex.h']},
+            for path in [repo/'OptiScaler/wrapped/wrapped_swapchain.cpp',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/OwnedMutex.h',
+                         repo/'OptiScaler/diagnostics/HostProgress.h',repo/'OptiScaler/diagnostics/HostProgressState.h']},
         extracted_sha256={name:hashlib.sha256(value.encode()).hexdigest() for name,value in [('PresentImpl',present),('Present1Impl',present1),('early_nonblocking',early),('source_match',match),('lock_block',lock),('unlock_block',unlock),('OwnedMutex',mutex)]},
         scope='Complete actual wrapper methods + actual FGHooks FG mutex acquisition/release blocks + actual OwnedMutex. Intervening LocalPresent/FGPresent frame preparation and native graphics are substitutes. Does not execute the complete FGPresent body.',
         windows_executed=False,gpu_executed=False,real_host_executed=False)

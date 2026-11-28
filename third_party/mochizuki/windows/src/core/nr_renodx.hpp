@@ -22,6 +22,10 @@
 
 namespace nr::renodx {
 
+// One effective preset for both the runtime's preparation key and recording.
+// Preserves the research NR_IL_PRESET=1|2 override, sampled once per process.
+uint32_t resolve_interleaved_preset(uint32_t configured);
+
 // RenoDX's own settings, under its own ini names (NR...), with its defaults (dlssnr.hpp namespace
 // defaults). With the option on they are all of NR's settings: the route's own (OptiScaler's NR page,
 // [DlssNr]) stop applying. Not here: what has no counterpart in this network (preset, UI correction), frame
@@ -229,6 +233,13 @@ public:
 
     // The settings for the next frame (read once per frame).
     void set(const Settings&);
+    // Prepare the selected Interleaved pipelines (including Style Grade
+    // Acceleration) and images before publishing a new stage. slots is 0 for
+    // disabled, otherwise 2..8. Call once, before any recording/submission use.
+    // This records no GPU commands: fresh-image transitions stay with the first
+    // real recording. A failed preparation or a different selection requires a
+    // new stage. Consumers that never call this retain the legacy lazy path.
+    void prepare_interleaved(uint32_t slots, uint32_t preset);
     // 0 SDR (legacy codec), 1 linear HDR, 2 PQ: what this frame format and flag resolve to.
     uint8_t hdr_mode() const;
     bool exports_first() const;

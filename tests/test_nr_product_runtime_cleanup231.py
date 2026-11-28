@@ -39,6 +39,7 @@ struct Injected : std::runtime_error {
 int fail_at=0, calls=0, memory_type_at=0, memory_type_calls=0, next_id=1;
 int base_live=0, stage_live=0, w2_live=0, fast_live=0, stack_live=0, context_live=0;
 int composition_fault_ordinal=0, next_composition_id=1000;
+unsigned interleaved_preparations=0, expected_slots=0, expected_preset=0;
 std::string composition_fault;
 std::map<std::string,int> composition_calls;
 std::map<uintptr_t,std::string> composition_live;
@@ -194,6 +195,12 @@ struct StageConfig {
 struct Stage {
     Stage(const HostDevice&, const StageConfig&) { witness_create("reno",stage_live); }
     ~Stage() { witness_release("reno",stage_live); }
+    void prepare_interleaved(uint32_t slots, uint32_t preset) {
+        inject("interleaved-prepare");
+        ++interleaved_preparations;
+        if (slots!=expected_slots || preset!=expected_preset) violations.push_back("wrong-interleaved-resources");
+        lifetime_events.push_back("prepare-interleaved");
+    }
     bool exports_first() const { return export_first; }
 };
 }
@@ -262,6 +269,7 @@ struct NetworkKey {
     uint32_t width=1920,height=1080,renoWidth=1920,renoHeight=1080,sourceEncoding=0,maxPasses=1;
     float linearNits=0;
     VkFormat format=VK_FORMAT_R16G16B16A16_SFLOAT;
+    uint32_t renoInterleavedPasses=0,renoInterleavedPreset=0;
 };
 @IMAGE@
 @PRODUCT_RUNTIME@
@@ -272,7 +280,10 @@ void print_strings(const std::vector<std::string>& values) {
 }
 void make_product(const nr::HostDevice& host, const nr::RuntimeConfig& config,
                   const nr::TemporalConfig& temporal, const NetworkKey& key, Vulkan& vk, int variant) {
+    const auto prepared_before=interleaved_preparations;
     ProductRuntime product(host,config,temporal,key,vk);
+    if ((variant==7 || variant==8) && interleaved_preparations!=prepared_before+1)
+        throw std::runtime_error("selected Interleaved resources were not prepared before publication");
     if (variant==6) {
         auto active=std::make_unique<ProductRuntime::Surface>();
         active->image=product.composition.image(4,4,config.colour_format,true); active->owned=true;
@@ -293,6 +304,8 @@ int main(int argc, char** argv) {
     NetworkKey key; key.renodx=variant!=1 && variant!=4 && variant!=5;
     key.maxPasses=(variant==4 || variant==5)?3:1; key.cascade=variant==5;
     key.firstPass=variant!=2; export_first=variant!=3;
+    key.renoInterleavedPasses=expected_slots=variant==7?3:variant==8?8:0;
+    key.renoInterleavedPreset=expected_preset=variant==7?1:variant==8?2:0;
     Image owner;
     try {
         if (mode=="product") { make_product(host,config,temporal,key,vk,variant); }
@@ -438,6 +451,10 @@ def main() -> int:
     add("product-wilsjo2-passes", variant=4, handles=both, images=[1, 2], meters=4, witnesses=["stack", "w2"])
     add("product-wilsjo2-cascade", variant=5, handles=both, images=[1, 2], meters=4, witnesses=["stack", "w2"])
     add("product-active-and-retired-surfaces", variant=6, handles=both, images=[3, 4, 1, 2], meters=4, witnesses=["fast", "reno"])
+    add("product-interleaved-3-preset-1", variant=7, handles=both, images=[1, 2], meters=4, witnesses=["fast", "reno"])
+    add("product-interleaved-8-preset-2", variant=8, handles=both, images=[1, 2], meters=4, witnesses=["fast", "reno"])
+    add("product-interleaved-prepare-failure", variant=7, point="interleaved-prepare", ordinal=1,
+        tag=43, images=[1, 2], witnesses=["reno"])
     for ordinal in (1, 2):
         add(f"composition-image-{ordinal}", point="composition-image", ordinal=ordinal, tag=43,
             images=list(range(1, ordinal)))

@@ -10002,12 +10002,12 @@
       "reason": "Keep legacy record/shell/alias sources scoped to a build and its lazy kernels; Validate record ABI before cached import; report actual record push size; Bind import-cache identity to source/template/record/push/workgroup/build/driver/GPU data and publish via exclusive temporary directories without exposing partial blobs R2: reuse the existing verified h16 grade carrier for its accelerated record, cache no-template captures, and separate persistent binaries using the driver-provided logical-device global key; preserve fatal Vulkan errors and atomic publication. Exact opt-in NR_HPASS=1 accelerated alias follows official hotfix c538883e, retaining the original pipeline layout including binding 11, push range and accelerated record."
     },
     "windows/src/core/nr_renodx.cpp": {
-      "sha256": "c47d60625826a5671341f0e08b6da2a60e57963fa808b143109f977269cda794",
-      "reason": "Own partially constructed stage resources through Impl destruction and local buffer/program/pool transactions; rollback allocation/map failures; Export the first composed real pass and preprocess meter to caller-owned resources; preserve custom interleaved motion/depth/reset diagnostics"
+      "sha256": "de33b9210b82da00bab17baf75567a737e775c2bccb4279748ccd6412284d9f5",
+      "reason": "Own partially constructed stage resources through Impl destruction and local buffer/program/pool transactions; rollback allocation/map failures; Export the first composed real pass and preprocess meter to caller-owned resources; preserve custom interleaved motion/depth/reset diagnostics HF3 prepares selected Interleaved pipelines (including grade acceleration) and images in the existing owned builder before publication; records only fresh-image transitions on the first real command buffer, retains resources across missing-motion gaps, rejects mismatching or partially prepared stages, closes the borrowed depth-view cleanup gap, and preserves VkResult error classification for OOM/device-loss handling."
     },
     "windows/src/core/nr_renodx.hpp": {
-      "sha256": "7d026fff6e529efed5330352461ee43cc1769dbbc8c6bdc34f7962210aa6ffbc",
-      "reason": "Optional first-pass output, preprocess-meter copy and detailed interleaved facts API for the custom host"
+      "sha256": "b725a8d4be4e4fa9ad52e266cb0732618fc040dd1b2d1a8629a98e8712f0bdd5",
+      "reason": "Optional first-pass output, preprocess-meter copy and detailed interleaved facts API for the custom host HF3 exposes one-time pre-record Interleaved preparation and the shared effective-preset resolver; non-prepared legacy consumers retain their lazy behavior."
     },
     "windows/src/core/nr_runtime.cpp": {
       "sha256": "601ce040c22187075f22c6c8ae7e0aa089b1f60e658c6e6dc1dcb48c54aace58",

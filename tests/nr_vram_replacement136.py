@@ -15,7 +15,7 @@ code=r'''
 #include <cassert>
 using UINT=unsigned;using UINT64=std::uint64_t;constexpr UINT64 MB=1ull<<20;
 UINT64 GetTickCount64(){return 1;}namespace nr{template<class...T>void logf(T...){}}
-struct K {UINT width=1920,height=1080;UINT64 bytes=0;};
+struct K {UINT width=1920,height=1080;UINT64 bytes=0;UINT renoInterleavedPasses=0,renoInterleavedPreset=0;};
 struct G {UINT width=1920;bool operator==(const G&)const=default;};
 struct Stats {template<class...T>void Memory(T...){}template<class...T>void Retry(T...){}void Clear(){}};
 struct Hold {UINT64 until=0;void Refused(K,const char*){}};

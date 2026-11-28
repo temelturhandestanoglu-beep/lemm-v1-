@@ -61,6 +61,7 @@ struct NetworkKey {
          cascade=false,firstPass=false,renodx=false;
     float scale=1.f;
     int network=3,layers=0;
+    uint32_t renoInterleavedPasses=0,renoInterleavedPreset=0;
     bool operator==(const NetworkKey&)const=default;
 };
 struct Geometry {UINT width=1920,height=1080;bool operator==(const Geometry&)const=default;};

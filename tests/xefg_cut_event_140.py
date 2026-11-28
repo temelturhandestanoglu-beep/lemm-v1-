@@ -10,7 +10,9 @@ def function(src,sig):
 def run(code):
  with tempfile.TemporaryDirectory() as d:
   p=Path(d); (p/'test.cpp').write_text(code)
-  subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-I',str(ROOT),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+  subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-I',str(ROOT),
+                  '-include',str(ROOT/'OptiScaler/diagnostics/HostProgress.h'),
+                  str(p/'test.cpp'),'-o',str(p/'test')],check=True)
   subprocess.run([str(p/'test')],check=True,timeout=20)
 if '--baseline' in sys.argv:
  s=subprocess.check_output(['git','show','30c6e9f456767a0bffc17e7bbef61fc3ba63231e:OptiScaler/menu/menu_overlay_dx.cpp'],cwd=ROOT,text=True)

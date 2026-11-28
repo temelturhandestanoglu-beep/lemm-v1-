@@ -102,6 +102,7 @@ int main(){
     source.write_text(unit)
     binary = source.with_suffix('')
     command = ['g++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-pthread',
+               '-include', str(Path(__file__).resolve().parents[1] / 'OptiScaler/diagnostics/HostProgress.h'),
                '-fsanitize=undefined', '-fno-sanitize-recover=all', str(source), '-o', str(binary)]
     build = subprocess.run(command, capture_output=True, text=True)
     (out / 'compile.log').write_text(build.stdout + build.stderr)

@@ -24,7 +24,7 @@ def main():
     mutex=mutex[mutex.index('class OwnedMutex'):]
     fixture=re.sub(r'struct OwnedTryLockGuard\{[^\n]+\n','',fixture)
     fixture=re.sub(r'struct DummyMutex\{[^\n]+\n',mutex+'\nusing DummyMutex=OwnedMutex;\n',fixture)
-    fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <shared_mutex>\n#include <thread>\n'+fixture
+    fixture='#include "'+str(repo/'tests/fg_lifecycle_boundary103.h')+'"\n#include <diagnostics/HostProgress.h>\n#include <shared_mutex>\n#include <thread>\n'+fixture
     fixture=fixture.replace('struct State{','struct DLSSG_Dx12;struct State{')
     assert 'DLSSG_Common* currentFG=nullptr;' in fixture
     fixture=fixture.replace('DLSSG_Common* currentFG=nullptr;','DLSSG_Dx12* currentFG=nullptr;')
@@ -102,7 +102,7 @@ int main(int argc,char**argv){try{if(argc!=2)return 2;return Run(argv[1]);}catch
             rows.append(row);print(case,row['exit_code'],row['output'].strip(),flush=True)
             (out/(case+'.log')).write_text(row['output'])
     report=dict(compile_exit_code=build.returncode,command=cmd,cases=rows,scope=__doc__,
-        production_sha256={str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [repo/'OptiScaler/OwnedMutex.h',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/menu/menu_overlay_dx.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp']},
+        production_sha256={str(p.relative_to(repo)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [repo/'OptiScaler/OwnedMutex.h',repo/'OptiScaler/hooks/FG_Hooks.cpp',repo/'OptiScaler/menu/menu_overlay_dx.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp',repo/'OptiScaler/framegen/dlssg/DLSSG_Common.cpp',repo/'OptiScaler/diagnostics/HostProgress.h',repo/'OptiScaler/diagnostics/HostProgressState.h']},
         windows_executed=False,gpu_executed=False,real_host_executed=False)
     (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
     return int(bool(build.returncode) or len(rows)!=len(cases) or any(r['exit_code'] for r in rows))

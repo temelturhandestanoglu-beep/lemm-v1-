@@ -31,12 +31,21 @@
 #include <vector>
 
 namespace nr::renodx {
+
+uint32_t resolve_interleaved_preset(uint32_t configured) {
+    static const uint32_t preset_env = [] {
+        const char* e = std::getenv("NR_IL_PRESET");
+        return e && (e[0] == '1' || e[0] == '2') ? uint32_t(e[0] - '0') : 0u;
+    }();
+    return preset_env ? preset_env : configured == 1u || configured == 2u ? configured : fast::kDefaultInterleavedPreset;
+}
+
 namespace {
 
 namespace codec = ::renodx::dlss5::codec;
 
 void check(VkResult r, const char* what) {
-    if (r != VK_SUCCESS) throw std::runtime_error(std::string("RenoDX stage: ") + what + " " + std::to_string(r));
+    if (r != VK_SUCCESS) throw std::runtime_error(std::string("RenoDX stage: ") + what + ": VkResult=" + std::to_string(r));
 }
 
 int64_t now_ns() {
@@ -635,8 +644,12 @@ struct Stage::Impl {
     uint32_t il_cur = 0, il_frame = 0, il_ring_cur = 0, il_last[kIlSlots] = {}, il_slots = 0, il_bcur = 0;
     bool il_valid = false;
     bool il_depth_const = false;   // (il_depth[il_dcur] holds the constant nearness of a frame without the game's depth)
+    // A prepared native stage admits only the build's selection. Keep attempted
+    // separate from ready: a failed allocation prefix must never be reused.
+    bool il_preparation_attempted = false, il_prepared = false, recording_started = false;
+    uint32_t prepared_il_slots = 0, prepared_il_preset = 0;
     Stage::NetworkMotion network_motion;   // what Stage::network_motion() reports inside a Network call
-    void ensure_il(VkCommandBuffer cmd, uint32_t nw, uint32_t nh, uint32_t slots, uint32_t preset) {
+    void allocate_il(uint32_t nw, uint32_t nh, uint32_t slots, uint32_t preset) {
         if (preset == 1u) { if (!programs[kIl0].pipeline) load(programs[kIl0], "il0", 96, 0x3Bu); }
         else if (!programs[kIl].pipeline) load(programs[kIl], "il", 96, 0x7Bu);
         if (!programs[kIlPp].pipeline) load(programs[kIlPp], "il_pp", 28);
@@ -670,12 +683,20 @@ struct Stage::Impl {
             }
             il_slots = slots; il_valid = false;
         }
+    }
+    void ensure_il(VkCommandBuffer cmd, uint32_t nw, uint32_t nh, uint32_t slots, uint32_t preset) {
+        if (il_preparation_attempted) {
+            if (!il_prepared || slots != prepared_il_slots || preset != prepared_il_preset ||
+                il_slots != slots || il_preset != preset || il_base.w != nw || il_base.h != nh)
+                throw std::runtime_error("RenoDX stage: Interleaved resources do not match the prepared stage");
+        } else allocate_il(nw, nh, slots, preset);
         init_fresh(cmd);
     }
-    // Interleaved's program with the Style grade in closed form (renodx_il_ga.spv / renodx_il0_ga.spv), made when a frame
-    // first grades with Style Grade Acceleration on
+    // Interleaved's program with the Style grade in closed form. Prepared
+    // stages compile it on the builder; legacy consumers retain first-use load.
     void ensure_il_ga(P program) {
         if (programs[program].pipeline) return;
+        if (il_prepared) throw std::runtime_error("RenoDX stage: Interleaved grade program was not prepared");
         if (program == kIlGa) load(programs[kIlGa], "il_ga", 96, 0x7Bu);
         else load(programs[kIl0Ga], "il0_ga", 96, 0x3Bu);
     }
@@ -1414,6 +1435,25 @@ Stage::Stage(const HostDevice& host, const StageConfig& cfg) : impl_(std::make_u
 
 Stage::~Stage() = default;
 
+void Stage::prepare_interleaved(uint32_t slots, uint32_t preset) {
+    Impl& m = *impl_;
+    if (m.recording_started || m.il_preparation_attempted)
+        throw std::logic_error("RenoDX stage: Interleaved preparation requires a new unused stage");
+    if (slots != 0u && (slots < 2u || slots > Impl::kIlSlots))
+        throw std::invalid_argument("RenoDX stage: Interleaved preparation needs zero or 2..8 slots");
+    m.il_preparation_attempted = true;
+    m.prepared_il_slots = slots;
+    m.prepared_il_preset = slots ? resolve_interleaved_preset(preset) : 0u;
+    if (slots) {
+        m.allocate_il(m.cfg.nr_width, m.cfg.nr_height, slots, m.prepared_il_preset);
+        m.ensure_il_ga(m.prepared_il_preset == 1u ? Impl::kIl0Ga : Impl::kIlGa);
+    }
+    // All images remain in fresh until a real command buffer is recorded.
+    // If any step above throws, the destructor owns its completed prefix, but
+    // neither recording nor another preparation may use this partial stage.
+    m.il_prepared = true;
+}
+
 Stage::Impl::~Impl() {
     Impl& m = *this;
     m.destroy(m.first_out);
@@ -1425,6 +1465,7 @@ Stage::Impl::~Impl() {
         if (b.in) vkDestroyImageView(m.device, b.in, nullptr);
         if (b.out) vkDestroyImageView(m.device, b.out, nullptr);
         if (b.motion) vkDestroyImageView(m.device, b.motion, nullptr);
+        if (b.depth) vkDestroyImageView(m.device, b.depth, nullptr);
         if (b.pool) vkDestroyDescriptorPool(m.device, b.pool, nullptr);
     }
     for (Image* im : {&m.original, &m.work0, &m.work_a, &m.work_b, &m.proxy, &m.neural, &m.look_out, &m.decoded,
@@ -1543,7 +1584,7 @@ uint32_t Stage::record_split(VkCommandBuffer cmd, const StageFrame& fr, const Ne
     return record_impl(cmd, fr, network, continuation);
 }
 
-void Stage::touch_submission() { impl_->gpu_uses.touch(); }
+void Stage::touch_submission() { impl_->recording_started = true; impl_->gpu_uses.touch(); }
 
 uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Network& network,
                             const Continuation& continuation) {
@@ -1556,10 +1597,18 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
         }
     };
     Impl& m = *impl_;
+    const Settings& s = m.settings;
+    if (m.il_preparation_attempted) {
+        const uint32_t selected = s.passes_mode == 1u && s.fast_method == 0u
+                                      ? std::clamp(s.fast_interleaved_passes, 2u, Impl::kIlSlots) : 0u;
+        if (!m.il_prepared || selected != m.prepared_il_slots ||
+            (selected && resolve_interleaved_preset(s.fast_interleaved_preset) != m.prepared_il_preset))
+            throw std::runtime_error("RenoDX stage: Interleaved selection needs a newly prepared stage");
+    }
+    m.recording_started = true;
     m.gpu_uses.touch();
     ++m.recordings;
     m.collect();
-    const Settings& s = m.settings;
     const uint32_t W = m.cfg.width, H = m.cfg.height, NW = m.cfg.nr_width, NH = m.cfg.nr_height;
     const uint32_t gx = (W + 15) / 16, gy = (H + 15) / 16, nx = (NW + 15) / 16, ny = (NH + 15) / 16;
     const uint32_t passes = stack_passes(s);
@@ -1945,8 +1994,7 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     const bool il_chosen = s.passes_mode == 1u && s.fast_method == 0u;
     const bool il_on = il_chosen && fast_motion;
     // Interleaved's preset: 1 = 0.0.8.4's method, 2 = the later one (research NR_IL_PRESET=1|2 over the setting)
-    static const uint32_t il_preset_env = [] { const char* e = std::getenv("NR_IL_PRESET"); return e && (e[0] == '1' || e[0] == '2') ? uint32_t(e[0] - '0') : 0u; }();
-    const uint32_t il_preset = il_preset_env ? il_preset_env : s.fast_interleaved_preset == 1u || s.fast_interleaved_preset == 2u ? s.fast_interleaved_preset : fast::kDefaultInterleavedPreset;
+    const uint32_t il_preset = resolve_interleaved_preset(s.fast_interleaved_preset);
     const uint32_t fast_slot = s.fast_method == 0u ? 0u : s.fast_method == 4u ? 2u : s.fast_method - 1u;   // the chosen method's own settings (Edit strength: none)
     // Feedback / Hybrid need the motion vectors too: without them they do not run either (one network pass, said)
     const bool fast_history = s.fast_method == 2u || s.fast_method == 3u;   // Feedback / Hybrid (Edit strength: none)
@@ -1973,7 +2021,13 @@ uint32_t Stage::record_impl(VkCommandBuffer cmd, const StageFrame& fr, const Net
     m.facts.interleaved = il_on;
     m.facts.il_motion = il_on && fast_motion;
     m.facts.il_depth = il_on && fr.depth.image && s.fast_interleaved_depth_disocclusion;
-    if (!il_on && m.il_slots) m.retire_il();
+    if (!il_on && m.il_slots) {
+        if (m.il_prepared) {
+            // Missing motion is a temporary one-pass fallback. Preserve the
+            // builder's resources, but never resume with stale temporal data.
+            m.il_valid = m.il_lf_valid = m.il_depth_const = false;
+        } else m.retire_il();
+    }
     if (!fast) {
         for (Image* im : {&m.st_fineh, &m.st_fbadd, &m.st_d0, &m.st_d1, &m.st_t0, &m.st_t1, &m.st_g0, &m.st_g1, &m.st_f0[0], &m.st_f0[1], &m.st_f1[0], &m.st_f1[1]}) m.retire(*im);
         m.st_valid = false;

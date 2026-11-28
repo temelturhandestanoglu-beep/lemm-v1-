@@ -43,6 +43,7 @@ FIXTURE = r'''
 #include <condition_variable>
 #include <mutex>
 #include <limits>
+#include "../OptiScaler/diagnostics/HostProgress.h"
 #define TEST_WRAPPER_OWNER103
 #include "fg_lifecycle_boundary103.h"
 // @BOUNDARY@
@@ -154,6 +155,10 @@ HRESULT PresentBridge(IDXGISwapChain* _fgSwapChain,UINT Flags)
 {
     const UINT SyncInterval=2;
     const bool traceEnabled=false;
+    // This binding replay has no ANR guide-tagging stage. Its optional first-use
+    // log sink is disabled; preserve the complete production Present call below.
+    const bool anrTagsAcceptedThisFrame=false;
+    const auto firstAnrCall=[](unsigned,const char*,bool,auto&& call){return call();};
     // @BRIDGE_PRESENT@
     (void)visibleStarted;
     return result;
@@ -598,6 +603,8 @@ def main():
         'factory':'OptiScaler/hooks/DxgiFactory_Hooks.cpp',
         'mutex':'OptiScaler/OwnedMutex.h',
         'bridge':'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp',
+        'progress':'OptiScaler/diagnostics/HostProgress.h',
+        'progress_state':'OptiScaler/diagnostics/HostProgressState.h',
     }.items()}
     source={key:path.read_text() for key,path in paths.items()}
     boundary=(root/'tests/daniel_swapchain_interop_win32_fake.h').read_text().replace('#pragma once','')

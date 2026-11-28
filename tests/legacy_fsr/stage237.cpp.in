@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <memory>
 #include <utility>
+#include "diagnostics/HostProgress.h"
 #include "telemetry/FramePacing.h"
 #include "dlssnr/amd/MotionEvidence.h"
 namespace MotionEvidence=AmdPresentExperimental::MotionEvidence;

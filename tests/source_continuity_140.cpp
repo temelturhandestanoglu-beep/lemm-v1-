@@ -8,6 +8,7 @@
 #include "../OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
 #include "../OptiScaler/with_dx12/BridgeCopyPolicy.h"
 #include "../OptiScaler/telemetry/FrameDropTrace.h"
+#include "../OptiScaler/diagnostics/HostProgress.h"
 #if __has_include("PresentContinuity.h")
 #include "PresentContinuity.h"
 #endif

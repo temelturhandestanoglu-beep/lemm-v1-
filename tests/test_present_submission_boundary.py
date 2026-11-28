@@ -26,7 +26,7 @@ def main():
     unit=Path(__file__).with_name('present_submission_boundary.cpp.in').read_text()
     for k,v in sections.items():unit=unit.replace('// @PRODUCTION_'+k+'@',v)
     cpp=out/'present-boundary.cpp';cpp.write_text(unit);binary=out/'present-boundary'
-    command=['c++', '-include', str(root/'tests/host_progress_boundary_stub.h'),'-std=c++20','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(binary)]
+    command=['c++', '-include', str(root/'OptiScaler/diagnostics/HostProgress.h'),'-std=c++20','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(binary)]
     r=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr);records=[]
     if r.returncode==0:
         for case in CASES:

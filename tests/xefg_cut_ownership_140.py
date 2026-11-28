@@ -172,5 +172,5 @@ int main(){
 '''
 with tempfile.TemporaryDirectory() as d:
  p=Path(d);(p/'test.cpp').write_text(code)
- subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+ subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror','-pthread','-include',str(ROOT/'OptiScaler/diagnostics/HostProgress.h'),'-I',str(ROOT),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True,timeout=20)

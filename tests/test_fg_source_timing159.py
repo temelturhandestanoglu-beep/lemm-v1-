@@ -214,5 +214,6 @@ unit=unit.replace('// @MUTEX@', '#define LOG_WARN(...)\n'+mutex[mutex.index('cla
 with tempfile.TemporaryDirectory() as t:
     f=Path(t)/'timing.cpp';f.write_text(unit);exe=f.with_suffix('')
     subprocess.run([os.environ.get('CXX','c++'),'-std=c++20','-O2','-Wall','-Werror',
+                    '-include',str(Path(__file__).resolve().parents[1]/'OptiScaler/diagnostics/HostProgress.h'),
                     '-fsanitize=undefined','-fno-sanitize-recover=all','-pthread','-I',str(root),str(f),'-o',str(exe)],check=True)
     raise SystemExit(subprocess.run([str(exe)]).returncode)

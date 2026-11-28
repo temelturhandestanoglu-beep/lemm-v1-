@@ -53,12 +53,19 @@ def bridge_unit(files):
     for old, new in replacements.items():
         boundary = substitute_once(boundary, old, new)
     unit = (TESTS / "depth_perf24_bridge.cpp.in").read_text()
+    # HF2 wraps the following wait in HostProgress::Call. Keep the entire
+    # capture block unchanged and stop at that statement's actual beginning.
+    bridge = files[BRIDGE]
+    capture_start = bridge.index("    ID3D12Resource* realDepth = nullptr;")
+    wait_call = bridge.index("_WaitDx11ThenDx12()", capture_start)
+    wait_start = bridge.rfind("\n    if (!", capture_start, wait_call) + 1
+    assert capture_start < wait_start < wait_call
     inserts = {
         "BOUNDARIES": boundary,
         "GPU": without_includes(files[FENCE] + "\n" + files[RETIRE]),
         "OWNER": without_includes(files[CROSSING]),
         "IS_TARGET": next(line for line in files[PRESENT].splitlines() if line.startswith("inline bool IsTarget()")),
-        "CAPTURE_BLOCK": between(files[BRIDGE], "    ID3D12Resource* realDepth = nullptr;", "    if (!_WaitDx11ThenDx12())"),
+        "CAPTURE_BLOCK": bridge[capture_start:wait_start],
     }
     for key, value in inserts.items():
         unit = substitute_once(unit, "// @" + key + "@", value)
@@ -139,6 +146,7 @@ def main():
         binary = args.out / name
         cpp.write_text(unit)
         cmd = [os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
+               "-include", str(TESTS.parent / "OptiScaler/diagnostics/HostProgress.h"),
                "-Wno-unused-parameter", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                "-fno-omit-frame-pointer", "-no-pie", str(cpp), "-o", str(binary)]
         build = subprocess.run(cmd, capture_output=True, text=True)

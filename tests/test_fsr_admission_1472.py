@@ -3,7 +3,7 @@
 
 The real Present call-site block, Frame FSR block, PrepareGuides depth admission,
 Stage early exits and final FSR image-copy block are extracted without rewriting
-conditions. D3D/SDK/NR calls are boundary doubles: this is not GPU execution.
+conditions. D3D/SDK/NR and OS/logger calls are boundary doubles: this is not GPU execution.
 The regression is a missing FSR-only caller admission; expectations are literal.
 """
 import hashlib
@@ -36,7 +36,9 @@ def production():
     caller = (ROOT / 'OptiScaler/with_dx12/dx11_with_dx12_sc.cpp').read_text()
     present = (ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
     stage = (ROOT / 'OptiScaler/dlssnr/amd/LegacyFsrStage.cpp').read_text()
+    owned = (ROOT / 'OptiScaler/OwnedMutex.h').read_text()
     return {
+        'OWNED_MUTEX': owned[owned.index('class OwnedMutex'):],
         'GUIDE_RESET': block(present, '    bool ResetForNativeFg() const'),
         'CALLER': between(caller, '    const bool fgHookedPresenter =', '    // The game-facing DX11 swapchain'),
         'DEPTH': between(present, '        const bool cornerDepth=realDepth', '        ID3D12DescriptorHeap* heaps[]'),
@@ -53,14 +55,20 @@ def production():
 FIXTURE = r'''
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <shared_mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
+#include "diagnostics/HostProgress.h"
+#include "framegen/dlssg/OptionsProvider.h"
+#include "framegen/StreamlineInputGeneration.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "framegen/FinalImageHistory.h"
 #include "telemetry/FrameProvenance.h"
@@ -74,14 +82,28 @@ constexpr int D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_NON_PIXEL_SHAD
 constexpr int DXGI_FORMAT_R8G8B8A8_UNORM=1, DXGI_FORMAT_B8G8R8A8_UNORM=2,
  DXGI_FORMAT_R10G10B10A2_UNORM=3, DXGI_FORMAT_R32_FLOAT=4;
 constexpr int D3D12_RESOURCE_DIMENSION_TEXTURE2D=2, E_FAIL=-1;
+constexpr int DXGI_ERROR_WAS_STILL_DRAWING=static_cast<std::int32_t>(0x887A000Au);
 #define FAILED(x) ((x)<0)
 #define IID_PPV_ARGS(x) (x)
 template<class... Args> void Log(Args&&...){}
 namespace magic_enum {template<class T>std::string_view enum_name(T){return {};}}
 #define LOG_WARN(...) Log(__VA_ARGS__)
 #define LOG_INFO(...) Log(__VA_ARGS__)
+// Actual ownership classes; their Windows SysUtils include is the only omitted dependency.
+// @OWNED_MUTEX@
 void Check(int hr) { if (FAILED(hr)) throw std::runtime_error("boundary failure"); }
 UINT64 GetTickCount64() { return 1; }
+// OS and logging boundaries used by the unchanged ANR first-use diagnostic wrapper.
+using DWORD=std::uint32_t;
+DWORD lastError=0;
+DWORD GetLastError(){return lastError;}
+void SetLastError(DWORD value){lastError=value;}
+DWORD GetCurrentThreadId(){return 1;}
+namespace spdlog {
+ struct logger {virtual ~logger()=default;template<class... A>void info(A&&...) {}};
+ struct async_logger:logger {void flush(){}};
+ std::shared_ptr<logger> default_logger(){return {};}
+}
 template<class T> struct Ptr {
  T* p=nullptr; Ptr()=default; Ptr(T* v):p(v){} T* Get()const{return p;}
  T* operator->()const{return p;} explicit operator bool()const{return p!=nullptr;}
@@ -114,11 +136,12 @@ struct Config {
 };
 enum class FGOutput{XeFG,DLSSG,Other}; enum class FGInput{Upscaler,Other};
 enum class SwapchainInteropApi{Dx11wDx12,None};
-enum class FGNvngxReplacement {None,Daniel};
+enum class FGNvngxReplacement {None,Daniel,Custom};
 struct State {
- void* currentFGSwapchain=nullptr;void* currentFeature=nullptr;
+ void* currentFGSwapchain=nullptr;void* currentFeature=nullptr;void* currentFG=nullptr;
  bool fgChanged=false,isShuttingDown=false;
  FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
+ std::string activeFgNvngxCustom;
  FGOutput activeFgOutput=FGOutput::XeFG;FGInput activeFgInput=FGInput::Upscaler;
  SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
  static State& Instance(){static State s;return s;}
@@ -131,6 +154,8 @@ namespace DlssNr {
 namespace NC=Lemmylevni::NrContinuity;
 namespace FGHooks {inline bool external=false;bool IsDx12InteropPresentSC(void*){return external;}}
 namespace MenuOverlayDx {void SpaceFrameGeneration(){}}
+namespace Hudfix_Dx11 {void PresentEnd(){throw std::runtime_error("unexpected HUD boundary in FSR fixture");}}
+namespace Drop=Lemmylevni::Telemetry::FrameDrop;
 struct DXGI_SWAP_CHAIN_DESC {struct {UINT Width=1920,Height=1080;} BufferDesc;};
 struct Swapchain {void GetDesc(DXGI_SWAP_CHAIN_DESC* d){*d={};}};
 namespace FG_Flags {constexpr unsigned DisplayResolutionMVs=1,InvertedDepth=2;}
@@ -139,6 +164,7 @@ enum class FG_ResourceValidity{UntilPresent};enum class FG_ResourceType{Velocity
 struct Dx12Resource{UINT width=0,height=0;unsigned state=0;FG_ResourceValidity validity{};FG_ResourceType type{};ID3D12Resource* resource=nullptr;};
 struct FG {
  bool active=false,paused=false;int starts=0,evaluations=0,tags=0;ID3D12CommandQueue q;
+ StreamlineInputGeneration streamlineInputGeneration;
  std::shared_ptr<fg::FinalImageHistory> history=std::make_shared<fg::FinalImageHistory>();
  fg::FinalImageHistory& FinalImageHistory(){return *history;}
  UINT64 FrameCount(){return starts;}int GetIndex(){return starts%fg::FinalImageHistory::SlotCount;}
@@ -149,7 +175,7 @@ struct FG {
  void SetCameraValues(float,float,float,float){} void SetMVScale(float,float){}void SetJitter(float,float){}
  void SetReset(int){}void SetInterpolationRect(UINT,UINT){}bool SetResource(Dx12Resource*){++tags;return true;}
 };
-struct XeFG_Dx12:FG {bool RecoverableAdmission(){return false;}};
+struct XeFG_Dx12:FG {OwnedMutex Mutex;unsigned skipped=0;bool RecoverableAdmission(){return false;}void SkipPresentAdmission(){++skipped;}};
 struct DLSSG_Dx12:FG {void PauseForMissingHostGuides(){paused=true;}};
 // Ordinary DX11 is the default; explicit caller-gate cases also select BridgeHost.
 struct Dx11DepthCrossing {inline static bool host=false;static bool BridgeHost(){return host;}};
@@ -258,9 +284,15 @@ struct Presenter {
  Swapchain swap;FG* _fg=nullptr;Swapchain* _fgSwapChain=&swap;ID3D12Device* _dx12Device=&deviceA;
  bool _upscaleActive=false;Upscale* _upscale=nullptr;Crossing _depthCrossing;double _presentReturnedMs=0;
  unsigned _guideMisses=0;UINT64 _lastGuideWarningMs=0;
+ std::atomic<std::uint32_t> _anrFirstUseStages{0};
  Lemmylevni::Telemetry::FrameDrop::Frame trace;
  bool Present(ID3D12Resource* realDepth){
   const bool traceEnabled=true;const UINT64 traceStartNs=0;trace={};
+  // These FSR cases do not enter native XeFG's busy-owner/HUD handoff.
+  // Fail if the production flow unexpectedly reaches that external boundary.
+  const bool dx11HudfixPresent=false;
+  const auto finishTrace=[](int,Lemmylevni::Telemetry::FrameDrop::Failure)->bool{
+   throw std::runtime_error("unexpected native XeFG busy-owner handoff in FSR fixture");};
 // @CALLER@
   return attemptedOwnedRender;
  }
@@ -274,8 +306,10 @@ void reset(Presenter& p,FG& fg){
  // Restore self-pointers after moving the fixture into its stable address.
  auto& c=AmdPresentExperimental::context;c.input=&c.inputResource;c.motion=&c.motionResource;c.depth=&c.depthResource;
  c.cmd=&c.command;c.fence=&c.ownedFence;c.queue=&c.ownQueue;
- fg=FG{};p._fg=&fg;p._upscaleActive=false;p._upscale=nullptr;
+ std::destroy_at(&fg);std::construct_at(&fg);p._fg=&fg;p._upscaleActive=false;p._upscale=nullptr;
+ p._anrFirstUseStages=0;
  State::Instance().currentFGSwapchain=p._fgSwapChain;AmdPresentExperimental::LegacyFsr::PendingSource={};
+ State::Instance().currentFG=&fg;
 }
 int main(){
  Presenter p;FG fg;ID3D12Resource realDepth;
@@ -367,7 +401,7 @@ class FsrAdmission1472Test(unittest.TestCase):
             out.mkdir(parents=True, exist_ok=True)
             cpp, binary = out / 'fsr-admission.cpp', out / 'fsr-admission'
             cpp.write_text(unit)
-            command = ['g++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-I'+str(ROOT/'OptiScaler'),
+            command = ['g++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-pthread', '-I'+str(ROOT/'OptiScaler'),
                        '-fsanitize=undefined', '-fno-sanitize-recover=all', str(cpp), '-o', str(binary)]
             build = subprocess.run(command, capture_output=True, text=True)
             (out / 'compile.log').write_text(build.stdout + build.stderr)
@@ -380,7 +414,7 @@ class FsrAdmission1472Test(unittest.TestCase):
                 'production_sections_sha256': {name: hashlib.sha256(s.encode()).hexdigest() for name, s in sections.items()},
                 'gpu_executed': False, 'windows_executed': False, 'amd_dll_executed': False,
                 'scope': 'Unmodified extracted production caller, depth-validation, FSR, NR admission, copy and queue-admission control flow.',
-                'boundary_doubles': ['D3D resources/queues', 'AMD SDK dispatch result', 'NR model call', 'FG backend'],
+                'boundary_doubles': ['D3D resources/queues', 'AMD SDK dispatch result', 'NR model call', 'FG backend', 'OS last-error/thread', 'logger'],
             }, indent=2) + '\n')
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
