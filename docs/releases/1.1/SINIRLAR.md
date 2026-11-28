@@ -1,4 +1,4 @@
-# 1.1 Base R4 — doğrulanan kapsam ve açık koşullar
+# 1.1 Base R5 — doğrulanan kapsam ve açık koşullar
 
 ## Oyun ve donanım sonucu
 
@@ -28,9 +28,11 @@ Yeni dört sekmedeki denetimler ayar isteğini kaydeder. Resmî çalışma yolun
 
 ## NR sürekliliği ve tanılama sınırı
 
+R5, native HUD/UI kaynak eşleşmesi ve ana/native XeFG SDK kabulü üzerinde çalışır. Pozitif uyarının kabul edilmesi, interpolasyonun gerçekten üretildiği anlamına gelmez; son sunum durumu ve kare sayısı ayrı izlenir. Frame Reuse varsayılan olarak kapalı kalır. Frame Reuse'a özel düzeltmeler kapalı kullanımın genel F5 veya Daniel NR sorunlarını çözmüş gibi yorumlanmamalıdır.
+
 R4'ün yüksek hassasiyetli ACO taşıyıcısı ve native Frame Reuse düzeltmeleri kaynak/API düzeyinde yeniden üretilen hatalara dayanır. Kontrollü sağlayıcı cevapları, gerçek XeFG DLL'sinin kabulü değildir. Kaynak testinde ayrıca açık bir sıra sorunu yeniden üretilmiştir: isteğe bağlı UI kaynağı ilk kez sabitler gönderildikten sonra gelirse, önceden gönderilmiş reset kararı bu geç girdiyi kapsayamaz. Zorunlu hareket/derinlik geçmişinin düzeltilmesi bu ayrı UI durumunu çözmüş sayılmaz. Geç gelen HUD/UI girdileri için eksiksiz kabul iddiası yoktur. Fiziksel sürücünün kuyruk davranışı ayrı doğrulama ister. Düzeltmeler bekleme bütçesini, model çözünürlüğünü veya genel kare üretimi varsayılanını değiştirmez.
 
-İsteğe bağlı UI fallback işareti de dört yuvalı tabloda aynı yuvaya gelen ileri bir kimlikle ezilebilir. Bu durumda henüz gönderilmemiş eski karenin reset kararı eksik kalabilir. Bu ayrı hata kaynak testinde yeniden üretilmiş, R4'te çözülmüş olarak sayılmamıştır. Başarılı sabit çağrısına ait kare hiçbir zaman Present edilmez veya iptal edilmezse, o kare için ayrılan sınırlı rehber yuvası bağlam temizlenene kadar korunabilir; bu, daha sonraki yakalamaları atlatıp resetli karelere yol açabilir. Sadece geçen süre veya kare sayısı, GPU tamamlanması kabul edilerek koruma kaldırılmaz.
+R4'te açık kalan aynı doku yuvasına ait farklı kimliklerin reset kaydını ezmesi R5'te tam ID takibiyle düzeltilmiştir. Takip en çok 256 bitmemiş fallback kimliği tutar; sınır aşılırsa bağlam açıkça iptal edilene veya kapanana kadar reset sürer. Yeni ve eski reset kaydının callback sırasında karışması da sürüm kimliğiyle engellenir. Bu kapasite koşulu kalıcı FPS kazancı iddiası değildir. Başarılı sabit çağrısına ait kare hiçbir zaman Present edilmez veya iptal edilmezse, o kare için ayrılan sınırlı rehber yuvası bağlam temizlenene kadar korunabilir; bu, daha sonraki yakalamaları atlatıp resetli karelere yol açabilir. Sadece geçen süre veya kare sayısı, GPU tamamlanması kabul edilerek koruma kaldırılmaz.
 
 R2 oturumunda NR atlamaları ve aynı modelin yeniden kurulması görüldü; kullanıcı oyunu kendisi kapattığını belirtti. R3, CPU testlerinde yeniden üretilen gereksiz oturum kapatma ve FFX kaynaklarını tekrar oluşturma davranışlarını düzeltir. R2'nin son bölümündeki bütün rehber retlerinin nedeni eski kayıttan tek tek belirlenemez. Yeni dışa aktarım gözlemi bekleyen GPU işini kimlik ve kaynak hatalarından ayırır. Fence kontrolü, zaman bütçesi, çözünürlük ve model kalitesi değiştirilmez.
 

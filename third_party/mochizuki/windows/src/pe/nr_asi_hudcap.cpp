@@ -2380,6 +2380,7 @@ struct Slot {
 struct Pending { ID3D12Resource* game; D3D12_RESOURCE_STATES state; uint32_t type, ring; uint64_t revision; bool at_proxy; };
 constexpr size_t kConstants = 152;   // xefg_swapchain_frame_constant_data_t (packed): 2 x float4x4, 4 floats, uint, float
 constexpr size_t kResetAt = 144;     // its resetHistory
+constexpr size_t kResetFrames = 256; // bounded unfinished fallback identities, independent of texture ring reuse
 struct Ctx {
     Slot slots[kTypes][kRing];
     // A source can feed two in-flight frames, one at each supported lag.
@@ -2390,8 +2391,8 @@ struct Ctx {
     bool constant_valid[kRing] = {};
     // A resource fallback belongs to its presentId, including when callers
     // provide neighboring frames out of order before either Present.
-    uint32_t reset_id[kRing] = {};
-    bool reset_valid[kRing] = {};
+    std::unordered_map<uint32_t, uint64_t> reset_frames;
+    bool reset_overflow = false; // fail closed until explicit cancellation/context retirement
     std::vector<Pending> pending;    // copies at the Present (resources valid until it, tagged without a command list)
 };
 std::mutex m;
@@ -2405,6 +2406,16 @@ uint32_t off_presents = 0;   // Presents since the even frames stopped: the copi
 bool hooked_tags = false, hooked_constants = false;
 std::atomic<unsigned> guide_reservations{0};
 uint64_t next_reader_token = 0; // under m; distinguishes a destroyed/recreated context while the SDK call was unlocked
+uint64_t next_reset_token = 0;  // under m; an old SDK acknowledgement cannot consume a new fallback/context
+void mark_reset(Ctx& c, uint32_t id) {
+    const auto found = c.reset_frames.find(id);
+    if (found != c.reset_frames.end()) found->second = ++next_reset_token;
+    else if (c.reset_frames.size() < kResetFrames) c.reset_frames.emplace(id, ++next_reset_token);
+    else if (!c.reset_overflow) {
+        c.reset_overflow = true;
+        log("[nr] XeSS frame-reuse fallback tracking is full: history remains reset until cancellation or context retirement");
+    }
+}
 uint64_t reserve_guides(Ctx::GuideReader& reader) {
     if (!reader.token) {
         reader.token = ++next_reader_token;
@@ -2426,6 +2437,7 @@ void retire_guides(Ctx& c, uint32_t id) {
 }
 void cancel_guides(Ctx& c) {
     for (auto& ring : c.guide_readers) for (auto& reader : ring) clear_reader(reader);
+    c.reset_frames.clear(); c.reset_overflow = false;
 }
 void release(Ctx& c) {
     cancel_guides(c);
@@ -2438,7 +2450,8 @@ Slot* slot(Ctx& c, uint32_t type, uint32_t id, ID3D12Resource* g, D3D12_RESOURCE
     const uint32_t ring = id % kRing;
     // Constants have already promised these bytes to an in-flight frame. Missing this new
     // capture makes its later consumer reset through the normal exact-history check.
-    if ((type == 1 || type == 2) && (c.guide_readers[ring][0].token || c.guide_readers[ring][1].token)) return nullptr;
+    // Optional HUD/UI belongs to the same promised source frame as depth/motion.
+    if (c.guide_readers[ring][0].token || c.guide_readers[ring][1].token) return nullptr;
     Slot& sl = c.slots[type][ring];
     const D3D12_RESOURCE_DESC want = g->GetDesc();
     if (sl.res) {
@@ -2498,10 +2511,8 @@ void tag(void* sc, ID3D12GraphicsCommandList* list, uint32_t id, const XefgResou
         now->id = id; now->valid = true;
     }
     uint32_t k = fgd::input_lag();
-    if (r.type == 1 || r.type == 2) {
-        if (promised(c, id, 1)) k = 1;
-        else if (promised(c, id, 2)) k = 2;
-    }
+    if (promised(c, id, 1)) k = 1;
+    else if (promised(c, id, 2)) k = 2;
     if (!k) return;
     const Slot& before = c.slots[r.type][(id + kRing - k) % kRing];
     if (before.res && before.valid && before.id + k == id) {
@@ -2517,8 +2528,7 @@ void tag(void* sc, ID3D12GraphicsCommandList* list, uint32_t id, const XefgResou
                 "the copy of %u, %s)", r.type == 0 ? "HUD-less" : r.type == 1 ? "depth" : r.type == 2 ? "motion vector" : "UI",
                 k, id, before.id, list ? "copied on the tag's command list" : "copied at the Present");
     } else {
-        c.reset_id[id % kRing] = id;
-        c.reset_valid[id % kRing] = true; // this frame was handed over without its delayed copy
+        mark_reset(c, id); // this exact frame was handed over without its delayed copy
     }
 }
 void flush(Ctx& c,ID3D12GraphicsCommandList* list,bool proxy_only) {
@@ -2582,16 +2592,22 @@ int32_t xefg_constants(PFN_XefgConstants real, void* caller, void* sc, uint32_t 
     uint8_t use[xd::kConstants];
     uint64_t reader_token = 0;
     uint32_t reader_lag = 0;
+    uint64_t reset_token = 0;
     {
         std::lock_guard<std::mutex> lock(xd::m);
         xd::Ctx& c = xd::ctxs[sc];
-        const uint32_t k = fgd::input_lag();
+        uint32_t k = fgd::input_lag();
+        // A repeated constants call cannot choose a new source for inputs already
+        // promised to this ID. A later frame can still use the new live lag.
+        if (xd::promised(c, id, 1)) k = 1;
+        else if (xd::promised(c, id, 2)) k = 2;
         const uint32_t now = id % xd::kRing, before = (id + xd::kRing - k) % xd::kRing;
         std::memcpy(c.constants[now], constants, xd::kConstants);
         c.constant_id[now] = id; c.constant_valid[now] = true;
         const bool have = c.constant_valid[before] && c.constant_id[before] + k == id;
         std::memcpy(use, have ? c.constants[before] : c.constants[now], xd::kConstants);
-        const bool fallback = c.reset_valid[now] && c.reset_id[now] == id;
+        if (const auto reset = c.reset_frames.find(id); reset != c.reset_frames.end()) reset_token = reset->second;
+        const bool fallback = reset_token || c.reset_overflow;
         // Constants may arrive before this frame's resource tags. Both
         // mandatory delayed guides must already exist with the same source
         // identity; a later tag cannot repair constants already given to XeFG.
@@ -2612,16 +2628,22 @@ int32_t xefg_constants(PFN_XefgConstants real, void* caller, void* sc, uint32_t 
         if (have && said.fetch_add(1) == 0)
             log("[nr] even frames with XeSS frame generation: its frame constants are handed over %u frame(s) later "
                 "(presentId %u: those of %u)", k, id, id - k);
-        if (fallback) c.reset_valid[now] = false;
     }
     const int32_t result = real(sc, id, use);
-    if (reader_token) {
+    if (reader_token || reset_token) {
         std::lock_guard<std::mutex> lock(xd::m);
         if (auto it = xd::ctxs.find(sc); it != xd::ctxs.end()) {
-            auto& reader = it->second.guide_readers[(id - reader_lag) % xd::kRing][reader_lag - 1];
-            if (reader.token == reader_token) {
-                reader.accepted |= result >= 0;
-                if (!--reader.calls && !reader.accepted) xd::clear_reader(reader);
+            auto& c = it->second;
+            if (reset_token && result >= 0) {
+                const auto reset = c.reset_frames.find(id);
+                if (reset != c.reset_frames.end() && reset->second == reset_token) c.reset_frames.erase(reset);
+            }
+            if (reader_token) {
+                auto& reader = c.guide_readers[(id - reader_lag) % xd::kRing][reader_lag - 1];
+                if (reader.token == reader_token) {
+                    reader.accepted |= result >= 0;
+                    if (!--reader.calls && !reader.accepted) xd::clear_reader(reader);
+                }
             }
         }
     }
@@ -2698,10 +2720,10 @@ int32_t xefg_tag(PFN_XefgTag real, void* caller, void* sc, ID3D12CommandList* ga
         result = real(sc, list, id, r);
     if (r && tagged.type == 3) {
         XefgResource ui = *game_r;
-        if (result != 0) ui.resource = nullptr;
+        if (result < 0) ui.resource = nullptr;
         xess_ui_note(caller, sc, id, ui);
     }
-    if (r && tagged.type == 0 && (!tagged.resource || result != 0)) {
+    if (r && tagged.type == 0 && (!tagged.resource || result < 0)) {
         std::lock_guard<std::mutex> lock(gf.m);
         if (gf.xess_context == sc && gf.xess_frame == id) gf.xess_full_frame = false;
     }

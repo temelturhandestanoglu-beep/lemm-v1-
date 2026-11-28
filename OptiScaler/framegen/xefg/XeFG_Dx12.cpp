@@ -1461,13 +1461,13 @@ bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::
             backbuffer.resourceSize = {region.width, region.height};
             NoteSdkIdAttempt(frameId);
             const auto result = XeFGProxy::D3D12TagFrameResource()(_swapChainContext, nullptr, frameId, &backbuffer);
-            if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS) return false;
+            if (result < XEFG_SWAPCHAIN_RESULT_SUCCESS) return false;
         }
         return true;
     };
     const bool committed = xefg::CommitPresentTags(tagBackbuffer,
-        [&] { NoteSdkIdAttempt(frameId); return XeFGProxy::TagFrameConstants()(_swapChainContext, frameId, &constData) == XEFG_SWAPCHAIN_RESULT_SUCCESS; },
-        [&] { return XeFGProxy::SetPresentId()(_swapChainContext, frameId) == XEFG_SWAPCHAIN_RESULT_SUCCESS; });
+        [&] { NoteSdkIdAttempt(frameId); return XeFGProxy::TagFrameConstants()(_swapChainContext, frameId, &constData) >= XEFG_SWAPCHAIN_RESULT_SUCCESS; },
+        [&] { return XeFGProxy::SetPresentId()(_swapChainContext, frameId) >= XEFG_SWAPCHAIN_RESULT_SUCCESS; });
     if (!committed) { _admissionSlots[fIndex].poisoned = true; return false; }
     if (constData.resetHistory && _sdkGeneration == SdkGeneration::On)
         _finalImageContinuity.RecordSdkReset(key);
@@ -2126,9 +2126,11 @@ bool XeFG_Dx12::TagStoredResource(FG_ResourceType type, const xefg::FrameKey& ke
             // An attempted SDK tag cannot be undone with an undocumented null texture.
             NoteSdkIdAttempt(key.sdkId);
             const auto result = XeFGProxy::D3D12TagFrameResource()(_swapChainContext, resource.cmdList, key.sdkId, &data);
-            if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS) slot.poisoned = true;
+            // Positive XeFG warnings still accept this input. Only an error can
+            // reject its frame ID; accepted resources keep their normal consumer lease.
+            if (result < XEFG_SWAPCHAIN_RESULT_SUCCESS) slot.poisoned = true;
             else if (consumer) _inputUses103.Accepted(consumer);
-            return result == XEFG_SWAPCHAIN_RESULT_SUCCESS;
+            return result >= XEFG_SWAPCHAIN_RESULT_SUCCESS;
         });
     if (!ok)
     {

@@ -103,6 +103,10 @@ SOURCE_PREFIXES = (
     'packaging/v110/', 'docs/releases/1.1/',
 )
 SOURCE_FILES = {
+    # R5: independently reproduced XeFG admission and input bookkeeping fixes.
+    'OptiScaler/framegen/xefg/XeFG_Dx12.cpp',
+    'docs/superpowers/specs/2026-11-28-r5-stability-design.md',
+    'docs/superpowers/plans/2026-11-28-r5-stability.md',
     '.github/workflows/birim-testleri.yml',
     'OptiScaler/dlssnr/backend/LmxxfBackend.cpp', 'OptiScaler/dlssnr/backend/LmxxfBackend.h',
     'OptiScaler/dlssnr/backend/Selector.cpp', 'OptiScaler/dlssnr/backend/Selector.h',

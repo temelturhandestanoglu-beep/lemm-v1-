@@ -1,6 +1,6 @@
-# Lemmylevni 1.1 Base R4 — Mochi 0.1.0
+# Lemmylevni 1.1 Base R5 — Mochi 0.1.0
 
-Bu sürüm, Lemmylevni 1.04 rc2 üzerine Mochizuki DLSSNR-AMD v0.1.0 çekirdeğini ve resmî işlevlerini taşır. R4, yüksek hassasiyetli shader taşıyıcısını ve native Frame Reuse kare kimliği/sıfırlama sırasını düzeltir. R3'ün NR sürekliliği ve görünür resmî menüleri, R2'nin shader hazırlığı ve eski Experimental/INT4 Mixed seçeneklerinin kaldırılması korunur. Konuşmalarda kullanılan “0.10” ifadesinin bu paketteki tam upstream etiketi **v0.1.0**'dır.
+Bu sürüm, Lemmylevni 1.04 rc2 üzerine Mochizuki DLSSNR-AMD v0.1.0 çekirdeğini ve resmî işlevlerini taşır. R5, XeFG uyarılarının hata sayılmasını, native HUD/UI kaynak eşleşmesini ve reset kayıtlarının kare kimliği çakışmalarını düzeltir. R4'ün yüksek hassasiyetli shader taşıyıcısı ve zorunlu native rehber düzeltmeleri korunur. R3'ün NR sürekliliği ve görünür resmî menüleri, R2'nin shader hazırlığı ve eski Experimental/INT4 Mixed seçeneklerinin kaldırılması korunur. Konuşmalarda kullanılan “0.10” ifadesinin bu paketteki tam upstream etiketi **v0.1.0**'dır.
 
 R4 ayrıca resmî **v0.1.0-hotfix** kaynağından seçilen Mochi düzeltmelerini içerir: hareket vektörü dokusunun başlangıç konumu, bu alana ait taşmaya dayanıklı sınır denetimi, sistem dışı DXGI kancalarının yalnız ilgili arayüz yuvasına uygulanması ve iki hızlandırılmış temporal shader'ın resmî taşıyıcı eşlemeleri. Paket hazırlanırken eksik native taşıyıcılar da denetlenir. Ayrıntılı kaynak ve kapsam kaydı `evidence/1.1/mochi110-hotfix.json` içindedir.
 
@@ -35,6 +35,10 @@ Eski Experimental seçimi resmî Small FP8'e; eski INT4 Mixed seçimi resmî Sil
 
 Eski Optimized Quality tercihi yeni varsayılan kaliteye dönüştürülmez. Kaydedilmiş Fast yöntemi, geçiş sayısı, çözünürlük ve `Reset Warm-up = 0` gibi tercihler anlamlarına göre taşınır. Eski ve yeni INI enum sayıları doğrudan kopyalanmaz. Kaldırılan model dosyaları yükseltmede yalnız bilinen eski içerikleriyle eşleşiyorsa temizlenir; kullanıcıya ait farklı içerikler ve geri alma yedekleri korunur.
 
+## R5: stabilite düzeltmeleri
+
+XeFG'nin pozitif uyarıları geçerli kaynakları silmez veya hazır kareyi reddetmez. Native Frame Reuse açıkken HUD/UI, constants ile aynı gecikmeli kaynak kareyi kullanır; ileri kareler ayrılmış kaynağı ezemez. Tam ID ile reset takibi, aynı dört yuvalı doku indeksine düşen kareleri ayırır. Ayrıntılar `1.1-YENILIKLER.md` ve `KNOWN-LIMITATIONS.md` içindedir. İlk UI'nin constants'tan sonra gelmesi açık sınırdır.
+
 ## R4: yüksek hassasiyet ve Frame Reuse
 
 `NR_HPASS=1` yolundaki `temporal_post_fp32hp_grade_accel.spv`, doğrulanmış `temporal_post_fp32_grade_accel.spv` taşıyıcısına eşlenir. Taşıyıcı shader daha küçük bir bağlama kümesi kullanır; asıl hızlandırılmış pipeline'ın 12 bağlamalı düzeni, ACO makine kodu, özgün iş grubu ve push sabitleri korunur. Bu değişiklik model, kalite veya varsayılan işleme yolunu değiştirmez.
@@ -47,7 +51,7 @@ Native Frame Reuse'un incelenen depth/motion yolunda sıfırlama kararı, sabitl
 
 Uyumluluk yolunda Fast/Neural Detail/Interleaved değişimi aktif oturumu kapatmadan sonraki ayar kopyasına aktarılır. Model veya native çalışma yolu değişimi hâlâ mevcut GPU işinin tamamlanmasını bekler. Geçici kare atlamalarında FFX geçmişi sıfırlanır; sağlıklı hesaplama kaynakları yeniden oluşturulmaz. Kesintiden sonraki geçersiz hareket girdileri yine reddedilir.
 
-Kullanıcının son R2 oturumunu kendisinin kapattığı doğrulanmıştır. O kayıt NR kesintisi incelemesine aittir; yeni bir çökme olarak sınıflandırılmaz. R4 fiziksel oyun koşusu bu hazırlama ortamında yapılamaz.
+Kullanıcının son R2 oturumunu kendisinin kapattığı doğrulanmıştır. O kayıt NR kesintisi incelemesine aittir; yeni bir çökme olarak sınıflandırılmaz. R5 fiziksel oyun koşusu bu hazırlama ortamında yapılamaz.
 
 ## R2'den taşınan açılış düzeltmesi
 

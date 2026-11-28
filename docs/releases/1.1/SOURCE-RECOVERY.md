@@ -1,6 +1,16 @@
-# Lemmylevni 1.1 Base R4 — kaynak kurtarma
+# Lemmylevni 1.1 Base R5 — kaynak kurtarma
 
-Bu belge bu paketin kaynak kimliğini açıklayan güncel belgedir. 1.04 rc2, korunacak sağlayıcı dosyalarının başlangıç paketidir; R4'ün kaynak sürümü değildir.
+Bu belge bu paketin kaynak kimliğini açıklayan güncel belgedir. 1.04 rc2, korunacak sağlayıcı dosyalarının başlangıç paketidir; R5'in kaynak sürümü değildir.
+
+## R5 temel zinciri
+
+R5, tam R4 `257ba6b7946b1d23c61d966cf9cc860a74802e07` commit'i üzerine kurulur. R4'ün sabit kaynak checkpoint'i:
+
+https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/735ded6ccc24fc00bcde749445bfc9de10f4f642/development/mochi-1.1/r4-hotfix-source
+
+Bu temel geri kurulduktan sonra güncel R5 teslim kaydının belirttiği artımlı Git bundle'ı SHA-256 ile doğrulanıp uygulanır. Kesin R5 commit'i paketin `SOURCE_REVISION.txt` ve `evidence/1.1/source-manifest.json` dosyalarındadır. Teslimdeki R5 kurtarma manifesti bundle'ın bu temele bağlı olduğunu ve son ağaç kimliğini belirtir. R4 veya daha eski test fişleri R5 testleri olarak kullanılmaz.
+
+Aşağıdaki R3→R4 zinciri tarihsel temel kurtarmasıdır.
 
 ## Kesin kimlik
 

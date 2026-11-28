@@ -1,4 +1,14 @@
-# Lemmylevni 1.1 Base R4 değişiklikleri
+# Lemmylevni 1.1 Base R5 değişiklikleri
+
+## R5: XeFG kabulü ve kare eşleşmesi
+
+- XeFG kaynak etiketleri, backbuffer, kare sabitleri ve PresentId çağrılarında pozitif SDK uyarıları başarılı kabul edilir. Geçerli UI/HUD-less bilgisi silinmez, kaynak slotu yalnız gerçek negatif hata sonucunda geçersizleşir. Görüntülenen kare sayısı ve Present durum telemetrisi ayrı anlamlarını korur.
+- Native Frame Reuse sırasında constants'ın taahhüt ettiği kaynak yuvası HUD/UI dahil dört girdi için korunur. Gelecek kare bu yuvayı erken ezemez; canlı gecikme değişse de aynı hedefin girdileri ve yinelenen constants çağrısı aynı kaynak karede kalır. Sonraki kare yeni gecikmeyi kullanabilir.
+- Fallback reset kayıtları dört yuvalı doku indeksinden ayrılır ve tam 32 bit present ID ile tutulur. 100 ve 104 gibi kimlikler birbirini ezmez. SDK'nın reddettiği constants çağrısı reseti tüketmez; callback sırasında oluşan yeni fallback veya yeniden oluşturulan bağlamın kaydı eski onayla silinmez.
+- Reset takibi 256 kimlikle sınırlıdır. Kapasite aşılırsa tüketilmemiş kayıt atılmaz; açık iptal veya bağlam kapanışına kadar geçmiş sıfırlama korunur. Bu sınır GPU kaynağının tamamlandığını varsaymaz ve zaman aşımıyla kaynak bırakmaz.
+- Yeni regresyonlar gerçek üretim gövdelerini CPU kontrollü SDK/D3D sınırlarıyla çalıştırır. Model, kalite, çözünürlük, geçiş, Fast, sıfır Warmup, F5 ve varsayılan kapalı Frame Reuse tercihleri değişmez.
+
+İlk UI girdisinin başarılı constants çağrısından sonra gelmesi ayrı bir açık sınırdır. Bu turda sağlayıcı çağrıları ertelenmez veya SDK'ya körlemesine ikinci constants çağrısı yapılmaz. Başarılı kabul edilmiş fakat hiç sunulmamış bir karenin rezervasyonu yalnız mevcut Present/iptal/bağlam ömrü kurallarıyla bırakılır. Fiziksel oyun testi veya ölçülmüş FPS kazancı iddiası yoktur.
 
 ## Resmî v0.1.0-hotfix'ten seçilen düzeltmeler
 
@@ -19,7 +29,7 @@ Kaynak: [Mochi v0.1.0-hotfix](https://gitlab.com/mochizuki0323/DLSSNR-AMD/-/rele
 - Testler beklenen sağlayıcı çağrısının gerçekten yapıldığını, tekil kaldığını ve doğru kareyi taşıdığını denetler. Eksik çağrı, varsayılan sıfır değeriyle başarılı kabul edilmez.
 - Paket sürümü `1.1 base-r4` olarak ayrılır. Kaynak kurtarma belgesi güncel paketin kimliğine yönelir; 1.04 belgesi yeni kaynakmış gibi teslim edilmez.
 
-R3'ün iki düzeltme öncesi kaynak ağacı karşılaştırma girdisidir. R4 sonuçları son kaynak commit'inden yeniden üretilir. Geç isteğe bağlı UI girdisi ve sıra dışı optional fallback işareti taşması bu düzeltmelerle kapanmış sayılmaz; ayrıntılar `KNOWN-LIMITATIONS.md` içindedir. Fiziksel Windows/AMD GPU oyun kabulü, F5'in bütün oyunlarda düzelmesi veya yeni FPS/açılış kazancı iddiası yoktur.
+R3'ün iki düzeltme öncesi kaynak ağacı karşılaştırma girdisidir. R4 sonuçları son kaynak commit'inden yeniden üretilir. R4 döneminde geç isteğe bağlı UI girdisi ve aynı yuvaya düşen fallback işareti çakışması açık kalmıştı; çakışma R5'te düzeltildi, geç ilk UI sırası açık kalır; ayrıntılar `KNOWN-LIMITATIONS.md` içindedir. Fiziksel Windows/AMD GPU oyun kabulü, F5'in bütün oyunlarda düzelmesi veya yeni FPS/açılış kazancı iddiası yoktur.
 
 ## R3: NR sürekliliği
 
@@ -74,7 +84,7 @@ Optimized Quality'nin eski ve yeni ağırlık farkları karşılaştırılmışt
 
 ## Kapsam
 
-İlk 1.1 Base'ten korunan Mochi dışındaki tek üretim düzeltmesi mevcut Vulkan kare üretimi bağlantısındadır. HUD ayırma kapalıyken HUD düzeltmesi çalıştırılmaz; istenen HUD işlemi başarısız olursa kare üretimi sağlayıcısına başarılı hazırlık yapılmış gibi devam edilmez. Bu davranış mevcut D3D12 yoluyla eşleştirilmiştir. Yeni sağlayıcı veya özellik eklenmemiştir.
+İlk 1.1 Base'ten korunan Vulkan kare üretimi düzeltmesine R5'te ana XeFG sağlayıcısının SDK sonuç kabulü düzeltmesi eklenir. HUD ayırma kapalıyken HUD düzeltmesi çalıştırılmaz; istenen HUD işlemi başarısız olursa kare üretimi sağlayıcısına başarılı hazırlık yapılmış gibi devam edilmez. Bu davranış mevcut D3D12 yoluyla eşleştirilmiştir. Yeni sağlayıcı veya özellik eklenmemiştir.
 
 Diğer sağlayıcıların, x86 köprülerinin ve yardımcı sürecin teslim edilmiş dosyaları korunur. F5 çıkarılmaz; tam çözülmüş bir özellik olarak yeniden etiketlenmez. Vulkan HUD düzeltmesi, geçmiş F5 takılmalarının çözümü olarak sunulmaz.
 

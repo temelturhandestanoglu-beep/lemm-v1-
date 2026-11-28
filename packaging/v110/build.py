@@ -30,7 +30,7 @@ c = load('contracts', HERE / 'contracts.py')
 aco_templates = load('aco_templates', HERE / 'aco_templates.py')
 identity = load('source_identity', ROOT / 'packaging/h025/rebuild/source_identity.py')
 legacy = load('seal', ROOT / 'packaging/v164/build.py')
-legacy.VERSION, legacy.RELEASE_BUILD = '1.1', 'base-r4'
+legacy.VERSION, legacy.RELEASE_BUILD = '1.1', 'base-r5'
 common, require, sha, read = legacy.common, c.require, c.sha, c.read_json
 ROLES = {'core': ('OptiScaler.dll', 'opennr/OptiScaler.dll', 283),
          'nr': ('MochizukiNrRuntime.dll', 'opennr/MochizukiNrRuntime.dll', 7),
@@ -317,7 +317,7 @@ def assemble(args):
     shutil.copyfile(args.native_build / 'nr_present_probe.exe', tree / 'opennr/nr_present_probe.exe')
     stage_installer(tree, repo)
     manifest = copy.deepcopy(original)
-    manifest.update(version='1.1', release_build='base-r4', source_revision=snapshot['revision'],
+    manifest.update(version='1.1', release_build='base-r5', source_revision=snapshot['revision'],
                     base_release_manifest_sha256=c.BASE_MANIFEST_SHA256,
                     base_release_package_sha256='1c13db4e77c538ea121f1eb0c471905676dd4236efaf9ba85980f82cebc78ded',
                     package_kind='full-mochi-010-base',
@@ -344,7 +344,7 @@ def assemble(args):
     write(tree / 'installer/components.json', catalog)
     previous_info = read(baseline / 'BUILD-INFO.json')
     info = copy.deepcopy(previous_info)
-    info.update(product='Lemmylevni 1.1', product_version='1.1', release_build='base-r4', source_revision=snapshot['revision'],
+    info.update(product='Lemmylevni 1.1', product_version='1.1', release_build='base-r5', source_revision=snapshot['revision'],
                 binary_source_revision=snapshot['revision'], source_ancestor=c.BASE_REVISION,
                 source_lineage='Mochi update and bounded Vulkan FG HUD guard/failure fix from exact Lemmylevni 1.04 rc2; other provider/helper bytes retained.',
                 installer_source_revision=snapshot['revision'], installer_source_manifest_sha256=identity.snapshot_digest(snapshot),
@@ -357,7 +357,7 @@ def assemble(args):
                 mochi_runtime_rebuilt=True, mochi_runtime_inherited_pinned_binary=False,
                 base_source_revision=c.BASE_REVISION, base_release_manifest_sha256=c.BASE_MANIFEST_SHA256,
                 base_critical_sha256=c.BASE_CRITICAL_SHA256,
-                release_channel='base-r4', stable_release_accepted=False, windows_gpu_verified=False,
+                release_channel='base-r5', stable_release_accepted=False, windows_gpu_verified=False,
                 fps_gain_verified=False, ghosting_elimination_verified=False,
                 release_validation='Exact sealed package installer evidence is delivered separately with its SHA-256.',
                 regression_evidence_directory='evidence/1.1', runtime_rows=len(manifest['runtime']),
@@ -422,7 +422,7 @@ def verify_package(tree):
     tree = tree.resolve()
     manifest = legacy.verify_seal(tree)
     info = read(tree / 'BUILD-INFO.json')
-    require(info['product'] == 'Lemmylevni 1.1' and manifest['version'] == info['product_version'] == '1.1' and manifest['release_build'] == info['release_build'] == 'base-r4',
+    require(info['product'] == 'Lemmylevni 1.1' and manifest['version'] == info['product_version'] == '1.1' and manifest['release_build'] == info['release_build'] == 'base-r5',
             'Wrong package version')
     require(manifest['source_revision'] == info['source_revision'] == (tree / 'SOURCE_REVISION.txt').read_text().strip(),
             'Package source identities disagree')
