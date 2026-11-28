@@ -1,0 +1,105 @@
+{
+  "source_commit": "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+  "compile_command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-pthread",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-I",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "/workspace/library-files/lemmylevni-r5-hf1-20261128/evidence/regressions-committed/bridge-hf1/bridge-admission.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf1-20261128/evidence/regressions-committed/bridge-hf1/bridge-admission"
+  ],
+  "compile_exit": 0,
+  "cases": [
+    {
+      "case": "pending-preserves-context",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"pending-preserves-context\",\"off_requests\":1,\"on_requests\":0,\"resource_preparation_entries\":0,\"real_sdk_executed\":false}\n",
+      "stderr": ""
+    },
+    {
+      "case": "pending-burst-one-off",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"pending-burst-one-off\",\"off_requests\":1,\"on_requests\":0,\"resource_preparation_entries\":0,\"real_sdk_executed\":false}\n",
+      "stderr": ""
+    },
+    {
+      "case": "confirmed-pair-recovery",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"confirmed-pair-recovery\",\"off_requests\":1,\"on_requests\":1,\"resource_preparation_entries\":2,\"real_sdk_executed\":false}\n",
+      "stderr": ""
+    },
+    {
+      "case": "stale-export-stays-real",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"stale-export-stays-real\",\"off_requests\":1,\"on_requests\":0,\"resource_preparation_entries\":0,\"real_sdk_executed\":false}\n",
+      "stderr": ""
+    },
+    {
+      "case": "failed-off-refuses-present",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"failed-off-refuses-present\",\"off_requests\":1,\"on_requests\":0,\"resource_preparation_entries\":0,\"real_sdk_executed\":false}\n",
+      "stderr": ""
+    },
+    {
+      "case": "explicit-off-remains-off",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"explicit-off-remains-off\",\"off_requests\":1,\"on_requests\":0,\"resource_preparation_entries\":0,\"real_sdk_executed\":false}\n",
+      "stderr": ""
+    },
+    {
+      "case": "foreign-owner-defers",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"foreign-owner-defers\",\"off_requests\":0,\"on_requests\":0,\"resource_preparation_entries\":0,\"real_sdk_executed\":false}\n",
+      "stderr": ""
+    },
+    {
+      "case": "same-thread-reentry-defers",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"same-thread-reentry-defers\",\"off_requests\":0,\"on_requests\":0,\"resource_preparation_entries\":0,\"real_sdk_executed\":false}\n",
+      "stderr": ""
+    }
+  ],
+  "production_sha256": {
+    "provider": "fd5535fc8bc03766714e14f0755c18286ae393a686b342bd7ce67e6f31a289ec",
+    "bridge": "3cbbd4279d52664a36a9874d2e3c64af117e5b8adacfc662d62ae6287bad69a1",
+    "guides": "a5abd693e46df6764f184a97a453d781c695c2adbb95b52ad6394cc894015464",
+    "feature": "e5ddffdd77ff130886360356e9be1104237c6ef162b4e492aa6f86cc61ce38bf",
+    "feature12": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
+    "owned_mutex": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+  },
+  "extracted_sha256": {
+    "xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(": "e890ebe900850e821252ce3e66c906a280acf9a6746de72d01ce9352f51ed879",
+    "bool XeFG_Dx12::PresentSafe(": "b95b88d803c7d991f437c43c658de3f380b2c1b4d528b09734253896e3c53b38",
+    "bool XeFG_Dx12::TryDeactivate(": "1acfa04d6f084814045db53956373a6130e2aa1e32535314033c776d2f0c1df3",
+    "void XeFG_Dx12::Deactivate(": "d2970175d4ac7284cf0eb7ab895510bc89581009fc68fbce06799802a710df69",
+    "void XeFG_Dx12::Activate(": "14da3c9de51b4776559d45a14347210315d59eecfcabe651a0e9261f0208bf8c",
+    "void XeFG_Dx12::EvaluateState(": "e9827d4ceeed255ea0e19eccb7609b1ef81ff80f8174c2d06fe00de42df568d1",
+    "void XeFG_Dx12::EvaluateStateUnderLock(": "10566e383e944cac3fdf28229318639bb6ebba1953afa7269246e7b551dd51b2",
+    "bool XeFG_Dx12::OpenAdmissionSlot(": "74a80ace28ed9ff3b82e65cafc30c4c7b0ddcae13ea7b1649d148199cb0e8fe1",
+    "std::optional<xefg::FrameKey> XeFG_Dx12::BindSourceFrame(": "86c72c8dbf307c678f81915d9d0998a6cda9cf4f6306ab07f2448c6cca5932d8",
+    "bool XeFG_Dx12::SetResourceForFrame(": "6aa03038cebf3b3ff994049b439d922370743b967632db84b349f12eacc8a15f",
+    "bool XeFG_Dx12::SetResource(": "895211a7dc4813b4c9297109a3b047567f7df8e63538f32190ec0c22ac84e32e",
+    "bool XeFG_Dx12::SuppressAdmission(": "e82af4c27751ce859f0ca4f469a7327c6914dac0cbdc9fe3aa77e59d7ee20ba2",
+    "bool XeFG_Dx12::RearmAdmission(": "297378ace72ab00d070b7824d8d5614319d8f6bfd0f4c41810934a4ea7982382",
+    "void XeFG_Dx12::BeginPresentAdmission(": "1df41416a30eab10b6ed3f1fa8e9e15d07e0580090c7e236a7e38454d3ce3583",
+    "void XeFG_Dx12::SkipPresentAdmission(": "94b74f51005d2f5b8eff0e3043c54aa78d5614f10a719ca5cf14dbc22e5780bc",
+    "StartNewFrame": "bc93ec3d540b58aa9b646346cdfdc4911fbffa651f7d1a8298400223f470c8cf",
+    "NewFrame": "f867fd9e5018826631707d7824d8dc1fb6176072e4724432a0f9f1678ddbd0ba",
+    "SetResourceInternal admission prefix": "5bad5448aeaa40cc630dc710c94c3bc2f8bea043774bec95daa4ee5a7d9dea52",
+    "bridge": "6e6ecc2c24b413e2dda68326a047af1b3c669887cdc744bcb85a6b1fdac24452",
+    "OwnedMutex classes": "bfe26ef50ee8afb2453925e3275364bd868e4af4c9bd50fb521341fbbb099273",
+    "FinishExport": "1f999c4ecc481ba64698e48540891a0a072c0697e41e6f909084b6aa14139f96"
+  },
+  "production_unchanged": true,
+  "gpu_executed": false,
+  "real_sdk_executed": false,
+  "scope": "Real bridge admission, provider state/SDK request transitions, current-frame guide export validation; D3D/SDK API boundaries doubled"
+}

@@ -1,0 +1,30 @@
+{
+  "release": "1.1 base-r5-hf1",
+  "source_commit": "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+  "source_manifest_sha256": "83a225bd2a716607a7749c8d627debaef66a7cebe57197fb50864addbc144423",
+  "baseline_core_sha256": "80e21f25ddc3135d1bec24ad607cd16407581093281addad5fc7a5b8b97ebac2",
+  "core": {
+    "sha256": "41e4bb7c811aea654a13d4944174be047bac26c831c9c4a87829f15e75ac3f08",
+    "bytes": 37696000,
+    "architecture": "x64",
+    "exports_sha256": "7b303a769e884742f05217f8f0b885841f11b7bc4fdc40e6760bda2cecf3a117"
+  },
+  "full_clean_build": true,
+  "compiled_translation_units": 283,
+  "reused_objects": 0,
+  "export_abi_matches_r5": true,
+  "imports_match_r5": true,
+  "regression_groups_passed": 8,
+  "gpu_or_game_execution": false,
+  "host_lost_confirmed_fixed": false,
+  "payload": [
+    "OptiScaler64/OptiScaler.dll"
+  ],
+  "archive": "/workspace/scratch/8cacb0bbcb91/Mochi-R5-HF1.zip",
+  "archive_bytes": 10227888,
+  "archive_sha256": "c8ea82ccd18a80f61058bb44c137238d97fe67483dfb6d52efc3c1d7d6441966",
+  "copy_target": "Black Ops II game directory/OptiScaler64/OptiScaler.dll",
+  "rollback": "Back up the previous DLL before replacing it; restore that exact DLL to roll back.",
+  "library_file_id": "libfile_fde3_f-849edbb7a3ac8191868cf05b8060df4c_9b76d0a6c7548191b8ed6c61adf04117",
+  "download_url": "https://chatgpt.com/library?file_id=libfile_fde3_f-849edbb7a3ac8191868cf05b8060df4c_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal"
+}

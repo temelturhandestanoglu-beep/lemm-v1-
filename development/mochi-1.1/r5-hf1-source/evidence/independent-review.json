@@ -1,0 +1,29 @@
+{
+  "reviewed_source": "000512c3ee8a0e8dc6db5a396562ace22b37136d",
+  "base": "7cb87d4125354a22355b99505aa9195dd85d0245",
+  "agent": "hf1_independent_review",
+  "critical": [],
+  "important": [],
+  "minor": [
+    "Retaining active context during missing guides can cause existing frame-jump warnings to repeat. No dispatch counters changed to hide this warning."
+  ],
+  "checked": [
+    "Narrow OwnedTryLockGuard ends before EvaluateState555",
+    "Contention/reentry defers and balances Hudfix without BridgeFailure",
+    "Confirmed-Off and prepared Present gates unchanged",
+    "Current frame/fence validation unchanged",
+    "Metadata probe then later current pair rearm",
+    "ANR trace calls exactly once, keeps results and LastError, at most6records"
+  ],
+  "independent_execution": {
+    "green_cases": 8,
+    "expected_baseline_red_cases": 3
+  },
+  "limits": [
+    "No physical GPU or game run",
+    "No HostLost fix proven",
+    "ANR trace behavior reviewed statically, not executed by new CPU regression",
+    "Async log records can be lost on forced process exit; explicit blocking log mode can still incur queue latency",
+    "Existing pre-guard StartNewFrame concurrency scope unchanged"
+  ]
+}
