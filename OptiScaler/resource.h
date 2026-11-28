@@ -30,7 +30,7 @@
 // show. VER_MAJOR/MINOR/HOTFIX above stay the upstream base: the update check compares them with
 // upstream's latest release, and they are the DLL's file version.
 #define VER_FORK_VERSION "1.1"
-#define VER_FORK_RELEASE_BUILD "base-r5-hf1"
+#define VER_FORK_RELEASE_BUILD "base-r5-hf2"
 #define VER_FORK_LABEL VER_FORK_VERSION " " VER_FORK_RELEASE_BUILD
 #ifndef VER_FORK_TAG
 #define VER_FORK_TAG "-lemmylevni"

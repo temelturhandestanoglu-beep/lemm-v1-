@@ -252,7 +252,7 @@ def main():
         unit = unit.replace('// @'+name+'@', section)
     cpp, exe = out/'confidence.cpp', out/'confidence'
     cpp.write_text(unit)
-    command = ['c++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
+    command = ['c++', '-include', str(root/'tests/host_progress_boundary_stub.h'), '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
                '-fsanitize=undefined', '-fno-sanitize-recover=all', '-pthread',
                '-I'+str(base), str(cpp), '-o', str(exe)]
     compile_result = subprocess.run(command, capture_output=True, text=True)

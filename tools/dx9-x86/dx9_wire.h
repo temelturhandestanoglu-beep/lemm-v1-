@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <type_traits>
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <memory>
 #include <new>
@@ -252,9 +253,25 @@ inline DWORD Remaining(uint64_t deadline)
 // reference a returned stack frame. The faulted bridge stops using the pipe;
 // at most that final incomplete operation is retained until process teardown.
 // No blocking GetOverlappedResult is allowed on the game presentation thread.
-inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, bool write, uint64_t deadline,
-                          bool allowReadyCompletion = false, bool* issued = nullptr)
+struct TransferFailure
 {
+    enum class Point : uint32_t { None, Header, Size, Allocation, Event, BeforeIo, Io, Wait, Completion, ByteCount, AfterIo };
+    Point point = Point::None;
+    DWORD error = 0, waitResult = 0;
+    uint32_t transferred = 0;
+};
+inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, bool write, uint64_t deadline,
+                          bool allowReadyCompletion = false, bool* issued = nullptr, TransferFailure* failure = nullptr,
+                          std::atomic_bool* writeAttempted = nullptr)
+{
+    if (failure) *failure = {};
+    const auto failed = [&](TransferFailure::Point point, DWORD error, uint32_t transferred = 0, DWORD waitResult = 0)
+    {
+        // Preserve the failing API's error before cancellation and handle cleanup
+        // can change last-error. This report never controls the wire operation.
+        if (failure) *failure = {point, error, waitResult, transferred};
+        return false;
+    };
     struct Operation
     {
         OVERLAPPED overlap {};
@@ -264,17 +281,17 @@ inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, b
     if (size > sizeof(Operation::bytes))
     {
         SetLastError(ERROR_INVALID_DATA);
-        return false;
+        return failed(TransferFailure::Point::Size, ERROR_INVALID_DATA);
     }
     if (!size) return true;
     auto operation = std::unique_ptr<Operation>(new (std::nothrow) Operation);
     if (!operation)
     {
         SetLastError(ERROR_NOT_ENOUGH_MEMORY);
-        return false;
+        return failed(TransferFailure::Point::Allocation, ERROR_NOT_ENOUGH_MEMORY);
     }
     operation->event.reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-    if (!operation->event) return false;
+    if (!operation->event) return failed(TransferFailure::Point::Event, GetLastError());
     if (write) std::memcpy(operation->bytes.data(), data, size);
     uint32_t transferred = 0;
     while (transferred < size)
@@ -283,7 +300,7 @@ inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, b
         if (!remaining && !allowReadyCompletion)
         {
             SetLastError(ERROR_TIMEOUT);
-            return false;
+            return failed(TransferFailure::Point::BeforeIo, ERROR_TIMEOUT, transferred);
         }
         auto& ov = operation->overlap;
         ov = {};
@@ -292,43 +309,48 @@ inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, b
         DWORD n = 0;
         auto* at = operation->bytes.data() + transferred;
         if (issued) *issued = true;
+        if (write && writeAttempted) writeAttempted->store(true, std::memory_order_release);
         BOOL ok = write ? WriteFile(pipe, at, size - transferred, &n, &ov)
                         : ReadFile(pipe, at, size - transferred, &n, &ov);
         if (!ok)
         {
-            if (GetLastError() != ERROR_IO_PENDING)
-                return false;
+            const DWORD ioError = GetLastError();
+            if (ioError != ERROR_IO_PENDING)
+                return failed(TransferFailure::Point::Io, ioError, transferred);
             HANDLE waits[] { ov.hEvent, peer };
             const DWORD rc = WaitForMultipleObjects(2, waits, FALSE, Remaining(deadline));
             if (rc != WAIT_OBJECT_0)
             {
+                const DWORD waitError = rc == WAIT_FAILED ? GetLastError() :
+                    (rc == WAIT_TIMEOUT ? ERROR_TIMEOUT : ERROR_BROKEN_PIPE);
                 CancelIoEx(pipe, &ov);
                 if (!GetOverlappedResult(pipe, &ov, &n, FALSE) && GetLastError() == ERROR_IO_INCOMPLETE)
                     (void)operation.release(); // kernel still owns overlap/buffer/event
                 SetLastError(rc == WAIT_TIMEOUT ? ERROR_TIMEOUT : ERROR_BROKEN_PIPE);
-                return false;
+                return failed(TransferFailure::Point::Wait, waitError, transferred, rc);
             }
             if (!GetOverlappedResult(pipe, &ov, &n, FALSE))
             {
-                if (GetLastError() == ERROR_IO_INCOMPLETE)
+                const DWORD completionError = GetLastError();
+                if (completionError == ERROR_IO_INCOMPLETE)
                 {
                     CancelIoEx(pipe, &ov);
                     (void)operation.release();
                 }
-                return false;
+                return failed(TransferFailure::Point::Completion, completionError, transferred);
             }
         }
         if (!n || n > size - transferred)
         {
             SetLastError(ERROR_INVALID_DATA);
-            return false;
+            return failed(TransferFailure::Point::ByteCount, ERROR_INVALID_DATA, transferred);
         }
         transferred += n;
     }
     if (!allowReadyCompletion && deadline != UINT64_MAX && GetTickCount64() > deadline)
     {
         SetLastError(ERROR_TIMEOUT);
-        return false;
+        return failed(TransferFailure::Point::AfterIo, ERROR_TIMEOUT, transferred);
     }
     if (!write) std::memcpy(data, operation->bytes.data(), size);
     return true;
@@ -348,13 +370,18 @@ inline bool Receive(HANDLE p, HANDLE peer, void* b, uint32_t n, DWORD t = IpcTim
 // A request is a post and the collection of its answer. The game side may post a frame, let the game
 // run, and collect the answer at its next Present; it collects before anything else uses the pipe.
 inline bool PostUntil(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, uint64_t deadline,
-                      bool* issued = nullptr)
+                      bool* issued = nullptr, TransferFailure* failure = nullptr, std::atomic_bool* writeAttempted = nullptr)
 {
     Header h;
     h.kind = kind;
     h.bytes = bytes;
-    return ValidHeader(h) && TransferUntil(p, peer, &h, sizeof(h), true, deadline, false, issued) &&
-           (!bytes || TransferUntil(p, peer, const_cast<void*>(body), bytes, true, deadline, false, issued));
+    if (!ValidHeader(h))
+    {
+        if (failure) *failure = {TransferFailure::Point::Header, ERROR_INVALID_DATA};
+        return false;
+    }
+    return TransferUntil(p, peer, &h, sizeof(h), true, deadline, false, issued, failure, writeAttempted) &&
+           (!bytes || TransferUntil(p, peer, const_cast<void*>(body), bytes, true, deadline, false, issued, failure, writeAttempted));
 }
 inline bool Post(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, DWORD timeoutMs = IpcTimeoutMs)
 {

@@ -276,12 +276,12 @@ def main():
                'void BypassSource(', 'bool RecordFlow(', 'bool ReadSceneCut(', 'void QueueSceneCut(')
     methods = [block(text, marker) for marker in markers]
     methods.append(block(text, 'struct GuideRecordingGuard') + ';')
-    start = text.index('        const auto frameSignal=queue->Signal(fence.Get(), ++serial);')
+    start = text.index('        const auto frameSignal=')
     signal = text[start:text.index('        bool currentSceneCut=false;', start)]
     unit = FIXTURE.replace('// @@METHODS@@', '\n'.join(methods)).replace('// @@SIGNAL@@', signal)
     cpp, binary = out/'ffx-gap.cpp', out/'ffx-gap'
     cpp.write_text(unit)
-    command = ['c++', '-std=c++20', '-O1', '-g', '-fsanitize=undefined', '-fno-sanitize-recover=all',
+    command = ['c++', '-include', str(root/'tests/host_progress_boundary_stub.h'), '-std=c++20', '-O1', '-g', '-fsanitize=undefined', '-fno-sanitize-recover=all',
                '-I'+str(root/'OptiScaler'), str(cpp), '-o', str(binary)]
     build = subprocess.run(command, capture_output=True, text=True)
     (out/'compile.log').write_text(build.stdout+build.stderr)

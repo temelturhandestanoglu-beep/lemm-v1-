@@ -43,7 +43,8 @@ def main():
     host = (ROOT/'tools/dx9-x86/host.cpp').read_text()
     case = host[host.index('            case Kind::LifecycleFrame:'):host.index('            case Kind::IdentifiedFrame:')]
     cpp = output/'host103.cpp'
-    cpp.write_text((fixtures/'host.cpp.in').read_text().replace('// @CASE@',case))
+    cpp.write_text((fixtures/'host.cpp.in').read_text().replace('// @CASE@',case).replace(
+        '@HOST_PROGRESS_HEADER@', str(ROOT/'OptiScaler/diagnostics/HostProgress.h')))
     binary = output/'host103'
     subprocess.run(['c++','-std=c++20','-fshort-wchar','-pthread','-I'+str(fixtures),
                     '-I'+str(ROOT/'tools/dx9-x86'),str(cpp),'-o',str(binary)],check=True)

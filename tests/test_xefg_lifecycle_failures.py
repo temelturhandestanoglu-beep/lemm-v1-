@@ -32,7 +32,8 @@ bodies+='\n'+'\n'.join(extract('bool IFGFeature_Dx12::'+entry+'(',base).replace(
                          for entry in ('CreateSwapchain','CreateSwapchain1'))
 bodies+='\n'+'\n'.join(extract('HRESULT FGHooks::'+entry+'(',hooks) for entry in ('CreateSwapChain','CreateSwapChainForHwnd'))
 bodies+='\n'+extract('bool FGHooks::IsSecondWindow(',hooks)
-stub='#include "'+str((a.repo/'OptiScaler/framegen/StreamlineInputGeneration.h').resolve())+'"\n'+\
+stub='#include "'+str((a.repo/'tests/host_progress_boundary_stub.h').resolve())+'"\n'+\
+ '#include "'+str((a.repo/'OptiScaler/framegen/StreamlineInputGeneration.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_DynamicSamples.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFGFrameAdmission.h').resolve())+'"\n'+r'''

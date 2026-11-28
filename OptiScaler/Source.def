@@ -1264,6 +1264,7 @@ wglUseFontOutlinesA = _wglUseFontOutlinesA @1433
 wglUseFontOutlinesW = _wglUseFontOutlinesW @1434
 LemmylevniBeginFrame103 @1457
 LemmylevniEndFrame103 @1458
+LemmylevniAttachHostProgress @1459
 
 ; Preserve the existing dllexport ABI ordinals when adding frame scope exports.
 GetFfxResourceDescriptionDX11 @257

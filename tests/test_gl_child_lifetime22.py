@@ -53,7 +53,7 @@ def main():
     cpp = out/'gl-child.cpp'
     binary = out/'gl-child'
     cpp.write_text(unit+'\n'+body)
-    commands = [['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all',
+    commands = [['c++', '-include', str(ROOT/'tests/host_progress_boundary_stub.h'),'-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all',
                  '-I'+str(ROOT/'OptiScaler'),str(cpp),'-o',str(binary)], [str(binary)]]
     records = []
     for label, command in zip(['compile','run'],commands):

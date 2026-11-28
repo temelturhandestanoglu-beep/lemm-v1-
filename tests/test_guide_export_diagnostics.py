@@ -209,7 +209,7 @@ call = "candidate.FinishExport(t.owner,t.postScaled,&t.owner.lastGuideExport)" i
 unit = unit.replace("// @CALL@", call)
 cpp, binary = out / "actual_finish_export.cpp", out / "actual_finish_export"
 cpp.write_text(unit)
-command = ["g++", "-std=c++20", "-O1", "-g", "-pthread", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+command = ["g++", '-include', str(repo/'tests/host_progress_boundary_stub.h'), "-std=c++20", "-O1", "-g", "-pthread", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
            "-fno-pie", "-no-pie", "-DREQUIRE_DIAGNOSTICS=1", "-I", str(repo), str(cpp), "-o", str(binary)]
 build = subprocess.run(command, capture_output=True, text=True)
 (out / "compile.log").write_text(build.stdout + build.stderr)

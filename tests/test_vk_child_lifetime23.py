@@ -67,7 +67,7 @@ def main():
     cpp = out / 'vulkan-lifetime.cpp'
     binary = out / 'vulkan-lifetime'
     cpp.write_text(unit + '\n' + body)
-    compile_command = ['c++', '-std=c++20', '-O1', '-g', '-pthread',
+    compile_command = ['c++', '-include', str(root/'tests/host_progress_boundary_stub.h'), '-std=c++20', '-O1', '-g', '-pthread',
         '-fsanitize=undefined', '-fno-sanitize-recover=all',
         '-I' + str(root / 'OptiScaler'), str(cpp), '-o', str(binary)]
     compiled = subprocess.run(compile_command, capture_output=True, text=True)

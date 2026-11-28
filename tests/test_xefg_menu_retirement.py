@@ -384,7 +384,7 @@ int main(int argc, char** argv) {
 unit = a.out / 'xefg_menu_retirement.cpp'
 binary = a.out / 'xefg_menu_retirement'
 unit.write_text(stub + '\n'.join(menu_bodies + xe_bodies) + caller_stub + bridge_body + caller_main + main)
-commands = [('compile', ['c++', '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-include', str(a.repo/'OptiScaler/misc/StageTiming103.h'), '-std=c++20', '-O0', '-g', '-fsanitize=undefined', str(unit), '-o', str(binary)])]
+commands = [('compile', ['c++', '-include', str(a.repo/'tests/host_progress_boundary_stub.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-include', str(a.repo/'OptiScaler/misc/StageTiming103.h'), '-std=c++20', '-O0', '-g', '-fsanitize=undefined', str(unit), '-o', str(binary)])]
 commands += [(mode, [str(binary), mode]) for mode in ['complete', 'sdk-refusal', 'timeout', 'stale-event', 'removed', 'caller-complete', 'caller-timeout', 'caller-timeout-retry', 'caller-plain-timeout']]
 records = []
 for name, command in commands:

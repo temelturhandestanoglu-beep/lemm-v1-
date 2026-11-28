@@ -58,7 +58,7 @@ def main():
         unit = unit.replace('// @'+name+'@', text)
     cpp, binary = out/'continuity.cpp', out/'continuity'
     cpp.write_text(unit)
-    command = ['c++', '-std=c++20', '-O1', '-g', '-fsanitize=undefined', '-fno-sanitize-recover=all',
+    command = ['c++', '-include', str(root/'tests/host_progress_boundary_stub.h'), '-std=c++20', '-O1', '-g', '-fsanitize=undefined', '-fno-sanitize-recover=all',
                '-I'+str(root/'OptiScaler'), str(cpp), '-o', str(binary)]
     build = subprocess.run(command, capture_output=True, text=True)
     (out/'compile.log').write_text(build.stdout+build.stderr)

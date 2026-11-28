@@ -10,6 +10,7 @@
 #include <framegen/xefg/XeFG_Dx12.h>
 #include <misc/GpuFence.h>
 #include <misc/GpuRetirement.h>
+#include <diagnostics/HostProgress.h>
 #include "dx11_with_dx12_sc.h"
 
 #include <with_dx12/with_dx12.h>
@@ -675,18 +676,26 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     };
     _copyWaitStarted = GetTickCount64();
     _copyWaitRemaining = BridgeCopy::PresentWaitBudgetMs;
-    if (!_RecoverCopyTimeline())
+    if (!Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CorePrepare, [&] { return _RecoverCopyTimeline(); }))
         return presentReal("unconfirmed copy submission", Drop::Failure::Copy);
 
-    if (!_InitInteropObjects())
+    if (!Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CorePrepare, [&] { return _InitInteropObjects(); }))
         return presentReal("interop setup", Drop::Failure::Setup);
 
-    auto dx11Index = _GetDx11BackBufferIndexForPresent();
+    auto dx11Index = Lemmylevni::Diagnostics::HostProgress::Call(
+        Lemmylevni::Diagnostics::HostProgress::Phase::CorePrepare,
+        [&] { return _GetDx11BackBufferIndexForPresent(); });
 
-    if (!_RequestSharedBackBuffer(dx11Index))
+    if (!Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CorePrepare,
+            [&] { return _RequestSharedBackBuffer(dx11Index); }))
         return presentReal("shared backbuffer", Drop::Failure::SharedBuffer);
 
-    if (!_CopyDx11BackBufferToShared(dx11Index, traceEnabled ? &trace : nullptr))
+    if (!Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CorePrepare,
+            [&] { return _CopyDx11BackBufferToShared(dx11Index, traceEnabled ? &trace : nullptr); }))
         return presentReal("D3D11 copy", Drop::Failure::SourceCopy);
 
     // In the 32-bit bridge's host the depth buffer bound now is the game's scene depth: it crosses with the frame,
@@ -699,6 +708,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         (fgNeedsGuides || DlssNr::Backend::PresentWorkRequested() ||
          Config::Instance()->LegacyFsrNative.value_or_default()))
     {
+        Lemmylevni::Diagnostics::HostProgress::Scope prepareProgress(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CorePrepare);
         // The plain NR presenter has no FG object, but owns the same bridge
         // queue used below by MenuOverlayDx::Present. Capture for that owner.
         auto fgQueue = _fg ? _fg->GetCommandQueue() : _dx12CommandQueue;
@@ -735,13 +746,18 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     else if (Dx11SceneDepth::Instance().Followed(_dx11Context))
         Dx11SceneDepth::Instance().EndFor(_dx11Device);
 
-    if (!_WaitDx11ThenDx12())
+    if (!Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CorePrepare, [&] { return _WaitDx11ThenDx12(); }))
         return presentReal("D3D11 to D3D12 wait", Drop::Failure::QueueWait);
 
-    if (!_CopyDx11SharedToDx12FGBackBuffer(dx11Index, traceEnabled ? &trace : nullptr))
+    if (!Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CorePrepare,
+            [&] { return _CopyDx11SharedToDx12FGBackBuffer(dx11Index, traceEnabled ? &trace : nullptr); }))
         return presentReal("D3D12 copy", Drop::Failure::Copy);
 
-    if (!_WaitForInteropCopyOnPresentQueue())
+    if (!Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CorePrepare,
+            [&] { return _WaitForInteropCopyOnPresentQueue(); }))
         return presentReal("present queue wait", Drop::Failure::PresentWait);
     const bool fgHookedPresenter =
         State::Instance().currentFGSwapchain == _fgSwapChain && !FGHooks::IsDx12InteropPresentSC(_fgSwapChain);
@@ -835,10 +851,13 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                                                                      _upscale->RenderHeight(), _upscale->NrFirst() };
             const bool preferNativeGuides = !dlssg && State::Instance().activeFgOutput == FGOutput::XeFG &&
                 Dx11DepthCrossing::BridgeHost() && Config::Instance()->FGXeFGLegacyNativeGuides.value_or_default();
-            ready = AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
-                                                   settings, &guides, neural, true,
-                                                   DlssNr::LegacyFrame::FrameUse::Automatic, realDepth, nullptr,
-                                                   preferNativeGuides);
+            ready = Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::CoreGuides, [&] {
+                    return AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
+                                                         settings, &guides, neural, true,
+                                                         DlssNr::LegacyFrame::FrameUse::Automatic, realDepth, nullptr,
+                                                         preferNativeGuides);
+                });
             AmdPresentExperimental::LegacyFsr::PendingSource = {};
             if (traceEnabled)
             {
@@ -963,7 +982,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 {
                     // Suppression clears admission slots. Serialize that change with native FG Present,
                     // but never wait on a busy/reentrant provider or carry this lease into EvaluateState.
-                    OwnedTryLockGuard admissionLock(xefg->Mutex, 2);
+                    auto admissionLock = Lemmylevni::Diagnostics::HostProgress::Call(
+                        Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
+                        [&] { return OwnedTryLockGuard(xefg->Mutex, 2); });
                     if (!admissionLock)
                     {
                         if (dx11HudfixPresent)
@@ -999,7 +1020,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
             constants.displayWidth = usable ? guideOutputWidth : desc.BufferDesc.Width;
             constants.displayHeight = usable ? guideOutputHeight : desc.BufferDesc.Height;
             if (usable || !_fg->FrameGenerationContext() || !fgEnabled)
-                _fg->EvaluateState(_dx12Device, constants);
+                Lemmylevni::Diagnostics::HostProgress::Call(
+                    Lemmylevni::Diagnostics::HostProgress::Phase::CoreEvaluate,
+                    [&] { _fg->EvaluateState(_dx12Device, constants); });
             if (usable && _fg->IsActive() && !_fg->IsPaused())
             {
                 // As on D3D12: OptiScaler spaces XeFG's presents and the pacing hooks only forward. Their period, fed
@@ -1024,11 +1047,15 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 resource.type = FG_ResourceType::Velocity;
                 resource.resource = guides.motion.Get();
                 const bool motionTagged = firstAnrCall(1u, "motion-tag", traceAnrFirstUse,
-                                                       [&] { return _fg->SetResource(&resource); });
+                    [&] { return Lemmylevni::Diagnostics::HostProgress::Call(
+                        Lemmylevni::Diagnostics::HostProgress::Phase::CoreMotion,
+                        [&] { return _fg->SetResource(&resource); }); });
                 resource.type = FG_ResourceType::Depth;
                 resource.resource = guides.depth.Get();
                 const bool depthTagged = firstAnrCall(2u, "depth-tag", traceAnrFirstUse,
-                                                      [&] { return _fg->SetResource(&resource); });
+                    [&] { return Lemmylevni::Diagnostics::HostProgress::Call(
+                        Lemmylevni::Diagnostics::HostProgress::Phase::CoreDepth,
+                        [&] { return _fg->SetResource(&resource); }); });
                 anrTagsAcceptedThisFrame = traceAnrFirstUse && motionTagged && depthTagged;
                 if (motionTagged && depthTagged) {
                     deliveredFrame=guides.provenance;
@@ -1050,6 +1077,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     // drawing it here would double-enter the overlay path before the FG present hook.
     if (!fgHookedPresenter)
     {
+        Lemmylevni::Diagnostics::HostProgress::Scope overlayProgress(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CoreOverlay);
         MenuOverlayDx::Present(_fgSwapChain, SyncInterval, Flags, nullptr, _dx12CommandQueue, _handle, false, _fgSwapChain, realDepth);
         if (realDepth)
             _depthCrossing.Used(_dx12CommandQueue);
@@ -1067,7 +1096,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         // A zero sync interval alone can still block on this hidden queue. The visible
         // FG swapchain owns presentation; a busy hidden chain must not delay it.
         const UINT realFlags = Flags | DXGI_PRESENT_DO_NOT_WAIT;
-        auto realPresentResult = _real->Present(0, realFlags);
+        auto realPresentResult = Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CoreHiddenPresent,
+            [&] { return _real->Present(0, realFlags); });
 
         // Backpressure on the hidden chain is expected. Do not retry it or flush
         // a warning per frame; retain diagnostics for actual presentation failures.
@@ -1084,7 +1115,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     const auto visibleStarted = traceEnabled ? Util::MillisecondsNow() : 0;
     DanielSwapchainInterop::RetryPending(_fgSwapChain);
     auto result = firstAnrCall(4u, "visible-present", anrTagsAcceptedThisFrame,
-                               [&] { return _fgSwapChain->Present(SyncInterval, Flags); });
+        [&] { return Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CoreVisiblePresent,
+            [&] { return _fgSwapChain->Present(SyncInterval, Flags); }); });
     if (traceEnabled)
     {
         trace.visiblePresentMs = Util::MillisecondsNow() - visibleStarted;
@@ -1544,6 +1577,11 @@ extern "C" __declspec(dllexport) uint32_t OptiScalerHostPresentBoundary(IUnknown
     ComPtr<Dx11wDx12SC> bridge;
     if (FAILED(wrapper->QueryInterface(IID_PPV_ARGS(&bridge)))) return 0;
     return bridge->HostPresentBoundary(generation);
+}
+
+extern "C" __declspec(dllexport) BOOL WINAPI LemmylevniAttachHostProgress(const wchar_t* mappingName, UINT parentPid)
+{
+    return Lemmylevni::Diagnostics::HostProgress::Attach(mappingName, parentPid) ? TRUE : FALSE;
 }
 
 HRESULT STDMETHODCALLTYPE Dx11wDx12SC::GetBuffer(UINT Buffer, REFIID riid, void** ppSurface)

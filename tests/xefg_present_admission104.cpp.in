@@ -1,6 +1,7 @@
 // Production constructor, COM identity, owner registry/scopes, pacing and Present bodies
 // are inserted unchanged. Only native COM/Win32/graphics boundaries are doubled.
 #include "OptiScaler/framegen/lifecycle/FrameBundle.h"
+#include "tests/host_progress_boundary_stub.h"
 #include <atomic>
 #include <chrono>
 #include <condition_variable>

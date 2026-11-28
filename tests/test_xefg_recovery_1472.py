@@ -36,7 +36,8 @@ if 'xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(' in src:
  bodies=extract('xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(')+'\n'+extract('bool XeFG_Dx12::PresentSafe(')+'\n'+bodies
 else:
  bodies='bool XeFG_Dx12::PresentSafe(bool)const{return true;}\n'+bodies
-stub='#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
+stub='#include "'+str((a.repo/'tests/host_progress_boundary_stub.h').resolve())+'"\n'+\
+ '#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_DynamicSamples.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFGFrameAdmission.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_Capacity.h').resolve())+'"\n'+r'''

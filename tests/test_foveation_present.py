@@ -46,7 +46,7 @@ def main():
     unit=a.out/'foveation-present.cpp';unit.write_text(fixture.replace('// @@PRODUCTION@@',production)
         .replace('// @@PRODUCTION_TELEMETRY@@',timing).replace('// @@PRODUCTION_SUBMISSION@@',submission).replace('// @@PRODUCTION_CONSUMER@@',consumer).replace('// @@PRODUCTION_BACKEND@@',backend_body).replace('// @@PRODUCTION_BACKEND_TYPES@@',backend_types).replace('// @@PRODUCTION_BACKEND_DECL@@',backend_decl))
     binary=a.out/'foveation-present'
-    command=['g++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all',
+    command=['g++', '-include', str(root/'tests/host_progress_boundary_stub.h'),'-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all',
              '-I'+str(root/'OptiScaler'),str(unit),'-o',str(binary)]
     build=subprocess.run(command,capture_output=True,text=True)
     (a.out/'compile.log').write_text(build.stdout+build.stderr)

@@ -139,7 +139,7 @@ bool InputCommon::xefg_present_status(XeFGBatchStatusTicket ticket,uint32_t coun
         fixture = fixture.replace(token, value)
     cpp, executable = out / 'fixture.cpp', out / 'fixture'
     cpp.write_text(fixture)
-    command = ['g++', '-std=c++20', '-O1', '-g', '-fsanitize=undefined',
+    command = ['g++', '-include', str(repo/'tests/host_progress_boundary_stub.h'), '-std=c++20', '-O1', '-g', '-fsanitize=undefined',
                '-fno-sanitize-recover=all', '-pthread',
                '-I' + str(repo / 'OptiScaler'),
                '-I' + str(repo / 'external/xess/inc/xess_fg'),

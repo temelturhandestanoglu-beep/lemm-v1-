@@ -26,9 +26,11 @@
 #include "dx9_wire.h"
 #include "dx9_exchange.h"
 #include "source_pacing.h"
+#include "../../OptiScaler/diagnostics/HostProgress.h"
 
 using Microsoft::WRL::ComPtr;
 using namespace dx9wire;
+namespace HostProgress = Lemmylevni::Diagnostics::HostProgress;
 
 namespace
 {
@@ -587,6 +589,9 @@ void Restyle(HWND window, HWND focus, bool borderless)
 struct Host
 {
     Handle pipe, process, job;
+    HostProgress::Mapping progress;
+    std::wstring progressName;
+    DWORD processId = 0;
     // What the host answered its Hello with beyond Version 2 (dx9_wire.h, HostDepth).
     uint32_t capabilities = 0;
     uint64_t session = 0;
@@ -635,6 +640,14 @@ struct Host
         session = (static_cast<uint64_t>(ticks.QuadPart) << 16) ^
                   (static_cast<uint64_t>(GetCurrentProcessId()) << 32) ^ ++sessions;
         if (!session) session = ++sessions;
+        progressName = L"Local\\Lemmylevni.HostProgress." + std::to_wstring(GetCurrentProcessId()) +
+                       L"." + std::to_wstring(session);
+        processId = 0;
+        if (!progress.Create(progressName.c_str(), GetCurrentProcessId(), session))
+        {
+            progressName.clear();
+            Log("HF2 host progress mapping unavailable; bridge behavior unchanged");
+        }
         const auto name =
             std::wstring(PipePrefix) + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(ticks.QuadPart);
         pipe.reset(CreateNamedPipeW(
@@ -663,6 +676,7 @@ struct Host
         if (!job || !SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
             return cancel();
         auto command = L"\"" + exe.wstring() + L"\" \"" + name + L"\" " + std::to_wstring(GetCurrentProcessId());
+        if (!progressName.empty()) command += L" \"" + progressName + L"\"";
         STARTUPINFOW startup { sizeof(startup) };
         PROCESS_INFORMATION info {};
         if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED,
@@ -673,6 +687,8 @@ struct Host
         }
         KANE_DIAG("host process created pid=%lu", info.dwProcessId);
         process.reset(info.hProcess);
+        processId = info.dwProcessId;
+        progress.SetHost(processId); // initialized before the suspended child can open the mapping
         Handle thread(info.hThread);
         if (!AssignProcessToJobObject(job.value, process.value) || ResumeThread(thread.value) == DWORD(-1))
         {
@@ -747,6 +763,7 @@ template <class Api> struct Bridge
     uint64_t pendingDeadline = 0;
     uint64_t pendingStartedAt = 0;
     Exchange exchange;
+    bool exchangeSoftReported = false;
     uint64_t presentAttempt = 0;
     bool childHidden = false, dropRequested = false;
     bool frameAcknowledged = false;
@@ -884,6 +901,84 @@ template <class Api> struct Bridge
 
     // Returns only when the worker has a receipt. A soft miss keeps its full
     // packet, transfer progress, generation and shared handles in flight.
+    bool RetireNotIssued()
+    {
+        LifecycleFrame request;
+        if (!exchange.NotIssuedRequest(request) || exchange.kind != Kind::LifecycleFrame || !pending ||
+            request.frame.id != pending || request.frame.generation != generation ||
+            request.key.generation != generation || request.key.session != host.session)
+            return false;
+        // No WriteFile was attempted, so neither the frame nor its text reached
+        // the host. Restore older text ahead of input collected in the meantime.
+        const auto count = (std::min)(request.frame.textCount, static_cast<uint32_t>(std::size(request.frame.text)));
+        if (count)
+        {
+            std::lock_guard guard(typedLock);
+            typed.insert(0, request.frame.text, count);
+            status.typed -= (std::min)(status.typed, static_cast<decltype(status.typed)>(count));
+        }
+        pending = 0;
+        localIpcSkipped = true;
+        NativeSurface(true);
+        return true; // not an ACK; frameAcknowledged and presentation counters stay unchanged
+    }
+
+    void ReportExchange(const char* boundary)
+    {
+        const auto request = exchange.PendingDiagnostic();
+        Exchange::Diagnostic report;
+        const bool terminal = exchange.CompletedDiagnostic(report);
+        const bool attempted = exchange.WriteAttempted();
+        const auto* shared = host.progress.View();
+        HostProgress::Snapshot phase;
+        const bool owner = HostProgress::Valid(shared, GetCurrentProcessId(), host.processId, host.session);
+        const bool coherent = owner && HostProgress::Read(*shared, phase);
+        const auto now = GetTickCount64();
+        // Capture before any disk write: logging must not move the phase/time
+        // observation forward, or turn a later phase into an earlier timestamp.
+        const bool localHard = !terminal && attempted && request.hardDeadline && now >= request.hardDeadline;
+        Log("HF2-IPC boundary=%s session=%llu generation=%llu frame=%llu kind=%u terminal=%u "
+            "budgetStart=%llu requestStart=%llu workerStart=%llu soft=%llu hard=%llu observed=%llu "
+            "writeAttempted=%u localHardExpired=%u",
+            boundary, host.session, generation, pending, unsigned(request.kind), unsigned(terminal),
+            request.budgetStartedAt, request.requestStartedAt, terminal ? report.workerStartedAt : 0ull,
+            request.softDeadline, request.hardDeadline, now, unsigned(attempted), unsigned(localHard));
+        if (terminal)
+        {
+            const char* stage = report.stage == Exchange::Stage::Post ? "post" :
+                report.stage == Exchange::Stage::Read ? "read" :
+                report.stage == Exchange::Stage::Validation ? "ack-validation" : "none";
+            Log("HF2-IPC terminalStage=%s win32=%lu transferPoint=%u transferError=%lu waitResult=%lu "
+                "transferred=%u issued=%u sent=%u ackRead=%u ackMismatch=0x%08X ackCompleted=%llu "
+                "received=%llu finished=%llu noWireRetired=%u peerObserved=%u peerWait=%lu peerWaitError=%lu "
+                "peerExitKnown=%u peerExit=0x%08lX peerQueryError=%lu terminateAttempted=%u terminateSucceeded=%u terminateError=%lu",
+                stage, static_cast<unsigned long>(report.win32Error), unsigned(report.transfer.point),
+                static_cast<unsigned long>(report.transfer.error), static_cast<unsigned long>(report.transfer.waitResult),
+                report.transfer.transferred, unsigned(report.issued), unsigned(report.sent), unsigned(report.ackRead),
+                report.ackMismatch, report.ackCompletedAt, report.receivedAt, report.finishedAt,
+                unsigned(report.notIssued), unsigned(report.peerObserved), static_cast<unsigned long>(report.peerWait),
+                static_cast<unsigned long>(report.peerWaitError), unsigned(report.peerExitKnown),
+                static_cast<unsigned long>(report.peerExitCode), static_cast<unsigned long>(report.peerQueryError),
+                unsigned(report.terminateAttempted), unsigned(report.terminateSucceeded),
+                static_cast<unsigned long>(report.terminateError));
+        }
+        if (!coherent)
+        {
+            Log("HF2-PHASE ownerValid=%u coherent=0; no phase attribution", unsigned(owner));
+            return;
+        }
+        const bool matches = phase.session == host.session && phase.generation == generation && phase.frame == pending;
+        Log("HF2-PHASE ownerValid=1 coherent=1 matchesPending=%u session=%llu generation=%llu frame=%llu "
+            "render=%llu present=%llu viewport=%u thread=%u phase=%s entered=%llu phaseAgeMs=%llu "
+            "frameStarted=%llu frameAgeMs=%llu completed=%llu soft=%llu detail=0x%08X "
+            "failurePhase=%s failureCode=0x%08X failureFrame=%llu",
+            unsigned(matches), phase.session, phase.generation, phase.frame, phase.render, phase.present,
+            phase.viewport, phase.thread, HostProgress::Name(phase.phase), phase.enteredAt,
+            now >= phase.enteredAt ? now - phase.enteredAt : 0ull, phase.startedAt,
+            now >= phase.startedAt ? now - phase.startedAt : 0ull, phase.completedAt, phase.softDeadline,
+            phase.detail, HostProgress::Name(phase.failurePhase), phase.failureCode, phase.failureFrame);
+    }
+
     bool Receipt(uint64_t deadline)
     {
         const auto state = exchange.Poll(SoftLimit(deadline));
@@ -894,9 +989,23 @@ template <class Api> struct Bridge
                       host.session, generation, pending, unsigned(exchange.kind), exchange.sendMs, exchange.waitMs);
             return true;
         }
+        if (state == Exchange::State::NotIssued)
+        {
+            ReportExchange("local-unposted");
+            if (!RetireNotIssued()) Fault("unposted lifecycle frame identity mismatch");
+            return false;
+        }
         NativeSurface(true);
-        if (state == Exchange::State::Fault) Fault("host request failed or reached its hard deadline");
-        else localIpcSkipped = true;
+        if (state == Exchange::State::Fault)
+        {
+            ReportExchange("fault");
+            Fault("host request failed or reached its hard deadline; see HF2-IPC and HF2-PHASE");
+        }
+        else
+        {
+            if (!exchangeSoftReported) { ReportExchange("soft-miss"); exchangeSoftReported = true; }
+            localIpcSkipped = true;
+        }
         return false;
     }
 
@@ -942,6 +1051,7 @@ template <class Api> struct Bridge
     {
         issued = exchange.Begin(host.pipe.value, host.process.value, kind, data, bytes, GetTickCount64(),
                                 SoftLimit(deadline), deadline);
+        if (issued) exchangeSoftReported = false;
         if (!issued) { localIpcSkipped = true; NativeSurface(true); return false; }
         return DrainControl(deadline);
     }
@@ -1299,6 +1409,7 @@ template <class Api> struct Bridge
                                            sizeof(packet), pendingStartedAt, soft, pendingDeadline);
         if (issued)
         {
+            exchangeSoftReported = false;
             frame = request.id;
             status.typed += request.textCount;
             std::lock_guard guard(typedLock);

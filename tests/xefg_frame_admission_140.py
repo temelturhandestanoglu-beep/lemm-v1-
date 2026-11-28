@@ -4,6 +4,7 @@ import os, subprocess, tempfile, sys
 ROOT=Path(__file__).resolve().parents[1]
 
 def run(source, name):
+    source='#include "tests/host_progress_boundary_stub.h"\n'+source
     if 'copyProducer103' in source or 'ObserveInputPresent103(' in source or '_inputUses103' in source:
         source='#include "tests/xefg_consumer_boundary103.h"\n'+source
     if '_inputUses103' in source:
@@ -63,7 +64,8 @@ def admission_state_fixture():
     prefix=src[src.index('bool XeFG_Dx12::SetResourceInternal('):]
     prefix=prefix[:prefix.index('    if (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor)')]
     prefix+='    return true;\n}\n'
-    prelude=r'''#include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
+    prelude=r'''#include "tests/host_progress_boundary_stub.h"
+#include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
 #include "OptiScaler/framegen/xefg/XeFGFrameAdmission.h"
 #include <cassert>
 #include <atomic>

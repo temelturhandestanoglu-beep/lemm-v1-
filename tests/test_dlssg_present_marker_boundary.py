@@ -50,7 +50,7 @@ def compose(repo):
         "dlssg_present": function(common, "void InputCommon::dlssg_present("),
         "antilag_marker": function(antilag, "void AntiLag2::set_async_marker("),
     }
-    fixture = (repo / "tests/dlssg_present_marker_boundary.cpp.in").read_text()
+    fixture = '#include "'+str(repo/'tests/host_progress_boundary_stub.h')+'"\n'+(repo / "tests/dlssg_present_marker_boundary.cpp.in").read_text()
     for name, source in extracted.items():
         fixture = fixture.replace("// @" + name + "@", source)
     return fixture, extracted

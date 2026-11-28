@@ -2,7 +2,10 @@
 #include <iostream>
 #include <optional>
 #include <string>
+#include "@HOST_PROGRESS_HEADER@"
 using namespace dx9wire;
+namespace HostProgress = Lemmylevni::Diagnostics::HostProgress;
+template<class... Args> void Log(const char*, Args...) {}
 struct Host
 {
     bool built=true, extendedSession=true;

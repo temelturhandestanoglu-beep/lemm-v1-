@@ -36,7 +36,7 @@ WINDOWS = r'''
 using DWORD=uint32_t;using BOOL=int;using HANDLE=void*;using ULONGLONG=uint64_t;
 constexpr BOOL TRUE=1,FALSE=0;
 #define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
-constexpr DWORD INFINITE=0xffffffffu,WAIT_OBJECT_0=0,WAIT_TIMEOUT=258;
+constexpr DWORD INFINITE=0xffffffffu,WAIT_OBJECT_0=0,WAIT_TIMEOUT=258,WAIT_FAILED=0xffffffffu;
 constexpr DWORD ERROR_IO_PENDING=997,ERROR_IO_INCOMPLETE=996,ERROR_OPERATION_ABORTED=995;
 constexpr DWORD ERROR_TIMEOUT=1460,ERROR_BROKEN_PIPE=109,ERROR_INVALID_DATA=13,ERROR_NOT_ENOUGH_MEMORY=8;
 struct OVERLAPPED {uintptr_t Internal=0,InternalHigh=0;uint32_t Offset=0,OffsetHigh=0;HANDLE hEvent=nullptr;};
@@ -166,6 +166,7 @@ ACK = r'''
 #include <concepts>
 #include <cstdint>
 #include <iostream>
+#include <mutex>
 #include <string>
 using DWORD=unsigned;using UINT=unsigned;using HANDLE=void*;using Clock=std::chrono::steady_clock;using ULONGLONG=uint64_t;using LPARAM=intptr_t;using HWND=void*;
 constexpr unsigned AnswerTimeoutMs=30000,GameplayAnswerTimeoutMs=200,GameplaySoftMs=75,StateSourcePacing=8,StateMenu=1,HostDeferred=4,HostDepth=1,HostPackedDepth=2,DXGI_FORMAT_R32_FLOAT=41,DUPLICATE_SAME_ACCESS=2,DUPLICATE_CLOSE_SOURCE=1;
@@ -174,6 +175,9 @@ constexpr bool FALSE=false;
 enum class Result{Ready=1,Presented=2,Failed=3,DeviceLost=4,Unhooked=5,Deferred=6,NativeFallback=7};enum class Kind{Frame,Drop,Build,Depth,LifecycleFrame};
 enum class Transport{SharedTexture,SharedMemory};
 namespace dx9wire {struct Build{uint64_t generation=0,handle=0;unsigned window=0,width=0,height=0,format=0,pitch=0;Transport transport=Transport::SharedTexture;};struct Depth{uint64_t generation=0;unsigned width=640,height=480,format=41;};}
+struct Frame {uint64_t generation=4,id=7;unsigned syncInterval=0,textCount=3;wchar_t text[16]{L'a',L'b',L'c'};};
+struct LifecycleFrame {Frame frame;struct{uint64_t session=123,render=8,present=9,generation=4;unsigned viewport=1;}key;uint64_t softDeadline=1075;};
+std::mutex typedLock;std::wstring typed=L"de";
 template<class Stage>concept DepthStage=requires(Stage&s,dx9wire::Depth&d){{s.DepthBuild(d)}->std::same_as<bool>;s.DepthAnswered(true);{s.DepthFrame()}->std::same_as<bool>;};
 struct Api{static constexpr const char* Name="fixture";};
 struct Ack{Result result=Result::Presented;uint64_t frame=7,generation=4;uint32_t error=0,state=0;};
@@ -209,8 +213,10 @@ HWND takenSurface=nullptr;constexpr unsigned GA_PARENT=1,surfaceRequest=2;
 bool IsWindow(HWND){return false;}HWND GetAncestor(HWND,unsigned){return nullptr;}void PostMessageW(HWND,unsigned,unsigned,LPARAM){}
 // Hard-failure injection at the worker boundary. 103 exercises live soft-to-hard worker progress.
 struct Exchange {
- enum class State {Pending,Ready,Fault};
+ enum class State {Pending,Ready,Fault,NotIssued};
  bool active=false,discarded=false,softFixture=false;
+ bool noWireFixture=false;LifecycleFrame unposted;
+ bool NotIssuedRequest(LifecycleFrame& out) const {if(!noWireFixture||active)return false;out=unposted;return true;}
  uint64_t hard=1200,soft=1075;Kind kind=Kind::LifecycleFrame;Ack ack{};double sendMs=0,waitMs=0;
  State state=State::Fault;
  bool Begin(int p,int peer,Kind k,const void* body,unsigned bytes,uint64_t,uint64_t limit,uint64_t deadline){
@@ -219,6 +225,7 @@ struct Exchange {
   active=issued;return issued;
  }
  State Poll(uint64_t limit){
+  if(noWireFixture){active=false;state=State::NotIssued;return state;}
   if(kind==Kind::LifecycleFrame){
    if(softFixture&&!collectOk&&tick<hard){if(!discarded)tick=std::min(limit,soft);discarded=true;return State::Pending;}
    state=CollectFrame(1,1,123,4,7,ack,hard,1000)?State::Ready:State::Fault;
@@ -230,7 +237,7 @@ struct Probe {
  using Device=int;
  struct{struct{int value=1;}pipe,process;unsigned capabilities=HostDeferred|HostDepth;uint64_t session=123;bool exited=false;unsigned kills=0;void Quarantine(){++kills;}void Stop(){}bool QuarantineExited()const{return exited;}void Retire(){}}host;
  struct{void Reset(){}void Observe(bool){}bool Running(){return false;}}sourcePacing;
- struct{uint64_t bridged=0,menuFrames=0;unsigned state=0,disabled=0,faults=0,transport=0,width=0,height=0,unhooked=0;}status;
+ struct{uint64_t bridged=0,menuFrames=0,typed=3;unsigned state=0,disabled=0,faults=0,transport=0,width=0,height=0,unhooked=0;}status;
  struct Stage{unsigned width=640,height=480,format=7,wire=28;HANDLE shared=reinterpret_cast<void*>(45);struct{HANDLE value=reinterpret_cast<void*>(1);}section;bool frozen=false,made=true;void Release(){if(made)++releases;made=false;}bool Made()const{return made;}void Quarantine(){frozen=true;}bool Make(int*,unsigned,unsigned,unsigned,bool){tick+=makeDelay;made=true;return true;}bool DepthBuild(dx9wire::Depth&){return true;}void DepthAnswered(bool){}bool DepthFrame(){return true;}}stage;
  struct Api{using Stage=Probe::Stage;static constexpr const char* Name="fixture";};
  Device game=0;Device* device=&game;
@@ -239,7 +246,8 @@ struct Probe {
  HWND surface=nullptr;enum class Link{Down,Up};Link link=Link::Up;unsigned strikes=0;
  unsigned ackSamples=0,currentWaitSamples=0;double ackWaitSumMs=0,ackWaitMaxMs=0,ackAgeSumMs=0,ackAgeMaxMs=0;
  Clock::time_point pendingPosted=Clock::now();
- Exchange exchange;bool dropRequested=false,childHidden=false;
+ Exchange exchange;bool dropRequested=false,childHidden=false,exchangeSoftReported=false;
+ void ReportExchange(const char*){}
  void NativeSurface(bool v){childHidden=v;}
  void MenuChanged(bool){}
  // @IPC_HELPERS@
@@ -351,8 +359,10 @@ int main(int argc,char**argv){std::string test=argv[1];Stage s;
 
 
 def bridge_helpers(bridge):
-    return '\n'.join(definition(bridge, '    '+marker) for marker in
-                      ('uint64_t SoftLimit(', 'bool Receipt(', 'bool DrainControl(', 'bool Control('))
+    markers = ['uint64_t SoftLimit(', 'bool Receipt(', 'bool DrainControl(', 'bool Control(']
+    if '    bool RetireNotIssued(' in bridge:
+        markers.append('bool RetireNotIssued(')
+    return '\n'.join(definition(bridge, '    '+marker) for marker in markers)
 
 
 def main():

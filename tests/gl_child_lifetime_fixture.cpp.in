@@ -1,4 +1,5 @@
 #include "dlssnr/amd/GuideReadLease.h"
+constexpr int E_FAIL=-2147467259;
 
 // Real parent/child control flow; GL, COM, Win32 and the SDK are controlled doubles.
 using GLuint = unsigned;

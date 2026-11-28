@@ -1,5 +1,6 @@
 #include "pch.h"
 #include <misc/StageTiming103.h>
+#include <diagnostics/HostProgress.h>
 #include <framegen/HostFgSwitch.h>
 #include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <legacy_motion/native/diagnostics/NativeDebugMaintenance103.h>
@@ -468,7 +469,9 @@ static HRESULT LocalPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT 
         }
 
         // Draw overlay
-        MenuOverlayDx::Present(pSwapChain, SyncInterval, Flags, pPresentParameters, pDevice, hWnd, isUWP, nativeOwner);
+        Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CoreOverlay,
+            [&] { MenuOverlayDx::Present(pSwapChain, SyncInterval, Flags, pPresentParameters, pDevice, hWnd, isUWP, nativeOwner); });
 
         if (State::Instance().activeFgOutput == FGOutput::FSRFG || State::Instance().activeFgOutput == FGOutput::XeFG)
         {

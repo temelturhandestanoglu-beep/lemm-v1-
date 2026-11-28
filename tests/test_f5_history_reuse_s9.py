@@ -118,7 +118,7 @@ def main():
     t=src['context'];start=t.index('guideWork.mayBeSubmitted=true;');end=t.index('bool neuralTimingAccepted=false;',start)
     sections['SUBMIT_BEGIN']=t[start:end]
     sections['SUBMIT_FAILURE']=block(t,'        if (!guideSubmissionProven)')
-    start=t.index('const auto frameSignal=queue->Signal(',end);end=t.index('if(guideSubmissionProven && useF5',start)
+    start=t.index('const auto frameSignal=',end);end=t.index('if(guideSubmissionProven && useF5',start)
     sections['SUBMIT_SIGNAL']=t[start:end]
     end2=t.index('        if(guideSubmissionProven && lastGuideFrame.serial',end)
     sections['SUBMIT_GUIDE_ASSOCIATION']=t[end:end2]
@@ -130,7 +130,7 @@ def main():
         raise RuntimeError('Unreplaced production placeholder')
     unit, binary = out/'reproduction.cpp', out/'reproduction'
     unit.write_text(template)
-    command = ['c++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
+    command = ['c++', '-include', str(root/'tests/host_progress_boundary_stub.h'), '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
         '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-pthread',
         '-I'+str(root/'OptiScaler'), str(unit), '-o', str(binary)]
     c = subprocess.run(command, capture_output=True, text=True)

@@ -308,7 +308,7 @@ def main():
     fg_snapshot = next(line for line in body.splitlines() if 'auto fg = State::Instance().currentFG;' in line)
     role_boundary = next(line for line in body.splitlines() if 'Scope::Boundary producerBoundary;' in line)
     source = out/'wrapped_present.cpp'
-    source.write_text(f'#include "{repo / "tests/native_owner103_boundary_fake.h"}"\n'+FIXTURE.replace('    // @WILL_PRESENT@',will_present)
+    source.write_text(f'#include "{repo / "tests/host_progress_boundary_stub.h"}"\n#include "{repo / "tests/native_owner103_boundary_fake.h"}"\n'+FIXTURE.replace('    // @WILL_PRESENT@',will_present)
                             .replace('    // @FG_SNAPSHOT@',fg_snapshot)
                             .replace('    // @ROLE_BOUNDARY@',role_boundary)
                             .replace('    // @PRODUCTION@',block))

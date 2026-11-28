@@ -4,6 +4,7 @@
 #include "PresentRecursion.h"
 #include <telemetry/FrameDropTrace.h>
 #include <diagnostics/FrameLifecycle103.h>
+#include <diagnostics/HostProgress.h>
 #include <legacy_motion/native/diagnostics/NativeDebugMaintenance103.h>
 #include <Config.h>
 
@@ -1430,7 +1431,11 @@ HRESULT FGHooks::hkFGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags
 {
     const FGPresentRecursion::Scope call;
     if (!call.outermost)
-        return ForwardNestedPresent(This, Flags, [&] { return o_FGSCPresent(This, SyncInterval, Flags); });
+        return ForwardNestedPresent(This, Flags, [&] {
+            return Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::SdkPresent,
+                [&] { return o_FGSCPresent(This, SyncInterval, Flags); });
+        });
     const auto& state=State::Instance();
     const char* provider=state.activeFgOutput==FGOutput::XeFG?"XeFG":
         state.activeFgOutput==FGOutput::DLSSG?(state.activeFgNvngx==FGNvngxReplacement::Daniel?"Daniel MFG":"DLSSG"):
@@ -1446,7 +1451,11 @@ HRESULT FGHooks::hkFGPresent1(IDXGISwapChain1* This, UINT SyncInterval, UINT Fla
 {
     const FGPresentRecursion::Scope call;
     if (!call.outermost)
-        return ForwardNestedPresent(This, Flags, [&] { return o_FGSCPresent1(This, SyncInterval, Flags, pPresentParameters); });
+        return ForwardNestedPresent(This, Flags, [&] {
+            return Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::SdkPresent,
+                [&] { return o_FGSCPresent1(This, SyncInterval, Flags, pPresentParameters); });
+        });
     const auto& state=State::Instance();
     const char* provider=state.activeFgOutput==FGOutput::XeFG?"XeFG":
         state.activeFgOutput==FGOutput::DLSSG?(state.activeFgNvngx==FGNvngxReplacement::Daniel?"Daniel MFG":"DLSSG"):
@@ -1481,6 +1490,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     else if (IsActiveFGSwapchain(This)) return DXGI_ERROR_WAS_STILL_DRAWING;
     const auto forwardOriginal = [&]() {
         FrameLifecycle::Dx12::NativeForwardScope ownerForward(This, false, lifecycleRole);
+        Lemmylevni::Diagnostics::HostProgress::Scope presentProgress(
+            Lemmylevni::Diagnostics::HostProgress::Phase::SdkPresent);
         if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
         return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
     };
@@ -1532,7 +1543,9 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     {
         // Retain the lease through native forwarding: a concurrent rearm
         // between a successful Off and this Present would invalidate the proof.
-        OwnedTryLockGuard admissionLock(xefgOwner->Mutex, 2);
+        auto admissionLock = Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
+            [&] { return OwnedTryLockGuard(xefgOwner->Mutex, 2); });
         if (!admissionLock)
             return DXGI_ERROR_WAS_STILL_DRAWING;
         MenuOverlayDx::DiscardFrameGenerationTiming();
@@ -1568,7 +1581,9 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             return forwardOriginal();
         }
         auto* owner = state.currentFG;
-        if (!owner->Mutex.try_lock(2))
+        if (!Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
+                [&] { return owner->Mutex.try_lock(2); }))
             return DXGI_ERROR_WAS_STILL_DRAWING;
         mutexOwner = owner;
         nativeSourceLease = owner;
@@ -1617,7 +1632,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         state.activeFgInput==FGInput::Upscaler && state.swapchainInteropApi==SwapchainInteropApi::None &&
         (state.activeFgOutput==FGOutput::DLSSG || config->FGUseMutexForSwapchain.value_or_default()))
     {
-        native->Mutex.lock(2);
+        Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock, [&] { native->Mutex.lock(2); });
         mutexOwner=nativeSourceLease=native;
         mutexUsed=true;
     }
@@ -1686,7 +1702,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         !(fg->Mutex.getOwner() == 2 && fg->Mutex.isOwnedByCurrentThread()))
     {
         LOG_TRACE("Waiting FG->Mutex 2, current: {}", fg->Mutex.getOwner());
-        fg->Mutex.lock(2);
+        Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock, [&] { fg->Mutex.lock(2); });
         mutexOwner=fg;
         mutexUsed = true;
         LOG_TRACE("Accuired FG->Mutex: {}", fg->Mutex.getOwner());
@@ -1766,7 +1783,9 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
             xefgPreparationRejected = true;
             if (mutexUsed && mutexOwner == fg)
                 xefgOwner->SuppressAdmission();
-            else if (OwnedTryLockGuard lease(xefgOwner->Mutex, 2); lease)
+            else if (auto lease = Lemmylevni::Diagnostics::HostProgress::Call(
+                         Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
+                         [&] { return OwnedTryLockGuard(xefgOwner->Mutex, 2); }); lease)
                 xefgOwner->SuppressAdmission();
         }
         // MFG Unlocker OptiScaler 1.7.1 (pairfix.1): the game's FSR FG present callback draws its UI on every
@@ -1946,6 +1965,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                 state.slFGInputs.modernDebugPresent(xefgOwner,This,fgFeatureActive);
             if (xefgSource && !finalImagePrepared)
                 state.slFGInputs.modernSkipPresent(xefgOwner);
+            Lemmylevni::Diagnostics::HostProgress::Scope presentProgress(
+                Lemmylevni::Diagnostics::HostProgress::Phase::SdkPresent);
             if (pPresentParameters == nullptr)
                 return o_FGSCPresent(This, SyncInterval, Flags);
             return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
@@ -1987,7 +2008,9 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         xefg_swapchain_present_status_t status {};
         const auto query = XeFGProxy::GetLastPresentStatus();
         const auto sdkResult = query != nullptr
-            ? query((xefg_swapchain_handle_t) xefgContext, &status)
+            ? Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::SdkStatus,
+                [&] { return query((xefg_swapchain_handle_t) xefgContext, &status); })
             : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
 
         const bool attributable = xefgObservation.Finish() && result == S_OK;

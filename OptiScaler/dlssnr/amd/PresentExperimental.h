@@ -18,6 +18,7 @@
 #include <telemetry/FrameProvenance.h>
 #include <telemetry/FramePacing.h>
 #include <telemetry/GuideStage.h>
+#include <diagnostics/HostProgress.h>
 #include <Util.h>
 #include <low_latency/LegacyLatency.h>
 #include "../backend/LmxxfBackend.h"
@@ -1524,7 +1525,10 @@ struct Context
                           Pacing::WaitBudget(waitBudget);
         };
         bool previousFrameReady=false;
-        {NC::CpuSpan wait(observation.waitUs);previousFrameReady=WaitForFrame(frameGrant());}
+        {NC::CpuSpan wait(observation.waitUs);
+         previousFrameReady=Lemmylevni::Diagnostics::HostProgress::Call(
+             Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait,
+             [&] { return WaitForFrame(frameGrant()); });}
         auto admission=Pacing::State::Ready;
         if (!previousFrameReady)
         {
@@ -2258,7 +2262,9 @@ struct Context
             timingNeuralSubmitted = neuralTimingAccepted;
         }
 
-        const auto frameSignal=queue->Signal(fence.Get(), ++serial);
+        const auto frameSignal=Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrSignal,
+            [&] { return queue->Signal(fence.Get(), ++serial); });
         continuityGuard.submitStage=FAILED(frameSignal) ? GuideStage::Signal : GuideStage::OwnershipHandoff;
         if(lease) lease->FrameSignal(fence.Get(),serial,frameSignal);
         // Admission=false can still execute the consumer. Its resources follow
@@ -2285,7 +2291,9 @@ struct Context
         {
             const auto completionWaitStart=NC::CpuNowNs();
             if(guides) {
-                if(WaitForFrame(frameGrant()))heldBack.Reset();
+                if(Lemmylevni::Diagnostics::HostProgress::Call(
+                    Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait,
+                    [&] { return WaitForFrame(frameGrant()); }))heldBack.Reset();
             } else ReleaseBackBuffer();
             observation.completionWaitUs=NC::ElapsedUs(completionWaitStart);
             observation.completionWaited=true;
@@ -2615,6 +2623,8 @@ struct Guides
     }
     template<class Owner> bool FinishExport(const Owner& owner,bool postScaled,
                                            GuideExportObservation* observation=nullptr) {
+        Lemmylevni::Diagnostics::HostProgress::Scope progress(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrGuideExport);
         estimate=owner.motionEstimate;resetReason=owner.lastGuideSafety.temporalReason;
         deliveredMotion=estimate.motion;
         auto& receipt=deliveredMotion;
@@ -2710,7 +2720,9 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                    bool preferNativeXeFgGuides = false,Dx12SceneDepth::GuideLease* lease=nullptr,
                    FrameLifecycle::FrameIdentity callerFrame={},const NativeMotionPair* nativePair=nullptr)
 {
-    Lock g;
+    const auto g=Lemmylevni::Diagnostics::HostProgress::Call(
+        Lemmylevni::Diagnostics::HostProgress::Phase::NrRenderLock,
+        [] { return Lock{}; });
     if(lease) realDepth=lease->Source(queue);
     SourceAttempt attempt{DlssNr::LegacyFrame::SwapchainSource(sc)};
     GuideStage unusedStage{};
@@ -2849,9 +2861,20 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
     }
     catch (const std::exception& e)
     {
+        static std::atomic_bool nullContextReported{false};
+        const bool newlyStopped=context?!context->stopped:
+            !nullContextReported.exchange(true,std::memory_order_relaxed);
         status = e.what();
         if (context)
             context->stopped = true;
+        // std::exception has no reliable HRESULT; E_FAIL identifies this catch, not a driver error.
+        Lemmylevni::Diagnostics::HostProgress::MarkFailure(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrException,static_cast<std::uint32_t>(E_FAIL));
+        if(newlyStopped)try {
+            LOG_ERROR("NR Render exception: source={}/{} frame={} stage={} serial={} error={}",
+                attempt.source.identity,attempt.source.generation,context?context->frameToken.sequence:0,
+                static_cast<unsigned>(stage),context?context->serial:0,e.what());
+        } catch (...) {} // Diagnostics cannot change the existing failure/retention path.
     }
     return false;
 }
@@ -2868,7 +2891,9 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
                            DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic,
                            GuideReadLease* lease = nullptr,bool* copyBackPending=nullptr)
 {
-    Lock g;
+    const auto g=Lemmylevni::Diagnostics::HostProgress::Call(
+        Lemmylevni::Diagnostics::HostProgress::Phase::NrRenderLock,
+        [] { return Lock{}; });
     if(copyBackPending)*copyBackPending=false;
     SourceAttempt attempt{source};
     if (guides)
@@ -2892,7 +2917,9 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
         const auto serialBefore=context->serial;
         context->Frame(resource, D3D12_RESOURCE_STATE_COMMON, directory, settings, nullptr, neural, guides != nullptr,
                        transport, knownSdr, source, frameUse);
-        if(!pipelined && !context->stopped && !context->WaitForFrame(guides?0u:4000u)) {
+        if(!pipelined && !context->stopped && !Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait,
+            [&] { return context->WaitForFrame(guides?0u:4000u); })) {
             // An unsynchronized GL/Vulkan copy-back must never read an unfinished frame.
             // The GPU still owns its resources, even after the live Present budget expires.
             if(guides){
@@ -2933,9 +2960,20 @@ inline bool RenderResource(ID3D12Resource* resource, ID3D12Device* device, ID3D1
     }
     catch (const std::exception& e)
     {
+        static std::atomic_bool nullContextReported{false};
+        const bool newlyStopped=context?!context->stopped:
+            !nullContextReported.exchange(true,std::memory_order_relaxed);
         status = e.what();
         if (context)
             context->stopped = true;
+        // std::exception has no reliable HRESULT; E_FAIL identifies this catch, not a driver error.
+        Lemmylevni::Diagnostics::HostProgress::MarkFailure(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrException,static_cast<std::uint32_t>(E_FAIL));
+        if(newlyStopped)try {
+            LOG_ERROR("NR RenderResource exception: source={}/{} frame={} stage={} serial={} error={}",
+                source.identity,source.generation,context?context->frameToken.sequence:0,
+                static_cast<unsigned>(guides?guides->stage:GuideStage::NotRequested),context?context->serial:0,e.what());
+        } catch (...) {} // Diagnostics cannot change the existing failure/retention path.
         return false;
     }
 }

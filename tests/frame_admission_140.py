@@ -50,5 +50,5 @@ with tempfile.TemporaryDirectory() as d:
         assert before in source, 'mutation anchor must exist'
         target.write_text(source.replace(before,after))
     exe=temp/'admission'
-    subprocess.run([os.environ.get('CXX','g++'),'-std=c++20','-O1','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer','-no-pie','-I',str(temp),'-I',str(ROOT),'-I',str(ROOT/'external/vulkan/include'),str(ROOT/'tests/frame_admission_140.cpp'),'-o',str(exe)],check=True)
+    subprocess.run([os.environ.get('CXX','g++'),'-include',str(ROOT/'tests/host_progress_boundary_stub.h'),'-std=c++20','-O1','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer','-no-pie','-I',str(temp),'-I',str(ROOT),'-I',str(ROOT/'external/vulkan/include'),str(ROOT/'tests/frame_admission_140.cpp'),'-o',str(exe)],check=True)
     subprocess.run([exe],check=True)

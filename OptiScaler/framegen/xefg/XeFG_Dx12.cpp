@@ -6,6 +6,7 @@
 #include <low_latency/LegacyLatency.h>
 #include <misc/StageTiming103.h>
 #include <misc/GpuCopyRetirement103.h>
+#include <diagnostics/HostProgress.h>
 #include <climits>
 
 #include <hudfix/Hudfix_Dx11.h>
@@ -847,8 +848,11 @@ xefg_swapchain_result_t XeFG_Dx12::SetSdkEnabled(bool enabled, bool* deferred)
     const auto set = XeFGProxy::SetEnabled();
     _finalImageContinuity.ForgetResetSeed();
     _sdkGeneration = SdkGeneration::Uncertain;
-    const auto result = _swapChainContext && set ? set(_swapChainContext, enabled)
-                                                 : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
+    const auto result = _swapChainContext && set
+        ? Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::SdkEnable,
+            [&] { return set(_swapChainContext, enabled); })
+        : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
     if (result == XEFG_SWAPCHAIN_RESULT_SUCCESS)
         _sdkGeneration = requested;
     else
@@ -1544,7 +1548,9 @@ void XeFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
 {
     LOG_FUNC();
 
-    OwnedLockGuard lock(Mutex, 555);
+    auto lock = Lemmylevni::Diagnostics::HostProgress::Call(
+        Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
+        [&] { return OwnedLockGuard(Mutex, 555); });
 
     EvaluateStateUnderLock(device, fgConstants);
 }

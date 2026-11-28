@@ -20,9 +20,11 @@
 #include <optional>
 #include <string>
 #include "dx9_wire.h"
+#include "../../OptiScaler/diagnostics/HostProgress.h"
 
 using Microsoft::WRL::ComPtr;
 using namespace dx9wire;
+namespace HostProgress = Lemmylevni::Diagnostics::HostProgress;
 
 namespace
 {
@@ -210,6 +212,13 @@ struct Host
     bool Reply(Kind kind, Result result, uint32_t error = 0, uint64_t frame = 0, uint32_t state = 0,
                uint32_t reserved = 0)
     {
+        HostProgress::Scope progress(HostProgress::Phase::HostReply);
+        auto sendReply = [&](const auto& response)
+        {
+            const bool sent = Send(pipe.value, game.value, &response, sizeof(response));
+            if (!sent) HostProgress::MarkFailure(HostProgress::Phase::HostReply, GetLastError());
+            return sent;
+        };
         Ack ack;
         ack.header.kind = kind;
         ack.header.bytes = sizeof(Ack) - sizeof(Header);
@@ -224,16 +233,16 @@ struct Host
             LifecycleAck response {ack, lifecycle->key, GetTickCount64()};
             response.ack.header.kind = Kind::LifecycleFrame;
             response.ack.header.bytes = sizeof(response) - sizeof(Header);
-            return Send(pipe.value, game.value, &response, sizeof(response));
+            return sendReply(response);
         }
         if (kind == Kind::Frame && identifiedReply)
         {
             IdentifiedAck response {ack, session, GetTickCount64()};
             response.ack.header.kind = Kind::IdentifiedFrame;
             response.ack.header.bytes = sizeof(response) - sizeof(Header);
-            return Send(pipe.value, game.value, &response, sizeof(response));
+            return sendReply(response);
         }
-        return Send(pipe.value, game.value, &ack, sizeof(ack));
+        return sendReply(ack);
     }
 
     bool Hello(const dx9wire::Hello& hello)
@@ -442,6 +451,7 @@ struct Host
         const UINT interval = frame.syncInterval & FrameIntervalMask;
         const bool depth = (frame.syncInterval & FrameDepth) && depthView;
         {
+            HostProgress::Scope progress(HostProgress::Phase::HostInputCopy);
             ComPtr<ID3D11Texture2D> back;
             if (FAILED(swap->GetBuffer(0, IID_PPV_ARGS(&back))))
                 return Reply(Kind::Frame, Result::Failed, 0, frame.id);
@@ -476,12 +486,17 @@ struct Host
             struct CoreScope
             {
                 void (WINAPI *leave)() = nullptr;
-                ~CoreScope() { if (leave) leave(); }
+                ~CoreScope()
+                {
+                    if (leave) HostProgress::Call(HostProgress::Phase::HostEndFrame, [&] { leave(); });
+                }
             } scope;
             if (lifecycle)
             {
                 // Both the pointer and callee live in this x64 helper. The pipe carried values.
-                rejected = !beginFrame || !endFrame || !beginFrame(&identity, sizeof(identity));
+                rejected = !beginFrame || !endFrame ||
+                    !HostProgress::Call(HostProgress::Phase::HostBeginFrame,
+                                        [&] { return beginFrame(&identity, sizeof(identity)); });
                 if (!rejected) scope.leave = endFrame;
                 else Log("identity-handoff-missing session=%llu generation=%llu frame=%llu presentId=%llu",
                          session, build.generation, frame.id, identity.presentId);
@@ -489,7 +504,9 @@ struct Host
             if (!rejected)
             {
                 const auto presentStart = Clock::now();
-                hr = swap->Present(interval, tearing && !interval ? DXGI_PRESENT_ALLOW_TEARING : 0);
+                hr = HostProgress::Call(HostProgress::Phase::HostPresent, [&] {
+                    return swap->Present(interval, tearing && !interval ? DXGI_PRESENT_ALLOW_TEARING : 0);
+                });
                 presentMs = ElapsedMs(presentStart);
             }
         }
@@ -504,8 +521,11 @@ struct Host
         const ULONGLONG deadline = GetTickCount64() + GpuWaitMs;
         const auto drainStart = Clock::now();
         HRESULT done = S_FALSE;
-        while ((done = context->GetData(copied.Get(), nullptr, 0, 0)) == S_FALSE && GetTickCount64() < deadline)
-            YieldProcessor();
+        {
+            HostProgress::Scope progress(HostProgress::Phase::HostCopyDrain);
+            while ((done = context->GetData(copied.Get(), nullptr, 0, 0)) == S_FALSE && GetTickCount64() < deadline)
+                YieldProcessor();
+        }
         const double drainMs = ElapsedMs(drainStart);
         if (lifecycle && (frame.id == 1 || frame.id % 600 == 0 || missed || drainMs + presentMs >= GameplaySoftMs))
         {
@@ -524,8 +544,10 @@ struct Host
         if (missed || rejected)
             return Reply(Kind::Frame, Result::NativeFallback, 0, frame.id);
         if (presentBoundary)
-            presentBoundary(swap.Get(), build.generation);
-        const uint32_t state = overlayState ? overlayState() : 0;
+            HostProgress::Call(HostProgress::Phase::HostBoundary,
+                               [&] { return presentBoundary(swap.Get(), build.generation); });
+        const uint32_t state = overlayState ?
+            HostProgress::Call(HostProgress::Phase::HostOverlay, [&] { return overlayState(); }) : 0;
         // Only upgraded producers request this result. Old peers retain their
         // defined Failed response; no unknown enum/layout reaches an old proxy.
         if (hr == DXGI_ERROR_WAS_STILL_DRAWING && (frame.syncInterval & FrameDeferredAck))
@@ -598,12 +620,22 @@ struct Host
                 if (!extendedSession || !identity.Valid() || !built || !session || key.session != session || key.generation != build.generation ||
                     request.frame.generation != key.generation || !request.frame.id || request.frame.id <= lastFrame ||
                     key.render <= lastRender || !key.present || key.present <= lastPresent || key.viewport != 1 || !request.softDeadline)
+                {
+                    Log("HF2 lifecycle rejected session=%llu expectedSession=%llu generation=%llu expectedGeneration=%llu "
+                        "frame=%llu lastFrame=%llu render=%llu lastRender=%llu present=%llu lastPresent=%llu viewport=%u soft=%llu",
+                        key.session, session, key.generation, build.generation, request.frame.id, lastFrame,
+                        key.render, lastRender, key.present, lastPresent, key.viewport, request.softDeadline);
                     return 1;
+                }
                 lastFrame = request.frame.id;
                 lastPresent = key.present;
                 lastRender = key.render;
                 lifecycle = request;
-                if (!Frame(request.frame)) return 2;
+                HostProgress::BeginFrame(session, key.generation, request.frame.id, key.render, key.present,
+                                         key.viewport, request.softDeadline);
+                const bool frameReturned = Frame(request.frame);
+                HostProgress::FinishFrame(frameReturned ? 1u : 0u);
+                if (!frameReturned) return 2;
                 lifecycle.reset();
                 break;
             }
@@ -668,6 +700,19 @@ int wmain(int argc, wchar_t** argv)
         Log("cannot reach the game's pipe");
         return 65;
     }
+    // Optional diagnostics are opened only after the existing pipe/PID authentication.
+    // Old proxies omit the argument; old cores omit the export. Neither is a failure.
+    bool hostProgress = false, coreProgress = false;
+    if (argc >= 4 && HostProgress::Attach(argv[3], gamePid))
+    {
+        hostProgress = true;
+        using AttachProgress = BOOL (WINAPI*)(const wchar_t*, UINT);
+        const auto attach = std::bit_cast<AttachProgress>(GetProcAddress(opti, "LemmylevniAttachHostProgress"));
+        coreProgress = attach && attach(argv[3], gamePid);
+    }
+    Log("HF2 progress journal host=%u core=%u; wire=%u softMs=%lu hardMs=%lu",
+        unsigned(hostProgress), unsigned(coreProgress), Version,
+        static_cast<unsigned long>(GameplaySoftMs), static_cast<unsigned long>(GameplayAnswerTimeoutMs));
     const int code = host.Run();
     host.Release();
     if (host.swap)

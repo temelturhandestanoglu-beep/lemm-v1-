@@ -43,7 +43,7 @@ for name,mutation in mutations.items():
   if unit.count(old)!=1:raise RuntimeError('Mutation not unique: '+name)
   unit=unit.replace(old,new)
  cpp=directory/'bridge.cpp';cpp.write_text(unit);binary=directory/'bridge'
- command=['c++','-std=c++20','-O1','-g','-pthread','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),str(cpp),'-o',str(binary)]
+ command=['c++','-include',str(ROOT/'tests/host_progress_boundary_stub.h'),'-std=c++20','-O1','-g','-pthread','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),str(cpp),'-o',str(binary)]
  build=subprocess.run(command,capture_output=True,text=True);(directory/'compile.log').write_text(build.stdout+build.stderr)
  run=subprocess.run([str(binary)],capture_output=True,text=True) if build.returncode==0 else None
  output='' if run is None else run.stdout+run.stderr;(directory/'run.log').write_text(output)

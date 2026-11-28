@@ -71,6 +71,7 @@ streamline = '\n'.join(block(sources['streamline'], signature) for signature in 
 ])
 
 fixture = r'''
+#include "tests/host_progress_boundary_stub.h"
 #include "tests/fg_lifecycle_boundary103.h"
 #include <algorithm>
 #include <atomic>

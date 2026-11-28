@@ -415,7 +415,7 @@ for key, value in fragments.items():
     code = code.replace('// @'+key+'@', value)
 unit, binary = out/'present_intervals.cpp', out/'present_intervals'
 unit.write_text(code)
-command = ['c++','-std=c++20','-O1','-ffast-math','-pthread','-fsanitize=undefined',
+command = ['c++','-include',str(root/'tests/host_progress_boundary_stub.h'),'-std=c++20','-O1','-ffast-math','-pthread','-fsanitize=undefined',
            '-fno-sanitize-recover=all','-I'+str(root),'-I'+str(root/'OptiScaler'),'-I'+str(root/'external/streamline'),
            '-I'+str(root/'external/nvngx_dlss_sdk'),str(unit),'-o',str(binary)]
 build = subprocess.run(command,capture_output=True,text=True)

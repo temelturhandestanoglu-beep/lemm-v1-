@@ -35,8 +35,10 @@ stub = r'''
 #include "OptiScaler/telemetry/FrameProvenance.h"
 #include "OptiScaler/dlssnr/amd/GuideReadLease.h"
 #include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
+#include "OptiScaler/telemetry/GuideStage.h"
 namespace LegacyGuideSafety=AmdPresentExperimental::LegacyGuideSafety;
 using AmdPresentExperimental::GuideReadLease;
+using Lemmylevni::Telemetry::GuideStage;
 #include <cassert>
 #include <filesystem>
 #include <iostream>
@@ -45,9 +47,12 @@ using AmdPresentExperimental::GuideReadLease;
 struct ID3D12Resource {}; struct ID3D12Device {}; struct ID3D12CommandQueue {};
 using UINT=unsigned;
 constexpr int D3D12_RESOURCE_STATE_COMMON=0;
+constexpr int E_FAIL=-2147467259;
+#define LOG_ERROR(...) ((void)0) // Logger effects have their own actual-catch regression.
 namespace AmdPreSr { struct Settings {}; }
 template<class T>struct Ptr {T* value=nullptr;Ptr()=default;Ptr(T* p):value(p){}Ptr& operator=(T* p){value=p;return *this;}operator T*()const{return value;}void Reset(){value=nullptr;}};
 struct Guides { template<class Owner>bool FinishExport(const Owner&,bool,const void* = nullptr){return motion && depth;}
+ GuideStage stage=GuideStage::NotRequested;
  Ptr<ID3D12Resource> motion,depth;unsigned width=0,height=0,outputWidth=0,outputHeight=0;
  bool nativeGuideLayout=false,reset=false,lowConfidence=false,depthReversed=false,bridgeReset=true;
  bool f5LocalConfidence=false,preparedMotion=false,preparedDepth=false;
@@ -136,7 +141,7 @@ int main(){
 '''
 unit = a.out / 'legacy-mode-isolation.cpp'; unit.write_text(stub.replace(' // LAYOUT',layout).replace(' // CONFIDENCE',confidence) + body + main)
 exe = a.out / 'legacy-mode-isolation'; records=[]
-for name, command in [('compile', ['c++','-I',str(a.repo),'-std=c++20','-O1','-g','-fsanitize=undefined',str(unit),'-o',str(exe)]), ('run',[str(exe)])]:
+for name, command in [('compile', ['c++', '-include', str(a.repo/'tests/host_progress_boundary_stub.h'),'-I',str(a.repo),'-std=c++20','-O1','-g','-fsanitize=undefined',str(unit),'-o',str(exe)]), ('run',[str(exe)])]:
     r=subprocess.run(command,capture_output=True,text=True)
     (a.out/(name+'.log')).write_text(r.stdout+r.stderr)
     records.append({'name':name,'exit_code':r.returncode,'command':command})

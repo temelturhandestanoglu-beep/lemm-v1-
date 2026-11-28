@@ -40,7 +40,7 @@ def sections(text):
     frame = text.index('    bool Frame(ID3D12Resource* back,')
     prepare = block(text, '    GuideFrame PrepareGuides(')
     prepare = prepare[prepare.index('        const auto config = Config::Instance();'):].rsplit('}', 1)[0]
-    submission_start = text.index('        const auto frameSignal=queue->Signal(fence.Get(), ++serial);', frame)
+    submission_start = text.index('        const auto frameSignal=', frame)
     submission_end = text.index('        if (!stopped)\n            status = ', submission_start)
     history = text.index('        struct HistoryGuard {', frame)
     history_end = text.index('historyGuard{*this,source};', history) + len('historyGuard{*this,source};')
@@ -107,7 +107,7 @@ def main():
         fixture = '#define HAS_GUIDE_OBSERVED_TICK\n' + fixture
     unit, binary = out / 'present-guide-safety.cpp', out / 'present-guide-safety'
     unit.write_text(fixture)
-    command = ['c++', '-std=c++20', '-O1', '-g', '-fsanitize=undefined', '-fno-sanitize-recover=all',
+    command = ['c++', '-include', str(root/'tests/host_progress_boundary_stub.h'), '-std=c++20', '-O1', '-g', '-fsanitize=undefined', '-fno-sanitize-recover=all',
                '-I' + str(root / 'OptiScaler'), str(unit), '-o', str(binary)]
     build = subprocess.run(command, capture_output=True, text=True)
     (out / 'compile.log').write_text(build.stdout + build.stderr)

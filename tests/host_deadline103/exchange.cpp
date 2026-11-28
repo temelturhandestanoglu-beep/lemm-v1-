@@ -40,6 +40,7 @@ int main(int argc, char** argv)
     std::memcpy(input.data(), &reply, sizeof(reply));
     if (slow) pauseAt = test=="partial-write" ? 3 : 10;
     death = test == "death"; hang = test=="hang";
+    if (test == "no-wire-deadline") workerStartTick = 1200;
     const uint64_t soft=test=="startup-slow"?31000:1075, hard=test=="startup-slow"?31000:1200;
     if (!exchange.Begin(&Fixture::pipe,&Fixture::peer,Kind::LifecycleFrame,&request,sizeof(request),1000,soft,hard)) return 1;
     if (slow){
@@ -52,6 +53,17 @@ int main(int argc, char** argv)
         Wake();
     }else worker.join();
     const auto result=exchange.Poll(1250);
+    if (test == "no-wire-deadline") {
+        // A delayed worker has not attempted any pipe I/O. There is no remote
+        // ownership to revoke and no reason to terminate this healthy helper.
+        if (killCount || cancelCount || !output.empty() || cursor || result == Exchange::State::Ready) {
+            std::cerr << "FAIL no-wire-deadline: kills=" << killCount << " cancels=" << cancelCount
+                      << " bytes=" << output.size() << "\n";
+            return 12;
+        }
+        std::cout << "PASS " << test << "\n";
+        return 0;
+    }
     bool valid=test=="exact" || test=="partial-read" || test=="partial-write" ||
                test=="74" || test=="76" || test=="199" || test=="startup-slow" || test=="late-transport";
     if((result==Exchange::State::Ready)!=valid) return 4;

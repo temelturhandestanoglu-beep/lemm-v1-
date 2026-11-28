@@ -280,7 +280,7 @@ int main(int argc,char**argv){
 '''
 unit=a.out/'xefg_shutdown.cpp'; exe=a.out/'xefg_shutdown'
 unit.write_text(header+owned+fixture+bodies+driver)
-compile_cmd=['c++','-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-include', str(a.repo/'OptiScaler/misc/StageTiming103.h'),'-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined','-fno-sanitize-recover=all',
+compile_cmd=['c++','-include',str(a.repo/'tests/host_progress_boundary_stub.h'),'-include',str(a.repo/'OptiScaler/framegen/xefg/XeFGPresentObservation.h'), '-include', str(a.repo/'OptiScaler/framegen/xefg/XeFGCutContinuity.h'), '-include', str(a.repo/'OptiScaler/misc/StageTiming103.h'),'-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined','-fno-sanitize-recover=all',
  '-I'+str(a.repo/'external/xess/inc/xess_fg'),str(unit),'-o',str(exe)]
 cases=['destroy-timing','destroy-throw','off-is-not-teardown','pause-retry','idle-pause-no-repeat','destroy-fg-failed-off','destroy-fg-ui-failed','destroy-fg-missing-setter',
  'destroy-fg-inactive','destroy-fg-waiting','destroy-fg-success','shutdown-skip','release-skip','destroy-skip',

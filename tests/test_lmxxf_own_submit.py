@@ -215,7 +215,7 @@ def main():
     rows=[]
     for variant,flags in [('ubsan',['-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all']),('fast',['-O2','-ffast-math'])]:
         binary=args.out/('own-submit-'+variant)
-        command=['g++','-std=c++20','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),*flags,str(unit),'-o',str(binary)]
+        command=['g++','-include',str(root/'tests/host_progress_boundary_stub.h'),'-std=c++20','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),*flags,str(unit),'-o',str(binary)]
         built=subprocess.run(command,capture_output=True,text=True)
         (args.out/(variant+'-compile.log')).write_text(built.stdout+built.stderr)
         row={'variant':variant,'command':command,'compile_exit':built.returncode,'cases':[]}

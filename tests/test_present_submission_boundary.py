@@ -11,7 +11,7 @@ def main():
     root=Path(__file__).resolve().parents[1];out=a.out.resolve();out.mkdir(parents=True,exist_ok=False)
     source=root/'OptiScaler/dlssnr/amd/PresentExperimental.h';text=source.read_text()
     begin=text.index('guideWork.mayBeSubmitted=true;');end=text.index('bool neuralTimingAccepted=false;',begin)
-    signal=text.index('const auto frameSignal=queue->Signal(',end);finish=text.index('if(guideSubmissionProven && useF5',signal)
+    signal=text.index('const auto frameSignal=',end);finish=text.index('if(guideSubmissionProven && useF5',signal)
     backend=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
     header=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.h').read_text()
     def block(src,marker):
@@ -26,7 +26,7 @@ def main():
     unit=Path(__file__).with_name('present_submission_boundary.cpp.in').read_text()
     for k,v in sections.items():unit=unit.replace('// @PRODUCTION_'+k+'@',v)
     cpp=out/'present-boundary.cpp';cpp.write_text(unit);binary=out/'present-boundary'
-    command=['c++','-std=c++20','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(binary)]
+    command=['c++', '-include', str(root/'tests/host_progress_boundary_stub.h'),'-std=c++20','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(binary)]
     r=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr);records=[]
     if r.returncode==0:
         for case in CASES:

@@ -12,6 +12,7 @@
 #include "MochizukiFastHost.h"
 #include "MochizukiGuides.h"
 #include "../amd/AmdBridge.h"
+#include <diagnostics/HostProgress.h>
 #include <State.h>
 #include <cmath>
 #include <cstdlib>
@@ -463,7 +464,9 @@ void LmxxfBackend::RefreshRuntimeStatus()
         // Zeroed first, so a field past the struct_size the runtime fills reads 0.
         MochizukiNrInfo info {};
         info.struct_size = sizeof info;
-        const bool ok = api->getInfo(session, &info) == LMXXF_NR_OK;
+        const bool ok = Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrInfo,
+            [&] { return api->getInfo(session, &info); }) == LMXXF_NR_OK;
         info.last_error[sizeof info.last_error - 1] = 0;
         if (ok && idleNode && !info.building && !info.failed && info.model_generation) {
             idleNode->Ready();
@@ -523,11 +526,15 @@ bool LmxxfBackend::TryMochizukiInfo(MochizukiNrInfo& out, uint64_t& published, b
 
 bool LmxxfBackend::ReadMochizukiInfo(MochizukiNrInfo& out) const
 {
-    std::lock_guard lock(recordMutex);
+    const auto lock = Lemmylevni::Diagnostics::HostProgress::Call(
+        Lemmylevni::Diagnostics::HostProgress::Phase::NrInfoLock,
+        [&] { return std::lock_guard(recordMutex); });
     out = {};
     if (exiting.load(std::memory_order_acquire) || !session || !api || !api->getInfo || Lmxxf()) return false;
     out.struct_size = sizeof out;
-    return api->getInfo(session, &out) == LMXXF_NR_OK;
+    return Lemmylevni::Diagnostics::HostProgress::Call(
+        Lemmylevni::Diagnostics::HostProgress::Phase::NrInfo,
+        [&] { return api->getInfo(session, &out); }) == LMXXF_NR_OK;
 }
 
 // Render thread, under recordMutex, with a session. The runtime applies the controls from the next PrepareFrame and
@@ -1171,7 +1178,9 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
                                 const FinishOwnConsumer& finishConsumer,OwnSubmission* outcome)
 {
     if(outcome)*outcome={};
-    std::lock_guard lock(jobMutex);
+    const auto lock = Lemmylevni::Diagnostics::HostProgress::Call(
+        Lemmylevni::Diagnostics::HostProgress::Phase::NrSubmitLock,
+        [&] { return std::lock_guard(jobMutex); });
     if (!q || !producer || !consumer ||
         (pendingJobInfo.job && (!session || !api || !api->table.EnqueueHip || !api->table.Retire)))
     {
@@ -1192,7 +1201,9 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
     // after the producer or Vulkan work has escaped. Runtime Retire preserves its
     // own queue completion obligations; the host quarantines its affected lists.
     const auto retire = [&] {
-        if (pendingJobInfo.job) api->table.Retire(session, pendingJobInfo.job);
+        if (pendingJobInfo.job) Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrRetire,
+            [&] { return api->table.Retire(session, pendingJobInfo.job); });
         pendingJobInfo = {};
         pendingList.store(nullptr, std::memory_order_release);
     };
@@ -1203,7 +1214,9 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         if(outcome)outcome->producerExecuted=true;
         if (pendingJobInfo.job)
         {
-            enqueueAccepted = api->table.EnqueueHip(session, pendingJobInfo.job, q) == LMXXF_NR_OK;
+            enqueueAccepted = Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::NrEnqueue,
+                [&] { return api->table.EnqueueHip(session, pendingJobInfo.job, q); }) == LMXXF_NR_OK;
             if (!enqueueAccepted)
             {
                 InvalidateFastInfo(MOCHIZUKI_NR_FAST_RECORD_FAILED);
@@ -1215,13 +1228,19 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         MochizukiNrInfo proof{};proof.struct_size=sizeof proof;
         const bool observed=enqueueAccepted&&api&&api->getFeatures&&
             (api->getFeatures()&MOCHIZUKI_NR_FEATURE_OBSERVED_WORK)&&api->getInfo&&session&&
-            api->getInfo(session,&proof)==LMXXF_NR_OK&&proof.struct_size>=MOCHIZUKI_NR_INFO_COLOUR_BYTES&&
+            Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::NrInfo,
+                [&] { return api->getInfo(session,&proof); })==LMXXF_NR_OK&&proof.struct_size>=MOCHIZUKI_NR_INFO_COLOUR_BYTES&&
             !proof.building&&!proof.failed;
         if(enqueueAccepted&&!observed)SetStatus("mochizuki: observed model work unsupported/unknown; original frame retained");
-        const bool acceptedWork=finishConsumer ? finishConsumer(observed?&proof:nullptr) :
+        const bool acceptedWork=finishConsumer ? Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrFinishConsumer,
+            [&] { return finishConsumer(observed?&proof:nullptr); }) :
             observed&&proof.fast_real_passes>0;
         if(beforeConsumer)beforeConsumer(consumerContext,consumer,observed?&proof:nullptr);
-        q->ExecuteCommandLists(1, &consumer);
+        Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrConsumerExecute,
+            [&] { q->ExecuteCommandLists(1, &consumer); });
         if(outcome)outcome->consumerExecuted=true;
         if(capture && capture->Active())capture->Attempt([&]{
             // Submitted signals its output-copy fence even when acceptance is
@@ -1441,7 +1460,9 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
 {
     MochizukiCompatibilityLease routeAdmission;
     if(!Lmxxf() && !routeAdmission)return nullptr;
-    std::lock_guard recordLock(recordMutex);
+    const auto recordLock = Lemmylevni::Diagnostics::HostProgress::Call(
+        Lemmylevni::Diagnostics::HostProgress::Phase::NrRecordLock,
+        [&] { return std::lock_guard(recordMutex); });
     firstPass = nullptr;
     if (!ownLists && !game) idleUntracked = true; // diagnostic/direct game lists may be replayed
     if (exiting.load(std::memory_order_acquire) || idleLeased || idleQuarantined)
@@ -1743,7 +1764,9 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
         fi.flags |= LMXXF_NR_FRAME_FLAG_FIRST_PASS;
     LmxxfNrJob job {};
     job.struct_size = wantFirst ? uint32_t(sizeof(job)) : uint32_t(offsetof(LmxxfNrJob, first_pass_output));
-    int32_t frameRc = api->table.PrepareFrame(session, &fi, &job);
+    int32_t frameRc = Lemmylevni::Diagnostics::HostProgress::Call(
+        Lemmylevni::Diagnostics::HostProgress::Phase::NrPrepare,
+        [&] { return api->table.PrepareFrame(session, &fi, &job); });
     if (wantFirst && frameRc == LMXXF_NR_INVALID_ARGUMENT)
     {
         firstPassRefused = true;
@@ -1753,7 +1776,9 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
         fi.flags &= ~LMXXF_NR_FRAME_FLAG_FIRST_PASS;
         job = {};
         job.struct_size = uint32_t(offsetof(LmxxfNrJob, first_pass_output));
-        frameRc = api->table.PrepareFrame(session, &fi, &job);
+        frameRc = Lemmylevni::Diagnostics::HostProgress::Call(
+            Lemmylevni::Diagnostics::HostProgress::Phase::NrPrepare,
+            [&] { return api->table.PrepareFrame(session, &fi, &job); });
     }
     if (frameRc == LMXXF_NR_UNAVAILABLE && !Lmxxf())
     {

@@ -1,4 +1,5 @@
 #include "OptiScaler/framegen/xefg/XeFGPresentObservation.h"
+#include "tests/host_progress_boundary_stub.h"
 #include "OptiScaler/framegen/xefg/XeFGFrameAdmission.h"
 #include "OptiScaler/framegen/xefg/XeFGCutContinuity.h"
 #include "OptiScaler/framegen/FinalImageHistory.h"
