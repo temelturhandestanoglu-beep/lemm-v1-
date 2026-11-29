@@ -67,7 +67,8 @@ Options Read()
     return options;
 }
 
-static bool SaveObserved(const Options& options, const Options* baseline)
+static bool SaveObserved(const Options& options, const Options* baseline, const MenuReadout* expected=nullptr,
+                         uint64_t (*generation)()=nullptr)
 {
     const auto updates=Updates(options,baseline);
     const auto file=File();
@@ -84,6 +85,9 @@ static bool SaveObserved(const Options& options, const Options* baseline)
         lemmy::store::WindowsOps ops(file);
         std::string error;
         return mochi::settings110::Transaction(ops,[&](const std::string& original,std::string&)->std::optional<std::string>{
+            if(expected && (file!=expected->source || observed.BeginRead()!=expected->epoch+1 ||
+               original!=expected->settings->document || expected->proof->Generation()!=generation() ||
+               std::chrono::steady_clock::now()-expected->checked>=std::chrono::seconds(1)))return {};
             auto next=CompatibilityDocument(original,options,baseline);
             liveCommit=next && mochi::settings110::LiveCompatibilityEdit(original,*next);
             const auto start=observed.BeginRead();
@@ -329,6 +333,31 @@ std::shared_ptr<const MenuSettings> ObserveMenuSettings()
     }
     cache.working=false;
     return published;
+}
+DragValidation ValidateMenuDrag(const MenuReadout& origin,const std::shared_ptr<const MenuSettings>& current)
+{
+    const auto& view=DisplayedMenu();
+    if(!origin.proof || !origin.proof->watcherClaimed || !origin.settings || !view.settings ||
+       !observed.Current(origin.epoch) || view.epoch!=origin.epoch || origin.source!=view.source ||
+       view.settings->document!=origin.settings->document ||
+       MenuClock::now()-origin.checked>=std::chrono::seconds(1))return DragValidation::Rejected;
+    const auto writerRevision=origin.proof->initial+origin.proof->writerAdvances.load();
+    const auto generation=Backend::MochizukiSettingsGeneration();
+    const auto acknowledged=origin.proof->watcherAfter.load();
+    // A mismatched sample may keep the active input alive, but cannot commit it.
+    if(writerRevision==UINT64_MAX || generation==UINT64_MAX ||
+       (generation!=writerRevision && generation!=writerRevision+1) ||
+       (acknowledged && acknowledged!=writerRevision+1))return DragValidation::Rejected;
+    if(current && current->document==origin.settings->document &&
+       generation==writerRevision+1 && acknowledged==generation)return DragValidation::Confirmed;
+    return DragValidation::Waiting;
+}
+bool SaveMenuDrag(const MenuReadout& origin,const Options& requested)
+{
+    auto& view=DisplayedMenu();
+    if(ValidateMenuDrag(origin,view.settings)!=DragValidation::Confirmed)return false;
+    view.proof=origin.proof;
+    return SaveObserved(requested,&origin.settings->options,&origin,Backend::MochizukiSettingsGeneration);
 }
 std::optional<Options> TryReadObservedOptions() {
     return observed.Read(Backend::MochizukiSettingsGeneration());

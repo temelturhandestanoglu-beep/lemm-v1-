@@ -11,6 +11,7 @@
 #include "backend/NrAssetCheck.h"
 #include <framegen/nvngx/DanielRuntime.h>
 #include "backend/LemmylevniControlsMenu.h"
+#include "backend/MenuCompatibilityDrag.h"
 #include "LemmyLutControl.h"
 #include "backend/LegacyModePolicy.h"
 #include "backend/LemmylevniPageSettings.h"
@@ -731,7 +732,7 @@ void RenderMenu(Config* config, float menuResScale)
         // Keep new official controls discoverable even when Mochi assets are missing or
         // its owner is still preparing. Daniel's page and selection remain independent.
         const bool mochiSelected=Backend::ParseKind(config->NrBackend.value_or_default())==Backend::Kind::Mochizuki;
-        const auto menuSettings=(mochiSelected || Backend::ActiveKindFromConfig()==Backend::Kind::Mochizuki)?LemmylevniControls::ObserveMenuSettings():nullptr;
+        auto menuSettings=(mochiSelected || Backend::ActiveKindFromConfig()==Backend::Kind::Mochizuki)?LemmylevniControls::ObserveMenuSettings():nullptr;
         if(mochiSelected && !menuSettings)ImGui::TextDisabled("Mochi ayarları bekleniyor.");
         const bool officialControlsOwn=mochiSelected && (!menuSettings || LemmylevniControls::DrawNativeSettings(menuSettings->route,&menuSettings->document));
 
@@ -993,7 +994,8 @@ void RenderMenu(Config* config, float menuResScale)
         {
             ImGui::NewLine();
             ImGui::TextDisabled("Lemmylevni neural rendering");
-            if(officialControlsOwn || !menuSettings)return;
+            static thread_local LemmylevniControls::CompatibilityDrag compatibilityDrag;
+            if(!compatibilityDrag.Prepare(menuSettings,mochiSelected,officialControlsOwn))return;
             std::string rdna3Off;
             const uint32_t network = MochizukiNetwork(rdna3Off);
             const bool rdna3 = network != 0 || !rdna3Off.empty();
@@ -1103,8 +1105,8 @@ void RenderMenu(Config* config, float menuResScale)
 
             DrawFoveationControls(config);
             ImGui::SeparatorText("Passes");
-            lemmyChanged |= LemmylevniControls::DrawFastPasses(lemmy);
-            lemmyChanged |= LemmylevniControls::DrawInterleaved(lemmy);
+            lemmyChanged |= compatibilityDrag.Draw(LemmylevniControls::DrawFastPasses,lemmy);
+            lemmyChanged |= compatibilityDrag.Draw(LemmylevniControls::DrawInterleaved,lemmy);
             {
                 MochizukiNrInfo fastInfo {};
                 const bool hasInfo = Backend::LmxxfBackend::MochizukiInfo(fastInfo);
@@ -1214,8 +1216,8 @@ void RenderMenu(Config* config, float menuResScale)
                 ImGui::TreePop();
             }
             ImGui::SeparatorText("Image protection");
-            lemmyChanged |= LemmylevniControls::DrawEdgeProtection(lemmy);
-            lemmyChanged |= LemmylevniControls::DrawWarmup(lemmy);
+            lemmyChanged |= compatibilityDrag.Draw(LemmylevniControls::DrawEdgeProtection,lemmy);
+            lemmyChanged |= compatibilityDrag.Draw(LemmylevniControls::DrawWarmup,lemmy);
             DrawSourceDetailControls(config);
             LemmyLut::Controls().Draw();
 

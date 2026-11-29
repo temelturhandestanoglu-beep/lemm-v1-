@@ -77,4 +77,7 @@ inline MenuReadout& DisplayedMenu() {
     static thread_local MenuReadout view;
     return view;
 }
+enum class DragValidation { Waiting, Confirmed, Rejected };
+DragValidation ValidateMenuDrag(const MenuReadout& origin,const std::shared_ptr<const MenuSettings>& current);
+bool SaveMenuDrag(const MenuReadout& origin,const Options& requested);
 } // namespace DlssNr::LemmylevniControls

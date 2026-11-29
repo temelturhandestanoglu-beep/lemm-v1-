@@ -52,9 +52,14 @@ struct FileWatcher {
     }
 };
 }
+#include "OptiScaler/dlssnr/backend/MenuCompatibilityDrag.h"
 std::string drawnTooltip;
+float drawnStrength=0;
 @TOOLTIP@
 namespace DlssNr::LemmylevniControls {
+bool DrawNativeSettings(const mochi::settings110::RouteRequest& route,const std::string*) {
+    return route.blocked || route.requiresNative || route.preference==mochi::settings110::Preference::Native;
+}
 @WIDGETS@
 }
 namespace C=DlssNr::LemmylevniControls;
@@ -111,8 +116,9 @@ int main(int argc,char** argv){
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;
     io.DisplaySize={900,600};io.DeltaTime=1.0f/60;GImGui->TestEngineHookItems=true;
     io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.Fonts->AddFontDefault();
-    unsigned writes=0,failures=0,frames=0;
-    bool shown=false,lost=false,equalsDisk=true;
+    unsigned& writes=lemmy::store::successfulPublishes;
+    unsigned failures=0,frames=0;
+    bool shown=false,lost=false,equalsDisk=true,strict=false;
     std::string visible;
     std::optional<bool> visibleModel;
     auto disk=[&]{std::ifstream f(file,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{});};
@@ -122,8 +128,8 @@ int main(int argc,char** argv){
         auto panel=[&]{
             constexpr bool mochiSelected=true;
             @VIEW@
-            const bool officialControlsOwn=menuSettings && (menuSettings->route.blocked ||
-                menuSettings->route.requiresNative || menuSettings->route.preference==mochi::settings110::Preference::Native);
+            strict=bool(menuSettings);
+            @OWNER@
             @GUARD@
             @OPTIONS@
             visible=menuSettings->document;
@@ -143,14 +149,13 @@ int main(int argc,char** argv){
             if(lemmyChanged){
                 @SAVE@
                     ++failures;
-                else ++writes;
             }
         };
         panel();
         const bool active=slider && slider==GImGui->ActiveId;
         if(io.MouseDown[0] && writes && !active)lost=true;
         std::cout<<"frame="<<++frames<<" down="<<io.MouseDown[0]<<" panel="<<shown<<" active="<<active
-                 <<" writes="<<writes<<" failures="<<failures<<" status="<<bool(C::TryReadObservedOptions())<<"\n";
+                 <<" strict="<<strict<<" writes="<<writes<<" failures="<<failures<<" status="<<bool(C::TryReadObservedOptions())<<"\n";
         ImGui::End();ImGui::Render();
     };
     frame();frame();frame();
@@ -219,24 +224,57 @@ int main(int argc,char** argv){
             std::cout<<"same_committed_bytes="<<sameBytes<<" watch_revision="<<rev<<"->"<<Backend::MochizukiSettingsGeneration()<<"\n";
             if(!sameBytes || Backend::MochizukiSettingsGeneration()!=rev+1)return 10;
         }
+        bool splitHandled=false;
         if(watching && name!="watch-before-notify" && name!="watch-coalesced" && name!="watch-stale-epoch"){
             if(name=="watch-gap")Backend::Invalidate();
             if(name=="watch-external")std::ofstream(file,std::ios::app)<<"; external file edit\n";
             if(name=="watch-route"){auto changed=mochi::settings110::Put(disk(),"Lemmylevni","Adapter","native");std::ofstream(file)<<changed;}
-            if(name=="watch-cas-split"){
+            if(name.starts_with("watch-cas-")){
                 Backend::holdAfterCas=true;
                 std::thread watcher([&]{primary.Poll();});
                 Backend::splitEntered.acquire();
+                const auto committed=disk();
                 move(80);
+                const bool heldOnly=!strict && writes==1 && disk()==committed && GImGui->ActiveId==slider;
+                if(name=="watch-cas-multi"){move(140);move(220);}
+                const auto lastRequested=drawnStrength;
+                if(name=="watch-cas-release"){io.AddMouseButtonEvent(0,false);frame();}
+                if(name=="watch-cas-expired")std::this_thread::sleep_for(1050ms);
+                if(name=="watch-cas-foreign")Backend::Invalidate();
+                if(name=="watch-cas-document")std::ofstream(file,std::ios::app)<<"; external data\n";
+                if(name=="watch-cas-epoch"){
+                    std::thread other([&]{const auto old=C::ReadOptions(committed);auto edit=old;edit.fast.edit_strength=1.7f;
+                        if(!C::WriteChanges(edit,old))std::terminate();});other.join();
+                }
+                auto beforeResume=disk();const auto beforeWrites=writes;
+                const bool pendingUnwritten=disk()==committed && writes==1;
                 Backend::splitResume.release();watcher.join();
+                if(!heldOnly)return 11;
+                if(name=="watch-cas-release" || name=="watch-cas-multi"){
+                    frame();
+                    const auto strength=C::ReadOptions(disk()).fast.edit_strength;
+                    const auto published=C::TryReadObservedOptions();
+                    ok=pendingUnwritten && writes==2 && shown && visible==disk() && equalsDisk && !lost &&
+                       std::abs(strength-lastRequested)<0.00051f && published &&
+                       std::abs(published->fast.edit_strength-strength)<0.00051f;
+                    std::cout<<"pending_input="<<lastRequested<<" pending_final="<<strength<<" source_and_display_agree="<<equalsDisk<<"\n";
+                    splitHandled=true;
+                }else if(name!="watch-cas-split"){
+                    frame();frame();
+                    ok=writes==beforeWrites && disk()==beforeResume;
+                    std::cout<<"rejected_pending_preserved_file="<<ok<<"\n";
+                    splitHandled=true;
+                }
             }else if(name=="watch-view-split"){
                 Backend::holdAfterRead=true;
                 std::thread watcher([&]{Backend::splitEntered.acquire();primary.Poll();Backend::splitResume.release();});
                 move(80);watcher.join();
+                if(strict || writes!=1 || GImGui->ActiveId!=slider)return 12;
             }else if(watch()!=1)return 6; // the real watcher still invalidates the runtime
             if(name=="watch-replay" && watch(true)!=1)return 7;
         }
-        if(name=="failed" || name=="external" || name=="overlap" || name=="foreign-notification" || name=="watch-external" || name=="watch-route" || name=="watch-replay" || name=="watch-gap" || name=="watch-wrong-old" || name=="watch-stale-epoch"){
+        if(splitHandled){}
+        else if(name=="failed" || name=="external" || name=="overlap" || name=="foreign-notification" || name=="watch-external" || name=="watch-route" || name=="watch-replay" || name=="watch-gap" || name=="watch-wrong-old" || name=="watch-stale-epoch"){
             frame();ok=!shown && (name=="failed"? failures==1 && writes==0 && disk()==original:writes==(name=="watch-stale-epoch"?3u:1u));
         }else if(name=="generation"){
             Backend::Invalidate();frame();const bool dropped=!shown;

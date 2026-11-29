@@ -150,6 +150,9 @@ struct Config {
     menu_cache=''
     if 'LemmylevniControls::ObserveMenuSettings()' in menu:
         menu_cache=controls[controls.index('namespace {\nusing MenuClock'):controls.rindex('} // namespace DlssNr::LemmylevniControls')]
+    if 'bool SaveMenuDrag(' in menu_cache:
+        # The cold/warm file-check fixture forbids user writes. The held-slider fixture exercises the real writer.
+        menu_cache='static bool SaveObserved(const Options&,const Options*,const MenuReadout*,uint64_t(*)()){throw std::runtime_error("unexpected menu drag save");}\n'+menu_cache
     extra=extra.replace('// @MENU_CACHE@',menu_cache)
     extra=extra.replace('const bool installed=std::filesystem::is_regular_file(model,ec);',
         '++(CheckFixture::workerRole ? CheckFixture::workerModelReads : CheckFixture::uiModelReads);\n'
@@ -162,7 +165,7 @@ struct Config {
     extra=extra.replace('// @COMPAT_READS@',compat+'\n        CheckFixture::observedModel=oldInstalled;')
     extra=extra.replace('return mochi::storage::Usable(roots) &&\n        std::filesystem::is_regular_file',
         'return mochi::storage::Usable(roots) && (++(CheckFixture::workerRole ? CheckFixture::workerModelReads : CheckFixture::uiModelReads),true) &&\n        std::filesystem::is_regular_file')
-    extra=extra.replace('// @NATIVE_DRAW@','\n'.join(line for line in menu.splitlines() if 'const bool mochiSelected=' in line or 'const bool officialControlsOwn=' in line or 'const auto menuSettings=' in line))
+    extra=extra.replace('// @NATIVE_DRAW@','\n'.join(line for line in menu.splitlines() if 'const bool mochiSelected=' in line or 'const bool officialControlsOwn=' in line or 'auto menuSettings=' in line))
     extra=extra.replace('// @SELECTOR@','\n'.join(cpp_block(selected,sign) for sign in ('std::atomic<std::uint64_t>& Selection()', 'Live::Request RequestedSelection()', 'bool RequestSelection(')))
     extra=extra.replace('// @QUEUE@',cpp_block(config,'bool Config::QueueNrEngine('))
     extra=extra.replace('// @CONTROLLER@','namespace DlssNr::Backend {'+controller)

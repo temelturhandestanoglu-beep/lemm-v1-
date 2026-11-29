@@ -35,32 +35,35 @@ def compose():
     unit = unit.replace('enum class SaveFault', 'inline void (*onLock)()=nullptr;\nenum class SaveFault')
     unit = unit.replace('bool Lock() override {return fault!=SaveFault::Lock;}',
                         'bool Lock() override {if(onLock)onLock();return fault!=SaveFault::Lock;}')
-    unit = unit.replace('inline void (*onLock)()=nullptr;', 'inline std::function<void()> afterPublish;\ninline void (*onLock)()=nullptr;')
-    unit = unit.replace('return bool(file<<staged);', 'bool ok=bool(file<<staged);file.close();if(ok && afterPublish)afterPublish();return ok;')
+    unit = unit.replace('inline void (*onLock)()=nullptr;', 'inline std::function<void()> afterPublish;\ninline unsigned successfulPublishes=0;\ninline void (*onLock)()=nullptr;')
+    unit = unit.replace('return bool(file<<staged);', 'bool ok=bool(file<<staged);file.close();if(ok){++successfulPublishes;if(afterPublish)afterPublish();}return ok;')
     platform = (ROOT / 'tests/nr_menu_interaction_hf6.cpp.in').read_text()
     controls_start = controls.index('namespace DlssNr::LemmylevniControls {')
     controls_end = controls.index('namespace {\nstd::string MigrationHostSettings')
     cache_start = controls.index('namespace {\nusing MenuClock')
     production = controls[controls_start:controls_end] + cpp_block(controls,"bool ReadNativeConfig(") + controls[cache_start:]
     sampled='    const auto generation=Backend::MochizukiSettingsGeneration();'
-    assert production.count(sampled)==1
-    production=production.replace(sampled,sampled+'\n    Backend::Split(Backend::holdAfterRead);')
+    assert production[production.index('std::shared_ptr<const MenuSettings> ObserveMenuSettings()'):].count(sampled)>=1
+    production=production.replace(sampled,sampled+'\n    Backend::Split(Backend::holdAfterRead);',1)
     tooltip = (ROOT / 'OptiScaler/menu/LemmylevniHelp.h').read_text().split('inline void HelpMarker(')[0]
     tooltip = tooltip.removeprefix('#pragma once\n').replace('ImGui::TextUnformatted(text);', 'ImGui::TextUnformatted(text); drawnTooltip=text;') + '}\n'
     start = widgets.index('inline bool DrawNetwork(')
     widget_code = widgets[start:widgets.index('// Lemmylevni 1.4.9:', start)]
+    fast=cpp_block(widget_code,'inline bool DrawFastPasses(')
+    widget_code=widget_code.replace(fast,fast.replace('return changed;', '::drawnStrength=options.fast.edit_strength; return changed;'))
     def line(fragment):
         match, = (line.strip() for line in menu.splitlines() if fragment in line)
         return match
-    guard = line('if(officialControlsOwn || !menuSettings)')
-    view = line('const auto menuSettings=')
+    guard = line('static thread_local LemmylevniControls::CompatibilityDrag')+'\n'+line('if(!compatibilityDrag.Prepare(')
+    view = line('auto menuSettings=')
+    assert menu.index(view)<menu.index(line('if(!compatibilityDrag.Prepare('))<menu.index(line('auto lemmy = '))
     assert 'ObserveMenuSettings()' in view
     save = line('if (!LemmylevniControls::WriteChanges(')
     return (unit + platform.replace('@NOTIFICATIONS@', notifications).replace('@CONTROLS@', production).replace('@TOOLTIP@', tooltip).replace('@WATCH@',watcher)
             .replace('@WIDGETS@', widget_code).replace('@VIEW@', view).replace('@GUARD@', guard)
-            .replace('@OPTIONS@', line('auto lemmy = ')).replace('@MODEL@', line(' oldInstalled = '))
+            .replace('@OWNER@',line('const bool officialControlsOwn=')).replace('@OPTIONS@', line('auto lemmy = ')).replace('@MODEL@', line(' oldInstalled = '))
             .replace('@NETWORK@', line('const bool networkSelected = ')).replace('@SAVE@', save)
-            .replace('@DRAW@', line('lemmyChanged |= LemmylevniControls::DrawFastPasses(lemmy)')))
+            .replace('@DRAW@', line('compatibilityDrag.Draw(LemmylevniControls::DrawFastPasses,lemmy)')))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -75,10 +78,10 @@ def main():
     imgui = ROOT / 'OptiScaler/include/imgui'
     config = out / 'imgui-config.h'
     config.write_text('#include "' + str(imgui / 'imconfig.h') + '"\n#undef IMGUI_ENABLE_FREETYPE\n')
-    cases = ('watch-view-split','watch-cas-split','watch-short','watch-long','watch-before-notify','watch-coalesced','watch-replay','watch-gap','watch-stale-epoch','watch-wrong-old','watch-external','watch-route','short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
+    cases = ('watch-view-split','watch-cas-split','watch-cas-multi','watch-cas-release','watch-cas-expired','watch-cas-foreign','watch-cas-document','watch-cas-epoch','watch-short','watch-long','watch-before-notify','watch-coalesced','watch-replay','watch-gap','watch-stale-epoch','watch-wrong-old','watch-external','watch-route','short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
              'foreign-notification','stale-generation','status','invalid','missing','read-error','tooltip-unknown','tooltip-absent','tooltip-present')
     if args.watcher_only:cases=tuple(name for name in cases if name.startswith('watch-'))
-    if args.linear_only:cases=('watch-short','watch-view-split','watch-cas-split','watch-gap','watch-route','watch-stale-epoch','watch-replay','expiry','failed','overlap')
+    if args.linear_only:cases=('watch-short','watch-view-split','watch-cas-split','watch-cas-multi','watch-cas-release','watch-cas-expired','watch-cas-foreign','watch-cas-document','watch-cas-epoch','watch-gap','watch-route','watch-stale-epoch','watch-replay','expiry','failed','overlap')
     exe = out / 'interaction'
     cmd = ['c++','-std=c++20','-O0','-pthread','-DIMGUI_ENABLE_TEST_ENGINE',
            '-DIMGUI_USER_CONFIG="' + str(config) + '"','-I' + str(ROOT),'-I' + str(imgui),
