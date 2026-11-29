@@ -191,6 +191,22 @@ int Run(const std::string& name)
     auto& config = *Config::Instance();
     config.SetNrAssetOriginal(false);
     config.MochizukiRenoPasses = unlockChange ? 8u : 2u;
+    if(name=="controls-log-window"){
+        std::vector<unsigned> logged;
+        controlRc=1;
+        bool ok=true;
+        for(unsigned i=1;i<=121;++i){
+            auto old=errorReads;
+            ok &= !host.SendControls() && !host.api->controlsSentValid && attempts==i;
+            if(errorReads!=old)logged.push_back(i);
+        }
+        ok &= logged==std::vector<unsigned>{1,2,3,120} && controlErrorLogs==4 && controlEnds==121 &&
+            lastControl.domain==Recorder::ResultDomain::Lmxxf && lastControl.raw==uint32_t(-831);
+        controlRc=0;
+        ok &= host.SendControls() && host.SendControls() && attempts==122 && errorReads==4 &&
+              host.api->controlsSentValid && ControlResult(122,Recorder::Outcome::Returned,0,false);
+        std::cout<<"invariant="<<(ok?"PASS":"FAIL")<<" case="<<name<<"\n";return ok?0:1;
+    }
     if(name=="controls-no-session" || name=="controls-no-function"){
         if(name=="controls-no-session")host.session=nullptr;
         else host.api->setControls=nullptr;

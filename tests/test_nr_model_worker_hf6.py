@@ -19,7 +19,7 @@ BACKEND = "OptiScaler/dlssnr/backend/LmxxfBackend.cpp"
 HOST = "OptiScaler/dlssnr/backend/LmxxfBackend.h"
 CONFIG = "OptiScaler/Config.h"
 FIXTURE = "tests/nr_prepare2381.cpp.in"
-CASES = ("unchanged", "original-changed", "passes-changed", "unlock-changed", "controls-failed", "cached-controls","controls-unwind","controls-no-session","controls-no-function","controls-normal-reject","equivalent-unlock",
+CASES = ("unchanged", "original-changed", "passes-changed", "unlock-changed", "controls-failed", "cached-controls","controls-unwind","controls-no-session","controls-no-function","controls-normal-reject","controls-log-window","equivalent-unlock",
          "encoding", "nits", "scale", "follow", "drs-auto", "drs-always", "temporal", "cosmetic", "follow-no-motion", "clamped-scale")
 
 

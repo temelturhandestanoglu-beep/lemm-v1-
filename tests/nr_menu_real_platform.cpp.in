@@ -6,7 +6,7 @@ unsigned hashStarts=0,hashes=0,launches=0,drops=0,rootReads=0,uiRootCalls=0,uiRo
 unsigned uiModelReads=0,workerModelReads=0; bool observedModel=false;
 bool blockIo=false,parkRoot=false,mochiReady=false,danielReady=false;
 bool failModule=false,failThread=false,throwCapture=false,throwIo=false,noCapture=false;
-std::uint64_t generation=1;
+std::uint64_t generation=1,settingsGeneration=1;
 std::binary_semaphore entered{0},resume{0};
 thread_local bool workerRole=false;
 DWORD(*queued)(void*)=nullptr;void* argument=nullptr;
@@ -40,6 +40,7 @@ bool ReadFile(HANDLE handle,unsigned char* bytes,DWORD size,DWORD* count,void*){
 struct BY_HANDLE_FILE_INFORMATION {DWORD dwVolumeSerialNumber{},nFileIndexHigh{},nFileIndexLow{};};
 bool GetFileInformationByHandle(HANDLE h,BY_HANDLE_FILE_INFORMATION* info){
     if(metadataFault==2 && h->path.filename()=="amd_fidelityfx_dx12.dll")return false;
+    if(metadataFault==3 && h->path.filename()=="amd_fidelityfx_dx12.dll")return true;
     struct stat st{};
     if(fstat(fileno(h->file),&st))return false;
     info->dwVolumeSerialNumber=st.st_dev;
@@ -63,8 +64,9 @@ bool ReadText(const std::filesystem::path& file,std::string& text,bool& missing)
 }
 namespace DlssNr::Backend {
 void MochizukiSelectionChanged() noexcept {} // End of the real selection/invalidation edge.
-std::uint64_t MochizukiSettingsGeneration() noexcept{return 1;}
+std::uint64_t MochizukiSettingsGeneration() noexcept{return CheckFixture::settingsGeneration;}
 Kind ObservedSelection(){return Kind::Mochizuki;}
+Kind ActiveKindFromConfig(){return RequestedSelection().kind;}
 // @SELECTOR@
 }
 // @QUEUE@

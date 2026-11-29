@@ -105,6 +105,13 @@ int main(int argc,char** argv){
         std::cout<<"compat_draws="<<F::compatReads-compat<<" ui_root="<<F::uiRootReads<<" ui_model="<<F::uiModelReads
                  <<" observed_model="<<F::observedModel<<" hash_delta="<<F::hashStarts-hash<<"\n";
         std::filesystem::remove(classic);
+        ++F::settingsGeneration;
+        const auto beforeRefresh=F::compatReads;
+        p.Frame();
+        Need(F::compatReads==beforeRefresh,"stale settings displayed before refresh");
+        p.Frame();
+        Need(F::compatReads==beforeRefresh+1 && !F::observedModel && !F::uiRootReads && !F::uiModelReads,
+             "menu did not consume refreshed missing-model observation");
         Need(ok,"warm or expired compatibility draw queried storage or missed installed model");
     }else if(name=="daniel-denied" || name.starts_with("win-id-")){
         namespace fs=std::filesystem;
@@ -113,7 +120,7 @@ int main(int argc,char** argv){
         const auto perms=fs::status(dir).permissions();
         const bool good=name=="win-id-good";
         if(name=="daniel-denied")fs::permissions(dir,fs::perms::none);
-        metadataFault=name=="win-id-open"?1u:name=="win-id-info"?2u:0u;
+        metadataFault=name=="win-id-open"?1u:name=="win-id-info"?2u:name=="win-id-zero"?3u:0u;
         auto input=*DanielRuntime::CaptureNrAssetInputs();
         auto detail=DanielRuntime::ProbeNrAssets(input);
         p.Click(p.validate);const auto full=p.files;

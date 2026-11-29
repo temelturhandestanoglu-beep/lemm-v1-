@@ -193,7 +193,7 @@ using MenuClock=std::chrono::steady_clock;
 struct MenuObservation {
     std::mutex mutex;
     std::shared_ptr<const MenuSettings> settings;
-    uint64_t generation{};
+    uint64_t generation{}, optionsEpoch{};
     MenuClock::time_point checked{}, retry{};
     bool working{};
 };
@@ -203,6 +203,7 @@ DWORD WINAPI RefreshMenuSettings(void* module)
 {
     auto& cache=MenuCache();
     const auto generation=Backend::MochizukiSettingsGeneration();
+    const auto optionsEpoch=observed.BeginRead();
     const auto started=MenuClock::now();
     std::shared_ptr<MenuSettings> result;
     try {
@@ -230,6 +231,7 @@ DWORD WINAPI RefreshMenuSettings(void* module)
         std::lock_guard lock(cache.mutex);
         cache.settings=std::move(result);
         cache.generation=generation;
+        cache.optionsEpoch=optionsEpoch;
         cache.checked=started;
         cache.retry=MenuClock::now()+std::chrono::milliseconds(250);
         cache.working=false;
@@ -248,9 +250,11 @@ std::shared_ptr<const MenuSettings> ObserveMenuSettings()
     if(!lock)return {};
     const auto now=MenuClock::now();
     const auto generation=Backend::MochizukiSettingsGeneration();
-    auto published=cache.generation==generation && now-cache.checked<std::chrono::seconds(1)
+    const auto optionsEpoch=observed.BeginRead();
+    const bool current=cache.generation==generation && cache.optionsEpoch==optionsEpoch;
+    auto published=current && now-cache.checked<std::chrono::seconds(1)
         ?cache.settings:nullptr;
-    if(cache.working || (generation==cache.generation && now<cache.retry))return published;
+    if(cache.working || (current && now<cache.retry))return published;
     cache.working=true;
     lock.unlock();
     HMODULE module=nullptr;
@@ -264,6 +268,7 @@ std::shared_ptr<const MenuSettings> ObserveMenuSettings()
     lock.lock();
     cache.working=false;
     cache.generation=generation;
+    cache.optionsEpoch=optionsEpoch;
     cache.settings.reset();
     cache.retry=now+std::chrono::milliseconds(250);
     return {};

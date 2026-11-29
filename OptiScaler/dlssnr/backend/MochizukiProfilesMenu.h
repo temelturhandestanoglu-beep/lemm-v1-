@@ -71,14 +71,14 @@ struct MenuAdapter {
     Config& config;
     LemmylevniControls::Options runtime;
     LemmyLut::PreparedSettings preparedLut;
-    Document Capture()
+    Document Capture(const LemmylevniControls::Options* observation=nullptr)
     {
         Document result;result.name="Mevcut görünüm";result.game=Utf8Name(Util::ExePath().filename());
         if(!SafeName(result.game))result.game.clear();
         VisitHost(config,[&](const char* key,auto& option){if(std::string_view(key)=="MochizukiOriginalModel"){
             const auto choice=config.NrOriginalChoice();result.host[key]=choice?(*choice?"true":"false"):"auto";
         } else result.host[key]=OptionText(option);});
-        const auto options=LemmylevniControls::Read();
+        const auto options=observation?*observation:LemmylevniControls::Read();
         if(options.officialModelExplicit)result.host["MochizukiOriginalModel"]=options.model==2?"true":"false";
         if(const auto values=LemmylevniControls::Updates(options,nullptr))
             for(const auto& [key,value]:*values)result.network[key]=value;
@@ -136,13 +136,14 @@ struct MenuAdapter {
 struct ResultPresetAdapter : MenuAdapter {
     bool PersistNetwork(const Document& requested) {return requested.network==Capture().network;}
 };
-inline void DrawResultPreset(Config& config)
+inline void DrawResultPreset(Config& config,const LemmylevniControls::Options& observedOptions)
 {
     static ResultPreset preset;static std::string status;
     ResultPresetAdapter adapter{{config,{}, {}}};
-    const auto current=adapter.Capture();preset.Observe(current);
+    preset.Observe(adapter.Capture(&observedOptions));
     const bool returning=preset.Active();
     if(ImGui::Button(returning?"Karşılaştırma öncesine dön":"Model Sonucunu Göster")){
+        const auto current=adapter.Capture();
         const auto target=returning?preset.Restore(current):ResultPreset::Target(current);
         std::optional<Document> unused;
         if(ApplyDocument(target,adapter,unused,status)){
@@ -152,7 +153,7 @@ inline void DrawResultPreset(Config& config)
     }
     if(preset.Active()){
         ImGui::TextWrapped("RenoDX içindeki her geçişin renk ve parlaklık aktarımı tam uygulanır. Görünüm düzenlemesi (bu katmanın halo ve sabitlemesi dahil), kaynak ayrıntısı koruması ve son LUT başlangıçta kapatılır. RenoDX bileşimi, HDR kodlaması, ağın halo/glow koruması ve zamansal işleme kendi ayarında kalır. Bu görünüm ham ağ tensörü değildir.");
-        const auto runtime=LemmylevniControls::Read();
+        const auto& runtime=observedOptions;
         ImGui::Text("Zamansal ağ geçmişi: %s | Artık stabilizatörü: %s",
             config.MochizukiTemporal.value_or_default()?"Açık":"Kapalı",
             config.MochizukiStabilizerStrength.value_or_default()>0?"Açık":"Kapalı");

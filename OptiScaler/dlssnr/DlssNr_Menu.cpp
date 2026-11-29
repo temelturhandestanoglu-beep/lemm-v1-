@@ -731,7 +731,7 @@ void RenderMenu(Config* config, float menuResScale)
         // Keep new official controls discoverable even when Mochi assets are missing or
         // its owner is still preparing. Daniel's page and selection remain independent.
         const bool mochiSelected=Backend::ParseKind(config->NrBackend.value_or_default())==Backend::Kind::Mochizuki;
-        const auto menuSettings=mochiSelected?LemmylevniControls::ObserveMenuSettings():nullptr;
+        const auto menuSettings=(mochiSelected || Backend::ActiveKindFromConfig()==Backend::Kind::Mochizuki)?LemmylevniControls::ObserveMenuSettings():nullptr;
         if(mochiSelected && !menuSettings)ImGui::TextDisabled("Mochi ayarları bekleniyor.");
         const bool officialControlsOwn=mochiSelected && (!menuSettings || LemmylevniControls::DrawNativeSettings(menuSettings->route,&menuSettings->document));
 
@@ -998,7 +998,7 @@ void RenderMenu(Config* config, float menuResScale)
             const uint32_t network = MochizukiNetwork(rdna3Off);
             const bool rdna3 = network != 0 || !rdna3Off.empty();
             Appearance::Draw(*config);
-            Appearance::DrawResultPreset(*config);
+            Appearance::DrawResultPreset(*config,menuSettings->options);
             auto lemmy = menuSettings->options;
             bool lemmyChanged = false;
             lemmy.model = LemmylevniControls::SelectedModel(lemmy.model,

@@ -115,7 +115,13 @@ def verified_inventories(root, read):
     require(set(review) == required, 'missing or unlisted final review evidence')
     for name in (FIX+'final-fix-report.md', FIX+'helper-inputs.json', FIX+'helper-changes.diff'):
         require(name in fix, f'missing final fix artifact: {name}')
-    return {**history, **fix, **review, HISTORY: history_bytes,
+    retained = {**history, **fix, **review}
+    references = json_table(review['reviews/final-rereview.json']).get('required_publication_evidence')
+    require(isinstance(references, dict), 'missing scoped review evidence references')
+    for name, digest in references.items():
+        require(name in retained and hashlib.sha256(retained[name]).hexdigest() == digest,
+                f'unrecognized or changed scoped review reference: {name}')
+    return {**retained, HISTORY: history_bytes,
             FIX_INDEX: read(FIX_INDEX), SCOPED_INDEX: read(SCOPED_INDEX)}
 
 def check_helpers(root, table, read):

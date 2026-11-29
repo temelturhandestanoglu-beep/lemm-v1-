@@ -40,7 +40,7 @@ def main():
                                  ('UTF8_NAME',menu,'inline std::string Utf8Name('),
                                  ('OPTION_TEXT',menu,'template<class Option> std::string OptionText'),
                                  ('APPLY_OPTION',menu,'template<class Option> void ApplyOption'),
-                                 ('PROFILE_CAPTURE',menu,'    Document Capture()'),
+                                 ('PROFILE_CAPTURE',menu,'    Document Capture('),
                                  ('PROFILE_PERSIST',menu,'    bool PersistNetwork('),
                                  ('PROFILE_COMMIT',menu,'    void Commit('),
                                  ('HOST_FRAME',backend,'MochizukiFrameSettings MochizukiFrame(')]:

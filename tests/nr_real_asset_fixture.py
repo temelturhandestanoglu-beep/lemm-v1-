@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from test_daniel_bootstrap import cpp_block, runtime_boundary
 
-CASES=('actual_blocked_draw','actual_blocked_compat','unbound-menu','warm-compat','daniel-denied','win-id-open','win-id-info','win-id-good','stable-denial','stable-missing','stable-valid','stable-bad-hash','unchanged-content','unchanged-compat','bad-content',
+CASES=('actual_blocked_draw','actual_blocked_compat','unbound-menu','warm-compat','daniel-denied','win-id-open','win-id-info','win-id-zero','win-id-good','stable-denial','stable-missing','stable-valid','stable-bad-hash','unchanged-content','unchanged-compat','bad-content',
        *(f'{name}-{when}' for name in ('runtime','manifest','shader','weight') for when in ('during','after')))
 def sha(data):return hashlib.sha256(data).hexdigest()
 

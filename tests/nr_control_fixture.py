@@ -14,7 +14,7 @@ def controls(repo, unit, *, config_has_reno=False):
     fields=[next(line for line in config.splitlines() if re.match(r'\s*CustomOptional<.*> '+name+r'\s*\{',line)) for name in names]
     if not config_has_reno:
         fields.append(config[config.index('#define MZR_F'):config.index('#undef MZR_B')+len('#undef MZR_B')])
-    macros='#define LOG_INFO(...) ((void)0)\n#define LOG_ERROR(...) ((void)0)\n'
+    macros='inline unsigned controlErrorLogs{};\n#define LOG_INFO(...) ((void)0)\n#define LOG_ERROR(...) ((void)++controlErrorLogs)\n'
     prefix='#include <cmath>\n#include <cstring>\n#include "'+str(repo/'third_party/mochizuki/windows/src/core/nr_fast_passes.hpp')+'"\n'+macros
     runtime_settings = reno[reno.index('inline constexpr uint32_t kMaxUnlockedPasses'):reno.index('// RenoDX\'s ComputeNrWorkingResolution')]
     san = native[native.index('    out.renodx = c.renodx'):native.index('#undef RDX_B', native.index('    out.renodx = c.renodx'))+12]
