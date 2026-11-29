@@ -47,7 +47,7 @@ fs::path Utf8Path(std::string value){std::replace(value.begin(),value.end(),'\\'
 namespace lemmy::store {
 enum class SaveFault {None,Lock,Read,Stage,Publish};
 inline SaveFault saveFault=SaveFault::None;
-inline unsigned publishAttempts=0;
+inline unsigned publishAttempts=0, optionReads=0;
 struct FileOps : Ops {
     fs::path path;
     std::string staged;
@@ -67,6 +67,7 @@ struct FileOps : Ops {
     void Discard() override {staged.clear();}
 };
 bool ReadText(const fs::path& path,std::string& text,bool& missing) {
+    ++optionReads;
     return FileOps(path).Read(text,missing);
 }
 struct WindowsOps : FileOps {

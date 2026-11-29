@@ -16,6 +16,13 @@ void checkComparisonPreset(const fs::path& root,Check check)
     Config host;
     Config& config=host;
     @COMPARISON_SETUP@
+    {
+        [[maybe_unused]] DlssNr::LemmylevniControls::Options observedOptions{};
+        ResultPreset preset;
+        const auto reads=lemmy::store::optionReads;
+        @COMPARISON_OBSERVE@
+        check(lemmy::store::optionReads==reads,"idle result-preset observation queried the settings file");
+    }
     MenuAdapter fullProfile{config,{},{}};
     auto& lut=LemmyLut::Controls().current;
     std::optional<Document> undo;std::string error;

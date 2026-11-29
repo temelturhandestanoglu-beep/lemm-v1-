@@ -57,6 +57,8 @@ def main():
     comparison_type=(function(profile_source,type_marker)+';') if type_marker in profile_source else ''
     comparison_draw=function(profile_source,'inline void DrawResultPreset(')
     adapter_decl,= (line.strip() for line in comparison_draw.splitlines() if ' adapter{' in line)
+    observation=comparison_draw.split(adapter_decl,1)[1].split('const bool returning=',1)[0]
+    code=code.replace('@COMPARISON_OBSERVE@',observation)
     code=code.replace('@RESULT_ADAPTER@',comparison_type).replace('@COMPARISON_SETUP@',adapter_decl)
     # Compile the host's actual official-network decisions without a Vulkan session.
     source=runtime.read_text()
