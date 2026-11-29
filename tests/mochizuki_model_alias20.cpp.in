@@ -108,7 +108,7 @@ struct Config {
     Flag NrSourceDetail;
     @PENDING_ACCESSOR@
 };
-struct MochizukiFrameSettings {uint32_t passes,flags;};
+struct MochizukiFrameSettings {uint32_t passes,flags,requestedPasses;bool unlockPasses;};
 @HOST_FRAME@
 struct CallerConfig {int network=-1,layers=-1;};
 CallerConfig callerConfig(const lemmy::Settings& lemmySet,const Config& host={},bool rdna3=false,uint32_t wire=0,

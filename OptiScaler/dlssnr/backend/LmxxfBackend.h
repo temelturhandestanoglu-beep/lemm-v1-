@@ -15,6 +15,7 @@
 #include <mutex>
 
 namespace Lemmylevni::NrCapture {class Dx12;}
+struct MochizukiNrControls;
 struct MochizukiNrInfo; // mochizuki_runtime/MochizukiNrControls.h
 
 namespace DlssNr::Backend
@@ -154,7 +155,7 @@ class LmxxfBackend final : public Host
     void ClearRuntimeStatus();
     void InvalidateFastInfo(uint32_t reason);
     void ResetHistoryNow();
-    void SendControls();
+    bool SendControls(const MochizukiNrControls* captured=nullptr);
     // Submission::Hooks::g_onListRecycled: routes to the backend constructed last, until it unregisters.
     static void OnListRecycled(ID3D12CommandList* list);
     void ListRecycled(ID3D12CommandList* list);
@@ -200,7 +201,7 @@ class LmxxfBackend final : public Host
     // Exact session snapshot after Record; telemetry only. Unlike the menu cache
     // this cannot carry a prior network's identity across a model installation.
     bool ReadMochizukiInfo(MochizukiNrInfo& out) const;
-    Live::Preparation Prepare(const AmdPreSr::Frame&, const AmdPreSr::Settings&, const ModelLayout* captured=nullptr);
+    Live::Preparation Prepare(const AmdPreSr::Frame&, const AmdPreSr::Settings&, const ModelLayout* captured=nullptr, const MochizukiNrControls* controls=nullptr);
     Live::Preparation PrepareAsync(const AmdPreSr::Frame&,const AmdPreSr::Settings&,std::uint64_t epoch);
     bool Quiescent();
     bool RetireGeneration(); // CPU recording ownership; caller also proves its covering GPU fences

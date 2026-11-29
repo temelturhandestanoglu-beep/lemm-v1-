@@ -1,0 +1,110 @@
+#include <sys/stat.h>
+#include <semaphore>
+#include "dlssnr/backend/NrEngineMenu.h"
+namespace CheckFixture {
+unsigned hashStarts=0,hashes=0,launches=0,drops=0,rootReads=0,uiRootReads=0, nativeReads=0,compatReads=0;
+bool blockIo=false,parkRoot=false,mochiReady=false,danielReady=false;
+bool failModule=false,failThread=false,throwCapture=false,throwIo=false,noCapture=false;
+std::uint64_t generation=1;
+std::binary_semaphore entered{0},resume{0};
+thread_local bool workerRole=false;
+DWORD(*queued)(void*)=nullptr;void* argument=nullptr;
+struct ThreadExit{};
+void Drain(){
+    if(!queued)return;
+    auto entry=std::exchange(queued,nullptr);workerRole=true;
+    try{entry(std::exchange(argument,nullptr));}catch(ThreadExit&){}
+    workerRole=false;
+}
+}
+std::uint64_t clockNow=1;
+void ObserveRootQuery(){
+    using namespace CheckFixture;
+    if(!workerRole){++uiRootReads;return;}
+    ++rootReads;
+    if(std::exchange(parkRoot,false)){entered.release();resume.acquire();}
+}
+struct LARGE_INTEGER{long long QuadPart;};
+bool GetFileSizeEx(HANDLE handle,LARGE_INTEGER* n){
+    ++CheckFixture::hashStarts;struct stat s{};if(fstat(fileno(handle->file),&s))return false;n->QuadPart=s.st_size;return true;
+}
+bool ReadFile(HANDLE handle,unsigned char* bytes,DWORD size,DWORD* count,void*){
+    *count=static_cast<DWORD>(fread(bytes,1,size,handle->file));
+    if(*count && handle->path.filename()=="neuralhub_host.dll" && ftell(handle->file)==long(*count)){
+        ++CheckFixture::hashes;
+        if(CheckFixture::blockIo){CheckFixture::entered.release();CheckFixture::resume.acquire();}
+    }
+    return !ferror(handle->file);
+}
+// @CHECKED_ASSET@
+// @RUNTIME@
+#include "LemmylevniControls.h"
+#include "ObservedNrOptions.h"
+#include "MochizukiNativeSettingsMenu.h"
+#include "NrEngineAssets.h"
+constexpr DWORD GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT=2;
+namespace lemmy::store {
+bool ReadText(const std::filesystem::path& file,std::string& text,bool& missing){
+    ++CheckFixture::nativeReads;
+    std::ifstream f(file,std::ios::binary);missing=!std::filesystem::exists(file);
+    if(!f)return false;text.assign(std::istreambuf_iterator<char>(f),{});return true;
+}
+}
+namespace DlssNr::Backend {
+void MochizukiSelectionChanged() noexcept {} // End of the real selection/invalidation edge.
+std::uint64_t MochizukiSettingsGeneration() noexcept{return 1;}
+Kind ObservedSelection(){return Kind::Mochizuki;}
+// @SELECTOR@
+}
+// @QUEUE@
+namespace DlssNr::LemmylevniControls {
+ObservedNrOptions observed;
+// @READ_OPTIONS@
+// @ROOTS@
+// These GUI write actions are outside a file check and Off selection. Fail the fixture if either is activated.
+bool SelectNativeAdapter(const char*,std::string&){throw std::runtime_error("unexpected native route edit");}
+bool SaveNativeConfig(const std::string&,const std::string&,std::string&){throw std::runtime_error("unexpected settings edit");}
+}
+namespace DlssNr::Backend {
+using namespace CheckFixture;
+std::string MochizukiRouteStatus(){return {};}
+bool MochizukiOpenNativeControls() noexcept{return false;}
+static auto GetTickCount64(){return clockNow;}
+static HANDLE CreateThread(void*,unsigned,DWORD(*entry)(void*),void* arg,unsigned,void*){
+    if(queued)throw std::runtime_error("second worker");++launches;queued=entry;argument=arg;return new Handle;
+}
+static void FreeLibrary(HMODULE){++drops;}
+[[noreturn]] static void FreeLibraryAndExitThread(HMODULE module,unsigned){FreeLibrary(module);throw ThreadExit{};}
+}
+// @CONTROLLER@
+ImVec2 realComboCenter;
+void DrawReal(DlssNr::Backend::NrAssetCheck* checker){
+    static auto* assetCheck=checker;
+    using namespace DlssNr;
+    auto* config=Config::Instance();
+    // @SCOPE@
+    // @DRAW@
+    auto low=ImGui::GetItemRectMin(),high=ImGui::GetItemRectMax();
+    realComboCenter=ImVec2((low.x+high.x)*.5f,(low.y+high.y)*.5f);
+    // @NATIVE_DRAW@
+    if(mochiSelected && !officialControlsOwn){
+        ++CheckFixture::compatReads;
+        (void)LemmylevniControls::Read();
+        (void)LemmylevniControls::OriginalModelInstalled();
+    }
+}
+void ConfigureRealProbe(const std::filesystem::path& path,bool compatibility){
+    fixtureRoot=path;fixtureCase="nr-verify";fixtureNewRuntime=true;selectNr=true;
+    config.FGNvngxReplacement.value=FGNvngxReplacement::None;ConfigureFixture();
+    fixtureLoadedHost=path/"mod/OptiScaler.dll";
+    std::ofstream(path/"mod/dlssnr-amd.ini")<<"[Lemmylevni]\nSettingsSchema=110\nAdapter="<<(compatibility?"compatibility":"native")
+                                            <<"\n[Network]\nModel=CC_SMALL_FP8\n";
+    const auto mod=path/"mod", data=mod/"DanielMFG/data";
+    std::filesystem::copy_file(path/"host.bin",mod/"DanielMFG/runtime/neuralhub_host.dll",std::filesystem::copy_options::overwrite_existing);
+    // SHA-256 of the actual five bytes ConfigureFixture writes to the indexed model and carrier.
+    constexpr auto digest="d59386e0ae435e292fbe0ebcdb954b75ed5fb3922091277cb19f798fc5d50718";
+    std::ofstream(data/"index.ini")<<"[nr]\nFile=models/nr.dll\nSha256="<<digest<<"\n";
+    std::ofstream(mod/"OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll.sha256")<<digest<<"\n";
+    config._nrEngineProfiles.Load(DlssNr::Backend::Kind::Mochizuki,{true,false,false},1,[](const char*)->std::optional<bool>{return {};});
+}
+bool RealAvailable(){return DanielRuntime::IsNrAvailable();}

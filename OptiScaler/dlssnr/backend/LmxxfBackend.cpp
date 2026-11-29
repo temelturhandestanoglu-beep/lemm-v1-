@@ -131,14 +131,17 @@ struct MochizukiFrameSettings
 {
     uint32_t passes;
     uint32_t flags; // LMXXF_NR_FRAME_FLAG_INT4, ORIGINAL_MODEL, ...
+    uint32_t requestedPasses{};
+    bool unlockPasses{};
 };
 
 // steps (the bridge's Settings::modelScale), since every distinct scale or pass count rebuilds the network.
 MochizukiFrameSettings MochizukiFrame(const Config& cfg)
 {
     MochizukiFrameSettings s {};
-    s.passes = std::clamp(cfg.MochizukiRenoPasses.value_or_default(), 1u,
-                          cfg.MochizukiRenoUnlockPasses.value_or_default() ? 30u : 4u);
+    s.requestedPasses = std::clamp(cfg.MochizukiRenoPasses.value_or_default(), 1u, 30u);
+    s.unlockPasses = cfg.MochizukiRenoUnlockPasses.value_or_default();
+    s.passes = std::min(s.requestedPasses, s.unlockPasses ? 30u : 4u);
     const bool original = cfg.AssetModelFlags().original;
     // Cascade detail, anti-halo and the pass 3 estimate do nothing in the RenoDX stage; they go as before.
     s.flags = (original ? LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL : 0) |
@@ -151,36 +154,22 @@ MochizukiFrameSettings MochizukiFrame(const Config& cfg)
 // mochizuki's controls from its Mochizuki* keys, into c (the runtime's defaults, for every field not set here). The
 // network always runs in the RenoDX stage: the model, pass, resolution and composition controls are its reno_* ones,
 // and the native route's fields keep the runtime's defaults.
+uint32_t MochizukiDrs(const std::string& mode)
+{
+    return mode == "exact" ? 0u : mode == "always" ? 2u : 1u;
+}
 void FillMochizukiControls(const Config& cfg, MochizukiNrControls& c)
 {
-    c.history_strength = MzSetting(cfg.MochizukiHistoryStrength.value_or_default(), 0.f, 1.f, 1.f);
-    c.apply_model = cfg.MochizukiApplyModel.value_or_default() ? 1u : 0u;
-    // Dynamic resolution: 0 exact, 1 auto (the key's default, and anything the key does not name), 2 always. The
-    // runtime's own default is exact, for hosts that do not ask.
-    const std::string drs = cfg.MochizukiDynamicResolution.value_or_default();
-    c.drs_mode = drs == "exact" ? 0u : drs == "always" ? 2u : 1u;
-    c.preprocess = cfg.MochizukiPreprocess.value_or_default() ? 1u : 0u;
-    c.preprocess_exposure = std::min(cfg.MochizukiPreprocessExposure.value_or_default(), 2u);
-    c.preprocess_bias_ev = MzSetting(cfg.MochizukiPreprocessBias.value_or_default(), -8.f, 8.f, 0.f);
-    c.preprocess_curve = std::min(cfg.MochizukiPreprocessCurve.value_or_default(), 6u);
-    c.preprocess_contrast = MzSetting(cfg.MochizukiPreprocessContrast.value_or_default(), .5f, 2.f, 1.f);
-    c.preprocess_saturation = MzSetting(cfg.MochizukiPreprocessSaturation.value_or_default(), .05f, 2.f, 1.f);
-    // Strength 0..1: 1 holds a pixel to the first pass's range, 0 lets a quarter past it (no effect in the stage).
-    c.anti_halo_margin = .25f * (1.f - MzSetting(cfg.MochizukiAntiHaloStrength.value_or_default(), 0.f, 1.f, .8f));
-    c.noise_every_frame = cfg.MochizukiNoiseEveryFrame.value_or_default() ? 1u : 0u;
-    c.style_grade = cfg.MochizukiStyleGrade.value_or_default() ? 1u : 0u;
-    c.renodx = 1u;
-    // RenoDX's NeuralUplift switch: Enable NR already turns the stage off, so it has no key of its own
-    c.reno_nr_enabled = 1u;
-#define MZR_F(name, def, lo, hi, group, label, member, help)                                                           \
-    c.member = MzSetting(cfg.name.value_or_default(), lo, hi, def);
-#define MZR_U(name, def, lo, hi, group, label, member, help)                                                           \
-    c.member = std::clamp(cfg.name.value_or_default(), uint32_t(lo), uint32_t(hi));
-#define MZR_B(name, def, lo, hi, group, label, member, help) c.member = cfg.name.value_or_default() ? 1u : 0u;
-#include "MochizukiRenoKeys.inc"
-#undef MZR_F
-#undef MZR_U
-#undef MZR_B
+#define MZ_OVERRIDE(member, expression) c.member = (expression);
+#include "MochizukiControlOverrides.inc"
+#undef MZ_OVERRIDE
+}
+
+void ApplyMochizukiControls(const MochizukiNrControls& captured, MochizukiNrControls& c)
+{
+#define MZ_OVERRIDE(member, expression) c.member = captured.member;
+#include "MochizukiControlOverrides.inc"
+#undef MZ_OVERRIDE
 }
 
 // The live mochizuki session's last MochizukiNrGetInfo, for the menu (LmxxfBackend::MochizukiInfo). The product
@@ -549,14 +538,15 @@ bool LmxxfBackend::ReadMochizukiInfo(MochizukiNrInfo& out) const
 // Render thread, under recordMutex, with a session. The runtime applies the controls from the next PrepareFrame and
 // never fails the session over them. They go only when they change or the session is new: each call sanitises them
 // again, and pass overrides allocate.
-void LmxxfBackend::SendControls()
+bool LmxxfBackend::SendControls(const MochizukiNrControls* captured)
 {
     if (!session || !api->setControls)
-        return;
+        return false;
     MochizukiNrControls c = api->controlDefaults;
-    FillMochizukiControls(*Config::Instance(), c);
+    if (captured) ApplyMochizukiControls(*captured, c);
+    else FillMochizukiControls(*Config::Instance(), c);
     if (api->controlsSentValid && std::memcmp(&c, &api->controlsSent, sizeof c) == 0)
-        return;
+        return true;
     const int32_t rc = api->setControls(session, &c);
     if (rc != LMXXF_NR_OK)
     {
@@ -569,7 +559,7 @@ void LmxxfBackend::SendControls()
                 api->table.GetLastError(err, sizeof err);
             LOG_ERROR("mochizuki: SetControls rc={} err={} (fail#{})", rc, err, n);
         }
-        return;
+        return false;
     }
     api->controlsSent = c;
     api->controlsSentValid = true;
@@ -582,6 +572,7 @@ void LmxxfBackend::SendControls()
                  c.intensity, c.style, c.local_tone, c.local_structure, c.skin_structure, c.automatic_mask, c.max_ratio,
                  c.history_strength, c.white_point, c.apply_model, c.linear_input, c.drs_mode, c.pass[0].used,
                  c.pass[1].used, n);
+    return true;
 }
 
 LmxxfBackend::LmxxfBackend(ID3D12Device* dev, ID3D12CommandQueue* q, const std::filesystem::path& dir,
@@ -984,6 +975,7 @@ struct LmxxfBackend::ModelPreparation {
     HMODULE module;
     LmvEvidence::Correlation evidence;
     ModelLayout layout;
+    MochizukiNrControls controls;
     AmdPreSr::Frame frame;
     AmdPreSr::Settings settings;
     Microsoft::WRL::ComPtr<ID3D12Resource> colour,motion,depth;
@@ -1005,7 +997,7 @@ DWORD WINAPI LmxxfBackend::PrepareModelWorker(void* opaque)
             std::lock_guard lock(host.recordMutex);
             usable=!host.exiting && !host.idleLeased && !host.idleQuarantined && host.EnsureSession();
         }
-        if(usable){result=host.Prepare(task->frame,task->settings,&task->layout);ready=result==Live::Preparation::Ready;}
+        if(usable){result=host.Prepare(task->frame,task->settings,&task->layout,&task->controls);ready=result==Live::Preparation::Ready;}
     }catch(...){result=Live::Preparation::Failed;}
     const auto outcome=ready?LmvEvidence::Outcome::Returned:result==Live::Preparation::Deferred?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed;
     work.Finish(outcome);
@@ -1042,11 +1034,15 @@ Live::Preparation LmxxfBackend::PrepareAsync(const AmdPreSr::Frame& frame,const 
         view(frame.colour),view(frame.motion),view(frame.depth)};
     if(key==readyModel)return Result::Ready;
     if(GetTickCount64()<modelRetryAfter)return Result::Deferred;
+    MochizukiNrControls controls{};
+    FillMochizukiControls(*Config::Instance(),controls);
+    controls.reno_passes=model.requestedPasses;
+    controls.reno_unlock_passes=model.unlockPasses;
     HMODULE module=nullptr;
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
         reinterpret_cast<LPCWSTR>(&PrepareModelWorker),&module))return Result::Failed;
     const auto evidence=LmvEvidence::Owner(LmvEvidence::LocalFrame(frame.identity,LmvEvidence::Current()),epoch);
-    auto* task=new(std::nothrow) ModelPreparation{this,module,evidence,key,frame,settings,frame.colour,frame.motion,frame.depth};
+    auto* task=new(std::nothrow) ModelPreparation{this,module,evidence,key,controls,frame,settings,frame.colour,frame.motion,frame.depth};
     if(task)task->frame.exposure=nullptr; // prepare-only never reads the game exposure
     preparingModel.store(true,std::memory_order_release);
     auto worker=task?CreateThread(nullptr,0,PrepareModelWorker,task,0,nullptr):nullptr;
@@ -1057,7 +1053,7 @@ Live::Preparation LmxxfBackend::PrepareAsync(const AmdPreSr::Frame& frame,const 
         evidence,LmvEvidence::Object(this));
     CloseHandle(worker);return Result::Deferred;
 }
-Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,const ModelLayout* captured)
+Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,const ModelLayout* captured,const MochizukiNrControls* controls)
 {
     using Result=Live::Preparation;
     MochizukiCompatibilityLease routeAdmission;
@@ -1085,7 +1081,7 @@ Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPr
         return Result::Deferred;
     }
     if(!api->prepareModel || !(api->features&MOCHIZUKI_NR_FEATURE_STRICT_PREPARE))return Result::Failed;
-    SendControls();
+    if(!SendControls(controls) && captured)return Result::Failed;
     const auto desc=frame.colour->GetDesc();
     const auto model=captured ? MochizukiFrameSettings{captured->passes,captured->modelFlags} : MochizukiFrame(*Config::Instance());
     LmxxfNrFrameInfo info{};info.struct_size=sizeof(info);

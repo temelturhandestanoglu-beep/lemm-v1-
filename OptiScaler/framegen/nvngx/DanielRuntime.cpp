@@ -74,6 +74,8 @@ struct State
     Asset::View bootstrapTicket;
     bool bootstrapNrValid=false; // written only by the current bootstrap owner
     std::mutex nrStatusMutex;
+    std::string terminalNrStatus;
+    std::atomic<bool> terminalNrStatusReady{false};
     std::atomic<bool> nrStarted { false }, fgStarted { false };
     std::atomic<std::size_t> imageBytes { 0 };
     std::atomic<KernelBaseProxy::PFN_GetProcAddress> getProc { nullptr };
@@ -550,9 +552,18 @@ DWORD WINAPI Worker(void*)
 {
     auto& state = Get();
     state.workerThread.store(GetCurrentThreadId(), std::memory_order_release);
+    const auto failed=[&](const char* error){
+        if(state.gate.HostLoadCommitted() && !IsStarted()){
+            state.terminalNrStatus = "Daniel NR: " + std::string(error);
+            state.terminalNrStatusReady.store(true,std::memory_order_release);
+        }
+        SetStatus(error);
+        SetNrStatus(error);
+        state.gate.PreparationFailed();
+    };
     try { BootstrapHost(); }
-    catch (const std::exception& error) { SetStatus(error.what()); SetNrStatus(error.what()); state.gate.PreparationFailed(); }
-    catch (...) { SetStatus("beklenmeyen başlangıç hatası"); SetNrStatus("beklenmeyen başlangıç hatası"); state.gate.PreparationFailed(); }
+    catch (const std::exception& error) { failed(error.what()); }
+    catch (...) { failed("beklenmeyen başlangıç hatası"); }
     {
         std::lock_guard lock(state.mutex);
         Asset::Finish(state.bootstrapTicket,Asset::Phase::Checked,false,state.bootstrapNrValid,
@@ -1027,11 +1038,14 @@ std::string NrSettingsStatus()
 }
 std::string NrStatus() {
     auto& state=Get();
+    if(state.gate.HostLoadCommitted() && !IsStarted()){
+        if(state.terminalNrStatusReady.load(std::memory_order_acquire))return state.terminalNrStatus;
+        return "Daniel NR: host başlangıç sonucu bekleniyor";
+    }
     const auto view=Asset::Read();
     if(view.Source()==Asset::Origin::Bootstrap && view.State()==Asset::Phase::Pending)
         return "Daniel NR: runtime/model kimliği denetleniyor";
-    if((view.Source()==Asset::Origin::Picker || view.Source()==Asset::Origin::Daniel) &&
-       (!state.gate.HostLoadCommitted() || IsStarted()))return NrAssetStatus(view);
+    if(view.Source()==Asset::Origin::Picker || view.Source()==Asset::Origin::Daniel)return NrAssetStatus(view);
     std::unique_lock lock(state.nrStatusMutex,std::try_to_lock);
     return lock ? state.nrStatus : NrAssetStatus(view);
 }

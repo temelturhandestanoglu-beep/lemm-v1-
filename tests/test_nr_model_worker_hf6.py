@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the actual host descriptor/key invariant. Exit 1 on mismatch, 2 on fixture failure."""
 import argparse
+from nr_control_fixture import controls as include_controls
 from nr_asset_config_fixture import methods as config_methods
 import hashlib
 import json
@@ -17,7 +18,7 @@ BACKEND = "OptiScaler/dlssnr/backend/LmxxfBackend.cpp"
 HOST = "OptiScaler/dlssnr/backend/LmxxfBackend.h"
 CONFIG = "OptiScaler/Config.h"
 FIXTURE = "tests/nr_prepare2381.cpp.in"
-CASES = ("unchanged", "original-changed", "passes-changed")
+CASES = ("unchanged", "original-changed", "passes-changed", "unlock-changed", "controls-failed", "cached-controls","equivalent-unlock")
 
 
 def digest(data):
@@ -78,10 +79,10 @@ def main():
         field = next(line for line in read(CONFIG).splitlines() if "CustomOptional<" in line and f" {name} {{" in line)
         fields.append(excerpt(CONFIG, field, "\n"))
     reno = excerpt(CONFIG, "#define MZR_F", "#undef MZR_B", include_end=True)
-    config = "\n".join(['#include "dlssnr/backend/NrAssetValidity.h"', "struct Config {", *fields, reno, config_methods(),
+    config = "\n".join(['#include "dlssnr/backend/NrAssetValidity.h"', "struct Config {", "// @CONTROL_CONFIG@", *fields, reno, config_methods(),
                         "static Config* Instance() { static Config value; return &value; }", "};"])
     controls = excerpt(FIXTURE, "namespace LemmylevniControls{", "struct MochizukiFrameSettings{")
-    host_seams = excerpt(FIXTURE, "ULONGLONG tick=", "    void RecordGuideInfo(")
+    host_seams = excerpt(FIXTURE, "// @CONTROL_CONSUMER@", "    void RecordGuideInfo(")
     model_fields = excerpt(HOST, "    struct PreparationView {", "    friend struct IdleRegistration;")
     assert host_seams.count("// @MODEL_TYPES@") == 1
     host_seams = host_seams.replace("// @MODEL_TYPES@", model_fields) + "};\n"
@@ -95,8 +96,8 @@ def main():
         "Live::Preparation LmxxfBackend::Prepare(",
     )]
     unit = build / "model-worker.cpp"
-    unit.write_text("\n".join([prefix, custom_optional, config, controls, host_seams,
-                               model_settings, model, session, task, *methods, "}", driver.read_text()]))
+    unit.write_text(include_controls(repo,"\n".join([prefix, custom_optional, config, controls, host_seams,
+                               model_settings, model, session, task, "// @CONTROL_HOST@", *methods, "}", driver.read_text()]),config_has_reno=True))
     evidence["translation_unit_sha256"] = digest(unit.read_bytes())
     binary = build / "model-worker"
     cxx = shutil.which("c++")
@@ -105,7 +106,7 @@ def main():
     evidence["compiler"] = subprocess.check_output([cxx, "--version"], text=True).splitlines()[0]
     compile_cmd = [cxx, "-std=c++20", "-O1", "-g", "-pthread", "-Wall", "-Wextra", "-Werror",
                    "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-pie", "-no-pie",
-                   "-I", str(repo / "OptiScaler"), str(unit), "-o", str(binary)]
+                   "-I", str(repo / "OptiScaler"), "-I", str((repo/BACKEND).parent), "-I", str((repo/BACKEND).parent/"mochizuki_runtime"), str(unit), "-o", str(binary)]
     compiled = subprocess.run(compile_cmd, capture_output=True, text=True)
     evidence["compile"] = {"argv": compile_cmd, "exit": compiled.returncode}
     (out / "compile.log").write_text("$ " + shlex.join(compile_cmd) + "\n" + compiled.stdout + compiled.stderr +

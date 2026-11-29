@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 from test_lmxxf_own_submit import function
+from nr_control_fixture import controls
 ROOT=Path(__file__).resolve().parents[1]
 CASES=('daniel-ready','daniel-no-substitution','daniel-partial','daniel-busy',
        'daniel-no-native-probe','daniel-progress-after-prepare','daniel-context-reuse',
@@ -41,12 +42,14 @@ def main():
         m='\n'.join((function(bodies[mochi],'struct LmxxfBackend::ModelPreparation {')+';',
             function(bodies[mochi],'DWORD WINAPI LmxxfBackend::PrepareModelWorker('),
             function(bodies[mochi],'Live::Preparation LmxxfBackend::PrepareAsync('),m))
-    source=out/'prepare.cpp';source.write_text((ROOT/'tests/nr_prepare2381.cpp.in').read_text()
+    header=(ROOT/'OptiScaler/Config.h').read_text()
+    config_optional=header[header.index('enum HasDefaultValue'):header.index('constexpr inline int UnboundKey')]
+    source=out/'prepare.cpp';source.write_text(controls(ROOT,(ROOT/'tests/nr_prepare2381.cpp.in').read_text()
         .replace('// @DANIEL@',d).replace('// @DANIEL_HELPERS@',helpers)
         .replace('// @DANIEL_SLOT_HELPERS@',slot_helpers)
-        .replace('// @MODEL_TYPES@',types).replace('// @MOCHI@',m).replace('// @RECORD_GUIDES@',guides))
+        .replace('// @MODEL_TYPES@',types).replace('// @MOCHI@',m).replace('// @RECORD_GUIDES@',guides)).replace('template<class T>struct Option', config_optional+'\ntemplate<class T>struct Option'))
     binary=out/'prepare';command=['c++','-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',
-        '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(ROOT/'OptiScaler'),str(source),'-o',str(binary)]
+        '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(ROOT/'OptiScaler'),'-I'+str(mochi.parent),'-I'+str(mochi.parent/'mochizuki_runtime'),str(source),'-o',str(binary)]
     built=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(built.stdout+built.stderr);rows=[]
     if built.returncode:print(built.stderr)
     else:

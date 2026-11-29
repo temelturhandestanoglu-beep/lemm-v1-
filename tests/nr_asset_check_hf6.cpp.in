@@ -48,15 +48,6 @@ static void* CreateThread(void*,unsigned,CheckFixture::Entry entry,void* arg,uns
 }
 static void FreeLibrary(HMODULE){++CheckFixture::drops;}
 [[noreturn]] static void FreeLibraryAndExitThread(HMODULE m,unsigned){FreeLibrary(m);throw CheckFixture::ThreadExit{};}
-#ifdef HF6_REAL_DANIEL
-void ConfigureRealProbe(const std::filesystem::path&);
-void ChangeRealPath();
-bool RealAvailable();
-void RealProbeEntered(){
-    ++CheckFixture::hashes;
-    if(CheckFixture::blockIo){CheckFixture::entered.release();CheckFixture::resume.acquire();}
-}
-#else
 namespace DanielRuntime {
 std::optional<NrAssetInputs> CaptureNrAssetInputs(){
     if(CheckFixture::throwCapture)throw std::runtime_error("capture failed");
@@ -75,7 +66,6 @@ NrAssetResult ProbeNrAssets(const NrAssetInputs& input){
 }
 // @ACCEPT@
 }
-#endif
 namespace DlssNr::Backend {
 Live::Request RequestedSelection(){return {Kind::Mochizuki,CheckFixture::generation};}
 std::uint64_t MochizukiSettingsGeneration() noexcept{return CheckFixture::settings;}
@@ -91,6 +81,8 @@ mochi::storage::Roots StorageRoots(){return {{"/module"},{"/data"},true};}
 namespace DlssNr::Backend::Assets {
 struct ModelSelection{bool original,int4;bool operator==(const ModelSelection&)const=default;};
 ModelSelection ResolveModelSelection(const std::filesystem::path&,bool original,bool int4){return {original,int4};}
+struct PayloadIdentity{bool complete=true;bool operator==(const PayloadIdentity&)const=default;};
+PayloadIdentity ObservePayloads(const auto&,const auto&,const ModelSelection&){return {};}
 template<class Open>bool VerifyMochi(const std::filesystem::path& module,const std::filesystem::path& data,
                                       const ModelSelection&,Open open){
     return module=="/module" && data=="/data" && open(data,1,"sha");

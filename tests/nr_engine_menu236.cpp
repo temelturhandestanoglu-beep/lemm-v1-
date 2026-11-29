@@ -38,11 +38,21 @@ struct Panel {
         ImGui::NewFrame();ImGui::SetNextWindowPos(ImVec2(30,30));ImGui::SetNextWindowSize(ImVec2(900,700));
         ImGui::Begin("NR engine regression");const auto start=ImGui::GetCursorScreenPos();
         validate=ImVec2(start.x+80,start.y+ImGui::GetTextLineHeightWithSpacing()+10);
+#ifdef HF6_REAL_DANIEL
+        const auto before=B::RequestedSelection();
+        DrawReal(&controller);
+        const auto after=B::RequestedSelection();
+        if(before!=after){++queued;pending=after.kind;}
+#else
         B::EngineMenu::Draw(running,pending,selectable,[&]{return controller.Picker();},[&]{controller.Click();},
             [&](B::Kind kind,bool available){++queued;lastAvailable=available;pending=kind;});
+#endif
         files=controller.Picker();
         if(labelBounds.contains("Yerel model dosyalarını denetle"))validate=labelBounds.at("Yerel model dosyalarını denetle").GetCenter();
         if(GImGui->OpenPopupStack.Size==0){const auto r=GImGui->LastItemData.Rect;combo=r.GetCenter();}
+#ifdef HF6_REAL_DANIEL
+        if(GImGui->OpenPopupStack.Size==0)combo=realComboCenter;
+#endif
         ImGui::End();ImGui::Render();
     }
     void Click(ImVec2 point){auto& io=ImGui::GetIO();io.AddMousePosEvent(point.x,point.y);Frame();
@@ -65,7 +75,7 @@ int main(int argc,char** argv){
     io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.Fonts->AddFontDefault();
 #ifdef HF6_REAL_DANIEL
     Need(argc==3,"actual probe fixture path required");
-    ConfigureRealProbe(argv[2]);
+    ConfigureRealProbe(argv[2],name=="actual_blocked_compat" || name=="unchanged-compat");
     namespace FE=Lemmylevni::Diagnostics::FaultEvidence;
     static std::atomic<std::uint64_t> queuedTicket{},startedTicket{},probedTicket{},probedRequest{};
     Need(FE::Adapter::Arm(),"recorder registration");
@@ -79,6 +89,62 @@ int main(int argc,char** argv){
     });
 #endif
     Panel p;p.Frame();p.Frame();
+#ifdef HF6_REAL_DANIEL
+    if(name=="unbound-menu"){
+        // The first Draw must not resolve an unpublished root. Park the worker at its real filesystem query.
+        if(F::uiRootReads)throw std::runtime_error("unbound Draw performed root filesystem query");
+        p.parked=true;F::parkRoot=true;p.Click(p.validate);
+        auto w=std::async(std::launch::async,[]{F::Drain();});F::entered.acquire();
+        const auto before=F::uiRootReads;
+        p.Frame();p.Frame();const bool passive=F::uiRootReads==before;
+        F::resume.release();w.get();Need(passive && F::launches==1,"unbound native/compat consumers resolved or blocked");
+        std::cout<<"unpublished_menu_filesystem_queries="<<F::uiRootReads<<" worker_filesystem_queries="<<F::rootReads<<"\n";
+    }else if(name!="actual_blocked_draw" && name!="actual_blocked_compat"){
+        const auto root=std::filesystem::path(argv[2])/"mod";
+        const auto kind=name.substr(0,name.find('-'));
+        const auto target=kind=="runtime" || name=="bad-content" ? root/"dlssnr-amd/lemmylevni/MochizukiNative.dll" :
+            kind=="weight"?root/"dlssnr-amd/CC_SMALL_FP8.bin":kind=="manifest"?root/"OptiScaler/h024-assets.json":
+            root/"dlssnr-amd/aco/d3d12_outer.nra";
+        const auto before=V::Read();
+        bool correct=false;
+        if(name=="bad-content"){
+            std::fstream f(target,std::ios::binary|std::ios::in|std::ios::out);const char original=f.get();f.seekp(0);f.put(original^1);f.flush();
+            p.Click(p.validate);correct=!p.files.Mochi() && p.files.Daniel();f.seekp(0);f.put(original);
+        }else if(name.ends_with("-during")){
+            p.parked=true;F::blockIo=true;p.Click(p.validate);auto pending=V::Read();
+            auto w=std::async(std::launch::async,[]{F::Drain();});F::entered.acquire();
+            std::filesystem::rename(target,target.string()+".parked");
+            F::resume.release();w.get();
+            std::filesystem::rename(target.string()+".parked",target);
+            correct=V::Read().Ticket()!=pending.Ticket() && !V::Read().Mochi() && !RealAvailable();
+        }else{
+            p.Click(p.validate);const auto checked=p.files;
+            Need(checked.Mochi() && checked.Daniel(),"full real hash did not establish both engines");
+            const auto hashes=F::hashStarts;
+            const auto backup=target.string()+".parked";
+            const bool changed=!name.starts_with("unchanged-");
+            const bool replaced=changed && (kind=="runtime" || kind=="shader");
+            if(changed)std::filesystem::rename(target,backup);
+            if(replaced){
+                std::filesystem::copy_file(backup,target);
+                std::fstream clone(target,std::ios::binary|std::ios::in|std::ios::out);
+                const char original=clone.get();clone.seekp(0);clone.put(original^1);clone.close();
+                std::filesystem::last_write_time(target,std::filesystem::last_write_time(backup));
+                std::cout<<"same_size="<<(std::filesystem::file_size(target)==std::filesystem::file_size(backup))
+                         <<" same_mtime="<<(std::filesystem::last_write_time(target)==std::filesystem::last_write_time(backup))<<" ";
+            }
+            clockNow+=1001;p.Frame();p.Frame();
+            if(replaced)std::filesystem::remove(target);
+            if(changed)std::filesystem::rename(backup,target);
+            correct=F::hashStarts==hashes && (name.starts_with("unchanged-") ? p.files.word==checked.word && RealAvailable() :
+                    V::Read().Ticket()!=checked.Ticket() && !V::Read().Mochi() && !RealAvailable());
+        }
+        std::cout<<"case="<<name<<" before="<<before.word<<" final="<<V::Read().word<<" sha_opens="<<F::hashStarts
+                 <<" host_hashes="<<p.checks<<" correct="<<correct<<"\n";
+        Need(correct,"actual digest/identity/metadata publication");
+    }else
+#endif
+
     if(name=="name"){
         Need(std::string(B::EngineMenu::Name(B::ParseKind("daniel")))=="Daniel NR","Daniel is presented as Off");
     }else if(name=="explicit_validation"){
@@ -86,21 +152,27 @@ int main(int argc,char** argv){
         p.Click(p.validate);Need(p.checks==1&&(p.files.State()==V::Phase::Checked),"explicit validation action did not run");
         for(int i=0;i<12;++i)p.Frame();Need(p.checks==1&&p.queued==0,"ordinary draw repeated asset work or queued selection");
         p.mochiReady=p.danielReady=true;p.Click(p.validate);Need(p.checks==2&&p.files.Mochi(),"recheck did not refresh availability");
-    }else if(name=="blocked_draw" || name=="actual_blocked_draw"){
+    }else if(name=="blocked_draw" || name=="actual_blocked_draw" || name=="actual_blocked_compat"){
         p.parked=true;F::blockIo=true;p.Click(p.validate);
         Need(F::launches==1 && !p.checks && p.files.State()==V::Phase::Pending,"Draw failed to return before I/O");
         std::thread worker([]{F::Drain();});F::entered.acquire();
+#ifdef HF6_REAL_DANIEL
+        // Expire the production route cache while the worker holds its file in an actual SHA read.
+        std::this_thread::sleep_for(std::chrono::milliseconds(260));
+#endif
         p.Click(p.validate);p.Click(p.validate);for(int i=0;i<15;++i)p.Frame();
         Need(p.Open(),"pending check prevented Off selection");p.Choose(2);
         const bool interactive=p.queued==1 && p.pending==B::Kind::Off && F::launches==1;
 #ifdef HF6_REAL_DANIEL
-        ChangeRealPath();
+        const auto afterOff=B::RequestedSelection();
+        const bool offInvalidated=afterOff.kind==B::Kind::Off && afterOff.generation>F::generation && V::Read().State()==V::Phase::Unchecked;
 #else
         V::Invalidate();
 #endif
         F::resume.release();worker.join();
 #ifdef HF6_REAL_DANIEL
-        Need(!RealAvailable() && queuedTicket!=0 && queuedTicket==startedTicket && startedTicket==probedTicket &&
+        std::cout<<"off_generation="<<afterOff.generation<<" invalidated="<<offInvalidated<<" file_hashes="<<F::hashStarts<<" host_hashes="<<F::hashes<<" compatibility_reads="<<F::compatReads<<" native_queries="<<F::nativeReads<<" workers="<<F::launches<<"\n";
+        Need((name!="actual_blocked_compat" || F::compatReads>0) && F::nativeReads>0 && offInvalidated && !RealAvailable() && queuedTicket!=0 && queuedTicket==startedTicket && startedTicket==probedTicket &&
              probedRequest==F::generation,"actual hash result/worker correlation or stale global publication");
 #endif
         Need(interactive && !p.controller.Picker().Daniel(),"Off, single-flight, or stale result failed");

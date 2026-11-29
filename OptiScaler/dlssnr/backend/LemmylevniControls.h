@@ -20,6 +20,16 @@ struct Options
 };
 Options Read();
 std::optional<Options> TryReadObservedOptions();
+// Menu rendering can observe the first selected root without initiating resolution.
+class ObserveStorageRoots {
+    inline static thread_local bool observing=false;
+    bool previous;
+public:
+    ObserveStorageRoots() : previous(observing) { observing=true; }
+    ~ObserveStorageRoots() { observing=previous; }
+    ObserveStorageRoots(const ObserveStorageRoots&)=delete;
+    static bool Active() { return observing; }
+};
 mochi::storage::Roots StorageRoots();
 bool Write(const Options& options);
 bool WriteChanges(const Options& options, const Options& baseline);

@@ -34,7 +34,10 @@ bool CompleteQueued(Host& host, const AmdPreSr::Frame& frame, const char* phase,
 {
     Need(queuedWorker == Host::PrepareModelWorker && queuedArgument, "unexpected queued work");
     // Copy the immutable task data before ownership transfers to its entry.
-    const auto taskKey = static_cast<Host::ModelPreparation*>(queuedArgument)->layout;
+    const auto& task=*static_cast<Host::ModelPreparation*>(queuedArgument);
+    const auto taskKey=task.layout;
+    const auto rawPasses=task.controls.reno_passes;
+    const bool unlocked=task.controls.reno_unlock_passes;
     const auto entry = std::exchange(queuedWorker, nullptr);
     auto* const argument = std::exchange(queuedArgument, nullptr);
     const unsigned before = prepareCalls;
@@ -58,12 +61,18 @@ bool CompleteQueued(Host& host, const AmdPreSr::Frame& frame, const char* phase,
     worker.join();
 
     Need(parked && releasedModule && !host.preparingModel.load(), "worker boundary or cleanup failure");
+    if(controlRc){
+        const bool rejected=prepareCalls==before && !host.readyModel.epoch && host.modelRetryAfter!=0 && !host.api->controlsSentValid;
+        std::cout<<"controls_rejected="<<rejected<<" attempts="<<attempts<<" prepares="<<prepareCalls<<" ready_epoch="<<host.readyModel.epoch<<"\n";
+        return rejected;
+    }
     Need(prepareCalls == before + 1, "strict prepare callback count");
     Need(captured.struct_size == sizeof(LmxxfNrFrameInfo) && captured.color == frame.colour &&
          captured.color_width == frame.width && captured.color_height == frame.height,
          "invalid strict prepare ABI descriptor");
     Need(host.readyModel == taskKey && host.modelRetryAfter == 0, "worker did not publish the captured layout");
-    const bool consistent = Matches(captured, host.readyModel);
+    const bool consistent = Matches(captured, host.readyModel) && effective==taskKey.passes && lastSent==rawPasses && submitted.reno.unlock_passes==unlocked;
+    std::cout<<"set_controls_attempts="<<attempts<<" sent_passes="<<lastSent<<" effective="<<effective<<" unlock="<<submitted.reno.unlock_passes<<" ";
     std::cout << "phase=" << phase << " epoch=" << taskKey.epoch
               << " task.flags=" << taskKey.modelFlags << " task.passes=" << taskKey.passes
               << " parked=1 config.original_at_release=" << original << " config.passes_at_release=" << passes
@@ -79,37 +88,47 @@ int Run(const std::string& name)
 {
     const bool originalChange = name == "original-changed";
     const bool passesChange = name == "passes-changed";
-    Need(originalChange || passesChange || name == "unchanged", "unknown case");
+    const bool unlockChange=name=="unlock-changed";
+    Need(originalChange || passesChange || unlockChange || name=="cached-controls" || name=="equivalent-unlock" || name=="controls-failed" || name == "unchanged", "unknown case");
     const auto route = mochiRouteGate.Request(DlssNr::Backend::MochiRoute::Adapter::Compatibility, 1);
     Need(mochiRouteGate.Publish(route, true, true), "compatibility admission did not open");
     Need(Recorder::Adapter::Arm(), "recorder adapter already installed");
     Recorder::Adapter::Ready(ObserveStart);
 
     Host host;
+    host.api->controlDefaults.struct_size=sizeof(MochizukiNrControls);
+    controlRc=name=="controls-failed";
     ID3D12Resource colour;
     AmdPreSr::Frame frame;
     frame.colour = &colour;
     AmdPreSr::Settings settings;
     auto& config = *Config::Instance();
     config.SetNrAssetOriginal(false);
-    config.MochizukiRenoPasses = 2u;
+    config.MochizukiRenoPasses = unlockChange ? 8u : 2u;
+    if(name=="cached-controls")Need(host.SendControls() && attempts==1,"initial real control acceptance");
     constexpr std::uint64_t epoch = 7;
     auto request = [&] { return host.PrepareAsync(frame, settings, epoch); };
     Need(request() == Result::Deferred && threads == 1 && !prepareCalls, "initial queue boundary");
     const bool first = CompleteQueued(host, frame, "initial", [&] {
         if (originalChange) config.SetNrAssetOriginal(true);
+        if(unlockChange || name=="equivalent-unlock") config.MochizukiRenoUnlockPasses=true;
         if (passesChange) config.MochizukiRenoPasses = 3u;
     });
+    if(controlRc){
+        const bool rejected=first && request()!=Result::Ready && !queuedWorker;
+        std::cout<<"invariant="<<(rejected?"PASS":"FAIL")<<" case="<<name<<"\n";return rejected?0:1;
+    }
     Need(!(host.readyModel.modelFlags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) &&
-         host.readyModel.passes == 2 && host.readyModel.epoch == epoch, "unexpected initial key");
+         host.readyModel.passes == (unlockChange?4u:2u) && host.readyModel.epoch == epoch, "unexpected initial key");
 
-    if (originalChange || passesChange) {
+    if (originalChange || passesChange || unlockChange) {
         Need(request() == Result::Deferred && threads == 2, "changed key did not queue at same epoch");
         Need(CompleteQueued(host, frame, "subsequent", [] {}), "stable subsequent build is inconsistent");
         Need(bool(host.readyModel.modelFlags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) == originalChange &&
-             host.readyModel.passes == (passesChange ? 3u : 2u), "subsequent key does not reflect new setting");
+             host.readyModel.passes == (unlockChange?8u:passesChange ? 3u : 2u), "subsequent key does not reflect new setting");
     }
     Need(request() == Result::Ready && prepareCalls == threads && !queuedWorker, "stable key cache hit failed");
+    if(name=="cached-controls")Need(attempts==1,"equal accepted packet was resent");
     std::cout << "final_admission=Ready workers=" << threads << " strict_calls=" << prepareCalls << "\n";
     std::cout << "invariant=" << (first ? "PASS" : "FAIL") << " case=" << name << "\n";
     return first ? 0 : 1;

@@ -88,7 +88,7 @@ struct LmxxfBackend {
     bool SessionStartFailed(const char*,const char*);
     bool EnsureSession();
 #ifdef TEST_IDLE_RESUME
-    void SendControls();
+    bool SendControls(const MochizukiNrControls* captured=nullptr);
 #endif
 };
 @SESSION_START_FAILED@
@@ -98,6 +98,7 @@ void FillMochizukiControls(const Config& config,MochizukiNrControls& c) {
     c.style=config.MochizukiInt4.value_or_default()?2:1;
     c.intensity=.625f;
 }
+@APPLY_CONTROLS@
 @SEND_CONTROLS@
 #endif
 }

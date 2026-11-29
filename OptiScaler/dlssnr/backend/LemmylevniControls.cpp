@@ -11,11 +11,17 @@
 #include <filesystem>
 #include <type_traits>
 #include <chrono>
+#include <atomic>
+#include <memory>
 #include <mutex>
 
 namespace DlssNr::LemmylevniControls {
 mochi::storage::Roots StorageRoots()
 {
+    // The first successful resolution is immutable for the host's lifetime.
+    static std::atomic<const mochi::storage::Roots*> published{};
+    if(auto* roots=published.load(std::memory_order_acquire))return *roots;
+    if(ObserveStorageRoots::Active())return {};
     static const std::filesystem::path module = [] {
         HMODULE self = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -29,8 +35,16 @@ mochi::storage::Roots StorageRoots()
         mochi::storage::ModuleFileName([](wchar_t* buffer, uint32_t capacity) {
             return GetModuleFileNameW(nullptr, buffer, capacity);
         }));
-    static mochi::storage::Binding roots;
-    return roots.Read(module, executable);
+    auto candidate=mochi::storage::Resolve(module,executable);
+    if(!candidate.valid){
+        if(auto* roots=published.load(std::memory_order_acquire))return *roots;
+        return candidate;
+    }
+    auto owned=std::make_unique<const mochi::storage::Roots>(std::move(candidate));
+    const mochi::storage::Roots* winner=nullptr;
+    if(published.compare_exchange_strong(winner,owned.get(),std::memory_order_acq_rel))
+        winner=owned.release();
+    return *winner;
 }
 namespace {
 ObservedNrOptions observed;
@@ -155,10 +169,9 @@ bool SelectNativeAdapter(const char* preference,std::string& error)
 mochi::settings110::RouteRequest NativeRouteRequest()
 {
     // Both the menu and the owner poll this. Do not read/reparse a megabyte INI at render rate.
-    static std::mutex mutex;static mochi::settings110::RouteRequest cached;
-    static std::chrono::steady_clock::time_point checked{};
-    static uint64_t generation=UINT64_MAX;
-    std::lock_guard guard(mutex);
+    thread_local mochi::settings110::RouteRequest cached;
+    thread_local std::chrono::steady_clock::time_point checked{};
+    thread_local uint64_t generation=UINT64_MAX;
     const auto now=std::chrono::steady_clock::now();const auto current=Backend::MochizukiSettingsGeneration();
     if(current==generation&&now-checked<std::chrono::milliseconds(250))return cached;
     generation=current;checked=now;

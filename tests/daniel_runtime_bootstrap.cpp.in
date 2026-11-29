@@ -232,11 +232,25 @@ int main(int argc, char** argv)
         fixtureCase.erase(0, 12);
         assert(!DanielRuntime::EnsureStarted());
         const auto terminal = DanielRuntime::NrStatus();
-        assert(!terminal.empty() && !DanielRuntime::NrReady());
+        assert(!terminal.empty() && terminal==DanielRuntime::Get().nrStatus && !DanielRuntime::NrReady());
         const int previousLoads=loadCalls, previousHosts=hostCalls;
         // A successful disk scan cannot erase the reason this process cannot start.
         assert(DanielRuntime::VerifyNrAssets() && DanielRuntime::IsNrAvailable());
         assert(DanielRuntime::NrStatus()==terminal);
+        {
+            std::lock_guard busy(DanielRuntime::Get().nrStatusMutex);
+            const auto read=[] {
+                auto reader=std::async(std::launch::async,DanielRuntime::NrStatus);
+                assert(reader.wait_for(std::chrono::seconds(1))==std::future_status::ready);
+                return reader.get();
+            };
+            const auto checked=read();
+            auto old=DanielRuntime::Asset::Read();
+            DanielRuntime::Asset::Advance(old,DanielRuntime::Asset::Phase::Pending,DanielRuntime::Asset::Origin::Picker);
+            const auto pending=read();
+            std::cout<<"expected="<<terminal<<" checked="<<checked<<" pending="<<pending<<std::endl;
+            assert(checked==terminal && pending==terminal);
+        }
         fixtureCase="success";
         DanielRuntime::StartAsync();
         assert(!DanielRuntime::EnsureStarted());

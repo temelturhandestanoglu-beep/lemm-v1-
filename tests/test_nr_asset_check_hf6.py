@@ -21,7 +21,7 @@ def main():
     for name, script, args in [
         ('draw', 'test_nr_engine_menu236.py', []),
         ('draw-with-probe', 'test_nr_engine_menu236.py', ['--real-probe']),
-        ('probe', 'test_daniel_bootstrap.py', [arg for case in HF6_CASES for arg in ('--case',case)]),
+        ('probe', 'test_daniel_bootstrap.py', [arg for case in [*HF6_CASES,"new-nr-terminal-host-refused"] for arg in ('--case',case)]),
         ('model', 'test_nr_model_worker_hf6.py', ['--source', str(ROOT)]),
     ]:
         with tempfile.TemporaryDirectory(prefix='hf6-assets-') as build:
@@ -56,6 +56,8 @@ def main():
             if r.returncode:break
     files = [ROOT/name for name in (
         'tests/test_nr_asset_check_hf6.py','tests/nr_asset_check_hf6.cpp.in','tests/nr_asset_controller_fixture.py',
+        'tests/nr_real_asset_fixture.py','tests/nr_menu_real_platform.cpp.in','tests/nr_control_fixture.py',
+        'OptiScaler/dlssnr/backend/MochizukiControlOverrides.inc','OptiScaler/dlssnr/backend/NrEngineAssets.h','OptiScaler/dlssnr/backend/NrCheckedAsset.h',
         'tests/nr_asset_config_fixture.py','tests/nr_asset_settings_hf6.cpp.in','tests/nr_model_worker_hf6.cpp.in',
         'tests/test_nr_model_worker_hf6.py','tests/nr_prepare2381.cpp.in','tests/test_nr_engine_menu236.py',
         'tests/test_daniel_bootstrap.py','OptiScaler/Config.cpp','OptiScaler/Config.h','OptiScaler/dllmain.cpp',

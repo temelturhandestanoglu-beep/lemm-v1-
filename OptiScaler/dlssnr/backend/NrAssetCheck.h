@@ -95,9 +95,11 @@ private:
         mochi::storage::Roots roots;
         bool usable{};
         Assets::ModelSelection model;
+        Assets::PayloadIdentity payload;
         bool operator==(const MochiIdentity& other) const {
             return roots.module==other.roots.module && roots.data==other.roots.data &&
-                roots.valid==other.roots.valid && usable==other.usable && model==other.model;
+                roots.valid==other.roots.valid && usable==other.usable && model==other.model &&
+                payload==other.payload;
         }
     };
     struct Observation {
@@ -130,6 +132,7 @@ private:
         result.usable=mochi::storage::Usable(result.roots);
         if(result.usable)result.model=Assets::ResolveModelSelection(result.roots.data,
             input.daniel.original,input.daniel.pendingInt4);
+        if(result.usable)result.payload=Assets::ObservePayloads(result.roots.module,result.roots.data,result.model);
         return result;
     }
     static bool VerifyMochi(const MochiIdentity& files) {
@@ -146,7 +149,7 @@ private:
         auto mochi=ObserveMochi(input);
         if(task.poll){
             const auto daniel=DanielRuntime::ObserveNrAssets(input.daniel);
-            const bool unchanged=observed && observed->ticket==view.Ticket() && observed->mochi==mochi &&
+            const bool unchanged=mochi.payload.complete && observed && observed->ticket==view.Ticket() && observed->mochi==mochi &&
                 daniel.complete && observed->daniel==daniel;
             if(!unchanged)AssetValidity::Invalidate(view);
             return unchanged;
@@ -154,7 +157,7 @@ private:
         const auto before=DanielRuntime::ObserveNrAssets(input.daniel);
         const bool mochiValid=VerifyMochi(mochi);
         auto result=DanielRuntime::ProbeNrAssets(input.daniel);
-        if(before!=result.identity || !(mochi==ObserveMochi(input)) || !Current(input)){
+        if(!mochi.payload.complete || before!=result.identity || !(mochi==ObserveMochi(input)) || !Current(input)){
             AssetValidity::Invalidate(view);
             return false;
         }

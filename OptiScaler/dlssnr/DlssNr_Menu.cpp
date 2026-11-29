@@ -719,6 +719,7 @@ void RenderMenu(Config* config, float menuResScale)
         ImGui::Spacing();
 
         DrawFrameLifecycle103();
+        LemmylevniControls::ObserveStorageRoots observedRoots;
 
         static auto* assetCheck=new Backend::NrAssetCheck;
         assetCheck->Tick(GetTickCount64());

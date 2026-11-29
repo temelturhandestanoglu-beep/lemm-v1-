@@ -71,7 +71,7 @@ namespace Util {fs::path root;fs::path DllPath();fs::path ExePath();}
     fixture=fixture.replace('@HOST_MODULE_MATCH@',function(backend,'bool RuntimeModuleMatches(') if 'bool RuntimeModuleMatches(' in backend else '')
     fixture=fixture.replace('@RESOLVE_MODULES@',function(backend,'std::filesystem::path ResolveModulesDir('))
     fixture=fixture.replace('@SESSION_START_FAILED@',function(backend,'bool LmxxfBackend::SessionStartFailed('))
-    fixture=fixture.replace('@SEND_CONTROLS@',function(backend,'void LmxxfBackend::SendControls()'))
+    fixture=fixture.replace('@APPLY_CONTROLS@',function(backend,'void ApplyMochizukiControls(')).replace('@SEND_CONTROLS@',function(backend,'bool LmxxfBackend::SendControls('))
     fixture=fixture.replace('@ENSURE_SESSION@',function(backend,'bool LmxxfBackend::EnsureSession()'))
     fixture=fixture.replace('@BUILD_MARKER@',function(runtime,'    struct BuildMarker')+';')
     fixture=fixture.replace('@LOG_LINE@',function(runtime,'void LogLine(const char* line)'))
@@ -96,7 +96,7 @@ def main():
     args=parser.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     unit=out/'storage-roots.cpp';unit.write_text(compose());exe=out/'storage-roots'
     command=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
-             '-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),'-I'+str(ROOT),'-I'+str(ROOT/'external/nlohmann'),str(unit),'-o',str(exe)]
+             '-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),'-I'+str(ROOT/'OptiScaler/dlssnr/backend'),'-I'+str(ROOT),'-I'+str(ROOT/'external/nlohmann'),str(unit),'-o',str(exe)]
     compiled=subprocess.run(command,capture_output=True,text=True)
     (out/'compile.log').write_text(compiled.stdout+compiled.stderr)
     cases=['copied','normal','x86','both','no-data','invalid-local-file','invalid-local-link','publish-failure',

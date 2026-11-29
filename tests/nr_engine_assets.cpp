@@ -173,6 +173,9 @@ int main(int argc,char** argv){
     write(f.root/"MochizukiNrRuntime.dll","tamper!");assert(f.check());
     fs::create_directories(f.module/"OptiScaler");write(f.module/"OptiScaler/h024-assets.json",good.dump());fs::remove(receipt);
     assert(!VerifyMochi(f.module,f.root,ResolveModelSelection(f.root,false,false),verify));f.save();
+    auto unknown=ResolveModelSelection(f.root,false,false);assert(!unknown.weights.empty());
+    unknown.weights.front().sha256.clear();
+    assert(!VerifyMochi(f.module,f.root,unknown,verify));
     const auto selected=ResolveModelSelection(f.root,false,false);assert(!VerifyMochi({},f.root,selected,verify));assert(!VerifyMochi(f.module,{},selected,verify));assert(!VerifyMochi(fs::relative(f.module),f.root,selected,verify));
     fs::create_directory_symlink(f.root.filename(),area/"data-link");fs::create_directory_symlink(f.module.filename(),area/"module-link");
     assert(VerifyMochi(area/"module-link",area/"data-link",ResolveModelSelection(area/"data-link",false,false),verify));

@@ -45,7 +45,8 @@ resume = out / "idle-resume.cpp"
 resume.write_text(compose())
 resume_exe = out / "idle-resume"
 subprocess.run(["g++", "-std=c++20", "-pthread", "-O1", "-g", "-fsanitize=address,undefined",
-                "-fno-omit-frame-pointer", "-DTEST_IDLE_RESUME", "-I" + str(root),
+                "-fno-omit-frame-pointer", "-DTEST_IDLE_RESUME", "-I" + str(root), "-I" + str(root / "OptiScaler"),
+                "-I" + str(root / "OptiScaler/dlssnr/backend"),
                 "-I" + str(root / "external/nlohmann"), str(resume), "-o", str(resume_exe)], check=True)
 with tempfile.TemporaryDirectory(dir=out) as scratch:
     subprocess.run([str(resume_exe), str(Path(scratch) / "game-root"), "idle-resume"], timeout=20, check=True)

@@ -155,11 +155,14 @@ struct DanielNrBackend{
 // @DANIEL@
 }
 template<class T>struct Option{T stored{};bool specified=true;bool has_value()const{return specified;}T value()const{return stored;}T value_or_default()const{return stored;}};
-struct Config{Option<bool>MochizukiTemporal{true},LmxxfTemporal{true},MochizukiJitterHistory{true},LmxxfSmoothResidual{false};
+struct Config{
+// @CONTROL_CONFIG@
+Option<bool>MochizukiTemporal{true},LmxxfTemporal{true},MochizukiJitterHistory{true},LmxxfSmoothResidual{false};
     Option<float>LmxxfSmoothThreshold{1},LmxxfSmoothStrength{1};static Config* Instance(){static Config config;return &config;}};
 namespace LemmylevniControls{int interleaved=2;struct Control{int interleaved;};Control Read(){return {interleaved};}}
-struct MochizukiFrameSettings{unsigned passes=3,flags=LMXXF_NR_FRAME_FLAG_INT4;};MochizukiFrameSettings model;
+struct MochizukiFrameSettings{unsigned passes=3,flags=LMXXF_NR_FRAME_FLAG_INT4,requestedPasses=3;bool unlockPasses=false;};MochizukiFrameSettings model;
 MochizukiFrameSettings MochizukiFrame(const Config&){return model;}
+// @CONTROL_CONSUMER@
 ULONGLONG tick=1000;ULONGLONG GetTickCount64(){return tick;}
 unsigned threads=0;DWORD(*queuedWorker)(void*)=nullptr;void* queuedArgument=nullptr;
 bool GetModuleHandleExW(DWORD,LPCWSTR,HMODULE* out){*out=reinterpret_cast<void*>(1);return true;}
@@ -167,7 +170,7 @@ HANDLE CreateThread(void*,std::size_t,DWORD(*entry)(void*),void* arg,DWORD,void*
 void CloseHandle(HANDLE){}void FreeLibrary(HMODULE){}
 struct ThreadExit{};[[noreturn]]void FreeLibraryAndExitThread(HMODULE,unsigned){throw ThreadExit{};}
 LmxxfNrFrameInfo captured{};int prepareCode=LMXXF_NR_OK;unsigned prepareCalls=0;
-int32_t PrepareModel(void*,const void* frame){++prepareCalls;captured=*static_cast<const LmxxfNrFrameInfo*>(frame);return prepareCode;}
+int32_t PrepareModel(void*,const void* frame){++prepareCalls;captured=*static_cast<const LmxxfNrFrameInfo*>(frame);effective=Effective(captured.passes);return prepareCode;}
 struct MochizukiGuides{
     static inline unsigned conversions=0;ID3D12Resource shifted,converted;
     static bool RuntimeTakesDepth(unsigned format){return format==1;}
@@ -190,21 +193,27 @@ struct LmxxfBackend{
     std::atomic<bool> preparingSession{false};struct{void* job=nullptr;}pendingJobInfo;IdleNode* idleNode=nullptr;
     Device actualDevice;Device* device=&actualDevice;
     std::unique_ptr<MochizukiGuides> guides;
-    struct Api{PFN_MochizukiNrPrepareModel prepareModel=PrepareModel;unsigned features=MOCHIZUKI_NR_FEATURE_STRICT_PREPARE;}storage;
+    struct Api{
+        PFN_MochizukiNrSetControls setControls=CaptureControls;
+        MochizukiNrControls controlDefaults{},controlsSent{};
+        bool controlsSentValid{};
+        struct {void (*GetLastError)(char*,size_t){};} table;
+        PFN_MochizukiNrPrepareModel prepareModel=PrepareModel;unsigned features=MOCHIZUKI_NR_FEATURE_STRICT_PREPARE;}storage;
     Api* api=&storage;unsigned controls=0,statusReads=0,sessionStarts=0;
     struct GameRecording{ID3D12CommandList* game;};
-    bool Lmxxf()const{return false;}void SendControls(){++controls;}void RefreshRuntimeStatus(){++statusReads;}
+    bool Lmxxf()const{return false;}bool SendControls(const MochizukiNrControls* captured=nullptr);void RefreshRuntimeStatus(){++statusReads;}
     bool EnsureSession(){++sessionStarts;sessionReady=true;session=this;return true;}
     // @MODEL_TYPES@
     static DWORD WINAPI PrepareSessionWorker(void*);
     Live::Preparation PrepareAsync(const AmdPreSr::Frame&,const AmdPreSr::Settings&,std::uint64_t);
-    Live::Preparation Prepare(const AmdPreSr::Frame&,const AmdPreSr::Settings&,const ModelLayout* captured=nullptr);
+    Live::Preparation Prepare(const AmdPreSr::Frame&,const AmdPreSr::Settings&,const ModelLayout* captured=nullptr,const MochizukiNrControls* controls=nullptr);
     void RecordGuideInfo(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,LmxxfNrFrameInfo& fi){
         ID3D12GraphicsCommandList* cmd=nullptr;GameRecording* game=nullptr;
         // @RECORD_GUIDES@
     }
 };
 namespace {struct SessionPreparation{LmxxfBackend* host;HMODULE module;LmvEvidence::Correlation key;};}
+// @CONTROL_HOST@
 // @MOCHI@
 }
 int main(int argc,char** argv){try{
@@ -357,7 +366,7 @@ int main(int argc,char** argv){try{
             mochiRouteGate.Request(DlssNr::Backend::MochiRoute::Adapter::Native,2);
             Need(host.PrepareAsync(frame,settings,4)==Result::Deferred &&
                  host.Prepare(frame,settings)==Result::Deferred,"native transition admitted compatibility preparation");
-            Need(!threads&&!prepareCalls&&!host.controls&&!host.sessionStarts,"closed route touched model/worker state");
+            Need(!threads&&!prepareCalls&&!attempts&&!host.sessionStarts,"closed route touched model/worker state");
             Need(!mochiRouteGate.CompatibilityLeases(),"refused admission retained a CPU lease");
         }else if(name=="mochi-hot-session-cold-model"){
             auto step=[&](unsigned epoch){return host.PrepareAsync(frame,settings,epoch);};
