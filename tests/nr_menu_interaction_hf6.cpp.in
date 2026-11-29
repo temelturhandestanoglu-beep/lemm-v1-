@@ -31,9 +31,11 @@ namespace LemmylevniControls=C;
 namespace Backend=DlssNr::Backend;
 using namespace std::chrono_literals;
 ImRect sliderRect{},comboRect{},classicRect{};
-ImGuiID slider{};
+ImGuiID slider{},combo{};
 bool classicDisabled=false;
-void ImGuiTestEngineHook_ItemAdd(ImGuiContext*,ImGuiID,const ImRect&,const ImGuiLastItemData*){}
+void ImGuiTestEngineHook_ItemAdd(ImGuiContext*,ImGuiID id,const ImRect& box,const ImGuiLastItemData*){
+    if(combo && id==combo)comboRect=box;
+}
 void ImGuiTestEngineHook_ItemInfo(ImGuiContext* g,ImGuiID id,const char* label,ImGuiItemStatusFlags){
     const std::string_view name=label?label:"";
     if(name=="Edit strength##Lemmylevni"){slider=id;sliderRect=g->LastItemData.Rect;}
@@ -80,6 +82,7 @@ int main(int argc,char** argv){
             bool lemmyChanged=false;
             shown=true;
             if(name.starts_with("tooltip-")){
+                combo=ImGui::GetID("Network##Lemmylevni");
                 @MODEL@
                 @NETWORK@
                 lemmyChanged=networkSelected;
