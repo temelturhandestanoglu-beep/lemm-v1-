@@ -1,6 +1,12 @@
+#include "dlssnr/backend/DanielPreparationEvidence.h"
 #include "dlssnr/backend/NrLiveSwitch.h"
 #include "dlssnr/backend/NrWorkspaceCache.h"
 #include "framegen/lifecycle/FrameBundle.h"
+#include "dlssnr/backend/NrFrameReceipt.h"
+#include "misc/StageTiming103.h"
+#define FFX_API_ENTRY
+#include "dlssnr/transport/DanielNrFfxApi.h"
+#include "dlssnr/transport/sdk/upscalers/include/ffx_upscale.h"
 #include <atomic>
 #include <cassert>
 #include <chrono>
@@ -51,6 +57,7 @@ template<class T> struct Ptr{
     T* operator->()const{return object.get();}
     explicit operator bool()const{return object!=nullptr;}
     void Reset(){object.reset();}
+    Ptr* ReleaseAndGetAddressOf(){Reset();return this;}
 };
 struct D3D12_RESOURCE_DESC{
     unsigned Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D;
@@ -62,7 +69,22 @@ struct Image{
     D3D12_RESOURCE_DESC desc;
     int id=0;D3D12_RESOURCE_DESC GetDesc()const{return desc;}
 };
+using ID3D12Resource=Image;
+template<class T> using ComPtr=Ptr<T>;
+struct D3D12_HEAP_PROPERTIES {unsigned Type{},CreationNodeMask{},VisibleNodeMask{};};
+constexpr unsigned D3D12_HEAP_TYPE_DEFAULT=1,D3D12_HEAP_FLAG_NONE=0,ReadState=64;
+#define FAILED(hr) ((hr)<0)
+#define SUCCEEDED(hr) ((hr)>=0)
+#define IID_PPV_ARGS(ptr) (ptr)
 struct Device{
+    unsigned calls=0,failFitAt=0;
+    int allocations=0;
+    int32_t failure=static_cast<int32_t>(0x8007000eu);
+    int32_t CreateCommittedResource(const D3D12_HEAP_PROPERTIES*,unsigned,const D3D12_RESOURCE_DESC* desc,
+                                    unsigned,void*,Ptr<Image>* out){
+        if(++calls==failFitAt)return failure;
+        out->object=std::make_shared<Image>(Image{*desc,++allocations});return 0;
+    }
     struct Allocation{std::uint64_t SizeInBytes;};
     std::uint64_t imageBytes=24;
     Allocation GetResourceAllocationInfo(unsigned node,unsigned count,const D3D12_RESOURCE_DESC* desc){
@@ -98,9 +120,35 @@ struct Frame{
     bool depthInverted=false;
 };
 }
+namespace Native {
+bool carrier=true,emptyContext=false,missingObserve=false,wrongIdentity=false,throwFast=false,failFast=false;
+unsigned createResult=0,observeResult=0,destroyResult=0,creates=0,observes=0,destroys=0;
+unsigned Create(ffxContext* context,ffxCreateContextDescHeader*,const ffxAllocationCallbacks*){
+    ++creates;*context=emptyContext?nullptr:reinterpret_cast<void*>(1);return createResult;
+}
+unsigned Destroy(ffxContext* context,const ffxAllocationCallbacks*){
+    ++destroys;if(!destroyResult)*context=nullptr;return destroyResult;
+}
+unsigned Observe(ffxContext*,LemmyFfxCopyObservation* result){
+    ++observes;result->moduleId=wrongIdentity?2:1;result->contextId=17;return observeResult;
+}
+}
+template<class Fn> Fn CarrierExport(const char*){
+    if constexpr(std::is_same_v<Fn,PfnFfxCreateContext>)return Native::Create;
+    if constexpr(std::is_same_v<Fn,PfnFfxDestroyContext>)return Native::Destroy;
+    if constexpr(std::is_same_v<Fn,LemmyFfxCopyObserveFn>)return Native::missingObserve?nullptr:Native::Observe;
+    if constexpr(std::is_same_v<Fn,PfnFfxDispatch>)return +[](ffxContext*,const ffxDispatchDescHeader*){return 0u;};
+    if constexpr(std::is_same_v<Fn,LemmyFfxCopyBindFn>)return +[](ffxContext*,uint64_t,void*,void*,void*){return 0u;};
+    if constexpr(std::is_same_v<Fn,LemmyFfxCopyRetainSourceFn>)return +[](ffxContext*,uint64_t,uint64_t,void*,void**){return 0u;};
+}
+bool SameObject(Device* left,Device* right){return left==right;}
+constexpr unsigned FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12=2;
 namespace DanielRuntime{
+void NrContextCreated(){}
+void NrContextDestroyed(){}
+void SetNrRetirementObserver(void(*)()){}
 bool NrReady(){return true;}
-bool NrCarrierHooksReady(){return true;}
+bool NrCarrierHooksReady(){return Native::carrier;}
 std::mutex& ApiMutex(){static std::mutex m;return m;}
 struct Request{float strength;};
 float strength=1.f;
@@ -111,7 +159,12 @@ std::atomic<void*> contextOwner{nullptr};
 struct DanielNrBackend{
     struct Impl{
         bool stopped=false,broken=false,exiting=false,recreate=false;
-        bool retired=true,context=false;
+        bool retired=true,active=false,reset=true,destroyFailed=false,contextDispatchObserved=false;
+        PfnFfxCreateContext create=nullptr;PfnFfxDestroyContext destroy=nullptr;PfnFfxDispatch dispatch=nullptr;
+        LemmyFfxCopyBindFn bind=nullptr;LemmyFfxCopyObserveFn observe=nullptr;LemmyFfxCopyRetainSourceFn retainSource=nullptr;
+        ffxContext context=nullptr;uint64_t contextId=0;
+        ffxCreateContextDescUpscale upscale{};
+        struct {ffxCreateContextDescHeader header{};Device* device{};}backend;
         std::atomic<bool> background=false;
         std::recursive_mutex mutex;
         Ptr<Device> device{std::make_shared<Device>()};
@@ -120,7 +173,7 @@ struct DanielNrBackend{
         struct Fast{
             static inline unsigned preparations=0;
             bool prepared=false;
-            bool Prepare(Device*,UINT,UINT){++preparations;prepared=true;return true;}
+            bool Prepare(Device*,UINT,UINT){++preparations;if(Native::throwFast)throw 77;prepared=!Native::failFast;return prepared;}
             std::uint64_t AllocationBytes(Device* device)const{return prepared?4*device->imageBytes:0;}
         };
         struct Workspace{Ptr<Image> output,staging;std::unique_ptr<AmdPreSr::ColorEncoding> convert;Fast fast;};
@@ -132,8 +185,8 @@ struct DanielNrBackend{
         NrWorkspaceCache<WorkspaceBank,2> inactive{100};
         std::uint64_t headroom=400;
         const char* status="";
-        int last=0,allocations=0,destroys=0;
-        unsigned fitCalls=0,failFitAt=0;
+        int last=0;int& allocations=device->allocations;unsigned& destroys=Native::destroys;
+        unsigned& failFitAt=device->failFitAt;
         @CURRENT@
         @CONSTCURRENT@
         @LIVEJOBS@
@@ -149,14 +202,9 @@ struct DanielNrBackend{
         @BYTES@
         @JOB@
         @REQUIRED@
-        bool DestroyContext(bool){assert(!HasWork());context=false;++destroys;return true;}
-        bool EnsureContext(UINT,UINT,bool){contextOwner=this;context=true;return true;}
-        bool Fit(Ptr<Image>& image,unsigned format,UINT w,UINT h,bool uav){
-            if(++fitCalls==failFitAt)return false;
-            if(!image.Get()){image.object=std::make_shared<Image>();image.object->id=++allocations;}
-            image.object->desc.Width=w;image.object->desc.Height=h;image.object->desc.Format=format;
-            image.object->desc.Flags=uav?D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS:0;return true;
-        }
+        @DESTROY@
+        @CONTEXT@
+        @FIT@
         @WORKER@
         @SCHEDULE@
     };
@@ -200,7 +248,7 @@ int main(int argc,char** argv){
         assert(work.output&&work.staging&&work.convert&&work.fast.prepared&&s.WorkspaceBytes()==168);
         assert(DanielRuntime::strength==2.f&&work.convert->output->desc.Width==32&&work.convert->output->desc.Height==24);
         for(unsigned i=1;i<3;++i)assert(!s.slots[i].work.output&&!s.slots[i].work.staging&&!s.slots[i].work.convert);
-        const auto output=work.output->id,allocations=s.allocations,destroys=s.destroys;
+        const auto output=work.output->id,allocations=s.allocations;const auto destroys=s.destroys;
         s.slots[0].recording=true;
         assert(s.LiveJobs()==1&&!host.RetireGeneration()&&s.slots[0].work.output->id==output);
         s.slots[0].complete=true;

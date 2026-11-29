@@ -2,6 +2,7 @@
 #include "../../diagnostics/FaultEvidenceOperations.h"
 #include "DanielNrBackend.h"
 #include "DanielFastDx12.h"
+#include "DanielPreparationEvidence.h"
 #include "NrWorkspaceCache.h"
 #include <dxgi1_4.h>
 #include "DanielFastFrame.h"
@@ -217,6 +218,9 @@ struct DanielNrBackend::Impl
         LmvEvidence::Milestone(LmvEvidence::Site::DanielWorker,LmvEvidence::EventKind::Started,LmvEvidence::Value(job->retire));
         auto outcome=LmvEvidence::Outcome::Deferred;
         unsigned preparedCapacity=0;
+        using DanielPreparation::Phase;
+        DanielPreparation::Evidence preparation;
+        preparation.Enter(Phase::Retirement);
         try {
             std::lock_guard lock(s.mutex);
             std::lock_guard api(DanielRuntime::ApiMutex());
@@ -225,7 +229,8 @@ struct DanielNrBackend::Impl
             const auto bytes=s.prepared?s.WorkspaceBytes():0;
             const bool canRetire=!s.exiting && !s.HasWork();
             if(canRetire)outcome=LmvEvidence::Outcome::Failed;
-            if(canRetire && s.DestroyContext(true)){
+            else preparation.result.reason=s.exiting?DanielPreparation::Reason::Exiting:DanielPreparation::Reason::InFlight;
+            if(preparation.Finish(canRetire && s.DestroyContext(true,&preparation.result),outcome)){
                 if(s.prepared)
                     s.inactive.Store(*s.prepared,s.TakeWorkspaces(),bytes,headroom,[&]{
                         return !s.broken && !s.HasWork();
@@ -247,7 +252,13 @@ struct DanielNrBackend::Impl
                         if(required>=available)s.inactive.Trim(0);
                         else s.inactive.Trim(available-required);
                     }
-                    if(DanielRuntime::NrCarrierHooksReady() && s.EnsureContext(key.width,key.height,job->inverted)){
+                    preparation.Enter(Phase::Carrier);
+                    bool contextReady=false;
+                    if(preparation.Boolean(DanielRuntime::NrCarrierHooksReady())){
+                        preparation.Enter(Phase::Context);
+                        contextReady=preparation.Finish(s.EnsureContext(key.width,key.height,job->inverted,nullptr,&preparation.result));
+                    }
+                    if(contextReady){
                         s.retired=false;
                         if(cached)s.RestoreWorkspaces(std::move(*cached));
                         s.capacity=0;
@@ -255,14 +266,24 @@ struct DanielNrBackend::Impl
                             auto& work=slot.work;
                             bool ready=false;
                             try {
-                                ready=s.Fit(work.output,ImageFormat,key.width,key.height,true) &&
-                                    (job->stage==DXGI_FORMAT_UNKNOWN || s.Fit(work.staging,job->stage,key.width,key.height,false));
+                                const auto index=s.capacity;
+                                preparation.Enter(Phase::Output,index);
+                                ready=preparation.Finish(s.Fit(work.output,ImageFormat,key.width,key.height,true,nullptr,&preparation.result));
+                                if(ready && job->stage!=DXGI_FORMAT_UNKNOWN){
+                                    preparation.Enter(Phase::Staging,index);
+                                    ready=preparation.Finish(s.Fit(work.staging,job->stage,key.width,key.height,false,nullptr,&preparation.result));
+                                }
                                 if(ready && job->convert){
+                                    preparation.Enter(Phase::Conversion,index);
                                     if(!work.convert)work.convert=std::make_unique<AmdPreSr::ColorEncoding>(s.device.Get());
                                     work.convert->Prepare(key.width,key.height);
+                                    preparation.Finish(true);
                                 }
-                                if(ready && job->useFast)ready=work.fast.Prepare(s.device.Get(),key.width,key.height);
-                            }catch(...){ready=false;}
+                                if(ready && job->useFast){
+                                    preparation.Enter(Phase::Fast,index);
+                                    ready=preparation.Boolean(work.fast.Prepare(s.device.Get(),key.width,key.height));
+                                }
+                            }catch(...){preparation.Caught();ready=false;}
                             if(!ready)break;
                             ++s.capacity;
                         }
@@ -283,6 +304,7 @@ struct DanielNrBackend::Impl
                           s.inactive.Bytes(),s.inactive.Limit(),headroom,s.inactive.Evictions(),s.retired,s.capacity);
             }
         }catch(...){
+            preparation.Caught();
             outcome=LmvEvidence::Outcome::Failed;
             std::lock_guard lock(s.mutex);
             s.prepared.reset();
@@ -292,7 +314,7 @@ struct DanielNrBackend::Impl
             if(job->retire)LmvEvidence::Milestone(LmvEvidence::Site::DanielWorker,LmvEvidence::EventKind::Transition,LmvEvidence::Value(true));
             else LmvEvidence::Milestone(LmvEvidence::Site::DanielWorker,LmvEvidence::EventKind::Prepared,LmvEvidence::Value(preparedCapacity));
         }
-        work.Finish(outcome);
+        preparation.FinishWorker(work,outcome);
         }
         // Release the argument before exiting the thread without unwinding its stack.
         delete job.release();
@@ -352,24 +374,34 @@ struct DanielNrBackend::Impl
             ReleaseInputs(slot);
         }
     }
-    bool DestroyContext(bool keepWorkspace=false)
+    bool DestroyContext(bool keepWorkspace=false,DanielPreparation::Result* evidence=nullptr)
     {
         // Also protects callers that did not enter through PrepareAsync.
-        if (destroyFailed || HasWork()) return false;
-        if (context && (!destroy || LmvEvidence::ExactStatus(LmvEvidence::Site::DanielDestroy, LmvEvidence::ResultDomain::Ffx, FFX_API_RETURN_OK,
-                [&] { return destroy(&context, nullptr); }) != FFX_API_RETURN_OK))
-        {
-            broken = true; destroyFailed = true;
-            status = "Daniel NR: bağlam kapatılamadı; kaynaklar tutuluyor";
-            return false;
+        using DanielPreparation::Result;
+        using DanielPreparation::Reason;
+        if(destroyFailed)return Result::Reject(evidence,Reason::DestroyLatched);
+        if(HasWork())return Result::Reject(evidence,Reason::InFlight);
+        if(context){
+            const bool hasDestroy=destroy!=nullptr;
+            const auto rc=hasDestroy?LmvEvidence::ExactStatus(LmvEvidence::Site::DanielDestroy,LmvEvidence::ResultDomain::Ffx,
+                FFX_API_RETURN_OK,[&]{return destroy(&context,nullptr);}):0u;
+            if(!hasDestroy || rc!=FFX_API_RETURN_OK){
+                broken=true;destroyFailed=true;
+                status="Daniel NR: bağlam kapatılamadı; kaynaklar tutuluyor";
+                return hasDestroy?Result::Reject(evidence,Reason::DestroyCall,LmvEvidence::ResultDomain::Ffx,rc):
+                    Result::Reject(evidence,Reason::MissingDestroy);
+            }
         }
         if(contextId)DanielRuntime::NrContextDestroyed();
         context = nullptr; contextId = 0; reset = true; recreate = false;
         if(!keepWorkspace){ RestoreWorkspaces({}); prepared.reset(); }
         return true;
     }
-    bool EnsureContext(UINT w, UINT h, bool inverted, NrFrameReceipt* diagnostic = nullptr)
+    bool EnsureContext(UINT w, UINT h, bool inverted, NrFrameReceipt* diagnostic = nullptr,
+                       DanielPreparation::Result* evidence=nullptr)
     {
+        using DanielPreparation::Result;
+        using DanielPreparation::Reason;
         // The two placements may have different backend facades. Transfer ownership
         // only after the old context's queue fence, even if that facade is no
         // longer recording frames and therefore cannot poll its own fence.
@@ -377,14 +409,16 @@ struct DanielNrBackend::Impl
         if (previous && previous != this)
         {
             std::unique_lock lock(previous->mutex, std::try_to_lock);
-            if (!lock.owns_lock()) return false;
+            if (!lock.owns_lock()) return Result::Reject(evidence,Reason::OwnerLocked);
             previous->Poll();
             // A live owner on another actual device cannot be evicted by a
             // candidate which merely reached preparation first.
-            if(previous->active && !SameObject(previous->device.Get(),device.Get()))return false;
-            if (previous->HasWork() || !previous->DestroyContext())
+            if(previous->active && !SameObject(previous->device.Get(),device.Get()))return Result::Reject(evidence,Reason::OwnerDevice);
+            const bool inFlight=previous->HasWork();
+            if (inFlight || !previous->DestroyContext(false,evidence))
             {
                 status = "Daniel NR: önceki bağlamın GPU kaydı bekleniyor";
+                if(inFlight)return Result::Reject(evidence,Reason::OwnerInFlight);
                 return false;
             }
         }
@@ -392,7 +426,7 @@ struct DanielNrBackend::Impl
         const uint32_t flags = inverted ? FFX_UPSCALE_ENABLE_DEPTH_INVERTED : 0;
         if (context && !recreate && upscale.maxRenderSize.width == w && upscale.maxRenderSize.height == h &&
             upscale.flags == flags) return true;
-        if (!DestroyContext()) {
+        if (!DestroyContext(false,evidence)) {
             if (diagnostic) diagnostic->SetError(status);
             return false;
         }
@@ -404,7 +438,7 @@ struct DanielNrBackend::Impl
         retainSource = CarrierExport<LemmyFfxCopyRetainSourceFn>("LemmylevniFfxCopyRetainSource");
         if (!create || !destroy || !dispatch || !bind || !observe || !retainSource) {
             if (diagnostic) diagnostic->SetError("Taşıyıcıda gerekli public FFX işlevi bulunamadı");
-            return false;
+            return Result::Reject(evidence,Reason::MissingExports);
         }
         backend = {}; backend.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12; backend.device = device.Get();
         upscale = {}; upscale.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
@@ -425,12 +459,20 @@ struct DanielNrBackend::Impl
                 [&] { return observe(&context, &observation); }) : NrFrameReceipt::NotCalled;
         if (!canObserve || observed != FFX_API_RETURN_OK || observation.moduleId != 1 || !observation.contextId)
         {
-            if (diagnostic) {
-                if (created != FFX_API_RETURN_OK) diagnostic->SetCode("ffxCreateContext", "FFX", created);
-                else if (!context) diagnostic->SetError("Taşıyıcı boş bağlam döndürdü");
-                else if (observed != FFX_API_RETURN_OK) diagnostic->SetCode("LemmylevniFfxCopyObserve(context)", "FFX", observed);
-                else diagnostic->SetError("Taşıyıcı bağlam kimliği eşleşmedi");
+            if(created!=FFX_API_RETURN_OK){
+                Result::Reject(evidence,Reason::CreateCall,LmvEvidence::ResultDomain::Ffx,created);
+                if(diagnostic)diagnostic->SetCode("ffxCreateContext","FFX",created);
+            }else if(!context){
+                Result::Reject(evidence,Reason::EmptyContext);
+                if(diagnostic)diagnostic->SetError("Taşıyıcı boş bağlam döndürdü");
+            }else if(observed!=FFX_API_RETURN_OK){
+                Result::Reject(evidence,Reason::ObserveCall,LmvEvidence::ResultDomain::Ffx,observed);
+                if(diagnostic)diagnostic->SetCode("LemmylevniFfxCopyObserve(context)","FFX",observed);
+            }else{
+                Result::Reject(evidence,Reason::InvalidIdentity);
+                if(diagnostic)diagnostic->SetError("Taşıyıcı bağlam kimliği eşleşmedi");
             }
+            // Cleanup has its own native scope. Keep the original preparation failure.
             DestroyContext();
             status = "Daniel NR: public FFX bağlamı doğrulanamadı";
             return false;
@@ -453,7 +495,7 @@ struct DanielNrBackend::Impl
         return true;
     }
     bool Fit(ComPtr<ID3D12Resource>& image, DXGI_FORMAT format, UINT w, UINT h, bool uav,
-             NrFrameReceipt* diagnostic = nullptr)
+             NrFrameReceipt* diagnostic = nullptr,DanielPreparation::Result* evidence=nullptr)
     {
         if (image && image->GetDesc().Format == format && image->GetDesc().Width == w &&
             image->GetDesc().Height == h) return true;
@@ -467,6 +509,7 @@ struct DanielNrBackend::Impl
         d.Flags = uav ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE;
         const auto hr = device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, ReadState, nullptr,
                                                         IID_PPV_ARGS(image.ReleaseAndGetAddressOf()));
+        if(evidence){evidence->domain=LmvEvidence::ResultDomain::HResult;evidence->raw=static_cast<uint32_t>(hr);}
         if (FAILED(hr) && diagnostic) diagnostic->SetCode("CreateCommittedResource", "HRESULT", static_cast<uint32_t>(hr));
         return SUCCEEDED(hr);
     }

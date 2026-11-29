@@ -1,0 +1,110 @@
+// The common workspace fixture supplies the production worker, cache and context methods.
+#include <thread>
+using namespace DlssNr::Backend;
+namespace FE=FixtureEvidence::FE;
+
+void Need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+FE::Snapshot Snapshot(){FE::Snapshot s{};Need(FE::ReadSnapshot(s),"recorder unavailable");return s;}
+int main(int argc,char** argv){try{
+    assert(argc==2);const std::string name=argv[1];
+    FixtureEvidence::Install();
+    DanielNrBackend previous,host;auto& s=*host.impl;
+    Image source;source.desc.Format=5;
+    AmdPreSr::Frame frame;frame.colour=&source;frame.identity={31,37,43,47,3};
+    DanielRuntime::strength=2.f;
+    using O=FE::Outcome;using D=FE::ResultDomain;
+    unsigned phase=0,role=0,capacity=0,exception=0;
+    int slot=-1;
+    uint32_t raw=0;D domain=D::None;O outcome=O::Failed,stageOutcome=O::Failed;
+    if(name=="retire"||name=="retire-error"){
+        s.context=reinterpret_cast<void*>(1);s.destroy=Native::Destroy;s.retired=false;
+        if(name=="retire-error"){Native::destroyResult=93;domain=D::Ffx;raw=93;role=7;}
+        else{outcome=stageOutcome=O::Returned;}
+        phase=1;
+    }else if(name=="in-flight"){phase=1;role=5;outcome=stageOutcome=O::Deferred;}
+    else if(name=="carrier"){Native::carrier=false;phase=2;domain=D::Boolean;}
+    else if(name=="previous-busy"){previous.impl->slots[1].recording=true;contextOwner=previous.impl.get();phase=3;role=3;}
+    else if(name=="previous-device"){previous.impl->active=true;contextOwner=previous.impl.get();phase=3;role=2;}
+    else if(name=="exports"){Native::missingObserve=true;phase=3;role=8;}
+    else if(name=="create"){Native::createResult=41;Native::destroyResult=91;phase=3;role=9;domain=D::Ffx;raw=41;}
+    else if(name=="empty-context"){Native::emptyContext=true;phase=3;role=10;}
+    else if(name=="observe"){Native::observeResult=42;Native::destroyResult=92;phase=3;role=11;domain=D::Ffx;raw=42;}
+    else if(name=="identity"){Native::wrongIdentity=true;phase=3;role=12;}
+    else if(name=="output"||name=="partial-output"){
+        slot=name=="output"?0:1;s.failFitAt=1+2*slot;phase=4;capacity=slot;domain=D::HResult;raw=0x8007000e;
+    }else if(name=="staging"){phase=5;slot=0;s.failFitAt=2;raw=0x887a0005;s.device->failure=static_cast<int32_t>(raw);domain=D::HResult;}
+    else if(name=="conversion"||name=="partial-conversion"){
+        slot=name=="conversion"?0:1;AmdPreSr::ColorEncoding::failPrepareAt=1+slot;phase=6;capacity=slot;exception=1;
+    }else if(name=="fast-throw"){Native::throwFast=true;phase=7;slot=0;exception=2;}
+    else if(name=="fast-false"){Native::failFast=true;phase=7;slot=0;domain=D::Boolean;}
+    else if(name=="outer-throw"){inspectLog=throwLog=true;phase=7;slot=2;exception=2;}
+    else if(name=="ready"){capacity=3;phase=7;slot=2;stageOutcome=O::Returned;domain=D::Boolean;raw=1;}
+    else throw std::runtime_error("unknown case");
+    if(capacity)outcome=O::Returned;
+    const auto caller=FixtureEvidence::id;
+    auto key=LmvEvidence::Request(LmvEvidence::Source({},19,23),29);
+    LmvEvidence::Context bound(key);
+    const bool retire=name=="retire"||name=="retire-error";
+    if(retire)Need(!host.RetireGeneration() && queued,"retirement was not scheduled");
+    else Need(host.PrepareAsync(frame,53)==Live::Preparation::Deferred && queued,"preparation was not scheduled");
+    for(auto& v:Snapshot().history)Need(!v.committed || v.record.kind!=FE::EventKind::Prepared,"queued work appeared prepared");
+    if(name=="in-flight")s.slots[0].recording=true;
+    std::thread worker(RunWorker);worker.join();
+    const auto snap=Snapshot();
+    const FE::Record* aggregate=nullptr;
+    for(auto& v:snap.live)if(v.committed && v.record.site==FE::SiteId::DanielWorker)aggregate=&v.record;
+    Need(aggregate && aggregate->outcome==outcome && aggregate->thread!=caller,"incorrect worker result/thread");
+    unsigned prepared=0;
+    for(auto& v:snap.history)if(v.committed && v.record.site==FE::SiteId::DanielWorker && v.record.kind==FE::EventKind::Prepared){
+        ++prepared;Need(v.record.parent==aggregate->invocation && v.record.details.observed==capacity,"wrong prepared capacity");
+    }
+    Need(prepared==unsigned(capacity!=0) && bool(s.prepared)==bool(capacity),"false or missing prepared publication");
+    if(capacity){
+        const auto id=s.slots[0].work.output->id;
+        Need(s.capacity==capacity && host.PrepareAsync(frame,53)==Live::Preparation::Ready &&
+             s.slots[0].work.output->id==id && s.slots[0].work.staging &&
+             s.slots[0].work.convert && s.slots[0].work.fast.prepared,"complete slot was lost");
+        for(unsigned i=capacity;i<s.SlotCount;++i)Need(!s.slots[i].work.output && !s.slots[i].work.staging &&
+                !s.slots[i].work.convert && !s.slots[i].work.fast.prepared,"partial slot retained");
+    }else if(!retire && !s.broken && name!="in-flight"){
+        Need(host.PrepareAsync(frame,53)==Live::Preparation::Deferred && !queued,"retry delay lost");
+    }
+    if(name=="create"||name=="observe")Need(Native::creates==1 && Native::observes==unsigned(name=="observe") &&
+        Native::destroys==1,"native call repeated or cleanup skipped");
+    if(domain==D::HResult)Need(s.device->calls==s.failFitAt,"allocation retried for evidence");
+    const FE::Record* stage=nullptr;
+    for(auto& v:snap.live){
+        const auto& r=v.record;
+        if(!v.committed || unsigned(r.site)!=109 || r.details.phase!=phase ||
+           (slot>=0 && r.details.observed!=unsigned(slot)))continue;
+        if(r.parent==aggregate->invocation)stage=&r;
+    }
+    Need(stage && (stage->details.valid&FE::Details::Phase),"missing correlated preparation stage");
+    Need(bool(stage->details.valid&FE::Details::Observed)==(slot>=0),"slot zero/absent conflated");
+    Need(stage->thread==aggregate->thread,"stage left worker thread");
+    if(!retire)Need(stage->correlation.sourceIdentity==19 && stage->correlation.sourceGeneration==23 &&
+                    stage->correlation.requestGeneration==29 && stage->correlation.ownerEpoch==53 &&
+                    stage->correlation.render==37,"stage lost request, owner or render identity");
+    if(role)Need((stage->details.valid&FE::Details::Role) && stage->details.role==role,"context/retirement failure reason lost");
+    if(exception){
+        Need(stage->outcome==(name=="outer-throw"?O::Returned:O::Unwound),"stage exception disposition missing");
+        unsigned count=0;
+        for(auto& v:snap.history){
+            const auto& r=v.record;if(!v.committed || unsigned(r.site)!=110)continue;
+            ++count;Need(r.outcome==O::Failed && r.domain==D::None && !r.raw &&
+                (r.details.valid&84)==84 && r.details.detail==exception && r.details.phase==phase &&
+                r.details.observed==unsigned(slot) && r.parent==aggregate->invocation &&
+                r.correlation.ownerEpoch==53 && r.thread==aggregate->thread,"wrong exception evidence");
+        }
+        Need(count==1,"exception was lost or reported twice");
+    }else{
+        Need(stage->outcome==stageOutcome && stage->domain==domain && stage->raw==raw,"wrong stage outcome or native code");
+        if(stageOutcome==O::Failed){
+            bool copy=false;
+            for(auto& v:snap.history)copy|=v.committed && (v.record.flags&FE::Record::EndCopy) &&
+                v.record.parent==stage->invocation && unsigned(v.record.site)==109 && v.record.raw==raw;
+            Need(copy,"failure history lost original invocation or code");
+        }
+    }
+    std::cout<<"PASS "<<name<<'\n';return 0;
+}catch(const std::exception& e){std::cerr<<"FAIL "<<argv[1]<<": "<<e.what()<<'\n';return 1;}}

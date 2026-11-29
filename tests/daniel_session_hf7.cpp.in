@@ -44,6 +44,12 @@ int main(int argc,char** argv){
         }else if(action=="change"){
             const DanielRuntime::Shared::NrSettings desired{3,"reference",1.25f,2.f};
             std::cout<<DanielRuntime::ApplyNrSettings(desired);
+        }else if(action=="prepared"){
+            FE::Snapshot snapshot{};assert(FE::ReadSnapshot(snapshot));
+            unsigned prepared=0;
+            for(const auto& item:snapshot.history)
+                prepared+=item.committed && item.record.kind==FE::EventKind::Prepared && item.record.site==FE::SiteId::DanielWorker;
+            std::cout<<prepared;
         }else if(action=="evidence"){
             FE::Snapshot snapshot{};assert(FE::ReadSnapshot(snapshot));
             for(const auto& item:snapshot.history)if(item.committed){

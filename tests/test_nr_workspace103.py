@@ -9,11 +9,7 @@ from test_lmxxf_own_submit import function
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, required=True)
-    args = parser.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
+def workspace_unit():
     cpp = (ROOT / 'OptiScaler/dlssnr/backend/DanielNrBackend.cpp').read_text()
     unit = (ROOT / 'tests/nr_workspace103.cpp.in').read_text()
     for marker, signature in {
@@ -21,11 +17,21 @@ def main():
         'LIVEJOBS': 'unsigned LiveJobs()', 'HASWORK': 'bool HasWork()',
         'TAKE': 'WorkspaceBank TakeWorkspaces()', 'RESTORE': 'void RestoreWorkspaces(',
         'BYTES': 'std::uint64_t WorkspaceBytes()', 'REQUIRED': 'std::uint64_t RequiredBytes(',
+        'DESTROY': 'bool DestroyContext(', 'CONTEXT': 'bool EnsureContext(', 'FIT': 'bool Fit(',
         'JOB': 'struct Job {', 'WORKER': 'static DWORD WINAPI Worker(',
         'SCHEDULE': 'bool Schedule(Job args)', 'PREPARE': 'Live::Preparation DanielNrBackend::PrepareAsync(',
         'RETIRE': 'bool DanielNrBackend::RetireGeneration(',
     }.items():
         unit = unit.replace('@' + marker + '@', function(cpp, signature) + (';' if marker == 'JOB' else ''))
+    return unit
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, required=True)
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    unit = workspace_unit()
     source = args.out / 'workspace.cpp'
     source.write_text(unit)
     for name, path, arguments in (

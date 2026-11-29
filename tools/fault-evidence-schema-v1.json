@@ -798,6 +798,18 @@
       "nvngx",
       "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
       "bind mutable settings to process lifetime"
+    ],
+    "109": [
+      "DanielPrepareStage",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "Daniel background preparation stage and workspace slot"
+    ],
+    "110": [
+      "DanielPrepareException",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "Daniel preparation exception at last entered stage"
     ]
   },
   "record_flags": {
