@@ -1,3 +1,4 @@
+#include "diagnostics/FaultEvidenceOperations.h"
 #include "misc/StageTiming103.h"
 #include "dlssnr/backend/NrFrameReceipt.h"
 #define FFX_API_ENTRY

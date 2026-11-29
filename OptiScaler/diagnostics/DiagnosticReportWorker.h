@@ -108,6 +108,8 @@ inline fs::path CollectAndWrite(ReportRequest& request,HMODULE self,const JobGat
 {
     Budget budget(&gate);auto redactor=PrivateValues();LoadedComponents(request.data,self,budget);
     std::vector<Attachment> files;
+    request.data.faultEvidence=FaultEvidence::Report::Collect(Utf8(FaultEvidence::CapturePath()));
+    files.push_back({"gunlukler/olay-kaydi.json",request.data.faultEvidence.dump(-1,' ',false,Json::error_handler_t::replace),false,"Okundu"});
     const auto settings=request.settingsPath.empty()?request.moduleDirectory/L"OptiScaler.ini":
         request.settingsPath.is_absolute()?request.settingsPath:request.moduleDirectory/request.settingsPath;
     const auto log=request.logPath.empty()?request.moduleDirectory/L"OptiScaler.log":

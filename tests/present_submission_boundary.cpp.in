@@ -50,7 +50,7 @@ void InvalidateFastInfo(unsigned){}
 namespace DlssNr::Backend {struct LmxxfBackend {
     struct GuideBoundary{void Submitting(unsigned,ID3D12CommandList* const*){}void Submitted(ID3D12CommandQueue*,unsigned,ID3D12CommandList* const*){}};GuideBoundary* guides=nullptr;
  std::mutex jobMutex;Api storage;Api* api=&storage;void* session=(void*)1;
- struct {void* job=(void*)2;ID3D12CommandList* cmd=nullptr;} pendingJobInfo;
+ struct {void* job=(void*)2;ID3D12CommandList* cmd=nullptr;LmvEvidence::Correlation evidence{};} pendingJobInfo;
  std::atomic<ID3D12CommandList*> pendingList{nullptr};
  std::atomic<bool> idleUntracked{false};std::array<ID3D12CommandQueue*,8> idleQueues{};unsigned idleQueueCount=0;
  bool Lmxxf()const{return false;}void TrackIdleQueue(ID3D12CommandQueue*);

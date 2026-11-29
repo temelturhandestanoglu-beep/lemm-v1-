@@ -383,7 +383,14 @@ bool LmxxfBackend::IdleTick(uint64_t policyWord) {
     record.unlock();
     idleNode->Report(Idle::State::Pending,Idle::Reason::None,p.Since());
     // StopIdle holds off destruction of both the API module and the queue refs.
-    const auto result = tracked ? static_cast<Idle::Reason>(release(lease,queues.data(),count)) : Idle::Reason::Untracked;
+    const auto result = tracked ? [&]{
+        LmvEvidence::Scope span(LmvEvidence::Site::MochiIdleRelease,LmvEvidence::EvidenceClass::ExternalSdk,{},LmvEvidence::Target(lease,count));
+        const auto rc=static_cast<Idle::Reason>(release(lease,queues.data(),count));
+        const auto detail=LmvEvidence::Value(static_cast<unsigned>(rc));
+        span.Finish(rc==Idle::Reason::None?LmvEvidence::Outcome::Returned:rc==Idle::Reason::Builder?
+            LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::None,0,&detail);
+        return rc;
+    }() : Idle::Reason::Untracked;
     // The lease remains exclusive while clearing caches. A delayed menu reader
     // may delay this worker, but cannot make it hold a frame/submit lock.
     if (result != Idle::Reason::Builder)
@@ -466,7 +473,8 @@ void LmxxfBackend::RefreshRuntimeStatus()
         info.struct_size = sizeof info;
         const bool ok = Lemmylevni::Diagnostics::HostProgress::Call(
             Lemmylevni::Diagnostics::HostProgress::Phase::NrInfo,
-            [&] { return api->getInfo(session, &info); }) == LMXXF_NR_OK;
+            [&] { return LmvEvidence::ExactStatus(LmvEvidence::Site::MochiGetInfo, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->getInfo(session, &info); }); }) == LMXXF_NR_OK;
         info.last_error[sizeof info.last_error - 1] = 0;
         if (ok && idleNode && !info.building && !info.failed && info.model_generation) {
             idleNode->Ready();
@@ -534,7 +542,8 @@ bool LmxxfBackend::ReadMochizukiInfo(MochizukiNrInfo& out) const
     out.struct_size = sizeof out;
     return Lemmylevni::Diagnostics::HostProgress::Call(
         Lemmylevni::Diagnostics::HostProgress::Phase::NrInfo,
-        [&] { return api->getInfo(session, &out); }) == LMXXF_NR_OK;
+        [&] { return LmvEvidence::ExactStatus(LmvEvidence::Site::MochiGetInfo, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->getInfo(session, &out); }); }) == LMXXF_NR_OK;
 }
 
 // Render thread, under recordMutex, with a session. The runtime applies the controls from the next PrepareFrame and
@@ -877,13 +886,15 @@ bool LmxxfBackend::EnsureSession()
     }
 
     void* ctx = nullptr;
-    int32_t createRc = api->table.Create(&info, &ctx);
+    int32_t createRc = LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCreate, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.Create(&info, &ctx); });
     // A runtime from before ACO refuses the flag: it runs without it.
     if (createRc == LMXXF_NR_INVALID_ARGUMENT && (info.flags & LMXXF_NR_CREATE_FLAG_ACO))
     {
         LOG_WARN("mochizuki: this MochizukiNrRuntime.dll has no ACO; MochizukiAco is ignored");
         info.flags &= ~uint32_t(LMXXF_NR_CREATE_FLAG_ACO);
-        createRc = api->table.Create(&info, &ctx);
+        createRc = LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCreate, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.Create(&info, &ctx); });
     }
     if (createRc != LMXXF_NR_OK || !ctx)
     {
@@ -906,7 +917,8 @@ bool LmxxfBackend::EnsureSession()
         // Vulkan hooks leave them alone, as they do for the devices DXVK and vkd3d create.
         ScopedSkipVulkanHooks skipVulkanHooks {};
         ScopedCreatingD3DDevice creatingDevice {};
-        prepRc = api->table.PrepareSession(ctx);
+        prepRc = LmvEvidence::ExactStatus(LmvEvidence::Site::MochiPrepareSession, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.PrepareSession(ctx); });
     }
     if (prepRc != LMXXF_NR_OK)
     {
@@ -915,7 +927,8 @@ bool LmxxfBackend::EnsureSession()
             api->table.GetLastError(err, sizeof err);
         if (Lmxxf() || (verbose && std::strncmp(err, "[unsupported]", 13) != 0))
             LOG_ERROR("lmxxf: PrepareSession rc={} err={} (attempt {})", prepRc, err, attempt);
-        api->table.Destroy(ctx);
+        LmvEvidence::ExactStatus(LmvEvidence::Site::MochiDestroyFailedSession,LmvEvidence::ResultDomain::Lmxxf,
+            LMXXF_NR_OK,[&]{return api->table.Destroy(ctx);},LmvEvidence::Object(ctx));
         return SessionStartFailed("PrepareSession", err);
     }
     session = ctx;
@@ -928,13 +941,15 @@ bool LmxxfBackend::EnsureSession()
     return true;
 }
 
-namespace { struct SessionPreparation {LmxxfBackend* host;HMODULE module;}; }
+namespace { struct SessionPreparation {LmxxfBackend* host;HMODULE module;LmvEvidence::Correlation key;}; }
 DWORD WINAPI LmxxfBackend::PrepareSessionWorker(void* opaque)
 {
     const auto task=static_cast<SessionPreparation*>(opaque);
-    auto* host=task->host;const auto module=task->module;delete task;
+    auto* host=task->host;const auto module=task->module;
+    { LmvEvidence::Context context(task->key);delete task;
     try{std::lock_guard lock(host->recordMutex);if(!host->exiting)host->EnsureSession();}
     catch(...){std::lock_guard lock(host->recordMutex);host->sessionUnavailable=true;}
+    }
     host->preparingSession.store(false,std::memory_order_release);
     FreeLibraryAndExitThread(module,0);
 }
@@ -958,6 +973,8 @@ bool LmxxfBackend::RetireGeneration()
     if(!job || pendingJobInfo.job || cancelling || migrateTo)return false;
     if(!session)return true;
     if(!idleNode || !idleNode->supported)return false;
+    if(!idleNode->retireRequested)
+        LmvEvidence::Observe(LmvEvidence::Site::MochiIdleRetireRequest,LmvEvidence::EventKind::Request,{},LmvEvidence::Object(session));
     idleNode->retireRequested=true;
     idleNode->Arm(); // real queue + Vulkan completion and SDK release on its worker
     return false;
@@ -965,6 +982,7 @@ bool LmxxfBackend::RetireGeneration()
 struct LmxxfBackend::ModelPreparation {
     LmxxfBackend* host;
     HMODULE module;
+    LmvEvidence::Correlation evidence;
     ModelLayout layout;
     AmdPreSr::Frame frame;
     AmdPreSr::Settings settings;
@@ -975,6 +993,11 @@ DWORD WINAPI LmxxfBackend::PrepareModelWorker(void* opaque)
     auto task=std::unique_ptr<ModelPreparation>(static_cast<ModelPreparation*>(opaque));
     auto& host=*task->host;
     const auto module=task->module;
+    {
+    LmvEvidence::Context context(task->evidence);
+    LmvEvidence::Scope work(LmvEvidence::Site::MochiModelWorker,LmvEvidence::EvidenceClass::ApplicationWork,task->evidence);
+    LmvEvidence::Milestone(LmvEvidence::Site::MochiModelWorker,LmvEvidence::EventKind::Started);
+    auto result=Live::Preparation::Deferred;
     bool ready=false;
     try{
         bool usable=false;
@@ -982,8 +1005,11 @@ DWORD WINAPI LmxxfBackend::PrepareModelWorker(void* opaque)
             std::lock_guard lock(host.recordMutex);
             usable=!host.exiting && !host.idleLeased && !host.idleQuarantined && host.EnsureSession();
         }
-        if(usable)ready=host.Prepare(task->frame,task->settings)==Live::Preparation::Ready;
-    }catch(...){}
+        if(usable){result=host.Prepare(task->frame,task->settings);ready=result==Live::Preparation::Ready;}
+    }catch(...){result=Live::Preparation::Failed;}
+    const auto outcome=ready?LmvEvidence::Outcome::Returned:result==Live::Preparation::Deferred?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed;
+    work.Finish(outcome);
+    LmvEvidence::Milestone(LmvEvidence::Site::MochiModelWorker,ready?LmvEvidence::EventKind::Prepared:LmvEvidence::EventKind::Transition,{},outcome);
     {
         std::lock_guard lock(host.modelMutex);
         host.readyModel=ready?task->layout:ModelLayout{};
@@ -991,6 +1017,7 @@ DWORD WINAPI LmxxfBackend::PrepareModelWorker(void* opaque)
         task.reset(); // release all COM references before releasing the module
         host.preparingModel.store(false,std::memory_order_release);
         host.modelDone.notify_all();
+    }
     }
     FreeLibraryAndExitThread(module,0);
 }
@@ -1018,13 +1045,16 @@ Live::Preparation LmxxfBackend::PrepareAsync(const AmdPreSr::Frame& frame,const 
     HMODULE module=nullptr;
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
         reinterpret_cast<LPCWSTR>(&PrepareModelWorker),&module))return Result::Failed;
-    auto* task=new(std::nothrow) ModelPreparation{this,module,key,frame,settings,frame.colour,frame.motion,frame.depth};
+    const auto evidence=LmvEvidence::Owner(LmvEvidence::LocalFrame(frame.identity,LmvEvidence::Current()),epoch);
+    auto* task=new(std::nothrow) ModelPreparation{this,module,evidence,key,frame,settings,frame.colour,frame.motion,frame.depth};
     if(task)task->frame.exposure=nullptr; // prepare-only never reads the game exposure
     preparingModel.store(true,std::memory_order_release);
     auto worker=task?CreateThread(nullptr,0,PrepareModelWorker,task,0,nullptr):nullptr;
     if(!worker){
         delete task;FreeLibrary(module);preparingModel=false;return Result::Failed;
     }
+    LmvEvidence::Observe(LmvEvidence::Site::MochiModelWorker,LmvEvidence::EventKind::Queued,
+        evidence,LmvEvidence::Object(this));
     CloseHandle(worker);return Result::Deferred;
 }
 Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings)
@@ -1045,7 +1075,7 @@ Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPr
             HMODULE module=nullptr;
             if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
                 reinterpret_cast<LPCWSTR>(&PrepareSessionWorker),&module)){
-                auto* task=new(std::nothrow) SessionPreparation{this,module};
+                auto* task=new(std::nothrow) SessionPreparation{this,module,LmvEvidence::Current()};
                 HANDLE worker=task?CreateThread(nullptr,0,PrepareSessionWorker,task,0,nullptr):nullptr;
                 if(worker){CloseHandle(worker);return Result::Deferred;}
                 delete task;FreeLibrary(module);
@@ -1085,23 +1115,28 @@ Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPr
             }
         }
     }
-    const bool ready=api->prepareModel(session,&info)==LMXXF_NR_OK;
+    const bool ready=LmvEvidence::ExactStatus(LmvEvidence::Site::MochiPrepareModel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->prepareModel(session,&info); }, LmvEvidence::Model(info.flags,info.passes))==LMXXF_NR_OK;
     RefreshRuntimeStatus();return ready?Result::Ready:Result::Failed;
 }
 
 ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd, void* jobHandle, void* privateOutput, GameRecording* game)
 {
-    if (api->table.RecordInputs(session, jobHandle, recordCmd) != LMXXF_NR_OK)
+    if (LmvEvidence::ExactStatus(LmvEvidence::Site::MochiInputs, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.RecordInputs(session, jobHandle, recordCmd); }, LmvEvidence::Object(jobHandle)) != LMXXF_NR_OK)
     {
-        api->table.CancelUnsubmitted(session, jobHandle);
+        LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCancel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.CancelUnsubmitted(session, jobHandle); }, LmvEvidence::Object(jobHandle));
         InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
         SetStatus("lmxxf: RecordInputs failed");
         return nullptr;
     }
     if (game) {
-        if (api->table.RecordOutputs(session, jobHandle, game->outputs) != LMXXF_NR_OK ||
+        if (LmvEvidence::ExactStatus(LmvEvidence::Site::MochiOutputs, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.RecordOutputs(session, jobHandle, game->outputs); }, LmvEvidence::Object(jobHandle)) != LMXXF_NR_OK ||
             FAILED(recordCmd->Close()) || FAILED(game->outputs->Close())) {
-            api->table.CancelUnsubmitted(session, jobHandle);
+            LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCancel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.CancelUnsubmitted(session, jobHandle); }, LmvEvidence::Object(jobHandle));
             InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
             SetStatus("mochizuki: owned game input/output recording failed");
             return nullptr;
@@ -1111,14 +1146,17 @@ ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd,
     const HRESULT splitHr = LmxxfCut::TrySplitAtEvaluate(logicalCmd);
     if (FAILED(splitHr) || splitHr == S_FALSE)
     {
-        api->table.CancelUnsubmitted(session, jobHandle);
+        LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCancel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.CancelUnsubmitted(session, jobHandle); }, LmvEvidence::Object(jobHandle));
         InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
         SetStatus(FAILED(splitHr) ? "lmxxf: Split failed" : "lmxxf: Split returned S_FALSE");
         return nullptr;
     }
-    if (!game && api->table.RecordOutputs(session, jobHandle, recordCmd) != LMXXF_NR_OK)
+    if (!game && LmvEvidence::ExactStatus(LmvEvidence::Site::MochiOutputs, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.RecordOutputs(session, jobHandle, recordCmd); }, LmvEvidence::Object(jobHandle)) != LMXXF_NR_OK)
     {
-        api->table.CancelUnsubmitted(session, jobHandle);
+        LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCancel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.CancelUnsubmitted(session, jobHandle); }, LmvEvidence::Object(jobHandle));
         InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
         SetStatus("lmxxf: RecordOutputs failed");
         return nullptr;
@@ -1128,6 +1166,7 @@ ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd,
     LmxxfCut::ArmBetweenSlot();
     {
         std::lock_guard lock(jobMutex);
+        pendingJobInfo.evidence = LmvEvidence::Current();
         pendingJobInfo.job = jobHandle;
         pendingJobInfo.cmd = logicalCmd;
         pendingList.store(logicalCmd, std::memory_order_release);
@@ -1140,14 +1179,17 @@ ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd,
 // (RecordConsumer), and SubmitOwnLists runs the network between them on the queue.
 ID3D12Resource* LmxxfBackend::RecordProducer(ID3D12GraphicsCommandList* producer, void* jobHandle, void* privateOutput)
 {
-    if (api->table.RecordInputs(session, jobHandle, producer) != LMXXF_NR_OK)
+    if (LmvEvidence::ExactStatus(LmvEvidence::Site::MochiInputs, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.RecordInputs(session, jobHandle, producer); }, LmvEvidence::Object(jobHandle)) != LMXXF_NR_OK)
     {
-        api->table.CancelUnsubmitted(session, jobHandle);
+        LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCancel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.CancelUnsubmitted(session, jobHandle); }, LmvEvidence::Object(jobHandle));
         InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
         SetStatus("lmxxf: RecordInputs failed");
         return nullptr;
     }
     std::lock_guard lock(jobMutex);
+    pendingJobInfo.evidence = LmvEvidence::Current();
     pendingJobInfo.job = jobHandle;
     pendingJobInfo.cmd = producer;
     SetStatus("lmxxf: running");
@@ -1157,15 +1199,18 @@ ID3D12Resource* LmxxfBackend::RecordProducer(ID3D12GraphicsCommandList* producer
 bool LmxxfBackend::RecordConsumer(ID3D12GraphicsCommandList* consumer)
 {
     std::lock_guard lock(jobMutex);
+    LmvEvidence::Context jobEvidence(pendingJobInfo.evidence);
     if (!pendingJobInfo.job)
         return false;
-    if (api->table.RecordOutputs(session, pendingJobInfo.job, consumer) == LMXXF_NR_OK)
+    if (LmvEvidence::ExactStatus(LmvEvidence::Site::MochiOutputs, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.RecordOutputs(session, pendingJobInfo.job, consumer); }, LmvEvidence::Object(pendingJobInfo.job)) == LMXXF_NR_OK)
     {
         pendingJobInfo.cmd = consumer;
         if(capture)capture->Attempt([&]{capture->Outputs(consumer);});
         return true;
     }
-    api->table.CancelUnsubmitted(session, pendingJobInfo.job);
+    LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCancel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.CancelUnsubmitted(session, pendingJobInfo.job); }, LmvEvidence::Object(pendingJobInfo.job));
     InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
     pendingJobInfo = {};
     SetStatus("lmxxf: RecordOutputs failed");
@@ -1182,13 +1227,15 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
     const auto lock = Lemmylevni::Diagnostics::HostProgress::Call(
         Lemmylevni::Diagnostics::HostProgress::Phase::NrSubmitLock,
         [&] { return std::lock_guard(jobMutex); });
+    LmvEvidence::Context jobEvidence(pendingJobInfo.job?pendingJobInfo.evidence:LmvEvidence::Correlation{});
     if (!q || !producer || !consumer ||
         (pendingJobInfo.job && (!session || !api || !api->table.EnqueueHip || !api->table.Retire)))
     {
         // Nothing has reached a queue: cancel the unsubmitted job instead of
         // leaving it pending forever or trying to retire GPU work that never ran.
         if (pendingJobInfo.job && session && api && api->table.CancelUnsubmitted)
-            api->table.CancelUnsubmitted(session, pendingJobInfo.job);
+            LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCancel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.CancelUnsubmitted(session, pendingJobInfo.job); }, LmvEvidence::Object(pendingJobInfo.job));
         pendingJobInfo = {};
         pendingList.store(nullptr, std::memory_order_release);
         InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
@@ -1204,7 +1251,8 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
     const auto retire = [&] {
         if (pendingJobInfo.job) Lemmylevni::Diagnostics::HostProgress::Call(
             Lemmylevni::Diagnostics::HostProgress::Phase::NrRetire,
-            [&] { return api->table.Retire(session, pendingJobInfo.job); });
+            [&] { return LmvEvidence::ExactStatus(LmvEvidence::Site::MochiRetire, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.Retire(session, pendingJobInfo.job); }, LmvEvidence::Object(pendingJobInfo.job)); });
         pendingJobInfo = {};
         pendingList.store(nullptr, std::memory_order_release);
     };
@@ -1212,11 +1260,11 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         if (guides) guides->Submitting(1, &producer);
         Lemmylevni::Diagnostics::HostProgress::Call(
             Lemmylevni::Diagnostics::HostProgress::CoreGuideDetail::QueueExecute,
-            [&] { q->ExecuteCommandLists(1, &producer); });
+            [&] { LmvEvidence::Execute(LmvEvidence::Site::MochiExecute,q,[&]{q->ExecuteCommandLists(1, &producer);}); });
         const bool signaled=producerFence && producerValue && producerValue!=UINT64_MAX &&
             SUCCEEDED(Lemmylevni::Diagnostics::HostProgress::Call(
                 Lemmylevni::Diagnostics::HostProgress::CoreGuideDetail::GuideSignal,
-                [&] { return q->Signal(producerFence,producerValue); }));
+                [&] { return LmvEvidence::Signal(LmvEvidence::Site::QueueSignal,q,producerFence,producerValue); }));
         if(outcome)outcome->producerSignaled=signaled;
         if (guides) guides->Submitted(q, 1, &producer);
         if(outcome)outcome->producerExecuted=true;
@@ -1224,7 +1272,8 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         {
             enqueueAccepted = Lemmylevni::Diagnostics::HostProgress::Call(
                 Lemmylevni::Diagnostics::HostProgress::Phase::NrEnqueue,
-                [&] { return api->table.EnqueueHip(session, pendingJobInfo.job, q); }) == LMXXF_NR_OK;
+                [&] { return LmvEvidence::ExactStatus(LmvEvidence::Site::MochiEnqueue, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.EnqueueHip(session, pendingJobInfo.job, q); }, LmvEvidence::Object(pendingJobInfo.job)); }) == LMXXF_NR_OK;
             if (!enqueueAccepted)
             {
                 InvalidateFastInfo(MOCHIZUKI_NR_FAST_RECORD_FAILED);
@@ -1238,7 +1287,8 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
             (api->getFeatures()&MOCHIZUKI_NR_FEATURE_OBSERVED_WORK)&&api->getInfo&&session&&
             Lemmylevni::Diagnostics::HostProgress::Call(
                 Lemmylevni::Diagnostics::HostProgress::Phase::NrInfo,
-                [&] { return api->getInfo(session,&proof); })==LMXXF_NR_OK&&proof.struct_size>=MOCHIZUKI_NR_INFO_COLOUR_BYTES&&
+                [&] { return LmvEvidence::ExactStatus(LmvEvidence::Site::MochiGetInfo, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->getInfo(session,&proof); }); })==LMXXF_NR_OK&&proof.struct_size>=MOCHIZUKI_NR_INFO_COLOUR_BYTES&&
             !proof.building&&!proof.failed;
         if(enqueueAccepted&&!observed)SetStatus("mochizuki: observed model work unsupported/unknown; original frame retained");
         const bool acceptedWork=finishConsumer ? Lemmylevni::Diagnostics::HostProgress::Call(
@@ -1249,7 +1299,7 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         if(beforeConsumer)beforeConsumer(consumerContext,consumer,observed?&proof:nullptr);
         Lemmylevni::Diagnostics::HostProgress::Call(
             Lemmylevni::Diagnostics::HostProgress::Phase::NrConsumerExecute,
-            [&] { q->ExecuteCommandLists(1, &consumer); });
+            [&] { LmvEvidence::Execute(LmvEvidence::Site::MochiExecute,q,[&]{q->ExecuteCommandLists(1, &consumer);}); });
         if(outcome)outcome->consumerExecuted=true;
         if(capture && capture->Active())capture->Attempt([&]{
             // Submitted signals its output-copy fence even when acceptance is
@@ -1436,10 +1486,12 @@ bool LmxxfBackend::SubmitGameLists(ID3D12CommandList* game, ID3D12CommandQueue* 
     // The bridge already owns frameMutex. Keep the session reserved through
     // proof/effects recording; Submitted retires only after game continuation.
     std::lock_guard lock(jobMutex);
+    LmvEvidence::Context jobEvidence(pendingJobInfo.evidence);
     if (pendingJobInfo.cmd != game || !pendingJobInfo.job || !session || !api) return false;
     auto raw = DlssNr::Submission::g_rawExecuteCommandLists;
     if (!allow || !q || !producer || !outputs || !raw) {
-        api->table.CancelUnsubmitted(session, pendingJobInfo.job);
+        LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCancel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.CancelUnsubmitted(session, pendingJobInfo.job); }, LmvEvidence::Object(pendingJobInfo.job));
         pendingJobInfo = {};pendingList.store(nullptr, std::memory_order_release);
         InvalidateFastInfo(MOCHIZUKI_NR_FAST_CANCELLED);
         return false;
@@ -1449,24 +1501,27 @@ bool LmxxfBackend::SubmitGameLists(ID3D12CommandList* game, ID3D12CommandQueue* 
     return AmdPreSr::PreSrSubmission::Execute(
         [&]{pendingJobInfo.producerSubmitted=true;
             if (guides) guides->Submitting(1,&game);
-            raw(q,1,&producer);
+            LmvEvidence::Execute(LmvEvidence::Site::MochiExecute,q,[&]{raw(q,1,&producer);});
             if (guides) guides->Submitted(q,1,&game);},
         [&]() -> const MochizukiNrInfo* {
             LmxxfCut::Pending().enqueueCalls.fetch_add(1,std::memory_order_relaxed);
-            const bool accepted=api->table.EnqueueHip(session,pendingJobInfo.job,q)==LMXXF_NR_OK;
+            const bool accepted=LmvEvidence::ExactStatus(LmvEvidence::Site::MochiEnqueue, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.EnqueueHip(session,pendingJobInfo.job,q); }, LmvEvidence::Object(pendingJobInfo.job))==LMXXF_NR_OK;
             const bool observed=accepted && api->getFeatures &&
                 (api->getFeatures() & MOCHIZUKI_NR_FEATURE_OBSERVED_WORK) && api->getInfo &&
-                api->getInfo(session,&proof)==LMXXF_NR_OK && proof.struct_size>=MOCHIZUKI_NR_INFO_COLOUR_BYTES &&
+                LmvEvidence::ExactStatus(LmvEvidence::Site::MochiGetInfo, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->getInfo(session,&proof); })==LMXXF_NR_OK && proof.struct_size>=MOCHIZUKI_NR_INFO_COLOUR_BYTES &&
                 !proof.building && !proof.failed;
             return observed ? &proof : nullptr;
         },
-        [&]{raw(q,1,&outputs);},
+        [&]{LmvEvidence::Execute(LmvEvidence::Site::MochiExecute,q,[&]{raw(q,1,&outputs);});},
         [&](const MochizukiNrInfo* current){return finish && finish(current);});
 }
 
 ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const AmdPreSr::Frame& frame,
                                      const AmdPreSr::Settings& settings, GameRecording* game)
 {
+    LmvEvidence::Context recordEvidence(LmvEvidence::Owner(LmvEvidence::LocalFrame(frame.identity,LmvEvidence::Current()),frame.nrEpoch));
     MochizukiCompatibilityLease routeAdmission;
     if(!Lmxxf() && !routeAdmission)return nullptr;
     const auto recordLock = Lemmylevni::Diagnostics::HostProgress::Call(
@@ -1773,9 +1828,17 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
         fi.flags |= LMXXF_NR_FRAME_FLAG_FIRST_PASS;
     LmxxfNrJob job {};
     job.struct_size = wantFirst ? uint32_t(sizeof(job)) : uint32_t(offsetof(LmxxfNrJob, first_pass_output));
+    const auto prepareFrame=[&]{
+        return LmvEvidence::Status(LmvEvidence::Site::MochiPrepareFrame,LmvEvidence::ResultDomain::Lmxxf,
+            [&]{return api->table.PrepareFrame(session,&fi,&job);},[&](auto rc){
+                if(rc==LMXXF_NR_OK)return LmvEvidence::Outcome::Returned;
+                if(rc==LMXXF_NR_UNAVAILABLE && !Lmxxf())return LmvEvidence::Outcome::Deferred;
+                return LmvEvidence::Outcome::Failed;
+            },LmvEvidence::Model(fi.flags,fi.passes));
+    };
     int32_t frameRc = Lemmylevni::Diagnostics::HostProgress::Call(
         Lemmylevni::Diagnostics::HostProgress::Phase::NrPrepare,
-        [&] { return api->table.PrepareFrame(session, &fi, &job); });
+        [&] { return prepareFrame(); });
     if (wantFirst && frameRc == LMXXF_NR_INVALID_ARGUMENT)
     {
         firstPassRefused = true;
@@ -1787,7 +1850,7 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
         job.struct_size = uint32_t(offsetof(LmxxfNrJob, first_pass_output));
         frameRc = Lemmylevni::Diagnostics::HostProgress::Call(
             Lemmylevni::Diagnostics::HostProgress::Phase::NrPrepare,
-            [&] { return api->table.PrepareFrame(session, &fi, &job); });
+            [&] { return prepareFrame(); });
     }
     if (frameRc == LMXXF_NR_UNAVAILABLE && !Lmxxf())
     {
@@ -1798,6 +1861,11 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
         api->table.GetLastError(err, sizeof err);
         SetStatus((std::string("lmxxf: ") + err).c_str());
         return nullptr;
+    }
+    if(frameRc==LMXXF_NR_OK){
+        const unsigned receipt=(job.handle?1u:0u)|(job.private_output?2u:0u);
+        LmvEvidence::Milestone(LmvEvidence::Site::MochiPrepareReceipt,receipt==3?LmvEvidence::EventKind::Prepared:LmvEvidence::EventKind::Failure,
+            LmvEvidence::Value(receipt),receipt==3?LmvEvidence::Outcome::Returned:LmvEvidence::Outcome::Failed);
     }
     if (frameRc != LMXXF_NR_OK || !job.handle || !job.private_output)
     {
@@ -2013,7 +2081,9 @@ ID3D12Resource* LmxxfBackend::RecordDiagnostic(ID3D12GraphicsCommandList* cmd, c
 
                 LmxxfNrJob job {};
                 job.struct_size = uint32_t(offsetof(LmxxfNrJob, first_pass_output));
-                const int32_t frameRc = api->table.PrepareFrame(session, &fi, &job);
+                const int32_t frameRc=LmvEvidence::ExactStatus(LmvEvidence::Site::MochiPrepareFrame,
+                    LmvEvidence::ResultDomain::Lmxxf,LMXXF_NR_OK,[&]{return api->table.PrepareFrame(session,&fi,&job);},
+                    LmvEvidence::Model(fi.flags,fi.passes));
                 if (frameRc != LMXXF_NR_OK || !job.handle || !job.private_output)
                 {
                     char err[256] {};
@@ -2031,7 +2101,8 @@ ID3D12Resource* LmxxfBackend::RecordDiagnostic(ID3D12GraphicsCommandList* cmd, c
                     ++boundaryRejects;
                     SetStatus((std::string("lmxxf diagnostic: codec-passthrough PrepareFrame failed: ") + err).c_str());
                 }
-                else if (api->table.RecordInputs(session, job.handle, cmd) != LMXXF_NR_OK)
+                else if (LmvEvidence::ExactStatus(LmvEvidence::Site::MochiInputs, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.RecordInputs(session, job.handle, cmd); }, LmvEvidence::Object(job.handle)) != LMXXF_NR_OK)
                 {
                     char err[256] {};
                     if (api->table.GetLastError)
@@ -2058,7 +2129,8 @@ ID3D12Resource* LmxxfBackend::RecordDiagnostic(ID3D12GraphicsCommandList* cmd, c
                     else
                     {
                         ++boundaryCuts;
-                        if (api->table.RecordOutputs(session, job.handle, cmd) != LMXXF_NR_OK)
+                        if (LmvEvidence::ExactStatus(LmvEvidence::Site::MochiOutputs, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.RecordOutputs(session, job.handle, cmd); }, LmvEvidence::Object(job.handle)) != LMXXF_NR_OK)
                         {
                             char err[256] {};
                             if (api->table.GetLastError)
@@ -2251,9 +2323,12 @@ void LmxxfBackend::Submitted(ID3D12CommandQueue* q, UINT count, ID3D12CommandLis
         }
         if (containsCmd)
         {
+            LmvEvidence::Context jobEvidence(pendingJobInfo.evidence);
+            LmvEvidence::Milestone(LmvEvidence::Site::MochiGameSubmitted,LmvEvidence::EventKind::Submitted,LmvEvidence::Object(q));
             if (session && pendingJobInfo.job && api && api->table.Retire)
             {
-                retireRc = api->table.Retire(session, pendingJobInfo.job);
+                retireRc = LmvEvidence::ExactStatus(LmvEvidence::Site::MochiRetire, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return api->table.Retire(session, pendingJobInfo.job); }, LmvEvidence::Object(pendingJobInfo.job));
                 if (retireRc != LMXXF_NR_OK && api->table.GetLastError)
                     api->table.GetLastError(retireErr, sizeof retireErr);
             }
@@ -2319,6 +2394,7 @@ void LmxxfBackend::ListRecycled(ID3D12CommandList* list)
     if (!list || pendingList.load(std::memory_order_acquire) != list)
         return;
     void* job = nullptr;
+    LmvEvidence::Correlation recycledKey{};
     void* jobSession = nullptr;
     int32_t (*cancel)(void*, void*) = nullptr;
     int32_t (*resetHistory)(void*) = nullptr;
@@ -2337,12 +2413,15 @@ void LmxxfBackend::ListRecycled(ID3D12CommandList* list)
         pendingJobInfo.cmd = nullptr;
         pendingList.store(nullptr, std::memory_order_release);
         cancelling = true;
+        recycledKey=pendingJobInfo.evidence;
         jobSession = session;
         cancel = api->table.CancelUnsubmitted;
         resetHistory = api->table.ResetHistory;
     }
+    LmvEvidence::Context recycleEvidence(recycledKey);
     if (jobSession && cancel)
-        cancel(jobSession, job);
+        LmvEvidence::ExactStatus(LmvEvidence::Site::MochiCancel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
+                [&] { return cancel(jobSession, job); }, LmvEvidence::Object(job));
     LmxxfCut::ClearPendingEnqueueIf(list, job);
     // The cancelled frame took a frame id, so the next frame would otherwise pass as continuous with it.
     if (jobSession && resetHistory)

@@ -1,3 +1,4 @@
+#include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
 #include "runtime-driver.inc"
 #include "OptiScaler/inputs/FG/StreamlineXeFGFrame.h"
 #include "OptiScaler/dlssnr/amd/PresentContinuity.h"
@@ -59,7 +60,7 @@ inline void Raw(ID3D12CommandQueue* q,unsigned count,ID3D12CommandList* const* c
 constexpr int LMXXF_NR_OK=0;
 struct Api {
  struct {std::function<int(void*,void*,ID3D12CommandQueue*)> EnqueueHip;
- std::function<void(void*,void*)> CancelUnsubmitted;} table;
+ std::function<int(void*,void*)> CancelUnsubmitted;} table;
  std::function<unsigned()> getFeatures;std::function<int(void*,MochizukiNrInfo*)> getInfo;
 };
 class LmxxfBackend {
@@ -67,7 +68,7 @@ public:
  struct GuideBoundary{template<class...T>void Submitting(T...){}template<class...T>void Submitted(T...){}};GuideBoundary* guides=nullptr;
  void TrackIdleQueue(ID3D12CommandQueue*){}
  Api* api=nullptr;void* session=this;
- struct {void* job;ID3D12CommandList* cmd;bool producerSubmitted=false;}pendingJobInfo{this,nullptr};
+ struct {void* job;ID3D12CommandList* cmd;bool producerSubmitted=false;LmvEvidence::Correlation evidence{};}pendingJobInfo{this,nullptr};
  std::atomic<ID3D12CommandList*>pendingList{nullptr};std::mutex jobMutex;
  void InvalidateFastInfo(unsigned){}
  bool SubmitGameLists(ID3D12CommandList*,ID3D12CommandQueue*,ID3D12CommandList*,ID3D12CommandList*,bool,const std::function<bool(const MochizukiNrInfo*)>&);
@@ -428,7 +429,7 @@ class Recorder {
 public:
  struct GameRecording {Command* game;Command* outputs;std::function<void(ID3D12CommandQueue*)> submit;};
  RecordingApi* api;void* session=this;ID3D12CommandQueue* queue=nullptr;std::mutex jobMutex;
- struct{void* job=nullptr;ID3D12CommandList* cmd=nullptr;bool producerSubmitted=false;}pendingJobInfo;
+ struct{void* job=nullptr;ID3D12CommandList* cmd=nullptr;bool producerSubmitted=false;LmvEvidence::Correlation evidence{};}pendingJobInfo;
  std::atomic<bool> exiting=false;bool cancelling=false;
  std::atomic<ID3D12CommandList*>pendingList{nullptr};
  struct GuideBoundary{void Recycled(ID3D12CommandList*){}};GuideBoundary* guides=nullptr;
@@ -546,7 +547,7 @@ void GameCase(Options options={}) {
  Producer runtime;runtime.core.observed={14,options.passes>0,options.passes};runtime.job.controls.apply_model=options.apply;
  Api api;MochizukiNrInfo proof{};unsigned enqueues=0,cancels=0;
  if(options.exportPresent)api.getFeatures=[&]{return options.cap;};
- api.table.CancelUnsubmitted=[&](void*,void*){++cancels;};
+ api.table.CancelUnsubmitted=[&](void*,void*){++cancels;return 0;};
  api.table.EnqueueHip=[&](void*,void*,ID3D12CommandQueue*){++enqueues;proof=runtime.Run(options.submit);return options.enqueue?0:1;};
  api.getInfo=[&](void*,MochizukiNrInfo* out){*out=proof;out->model_identity_flags=MOCHIZUKI_NR_MODEL_RESOLVED;out->model_generation=2;out->model_settings_generation=3;
   if(options.fault==1)--out->model_generation;if(options.fault==2)--out->model_settings_generation;

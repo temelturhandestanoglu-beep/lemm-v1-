@@ -1,4 +1,5 @@
 #pragma once
+#include "FaultEvidenceReport.h"
 #include <telemetry/MfgTelemetry.h>
 #include <telemetry/PresentationObservation.h>
 #include "FrameDropReport.h"
@@ -156,7 +157,7 @@ inline Json GameTestOsWindow(const Telemetry::Presentation::Snapshot& cached,con
 }
 struct ReportData
 {
-    nlohmann::ordered_json frameDrop=nullptr,gameTest=nullptr;
+    nlohmann::ordered_json frameDrop=nullptr,gameTest=nullptr,faultEvidence=nullptr;
     AmdPresentExperimental::LegacyGuideSafety::FirstInvalidCapture firstInvalidGuide{};
     bool firstInvalidGuideSessionMatched=false;
     std::string createdUtc,productVersion,gpuName,apiName,architecture;
@@ -251,6 +252,7 @@ inline Json BuildSummary(const ReportData& data)
             "ETW işletim sistemi sunum kanıtıdır; fiziksel ekran veya toplam giriş gecikmesi ölçümü değildir.",
             "İkili dosya SHA-256 kimliği diskten okunan tüm dosyaya aittir; süreç belleğinin doğrulaması değildir.",
             "Bu rapor kendiliğinden gönderilmez. Paylaşmadan önce içeriğini gözden geçirin."}}};
+    if(data.faultEvidence.is_object())report["olay_kaydi"]=FaultEvidence::Report::Text(data.faultEvidence);
     for(const auto& component:data.components)report["bilesenler"].push_back({{"ad",component.name},
         {"surum",component.version},{"sha256",CompleteHash(component.sha256)?Json(component.sha256):Json(nullptr)},
         {"bayt",component.bytes},{"durum",component.status}});
@@ -337,7 +339,7 @@ inline bool AllowedAttachment(const std::string& name)
     constexpr const char* allowed[]={"ayarlar/OptiScaler.ini","ayarlar/etkin-ayarlar.ini","gunlukler/OptiScaler.log",
         "gunlukler/etkin-gunluk.log","gunlukler/mochizuki_nr.log","kimlik/components.json","kimlik/runtime-manifest.json",
         "kimlik/SOURCE_REVISION","kimlik/SHA256SUMS.txt","olcum/model-A.json","olcum/model-B.json","gunlukler/cokme-yigini.txt",
-        "ayarlar/dlssnr-amd.ini","ayarlar/lemmylevni-lut.ini"};
+        "ayarlar/dlssnr-amd.ini","ayarlar/lemmylevni-lut.ini","gunlukler/olay-kaydi.json"};
     return std::find(std::begin(allowed),std::end(allowed),name)!=std::end(allowed);
 }
 inline std::vector<std::uint8_t> BuildArchive(const ReportData& data,const std::vector<Attachment>& attachments,
@@ -350,11 +352,15 @@ inline std::vector<std::uint8_t> BuildArchive(const ReportData& data,const std::
         if(!AllowedAttachment(attachment.name))throw ReportError("Tanılama eki izin listesinde değil.");
         summary["ekler"].push_back({{"ad",attachment.name},{"son_kisim_alindi",attachment.truncated},{"durum",attachment.status}});
         if(attachment.status!="Okundu")continue;
-        add(attachment.name,redactor.Apply(attachment.text));
+        if(attachment.name=="gunlukler/olay-kaydi.json"){
+            if(attachment.text.size()>MaxAttachmentBytes)throw ReportError("Olay kaydı eki boyut sınırını aşıyor.");
+            auto json=Json::parse(attachment.text);redactor.ApplyJson(json);
+            add(attachment.name,json.dump(-1,' ',false,Json::error_handler_t::replace)+"\n");
+        }else add(attachment.name,redactor.Apply(attachment.text));
     }
     redactor.ApplyJson(summary);
     add("SONUC.txt",redactor.Apply(GameTestText(data.gameTest)+"\n"+
-        F5CaptureText(data.firstInvalidGuide,data.firstInvalidGuideSessionMatched)));
+        F5CaptureText(data.firstInvalidGuide,data.firstInvalidGuideSessionMatched)+"\n"+FaultEvidence::Report::Text(data.faultEvidence)));
     add("Rapor.json",summary.dump(2,' ',false,Json::error_handler_t::replace)+"\n");
     add("Beni-oku.txt","Lemmylevni Türkçe tanılama raporu\r\n\r\n"
         "Bu ZIP yalnız kullanıcı isteğiyle oluşturuldu; kendiliğinden gönderilmez.\r\n"

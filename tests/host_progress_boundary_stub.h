@@ -2,6 +2,8 @@
 // CPU extraction fixtures model only the authenticated host-journal boundary.
 // The real journal/ownership tests compile its production portable state.
 #include "../OptiScaler/diagnostics/CoreGuideDetails.h"
+#include "../OptiScaler/diagnostics/FaultEvidenceOperations.h"
+#include "../OptiScaler/diagnostics/SdkPresentDetails.h"
 #include <cstdint>
 #include <utility>
 
@@ -15,6 +17,7 @@ enum class Phase : std::uint32_t {
     NrEnqueue, NrInfo, NrFinishConsumer, NrConsumerExecute, NrRetire,
     NrSignal, NrFrameWait, NrGuideExport, NrException
 };
+inline LmvEvidence::Correlation Capture(){return {};}
 struct PreserveLastError {};
 struct Scope {
     explicit Scope(Phase, CoreGuideDetail = CoreGuideDetail::None) noexcept {}
@@ -30,6 +33,7 @@ template<class F> decltype(auto) Call(Phase phase, CoreGuideDetail detail, F&& c
     Scope scope(phase, detail);
     return std::forward<F>(call)();
 }
+template<class F> auto OriginalPresent(SdkPresentDetail,const void*,F&& call){return Call(Phase::SdkPresent,std::forward<F>(call));}
 inline void MarkFailure(Phase, std::uint32_t) noexcept {}
 }
 

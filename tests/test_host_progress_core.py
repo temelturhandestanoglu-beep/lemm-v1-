@@ -75,7 +75,7 @@ def main():
         source = source.replace("// @" + name + "@", fragment)
     cpp, binary = out / "host-progress-core.cpp", out / "host-progress-core"
     cpp.write_text(source)
-    command = ["g++", "-std=c++20", "-O1", "-g", "-pthread", "-fsanitize=address,undefined",
+    command = ["g++", "-std=c++20", "-O1", "-g", "-pthread", "-I"+str(root/"OptiScaler"), "-fsanitize=address,undefined",
                "-fno-sanitize-recover=all", "-fno-pie", "-no-pie", str(cpp), "-o", str(binary)]
     build = subprocess.run(command, capture_output=True, text=True)
     (out / "compile.log").write_text(build.stdout + build.stderr)

@@ -1,6 +1,9 @@
 #pragma once
 #include "HostProgressState.h"
 #include "CoreGuideDetails.h"
+#include "FaultEvidenceOperations.h"
+#include "SdkPresentDetails.h"
+#include <optional>
 #include <utility>
 
 #if defined(_WIN32) && !defined(LMV_HOST_PROGRESS_TEST)
@@ -100,6 +103,7 @@ inline bool Attach(const wchar_t* name, std::uint32_t parent) noexcept
         return false;
     }
     writerProcess = process; writerThread = thread; writerView = shared;
+    FaultEvidence::BindBridge(Session(*shared),parent);
     return true;
 }
 #else
@@ -123,6 +127,18 @@ inline bool Current(Snapshot& value) noexcept
     return writerView && writerThread && CurrentThread() == writerThread &&
         Read(*writerView, value) && value.frame && value.thread == writerThread &&
         value.phase != Phase::Idle && value.phase != Phase::Complete;
+}
+inline FaultEvidence::Correlation JournalKey(const Snapshot& s) noexcept
+{
+    using C=FaultEvidence::Correlation;
+    C c{}; c.valid=C::Session|C::Generation|C::Frame|C::Render|C::Present|C::Viewport;
+    c.session=s.session; c.generation=s.generation; c.frame=s.frame;
+    c.render=s.render; c.present=s.present; c.viewport=s.viewport; return c;
+}
+inline FaultEvidence::Correlation Capture() noexcept
+{
+    if(LmvEvidence::ownedKey)return LmvEvidence::Current();
+    Snapshot s{};return Current(s)?JournalKey(s):FaultEvidence::Correlation{};
 }
 inline bool BeginFrame(std::uint64_t session, std::uint64_t generation, std::uint64_t frame,
                        std::uint64_t render, std::uint64_t present, std::uint32_t viewport,
@@ -157,7 +173,11 @@ inline void MarkFailure(Phase phase, std::uint32_t code) noexcept
 {
     [[maybe_unused]] PreserveLastError preserve;
     Snapshot value;
-    if (!Current(value)) return;
+    const bool current=Current(value);
+    auto d=LmvEvidence::Value(code);d.valid|=FaultEvidence::Details::Phase;d.phase=static_cast<unsigned>(phase);
+    FaultEvidence::Observe(FaultEvidence::SiteId::HostFailure,FaultEvidence::EventKind::Failure,
+        current?JournalKey(value):LmvEvidence::Current(),d,FaultEvidence::Outcome::Failed);
+    if (!current) return;
     value.failurePhase = phase; value.failureCode = code; value.failureFrame = value.frame;
     (void)Publish(*writerView, value, writerProcess, writerThread);
 }
@@ -165,10 +185,24 @@ class Scope
 {
     Snapshot parent;
     Shared* view = nullptr;
-    void Enter(Phase phase, CoreGuideDetail detail, bool inheritPhase) noexcept
+    std::optional<LmvEvidence::Context> context;
+    std::optional<FaultEvidence::Scope> mirror;
+    void Enter(Phase phase, std::uint32_t detail, bool inheritPhase, const void* object=nullptr, bool present=false) noexcept
     {
         [[maybe_unused]] PreserveLastError preserve;
-        if (!Current(parent)) return;
+        const bool current=Current(parent);
+        if(FaultEvidence::Availability()==FaultEvidence::RecorderStatus::Ready){
+            const bool owned=LmvEvidence::ownedKey;
+            auto key=owned?LmvEvidence::Current():current?JournalKey(parent):FaultEvidence::Correlation{};
+            context.emplace(key,owned);
+            auto d=LmvEvidence::Object(object); d.valid|=FaultEvidence::Details::Detail;d.detail=detail;
+            if(!inheritPhase || current){d.valid|=FaultEvidence::Details::Phase;d.phase=static_cast<unsigned>(inheritPhase?parent.phase:phase);}
+            const bool lock=phase==Phase::CoreFgLock || phase==Phase::NrRenderLock || phase==Phase::NrInfoLock ||
+                            phase==Phase::NrRecordLock || phase==Phase::NrSubmitLock;
+            mirror.emplace(present?FaultEvidence::SiteId::OriginalPresent:FaultEvidence::SiteId::HostProgressScope,
+                present?FaultEvidence::EvidenceClass::Present:lock?FaultEvidence::EvidenceClass::CpuLock:FaultEvidence::EvidenceClass::ApplicationWork,key,d);
+        }
+        if (!current) return;
         if (inheritPhase && parent.phase != Phase::CoreGuides &&
             (parent.detail & 0xffffff00u) != 0x47000000u) return;
         auto value = parent;
@@ -180,9 +214,13 @@ class Scope
   public:
     explicit Scope(Phase phase, CoreGuideDetail detail = CoreGuideDetail::None) noexcept
     {
-        Enter(phase, detail, false);
+        Enter(phase, static_cast<std::uint32_t>(detail), false);
     }
-    explicit Scope(CoreGuideDetail detail) noexcept { Enter(Phase::Idle, detail, true); }
+    explicit Scope(CoreGuideDetail detail) noexcept { Enter(Phase::Idle, static_cast<std::uint32_t>(detail), true); }
+    Scope(SdkPresentDetail detail,const void* swapchain) noexcept { Enter(Phase::SdkPresent, detail.Raw(), false, swapchain, true); }
+    void PresentReturned(std::uint32_t raw) noexcept {
+        if(mirror)mirror->Returned(FaultEvidence::ResultDomain::HResult,raw,static_cast<std::int32_t>(raw)>=0);
+    }
     Scope(const Scope&) = delete;
     Scope& operator=(const Scope&) = delete;
     ~Scope()
@@ -199,6 +237,13 @@ class Scope
         (void)Publish(*writerView, value, writerProcess, writerThread);
     }
 };
+template<class Function> auto OriginalPresent(SdkPresentDetail detail,const void* swapchain,Function&& function)
+{
+    Scope scope(detail,swapchain);
+    const auto result=std::forward<Function>(function)();
+    scope.PresentReturned(static_cast<std::uint32_t>(result));
+    return result;
+}
 template<class Function> decltype(auto) Call(Phase phase, Function&& function)
 {
     Scope scope(phase);

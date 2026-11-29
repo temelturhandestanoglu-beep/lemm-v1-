@@ -1,3 +1,4 @@
+#include "diagnostics/NrCompletionLedger.h"
 #include "dlssnr/amd/FoveationStatus.h"
 #include "dlssnr/amd/DanielOutputPolicy.h"
 #include "dlssnr/backend/NrLiveSwitch.h"
@@ -118,7 +119,7 @@ struct Backend {
     bool idleUntracked=false; void TrackIdleQueue(Queue*){}
     bool submitted=false,enqueueAccepted=true,throwSubmit=false,readInfoAvailable=true,reportedFailed=false;
     uint64_t frameId=0;std::mutex jobMutex;void* session=(void*)1;
-    struct{void* job=nullptr;ID3D12CommandList* cmd=nullptr;}pendingJobInfo;std::atomic<ID3D12CommandList*>pendingList{nullptr};
+    struct{void* job=nullptr;ID3D12CommandList* cmd=nullptr;LmvEvidence::Correlation evidence{};}pendingJobInfo;std::atomic<ID3D12CommandList*>pendingList{nullptr};
     static inline Backend* active=nullptr;
     static int Enqueue(void*,void*,Queue*){active->submitted=true;if(active->throwSubmit)throw std::runtime_error("submission failed");return active->enqueueAccepted?0:-1;}
     static int Retire(void*,void*){return 0;}static int Cancel(void*,void*){return 0;}
@@ -209,6 +210,7 @@ struct Timer {unsigned ends=0;std::array<std::optional<double>,2> samples{};doub
               double SampleTime()const{return at;}
               bool Init(Device*){return true;}};
 struct Context {
+    Lemmylevni::NrDiagnostics::CompletionLedger<16> nrCompletions;
     Device dev;
     Allocator a,b;
     ID3D12GraphicsCommandList first{1},second{2};

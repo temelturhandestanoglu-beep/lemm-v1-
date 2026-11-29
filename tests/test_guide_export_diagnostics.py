@@ -182,6 +182,9 @@ struct Trial {
     }
 };
 int main(int argc,char** argv){try{
+#if REQUIRE_DIAGNOSTICS && HF6_FAULT_EVIDENCE
+    FixtureEvidence::Install();
+#endif
     check(argc==2,"case required");std::string name=argv[1];Trial t;t.Configure(name);
     OriginalGuides original;original.submittedFrame=t.frame;original.motion={t.offeredMotion};original.depth={t.offeredDepth};
     CandidateGuides candidate;candidate.submittedFrame=t.frame;candidate.motion={t.offeredMotion};candidate.depth={t.offeredDepth};
@@ -238,6 +241,17 @@ int main(int argc,char** argv){try{
           t.owner.lastGuideExport.result==retainedBeforeNull.result,"observerless call replaced retained observation: "+name);
 #if REQUIRE_DIAGNOSTICS
     const auto& d=t.owner.lastGuideExport;
+#if HF6_FAULT_EVIDENCE
+    if(name=="current-frame-mismatch" || name=="pending"){
+        namespace FE=Lemmylevni::Diagnostics::FaultEvidence;
+        FE::Snapshot snap{};check(FE::ReadSnapshot(snap),"missing recorder snapshot");bool found=false;
+        for(const auto& slot:snap.history)if(slot.committed && slot.record.site==FE::SiteId::GuideExportDecision){
+            found=true;check(slot.record.details.detail==unsigned(t.expectedReceipt),"incorrect recorder rejection");
+            check(slot.record.outcome==(name=="pending"?FE::Outcome::Deferred:FE::Outcome::Failed),"incorrect pending/error classification");
+        }
+        check(found,"missing real rejection observation");
+    }
+#endif
     check(d.observedTick==now,"missing current export observation: "+name);
     check(d.result==t.expected&&d.receiptStatus==t.expectedReceipt,"wrong diagnostic outcome: "+name);
     check(LegacyGuideSafety::SameFrame(d.frame,t.frame)&&d.estimateCurrent==t.owner.motionEstimate.current,
@@ -264,6 +278,8 @@ cpp, binary = out / "actual_finish_export.cpp", out / "actual_finish_export"
 cpp.write_text(unit)
 command = ["g++", '-include', str(repo/'tests/host_progress_boundary_stub.h'), "-std=c++20", "-O1", "-g", "-pthread", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
            "-fno-pie", "-no-pie", "-DREQUIRE_DIAGNOSTICS=1", "-DHAS_POST_PROOF="+str(int("struct PostGuideSubmission" in types)), "-DHAS_PINNED_COMPLETION="+str(int("struct Completion {" in (repo/"OptiScaler/dlssnr/amd/MotionEvidence.h").read_text())), "-I", str(repo), str(cpp), "-o", str(binary)]
+if "LmvEvidence::Decision(" in candidate:
+    command[1:1]=["-DHF6_FAULT_EVIDENCE=1","-I"+str(repo/"OptiScaler"),"-include",str(repo/"tests/fault_evidence/boundary_observer.h")]
 build = subprocess.run(command, capture_output=True, text=True)
 (out / "compile.log").write_text(build.stdout + build.stderr)
 names = ["pending", "complete", "device-removed", "current-frame-mismatch", "stale-resource",

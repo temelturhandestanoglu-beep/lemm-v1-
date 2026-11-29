@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include "DanielNrBackend.h"
 #include "DanielFastDx12.h"
 #include "NrWorkspaceCache.h"
@@ -124,6 +125,7 @@ struct DanielNrBackend::Impl
         DanielFast::Dx12 fast;
     };
     struct Slot {
+        LmvEvidence::Correlation evidence{};
         Workspace work;
         ComPtr<ID3D12GraphicsCommandList> recording;
         ComPtr<ID3D12Resource> colour, motion, depth, exposure, recordedSource;
@@ -182,7 +184,7 @@ struct DanielNrBackend::Impl
         }
         return total;
     }
-    struct Job {Impl* owner; HMODULE module; WorkspaceKey key; bool retire; DXGI_FORMAT stage; bool convert; bool inverted; bool useFast;};
+    struct Job {Impl* owner; HMODULE module; WorkspaceKey key; bool retire; DXGI_FORMAT stage; bool convert; bool inverted; bool useFast;LmvEvidence::Correlation evidence{};};
     std::uint64_t RequiredBytes(const Job& job) const {
         auto width=job.key.width,height=job.key.height;
         std::uint64_t bytes=0;
@@ -209,6 +211,10 @@ struct DanielNrBackend::Impl
         auto job=std::unique_ptr<Job>(static_cast<Job*>(opaque));
         auto& s=*job->owner;
         const auto module=job->module;
+        {
+        LmvEvidence::Context context(job->evidence);
+        LmvEvidence::Scope work(LmvEvidence::Site::DanielWorker,LmvEvidence::EvidenceClass::ApplicationWork,job->evidence,LmvEvidence::Object(job->owner));
+        LmvEvidence::Milestone(LmvEvidence::Site::DanielWorker,LmvEvidence::EventKind::Started,LmvEvidence::Value(job->retire));
         try {
             std::lock_guard lock(s.mutex);
             std::lock_guard api(DanielRuntime::ApiMutex());
@@ -223,6 +229,8 @@ struct DanielNrBackend::Impl
                 s.prepared.reset();s.RestoreWorkspaces({});
                 s.last={};s.retired=true;
                 if(job->retire){
+                    work.Finish(LmvEvidence::Outcome::Returned);
+                    LmvEvidence::Milestone(LmvEvidence::Site::DanielWorker,LmvEvidence::EventKind::Transition,LmvEvidence::Value(job->retire));
                     s.inactive.Trim(0); // model/owner retired, no reusable descriptor from its epoch
                 }else{
                     const auto& key=job->key;
@@ -258,6 +266,8 @@ struct DanielNrBackend::Impl
                         // prepared full-quality one. Never admit a partial slot.
                         for(unsigned i=s.capacity;i<SlotCount;++i)s.slots[i].work={};
                         if(s.capacity){
+                            work.Finish(LmvEvidence::Outcome::Returned);
+                            LmvEvidence::Milestone(LmvEvidence::Site::DanielWorker,LmvEvidence::EventKind::Prepared,LmvEvidence::Value(s.capacity));
                             s.prepared=key;s.prepareRetryAfter={};
                             s.status=s.capacity==SlotCount?"Daniel NR: üç çalışma alanı hazır":
                                 "Daniel NR: sınırlı çalışma alanı kapasitesiyle hazır";
@@ -269,9 +279,11 @@ struct DanielNrBackend::Impl
                           s.inactive.Bytes(),s.inactive.Limit(),headroom,s.inactive.Evictions(),s.retired,s.capacity);
             }
         }catch(...){
+            work.Finish(LmvEvidence::Outcome::Failed);
             std::lock_guard lock(s.mutex);
             s.prepared.reset();
             s.prepareRetryAfter=std::chrono::steady_clock::now()+std::chrono::milliseconds(500);
+        }
         }
         // Release the argument before exiting the thread without unwinding its stack.
         delete job.release();
@@ -285,7 +297,10 @@ struct DanielNrBackend::Impl
         auto* task=new(std::nothrow) Job(args);
         background=true;
         auto worker=task?CreateThread(nullptr,0,Worker,task,0,nullptr):nullptr;
-        if(worker){CloseHandle(worker);return true;}
+        if(worker){
+            LmvEvidence::Observe(LmvEvidence::Site::DanielWorker,LmvEvidence::EventKind::Queued,args.evidence,LmvEvidence::Object(args.owner));
+            CloseHandle(worker);return true;
+        }
         background=false;delete task;FreeLibrary(args.module);return false;
     }
     const char* status = "Daniel NR: ilk taşıyıcı çağrısı bekleniyor";
@@ -321,6 +336,9 @@ struct DanielNrBackend::Impl
             return;
         }
         for(auto& slot:slots)if(slot.pending.CoveredBy(completed)){
+            auto details=LmvEvidence::Target(fence.Get(),slot.pending.fenceValue);
+            details.valid|=LmvEvidence::Details::Observed;details.observed=completed;
+            LmvEvidence::Observe(LmvEvidence::Site::DanielCompleted,LmvEvidence::EventKind::Completed,slot.evidence,details);
             if (last.cookie == slot.pending.cookie) last.fenceCompleted = true;
             ReleaseInputs(slot);
         }
@@ -329,7 +347,8 @@ struct DanielNrBackend::Impl
     {
         // Also protects callers that did not enter through PrepareAsync.
         if (destroyFailed || HasWork()) return false;
-        if (context && (!destroy || destroy(&context, nullptr) != FFX_API_RETURN_OK))
+        if (context && (!destroy || LmvEvidence::ExactStatus(LmvEvidence::Site::DanielDestroy, LmvEvidence::ResultDomain::Ffx, FFX_API_RETURN_OK,
+                [&] { return destroy(&context, nullptr); }) != FFX_API_RETURN_OK))
         {
             broken = true; destroyFailed = true;
             status = "Daniel NR: bağlam kapatılamadı; kaynaklar tutuluyor";
@@ -387,12 +406,14 @@ struct DanielNrBackend::Impl
             namespace Stage = Lemmylevni::Diagnostics::Stage103;
             Stage::NativeScope timing(Stage::Kind::HostSdk,"DanielNR.ffxCreateContext",
                 reinterpret_cast<std::uintptr_t>(&context),Stage::Domain::FFX,Stage::Use::First);
-            const auto result=create(&context,&upscale.header,nullptr);
+            const auto result=LmvEvidence::ExactStatus(LmvEvidence::Site::DanielCreate, LmvEvidence::ResultDomain::Ffx, FFX_API_RETURN_OK,
+                [&] { return create(&context,&upscale.header,nullptr); });
             timing.Returned(result,result==FFX_API_RETURN_OK && context);
             return result;
         }();
         const bool canObserve = created == FFX_API_RETURN_OK && context;
-        const auto observed = canObserve ? observe(&context, &observation) : NrFrameReceipt::NotCalled;
+        const auto observed = canObserve ? LmvEvidence::ExactStatus(LmvEvidence::Site::DanielContextObserve, LmvEvidence::ResultDomain::Ffx, FFX_API_RETURN_OK,
+                [&] { return observe(&context, &observation); }) : NrFrameReceipt::NotCalled;
         if (!canObserve || observed != FFX_API_RETURN_OK || observation.moduleId != 1 || !observation.contextId)
         {
             if (diagnostic) {
@@ -506,7 +527,8 @@ Live::Preparation DanielNrBackend::PrepareAsync(const AmdPreSr::Frame& frame,std
     }
     auto stage=StagingFormat(desc.Format);
     if(stage==DXGI_FORMAT_UNKNOWN && (desc.Flags&D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE))stage=desc.Format;
-    return s.Schedule({&s,nullptr,key,false,stage,convert,frame.depthInverted,useFast})?Result::Deferred:Result::Failed;
+    return s.Schedule({&s,nullptr,key,false,stage,convert,frame.depthInverted,useFast,
+        LmvEvidence::Owner(LmvEvidence::LocalFrame(frame.identity,LmvEvidence::Current()),epoch)})?Result::Deferred:Result::Failed;
 }
 bool DanielNrBackend::RetireGeneration()
 {
@@ -747,6 +769,9 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         owned = true;
         job.pending = s.last;
         job.pending.cookie = ++nextCookie;
+        job.evidence=LmvEvidence::Owner(LmvEvidence::LocalFrame(f.identity,LmvEvidence::Current()),f.nrEpoch);
+        job.evidence.job=job.pending.cookie;job.evidence.valid|=LmvEvidence::Correlation::Job;
+        LmvEvidence::Context jobEvidence(job.evidence);
         job.pending.nrEpoch = f.nrEpoch;
         job.pending.input.identity = f.identity;
         using Role=FrameLifecycle::ResourceRole;
@@ -770,7 +795,8 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         job.pending.stage = NrRecordStage::PrepareColour;
         auto* source = s.PrepareColour(work, list, f, stageFormat);
         job.pending.stage = NrRecordStage::Bind;
-        const auto bound = s.bind(&s.context, job.pending.cookie, source, work.output.Get(), list);
+        const auto bound = LmvEvidence::ExactStatus(LmvEvidence::Site::DanielBind, LmvEvidence::ResultDomain::Ffx, FFX_API_RETURN_OK,
+                [&] { return s.bind(&s.context, job.pending.cookie, source, work.output.Get(), list); });
         if (bound != FFX_API_RETURN_OK)
         {
             job.pending.SetCode("LemmylevniFfxCopyBind", "FFX", bound);
@@ -808,7 +834,8 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
                                       reinterpret_cast<std::uintptr_t>(&s.context), Stage::Domain::FFX,
                                       s.contextDispatchObserved?Stage::Use::Subsequent:Stage::Use::First);
             s.contextDispatchObserved=true;
-            dispatchResult = s.dispatch(&s.context, &d.header);
+            dispatchResult = LmvEvidence::ExactStatus(LmvEvidence::Site::DanielDispatch, LmvEvidence::ResultDomain::Ffx, FFX_API_RETURN_OK,
+                [&] { return s.dispatch(&s.context, &d.header); });
             timing.Returned(dispatchResult, dispatchResult == FFX_API_RETURN_OK);
         }
         job.pending.ReturnedDispatch(dispatchResult);
@@ -820,13 +847,17 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         }
         job.pending.stage = NrRecordStage::Observe;
         LemmyFfxCopyObservation o;
-        const auto observed = s.observe(&s.context, &o);
+        const auto observed = LmvEvidence::ExactStatus(LmvEvidence::Site::DanielObserve, LmvEvidence::ResultDomain::Ffx, FFX_API_RETURN_OK,
+                [&] { return s.observe(&s.context, &o); });
         if (observed != FFX_API_RETURN_OK || o.moduleId != 1 ||
             !job.pending.Matches(o.frameCookie, o.contextId, reinterpret_cast<std::uintptr_t>(list),
                                reinterpret_cast<std::uintptr_t>(s.queue.Get())) ||
             (o.sourceSubstituted && !DanielRuntime::IsHostCaller(reinterpret_cast<const void*>(o.dispatchCaller))) ||
             o.width != f.width || o.height != f.height || o.lastResult != FFX_API_RETURN_OK || !o.copyRecorded)
         {
+            auto d=LmvEvidence::Target(&s.context,job.pending.cookie);
+            if(observed==FFX_API_RETURN_OK){d.valid|=LmvEvidence::Details::Observed;d.observed=o.frameCookie;}
+            LmvEvidence::Milestone(LmvEvidence::Site::DanielReceipt,LmvEvidence::EventKind::Failure,d,LmvEvidence::Outcome::Failed);
             s.status = "Daniel NR: public kayıt eksik; liste atılmalı";
             if (observed != FFX_API_RETURN_OK) job.pending.SetCode("LemmylevniFfxCopyObserve", "FFX", observed);
             else if (o.lastResult != FFX_API_RETURN_OK) job.pending.SetCode("observation.lastResult", "FFX", o.lastResult);
@@ -835,7 +866,8 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         }
         job.pending.stage = NrRecordStage::RetainSource;
         void* retained=nullptr;
-        const auto retainedCode=s.retainSource(&s.context,s.contextId,job.pending.cookie,list,&retained);
+        const auto retainedCode=LmvEvidence::ExactStatus(LmvEvidence::Site::DanielRetain, LmvEvidence::ResultDomain::Ffx, FFX_API_RETURN_OK,
+                [&] { return s.retainSource(&s.context,s.contextId,job.pending.cookie,list,&retained); });
         if(retainedCode!=FFX_API_RETURN_OK || !retained){
             job.pending.SetCode("LemmylevniFfxCopyRetainSource", "FFX", retainedCode);
             s.status="Daniel NR: gerçek host kopya kaynağının ömrü doğrulanamadı";
@@ -957,9 +989,11 @@ void DanielNrBackend::Submitted(ID3D12CommandQueue* queue, UINT n, ID3D12Command
     auto* job=s.Current();
     if (!job || job->pending.queueSubmitted || FindList(job->recording.Get(), n, lists) < 0) return;
     auto& pending=job->pending;
+    LmvEvidence::Context jobEvidence(job->evidence);
+    LmvEvidence::Milestone(LmvEvidence::Site::DanielSubmitted,LmvEvidence::EventKind::Submitted,LmvEvidence::Object(queue));
     pending.queueSubmitted = true;
     if (pending.mustDiscard || !SameObject(queue, s.queue.Get()) || s.nextFence >= UINT64_MAX - 1 ||
-        FAILED(queue->Signal(s.fence.Get(), ++s.nextFence)))
+        FAILED(LmvEvidence::Signal(LmvEvidence::Site::DanielSignal,queue,s.fence.Get(),++s.nextFence)))
     {
         s.broken = true;
         s.status = "Daniel NR: gönderim/fence doğrulanamadı; kaynaklar tutuluyor";

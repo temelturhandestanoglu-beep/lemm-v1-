@@ -1,6 +1,7 @@
 #include "dlssnr/backend/Selector.h"
 #include "dlssnr/backend/NrEngineProfiles.h"
 #include "dlssnr/backend/MochizukiRouteController.h"
+#include "framegen/lifecycle/FrameBundle.h"
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -42,7 +43,7 @@ std::uint64_t MochizukiFrameEnter(std::uintptr_t) noexcept {return 1;}
 void MochizukiFrameExit(std::uintptr_t,std::uint64_t,bool) noexcept {}
 }
 // @SELECTOR@
-namespace AmdPreSr{struct Frame{unsigned width=1280,height=720;};struct Settings{};}
+namespace AmdPreSr{struct Frame{unsigned width=1280,height=720; FrameLifecycle::FrameIdentity identity{};};struct Settings{};}
 namespace DlssNr::LegacyFrame{struct SourceStamp{std::uintptr_t identity;std::uint64_t generation;bool operator==(const SourceStamp&)const=default;};}
 struct Device{};struct Queue{};
 template<class T>struct Ptr{T* value=nullptr;T* Get()const{return value;}void operator=(const Ptr& other){value=other.value;}};
@@ -86,6 +87,7 @@ inline Context* danielSourceOwner=nullptr;
 inline bool ClaimDanielSource(Context*);
 inline void ReleaseDanielSource(Context*);
 struct Context{
+    LmvEvidence::Correlation nrRequestKey{};
     Device actualDevice;Queue actualQueue;
     Ptr<Device> device{&actualDevice};Ptr<Queue> queue{&actualQueue},danielQueue;
     std::filesystem::path danielDirectory;

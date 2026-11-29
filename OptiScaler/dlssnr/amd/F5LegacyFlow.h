@@ -3,6 +3,7 @@
 #include "../../legacy_motion/motion/TrustMask_Dx12.h"
 #include "LegacyGuideSafety.h"
 #include "F5GuideCapture.h"
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include <wrl/client.h>
 #include <memory>
 #include <string>
@@ -87,7 +88,7 @@ public:
     ~F5Preparation();
     F5Preparation(const F5Preparation&) = delete;
     F5Preparation& operator=(const F5Preparation&) = delete;
-    State PollOrStart(ID3D12Device*, std::unique_ptr<F5LegacyFlow>& active);
+    State PollOrStart(ID3D12Device*, std::unique_ptr<F5LegacyFlow>& active, LmvEvidence::Correlation key = {});
     void Invalidate();
     void RetryFailed();
     std::string_view Error() const noexcept;

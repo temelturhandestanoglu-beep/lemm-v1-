@@ -69,7 +69,7 @@ struct Capture {
 struct Api {
  struct {
   std::function<int(void*,void*,ID3D12CommandQueue*)> EnqueueHip;
-  std::function<void(void*,void*)> Retire,CancelUnsubmitted;
+  std::function<int(void*,void*)> Retire,CancelUnsubmitted;
   std::function<void(char*,unsigned)> GetLastError;
  } table;
  std::function<int(void*,MochizukiNrInfo*)> getInfo;
@@ -83,7 +83,7 @@ public:
  struct GuideBoundary{template<class...T>void Submitting(T...){}template<class...T>void Submitted(T...){}};
  GuideBoundary* guides=nullptr;
  Api* api=nullptr;void* session=this;
- struct {void* job;ID3D12CommandList* cmd;} pendingJobInfo{this,nullptr};
+ struct {void* job;ID3D12CommandList* cmd;LmvEvidence::Correlation evidence{};} pendingJobInfo{this,nullptr};
  std::atomic<ID3D12CommandList*> pendingList{nullptr};std::mutex jobMutex;Capture* capture=nullptr;
  void InvalidateFastInfo(unsigned){}void SetStatus(const char*){}
  using BeforeOwnConsumer = void(*)(void*,ID3D12CommandList*,const MochizukiNrInfo*) noexcept;
@@ -96,7 +96,7 @@ public:
 void OldRuntimeTest(){
  Producer producer;producer.core.observed={14,true,2};Api api;unsigned retired=0;
  api.table.EnqueueHip=[&](void*,void*,ID3D12CommandQueue*){producer.Run();return LMXXF_NR_OK;};
- api.table.Retire=[&](void*,void*){++retired;};api.table.CancelUnsubmitted=[](void*,void*){};
+ api.table.Retire=[&](void*,void*){++retired;return 0;};api.table.CancelUnsubmitted=[](void*,void*){return 0;};
  api.getInfo=[&](void*,MochizukiNrInfo* info){producer.fastTelemetry.CopyTo(*info);return LMXXF_NR_OK;};
  api.getFeatures=[](){return 1u;};
  LmxxfBackend host;host.api=&api;Capture capture;host.capture=&capture;
@@ -110,7 +110,7 @@ void EndToEnd(unsigned capability=3,bool exportPresent=true,bool enqueue=true,un
  Producer producer;producer.core.observed={14,passes>0,passes};producer.job.controls.apply_model=apply;producer.cancel=proofFault==7;producer.stale=proofFault==8;
  Api api;Session session;unsigned retired=0;bool quarantined=false;MochizukiNrInfo published{};
  api.table.EnqueueHip=[&](void*,void*,ID3D12CommandQueue*){published=producer.Run(submit);return enqueue?0:1;};
- api.table.Retire=[&](void*,void*){++retired;Retire(&session,JobHandle(session.jobGen));};api.table.CancelUnsubmitted=[](void*,void*){};
+ api.table.Retire=[&](void*,void*){++retired;return Retire(&session,JobHandle(session.jobGen));};api.table.CancelUnsubmitted=[](void*,void*){return 0;};
  api.getInfo=[&](void*,MochizukiNrInfo* info){*info=published;info->model_identity_flags=MOCHIZUKI_NR_MODEL_RESOLVED;info->model_generation=2;info->model_settings_generation=3;
  if(proofFault==1)info->struct_size=392;
  if(proofFault==2)info->fast_frame_id=7;

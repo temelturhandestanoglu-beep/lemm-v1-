@@ -5,6 +5,7 @@
 
 #include "../native/F5LowShaderBytecode.h"
 
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include <algorithm>
 #include <cstring>
 
@@ -96,7 +97,7 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
     ID3DBlob* serialized = nullptr;
     ID3DBlob* messages = nullptr;
 
-    if (FAILED(D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &messages)))
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustSerializeRoot, [&] { return D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &messages); })))
     {
         _error = "serializing the root signature";
         if (messages != nullptr)
@@ -104,8 +105,8 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
         return false;
     }
 
-    const HRESULT rootResult = device->CreateRootSignature(0, serialized->GetBufferPointer(),
-                                                           serialized->GetBufferSize(), IID_PPV_ARGS(&_rootSignature));
+    const HRESULT rootResult = LmvEvidence::HResult(LmvEvidence::Site::TrustCreateRoot, [&] { return device->CreateRootSignature(0, serialized->GetBufferPointer(),
+                                                           serialized->GetBufferSize(), IID_PPV_ARGS(&_rootSignature)); });
     serialized->Release();
 
     if (messages != nullptr)
@@ -121,14 +122,15 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
     {
         const char* name;
         ID3D12PipelineState** target;
+        unsigned evidenceRole;
     };
 
-    for (const Entry& entry : { Entry { "DepthProxy", &_depthProxy }, Entry { "ClearCounter", &_clearCounter },
-                                Entry { "Trust", &_trust }, Entry { "CopyFlow", &_copyFlow },
-                                Entry { "GuideDepth", &_guideDepthPso }, Entry { "GuideMotion", &_guideMotionPso },
-                                Entry { "Uncover", &_uncoverPso } })
+    for (const Entry& entry : { Entry { "DepthProxy", &_depthProxy, 1 }, Entry { "ClearCounter", &_clearCounter, 2 },
+                                Entry { "Trust", &_trust, 3 }, Entry { "CopyFlow", &_copyFlow, 4 },
+                                Entry { "GuideDepth", &_guideDepthPso, 5 }, Entry { "GuideMotion", &_guideMotionPso, 6 },
+                                Entry { "Uncover", &_uncoverPso, 7 } })
     {
-        const auto* code = Compile(entry.name, &_error);
+        const auto* code = LmvEvidence::Lookup(LmvEvidence::Site::TrustBytecode, [&] { return Compile(entry.name, &_error); }, LmvEvidence::Role(entry.evidenceRole));
 
         if (code == nullptr)
             return false;
@@ -137,7 +139,7 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
         pso.pRootSignature = _rootSignature;
         pso.CS = { code->GetBufferPointer(), code->GetBufferSize() };
 
-        const HRESULT hr = device->CreateComputePipelineState(&pso, IID_PPV_ARGS(entry.target));
+        const HRESULT hr = LmvEvidence::HResult(LmvEvidence::Site::TrustCreatePipeline, [&] { return device->CreateComputePipelineState(&pso, IID_PPV_ARGS(entry.target)); }, LmvEvidence::Role(entry.evidenceRole));
         code->Release();
 
         if (FAILED(hr))
@@ -152,16 +154,16 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
     D3D12_COMPUTE_PIPELINE_STATE_DESC nrPso{};
     nrPso.pRootSignature=_rootSignature;
     nrPso.CS={NrTrustShader::Bytecode,sizeof(NrTrustShader::Bytecode)};
-    (void)device->CreateComputePipelineState(&nrPso,IID_PPV_ARGS(&_nrTrust));
+    (void)LmvEvidence::HResult(LmvEvidence::Site::TrustCreatePipeline, [&] { return device->CreateComputePipelineState(&nrPso,IID_PPV_ARGS(&_nrTrust)); }, LmvEvidence::Role(8));
     nrPso.CS={NrExposureTrustShader::Bytecode,sizeof(NrExposureTrustShader::Bytecode)};
-    (void)device->CreateComputePipelineState(&nrPso,IID_PPV_ARGS(&_nrExposureTrust));
+    (void)LmvEvidence::HResult(LmvEvidence::Site::TrustCreatePipeline, [&] { return device->CreateComputePipelineState(&nrPso,IID_PPV_ARGS(&_nrExposureTrust)); }, LmvEvidence::Role(9));
 
     D3D12_DESCRIPTOR_HEAP_DESC heap {};
     heap.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
     heap.NumDescriptors = kDescriptorsPerPass * kPassesPerFrame * kFramesInFlight;
     heap.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
 
-    if (FAILED(device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&_heap))))
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustCreateHeap, [&] { return device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&_heap)); })))
     {
         _error = "creating the descriptor heap";
         return false;
@@ -183,8 +185,8 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
     buffer.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
     buffer.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
 
-    if (FAILED(device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &buffer,
-                                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(&_counter))))
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustCreateResource, [&] { return device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &buffer,
+                                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, IID_PPV_ARGS(&_counter)); })))
     {
         _error = "creating the counter";
         return false;
@@ -193,8 +195,8 @@ bool TrustMaskDx12::Init(ID3D12Device* device)
     buffer.Flags = D3D12_RESOURCE_FLAG_NONE;
 
     for (auto& readback : _readback)
-        if (FAILED(device->CreateCommittedResource(&readHeap, D3D12_HEAP_FLAG_NONE, &buffer,
-                                                   D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&readback))))
+        if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::TrustCreateResource, [&] { return device->CreateCommittedResource(&readHeap, D3D12_HEAP_FLAG_NONE, &buffer,
+                                                   D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&readback)); })))
         {
             _error = "creating a readback buffer";
             return false;

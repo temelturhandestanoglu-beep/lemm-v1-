@@ -23,6 +23,7 @@ OBSERVER = r'''
 #include <utility>
 #include <stdexcept>
 #include "OptiScaler/diagnostics/CoreGuideDetails.h"
+#include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
 namespace Lemmylevni::Diagnostics::HostProgress {
 enum class Phase : std::uint32_t {None, NrSubmitLock, NrEnqueue, NrInfo,
     NrFinishConsumer, NrConsumerExecute, NrRetire, NrException};

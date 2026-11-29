@@ -1,5 +1,6 @@
 #include "dlssnr/backend/NrLiveSwitch.h"
 #include "dlssnr/backend/MochizukiRouteController.h"
+#include "framegen/lifecycle/FrameBundle.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -23,7 +24,7 @@ template<class T>struct Ptr{
     T* operator->()const{return value;}explicit operator bool()const{return value!=nullptr;}
     Ptr& operator=(T* p){value=p;return *this;}
 };
-namespace AmdPreSr{struct Frame{unsigned width=1280,height=720;};struct Settings{unsigned quality=3,passes=2;};}
+namespace AmdPreSr{struct Frame{unsigned width=1280,height=720;FrameLifecycle::FrameIdentity identity{};};struct Settings{unsigned quality=3,passes=2;};}
 namespace DlssNr::LegacyFrame{
 struct SourceStamp{std::uintptr_t identity=0;std::uint64_t generation=0;bool operator==(const SourceStamp&)const=default;};
 enum class Transport{Dx11};
@@ -87,6 +88,7 @@ inline Context* danielSourceOwner=nullptr;
 inline constexpr std::size_t MaxSourceContexts=16;
 inline std::string status;
 struct Context{
+    LmvEvidence::Correlation nrRequestKey{};
     Ptr<ID3D12Device> device;Ptr<ID3D12CommandQueue> queue,danielQueue;
     DlssNr::LegacyFrame::SourceStamp boundSource{};
     bool sourceRetired=false,sourceReleased=false;

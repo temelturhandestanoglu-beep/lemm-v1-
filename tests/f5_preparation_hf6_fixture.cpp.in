@@ -1,3 +1,4 @@
+#include "diagnostics/FaultEvidenceOperations.h"
 #include "diagnostics/CoreGuideDetails.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/amd/FlowContinuity.h"
@@ -204,6 +205,23 @@ void run(const std::string& test){
     }
 #ifdef TEST_BACKGROUND_PREPARATION
     using State=F5Preparation::State;
+#ifdef HF6_OBSERVE_STALE
+    if(test=="evidence_stale_worker"){
+        namespace FE=Lemmylevni::Diagnostics::FaultEvidence;
+        FixtureEvidence::Install();
+        c.frame();blocked();c.FollowGuideSource({72,4});c.frame();finish();
+        FE::Snapshot snap{};require(FE::ReadSnapshot(snap),"missing worker snapshot");bool prepared=false;
+        for(const auto& v:snap.history)if(v.committed && v.record.site==FE::SiteId::F5Worker &&
+            v.record.kind==FE::EventKind::Prepared){
+            const auto& key=v.record.correlation;
+            require(key.sourceIdentity==71 && key.sourceGeneration==3 && key.render==1 &&
+                    !(key.valid&FE::Correlation::Frame),"worker borrowed newer/local host frame");
+            prepared=true;
+        }
+        require(prepared && !liveCandidates && !c.f5Flow,"detached worker publication/adoption mismatch");
+        return;
+    }
+#endif
     if(test=="ticket_allocation_fails_once" || test=="ticket_allocation_fails_twice" ||
        test=="failed_status_allocation" || test=="failed_log_allocation"){
         c.flowCreated=true;c.flowFrames=7;c.flowSignature=0;c.loggedFlowProvider="FFX";

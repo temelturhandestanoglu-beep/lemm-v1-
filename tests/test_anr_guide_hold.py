@@ -651,7 +651,8 @@ if not baseline and (a.format_review or 'ForwardWithGuideSafety(' in hooks):
         # modeling a XeFG SDK entry or its lifecycle admission in this suite.
         nested_body='const auto role=FrameLifecycle::PresentRole::Physical;\n'+fn(hooks,'const auto forwardNative = [&]')+';\n'+nested_body
     out+=r'''
-template<class Forward> int Nested(DLSSG_Dx12& f,void* source,unsigned flags,Forward forward){
+template<class Forward> int Nested(DLSSG_Dx12& f,void* source,unsigned flags,Forward original){
+    auto forward=[&](auto...){return original();};
     struct { FGOutput activeFgOutput; DLSSG_Common* currentFG; void* currentFGSwapchain; } state {FGOutput::DLSSG,&f,&f};
 '''+nested_body+'\nreturn forward();}\n'
     probe='if ((Flags & DXGI_PRESENT_TEST) != 0)'

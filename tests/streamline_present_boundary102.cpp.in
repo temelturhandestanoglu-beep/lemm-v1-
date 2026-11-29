@@ -137,7 +137,7 @@ int main(int argc, char** argv) {
     HRESULT result;
     if (name.starts_with("nested-")) {
         xefg::NativeForwardScope grant(name == "nested-continuation" ? owner.NativeKey(owner.QualifyPresentSource(&own)) : xefg::NativePresentKey{});
-        result = ForwardNestedPresent(chain, flags, [&] {
+        result = ForwardNestedPresent(chain, flags, [&](FrameLifecycle::PresentRole) {
             return present1 ? o_FGSCPresent1(chain, 0, flags, params) : o_FGSCPresent(chain, 0, flags);
         });
     } else result = HookMain(chain, 0, flags, params, prepared);

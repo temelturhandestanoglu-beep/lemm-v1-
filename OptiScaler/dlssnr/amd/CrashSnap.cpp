@@ -4,6 +4,7 @@
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include <dbghelp.h>
 #include <psapi.h>
 #include <cstdio>
@@ -163,13 +164,20 @@ FILE* OpenStackText(const Snapshot& snapshot)
 DWORD WriteDump(Snapshot& snapshot)
 {
     const HANDLE file = CreateFileW(s_dumpPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE)
-        return GetLastError();
+    if (file == INVALID_HANDLE_VALUE){
+        const auto error=GetLastError();
+        LmvEvidence::Observe(LmvEvidence::Site::DumpCreate,LmvEvidence::EventKind::Failure,{},LmvEvidence::Value(snapshot.threadId),
+            LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Win32,error);
+        return error;
+    }
     EXCEPTION_POINTERS pointers { &snapshot.record, &snapshot.context };
     MINIDUMP_EXCEPTION_INFORMATION info { snapshot.threadId, &pointers, FALSE };
     const auto type = static_cast<MINIDUMP_TYPE>(MiniDumpNormal | MiniDumpWithUnloadedModules);
+    LmvEvidence::Scope dump(LmvEvidence::Site::DumpWrite,LmvEvidence::EvidenceClass::FileIo,{},LmvEvidence::Value(snapshot.threadId));
     const BOOL written = s_writeDump(GetCurrentProcess(), GetCurrentProcessId(), file, type, &info, nullptr, nullptr);
     const DWORD error = written ? ERROR_SUCCESS : GetLastError();
+    LmvEvidence::Details d{};if(!written){d.valid=d.AuxiliaryError;d.auxiliaryError=error;}
+    dump.Returned(LmvEvidence::ResultDomain::Boolean,written!=0,written!=0,&d);
     CloseHandle(file);
     return error;
 }
@@ -197,7 +205,13 @@ LONG WINAPI OnException(EXCEPTION_POINTERS* ptrs)
         if (IsCandidate(ptrs))
         {
             const auto captured = s_handoff.TryCapture(
-                [&](Snapshot& out) noexcept { return CaptureSnapshot(ptrs, threadId, out); });
+                [&](Snapshot& out) noexcept {
+                    if(!CaptureSnapshot(ptrs,threadId,out))return false;
+                    auto d=LmvEvidence::Object(out.record.ExceptionAddress);d.valid|=d.Observed;d.observed=threadId;
+                    LmvEvidence::Observe(LmvEvidence::Site::FirstChance,LmvEvidence::EventKind::Transition,LmvEvidence::Current(),d,
+                        LmvEvidence::Outcome::Returned,LmvEvidence::ResultDomain::ExceptionCode,out.record.ExceptionCode);
+                    return true;
+                });
             if (captured != SnapshotHandoff<Snapshot>::CaptureResult::Ignored)
             {
                 SetEvent(s_request.load(std::memory_order_acquire));

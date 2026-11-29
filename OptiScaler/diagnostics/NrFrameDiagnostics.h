@@ -1,4 +1,5 @@
 #pragma once
+#include "FaultEvidenceOperations.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -28,6 +29,7 @@ struct Event {
     std::optional<std::uint64_t> ageFrames;
     std::optional<bool> completedModelApplied;
     std::optional<std::uint64_t> ageMs,observationAgeMs;
+    LmvEvidence::Correlation evidence{};
 };
 inline const char* Name(Guide guide){
     switch(guide){case Guide::Missing:return "missing";case Guide::ExtentInvalid:return "extent_invalid";

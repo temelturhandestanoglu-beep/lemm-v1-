@@ -27,15 +27,15 @@ bool F5LegacyFlow::InitSafety(ID3D12Device* device) {
     desc.Width=sizeof(LegacyGuideSafety::StatisticsBuffer);desc.Height=1;desc.DepthOrArraySize=desc.MipLevels=1;
     desc.SampleDesc.Count=1;desc.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
     D3D12_HEAP_PROPERTIES heap{};heap.Type=D3D12_HEAP_TYPE_READBACK;
-    if(FAILED(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_COPY_DEST,
-                                               nullptr,IID_PPV_ARGS(&statisticsReadback_))))return false;
+    if(FAILED(LmvEvidence::HResult(LmvEvidence::Site::F5CreateResource, [&] { return device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_COPY_DEST,
+                                               nullptr,IID_PPV_ARGS(&statisticsReadback_)); }, LmvEvidence::Role(1))))return false;
     heap.Type=D3D12_HEAP_TYPE_DEFAULT;desc.Flags=D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-    if(FAILED(device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                               nullptr,IID_PPV_ARGS(&statistics_)))){
+    if(FAILED(LmvEvidence::HResult(LmvEvidence::Site::F5CreateResource, [&] { return device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                                               nullptr,IID_PPV_ARGS(&statistics_)); }, LmvEvidence::Role(2)))){
         statisticsReadback_.Reset();return false;
     }
     D3D12_DESCRIPTOR_HEAP_DESC hd{};hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;hd.NumDescriptors=1;
-    if(FAILED(device->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&statisticsClear_)))){
+    if(FAILED(LmvEvidence::HResult(LmvEvidence::Site::F5CreateHeap, [&] { return device->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&statisticsClear_)); }, LmvEvidence::Role(3)))){
         statistics_.Reset();statisticsReadback_.Reset();return false;
     }
     const auto view=CounterView();
@@ -46,12 +46,12 @@ bool F5LegacyFlow::Init(ID3D12Device* device) {
     if (ready_ || failed_) return ready_;
     failed_=true; device_=device;
     error_="F5 flow pipeline initialization failed";
-    if (!device || !flow_.Init(device)) { error_=flow_.Error(); return false; }
-    if (!trust_.Init(device)) { error_=trust_.Error(); return false; }
+    if (!device || !LmvEvidence::Boolean(LmvEvidence::Site::F5FlowInit, [&] { return flow_.Init(device); })) { error_=flow_.Error(); return false; }
+    if (!LmvEvidence::Boolean(LmvEvidence::Site::F5TrustInit, [&] { return trust_.Init(device); })) { error_=trust_.Error(); return false; }
     D3D12_DESCRIPTOR_HEAP_DESC hd{};
     hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV; hd.NumDescriptors=8;
     hd.Flags=D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-    if (FAILED(device->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&heap_)))) return false;
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::F5CreateHeap, [&] { return device->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&heap_)); }, LmvEvidence::Role(4)))) return false;
     D3D12_DESCRIPTOR_RANGE ranges[2]{};
     ranges[0]={D3D12_DESCRIPTOR_RANGE_TYPE_SRV,6,0,0,0};
     ranges[1]={D3D12_DESCRIPTOR_RANGE_TYPE_UAV,2,0,0,6};
@@ -62,23 +62,23 @@ bool F5LegacyFlow::Init(ID3D12Device* device) {
     params[1].Constants={0,0,7};
     D3D12_ROOT_SIGNATURE_DESC rd{};rd.NumParameters=2;rd.pParameters=params;
     ComPtr<ID3DBlob> sig, code, messages;
-    if (FAILED(D3D12SerializeRootSignature(&rd,D3D_ROOT_SIGNATURE_VERSION_1,&sig,&messages)) ||
-        FAILED(device->CreateRootSignature(0,sig->GetBufferPointer(),sig->GetBufferSize(),IID_PPV_ARGS(&root_)))) return false;
-    if (FAILED(D3DCompile(F5GuideCopyShader,std::strlen(F5GuideCopyShader),"F5 guide copy",nullptr,nullptr,
-                          "main","cs_5_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&code,&messages))) {
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::F5SerializeRoot, [&] { return D3D12SerializeRootSignature(&rd,D3D_ROOT_SIGNATURE_VERSION_1,&sig,&messages); })) ||
+        FAILED(LmvEvidence::HResult(LmvEvidence::Site::F5CreateRoot, [&] { return device->CreateRootSignature(0,sig->GetBufferPointer(),sig->GetBufferSize(),IID_PPV_ARGS(&root_)); }))) return false;
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::F5CompileShader, [&] { return D3DCompile(F5GuideCopyShader,std::strlen(F5GuideCopyShader),"F5 guide copy",nullptr,nullptr,
+                          "main","cs_5_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&code,&messages); }))) {
         if (messages) error_.assign(static_cast<const char*>(messages->GetBufferPointer()),messages->GetBufferSize());
         return false;
     }
     D3D12_COMPUTE_PIPELINE_STATE_DESC pd{};
     pd.pRootSignature=root_.Get();pd.CS={code->GetBufferPointer(),code->GetBufferSize()};
-    if (FAILED(device->CreateComputePipelineState(&pd,IID_PPV_ARGS(&copy_)))) return false;
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::F5CreatePipeline, [&] { return device->CreateComputePipelineState(&pd,IID_PPV_ARGS(&copy_)); }))) return false;
     D3D12_HEAP_PROPERTIES hp{};hp.Type=D3D12_HEAP_TYPE_READBACK;
     D3D12_RESOURCE_DESC desc{};desc.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;
     desc.Width=256;desc.Height=1;desc.DepthOrArraySize=desc.MipLevels=1;
     desc.SampleDesc.Count=1;desc.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-    if (FAILED(device->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_COPY_DEST,
-                                                nullptr,IID_PPV_ARGS(&cutReadback_)))) return false;
-    safetyReady_=InitSafety(device);
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::F5CreateResource, [&] { return device->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&desc,D3D12_RESOURCE_STATE_COPY_DEST,
+                                                nullptr,IID_PPV_ARGS(&cutReadback_)); }, LmvEvidence::Role(5)))) return false;
+    safetyReady_=LmvEvidence::Boolean(LmvEvidence::Site::F5SafetyInit,[&]{return InitSafety(device);});
     ready_=true;failed_=false;error_.clear();return true;
 }
 bool F5LegacyFlow::Submitted(ID3D12CommandQueue* queue,ID3D12GraphicsCommandList* producer,ID3D12Fence* fence,std::uint64_t fenceValue) {
@@ -266,6 +266,7 @@ std::atomic_bool f5InitInFlight{false};
 }
 
 struct F5Preparation::Ticket {
+    LmvEvidence::Correlation key{};
     ComPtr<ID3D12Device> device;
     std::unique_ptr<F5LegacyFlow> candidate;
     std::string error{"F5 initialization threw an exception"};
@@ -281,10 +282,14 @@ struct F5Preparation::Ticket {
             const std::unique_ptr<Job> job(static_cast<Job*>(argument));
             module = job->module;
             auto& ticket = *job->ticket;
+            LmvEvidence::Context context(ticket.key);
+            LmvEvidence::Scope work(LmvEvidence::Site::F5Worker,LmvEvidence::EvidenceClass::ApplicationWork,ticket.key,
+                                    LmvEvidence::Object(ticket.device.Get()));
+            LmvEvidence::Milestone(LmvEvidence::Site::F5Worker,LmvEvidence::EventKind::Started);
             State result = State::Failed;
             try {
                 auto flow = std::make_unique<F5LegacyFlow>();
-                if (flow->Init(ticket.device.Get())) {
+                if (LmvEvidence::Boolean(LmvEvidence::Site::F5Init,[&]{return flow->Init(ticket.device.Get());})) {
                     ticket.candidate = std::move(flow);
                     result = State::Ready;
                 } else {
@@ -293,6 +298,9 @@ struct F5Preparation::Ticket {
             } catch (...) {
                 // The fallback message was allocated before launch. Partial objects unwind here.
             }
+            work.Returned(LmvEvidence::ResultDomain::Boolean,result==State::Ready,result==State::Ready);
+            LmvEvidence::Milestone(LmvEvidence::Site::F5Worker,result==State::Ready?LmvEvidence::EventKind::Prepared:
+                LmvEvidence::EventKind::Failure,{},result==State::Ready?LmvEvidence::Outcome::Returned:LmvEvidence::Outcome::Failed);
             ticket.state.store(result, std::memory_order_release);
         }
         // If the owner detached, its candidate and device have now been released.
@@ -328,7 +336,7 @@ std::string_view F5Preparation::Error() const noexcept {
     return {};
 }
 
-F5Preparation::State F5Preparation::PollOrStart(ID3D12Device* device, std::unique_ptr<F5LegacyFlow>& active) {
+F5Preparation::State F5Preparation::PollOrStart(ID3D12Device* device, std::unique_ptr<F5LegacyFlow>& active, LmvEvidence::Correlation key) {
     if (device_ != device) {
         Invalidate();
         active.reset();
@@ -346,9 +354,11 @@ F5Preparation::State F5Preparation::PollOrStart(ID3D12Device* device, std::uniqu
         try {
             ticket_ = std::make_shared<Ticket>();
             ticket_->device = device;
+            ticket_->key = key;
             job = std::make_unique<Ticket::Job>();
             job->ticket = ticket_;
         } catch (...) {
+            LmvEvidence::Observe(LmvEvidence::Site::F5StartError,LmvEvidence::EventKind::Failure,key,LmvEvidence::Value(0),LmvEvidence::Outcome::Failed);
             startError_ = StartError::Allocation;
         }
         if (job) {
@@ -357,13 +367,20 @@ F5Preparation::State F5Preparation::PollOrStart(ID3D12Device* device, std::uniqu
                 // Transfer the argument before the new thread can dispose of it.
                 auto* argument = job.release();
                 if (auto thread = CreateThread(nullptr, 0, Ticket::Worker, argument, 0, nullptr)) {
+                    LmvEvidence::Observe(LmvEvidence::Site::F5Worker,LmvEvidence::EventKind::Queued,key,LmvEvidence::Object(device));
                     CloseHandle(thread);
                 } else {
+                    const auto error=GetLastError();
+                    LmvEvidence::Observe(LmvEvidence::Site::F5StartError,LmvEvidence::EventKind::Failure,key,LmvEvidence::Value(2),
+                        LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Win32,error);
                     job.reset(argument);
                     FreeLibrary(job->module);
                     startError_ = StartError::Thread;
                 }
             } else {
+                const auto error=GetLastError();
+                LmvEvidence::Observe(LmvEvidence::Site::F5StartError,LmvEvidence::EventKind::Failure,key,LmvEvidence::Value(1),
+                    LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Win32,error);
                 startError_ = StartError::Module;
             }
         }
@@ -376,6 +393,7 @@ F5Preparation::State F5Preparation::PollOrStart(ID3D12Device* device, std::uniqu
     }
     const auto result = ticket_->state.load(std::memory_order_acquire);
     if (result == State::Ready) {
+        LmvEvidence::Observe(LmvEvidence::Site::F5Adopt,LmvEvidence::EventKind::Transition,ticket_->key,LmvEvidence::Object(device));
         active = std::move(ticket_->candidate);
         ticket_.reset();
     }

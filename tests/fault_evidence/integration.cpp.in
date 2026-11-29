@@ -1,0 +1,144 @@
+#define LMV_HOST_PROGRESS_TEST
+#include "diagnostics/HostProgress.h"
+#include "diagnostics/FaultEvidenceReport.h"
+#include "diagnostics/NrCompletionLedger.h"
+#include <cassert>
+#include <atomic>
+#include <string>
+#include <thread>
+namespace FE=Lemmylevni::Diagnostics::FaultEvidence;
+namespace HP=Lemmylevni::Diagnostics::HostProgress;
+namespace GuideProgress=HP;
+using GuideDetail=HP::CoreGuideDetail;
+FE::Wire::Mapping mapping;
+std::atomic<unsigned> tick{1};
+thread_local unsigned threadId=1, error=71;
+void dispatch(FE::Adapter::Call& c) noexcept{ FE::Adapter::RecordCall(mapping,c,threadId,++tick); }
+void install(){ FE::Header h{};h.arch=64;h.pid=1;h.birth=1;h.capture=2;h.frequency=10000;h.qpc=1;h.utc=1;
+    FE::Wire::SetText(h.product,"Lemmylevni");FE::Wire::SetText(h.build,"fixture");FE::Wire::SetText(h.revision,"unknown");
+    FE::Wire::Initialize(mapping,h);assert(FE::Adapter::Arm());FE::Adapter::Ready(dispatch); }
+unsigned GetLastError(){return error;}
+using UINT=unsigned;using UINT64=uint64_t;using DWORD=unsigned; using HANDLE=void*;
+constexpr unsigned WAIT_FAILED=0xffffffff,WAIT_OBJECT_0=0,WAIT_TIMEOUT=258;
+constexpr int TRUE=1,FALSE=0;
+#define SUCCEEDED(x) ((x)>=0)
+namespace FrameLifecycle {enum class PresentRole {Physical,SdkTransaction}; namespace Dx12 {struct NativeForwardScope {
+   NativeForwardScope(void*,bool,PresentRole){} };}}
+struct IDXGISwapChain1{} sc;
+std::atomic<bool> entered=false,released=false;int calls=0;
+int32_t o_FGSCPresent(void* p,UINT interval,UINT flags){assert(p==&sc&&interval==1&&flags==64);++calls;entered=true;
+    while(!released)std::this_thread::yield();error=91;return int32_t(0x887a0005);}
+const void* expectedParameters=nullptr;int calls1=0;
+int32_t o_FGSCPresent1(IDXGISwapChain1* source,UINT interval,UINT flags,const void* p){
+    assert(source==&sc&&interval==1&&flags==64&&p==expectedParameters);++calls1;error=93;return 1;}
+FrameLifecycle::PresentRole testRole=FrameLifecycle::PresentRole::Physical;
+template<class Fn> int32_t ForwardNestedPresent(void* p,UINT flags,Fn fn){assert(p==&sc&&flags==64);return fn(testRole);}
+int32_t nested(IDXGISwapChain1* This,UINT SyncInterval,UINT Flags){
+    // @NESTED@
+}
+int32_t nested1(IDXGISwapChain1* This,UINT SyncInterval,UINT Flags,const void* pPresentParameters){
+    // @NESTED1@
+}
+int32_t normal(IDXGISwapChain1* This,UINT SyncInterval,UINT Flags,const void* pPresentParameters){
+    auto lifecycleRole=testRole;
+    // @NORMAL@
+}
+auto forward(){auto* This=&sc;UINT SyncInterval=1,Flags=64;const void* pPresentParameters=nullptr;
+    auto lifecycleRole=FrameLifecycle::PresentRole::SdkTransaction;
+    // @FORWARD@
+    return forwardOriginal();}
+bool find(const char* name,FE::Outcome outcome,FE::Record* result=nullptr){
+    FE::Snapshot snap{}; if(!FE::ReadSnapshot(snap))return false;
+    auto match=[&](const auto& slots){for(auto& s:slots)if(s.committed && s.record.outcome==outcome){
+        const char* n="";
+        switch(s.record.site){
+#define FE_SITE(id,sym,comp,path,op) case FE::SiteId::sym:n=#sym;break;
+#include "diagnostics/FaultEvidenceSites.def"
+#undef FE_SITE
+        }if(std::string_view(n)==name){if(result)*result=s.record;return true;}}return false;};
+    return match(snap.live)||match(snap.history)||match(snap.failures);}
+void present(bool enabled){if(enabled)install();HP::Shared shared;HP::Initialize(shared,3,4);shared.hostPid=5;shared.writerThread=6;
+    std::thread worker([&]{threadId=2;while(!entered)std::this_thread::yield();
+        for(int i=0;i<750;++i)FE::Observe(FE::SiteId::BridgeBinding,FE::EventKind::Transition,{},{});
+        if(enabled){FE::Record r;assert(find("OriginalPresent",FE::Outcome::Running,&r));assert(r.details.detail==0x5300000au);
+            HP::Snapshot p;assert(HP::Read(shared,p)&&p.detail==r.details.detail);}
+        released=true;});
+    HP::BindForTest(&shared,5,6);assert(HP::BeginFrame(4,7,8,9,10,1,100));assert(forward()==int32_t(0x887a0005)&&calls==1&&error==91);
+    worker.join();FE::Record r;assert(find("OriginalPresent",FE::Outcome::Failed,&r)==enabled);
+    if(enabled)assert(r.raw==0x887a0005u && r.domain==FE::ResultDomain::HResult && r.correlation.frame==8);}
+struct Device{};
+struct Stage{bool returns;unsigned count{};bool Init(Device*){++count;return returns;}std::string Error(){return "init";}};
+struct Flow{Stage flow_{true},trust_{false};std::string error_;
+    bool Init(Device* device){
+    // @F5@
+    return true;}};
+namespace Lemmylevni::NrContinuity {uint64_t CpuNowNs(){return 0;}}
+unsigned waitCode=0, waits=0, reads=0;
+HANDLE CreateEventW(void*,int,int,void*){return reinterpret_cast<void*>(5);}
+bool ResetEvent(HANDLE){return true;}
+unsigned WaitForSingleObject(HANDLE,unsigned ms){assert(ms==10);++waits;error=123;return waitCode;}
+struct Fence{int SetEventOnCompletion(UINT64 s,HANDLE){assert(s==4);return 0;}UINT64 GetCompletedValue(){++reads;return 1;}};
+struct Context{uint64_t liveGuideStart=0,liveGuideBudget=10,serial=4;struct{HANDLE handle=nullptr;bool creationAttempted=false;uint64_t registered=0;} snapshotWait;
+    struct Ptr {Fence* p{};void operator=(Fence* v){p=v;}Fence* Get(){return p;} Fence* operator->(){return p;}} snapshotFence;
+    // @SNAPSHOT_WAIT@
+};
+void waitTest(){install(); Fence f;for(auto code:{WAIT_FAILED,WAIT_TIMEOUT,WAIT_OBJECT_0}){Context c{};c.snapshotFence=&f;
+    waitCode=code;bool waited=false;assert(c.ObserveSnapshotCompletion(1,waited)==1&&waited);
+    FE::Record r;assert(find("SnapshotWait",code==WAIT_FAILED?FE::Outcome::Failed:code==WAIT_TIMEOUT?FE::Outcome::Deferred:FE::Outcome::Returned,&r));
+    assert(r.domain==FE::ResultDomain::Win32Wait&&r.raw==code);
+    if(code==WAIT_FAILED)assert((r.details.valid&FE::Details::AuxiliaryError)&&r.details.auxiliaryError==123);}
+    assert(waits==3&&reads==3);}
+void receiptTest(){install();using namespace Lemmylevni::NrDiagnostics;CompletionLedger<> ledger;MochizukiNrInfo i{};
+    i.struct_size=sizeof(i);i.completion_flags=MOCHIZUKI_NR_DIAGNOSTIC_PREPARED;i.prepared_session=1;i.prepared_job=2;i.prepared_frame=3;
+    i.prepared_model_generation=4;i.prepared_settings_generation=5;FE::Correlation key{};key.valid=FE::Correlation::Frame;key.frame=42;Event e;ledger.Remember(i,42,12,e,key);
+    i.completion_flags=MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED;i.completed_session=1;i.completed_job=2;i.completed_frame=3;
+    i.completed_model_generation=4;i.completed_settings_generation=6;i.completed_serial=17;
+    auto foreign=ledger.Observe(i,14,55);assert(foreign&&foreign->frame==0);
+    FE::Record r;assert(find("MochiCompletion",FE::Outcome::Returned,&r));assert(!(r.correlation.valid&FE::Correlation::Frame));
+    i.completed_settings_generation=5;i.completed_serial=18;assert(ledger.Observe(i,15,56)->frame==42);
+    FE::Snapshot snapshot{};assert(FE::ReadSnapshot(snapshot));bool matched=false;
+    for(auto& s:snapshot.history)if(s.committed && s.record.site==FE::SiteId::MochiCompletion && s.record.details.detail==18){
+        matched=true;assert(s.record.correlation.frame==42 && s.record.correlation.job==2 && s.record.details.role==1);
+    }
+    assert(matched && !ledger.Observe(i,16,57));}
+void reportTest(){
+    install();FE::Correlation key{};key.valid=FE::Correlation::OwnerEpoch;key.ownerEpoch=2;
+    auto open=FE::Begin(FE::SiteId::F5Worker,FE::EvidenceClass::ApplicationWork,key);
+    FE::Observe(FE::SiteId::F5TrustInit,FE::EventKind::Failure,key,{},FE::Outcome::Failed,FE::ResultDomain::Lmxxf,5);
+    FE::Snapshot snap{};assert(FE::ReadSnapshot(snap));
+    auto rendered=FE::Report::Format(&snap,"test");
+    assert(rendered["open"].size()==1 && rendered["open"][0].contains("matching_retained_error"));
+    snap.live[open.slot].incomplete=true;
+    rendered=FE::Report::Format(&snap,"test");assert(rendered["open"].empty() && rendered["uncertain_running"].size()==1);
+    snap.live[open.slot].superseded=true;snap.live[open.slot].committed=false;
+    rendered=FE::Report::Format(&snap,"test");assert(rendered["open"].empty()&&rendered["uncertain_running"].empty()&&rendered["superseded_slots"]==1);
+    FE::Record r{};r.parent=15;r.flags=0;assert(FE::Report::Entry(r)["end_origin"].is_null());
+    r.flags=FE::Record::EndCopy;assert(FE::Report::Entry(r)["end_origin"]==15);
+    assert(!FE::Report::Format(nullptr,"test")["available"].get<bool>());
+}
+void branches(){
+    install();released=true;testRole=FrameLifecycle::PresentRole::Physical;
+    assert(nested(&sc,1,64)==int32_t(0x887a0005u));assert(nested1(&sc,1,64,nullptr)==1);
+    int params=42;expectedParameters=&params;testRole=FrameLifecycle::PresentRole::SdkTransaction;
+    assert(normal(&sc,1,64,&params)==1 && error==93);assert(normal(&sc,1,64,nullptr)==int32_t(0x887a0005u));
+    FE::Snapshot snap{};assert(FE::ReadSnapshot(snap));unsigned seen=0;
+    for(auto& s:snap.live)if(s.committed && s.record.site==FE::SiteId::OriginalPresent){
+        const auto raw=s.record.details.detail;const auto api1=(raw&4)!=0;
+        assert(s.record.raw==(api1?1u:0x887a0005u) && s.record.outcome==(api1?FE::Outcome::Returned:FE::Outcome::Failed));
+        assert(!s.record.correlation.valid && s.record.details.object==reinterpret_cast<uintptr_t>(&sc));
+        switch(raw){case 0x53000003:seen|=1;break;case 0x53000007:seen|=2;break;
+            case 0x5300000d:seen|=4;break;case 0x53000009:seen|=8;break;default:assert(false);}
+    }
+    assert(calls==2&&calls1==2&&seen==15);
+}
+void unattached(){
+    install();int t=9;auto& ref=HP::Call(HP::Phase::CoreEvaluate,[&]() -> int& {return t;});assert(&t==&ref);
+    struct Held{Held()=default;Held(const Held&)=delete;Held(Held&&)=delete;};
+    [[maybe_unused]] auto held=HP::Call(HP::Phase::NrRenderLock,[]{return Held{};});
+    try{HP::Call(HP::CoreGuideDetail::GuidePrepare,[]{throw 7;});assert(false);}catch(int e){assert(e==7);}
+    FE::Record r;assert(find("HostProgressScope",FE::Outcome::Unwound,&r));
+    assert(!(r.details.valid&FE::Details::Phase) && r.details.detail==unsigned(HP::CoreGuideDetail::GuidePrepare));
+}
+int main(int argc,char**argv){assert(argc==2);std::string test=argv[1];if(test=="present"||test=="disabled")present(test=="present");
+    else if(test=="f5"){install();Flow flow;Device device;assert(!flow.Init(&device)&&flow.flow_.count==1&&flow.trust_.count==1);
+        assert(find("F5TrustInit",FE::Outcome::Failed));}else if(test=="wait")waitTest();else if(test=="report")reportTest();else if(test=="branches")branches();else if(test=="unattached")unattached();else receiptTest();}

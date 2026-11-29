@@ -1,3 +1,5 @@
+#include "diagnostics/SdkPresentDetails.h"
+#include "diagnostics/FaultEvidenceOperations.h"
 #include <atomic>
 #include <cstdint>
 #include <iostream>
@@ -18,6 +20,7 @@ struct Scope {
 };
 template<class F> decltype(auto) Call(Phase phase,F&& fn){Scope scope(phase);return std::forward<F>(fn)();}
 }
+namespace Lemmylevni::Diagnostics::HostProgress {template<class F> auto OriginalPresent(SdkPresentDetail,const void*,F&& call){return Call(Phase::SdkPresent,std::forward<F>(call));}}
 namespace HP=Lemmylevni::Diagnostics::HostProgress;
 using UINT=unsigned;using UINT64=std::uint64_t;using HRESULT=int;using ID3D12Device=int;
 using xefg_swapchain_result_t=int;using xefg_swapchain_handle_t=void*;
@@ -110,6 +113,7 @@ HRESULT o_FGSCPresent(IDXGISwapChain* sc,UINT sync,UINT flags){
 HRESULT o_FGSCPresent1(IDXGISwapChain1* sc,UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* params){
     check(HP::current==HP::Phase::SdkPresent,"native Present1 entered before its phase");
     ++sc->calls;sc->sync=sync;sc->flags=flags;sc->params=params;return sc->result;}
+namespace FrameLifecycle {enum class PresentRole{Physical,SdkTransaction};}
 namespace FrameLifecycle::Dx12 {struct NativeForwardScope {template<class... A>NativeForwardScope(A&&...){}};}
 
 int main(int argc,char** argv){try{
@@ -149,7 +153,7 @@ int main(int argc,char** argv){try{
 // @VISIBLE@
         check(result==-29&&chain.calls==1&&chain.sync==SyncInterval&&chain.flags==Flags,"visible Present changed");
     }else if(name=="native-present"){
-        IDXGISwapChain sc;auto* This=&sc;int lifecycleRole=1;DXGI_PRESENT_PARAMETERS params;
+        IDXGISwapChain sc;auto* This=&sc;auto lifecycleRole=FrameLifecycle::PresentRole::SdkTransaction;DXGI_PRESENT_PARAMETERS params;
         const DXGI_PRESENT_PARAMETERS* pPresentParameters=nullptr;
 // @FORWARD@
         check(forwardOriginal()==-31&&sc.calls==1&&sc.params==nullptr,"native Present forwarding changed");

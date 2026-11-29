@@ -4,6 +4,7 @@
 #include "../native/F5LowShaderBytecode.h"
 #include "../native/FlowDebugViews.h"
 
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -100,7 +101,7 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
     ID3DBlob* serialized = nullptr;
     ID3DBlob* messages = nullptr;
 
-    if (FAILED(D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &messages)))
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::FlowSerializeRoot, [&] { return D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &messages); })))
     {
         _error = "serializing the root signature";
         if (messages != nullptr)
@@ -108,8 +109,8 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
         return false;
     }
 
-    const HRESULT rootResult = device->CreateRootSignature(0, serialized->GetBufferPointer(),
-                                                           serialized->GetBufferSize(), IID_PPV_ARGS(&_rootSignature));
+    const HRESULT rootResult = LmvEvidence::HResult(LmvEvidence::Site::FlowCreateRoot, [&] { return device->CreateRootSignature(0, serialized->GetBufferPointer(),
+                                                           serialized->GetBufferSize(), IID_PPV_ARGS(&_rootSignature)); });
     serialized->Release();
 
     if (messages != nullptr)
@@ -125,17 +126,18 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
     {
         const char* name;
         ID3D12PipelineState** target;
+        unsigned evidenceRole;
     };
 
     for (const Entry& entry :
-         { Entry { "Luma", &_luma }, Entry { "Down", &_down }, Entry { "Match", &_match }, Entry { "Median", &_median },
-           Entry { "Smooth", &_smooth }, Entry { "Visualise", &_visualise }, Entry { "Global", &_global },
-           Entry { "CameraModel", &_cameraModel } })
+         { Entry { "Luma", &_luma, 1 }, Entry { "Down", &_down, 2 }, Entry { "Match", &_match, 3 }, Entry { "Median", &_median, 4 },
+           Entry { "Smooth", &_smooth, 5 }, Entry { "Visualise", &_visualise, 6 }, Entry { "Global", &_global, 7 },
+           Entry { "CameraModel", &_cameraModel, 8 } })
     {
         // The debug views are their own source (FlowDebug_Hlsl.h), with their own constants, on the same root
         // signature.
         const bool debugView = entry.target == &_visualise;
-        const auto* code = Compile(entry.name, &_error, debugView ? "FlowDebug" : "OpticalFlow");
+        const auto* code = LmvEvidence::Lookup(LmvEvidence::Site::FlowBytecode, [&] { return Compile(entry.name, &_error, debugView ? "FlowDebug" : "OpticalFlow"); }, LmvEvidence::Role(entry.evidenceRole));
 
         if (code == nullptr)
             return false;
@@ -144,7 +146,7 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
         pso.pRootSignature = _rootSignature;
         pso.CS = { code->GetBufferPointer(), code->GetBufferSize() };
 
-        const HRESULT hr = device->CreateComputePipelineState(&pso, IID_PPV_ARGS(entry.target));
+        const HRESULT hr = LmvEvidence::HResult(LmvEvidence::Site::FlowCreatePipeline, [&] { return device->CreateComputePipelineState(&pso, IID_PPV_ARGS(entry.target)); }, LmvEvidence::Role(entry.evidenceRole));
         code->Release();
 
         if (FAILED(hr))
@@ -160,12 +162,13 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
         {
             const char* mode;
             ID3D12PipelineState** target;
+            unsigned evidenceRole;
         };
 
         for (const Variant& variant :
-             { Variant { "1", &_lumaSdr }, Variant { "2", &_lumaScRgb }, Variant { "3", &_lumaPq } })
+             { Variant { "1", &_lumaSdr, 17 }, Variant { "2", &_lumaScRgb, 18 }, Variant { "3", &_lumaPq, 19 } })
         {
-            const auto* code = Compile("Luma", &_error, "OpticalFlow", variant.mode);
+            const auto* code = LmvEvidence::Lookup(LmvEvidence::Site::FlowBytecode, [&] { return Compile("Luma", &_error, "OpticalFlow", variant.mode); }, LmvEvidence::Role(variant.evidenceRole));
 
             if (code == nullptr)
                 return false;
@@ -174,7 +177,7 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
             pso.pRootSignature = _rootSignature;
             pso.CS = { code->GetBufferPointer(), code->GetBufferSize() };
 
-            const HRESULT hr = device->CreateComputePipelineState(&pso, IID_PPV_ARGS(variant.target));
+            const HRESULT hr = LmvEvidence::HResult(LmvEvidence::Site::FlowCreatePipeline, [&] { return device->CreateComputePipelineState(&pso, IID_PPV_ARGS(variant.target)); }, LmvEvidence::Role(variant.evidenceRole));
             code->Release();
 
             if (FAILED(hr))
@@ -185,7 +188,7 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
         }
     }
 
-    if (!_sceneCut.Init(device))
+    if (!LmvEvidence::Boolean(LmvEvidence::Site::F5SceneCut,[&]{return _sceneCut.Init(device);}))
     {
         _error = _sceneCut.Error();
         return false;
@@ -196,7 +199,7 @@ bool OpticalFlowDx12::Init(ID3D12Device* device)
     heap.NumDescriptors = kDescriptorsPerPass * kPassesPerFrame * kFramesInFlight;
     heap.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
 
-    if (FAILED(device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&_heap))))
+    if (FAILED(LmvEvidence::HResult(LmvEvidence::Site::FlowCreateHeap, [&] { return device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&_heap)); })))
     {
         _error = "creating the descriptor heap";
         return false;

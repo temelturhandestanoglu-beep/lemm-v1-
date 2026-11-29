@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../diagnostics/FaultEvidenceOperations.h"
 #include <framegen/HostFgSwitchSettings.h>
 #include <framegen/ffx/FsrFramePacingTuning.h>
 #include <framegen/xefg/XeFG_Dx12.h>
@@ -565,6 +566,10 @@ void MenuCommon::UpdateManualInput(HWND targetHwnd)
         lastKey = vk;
         // receivingWmInputs = false;
         inputFlag = true;
+        if(&inputFlag==&inputMenu || &inputFlag==&inputDlssNr){
+            auto d=LmvEvidence::Value(vk);d.valid|=d.Detail|d.Role;d.detail=modifiers;d.role=&inputFlag==&inputMenu?1:2;
+            LmvEvidence::Milestone(LmvEvidence::Site::MenuKey,LmvEvidence::EventKind::Input,d);
+        }
         // The same release can arrive by message and by polling; without this the menu toggles twice.
         lastInputTick = GetTickCount64();
         LOG_DEBUG("{}", logMessage);
@@ -2145,6 +2150,7 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
             inputDlssNr = false;
             config->DlssNrEnabled = !config->DlssNrEnabled.value_or_default();
             config->PublishNrIdlePolicy();
+            LmvEvidence::Milestone(LmvEvidence::Site::NrShortcutApplied,LmvEvidence::EventKind::Transition,LmvEvidence::Value(config->DlssNrEnabled.value_or_default()));
             LOG_DEBUG("Mochizuki NR toggle: {}", config->DlssNrEnabled.value_or_default());
             ImGuiToast toast { ImGuiToastType::Info, 2000 };
             toast.setTitle("Sinir Ağıyla Görüntü İşleme");
@@ -2173,6 +2179,7 @@ void MenuCommon::HandleMenuShortcuts(RenderMenuContext& ctx)
         {
             inputMenu = false;
             _isVisible = !_isVisible;
+            LmvEvidence::Milestone(LmvEvidence::Site::OverlayApplied,LmvEvidence::EventKind::Transition,LmvEvidence::Value(_isVisible));
 
             LOG_INFO("Menu key pressed, {0}", _isVisible ? "opening ImGui" : "closing ImGui");
 

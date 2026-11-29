@@ -132,7 +132,8 @@
     "Ngx",
     "ExceptionCode",
     "Boolean",
-    "Vulkan"
+    "Vulkan",
+    "Lmxxf"
   ],
   "kind": [
     "Request",
@@ -153,8 +154,590 @@
     "1": [
       "BridgeBinding",
       "bridge",
-      "OptiScaler/diagnostics/FaultEvidence.cpp",
+      "OptiScaler/diagnostics/FaultEvidence.h",
       "authenticated host binding"
+    ],
+    "2": [
+      "HostProgressScope",
+      "diagnostics",
+      "OptiScaler/diagnostics/HostProgress.h",
+      "host phase or typed guide operation"
+    ],
+    "3": [
+      "HostFailure",
+      "diagnostics",
+      "OptiScaler/diagnostics/HostProgress.h",
+      "application failure marker"
+    ],
+    "4": [
+      "OriginalPresent",
+      "hooks",
+      "OptiScaler/hooks/FG_Hooks.cpp",
+      "original Present or Present1"
+    ],
+    "5": [
+      "F5Worker",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "F5 preparation worker"
+    ],
+    "6": [
+      "F5Adopt",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "adopt completed initialization"
+    ],
+    "7": [
+      "F5FlowInit",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "optical flow Init"
+    ],
+    "8": [
+      "F5TrustInit",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "trust mask Init"
+    ],
+    "9": [
+      "F5CompileShader",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "D3DCompile"
+    ],
+    "10": [
+      "F5SerializeRoot",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "D3D12SerializeRootSignature"
+    ],
+    "11": [
+      "F5CreateRoot",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "CreateRootSignature"
+    ],
+    "12": [
+      "F5CreatePipeline",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "CreateComputePipelineState"
+    ],
+    "13": [
+      "F5CreateHeap",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "CreateDescriptorHeap"
+    ],
+    "14": [
+      "F5CreateResource",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "CreateCommittedResource"
+    ],
+    "15": [
+      "FlowSerializeRoot",
+      "motion",
+      "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp",
+      "D3D12SerializeRootSignature"
+    ],
+    "16": [
+      "FlowCreateRoot",
+      "motion",
+      "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp",
+      "CreateRootSignature"
+    ],
+    "17": [
+      "FlowCreatePipeline",
+      "motion",
+      "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp",
+      "CreateComputePipelineState"
+    ],
+    "18": [
+      "FlowCreateHeap",
+      "motion",
+      "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp",
+      "CreateDescriptorHeap"
+    ],
+    "19": [
+      "FlowBytecode",
+      "motion",
+      "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp",
+      "lookup embedded shader bytecode"
+    ],
+    "20": [
+      "TrustSerializeRoot",
+      "motion",
+      "OptiScaler/legacy_motion/motion/TrustMask_Dx12.cpp",
+      "D3D12SerializeRootSignature"
+    ],
+    "21": [
+      "TrustCreateRoot",
+      "motion",
+      "OptiScaler/legacy_motion/motion/TrustMask_Dx12.cpp",
+      "CreateRootSignature"
+    ],
+    "22": [
+      "TrustCreatePipeline",
+      "motion",
+      "OptiScaler/legacy_motion/motion/TrustMask_Dx12.cpp",
+      "CreateComputePipelineState"
+    ],
+    "23": [
+      "TrustCreateHeap",
+      "motion",
+      "OptiScaler/legacy_motion/motion/TrustMask_Dx12.cpp",
+      "CreateDescriptorHeap"
+    ],
+    "24": [
+      "TrustCreateResource",
+      "motion",
+      "OptiScaler/legacy_motion/motion/TrustMask_Dx12.cpp",
+      "CreateCommittedResource"
+    ],
+    "25": [
+      "TrustBytecode",
+      "motion",
+      "OptiScaler/legacy_motion/motion/TrustMask_Dx12.cpp",
+      "lookup embedded shader bytecode"
+    ],
+    "26": [
+      "SnapshotWait",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "snapshot event wait"
+    ],
+    "27": [
+      "PostWait",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "post fence event wait"
+    ],
+    "28": [
+      "FrameWait",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "frame fence event wait"
+    ],
+    "29": [
+      "SnapshotFence",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "snapshot fence value"
+    ],
+    "30": [
+      "PostFence",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "post fence value"
+    ],
+    "31": [
+      "FrameFence",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "frame fence value"
+    ],
+    "32": [
+      "FenceArm",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "register fence event"
+    ],
+    "33": [
+      "QueueSignal",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "submit fence signal"
+    ],
+    "34": [
+      "MochiCompletion",
+      "diagnostics",
+      "OptiScaler/diagnostics/NrCompletionLedger.h",
+      "completed runtime receipt with optional matched host key"
+    ],
+    "35": [
+      "MochiModelWorker",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "prepare model worker"
+    ],
+    "36": [
+      "MochiGameSubmitted",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "matched game list after execute"
+    ],
+    "37": [
+      "MochiExecute",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "native list CPU submission"
+    ],
+    "38": [
+      "MochiCreate",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "table.Create"
+    ],
+    "39": [
+      "MochiPrepareSession",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "table.PrepareSession"
+    ],
+    "40": [
+      "MochiPrepareModel",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "prepareModel"
+    ],
+    "41": [
+      "MochiPrepareFrame",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "table.PrepareFrame"
+    ],
+    "42": [
+      "MochiInputs",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "table.RecordInputs"
+    ],
+    "43": [
+      "MochiOutputs",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "table.RecordOutputs"
+    ],
+    "44": [
+      "MochiEnqueue",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "table.EnqueueHip"
+    ],
+    "45": [
+      "MochiGetInfo",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "getInfo"
+    ],
+    "46": [
+      "MochiRetire",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "table.Retire"
+    ],
+    "47": [
+      "MochiCancel",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "table.CancelUnsubmitted"
+    ],
+    "48": [
+      "DanielWorker",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "workspace preparation or retirement worker"
+    ],
+    "49": [
+      "DanielSignal",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "output queue fence Signal"
+    ],
+    "50": [
+      "DanielSubmitted",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "matching native list submitted"
+    ],
+    "51": [
+      "DanielCompleted",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "submitted slot covered by finite fence"
+    ],
+    "52": [
+      "DanielReceipt",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "public copy receipt qualification"
+    ],
+    "53": [
+      "DanielDestroy",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "destroy public FFX result"
+    ],
+    "54": [
+      "DanielCreate",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "create public FFX result"
+    ],
+    "55": [
+      "DanielContextObserve",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "observe public FFX result"
+    ],
+    "56": [
+      "DanielBind",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "s.bind public FFX result"
+    ],
+    "57": [
+      "DanielDispatch",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "s.dispatch public FFX result"
+    ],
+    "58": [
+      "DanielObserve",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "s.observe public FFX result"
+    ],
+    "59": [
+      "DanielRetain",
+      "backend",
+      "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
+      "s.retainSource public FFX result"
+    ],
+    "60": [
+      "DanielAssetHost",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "validate host file"
+    ],
+    "61": [
+      "DanielAssetModel",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "validate model file"
+    ],
+    "62": [
+      "DanielAssetCarrier",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "validate carrier file"
+    ],
+    "63": [
+      "DanielSettingsFile",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "verify mod-owned settings file"
+    ],
+    "64": [
+      "DanielDemand",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "owner demand request"
+    ],
+    "65": [
+      "DanielDemandDelivery",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "matched settings file revision acknowledged"
+    ],
+    "66": [
+      "DanielModelRequest",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "request changed model"
+    ],
+    "67": [
+      "DanielFileWrite",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "write settings bytes"
+    ],
+    "68": [
+      "DanielFileFlush",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "flush settings file"
+    ],
+    "69": [
+      "DanielFileReplace",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "replace settings file"
+    ],
+    "70": [
+      "DanielAssetIndex",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "open model index"
+    ],
+    "71": [
+      "NrProfileRejected",
+      "OptiScaler",
+      "OptiScaler/Config.cpp",
+      "profile request rejected by admission"
+    ],
+    "72": [
+      "NrSelection",
+      "backend",
+      "OptiScaler/dlssnr/backend/Selector.cpp",
+      "atomic NR request generation"
+    ],
+    "73": [
+      "NrModelChange",
+      "backend",
+      "OptiScaler/dlssnr/backend/Selector.cpp",
+      "atomic model change generation"
+    ],
+    "74": [
+      "MenuKey",
+      "menu",
+      "OptiScaler/menu/menu_common.cpp",
+      "accepted menu or NR shortcut"
+    ],
+    "75": [
+      "OverlayApplied",
+      "menu",
+      "OptiScaler/menu/menu_common.cpp",
+      "applied overlay visibility"
+    ],
+    "76": [
+      "NrShortcutApplied",
+      "menu",
+      "OptiScaler/menu/menu_common.cpp",
+      "applied NR shortcut"
+    ],
+    "77": [
+      "DeviceReason11",
+      "OptiScaler",
+      "OptiScaler/Util.cpp",
+      "D3D11 GetDeviceRemovedReason"
+    ],
+    "78": [
+      "DeviceReason12",
+      "OptiScaler",
+      "OptiScaler/Util.cpp",
+      "D3D12 GetDeviceRemovedReason"
+    ],
+    "79": [
+      "FirstChance",
+      "amd",
+      "OptiScaler/dlssnr/amd/CrashSnap.cpp",
+      "filtered first-chance exception"
+    ],
+    "80": [
+      "DumpCreate",
+      "amd",
+      "OptiScaler/dlssnr/amd/CrashSnap.cpp",
+      "open minidump file"
+    ],
+    "81": [
+      "DumpWrite",
+      "amd",
+      "OptiScaler/dlssnr/amd/CrashSnap.cpp",
+      "MiniDumpWriteDump"
+    ],
+    "82": [
+      "GuideProofDecision",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "motion estimate producer eligibility"
+    ],
+    "83": [
+      "GuideExportDecision",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "typed guide export rejection"
+    ],
+    "84": [
+      "DanielPresentExecute",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "native owned list dispatch"
+    ],
+    "85": [
+      "MochiFrameProof",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "final image recorded or submitted proof"
+    ],
+    "86": [
+      "NrTypedDecision",
+      "amd",
+      "OptiScaler/dlssnr/amd/AmdBridge.cpp",
+      "typed NR frame admission"
+    ],
+    "87": [
+      "DanielBridgeExecute",
+      "amd",
+      "OptiScaler/dlssnr/amd/AmdBridge.cpp",
+      "owned queue execution"
+    ],
+    "88": [
+      "FgLock",
+      "hooks",
+      "OptiScaler/hooks/FG_Hooks.cpp",
+      "FG mutex acquisition"
+    ],
+    "89": [
+      "F5StartError",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "worker preparation launch failure"
+    ],
+    "90": [
+      "F5Init",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "worker calls aggregate F5 Init"
+    ],
+    "91": [
+      "F5SafetyInit",
+      "amd",
+      "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+      "optional safety resource initialization"
+    ],
+    "92": [
+      "F5SceneCut",
+      "motion",
+      "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp",
+      "optional inner scene-cut initialization"
+    ],
+    "93": [
+      "MochiPrepareReceipt",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "successful PrepareFrame output handle qualification"
+    ],
+    "94": [
+      "XePresentStatus",
+      "hooks",
+      "OptiScaler/hooks/FG_Hooks.cpp",
+      "GetLastPresentStatus actual query"
+    ],
+    "95": [
+      "MochiDestroyFailedSession",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "destroy after failed PrepareSession"
+    ],
+    "96": [
+      "MochiIdleRetireRequest",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "request idle retirement"
+    ],
+    "97": [
+      "MochiIdleRelease",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "runtime idle lease release result"
+    ],
+    "98": [
+      "DanielAssetProbe",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "explicit local asset verification result"
     ]
   },
   "record_flags": {

@@ -10,7 +10,7 @@ namespace Lemmylevni::Diagnostics::FaultEvidence
 {
 enum class EvidenceClass : uint32_t { ApplicationWork, FileIo, CpuLock, CpuWait, GpuFence, QueueSubmission, ExternalSdk, Present, Ipc };
 enum class Outcome : uint32_t { Running, Returned, Failed, Deferred, Cancelled, Unwound, NoResult };
-enum class ResultDomain : uint32_t { None, HResult, Win32, Win32Wait, Ffx, XeFG, Ngx, ExceptionCode, Boolean, Vulkan };
+enum class ResultDomain : uint32_t { None, HResult, Win32, Win32Wait, Ffx, XeFG, Ngx, ExceptionCode, Boolean, Vulkan, Lmxxf };
 enum class EventKind : uint32_t { Request, Queued, Started, Prepared, Submitted, Completed, Cancelled, Failure, Input, BridgeBinding, LongReturn, Transition, Scope };
 enum class SiteId : uint32_t {
 #define FE_SITE(id, name, component, file, operation) name=id,
@@ -144,7 +144,7 @@ inline bool ValidHeader(const Metadata& w) noexcept {
 inline bool ValidRecord(const uint32_t* w,uint32_t pub,unsigned pool) noexcept {
     if(!w[0] || w[0]!=(pub>>1) || !w[2] || !Get(w+8) || w[1]>=w[0] ||
        w[4]>uint32_t(EvidenceClass::Ipc) || w[5]>uint32_t(Outcome::NoResult) ||
-       w[6]>uint32_t(ResultDomain::Vulkan) || w[7]>uint32_t(EventKind::Scope) || w[14]>=2048 || w[37]>=128) return false;
+       w[6]>uint32_t(ResultDomain::Lmxxf) || w[7]>uint32_t(EventKind::Scope) || w[14]>=2048 || w[37]>=128) return false;
     const auto outcome=Outcome(w[5]);
     const auto kind=EventKind(w[7]);
     if(outcome==Outcome::Running && (pool!=0 || Get(w+10) || w[6] || Get(w+12))) return false;

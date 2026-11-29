@@ -1,3 +1,4 @@
+#include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
 #include "OptiScaler/dlssnr/backend/MochizukiIdle.h"
 #include <array>
 #include <barrier>

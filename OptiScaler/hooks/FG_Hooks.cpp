@@ -187,7 +187,7 @@ static HRESULT ForwardNestedPresent(IDXGISwapChain* source, UINT flags, Forward 
     else if (entryKey) return DXGI_ERROR_WAS_STILL_DRAWING;
     const auto forwardNative = [&] {
         FrameLifecycle::Dx12::NativeForwardScope ownerForward(source, false, role);
-        return forward();
+        return forward(role);
     };
     if (state.activeFgOutput == FGOutput::DLSSG && !(flags & DXGI_PRESENT_TEST))
     {
@@ -1431,9 +1431,9 @@ HRESULT FGHooks::hkFGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags
 {
     const FGPresentRecursion::Scope call;
     if (!call.outermost)
-        return ForwardNestedPresent(This, Flags, [&] {
-            return Lemmylevni::Diagnostics::HostProgress::Call(
-                Lemmylevni::Diagnostics::HostProgress::Phase::SdkPresent,
+        return ForwardNestedPresent(This, Flags, [&](FrameLifecycle::PresentRole role) {
+            namespace HP=Lemmylevni::Diagnostics::HostProgress;
+            return HP::OriginalPresent({HP::PresentPath::Nested,false,role==FrameLifecycle::PresentRole::SdkTransaction}, This,
                 [&] { return o_FGSCPresent(This, SyncInterval, Flags); });
         });
     const auto& state=State::Instance();
@@ -1451,9 +1451,9 @@ HRESULT FGHooks::hkFGPresent1(IDXGISwapChain1* This, UINT SyncInterval, UINT Fla
 {
     const FGPresentRecursion::Scope call;
     if (!call.outermost)
-        return ForwardNestedPresent(This, Flags, [&] {
-            return Lemmylevni::Diagnostics::HostProgress::Call(
-                Lemmylevni::Diagnostics::HostProgress::Phase::SdkPresent,
+        return ForwardNestedPresent(This, Flags, [&](FrameLifecycle::PresentRole role) {
+            namespace HP=Lemmylevni::Diagnostics::HostProgress;
+            return HP::OriginalPresent({HP::PresentPath::Nested,true,role==FrameLifecycle::PresentRole::SdkTransaction}, This,
                 [&] { return o_FGSCPresent1(This, SyncInterval, Flags, pPresentParameters); });
         });
     const auto& state=State::Instance();
@@ -1490,10 +1490,12 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     else if (IsActiveFGSwapchain(This)) return DXGI_ERROR_WAS_STILL_DRAWING;
     const auto forwardOriginal = [&]() {
         FrameLifecycle::Dx12::NativeForwardScope ownerForward(This, false, lifecycleRole);
-        Lemmylevni::Diagnostics::HostProgress::Scope presentProgress(
-            Lemmylevni::Diagnostics::HostProgress::Phase::SdkPresent);
-        if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
-        return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+        namespace HP=Lemmylevni::Diagnostics::HostProgress;
+        return HP::OriginalPresent({HP::PresentPath::Generic,pPresentParameters!=nullptr,
+            lifecycleRole==FrameLifecycle::PresentRole::SdkTransaction}, This, [&] {
+            if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
+            return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+        });
     };
 
     if (lifecyclePresent && lifecyclePresent->MaintenanceContinuation()) return forwardOriginal();
@@ -1546,7 +1548,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         auto admissionLock = Lemmylevni::Diagnostics::HostProgress::Call(
             Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
             [&] { return OwnedTryLockGuard(xefgOwner->Mutex, 2); });
-        if (!admissionLock)
+        if (!LmvEvidence::LockResult(LmvEvidence::Site::FgLock,&xefgOwner->Mutex,static_cast<bool>(admissionLock)))
             return DXGI_ERROR_WAS_STILL_DRAWING;
         MenuOverlayDx::DiscardFrameGenerationTiming();
         xefgOwner->SkipPresentAdmission();
@@ -1583,7 +1585,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         auto* owner = state.currentFG;
         if (!Lemmylevni::Diagnostics::HostProgress::Call(
                 Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
-                [&] { return owner->Mutex.try_lock(2); }))
+                [&] { return LmvEvidence::LockResult(LmvEvidence::Site::FgLock,&owner->Mutex,owner->Mutex.try_lock(2)); }))
             return DXGI_ERROR_WAS_STILL_DRAWING;
         mutexOwner = owner;
         nativeSourceLease = owner;
@@ -1633,7 +1635,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         (state.activeFgOutput==FGOutput::DLSSG || config->FGUseMutexForSwapchain.value_or_default()))
     {
         Lemmylevni::Diagnostics::HostProgress::Call(
-            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock, [&] { native->Mutex.lock(2); });
+            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock, [&] { LmvEvidence::Lock(LmvEvidence::Site::FgLock,&native->Mutex,[&]{native->Mutex.lock(2);}); });
         mutexOwner=nativeSourceLease=native;
         mutexUsed=true;
     }
@@ -1703,7 +1705,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     {
         LOG_TRACE("Waiting FG->Mutex 2, current: {}", fg->Mutex.getOwner());
         Lemmylevni::Diagnostics::HostProgress::Call(
-            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock, [&] { fg->Mutex.lock(2); });
+            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock, [&] { LmvEvidence::Lock(LmvEvidence::Site::FgLock,&fg->Mutex,[&]{fg->Mutex.lock(2);}); });
         mutexOwner=fg;
         mutexUsed = true;
         LOG_TRACE("Accuired FG->Mutex: {}", fg->Mutex.getOwner());
@@ -1785,7 +1787,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                 xefgOwner->SuppressAdmission();
             else if (auto lease = Lemmylevni::Diagnostics::HostProgress::Call(
                          Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
-                         [&] { return OwnedTryLockGuard(xefgOwner->Mutex, 2); }); lease)
+                         [&] { return OwnedTryLockGuard(xefgOwner->Mutex, 2); }); LmvEvidence::LockResult(LmvEvidence::Site::FgLock,&xefgOwner->Mutex,static_cast<bool>(lease)))
                 xefgOwner->SuppressAdmission();
         }
         // MFG Unlocker OptiScaler 1.7.1 (pairfix.1): the game's FSR FG present callback draws its UI on every
@@ -1965,11 +1967,12 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                 state.slFGInputs.modernDebugPresent(xefgOwner,This,fgFeatureActive);
             if (xefgSource && !finalImagePrepared)
                 state.slFGInputs.modernSkipPresent(xefgOwner);
-            Lemmylevni::Diagnostics::HostProgress::Scope presentProgress(
-                Lemmylevni::Diagnostics::HostProgress::Phase::SdkPresent);
-            if (pPresentParameters == nullptr)
-                return o_FGSCPresent(This, SyncInterval, Flags);
-            return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+            namespace HP=Lemmylevni::Diagnostics::HostProgress;
+            return HP::OriginalPresent({HP::PresentPath::Normal,pPresentParameters!=nullptr,
+                lifecycleRole==FrameLifecycle::PresentRole::SdkTransaction}, This, [&] {
+                if (pPresentParameters == nullptr) return o_FGSCPresent(This, SyncInterval, Flags);
+                return o_FGSCPresent1((IDXGISwapChain1*) This, SyncInterval, Flags, pPresentParameters);
+            });
         };
         result = ForwardDlssgDisplay(This, forward, nullptr, !finalImageOwned);
     }
@@ -2010,7 +2013,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         const auto sdkResult = query != nullptr
             ? Lemmylevni::Diagnostics::HostProgress::Call(
                 Lemmylevni::Diagnostics::HostProgress::Phase::SdkStatus,
-                [&] { return query((xefg_swapchain_handle_t) xefgContext, &status); })
+                [&] { return LmvEvidence::ExactStatus(LmvEvidence::Site::XePresentStatus,LmvEvidence::ResultDomain::XeFG,
+                    XEFG_SWAPCHAIN_RESULT_SUCCESS,[&]{return query((xefg_swapchain_handle_t) xefgContext, &status);}); })
             : XEFG_SWAPCHAIN_RESULT_ERROR_UNINITIALIZED;
 
         const bool attributable = xefgObservation.Finish() && result == S_OK;

@@ -39,7 +39,7 @@ Namespace: `Lemmylevni::Diagnostics::FaultEvidence`. Define these names in the p
 ```cpp
 enum class EvidenceClass : uint32_t { ApplicationWork, FileIo, CpuLock, CpuWait, GpuFence, QueueSubmission, ExternalSdk, Present, Ipc };
 enum class Outcome : uint32_t { Running, Returned, Failed, Deferred, Cancelled, Unwound, NoResult };
-enum class ResultDomain : uint32_t { None, HResult, Win32, Win32Wait, Ffx, XeFG, Ngx, ExceptionCode, Boolean, Vulkan };
+enum class ResultDomain : uint32_t { None, HResult, Win32, Win32Wait, Ffx, XeFG, Ngx, ExceptionCode, Boolean, Vulkan, Lmxxf };
 struct Correlation; // named fixed-width fields and validity bits described above
 struct Details;     // named fixed-width fields described above
 struct Span;        // slot + unique invocation token; invalid is a no-op

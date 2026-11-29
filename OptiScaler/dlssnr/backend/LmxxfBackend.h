@@ -1,4 +1,5 @@
 #pragma once
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include "Host.h"
 #include "NrLiveSwitch.h"
 #include "MochizukiIdle.h"
@@ -89,6 +90,7 @@ class LmxxfBackend final : public Host
     Api* api = nullptr;
     struct PendingJobInfo
     {
+        LmvEvidence::Correlation evidence{};
         void* job = nullptr;
         ID3D12CommandList* cmd = nullptr;
         bool producerSubmitted = false; // owned game producer escaped; recycle must not cancel it

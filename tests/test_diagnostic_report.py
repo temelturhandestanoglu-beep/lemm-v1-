@@ -39,7 +39,10 @@ if all(r['exit_code']==0 for r in results):
                 text=z.read(name).decode('utf-8')
                 for private in ('Mustafa','MUSTAFA-PC','Çağrı Şen','özel renk','kişisel klasör'):
                     assert private not in text,(name,private)
+            recorder=json.loads(z.read('gunlukler/olay-kaydi.json'))
+            assert recorder['available'] is False and recorder['sdk_internal_cause']=='unknown'
             report=json.loads(z.read('Rapor.json'))
+            assert 'Olay kaydı' in report['olay_kaydi'] and 'Olay kaydı' in z.read('SONUC.txt').decode()
             assert report['nr']['model']['sha256']=='a'*64
             assert report['bilesenler'][0]['sha256']=='b'*64
             hashes=z.read('SHA256SUMS.txt').decode().splitlines()

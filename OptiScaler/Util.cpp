@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "diagnostics/FaultEvidenceOperations.h"
 #include <numeric>
 
 #include "Util.h"
@@ -903,7 +904,7 @@ bool Util::CheckForRealObject(std::string functionName, IUnknown* pObject, IUnkn
 
 void Util::GetDeviceRemovedReason(ID3D11Device* pDevice)
 {
-    auto reason = pDevice->GetDeviceRemovedReason();
+    auto reason = LmvEvidence::HResult(LmvEvidence::Site::DeviceReason11, [&] { return pDevice->GetDeviceRemovedReason(); }, LmvEvidence::Object(pDevice));
 
     switch (reason)
     {
@@ -966,7 +967,7 @@ void Util::GetDeviceRemovedReason(ID3D12Device* pDevice)
 {
     if (!pDevice)
         return;
-    auto reason = pDevice->GetDeviceRemovedReason();
+    auto reason = LmvEvidence::HResult(LmvEvidence::Site::DeviceReason12, [&] { return pDevice->GetDeviceRemovedReason(); }, LmvEvidence::Object(pDevice));
 
     switch (reason)
     {

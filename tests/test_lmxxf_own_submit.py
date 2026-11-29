@@ -33,6 +33,7 @@ def idle_queue_tracking(source, header):
 
 
 FIXTURE=r'''
+#include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
 #include "OptiScaler/dlssnr/amd/PreSrSubmissionState.h"
 #include <functional>
@@ -104,7 +105,7 @@ struct LmxxfBackend{
     std::mutex jobMutex;
     Api apiStorage;Api* api=&apiStorage;
     void* session=expectedSession;
-    struct Pending{void* job=nullptr;ID3D12CommandList* cmd=nullptr;bool producerSubmitted=false;}pendingJobInfo;
+    struct Pending{void* job=nullptr;ID3D12CommandList* cmd=nullptr;bool producerSubmitted=false;LmvEvidence::Correlation evidence{};}pendingJobInfo;
     std::atomic<ID3D12CommandList*> pendingList{nullptr};
     std::string status;
     struct Capture {void Fail(const char*){} bool Active(){return false;} template<class F>void Attempt(F f){f();} void Submitted(ID3D12CommandQueue*,MochizukiNrInfo&,bool){}}; Capture* capture=nullptr;

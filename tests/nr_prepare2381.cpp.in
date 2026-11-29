@@ -1,3 +1,5 @@
+#include "diagnostics/FaultEvidenceOperations.h"
+#include "framegen/lifecycle/FrameBundle.h"
 #include "dlssnr/backend/NrLiveSwitch.h"
 #include "dlssnr/backend/NrFrameReceipt.h"
 #include "dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h"
@@ -55,7 +57,7 @@ bool OnDevice(Device*,ID3D12Resource* image){return image&&image->sameDevice;}
 // @DANIEL_HELPERS@
 namespace Microsoft::WRL {template<class T>struct ComPtr{T* p;ComPtr(T* input):p(input){}};}
 namespace AmdPreSr{
-struct Frame{ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr,*exposure=nullptr;UINT width=1280,height=720,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
+struct Frame{FrameLifecycle::FrameIdentity identity{};ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr,*exposure=nullptr;UINT width=1280,height=720,motionWidth=0,motionHeight=0,guideWidth=0,guideHeight=0;
     D3D12_RESOURCE_STATES colourState=1,motionState=2,depthState=3;float motionScaleX=1,motionScaleY=1,jitterX=0,jitterY=0;bool depthInverted=false,afterUpscale=false;};
 struct Settings{bool firstPass=false,rawGuidesForActivation=false;};
 struct ColorEncoding{
@@ -202,7 +204,7 @@ struct LmxxfBackend{
         // @RECORD_GUIDES@
     }
 };
-namespace {struct SessionPreparation{LmxxfBackend* host;HMODULE module;};}
+namespace {struct SessionPreparation{LmxxfBackend* host;HMODULE module;LmvEvidence::Correlation key;};}
 // @MOCHI@
 }
 int main(int argc,char** argv){try{

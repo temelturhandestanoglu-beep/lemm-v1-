@@ -26,7 +26,7 @@ def main():
     start=text.index('        namespace Fov = AmdPreSr::Foveation;',text.index('    bool Frame(ID3D12Resource* back,'))
     end=text.index('        const auto finishConsumer =',start)
     production=text[start:end]
-    consumer=text[text.index('            if (proof) { submissionInfo=*proof;submissionInfoValid=true; }',end):text.index('            if (neural && !modified',end)]
+    consumer=text[text.index('            if (proof) { submissionInfo=*proof;',end):text.index('            if (neural && !modified',end)]
     backend=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
     header=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.h').read_text()
     def block(src,marker):

@@ -115,6 +115,16 @@ void FrameDiagnosticWorker()
 }
 void PublishFrameDiagnostic(const NrDiag::Event& event) noexcept
 {
+    using R=NrDiag::Reason;
+    switch(event.reason){
+    case R::Warming:case R::Settling:case R::SlotsUnavailable:case R::InvalidInput:case R::EpochChanged:
+    case R::ProofUnavailable:case R::RecordFailed:case R::SubmissionFailed:case R::ForeignDevice:{
+        LmvEvidence::Details d{};d.valid=d.Phase|d.Detail;d.phase=unsigned(event.phase);d.detail=unsigned(event.reason);
+        const bool deferred=event.reason==R::Warming || event.reason==R::Settling || event.reason==R::SlotsUnavailable;
+        LmvEvidence::Decision(LmvEvidence::Site::NrTypedDecision,event.evidence,d,deferred?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed);
+        break;}
+    default:break;
+    }
     try
     {
         static std::atomic_flag started = ATOMIC_FLAG_INIT;
@@ -617,6 +627,7 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
     const ComPtr<ID3D12CommandQueue> expectedQueue=danielBackendQueue;
     const auto mask=DlssNr::Person::Worker().Latest();
     auto submit=[=](ID3D12CommandQueue* actualQueue) {
+        LmvEvidence::Context callbackEvidence(inputDiagnostic.evidence);
         std::lock_guard frameGuard(frameMutex);
         if(learnNativeQueue)ObserveDanielNativeQueue(actualQueue,epoch,serial);
         FrameDiagnosticScope diagnostic;diagnostic.event=inputDiagnostic;
@@ -721,7 +732,7 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             ID3D12CommandList* lists[]{producer,effects};const UINT count=accepted?2u:1u;
             runtime->Submitting(actualQueue,count,lists);
             recording.escaped=true;
-            executed=DanielRuntime::Gpu::ExecuteOwned(actualQueue,count,lists);
+            executed=LmvEvidence::Boolean(LmvEvidence::Site::DanielBridgeExecute,[&]{return DanielRuntime::Gpu::ExecuteOwned(actualQueue,count,lists);},LmvEvidence::EvidenceClass::QueueSubmission);
             if(!executed) {runtime->SubmissionDeclined(producer);recording.escaped=false;observed.reason=NrDiag::Reason::SubmissionUnavailable;return;}
             // This fence follows BOTH the host producer and all image consumers.
             runtime->Submitted(actualQueue,count,lists);
@@ -1233,6 +1244,10 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         nrOwner.Follow({reinterpret_cast<std::uintptr_t>(params),++nrSourceGeneration});++preSrEpoch;
     }
     f.identity={nrInputSession,runSerial,0,nrSourceGeneration,0};
+    const auto frameKey=LmvEvidence::Request(LmvEvidence::Source(LmvEvidence::LocalFrame(f.identity,
+        Lemmylevni::Diagnostics::HostProgress::Capture()),reinterpret_cast<uintptr_t>(params),nrSourceGeneration),requested.generation);
+    event.evidence=frameKey;
+    LmvEvidence::Context frameEvidence(frameKey);
     auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
     if(mochi)mochi->SetLiveDemand(active==DlssNr::Backend::Kind::Mochizuki || requested.kind==DlssNr::Backend::Kind::Mochizuki);
     auto* poolForSwitch=preSrSubmissions.load();
@@ -1441,6 +1456,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const auto inputDiagnostic=event;
     const auto capturedRequest=DlssNr::Backend::RequestedSelection();
     auto submit=[=](ID3D12CommandQueue* actualQueue) {
+        LmvEvidence::Context callbackEvidence(inputDiagnostic.evidence);
         // No jobMutex is held by the between thunk. This is the same lock order
         // as Run: frameMutex -> backend jobMutex. Immutable frame/resource/settings
         // snapshots remain valid through reset and covering-fence retirement.
@@ -1530,7 +1546,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
            prepared.prepared_frame==deferred->identity.frame) {
             event.runtimeSession=prepared.prepared_session;event.runtimeJob=prepared.prepared_job;
             event.runtimeResetKnown=true;event.runtimeReset=prepared.prepared_reset_mask;
-            completionLedger.Remember(prepared,event.frame,serial,event);
+            completionLedger.Remember(prepared,event.frame,serial,event,LmvEvidence::Owner(frameKey,f.nrEpoch));
         }
         if(auto completed=completionLedger.Observe(prepared,runSerial,event.frame))PublishFrameDiagnostic(*completed);
     }

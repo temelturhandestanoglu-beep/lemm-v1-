@@ -1,3 +1,4 @@
+inline unsigned GetLastError(){return 5;}
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -326,7 +327,7 @@ void InvalidateFastInfo(unsigned){}
 namespace DlssNr::Backend {struct LmxxfBackend {
     struct GuideBoundary{void Submitting(UINT,ID3D12CommandList* const*){}void Submitted(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*){}};GuideBoundary* guides=nullptr;
     std::mutex jobMutex;Api storage;Api* api=&storage;void* session=reinterpret_cast<void*>(1);
-    struct Pending{void* job=nullptr;ID3D12CommandList* cmd=nullptr;}pendingJobInfo;
+    struct Pending{void* job=nullptr;ID3D12CommandList* cmd=nullptr;LmvEvidence::Correlation evidence{};}pendingJobInfo;
     std::atomic<ID3D12CommandList*>pendingList{nullptr};
     struct Capture{void Fail(const char*){}bool Active(){return false;}template<class F>void Attempt(F f){f();}void Submitted(ID3D12CommandQueue*,MochizukiNrInfo&,bool){}};Capture* capture=nullptr;
     void SetStatus(const char*){}const char* Status(){return "boundary status";}void InvalidateHistory(){}

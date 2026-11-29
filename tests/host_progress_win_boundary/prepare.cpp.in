@@ -1,3 +1,4 @@
+#include "diagnostics/FaultEvidenceOperations.h"
 // Real PrepareGuides and CopyNativeMotion; replace only D3D/provider calls and the log sink.
 #include "windows.h"
 #define _WIN32 1

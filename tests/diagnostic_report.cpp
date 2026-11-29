@@ -122,6 +122,8 @@ int main(int argc,char**argv) {
         Budget budget;
         std::vector<Attachment> attachments{{"ayarlar/OptiScaler.ini",privateText,false,"Okundu"},
             {"gunlukler/OptiScaler.log","başlangıç\n"+privateText,false,"Okundu"}};
+        data.faultEvidence=FaultEvidence::Report::Format(nullptr,privateText);
+        attachments.push_back({"gunlukler/olay-kaydi.json",data.faultEvidence.dump(),false,"Okundu"});
         const auto archive=BuildArchive(data,attachments,redact,budget);
         auto zip=out/fs::path(u8"Türkçe rapor [1].zip");PublishArchive(zip,archive,budget);
         check(fs::file_size(zip)==archive.size(),"complete archive published");++scenarios;

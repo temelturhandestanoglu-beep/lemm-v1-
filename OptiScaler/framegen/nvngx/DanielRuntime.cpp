@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include "DanielRuntime.h"
 #include "DanielHostContract.h"
 #include "DanielRuntimePaths.h"
@@ -236,7 +237,10 @@ bool WriteAtomic(const fs::path& path, std::string_view text)
     // the owned tree would permit an accidental write into a user's real store.
     const DWORD attributes = GetFileAttributesW(path.c_str());
     if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
-    if (ReadEquals(path, text)) return true;
+    if (ReadEquals(path, text)) {
+        LmvEvidence::Milestone(LmvEvidence::Site::DanielSettingsFile,LmvEvidence::EventKind::Transition,LmvEvidence::Value(0));
+        return true;
+    }
     static std::atomic<std::uint64_t> nextTemporaryId {0};
     const auto prefix = path.wstring() + L".tmp-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
                         std::to_wstring(GetCurrentThreadId()) + L"-";
@@ -257,15 +261,15 @@ bool WriteAtomic(const fs::path& path, std::string_view text)
                 return false;
             }
             DWORD count = 0;
-            written = WriteFile(output.handle, text.data(), static_cast<DWORD>(text.size()), &count, nullptr) &&
-                      count == text.size() && FlushFileBuffers(output.handle);
+            written = LmvEvidence::WinBool(LmvEvidence::Site::DanielFileWrite, [&] { return WriteFile(output.handle, text.data(), static_cast<DWORD>(text.size()), &count, nullptr); }, []{return GetLastError();}) &&
+                      count == text.size() && LmvEvidence::WinBool(LmvEvidence::Site::DanielFileFlush, [&] { return FlushFileBuffers(output.handle); }, []{return GetLastError();});
         }
-        if (!written || !MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        if (!written || !LmvEvidence::WinBool(LmvEvidence::Site::DanielFileReplace, [&] { return MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); }, []{return GetLastError();}))
         {
             DeleteFileW(temporary.c_str());
             return false;
         }
-        return ReadEquals(path, text);
+        return LmvEvidence::Boolean(LmvEvidence::Site::DanielSettingsFile,[&]{return ReadEquals(path,text);},LmvEvidence::EvidenceClass::FileIo);
     }
     return false;
 }
@@ -402,19 +406,28 @@ void BootstrapHost()
     const auto hostBytes = fs::file_size(hostPath, error);
     const auto* identity = error ? nullptr : FindHostBySize(hostBytes);
     DlssNr::Backend::CheckedAsset host;
-    if (!identity || !host.Open(hostPath, identity->bytes, identity->sha256))
+    if (!identity || !LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetHost, [&] { return host.Open(hostPath, identity->bytes, identity->sha256); }, LmvEvidence::EvidenceClass::FileIo))
         throw std::runtime_error("neuralhub_host.dll boyutu/SHA-256 desteklenen sürümlerle eşleşmiyor");
     FileHandle index;
-    index.handle = CreateFileW((binding->dataDirectory / L"index.ini").c_str(), GENERIC_READ,
-                               FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    index.handle = LmvEvidence::OpenFile(LmvEvidence::Site::DanielAssetIndex,INVALID_HANDLE_VALUE,
+            [&]{return CreateFileW((binding->dataDirectory / L"index.ini").c_str(), GENERIC_READ,
+                               FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);},[]{return GetLastError();});
     if (index.handle == INVALID_HANDLE_VALUE) throw std::runtime_error("model index.ini güvenli okunamadı");
     DlssNr::Backend::CheckedAsset nrModel,fgModel,carrierAsset;
     const bool supportsNr=identity->version=="v0.10.0-pre.1";
-    const bool nrValid=requested.nr&&supportsNr&&binding->nr&&VerifyModel(*binding,Paths::Slot::Nr,nrModel);
-    const bool fgValid=requested.fg&&binding->fg&&VerifyModel(*binding,Paths::Slot::Fg,fgModel);
+    const bool nrValid=requested.nr&&supportsNr&&binding->nr&&LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetModel, [&] { return VerifyModel(*binding,Paths::Slot::Nr,nrModel); }, LmvEvidence::EvidenceClass::FileIo,LmvEvidence::Role(1));
+    const bool fgValid=requested.fg&&binding->fg&&LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetModel, [&] { return VerifyModel(*binding,Paths::Slot::Fg,fgModel); }, LmvEvidence::EvidenceClass::FileIo,LmvEvidence::Role(2));
+    if(!requested.nr || !supportsNr || !binding->nr){
+        auto d=LmvEvidence::Role(1);d.valid|=d.Detail;d.detail=!requested.nr?1u:!supportsNr?2u:3u;
+        LmvEvidence::Milestone(LmvEvidence::Site::DanielAssetModel,LmvEvidence::EventKind::Transition,d,LmvEvidence::Outcome::NoResult);
+    }
+    if(!requested.fg || !binding->fg){
+        auto d=LmvEvidence::Role(2);d.valid|=d.Detail;d.detail=!requested.fg?1u:3u;
+        LmvEvidence::Milestone(LmvEvidence::Site::DanielAssetModel,LmvEvidence::EventKind::Transition,d,LmvEvidence::Outcome::NoResult);
+    }
     auto enabled=Shared::Enable(requested,supportsNr,nrValid,fgValid);
     bool carrierValid=false;
-    if(enabled.nr)carrierValid=VerifyCarrier(carrierAsset);
+    if(enabled.nr)carrierValid=LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetCarrier, [&] { return VerifyCarrier(carrierAsset); }, LmvEvidence::EvidenceClass::FileIo);
     if(enabled.nr&&!carrierValid){enabled.nr=false;SetNrStatus("copy adapter dosyası/SHA-256 sidecar geçersiz; NR başlatılmadı");}
     else if(requested.nr&&!supportsNr)SetNrStatus("bu host NR için desteklenmiyor; exact v0.10.0-pre.1 gerekli");
     else if(requested.nr&&!nrValid)SetNrStatus("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
@@ -606,23 +619,26 @@ bool VerifyNrAssets()
         const auto size = fs::file_size(path, error);
         const auto* identity = error ? nullptr : FindHostBySize(size);
         DlssNr::Backend::CheckedAsset host, model, carrier;
-        if (!identity || identity->version != "v0.10.0-pre.1" || !host.Open(path, size, identity->sha256))
+        if (!identity || identity->version != "v0.10.0-pre.1" || !LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetHost, [&] { return host.Open(path, size, identity->sha256); }, LmvEvidence::EvidenceClass::FileIo))
             throw std::runtime_error("v0.10.0-pre.1 host boyutu/SHA-256 doğrulanamadı");
         FileHandle index;
-        index.handle = CreateFileW((binding->dataDirectory / L"index.ini").c_str(), GENERIC_READ,
-                                   FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        index.handle = LmvEvidence::OpenFile(LmvEvidence::Site::DanielAssetIndex,INVALID_HANDLE_VALUE,
+            [&]{return CreateFileW((binding->dataDirectory / L"index.ini").c_str(), GENERIC_READ,
+                                   FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);},[]{return GetLastError();});
         auto current = *binding;
         if (index.handle == INVALID_HANDLE_VALUE) throw std::runtime_error("Data/index.ini okunamadı");
         current.nr = Paths::ValidateModel(current.dataDirectory, ReadModelIndex(current.dataDirectory, Paths::Slot::Nr));
-        if (!VerifyModel(current, Paths::Slot::Nr, model))
+        if (!LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetModel, [&] { return VerifyModel(current, Paths::Slot::Nr, model); }, LmvEvidence::EvidenceClass::FileIo,LmvEvidence::Role(1)))
             throw std::runtime_error("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
-        if (!VerifyCarrier(carrier))
+        if (!LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetCarrier, [&] { return VerifyCarrier(carrier); }, LmvEvidence::EvidenceClass::FileIo))
             throw std::runtime_error("copy adapter dosyası/SHA-256 sidecar doğrulanamadı");
         valid = true;
         message = IsStarted() && !NrReady() ? "varlıklar hazır; NR için oyun yeniden başlatılmalı"
                                            : "host, model ve copy adapter dosyaları doğrulandı";
     }
     catch (const std::exception& e) { message = e.what(); }
+    LmvEvidence::Observe(LmvEvidence::Site::DanielAssetProbe,LmvEvidence::EventKind::Transition,LmvEvidence::Current(),{},
+        valid?LmvEvidence::Outcome::Returned:LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Boolean,valid);
     state.nrAvailable.store(valid, std::memory_order_release);
     // A disk check is not a successful startup. Keep a terminal bootstrap
     // diagnostic visible until the process restarts, even if assets are valid.
@@ -680,7 +696,7 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
         }
         // Read the started slots, never the menu's pending provider choices.
         // Bootstrap published these immutable flags before NrReady became true.
-        if (!WriteAtomic(binding.gameIni, Shared::GameSettings({demand, FgReady()}, next,true)))
+        if (!LmvEvidence::Boolean(LmvEvidence::Site::DanielSettingsFile,[&]{return WriteAtomic(binding.gameIni, Shared::GameSettings({demand, FgReady()}, next,true));},LmvEvidence::EvidenceClass::FileIo))
             throw std::runtime_error("özel oyun ayar dosyası atomik yazılamadı/doğrulanamadı");
         state.nrSettings = next;
         state.PublishFast(next.FastStrength());
@@ -715,6 +731,9 @@ DWORD WINAPI DemandWorker(void*)
             state.demandChanged.wait(lock,[&]{return state.demandRevision!=state.deliveredRevision;});
             revision=state.demandRevision;
         }
+        LmvEvidence::Context cohort(LmvEvidence::Correlation{}); // Multiple owners may contribute to this revision.
+        LmvEvidence::Milestone(LmvEvidence::Site::DanielDemandDelivery,LmvEvidence::EventKind::Started,LmvEvidence::Value(revision));
+        LmvEvidence::Scope delivery(LmvEvidence::Site::DanielDemandDelivery,LmvEvidence::EvidenceClass::FileIo,{},LmvEvidence::Value(revision));
         bool delivered=false;
         {
             // A demand-only publication must not restore the settings snapshot
@@ -738,7 +757,11 @@ DWORD WINAPI DemandWorker(void*)
             }else delivered=ApplyNrSettings(settings);
         }
         std::unique_lock lock(state.demandMutex);
-        if(delivered && revision==state.demandRevision)state.deliveredRevision=revision;
+        delivery.Finish(delivered?LmvEvidence::Outcome::Returned:LmvEvidence::Outcome::Deferred,LmvEvidence::ResultDomain::Boolean,delivered);
+        if(delivered && revision==state.demandRevision){
+            state.deliveredRevision=revision;
+            LmvEvidence::Milestone(LmvEvidence::Site::DanielDemandDelivery,LmvEvidence::EventKind::Transition,LmvEvidence::Value(revision));
+        }
         else state.demandChanged.wait_for(lock,std::chrono::milliseconds(250));
     }
 }
@@ -777,6 +800,7 @@ bool RequestNrSettings(const Shared::NrSettings& requested)
         state.requestedModel=next;
         state.nrSettingsStatus="Daniel NR: önceki modelin GPU işi tamamlanana kadar gerçek kare sunuluyor.";
         ++state.demandRevision;
+        LmvEvidence::Milestone(LmvEvidence::Site::DanielModelRequest,LmvEvidence::EventKind::Request,LmvEvidence::Value(state.demandRevision));
         DlssNr::Backend::ModelChanged(DlssNr::Backend::Kind::Daniel);
     }
     state.demandChanged.notify_one();return true;
@@ -801,6 +825,8 @@ bool SetNrDemand(std::uintptr_t owner,std::uint64_t epoch,bool enabled)
         bool any=false;for(const auto& demand:state.demands)any|=demand.enabled;
         state.nrDemand.store(any,std::memory_order_release);
         ++state.demandRevision;
+        auto d=LmvEvidence::Value(state.demandRevision);d.valid|=d.Object|d.Detail;d.object=owner;d.detail=enabled;
+        LmvEvidence::Observe(LmvEvidence::Site::DanielDemand,LmvEvidence::EventKind::Request,LmvEvidence::Owner(LmvEvidence::Current(),epoch),d);
         state.demandChanged.notify_one();
     }
     if(!state.demandWorker){

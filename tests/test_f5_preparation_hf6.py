@@ -45,6 +45,7 @@ def immediate_preparation(root, device_type):
         return "struct F5Preparation {enum class State {Idle, Failed};};"
     platform = r'''#define HAS_F5_PREPARATION
 namespace DeterministicF5 {
+inline unsigned GetLastError(){return 0;}
 using ID3D12Device = @DEVICE@;
 using HMODULE = void*;
 using LPCWSTR = const wchar_t*;

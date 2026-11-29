@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include "Selector.h"
 #include "MochizukiRouteController.h"
 #include <Config.h>
@@ -24,6 +25,7 @@ void ModelChanged(Kind kind){
     auto previous=Selection().load(std::memory_order_acquire);
     while ((previous&3)==static_cast<unsigned>(kind) && (previous>>2)!=(UINT64_MAX>>2)) {
         if (Selection().compare_exchange_weak(previous,previous+4,std::memory_order_acq_rel)) {
+            LmvEvidence::Observe(LmvEvidence::Site::NrModelChange,LmvEvidence::EventKind::Request,LmvEvidence::Request({},(previous+4)>>2),LmvEvidence::Value(static_cast<unsigned>(kind)));
             if(kind==Kind::Mochizuki)MochizukiSelectionChanged();
             return;
         }
@@ -32,10 +34,14 @@ void ModelChanged(Kind kind){
 bool RequestSelection(Kind kind){
     auto previous=Selection().load(std::memory_order_acquire);
     for(;;){
-        if((previous&3)==static_cast<unsigned>(kind))return true;
+        if((previous&3)==static_cast<unsigned>(kind)){
+            LmvEvidence::Observe(LmvEvidence::Site::NrSelection,LmvEvidence::EventKind::Request,LmvEvidence::Request({},previous>>2),LmvEvidence::Value(static_cast<unsigned>(kind)));
+            return true;
+        }
         if((previous>>2)==(UINT64_MAX>>2))return false;
         const auto next=(((previous>>2)+1)<<2)|static_cast<unsigned>(kind);
         if(Selection().compare_exchange_weak(previous,next,std::memory_order_release,std::memory_order_acquire)) {
+            LmvEvidence::Observe(LmvEvidence::Site::NrSelection,LmvEvidence::EventKind::Request,LmvEvidence::Request({},next>>2),LmvEvidence::Value(static_cast<unsigned>(kind)));
             MochizukiSelectionChanged();
             return true;
         }

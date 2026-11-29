@@ -1,3 +1,4 @@
+#include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
 // Actual production bodies are inserted by test_mochizuki_storage_roots20.py.
 // Win32 module/COM/publication seams below own no path-selection algorithm.
 #include "OptiScaler/dlssnr/backend/NrEngineAssets.h"

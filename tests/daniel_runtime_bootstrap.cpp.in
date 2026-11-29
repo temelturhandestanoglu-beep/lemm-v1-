@@ -1,4 +1,5 @@
 // The runner places the real DanielRuntime.cpp body after platform boundary fakes.
+#include "diagnostics/FaultEvidenceOperations.h"
 // @BOUNDARY@
 // @PRODUCTION@
 #include <queue>

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "diagnostics/FaultEvidenceOperations.h"
 #include "dlssnr/backend/MochizukiIdle.h"
 #include "dlssnr/backend/Selector.h"
 #include <telemetry/MfgTelemetry.h>
@@ -1267,7 +1268,10 @@ void Config::PublishNrIdlePolicy() const
 bool Config::QueueNrEngine(DlssNr::Backend::Kind next, bool assetsVerified)
 {
     std::lock_guard lock(_nrProfileMutex);
-    if (!DlssNr::Backend::Profiles::Queue(*this, next, assetsVerified, _nrEngineProfiles)) return false;
+    if (!DlssNr::Backend::Profiles::Queue(*this, next, assetsVerified, _nrEngineProfiles)) {
+        LmvEvidence::Milestone(LmvEvidence::Site::NrProfileRejected,LmvEvidence::EventKind::Request,LmvEvidence::Value(static_cast<unsigned>(next)),LmvEvidence::Outcome::Deferred);
+        return false;
+    }
     // The editor follows the requested profile. A rendering owner still using
     // the previous engine reads its saved snapshot until it can switch safely.
     const auto profile=_nrEngineProfiles.Accept(next,{DlssNrEnabled.value_or_default(),
