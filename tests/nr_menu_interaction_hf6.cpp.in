@@ -202,15 +202,27 @@ int main(int argc,char** argv){
         io.AddMouseButtonEvent(0,true);frame();
         lemmy::store::afterPublish={};
         if(name=="overlap"){finish.release();overlapping.join();}
-        if(watching && name!="watch-before-notify" && name!="watch-coalesced"){
+        if(name=="watch-stale-epoch"){
+            const auto first=disk(),beforeText=visible;
+            const auto rev=Backend::MochizukiSettingsGeneration();
+            park=true;
+            std::thread old([&]{workerRole=true;primary.Poll();});
+            if(!entered.try_acquire_for(2s))return 9;
+            move(80);move(40);
+            const bool sameBytes=first==disk() && first!=beforeText && writes==3;
+            resume.release();old.join();
+            std::cout<<"same_committed_bytes="<<sameBytes<<" watch_revision="<<rev<<"->"<<Backend::MochizukiSettingsGeneration()<<"\n";
+            if(!sameBytes || Backend::MochizukiSettingsGeneration()!=rev+1)return 10;
+        }
+        if(watching && name!="watch-before-notify" && name!="watch-coalesced" && name!="watch-stale-epoch"){
             if(name=="watch-gap")Backend::Invalidate();
             if(name=="watch-external")std::ofstream(file,std::ios::app)<<"; external file edit\n";
             if(name=="watch-route"){auto changed=mochi::settings110::Put(disk(),"Lemmylevni","Adapter","native");std::ofstream(file)<<changed;}
             if(watch()!=1)return 6; // the real watcher still invalidates the runtime
             if(name=="watch-replay" && watch(true)!=1)return 7;
         }
-        if(name=="failed" || name=="external" || name=="overlap" || name=="foreign-notification" || name=="watch-external" || name=="watch-route" || name=="watch-replay" || name=="watch-gap" || name=="watch-wrong-old"){
-            frame();ok=!shown && (name=="failed"? failures==1 && writes==0 && disk()==original:writes==1);
+        if(name=="failed" || name=="external" || name=="overlap" || name=="foreign-notification" || name=="watch-external" || name=="watch-route" || name=="watch-replay" || name=="watch-gap" || name=="watch-wrong-old" || name=="watch-stale-epoch"){
+            frame();ok=!shown && (name=="failed"? failures==1 && writes==0 && disk()==original:writes==(name=="watch-stale-epoch"?3u:1u));
         }else if(name=="generation"){
             Backend::Invalidate();frame();const bool dropped=!shown;
             resume.release();pending.join();
