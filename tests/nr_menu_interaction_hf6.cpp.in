@@ -14,6 +14,11 @@ TestOwner& Owner(){static TestOwner owner;return owner;}
 std::atomic<uint64_t>& Selection(){static std::atomic<uint64_t> selected{(1u<<2)|unsigned(Kind::Mochizuki)};return selected;}
 void Invalidate() noexcept;
 bool injectForeign=false;
+std::atomic<bool> holdAfterCas{false},holdAfterRead{false};
+std::binary_semaphore splitEntered{0},splitResume{0};
+void Split(std::atomic<bool>& requested){
+    if(requested.exchange(false)){splitEntered.release();splitResume.acquire();}
+}
 void Wake() noexcept {}
 void MochizukiStartRoutes() noexcept {
     if(std::exchange(injectForeign,false))std::thread([]{Invalidate();}).join();
@@ -218,7 +223,17 @@ int main(int argc,char** argv){
             if(name=="watch-gap")Backend::Invalidate();
             if(name=="watch-external")std::ofstream(file,std::ios::app)<<"; external file edit\n";
             if(name=="watch-route"){auto changed=mochi::settings110::Put(disk(),"Lemmylevni","Adapter","native");std::ofstream(file)<<changed;}
-            if(watch()!=1)return 6; // the real watcher still invalidates the runtime
+            if(name=="watch-cas-split"){
+                Backend::holdAfterCas=true;
+                std::thread watcher([&]{primary.Poll();});
+                Backend::splitEntered.acquire();
+                move(80);
+                Backend::splitResume.release();watcher.join();
+            }else if(name=="watch-view-split"){
+                Backend::holdAfterRead=true;
+                std::thread watcher([&]{Backend::splitEntered.acquire();primary.Poll();Backend::splitResume.release();});
+                move(80);watcher.join();
+            }else if(watch()!=1)return 6; // the real watcher still invalidates the runtime
             if(name=="watch-replay" && watch(true)!=1)return 7;
         }
         if(name=="failed" || name=="external" || name=="overlap" || name=="foreign-notification" || name=="watch-external" || name=="watch-route" || name=="watch-replay" || name=="watch-gap" || name=="watch-wrong-old" || name=="watch-stale-epoch"){
@@ -232,6 +247,7 @@ int main(int argc,char** argv){
             ok=!shown;resume.release();pending.join();
         }else{
             for(float px:{80.f,140.f,220.f,320.f}){
+                if(px==80 && (name=="watch-cas-split" || name=="watch-view-split"))continue;
                 if(name=="long" || name=="watch-long")std::this_thread::sleep_for(285ms);
                 move(px);
                 if(watching){auto delta=watch();if(name=="watch-coalesced" && px==80.f && delta!=1)return 8;}

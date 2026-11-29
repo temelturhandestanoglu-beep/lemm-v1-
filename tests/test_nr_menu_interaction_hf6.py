@@ -22,6 +22,9 @@ def compose():
     loop=cpp_block(route,'DWORD WINAPI Run(')
     watcher=loop[loop.index('            std::error_code error;'):loop.index('            const auto revision=')]
     notifications += '\n' + cpp_block((BACKEND / 'Selector.cpp').read_text(),'void ModelChanged(')
+    advanced='        LemmylevniControls::MenuWriteRevision::Advanced(value);'
+    assert notifications.count(advanced)==1
+    notifications=notifications.replace(advanced,'        Split(holdAfterCas);\n'+advanced)
     read = 'return FileOps(path).Read(text,missing);'
     assert unit.count(read) == 1
     unit = unit.replace('namespace lemmy::store {', '#include <functional>\n#include <semaphore>\n'
@@ -39,6 +42,9 @@ def compose():
     controls_end = controls.index('namespace {\nstd::string MigrationHostSettings')
     cache_start = controls.index('namespace {\nusing MenuClock')
     production = controls[controls_start:controls_end] + cpp_block(controls,"bool ReadNativeConfig(") + controls[cache_start:]
+    sampled='    const auto generation=Backend::MochizukiSettingsGeneration();'
+    assert production.count(sampled)==1
+    production=production.replace(sampled,sampled+'\n    Backend::Split(Backend::holdAfterRead);')
     tooltip = (ROOT / 'OptiScaler/menu/LemmylevniHelp.h').read_text().split('inline void HelpMarker(')[0]
     tooltip = tooltip.removeprefix('#pragma once\n').replace('ImGui::TextUnformatted(text);', 'ImGui::TextUnformatted(text); drawnTooltip=text;') + '}\n'
     start = widgets.index('inline bool DrawNetwork(')
@@ -60,6 +66,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--watcher-only',action='store_true')
+    parser.add_argument('--linear-only',action='store_true')
     args=parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True)
@@ -68,9 +75,10 @@ def main():
     imgui = ROOT / 'OptiScaler/include/imgui'
     config = out / 'imgui-config.h'
     config.write_text('#include "' + str(imgui / 'imconfig.h') + '"\n#undef IMGUI_ENABLE_FREETYPE\n')
-    cases = ('watch-short','watch-long','watch-before-notify','watch-coalesced','watch-replay','watch-gap','watch-stale-epoch','watch-wrong-old','watch-external','watch-route','short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
+    cases = ('watch-view-split','watch-cas-split','watch-short','watch-long','watch-before-notify','watch-coalesced','watch-replay','watch-gap','watch-stale-epoch','watch-wrong-old','watch-external','watch-route','short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
              'foreign-notification','stale-generation','status','invalid','missing','read-error','tooltip-unknown','tooltip-absent','tooltip-present')
     if args.watcher_only:cases=tuple(name for name in cases if name.startswith('watch-'))
+    if args.linear_only:cases=('watch-short','watch-view-split','watch-cas-split','watch-gap','watch-route','watch-stale-epoch','watch-replay','expiry','failed','overlap')
     exe = out / 'interaction'
     cmd = ['c++','-std=c++20','-O0','-pthread','-DIMGUI_ENABLE_TEST_ENGINE',
            '-DIMGUI_USER_CONFIG="' + str(config) + '"','-I' + str(ROOT),'-I' + str(imgui),
