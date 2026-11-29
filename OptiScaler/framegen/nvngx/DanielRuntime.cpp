@@ -687,28 +687,34 @@ NrFileIdentity FileIdentity(const fs::path& path,bool& complete)
     std::error_code error;
     file.type=fs::symlink_status(path,error).type();
     if(error==std::errc::no_such_file_or_directory)return file;
-    if(error){complete=false;return file;}
+    const auto failed=[&](NrFileIdentity::Failure stage){
+        file.failure=stage;
+        complete=false;
+        return file;
+    };
+    if(error)return failed(NrFileIdentity::Failure::Status);
     if(file.type==fs::file_type::symlink){
         file.target=fs::weakly_canonical(path,error);
-        if(error){complete=false;return file;}
+        if(error)return failed(NrFileIdentity::Failure::Target);
     }
     if(!fs::is_regular_file(path,error)){
-        if(error && error!=std::errc::no_such_file_or_directory)complete=false;
+        if(error && error!=std::errc::no_such_file_or_directory)return failed(NrFileIdentity::Failure::Regular);
         return file;
     }
     file.size=fs::file_size(path,error);
-    if(error){complete=false;return file;}
+    if(error)return failed(NrFileIdentity::Failure::Size);
     file.stamp=fs::last_write_time(path,error);
-    if(error)complete=false;
+    if(error)return failed(NrFileIdentity::Failure::Stamp);
 #ifdef _WIN32
     FileHandle metadata;
     metadata.handle=CreateFileW(path.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
                                 nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
     BY_HANDLE_FILE_INFORMATION identity{};
-    if(metadata.handle!=INVALID_HANDLE_VALUE && GetFileInformationByHandle(metadata.handle,&identity)){
-        file.volume=identity.dwVolumeSerialNumber;
-        file.file=(std::uint64_t(identity.nFileIndexHigh)<<32)|identity.nFileIndexLow;
-    }
+    if(metadata.handle==INVALID_HANDLE_VALUE)return failed(NrFileIdentity::Failure::Open);
+    if(!GetFileInformationByHandle(metadata.handle,&identity) || !(identity.nFileIndexHigh || identity.nFileIndexLow))
+        return failed(NrFileIdentity::Failure::ObjectId);
+    file.volume=identity.dwVolumeSerialNumber;
+    file.file=(std::uint64_t(identity.nFileIndexHigh)<<32)|identity.nFileIndexLow;
 #endif
     return file;
 }
@@ -777,10 +783,11 @@ NrAssetResult ProbeNrAssets(const NrAssetInputs& input)
     result.bootstrap=input.bootstrap;
     const auto binding=BindingFor(input);
     result.identity=ObserveBinding(input,binding);
-    result.stable=result.identity.complete;
+    result.stable=true;
     try {result.reason=CheckNrBinding(input,binding,result.identity,result.stable);}
     catch(...) {result.reason=Asset::Reason::Error;}
     result.valid=result.reason==Asset::Reason::Verified || result.reason==Asset::Reason::Restart;
+    if(result.valid && !result.identity.complete){result.valid=false;result.reason=Asset::Reason::Error;}
     result.stable=result.stable && result.identity==ObserveNrAssets(input);
     LmvEvidence::Observe(LmvEvidence::Site::DanielAssetProbe,LmvEvidence::EventKind::Transition,LmvEvidence::Current(),{},
         result.valid?LmvEvidence::Outcome::Returned:LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Boolean,result.valid);

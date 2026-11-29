@@ -10,12 +10,11 @@
 namespace DlssNr::LemmylevniControls {
 // Returns true when native controls own the requested processing. The host must not draw live-looking custom
 // controls underneath: their existing ABI addresses the compatibility adapter only.
-inline bool DrawNativeSettings()
+inline bool DrawNativeSettings(const mochi::settings110::RouteRequest& request=NativeRouteRequest())
 {
     static std::string status,original;
     static std::vector<char> buffer;
     static bool loaded=false,dirty=false;
-    const auto request=NativeRouteRequest();
     ImGui::SeparatorText("Mochi 0.1.0 işleme yolu");
     ImGui::TextWrapped("%s",Backend::MochizukiRouteStatus().c_str());
     const bool native=request.requiresNative||request.preference==mochi::settings110::Preference::Native;

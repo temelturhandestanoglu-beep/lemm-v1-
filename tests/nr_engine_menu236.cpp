@@ -103,7 +103,7 @@ int main(int argc,char** argv){
         const bool ok=F::compatReads>=compat+3 && F::observedModel && F::uiRootReads==reads &&
             F::uiModelReads==modelReads && !reads && !modelReads && F::hashStarts==hash;
         std::cout<<"compat_draws="<<F::compatReads-compat<<" ui_root="<<F::uiRootReads<<" ui_model="<<F::uiModelReads
-                 <<" observed_model="<<F::observedModel<<" hash_delta="<<F::hashStarts-hash<<"\\n";
+                 <<" observed_model="<<F::observedModel<<" hash_delta="<<F::hashStarts-hash<<"\n";
         std::filesystem::remove(classic);
         Need(ok,"warm or expired compatibility draw queried storage or missed installed model");
     }else if(name=="daniel-denied" || name.starts_with("win-id-")){
@@ -137,7 +137,7 @@ int main(int argc,char** argv){
             p.Click(p.validate);ok &= p.files.Mochi() && p.files.Daniel() && F::hashStarts>hashes;
             std::cout<<" recovered="<<(p.files.Mochi() && p.files.Daniel());
         }
-        std::cout<<"\\n";Need(ok,"provider-local identity, polling or recovery failure");
+        std::cout<<"\n";Need(ok,"provider-local identity, polling or recovery failure");
     }else if(name=="unbound-menu"){
         // The first Draw must not resolve an unpublished root. Park the worker at its real filesystem query.
         if(F::uiRootReads)throw std::runtime_error("unbound Draw performed root filesystem query");

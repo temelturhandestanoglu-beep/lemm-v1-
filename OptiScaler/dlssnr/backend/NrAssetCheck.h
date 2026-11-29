@@ -150,7 +150,7 @@ private:
         if(task.poll){
             const auto daniel=DanielRuntime::ObserveNrAssets(input.daniel);
             const bool unchanged=observed && observed->ticket==view.Ticket() && observed->mochi==mochi &&
-                daniel.complete && observed->daniel==daniel;
+                observed->daniel==daniel;
             if(!unchanged)AssetValidity::Invalidate(view);
             return unchanged;
         }

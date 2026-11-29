@@ -20,6 +20,8 @@ struct NrFileIdentity {
     std::uintmax_t size{};
     std::filesystem::file_time_type stamp{};
     std::uint64_t volume{}, file{};
+    enum class Failure { None, Status, Target, Regular, Size, Stamp, Open, ObjectId };
+    Failure failure{};
     bool operator==(const NrFileIdentity&) const = default;
 };
 struct NrAssetIdentity {

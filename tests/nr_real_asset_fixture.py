@@ -131,6 +131,11 @@ struct Config {
     extra=(root/'tests/nr_menu_real_platform.cpp.in').read_text()
     extra=extra.replace('// @CHECKED_ASSET@',check).replace('// @RUNTIME@',body).replace('// @ROOTS@',
         '\n'.join(cpp_block(controls,sign) for sign in ('mochi::storage::Roots StorageRoots()', 'std::filesystem::path File()', 'Options Read()', 'bool OriginalModelInstalled()', 'bool ReadNativeConfig(', 'mochi::settings110::RouteRequest NativeRouteRequest()')))
+    menu_cache=controls[controls.index('namespace {\nusing MenuClock'):controls.rindex('} // namespace DlssNr::LemmylevniControls')]
+    extra=extra.replace('// @MENU_CACHE@',menu_cache)
+    extra=extra.replace('const bool installed=std::filesystem::is_regular_file(model,ec);',
+        '++(CheckFixture::workerRole ? CheckFixture::workerModelReads : CheckFixture::uiModelReads);\n'
+        '                const bool installed=std::filesystem::is_regular_file(model,ec);')
     root_entry='mochi::storage::Roots StorageRoots()\n{'
     assert extra.count(root_entry)==1
     extra=extra.replace(root_entry,root_entry+'\n    if(!CheckFixture::workerRole)++CheckFixture::uiRootCalls;')
@@ -139,7 +144,7 @@ struct Config {
     extra=extra.replace('// @COMPAT_READS@',compat+'\n        CheckFixture::observedModel=oldInstalled;')
     extra=extra.replace('return mochi::storage::Usable(roots) &&\n        std::filesystem::is_regular_file',
         'return mochi::storage::Usable(roots) && (++(CheckFixture::workerRole ? CheckFixture::workerModelReads : CheckFixture::uiModelReads),true) &&\n        std::filesystem::is_regular_file')
-    extra=extra.replace('// @NATIVE_DRAW@','\n'.join(line for line in menu.splitlines() if 'const bool mochiSelected=' in line or 'const bool officialControlsOwn=' in line))
+    extra=extra.replace('// @NATIVE_DRAW@','\n'.join(line for line in menu.splitlines() if 'const bool mochiSelected=' in line or 'const bool officialControlsOwn=' in line or 'const auto menuSettings=' in line))
     extra=extra.replace('// @SELECTOR@','\n'.join(cpp_block(selected,sign) for sign in ('std::atomic<std::uint64_t>& Selection()', 'Live::Request RequestedSelection()', 'bool RequestSelection(')))
     extra=extra.replace('// @QUEUE@',cpp_block(config,'bool Config::QueueNrEngine('))
     extra=extra.replace('// @CONTROLLER@','namespace DlssNr::Backend {'+controller)

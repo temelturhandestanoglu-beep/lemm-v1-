@@ -188,4 +188,83 @@ bool OriginalModelInstalled()
     return mochi::storage::Usable(roots) &&
         std::filesystem::is_regular_file(nr::model_paths::base(roots.data / L"dlssnr-amd", false), error);
 }
+namespace {
+using MenuClock=std::chrono::steady_clock;
+struct MenuObservation {
+    std::mutex mutex;
+    std::shared_ptr<const MenuSettings> settings;
+    uint64_t generation{};
+    MenuClock::time_point checked{}, retry{};
+    bool working{};
+};
+MenuObservation& MenuCache() {static auto* cache=new MenuObservation;return *cache;}
+
+DWORD WINAPI RefreshMenuSettings(void* module)
+{
+    auto& cache=MenuCache();
+    const auto generation=Backend::MochizukiSettingsGeneration();
+    const auto started=MenuClock::now();
+    std::shared_ptr<MenuSettings> result;
+    try {
+        const auto roots=StorageRoots();
+        if(mochi::storage::Usable(roots)){
+            result=std::make_shared<MenuSettings>();
+            std::string text,error;
+            bool missing=false;
+            if(lemmy::store::ReadText(roots.data / L"dlssnr-amd.ini",text,missing) && !missing &&
+               mochi::settings110::Validate(text,error)){
+                result->route=mochi::settings110::Route(text);
+                result->options=ReadOptions(text);
+                std::error_code ec;
+                const auto model=nr::model_paths::base(roots.data / L"dlssnr-amd",false);
+                const bool installed=std::filesystem::is_regular_file(model,ec);
+                if(!ec || ec==std::errc::no_such_file_or_directory)result->originalInstalled=installed;
+            }else{
+                result->route.blocked=true;
+                result->route.reasons.push_back(error.empty()?"Mochi ayar dosyası okunamadı veya henüz oluşturulmadı.":std::move(error));
+            }
+        }
+    }catch(...){result.reset();}
+    {
+        std::lock_guard lock(cache.mutex);
+        cache.settings=std::move(result);
+        cache.generation=generation;
+        cache.checked=started;
+        cache.retry=MenuClock::now()+std::chrono::milliseconds(250);
+        cache.working=false;
+    }
+    FreeLibraryAndExitThread(static_cast<HMODULE>(module),0);
+    return 0;
+}
+}
+std::shared_ptr<const MenuSettings> ObserveMenuSettings()
+{
+    // Draw can borrow an already published root. Only an owner may resolve the first root.
+    ObserveStorageRoots observe;
+    if(!StorageRoots().valid)return {};
+    auto& cache=MenuCache();
+    std::unique_lock lock(cache.mutex,std::try_to_lock);
+    if(!lock)return {};
+    const auto now=MenuClock::now();
+    const auto generation=Backend::MochizukiSettingsGeneration();
+    auto published=cache.generation==generation && now-cache.checked<std::chrono::seconds(1)
+        ?cache.settings:nullptr;
+    if(cache.working || (generation==cache.generation && now<cache.retry))return published;
+    cache.working=true;
+    lock.unlock();
+    HMODULE module=nullptr;
+    if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,reinterpret_cast<LPCWSTR>(&RefreshMenuSettings),&module)){
+        if(auto thread=CreateThread(nullptr,0,RefreshMenuSettings,module,0,nullptr)){
+            CloseHandle(thread);
+            return published;
+        }
+        FreeLibrary(module);
+    }
+    lock.lock();
+    cache.working=false;
+    cache.generation=generation;
+    cache.settings.reset();
+    cache.retry=now+std::chrono::milliseconds(250);
+    return {};
+}
 } // namespace DlssNr::LemmylevniControls

@@ -1,6 +1,7 @@
 #pragma once
 #include "LemmylevniModelChoice.h"
 #include <optional>
+#include <memory>
 #include "mochizuki_runtime/MochizukiStorageRoots.h"
 #include "mochizuki_runtime/MochizukiSettingsMigration.h"
 #include "../../../third_party/mochizuki/windows/src/core/nr_lemmy_fast.hpp"
@@ -18,6 +19,12 @@ struct Options
     uint32_t networkChoice = 0, optimizedLayers = UINT32_MAX;
     bool officialModelExplicit = false;
 };
+struct MenuSettings {
+    mochi::settings110::RouteRequest route;
+    Options options;
+    std::optional<bool> originalInstalled;
+};
+std::shared_ptr<const MenuSettings> ObserveMenuSettings();
 Options Read();
 std::optional<Options> TryReadObservedOptions();
 // Menu rendering can observe the first selected root without initiating resolution.

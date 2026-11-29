@@ -552,7 +552,8 @@ bool LmxxfBackend::SendControls(const MochizukiNrControls* captured)
     else FillMochizukiControls(*Config::Instance(), c);
     if (api->controlsSentValid && std::memcmp(&c, &api->controlsSent, sizeof c) == 0)
         return true;
-    const int32_t rc = api->setControls(session, &c);
+    const int32_t rc = LmvEvidence::ExactStatus(LmvEvidence::Site::MochiSetControls,
+        LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK, [&] { return api->setControls(session, &c); });
     if (rc != LMXXF_NR_OK)
     {
         static std::atomic<uint32_t> failures { 0 };
@@ -1271,7 +1272,7 @@ bool LmxxfBackend::SubmitOwnLists(ID3D12CommandQueue* q, ID3D12CommandList* prod
         const bool signaled=producerFence && producerValue && producerValue!=UINT64_MAX &&
             SUCCEEDED(Lemmylevni::Diagnostics::HostProgress::Call(
                 Lemmylevni::Diagnostics::HostProgress::CoreGuideDetail::GuideSignal,
-                [&] { return LmvEvidence::Signal(LmvEvidence::Site::QueueSignal,q,producerFence,producerValue); }));
+                [&] { return LmvEvidence::Signal(LmvEvidence::Site::MochiProducerSignal,q,producerFence,producerValue); }));
         if(outcome)outcome->producerSignaled=signaled;
         if (guides) guides->Submitted(q, 1, &producer);
         if(outcome)outcome->producerExecuted=true;

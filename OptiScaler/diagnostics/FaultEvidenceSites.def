@@ -104,3 +104,5 @@ FE_SITE(102, DanielPreSrReceipt, "amd", "OptiScaler/dlssnr/amd/AmdBridge.cpp", "
 FE_SITE(103, PreSrSubmitDecision, "amd", "OptiScaler/dlssnr/amd/AmdBridge.cpp", "pre-SR submission callback eligibility")
 FE_SITE(104, DecisionSamples, "diagnostics", "OptiScaler/diagnostics/FaultEvidenceOperations.h", "suppressed producer decision repeats")
 FE_SITE(105, NrAssetWorker, "backend", "OptiScaler/dlssnr/backend/NrAssetCheck.h", "local NR asset verification or metadata worker")
+FE_SITE(106, MochiSetControls, "backend", "OptiScaler/dlssnr/backend/LmxxfBackend.cpp", "runtime SetControls")
+FE_SITE(107, MochiProducerSignal, "backend", "OptiScaler/dlssnr/backend/LmxxfBackend.cpp", "producer queue fence signal")

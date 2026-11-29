@@ -780,6 +780,18 @@
       "backend",
       "OptiScaler/dlssnr/backend/NrAssetCheck.h",
       "local NR asset verification or metadata worker"
+    ],
+    "106": [
+      "MochiSetControls",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "runtime SetControls"
+    ],
+    "107": [
+      "MochiProducerSignal",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+      "producer queue fence signal"
     ]
   },
   "record_flags": {

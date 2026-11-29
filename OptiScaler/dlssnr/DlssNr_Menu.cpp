@@ -731,7 +731,9 @@ void RenderMenu(Config* config, float menuResScale)
         // Keep new official controls discoverable even when Mochi assets are missing or
         // its owner is still preparing. Daniel's page and selection remain independent.
         const bool mochiSelected=Backend::ParseKind(config->NrBackend.value_or_default())==Backend::Kind::Mochizuki;
-        const bool officialControlsOwn=mochiSelected&&LemmylevniControls::DrawNativeSettings();
+        const auto menuSettings=mochiSelected?LemmylevniControls::ObserveMenuSettings():nullptr;
+        if(mochiSelected && !menuSettings)ImGui::TextDisabled("Mochi ayarları bekleniyor.");
+        const bool officialControlsOwn=mochiSelected && (!menuSettings || LemmylevniControls::DrawNativeSettings(menuSettings->route));
 
         if (Backend::ActiveKindFromConfig() == Backend::Kind::Daniel ||
             Backend::ParseKind(config->NrBackend.value_or_default()) == Backend::Kind::Daniel)
@@ -991,18 +993,19 @@ void RenderMenu(Config* config, float menuResScale)
         {
             ImGui::NewLine();
             ImGui::TextDisabled("Lemmylevni neural rendering");
-            if(officialControlsOwn)return;
+            if(officialControlsOwn || !menuSettings)return;
             std::string rdna3Off;
             const uint32_t network = MochizukiNetwork(rdna3Off);
             const bool rdna3 = network != 0 || !rdna3Off.empty();
             Appearance::Draw(*config);
             Appearance::DrawResultPreset(*config);
-            auto lemmy = LemmylevniControls::Read();
+            auto lemmy = menuSettings->options;
             bool lemmyChanged = false;
             lemmy.model = LemmylevniControls::SelectedModel(lemmy.model,
                 !lemmy.officialModelExplicit&&config->AssetModelFlags().original, false);
             const auto lemmyBeforeEdit = lemmy;
-            const bool oldInstalled = LemmylevniControls::OriginalModelInstalled();
+            const bool oldInstalled = menuSettings->originalInstalled.value_or(false);
+            if(!menuSettings->originalInstalled)ImGui::TextDisabled("Eski modelin kurulum durumu bilinmiyor.");
             HelpMarker("Lemmylevni Edition neural rendering, using the Mochizuki Vulkan engine. "
                        "The controls below share this page; no separate NR Control window is needed. "
                        "Changes apply in game. Save Settings keeps host options for the next start; ACO needs a restart.");

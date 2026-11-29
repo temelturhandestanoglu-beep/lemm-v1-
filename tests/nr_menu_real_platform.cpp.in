@@ -72,6 +72,16 @@ namespace DlssNr::LemmylevniControls {
 ObservedNrOptions observed;
 // @READ_OPTIONS@
 // @ROOTS@
+struct MenuThreadExit {};
+static HANDLE CreateThread(void*,unsigned,DWORD(*entry)(void*),void* arg,unsigned,void*){
+    // A separate controlled OS worker finishes before the next simulated frame.
+    std::thread worker([&]{CheckFixture::workerRole=true;try{entry(arg);}catch(MenuThreadExit&){}});
+    worker.join();
+    return new Handle;
+}
+static void FreeLibrary(HMODULE){}
+[[noreturn]] static void FreeLibraryAndExitThread(HMODULE,unsigned){throw MenuThreadExit{};}
+// @MENU_CACHE@
 // These GUI write actions are outside a file check and Off selection. Fail the fixture if either is activated.
 bool SelectNativeAdapter(const char*,std::string&){throw std::runtime_error("unexpected native route edit");}
 bool SaveNativeConfig(const std::string&,const std::string&,std::string&){throw std::runtime_error("unexpected settings edit");}
