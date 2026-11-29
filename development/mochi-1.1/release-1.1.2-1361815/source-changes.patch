@@ -1,0 +1,2745 @@
+diff --git a/docs/superpowers/plans/2026-11-30-release112.md b/docs/superpowers/plans/2026-11-30-release112.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..60db9bff1fca073a3c4e78aae27d5d82f1f4f053
+--- /dev/null
++++ b/docs/superpowers/plans/2026-11-30-release112.md
+@@ -0,0 +1,60 @@
++# Lemmylevni 1.1.2 Implementation Plan
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans. Track steps below.
++
++**Goal:** Kullanıcının doğruladığı farklı XeMFG davranışlarını iki seçilebilir profille koruyan tam 1.1.2 paketi.
++**Architecture:** Mühürlü düzeltilmiş taşıyıcı paketinden byte korumalı türetme; yalnız kurucu profili, sürüm kayıtları ve belgeler değişir.
++**Tech Stack:** PowerShell, Python, Git, libarchive 7z.
++**Spec:** `docs/superpowers/specs/2026-11-30-release112.md`
++
++## Global Constraints
++
++Runtime DLL, modeller, shaderlar, üçüncü taraf sürümleri ve FlipQueue politikası
++korunur. H024 şeması ve bileşen ABI/1.1 uyumluluk serisi korunur. Oyun yaşına göre
++otomatik sınıflama yoktur; modern profil yalnız Black Flag'de kullanıcı onaylıdır.
++
++## Review Focus
++
++- Eski oyuna daha önce kopyalanmış `2`: açık legacy seçimi `0` yapmalı.
++- Kayıtlı özel JSON alanları ve açık `1`: auto seçiminde korunmalı.
++- x86 helper kökü: oyun kökündeki ilgisiz JSON değişmemeli.
++- Geri alma: son kullanıcı profil seçimi korunmalı, ikililer geri dönmeli.
++- Metadata: geçmiş helper derleme tanımlarını yeniden damgalamak x86 kabulünü bozmamalı.
++
++### Task 1: İki profil ve kurucu bağlantısı
++
++**Files:** h024 source transaction/install/tr-TR; `packaging/v112/pacing.py`; `tests/test_installer_pacing112.py`.
++**Interface:** `pacing.apply(root: Path)` gerçek pakete cerrahi ve idempotent değişiklik uygular.
++- [x] Gerçek PowerShell ile eksik profil seçimini RED olarak göster.
++- [x] auto/legacy/modern, menü ve parametreyi uygula; aynı testleri GREEN çalıştır.
++
++### Task 2: Tam paket ve kaynak kimliği
++
++**Files:** `packaging/v112/release.py`, `packaging/v112/archive.py`, sürüm belgeleri.
++**Interface:** `verify_package(stage: Path, base: Path=BASE)`; CLI `--out` ile yeni mühürlü paket üretir.
++- [ ] Sınırlı değişiklik listesiyle tüm taban üyelerini koru; tüm binary hash'lerini karşılaştır.
++- [ ] Paket/kurucu sürümünü 1.1.2 yap; çalışma zamanı derleme kimliklerini koru.
++- [ ] Kaynak commit/bundle/patch ve kullanıcı onayının düzeltilmiş kapsamını ekle.
++
++### Task 3: Son paket doğrulaması ve teslim
++
++**Files:** `packaging/v112/test_install.py`; harici doğrulama kayıtları.
++- [ ] Mühürlü paketten x64-modern ve x86-legacy temiz kurulum/yükseltme/geri alma/kaldırmayı çalıştır.
++- [x] Bağımsız kaynak incelemesi; somut önemli bulguları gider. Son paket mühür doğrulaması teslim kapısındadır.
++- [ ] Standart 7z oluştur ve tüm üyeleri SHA-256 ile geri oku.
++- [ ] Tam paketi teslim et; Notion ve kaynak checkpoint'ini kesin dosya kimlikleriyle güncelle.
++
++## Execution ledger
++
++2026-11-30: Kullanıcının yürütme yetkisi sürüyor; iki profil son talebi önceki
++genel latencyPacing=2 planının yerini aldı. Mevcut izole çalışma ağacı yeni
++`work/lemmylevni-1.1.2-stability-20261129` dalında kullanılıyor. Taban temizdi.
++Paketleme, fonksiyon testleri ve gerçek kurucu doğrulaması bağımsız işlere ayrıldı.
++
++Kaynak sabitleme öncesi: 4 Python grubu, 68 kaynak ve 70 paket PowerShell vakası
++geçti. Eski pozisyonel parametre sırasındaki regresyon RED/GREEN ile düzeltildi.
++Bağımsız incelemenin rapor-revizyon bağı, zorunlu arşiv doğrulaması, taban kimliği
++ve kaynak kurtarma bulguları giderildi. 5 profil kanıt kapısı ve 12 arşiv kapısı
++birim testi geçti. Bu commit sonrası aynı profil testleri tekrar çalıştırılacak;
++ardından mühürlü adayda 14 işlem ve tam 7z geri okuması yapılacak. Sonuç kayıtları
++kaynak kimliğini değiştirmemek için çalışma dizininde ve teslim arşivinde tutulacak.
+diff --git a/docs/superpowers/specs/2026-11-30-release112.md b/docs/superpowers/specs/2026-11-30-release112.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..07149e996d7e528f65347721d347aa51d7ce2c07
+--- /dev/null
++++ b/docs/superpowers/specs/2026-11-30-release112.md
+@@ -0,0 +1,37 @@
++# Lemmylevni 1.1.2 — kullanıcı tarafından daraltılmış kapsam
++
++Mustafa 1.1.2 tam ana paketini, mevcut kazanımlar korunarak ve büyük değişiklik
++olmadan istiyor. Son düzeltmesi önceki genel başarı yorumunun yerini alır:
++`latencyPacing=2`, Black Flag Resynced'de XeMFG'yi düzeltti; BO2 ve Space Marine 1
++gibi eski oyunlarda çalışan XeMFG'yi bozdu. İki ayrı profil istendi.
++
++## Davranış
++
++- `-XeMfgProfile auto|legacy|modern`; varsayılan `auto`.
++- `auto`: mevcut JSON alanı varsa değerini koru; yoksa özgün varsayılan olan
++  sayısal `0` yaz. Diğer kullanıcı alanları korunur; mevcut OptiScaler UI sahiplik
++  kuralı aynı kalır.
++- `legacy`: `latencyPacing=0`; hatalı uygulanmış `2` yamasını da geri alır.
++- `modern`: `latencyPacing=2`; menü adı “Black Flag Resynced / yeni oyunlar”.
++- İnteraktif kurulumda 0=koru, 1=eski oyunlar, 2=Black Flag/yeni oyunlar.
++  Seçim JSON'da saklanır; yeni şema, otomatik oyun yaşı/API sınıflaması yoktur.
++- Mevcut `XeFGFlipQueue` politikası ve NR/FG aktivasyonu değiştirilmez.
++- x64 oyun kökü ve x86 `OptiScaler64` çalışma kökü doğru ele alınır.
++- Yeni DLL derlemesi, motor/model/üçüncü taraf yükseltmesi veya 1.04'e dönüş yoktur.
++
++## Tam paket ve kabul
++
++Taban: düzeltilmiş `lemmylevni-daniel-installfix-20261129/package`; 4.086 dosya,
++1.122.752.368 bayt. Manifest SHA-256:
++`77d2ca89a08412f40fd5ae384c4da6e59fe831840f5870d4baf46bd20033382e`.
++Kaynak başlangıcı: `377a3c08527be9a83a327aab25e37ff74adbcfd9`.
++
++Çalışma zamanı ve model dosyaları byte düzeyinde korunur. Paket/kurucu kimliği
++1.1.2 olur; derlenmiş çekirdek 1.1 base-r5-hf7 kimliğini dürüstçe korur.
++H024 şeması, 1.1 uyumluluk serisi, x86 tarihsel derleme tanımları değişmez.
++Mühürler ve tüm arşiv üyeleri doğrulanır. Gerçek PowerShell dosya işlemleri ile
++profil seçimi, yükseltme, geri alma, kaldırma ve kullanıcı ayarları sınanır.
++CPU/dosya sistemi doğrulaması fiziksel GPU/oyun kabulü olarak sunulmaz.
++
++Son dosya tek tam 7z olarak teslim edilir. Notion proje hafızası ve kaynak
++kurtarma kaydı son kimliklerle güncellenir.
+diff --git a/packaging/h024/overlay/installer/h024/install.ps1 b/packaging/h024/overlay/installer/h024/install.ps1
+index b17cac9dc90c62432b1d403488478ae178f75e54..12d73962df6f4485eb81cab53724d42ff9f64904 100644
+--- a/packaging/h024/overlay/installer/h024/install.ps1
++++ b/packaging/h024/overlay/installer/h024/install.ps1
+@@ -1,4 +1,4 @@
+-﻿param([string]$Target='',[string]$Action='install',[string]$Engine='mochizuki',[string]$Language='tr',[string]$Models='',[string]$ModelDll='',[Alias('ModelSource')][string]$Binding='',[switch]$WaitOnExit,[string]$X86Api='auto',[string]$Mode='auto',[string]$UpdatePath='',[string]$UpdateUri='',[string]$UpdateSha256='',[string]$Entry='auto')
++﻿param([string]$Target='',[string]$Action='install',[string]$Engine='mochizuki',[string]$Language='tr',[string]$Models='',[string]$ModelDll='',[Alias('ModelSource')][string]$Binding='',[switch]$WaitOnExit,[string]$X86Api='auto',[string]$Mode='auto',[string]$UpdatePath='',[string]$UpdateUri='',[string]$UpdateSha256='',[string]$Entry='auto',[string]$XeMfgProfile='auto')
+ $ErrorActionPreference='Stop'
+ $interactive=-not $Target
+ try{
+@@ -7,9 +7,10 @@ try{
+  if($Engine -ine 'mochizuki'){H024-Fail 'H024.EngineInvalid' (L11-T 'ui.446e14a2d2de3214')}
+  if($Language -ine 'tr'){H024-Fail 'H024.LanguageInvalid' (L11-T 'ui.cd0fe82d7807adb6')}
+  if($Mode -notin @('auto','nr','mfg','both')){H024-Fail 'H024.ModeInvalid' (L11-T 'ui.50b948b75e9bd757')}
++ if($XeMfgProfile -notin @('auto','legacy','modern')){H024-Fail 'H112.XeMfgProfileInvalid' (L11-T 'xemfg.profile.invalid')}
+  if($X86Api -notin @('auto','dx9','dxgi','opengl')){H024-Fail 'H024.X86ApiInvalid' (L11-T 'ui.4ec6634dda7606dc')}
+  if($Entry -notin @('auto','dx9','dxgi','opengl','version','winmm','winhttp')){H024-Fail 'H024.EntryInvalid' (L11-T 'entry.invalid')}
+- $Action=$Action.ToLowerInvariant();$Engine='mochizuki';$Language='tr';$X86Api=$X86Api.ToLowerInvariant();$Entry=$Entry.ToLowerInvariant();$Mode=$Mode.ToLowerInvariant()
++ $Action=$Action.ToLowerInvariant();$Engine='mochizuki';$Language='tr';$X86Api=$X86Api.ToLowerInvariant();$Entry=$Entry.ToLowerInvariant();$Mode=$Mode.ToLowerInvariant();$XeMfgProfile=$XeMfgProfile.ToLowerInvariant()
+  if(-not $Target){
+   Add-Type -AssemblyName System.Windows.Forms
+   if(-not $PSBoundParameters.ContainsKey('Action')){
+@@ -66,9 +67,17 @@ try{
+    do{$choice=(Read-Host (L11-T 'ui.cfc1af94b09832bf')).Trim();if(-not $choice){$choice='0'};if($choice -notin @('0','1','2','3')){Write-Host (L11-T 'ui.5a6cff4504acf0b2') -ForegroundColor Yellow}}while($choice -notin @('0','1','2','3'))
+    $Mode=switch($choice){'0'{'auto'};'1'{'nr'};'2'{'mfg'};'3'{'both'}}
+   }
++  if($interactive -and -not $PSBoundParameters.ContainsKey('XeMfgProfile')){
++   Write-Host (L11-T 'xemfg.profile.menu')
++   Write-Host (L11-T 'xemfg.profile.keep')
++   Write-Host (L11-T 'xemfg.profile.legacy')
++   Write-Host (L11-T 'xemfg.profile.modern')
++   do{$choice=(Read-Host (L11-T 'xemfg.profile.choose')).Trim();if(-not $choice){$choice='0'};if($choice -notin @('0','1','2')){Write-Host (L11-T 'xemfg.profile.choose_invalid') -ForegroundColor Yellow}}while($choice -notin @('0','1','2'))
++   $XeMfgProfile=switch($choice){'0'{'auto'};'1'{'legacy'};'2'{'modern'}}
++  }
+  }
+  $package=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+- $arguments=@{Package=$package;Target=$Target;Action=$Action;Engine=$Engine;Language=$Language;Models=$Models;ModelDll=$ModelDll;Binding=$Binding;X86Api=$X86Api;Entry=$Entry;Mode=$Mode;UpdatePath=$UpdatePath;UpdateUri=$UpdateUri;UpdateSha256=$UpdateSha256}
++ $arguments=@{Package=$package;Target=$Target;Action=$Action;Engine=$Engine;Language=$Language;Models=$Models;ModelDll=$ModelDll;Binding=$Binding;X86Api=$X86Api;Entry=$Entry;Mode=$Mode;XeMfgProfile=$XeMfgProfile;UpdatePath=$UpdatePath;UpdateUri=$UpdateUri;UpdateSha256=$UpdateSha256}
+  try{Invoke-H024 @arguments}catch{
+   # Missing NR material is detected before the live-file transaction. Offer one
+   # local source picker; never acquire or install a retired provider.
+diff --git a/packaging/h024/overlay/installer/h024/transaction.ps1 b/packaging/h024/overlay/installer/h024/transaction.ps1
+index 00fc9db6657b675c5c3193fff9d1cf2c7c4c8e0d..b10ac1a5df1605ed81065e189d9ef4f719e1667d 100644
+--- a/packaging/h024/overlay/installer/h024/transaction.ps1
++++ b/packaging/h024/overlay/installer/h024/transaction.ps1
+@@ -293,7 +293,7 @@ function H024-QuarantineLegacyNrPlugin($Stage){
+  }else{Move-Item -LiteralPath $path -Destination $disabled}
+  Write-Host (L11-T 'ui.f128d45ed8cf48fe' @($relative))
+ }
+-function H024-MfgProfile($Stage){
++function H024-MfgProfile($Stage,[ValidateSet('auto','legacy','modern')][string]$Profile='auto'){
+  $path=Join-Path $Stage 'RTXMFG-Universal.json'
+  if(Test-Path -LiteralPath $path){
+   try{
+@@ -303,6 +303,12 @@ function H024-MfgProfile($Stage){
+    if($settings -isnot [pscustomobject]){throw (L11-T 'ui.20eba8552d2447de')}
+   }catch{H024-Fail 'H024.MfgConfigInvalid' (L11-T 'ui.b356115e6736f518')}
+  }else{$settings=[pscustomobject]@{followGame=$true;mode='follow';multiplier=2}}
++ # The JSON is the saved choice: auto keeps it, while a fresh install retains
++ # the original automatic pacer (0). Only an explicit modern profile selects 2.
++ if($Profile -ne 'auto' -or -not $settings.PSObject.Properties['latencyPacing']){
++  $pacing=if($Profile -eq 'modern'){2}else{0}
++  $settings|Add-Member -NotePropertyName latencyPacing -NotePropertyValue $pacing -Force
++ }
+  $settings|Add-Member -NotePropertyName optiScalerUi -NotePropertyValue optiscaler -Force
+  try{H024-WriteJson $path $settings}catch{H024-Fail 'H024.MfgConfigWrite' (L11-T 'ui.50ea0df9215cf4fd')}
+ }
+@@ -403,7 +409,7 @@ function H024-Recover($History,$Game,$ExeName,$ExeHash,[int]$Bit=64){
+  Remove-Item -LiteralPath $p -Force
+ }
+ function Invoke-H024 {
+- [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$Package,[Parameter(Mandatory=$true)][string]$Target,[ValidateSet('install','undo','uninstall','recover','status','update','rollback')][string]$Action='install',[string]$Engine='mochizuki',[string]$Language='tr',[string]$Models='',[string]$ModelDll='',[string]$Binding='',[string]$Mode='auto',[ValidateSet('auto','dx9','dxgi','opengl')][string]$X86Api='auto',[string]$UpdatePath='',[string]$UpdateUri='',[string]$UpdateSha256='',[string]$Entry='auto')
++ [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$Package,[Parameter(Mandatory=$true)][string]$Target,[ValidateSet('install','undo','uninstall','recover','status','update','rollback')][string]$Action='install',[string]$Engine='mochizuki',[string]$Language='tr',[string]$Models='',[string]$ModelDll='',[string]$Binding='',[string]$Mode='auto',[ValidateSet('auto','dx9','dxgi','opengl')][string]$X86Api='auto',[string]$UpdatePath='',[string]$UpdateUri='',[string]$UpdateSha256='',[string]$Entry='auto',[ValidateSet('auto','legacy','modern')][string]$XeMfgProfile='auto')
+  $ErrorActionPreference='Stop'
+  . (Join-Path $Package 'installer/modern.ps1');. (Join-Path $Package 'installer/common.ps1')
+  $Package=H024-Plain $Package;$Target=H024-Plain $Target;$Game=Split-Path -Parent $Target;$exeName=Split-Path -Leaf $Target
+@@ -475,7 +481,7 @@ function Invoke-H024 {
+     if($pe.bit -eq 32){H024-X86Profile (Join-Path $runtime 'OptiScaler.ini') $Engine $Language $existingIni $Mode}else{H024-Profile (Join-Path $runtime 'OptiScaler.ini') $Engine $Language $Mode $existingIni}
+     $assets=Prepare-H024Assets $Package $runtime $Game $Engine $Models $ModelDll $Binding -RuntimeGame $runtimeGame -StageRoot $stage
+     H024-RetireEngineFiles $runtime
+-    H024-MfgProfile $runtime
++    H024-MfgProfile $runtime $XeMfgProfile
+     $runtimeRecords=@();foreach($row in $map){$file=Join-Path $runtime $row[0];$runtimeRecords+=@{path=$row[0];sha256=$(if(H155-PreserveRuntimeConfig $row[0]){H024-Hash $file}else{$row[1].ToLowerInvariant()});bytes=(Get-Item -LiteralPath $file).Length}}
+     $runtimeRecords+=@{path=$hostName;sha256=(H024-Hash (Join-Path $runtime $hostName));bytes=(Get-Item -LiteralPath (Join-Path $runtime $hostName)).Length}
+     if($pe.bit -eq 32){$runtimeRecords+=@{path='OptiScalerDx9Host.exe';sha256=(H024-Hash (Join-Path $runtime 'OptiScalerDx9Host.exe'));bytes=(Get-Item -LiteralPath (Join-Path $runtime 'OptiScalerDx9Host.exe')).Length}}
+diff --git a/packaging/h024/overlay/installer/tr-TR.json b/packaging/h024/overlay/installer/tr-TR.json
+index 54cc25ec02ec09c4545a8594a8725bff1d4e892d..5bb56ee6ca5716b322f4a3ecc0de0031fa6edc5d 100644
+--- a/packaging/h024/overlay/installer/tr-TR.json
++++ b/packaging/h024/overlay/installer/tr-TR.json
+@@ -293,5 +293,12 @@
+   "prerequisite.failed": "Microsoft Visual C++ çalışma zamanı kurulamadı veya hazır değil; oyun dosyaları değiştirilmedi.",
+   "prerequisite.exit": "Microsoft Visual C++ kurulumu başarısız oldu. Çıkış kodu: {0}. Oyun dosyaları değiştirilmedi.",
+   "prerequisite.restart": "Microsoft Visual C++ kurulumu tamamlandı; Windows yeniden başlatma istiyor. Oyunu açmadan önce Windows’u yeniden başlatın.",
+-  "settings.anr_rollback_kept": "Sonradan değiştirdiğiniz ANR ayarları korundu. İşlem öncesindeki dosyalar geri alma işlem günlüğünde ayrıca arşivlendi."
++  "settings.anr_rollback_kept": "Sonradan değiştirdiğiniz ANR ayarları korundu. İşlem öncesindeki dosyalar geri alma işlem günlüğünde ayrıca arşivlendi.",
++  "xemfg.profile.choose": "Seçim (0/1/2, varsayılan 0)",
++  "xemfg.profile.choose_invalid": "0, 1 veya 2 girin.",
++  "xemfg.profile.invalid": "XeMFG profili geçersiz. auto, legacy veya modern seçin.",
++  "xemfg.profile.keep": "0 — Mevcut XeMFG profilini koru (temiz kurulumda Eski oyunlar)",
++  "xemfg.profile.legacy": "1 — Eski oyunlar — BO2 / Space Marine 1",
++  "xemfg.profile.menu": "XeMFG profili:",
++  "xemfg.profile.modern": "2 — Black Flag Resynced / yeni oyunlar"
+ }
+diff --git a/packaging/v112/archive.py b/packaging/v112/archive.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a2d85831886f789a80667ba459963ce2711618a0
+--- /dev/null
++++ b/packaging/v112/archive.py
+@@ -0,0 +1,299 @@
++#!/usr/bin/env python3
++"""Write a sealed directory and optional external evidence directly to verified 7z."""
++
++import argparse
++from hashlib import file_digest, sha256
++import importlib.util
++import json
++import os
++from pathlib import Path, PurePosixPath
++import re
++import stat
++import sys
++import tempfile
++from time import monotonic
++
++sys.dont_write_bytecode = True
++TRANSCODER = Path(__file__).resolve().with_name('archive_support.py')
++PACKAGE_PREFIX = 'Lemmylevni-1.1.2-Tam'
++VALIDATION_PREFIX = 'Dogrulama'
++MAX_BYTES = 512 * 1024 * 1024
++CHUNK = 1024 * 1024
++MANIFEST = 'installer/release-manifest.json'
++CRITICAL = 'installer/critical-files.txt'
++RUNTIME = 'installer/runtime-files.txt'
++
++
++def require(condition, message):
++    if not condition:
++        raise ValueError(message)
++
++
++def load_transcoder():
++    spec = importlib.util.spec_from_file_location('carrier_delivery_transcoder', TRANSCODER)
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    return module
++
++
++def safe_name(name):
++    require(isinstance(name, str), 'Non-string member path')
++    path = PurePosixPath(name)
++    require(path.parts and not path.is_absolute() and '..' not in path.parts
++            and path.as_posix() == name and not any(c in name for c in '\\\0\r\n\t:'),
++            f'Unsafe member path: {name!r}')
++    return name
++
++
++def signature(info):
++    return {key: getattr(info, key) for key in
++            ('st_dev', 'st_ino', 'st_mode', 'st_size', 'st_mtime_ns', 'st_ctime_ns')}
++
++
++def file_record(path):
++    expected = path.lstat()
++    require(stat.S_ISREG(expected.st_mode), f'Not a regular file: {path}')
++    with path.open('rb') as stream:
++        before = os.fstat(stream.fileno())
++        require(signature(expected) == signature(before), f'Input replaced before read: {path}')
++        digest = file_digest(stream, 'sha256').hexdigest()
++        require(signature(before) == signature(os.fstat(stream.fileno())), f'Input changed while hashing: {path}')
++    require(signature(expected) == signature(path.lstat()), f'Input replaced after read: {path}')
++    return {'bytes': expected.st_size, 'sha256': digest, 'mode': stat.S_IMODE(expected.st_mode),
++            'signature': signature(expected)}
++
++
++def inventory(root):
++    files, directories, folded = {}, {}, set()
++
++    def walk(directory):
++        relative = directory.relative_to(root).as_posix()
++        info = directory.lstat()
++        require(stat.S_ISDIR(info.st_mode), f'Not a real directory: {directory}')
++        directories[relative] = signature(info)
++        with os.scandir(directory) as entries:
++            paths = sorted((Path(entry.path) for entry in entries), key=lambda path: path.name)
++        for path in paths:
++            name = safe_name(path.relative_to(root).as_posix())
++            require(name.casefold() not in folded, f'Case-insensitive input collision: {name}')
++            folded.add(name.casefold())
++            mode = path.lstat().st_mode
++            if stat.S_ISDIR(mode):
++                walk(path)
++            else:
++                require(stat.S_ISREG(mode), f'Linked or special input is forbidden: {path}')
++                files[name] = file_record(path)
++        require(signature(info) == signature(directory.lstat()), f'Directory changed during scan: {directory}')
++
++    walk(root)
++    return {'files': files, 'directories': directories}
++
++
++def public_record(row):
++    return {key: row[key] for key in ('bytes', 'sha256', 'mode')}
++
++
++def read_sealed_text(root, name, files):
++    require(name in files, f'Seal input is missing: {name}')
++    data = (root / name).read_bytes()
++    require(len(data) == files[name]['bytes'] and sha256(data).hexdigest() == files[name]['sha256'],
++            f'Seal input changed: {name}')
++    return data.decode('utf-8-sig')
++
++
++def verify_seal(root, files):
++    manifest = json.loads(read_sealed_text(root, MANIFEST, files))
++    rows = manifest['files']
++    require(isinstance(rows, list), 'Manifest files must be a list')
++    names = [safe_name(row['path']) for row in rows]
++    require(len(names) == len(set(names)), 'Duplicate manifest member')
++    require(set(files) == set(names) | {MANIFEST, CRITICAL}, 'Sealed package member set differs')
++    for row in rows:
++        actual = files[row['path']]
++        require(row['bytes'] == actual['bytes'] and row['sha256'] == actual['sha256'],
++                f'Sealed byte identity differs: {row["path"]}')
++    critical = {}
++    for line in read_sealed_text(root, CRITICAL, files).splitlines():
++        fields = line.split('\t')
++        require(len(fields) == 2 and re.fullmatch('[0-9a-f]{64}', fields[0]), 'Bad critical inventory syntax')
++        digest, name = fields
++        safe_name(name)
++        require(name not in critical and name in files and files[name]['sha256'] == digest,
++                f'Critical inventory differs: {name}')
++        critical[name] = digest
++    require(set(critical) == set(files) - {CRITICAL}, 'Critical inventory is incomplete')
++    runtime = []
++    for line in read_sealed_text(root, RUNTIME, files).splitlines():
++        if not line or line.startswith('#'):
++            continue
++        fields = line.split('\t')
++        require(len(fields) == 3, 'Bad runtime inventory syntax')
++        destination, digest, source = fields
++        safe_name(destination)
++        safe_name(source)
++        require(source in files and files[source]['sha256'] == digest, f'Runtime source differs: {source}')
++        runtime.append({'destination': destination, 'sha256': digest, 'source': source})
++    require(runtime == manifest['runtime'], 'Runtime inventory and manifest disagree')
++    require(len({row['destination'].casefold() for row in runtime}) == len(runtime), 'Runtime destination collision')
++    return {'source_revision': manifest.get('source_revision'), 'release_build': manifest.get('release_build'),
++            'files': len(files), 'manifest_sha256': files[MANIFEST]['sha256'],
++            'critical_sha256': files[CRITICAL]['sha256'], 'runtime_sha256': files[RUNTIME]['sha256'],
++            'path_size_sha256_seal_verified': True}
++
++
++def write_archive(helper, api, output, members):
++    ordered = sorted(members, key=lambda name: (members[name]['bytes'], members[name]['sha256'], name))
++    with helper.archive_handle(api, 'write') as archive:
++        helper.check(api, archive, api.archive_write_set_format_7zip(archive), 'Select standard 7z')
++        # libarchive's 7z writer uses one solid data stream. Keep identical inputs adjacent.
++        for key, value in ((b'compression', b'lzma2'), (b'compression-level', b'6')):
++            helper.check(api, archive, api.archive_write_set_format_option(archive, b'7zip', key, value),
++                         f'Set {key.decode()}')
++        helper.check(api, archive, api.archive_write_open_filename(archive, os.fsencode(output)), 'Open 7z output')
++        bytes_done = 0
++        for index, name in enumerate(ordered, start=1):
++            row = members[name]
++            path = Path(row['source'])
++            require(signature(path.lstat()) == row['signature'], f'Input changed before compression: {path}')
++            entry = api.archive_entry_new()
++            require(entry, 'Cannot allocate archive header')
++            try:
++                api.archive_entry_set_pathname_utf8(entry, name.encode('utf-8'))
++                api.archive_entry_set_mode(entry, stat.S_IFREG | row['mode'])
++                api.archive_entry_set_size(entry, row['bytes'])
++                seconds, nanoseconds = divmod(row['signature']['st_mtime_ns'], 1_000_000_000)
++                api.archive_entry_set_mtime(entry, seconds, nanoseconds)
++                helper.check(api, archive, api.archive_write_header(archive, entry), f'Write header {name}')
++            finally:
++                api.archive_entry_free(entry)
++            if row['bytes'] >= 50 * CHUNK:
++                print(f'Compressing {row["bytes"]:,} bytes from {name}', flush=True)
++            digest, count = sha256(), 0
++            with path.open('rb') as stream:
++                require(signature(os.fstat(stream.fileno())) == row['signature'], f'Input replaced: {path}')
++                for data in iter(lambda: stream.read(CHUNK), b''):
++                    digest.update(data)
++                    count += len(data)
++                    written = helper.check(api, archive, api.archive_write_data(archive, data, len(data)), f'Write {name}')
++                    require(written == len(data), f'Short archive write: {name}')
++                require(signature(os.fstat(stream.fileno())) == row['signature'], f'Input changed while streaming: {path}')
++            require(signature(path.lstat()) == row['signature'], f'Input replaced after streaming: {path}')
++            require(count == row['bytes'] and digest.hexdigest() == row['sha256'], f'Input bytes changed: {path}')
++            helper.check(api, archive, api.archive_write_finish_entry(archive), f'Finish {name}')
++            bytes_done += count
++            if index == len(ordered) or index % 500 == 0:
++                print(f'Wrote {index}/{len(ordered)} members and {bytes_done:,} input bytes', flush=True)
++        helper.check(api, archive, api.archive_write_close(archive), 'Finish 7z container')
++    return ordered
++
++
++def build(args):
++    started = monotonic()
++    roots = []
++    for label, prefix, candidate in (('package', PACKAGE_PREFIX, args.package),
++                                      ('validation', VALIDATION_PREFIX, args.validation)):
++        if candidate is None:
++            continue
++        require(not candidate.is_symlink(), f'Source directory is linked: {candidate}')
++        root = candidate.resolve(strict=True)
++        require(root.is_dir(), f'Source is not a directory: {root}')
++        for _, _, other in roots:
++            require(not root.is_relative_to(other) and not other.is_relative_to(root), 'Source trees overlap')
++        roots.append((label, prefix, root))
++    output, receipt = args.output.absolute(), args.receipt.absolute()
++    require(output.suffix == '.7z' and output.resolve() != receipt.resolve(), 'Use distinct .7z and receipt outputs')
++    for path in (output, receipt):
++        require(not path.exists() and not path.is_symlink(), f'Output already exists: {path}')
++        parent = path.parent.resolve(strict=True)
++        require(parent.is_dir(), f'Output parent is not a directory: {parent}')
++        require(all(not parent.is_relative_to(root) for _, _, root in roots), 'Output must be outside both input trees')
++    require(len(roots) == 2, 'Final archive requires sealed-package installer validation')
++    helper_identity = file_record(Path(__file__))
++    transcoder_identity = file_record(TRANSCODER)
++    helper = load_transcoder()
++    snapshots, members = {}, {}
++    for label, prefix, root in roots:
++        snapshots[label] = inventory(root)
++        for name, row in snapshots[label]['files'].items():
++            members[f'{prefix}/{name}'] = {**row, 'source': str(root / name)}
++    require(members and snapshots['package']['files'], 'Package contains no files')
++    require(len({name.casefold() for name in members}) == len(members), 'Archive member collision')
++    seal = verify_seal(roots[0][2], snapshots['package']['files'])
++    from integration_evidence import verify
++    package_root, validation_root = roots[0][2], roots[1][2]
++    validation_files = snapshots['validation']['files']
++
++    def read_validation(name):
++        return json.loads(read_sealed_text(validation_root, name, validation_files))
++
++    source_snapshot = json.loads(read_sealed_text(package_root, 'evidence/1.1.2/source-manifest.json',
++                                                 snapshots['package']['files']))
++    integration = verify(read_validation('results.json'), seal, source_snapshot,
++                         snapshots['package']['files']['installer/h024/install.ps1']['sha256'],
++                         validation_files, read_validation)
++    records = {name: public_record(row) for name, row in sorted(members.items())}
++    canonical = json.dumps(records, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
++    api = helper.bindings()
++    print(f'Starting {api.archive_version_string().decode()} 7z LZMA2 level 6 for {len(members)} files', flush=True)
++    with tempfile.TemporaryDirectory(prefix='.carrier-7z-', dir=output.parent) as temporary, \
++            tempfile.TemporaryDirectory(prefix='.carrier-receipt-', dir=receipt.parent) as receipt_dir:
++        stage = Path(temporary) / output.name
++        ordered = write_archive(helper, api, stage, members)
++        converted = helper.identity(stage, output.name)
++        require(converted['bytes'] <= MAX_BYTES, f'7z exceeds {MAX_BYTES:,}-byte delivery limit')
++        print(f'7z written: {converted["bytes"]:,} bytes; starting complete reader pass', flush=True)
++        helper.verify_archive(api, stage, records)
++        for label, _, root in roots:
++            require(inventory(root) == snapshots[label], f'Source tree changed during archiving: {root}')
++        require(file_record(Path(__file__)) == helper_identity and file_record(TRANSCODER) == transcoder_identity,
++                'Archive helper changed during execution')
++        require(helper.identity(stage, output.name) == converted, '7z changed during readback')
++        report = {
++            'schema': 1, 'passed': True, 'method': 'lzma2', 'compression_level': 6,
++            'libarchive': api.archive_version_string().decode(),
++            'solid_mode': 'libarchive-7zip-default',
++            'member_order': 'size, SHA-256, path; equal bytes adjacent',
++            'archive_order_sha256': sha256(json.dumps(ordered, ensure_ascii=False).encode('utf-8')).hexdigest(),
++            'source_trees': [{'kind': label, 'directory': str(root), 'archive_prefix': prefix,
++                              'files': len(snapshots[label]['files'])} for label, prefix, root in roots],
++            'package_seal': seal, 'installer_validation': integration,
++            'delivery_7z': {**converted, 'files': len(records), 'standard_7z_signature': True},
++            'member_manifest_sha256': sha256(canonical).hexdigest(),
++            'member_bytes_total': sum(row['bytes'] for row in records.values()),
++            'members': records,
++            'all_member_paths_sizes_modes_sha256_verified': True,
++            'directory_member_count': 0,
++            'source_file_signatures_content_and_tree_membership_unchanged': True,
++            'byte_limit': MAX_BYTES, 'zip_intermediate_created': False,
++            'helpers': {'directory_writer': {'path': str(Path(__file__).resolve()), **public_record(helper_identity)},
++                        'transcoder': {'path': str(TRANSCODER), **public_record(transcoder_identity)}},
++            'windows_executed': False, 'gpu_executed': False, 'observed_5060_dx9_fixed': False,
++            'elapsed_seconds': round(monotonic() - started, 3),
++        }
++        stage_receipt = Path(receipt_dir) / receipt.name
++        stage_receipt.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
++        os.link(stage, output)
++        try:
++            os.link(stage_receipt, receipt)
++        except OSError:
++            output.unlink()
++            raise
++    return report
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--package', type=Path, required=True)
++    parser.add_argument('--validation', type=Path, required=True)
++    parser.add_argument('--output', type=Path, required=True)
++    parser.add_argument('--receipt', type=Path, required=True)
++    args = parser.parse_args()
++    try:
++        report = build(args)
++    except (OSError, ValueError) as error:
++        raise SystemExit(f'Delivery 7z blocked: {error}') from error
++    print(json.dumps({key: value for key, value in report.items() if key != 'members'}, indent=2, ensure_ascii=False))
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/packaging/v112/archive_support.py b/packaging/v112/archive_support.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..cbe0b7686e10daf49c7018804a54672fecf81fb3
+--- /dev/null
++++ b/packaging/v112/archive_support.py
+@@ -0,0 +1,267 @@
++#!/usr/bin/env python3
++"""Repack a sealed ZIP as standard 7z and verify every member against the ZIP."""
++
++import argparse
++import calendar
++from contextlib import contextmanager
++import ctypes as c
++from ctypes.util import find_library
++from hashlib import file_digest, sha256
++import json
++import os
++from pathlib import Path, PurePosixPath
++import stat
++import tempfile
++from time import monotonic
++from zipfile import BadZipFile, ZipFile
++
++ARCHIVE_EOF = 1
++CHUNK = 1024 * 1024
++SIGNATURE = b'7z\xbc\xaf\x27\x1c'
++
++
++def require(condition, message):
++    if not condition:
++        raise ValueError(message)
++
++
++def bindings():
++    name = find_library('archive')
++    require(name, 'libarchive was unavailable')
++    api = c.CDLL(name)
++    pointer, string, size, number = c.c_void_p, c.c_char_p, c.c_size_t, c.c_int
++    functions = {
++        'archive_version_string': (string, ()),
++        'archive_error_string': (string, (pointer,)),
++        'archive_write_new': (pointer, ()),
++        'archive_write_set_format_7zip': (number, (pointer,)),
++        'archive_write_set_format_option': (number, (pointer, string, string, string)),
++        'archive_write_open_filename': (number, (pointer, string)),
++        'archive_write_header': (number, (pointer, pointer)),
++        'archive_write_data': (c.c_ssize_t, (pointer, string, size)),
++        'archive_write_finish_entry': (number, (pointer,)),
++        'archive_write_close': (number, (pointer,)),
++        'archive_write_free': (number, (pointer,)),
++        'archive_entry_new': (pointer, ()),
++        'archive_entry_free': (None, (pointer,)),
++        'archive_entry_set_pathname_utf8': (None, (pointer, string)),
++        'archive_entry_set_mode': (None, (pointer, c.c_uint)),
++        'archive_entry_set_size': (None, (pointer, c.c_int64)),
++        'archive_entry_set_mtime': (None, (pointer, c.c_long, c.c_long)),
++        'archive_entry_pathname_utf8': (string, (pointer,)),
++        'archive_entry_filetype': (c.c_uint, (pointer,)),
++        'archive_entry_perm': (c.c_uint, (pointer,)),
++        'archive_entry_size': (c.c_int64, (pointer,)),
++        'archive_read_new': (pointer, ()),
++        'archive_read_support_format_7zip': (number, (pointer,)),
++        'archive_read_support_filter_none': (number, (pointer,)),
++        'archive_read_open_filename': (number, (pointer, string, size)),
++        'archive_read_next_header': (number, (pointer, c.POINTER(pointer))),
++        'archive_read_data': (c.c_ssize_t, (pointer, pointer, size)),
++        'archive_read_close': (number, (pointer,)),
++        'archive_read_free': (number, (pointer,)),
++    }
++    for function, (result, arguments) in functions.items():
++        symbol = getattr(api, function)
++        symbol.restype = result
++        symbol.argtypes = arguments
++    return api
++
++
++def check(api, handle, result, operation):
++    if result < 0:
++        explanation = api.archive_error_string(handle)
++        raise ValueError(f'{operation}: {explanation.decode(errors="replace") if explanation else result}')
++    return result
++
++
++@contextmanager
++def archive_handle(api, direction):
++    handle = getattr(api, f'archive_{direction}_new')()
++    require(handle, f'Could not allocate libarchive {direction} handle')
++    try:
++        yield handle
++    finally:
++        getattr(api, f'archive_{direction}_free')(handle)
++
++
++def identity(path, source=None):
++    with path.open('rb') as stream:
++        count = os.fstat(stream.fileno()).st_size
++        digest = file_digest(stream, 'sha256').hexdigest()
++    return {'name': source or path.name, 'bytes': count, 'sha256': digest}
++
++
++def inventory(zip_file):
++    rows = {}
++    for entry in zip_file.infolist():
++        name = entry.filename
++        relative = PurePosixPath(name)
++        require(not relative.is_absolute() and relative.parts and '..' not in relative.parts and '\\' not in name
++                and '\0' not in name and relative.as_posix() == name and name not in rows,
++                f'Unsafe or duplicate source member: {name!r}')
++        mode = entry.external_attr >> 16 if entry.create_system == 3 else 0
++        require(not entry.is_dir() and stat.S_IFMT(mode) in (0, stat.S_IFREG), f'Unexpected non-file ZIP member: {name}')
++        rows[name] = (entry, stat.S_IMODE(mode) or 0o644)
++    require(rows, 'Source ZIP has no regular files')
++    return rows
++
++
++def write_member(api, archive, source_zip, info, mode):
++    entry = api.archive_entry_new()
++    require(entry, 'Could not allocate a 7z file header')
++    try:
++        api.archive_entry_set_pathname_utf8(entry, info.filename.encode())
++        api.archive_entry_set_mode(entry, stat.S_IFREG | mode)
++        api.archive_entry_set_size(entry, info.file_size)
++        api.archive_entry_set_mtime(entry, calendar.timegm(info.date_time), 0)
++        check(api, archive, api.archive_write_header(archive, entry), f'Write header {info.filename}')
++    finally:
++        api.archive_entry_free(entry)
++    digest = sha256()
++    count = 0
++    with source_zip.open(info) as stream:
++        for data in iter(lambda: stream.read(CHUNK), b''):
++            digest.update(data)
++            count += len(data)
++            done = check(api, archive, api.archive_write_data(archive, data, len(data)), f'Write data {info.filename}')
++            require(done == len(data), f'Short 7z write: {info.filename}')
++    require(count == info.file_size, f'Short ZIP member read: {info.filename}')
++    check(api, archive, api.archive_write_finish_entry(archive), f'Finish {info.filename}')
++    return {'bytes': count, 'sha256': digest.hexdigest(), 'mode': mode}
++
++
++def write_archive(api, source_zip, output, rows, method, level):
++    # Exact duplicate size/CRC pairs stay adjacent in the solid coder. All entries still keep their own names and bytes.
++    ordered = sorted(rows.values(), key=lambda row: (row[0].file_size, row[0].CRC, row[0].filename))
++    source_members = {}
++    with archive_handle(api, 'write') as archive:
++        check(api, archive, api.archive_write_set_format_7zip(archive), 'Select standard 7z format')
++        for key, value in ((b'compression', method.encode()), (b'compression-level', str(level).encode())):
++            check(api, archive, api.archive_write_set_format_option(archive, b'7zip', key, value), f'Set 7z {key.decode()}')
++        check(api, archive, api.archive_write_open_filename(archive, os.fsencode(output)), 'Open 7z output')
++        bytes_done = 0
++        for index, (info, mode) in enumerate(ordered, start=1):
++            if info.file_size >= 50 * CHUNK:
++                print(f'Compressing {info.file_size:,} bytes from {info.filename}', flush=True)
++            record = write_member(api, archive, source_zip, info, mode)
++            source_members[info.filename] = record
++            bytes_done += record['bytes']
++            if index == len(ordered) or index % 500 == 0:
++                print(f'Wrote input {index}/{len(ordered)} members and {bytes_done:,} bytes', flush=True)
++        check(api, archive, api.archive_write_close(archive), 'Finish 7z container')
++    return source_members
++
++
++def verify_archive(api, path, expected):
++    with path.open('rb') as stream:
++        require(stream.read(len(SIGNATURE)) == SIGNATURE, 'Output does not have a standard 7z signature')
++    seen = set()
++    buffer = c.create_string_buffer(CHUNK)
++    view = memoryview(buffer).cast('B')
++    with archive_handle(api, 'read') as archive:
++        check(api, archive, api.archive_read_support_format_7zip(archive), 'Enable 7z reader')
++        check(api, archive, api.archive_read_support_filter_none(archive), 'Enable unwrapped 7z')
++        check(api, archive, api.archive_read_open_filename(archive, os.fsencode(path), CHUNK), 'Open 7z for complete readback')
++        entry = c.c_void_p()
++        while True:
++            status = check(api, archive, api.archive_read_next_header(archive, c.byref(entry)), 'Read 7z header')
++            if status == ARCHIVE_EOF:
++                break
++            raw_name = api.archive_entry_pathname_utf8(entry)
++            require(raw_name is not None, '7z entry has no UTF-8 pathname')
++            name = raw_name.decode()
++            require(name in expected and name not in seen and api.archive_entry_filetype(entry) == stat.S_IFREG,
++                    f'Unexpected, non-file or duplicate 7z member: {name}')
++            record = expected[name]
++            require(api.archive_entry_size(entry) == record['bytes'] and api.archive_entry_perm(entry) == record['mode'],
++                    f'Changed size or permissions in 7z header: {name}')
++            digest = sha256()
++            count = 0
++            while True:
++                length = check(api, archive, api.archive_read_data(archive, buffer, CHUNK), f'Read {name}')
++                if length == 0:
++                    break
++                count += length
++                digest.update(view[:length])
++            require(count == record['bytes'] and digest.hexdigest() == record['sha256'], f'7z member payload differs: {name}')
++            seen.add(name)
++            if len(seen) == len(expected) or len(seen) % 500 == 0:
++                print(f'Read and hashed {len(seen)}/{len(expected)} 7z members', flush=True)
++        require(seen == set(expected), f'7z omitted {len(set(expected) - seen)} source files')
++        check(api, archive, api.archive_read_close(archive), 'Close verified 7z reader')
++
++
++def transcode(args):
++    source = args.source.resolve(strict=True)
++    output, receipt = (path.absolute() for path in (args.output, args.receipt))
++    require(output.suffix == '.7z' and len({source, output.resolve(), receipt.resolve()}) == 3,
++            'Use a distinct .7z destination and a distinct receipt')
++    require(all(not path.exists() and not path.is_symlink() for path in (output, receipt)), 'Output or receipt already exists')
++    started = monotonic()
++    before = identity(source)
++    require(args.expect_source_sha256 is None or before['sha256'] == args.expect_source_sha256, 'Source ZIP SHA-256 differs')
++    api = bindings()
++    with tempfile.TemporaryDirectory(prefix='.7z-repack-', dir=output.parent) as temporary, \
++            tempfile.TemporaryDirectory(prefix='.7z-receipt-', dir=receipt.parent) as receipt_dir:
++        stage = Path(temporary) / output.name
++        with ZipFile(source) as source_zip:
++            rows = inventory(source_zip)
++            require(args.expect_members is None or len(rows) == args.expect_members, 'Source ZIP member count differs')
++            print(f'Starting {api.archive_version_string().decode()} 7z {args.method} level {args.level} for {len(rows)} files', flush=True)
++            records = write_archive(api, source_zip, stage, rows, args.method, args.level)
++        converted = identity(stage)
++        print(f'7z written: {converted["bytes"]:,} bytes; starting complete independent reader pass', flush=True)
++        verify_archive(api, stage, records)
++        require(identity(source) == before, 'Source ZIP changed during transcode')
++        if args.byte_limit is not None:
++            require(converted['bytes'] <= args.byte_limit,
++                    f'Verified 7z is {converted["bytes"]:,} bytes, over the {args.byte_limit:,}-byte limit')
++        canonical = json.dumps(records, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
++        report = {
++            'schema': 1,
++            'passed': True,
++            'method': args.method,
++            'compression_level': args.level,
++            'libarchive': api.archive_version_string().decode(),
++            'source_zip': {**before, 'files': len(records), 'all_member_crc_verified': True},
++            'delivery_7z': {**converted, 'files': len(records), 'standard_7z_signature': True},
++            'member_manifest_sha256': sha256(canonical).hexdigest(),
++            'member_bytes_total': sum(row['bytes'] for row in records.values()),
++            'all_member_paths_sizes_modes_sha256_verified': True,
++            'directory_member_count': 0,
++            'source_zip_unchanged': True,
++            'byte_limit': args.byte_limit,
++            'elapsed_seconds': round(monotonic() - started, 3),
++        }
++        stage_receipt = Path(receipt_dir) / receipt.name
++        stage_receipt.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
++        os.link(stage, output)
++        try:
++            os.link(stage_receipt, receipt)
++        except OSError:
++            output.unlink()
++            raise
++    return report
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--source', type=Path, required=True)
++    parser.add_argument('--output', type=Path, required=True)
++    parser.add_argument('--receipt', type=Path, required=True)
++    parser.add_argument('--expect-source-sha256')
++    parser.add_argument('--expect-members', type=int)
++    parser.add_argument('--byte-limit', type=int)
++    parser.add_argument('--method', choices=('lzma2', 'lzma1'), default='lzma2')
++    parser.add_argument('--level', type=int, choices=range(1, 10), default=9)
++    args = parser.parse_args()
++    try:
++        report = transcode(args)
++    except (OSError, ValueError, BadZipFile) as error:
++        raise SystemExit(f'Delivery 7z blocked: {error}') from error
++    print(json.dumps(report, indent=2, ensure_ascii=False), flush=True)
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/packaging/v112/integration_evidence.py b/packaging/v112/integration_evidence.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f1188f6545e0ca2d059f5e7b9d34780158ac439f
+--- /dev/null
++++ b/packaging/v112/integration_evidence.py
+@@ -0,0 +1,73 @@
++"""Bind the final archive to the completed four-case installer run."""
++
++BASE_REVISION = 'd5368aa0348ffbf58882fddabf343a7df85720dd'
++BASE_CRITICAL = 'f7d8ae6cc81204e227201fd7222d6f91af5c0c08cf38afc105a267ee2b4d73df'
++BASE_INSTALLER = '8bd96e5ab3d57d44e4a9cf70d59e23232715c5b7d59aa1f9021d07b10bd7ce04'
++PWSH_SHA256 = '827b5d8ed210a85bf06214e500a955f5ad72bd0afd90127de727eb7d5d70187e'
++RUNNER = 'packaging/v112/test_install.py'
++FRESH = (
++    ('01-candidate-install', 'candidate', 'install', True),
++    ('02-candidate-uninstall', 'candidate', 'uninstall', False),
++)
++UPGRADE = (
++    ('01-baseline-install', 'base', 'install', False),
++    ('02-candidate-upgrade', 'candidate', 'install', True),
++    ('03-candidate-auto-reinstall', 'candidate', 'install', False),
++    ('04-rollback-to-carrier', 'candidate', 'rollback', False),
++    ('05-baseline-uninstall', 'base', 'uninstall', False),
++)
++CASES = {'fresh-x86-legacy': ('legacy', FRESH), 'fresh-x64-modern': ('modern', FRESH),
++         'daniel-x86-legacy-upgrade': ('legacy', UPGRADE), 'daniel-x64-modern-upgrade': ('modern', UPGRADE)}
++
++
++def require(condition, message):
++    if not condition:
++        raise ValueError('Installer evidence: ' + message)
++
++
++def verify(report, seal, snapshot, installer_sha, validation_files, read_validation):
++    require(type(report.get('schema')) is int and report['schema'] == 1, 'wrong report schema')
++    require(report.get('powershell_version') == '7.4.6' and report.get('pwsh_sha256') == PWSH_SHA256,
++            'wrong PowerShell version or executable')
++    revision = seal['source_revision']
++    require(seal['release_build'] == '1.1.2-main' and report.get('version') == '1.1.2', 'wrong release')
++    require(snapshot['revision'] == report.get('candidate_revision') == report.get('test_source_revision')
++            == revision and report.get('fixture_source_sha256') == snapshot['files'][RUNNER], 'stale source')
++    require(report.get('candidate_critical_sha256') == seal['critical_sha256']
++            and report.get('baseline_revision') == BASE_REVISION
++            and report.get('baseline_critical_sha256') == BASE_CRITICAL, 'wrong package')
++    candidate = report['candidate_validation']
++    for key in ('critical_sha256', 'manifest_sha256', 'source_revision', 'files'):
++        require(candidate.get(key) == seal[key], 'candidate validation differs: ' + key)
++    require(candidate.get('passed') is True and candidate.get('version') == '1.1.2', 'candidate did not pass')
++    for key in ('passed', 'input_immutable', 'all_runtime_payloads_match_repaired_carrier',
++                'powershell_executed', 'powershell_execution_attempted'):
++        require(report.get(key) is True, key)
++    for key in ('windows_executed', 'physical_gpu_executed', 'game_executed', 'real_host_executed',
++                'model_tools_executed'):
++        require(report.get(key) is False, key)
++    require(sorted(report['expected_cases']) == sorted(CASES)
++            and sorted(row['name'] for row in report['cases']) == sorted(CASES), 'missing or duplicate case')
++    require(report['expected_transactions'] == len(report['commands']) == 14, 'expected fourteen transactions')
++    identities = {'base': (BASE_REVISION, BASE_CRITICAL, BASE_INSTALLER),
++                  'candidate': (revision, seal['critical_sha256'], installer_sha)}
++    for case in report['cases']:
++        name = case['name']
++        profile, steps = CASES[name]
++        require(case['passed'] is True and case['selected_profile'] == profile
++                and case['selected_pacing'] == (2 if profile == 'modern' else 0), 'wrong result: ' + name)
++        rows = [row for row in report['commands'] if row['case'] == name]
++        require([row['name'] for row in rows] == [step[0] for step in steps], 'wrong steps: ' + name)
++        for row, (step, package, action, selected) in zip(rows, steps):
++            require(row['complete'] is True and type(row['exit_code']) is int and row['exit_code'] == 0
++                    and row['action'] == action and row['profile'] == (profile if selected else 'auto'),
++                    'unsuccessful or incorrect command: ' + step)
++            require(tuple(row[key] for key in ('package_revision', 'package_critical_sha256', 'installer_sha256'))
++                    == identities[package], 'wrong transaction input: ' + step)
++            prefix = name + '/' + step
++            log = prefix + '.log'
++            require(row['log'] == log and log in validation_files and validation_files[log]['bytes'] > 0
++                    and row['log_sha256'] == validation_files[log]['sha256'], 'missing or altered log: ' + log)
++            require(read_validation(prefix + '-command.json') == row, 'command receipt differs: ' + step)
++    return {'results_sha256': validation_files['results.json']['sha256'], 'cases': 4, 'transactions': 14,
++            'runner_sha256': snapshot['files'][RUNNER], 'candidate_critical_sha256': seal['critical_sha256']}
+diff --git a/packaging/v112/pacing.py b/packaging/v112/pacing.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..04db0a0778743f184513985e876d3f9ec9582cc1
+--- /dev/null
++++ b/packaging/v112/pacing.py
+@@ -0,0 +1,133 @@
++"""Add selectable XeMFG pacing to the delivered installer without replacing it.
++
++The delivered transaction has Daniel/HF7 adaptations absent from the generic
++source overlay. Only the profile function, argument forwarding, and translated
++selection menu below may change. Runtime payloads and receipts are untouched.
++"""
++from __future__ import annotations
++
++import hashlib
++import json
++from pathlib import Path
++import re
++
++ROOT = Path(__file__).resolve().parents[2]
++SOURCE = ROOT / 'packaging/h024/overlay'
++FILES = ('installer/h024/transaction.ps1', 'installer/h024/install.ps1', 'installer/tr-TR.json')
++BASE_PROFILE_SHA256 = '784cd38f621de96b491e7767d5cd71031142bfc411a36e6981de6f81c8b18b4c'
++PROFILE = re.compile(rb'(?ms)^function H024-MfgProfile\(.*?^\}')
++TRANSLATIONS = (
++    'xemfg.profile.choose', 'xemfg.profile.choose_invalid', 'xemfg.profile.invalid',
++    'xemfg.profile.keep', 'xemfg.profile.legacy', 'xemfg.profile.menu', 'xemfg.profile.modern',
++)
++
++
++def digest(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def replace_once(data, old, new, label):
++    """Accept either the exact old hunk or one already-applied new hunk."""
++    newline = b'\r\n' if b'\r\n' in data else b'\n'
++    old = old.encode().replace(b'\n', newline)
++    new = new.encode().replace(b'\n', newline)
++    count = data.count(new)
++    if count == 1 and not data.replace(new, b'', 1).count(old):
++        return data
++    if count or data.count(old) != 1:
++        raise ValueError('XeMFG installer anchor differs: ' + label)
++    return data.replace(old, new, 1)
++
++
++def transaction(data):
++    matches = list(PROFILE.finditer(data))
++    source_matches = list(PROFILE.finditer((SOURCE / FILES[0]).read_bytes()))
++    if len(matches) != 1 or len(source_matches) != 1:
++        raise ValueError('XeMFG profile function missing or duplicated')
++    match = matches[0]
++    old = match.group().replace(b'\r\n', b'\n')
++    new = source_matches[0].group().replace(b'\r\n', b'\n')
++    if old != new:
++        if digest(old) != BASE_PROFILE_SHA256:
++            raise ValueError('XeMFG profile is not the delivered function')
++        newline = b'\r\n' if b'\r\n' in data else b'\n'
++        data = data[:match.start()] + new.replace(b'\n', newline) + data[match.end():]
++    data = replace_once(data,
++        "[string]$Entry='auto')\n",
++        "[string]$Entry='auto',[ValidateSet('auto','legacy','modern')][string]$XeMfgProfile='auto')\n",
++        'transaction parameter')
++    return replace_once(data, '    H024-MfgProfile $runtime\n',
++                        '    H024-MfgProfile $runtime $XeMfgProfile\n', 'transaction profile call')
++
++
++def entrypoint(data):
++    data = replace_once(data, "[string]$Entry='auto')\n",
++                        "[string]$Entry='auto',[string]$XeMfgProfile='auto')\n",
++                        'entry parameter')
++    validation = " if($Mode -notin @('auto','nr','mfg','both')){H024-Fail 'H024.ModeInvalid' (L11-T 'ui.50b948b75e9bd757')}\n"
++    data = replace_once(data, validation, validation +
++        " if($XeMfgProfile -notin @('auto','legacy','modern')){H024-Fail 'H112.XeMfgProfileInvalid' (L11-T 'xemfg.profile.invalid')}\n",
++        'entry validation')
++    data = replace_once(data, ';$Mode=$Mode.ToLowerInvariant()\n',
++                        ';$Mode=$Mode.ToLowerInvariant();$XeMfgProfile=$XeMfgProfile.ToLowerInvariant()\n',
++                        'entry normalization')
++    mode = "   $Mode=switch($choice){'0'{'auto'};'1'{'nr'};'2'{'mfg'};'3'{'both'}}\n  }\n"
++    menu = """  if($interactive -and -not $PSBoundParameters.ContainsKey('XeMfgProfile')){
++   Write-Host (L11-T 'xemfg.profile.menu')
++   Write-Host (L11-T 'xemfg.profile.keep')
++   Write-Host (L11-T 'xemfg.profile.legacy')
++   Write-Host (L11-T 'xemfg.profile.modern')
++   do{$choice=(Read-Host (L11-T 'xemfg.profile.choose')).Trim();if(-not $choice){$choice='0'};if($choice -notin @('0','1','2')){Write-Host (L11-T 'xemfg.profile.choose_invalid') -ForegroundColor Yellow}}while($choice -notin @('0','1','2'))
++   $XeMfgProfile=switch($choice){'0'{'auto'};'1'{'legacy'};'2'{'modern'}}
++  }
++"""
++    data = replace_once(data, mode, mode + menu, 'entry menu')
++    return replace_once(data, ';Mode=$Mode;UpdatePath=',
++                        ';Mode=$Mode;XeMfgProfile=$XeMfgProfile;UpdatePath=', 'entry arguments')
++
++
++def translations(data):
++    source = json.loads((SOURCE / FILES[2]).read_bytes())
++    values = {key: source[key] for key in TRANSLATIONS}
++    catalog = json.loads(data)
++    present = [key for key in TRANSLATIONS if key in catalog]
++    if present:
++        if len(present) == len(TRANSLATIONS) and all(catalog[key] == values[key] for key in TRANSLATIONS):
++            return data
++        raise ValueError('XeMFG translations are partial or differ from source')
++    # Append only new entries; retain the existing translated catalog's bytes.
++    closing = re.search(rb'\r?\n[ \t]*\}[ \t\r\n]*\Z', data)
++    if not catalog or closing is None:
++        raise ValueError('XeMFG translation catalog closing anchor differs')
++    newline = b'\r\n' if b'\r\n' in data else b'\n'
++    rows = [f'  {json.dumps(key)}: {json.dumps(value, ensure_ascii=False)}'.encode()
++            for key, value in values.items()]
++    return data[:closing.start()] + b',' + newline + (b',' + newline).join(rows) + data[closing.start():]
++
++
++def apply(root: Path):
++    """Validate all three private staging files, then apply deterministic hunks.
++
++    Returns changed_files and before/after hashes for the release evidence.
++    Repeat application is a no-op. The caller owns resealing the whole package.
++    """
++    root = Path(root)
++    plans = []
++    for name, transform in zip(FILES, (transaction, entrypoint, translations)):
++        path = root / name
++        if not path.is_file() or path.is_symlink():
++            raise ValueError('XeMFG installer file absent or linked: ' + name)
++        before = path.read_bytes()
++        after = transform(before)
++        plans.append((name, path, before, after))
++    # All anchors and translations are checked before the first mutation.
++    for name, path, before, after in plans:
++        if before != after:
++            path.write_bytes(after)
++    records = [dict(path=name, changed=before != after, before_sha256=digest(before),
++                    after_sha256=digest(after), before_bytes=len(before), after_bytes=len(after))
++               for name, path, before, after in plans]
++    return dict(schema=1, changed=any(row['changed'] for row in records),
++                changed_files=[row['path'] for row in records if row['changed']], files=records,
++                base_profile_sha256=BASE_PROFILE_SHA256,
++                source_sha256={name: digest((SOURCE / name).read_bytes()) for name in FILES})
+diff --git a/packaging/v112/profile_case_ids.json b/packaging/v112/profile_case_ids.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ef43089e09ca21421c6a86b9faa6105e8ea1e49
+--- /dev/null
++++ b/packaging/v112/profile_case_ids.json
+@@ -0,0 +1,150 @@
++{
++  "python": [
++    "__main__.PacingTests.test_actual_cli_selects_preserves_and_recovers_profile",
++    "__main__.PacingTests.test_overlay_unknown_target_fails_before_any_write",
++    "__main__.PacingTests.test_packaged_profiles_and_surgical_idempotent_overlay",
++    "__main__.PacingTests.test_source_profile_matrix"
++  ],
++  "source": [
++    "test_source_profile_matrix/fresh-32-auto-auto",
++    "test_source_profile_matrix/fresh-32-auto-legacy",
++    "test_source_profile_matrix/fresh-32-auto-modern",
++    "test_source_profile_matrix/fresh-32-both-auto",
++    "test_source_profile_matrix/fresh-32-both-legacy",
++    "test_source_profile_matrix/fresh-32-both-modern",
++    "test_source_profile_matrix/fresh-32-mfg-auto",
++    "test_source_profile_matrix/fresh-32-mfg-legacy",
++    "test_source_profile_matrix/fresh-32-mfg-modern",
++    "test_source_profile_matrix/fresh-32-nr-auto",
++    "test_source_profile_matrix/fresh-32-nr-legacy",
++    "test_source_profile_matrix/fresh-32-nr-modern",
++    "test_source_profile_matrix/fresh-64-auto-auto",
++    "test_source_profile_matrix/fresh-64-auto-legacy",
++    "test_source_profile_matrix/fresh-64-auto-modern",
++    "test_source_profile_matrix/fresh-64-both-auto",
++    "test_source_profile_matrix/fresh-64-both-legacy",
++    "test_source_profile_matrix/fresh-64-both-modern",
++    "test_source_profile_matrix/fresh-64-mfg-auto",
++    "test_source_profile_matrix/fresh-64-mfg-legacy",
++    "test_source_profile_matrix/fresh-64-mfg-modern",
++    "test_source_profile_matrix/fresh-64-nr-auto",
++    "test_source_profile_matrix/fresh-64-nr-legacy",
++    "test_source_profile_matrix/fresh-64-nr-modern",
++    "test_source_profile_matrix/invalid-json-32-64",
++    "test_source_profile_matrix/invalid-json-32-65",
++    "test_source_profile_matrix/invalid-json-32-66",
++    "test_source_profile_matrix/invalid-json-64-30",
++    "test_source_profile_matrix/invalid-json-64-31",
++    "test_source_profile_matrix/invalid-json-64-32",
++    "test_source_profile_matrix/invalid-profile-32",
++    "test_source_profile_matrix/invalid-profile-64",
++    "test_source_profile_matrix/upgrade-32-0-auto",
++    "test_source_profile_matrix/upgrade-32-0-legacy",
++    "test_source_profile_matrix/upgrade-32-0-modern",
++    "test_source_profile_matrix/upgrade-32-1-auto",
++    "test_source_profile_matrix/upgrade-32-1-legacy",
++    "test_source_profile_matrix/upgrade-32-1-modern",
++    "test_source_profile_matrix/upgrade-32-2-auto",
++    "test_source_profile_matrix/upgrade-32-2-legacy",
++    "test_source_profile_matrix/upgrade-32-2-modern",
++    "test_source_profile_matrix/upgrade-32-absent-auto",
++    "test_source_profile_matrix/upgrade-32-absent-legacy",
++    "test_source_profile_matrix/upgrade-32-absent-modern",
++    "test_source_profile_matrix/upgrade-32-future-auto",
++    "test_source_profile_matrix/upgrade-32-future-legacy",
++    "test_source_profile_matrix/upgrade-32-future-modern",
++    "test_source_profile_matrix/upgrade-32-null-auto",
++    "test_source_profile_matrix/upgrade-32-null-legacy",
++    "test_source_profile_matrix/upgrade-32-null-modern",
++    "test_source_profile_matrix/upgrade-64-0-auto",
++    "test_source_profile_matrix/upgrade-64-0-legacy",
++    "test_source_profile_matrix/upgrade-64-0-modern",
++    "test_source_profile_matrix/upgrade-64-1-auto",
++    "test_source_profile_matrix/upgrade-64-1-legacy",
++    "test_source_profile_matrix/upgrade-64-1-modern",
++    "test_source_profile_matrix/upgrade-64-2-auto",
++    "test_source_profile_matrix/upgrade-64-2-legacy",
++    "test_source_profile_matrix/upgrade-64-2-modern",
++    "test_source_profile_matrix/upgrade-64-absent-auto",
++    "test_source_profile_matrix/upgrade-64-absent-legacy",
++    "test_source_profile_matrix/upgrade-64-absent-modern",
++    "test_source_profile_matrix/upgrade-64-future-auto",
++    "test_source_profile_matrix/upgrade-64-future-legacy",
++    "test_source_profile_matrix/upgrade-64-future-modern",
++    "test_source_profile_matrix/upgrade-64-null-auto",
++    "test_source_profile_matrix/upgrade-64-null-legacy",
++    "test_source_profile_matrix/upgrade-64-null-modern"
++  ],
++  "packaged": [
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-auto-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-auto-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-auto-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-both-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-both-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-both-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-mfg-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-mfg-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-mfg-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-nr-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-nr-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-32-nr-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-auto-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-auto-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-auto-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-both-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-both-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-both-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-mfg-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-mfg-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-mfg-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-nr-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-nr-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/fresh-64-nr-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/invalid-json-32-65",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/invalid-json-32-66",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/invalid-json-32-67",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/invalid-json-64-30",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/invalid-json-64-31",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/invalid-json-64-32",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/invalid-profile-32",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/invalid-profile-64",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/packaged-daniel-preserve-32",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/packaged-daniel-preserve-64",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-0-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-0-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-0-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-1-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-1-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-1-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-2-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-2-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-2-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-absent-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-absent-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-absent-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-future-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-future-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-future-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-null-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-null-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-32-null-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-0-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-0-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-0-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-1-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-1-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-1-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-2-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-2-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-2-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-absent-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-absent-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-absent-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-future-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-future-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-future-modern",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-null-auto",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-null-legacy",
++    "test_packaged_profiles_and_surgical_idempotent_overlay/upgrade-64-null-modern"
++  ]
++}
+diff --git a/packaging/v112/profile_evidence.py b/packaging/v112/profile_evidence.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d025feddc6b00766d93d4ef36c43b1f2e8b0ca1
+--- /dev/null
++++ b/packaging/v112/profile_evidence.py
+@@ -0,0 +1,96 @@
++"""Bind profile evidence to the frozen release inputs and retained command logs."""
++from __future__ import annotations
++
++import hashlib
++import json
++from pathlib import Path, PurePosixPath
++
++HERE = Path(__file__).resolve().parent
++SOURCE_FILES = frozenset((
++    'packaging/h024/overlay/installer/h024/transaction.ps1',
++    'packaging/h024/overlay/installer/h024/install.ps1',
++    'packaging/h024/overlay/installer/tr-TR.json',
++    'packaging/v112/pacing.py',
++    'tests/test_installer_pacing112.py',
++    'tests/installer_pacing112.ps1',
++))
++IDS_PATH = 'packaging/v112/profile_case_ids.json'
++BASE_TRANSACTION = '1cc2b4423864d39eed18dd0afe9d4610f5af62caab0ae72d35d24c85e00af358'
++PWSH_SHA = '827b5d8ed210a85bf06214e500a955f5ad72bd0afd90127de727eb7d5d70187e'
++COMMANDS = {
++    **{'test_actual_cli_selects_preserves_and_recovers_profile/' + name + '.log': 0
++       for name in ('fresh', 'select-modern', 'keep-modern', 'recover-legacy', 'parameter-positions')},
++    'test_actual_cli_selects_preserves_and_recovers_profile/invalid.log': 1,
++    'test_packaged_profiles_and_surgical_idempotent_overlay/matrix.log': 0,
++    'test_source_profile_matrix/matrix.log': 0,
++}
++
++
++def require(condition, message):
++    if not condition:
++        raise ValueError(message)
++
++
++def sha(path):
++    return hashlib.sha256(path.read_bytes()).hexdigest()
++
++
++def checked_log(root, name, digest):
++    require(isinstance(name, str) and bool(name), 'Profile log name missing')
++    relative = PurePosixPath(name)
++    require(not relative.is_absolute() and '..' not in relative.parts and '\\' not in name
++            and relative.as_posix() == name, 'Unsafe profile log path')
++    path = root / name
++    require(path.is_file() and not path.is_symlink()
++            and path.resolve().is_relative_to(root.resolve()), 'Profile log missing: ' + name)
++    require(all(not parent.is_symlink() for parent in path.parents if parent != root.parent),
++            'Profile log uses a symlink')
++    require(sha(path) == digest, 'Profile log hash differs: ' + name)
++    return name
++
++
++def validate(report, snapshot, log_root: Path):
++    """Return safe log names only after every current profile proof gate passes."""
++    require(report.get('schema') == 1 and report.get('passed') is True,
++            'Passing profile evidence required')
++    require(report.get('source_revision') == snapshot.get('revision'), 'Stale profile source revision')
++    source_hashes = report.get('source_sha256', {})
++    require(set(source_hashes) == SOURCE_FILES, 'Profile source evidence is incomplete')
++    require(all(source_hashes[name] == snapshot.get('files', {}).get(name) for name in SOURCE_FILES),
++            'Profile test inputs differ from the committed release')
++    ids_path = HERE / 'profile_case_ids.json'
++    require(sha(ids_path) == snapshot.get('files', {}).get(IDS_PATH),
++            'Expected profile case inventory differs from the committed release')
++    expected_groups = json.loads(ids_path.read_text(encoding='utf-8'))
++    expected = [name for group in expected_groups.values() for name in group]
++    cases = report.get('cases', [])
++    names = [case.get('name') for case in cases]
++    require(len(expected) == len(set(expected)) == 142 and len(names) == len(set(names))
++            and set(names) == set(expected) and all(case.get('passed') is True for case in cases),
++            'Missing, duplicate or failed profile cases')
++    require(report.get('base_transaction_sha256') == BASE_TRANSACTION, 'Profile baseline differs')
++    require(report.get('powershell_executed') is True and report.get('powershell_version') == '7.4.6'
++            and report.get('powershell_sha256') == PWSH_SHA, 'Actual pinned PowerShell evidence required')
++    require(report.get('windows_game_executed') is False and report.get('gpu_executed') is False,
++            'Unsupported profile test scope')
++    probe = report.get('powershell_probe', {})
++    require(probe.get('exit_code') == 0 and probe.get('version') == '7.4.6'
++            and probe.get('sha256') == PWSH_SHA and probe.get('log') == 'powershell-version.log'
++            and bool(probe.get('argv')), 'PowerShell probe is incomplete')
++    logs = [checked_log(log_root, probe['log'], probe.get('log_sha256'))]
++    require((log_root / probe['log']).read_text(encoding='utf-8').strip() == '7.4.6',
++            'PowerShell version output differs')
++    commands = report.get('commands', [])
++    names = [command.get('log') for command in commands]
++    require(len(names) == len(set(names)) and set(names) == set(COMMANDS),
++            'Profile command evidence is incomplete')
++    for command in commands:
++        name = command['log']
++        require(command.get('exit_code') == COMMANDS[name], 'Unexpected profile command result: ' + name)
++        require(command.get('powershell_executed') is True
++                and all(command.get(key) is False for key in ('windows_executed', 'game_executed', 'gpu_executed')),
++                'Unsupported profile command execution scope')
++        argv = command.get('argv', [])
++        require(bool(argv) and argv[0] == probe['argv'][0], 'Profile command PowerShell identity differs')
++        logs.append(checked_log(log_root, name, command.get('log_sha256')))
++    return sorted(logs)
+diff --git a/packaging/v112/release.py b/packaging/v112/release.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..dee565501e82fb4c250922b908345211716579a4
+--- /dev/null
++++ b/packaging/v112/release.py
+@@ -0,0 +1,405 @@
++#!/usr/bin/env python3
++"""Compose 1.1.2 from the sealed repaired carrier package; preserve all runtime bytes."""
++from __future__ import annotations
++
++import argparse
++import copy
++import importlib.util
++import json
++from pathlib import Path
++import re
++import shutil
++import subprocess
++import sys
++import tempfile
++
++sys.dont_write_bytecode = True
++HERE = Path(__file__).resolve().parent
++REPO = HERE.parents[1]
++BASE = Path('/workspace/library-files/lemmylevni-daniel-installfix-20261129/package')
++PARENT = '377a3c08527be9a83a327aab25e37ff74adbcfd9'
++BUNDLE_BASE = 'd38da913800c079f1072d9fb8761a101818a56cc'
++VERSION = '1.1.2'
++RELEASE = '1.1.2-main'
++PREFIX = 'Lemmylevni-1.1.2-Tam'
++MANIFEST = 'installer/release-manifest.json'
++CRITICAL = 'installer/critical-files.txt'
++RUNTIME = 'installer/runtime-files.txt'
++INFO = 'BUILD-INFO.json'
++PAYLOAD = 'installer/h024/payload.json'
++CATALOG = 'installer/components.json'
++TESTS = 'TEST-SONUCLARI.json'
++EVIDENCE = 'evidence/1.1.2'
++PINS = {
++    MANIFEST: '77d2ca89a08412f40fd5ae384c4da6e59fe831840f5870d4baf46bd20033382e',
++    CRITICAL: 'f7d8ae6cc81204e227201fd7222d6f91af5c0c08cf38afc105a267ee2b4d73df',
++    RUNTIME: 'abb30b8ee44ceb1b144ab4f8368e852766800670c97336c15521f88be6aee219',
++}
++BASE_FILES, BASE_BYTES = 4086, 1122752368
++CHANGED = {
++    MANIFEST, CRITICAL, RUNTIME, INFO, PAYLOAD, CATALOG, TESTS,
++    'SOURCE_REVISION.txt', 'SOURCE-RECOVERY.md', 'OKU-BENI.md', 'KULLANIM.md',
++    'installer/h024/install.ps1', 'installer/h024/transaction.ps1',
++    'installer/h024/components.ps1', 'installer/h024/v156-metadata.ps1',
++    'installer/h024/diagnostics.ps1', 'installer/tr-TR.json',
++}
++
++
++def load(name, path):
++    spec = importlib.util.spec_from_file_location(name, path)
++    module = importlib.util.module_from_spec(spec)
++    sys.modules[name] = module
++    spec.loader.exec_module(module)
++    return module
++
++
++hf7 = load('release112_hf7', REPO / 'packaging/hf7full/release.py')
++seal, sha, read, write, require = hf7.seal, hf7.sha, hf7.read, hf7.write, hf7.require
++profile_evidence = load('release112_profile_evidence', HERE / 'profile_evidence.py')
++
++
++def compact(row):
++    return {key: row[key] for key in ('bytes', 'sha256')}
++
++
++def verify_base(base=BASE):
++    require(base.is_dir() and not base.is_symlink(), 'Baseline must be a regular directory')
++    for name, digest in PINS.items():
++        require(sha(base / name) == digest, 'Repaired baseline pin differs: ' + name)
++    manifest = seal.verify_seal(base)
++    files = hf7.inventory(base, manifest)
++    require(len(files) == BASE_FILES and sum(row['bytes'] for row in files.values()) == BASE_BYTES,
++            'Repaired baseline inventory differs')
++    require(read(base / INFO) == read(base / PAYLOAD), 'Baseline build and payload metadata disagree')
++    return manifest, files
++
++
++def preservation(old, new):
++    require(set(old) <= set(new), 'A full-package baseline member was removed')
++    added = set(new) - set(old)
++    require(all(name.startswith(EVIDENCE + '/') or name == '1.1.2-SURUM-NOTLARI.md' for name in added),
++            'Unexpected added payload: ' + ', '.join(sorted(added)))
++    changed = {name for name in old if compact(old[name]) != compact(new[name])}
++    require(changed <= CHANGED, 'Protected payload changed: ' + ', '.join(sorted(changed - CHANGED)))
++    return {
++        'baseline_files': len(old), 'preserved_files': len(old) - len(changed),
++        'changed': {name: {'before': compact(old[name]), 'after': compact(new[name])} for name in sorted(changed)},
++        'added': sorted(added),
++    }
++
++
++def verify_package(stage: Path, base: Path = BASE):
++    baseline, old = verify_base(base)
++    manifest = seal.verify_seal(stage)
++    files = hf7.inventory(stage, manifest)
++    proof = preservation(old, files)
++    require(manifest['version'] == VERSION and manifest['release_build'] == RELEASE,
++            'Expected the complete 1.1.2 main release')
++    require(manifest['runtime'] == baseline['runtime'], 'Runtime routing or binary identity changed')
++    require(not any(row['destination'].lower().endswith('rtxmfg-universal.json') for row in manifest['runtime']),
++            'User MFG JSON must never become an overwriting runtime payload')
++    info, catalog = read(stage / INFO), read(stage / CATALOG)
++    old_info, old_catalog = read(base / INFO), read(base / CATALOG)
++    require(info == read(stage / PAYLOAD), 'Build/payload records disagree')
++    require(info['base_release_manifest_sha256'] == manifest['base_release_manifest_sha256'] == PINS[MANIFEST]
++            and info['base_critical_sha256'] == PINS[CRITICAL]
++            and info['base_installer_source_revision'] == PARENT,
++            'Immediate baseline provenance differs')
++    require(info['product_version'] == VERSION and info['source_revision'] == manifest['source_revision']
++            == catalog['source_revision'] and info['release_build'] == catalog['release_build'] == RELEASE,
++            'Current package identity differs')
++    require(catalog['series'] == old_catalog['series'] == '1.1'
++            and catalog['components'] == old_catalog['components'], 'Component contracts or binary descriptors changed')
++    for key in ('helper_host', 'x86_transport', 'optiscaler_build', 'mochi_build', 'mochi_native_build'):
++        require(info[key] == old_info[key], 'Historical build descriptor changed: ' + key)
++    require(info['runtime_rebuilt_in_this_release'] is False and info['rebuilt_components'] == [],
++            'Configuration release must not claim new runtime builds')
++    for role, original in old_info['payload_roles'].items():
++        current = info['payload_roles'][role]
++        require(all(current[key] == original[key] for key in ('source_revision', 'bytes', 'sha256')),
++                'Binary source/hash stamp changed: ' + role)
++        require(current['rebuilt'] is False and current['inherited_pinned_binary'] is True,
++                'Current-release binary reuse is not identified: ' + role)
++    require((stage / 'SOURCE_REVISION.txt').read_text().strip() == manifest['source_revision'],
++            'Source revision text differs')
++    report = read(stage / TESTS)
++    require(report['version'] == VERSION and report['source_revision'] == manifest['source_revision']
++            and report['physical_gpu_executed'] is False and report['game_executed'] is False,
++            'Test identity or test scope differs')
++    require(sha(stage / TESTS) == info['test_report_sha256'], 'Test report binding differs')
++    profile_report = read(stage / EVIDENCE / 'profile-tests.json')
++    snapshot = read(stage / EVIDENCE / 'source-manifest.json')
++    require(snapshot['revision'] == manifest['source_revision']
++            and hf7.source.snapshot_digest(snapshot) == info['package_source_manifest_sha256']
++            == info['installer_source_manifest_sha256'], 'Source manifest identity differs')
++    profile_evidence.validate(profile_report, snapshot, stage / EVIDENCE / 'profile-logs')
++    return {
++        'schema': 1, 'passed': True, 'version': VERSION, 'source_revision': manifest['source_revision'],
++        'files': len(files), 'bytes': sum(row['bytes'] for row in files.values()),
++        'manifest_sha256': sha(stage / MANIFEST), 'critical_sha256': sha(stage / CRITICAL),
++        'runtime_routes': len(manifest['runtime']), 'runtime_routes_unchanged': True,
++        'all_original_runtime_model_and_shader_bytes_preserved': True, **proof,
++    }
++
++
++def replace_once(path, before: bytes, after: bytes):
++    data = path.read_bytes()
++    require(data.count(before) == 1, 'Version anchor differs: ' + str(path))
++    path.write_bytes(data.replace(before, after, 1))
++
++
++def stamp_installer(stage):
++    for name in ('components.ps1', 'v156-metadata.ps1'):
++        replace_once(stage / 'installer/h024' / name,
++                     b"-NotePropertyName product_version -NotePropertyValue '1.1'",
++                     b"-NotePropertyName product_version -NotePropertyValue '1.1.2'")
++    replace_once(stage / 'installer/h024/transaction.ps1', b"product_version='1.1';",
++                 b"product_version='1.1.2';")
++    replace_once(stage / 'installer/h024/diagnostics.ps1', b"version='1.1';executable=",
++                 b"version='1.1.2';executable=")
++    language_path = stage / 'installer/tr-TR.json'
++    language = read(language_path)
++    for key in ('ui.1552f63c9fa2d6f4', 'ui.2ad3679163b4a729', 'ui.b0aded0ce4f5deae', 'ui.b8b619770630b731'):
++        require('Lemmylevni 1.1' in language[key], 'Installer title anchor differs: ' + key)
++        language[key] = language[key].replace('Lemmylevni 1.1', 'Lemmylevni 1.1.2')
++    write(language_path, language)
++
++
++README = '''# Lemmylevni 1.1.2 — Tam ana paket
++
++Arşivi oyun klasörünün dışında bir yere çıkarın. Oyunu kapatın, `KUR.bat`
++dosyasını çalıştırın ve oyunun gerçek EXE dosyasını seçin. Yükseltmede de aynı
++EXE'yi seçin. Önceki dosyaları elle kaldırmanız gerekmez.
++
++## XeMFG profili
++
++Kurucu, çalışma modundan sonra ayrı bir XeMFG profil seçimi sunar:
++
++| Seçim | Profil | Kullanım |
++| --- | --- | --- |
++| 0 | Mevcut profili koru | Yeniden kurulum ve yükseltmede kayıtlı seçim kalır; temiz kurulum eski davranışla başlar. |
++| 1 | Eski oyunlar | BO2 ve Space Marine 1'de çalışan özgün otomatik zamanlama. Daha önce kopyalanmış yeni oyun yamasını da geri alır. |
++| 2 | Black Flag Resynced / yeni oyunlar | Black Flag Resynced'de akıcılığı düzelten ek beklemeyi kapatma ayarı. |
++
++Yeni oyun profili her yeni oyunda ölçülmüş bir iyileştirme değildir. Profili
++oyuna göre seçin. Grafik API'sine veya oyun EXE'sinin adına göre gizli otomatik
++profil değişikliği yapılmaz.
++
++NR motoru, kalite, model ve XeMFG çarpanı ayrı ayarlardır. Profil seçimi bunları
++değiştirmez. Eski ve yeni oyunlar kendi kurulumlarında farklı profil kullanabilir.
++
++`GERI-AL.bat` önceki kuruluma dönmeyi, `KALDIR.bat` kurucunun yönettiği dosyaları
++kaldırmayı sağlar. Mevcut kullanıcı ayarlarını koruyan geri alma davranışı sürer.
++
++Bu tam paket mevcut model kaynaklarını, shaderları, Daniel/Mochi bileşenlerini ve
++kurulum araçlarını içerir. Ayrı JSON yamasını yeniden kopyalamayın; profil seçimini
++kurucu üzerinden yapın.
++
++Paket ve kurucu sürümü 1.1.2'dir. Çalışan DLL'ler yeniden derlenmediği için F5/log
++başlığında 1.1 base-r5-hf7 ve çekirdeğin PE sürümünde 1.1.0.7 görülebilir.
++Dosya kimlikleri `BUILD-INFO.json` içindedir. Ayrıntılar `1.1.2-SURUM-NOTLARI.md`.
++'''
++
++NOTES = '''# 1.1.2 sürüm notları
++
++## Birleştirilen düzeltmeler
++
++- Daniel'in özel taşıyıcısına Mochi kancalarının müdahalesini önleyen mevcut Native düzeltmesi.
++- x86 kurulumunu engelleyen tarihsel helper/transport metadata sözleşmesinin onarımı.
++- Eski oyunlar ile Black Flag Resynced/yeni oyunlar için iki ayrı XeMFG zamanlama profili.
++- Açık profil seçimi, sonraki kurulumlarda koruma ve hatalı uygulanan modern ayarı legacy seçimiyle geri çevirme.
++- 1.1.2 paket/kurucu kimliği ve güncel kurulum makbuzları.
++
++## Profilin tam etkisi
++
++`legacy` yalnız `latencyPacing` alanını sayısal `0` yapar; bu MFG Unlocker'ın
++özgün otomatik davranışıdır. `modern` aynı alanı `2` yapar ve ek düşük gecikme
++beklemesini kapatır. `auto` var olan değeri korur, alan yoksa `0` yazar.
++Mevcut UI sahiplik kuralı korunur. FlipQueue, NR, kalite ve çarpan politikaları
++bu iki profil arasında değişmez. Yeni oyun profili bir FG aç/kapat anahtarı değildir.
++
++Kullanıcı, `2` ayarının Black Flag Resynced'de sorunu çözdüğünü; BO2 ve Space
++Marine 1'de ise özgün tam paketin daha iyi çalıştığını ve bu yamanın regresyon
++oluşturduğunu bildirdi. Bu nedenle `2` bütün oyunlara varsayılan uygulanmaz.
++
++## Doğrulama kapsamı
++
++Paket içindeki `TEST-SONUCLARI.json` ve `evidence/1.1.2/` profil/fonksiyon testlerini
++ve ikili koruma kanıtını içerir. Arşivin `Dogrulama/` klasörü son mühürlü paketle
++çalıştırılmış PowerShell kurulum/yükseltme/geri alma/kaldırma sonuçlarını taşır.
++Bu ortamda Windows oyunu, NeuralHub hesaplaması veya fiziksel GPU çalıştırılmadı.
++Kullanıcı oyun geri bildirimi bu ölçümlerden ayrı kaydedildi.
++'''
++
++
++def source_recovery(revision):
++    return f'''# 1.1.2 kaynak kurtarması
++
++Paket/kurucu commit'i: `{revision}`. Bu sürümün doğrudan kaynak tabanı: `{PARENT}`.
++Derlenmiş çekirdeğin ve diğer motorların ayrı commit/hash değerleri BUILD-INFO.json'dadır.
++
++`{EVIDENCE}/source.bundle`, HF7 `{BUNDLE_BASE}` commit'inden sonraki artımlı Git
++bundle'ıdır. Daniel taşıyıcı düzeltmesini, kurulum metadata onarımını ve 1.1.2'yi
++birlikte içerir; arada eksik bir commit gerektirmez. HF7 geçmişi bulunan kaynak deposunda:
++
++```sh
++git bundle verify /tam/yol/source.bundle
++git fetch /tam/yol/source.bundle HEAD
++git switch --detach FETCH_HEAD
++```
++
++HF7 kaynaklarını geri kurmak için `evidence/daniel-carrier/hf7-source-recovery.md`
++belgesindeki tam HF7 kaynak checkpoint'i kullanılır. `{EVIDENCE}/source-changes.patch`
++aynı aralığın metin yamasıdır; iki yöntemden yalnız biri uygulanır.
++`{EVIDENCE}/source-manifest.json` tam commit envanteridir.
++
++Reçete: `packaging/v112/release.py`; profil adapter'ı `packaging/v112/pacing.py`;
++kurulum testi `packaging/v112/test_install.py`; 7z yazıcısı `packaging/v112/archive.py`.
++'''
++
++
++def assemble(args):
++    require(not args.out.exists() and not args.out.is_symlink(), 'Output already exists')
++    require(not args.out.is_relative_to(args.base) and not args.base.is_relative_to(args.out),
++            'Output overlaps immutable baseline')
++    snapshot, tree = hf7.frozen_source(args.revision)
++    require(subprocess.run(['git', '-C', str(REPO), 'merge-base', '--is-ancestor', PARENT,
++                            args.revision]).returncode == 0 and args.revision != PARENT,
++            'Release must descend from the repaired installer source')
++    source_changes = hf7.git('diff', '--name-only', PARENT, args.revision).splitlines()
++    allowed = ('packaging/v112/', 'tests/test_installer_pacing112', 'tests/installer_pacing112',
++               'docs/superpowers/plans/2026-11-30-release112', 'docs/superpowers/specs/2026-11-30-release112')
++    source_files = {'packaging/h024/overlay/installer/h024/transaction.ps1',
++                    'packaging/h024/overlay/installer/h024/install.ps1',
++                    'packaging/h024/overlay/installer/tr-TR.json'}
++    require(all(name in source_files or name.startswith(allowed) for name in source_changes),
++            'Runtime or unrelated source changed')
++    baseline, old = verify_base(args.base)
++    profile_report = read(args.profile_evidence)
++    profile_logs = profile_evidence.validate(profile_report, snapshot, args.profile_evidence.parent)
++    pacing = load('release112_pacing', HERE / 'pacing.py')
++    args.out.parent.mkdir(parents=True, exist_ok=True)
++    with tempfile.TemporaryDirectory(prefix='.release112-', dir=args.out.parent) as temporary:
++        stage = Path(temporary) / 'package'; stage.mkdir()
++        hf7.stage_files(args.base, stage, old, CHANGED)
++        evidence = stage / EVIDENCE; evidence.mkdir(parents=True)
++        for name in (INFO, TESTS, 'SOURCE-RECOVERY.md', 'OKU-BENI.md', 'KULLANIM.md'):
++            shutil.copyfile(args.base / name, evidence / ('prior-' + name))
++        adapter_report = pacing.apply(stage)
++        write(evidence / 'profile-adapter.json', adapter_report)
++        write(evidence / 'profile-tests.json', profile_report)
++        for name in profile_logs:
++            target = evidence / 'profile-logs' / name
++            target.parent.mkdir(parents=True, exist_ok=True)
++            shutil.copyfile(args.profile_evidence.parent / name, target)
++        stamp_installer(stage)
++        (stage / 'OKU-BENI.md').write_text(README, encoding='utf-8')
++        (stage / '1.1.2-SURUM-NOTLARI.md').write_text(NOTES, encoding='utf-8')
++        old_usage = (args.base / 'KULLANIM.md').read_text(encoding='utf-8-sig')
++        (stage / 'KULLANIM.md').write_text(
++            '# Lemmylevni 1.1.2 kullanım kılavuzu\n\n'
++            'Güncel kurulum ve iki XeMFG profili için `OKU-BENI.md` ve `1.1.2-SURUM-NOTLARI.md` dosyalarını okuyun. '
++            'Aşağıdaki bölümler korunan 1.1 çekirdeğinin işlevlerini ve tarihsel değişikliklerini açıklar.\n\n'
++            '---\n\n' + old_usage, encoding='utf-8')
++        write(evidence / 'source-manifest.json', snapshot)
++        (evidence / 'source-changes.patch').write_bytes(subprocess.check_output(
++            ['git', '-C', str(REPO), 'diff', '--binary', BUNDLE_BASE, args.revision]))
++        subprocess.run(['git', '-C', str(REPO), 'bundle', 'create', str(evidence / 'source.bundle'),
++                        BUNDLE_BASE + '..HEAD'], check=True)
++        subprocess.run(['git', '-C', str(REPO), 'bundle', 'verify', str(evidence / 'source.bundle')],
++                       check=True, capture_output=True)
++        write(evidence / 'user-feedback.json', {
++            'schema': 1, 'source': 'Direct user reports in this project conversation',
++            'corrected_global_success_claim': True,
++            'legacy': {'latencyPacing': 0, 'games': ['Call of Duty Black Ops II', 'Warhammer Space Marine 1'],
++                       'reported': 'Original carrier package worked well; latencyPacing=2 patch regressed XeMFG.'},
++            'modern': {'latencyPacing': 2, 'game_confirmed': 'Assassins Creed Black Flag Resynced',
++                       'other_new_games_verified': False},
++            'assistant_executed_physical_game': False,
++        })
++        info, catalog = read(args.base / INFO), read(args.base / CATALOG)
++        historical_base_metadata = {key: copy.deepcopy(value) for key, value in info.items()
++                                    if key.startswith('base_') or key == 'installer_base_package_sha256'}
++        info.update(product='Lemmylevni ' + VERSION, product_version=VERSION,
++                    source_revision=args.revision, source_tree=tree, source_ancestor=PARENT,
++                    installer_source_revision=args.revision, package_metadata_source_revision=args.revision,
++                    installer_source_manifest_sha256=hf7.source.snapshot_digest(snapshot),
++                    package_source_manifest_sha256=hf7.source.snapshot_digest(snapshot),
++                    release_build=RELEASE, release_channel='main', release_title='İki XeMFG profili ve kararlılık',
++                    runtime_rebuilt_in_this_release=False, rebuilt_components=[],
++                    source_lineage='Repaired Daniel carrier full package + selectable XeMFG profiles',
++                    source_scope='Installer/profile/package only; every runtime/model/shader byte retained',
++                    source_recovery_document='SOURCE-RECOVERY.md',
++                    source_recovery_archive=EVIDENCE + '/source.bundle',
++                    source_recovery_patch=EVIDENCE + '/source-changes.patch',
++                    regression_evidence_directory=EVIDENCE, installer_validation='packaging/v112/test_install.py',
++                    baseline_seals=copy.deepcopy(PINS), profile_contract={'auto': 'preserve; absent=0',
++                    'legacy': 0, 'modern': 2}, physical_gpu_executed=False, game_executed=False,
++                    windows_gpu_verified=False, stable_release_accepted=False, stability_guaranteed=False,
++                    user_runtime_feedback=EVIDENCE + '/user-feedback.json')
++        info.update(base_release_manifest_sha256=PINS[MANIFEST], base_critical_sha256=PINS[CRITICAL],
++                    base_release_package_sha256=None, base_installer_source_revision=PARENT,
++                    base_test_report_sha256=sha(args.base / TESTS),
++                    base_release_validation={'passed': True, 'scope': 'Sealed repaired full-directory identity',
++                                             'files': BASE_FILES, 'bytes': BASE_BYTES},
++                    base_provenance={'version': baseline['version'], 'release_build': baseline['release_build'],
++                                     'runtime_source_revision': baseline['source_revision'],
++                                     'installer_source_revision': PARENT, 'seals': copy.deepcopy(PINS),
++                                     'kind': 'Carrier full package plus installer metadata repair'},
++                    historical_base_metadata=historical_base_metadata,
++                    historical_binary_compatibility_fields=['base_package_sha256',
++                                                            'installer_base_package_sha256', 'base_source_revision'])
++        for record in info['payload_roles'].values():
++            record['rebuilt'] = False
++            record['inherited_pinned_binary'] = True
++            record.pop('inherited_from_package_sha256', None)
++            record['inherited_from_package_manifest_sha256'] = PINS[MANIFEST]
++        catalog.update(source_revision=args.revision, product_version=VERSION, release_build=RELEASE,
++                       release_scope={'installer_profiles_only': True, 'runtime_bytes_preserved': True})
++        info['release_scope'] = copy.deepcopy(catalog['release_scope'])
++        tests = {'schema': 1, 'version': VERSION, 'release_build': RELEASE, 'source_revision': args.revision,
++                 'source_tree': tree, 'profile_tests_passed': True, 'runtime_bytes_preserved': True,
++                 'profile_evidence': EVIDENCE + '/profile-tests.json',
++                 'historical_runtime_tests': EVIDENCE + '/prior-TEST-SONUCLARI.json',
++                 'sealed_installer_evidence': 'Dogrulama/ (external to the sealed package; bound to its critical SHA-256)',
++                 'physical_gpu_executed': False, 'game_executed': False, 'windows_game_executed': False}
++        write(stage / TESTS, tests)
++        info['test_report_sha256'] = sha(stage / TESTS)
++        write(stage / INFO, info); write(stage / PAYLOAD, info); write(stage / CATALOG, catalog)
++        (stage / 'SOURCE_REVISION.txt').write_text(args.revision + '\n', encoding='utf-8')
++        (stage / 'SOURCE-RECOVERY.md').write_text(source_recovery(args.revision), encoding='utf-8')
++        # Record only baseline members here; the final seal binds this document,
++        # avoiding a receipt that attempts to hash itself.
++        preserved = {name: compact(row) for name, row in old.items() if name not in CHANGED}
++        write(evidence / 'preserved-baseline-files.json', {
++            'baseline_manifest_sha256': PINS[MANIFEST], 'files': preserved,
++            'allowed_changed_members': sorted(CHANGED), 'runtime_routes': baseline['runtime'],
++        })
++        manifest = copy.deepcopy(baseline)
++        manifest.update(version=VERSION, source_revision=args.revision, release_build=RELEASE,
++                        package_kind='full', base_release_manifest_sha256=PINS[MANIFEST],
++                        base_release_package_sha256=None)
++        seal.VERSION = VERSION
++        seal.seal(stage, manifest)
++        report = verify_package(stage, args.base)
++        require(hf7.frozen_source(args.revision) == (snapshot, tree), 'Frozen source changed during assembly')
++        stage.rename(args.out)
++    return report
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--base', type=Path, default=BASE)
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--revision', required=True)
++    parser.add_argument('--profile-evidence', type=Path, required=True)
++    args = parser.parse_args()
++    for key, value in vars(args).items():
++        if isinstance(value, Path):
++            require(not value.is_symlink(), 'Symlink argument: ' + key)
++            setattr(args, key, value.resolve())
++    print(json.dumps(assemble(args), ensure_ascii=False, indent=2))
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/packaging/v112/test_install.py b/packaging/v112/test_install.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ff050e949aa00b4491c77c21f7268a6405372fb
+--- /dev/null
++++ b/packaging/v112/test_install.py
+@@ -0,0 +1,468 @@
++#!/usr/bin/env python3
++"""Run real PowerShell transactions for the sealed 1.1.2 XeMFG profiles.
++
++Regressions caught: losing the separate legacy/modern choice, overwriting other
++MFG or Daniel settings, reintroducing the x86 transport metadata rejection, and
++losing the preceding upgrade behind an identical reinstall. The x64 D3D12 and
++x86 D3D11 executables are parser fixtures, not running games. No Windows PE,
++vendor host, model converter, inference or physical GPU is executed.
++"""
++from __future__ import annotations
++
++import argparse
++from contextlib import ExitStack
++from datetime import datetime, timezone
++import fcntl
++import importlib.util
++import json
++import os
++from pathlib import Path
++import re
++import shutil
++import subprocess
++import sys
++import tempfile
++import time
++
++sys.dont_write_bytecode = True
++HERE = Path(__file__).resolve().parent
++REPO = HERE.parents[1]
++BASE_REVISION = 'd5368aa0348ffbf58882fddabf343a7df85720dd'
++DEFAULT_BASE = Path('/workspace/library-files/lemmylevni-daniel-installfix-20261129/package')
++DEFAULT_PACKAGE = Path('/workspace/library-files/lemmylevni-1.1.2-20261129/package')
++DEFAULT_INPUTS = Path('/workspace/library-files/lemmylevni-r4-resume-20261128')
++DEFAULT_PWSH = DEFAULT_INPUTS / 'toolchain/tools/pwsh-7.4.6/pwsh'
++NATIVE_SOURCE = 'opennr/MochizukiNative.dll'
++NATIVE_RUNTIME = 'dlssnr-amd/lemmylevni/MochizukiNative.dll'
++MFG = 'RTXMFG-Universal.json'
++PLUGIN_MFG = 'OptiScaler/plugins/RTXMFG-Universal.json'
++BASE_PINS = {
++    'installer/release-manifest.json': '77d2ca89a08412f40fd5ae384c4da6e59fe831840f5870d4baf46bd20033382e',
++    'installer/critical-files.txt': 'f7d8ae6cc81204e227201fd7222d6f91af5c0c08cf38afc105a267ee2b4d73df',
++    NATIVE_SOURCE: 'b87427c75c4aa2b35f40b56d6c3b5f3b92c8f552da1f61dc7e5b5326e04bbc9a',
++}
++STOCK_MODELS = {
++    'dlssnr-amd/CC_SILVER_AARDWOLD.bin': '2b41c888cf4155b8958c665ba64018ab0bd25c85fc71a2b6db86d0d04d1f7fbd',
++    'dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED.bin': '6503c904f37f3081186078df68ccca766b5dc73fbab47771414af7f4ce6fba6e',
++    'dlssnr-amd/CC_SILVER_AARDWOLD_OPTIMIZED_INT4.bin': 'af75dec162690b4b173317e56a28e35771c1c7247a06722dfbc0f39df424273f',
++}
++X86_EXES = ('t6sp.exe', 't6mp - Multiplayer Offline.exe', 't6mp.exe',
++            't6zm - Zombies Offline.exe', 't6zm.exe')
++CASES = {
++    'fresh-x86-legacy': dict(route='dxgi', fresh=True, profile='legacy', pacing=0, transactions=2),
++    'fresh-x64-modern': dict(route='x64', fresh=True, profile='modern', pacing=2, transactions=2),
++    'daniel-x86-legacy-upgrade': dict(route='dxgi', fresh=False, profile='legacy', pacing=0, transactions=5),
++    'daniel-x64-modern-upgrade': dict(route='x64', fresh=False, profile='modern', pacing=2, transactions=5),
++}
++
++
++def load(name, path):
++    spec = importlib.util.spec_from_file_location(name, path)
++    module = importlib.util.module_from_spec(spec)
++    sys.modules[name] = module
++    spec.loader.exec_module(module)
++    return module
++
++
++def utc():
++    return datetime.now(timezone.utc).isoformat()
++
++
++def json_value(path):
++    return json.loads(path.read_text(encoding='utf-8-sig'))
++
++
++def package_inputs(args, old, release):
++    require, sha, read = old.require, old.sha, old.read
++    for name, digest in BASE_PINS.items():
++        require(sha(args.base / name) == digest, 'Repaired carrier baseline pin differs: ' + name)
++    # Both production seal validation and the new package's preservation gate
++    # run unchanged. No package-check, identity or model-readiness mock is used.
++    validation = release.verify_package(args.package, args.base)
++    packages = []
++    for root in (args.base, args.package):
++        manifest = old.seal.verify_seal(root)
++        packages.append((root, manifest, old.inventory(root, manifest)))
++    baseline, candidate = packages
++    require(baseline[1]['source_revision'] == BASE_REVISION
++            and baseline[1]['release_build'] == 'base-r5-daniel-carrier-fix', 'Wrong baseline release')
++    require(candidate[1]['version'] == '1.1.2' and candidate[1]['source_revision'] == args.revision,
++            'Candidate version or committed source differs')
++    require(set(baseline[2]) <= set(candidate[2]), 'A complete baseline member is missing')
++    require(baseline[1]['runtime'] == candidate[1]['runtime'], 'Runtime mappings or runtime hashes changed')
++    for name, row in baseline[2].items():
++        if name.lower().endswith(('.dll', '.exe', '.asi')):
++            require(candidate[2][name] == row, 'A pinned executable payload changed: ' + name)
++    for row in baseline[1]['runtime']:
++        name = row['source']
++        require(baseline[2][name] == candidate[2][name], 'A runtime payload changed: ' + name)
++    base_info, info = (read(root / 'BUILD-INFO.json') for root in (args.base, args.package))
++    require(info == read(args.package / 'installer/h024/payload.json')
++            and info['product_version'] == '1.1.2', 'Current build/payload metadata disagrees')
++    for name in ('helper_host', 'x86_transport'):
++        require(info[name] == base_info[name], 'Historical transport descriptor changed: ' + name)
++    for role, record in base_info['payload_roles'].items():
++        for key in ('path', 'source_revision', 'sha256', 'bytes'):
++            require(info['payload_roles'][role][key] == record[key], 'Binary provenance changed: ' + role + ':' + key)
++    return baseline, candidate, validation
++
++
++def seed_game(game, baseline, env, fixture, pe, ini, case):
++    route = case['route']
++    prefix = fixture.prefix(route)
++    exes = ('Game.exe',) if route == 'x64' else X86_EXES
++    for name in exes:
++        (game / name).write_bytes(pe.pe_bytes(fixture.ROUTES[route][1], 0x8664 if route == 'x64' else 0x14c))
++    (game / 'save.dat').write_bytes(b'user save\x00\xff')
++    if case['fresh']:
++        return exes[0], None, None
++    desired = {section: dict(values) for section, values in fixture.DANIEL_SETTINGS.items()}
++    desired.update({'DanielMFG': {'DataPath': env['HF7FULL_DANIEL_FIXTURE']},
++                    'V112User': {'Keep': 'profile bytes'},
++                    'Libraries': {'XeFGPath': 'relative/xefg', 'XeLLPath': 'relative/xell'},
++                    'XeFG': {'XeFGFlipQueue': 'off'}})
++    data = (baseline / 'opennr/OptiScaler.ini').read_bytes()
++    for section, keys in desired.items():
++        for key, value in keys.items():
++            data = ini.put_ini(data, section, key, value)
++    network = (b'\xef\xbb\xbf; User network preferences\r\n[Lemmylevni]\r\nSettingsSchema=110\r\n'
++               b'Adapter=compatibility\r\n[Network]\r\nModel=CC_SILVER_AARDWOLD_OPTIMIZED\r\n'
++               b'Optimized=1\r\nReset Warm-up=0\r\n[CC_SILVER_AARDWOLD_OPTIMIZED]\r\nLayers=3\r\n'
++               b'[NRFast]\r\nMode=1\r\nPasses=2\r\n[User]\r\nKeep=all bytes\r\n')
++    # Both existing installations begin with the patch value 2. Legacy must
++    # explicitly recover 0; modern must retain 2 without changing other keys.
++    settings = dict(followGame=route == 'x64', mode='follow' if route == 'x64' else 'manual',
++                    multiplier=2 if route == 'x64' else 3, optiScalerUi='optiscaler', latencyPacing=2,
++                    userNote='kullanıcı tercihi', nested={'keep': [1, False, 'özel']})
++    contents = {
++        'OptiScaler.ini': data + b'\r\n; User profile comment retained\r\n',
++        'dlssnr-amd.ini': network,
++        MFG: ('\ufeff' + json.dumps(settings, ensure_ascii=False, indent=2) + '\r\n').encode('utf-8'),
++        PLUGIN_MFG: b'{"latencyPacing":1,"multiplier":7,"privatePlugin":{"keep":true}}\r\n',
++        'Profiller/User.lmp': b'private profile\r\n',
++        'dlssnr-amd/user-assets/known.bin': b'private user model\x00',
++        'DanielMFG/store/settings.ini': b'[Overlay]\r\nToggleKey=255\r\n',
++    }
++    for name, content in contents.items():
++        path = game / prefix / name
++        path.parent.mkdir(parents=True, exist_ok=True)
++        path.write_bytes(content)
++    return exes[0], desired, settings
++
++
++def run_case(args, out, game, stage, name, baseline, candidate, env, modules, model_sizes, result):
++    old, fixture, pe, lifecycle, ini = modules
++    require, read, sha, write = old.require, old.read, old.sha, old.write
++    case = CASES[name]
++    route, fresh = case['route'], case['fresh']
++    prefix = fixture.prefix(route)
++    native_target, mfg_target = prefix + NATIVE_RUNTIME, prefix + MFG
++    target, desired, expected_mfg = seed_game(game, baseline[0], env, fixture, pe, ini, case)
++    initial = fixture.inventory(game)
++    if fresh:
++        expected_names = {'Game.exe', 'save.dat'} if route == 'x64' else {*X86_EXES, 'save.dat'}
++        require(set(initial) == expected_names, 'Fresh fixture contains an existing runtime or configuration')
++        expected_mfg = dict(followGame=True, mode='follow', multiplier=2, optiScalerUi='optiscaler',
++                            latencyPacing=case['pacing'])
++    protected = {key: value for key, value in initial.items() if key != mfg_target}
++    selected = STOCK_MODELS if fresh else {}
++    histories = []
++    write(out / '00-user-inventory.json', initial)
++
++    def intact():
++        for relative, identity in protected.items():
++            path = game / relative
++            require(path.is_file() and path.stat().st_size == identity['bytes'] and sha(path) == identity['sha256'],
++                    'User or PE-parser fixture bytes changed: ' + relative)
++        if desired:
++            fixture.assert_preferences((game / prefix / 'OptiScaler.ini').read_bytes(), ini, desired, name)
++        actual = json_value(game / mfg_target)
++        require(actual == expected_mfg and type(actual.get('latencyPacing')) is int,
++                'XeMFG profile or unrelated settings changed: ' + name)
++
++    def run(label, package, action='install', profile='auto'):
++        live = fixture.inventory(game)
++        live_bytes = sum(row['bytes'] for row in live.values())
++        planned = sum(fixture.projected(live, package[1], package[2], route,
++                                       model_sizes if fresh else {}).values()) if action == 'install' else live_bytes
++        if action == 'install':
++            planned += 16 * 1024 * 1024  # Actual pinned host copy plus small receipts.
++            if fresh:
++                planned += sum(package[2][path]['bytes'] for path, _ in fixture.VENDOR.values())
++        new = action == 'install' and not (game / fixture.HISTORY / 'state.json').exists()
++        budget = fixture.require_space(game, stage, live_bytes, planned, new, lifecycle.transaction_budget, label)
++        result['disk_budgets'].append(dict(case=name, **budget))
++        require(budget['enough'], 'Insufficient transaction capacity: ' + json.dumps(budget))
++        command = [str(args.pwsh), '-NoProfile', '-NonInteractive', '-File', str(package[0] / fixture.INSTALLER),
++                   '-Target', str(game / target), '-Action', action, '-Mode', 'both' if fresh else 'auto']
++        if package[0] == candidate[0]:
++            command += ['-XeMfgProfile', profile]
++        else:
++            require(profile == 'auto', 'The historical baseline has no XeMFG profile CLI parameter')
++        if fresh and action == 'install':
++            command += ['-Models', env['HF7FULL_STOCK_MODELS']]
++        log = out / (label + '.log')
++        row = dict(case=name, name=label, action=action, profile=profile, argv=command, complete=False,
++                   started_utc=utc(), package_revision=package[1]['source_revision'],
++                   package_critical_sha256=package[2][old.CRITICAL]['sha256'],
++                   installer_sha256=package[2][fixture.INSTALLER]['sha256'],
++                   log=log.relative_to(args.out).as_posix())
++        result['commands'].append(row)
++        started = time.monotonic()
++        try:
++            with log.open('xb') as stream:
++                result['powershell_execution_attempted'] = True
++                done = subprocess.run(command, env=env, stdout=stream, stderr=subprocess.STDOUT,
++                                      timeout=args.timeout_seconds)
++            row.update(complete=True, exit_code=done.returncode)
++            result['powershell_executed'] = True
++        except Exception as error:
++            row['error'] = str(error)
++            raise
++        finally:
++            row['seconds'] = round(time.monotonic() - started, 3)
++            if log.exists():
++                row['log_sha256'] = sha(log)
++            write(out / (label + '-command.json'), row)
++        require(done.returncode == 0, 'PowerShell transaction failed: ' + str(log))
++        require(not Path(env['HF7FULL_MODEL_TOOL_ATTEMPT']).exists(), 'A Windows model tool was attempted')
++        intact()
++        current = fixture.inventory(game)
++        write(out / (label + '-inventory.json'), current)
++        histories.append(dict(step=label, latencyPacing=json_value(game / mfg_target)['latencyPacing'],
++                              native_sha256=current.get(native_target, {}).get('sha256')))
++        print(name + '/' + label + ': actual PowerShell transaction passed', flush=True)
++        return current
++
++    def installed(label, package, current):
++        state, receipt, registry = fixture.assert_installed(game, route, package, current, selected, stock=fresh)
++        native = package[2][NATIVE_SOURCE]
++        require(current[native_target] == {key: native[key] for key in ('sha256', 'bytes')},
++                'Installed Native bytes differ')
++        rows = [row for component in registry['components'] for row in component.get('files', [])
++                if row['path'] == native_target]
++        require(len(rows) == 1 and all(rows[0][key] == native[key]
++                                     for key in ('sha256', 'bytes', 'architecture', 'exports_sha256')),
++                'Installed Native component ownership differs')
++        expected_layout = dict(schema=1, architecture='x64' if route == 'x64' else 'x86',
++                               runtimeRoot='' if route == 'x64' else 'OptiScaler64',
++                               proxy='dxgi.dll', x86Api='none' if route == 'x64' else 'dxgi')
++        require(state['layout'] == expected_layout, 'Automatic D3D entry or runtime root differs')
++        require(registry['series'] == '1.1' and receipt['release'] == 'H024'
++                and receipt['product_version'] == package[1]['version'], 'Installed version/schema differs')
++        require(sha(game / prefix / 'OptiScaler/components.json') == state['componentsHash'] == receipt['components_sha256']
++                and sha(game / prefix / 'OptiScaler/h024-assets.json') == state['assetsHash'],
++                'Installed ownership records do not bind their actual bytes')
++        if route != 'x64':
++            require('OptiScaler.dll' not in current and 'OptiScalerDx9Host.exe' not in current,
++                    'x64 runtime binaries were installed in the x86 game root')
++        fixture.assert_preferences((game / prefix / 'OptiScaler.ini').read_bytes(), ini,
++                                   {'XeFG': {'XeFGFlipQueue': 'off'}}, 'Independent INI pacing policy')
++        if fresh:
++            fixture.assert_preferences((game / prefix / 'OptiScaler.ini').read_bytes(), ini, {
++                'DlssNr': {'NrBackend': 'mochizuki', 'Enabled': 'true', 'MochiEnabled': 'true'},
++                'FrameGen': {'Enabled': 'true', 'FGInput': 'Upscaler', 'FGOutput': 'XeFG',
++                             'External': 'false', 'FGNvngxReplacement': 'None'},
++                'Plugins': {'Path': 'OptiScaler/plugins', 'LoadAsiPlugins': 'true'},
++                'Menu': {'Language': 'tr'},
++            }, 'Fresh both-mode activation')
++            require(sha(game / prefix / 'dlssnr-amd.ini') == package[2]['opennr/dlssnr-amd.ini']['sha256'],
++                    'Fresh network template changed')
++            for tag, (_, digest) in fixture.VENDOR.items():
++                filename = 'nvngx_dlssnr.dll' if tag == 'nr' else 'nvngx_dlssg.dll'
++                relative = prefix + 'OptiScaler/DanielMFG/lemmylevni-data/' + filename
++                require(current.get(relative, {}).get('sha256') == digest, 'Managed model companion differs: ' + relative)
++        for filename, value in (('state', state), ('assets', receipt), ('components', registry)):
++            write(out / f'{label}-{filename}.json', value)
++        return state
++
++    def removed(current, previous):
++        expected = dict(initial)
++        for relative in (*fixture.USER_CONFIGS, *selected):
++            target = prefix + relative
++            if target in previous:
++                expected[target] = previous[target]
++        fixture.compare_inventory(current, expected, 'Uninstall with current user configuration')
++        require(native_target not in current and all(path not in current for path in fixture.binary_routes(route)),
++                'Managed bridge or runtime binaries survived uninstall')
++        require(read(game / fixture.HISTORY / 'state.json')['status'] == 'uninstalled', 'Uninstall state differs')
++
++    if fresh:
++        current = run('01-candidate-install', candidate, profile=case['profile'])
++        installed('01-candidate-install', candidate, current)
++        removed(run('02-candidate-uninstall', candidate, 'uninstall'), current)
++        return dict(name=name, passed=True, initially_runtime_empty=True, selected_profile=case['profile'],
++                    selected_pacing=case['pacing'], nr_and_fg_enabled=True, prepared_model_inputs=len(selected),
++                    history=histories, user_bytes_preserved=True, uninstall_verified=True)
++
++    before = run('01-baseline-install', baseline)
++    installed('01-baseline-install', baseline, before)
++    expected_mfg['latencyPacing'] = case['pacing']
++    current = run('02-candidate-upgrade', candidate, profile=case['profile'])
++    state = installed('02-candidate-upgrade', candidate, current)
++    transaction = state['lastTransaction']
++    require(re.fullmatch(r'transaction-[0-9a-f]{32}', transaction), 'Unexpected transaction directory')
++    backup = game / fixture.HISTORY / transaction
++    operation = read(backup / 'operation.json')
++    require(sha(backup / 'operation.json') == state['lastOperationHash'] and operation['kind'] == 'install',
++            'Upgrade operation does not match state')
++    binary_paths = {**fixture.binary_routes(route), native_target: NATIVE_SOURCE}
++    require(not any(row['path'] in binary_paths for row in operation['files']),
++            'The metadata/profile upgrade unexpectedly changed a runtime binary')
++    for path, source in binary_paths.items():
++        require(sha(backup / 'rollback' / path) == baseline[2][source]['sha256'],
++                'Exact baseline runtime backup is missing: ' + path)
++    require(sha(backup / 'rollback-inventory.json') == operation['rollbackHash']
++            and sha(backup / 'state-before.json') == operation['stateBeforeHash'], 'Upgrade backup receipt differs')
++    write(out / '02-upgrade-backup.json', dict(transaction=transaction, operation=operation,
++                                             unchanged_binary_backups_verified=sorted(binary_paths)))
++    repeated = run('03-candidate-auto-reinstall', candidate)
++    repeat_state = installed('03-candidate-auto-reinstall', candidate, repeated)
++    fixture.compare_inventory(repeated, current, 'Auto reinstall changed selected profile or live bytes')
++    require(repeat_state['lastTransaction'] == transaction, 'Identical reinstall hid the preceding upgrade')
++
++    # Later edits must survive rollback, including the latest profile value.
++    # Comparing only the original settings would miss a restore-from-backup bug.
++    edits = {}
++    for relative, section, key, value in (('OptiScaler.ini', 'DlssNr', 'DanielNrTone', '0.625'),
++                                          ('dlssnr-amd.ini', 'NRFast', 'Passes', '3')):
++        path = game / prefix / relative
++        path.write_bytes(ini.put_ini(path.read_bytes(), section, key, value))
++        edits[prefix + relative] = dict(bytes=path.stat().st_size, sha256=sha(path))
++        protected[prefix + relative] = edits[prefix + relative]
++    desired['DlssNr']['DanielNrTone'] = '0.625'
++    expected_mfg['multiplier'] = 5 if route != 'x64' else 4
++    expected_mfg['afterUpgrade'] = {'keep': ['latest', 0]}
++    (game / mfg_target).write_text(json.dumps(expected_mfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
++    plugin_target = prefix + PLUGIN_MFG
++    (game / plugin_target).write_bytes(b'{"latencyPacing":1,"multiplier":9,"afterUpgrade":"plugin user"}\r\n')
++    for relative in (mfg_target, plugin_target):
++        path = game / relative
++        edits[relative] = dict(bytes=path.stat().st_size, sha256=sha(path))
++    protected[plugin_target] = edits[plugin_target]
++    require(all(value != before[relative] for relative, value in edits.items()), 'A later user edit changed no bytes')
++    write(out / '04-user-preference-edits.json', edits)
++    restored = run('04-rollback-to-carrier', candidate, 'rollback')
++    fixture.compare_inventory(restored, {**before, **edits}, 'Rollback lost baseline bytes or current user settings')
++    installed('04-rollback-to-carrier', baseline, restored)
++    removed(run('05-baseline-uninstall', baseline, 'uninstall'), restored)
++    return dict(name=name, passed=True, selected_profile=case['profile'], selected_pacing=case['pacing'],
++                initial_pacing=2, history=histories, exact_carrier_rollback_verified=True,
++                explicit_legacy_patch_recovery=case['profile'] == 'legacy',
++                auto_reinstall_preserved_profile=True, upgrade_rollback_record_preserved=True,
++                daniel_preferences_preserved=True, post_upgrade_preferences_preserved=True,
++                plugin_json_preserved=True, uninstall_verified=True)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--base', type=Path, default=DEFAULT_BASE)
++    parser.add_argument('--package', type=Path, default=DEFAULT_PACKAGE)
++    parser.add_argument('--pwsh', type=Path, default=DEFAULT_PWSH)
++    parser.add_argument('--models', type=Path, default=DEFAULT_INPUTS / 'inputs/verified-models')
++    parser.add_argument('--verified-host-fixture', type=Path, default=DEFAULT_INPUTS / 'inputs/host/neuralhub_host.dll')
++    parser.add_argument('--support-root', type=Path,
++                        help='Existing directory for temporary read-only fixture copies; defaults beside the baseline.')
++    for option in ('out', 'game-root', 'temp-root'):
++        parser.add_argument('--' + option, type=Path, required=True)
++    parser.add_argument('--revision', help='Clean committed source revision; defaults to current HEAD.')
++    parser.add_argument('--cases', choices=tuple(CASES), nargs='+', default=list(CASES))
++    parser.add_argument('--timeout-seconds', type=int, default=900)
++    args = parser.parse_args()
++    shared = load('v112_installer_shared', REPO / 'packaging/daniel_carrier/test_install.py')
++    old, fixture = shared.helpers()
++    release = load('v112_installer_release', HERE / 'release.py')
++    require, sha, write = old.require, old.sha, old.write
++    require(os.name == 'posix', 'Use the POSIX copy-only fixture; Windows PE execution is prohibited')
++    require(60 <= args.timeout_seconds <= 900, 'Timeout must be between 60 and 900 seconds')
++    require(len(set(args.cases)) == len(args.cases), 'Duplicate integration case')
++    args.support_root = args.support_root or args.base.parent
++    for key, value in vars(args).items():
++        if isinstance(value, Path):
++            require(not value.is_symlink(), 'Symlink argument: ' + key)
++            setattr(args, key, value.resolve())
++    for root in (args.game_root, args.temp_root, args.support_root):
++        require(root.is_dir(), 'Working roots must already exist: ' + str(root))
++    require(not args.out.exists(), 'Evidence output must be fresh')
++    immutable = (REPO, args.base, args.package, args.models, args.verified_host_fixture, args.pwsh)
++    require(args.base != args.package, 'Candidate and baseline must be distinct directories')
++    for path in immutable:
++        require(not args.out.is_relative_to(path) and not path.is_relative_to(args.out), 'Evidence overlaps an input')
++    for root in (args.game_root, args.temp_root, args.support_root):
++        require(all(not root.is_relative_to(path) for path in immutable), 'Temporary root is inside an input')
++    args.revision = args.revision or old.git('rev-parse', 'HEAD')
++    snapshot, tree = old.frozen_source(args.revision)
++    baseline, candidate, validation = package_inputs(args, old, release)
++    host = load('v112_installer_host', REPO / 'packaging/v238/integrated_fixtures.py')
++    pe = load('v112_installer_pe', REPO / 'packaging/v11/tests/fixtures.py')
++    lifecycle = load('v112_installer_lifecycle', REPO / 'packaging/v110/test_mochi_lifecycle.py')
++    ini = load('v112_installer_ini', REPO / 'packaging/v236/test_nr_daniel_install.py')
++    host_bytes = host.verified_host(args.verified_host_fixture)
++    model_inputs = fixture.verify_models(args.models)
++    require(all(model_inputs[0].get(name) == digest for name, digest in STOCK_MODELS.items()),
++            'Prepared models do not match independent stock-model pins')
++    model_sizes = {name: model_inputs[1][name] for name in STOCK_MODELS}
++    pwsh_sha = sha(args.pwsh)
++    args.out.mkdir(parents=True)
++    result = dict(schema=1, version='1.1.2', passed=False, baseline_revision=BASE_REVISION,
++                  candidate_revision=args.revision, test_source_revision=args.revision,
++                  fixture_source_sha256=sha(Path(__file__)), source_tree=tree,
++                  candidate_validation=validation,
++                  baseline_critical_sha256=baseline[2][old.CRITICAL]['sha256'],
++                  candidate_critical_sha256=candidate[2][old.CRITICAL]['sha256'],
++                  preserved_native_sha256=baseline[2][NATIVE_SOURCE]['sha256'], pwsh_sha256=pwsh_sha,
++                  expected_cases=args.cases, expected_transactions=sum(CASES[name]['transactions'] for name in args.cases),
++                  selected_prepared_models=STOCK_MODELS, host_fixture_sha256=host.HOST_SHA256,
++                  profile_contract={'auto': 'retain existing value; absent becomes 0', 'legacy': 0, 'modern': 2},
++                  pe_fixtures={'x64': {'imports': ['d3d12.dll', 'version.dll'], 'proxy': 'dxgi.dll'},
++                               'x86': {'imports': ['d3d11.dll', 'dxgi.dll'], 'proxy': 'dxgi.dll',
++                                       'target': X86_EXES[0], 'siblings': list(X86_EXES[1:])}},
++                  cases=[], commands=[], disk_budgets=[], powershell_execution_attempted=False,
++                  powershell_executed=False, windows_executed=False, real_host_executed=False,
++                  physical_gpu_executed=False, game_executed=False, model_tools_executed=False)
++    try:
++        with ExitStack() as stack:
++            lock = stack.enter_context(Path('/tmp/lemmylevni-heavy-validation.lock').open('a+'))
++            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
++            stage = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='v112-install-stage-', dir=args.temp_root)))
++            support = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='v112-install-support-', dir=args.support_root)))
++            env = fixture.setup_environment(support, args.package, host, host_bytes, stage)
++            stock = support / 'stock-models'
++            stock.mkdir()
++            for name in STOCK_MODELS:
++                source, target = args.models / Path(name).name, stock / Path(name).name
++                if source.stat().st_dev == stock.stat().st_dev:
++                    os.link(source, target)
++                else:
++                    shutil.copyfile(source, target)
++            env['HF7FULL_STOCK_MODELS'] = str(stock)
++            version = subprocess.run([str(args.pwsh), '-NoProfile', '-NonInteractive', '-Command',
++                                      '$PSVersionTable.PSVersion.ToString()'], env=env, capture_output=True,
++                                     text=True, timeout=60)
++            require(version.returncode == 0 and version.stdout.strip() == '7.4.6', 'Expected actual PowerShell 7.4.6')
++            result['powershell_version'] = version.stdout.strip()
++            for name in args.cases:
++                out = args.out / name
++                out.mkdir()
++                with tempfile.TemporaryDirectory(prefix='v112-install-game-', dir=args.game_root) as temporary:
++                    result['cases'].append(run_case(args, out, Path(temporary), stage, name, baseline, candidate, env,
++                                                   (old, fixture, pe, lifecycle, ini), model_sizes, result))
++        require(len(result['commands']) == result['expected_transactions']
++                and all(row['complete'] and row['exit_code'] == 0 for row in result['commands']),
++                'Expected real PowerShell transactions did not all complete')
++        require(old.frozen_source(args.revision) == (snapshot, tree), 'Frozen test source changed during validation')
++        checked = package_inputs(args, old, release)
++        require(checked[:2] == (baseline, candidate), 'Immutable package inputs changed')
++        require(fixture.verify_models(args.models) == model_inputs, 'Prepared model inputs changed')
++        require(host.verified_host(args.verified_host_fixture) == host_bytes, 'Host fixture input changed')
++        require(sha(args.pwsh) == pwsh_sha, 'PowerShell input changed')
++        result.update(passed=True, input_immutable=True, all_runtime_payloads_match_repaired_carrier=True)
++    except Exception as error:
++        result['error'] = str(error)
++        raise
++    finally:
++        write(args.out / 'results.json', result)
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/packaging/v112/test_integration_evidence.py b/packaging/v112/test_integration_evidence.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..5d5fab64832a7a5c755d7cdc7bef89719a6728bc
+--- /dev/null
++++ b/packaging/v112/test_integration_evidence.py
+@@ -0,0 +1,112 @@
++"""Synthetic unit fixtures for the archive gate; no installer is executed here."""
++from hashlib import sha256
++from pathlib import Path
++import sys
++import unittest
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import integration_evidence as gate
++
++
++class IntegrationEvidenceTests(unittest.TestCase):
++    def setUp(self):
++        self.seal = dict(release_build='1.1.2-main', source_revision='unit-revision',
++                         critical_sha256='unit-critical', manifest_sha256='unit-manifest', files=7)
++        self.snapshot = dict(revision='unit-revision', files={gate.RUNNER: 'unit-runner'})
++        self.files = {'results.json': {'sha256': 'unit-report'}}
++        self.receipts = {}
++        self.report = dict(schema=1, powershell_version='7.4.6', pwsh_sha256=gate.PWSH_SHA256,
++                           version='1.1.2', passed=True, input_immutable=True,
++                           all_runtime_payloads_match_repaired_carrier=True, powershell_executed=True,
++                           powershell_execution_attempted=True, windows_executed=False, physical_gpu_executed=False,
++                           game_executed=False, real_host_executed=False, model_tools_executed=False,
++                           baseline_revision=gate.BASE_REVISION, baseline_critical_sha256=gate.BASE_CRITICAL,
++                           candidate_revision='unit-revision', candidate_critical_sha256='unit-critical',
++                           candidate_validation=dict(self.seal, passed=True, version='1.1.2'),
++                           test_source_revision='unit-revision', fixture_source_sha256='unit-runner',
++                           expected_cases=list(gate.CASES), expected_transactions=14, cases=[], commands=[])
++        for name, (profile, steps) in gate.CASES.items():
++            self.report['cases'].append(dict(name=name, passed=True, selected_profile=profile,
++                                             selected_pacing=2 if profile == 'modern' else 0))
++            for step, package, action, selected in steps:
++                prefix = name + '/' + step
++                body = ('unit log ' + prefix).encode()
++                digest = sha256(body).hexdigest()
++                self.files[prefix + '.log'] = dict(bytes=len(body), sha256=digest)
++                base = package == 'base'
++                command = dict(case=name, name=step, action=action, profile=profile if selected else 'auto',
++                               complete=True, exit_code=0, log=prefix+'.log', log_sha256=digest,
++                               installer_sha256=gate.BASE_INSTALLER if base else 'unit-installer',
++                               package_revision=gate.BASE_REVISION if base else 'unit-revision',
++                               package_critical_sha256=gate.BASE_CRITICAL if base else 'unit-critical')
++                self.report['commands'].append(command)
++                self.receipts[prefix+'-command.json'] = dict(command)
++
++    def verify(self):
++        return gate.verify(self.report, self.seal, self.snapshot, 'unit-installer', self.files, self.receipts.__getitem__)
++
++    def test_complete_fixture(self):
++        self.assertEqual(self.verify()['transactions'], 14)
++
++    def test_wrong_schema_or_powershell_identity(self):
++        for key, value in (('schema', 2), ('powershell_version', '7.4.5'), ('pwsh_sha256', '0' * 64)):
++            with self.subTest(key=key):
++                original = self.report[key]
++                self.report[key] = value
++                with self.assertRaises(ValueError):
++                    self.verify()
++                self.report[key] = original
++
++    def test_missing_result_field(self):
++        del self.report['game_executed']
++        with self.assertRaises(ValueError):
++            self.verify()
++
++    def test_failed_command(self):
++        self.report['commands'][-1]['exit_code'] = 1
++        with self.assertRaises(ValueError):
++            self.verify()
++
++    def test_partial_run(self):
++        self.report['commands'].pop()
++        with self.assertRaises(ValueError):
++            self.verify()
++
++    def test_duplicate_case(self):
++        self.report['cases'][-1] = self.report['cases'][0]
++        with self.assertRaises(ValueError):
++            self.verify()
++
++    def test_stale_runner(self):
++        self.report['fixture_source_sha256'] = 'another-runner'
++        with self.assertRaises(ValueError):
++            self.verify()
++
++    def test_different_sealed_package(self):
++        self.seal['critical_sha256'] = 'another-package'
++        with self.assertRaises(ValueError):
++            self.verify()
++
++    def test_wrong_installer_in_transaction(self):
++        self.report['commands'][0]['installer_sha256'] = gate.BASE_INSTALLER
++        with self.assertRaises(ValueError):
++            self.verify()
++
++    def test_missing_log(self):
++        del self.files[self.report['commands'][0]['log']]
++        with self.assertRaises(ValueError):
++            self.verify()
++
++    def test_altered_log(self):
++        self.files[self.report['commands'][0]['log']]['sha256'] = 'changed'
++        with self.assertRaises(ValueError):
++            self.verify()
++
++    def test_individual_receipt_disagrees(self):
++        next(iter(self.receipts.values()))['complete'] = False
++        with self.assertRaises(ValueError):
++            self.verify()
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/packaging/v112/test_profile_evidence.py b/packaging/v112/test_profile_evidence.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..5e8bd77590c165ad3e191089363cb4e374e1c419
+--- /dev/null
++++ b/packaging/v112/test_profile_evidence.py
+@@ -0,0 +1,95 @@
++"""Unit fixtures test rejection gates; these are not installer execution proof."""
++import copy
++import hashlib
++import json
++from pathlib import Path
++import tempfile
++import unittest
++
++import profile_evidence as evidence
++
++
++class EvidenceTests(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory(prefix='profile-proof-unit-')
++        self.addCleanup(self.temp.cleanup)
++        self.root = Path(self.temp.name)
++        groups = json.loads((evidence.HERE / 'profile_case_ids.json').read_text())
++        self.snapshot = {'revision': 'a' * 40, 'files': {name: 'b' * 64 for name in evidence.SOURCE_FILES}}
++        self.snapshot['files'][evidence.IDS_PATH] = evidence.sha(evidence.HERE / 'profile_case_ids.json')
++        def log(name, text):
++            p = self.root / name
++            p.parent.mkdir(parents=True, exist_ok=True)
++            p.write_text(text)
++            return {'log': name, 'log_sha256': evidence.sha(p)}
++        self.report = {
++            'schema': 1, 'passed': True, 'unit_fixture_only': True,
++            'source_revision': self.snapshot['revision'],
++            'source_sha256': {name: self.snapshot['files'][name] for name in evidence.SOURCE_FILES},
++            'cases': [{'name': name, 'passed': True} for group in groups.values() for name in group],
++            'base_transaction_sha256': evidence.BASE_TRANSACTION,
++            'powershell_executed': True, 'powershell_version': '7.4.6', 'powershell_sha256': evidence.PWSH_SHA,
++            'windows_game_executed': False, 'gpu_executed': False,
++            'powershell_probe': {'argv': ['unit-fixture-pwsh'], 'exit_code': 0, 'version': '7.4.6',
++                                 'sha256': evidence.PWSH_SHA, **log('powershell-version.log', '7.4.6\n')},
++            'commands': [{'argv': ['unit-fixture-pwsh'], 'exit_code': code, 'powershell_executed': True,
++                          'windows_executed': False, 'game_executed': False, 'gpu_executed': False,
++                          **log(name, 'unit fixture only\n')} for name, code in evidence.COMMANDS.items()],
++        }
++
++    def validate(self, report=None):
++        return evidence.validate(self.report if report is None else report, self.snapshot, self.root)
++
++    def test_complete_bound_fixture(self):
++        self.assertEqual(len(self.validate()), 9)
++
++    def test_stale_revision_and_changed_source_rejected(self):
++        for field in ('revision', 'hash', 'missing_source', 'case_inventory'):
++            with self.subTest(field=field):
++                report = copy.deepcopy(self.report)
++                snapshot = copy.deepcopy(self.snapshot)
++                if field == 'revision':
++                    report['source_revision'] = 'c' * 40
++                elif field == 'hash':
++                    report['source_sha256'][next(iter(evidence.SOURCE_FILES))] = 'c' * 64
++                elif field == 'missing_source':
++                    report['source_sha256'].pop(next(iter(evidence.SOURCE_FILES)))
++                else:
++                    snapshot['files'][evidence.IDS_PATH] = 'd' * 64
++                with self.assertRaises(ValueError):
++                    evidence.validate(report, snapshot, self.root)
++
++    def test_failed_partial_and_duplicate_cases_rejected(self):
++        for mode in ('failed', 'partial', 'duplicate', 'empty'):
++            with self.subTest(mode=mode):
++                report = copy.deepcopy(self.report)
++                if mode == 'failed': report['cases'][0]['passed'] = False
++                elif mode == 'partial': report['cases'].pop()
++                elif mode == 'duplicate': report['cases'][0] = report['cases'][1]
++                else: report['cases'] = []
++                with self.assertRaises(ValueError): self.validate(report)
++
++    def test_missing_changed_and_unsafe_logs_rejected(self):
++        report = copy.deepcopy(self.report)
++        name = report['commands'][0]['log']
++        (self.root / name).write_text('changed')
++        with self.assertRaises(ValueError): self.validate(report)
++        (self.root / name).unlink()
++        with self.assertRaises(ValueError): self.validate(report)
++        report['commands'][0]['log'] = '../outside.log'
++        with self.assertRaises(ValueError): self.validate(report)
++
++    def test_failed_partial_and_wrong_scope_commands_rejected(self):
++        for mode in ('failed', 'partial', 'scope', 'probe', 'baseline'):
++            with self.subTest(mode=mode):
++                report = copy.deepcopy(self.report)
++                if mode == 'failed': report['commands'][0]['exit_code'] = 3
++                elif mode == 'partial': report['commands'].pop()
++                elif mode == 'scope': report['commands'][0]['game_executed'] = True
++                elif mode == 'probe': report['powershell_probe']['version'] = '0.0.0'
++                else: report['base_transaction_sha256'] = 'd' * 64
++                with self.assertRaises(ValueError): self.validate(report)
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/tests/installer_pacing112.ps1 b/tests/installer_pacing112.ps1
+new file mode 100644
+index 0000000000000000000000000000000000000000..7bc4e3b403c56f09409f97a0298414acde0b4af6
+--- /dev/null
++++ b/tests/installer_pacing112.ps1
+@@ -0,0 +1,105 @@
++param([string]$Installer,[string]$Output,[switch]$Packaged)
++$ErrorActionPreference='Stop'
++. (Join-Path $Installer 'h024/transaction.ps1')
++. (Join-Path $Installer 'common.ps1')
++. (Join-Path $Installer 'modern.ps1')
++$script:cases=New-Object 'System.Collections.Generic.List[object]'
++function Check($Condition,[string]$Message){if(-not $Condition){throw $Message}}
++function Record([string]$Name,[scriptblock]$Body){
++ try{& $Body;$script:cases.Add(@{name=$Name;passed=$true});Write-Host "PASS $Name"}
++ catch{$script:cases.Add(@{name=$Name;passed=$false;error=$_.Exception.Message});Write-Host "FAIL $Name : $($_.Exception.Message)"}
++}
++function Put([string]$Path,[string]$Text){
++ [IO.Directory]::CreateDirectory((Split-Path -Parent $Path))|Out-Null
++ [IO.File]::WriteAllText($Path,$Text,(New-Object Text.UTF8Encoding($false)))
++}
++function New-Case([string]$Name,[int]$Bit){
++ $game=Join-Path $Output $Name
++ $layout=if($Bit -eq 32){New-H024Layout $Bit dx9}else{New-H024Layout $Bit}
++ $runtime=H024-RuntimeRoot $game $layout
++ [IO.Directory]::CreateDirectory($runtime)|Out-Null
++ Put (Join-Path $runtime 'OptiScaler.ini') "[DlssNr]`nNrBackend=mochizuki`nEnabled=false`n[FrameGen]`nEnabled=false`nFGInput=Upscaler`nFGOutput=XeFG`n[XeFG]`nXeFGFlipQueue=off`n[User]`nKeep=unchanged`n"
++ Put (Join-Path $runtime 'OptiScaler/plugins/RTXMFG-Universal.json') "{ `"latencyPacing`": 1, `"private`": `"sidecar`" }`r`n"
++ if($Bit -eq 32){Put (Join-Path $game 'RTXMFG-Universal.json') "{ `"latencyPacing`": 1, `"private`": `"parent`" }`r`n"}
++ return @{game=$game;runtime=$runtime;layout=$layout}
++}
++function Assert-PrivateFiles($Case,[int]$Bit){
++ Check ([IO.File]::ReadAllText((Join-Path $Case.runtime 'OptiScaler/plugins/RTXMFG-Universal.json')) -ceq "{ `"latencyPacing`": 1, `"private`": `"sidecar`" }`r`n") 'Plug-in sidecar bytes changed'
++ if($Bit -eq 32){Check ([IO.File]::ReadAllText((Join-Path $Case.game 'RTXMFG-Universal.json')) -ceq "{ `"latencyPacing`": 1, `"private`": `"parent`" }`r`n") 'x86 game-root settings changed instead of the helper runtime'}
++}
++foreach($bit in @(64,32)){
++ foreach($mode in @('auto','nr','mfg','both')){
++  foreach($profile in @('auto','legacy','modern')){
++   $name="fresh-$bit-$mode-$profile"
++   Record $name {
++    $case=New-Case $name $bit;$ini=Join-Path $case.runtime 'OptiScaler.ini'
++    if($bit -eq 32){H024-X86Profile $ini mochizuki tr $false $mode}else{H024-Profile $ini mochizuki tr $mode $false}
++    H024-MfgProfile $case.runtime $profile
++    $value=H024-Read (Join-Path $case.runtime 'RTXMFG-Universal.json')
++    $expected=if($profile -eq 'modern'){2}else{0}
++    Check ($value.PSObject.Properties['latencyPacing'] -and $value.latencyPacing -ceq $expected) "Expected numeric latencyPacing=$expected"
++    Check ($value.followGame -eq $true -and $value.mode -ceq 'follow' -and $value.multiplier -eq 2 -and $value.optiScalerUi -ceq 'optiscaler') 'Fresh MFG defaults changed'
++    $fg=if($mode -in @('mfg','both')){'true'}else{'false'}
++    $nr=if($mode -eq 'mfg'){'false'}else{'true'}
++    Check ((H024-IniValue $ini FrameGen Enabled '') -ceq $fg) 'Pacing profile changed frame-generation activation'
++    Check ((H024-IniValue $ini DlssNr Enabled '') -ceq $nr) 'Pacing profile changed NR activation'
++    Check ((H024-IniValue $ini XeFG XeFGFlipQueue '') -ceq 'off') 'Pacing profile enabled FlipQueue'
++    Assert-PrivateFiles $case $bit
++   }
++  }
++ }
++ foreach($prior in @('absent','0','1','2','null','future')){
++  foreach($profile in @('auto','legacy','modern')){
++   $name="upgrade-$bit-$prior-$profile"
++   Record $name {
++    $case=New-Case $name $bit;$path=Join-Path $case.runtime 'RTXMFG-Universal.json';$ini=Join-Path $case.runtime 'OptiScaler.ini'
++    $settings=[ordered]@{followGame=$false;mode='manual';multiplier=6;optiScalerUi='shared';custom=@{label='keep';list=@(3,4)}}
++    if($prior -ne 'absent'){$settings.latencyPacing=switch($prior){'null'{$null};'future'{'future'};default{[int]$prior}}}
++    H024-WriteJson $path $settings
++    H024-MfgProfile $case.runtime $profile
++    $value=H024-Read $path
++    $expected=if($profile -eq 'modern'){2}elseif($profile -eq 'legacy' -or $prior -eq 'absent'){0}else{$settings.latencyPacing}
++    Check ($value.PSObject.Properties['latencyPacing'] -and $value.latencyPacing -ceq $expected) 'Selected or preserved pacing value differs'
++    Check ($value.followGame -eq $false -and $value.mode -ceq 'manual' -and $value.multiplier -eq 6) 'User follow/mode/multiplier changed'
++    Check ($value.custom.label -ceq 'keep' -and (H024-Json $value.custom.list) -ceq '[3,4]') 'Unrelated nested JSON settings changed'
++    Check ($value.optiScalerUi -ceq 'optiscaler') 'Existing OptiScaler UI ownership policy changed'
++    Check ((H024-IniValue $ini FrameGen Enabled '') -ceq 'false' -and (H024-IniValue $ini XeFG XeFGFlipQueue '') -ceq 'off') 'JSON profile changed INI activation or FlipQueue'
++    $hash=H024-Hash $path
++    H024-MfgProfile $case.runtime auto
++    Check ((H024-Hash $path) -ceq $hash) 'Preserve on reinstall changed the selected profile bytes'
++    Assert-PrivateFiles $case $bit
++   }
++  }
++ }
++ foreach($invalid in @('[]','null','{"broken":')){
++  $name="invalid-json-$bit-$($script:cases.Count)"
++  Record $name {
++   $case=New-Case $name $bit;$path=Join-Path $case.runtime 'RTXMFG-Universal.json';Put $path $invalid
++   $hash=H024-Hash $path;$code=''
++   try{H024-MfgProfile $case.runtime modern}catch{$code=$_.Exception.Data['H024Code']}
++   Check ($code -ceq 'H024.MfgConfigInvalid') 'Invalid JSON was accepted'
++   Check ((H024-Hash $path) -ceq $hash) 'Invalid JSON bytes changed'
++  }
++ }
++ Record "invalid-profile-$bit" {
++  $case=New-Case "invalid-profile-$bit" $bit;$path=Join-Path $case.runtime 'RTXMFG-Universal.json'
++  Put $path '{"latencyPacing":2,"user":"keep"}';$hash=H024-Hash $path;$rejected=$false
++  try{H024-MfgProfile $case.runtime wrong}catch{$rejected=$true}
++  Check $rejected 'Invalid profile was accepted'
++  Check ((H024-Hash $path) -ceq $hash) 'Invalid profile partially changed settings'
++ }
++ if($Packaged){
++  Record "packaged-daniel-preserve-$bit" {
++   $case=New-Case "packaged-daniel-preserve-$bit" $bit;$ini=Join-Path $case.runtime 'OptiScaler.ini'
++   Put $ini "[DlssNr]`r`nNrBackend=daniel`r`nEnabled=false`r`nDanielEnabled=false`r`nDanielNrPasses=3`r`n[FrameGen]`r`nEnabled=false`r`nFGOutput=DanielMFG`r`n[XeFG]`r`nXeFGFlipQueue=off`r`n; User bytes`r`n"
++   $hash=H024-Hash $ini
++   if($bit -eq 32){H024-X86Profile $ini mochizuki tr $true auto}else{H024-Profile $ini mochizuki tr auto $true}
++   H024-MfgProfile $case.runtime modern
++   Check ((H024-Hash $ini) -ceq $hash) 'Packaged Daniel-preservation behavior changed'
++   Check ((H024-Read (Join-Path $case.runtime 'RTXMFG-Universal.json')).latencyPacing -ceq 2) 'Modern profile missing alongside preserved Daniel settings'
++  }
++ }
++}
++Put (Join-Path $Output 'cases.json') (ConvertTo-Json -InputObject @($script:cases.ToArray()) -Depth 8)
++if(@($script:cases|Where-Object {-not $_.passed}).Count){exit 1}
++exit 0
+diff --git a/tests/test_installer_pacing112.py b/tests/test_installer_pacing112.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..050994aeb80e656550eac1861e56962216100452
+--- /dev/null
++++ b/tests/test_installer_pacing112.py
+@@ -0,0 +1,258 @@
++"""Run real PowerShell XeMFG profiles and a tiny non-executable installer fixture.
++
++No game, GPU, Windows PE, neural model or vendor setup is executed. The packaged
++matrix uses a private copy of the delivered installer's scripts, never its DLLs.
++"""
++from __future__ import annotations
++
++import argparse
++import hashlib
++import importlib.util
++import json
++import os
++from pathlib import Path
++import re
++import shutil
++import subprocess
++import sys
++import tempfile
++import unittest
++
++ROOT = Path(__file__).resolve().parents[1]
++BASE = Path(os.environ.get('LEMMYLEVNI_PACING_BASE',
++    '/workspace/library-files/lemmylevni-daniel-installfix-20261129/package'))
++PWSH = os.environ.get('H024_PWSH') or shutil.which('pwsh') or (
++    '/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools/pwsh-7.4.6/pwsh')
++EVIDENCE = None
++PWSH_PROBE = None
++FILES = ('installer/h024/transaction.ps1', 'installer/h024/install.ps1', 'installer/tr-TR.json')
++
++
++def load(name, path):
++    spec = importlib.util.spec_from_file_location(name, path)
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    return module
++
++
++def inventory(root):
++    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
++            for p in root.rglob('*') if p.is_file()}
++
++
++class PacingTests(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory(prefix='pacing112-')
++        self.addCleanup(self.temp.cleanup)
++        self.work = Path(self.temp.name)
++        self.evidence = (Path(EVIDENCE) / self._testMethodName) if EVIDENCE else self.work / 'evidence'
++        self.evidence.mkdir(parents=True, exist_ok=True)
++        self.env = dict(os.environ, POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off')
++
++    def run_ps(self, label, script, *arguments):
++        command = [str(PWSH), '-NoLogo', '-NoProfile', '-NonInteractive', '-File', str(script), *map(str, arguments)]
++        run = subprocess.run(command, capture_output=True, text=True, env=self.env, timeout=90)
++        (self.evidence / (label + '.log')).write_text(run.stdout + run.stderr)
++        (self.evidence / (label + '-command.json')).write_text(json.dumps(dict(
++            argv=command, exit_code=run.returncode, powershell_executed=True,
++            windows_executed=os.name == 'nt', game_executed=False, gpu_executed=False), indent=2) + '\n')
++        return run
++
++    def profile_matrix(self, installer, packaged=False):
++        out = self.evidence / 'matrix'
++        arguments = ['-Installer', installer, '-Output', out]
++        if packaged:
++            arguments.append('-Packaged')
++        run = self.run_ps('matrix', ROOT / 'tests/installer_pacing112.ps1', *arguments)
++        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
++        cases = json.loads((out / 'cases.json').read_text())
++        self.assertEqual(len(cases), 70 if packaged else 68)
++        self.assertTrue(all(row['passed'] for row in cases))
++
++    def copied_package(self):
++        package = self.work / 'package'
++        shutil.copytree(BASE / 'installer', package / 'installer')
++        return package
++
++    def adapter(self):
++        path = ROOT / 'packaging/v112/pacing.py'
++        self.assertTrue(path.is_file(), 'XeMFG profile packaging adapter is missing')
++        return load('pacing112_test_adapter', path)
++
++    def test_source_profile_matrix(self):
++        self.profile_matrix(ROOT / 'packaging/h024/overlay/installer')
++
++    def test_packaged_profiles_and_surgical_idempotent_overlay(self):
++        package = self.copied_package()
++        before = inventory(package)
++        originals = {name: (package / name).read_bytes() for name in FILES}
++        adapter = self.adapter()
++        report = adapter.apply(package)
++        after = inventory(package)
++        self.assertEqual({name for name in before if before[name] != after[name]}, set(FILES))
++        self.assertEqual(before.keys(), after.keys())
++        # The material outside the authorized replacements must retain every
++        # byte, including all delivered Daniel/HF7 functions and their imports.
++        transaction = (package / FILES[0]).read_bytes()
++        function = rb'(?ms)^function H024-MfgProfile\(.*?^\}'
++        old_profile = re.search(function, originals[FILES[0]]).group()
++        restored = re.sub(function, lambda _: old_profile, transaction)
++        restored = restored.replace(b",[ValidateSet('auto','legacy','modern')][string]$XeMfgProfile='auto'", b'')
++        restored = restored.replace(b'H024-MfgProfile $runtime $XeMfgProfile', b'H024-MfgProfile $runtime')
++        self.assertEqual(restored, originals[FILES[0]], 'Unrelated packaged transaction bytes changed')
++        # This delivered import is absent from the generic source installer.
++        # Dropping it would break the real package despite passing helper tests.
++        imports = next(line for line in originals[FILES[1]].splitlines() if b"'mochi110-assets.ps1'" in line)
++        self.assertIn(imports, (package / FILES[1]).read_bytes())
++        old_catalog = json.loads(originals[FILES[2]])
++        new_catalog = json.loads((package / FILES[2]).read_bytes())
++        self.assertEqual({key: new_catalog[key] for key in old_catalog}, old_catalog)
++        self.assertEqual(set(new_catalog) - set(old_catalog), set(adapter.TRANSLATIONS))
++        again = adapter.apply(package)
++        self.assertEqual(inventory(package), after, 'Second overlay changed package bytes')
++        self.assertTrue(report['changed'])
++        self.assertFalse(again['changed'])
++        (self.evidence / 'overlay.json').write_text(json.dumps(report, indent=2) + '\n')
++        self.profile_matrix(package / 'installer', packaged=True)
++
++    def test_overlay_unknown_target_fails_before_any_write(self):
++        package = self.copied_package()
++        target = package / FILES[1]
++        target.write_bytes(target.read_bytes().replace(b"$Entry='auto'", b"$Entry='changed'", 1))
++        before = inventory(package)
++        with self.assertRaises(ValueError):
++            self.adapter().apply(package)
++        self.assertEqual(inventory(package), before)
++
++    def test_actual_cli_selects_preserves_and_recovers_profile(self):
++        binding = self.work / 'parameter-positions.ps1'
++        binding.write_text(r'''param([string]$OldInstaller,[string]$NewInstaller)
++$ErrorActionPreference='Stop'
++function Positions($Command){
++ $result=[ordered]@{}
++ foreach($parameter in $Command.ParameterSets[0].Parameters){
++  if($parameter.Position -ge 0){$result[$parameter.Name]=$parameter.Position}
++ }
++ return $result
++}
++$oldEntry=Positions (Get-Command (Join-Path $OldInstaller 'h024/install.ps1'))
++. (Join-Path $OldInstaller 'h024/transaction.ps1')
++$oldTransaction=Positions (Get-Command Invoke-H024)
++$newEntry=Positions (Get-Command (Join-Path $NewInstaller 'h024/install.ps1'))
++. (Join-Path $NewInstaller 'h024/transaction.ps1')
++$newTransaction=Positions (Get-Command Invoke-H024)
++foreach($pair in @(@('entry',$oldEntry,$newEntry),@('transaction',$oldTransaction,$newTransaction))){
++ foreach($name in $pair[1].Keys){
++  if($pair[2][$name] -ne $pair[1][$name]){throw "Legacy $($pair[0]) parameter $name moved from $($pair[1][$name]) to $($pair[2][$name])"}
++ }
++ $last=($pair[1].Values|Measure-Object -Maximum).Maximum+1
++ if($pair[2]['XeMfgProfile'] -ne $last){throw "XeMfgProfile must be the final optional $($pair[0]) parameter"}
++}
++ConvertTo-Json -InputObject @{oldEntry=$oldEntry;newEntry=$newEntry;oldTransaction=$oldTransaction;newTransaction=$newTransaction} -Depth 5
++''', encoding='utf-8')
++        run = self.run_ps('parameter-positions', binding, '-OldInstaller', BASE / 'installer',
++                          '-NewInstaller', ROOT / 'packaging/h024/overlay/installer')
++        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
++        helpers = load('pacing112_transaction_fixture', ROOT / 'tests/test_installer_stability_157.py')
++        package, game = helpers.transaction_package(self.work / 'transaction')
++        target = game / 'Game.exe'
++        script = package / 'installer/h024/install.ps1'
++        config = game / 'RTXMFG-Universal.json'
++        plugin_config = game / 'OptiScaler/plugins/RTXMFG-Universal.json'
++        plugin_config.parent.mkdir(parents=True, exist_ok=True)
++        plugin_config.write_bytes(b'{ "latencyPacing": 1, "user": "sidecar" }\r\n')
++        private = plugin_config.read_bytes()
++        for label, profile, expected in (
++            ('fresh', 'auto', 0), ('select-modern', 'modern', 2),
++            ('keep-modern', 'auto', 2), ('recover-legacy', 'legacy', 0),
++        ):
++            run = self.run_ps(label, script, '-Target', target, '-Mode', 'mfg', '-XeMfgProfile', profile)
++            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
++            value = json.loads(config.read_text())
++            self.assertEqual(value['latencyPacing'], expected)
++            self.assertEqual(plugin_config.read_bytes(), private)
++            if label == 'fresh':
++                value.update(followGame=False, mode='manual', multiplier=6, custom={'keep': [3, 4]})
++                config.write_text(json.dumps(value))
++            else:
++                self.assertEqual((value['followGame'], value['mode'], value['multiplier'], value['custom']),
++                                 (False, 'manual', 6, {'keep': [3, 4]}))
++        before = inventory(game)
++        run = self.run_ps('invalid', script, '-Target', target, '-XeMfgProfile', 'wrong')
++        self.assertNotEqual(run.returncode, 0)
++        self.assertIn('XeMFG', run.stdout + run.stderr)
++        self.assertEqual(inventory(game), before, 'Invalid CLI selection changed live files or history')
++
++
++class EvidenceResult(unittest.TextTestResult):
++    def __init__(self, *args, **kwargs):
++        super().__init__(*args, **kwargs)
++        self.cases = []
++
++    def addSuccess(self, test):
++        super().addSuccess(test)
++        self.cases.append(dict(name=test.id(), passed=True))
++
++    def addFailure(self, test, err):
++        super().addFailure(test, err)
++        self.cases.append(dict(name=test.id(), passed=False, error=str(err[1])))
++
++    def addError(self, test, err):
++        super().addError(test, err)
++        self.cases.append(dict(name=test.id(), passed=False, error=str(err[1])))
++
++
++def save_report(out, result):
++    out.mkdir(parents=True, exist_ok=True)
++    sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
++    cases = list(result.cases)
++    for path in sorted(out.glob('*/matrix/cases.json')):
++        cases.extend(dict(case, name=path.parent.parent.name + '/' + case['name'])
++                     for case in json.loads(path.read_text()))
++    commands = []
++    for path in sorted(out.glob('*/*-command.json')):
++        command = json.loads(path.read_text())
++        log = path.with_name(path.name.replace('-command.json', '.log'))
++        commands.append(dict(command, log=log.relative_to(out).as_posix(), log_sha256=sha(log)))
++    source = [ROOT / 'packaging/h024/overlay' / name for name in FILES]
++    source += [ROOT / 'packaging/v112/pacing.py', Path(__file__), ROOT / 'tests/installer_pacing112.ps1']
++    report = dict(schema=1, passed=result.wasSuccessful() and PWSH_PROBE['exit_code'] == 0
++                  and PWSH_PROBE['version'] == '7.4.6', cases=cases, commands=commands,
++                  source_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
++                  source_sha256={path.relative_to(ROOT).as_posix(): sha(path) for path in source if path.is_file()},
++                  base_transaction_sha256=sha(BASE / FILES[0]),
++                  powershell_executed=bool(commands), powershell_version=PWSH_PROBE['version'],
++                  powershell_sha256=PWSH_PROBE['sha256'], powershell_probe=PWSH_PROBE,
++                  windows_game_executed=False, gpu_executed=False)
++    (out / 'results.json').write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n')
++
++
++def probe_powershell(out):
++    binary = Path(shutil.which(str(PWSH)) or PWSH).resolve()
++    command = [str(binary), '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
++               '$PSVersionTable.PSVersion.ToString()']
++    run = subprocess.run(command, capture_output=True, text=True, timeout=30,
++                         env=dict(os.environ, POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off'))
++    log = (run.stdout + run.stderr).encode()
++    if out:
++        out.mkdir(parents=True, exist_ok=True)
++        (out / 'powershell-version.log').write_bytes(log)
++    return dict(argv=command, exit_code=run.returncode, version=run.stdout.strip(),
++                sha256=hashlib.sha256(binary.read_bytes()).hexdigest(), log='powershell-version.log',
++                log_sha256=hashlib.sha256(log).hexdigest())
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser(description=__doc__, add_help=False)
++    parser.add_argument('--out', type=Path)
++    parser.add_argument('--base', type=Path, default=BASE)
++    parser.add_argument('--pwsh', default=PWSH)
++    args, remaining = parser.parse_known_args()
++    EVIDENCE, BASE, PWSH = args.out, args.base, args.pwsh
++    PWSH_PROBE = probe_powershell(EVIDENCE)
++    program = unittest.main(argv=[sys.argv[0], *remaining], exit=False,
++                            testRunner=unittest.TextTestRunner(verbosity=2, resultclass=EvidenceResult))
++    if EVIDENCE:
++        save_report(Path(EVIDENCE), program.result)
++    raise SystemExit(0 if program.result.wasSuccessful() and PWSH_PROBE['exit_code'] == 0
++                     and PWSH_PROBE['version'] == '7.4.6' else 1)

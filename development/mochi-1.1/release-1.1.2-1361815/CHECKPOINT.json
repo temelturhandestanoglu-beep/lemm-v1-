@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "kind": "source checkpoint",
+  "source_revision": "13618158c033429e921c77a0c854d4480dc97499",
+  "source_tree": "cf584044f5ad3ef16dec8ff52d8df3239967a99b",
+  "parent_source_revision": "377a3c08527be9a83a327aab25e37ff74adbcfd9",
+  "parent_checkpoint_commit": "844b90d24a1624cf2e1f838ffa3b6e009fd9917e",
+  "bundle": {
+    "path": "source-1.1.2.bundle",
+    "bytes": 49191,
+    "sha256": "92e5059797a0b32649369ca2de3608e593345221b744cfced8dc88dc9019b409",
+    "git_blob_sha1": "ea4201f892ed9a96e91e61b7d080ae428869bd15"
+  },
+  "source_patch": {
+    "path": "source-changes.patch",
+    "bytes": 161879,
+    "sha256": "4d88ced9a114562383f86ebed20bb63cd714eb328c86a92a79269c9ce5ce1979",
+    "git_blob_sha1": "0b254ca19d6f066531de4c77e105479bae1c7779"
+  },
+  "source_files": [
+    "docs/superpowers/plans/2026-11-30-release112.md",
+    "docs/superpowers/specs/2026-11-30-release112.md",
+    "packaging/h024/overlay/installer/h024/install.ps1",
+    "packaging/h024/overlay/installer/h024/transaction.ps1",
+    "packaging/h024/overlay/installer/tr-TR.json",
+    "packaging/v112/archive.py",
+    "packaging/v112/archive_support.py",
+    "packaging/v112/integration_evidence.py",
+    "packaging/v112/pacing.py",
+    "packaging/v112/profile_case_ids.json",
+    "packaging/v112/profile_evidence.py",
+    "packaging/v112/release.py",
+    "packaging/v112/test_install.py",
+    "packaging/v112/test_integration_evidence.py",
+    "packaging/v112/test_profile_evidence.py",
+    "tests/installer_pacing112.ps1",
+    "tests/test_installer_pacing112.py"
+  ],
+  "bundle_verify_passed": true,
+  "reverse_patch_check_passed": true,
+  "scope": "Installer profiles, packaging and tests. Final sealed-package results are delivered separately."
+}
