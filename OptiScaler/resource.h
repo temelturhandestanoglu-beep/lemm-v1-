@@ -30,7 +30,7 @@
 // show. VER_MAJOR/MINOR/HOTFIX above stay the upstream base: the update check compares them with
 // upstream's latest release, and they are the DLL's file version.
 #define VER_FORK_VERSION "1.1"
-#define VER_FORK_RELEASE_BUILD "base-r5-hf6"
+#define VER_FORK_RELEASE_BUILD "base-r5-hf7"
 #define VER_FORK_LABEL VER_FORK_VERSION " " VER_FORK_RELEASE_BUILD
 #ifndef VER_FORK_TAG
 #define VER_FORK_TAG "-lemmylevni"
@@ -42,7 +42,7 @@
 #define OPTI_VERSION STRINGIZE(VER_MAJOR_VERSION) "." STRINGIZE(VER_MINOR_VERSION) "." STRINGIZE(VER_HOTFIX_VERSION)
 
 // The fork product version is independent of the upstream file/update version.
-#define VER_PRODUCT_VERSION 1, 1, 0, 6
+#define VER_PRODUCT_VERSION 1, 1, 0, 7
 
 #ifdef OPTISCALER_BUILD_METADATA
 #ifdef _DEBUG
