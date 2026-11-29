@@ -25,7 +25,7 @@ void ObserveStart(Recorder::Adapter::Call& call) noexcept
 // exactly STRENGTH and DEBUG_VIEW to the captured model bits.
 bool Matches(const LmxxfNrFrameInfo& descriptor, const Host::ModelLayout& layout)
 {
-    const auto expected = layout.modelFlags | LMXXF_NR_FRAME_FLAG_STRENGTH | LMXXF_NR_FRAME_FLAG_DEBUG_VIEW;
+    const auto expected = (descriptor.motion ? LMXXF_NR_FRAME_FLAG_TEMPORAL : 0u) | layout.modelFlags | LMXXF_NR_FRAME_FLAG_STRENGTH | LMXXF_NR_FRAME_FLAG_DEBUG_VIEW;
     return descriptor.flags == expected && descriptor.passes == layout.passes;
 }
 
@@ -84,12 +84,75 @@ bool CompleteQueued(Host& host, const AmdPreSr::Frame& frame, const char* phase,
     return consistent;
 }
 
+bool LayoutCase(const std::string& name, Host& host, AmdPreSr::Frame& frame, const AmdPreSr::Settings& settings)
+{
+    auto& cfg=*Config::Instance();
+    cfg.MochizukiRenoSourceEncoding=1u;
+    cfg.MochizukiDynamicResolution=std::string("exact");
+    cfg.MochizukiTemporal=true;
+    cfg.MochizukiRenoFollowInputRes=name=="temporal";
+    ID3D12Resource motion;
+    if(name=="follow" || name=="temporal"){
+        frame.motion=&motion;
+        frame.motionWidth=motion.desc.Width=640;
+        frame.motionHeight=motion.desc.Height=360;
+    }
+    frame.width=1190;frame.height=677; // a real subrect of the 1280x720 allocation for DRS
+    auto request=[&]{return host.PrepareAsync(frame,settings,7);};
+    auto wanted=[&](NativeLayout::Session& geometry){
+        MochizukiNrControls packet{};
+        DlssNr::Backend::FillMochizukiControls(cfg,packet);
+        LmxxfNrFrameInfo descriptor{};
+        descriptor.struct_size=sizeof(descriptor);
+        descriptor.color=frame.colour;descriptor.color_width=frame.width;descriptor.color_height=frame.height;
+        if(cfg.MochizukiTemporal.value() && frame.motion){
+            descriptor.flags|=LMXXF_NR_FRAME_FLAG_TEMPORAL;descriptor.motion=frame.motion;
+            descriptor.motion_width=frame.motionWidth;descriptor.motion_height=frame.motionHeight;
+        }
+        return NativeLayout::Key(geometry,Sanitized(packet),descriptor);
+    };
+    NativeLayout::Session initialGeometry,activeGeometry;
+    const auto initial=wanted(initialGeometry);
+    Need(request()==Result::Deferred && threads==1,"first layout request did not queue");
+    const bool first=CompleteQueued(host,frame,"initial",[&]{
+        if(name=="encoding")cfg.MochizukiRenoSourceEncoding=3u;
+        else if(name=="nits")cfg.MochizukiRenoLinearUnitNits=220.f;
+        else if(name=="scale")cfg.MochizukiRenoResolutionScale=.6f;
+        else if(name=="follow" || name=="follow-no-motion")cfg.MochizukiRenoFollowInputRes=true;
+        else if(name=="drs-auto")cfg.MochizukiDynamicResolution=std::string("auto");
+        else if(name=="drs-always")cfg.MochizukiDynamicResolution=std::string("always");
+        else if(name=="temporal")cfg.MochizukiTemporal=false;
+        else if(name=="cosmetic")cfg.MochizukiRenoIntensity=.25f;
+        else if(name=="clamped-scale")cfg.MochizukiRenoResolutionScale=2.f;
+        else Need(false,"unknown layout mutation");
+    });
+    const auto active=NativeLayout::Key(activeGeometry,submitted,captured);
+    auto comparison=activeGeometry;
+    const auto current=wanted(comparison);
+    const bool equivalent=name=="cosmetic" || name=="follow-no-motion" || name=="clamped-scale";
+    const auto admission=request();
+    bool ok=first && active.Covers(initial) && initial.Covers(current)==equivalent &&
+        admission==(equivalent?Result::Ready:Result::Deferred);
+    std::cout<<"old_network_coherent="<<active.Covers(initial)<<" native_covers_current="<<active.Covers(current)
+             <<" old="<<active.width<<"x"<<active.height<<"/"<<active.renoWidth<<"x"<<active.renoHeight
+             <<" current="<<current.width<<"x"<<current.height<<"/"<<current.renoWidth<<"x"<<current.renoHeight
+             <<" encoding="<<active.sourceEncoding<<"->"<<current.sourceEncoding<<" nits="<<active.linearNits<<"->"<<current.linearNits
+             <<" next_ready="<<(admission==Result::Ready)<<"\n";
+    if(admission==Result::Deferred && queuedWorker){
+        ok &= CompleteQueued(host,frame,"subsequent",[]{});
+        const auto next=NativeLayout::Key(activeGeometry,submitted,captured);
+        ok &= next.Covers(current);
+    }
+    ok &= request()==Result::Ready && threads==(equivalent?1u:2u) && prepareCalls==threads && !queuedWorker;
+    std::cout<<"strict_calls="<<prepareCalls<<" workers="<<threads<<" invariant="<<(ok?"PASS":"FAIL")<<" case="<<name<<"\n";
+    return ok;
+}
+
 int Run(const std::string& name)
 {
     const bool originalChange = name == "original-changed";
     const bool passesChange = name == "passes-changed";
     const bool unlockChange=name=="unlock-changed";
-    Need(originalChange || passesChange || unlockChange || name=="cached-controls" || name=="equivalent-unlock" || name=="controls-failed" || name == "unchanged", "unknown case");
     const auto route = mochiRouteGate.Request(DlssNr::Backend::MochiRoute::Adapter::Compatibility, 1);
     Need(mochiRouteGate.Publish(route, true, true), "compatibility admission did not open");
     Need(Recorder::Adapter::Arm(), "recorder adapter already installed");
@@ -105,6 +168,9 @@ int Run(const std::string& name)
     auto& config = *Config::Instance();
     config.SetNrAssetOriginal(false);
     config.MochizukiRenoPasses = unlockChange ? 8u : 2u;
+    const bool priorCase=originalChange || passesChange || unlockChange || name=="cached-controls" ||
+        name=="equivalent-unlock" || name=="controls-failed" || name=="unchanged";
+    if(!priorCase)return LayoutCase(name,host,frame,settings)?0:1;
     if(name=="cached-controls")Need(host.SendControls() && attempts==1,"initial real control acceptance");
     constexpr std::uint64_t epoch = 7;
     auto request = [&] { return host.PrepareAsync(frame, settings, epoch); };

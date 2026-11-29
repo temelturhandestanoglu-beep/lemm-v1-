@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the actual host descriptor/key invariant. Exit 1 on mismatch, 2 on fixture failure."""
 import argparse
+from nr_model_layout_fixture import native_layout
 from nr_control_fixture import controls as include_controls
 from nr_asset_config_fixture import methods as config_methods
 import hashlib
@@ -18,7 +19,8 @@ BACKEND = "OptiScaler/dlssnr/backend/LmxxfBackend.cpp"
 HOST = "OptiScaler/dlssnr/backend/LmxxfBackend.h"
 CONFIG = "OptiScaler/Config.h"
 FIXTURE = "tests/nr_prepare2381.cpp.in"
-CASES = ("unchanged", "original-changed", "passes-changed", "unlock-changed", "controls-failed", "cached-controls","equivalent-unlock")
+CASES = ("unchanged", "original-changed", "passes-changed", "unlock-changed", "controls-failed", "cached-controls","equivalent-unlock",
+         "encoding", "nits", "scale", "follow", "drs-auto", "drs-always", "temporal", "cosmetic", "follow-no-motion", "clamped-scale")
 
 
 def digest(data):
@@ -97,7 +99,7 @@ def main():
     )]
     unit = build / "model-worker.cpp"
     unit.write_text(include_controls(repo,"\n".join([prefix, custom_optional, config, controls, host_seams,
-                               model_settings, model, session, task, "// @CONTROL_HOST@", *methods, "}", driver.read_text()]),config_has_reno=True))
+                               model_settings, model, session, task, "// @CONTROL_HOST@", *methods, "}", native_layout(read), driver.read_text()]),config_has_reno=True))
     evidence["translation_unit_sha256"] = digest(unit.read_bytes())
     binary = build / "model-worker"
     cxx = shutil.which("c++")

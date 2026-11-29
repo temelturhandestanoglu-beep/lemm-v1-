@@ -2,7 +2,7 @@
 #include <semaphore>
 #include "dlssnr/backend/NrEngineMenu.h"
 namespace CheckFixture {
-unsigned hashStarts=0,hashes=0,launches=0,drops=0,rootReads=0,uiRootReads=0, nativeReads=0,compatReads=0;
+unsigned hashStarts=0,hashes=0,launches=0,drops=0,rootReads=0,uiRootCalls=0,uiRootReads=0, nativeReads=0,compatReads=0;
 bool blockIo=false,parkRoot=false,mochiReady=false,danielReady=false;
 bool failModule=false,failThread=false,throwCapture=false,throwIo=false,noCapture=false;
 std::uint64_t generation=1;

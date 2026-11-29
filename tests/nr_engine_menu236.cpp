@@ -95,10 +95,49 @@ int main(int argc,char** argv){
         if(F::uiRootReads)throw std::runtime_error("unbound Draw performed root filesystem query");
         p.parked=true;F::parkRoot=true;p.Click(p.validate);
         auto w=std::async(std::launch::async,[]{F::Drain();});F::entered.acquire();
-        const auto before=F::uiRootReads;
-        p.Frame();p.Frame();const bool passive=F::uiRootReads==before;
-        F::resume.release();w.get();Need(passive && F::launches==1,"unbound native/compat consumers resolved or blocked");
-        std::cout<<"unpublished_menu_filesystem_queries="<<F::uiRootReads<<" worker_filesystem_queries="<<F::rootReads<<"\n";
+        const auto reads=F::uiRootReads,calls=F::uiRootCalls;
+        p.Frame();p.Frame();
+        const bool parked=w.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready;
+        const auto observations=F::uiRootCalls-calls, queries=F::uiRootReads-reads;
+        F::resume.release();w.get();
+        std::cout<<"parked="<<parked<<" ui_storage_roots="<<observations<<" ui_filesystem_queries="<<queries
+                 <<" worker_filesystem_queries="<<F::rootReads<<"\n";
+        Need(parked && observations && !queries && F::launches==1,"unpublished roots were not observed by Draw during first resolution");
+    }else if(name.starts_with("stable-")){
+        namespace fs=std::filesystem;
+        const auto root=fs::path(argv[2])/"mod";
+        const auto dir=root/"dlssnr-amd/aco", shader=dir/"d3d12_outer.nra";
+        const auto permissions=fs::status(dir).permissions();
+        const bool denied=name=="stable-denial",missing=name=="stable-missing",bad=name=="stable-bad-hash";
+        auto flip=[&]{
+            std::fstream file(shader,std::ios::binary|std::ios::in|std::ios::out);
+            const char original=file.get();file.seekp(0);file.put(original^1);
+            Need(file.good(),"fixture shader mutation failed");
+        };
+        if(bad)flip();
+        if(denied)fs::permissions(dir,fs::perms::none);
+        if(missing)fs::rename(dir,dir.string()+".parked");
+        const auto selection=B::Assets::ResolveModelSelection(root,false,false);
+        const auto initial=B::Assets::ObservePayloads(root,root,selection);
+        p.Click(p.validate);
+        const auto full=p.files;
+        const bool accepted=full.State()==V::Phase::Checked && full.Daniel()
+            && full.Mochi()==(name=="stable-valid") && RealAvailable();
+        const auto hashes=F::hashStarts,workers=F::launches;
+        bool polls=true;
+        for(unsigned i=1;i<=3;++i){
+            clockNow+=1001;p.Frame();p.Frame();
+            polls &= p.files.word==full.word && RealAvailable() && F::hashStarts==hashes && F::launches==workers+i;
+        }
+        const auto final=B::Assets::ObservePayloads(root,root,selection);
+        if(denied)fs::permissions(dir,permissions);
+        if(missing)fs::rename(dir.string()+".parked",dir);
+        if(bad)flip();
+        std::cout<<"complete="<<initial.complete<<" stable="<<(initial==final)
+                 <<" checked="<<(full.State()==V::Phase::Checked)<<" mochi="<<full.Mochi()<<" daniel="<<full.Daniel()
+                 <<" global="<<RealAvailable()<<" accepted="<<accepted<<" poll_workers="<<F::launches-workers
+                 <<" poll_hashes="<<F::hashStarts-hashes<<" polls="<<polls<<"\n";
+        Need(initial.complete==!denied && initial==final && accepted && polls && workers==1,"independent stable Daniel publication");
     }else if(name!="actual_blocked_draw" && name!="actual_blocked_compat"){
         const auto root=std::filesystem::path(argv[2])/"mod";
         const auto kind=name.substr(0,name.find('-'));

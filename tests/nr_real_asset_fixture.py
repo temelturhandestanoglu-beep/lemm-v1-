@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from test_daniel_bootstrap import cpp_block, runtime_boundary
 
-CASES=('actual_blocked_draw','actual_blocked_compat','unbound-menu','unchanged-content','unchanged-compat','bad-content',
+CASES=('actual_blocked_draw','actual_blocked_compat','unbound-menu','stable-denial','stable-missing','stable-valid','stable-bad-hash','unchanged-content','unchanged-compat','bad-content',
        *(f'{name}-{when}' for name in ('runtime','manifest','shader','weight') for when in ('during','after')))
 def sha(data):return hashlib.sha256(data).hexdigest()
 
@@ -121,6 +121,9 @@ struct Config {
     extra=(root/'tests/nr_menu_real_platform.cpp.in').read_text()
     extra=extra.replace('// @CHECKED_ASSET@',check).replace('// @RUNTIME@',body).replace('// @ROOTS@',
         '\n'.join(cpp_block(controls,sign) for sign in ('mochi::storage::Roots StorageRoots()', 'std::filesystem::path File()', 'Options Read()', 'bool OriginalModelInstalled()', 'bool ReadNativeConfig(', 'mochi::settings110::RouteRequest NativeRouteRequest()')))
+    root_entry='mochi::storage::Roots StorageRoots()\n{'
+    assert extra.count(root_entry)==1
+    extra=extra.replace(root_entry,root_entry+'\n    if(!CheckFixture::workerRole)++CheckFixture::uiRootCalls;')
     extra=extra.replace('// @READ_OPTIONS@',cpp_block(source(backend/'LemmylevniControlsSettings.h'),'inline Options ReadOptions('))
     extra=extra.replace('// @NATIVE_DRAW@','\n'.join(line for line in menu.splitlines() if 'const bool mochiSelected=' in line or 'const bool officialControlsOwn=' in line))
     extra=extra.replace('// @SELECTOR@','\n'.join(cpp_block(selected,sign) for sign in ('std::atomic<std::uint64_t>& Selection()', 'Live::Request RequestedSelection()', 'bool RequestSelection(')))
