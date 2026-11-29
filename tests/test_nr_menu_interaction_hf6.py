@@ -1,0 +1,86 @@
+"""Hold a real compatibility slider through writes and worker refreshes."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND = ROOT / 'OptiScaler/dlssnr/backend'
+
+def compose():
+    controls = (BACKEND / 'LemmylevniControls.cpp').read_text()
+    menu = (ROOT / 'OptiScaler/dlssnr/DlssNr_Menu.cpp').read_text()
+    widgets = (BACKEND / 'LemmylevniControlsMenu.h').read_text()
+    unit = (ROOT / 'tests/mochizuki_model_alias20.cpp.in').read_text().split('namespace lemmy::detail {')[0]
+    read = 'return FileOps(path).Read(text,missing);'
+    assert unit.count(read) == 1
+    unit = unit.replace('namespace lemmy::store {', '#include <semaphore>\n'
+        'inline std::binary_semaphore entered{0},resume{0};\ninline std::atomic<bool> park{false};\n'
+        'inline thread_local bool workerRole=false;\nnamespace lemmy::store {', 1)
+    unit = unit.replace(read, 'const bool ok=FileOps(path).Read(text,missing);\n'
+        '    if(workerRole && park.exchange(false)){entered.release();resume.acquire();}\n    return ok;')
+    unit = unit.replace('enum class SaveFault', 'inline void (*onLock)()=nullptr;\nenum class SaveFault')
+    unit = unit.replace('bool Lock() override {return fault!=SaveFault::Lock;}',
+                        'bool Lock() override {if(onLock)onLock();return fault!=SaveFault::Lock;}')
+    platform = (ROOT / 'tests/nr_menu_interaction_hf6.cpp.in').read_text()
+    controls_start = controls.index('namespace DlssNr::LemmylevniControls {')
+    controls_end = controls.index('namespace {\nstd::string MigrationHostSettings')
+    cache_start = controls.index('namespace {\nusing MenuClock')
+    production = controls[controls_start:controls_end] + controls[cache_start:]
+    tooltip = (ROOT / 'OptiScaler/menu/LemmylevniHelp.h').read_text().split('inline void HelpMarker(')[0]
+    tooltip = tooltip.replace('ImGui::TextUnformatted(text);', 'ImGui::TextUnformatted(text); drawnTooltip=text;') + '}\n'
+    start = widgets.index('inline bool DrawNetwork(')
+    widget_code = widgets[start:widgets.index('// Lemmylevni 1.4.9:', start)]
+    def line(fragment):
+        match, = (line.strip() for line in menu.splitlines() if fragment in line)
+        return match
+    guard = line('if(officialControlsOwn || !menuSettings)')
+    view = line('const auto menuSettings=')
+    assert 'ObserveMenuSettings()' in view
+    save = line('if (!LemmylevniControls::WriteChanges(')
+    return (unit + platform.replace('@CONTROLS@', production).replace('@TOOLTIP@', tooltip)
+            .replace('@WIDGETS@', widget_code).replace('@VIEW@', view).replace('@GUARD@', guard)
+            .replace('@OPTIONS@', line('auto lemmy = ')).replace('@MODEL@', line(' oldInstalled = '))
+            .replace('@NETWORK@', line('const bool networkSelected = ')).replace('@SAVE@', save)
+            .replace('@DRAW@', line('lemmyChanged |= LemmylevniControls::DrawFastPasses(lemmy)')))
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', required=True, type=Path)
+    out = parser.parse_args().out.resolve()
+    out.mkdir(parents=True)
+    unit = out / 'interaction.cpp'
+    unit.write_text(compose())
+    imgui = ROOT / 'OptiScaler/include/imgui'
+    config = out / 'imgui-config.h'
+    config.write_text('#include "' + str(imgui / 'imconfig.h') + '"\n#undef IMGUI_ENABLE_FREETYPE\n')
+    cases = ('short','long','delayed','expiry','failed','generation','external','overlap',
+             'status','invalid','missing','tooltip-unknown','tooltip-absent','tooltip-present')
+    exe = out / 'interaction'
+    cmd = ['c++','-std=c++20','-O0','-pthread','-DIMGUI_ENABLE_TEST_ENGINE',
+           '-DIMGUI_USER_CONFIG="' + str(config) + '"','-I' + str(ROOT),'-I' + str(imgui),
+           '-I' + str(imgui.parent),'-I' + str(ROOT / 'external/nlohmann'),str(unit),
+           *(str(imgui / (name + '.cpp')) for name in ('imgui','imgui_draw','imgui_tables','imgui_widgets')),
+           '-o',str(exe)]
+    build = subprocess.run(cmd,capture_output=True,text=True)
+    (out / 'compile.log').write_text(build.stdout + build.stderr)
+    results = {}
+    if build.returncode:
+        print(build.stderr)
+    else:
+        for name in cases:
+            folder = out / name
+            r = subprocess.run([str(exe),name,str(folder)],capture_output=True,text=True,timeout=12)
+            (out / (name + '.log')).write_text(r.stdout + r.stderr)
+            ini = folder / 'dlssnr-amd.ini'
+            if ini.is_file():
+                (out / (name + '-settings.txt')).write_bytes(ini.read_bytes())
+            results[name] = r.returncode
+            print(name,r.returncode,(r.stdout + r.stderr).strip().split('\n')[-1],flush=True)
+    passed = build.returncode == 0 and all(x == 0 for x in results.values())
+    (out / 'results.json').write_text(json.dumps(dict(compile=build.returncode,command=cmd,cases=results,passed=passed),indent=2)+'\n')
+    return int(not passed)
+
+if __name__ == '__main__':
+    raise SystemExit(main())
+

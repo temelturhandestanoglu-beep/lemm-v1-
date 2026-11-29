@@ -20,6 +20,7 @@ def main():
     runs = []
     for name, script, args in [
         ('draw', 'test_nr_engine_menu236.py', []),
+        ('compatibility-interaction', 'test_nr_menu_interaction_hf6.py', []),
         ('draw-with-probe', 'test_nr_engine_menu236.py', ['--real-probe']),
         ('probe', 'test_daniel_bootstrap.py', [arg for case in [*HF6_CASES,"new-nr-terminal-host-refused"] for arg in ('--case',case)]),
         ('model', 'test_nr_model_worker_hf6.py', ['--source', str(ROOT)]),
