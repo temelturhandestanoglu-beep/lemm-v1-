@@ -1,0 +1,11 @@
+name: Runner check
+on:
+  push:
+    branches: [ci/runner-check-20261130]
+    paths: ['.github/workflows/runner-check.yml']
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo runner-ok
