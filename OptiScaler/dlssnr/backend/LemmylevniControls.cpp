@@ -110,7 +110,7 @@ static bool SaveObserved(const Options& options, const Options* baseline)
             next->originalInstalled=view.settings->originalInstalled;
             view.settings=std::move(next);
             view.epoch=receipt->after;
-            view.generation=revision->generation;
+            view.generation=revision->Generation();
         }
     }
     return saved;

@@ -132,11 +132,20 @@ int main(int argc,char** argv){
         ok=classicRect.GetWidth()>0 && (name=="tooltip-present"? !classicDisabled :
            classicDisabled && (name=="tooltip-unknown"?unknown&&!absent:absent&&!unknown));
         std::cout<<"disabled="<<classicDisabled<<" tooltip="<<drawnTooltip<<"\n";
-    }else if(name=="status" || name=="invalid" || name=="missing"){
+    }else if(name=="stale-generation"){
+        std::this_thread::sleep_for(275ms);park=true;frame();
+        if(!entered.try_acquire_for(2s))return 5;
+        Backend::Invalidate();frame();
+        const bool dropped=!shown && !C::TryReadObservedOptions();
+        resume.release();pending.join();
+        const bool rejected=!C::TryReadObservedOptions();
+        frame();frame();
+        ok=initiallyObserved && dropped && rejected && shown && C::TryReadObservedOptions();
+    }else if(name=="status" || name=="invalid" || name=="missing" || name=="read-error"){
         if(name=="status")ok=C::TryReadObservedOptions() && C::TryReadObservedOptions()->fast.on;
         else{
             if(name=="invalid")std::ofstream(file)<<"[unterminated\n";
-            else fs::remove(file);
+            else{fs::remove(file);if(name=="read-error")fs::create_directory(file);}
             std::this_thread::sleep_for(275ms);frame();frame();
             ok=initiallyObserved && !C::TryReadObservedOptions() && !shown;
         }
