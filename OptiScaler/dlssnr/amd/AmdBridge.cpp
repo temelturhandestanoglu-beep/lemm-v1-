@@ -113,14 +113,15 @@ void FrameDiagnosticWorker()
         catch (...) {} // Diagnostics cannot escape into rendering or terminate the process.
     }
 }
-void PublishFrameDiagnostic(const NrDiag::Event& event) noexcept
+void PublishFrameDiagnostic(const NrDiag::Event& event,bool observedDefer=false) noexcept
 {
     using R=NrDiag::Reason;
     switch(event.reason){
     case R::Warming:case R::Settling:case R::SlotsUnavailable:case R::InvalidInput:case R::EpochChanged:
-    case R::ProofUnavailable:case R::RecordFailed:case R::SubmissionFailed:case R::ForeignDevice:{
+    case R::ProofUnavailable:case R::RecordFailed:case R::SubmissionFailed:case R::ForeignDevice:
+    case R::SubmissionUnavailable:case R::ResultUnavailable:{
         LmvEvidence::Details d{};d.valid=d.Phase|d.Detail;d.phase=unsigned(event.phase);d.detail=unsigned(event.reason);
-        const bool deferred=event.reason==R::Warming || event.reason==R::Settling || event.reason==R::SlotsUnavailable;
+        const bool deferred=observedDefer || event.reason==R::Warming || event.reason==R::Settling || event.reason==R::SlotsUnavailable;
         LmvEvidence::Decision(LmvEvidence::Site::NrTypedDecision,event.evidence,d,deferred?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed);
         break;}
     default:break;
@@ -142,7 +143,8 @@ void PublishFrameDiagnostic(const NrDiag::Event& event) noexcept
 struct FrameDiagnosticScope
 {
     NrDiag::Event event;
-    ~FrameDiagnosticScope() { PublishFrameDiagnostic(event); }
+    bool observedDefer=false;
+    ~FrameDiagnosticScope() { PublishFrameDiagnostic(event,observedDefer); }
 };
 thread_local NVSDK_NGX_Parameter* replacedParams = nullptr;
 thread_local ID3D12Resource* originalColour = nullptr;
@@ -632,7 +634,11 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
         if(learnNativeQueue)ObserveDanielNativeQueue(actualQueue,epoch,serial);
         FrameDiagnosticScope diagnostic;diagnostic.event=inputDiagnostic;
         auto& observed=diagnostic.event;observed.phase=NrDiag::Phase::Submit;observed.reason=NrDiag::Reason::SubmissionUnavailable;
-        if(capturedRequest!=DlssNr::Backend::RequestedSelection() || epoch!=preSrEpoch || frame.nrEpoch!=nrOwner.Epoch() || nrOwner.Draining() || !pool->Begin(*slot,actualQueue)) {danielPreSrHistory={};return;}
+        if(!LmvEvidence::SameRequest(capturedRequest,DlssNr::Backend::RequestedSelection()) ||
+           !LmvEvidence::Equal(LmvEvidence::Site::PreSrSubmitDecision,LmvEvidence::ReceiptCheck::SessionEpoch,epoch,preSrEpoch) ||
+           !LmvEvidence::Equal(LmvEvidence::Site::PreSrSubmitDecision,LmvEvidence::ReceiptCheck::OwnerEpoch,frame.nrEpoch,nrOwner.Epoch()) ||
+           !LmvEvidence::Eligible(LmvEvidence::Site::PreSrSubmitDecision,LmvEvidence::ReceiptCheck::Draining,!nrOwner.Draining()) ||
+           !LmvEvidence::Eligible(LmvEvidence::Site::PreSrSubmitDecision,LmvEvidence::ReceiptCheck::PoolBegin,pool->Begin(*slot,actualQueue),LmvEvidence::Object(actualQueue))) {danielPreSrHistory={};return;}
         auto* producer=slot->list[0].Get();auto* effects=slot->list[2].Get();
         AmdPreSr::DanielOutput::UnsubmittedRecording<DlssNr::Backend::DanielNrBackend,ID3D12GraphicsCommandList>
             recording{runtime,producer};
@@ -655,6 +661,7 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             input.identity=frame.identity;input.nrEpoch=frame.nrEpoch;
             const auto preparation=runtime->PrepareAsync(input,input.nrEpoch);
             if(preparation!=DlssNr::Backend::Live::Preparation::Ready){
+                diagnostic.observedDefer=preparation==DlssNr::Backend::Live::Preparation::Deferred;
                 static uint64_t lastPreparationLog=0; // frameMutex
                 const auto now=GetTickCount64();
                 if(!lastPreparationLog || now-lastPreparationLog>=2000){
@@ -702,8 +709,10 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             const auto recordedImage=reinterpret_cast<uintptr_t>(result);
             const auto recordedList=reinterpret_cast<uintptr_t>(producer);
             const auto recordedQueue=reinterpret_cast<uintptr_t>(expectedQueue.Get());
-            accepted=result&&identity.Valid(reinterpret_cast<uintptr_t>(runtime)) &&
-                receipt.RecordedOutput(input.identity,input.nrEpoch,recordedImage,recordedList,recordedQueue);
+            accepted=result&&LmvEvidence::Eligible(LmvEvidence::Site::DanielPreSrReceipt,LmvEvidence::ReceiptCheck::Identity,
+                identity.Valid(reinterpret_cast<uintptr_t>(runtime))) &&
+                LmvEvidence::Eligible(LmvEvidence::Site::DanielPreSrReceipt,LmvEvidence::ReceiptCheck::Recorded,
+                    receipt.RecordedOutput(input.identity,input.nrEpoch,recordedImage,recordedList,recordedQueue));
             if(accepted) {
                 if(warped)result=foveationPass->Unwarp(effects,frame,result,producer);
                 accepted=result!=nullptr;
@@ -726,7 +735,11 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
                 pool->Write(*slot,result,frame.width,frame.height);
             }
             foveationScope.Finish();
-            if(!slot->runtimeRecorded) {observed.reason=receipt.failed?NrDiag::Reason::RecordFailed:NrDiag::Reason::ResultUnavailable;return;}
+            if(!slot->runtimeRecorded) {
+                observed.reason=receipt.failed?NrDiag::Reason::RecordFailed:NrDiag::Reason::ResultUnavailable;
+                diagnostic.observedDefer=!receipt.failed && receipt.deferReason!=DlssNr::Backend::NrDeferReason::None;
+                return;
+            }
             if(FAILED(producer->Close()) || (accepted&&FAILED(effects->Close())))
                 throw std::runtime_error("Daniel pre-SR owned list Close failed");
             ID3D12CommandList* lists[]{producer,effects};const UINT count=accepted?2u:1u;
@@ -737,8 +750,8 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             // This fence follows BOTH the host producer and all image consumers.
             runtime->Submitted(actualQueue,count,lists);
             slot->effectsRecorded=accepted;
-            accepted=accepted && runtime->LastReceipt().SubmittedOutput(input.identity,input.nrEpoch,
-                recordedImage,recordedList,recordedQueue);
+            accepted=accepted && LmvEvidence::Eligible(LmvEvidence::Site::DanielPreSrReceipt,LmvEvidence::ReceiptCheck::Submitted,
+                runtime->LastReceipt().SubmittedOutput(input.identity,input.nrEpoch,recordedImage,recordedList,recordedQueue));
             if(foveationPass)foveationPass->Submitted(actualQueue,count,lists);
             if(accepted) {
                 nrOwner.SubmittedOutput(input.nrEpoch,DlssNr::Backend::RequestedSelection());
@@ -1469,7 +1482,11 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         submitted.reason=NrDiag::Reason::SubmissionFailed;
         bool allow=false,accepted=false;
         try {
-            allow=capturedRequest==DlssNr::Backend::RequestedSelection() && epoch==preSrEpoch && f.nrEpoch==nrOwner.Epoch() && !nrOwner.Draining() && pool->Begin(*slot,actualQueue);
+            allow=LmvEvidence::SameRequest(capturedRequest,DlssNr::Backend::RequestedSelection()) &&
+                LmvEvidence::Equal(LmvEvidence::Site::PreSrSubmitDecision,LmvEvidence::ReceiptCheck::SessionEpoch,epoch,preSrEpoch) &&
+                LmvEvidence::Equal(LmvEvidence::Site::PreSrSubmitDecision,LmvEvidence::ReceiptCheck::OwnerEpoch,f.nrEpoch,nrOwner.Epoch()) &&
+                LmvEvidence::Eligible(LmvEvidence::Site::PreSrSubmitDecision,LmvEvidence::ReceiptCheck::Draining,!nrOwner.Draining()) &&
+                LmvEvidence::Eligible(LmvEvidence::Site::PreSrSubmitDecision,LmvEvidence::ReceiptCheck::PoolBegin,pool->Begin(*slot,actualQueue),LmvEvidence::Object(actualQueue));
             if(!allow)submitted.reason=NrDiag::Reason::SubmissionUnavailable;
             accepted=runtime->SubmitGameLists(cmd,actualQueue,producer,slot->list[1].Get(),allow,
                 [&](const MochizukiNrInfo* proof) {

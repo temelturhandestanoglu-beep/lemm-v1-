@@ -33,10 +33,12 @@ inline Json Entry(const Record& r){
     const char* names[]={"object","expected","observed","auxiliary_error","phase","role","detail"};
     const uint64_t values[]={v.object,v.expected,v.observed,v.auxiliaryError,v.phase,v.role,v.detail};
     for(unsigned i=0;i<std::size(values);++i)if(v.valid&(1u<<i))d[names[i]]=values[i];
-    return {{"site",static_cast<unsigned>(r.site)},{"operation",SiteName(r.site)},{"invocation",r.invocation},{"parent",r.parent},
+    Json row={{"site",static_cast<unsigned>(r.site)},{"operation",SiteName(r.site)},{"invocation",r.invocation},{"parent",r.parent},
         {"end_origin",r.flags&Record::EndCopy?Json(r.parent):Json(nullptr)},{"thread",r.thread},{"entered_qpc",r.entered},
         {"returned_qpc",r.returned?Json(r.returned):Json(nullptr)},{"flags",r.flags},{"class",unsigned(r.evidence)},{"kind",unsigned(r.kind)},
         {"outcome",unsigned(r.outcome)},{"domain",unsigned(r.domain)},{"raw",r.raw},{"key",Key(r.correlation)},{"details",std::move(d)}};
+    if(r.site==SiteId::DecisionSamples && (v.valid&Details::Observed))row["suppressed_repeats"]=v.observed;
+    return row;
 }
 inline Json Format(const Snapshot* snapshot,const std::string& path){
     Json out={{"status",StatusName(Availability())},{"available",snapshot!=nullptr},{"path",path},

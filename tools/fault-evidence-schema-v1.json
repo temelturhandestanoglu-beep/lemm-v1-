@@ -738,6 +738,42 @@
       "nvngx",
       "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
       "explicit local asset verification result"
+    ],
+    "99": [
+      "MochiDirectEnqueue",
+      "backend",
+      "OptiScaler/dlssnr/backend/LmxxfEvaluateCut.h",
+      "direct-list runtime EnqueueHip"
+    ],
+    "100": [
+      "DanielFileCreate",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "terminal CREATE_NEW settings failure"
+    ],
+    "101": [
+      "DanielPresentReceipt",
+      "amd",
+      "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "final Present public output receipt eligibility"
+    ],
+    "102": [
+      "DanielPreSrReceipt",
+      "amd",
+      "OptiScaler/dlssnr/amd/AmdBridge.cpp",
+      "pre-SR public output receipt eligibility"
+    ],
+    "103": [
+      "PreSrSubmitDecision",
+      "amd",
+      "OptiScaler/dlssnr/amd/AmdBridge.cpp",
+      "pre-SR submission callback eligibility"
+    ],
+    "104": [
+      "DecisionSamples",
+      "diagnostics",
+      "OptiScaler/diagnostics/FaultEvidenceOperations.h",
+      "suppressed producer decision repeats"
     ]
   },
   "record_flags": {

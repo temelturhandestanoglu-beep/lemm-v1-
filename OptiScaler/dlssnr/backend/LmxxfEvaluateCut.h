@@ -1,6 +1,7 @@
 #pragma once
 #include "../submission/CommandListProxy.h"
 #include "Selector.h"
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include "../submission/SubmissionHooks.h"
 #include <array>
 #include <atomic>
@@ -36,6 +37,7 @@ struct PendingHip
     std::unordered_map<ID3D12CommandList*,PublicWork> publicWork;
     void* session = nullptr;
     void* job = nullptr;
+    LmvEvidence::Correlation evidence{};
     EnqueueHipFn enqueueHip = nullptr;
     GetLastErrorFn getLastError = nullptr;
     ID3D12CommandList* targetList = nullptr; // Identity only; the backend owns the pending job.
@@ -155,6 +157,7 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
     }
     void* session;
     void* job;
+    LmvEvidence::Correlation evidence{};
     EnqueueHipFn fn;
     GetLastErrorFn getLastError = nullptr;
     bool match = true;
@@ -202,6 +205,7 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
         // Consume before call so a nested submission cannot enqueue twice.
         session = p.session;
         job = p.job;
+        evidence = p.evidence;
         fn = p.enqueueHip;
         getLastError = p.getLastError;
         p.session = nullptr;
@@ -229,7 +233,12 @@ inline void BetweenThunk(ID3D12CommandQueue* queue, ID3D12CommandList* list, voi
         return;
     }
     p.enqueueCalls.fetch_add(1, std::memory_order_relaxed);
-    const int32_t rc = fn ? fn(session, job, queue) : -1;
+    const auto invoke=[&] {
+        LmvEvidence::Context context(evidence);
+        return LmvEvidence::ExactStatus(LmvEvidence::Site::MochiDirectEnqueue,LmvEvidence::ResultDomain::Lmxxf,0,
+            [&] { return fn(session,job,queue); },LmvEvidence::Object(job));
+    };
+    const int32_t rc = fn ? invoke() : -1;
     std::array<char, 256> error {};
     if (getLastError)
         getLastError(error.data(), static_cast<uint32_t>(error.size()));
@@ -292,12 +301,13 @@ inline HRESULT TrySplitAtEvaluate(ID3D12GraphicsCommandList* cmd)
 
 inline void SetPendingEnqueue(void* session, void* job, EnqueueHipFn enqueueHip, GetLastErrorFn getLastError,
                               ID3D12CommandList* targetList, ID3D12CommandQueue* expectedQueue = nullptr,
-                              std::function<void(ID3D12CommandQueue*)> submitGame = {})
+                              std::function<void(ID3D12CommandQueue*)> submitGame = {}, LmvEvidence::Correlation evidence = {})
 {
     auto& p = Pending();
     std::lock_guard lock(p.mutex);
     p.session = session;
     p.job = job;
+    p.evidence = evidence;
     p.enqueueHip = enqueueHip;
     p.getLastError = getLastError;
     p.targetList = targetList;

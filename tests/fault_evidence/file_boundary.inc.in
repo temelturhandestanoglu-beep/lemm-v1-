@@ -1,0 +1,24 @@
+namespace fs=std::filesystem;
+constexpr DWORD INVALID_FILE_ATTRIBUTES=~0u,FILE_ATTRIBUTE_REPARSE_POINT=1,GENERIC_WRITE=2,CREATE_NEW=3,
+    FILE_ATTRIBUTE_NORMAL=4,FILE_FLAG_WRITE_THROUGH=8,ERROR_FILE_EXISTS=80,ERROR_ALREADY_EXISTS=183,
+    MOVEFILE_REPLACE_EXISTING=1,MOVEFILE_WRITE_THROUGH=8;
+const HANDLE INVALID_HANDLE_VALUE=reinterpret_cast<HANDLE>(-1);
+unsigned opens=0,errors=0,reads=0,writes=0,flushes=0,renames=0;bool collision=false;
+DWORD GetLastError(){++errors;return collision?ERROR_FILE_EXISTS:5;}
+unsigned GetFileAttributesW(const char*){return INVALID_FILE_ATTRIBUTES;}
+bool ReadEquals(const fs::path&,std::string_view){return ++reads==2;}
+unsigned GetCurrentProcessId(){return 1;}unsigned GetCurrentThreadId(){return 2;}
+struct FileHandle{HANDLE handle{};};
+HANDLE CreateFileW(const char*,DWORD,DWORD,void*,DWORD,DWORD,void*){
+    return ++opens==1?INVALID_HANDLE_VALUE:reinterpret_cast<HANDLE>(3);}
+bool WriteFile(HANDLE,const char*,DWORD n,DWORD* count,void*){++writes;*count=n;return true;}
+bool FlushFileBuffers(HANDLE){++flushes;return true;}
+bool MoveFileExW(const char*,const char*,DWORD){++renames;return true;}
+void DeleteFileW(const char*){assert(false);}
+// @WRITE@
+void run(bool retry){
+    install();collision=retry;assert(WriteAtomic("path","data")==retry);
+    assert(opens==1+retry && reads==1+retry && errors==1 && writes==retry && flushes==retry && renames==retry);
+    FE::Record r;assert(find("DanielFileCreate",FE::Outcome::Failed,&r)==!retry);
+    if(!retry)assert(r.domain==FE::ResultDomain::Win32 && r.raw==5);
+}

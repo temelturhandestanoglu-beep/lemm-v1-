@@ -234,20 +234,25 @@ struct Context
             });
         }
         const bool reusable=event.handle && (!event.registered || (completed>=event.registered &&
-            GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] { return LmvEvidence::Wait(LmvEvidence::Site::SnapshotWait, LmvEvidence::Target(snapshotFence.Get(),serial), [&] { return WaitForSingleObject(event.handle,0); }, [] { return GetLastError(); }); })==WAIT_OBJECT_0));
+            GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] { return LmvEvidence::Wait(LmvEvidence::Site::SnapshotWait, LmvEvidence::Target(snapshotFence.Get(),event.registered), [&] { return WaitForSingleObject(event.handle,0); }, [] { return GetLastError(); }); })==WAIT_OBJECT_0));
         if(reusable && GuideProgress::Call(GuideDetail::SnapshotEventReset, [&] { return ResetEvent(event.handle); })){
             event.registered=0;
             if(SUCCEEDED(GuideProgress::Call(GuideDetail::SnapshotFenceArm, [&] {
                     return LmvEvidence::HResult(LmvEvidence::Site::FenceArm, [&] { return snapshotFence->SetEventOnCompletion(serial,event.handle); }, LmvEvidence::Target(snapshotFence.Get(),serial), LmvEvidence::EvidenceClass::GpuFence);
                 }))){
                 event.registered=serial;
-                const auto remaining=remainingWaitMs();
-                if(remaining){
+                GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] {
+                    const auto remaining=remainingWaitMs();
+                    if(!remaining)return;
                     waited=true;
-                    GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] {
-                        return LmvEvidence::Wait(LmvEvidence::Site::SnapshotWait, LmvEvidence::Target(snapshotFence.Get(),serial), [&] { return WaitForSingleObject(event.handle,remaining); }, [] { return GetLastError(); });
-                    });
-                }
+                    const auto result=WaitForSingleObject(event.handle,remaining);
+                    const auto error=result==WAIT_FAILED?GetLastError():0;
+                    auto d=LmvEvidence::Target(snapshotFence.Get(),serial);
+                    if(result==WAIT_FAILED){d.valid|=d.AuxiliaryError;d.auxiliaryError=error;}
+                    LmvEvidence::Observe(LmvEvidence::Site::SnapshotWait,result==WAIT_FAILED?
+                        LmvEvidence::EventKind::Failure:LmvEvidence::EventKind::Transition,
+                        LmvEvidence::Current(),d,LmvEvidence::WaitOutcome(result),LmvEvidence::ResultDomain::Win32Wait,result);
+                });
             }
         }
         // A wake, a failure and a timeout racing a real completion are all hints.
@@ -1545,9 +1550,11 @@ struct Context
             guideSafetyReport.producerStatus=proven?Rejection::FrameMismatch:Rejection::ProducerUnsubmitted;
             const auto key=LmvEvidence::Owner(LmvEvidence::Source(LmvEvidence::LocalFrame(lastGuideFrame.identity,LmvEvidence::Current()),
                 lastGuideFrame.source.identity,lastGuideFrame.source.generation),lastGuideFrame.epoch);
-            LmvEvidence::Details d{};d.valid=d.Detail|d.Expected|d.Observed;
-            d.detail=static_cast<unsigned>(guideSafetyReport.producerStatus);d.expected=previous.serial+1;d.observed=lastGuideFrame.serial;
-            const bool warming=!previous.serial || (LegacyGuideSafety::SameSource(previous,lastGuideFrame) && !lastFlowValid);
+            LmvEvidence::Details d{};d.valid=d.Detail;
+            d.detail=static_cast<unsigned>(guideSafetyReport.producerStatus);
+            if(previous.serial){d.valid|=d.Expected;d.expected=previous.serial+1;}
+            if(lastGuideFrame.serial){d.valid|=d.Observed;d.observed=lastGuideFrame.serial;}
+            const bool warming=proven && (!previous.serial || (LegacyGuideSafety::SameSource(previous,lastGuideFrame) && !lastFlowValid));
             LmvEvidence::Decision(LmvEvidence::Site::GuideProofDecision,key,d,
                 warming?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed);
             return;
@@ -2210,9 +2217,10 @@ struct Context
                 danielCookie, reinterpret_cast<std::uintptr_t>(cmd.Get()), reinterpret_cast<std::uintptr_t>(danielQueue.Get()));
             if (publicReceipt.cookie > danielCookie) danielCookie = publicReceipt.cookie;
             recordedDanielImage=reinterpret_cast<std::uintptr_t>(result);
-            publicOutputRecorded = result && publicIdentity.Valid(telemetryId) &&
-                publicReceipt.RecordedOutput(neuralInput.identity,neuralInput.nrEpoch,recordedDanielImage,
-                    reinterpret_cast<std::uintptr_t>(cmd.Get()),reinterpret_cast<std::uintptr_t>(danielQueue.Get()));
+            publicOutputRecorded = result && LmvEvidence::Eligible(LmvEvidence::Site::DanielPresentReceipt,LmvEvidence::ReceiptCheck::Identity,
+                publicIdentity.Valid(telemetryId)) && LmvEvidence::Eligible(LmvEvidence::Site::DanielPresentReceipt,LmvEvidence::ReceiptCheck::Recorded,
+                    publicReceipt.RecordedOutput(neuralInput.identity,neuralInput.nrEpoch,recordedDanielImage,
+                        reinterpret_cast<std::uintptr_t>(cmd.Get()),reinterpret_cast<std::uintptr_t>(danielQueue.Get())));
             if (!publicOutputRecorded) result = nullptr;
         }
         MochizukiNrInfo preparedInfo{};
@@ -2221,8 +2229,8 @@ struct Context
             ? PreparedIdentity(preparedInfo, telemetryId, sourceDetailGeneration, previousRuntimeFrame) : FrameIdentity{};
         if(preparedInfoValid){
             if(preparedIdentity.Valid(telemetryId) && preparedInfo.struct_size>=MOCHIZUKI_NR_INFO_COMPLETION_BYTES &&
-               preparedInfo.prepared_frame==preparedIdentity.frame){
-                nrCompletions.Remember(preparedInfo,0,0,{},LmvEvidence::Current());
+               preparedInfo.prepared_frame==preparedIdentity.frame &&
+               nrCompletions.Remember(preparedInfo,0,0,{},LmvEvidence::Current())){
                 LmvEvidence::Milestone(LmvEvidence::Site::MochiFrameProof,LmvEvidence::EventKind::Prepared,LmvEvidence::Value(preparedIdentity.frame));
             }
             (void)nrCompletions.Observe(preparedInfo,0,0);
@@ -2464,9 +2472,9 @@ struct Context
             }
             if (daniel) {
                 daniel->Submitted(queue.Get(),1,lists);
-                publicOutputAdmitted=publicOutputAdmitted && daniel->LastReceipt().SubmittedOutput(
-                    neuralInput.identity,neuralInput.nrEpoch,recordedDanielImage,reinterpret_cast<std::uintptr_t>(cmd.Get()),
-                    reinterpret_cast<std::uintptr_t>(danielQueue.Get()));
+                publicOutputAdmitted=publicOutputAdmitted && LmvEvidence::Eligible(LmvEvidence::Site::DanielPresentReceipt,LmvEvidence::ReceiptCheck::Submitted,
+                    daniel->LastReceipt().SubmittedOutput(neuralInput.identity,neuralInput.nrEpoch,recordedDanielImage,
+                        reinterpret_cast<std::uintptr_t>(cmd.Get()),reinterpret_cast<std::uintptr_t>(danielQueue.Get())));
             }
             guideSubmissionProven=true;
         }
@@ -2976,9 +2984,10 @@ struct Guides
             LmvEvidence::Details d{};d.valid=d.Detail|d.Phase;
             d.detail=static_cast<unsigned>(exported.receiptStatus);d.phase=static_cast<unsigned>(exported.result);
             if(exported.postChecked || exported.mainChecked){
-                d.valid|=d.Expected|d.Observed;
-                d.expected=exported.postChecked?exported.postRequired:exported.required;
+                d.valid|=d.Observed;
                 d.observed=exported.postChecked?exported.postCompleted:exported.completed;
+                const auto required=exported.postChecked?exported.postRequired:exported.required;
+                if(required){d.valid|=d.Expected;d.expected=required;}
             }
             if(exported.receiptStatus==Rejection::FrameMismatch){
                 // The validator can also report FrameMismatch for confidence/previous-frame failures.
@@ -2988,7 +2997,14 @@ struct Guides
                 d.role=receipt.identity.renderFrameId;
             }else if(exported.receiptStatus==Rejection::GenerationMismatch){
                 d.valid|=d.Expected|d.Observed;
-                d.expected=submittedFrame.identity.swapchainGeneration;d.observed=receipt.identity.swapchainGeneration;
+                const bool session=submittedFrame.identity.sessionGeneration!=receipt.identity.sessionGeneration;
+                d.expected=session?submittedFrame.identity.sessionGeneration:submittedFrame.identity.swapchainGeneration;
+                d.observed=session?receipt.identity.sessionGeneration:receipt.identity.swapchainGeneration;
+            }else if(exported.receiptStatus==Rejection::ResourceStale || exported.receiptStatus==Rejection::DescriptorStale){
+                d.valid|=d.Expected|d.Observed;
+                const bool resource=exported.receiptStatus==Rejection::ResourceStale;
+                d.expected=resource?owner.guideEpoch:(exported.postChecked?owner.postSerial:owner.serial);
+                d.observed=resource?receipt.resourceGeneration:receipt.descriptorGeneration;
             }
             const bool pending=exported.receiptStatus==Rejection::ProducerPending ||
                 (exported.result==GuideExportResult::MissingTextures && !submittedFrame.serial);

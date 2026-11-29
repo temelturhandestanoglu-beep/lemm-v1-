@@ -102,6 +102,10 @@ struct Owner {
     bool lastMfgEligible=false,lastUsesF5=false;
     LegacyGuideSafety::FrameStamp lastGuideFrame{},submittedGuideFrame{};
     struct {} currentCut;
+    bool lastFlowValid=false;LegacyGuideSafety::FrameStamp previousGuideInput{};FrameLifecycle::FrameIdentity lastSubmittedIdentity{};
+    void Proof(bool proven){using namespace FrameLifecycle;
+        // @PROOF_REJECTION@
+    }
     void ResetFrameObservation(){
 // @FRAME_RESET@
     }
@@ -154,6 +158,8 @@ struct Trial {
         else if(name=="pending-at-cut-late-at-export"){expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::ProducerPending;}
         else if(name=="device-removed"){fence.completed=UINT64_MAX;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::DeviceRemoved;}
         else if(name=="current-frame-mismatch"){++e.current.renderFrameId;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::FrameMismatch;}
+        else if(name=="session-generation"){++r.identity.sessionGeneration;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::GenerationMismatch;}
+        else if(name=="swap-generation"){++r.identity.swapchainGeneration;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::GenerationMismatch;}
         else if(name=="stale-resource"){++r.resourceGeneration;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::ResourceStale;}
         else if(name=="stale-descriptor"){++r.descriptorGeneration;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::DescriptorStale;}
         else if(name=="unsubmitted"){r.submitted=false;expected=GuideExportResult::MotionRejected;expectedReceipt=Rejection::ProducerUnsubmitted;}
@@ -185,7 +191,18 @@ int main(int argc,char** argv){try{
 #if REQUIRE_DIAGNOSTICS && HF6_FAULT_EVIDENCE
     FixtureEvidence::Install();
 #endif
-    check(argc==2,"case required");std::string name=argv[1];Trial t;t.Configure(name);
+    check(argc==2,"case required");std::string name=argv[1];Trial t;
+#if HF6_FAULT_EVIDENCE
+    if(name=="unsubmitted-without-history" || name=="warming-without-history"){
+        t.owner.lastGuideFrame=t.frame;bool warm=name=="warming-without-history";t.owner.Proof(warm);
+        FixtureEvidence::FE::Snapshot s{};check(FixtureEvidence::FE::ReadSnapshot(s),"missing proof");bool found=false;
+        for(auto& x:s.history)if(x.committed && x.record.site==LmvEvidence::Site::GuideProofDecision){
+            auto d=x.record.details;found=true;check(!(d.valid&d.Expected) && (d.valid&d.Observed) && d.observed==t.frame.serial,"invented previous serial");
+            check(x.record.outcome==(warm?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed),"wrong producer disposition");
+        }check(found && !t.fence.polls && !t.postFence.polls,"missing proof or additional read");return 0;
+    }
+#endif
+    t.Configure(name);
     OriginalGuides original;original.submittedFrame=t.frame;original.motion={t.offeredMotion};original.depth={t.offeredDepth};
     CandidateGuides candidate;candidate.submittedFrame=t.frame;candidate.motion={t.offeredMotion};candidate.depth={t.offeredDepth};
     const bool before=original.FinishExport(t.owner,t.postScaled);
@@ -206,6 +223,23 @@ int main(int argc,char** argv){try{
     if(name.ends_with("-wrong-list"))++post.list;
     if(name.ends_with("-wrong-serial"))++post.serial;
     const bool after=// @CALL@;
+#if HF6_FAULT_EVIDENCE
+    if(name=="review-snapshot-removed" || name=="session-generation" || name=="swap-generation" ||
+       name=="stale-resource" || name=="stale-descriptor"){
+        namespace FE=FixtureEvidence::FE;FE::Snapshot s;check(FE::ReadSnapshot(s),"missing snapshot");bool found=false;
+        for(auto& x:s.history)if(x.committed && x.record.site==FE::SiteId::GuideExportDecision){
+            found=true;auto d=x.record.details;check((d.valid&d.Observed)!=0,"missing observed");
+            if(name=="review-snapshot-removed")check(!(d.valid&d.Expected) && d.observed==UINT64_MAX,"invented independent target");
+            else{
+                uint64_t expected=name=="session-generation"?t.frame.identity.sessionGeneration:
+                    name=="swap-generation"?t.frame.identity.swapchainGeneration:name=="stale-resource"?t.owner.guideEpoch:t.owner.serial;
+                check((d.valid&d.Expected) && d.expected==expected && d.observed==expected+1,"wrong rejected generation pair");
+            }
+        }
+        check(found,"missing rejection");
+        check(t.fence.polls==0 && t.postFence.polls==(name=="review-snapshot-removed"),"new GPU reads");
+    }
+#endif
     if(name.starts_with("review-")){
         const bool expect=name.ends_with("-complete") || name=="review-snapshot-pending";
         check(after==expect,"wrong post producer admission: "+name);
@@ -271,6 +305,8 @@ int main(int argc,char** argv){try{
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<std::endl;return 1;}}
 '''
+proof=function(raw,"    void PublishGuideEstimate(")
+unit=unit.replace("// @PROOF_REJECTION@",proof[proof.index("        if(proven)"):proof.index("        auto& e=motionEstimate")])
 unit = unit.replace("// @TYPES@", types).replace("// @ORIGINAL@", original).replace("// @CANDIDATE@", candidate).replace("// @FRAME_RESET@", frame_reset)
 call = "candidate.FinishExport(t.owner,t.postScaled,&t.owner.lastGuideExport)" if has_observer else "candidate.FinishExport(t.owner,t.postScaled)"
 unit = unit.replace("// @CALL@", call)
@@ -282,9 +318,11 @@ if "LmvEvidence::Decision(" in candidate:
     command[1:1]=["-DHF6_FAULT_EVIDENCE=1","-I"+str(repo/"OptiScaler"),"-include",str(repo/"tests/fault_evidence/boundary_observer.h")]
 build = subprocess.run(command, capture_output=True, text=True)
 (out / "compile.log").write_text(build.stdout + build.stderr)
-names = ["pending", "complete", "device-removed", "current-frame-mismatch", "stale-resource",
+names = ["session-generation","swap-generation","pending", "complete", "device-removed", "current-frame-mismatch", "stale-resource",
          "stale-descriptor", "unsubmitted", "no-command-list", "F5-confidence-missing", "missing-motion", "missing-depth",
          "resource-pointer-mismatch", "post-complete", "post-pending", "post-unsubmitted", "post-removed", "post-main-pending"]
+if "LmvEvidence::Decision(" in candidate:
+    names += ["unsubmitted-without-history","warming-without-history"]
 hf4_cases = ["split-completed-nr-pending", "pending-at-cut-late-at-export"]
 review_cases = ["review-"+layout+"-"+state for layout in ("original","snapshot") for state in ("pending","removed","complete")] + ["review-full-foreign-motion","review-full-foreign-depth","review-full-wrong-frame","review-full-wrong-epoch","review-full-wrong-queue","review-full-wrong-fence","review-full-wrong-list","review-full-wrong-serial","review-full-complete"]
 names = review_cases if args.post_review else hf4_cases if args.hf4 else names + hf4_cases + review_cases

@@ -258,6 +258,8 @@ bool WriteAtomic(const fs::path& path, std::string_view text)
             {
                 const DWORD error = GetLastError();
                 if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS) continue;
+                LmvEvidence::Observe(LmvEvidence::Site::DanielFileCreate,LmvEvidence::EventKind::Failure,
+                    LmvEvidence::Current(),{},LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Win32,error);
                 return false;
             }
             DWORD count = 0;

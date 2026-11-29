@@ -9,7 +9,7 @@ import subprocess
 from test_lmxxf_own_submit import function
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ('convert', 'bind', 'dispatch-throw', 'dispatch-reject', 'observe', 'foreign-exception',
+CASES = ('obs-context','obs-width','obs-copy','convert', 'bind', 'dispatch-throw', 'dispatch-reject', 'observe', 'foreign-exception',
          'restore', 'invalid', 'success', 'unsubstituted', 'output-oom', 'context-throw', 'long-message',
          'busy', 'queue-deferred', 'escaped-list', 'receipt-submit', 'queued-frames', 'retain-failure',
          'queued-retention', 'queued-completion', 'queued-unsubmitted', 'fg-busy',
@@ -51,7 +51,7 @@ def main():
     generated.write_text(source)
     subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
                     '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-pie', '-no-pie',
-                    '-I', str(core), str(generated), '-o', str(exe)], check=True)
+                    '-I', str(core),'-I',str(args.repo/'tests'), str(generated), '-o', str(exe)], check=True)
     failed = False
     rows = []
     for case in CASES:

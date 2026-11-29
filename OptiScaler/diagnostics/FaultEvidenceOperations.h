@@ -99,13 +99,18 @@ template<class Fn,class Error> auto WinBool(Site site,Fn&& operation,Error&& las
     if(!result){d.valid=Details::AuxiliaryError;d.auxiliaryError=lastError();}
     scope.Returned(ResultDomain::Boolean,uint32_t(result),result!=0,&d);return result;
 }
+inline Outcome WaitOutcome(uint32_t result) noexcept {
+    if(result==0xffffffffu)return Outcome::Failed;
+    if(result==258)return Outcome::Deferred;
+    return result==0?Outcome::Returned:Outcome::NoResult;
+}
 template<class Fn,class Error> auto Wait(Site site,Details details,Fn&& operation,Error&& lastError) {
     Scope scope(site,EvidenceClass::CpuWait,Current(),details);
     const auto result=operation();
     const auto raw=uint32_t(result);
     Details end{};
     if(raw==0xffffffffu){end.valid=Details::AuxiliaryError;end.auxiliaryError=lastError();}
-    scope.Finish(raw==0xffffffffu?Outcome::Failed:raw==258?Outcome::Deferred:raw==0?Outcome::Returned:Outcome::NoResult,
+    scope.Finish(WaitOutcome(raw),
                  ResultDomain::Win32Wait,raw,&end);
     return result;
 }
@@ -120,18 +125,61 @@ template<class Fn> auto FenceRead(Site site,Details details,Fn&& operation) {
                  ResultDomain::None,0,&end);
     return result;
 }
-// Repeated identical producer decisions retain their first observation and every 64th repeat.
+// One cell for each sampled production site. Equal decisions at different sites on the same thread never collide.
 inline void Decision(Site site,const Correlation& key,Details d,Outcome outcome) noexcept {
-    struct Sample {Site site{};bool seen{};Correlation key{};uint64_t reason{},phase{};Outcome outcome{};unsigned count{};};
-    static thread_local Sample samples[4]{};
-    auto& sample=samples[unsigned(site)%4];
-    Correlation source=key;source.valid &= ~(Correlation::Render|Correlation::Frame|Correlation::Present);
-    source.frame=source.render=source.present=0;
-    if(sample.site==site && sample.seen && sample.reason==d.detail && sample.phase==d.phase && sample.outcome==outcome &&
-       Wire::SameCorrelation(sample.key,source)){
-        if((++sample.count%64)!=0)return;
-    }else sample={site,true,source,d.detail,d.phase,outcome,0};
+    if(Availability()!=RecorderStatus::Ready)return;
+    struct Sample {bool seen{};Correlation key{};uint64_t reason{},phase{};Outcome outcome{};uint32_t fields{};unsigned repeats{};};
+    static thread_local Sample samples[7]{};
+    unsigned index;
+    switch(site){
+    case Site::GuideProofDecision:index=0;break;
+    case Site::GuideExportDecision:index=1;break;
+    case Site::NrTypedDecision:index=2;break;
+    case Site::DanielReceipt:index=3;break;
+    case Site::DanielPresentReceipt:index=4;break;
+    case Site::DanielPreSrReceipt:index=5;break;
+    case Site::PreSrSubmitDecision:index=6;break;
+    default:return;
+    }
+    auto& sample=samples[index];
+    Correlation source=key;source.valid &= ~(Correlation::Render|Correlation::Frame|Correlation::Present|Correlation::Job);
+    source.frame=source.render=source.present=source.job=0;
+    const auto fields=d.valid&(Details::Phase|Details::Detail);
+    if(sample.seen && sample.fields==fields && sample.reason==d.detail && sample.phase==d.phase && sample.outcome==outcome &&
+       Wire::SameCorrelation(sample.key,source) && sample.repeats<63){
+        ++sample.repeats;
+        return;
+    }
+    if(sample.repeats){
+        auto summary=Value(sample.repeats);
+        summary.valid|=Details::Role|sample.fields;
+        summary.role=unsigned(site);summary.detail=sample.reason;summary.phase=sample.phase;
+        Observe(Site::DecisionSamples,EventKind::Transition,sample.key,summary);
+    }
+    sample={true,source,d.detail,d.phase,outcome,fields,0};
     Observe(site,outcome==Outcome::Failed?EventKind::Failure:EventKind::Transition,key,d,outcome);
+}
+// The enum describes the first failing predicate, in the caller's existing short-circuit order.
+enum class ReceiptCheck : uint32_t {
+    ObserveStatus=1,Module=2,Cookie=3,Context=4,List=5,Queue=6,Caller=7,Width=8,Height=9,
+    LastResult=10,Copy=11,Identity=12,Recorded=13,Submitted=14,
+    RequestKind=16,RequestGeneration=17,SessionEpoch=18,OwnerEpoch=19,Draining=20,PoolBegin=21
+};
+inline bool Eligible(Site site,ReceiptCheck reason,bool accepted,Details d={}) noexcept {
+    if(!accepted){
+        d.valid|=Details::Detail;d.detail=unsigned(reason);
+        Decision(site,Current(),d,Outcome::Failed);
+    }
+    return accepted;
+}
+inline bool Equal(Site site,ReceiptCheck reason,uint64_t expected,uint64_t observed) noexcept {
+    if(expected==observed)return true;
+    auto d=Value(observed);d.valid|=Details::Expected;d.expected=expected;
+    return Eligible(site,reason,false,d);
+}
+template<class Request> bool SameRequest(const Request& captured,const Request& current) noexcept {
+    return Equal(Site::PreSrSubmitDecision,ReceiptCheck::RequestKind,unsigned(captured.kind),unsigned(current.kind)) &&
+        Equal(Site::PreSrSubmitDecision,ReceiptCheck::RequestGeneration,captured.generation,current.generation);
 }
 inline void Milestone(Site site,EventKind kind,Details details={},Outcome outcome=Outcome::Returned) noexcept {
     Observe(site,kind,Current(),details,outcome);

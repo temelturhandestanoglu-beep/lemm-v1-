@@ -1161,12 +1161,13 @@ ID3D12Resource* LmxxfBackend::FinishRecord(ID3D12GraphicsCommandList* recordCmd,
         SetStatus("lmxxf: RecordOutputs failed");
         return nullptr;
     }
+    const auto evidence=LmvEvidence::Current();
     LmxxfCut::SetPendingEnqueue(session, jobHandle, api->table.EnqueueHip, api->table.GetLastError, logicalCmd, queue,
-                                game ? std::move(game->submit) : std::function<void(ID3D12CommandQueue*)>{});
+                                game ? std::move(game->submit) : std::function<void(ID3D12CommandQueue*)>{},evidence);
     LmxxfCut::ArmBetweenSlot();
     {
         std::lock_guard lock(jobMutex);
-        pendingJobInfo.evidence = LmvEvidence::Current();
+        pendingJobInfo.evidence = evidence;
         pendingJobInfo.job = jobHandle;
         pendingJobInfo.cmd = logicalCmd;
         pendingList.store(logicalCmd, std::memory_order_release);

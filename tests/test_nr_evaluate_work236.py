@@ -15,6 +15,8 @@ observation=(function(bridge_text,signature) if signature in bridge_text else
 body=production[production.index('namespace DlssNr::Backend::LmxxfCut'):production.index('// QI for ILogicalCommandList')]
 setter=production[production.index('inline void SetPendingEnqueue('):production.index('struct EnqueueDiagnostic')]
 fixture=r'''
+#include "diagnostics/FaultEvidenceOperations.h"
+#include "fault_evidence/boundary_observer.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -167,14 +169,31 @@ int main(){using namespace DlssNr::Backend::LmxxfCut;
  ClearPendingEnqueueIfSubmitted(2,cleared);
  Check(!HasPendingWork(&one)&&!HasPendingWork(&two),"submitted-list cleanup retained public work without HIP state");
  BetweenThunk(&q,&one,nullptr);BetweenThunk(&q,&two,nullptr);Check(hits==6,"cleared recording executed again");
+ FixtureEvidence::Install();
+ auto direct=+[](void* session,void* job,void* queue)->int32_t{
+    Check(session==(void*)11 && job==(void*)22 && queue!=nullptr,"lost runtime args");
+    FixtureEvidence::FE::Snapshot s{};Check(FixtureEvidence::FE::ReadSnapshot(s),"snapshot failed");
+    bool live=false;for(auto& x:s.live)if(x.committed && x.record.outcome==LmvEvidence::Outcome::Running &&
+        x.record.correlation.frame==45 && x.record.details.object==22)live=true;
+    Check(live,"actual direct runtime call missing owned live span");return -18;
+ };
+ LmvEvidence::Correlation owned{};owned.valid=owned.Frame;owned.frame=45;
+ SetPendingEnqueue((void*)11,(void*)22,direct,nullptr,&one,&q,{},owned);
+ owned.frame=46;LmvEvidence::Context newer(owned);BetweenThunk(&q,&one,nullptr);
+ Check(Pending().lastEnqueueRc==-18,"incorrect negative runtime return");
+ SetPendingEnqueue((void*)11,(void*)22,nullptr,nullptr,&one,&q);BetweenThunk(&q,&one,nullptr);
+ LmvEvidence::Snapshot snap{};Check(LmvEvidence::ReadSnapshot(snap),"no direct snapshot");
+ unsigned native=0;for(const auto& x:snap.live)if(x.committed && x.record.domain==LmvEvidence::ResultDomain::Lmxxf){
+    ++native;Check(x.record.raw==uint32_t(-18) && x.record.correlation.frame==45,"native result/key wrong");
+ }Check(native==1,"missing or fabricated runtime calls");
  arm(&one);g_exiting=true;BetweenThunk(&q,&one,nullptr);Check(hits==6,"exit entered private callback");
- Check(Pending().enqueueCalls.load()==0,"public callback invented native HIP calls");
+ Check(Pending().enqueueCalls.load()==1,"public callback invented native HIP calls");
  std::puts("PASS Daniel queue recovery and public between-work exact list/queue/replay/reset/reentrancy/duplicate/capacity controls");
 }
 '''
 source=out/'between.cpp';source.write_text(fixture+body+setter+'}\n'+holder+'\n'+observation+'\n'+tests);binary=out/'between'
 command=['c++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-pthread',
- '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(root/'OptiScaler'),str(source),'-o',str(binary)]
+ '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(root/'OptiScaler'),'-I'+str(root/'tests'),str(source),'-o',str(binary)]
 compiled=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(compiled.stdout+compiled.stderr)
 env=os.environ.copy();env['ASAN_OPTIONS']='detect_leaks=0'
 run=subprocess.run([str(binary)],capture_output=True,text=True,env=env,timeout=15) if compiled.returncode==0 else None

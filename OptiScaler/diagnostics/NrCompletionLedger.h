@@ -11,13 +11,14 @@ template<size_t Capacity=128> class CompletionLedger {
     std::array<Entry,Capacity> entries_{};size_t next_=0;
     uint64_t lastSession_=0,lastCompleted_=0;
 public:
-    void Remember(const MochizukiNrInfo& info,uint64_t frame,uint64_t localSerial,const Event& event,LmvEvidence::Correlation hostKey={}){
+    bool Remember(const MochizukiNrInfo& info,uint64_t frame,uint64_t localSerial,const Event& event,LmvEvidence::Correlation hostKey={}){
         if(info.struct_size<MOCHIZUKI_NR_INFO_COMPLETION_BYTES ||
            !(info.completion_flags&MOCHIZUKI_NR_DIAGNOSTIC_PREPARED) || !info.prepared_session ||
-           !info.prepared_job || !info.prepared_frame)return;
+           !info.prepared_job || !info.prepared_frame)return false;
         auto& e=entries_[next_++%Capacity];
         e={info.prepared_session,info.prepared_job,info.prepared_frame,info.prepared_model_generation,
            info.prepared_settings_generation,localSerial,event,hostKey};e.event.frame=frame;
+        return true;
     }
     std::optional<Event> Observe(const MochizukiNrInfo& info,uint64_t currentSerial,uint64_t observedFrame){
         if(info.struct_size<MOCHIZUKI_NR_INFO_COMPLETION_BYTES ||

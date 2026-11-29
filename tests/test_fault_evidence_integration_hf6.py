@@ -27,6 +27,25 @@ start = operations.index("    if (!device ||", operations.index("bool F5LegacyFl
 source = source.replace("// @F5@", operations[start:operations.index("    D3D12_DESCRIPTOR_HEAP_DESC", start)])
 present = (ROOT / "OptiScaler/dlssnr/amd/PresentExperimental.h").read_text()
 source = source.replace("// @SNAPSHOT_WAIT@", block(present, "    UINT64 ObserveSnapshotCompletion("))
+source = source.replace("// @PREPARED@",block(present,"        if(preparedInfoValid){"))
+file_test=(TESTS/"fault_evidence/file_boundary.inc.in").read_text().replace("// @WRITE@",
+    block((ROOT/"OptiScaler/framegen/nvngx/DanielRuntime.cpp").read_text(),"bool WriteAtomic("))
+source=source.replace('#include "fault_evidence/file_boundary.inc"',file_test)
+bridge=(ROOT/"OptiScaler/dlssnr/amd/AmdBridge.cpp").read_text()
+def statement(body,anchor):
+    start=body.index(anchor)
+    return body[start:body.index(";",start)+1]
+for marker,body,anchor in [
+    ("PRESENT_RECORD",present,"publicOutputRecorded = result"),
+    ("PRESENT_SUBMIT",present,"publicOutputAdmitted=publicOutputAdmitted &&"),
+    ("PRESR_RECORD",bridge,"accepted=result&&"),("PRESR_SUBMIT",bridge,"accepted=accepted && ")]:
+    source=source.replace("// @"+marker+"@",statement(body,anchor))
+a=bridge.index("        if(",bridge.index("observed.phase=NrDiag::Phase::Submit;observed.reason=NrDiag::Reason::SubmissionUnavailable;"))
+source=source.replace("// @DANIEL_ALLOW@",bridge[a:bridge.index("        auto* producer=",a)])
+gate=bridge.index("bool allow=false,accepted=false;")
+source=source.replace("// @MOCHI_ALLOW@",statement(bridge[gate:],"            allow="))
+diag=block(bridge,"void PublishFrameDiagnostic(")
+source=source.replace("// @PUBLISH@",diag[diag.index("    using R="):diag.index("    try")])
 cpp = out / "integration.cpp"
 cpp.write_text(source)
 run = [str(out / "integration")]
@@ -37,7 +56,11 @@ def attempt(cmd):
     commands.append({"argv": cmd, "exit": p.returncode, "output": p.stdout+p.stderr})
     return p.returncode == 0
 compiled = attempt(compile_cmd)
-cases = {name: compiled and attempt(run+[name]) for name in ("present", "disabled", "f5", "wait", "receipt", "report", "branches", "unattached")}
+names = ("present", "disabled", "f5", "wait", "receipt", "report", "branches", "unattached",
+         "daniel-stale", "mochi-stale", "daniel-pool", "mochi-pool", "present-record", "present-submit",
+         "presr-record", "presr-submit", "submission-reason", "result-reason", "deferred-reason", "denied",
+         "collision", "deadline", "registered", "sample", *(f"prepared{i}" for i in range(4)))
+cases = {name: compiled and attempt(run+[name]) for name in names}
 worker_source, allocator = preparation_fixture().split("// @ALLOCATION_HOOK@")
 worker = out / "stale-worker.cpp"
 worker.write_text(worker_source)

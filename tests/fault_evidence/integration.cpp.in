@@ -3,6 +3,7 @@
 #include "diagnostics/FaultEvidenceReport.h"
 #include "diagnostics/NrCompletionLedger.h"
 #include <cassert>
+#include <filesystem>
 #include <atomic>
 #include <string>
 #include <thread>
@@ -13,7 +14,11 @@ using GuideDetail=HP::CoreGuideDetail;
 FE::Wire::Mapping mapping;
 std::atomic<unsigned> tick{1};
 thread_local unsigned threadId=1, error=71;
-void dispatch(FE::Adapter::Call& c) noexcept{ FE::Adapter::RecordCall(mapping,c,threadId,++tick); }
+uint64_t nowNs=0;bool expireWaitEntry=false;
+void dispatch(FE::Adapter::Call& c) noexcept{
+    if(expireWaitEntry && c.action==FE::Adapter::Action::Begin && c.site==FE::SiteId::HostProgressScope &&
+       c.details->detail==unsigned(GuideDetail::SnapshotEventWait))nowNs=10'000'000;
+ FE::Adapter::RecordCall(mapping,c,threadId,++tick); }
 void install(){ FE::Header h{};h.arch=64;h.pid=1;h.birth=1;h.capture=2;h.frequency=10000;h.qpc=1;h.utc=1;
     FE::Wire::SetText(h.product,"Lemmylevni");FE::Wire::SetText(h.build,"fixture");FE::Wire::SetText(h.revision,"unknown");
     FE::Wire::Initialize(mapping,h);assert(FE::Adapter::Arm());FE::Adapter::Ready(dispatch); }
@@ -72,11 +77,18 @@ struct Flow{Stage flow_{true},trust_{false};std::string error_;
     bool Init(Device* device){
     // @F5@
     return true;}};
-namespace Lemmylevni::NrContinuity {uint64_t CpuNowNs(){return 0;}}
+namespace Lemmylevni::NrContinuity {uint64_t CpuNowNs(){return nowNs;}}
 unsigned waitCode=0, waits=0, reads=0;
 HANDLE CreateEventW(void*,int,int,void*){return reinterpret_cast<void*>(5);}
 bool ResetEvent(HANDLE){return true;}
-unsigned WaitForSingleObject(HANDLE,unsigned ms){assert(ms==10);++waits;error=123;return waitCode;}
+unsigned WaitForSingleObject(HANDLE,unsigned ms){
+    assert(ms==10 || ms==0);++waits;
+    if(ms){
+        FE::Record r;assert(find("HostProgressScope",FE::Outcome::Running,&r) && r.details.detail==unsigned(GuideDetail::SnapshotEventWait));
+        assert(!find("SnapshotWait",FE::Outcome::Running));
+    }
+    error=123;return waitCode;
+}
 struct Fence{int SetEventOnCompletion(UINT64 s,HANDLE){assert(s==4);return 0;}UINT64 GetCompletedValue(){++reads;return 1;}};
 struct Context{uint64_t liveGuideStart=0,liveGuideBudget=10,serial=4;struct{HANDLE handle=nullptr;bool creationAttempted=false;uint64_t registered=0;} snapshotWait;
     struct Ptr {Fence* p{};void operator=(Fence* v){p=v;}Fence* Get(){return p;} Fence* operator->(){return p;}} snapshotFence;
@@ -86,8 +98,116 @@ void waitTest(){install(); Fence f;for(auto code:{WAIT_FAILED,WAIT_TIMEOUT,WAIT_
     waitCode=code;bool waited=false;assert(c.ObserveSnapshotCompletion(1,waited)==1&&waited);
     FE::Record r;assert(find("SnapshotWait",code==WAIT_FAILED?FE::Outcome::Failed:code==WAIT_TIMEOUT?FE::Outcome::Deferred:FE::Outcome::Returned,&r));
     assert(r.domain==FE::ResultDomain::Win32Wait&&r.raw==code);
-    if(code==WAIT_FAILED)assert((r.details.valid&FE::Details::AuxiliaryError)&&r.details.auxiliaryError==123);}
+    if(code==WAIT_FAILED)assert((r.details.valid&FE::Details::AuxiliaryError)&&r.details.auxiliaryError==123 && error==123);}
     assert(waits==3&&reads==3);}
+void waitDeadline(){
+    install();Fence f;Context c;c.snapshotFence=&f;expireWaitEntry=true;bool waited=false;
+    assert(c.ObserveSnapshotCompletion(1,waited)==1 && !waited && !waits && reads==1);
+    FE::Snapshot s{};assert(FE::ReadSnapshot(s));
+    for(const auto& slot:s.live)assert(!slot.committed || slot.record.site!=FE::SiteId::SnapshotWait);
+    for(const auto& slot:s.history)assert(!slot.committed || slot.record.site!=FE::SiteId::SnapshotWait);
+}
+void oldWaitTarget(){
+    install();Fence f;Context c;c.snapshotFence=&f;c.snapshotWait={reinterpret_cast<void*>(5),true,2};waitCode=WAIT_TIMEOUT;
+    bool waited=false;assert(c.ObserveSnapshotCompletion(2,waited)==1 && !waited && waits==1 && reads==1);
+    FE::Record r{};assert(find("SnapshotWait",FE::Outcome::Deferred,&r) && r.details.expected==2);
+}
+void sampleDecisions(){
+    FE::Details d{};d.valid=d.Detail;d.detail=7;
+    auto exercise=[&]{for(auto site:{FE::SiteId::GuideProofDecision,FE::SiteId::NrTypedDecision})
+        LmvEvidence::Decision(site,{},d,FE::Outcome::Failed);};
+    // A same-site decision made before installation cannot consume the first observable sample.
+    LmvEvidence::Decision(FE::SiteId::GuideProofDecision,{},d,FE::Outcome::Failed);
+    install();exercise();
+    FE::Snapshot s{};assert(FE::ReadSnapshot(s));unsigned emitted=0;
+    for(auto& x:s.history)emitted+=x.committed;assert(emitted==2);
+    for(unsigned i=0;i<64;++i)exercise();
+    assert(FE::ReadSnapshot(s));unsigned proof=0,nr=0,counts=0;
+    for(auto& x:s.history)if(x.committed){
+        proof+=x.record.site==FE::SiteId::GuideProofDecision;nr+=x.record.site==FE::SiteId::NrTypedDecision;
+        if(FE::Report::Entry(x.record).value("suppressed_repeats",0u)==63){
+            assert(!(x.record.details.valid&FE::Details::Phase));++counts;
+        }
+    }
+    assert(proof==2 && nr==2 && counts==2);
+}
+void preparedReceipt(unsigned invalid){
+    install();using namespace Lemmylevni::NrDiagnostics;CompletionLedger<> nrCompletions;
+    MochizukiNrInfo preparedInfo{};preparedInfo.struct_size=sizeof(preparedInfo);
+    preparedInfo.prepared_session=invalid==2?0:9;preparedInfo.prepared_job=invalid==3?0:8;preparedInfo.prepared_frame=7;
+    preparedInfo.completion_flags=invalid==1?0:MOCHIZUKI_NR_DIAGNOSTIC_PREPARED;
+    struct {uint64_t frame;bool Valid(int)const{return true;}} preparedIdentity{7};
+    int telemetryId=1;bool preparedInfoValid=true;
+    FE::Correlation key{};key.valid=key.Frame;key.frame=31;LmvEvidence::Context bound(key);
+    // @PREPARED@
+    assert(find("MochiFrameProof",FE::Outcome::Returned)==!invalid);
+    preparedInfo.completion_flags=MOCHIZUKI_NR_DIAGNOSTIC_COMPLETED;
+    preparedInfo.completed_session=9;preparedInfo.completed_job=8;preparedInfo.completed_frame=7;preparedInfo.completed_serial=1;
+    assert(nrCompletions.Observe(preparedInfo,1,1));
+    FE::Record r;assert(find("MochiCompletion",FE::Outcome::Returned,&r) && bool(r.correlation.valid&key.Frame)==!invalid);
+}
+namespace file_test {
+#include "fault_evidence/file_boundary.inc"
+}
+namespace final_receipt {
+namespace NrDiag=Lemmylevni::NrDiagnostics;
+struct Request{int kind=1;uint64_t generation=1;bool operator==(const Request&)const=default;};
+namespace DlssNr::Backend{int requests=0;Request RequestedSelection(){++requests;return {};}}
+void admissionTest(std::string test){
+    install();bool stale=test.ends_with("-stale");Request capturedRequest{};
+    uint64_t epoch=7,preSrEpoch=stale?8:7;struct {uint64_t nrEpoch=9;} f,frame;
+    struct Owner{int reads=0,drains=0;uint64_t Epoch(){++reads;return 9;}bool Draining(){++drains;return false;}}nrOwner;
+    struct Pool{int calls=0;bool Begin(int,int*){++calls;return false;}}storage;auto* pool=&storage;int x=0;auto* slot=&x;
+    int danielPreSrHistory=2;auto* actualQueue=&x;bool allow=false;
+    if(test.starts_with("daniel")){auto submit=[&]{
+        // @DANIEL_ALLOW@
+        allow=true;
+    };submit();assert(!danielPreSrHistory);}else{
+        // @MOCHI_ALLOW@
+    }
+    assert(!allow && DlssNr::Backend::requests==1 && nrOwner.reads==!stale && nrOwner.drains==!stale && pool->calls==!stale);
+    FE::Record r;assert(find("PreSrSubmitDecision",FE::Outcome::Failed,&r));
+    if(stale)assert(r.details.expected==7 && r.details.observed==8);
+    else assert(r.details.object==reinterpret_cast<uintptr_t>(actualQueue));
+}
+void publish(const NrDiag::Event& event,bool observedDefer=false){
+    // @PUBLISH@
+}
+void run(std::string test){
+    install();
+    if(test.ends_with("-reason")){
+        NrDiag::Event event;event.evidence.valid=event.evidence.Frame;event.evidence.frame=8;
+        event.phase=NrDiag::Phase::Submit;event.reason=test=="result-reason"?NrDiag::Reason::ResultUnavailable:NrDiag::Reason::SubmissionUnavailable;
+        const bool deferred=test=="deferred-reason";publish(event,deferred);FE::Record r;assert(find("NrTypedDecision",deferred?FE::Outcome::Deferred:FE::Outcome::Failed,&r) &&
+            r.details.detail==unsigned(event.reason) && r.correlation.frame==8);return;
+    }
+    struct Ptr{int* Get(){return nullptr;}} cmd,danielQueue;
+    struct Receipt {int reads=0;
+        bool RecordedOutput(int,int,uintptr_t,uintptr_t,uintptr_t){++reads;return false;}
+        bool SubmittedOutput(int,int,uintptr_t,uintptr_t,uintptr_t){++reads;return false;}
+    } receipt;auto& publicReceipt=receipt;
+    struct Runtime{Receipt* r;Receipt& LastReceipt(){return *r;}} engine{&receipt};auto* runtime=&engine;auto* daniel=runtime;
+    struct {int identity=1,nrEpoch=2;} input,neuralInput;struct {bool Valid(uintptr_t){return true;}} identity,publicIdentity;
+    bool publicOutputRecorded=false,publicOutputAdmitted=true,accepted=true;int result=1,telemetryId=2;
+    uintptr_t recordedDanielImage=3,recordedImage=3,recordedList=4,recordedQueue=5;
+    if(test=="present-record"){
+        // @PRESENT_RECORD@
+        assert(!publicOutputRecorded);
+    }else if(test=="present-submit"){
+        // @PRESENT_SUBMIT@
+        assert(!publicOutputAdmitted);
+    }else if(test=="presr-record"){
+        // @PRESR_RECORD@
+        assert(!accepted);
+    }else{
+        // @PRESR_SUBMIT@
+        assert(!accepted);
+    }
+    assert(receipt.reads==1);
+    FE::Record r;assert(find(test.starts_with("present")?"DanielPresentReceipt":"DanielPreSrReceipt",FE::Outcome::Failed,&r));
+    assert((r.details.valid&r.details.Detail) && r.details.detail==(test.ends_with("record")?13:14));
+}
+}
 void receiptTest(){install();using namespace Lemmylevni::NrDiagnostics;CompletionLedger<> ledger;MochizukiNrInfo i{};
     i.struct_size=sizeof(i);i.completion_flags=MOCHIZUKI_NR_DIAGNOSTIC_PREPARED;i.prepared_session=1;i.prepared_job=2;i.prepared_frame=3;
     i.prepared_model_generation=4;i.prepared_settings_generation=5;FE::Correlation key{};key.valid=FE::Correlation::Frame;key.frame=42;Event e;ledger.Remember(i,42,12,e,key);
@@ -140,5 +260,9 @@ void unattached(){
     assert(!(r.details.valid&FE::Details::Phase) && r.details.detail==unsigned(HP::CoreGuideDetail::GuidePrepare));
 }
 int main(int argc,char**argv){assert(argc==2);std::string test=argv[1];if(test=="present"||test=="disabled")present(test=="present");
+    else if(test.ends_with("-stale") || test.ends_with("-pool"))final_receipt::admissionTest(test);
+    else if(test.ends_with("-reason") || test.ends_with("-record") || test.ends_with("-submit"))final_receipt::run(test);
+    else if(test=="denied" || test=="collision")file_test::run(test=="collision");else if(test=="deadline")waitDeadline();else if(test=="registered")oldWaitTarget();
+    else if(test=="sample")sampleDecisions();else if(test.starts_with("prepared"))preparedReceipt(test.back()-'0');
     else if(test=="f5"){install();Flow flow;Device device;assert(!flow.Init(&device)&&flow.flow_.count==1&&flow.trust_.count==1);
         assert(find("F5TrustInit",FE::Outcome::Failed));}else if(test=="wait")waitTest();else if(test=="report")reportTest();else if(test=="branches")branches();else if(test=="unattached")unattached();else receiptTest();}

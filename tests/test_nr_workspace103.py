@@ -29,13 +29,13 @@ def main():
     source = args.out / 'workspace.cpp'
     source.write_text(unit)
     for name, path, arguments in (
-        ('workspace', source, [(), ('partial-fit',), ('partial-convert',)]),
+        ('workspace', source, [(), ('partial-fit',), ('partial-convert',),*((case,) for case in ('final-retire','final-ready','final-exception','final-empty'))]),
         ('cache', ROOT/'tests/nr_resource_cache103.cpp', [()]),
         ('generation', ROOT/'tests/nr_generation103.cpp', [('model',), ('receipt',)]),
     ):
         exe = args.out/name
         subprocess.run(['c++', '-std=c++20','-O1','-g','-pthread','-fsanitize=address,undefined',
-                        '-fno-pie','-no-pie','-I'+str(ROOT/'OptiScaler'),str(path),'-o',str(exe)],check=True)
+                        '-fno-pie','-no-pie','-I'+str(ROOT/'OptiScaler'),'-I'+str(ROOT/'tests'),str(path),'-o',str(exe)],check=True)
         for case in arguments:
             subprocess.run([str(exe),*case],check=True,env={**os.environ,"ASAN_OPTIONS":"detect_leaks=0"})
             print('PASS', name,*case,flush=True)

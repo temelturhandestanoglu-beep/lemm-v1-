@@ -1,4 +1,5 @@
 #include "diagnostics/FaultEvidenceOperations.h"
+#include "fault_evidence/boundary_observer.h"
 #include "misc/StageTiming103.h"
 #include "dlssnr/backend/NrFrameReceipt.h"
 #define FFX_API_ENTRY
@@ -177,6 +178,9 @@ struct DanielNrBackend {
             if(scenario=="observe")return 5;
             o->moduleId=1;o->contextId=contextId;o->frameCookie=Current()->pending.cookie;
             o->width=1920;o->height=1080;o->copyRecorded=1;o->sourceSubstituted=scenario!="unsubstituted";o->lastResult=0;
+            if(scenario=="obs-context")++o->contextId;
+            if(scenario=="obs-width")++o->width;
+            if(scenario=="obs-copy")o->copyRecorded=0;
             return 0;
         }
         uint32_t retainSource(ffxContext*,uint64_t,uint64_t,void*,void** out){
@@ -211,7 +215,7 @@ template<class Receipt>bool InconsistentReceiptRejected(Receipt r){
 }
 void Need(bool ok,const char* reason){if(!ok)throw std::runtime_error(reason);}
 int main(int argc,char** argv) try {
-    Need(argc==2,"missing case");scenario=argv[1];
+    Need(argc==2,"missing case");scenario=argv[1];if(scenario.starts_with("obs-"))FixtureEvidence::Install();
     // Synthetic COM objects must outlive the backend's held references.
     std::array<ID3D12GraphicsCommandList,4> commands;
     std::array<ID3D12Resource,4> colours;
@@ -429,6 +433,14 @@ int main(int argc,char** argv) try {
             has("WaitPriorSubmission");
         }else has("ResolveQueue");
         has("dispatch=çağrılmadı");return 0;
+    }
+    if(scenario.starts_with("obs-")){
+        FixtureEvidence::FE::Snapshot s{};Need(FixtureEvidence::FE::ReadSnapshot(s),"no snapshot");bool seen=false;
+        for(auto& x:s.history)if(x.committed && x.record.site==LmvEvidence::Site::DanielReceipt){
+            auto d=x.record.details;seen=true;Need((d.valid&d.Detail) && (d.valid&d.Expected) && (d.valid&d.Observed),"missing receipt predicate");
+            if(scenario=="obs-copy")Need(d.expected==1 && d.observed==0,"copy rejection values");
+            else Need(d.expected+1==d.observed && (scenario!="obs-width" || d.expected==1920),"wrong identity/width pair");
+        }Need(seen,"missing public observation rejection");return 0;
     }
     const bool preOwnership=scenario=="invalid" || scenario=="output-oom" || scenario=="context-throw";
     Need(r.mustDiscard==!preOwnership,"ownership and discard disagree");
