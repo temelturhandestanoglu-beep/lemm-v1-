@@ -37,17 +37,6 @@ bool ReadFile(HANDLE handle,unsigned char* bytes,DWORD size,DWORD* count,void*){
     }
     return !ferror(handle->file);
 }
-struct BY_HANDLE_FILE_INFORMATION {DWORD dwVolumeSerialNumber{},nFileIndexHigh{},nFileIndexLow{};};
-bool GetFileInformationByHandle(HANDLE h,BY_HANDLE_FILE_INFORMATION* info){
-    if(metadataFault==2 && h->path.filename()=="amd_fidelityfx_dx12.dll")return false;
-    if(metadataFault==3 && h->path.filename()=="amd_fidelityfx_dx12.dll")return true;
-    struct stat st{};
-    if(fstat(fileno(h->file),&st))return false;
-    info->dwVolumeSerialNumber=st.st_dev;
-    info->nFileIndexHigh=uint64_t(st.st_ino)>>32;
-    info->nFileIndexLow=st.st_ino;
-    return true;
-}
 // @CHECKED_ASSET@
 // @RUNTIME@
 #include "LemmylevniControls.h"

@@ -110,8 +110,6 @@ def prepare(root,out,vendor=None,fixtures=None):
     a=platform.index('namespace DlssNr::Backend {class CheckedAsset {')
     b=platform.index('static DWORD GetCurrentThreadId()',a)
     platform=platform[:a]+platform[b:]
-    platform=platform.replace('struct Handle {','struct Handle {std::filesystem::path path;')
-    platform=platform.replace('    handle->file=std::fopen','    handle->path=file;\n    handle->file=std::fopen')
     platform=platform.replace('struct Config {','''#include "dlssnr/backend/NrEngineProfiles.h"
 #include "dlssnr/backend/Selector.h"
 struct Config {
@@ -133,12 +131,6 @@ struct Config {
     identity=cpp_block(body,'NrFileIdentity FileIdentity(')
     assert identity.count('#ifdef _WIN32')==1
     body=body.replace(identity,identity.replace('#ifdef _WIN32','#if 1'))
-    platform=platform.replace('const auto file=std::filesystem::path(path);',
-        'const auto file=std::filesystem::path(path);\n'
-        '    if(access==FILE_READ_ATTRIBUTES && metadataFault==1 && file.filename()=="amd_fidelityfx_dx12.dll")return INVALID_HANDLE_VALUE;')
-    platform=platform.replace('template<class C> static HANDLE CreateFileW',
-        'unsigned metadataFault=0; constexpr DWORD FILE_READ_ATTRIBUTES=128, FILE_SHARE_WRITE=2,FILE_SHARE_DELETE=4;\n'
-        'template<class C> static HANDLE CreateFileW')
     check=source(backend/'NrCheckedAsset.h').replace('#include <windows.h>','')
     # The normal render callback, including Config->Profiles->RequestSelection/Invalidate.
     draw=menu[menu.index('        Backend::EngineMenu::Draw'):menu.index('        ImGui::Separator();',menu.index('        Backend::EngineMenu::Draw'))]

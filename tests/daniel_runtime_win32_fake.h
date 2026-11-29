@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cerrno>
 #include <cstdio>
+#include <sys/stat.h>
 #include <condition_variable>
 #include <cstdint>
 #include <cwctype>
@@ -52,7 +53,11 @@ constexpr DWORD OPEN_EXISTING=1,CREATE_NEW=2,FILE_ATTRIBUTE_NORMAL=1,FILE_FLAG_W
 constexpr DWORD INVALID_FILE_ATTRIBUTES=~0u,FILE_ATTRIBUTE_REPARSE_POINT=1024;
 constexpr DWORD FILE_ATTRIBUTE_DIRECTORY=16,FILE_READ_ATTRIBUTES=128,FILE_FLAG_OPEN_REPARSE_POINT=2048,
     FILE_FLAG_BACKUP_SEMANTICS=4096,ERROR_FILE_NOT_FOUND=2;
-struct BY_HANDLE_FILE_INFORMATION{DWORD dwFileAttributes;};
+constexpr DWORD FILE_SHARE_WRITE=2,FILE_SHARE_DELETE=4;
+struct BY_HANDLE_FILE_INFORMATION {
+    DWORD dwFileAttributes{},dwVolumeSerialNumber{},nFileIndexHigh{},nFileIndexLow{};
+};
+static unsigned metadataFault=0;
 constexpr DWORD MOVEFILE_REPLACE_EXISTING=1,MOVEFILE_WRITE_THROUGH=8;
 constexpr DWORD LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR=1,LOAD_LIBRARY_SEARCH_DEFAULT_DIRS=2;
 constexpr DWORD GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4,GET_MODULE_HANDLE_EX_FLAG_PIN=1;
@@ -331,6 +336,8 @@ template<class C> static DWORD GetFileAttributesW(const C* raw){
 }
 template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,void*,DWORD creation,DWORD flags,void*){
     const auto file=std::filesystem::path(path);
+    if(access==FILE_READ_ATTRIBUTES && metadataFault==1 && file.filename()=="amd_fidelityfx_dx12.dll")
+        return INVALID_HANDLE_VALUE;
     if ((flags & FILE_FLAG_BACKUP_SEMANTICS) && fixtureCase=="deny-session-open" &&
         file.parent_path().filename()=="sessions") {
         fixtureLastError=5;
@@ -354,7 +361,7 @@ template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,voi
         delete handle;return INVALID_HANDLE_VALUE;
     }
     // C11 exclusive creation gives CREATE_NEW its real existing-file behavior.
-    const char* mode=creation==CREATE_NEW ? "wbx" : access==GENERIC_READ ? "rb" : "r+b";
+    const char* mode=creation==CREATE_NEW ? "wbx" : (access==GENERIC_READ || access==FILE_READ_ATTRIBUTES) ? "rb" : "r+b";
     handle->file=std::fopen(file.string().c_str(),mode);
     if(!handle->file) {
         fixtureLastError=errno==EEXIST ? ERROR_FILE_EXISTS : 5;
@@ -369,7 +376,18 @@ static bool GetFileInformationByHandle(HANDLE handle,BY_HANDLE_FILE_INFORMATION*
         return false;
     }
     info->dwFileAttributes=GetFileAttributesW(handle->path.c_str());
-    return info->dwFileAttributes!=INVALID_FILE_ATTRIBUTES;
+    if(info->dwFileAttributes==INVALID_FILE_ATTRIBUTES)return false;
+    if(!handle->file)return true; // Directory handles expose the attributes used by the parent pin checks.
+    if(handle->path.filename()=="amd_fidelityfx_dx12.dll"){
+        if(metadataFault==2)return false;
+        if(metadataFault==3)return true;
+    }
+    struct stat file{};
+    if(fstat(fileno(handle->file),&file))return false;
+    info->dwVolumeSerialNumber=static_cast<DWORD>(file.st_dev);
+    info->nFileIndexHigh=static_cast<DWORD>(std::uint64_t(file.st_ino)>>32);
+    info->nFileIndexLow=static_cast<DWORD>(file.st_ino);
+    return true;
 }
 static bool WriteFile(HANDLE handle,const void* text,DWORD length,DWORD* written,void*){
     *written=static_cast<DWORD>(std::fwrite(text,1,length,handle->file));
