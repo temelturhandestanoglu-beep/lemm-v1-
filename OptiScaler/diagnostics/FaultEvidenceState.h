@@ -165,6 +165,10 @@ inline bool ValidRecord(const uint32_t* w,uint32_t pub,unsigned pool) noexcept {
     default: return false;
     }
 }
+// On first Begin an empty slot can already have a reserved ticket, then a writer with that same ticket.
+inline bool EmptyLiveOwnerMatches(uint32_t owner,uint32_t writer) noexcept {
+    return owner<=MaxTicket && (!writer || writer==owner);
+}
 // A finished bank may temporarily coexist with the closing owner or with a later Begin reservation.
 inline bool LiveOwnerMatches(uint32_t owner,uint32_t publication,Outcome outcome) noexcept {
     const auto id=publication>>1;
@@ -182,10 +186,14 @@ inline bool ValidDiskSlots(const uint32_t* words,size_t count,uint32_t seed) noe
         const auto* slot=words+(base+index*sizeof(Slot))/4;
         const uint32_t pub=slot[1],salt=slot[2];
         if(pub!=slot[3] || salt!=(seed^(i+1))) return false;
-        if(!pub) continue;
+        const uint32_t owner=pool==0?words[offsetof(Mapping,liveOwner)/4+index]:0;
+        if(!pub){
+            if(pool==0 && !EmptyLiveOwnerMatches(owner,slot[0])) return false;
+            continue;
+        }
         const uint32_t* bank=slot+4+(pub&1u)*RecordWords;
         if(bank[53]!=Hash(bank,53,salt) || !ValidRecord(bank,pub,pool)) return false;
-        if(pool==0 && !LiveOwnerMatches(words[offsetof(Mapping,liveOwner)/4+index],pub,Outcome(bank[5]))) return false;
+        if(pool==0 && !LiveOwnerMatches(owner,pub,Outcome(bank[5]))) return false;
     }
     return true;
 }
@@ -222,10 +230,15 @@ inline bool Read(const Slot& slot,SlotView& out,int pool=-1,const Word* owner=nu
     out={};
     for(unsigned attempt=0;attempt<3;++attempt){
         auto pub=slot.published.load(std::memory_order_acquire);
-        out.incomplete=slot.writer.load(std::memory_order_acquire)!=0;
+        const uint32_t writer=slot.writer.load(std::memory_order_acquire);
+        out.incomplete=writer!=0;
         if(pub!=slot.publicationCheck.load(std::memory_order_acquire)) continue;
         if(!pub){
-            if(owner && owner->load(std::memory_order_acquire)) out.incomplete=true;
+            if(owner){
+                const uint32_t reservation=owner->load(std::memory_order_acquire);
+                if(!EmptyLiveOwnerMatches(reservation,writer)) continue;
+                if(reservation) out.incomplete=true;
+            }
             return !out.incomplete;
         }
         Payload w{};
@@ -234,7 +247,12 @@ inline bool Read(const Slot& slot,SlotView& out,int pool=-1,const Word* owner=nu
         if(pub!=slot.published.load(std::memory_order_acquire) || pub!=slot.publicationCheck.load(std::memory_order_acquire)) continue;
         if(w[0]!=(pub>>1) || !w[0] || w.back()!=Hash(w.data(),53,slot.salt.load(std::memory_order_relaxed))) break;
         if(pool>=0 && !ValidRecord(w.data(),pub,unsigned(pool))) break;
-        if(owner && !LiveOwnerMatches(owner->load(std::memory_order_acquire),pub,Outcome(w[5]))) continue;
+        if(owner){
+            const uint32_t reservation=owner->load(std::memory_order_acquire);
+            const auto outcome=Outcome(w[5]);
+            if(!LiveOwnerMatches(reservation,pub,outcome)) continue;
+            if(outcome==Outcome::Running && (reservation&0x80000000u)) out.incomplete=true;
+        }
         out.record=Decode(w); out.committed=true; return true;
     }
     out.incomplete=true; return false;

@@ -7,6 +7,12 @@
 #include <thread>
 #include <string>
 #include <vector>
+#if defined(LMVD_REVIEW2_PROBE)
+#include <csignal>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 using namespace Lemmylevni::Diagnostics::FaultEvidence;
 using namespace Lemmylevni::Diagnostics::FaultEvidence::Wire;
 Mapping m;
@@ -18,11 +24,49 @@ void file(const char* name, const void* data) {
     std::ofstream stream(name,std::ios::binary);
     stream.write(static_cast<const char*>(data),sizeof(m));
 }
+#if defined(LMVD_REVIEW2_PROBE)
+// The Python driver adds just this call between the two actual Finish CAS operations in a private header copy.
+namespace Lemmylevni::Diagnostics::FaultEvidence::Wire {
+void TestAfterClosingOwner(Mapping& mapped,Span span) noexcept {
+    if(&mapped==&::m)return; // ordinary control/long-return fixture
+    Snapshot snapshot{};
+    assert(SnapshotInto(mapped,snapshot));
+    const auto& slot=snapshot.live[span.slot];
+    std::printf("closing owner=%u writer=%u committed=%u incomplete=%u outcome=%u\n",
+                mapped.liveOwner[span.slot].load(),mapped.live[span.slot].writer.load(),
+                slot.committed,slot.incomplete,unsigned(slot.record.outcome));
+    std::fflush(stdout);
+    std::raise(SIGKILL);
+}
+}
+#endif
 int main(int argc,char** argv) {
     Header h{64,42,612,14,1000,100,123};
     SetText(h.product,"Lemmylevni");SetText(h.build,"review");SetText(h.revision,"unknown");Initialize(m,h);
     constexpr auto site=SiteId::BridgeBinding;constexpr auto cls=EvidenceClass::ApplicationWork;
     std::string mode=argv[1];
+#if defined(LMVD_REVIEW2_PROBE)
+    if(mode=="closing"){
+        int fd=open(argv[2],O_RDWR|O_CREAT|O_EXCL,0600);assert(fd>=0 && ftruncate(fd,sizeof(Mapping))==0);
+        void* base=mmap(nullptr,sizeof(Mapping),PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);assert(base!=MAP_FAILED);
+        auto& mapped=*new(base) Mapping{};
+        Initialize(mapped,h);
+        auto span=Start(mapped,site,cls,{},{},1,100,0);assert(span.invocation==1);
+        Finish(mapped,span,Outcome::Returned,ResultDomain::Boolean,1,nullptr,101);
+        return 8;
+    }
+#endif
+    if(mode=="empty-owner"){
+        auto valid=[&]{
+            std::vector<uint32_t> image(sizeof(m)/4);
+            std::memcpy(image.data(),&m,sizeof(m));
+            return ValidDiskSlots(image.data(),image.size(),m.header.back().load());
+        };
+        m.liveOwner[0].store(1);bool reserved=valid();
+        m.liveOwner[0].store(0x80000000u);bool impossible=valid();file(argv[2],&m);
+        std::printf("empty reserved=%u impossible=%u\n",reserved,impossible);
+        return 0;
+    }
     if(mode=="retain"){
         struct Candidate {unsigned birth{},capture{};};
         unsigned pos=0,deleted=0;

@@ -120,20 +120,30 @@ def decode(path):
             off=base+448*i
             writer,pub,salt,check=words(data,off,4)
             owner=words(data,28940+4*i,1)[0] if pool=='live' else 0
-            if writer or (not pub and owner):
+            # Ownership may already be closing before the slot writer is acquired.
+            incomplete=bool(writer or (not pub and owner))
+            if incomplete:
                 coverage['incomplete'].append([pool,i])
             try:
                 require(salt==h[-1]^ordinal,"slot_identity")
                 require(pub==check,"publication_control")
                 if not pub:
+                    if pool=='live':
+                        require(owner<=0x7fffffff and (not writer or writer==owner), "empty_owner")
                     continue
                 w=words(data,off+16+216*(pub&1),54)
                 require(checksum(w[:53],salt)==w[53],"checksum")
-                r=record(w,pub,pool,bool(writer))
+                r=record(w,pub,pool,incomplete)
+                r['end_in_progress']=False
                 if pool=='live':
                     invocation=pub>>1
                     if r['outcome']=='Running':
                         require(owner in (invocation,invocation|0x80000000), "running_owner")
+                        if owner==(invocation|0x80000000):
+                            r['end_in_progress']=True
+                            r['incomplete_update']=True
+                            if not incomplete:
+                                coverage['incomplete'].append([pool,i])
                     else:
                         require(owner==(invocation|0x80000000) or (owner<=0x7fffffff and owner!=invocation), "return_owner")
             except ValueError as exc:
@@ -255,7 +265,9 @@ def summary(report):
            "QPC süreleri çağıran CPU iş parçacığına aittir. İlk fırsat istisnası tek başına süreç çökmesini kanıtlamaz. SDK iç nedeni bilinmiyor."]
     for key,label in [('open','Dönüşü gözlenmedi'),('first_errors','Bu kimlik için saklanan ilk hata'),('completed','Son gözlenen başarılı dönüş veya kilometre taşı')]:
         for r in report[key][:1 if key=='completed' else 64]:
-            lines.append(f"{label}: {r['site']} / {r['operation']} | çağrı {r['invocation']} | TID {r['thread']} | "
+            identity=(f"çağrı {r['parent']} | olay {r['invocation']}" if r['copied_scope_return'] else f"çağrı {r['invocation']}")
+            observation="Kapanış başladı, sonuç yayımlanmadı" if r['end_in_progress'] else label
+            lines.append(f"{observation}: {r['site']} / {r['operation']} | {identity} | TID {r['thread']} | "
                          f"{r['domain']} {r['raw']} | kimlik {json.dumps(r['correlation'],ensure_ascii=False)}")
     b=report['bridge']
     lines.append(f"Köprüde tam kimlikle doğrulanan gözlem: {len(b['observations']) if b['verified'] else 0}. Kısmi kimlikli satır: {b['partial_lines']}.")
