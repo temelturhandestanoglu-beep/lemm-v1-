@@ -95,7 +95,7 @@ int main(int argc,char** argv){
             @OPTIONS@
             visible=menuSettings->document;
             visibleModel=menuSettings->originalInstalled;
-            equalsDisk &= visible==disk();
+            if(fs::is_regular_file(file))equalsDisk &= visible==disk();
             const auto lemmyBeforeEdit=lemmy;
             bool lemmyChanged=false;
             shown=true;
