@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+from test_daniel_bootstrap import cpp_block
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / 'OptiScaler/dlssnr/backend'
@@ -12,6 +13,13 @@ def compose():
     menu = (ROOT / 'OptiScaler/dlssnr/DlssNr_Menu.cpp').read_text()
     widgets = (BACKEND / 'LemmylevniControlsMenu.h').read_text()
     unit = (ROOT / 'tests/mochizuki_model_alias20.cpp.in').read_text().split('namespace lemmy::detail {')[0]
+    empty_backend, = (line for line in unit.splitlines() if line.startswith('namespace DlssNr::Backend {'))
+    unit = unit.replace(empty_backend, '')
+    route = (BACKEND / 'MochizukiRouteController.cpp').read_text()
+    notifications = '\n'.join(cpp_block(route, marker) for marker in
+        ('void Invalidate()', 'void MochizukiSelectionChanged()', 'void MochizukiSettingsChanged()',
+         'void MochizukiLiveSettingsChanged()', 'std::uint64_t MochizukiSettingsGeneration()'))
+    notifications += '\n' + cpp_block((BACKEND / 'Selector.cpp').read_text(),'void ModelChanged(')
     read = 'return FileOps(path).Read(text,missing);'
     assert unit.count(read) == 1
     unit = unit.replace('namespace lemmy::store {', '#include <semaphore>\n'
@@ -38,7 +46,7 @@ def compose():
     view = line('const auto menuSettings=')
     assert 'ObserveMenuSettings()' in view
     save = line('if (!LemmylevniControls::WriteChanges(')
-    return (unit + platform.replace('@CONTROLS@', production).replace('@TOOLTIP@', tooltip)
+    return (unit + platform.replace('@NOTIFICATIONS@', notifications).replace('@CONTROLS@', production).replace('@TOOLTIP@', tooltip)
             .replace('@WIDGETS@', widget_code).replace('@VIEW@', view).replace('@GUARD@', guard)
             .replace('@OPTIONS@', line('auto lemmy = ')).replace('@MODEL@', line(' oldInstalled = '))
             .replace('@NETWORK@', line('const bool networkSelected = ')).replace('@SAVE@', save)
@@ -55,7 +63,7 @@ def main():
     config = out / 'imgui-config.h'
     config.write_text('#include "' + str(imgui / 'imconfig.h') + '"\n#undef IMGUI_ENABLE_FREETYPE\n')
     cases = ('short','long','delayed','expiry','failed','generation','external','overlap',
-             'status','invalid','missing','tooltip-unknown','tooltip-absent','tooltip-present')
+             'foreign-notification','status','invalid','missing','tooltip-unknown','tooltip-absent','tooltip-present')
     exe = out / 'interaction'
     cmd = ['c++','-std=c++20','-O0','-pthread','-DIMGUI_ENABLE_TEST_ENGINE',
            '-DIMGUI_USER_CONFIG="' + str(config) + '"','-I' + str(ROOT),'-I' + str(imgui),

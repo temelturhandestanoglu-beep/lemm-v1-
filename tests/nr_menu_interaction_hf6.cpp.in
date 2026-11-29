@@ -1,10 +1,25 @@
 #include <iomanip>
 #include <imgui_internal.h>
 #define WINAPI
+#include "OptiScaler/dlssnr/backend/MochizukiRouteGate.h"
+#include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
 namespace DlssNr::Backend {
-std::atomic<std::uint64_t> generation=17;
-std::uint64_t MochizukiSettingsGeneration() noexcept {return generation.load();}
+using MochiRoute::Adapter;
+struct TestOwner {
+    std::atomic<uint64_t> revision{17};
+    std::atomic<bool> compatibilityRequested{true};
+    MochiRoute::Gate gate;
+};
+TestOwner& Owner(){static TestOwner owner;return owner;}
+std::atomic<uint64_t>& Selection(){static std::atomic<uint64_t> selected{(1u<<2)|unsigned(Kind::Mochizuki)};return selected;}
+void Invalidate() noexcept;
+bool injectForeign=false;
+void Wake() noexcept {}
+void MochizukiStartRoutes() noexcept {
+    if(std::exchange(injectForeign,false))std::thread([]{Invalidate();}).join();
+}
 Kind ActiveKindFromConfig(){return Kind::Mochizuki;}
+@NOTIFICATIONS@
 }
 struct ThreadExit {};
 inline std::thread pending;
@@ -142,12 +157,13 @@ int main(int argc,char** argv){
         }
         if(name=="external")std::ofstream(file,std::ios::app)<<"; independent source edit\n";
         if(name=="failed")lemmy::store::saveFault=lemmy::store::SaveFault::Publish;
+        if(name=="foreign-notification")Backend::injectForeign=true;
         io.AddMouseButtonEvent(0,true);frame();
         if(name=="overlap"){finish.release();overlapping.join();}
-        if(name=="failed" || name=="external" || name=="overlap"){
+        if(name=="failed" || name=="external" || name=="overlap" || name=="foreign-notification"){
             frame();ok=!shown && (name=="failed"? failures==1 && writes==0 && disk()==original:writes==1);
         }else if(name=="generation"){
-            ++Backend::generation;frame();const bool dropped=!shown;
+            Backend::Invalidate();frame();const bool dropped=!shown;
             resume.release();pending.join();
             ok=dropped && !C::ObserveMenuSettings();
         }else if(name=="expiry"){
@@ -168,7 +184,7 @@ int main(int argc,char** argv){
         }
     }
     ImGui::DestroyContext();
-    std::cout<<"case="<<name<<" success="<<ok<<" writes="<<writes<<" refreshes="<<launches<<"\n";
+    std::cout<<"case="<<name<<" success="<<ok<<" writes="<<writes<<" refreshes="<<launches<<" route_revision="<<Backend::MochizukiSettingsGeneration()<<"\n";
     return ok?0:1;
 }
 
