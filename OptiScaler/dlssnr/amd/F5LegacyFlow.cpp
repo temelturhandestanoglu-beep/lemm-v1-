@@ -4,6 +4,7 @@
 #include <cstring>
 #include <cmath>
 #include <chrono>
+#include <atomic>
 using Microsoft::WRL::ComPtr;
 namespace AmdPresentExperimental {
 namespace {
@@ -257,5 +258,131 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colou
     }
     recordedSample_.flowValid=true;
     valid_=true;return true;
+}
+
+// F5 preparation ownership is independent of the Context and its command stream.
+namespace {
+std::atomic_bool f5InitInFlight{false};
+}
+
+struct F5Preparation::Ticket {
+    ComPtr<ID3D12Device> device;
+    std::unique_ptr<F5LegacyFlow> candidate;
+    std::string error{"F5 initialization threw an exception"};
+    std::atomic<State> state{State::Pending};
+
+    struct Job {
+        std::shared_ptr<Ticket> ticket;
+        HMODULE module = nullptr;
+    };
+    static DWORD WINAPI Worker(void* argument) {
+        HMODULE module;
+        {
+            const std::unique_ptr<Job> job(static_cast<Job*>(argument));
+            module = job->module;
+            auto& ticket = *job->ticket;
+            State result = State::Failed;
+            try {
+                auto flow = std::make_unique<F5LegacyFlow>();
+                if (flow->Init(ticket.device.Get())) {
+                    ticket.candidate = std::move(flow);
+                    result = State::Ready;
+                } else {
+                    ticket.error = flow->Error();
+                }
+            } catch (...) {
+                // The fallback message was allocated before launch. Partial objects unwind here.
+            }
+            ticket.state.store(result, std::memory_order_release);
+        }
+        // If the owner detached, its candidate and device have now been released.
+        f5InitInFlight.store(false, std::memory_order_release);
+        FreeLibraryAndExitThread(module, 0);
+        return 0;
+    }
+};
+
+F5Preparation::F5Preparation() = default;
+F5Preparation::~F5Preparation() = default;
+
+void F5Preparation::Invalidate() {
+    ticket_.reset();
+    startError_ = StartError::None;
+}
+
+void F5Preparation::RetryFailed() {
+    if (startError_ != StartError::None ||
+        (ticket_ && ticket_->state.load(std::memory_order_acquire) == State::Failed))
+        Invalidate();
+}
+
+const std::string& F5Preparation::Error() const {
+    static const std::string allocation{"F5 preparation allocation failed"};
+    static const std::string module{"F5 preparation module acquisition failed"};
+    static const std::string thread{"F5 preparation thread creation failed"};
+    static const std::string empty;
+    switch (startError_) {
+    case StartError::Allocation: return allocation;
+    case StartError::Module: return module;
+    case StartError::Thread: return thread;
+    default: break;
+    }
+    if (ticket_ && ticket_->state.load(std::memory_order_acquire) == State::Failed)
+        return ticket_->error;
+    return empty;
+}
+
+F5Preparation::State F5Preparation::PollOrStart(ID3D12Device* device, std::unique_ptr<F5LegacyFlow>& active) {
+    if (device_ != device) {
+        Invalidate();
+        active.reset();
+        device_ = device;
+    }
+    if (!device) return State::Idle;
+    if (active) return State::Ready;
+    if (startError_ != StartError::None) return State::Failed;
+    if (!ticket_) {
+        bool expected = false;
+        if (!f5InitInFlight.compare_exchange_strong(expected, true, std::memory_order_acq_rel))
+            return State::Pending;
+
+        std::unique_ptr<Ticket::Job> job;
+        try {
+            ticket_ = std::make_shared<Ticket>();
+            ticket_->device = device;
+            job = std::make_unique<Ticket::Job>();
+            job->ticket = ticket_;
+        } catch (...) {
+            startError_ = StartError::Allocation;
+        }
+        if (job) {
+            if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                                   reinterpret_cast<LPCWSTR>(&Ticket::Worker), &job->module)) {
+                // Transfer the argument before the new thread can dispose of it.
+                auto* argument = job.release();
+                if (auto thread = CreateThread(nullptr, 0, Ticket::Worker, argument, 0, nullptr)) {
+                    CloseHandle(thread);
+                } else {
+                    job.reset(argument);
+                    FreeLibrary(job->module);
+                    startError_ = StartError::Thread;
+                }
+            } else {
+                startError_ = StartError::Module;
+            }
+        }
+        if (startError_ != StartError::None) {
+            job.reset();
+            ticket_.reset();
+            f5InitInFlight.store(false, std::memory_order_release);
+            return State::Failed;
+        }
+    }
+    const auto result = ticket_->state.load(std::memory_order_acquire);
+    if (result == State::Ready) {
+        active = std::move(ticket_->candidate);
+        ticket_.reset();
+    }
+    return result;
 }
 }

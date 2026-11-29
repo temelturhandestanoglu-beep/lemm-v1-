@@ -232,6 +232,7 @@ namespace LegacyFsr {struct Stage {
     ID3D12Resource* FullMotion(){return &fullMotion;}
     ID3D12Resource* FullDepth(){return &fullDepth;}
 };}
+// @IMMEDIATE_PREPARATION@
 struct Context {
     struct { GuideStage submitStage=GuideStage::Submission; } continuityGuard;
     AmdPreSr::DanielOutput::Continuity danielResidualHistory;
@@ -264,6 +265,8 @@ struct Context {
     Ptr<ID3D12Resource> heldBack;
     Ptr<ID3D12Resource> flowInput,flowSparse,flowScd,flowScdReadback;
     std::unique_ptr<F5LegacyFlow> f5Flow;
+    F5Preparation f5Preparation;
+    F5Preparation::State lastF5Preparation=F5Preparation::State::Idle;
     int flowContext=0,format=28;bool flowCreated=false,flowFailed=false,flowRecordingPending=false,sceneReadbackPending=false;
     std::string_view loggedFlowProvider="none";
     UINT flowFrames=0,flowSignature=UINT_MAX,width=10,height=10;

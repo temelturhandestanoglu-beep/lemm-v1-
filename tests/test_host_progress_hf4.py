@@ -23,6 +23,8 @@ def main():
     if not args.consumer_only:
         present = args.present.read_text()
         unit = (FIXTURE / 'prepare.cpp.in').read_text()
+        from test_f5_preparation_hf6 import immediate_preparation
+        unit = unit.replace("// @IMMEDIATE_PREPARATION@", immediate_preparation(ROOT, "Device"))
         unit = unit.replace('// @PRODUCTION_NATIVE@', block(present, '    void CopyNativeMotion('))
         unit = unit.replace('// @PRODUCTION_PREPARE@', block(present, '    GuideFrame PrepareGuides('))
         source, binary = out / 'prepare.cpp', out / 'prepare-boundary'

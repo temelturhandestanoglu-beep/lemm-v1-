@@ -322,6 +322,8 @@ struct Context
     bool sceneReadbackPending = false;
     UINT flowFrames = 0;
     std::unique_ptr<F5LegacyFlow> f5Flow;
+    F5Preparation f5Preparation;
+    F5Preparation::State lastF5Preparation = F5Preparation::State::Idle;
     FlowContinuity flowContinuity;
     UINT flowSignature = UINT_MAX;
     std::string_view loggedFlowProvider="none";
@@ -826,6 +828,17 @@ struct Context
     void ResetGuideHistory(bool retainHistoryResources = false)
     {
         GuideProgress::Scope progress(GuideDetail::GuideHistoryReset);
+        {
+            [[maybe_unused]] GuideProgress::PreserveLastError preserve;
+            if (retainHistoryResources) {
+                f5Preparation.RetryFailed();
+                if (lastF5Preparation == F5Preparation::State::Failed)
+                    lastF5Preparation = F5Preparation::State::Idle;
+            } else {
+                f5Preparation.Invalidate();
+                lastF5Preparation = F5Preparation::State::Idle;
+            }
+        }
         ResetMotionData();
         const bool keepFlow = retainHistoryResources && flowCreated && !flowFailed && !flowRecordingPending;
         if (!keepFlow) {
@@ -1324,7 +1337,29 @@ struct Context
             gpu.ptr += descriptorStride();
         }
         const auto config = Config::Instance();
-        const bool useF5 = !usingNative && config->LegacyFlowEngine.value_or_default() == 1;
+        using Preparation = F5Preparation::State;
+        const bool requestF5 = !usingNative && config->LegacyFlowEngine.value_or_default() == 1;
+        {
+            [[maybe_unused]] GuideProgress::PreserveLastError preserve;
+            const auto previous = lastF5Preparation;
+            if (requestF5)
+                lastF5Preparation = f5Preparation.PollOrStart(device.Get(), f5Flow);
+            else {
+                f5Preparation.Invalidate();
+                lastF5Preparation = Preparation::Idle;
+            }
+            if (lastF5Preparation != previous) {
+                if (lastF5Preparation == Preparation::Failed)
+                    LOG_WARN("F5 motion preparation: {}", f5Preparation.Error());
+                else if (lastF5Preparation == Preparation::Ready)
+                    LOG_INFO("NR-TRANSIENT-3 spatial cut guard available={}", f5Flow->TransientGuardAvailable());
+                else if (lastF5Preparation == Preparation::Pending)
+                    LOG_INFO("F5 motion preparation pending");
+            }
+        }
+        const bool useF5 = lastF5Preparation == Preparation::Ready;
+        const bool useFfx = !usingNative && !useF5 && (!requestF5 || (flowCreated && !flowFailed));
+        const bool noProvider = !usingNative && !useF5 && !useFfx;
         const F5LegacyFlow::Settings flowSettings {
             config->LegacyFlowCamera.value_or_default(), config->LegacyFlowEdges.value_or_default(),
             config->LegacyFlowStillHud.value_or_default(), config->LegacyFlowBackground.value_or_default(), neural, config->NrExposureGuard.value_or_default() };
@@ -1332,12 +1367,14 @@ struct Context
         // Respect its explicit FG setting. Synthetic depth is never passed to F5.
         const bool depthReversed = usingNative ? heldNative.depthReversed : config->FGXeFGDepthInverted.value_or_default();
         lastDepthReal = realDepth != nullptr;
-        const UINT signature = (usingNative?256u:0u) | useF5 | (lastDepthReal ? 32u : 0u) | (depthReversed ? 64u : 0u) |
+        constexpr UINT noProviderBit=512u, nativeBit=256u, f5Bit=1u;
+        constexpr UINT providerBits=noProviderBit | nativeBit | f5Bit;
+        const UINT signature = (noProvider?noProviderBit:0u) | (usingNative?nativeBit:0u) | (useF5?f5Bit:0u) | (lastDepthReal ? 32u : 0u) | (depthReversed ? 64u : 0u) |
             (useF5 ? (flowSettings.camera ? 2u : 0u) | (flowSettings.edges ? 4u : 0u) |
                      (flowSettings.stillHud ? 8u : 0u) | (flowSettings.background ? 16u : 0u) | (flowSettings.exposureGuard ? 128u : 0u) : 0u);
         using Reset=FrameLifecycle::ResetReason;
         const auto identity=CurrentFrameIdentity();
-        const std::string_view provider=usingNative ? "native" : useF5 ? "F5" : "FFX";
+        const std::string_view provider=usingNative ? "native" : useF5 ? "F5" : useFfx ? "FFX" : "none";
         if(loggedFlowProvider!=provider){
             GuideProgress::Scope transition(GuideDetail::FlowProviderTransition);
             [[maybe_unused]] GuideProgress::PreserveLastError preserve;
@@ -1356,14 +1393,14 @@ struct Context
         if (signature != flowSignature) {
             if(boundary==Reset::None && flowSignature!=UINT_MAX) {
                 const auto changed=flowSignature ^ signature;
-                if(changed & 256u) boundary=Reset::ProviderReinit;
-                else if(changed & (1u|2u|4u|8u|16u|64u|128u))boundary=Reset::UserRequest;
+                if(changed & providerBits) boundary=Reset::ProviderReinit;
+                else if(changed & (2u|4u|8u|16u|64u|128u))boundary=Reset::UserRequest;
             }
             // WaitForFrame above has completed before any histories or descriptors are reused.
             // FFX matches color alone. Arrival, loss or inversion of depth changes
             // this frame's densification and downstream history, but not the
             // consecutive color pair or its pending scene-cut measurement.
-            if (usingNative || useF5 || (flowSignature & 257u) != 0) {
+            if (!useFfx || (flowSignature & providerBits) != 0) {
                 if (f5Flow) GuideProgress::Call(GuideDetail::F5Reset, [&] { return f5Flow->Reset(); });
                 flowFrames = 0;
                 sceneReadbackPending = false;
@@ -1377,22 +1414,35 @@ struct Context
             CopyNativeMotion();
             flowValid=true;
         } else if (useF5) {
-            if (!f5Flow) {
-                f5Flow = GuideProgress::Call(GuideDetail::F5Construct, [&] { return std::make_unique<F5LegacyFlow>(); });
-                if (!GuideProgress::Call(GuideDetail::F5Init, [&] { return f5Flow->Init(device.Get()); }))
-                    LOG_WARN("F5 motion: {}", f5Flow->Error());
-                else LOG_INFO("NR-TRANSIENT-3 spatial cut guard available={}", f5Flow->TransientGuardAvailable());
-            }
             sceneCut = GuideProgress::Call(GuideDetail::F5Readback, [&] { return f5Flow->ReadSceneCut(); });
             flowValid = GuideProgress::Call(GuideDetail::F5Record, [&] { return f5Flow->Record(cmd.Get(), input.Get(), format, lastDepthReal ? depth.Get() : nullptr,
                                         depthReversed, motion.Get(), width, height, flowSettings,lastGuideFrame); });
-        } else {
+        } else if (useFfx) {
             flowValid = RecordFlow(lastDepthReal);
             sceneCut = ReadSceneCut();
             QueueSceneCut();
         }
         const bool guideReset = flowContinuity.Update(signature, flowValid, false);
         return {flowValid, guideReset, sceneCut, useF5, depthReversed};
+    }
+    std::string GuideMotionStatus(bool useF5, bool valid) const
+    {
+        if (usingNative) return "native game motion";
+        if (useF5) {
+            if (valid) return "F5 motion";
+            if (f5Flow->Failed()) return "F5 unavailable: " + f5Flow->Error();
+            return "F5 warming up";
+        }
+        std::string text;
+        if (loggedFlowProvider == "none") text = "no motion guide";
+        else if (valid) text = "FidelityFX Optical Flow";
+        else if (flowFailed) text = "synthetic guides; Optical Flow unavailable";
+        else text = "Optical Flow warming up";
+        if (lastF5Preparation == F5Preparation::State::Pending)
+            text += ", F5 preparation pending";
+        else if (lastF5Preparation == F5Preparation::State::Failed)
+            text += ", F5 preparation failed: " + f5Preparation.Error();
+        return text;
     }
     void UpdateGuideSafety(bool useF5,bool sceneCut,bool submissionProven=true,bool currentReadbackReady=true)
     {
@@ -1959,7 +2009,8 @@ struct Context
         if (neural && source.identity && sourceHistory.ResetRequired(source)) observation.resetFlags |= NC::SourceReset;
         if (measure)
         {
-            const bool failed = useF5 ? f5Flow && f5Flow->Failed() : flowFailed;
+            const bool failed = lastF5Preparation == F5Preparation::State::Failed ||
+                                (useF5 ? f5Flow->Failed() : flowFailed);
             telemetry.SetMotion(telemetryId, flowValid ? (usingNative?Telemetry::Motion::Native:Telemetry::Motion::Estimated) : Telemetry::Motion::Invalid,
                                 Util::MillisecondsNow());
             telemetry.SetIssue(telemetryId, flowValid ? Telemetry::Issue::None : failed ? Telemetry::Issue::FlowFailed
@@ -2513,11 +2564,7 @@ struct Context
         PublishGuideEstimate(motionSubmissionProven,guideList,useF5,currentSceneCut);
         if (!stopped)
             status = std::string("NR without upscaling (") +
-                     (usingNative ? std::string("native game motion") : useF5 ? (flowValid ? std::string("F5 motion") : f5Flow->Failed()
-                                    ? std::string("F5 unavailable: ") + f5Flow->Error() : std::string("F5 warming up"))
-                            : (flowValid ? std::string("FidelityFX Optical Flow")
-                               : flowFailed ? std::string("synthetic guides; Optical Flow unavailable")
-                                            : std::string("Optical Flow warming up"))) +
+                     GuideMotionStatus(useF5,flowValid) +
                      (lastDepthReal ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
                      ", stabilized): " +
                      (danielSourceBlocked ? std::string("Daniel NR: süreçte başka bir canlı kaynak etkin; gerçek kare kullanılıyor")

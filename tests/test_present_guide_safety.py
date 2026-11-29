@@ -115,6 +115,8 @@ def main(cases=CASES):
     body['backend_types']='\n'.join(re.search(pattern,header).group() for pattern in [r'using BeforeOwnConsumer = [^;]+;',r'struct OwnSubmission \{[^}]+\};',r'using FinishOwnConsumer = [^;]+;'])
     body['backend_decl']=re.search(r'bool SubmitOwnLists\([^;]+;',header).group()
     fixture = Path(__file__).with_name('present_guide_safety_fixture.cpp.in').read_text()
+    from test_f5_preparation_hf6 import immediate_preparation
+    fixture = fixture.replace("// @IMMEDIATE_PREPARATION@", immediate_preparation(root, "Device"))
     for name, section in body.items():
         fixture = fixture.replace('// @@PRODUCTION_' + name.upper() + '@@', section)
         (out / (name + '.cpp.txt')).write_text(section + '\n')

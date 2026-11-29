@@ -4,6 +4,7 @@
 #include "diagnostics/HostProgress.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include <algorithm>
+#include <atomic>
 #include <climits>
 #include <iostream>
 #include <sstream>
@@ -117,21 +118,22 @@ struct Config{
     static Config* Instance(){static Config c;return &c;}
 };
 struct F5LegacyFlow{
+    static inline unsigned initialized=0;
     struct Settings{bool camera,edges,stillHud,background,neural,exposureGuard;};
-    F5LegacyFlow(){boundary(0x64);}
-    bool Init(Device*){boundary(0x65);return initResult;}
+    bool Init(Device*){++initialized;return initResult;}
     bool ReadSceneCut(){boundary(0x19);return true;}
     template<class... T> bool Record(T&&...){boundary(0x1a);return initResult;}
     void Reset(){boundary(0x40);}
     const char* Error(){return "init failed";}bool TransientGuardAvailable(){return true;}
 };
+// @IMMEDIATE_PREPARATION@
 struct Context{
     Device d;Command command;ID3D12DescriptorHeap visible{true},cpu{false};
     ID3D12Resource mv{Motion,&d},z{Depth,&d},nativeMv{NativeMotion,&d};
     ComPtr<Device> device{&d};ComPtr<Command> cmd{&command};ComPtr<ID3D12DescriptorHeap> heap{&visible},clearCpu{&cpu};
     ComPtr<ID3D12Resource> motion{&mv},depth{&z},input{&z};
     struct{bool depthReversed=true;struct{int trackedState=0;}depthReceipt,mvReceipt;ComPtr<ID3D12Resource> mv;}heldNative;
-    bool usingNative=false,lastDepthReal=false,sceneReadbackPending=false;
+    bool usingNative=false,lastDepthReal=false,sceneReadbackPending=false,flowCreated=false,flowFailed=false;
     UINT width=10,height=10,flowSignature=UINT_MAX,flowFrames=0;int format=0;
     std::uint64_t guideEpoch=1,serial=4;
     FrameLifecycle::FrameIdentity lastSubmittedIdentity{},identity{44,55,66,77,8};
@@ -139,6 +141,8 @@ struct Context{
     std::string_view loggedFlowProvider="none";
     LegacyGuideSafety::FrameStamp lastGuideFrame{};
     std::unique_ptr<F5LegacyFlow> f5Flow;
+    F5Preparation f5Preparation;
+    F5Preparation::State lastF5Preparation=F5Preparation::State::Idle;
     struct {bool Update(unsigned,bool,bool){boundary(0x10);return false;}} flowContinuity;
     bool RecordFlow(bool){return true;} bool ReadSceneCut(){return false;} void QueueSceneCut(){}
     struct GuideFrame{bool valid,reset,sceneCut,useF5,depthReversed;};
@@ -164,7 +168,7 @@ int main(int argc,char** argv){
             prepareEntered=WinBoundary::now;
             try{
                 const auto result=c.PrepareGuides(offered,{71,3},true,corner?10:0,corner?10:0);
-                require(!throwAt && result.valid==initResult && result.useF5==(!native && run!=2) &&
+                require(!throwAt && result.valid==initResult && result.useF5==(initResult && !native && run!=2) &&
                         result.sceneCut==result.useF5 && result.depthReversed==native,"changed prepare outcome");
             }catch(const std::runtime_error& error){
                 require(throwAt && std::string(error.what())=="D3D failure","changed error/unexpected exception");
@@ -173,7 +177,7 @@ int main(int argc,char** argv){
             require(parent.detail==0x47000008 && parent.enteredAt==1020 && parentAge,"lost PrepareGuides or outer age");
         }
         require(errorsPreserved && GetLastError()==expectedError,"changed caller/D3D LastError");
-        // Literal call sequence pins short circuiting, descriptor increments and cold-only Init.
+        // Literal call sequence pins short circuiting, descriptor increments and adopted-provider recording.
         if(test!="provider"){
             std::vector<unsigned> expected;
             if(offered)expected={0x45,0x46};
@@ -183,7 +187,8 @@ int main(int argc,char** argv){
                 if(!throwAt)expected.insert(expected.end(),{0x5b,0x5c});
             }else expected.insert(expected.end(),{0x4c,0x4e,0x50,0x52,0x54,0x56,0x5e,0x5e,0x5e});
             if(native)expected.insert(expected.end(),{0x6a,0x5f,0x60,0x61,0x62,0x63,0x10});
-            else if(!throwAt)expected.insert(expected.end(),{0x6a,0x64,0x65,0x19,0x1a,0x10});
+            else if(!throwAt && initResult)expected.insert(expected.end(),{0x6a,0x40,0x19,0x1a,0x10});
+            else if(!throwAt)expected.push_back(0x10);
             // Check the blocked reader first, so on HF4 the reported failure is the broad detail.
             for(size_t i=0;i<operations.size();++i)if(observed[i]!=operations[i])
                 std::cerr<<test<<" operation 0x"<<std::hex<<operations[i]<<" published 0x"<<observed[i]<<'\n';
@@ -192,9 +197,7 @@ int main(int argc,char** argv){
         }else{
             require(transitions==std::vector<std::string>{"none F5 71 3 44 55 66 77 8 ","F5 FFX 71 3 44 55 66 77 8 "},
                     "missing, repeated or misidentified render-owner provider transition");
-            require(std::count(operations.begin(),operations.end(),0x65)==1 &&
-                    std::find(operations.begin(),operations.end(),0x6a)<std::find(operations.begin(),operations.end(),0x65),
-                    "provider selection not recorded before first F5 Init");
+            require(F5LegacyFlow::initialized==1,"same request started duplicate F5 work");
         }
         std::cout<<"PASS "<<test<<" actual PrepareGuides journal, return, call order and LastError\n";return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

@@ -382,6 +382,7 @@ struct Timer{void Poll(){}};
 struct Snapshot{std::uintptr_t context=0;LegacyGuideSafety::Decision safety;bool mfgEligible=false;UINT64 observedTick=0;};
 inline Snapshot guideSafetyReport;
 
+// @IMMEDIATE_PREPARATION@
 struct Context {
     struct { GuideStage submitStage=GuideStage::Submission; } continuityGuard;
     std::atomic_bool guidesLeased=false;bool guideResizePending=false;
@@ -411,6 +412,8 @@ struct Context {
     ComPtr<ID3D12Resource> flowInput,flowSparse,flowScd,flowScdReadback;
     ComPtr<ID3D12Resource> postFrame,postTarget,postMotion,postDepth,retired[2];
     std::unique_ptr<F5LegacyFlow> f5Flow;
+    F5Preparation f5Preparation;
+    F5Preparation::State lastF5Preparation=F5Preparation::State::Idle;
     std::unique_ptr<Stabilizer> stabilizer;
     Backend* mochizuki=nullptr;Colour* colourGuard=nullptr;Foveation* foveation=nullptr;
     Timer stageTimer;
@@ -535,7 +538,12 @@ int main(int argc,char** argv){
         using namespace AmdPresentExperimental;
         Context c;
         if(name=="failed-init-recreated-after-bypass"){
-            failCompile=true;frame(c);require(c.f5Flow->Failed()&&!c.f5Flow->ready_,"initialization did not fail");
+            failCompile=true;frame(c);
+#ifdef HAS_F5_PREPARATION
+            require(!c.f5Flow && c.lastF5Preparation==F5Preparation::State::Failed && counts.destroyed==1,"failed Init exposed a partial candidate");
+#else
+            require(c.f5Flow->Failed() && !c.f5Flow->ready_,"baseline initialization did not fail");
+#endif
             failCompile=false;c.Complete();c.BypassSource({71,3});frame(c);
             require(counts.created==2&&counts.destroyed==1&&counts.compile==2&&counts.copyPso==1&&
                 c.f5Flow->ready_&&!c.f5Flow->Failed()&&c.lastPreparedWarm,"failed F5 was not recreated after safe gap");

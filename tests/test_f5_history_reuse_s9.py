@@ -123,6 +123,8 @@ def main():
     end2=t.index('        if(guideSubmissionProven && lastGuideFrame.serial',end)
     sections['SUBMIT_GUIDE_ASSOCIATION']=t[end:end2]
     template = Path(__file__).with_name('f5_history_reuse_s9_fixture.cpp.in').read_text()
+    from test_f5_preparation_hf6 import immediate_preparation
+    template = template.replace("// @IMMEDIATE_PREPARATION@", immediate_preparation(root, "::ID3D12Device"))
     for k, v in sections.items():
         template = template.replace('// @'+k+'@', v)
         (out/(k.lower()+'.production.txt')).write_text(v+'\n')

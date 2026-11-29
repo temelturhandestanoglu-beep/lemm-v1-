@@ -132,6 +132,8 @@ struct F5LegacyFlow {
     bool ReadSceneCut(bool){return false;}void Reset(){}
     bool Submitted(Queue*,Command*,Fence*,UINT64){return true;}
 };
+// FFX-only fixture has no F5 request to invalidate.
+struct F5Preparation {enum class State{Idle,Failed};void Invalidate(){}void RetryFailed(){}};
 struct Backend {unsigned invalidations=0;void InvalidateHistory(){++invalidations;}};
 struct Detail {
     unsigned invalidations=0;
@@ -157,6 +159,8 @@ struct Context {
     bool flowRecordingPending=false;
     UINT flowFrames=17,flowSignature=0,width=16,height=16;int format=28;
     std::unique_ptr<F5LegacyFlow> f5Flow;
+    F5Preparation f5Preparation;
+    F5Preparation::State lastF5Preparation=F5Preparation::State::Idle;
     FlowContinuity flowContinuity;
     DlssNr::LegacyFrame::SourceStamp guideSource{71,3};
     DlssNr::LegacyFrame::SourceHistory sourceHistory;

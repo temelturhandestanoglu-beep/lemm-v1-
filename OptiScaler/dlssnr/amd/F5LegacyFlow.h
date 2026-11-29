@@ -4,6 +4,8 @@
 #include "LegacyGuideSafety.h"
 #include "F5GuideCapture.h"
 #include <wrl/client.h>
+#include <memory>
+#include <string>
 
 namespace AmdPresentExperimental {
 // Owned by PresentExperimental::Context. Its caller waits the Context fence
@@ -75,5 +77,24 @@ public:
     bool Valid() const { return valid_; }
     bool Failed() const { return failed_; }
     const std::string& Error() const { return error_; }
+};
+
+class F5Preparation {
+public:
+    enum class State { Idle, Pending, Ready, Failed };
+    F5Preparation();
+    ~F5Preparation();
+    F5Preparation(const F5Preparation&) = delete;
+    F5Preparation& operator=(const F5Preparation&) = delete;
+    State PollOrStart(ID3D12Device*, std::unique_ptr<F5LegacyFlow>& active);
+    void Invalidate();
+    void RetryFailed();
+    const std::string& Error() const;
+private:
+    struct Ticket;
+    enum class StartError { None, Allocation, Module, Thread };
+    std::shared_ptr<Ticket> ticket_;
+    ID3D12Device* device_ = nullptr; // Identity only. The ticket or active flow owns its device.
+    StartError startError_ = StartError::None;
 };
 }
