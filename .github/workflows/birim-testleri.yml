@@ -529,6 +529,18 @@ jobs:
           python3 -B tests/test_host_progress_hf4.py --out "$EVIDENCE/host-progress"
           python3 -B tests/test_fault_evidence_hf6.py --out "$EVIDENCE/fault-evidence"
           python3 -B tests/test_fault_evidence_integration_hf6.py --out "$EVIDENCE/fault-integration"
+      - name: HF7 süreç başına Daniel ayar dosyaları (CPU)
+        run: |
+          python3 -B tests/test_daniel_session_hf7.py --out "$RUNNER_TEMP/release110-hf7/session"
+      - name: HF7 Daniel hazırlık aşamaları (CPU)
+        run: |
+          python3 -B tests/test_daniel_preparation_hf7.py --out "$RUNNER_TEMP/release110-hf7/preparation"
+      - name: HF7 Present kilit sahipliği (CPU)
+        run: |
+          python3 -B tests/test_fg_present_lock_hf7.py --out "$RUNNER_TEMP/release110-hf7/present"
+      - name: HF7 hazırlık ve doktor raporları (CPU)
+        run: |
+          python3 -B tests/test_fault_evidence_hf7.py --out "$RUNNER_TEMP/release110-hf7/doctor"
       - name: Sunum regresyon kanıtları
         if: always()
         uses: actions/upload-artifact@v4
@@ -555,6 +567,7 @@ jobs:
             ${{ runner.temp }}/release104/
             ${{ runner.temp }}/release110/
             ${{ runner.temp }}/release110-hf4/
+            ${{ runner.temp }}/release110-hf7/
             ${{ runner.temp }}/model-aliases/
             ${{ runner.temp }}/model-selection/
             ${{ runner.temp }}/user-files/

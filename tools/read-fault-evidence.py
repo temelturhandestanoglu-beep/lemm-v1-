@@ -101,6 +101,10 @@ def record(w, published, pool, incomplete):
     return r
 
 
+def scope_key(r, invocation):
+    return (invocation, r['thread'], r['site_id'], r['entered'], r['evidence'], tuple(r['correlation'].items()))
+
+
 def decode(path):
     with path.open('rb') as f:
         data=f.read(152081)
@@ -163,8 +167,6 @@ def decode(path):
                 report['open'].append(r)
             if r['outcome']=='Returned' and r['return_time_known'] and (pool=='live' or r['kind'] in ('Prepared','Submitted','Completed','LongReturn')):
                 report['completed'].append(r)
-    def scope_key(r, invocation):
-        return (invocation,r['thread'],r['site_id'],r['entered'],r['evidence'],tuple(r['correlation'].items()))
     returns={scope_key(r,r['parent']) for r in report['history'] if r['copied_scope_return']}
     returns.update(scope_key(r,r['invocation']) for r in report['first_errors'] if r['kind']=='Scope')
     remaining=[]
@@ -255,6 +257,57 @@ def bridge(path, report):
     return result
 
 
+STAGES = ('', 'emeklilik', 'taşıyıcı', 'bağlam', 'çıktı', 'staging', 'dönüşüm', 'Fast')
+REASONS = ('', 'önceki sahip kilitli', 'önceki sahip farklı cihazda', 'önceki sahibin işi sürüyor',
+           'önceki yok etme hatası kalıcı', 'sahibin işi sürüyor', 'destroy işlevi eksik',
+           'destroy dönüş hatası', 'gerekli export eksik', 'create dönüş hatası', 'boş bağlam',
+           'observe dönüş hatası', 'geçersiz moduleId/contextId', 'çıkış sürüyor')
+
+
+def describe_record(r):
+    d, site = r['details'], r['site']
+    parts = [r['outcome'], f"{r['domain']} {r['raw']}"]
+    def win32(code):
+        name = {5: 'ERROR_ACCESS_DENIED', 32: 'ERROR_SHARING_VIOLATION'}.get(code)
+        return f"Win32 {code}" + (f" ({name})" if name else "")
+    if r['domain']=='Win32':
+        parts[-1] = win32(r['raw'])
+    if 'auxiliaryError' in d:
+        parts.append("yardımcı " + win32(d['auxiliaryError']))
+    if site in ('DanielSettingsFile','DanielFileCreate','DanielFileWrite','DanielFileFlush','DanielFileReplace'):
+        if 'role' in d:
+            parts.append('hedef '+{1:'global',2:'oyun'}.get(d['role'], str(d['role'])))
+        if 'object' in d:
+            parts.append(f"yol parmak izi {d['object']}")
+    if site in ('DanielWorker','DanielPrepareStage','DanielPrepareException') and 'phase' in d:
+        phase = d['phase']
+        parts.append('aşama '+(STAGES[phase] if 0 < phase < len(STAGES) else str(phase)))
+        if 4 <= phase <= 7 and 'observed' in d:
+            parts.append(f"slot {d['observed']}")
+        if 'role' in d:
+            reason = d['role']
+            parts.append('ret '+(REASONS[reason] if 0 < reason < len(REASONS) else str(reason)))
+        if 'detail' in d:
+            parts.append('istisna '+{1:'std::exception',2:'diğer C++ istisnası'}.get(d['detail'],str(d['detail'])))
+    if site=='FgLockHeld':
+        if 'object' in d:
+            parts.append(f"mutex {d['object']}")
+        if 'role' in d:
+            parts.append(f"işlem etiketi {d['role']}")
+    return ' | '.join(parts)
+
+
+def additional_errors(report):
+    def key(r):
+        return scope_key(r, r['parent'] if r['copied_scope_return'] else r['invocation'])
+    seen = {key(r) for r in report['first_errors']}
+    # Prefer history so a copied ending can name both its origin and its own event.
+    for r in (*report['history'], *report['retained_returns']):
+        if r['outcome']=='Failed' and key(r) not in seen:
+            seen.add(key(r))
+            yield r
+
+
 def summary(report):
     h=report['header']; c=report['coverage']
     lines=[f"{h['build']} | kaynak {h['revision']} | PID {h['pid']} | süreç doğumu {h['birth']}",
@@ -263,12 +316,14 @@ def summary(report):
            f"Eksik güncelleme: {len(c['incomplete'])}. Okunamayan yuva: {len(c['unreadable'])}. Kayıp bayrakları: {c['loss_flags']}.",
            f"Daha sonra dönüşü doğrulanan önceki açık gözlem: {len(c['superseded_running'])}.",
            "QPC süreleri çağıran CPU iş parçacığına aittir. İlk fırsat istisnası tek başına süreç çökmesini kanıtlamaz. SDK iç nedeni bilinmiyor."]
-    for key,label in [('open','Dönüşü gözlenmedi'),('first_errors','Bu kimlik için saklanan ilk hata'),('completed','Son gözlenen başarılı dönüş veya kilometre taşı')]:
-        for r in report[key][:1 if key=='completed' else 64]:
+    for records,label in [(report['open'],'Dönüşü gözlenmedi'),(report['first_errors'],'Bu kimlik için saklanan ilk hata'),
+                          (additional_errors(report),'Diğer saklanan hata'),
+                          (report['completed'][:1],'Son gözlenen başarılı dönüş veya kilometre taşı')]:
+        for r in records:
             identity=(f"çağrı {r['parent']} | olay {r['invocation']}" if r['copied_scope_return'] else f"çağrı {r['invocation']}")
             observation="Kapanış başladı, sonuç yayımlanmadı" if r['end_in_progress'] else label
             lines.append(f"{observation}: {r['site']} / {r['operation']} | {identity} | TID {r['thread']} | "
-                         f"{r['domain']} {r['raw']} | kimlik {json.dumps(r['correlation'],ensure_ascii=False)}")
+                         f"{describe_record(r)} | kimlik {json.dumps(r['correlation'],ensure_ascii=False)}")
     b=report['bridge']
     lines.append(f"Köprüde tam kimlikle doğrulanan gözlem: {len(b['observations']) if b['verified'] else 0}. Kısmi kimlikli satır: {b['partial_lines']}.")
     if 'unavailable' in b:

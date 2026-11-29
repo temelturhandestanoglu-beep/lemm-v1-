@@ -2,6 +2,8 @@
 #include "FaultEvidence.h"
 #include "../../external/nlohmann/json.hpp"
 #include <memory>
+#include <set>
+#include <string_view>
 
 namespace Lemmylevni::Diagnostics::FaultEvidence::Report {
 using Json=nlohmann::ordered_json;
@@ -61,7 +63,7 @@ inline Json Format(const Snapshot* snapshot,const std::string& path){
                 const auto& r=slot.record;row["record"]=Entry(r);
                 if(r.outcome==Outcome::Running && !slot.superseded){
                     const char* category=slot.incomplete?"uncertain_running":"open";
-                    Json op={{"invocation",r.invocation},{"operation",SiteName(r.site)},{"key",Key(r.correlation)}};
+                    Json op=Entry(r);
                     if(r.correlation.valid)for(const auto& f:s.failures)
                         if(f.committed && !f.superseded && Wire::SameCorrelation(f.record.correlation,r.correlation))
                             op["matching_retained_error"]=f.record.invocation;
@@ -79,6 +81,72 @@ inline Json Collect(const std::string& path){
     std::unique_ptr<Snapshot> s(new(std::nothrow) Snapshot{});const bool read=s && ReadSnapshot(*s);
     return Format(read?s.get():nullptr,path);
 }
+inline std::string Win32Code(uint64_t code){
+    auto result="Win32 "+std::to_string(code);
+    if(code==5)result+=" (ERROR_ACCESS_DENIED)";
+    if(code==32)result+=" (ERROR_SHARING_VIOLATION)";
+    return result;
+}
+
+template<size_t N>
+inline std::string NamedValue(uint64_t code,const char* const (&names)[N]){
+    return code<N && *names[code]?names[code]:std::to_string(code);
+}
+
+inline std::string RecordText(const Json& r){
+    static constexpr const char* outcomes[]={"Running","Returned","Failed","Deferred","Cancelled","Unwound","NoResult"};
+    static constexpr const char* domains[]={"None","HResult","Win32","Win32Wait","Ffx","XeFG","Ngx","ExceptionCode","Boolean","Vulkan","Lmxxf"};
+    const auto site=r.at("site").get<SiteId>();
+    const auto raw=r.at("raw").get<uint64_t>();
+    const auto domain=r.at("domain").get<uint32_t>();
+    const auto& d=r.at("details");
+    std::string text=r.at("operation").get<std::string>()+" | çağrı ";
+    if(!r.at("end_origin").is_null())text+=r.at("end_origin").dump()+" | olay ";
+    text+=r.at("invocation").dump()+" | TID "+r.at("thread").dump()+" | "+NamedValue(r.at("outcome").get<uint32_t>(),outcomes);
+    text+=" | "+(domain==unsigned(ResultDomain::Win32)?Win32Code(raw):NamedValue(domain,domains)+" "+std::to_string(raw));
+    if(d.contains("auxiliary_error"))text+=" | yardımcı "+Win32Code(d.at("auxiliary_error").get<uint64_t>());
+    if(site==SiteId::DanielSettingsFile || site==SiteId::DanielFileCreate || site==SiteId::DanielFileWrite ||
+       site==SiteId::DanielFileFlush || site==SiteId::DanielFileReplace){
+        static constexpr const char* roles[]={"","global","oyun"};
+        if(d.contains("role"))text+=" | hedef "+NamedValue(d.at("role").get<uint64_t>(),roles);
+        if(d.contains("object"))text+=" | yol parmak izi "+d.at("object").dump();
+    }
+    if((site==SiteId::DanielWorker || site==SiteId::DanielPrepareStage || site==SiteId::DanielPrepareException) && d.contains("phase")){
+        static constexpr const char* phases[]={"","emeklilik","taşıyıcı","bağlam","çıktı","staging","dönüşüm","Fast"};
+        static constexpr const char* reasons[]={"","önceki sahip kilitli","önceki sahip farklı cihazda","önceki sahibin işi sürüyor",
+            "önceki yok etme hatası kalıcı","sahibin işi sürüyor","destroy işlevi eksik","destroy dönüş hatası","gerekli export eksik",
+            "create dönüş hatası","boş bağlam","observe dönüş hatası","geçersiz moduleId/contextId","çıkış sürüyor"};
+        static constexpr const char* exceptions[]={"","std::exception","diğer C++ istisnası"};
+        const auto phase=d.at("phase").get<uint64_t>();
+        text+=" | aşama "+NamedValue(phase,phases);
+        if(phase>=4 && phase<=7 && d.contains("observed"))text+=" | slot "+d.at("observed").dump();
+        if(d.contains("role"))text+=" | ret "+NamedValue(d.at("role").get<uint64_t>(),reasons);
+        if(d.contains("detail"))text+=" | istisna "+NamedValue(d.at("detail").get<uint64_t>(),exceptions);
+    }
+    if(site==SiteId::FgLockHeld){
+        if(d.contains("object"))text+=" | mutex "+d.at("object").dump();
+        if(d.contains("role"))text+=" | işlem etiketi "+d.at("role").dump();
+    }
+    return text+" | kimlik "+r.at("key").dump();
+}
+
+inline void AppendErrors(std::string& text,const Json& data){
+    std::set<std::string> seen;
+    // A history copy has its own event ticket. Its parent identifies the original scope.
+    for(const char* pool:{"failures","history","live"}){
+        for(const auto& slot:data.at(pool)){
+            if(!slot.at("committed").get<bool>() || slot.at("superseded").get<bool>())continue;
+            const auto& r=slot.at("record");
+            if(r.at("outcome").get<Outcome>()!=Outcome::Failed)continue;
+            const auto& origin=r.at("end_origin").is_null()?r.at("invocation"):r.at("end_origin");
+            const auto key=Json::array({origin,r.at("thread"),r.at("site"),r.at("entered_qpc"),r.at("class"),r.at("key")});
+            if(!seen.insert(key.dump()).second)continue;
+            text+=std::string_view(pool)=="failures"?"\nBu kimlik için saklanan ilk hata: ":"\nDiğer saklanan hata: ";
+            text+=RecordText(r);
+        }
+    }
+}
+
 inline std::string Text(const Json& data){
     if(!data.is_object())return {};
     std::string text="Olay kaydı ("+data.at("status").get<std::string>()+")";
@@ -90,15 +158,14 @@ inline std::string Text(const Json& data){
     else text+=". Geçerli anlık kopya alınamadı.";
     if(data.contains("header")){
         text+=" Derleme: "+data.at("header").at("build").get<std::string>()+".";
-        unsigned shown=0;
         for(const auto& op:data.at("open")){
-            if(shown++==4)break;
-            text+=" "+op.at("operation").get<std::string>()+" #"+std::to_string(op.at("invocation").get<uint32_t>());
+            text+="\nDönüşü gözlenmedi: "+RecordText(op);
             if(op.contains("matching_retained_error"))text+=" için aynı kimlikle saklanan hata #"+
                 std::to_string(op.at("matching_retained_error").get<uint32_t>());
             text+=".";
         }
+        AppendErrors(text,data);
     }
-    return text+" SDK iç nedeni ve bağımsız köprü sonlandırma kanıtı bilinmiyor. İlk şans istisnası terminal sonuç göstermeyebilir.";
+    return text+"\nSDK iç nedeni ve bağımsız köprü sonlandırma kanıtı bilinmiyor. İlk şans istisnası terminal sonuç göstermeyebilir.";
 }
 }

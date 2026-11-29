@@ -183,7 +183,7 @@ int Run(const std::string& name)
     host.api->controlDefaults.struct_size=sizeof(MochizukiNrControls);
     controlRc=name=="controls-failed" || name=="controls-normal-reject";
     throwControls=name=="controls-unwind";
-    host.api->table.GetLastError=[](char*,size_t bytes){Need(bytes==256,"SDK last error buffer size");++errorReads;};
+    host.api->table.GetLastError=[](char*,uint32_t bytes)->int32_t {Need(bytes==256,"SDK last error buffer size");++errorReads;return LMXXF_NR_OK;};
     ID3D12Resource colour;
     AmdPreSr::Frame frame;
     frame.colour = &colour;

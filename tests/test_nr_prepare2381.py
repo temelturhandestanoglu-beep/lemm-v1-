@@ -18,7 +18,7 @@ CASES=('daniel-ready','daniel-no-substitution','daniel-partial','daniel-busy',
        'daniel-srgb-staging','daniel-denied-srv-staging','daniel-pending-receipt','daniel-submitted-inactive',
        'daniel-failed-fit-retry','daniel-failed-context-retry','daniel-failed-converter-retry',
        'daniel-failed-layout-change','daniel-fast-recovery','daniel-fast-ready','daniel-capacity-fit','daniel-capacity-convert',
-       'mochi-route-closed','mochi-hot-session-cold-model','mochi-builder','mochi-feature','mochi-unavailable','mochi-guides','mochi-depth-stencil')
+       'mochi-route-closed','mochi-hot-session-cold-model','mochi-worker-retention','mochi-builder','mochi-feature','mochi-unavailable','mochi-guides','mochi-depth-stencil')
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
     out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -49,7 +49,7 @@ def main():
         .replace('// @DANIEL_SLOT_HELPERS@',slot_helpers)
         .replace('// @MODEL_TYPES@',types).replace('// @MOCHI@',m).replace('// @RECORD_GUIDES@',guides)).replace('template<class T>struct Option', config_optional+'\ntemplate<class T>struct Option'))
     binary=out/'prepare';command=['c++','-std=c++20','-O1','-g','-pthread','-Wall','-Wextra','-Werror',
-        '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(ROOT/'OptiScaler'),'-I'+str(mochi.parent),'-I'+str(mochi.parent/'mochizuki_runtime'),str(source),'-o',str(binary)]
+        '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie','-I'+str(ROOT/'tests'),'-I'+str(ROOT/'OptiScaler'),'-I'+str(mochi.parent),'-I'+str(mochi.parent/'mochizuki_runtime'),str(source),'-o',str(binary)]
     built=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(built.stdout+built.stderr);rows=[]
     if built.returncode:print(built.stderr)
     else:

@@ -197,16 +197,16 @@ struct LmxxfBackend{
         PFN_MochizukiNrSetControls setControls=CaptureControls;
         MochizukiNrControls controlDefaults{},controlsSent{};
         bool controlsSentValid{};
-        struct {void (*GetLastError)(char*,size_t){};} table;
+        struct {decltype(LmxxfNrApi::GetLastError) GetLastError{};} table;
         PFN_MochizukiNrPrepareModel prepareModel=PrepareModel;unsigned features=MOCHIZUKI_NR_FEATURE_STRICT_PREPARE;}storage;
     Api* api=&storage;unsigned controls=0,statusReads=0,sessionStarts=0;
     struct GameRecording{ID3D12CommandList* game;};
-    bool Lmxxf()const{return false;}bool SendControls(const MochizukiNrControls* captured=nullptr);void RefreshRuntimeStatus(){++statusReads;}
+    bool Lmxxf()const{return false;}bool SendControls(const MochizukiNrControls* captured=nullptr);bool throwOnRefresh=false;void RefreshRuntimeStatus(){++statusReads;if(throwOnRefresh)throw std::runtime_error("status");}
     bool EnsureSession(){++sessionStarts;sessionReady=true;session=this;return true;}
     // @MODEL_TYPES@
     static DWORD WINAPI PrepareSessionWorker(void*);
     Live::Preparation PrepareAsync(const AmdPreSr::Frame&,const AmdPreSr::Settings&,std::uint64_t);
-    Live::Preparation Prepare(const AmdPreSr::Frame&,const AmdPreSr::Settings&,const ModelLayout* captured=nullptr,const MochizukiNrControls* controls=nullptr);
+    Live::Preparation Prepare(const AmdPreSr::Frame&,const AmdPreSr::Settings&,const ModelLayout* captured=nullptr,const MochizukiNrControls* controls=nullptr,bool* confirmedPending=nullptr);
     void RecordGuideInfo(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,LmxxfNrFrameInfo& fi){
         ID3D12GraphicsCommandList* cmd=nullptr;GameRecording* game=nullptr;
         // @RECORD_GUIDES@
@@ -216,6 +216,8 @@ namespace {struct SessionPreparation{LmxxfBackend* host;HMODULE module;LmvEviden
 // @CONTROL_HOST@
 // @MOCHI@
 }
+#include "fault_evidence/boundary_observer.h"
+#include <thread>
 int main(int argc,char** argv){try{
     using Result=DlssNr::Backend::Live::Preparation;
     Need(argc==2,"case required");const std::string name=argv[1];ID3D12Resource colour,motion,depth;
@@ -377,6 +379,65 @@ int main(int argc,char** argv){try{
             Need(step(5)==Result::Deferred,"old generation admitted a different model");
             try{queuedWorker(queuedArgument);}catch(const ThreadExit&){}
             Need(prepareCalls==2 && step(5)==Result::Ready,"new generation did not rebuild");
+        }else if(name=="mochi-worker-retention"){
+            namespace FE=Lemmylevni::Diagnostics::FaultEvidence;
+            FixtureEvidence::Install();
+            static const char* reason="another asynchronous network build still owns the build slot";
+            prepareCode=LMXXF_NR_UNAVAILABLE;
+            host.api->table.GetLastError=[](char* buf,uint32_t bytes)->int32_t {
+                std::snprintf(buf,bytes,"%s",reason);return LMXXF_NR_OK;
+            };
+            const auto readReason=host.api->table.GetLastError;
+            auto run=[&](unsigned epoch){
+                frame.identity.renderFrameId=epoch;
+                LmvEvidence::Context request(LmvEvidence::Request({},epoch));
+                const auto before=threads;
+                Need(host.PrepareAsync(frame,settings,epoch)==Result::Deferred && threads==before+1,"eligible retry not queued");
+                std::thread worker([]{try{queuedWorker(queuedArgument);}catch(const ThreadExit&){}});
+                worker.join();
+                Need(!host.readyModel.epoch && host.modelRetryAfter==tick+100,"raw4 changed model readiness or retry deadline");
+                tick+=99;
+                Need(host.PrepareAsync(frame,settings,epoch)==Result::Deferred && threads==before+1,"retry submitted before +100 ms");
+                ++tick;
+            };
+            for(unsigned epoch=1;epoch<=24;++epoch)run(epoch);
+            FE::Correlation key=LmvEvidence::Request({},55);
+            FE::Scope daniel(FE::SiteId::DanielWorker,FE::EvidenceClass::ApplicationWork,key);
+            daniel.Finish(FE::Outcome::Failed);
+            reason="colour format 42 is not supported";run(25);
+            reason="unrecognized status";run(26);
+            host.api->table.GetLastError=[](char*,uint32_t)->int32_t {throw std::runtime_error("query");};
+            run(27);
+            host.api->prepareModel=[](void*,const void*)->int32_t {throw std::runtime_error("prepare");};
+            run(28);
+            // A later throw overrides the verified inner observation for the worker only.
+            host.api->prepareModel=PrepareModel;host.api->table.GetLastError=readReason;
+            reason="another asynchronous network build still owns the build slot";host.throwOnRefresh=true;
+            run(29);
+            FE::Snapshot snapshot{};Need(FE::ReadSnapshot(snapshot),"no recorder snapshot");
+            bool retainedDaniel=false,retainedRaw4=false;
+            unsigned count=0;
+            for(const auto& f:snapshot.failures){
+                if(!f.committed)continue;
+                ++count;
+                retainedDaniel|=f.record.site==FE::SiteId::DanielWorker;
+                retainedRaw4|=f.record.site==FE::SiteId::MochiPrepareModel && f.record.raw==4;
+            }
+            std::cout<<"retained="<<count<<" daniel="<<retainedDaniel<<" dropped="<<snapshot.dropped<<" ";
+            Need(count==6 && retainedDaniel && retainedRaw4 && !snapshot.dropped,"worker pending exhausted genuine first errors");
+            unsigned pendingTransitions=0,failedTransitions=0;
+            for(const auto& slot:snapshot.history){
+                const auto& r=slot.record;
+                if(!slot.committed || r.site!=FE::SiteId::MochiModelWorker || r.kind!=FE::EventKind::Transition)continue;
+                if(r.correlation.ownerEpoch<=24 && r.outcome==FE::Outcome::Deferred)++pendingTransitions;
+                if(r.correlation.ownerEpoch>24 && r.outcome==FE::Outcome::Failed)++failedTransitions;
+            }
+            Need(pendingTransitions==24 && failedTransitions==5,"incorrect worker transition observations");
+            for(const auto& slot:snapshot.live){
+                const auto& r=slot.record;
+                if(slot.committed && r.site==FE::SiteId::MochiModelWorker)
+                    Need(r.outcome==(r.correlation.ownerEpoch<=24?FE::Outcome::Deferred:FE::Outcome::Failed),"incorrect worker scope outcome");
+            }
         }else if(name=="mochi-builder"){
             host.sessionReady=false;host.session=nullptr;
             for(unsigned i=0;i<200;++i)Need(host.Prepare(frame,settings)==Result::Deferred,"queued session became an accepted model");

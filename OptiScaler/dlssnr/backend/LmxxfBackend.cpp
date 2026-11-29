@@ -997,15 +997,17 @@ DWORD WINAPI LmxxfBackend::PrepareModelWorker(void* opaque)
     LmvEvidence::Milestone(LmvEvidence::Site::MochiModelWorker,LmvEvidence::EventKind::Started);
     auto result=Live::Preparation::Deferred;
     bool ready=false;
+    bool confirmedPending=false;
     try{
         bool usable=false;
         {
             std::lock_guard lock(host.recordMutex);
             usable=!host.exiting && !host.idleLeased && !host.idleQuarantined && host.EnsureSession();
         }
-        if(usable){result=host.Prepare(task->frame,task->settings,&task->layout,&task->controls);ready=result==Live::Preparation::Ready;}
-    }catch(...){result=Live::Preparation::Failed;}
-    const auto outcome=ready?LmvEvidence::Outcome::Returned:result==Live::Preparation::Deferred?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed;
+        if(usable){result=host.Prepare(task->frame,task->settings,&task->layout,&task->controls,&confirmedPending);ready=result==Live::Preparation::Ready;}
+    }catch(...){result=Live::Preparation::Failed;confirmedPending=false;}
+    const bool deferred=result==Live::Preparation::Deferred || confirmedPending;
+    const auto outcome=ready?LmvEvidence::Outcome::Returned:deferred?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed;
     work.Finish(outcome);
     LmvEvidence::Milestone(LmvEvidence::Site::MochiModelWorker,ready?LmvEvidence::EventKind::Prepared:LmvEvidence::EventKind::Transition,{},outcome);
     {
@@ -1065,9 +1067,10 @@ Live::Preparation LmxxfBackend::PrepareAsync(const AmdPreSr::Frame& frame,const 
         evidence,LmvEvidence::Object(this));
     CloseHandle(worker);return Result::Deferred;
 }
-Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,const ModelLayout* captured,const MochizukiNrControls* controls)
+Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,const ModelLayout* captured,const MochizukiNrControls* controls,bool* confirmedPending)
 {
     using Result=Live::Preparation;
+    if(confirmedPending)*confirmedPending=false;
     MochizukiCompatibilityLease routeAdmission;
     if(!Lmxxf() && !routeAdmission)return Result::Deferred;
     std::unique_lock record(recordMutex,std::try_to_lock);
@@ -1122,8 +1125,32 @@ Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPr
             }
         }
     }
-    const bool ready=LmvEvidence::ExactStatus(LmvEvidence::Site::MochiPrepareModel, LmvEvidence::ResultDomain::Lmxxf, LMXXF_NR_OK,
-                [&] { return api->prepareModel(session,&info); }, LmvEvidence::Model(info.flags,info.passes))==LMXXF_NR_OK;
+    const bool ready=LmvEvidence::Status(LmvEvidence::Site::MochiPrepareModel, LmvEvidence::ResultDomain::Lmxxf,
+        [&] { return api->prepareModel(session,&info); },
+        [&](int32_t raw) noexcept {
+            using LmvEvidence::Outcome;
+            if(raw==LMXXF_NR_OK)return Outcome::Returned;
+            if(raw!=LMXXF_NR_UNAVAILABLE || !api->table.GetLastError)return Outcome::Failed;
+            // The pinned runtime sets its calling thread's error on every UNAVAILABLE exit.
+            // Read it before RefreshRuntimeStatus. A missing terminator is not evidence.
+            std::array<char,256> buffer;
+            buffer.fill(char(0x7f));
+            try {
+                if(api->table.GetLastError(buffer.data(),buffer.size())!=LMXXF_NR_OK)return Outcome::Failed;
+            } catch(...) { return Outcome::Failed; }
+            const std::string_view bytes(buffer.data(),buffer.size());
+            const auto end=bytes.find('\0');
+            if(end==std::string_view::npos)return Outcome::Failed;
+            const auto reason=bytes.substr(0,end);
+            if(reason=="building the network (the first time takes about half a minute)" ||
+               reason=="another asynchronous network build still owns the build slot" ||
+               reason=="Fast fallback: waiting for the requested network/stage resources" ||
+               reason=="Live NR: requested model is still building; previous model cannot accept the switch"){
+                if(confirmedPending)*confirmedPending=true;
+                return Outcome::Deferred;
+            }
+            return Outcome::Failed;
+        }, LmvEvidence::Model(info.flags,info.passes))==LMXXF_NR_OK;
     RefreshRuntimeStatus();return ready?Result::Ready:Result::Failed;
 }
 
