@@ -340,8 +340,8 @@ DWORD WINAPI Run(void*)
                 if(LemmylevniControls::ReadNativeConfig(document,detail)) {
                     if(haveStamp && (!fileDocument || (*fileDocument!=document &&
                        !mochi::settings110::LiveCompatibilityEdit(*fileDocument,document)))){
-                        LemmylevniControls::MenuWriteRevision revision(LemmylevniControls::MenuWriteRevision::ClaimWatcher(
-                            path,fileDocument?&*fileDocument:nullptr,document,readStart,LemmylevniControls::MenuDocumentEpoch()));
+                        auto revision=LemmylevniControls::MenuWriteRevision::Watcher(
+                            path,fileDocument?&*fileDocument:nullptr,document,readStart,LemmylevniControls::MenuDocumentEpoch());
                         Invalidate();
                     }
                     fileDocument=std::move(document);

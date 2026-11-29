@@ -24,7 +24,7 @@ def compose():
     notifications += '\n' + cpp_block((BACKEND / 'Selector.cpp').read_text(),'void ModelChanged(')
     read = 'return FileOps(path).Read(text,missing);'
     assert unit.count(read) == 1
-    unit = unit.replace('namespace lemmy::store {', '#include <semaphore>\n'
+    unit = unit.replace('namespace lemmy::store {', '#include <functional>\n#include <semaphore>\n'
         'inline std::binary_semaphore entered{0},resume{0};\ninline std::atomic<bool> park{false};\n'
         'inline thread_local bool workerRole=false;\nnamespace lemmy::store {', 1)
     unit = unit.replace(read, 'const bool ok=FileOps(path).Read(text,missing);\n'
@@ -68,7 +68,7 @@ def main():
     imgui = ROOT / 'OptiScaler/include/imgui'
     config = out / 'imgui-config.h'
     config.write_text('#include "' + str(imgui / 'imconfig.h') + '"\n#undef IMGUI_ENABLE_FREETYPE\n')
-    cases = ('watch-short','watch-long','watch-before-notify','watch-coalesced','watch-replay','watch-gap','watch-external','watch-route','short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
+    cases = ('watch-short','watch-long','watch-before-notify','watch-coalesced','watch-replay','watch-gap','watch-wrong-old','watch-external','watch-route','short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
              'foreign-notification','stale-generation','status','invalid','missing','read-error','tooltip-unknown','tooltip-absent','tooltip-present')
     if args.watcher_only:cases=tuple(name for name in cases if name.startswith('watch-'))
     exe = out / 'interaction'
