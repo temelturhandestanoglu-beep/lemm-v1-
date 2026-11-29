@@ -1,9 +1,0 @@
-F5 optical flow integration for Lemmylevni Edition
-Source: https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass
-Revision: 4d72d53e521b34a5cda9dd4f63ee7f4cd0438035
-Original GPL-3.0 license is retained in LICENSE. Sources and embedded shader
-bytecode are copied unchanged. See original comments for algorithm attribution,
-including DLSS5-Feeder (Jean-Laurent ROUZIES and NIGos, MIT).
-Only OpticalFlow, SceneCut and TrustMask guide generation are connected here.
-F5's NVIDIA frame-generation output and native input hooks are not imported.
-Lemmylevni adapter: dlssnr/amd/F5LegacyFlow.*, F5GuideCopy.h.

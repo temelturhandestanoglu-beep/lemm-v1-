@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "product_revision": "d38da913800c079f1072d9fb8761a101818a56cc",
+  "production_files": [
+    {
+      "source": "OptiScaler/framegen/nvngx/DanielHostScope.cpp",
+      "fixture": "production/DanielHostScope.cpp",
+      "bytes": 10849,
+      "sha256": "7837f6acad1bcc56fe200757d11bfb7568bb5d6d55f2ceaed9671e16438a16b9"
+    },
+    {
+      "source": "OptiScaler/framegen/nvngx/DanielHostScope.h",
+      "fixture": "production/DanielHostScope.h",
+      "bytes": 565,
+      "sha256": "2671f8a996bc6c8765071305c40bd57e51bb83b45eb15721e5d866066c5a82c1"
+    },
+    {
+      "source": "OptiScaler/framegen/nvngx/DanielHostScopePolicy.h",
+      "fixture": "production/DanielHostScopePolicy.h",
+      "bytes": 507,
+      "sha256": "984694b9c7e6894ec1988264e42de002a3041418572760e2b84317b96ec5be7c"
+    },
+    {
+      "source": "OptiScaler/framegen/nvngx/DanielHostContract.h",
+      "fixture": "production/DanielHostContract.h",
+      "bytes": 7418,
+      "sha256": "3ecfca6d1b4d96572ce28ffe63e8a28252a316e3415751993db93a62cd20d556"
+    },
+    {
+      "source": "OptiScaler/framegen/nvngx/DanielSharedSettings.h",
+      "fixture": "production/DanielSharedSettings.h",
+      "bytes": 4174,
+      "sha256": "761543b503511558eb0ccb571d202c1453a6103512b9cc5ce03bffde096b3fbf"
+    }
+  ],
+  "carrier": {
+    "filename": "amd_fidelityfx_dx12.dll",
+    "bytes": 140288,
+    "sha256": "0215790b7c6537d747dd725d0ef65429387c5b48909a926fd3b8f0b89bd6b64d",
+    "source": "exact shipped HF7 carrier; not rebuilt"
+  },
+  "host": {
+    "filename": "neuralhub_host.dll",
+    "bytes": 15724544,
+    "sha256": "2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89",
+    "version": "v0.10.0-pre.1"
+  }
+}

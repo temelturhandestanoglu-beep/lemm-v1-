@@ -1,0 +1,94 @@
+name: Daniel actual-host cold activation investigation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['work/daniel-bootstrap-rootcause-20261129']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daniel-bootstrap-rootcause-20261129
+  cancel-in-progress: false
+
+jobs:
+  actual-host-bootstrap:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - name: Checkout isolated diagnostic fixture
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Read exact host already retained in this private repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: temelturhandestanoglu-beep/lemm-v1-
+          ref: '916bd66575aa8e099af50881293de5dfbacf595b'
+          path: vendor-input
+          sparse-checkout: development/v236-copy-carrier-input
+          persist-credentials: false
+
+      - name: Reconstruct and verify exact host
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          import hashlib, json, lzma, os
+          root = Path('vendor-input/development/v236-copy-carrier-input')
+          manifest = json.loads((root / 'manifest.json').read_text())
+          assert manifest['schema'] == 1 and len(manifest['parts']) == 18
+          parts = []
+          for i, row in enumerate(manifest['parts']):
+              assert row['path'] == f'host-{i:03d}.xz.part'
+              data = (root / row['path']).read_bytes()
+              assert len(data) == row['bytes']
+              assert hashlib.sha256(data).hexdigest() == row['sha256']
+              parts.append(data)
+          packed = b''.join(parts)
+          assert len(packed) == 13437352
+          assert hashlib.sha256(packed).hexdigest() == 'f829fc823331cc2cd880576de7249683d3d793ce3122964a791982c523df5605'
+          host = lzma.decompress(packed)
+          assert len(host) == 15724544
+          assert hashlib.sha256(host).hexdigest() == '2ca37e02af5730ad17add917fb1044b255f8dd06f9c41c6fe39899ab83828d89'
+          output = Path(os.environ['RUNNER_TEMP']) / 'nr-present-host' / 'neuralhub_host.dll'
+          output.parent.mkdir()
+          output.write_bytes(host)
+          print('EXACT_HOST_VERIFIED', len(host), hashlib.sha256(host).hexdigest())
+          '@ | python -
+          if ($LASTEXITCODE) { throw 'Exact host verification failed' }
+
+      - name: Compare initial On with production Off then On
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Checkout SHA mismatch' }
+          & ./tests/daniel_bootstrap_real/run.ps1 -HostDll "$env:RUNNER_TEMP/nr-present-host/neuralhub_host.dll" -OutDirectory "$env:RUNNER_TEMP/daniel-bootstrap-real"
+
+      - name: Print bounded diagnostic evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $root = "$env:RUNNER_TEMP/daniel-bootstrap-real"
+          if (Test-Path -LiteralPath $root) {
+            Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object {
+              $_.Extension -in '.json', '.jsonl', '.log'
+            } | ForEach-Object {
+              $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+              Write-Output "DANIEL_BOOTSTRAP_EVIDENCE $($_.FullName) bytes=$($_.Length) sha256=$hash"
+              if ($_.Length -le 180000) { Get-Content -LiteralPath $_.FullName }
+            }
+          }
+
+      - name: Retain private evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: daniel-bootstrap-real-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/daniel-bootstrap-real/**/*.json
+            ${{ runner.temp }}/daniel-bootstrap-real/**/*.jsonl
+            ${{ runner.temp }}/daniel-bootstrap-real/**/*.log
