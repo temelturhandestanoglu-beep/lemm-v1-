@@ -189,3 +189,74 @@ Aşağıdaki dosyalar bu çalışmada değişti. Ek fixture include'ları yalnı
 - `tools/fault-evidence-schema-v1.json`
 
 Kanıtlar CPU, kontrollü Win32/loader/hash ve D3D ABI sınırları, gerçek dosya sistemi ve çapraz derleyici üzerindendir. Windows DLL, fiziksel GPU ve oyun çalıştırılmadı. Gözlenen model anahtarı hatasının raporlanan oyun takılmasına neden olup olmadığı bilinmiyor. Temiz core build, tüm workflow, bağımsız inceleme ve paketleme denetleyicinin sonraki kapılarıdır.
+
+## Bağımsız inceleme sonrası düzeltme turu 1
+
+İnceleme tabanı `d10e9bc6e3b377d051236c5791ef5cc0eb1bab1b`, uygulama ve kalıcı test commit’i `1401c88e1a3fb2babf8973580813b6e9e6514201`. Beş Important bulgu için RED ve GREEN özetleri sırasıyla `validation/asset-check/fix1/red/results.json` (`passed: false`) ve `validation/asset-check/fix1/green/results.json` (`passed: true`) içindedir. Her özet grup komutuna, gerçek çıkış koduna, kaynak ve çıktı SHA-256 değerlerine bağlanır. Aşağıda `S` bu Git çalışma ağacını, `V` ise bu turun kanıt dizinini gösterir.
+
+### Üretim değişiklikleri ve davranış
+
+| Bulgu | Uygulama ve kalıcı kapsam |
+|---|---|
+| 1. Model hazırlığı | `LmxxfBackend.cpp/.h` ve `MochizukiControlOverrides.inc`. Kuyruğa giren görev host ayarlarını sahiplenir. Hostun belirlediği alanlar oturumun kendi ABI varsayılanlarının üzerine uygulanır. Aynı yakalanmış ham geçiş ve kilit açma değerleri hem efektif descriptor sayısını hem SetControls paketini belirler. Kabul edilmiş eşit pakette yeniden gönderim yapılmaz. Reddedilen pakette strict PrepareModel çağrısı ve hazır anahtar yayını yoktur. Aynı efektif layout ile kilit açma değişikliği yeni model işi üretmez. Normal kare SendControls çağrısı güncel host ayarlarını kullanmayı sürdürür. `passes_mode` host ABI’sinde ve hostun Reno alan listesinde yer almaz. |
+| 2. Menü/kök çekişmesi | `LemmylevniControls.cpp/.h` ve `DlssNr_Menu.cpp`. Host, mevcut Resolve ile kilit dışında seçtiği ilk geçerli modül/veri çiftini CAS ile süreç ömrüne yayımlar. Erken başarısız çözüm seçim hakkını tüketmez. Devam eden başka bir başarılı seçim varsa tüm tüketiciler o çifti kullanır. RenderMenu henüz yayımlanmamış kökü gözlemlerken dosya sorgusu başlatmaz. NativeRouteRequest’in 250 ms önbelleği tüketici thread’ine aittir. Böylece bir tüketicinin INI okuması diğerini ortak bir kilitte bekletmez. Normal başlangıçta dllmain mevcut rota sahibini zaten başlatır. Korunan runtime Binding’e değişiklik yoktur. |
+| 3. Dosya kimlikleri | `NrEngineAssets.h` ile `NrAssetCheck.h`. Her iki yol aynı seçili runtime, ağırlık ve maske kapsamındaki shader listesini dolaşır. Manifest ayrıca gözlenir. Hash doğrulayıcısı ve metadata gözlemi yükleyicinin aynı göreli dosya yolunu kullanır. Dosya tipi, göreli yol bileşenlerinin reparse durumu, boyut, mtime ve dosya kimliği doğrulama öncesi, Daniel probundan sonra ve yoklamada karşılaştırılır. Windows kolu volume serial/file index'i okur. Eksik metadata ile olumlu yayın yapılamaz. Değişmeyen yoklama bilet ve bitleri korur. |
+| 4. Terminal durum | `DanielRuntime.cpp`. Host yükleme hakkını tüketmişse ve başlangıç başarısızsa bootstrap işçisi hata metnini durum mutex’lerini almadan önce süreç ömrüne bir kez yayımlar. Durum okuyucusu yayınlanmış hatayı acquire ile görür. Başlangıç henüz sonuçlanmamışsa ayrı host bekleme satırını gösterir. Eşzamanlı başarılı veya bekleyen dosya denetimi terminal hata satırını değiştirmez. NrReady koşulları aynı kalır. |
+| 5. Birleşik doğrulama | Gerçek ImGui, EngineMenu::Draw, üretim callback’i, Config::QueueNrEngine, Profiles::Queue, RequestSelection, geçersizleştirme, DrawNativeSettings, DrawOfficialControls, NativeRouteRequest ve uyumluluk Read/OriginalModelInstalled gövdeleri aynı fixture içinde çalışır. İki motor aynı üretim CheckedAsset tanımını kullanır. DanielRuntime.cpp ile gerçek Open/okuma, hash güncelleme ve sonuç karşılaştırması tek C++ çeviri birimindedir. İşçi gerçek dosya baytlarını okurken menü Off kabul eder. |
+
+Kalıcı test bağımlılıkları `nr_control_fixture.py`, `nr_prepare2381.cpp.in`, `test_nr_prepare2381.py`, `nr_model_worker_hf6.cpp.in`, `test_nr_model_worker_hf6.py`, `nr_real_asset_fixture.py`, `nr_menu_real_platform.cpp.in`, `nr_engine_menu236.cpp`, `test_nr_engine_menu236.py`, `nr_asset_check_hf6.cpp.in`, `test_nr_asset_check_hf6.py`, `daniel_runtime_bootstrap.cpp.in`, `nr_engine_assets.cpp`, `mochizuki_model_alias20.cpp.in`, `mochizuki_storage_roots20.cpp.in`, `test_mochizuki_storage_roots20.py` ve `test_mochizuki_idle_owner.py` altındadır. Spec ve planda yalnız ilgili Task 3 sözleşmesi güncellendi.
+
+### RED komutları ve gözlenen çıktılar
+
+```sh
+S=/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix
+V=/workspace/library-files/lemmylevni-r5-hf6-20261129/validation/asset-check/fix1
+cd "$S"
+python3 -B "$V/red/model/probe.py" "$S"
+python3 -B "$V/red/root/probe.py" "$S"
+python3 -B tests/test_daniel_bootstrap.py --out /tmp/t3f1-terminalred --case new-nr-terminal-host-refused
+python3 -B "$V/red/legacy-hash/probe.py" "$S"
+python3 -B tests/test_nr_engine_menu236.py --real-probe --production-base d10e9bc6e3b377d051236c5791ef5cc0eb1bab1b --vendor "$V/vendor-paths.json" --out /tmp/t3f1-final-red
+```
+
+İlk iki komut inceleme tabanında özgün bağımsız deneylerin kopyalarıyla yürütüldü. Terminal deneyi aynı üretim tabanında yeni çekişme kontrolüyle derlendi. Tam derlenmiş kaynak `red/status/baseline.cpp` içindedir. Son komut bağımsız deneydeki yeni, gerçek digest fixture’ını aynı eski üretim gövdeleriyle yürütür. Bu beş komutun her biri 1 döndürdü.
+
+- Modelde ilk iş `task=2 / SetControls=3 / FrameInfo=2 / stack=3 / ready=2` oldu. Reddedilen SetControls için `controls.cache_valid=0 runtime.stack=1 ... ready.passes=2` ve sonraki aynı anahtar için `final_admission=Ready` görüldü.
+- İlk kök gözlemi `contended=1 menu_returned_before_release=0` verdi. Birleşik gerçek menü deneyi ayrıca `FAIL unbound Draw performed root filesystem query` üretti.
+- Terminal deneyinde `expected=Daniel NR: HostStart başlangıcı reddetti; yeniden başlatma gerekli` yanında `checked=Host, model ve copy adapter dosyaları doğrulandı.` ve `pending=Dosyalar denetleniyor.` yazıldı. Eski hash fixture’ında `original_verify=1 changed_same_size_verify=1 expected_changed_verify=0` çıktısı eşit uzunlukta bozulan dosyanın kabul edildiğini gösterdi.
+- Birleşik RED 7/14 geçti. Unbound menü ve runtime/manifest/shader için denetim sırasındaki ve sonrasındaki altı dosya değişimi başarısızdı. Runtime değişiminden sonra `same_size=1 same_mtime=1 ... final=1142 ... correct=0` görüldü. Ağırlığın eski metadata gözlemi bu iki ağırlık kontrolünü zaten geçiyordu.
+
+### GREEN komutları ve gözlenen çıktılar
+
+```sh
+python3 -B tests/test_nr_asset_check_hf6.py --out "$V/green/final"
+python3 -B tests/test_nr_engine_menu236.py --real-probe --vendor "$V/vendor-paths.json" --out /tmp/t3f1-release-vendor
+python3 -B tests/test_nr_prepare2381.py --out /tmp/t3f1-prepare-final
+python3 -B tests/test_mochizuki_storage_roots20.py --out /tmp/t3f1-roots-final
+python3 -B tests/test_mochizuki_model_alias20.py --out /tmp/t3f1-policy
+ASAN_OPTIONS=detect_leaks=0 python3 -B tests/test_mochizuki_idle_owner.py --out /tmp/t3f1-idle
+LD_LIBRARY_PATH=/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools/windows-cross/usr/lib/x86_64-linux-gnu python3 "$V/run-cross-syntax.py"
+```
+
+Her komut 0 döndürdü. Ana koşucu 16 Draw, 14 birleşik gerçek Draw/probe, 10 Daniel ve 7 model senaryosu ile ayar derleme/çalıştırma kontrollerini geçti. Gerçek paket girdileriyle ikinci birleşik koşu da 14/14 geçti. Hazırlık fixture’ı 40/40, kök fixture’ı 23/23, model menü kontrolleri 149/149 ve varlık politikası fixture’ı başarılıydı. Boş/güvenilmeyen ağırlık digest’i reddedildi. Idle resume, yeni oturuma aynı kontrol paketinin yalnız bir defa iletildiğini gösterdi. Gerçek Windows hedefi için DlssNr_Menu, LemmylevniControls, LmxxfBackend ve DanielRuntime derleme birimleri syntax kontrolünü geçti.
+
+```text
+controls_rejected=1 attempts=1 prepares=0 ready_epoch=0
+unlock-changed: sent_passes=8 effective=4 unlock=0 -> sent_passes=8 effective=8 unlock=1
+equivalent-unlock: final_admission=Ready workers=1 strict_calls=1
+off_generation=2 invalidated=1 file_hashes=919 host_hashes=1 compatibility_reads=0 native_queries=1 workers=1
+off_generation=2 invalidated=1 file_hashes=930 host_hashes=1 compatibility_reads=30 native_queries=31 workers=1
+unpublished_menu_filesystem_queries=0 worker_filesystem_queries=5
+same_size=1 same_mtime=1 case=runtime-after before=0 final=2048 sha_opens=919 host_hashes=1 correct=1
+same_size=1 same_mtime=1 case=shader-after before=0 final=2048 sha_opens=919 host_hashes=1 correct=1
+```
+
+Tam stdout, derleme komutları ve test kaynak bilgileri her grup dizinindedir. Native/compat uyumlu değişmeyen yoklamada ek SHA sayısı sıfırdır. Aynı uzunlukta bozuk runtime baytları yalnız Mochi sonucunu kapatır. Çekişmeli terminal durum testinde `expected`, `checked` ve `pending` alanlarının üçü de gerçek HostStart ret metnine eşittir.
+
+### Kanıt sınırları ve öz inceleme
+
+Üretim SHA karşılaştırması CPU üzerinde gerçek baytları OpenSSL SHA-256 ile işledi. Win32 dosya API’sinin yerine POSIX/C dosya işlemleri kullanıldı. Dosya paylaşma kiplerinin Windows çekirdeğindeki zorlaması, DLL yükleme, gerçek native ağ hazırlığı, oyun ve GPU çalıştırması bu deneylerin dışında kaldı. Model ABI kaydedicisi gerçek host ve native sanitization/stack-pass gövdelerini çalıştırır. Host ayar listesi native Fast kipini açmaz. Normal-kare kalite ve sağlayıcı politikalarına değişiklik yapılmadı.
+
+CI fixture’ı kapalı paket girdilerinin bulunmadığı koşullarda kontrollü baytlar ve açık test digest’leri kullanır. Dosya adları, maske politikası, shader boyutları ve üretim doğrulayıcı gövdeleri aynıdır. Ek paket koşusunda NeuralHub hostu ile Mochi runtime’lar, seçilen gerçek ağırlık ve shader baytları yerel doğrulanmış girdilerden kopyalandı. `green/draw-real/trust-data.json` dosyasında `fixture_digest_replacements={}` bulunur. Daniel’in beş baytlık indeksli model/carrier örnekleri, üretim Open’a verdikleri SHA ile denetlenir. Kökü zaten bağlı menünün mevcut ayar dosyası okuması ölçümde görünür. Ucuz yoklama dosyanın gözlenen kimliğini karşılaştırır. Aynı dosyada içeriği değiştiren bir yazıcının bütün gözlenen metadatayı eski haline getirmesini tespit etmek tam hash gerektirir.
+
+`git diff --check` geçti. Korunan runtime kaynak dizinleri ve workflow dosyası inceleme tabanıyla aynı. Önceki kimlik kapısındaki 48 grup ve özel 36/41 konumları korunuyor. Sabit runtime DLL SHA-256 değeri `2126769905d75623e48ff7f77bae0f5c59c64743bd4aec021486855fe6e88154`. Tüm workflow, temiz ürün derlemesi, yayın ve bağımsız yeniden inceleme denetleyicinin aşamalarıdır.
