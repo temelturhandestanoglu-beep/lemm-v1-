@@ -19,6 +19,8 @@ def compose():
     notifications = '\n'.join(cpp_block(route, marker) for marker in
         ('void Invalidate()', 'void MochizukiSelectionChanged()', 'void MochizukiSettingsChanged()',
          'void MochizukiLiveSettingsChanged()', 'std::uint64_t MochizukiSettingsGeneration()'))
+    loop=cpp_block(route,'DWORD WINAPI Run(')
+    watcher=loop[loop.index('            std::error_code error;'):loop.index('            const auto revision=')]
     notifications += '\n' + cpp_block((BACKEND / 'Selector.cpp').read_text(),'void ModelChanged(')
     read = 'return FileOps(path).Read(text,missing);'
     assert unit.count(read) == 1
@@ -34,7 +36,7 @@ def compose():
     controls_start = controls.index('namespace DlssNr::LemmylevniControls {')
     controls_end = controls.index('namespace {\nstd::string MigrationHostSettings')
     cache_start = controls.index('namespace {\nusing MenuClock')
-    production = controls[controls_start:controls_end] + controls[cache_start:]
+    production = controls[controls_start:controls_end] + cpp_block(controls,"bool ReadNativeConfig(") + controls[cache_start:]
     tooltip = (ROOT / 'OptiScaler/menu/LemmylevniHelp.h').read_text().split('inline void HelpMarker(')[0]
     tooltip = tooltip.removeprefix('#pragma once\n').replace('ImGui::TextUnformatted(text);', 'ImGui::TextUnformatted(text); drawnTooltip=text;') + '}\n'
     start = widgets.index('inline bool DrawNetwork(')
@@ -46,7 +48,7 @@ def compose():
     view = line('const auto menuSettings=')
     assert 'ObserveMenuSettings()' in view
     save = line('if (!LemmylevniControls::WriteChanges(')
-    return (unit + platform.replace('@NOTIFICATIONS@', notifications).replace('@CONTROLS@', production).replace('@TOOLTIP@', tooltip)
+    return (unit + platform.replace('@NOTIFICATIONS@', notifications).replace('@CONTROLS@', production).replace('@TOOLTIP@', tooltip).replace('@WATCH@',watcher)
             .replace('@WIDGETS@', widget_code).replace('@VIEW@', view).replace('@GUARD@', guard)
             .replace('@OPTIONS@', line('auto lemmy = ')).replace('@MODEL@', line(' oldInstalled = '))
             .replace('@NETWORK@', line('const bool networkSelected = ')).replace('@SAVE@', save)
@@ -62,7 +64,7 @@ def main():
     imgui = ROOT / 'OptiScaler/include/imgui'
     config = out / 'imgui-config.h'
     config.write_text('#include "' + str(imgui / 'imconfig.h') + '"\n#undef IMGUI_ENABLE_FREETYPE\n')
-    cases = ('short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
+    cases = ('watch-short','watch-long','watch-external','watch-route','short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
              'foreign-notification','stale-generation','status','invalid','missing','read-error','tooltip-unknown','tooltip-absent','tooltip-present')
     exe = out / 'interaction'
     cmd = ['c++','-std=c++20','-O0','-pthread','-DIMGUI_ENABLE_TEST_ENGINE',
