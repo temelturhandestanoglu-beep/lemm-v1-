@@ -5,20 +5,35 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tarfile
 from test_daniel_bootstrap import cpp_block, runtime_boundary
 
 CASES=('actual_blocked_draw','actual_blocked_compat','unbound-menu','warm-compat','daniel-denied','win-id-open','win-id-info','win-id-zero','win-id-good','stable-denial','stable-missing','stable-valid','stable-bad-hash','unchanged-content','unchanged-compat','bad-content',
        *(f'{name}-{when}' for name in ('runtime','manifest','shader','weight') for when in ('during','after')))
 def sha(data):return hashlib.sha256(data).hexdigest()
 
-def prepare(root,out, vendor=None,revision=None):
-    def source(file):
-        if not revision:return file.read_text()
-        return subprocess.check_output(['git','show',revision+':'+file.relative_to(root).as_posix()],cwd=root,text=True)
+def production_tree(repo,out,revision):
+    if not revision:return repo
+    commit=subprocess.check_output(['git','rev-parse','--verify',revision+'^{commit}'],cwd=repo,text=True).strip()
+    paths=['OptiScaler/Config.cpp','OptiScaler/DllNames.h','OptiScaler/hooks/LibraryLoad_Hooks.cpp',
+           'OptiScaler/dlssnr','OptiScaler/diagnostics','OptiScaler/framegen/nvngx','OptiScaler/include/imgui',
+           'third_party/mochizuki/windows/src/core','external/nlohmann/json.hpp']
+    archive=out/'production.tar'
+    subprocess.run(['git','archive','--format=tar','-o',str(archive),commit,*paths],cwd=repo,check=True)
+    tree=out/'production-base'
+    with tarfile.open(archive) as snapshot:
+        snapshot.extractall(tree,filter='data')
+    archive.unlink()
+    (out/'production-base.json').write_text(json.dumps({'commit':commit,'paths':paths},indent=2)+'\n')
+    return tree
+
+def prepare(root,out,vendor=None,fixtures=None):
+    fixtures=fixtures or root
+    def source(file):return file.read_text()
 
     backend=root/'OptiScaler/dlssnr/backend'
     runtime=root/'OptiScaler/framegen/nvngx'
-    platform=runtime_boundary(root)
+    platform=runtime_boundary(root,fixtures)
     base=out/'real-assets'
     mod=base/'mod'
     mod.mkdir(parents=True)
@@ -128,10 +143,13 @@ struct Config {
     # The normal render callback, including Config->Profiles->RequestSelection/Invalidate.
     draw=menu[menu.index('        Backend::EngineMenu::Draw'):menu.index('        ImGui::Separator();',menu.index('        Backend::EngineMenu::Draw'))]
     scope=next((line.strip() for line in menu.splitlines() if 'ObserveStorageRoots observedRoots' in line),'')
-    extra=(root/'tests/nr_menu_real_platform.cpp.in').read_text()
+    extra=(fixtures/'tests/nr_menu_real_platform.cpp.in').read_text()
     extra=extra.replace('// @CHECKED_ASSET@',check).replace('// @RUNTIME@',body).replace('// @ROOTS@',
         '\n'.join(cpp_block(controls,sign) for sign in ('mochi::storage::Roots StorageRoots()', 'std::filesystem::path File()', 'Options Read()', 'bool OriginalModelInstalled()', 'bool ReadNativeConfig(', 'mochi::settings110::RouteRequest NativeRouteRequest()')))
-    menu_cache=controls[controls.index('namespace {\nusing MenuClock'):controls.rindex('} // namespace DlssNr::LemmylevniControls')]
+    # Older menus perform direct reads and have no asynchronous menu worker.
+    menu_cache=''
+    if 'LemmylevniControls::ObserveMenuSettings()' in menu:
+        menu_cache=controls[controls.index('namespace {\nusing MenuClock'):controls.rindex('} // namespace DlssNr::LemmylevniControls')]
     extra=extra.replace('// @MENU_CACHE@',menu_cache)
     extra=extra.replace('const bool installed=std::filesystem::is_regular_file(model,ec);',
         '++(CheckFixture::workerRole ? CheckFixture::workerModelReads : CheckFixture::uiModelReads);\n'

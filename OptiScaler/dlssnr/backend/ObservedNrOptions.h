@@ -2,6 +2,7 @@
 #include "LemmylevniControls.h"
 #include <atomic>
 #include <mutex>
+#include <chrono>
 #include <optional>
 #include <string>
 
@@ -16,22 +17,30 @@ class ObservedNrOptions
     mutable std::mutex mutex_;
     uint64_t publishedEpoch_=0;
     std::optional<Options> value_;
+    std::optional<uint64_t> publishedGeneration_;
 public:
     uint64_t BeginRead() const { return epoch_.load(); }
-    void EndRead(uint64_t epoch, std::optional<Options> options)
+    bool Current(uint64_t epoch) const { return !writers_.load() && epoch==epoch_.load(); }
+    void EndRead(uint64_t epoch, std::optional<Options> options, std::optional<uint64_t> generation={})
     {
         std::unique_lock lock(mutex_,std::try_to_lock);
-        if (!lock || epoch!=epoch_.load() || writers_.load()) return;
+        if (!lock || !Current(epoch)) return;
         value_=options;
         publishedEpoch_=epoch;
+        publishedGeneration_=generation;
     }
-    std::optional<Options> Read() const
+    std::optional<Options> Read(std::optional<uint64_t> generation={}) const
     {
         std::unique_lock lock(mutex_,std::try_to_lock);
-        if (!lock || writers_.load() || publishedEpoch_!=epoch_.load()) return {};
+        if (!lock || !Current(publishedEpoch_) || (generation && publishedGeneration_ && generation!=publishedGeneration_)) return {};
         return value_;
     }
-    template<class Commit, class Parse> bool Write(Commit commit, Parse parse)
+    struct Committed {
+        uint64_t before, after;
+        std::string document;
+        Options options;
+    };
+    template<class Commit, class Parse> bool Write(Commit commit, Parse parse, std::optional<Committed>* receipt=nullptr)
     {
         const bool exclusive=writers_.fetch_add(1)==0;
         const auto start=epoch_.fetch_add(1)+1;
@@ -48,8 +57,23 @@ public:
             ok=commit(doc);
             if (ok && exclusive && epoch_.load()==start) result=parse(doc);
         }
-        if (result) EndRead(start+1,result);
+        if (result) {
+            EndRead(start+1,result);
+            if (receipt && Current(start+1))
+                receipt->emplace(Committed{start-1,start+1,std::move(doc),*result});
+        }
         return ok;
     }
 };
+// Only the drawing thread may continue its own previously displayed document.
+struct MenuReadout {
+    std::shared_ptr<const MenuSettings> settings;
+    std::filesystem::path source;
+    uint64_t generation{}, epoch{};
+    std::chrono::steady_clock::time_point checked{};
+};
+inline MenuReadout& DisplayedMenu() {
+    static thread_local MenuReadout view;
+    return view;
+}
 } // namespace DlssNr::LemmylevniControls

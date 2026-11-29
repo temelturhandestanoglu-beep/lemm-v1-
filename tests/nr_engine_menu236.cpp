@@ -100,17 +100,17 @@ int main(int argc,char** argv){
         p.Frame();p.Frame();p.Frame();
         std::this_thread::sleep_for(std::chrono::milliseconds(280));
         p.Frame();p.Frame();
-        const bool ok=F::compatReads>=compat+3 && F::observedModel && F::uiRootReads==reads &&
+        const bool ok=F::compatReads>=compat+3 && F::observedModel==true && F::uiRootReads==reads &&
             F::uiModelReads==modelReads && !reads && !modelReads && F::hashStarts==hash;
         std::cout<<"compat_draws="<<F::compatReads-compat<<" ui_root="<<F::uiRootReads<<" ui_model="<<F::uiModelReads
-                 <<" observed_model="<<F::observedModel<<" hash_delta="<<F::hashStarts-hash<<"\n";
+                 <<" observed_model="<<F::observedModel.value_or(false)<<" hash_delta="<<F::hashStarts-hash<<"\n";
         std::filesystem::remove(classic);
         ++F::settingsGeneration;
         const auto beforeRefresh=F::compatReads;
         p.Frame();
         Need(F::compatReads==beforeRefresh,"stale settings displayed before refresh");
         p.Frame();
-        Need(F::compatReads==beforeRefresh+1 && !F::observedModel && !F::uiRootReads && !F::uiModelReads,
+        Need(F::compatReads==beforeRefresh+1 && F::observedModel==false && !F::uiRootReads && !F::uiModelReads,
              "menu did not consume refreshed missing-model observation");
         Need(ok,"warm or expired compatibility draw queried storage or missed installed model");
     }else if(name=="daniel-denied" || name.starts_with("win-id-")){

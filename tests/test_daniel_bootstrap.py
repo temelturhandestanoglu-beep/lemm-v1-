@@ -64,12 +64,12 @@ def carrier_route(repo):
                       'static HMODULE FixtureLoadLibraryCheckW(std::wstring libName) {',
                       *(branch for _, branch in sorted(branches)), 'return nullptr; }'])
 
-def runtime_boundary(repo):
+def runtime_boundary(repo,fixtures=None):
     config=(repo/'OptiScaler/Config.cpp').read_text()
     methods='\n'.join(cpp_block(config, marker) for marker in [
         'Config::AssetConfig Config::ReadNrAssetConfig(', 'Config::AssetConfig Config::NrAssetConfigLocked(',
         'bool Config::TryCaptureNrAssetConfig(', 'Config::DanielPaths Config::DanielMfgPaths(', 'void Config::SetDanielMfgPath('] if marker in config)
-    return (repo/'tests/daniel_runtime_win32_fake.h').read_text().replace(
+    return ((fixtures or repo)/'tests/daniel_runtime_win32_fake.h').read_text().replace(
         '// @CARRIER_ROUTE@',carrier_route(repo)).replace('// @CONFIG_METHODS@',methods)
 
 

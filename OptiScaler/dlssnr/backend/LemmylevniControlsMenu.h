@@ -8,7 +8,7 @@
 
 namespace DlssNr::LemmylevniControls
 {
-inline bool DrawNetwork(Options& options, bool originalModelInstalled)
+inline bool DrawNetwork(Options& options, std::optional<bool> originalModelInstalled)
 {
     bool changed = false;
     const char* models[] = { "CC_SMALL_FP8", "CC_SILVER_AARDWOLD (310.8)" };
@@ -18,7 +18,7 @@ inline bool DrawNetwork(Options& options, bool originalModelInstalled)
     {
         for (int i = 0; i < 2; ++i)
         {
-            const bool available = i == 0 || originalModelInstalled;
+            const bool available = i == 0 || originalModelInstalled.value_or(false);
             ImGui::BeginDisabled(!available);
             if (ImGui::Selectable(models[i], selected == i))
             { options.model = i == 0 ? 0 : 2;
@@ -26,7 +26,8 @@ inline bool DrawNetwork(Options& options, bool originalModelInstalled)
               changed = true; }
             ImGui::EndDisabled();
             if (!available)
-                Lemmylevni::UI::Tooltip("CC_SILVER_AARDWOLD model weights are not installed.");
+                Lemmylevni::UI::Tooltip(originalModelInstalled.has_value() ? "CC_SILVER_AARDWOLD model weights are not installed." :
+                    "CC_SILVER_AARDWOLD modelinin kurulum durumu bilinmiyor.");
             if (selected == i) ImGui::SetItemDefaultFocus();
         }
         ImGui::EndCombo();
@@ -252,7 +253,7 @@ inline bool DrawWarmup(Options& options)
 }
 // Aggregate renderer for embedded integrations and CPU interaction checks. The
 // native host places these same renderers in the matching sections of its page.
-inline bool DrawControls(Options& options, bool originalModelInstalled)
+inline bool DrawControls(Options& options, std::optional<bool> originalModelInstalled)
 {
     ImGui::SeparatorText("Neural rendering");
     bool changed = DrawNetwork(options, originalModelInstalled);

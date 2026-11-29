@@ -1004,7 +1004,7 @@ void RenderMenu(Config* config, float menuResScale)
             lemmy.model = LemmylevniControls::SelectedModel(lemmy.model,
                 !lemmy.officialModelExplicit&&config->AssetModelFlags().original, false);
             const auto lemmyBeforeEdit = lemmy;
-            const bool oldInstalled = menuSettings->originalInstalled.value_or(false);
+            const auto oldInstalled = menuSettings->originalInstalled;
             if(!menuSettings->originalInstalled)ImGui::TextDisabled("Eski modelin kurulum durumu bilinmiyor.");
             HelpMarker("Lemmylevni Edition neural rendering, using the Mochizuki Vulkan engine. "
                        "The controls below share this page; no separate NR Control window is needed. "

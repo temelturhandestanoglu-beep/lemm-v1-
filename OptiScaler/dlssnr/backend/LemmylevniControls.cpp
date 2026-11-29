@@ -57,15 +57,14 @@ std::filesystem::path File()
 Options Read()
 {
     const auto epoch=observed.BeginRead();
-    std::string text;
+    std::string text,error;
     bool missing=false;
     const auto file=File();
     const bool ok=!file.empty() && lemmy::store::ReadText(file,text,missing);
     auto options=ReadOptions(text);
-    observed.EndRead(epoch,ok && !missing && text.find('\0')==std::string::npos ? std::optional(options) : std::nullopt);
+    observed.EndRead(epoch,ok && !missing && mochi::settings110::Validate(text,error) ? std::optional(options) : std::nullopt);
     return options;
 }
-std::optional<Options> TryReadObservedOptions() { return observed.Read(); }
 
 static bool SaveObserved(const Options& options, const Options* baseline)
 {
@@ -75,15 +74,29 @@ static bool SaveObserved(const Options& options, const Options* baseline)
     if (updates->empty()) return true;
     const auto previous = observed.Read();
     bool liveCommit=false;
+    auto& view=DisplayedMenu();
+    const bool editingView=baseline && view.settings && view.source==file;
+    bool sameDocument=false;
+    std::optional<ObservedNrOptions::Committed> receipt;
     const bool saved = observed.Write([&](std::string& committed) {
         lemmy::store::WindowsOps ops(file);
         std::string error;
         return mochi::settings110::Transaction(ops,[&](const std::string& original,std::string&)->std::optional<std::string>{
             auto next=CompatibilityDocument(original,options,baseline);
             liveCommit=next && mochi::settings110::LiveCompatibilityEdit(original,*next);
+            sameDocument=editingView && liveCommit && view.settings->document==original;
             return next;
         },error,&committed);
-    },ReadOptions);
+    },ReadOptions,editingView?&receipt:nullptr);
+    if (sameDocument && receipt && receipt->before==view.epoch) {
+        auto next=std::make_shared<MenuSettings>();
+        next->document=std::move(receipt->document);
+        next->options=receipt->options;
+        next->route=mochi::settings110::Route(next->document);
+        next->originalInstalled=view.settings->originalInstalled;
+        view.settings=std::move(next);
+        view.epoch=receipt->after;
+    }
     if (saved && !liveCommit && (baseline ? baseline->model != options.model : !previous || previous->model != options.model))
         Backend::ModelChanged(Backend::Kind::Mochizuki);
     if(saved) {
@@ -192,47 +205,49 @@ namespace {
 using MenuClock=std::chrono::steady_clock;
 struct MenuObservation {
     std::mutex mutex;
-    std::shared_ptr<const MenuSettings> settings;
-    uint64_t generation{}, optionsEpoch{};
-    MenuClock::time_point checked{}, retry{};
-    bool working{};
+    MenuReadout sample;
+    MenuClock::time_point retry{};
+    uint64_t requestedGeneration{}, requestedEpoch{};
+    std::atomic<bool> working{false};
 };
 MenuObservation& MenuCache() {static auto* cache=new MenuObservation;return *cache;}
 
 DWORD WINAPI RefreshMenuSettings(void* module)
 {
     auto& cache=MenuCache();
-    const auto generation=Backend::MochizukiSettingsGeneration();
-    const auto optionsEpoch=observed.BeginRead();
-    const auto started=MenuClock::now();
-    std::shared_ptr<MenuSettings> result;
-    try {
-        const auto roots=StorageRoots();
-        if(mochi::storage::Usable(roots)){
-            result=std::make_shared<MenuSettings>();
-            std::string text,error;
-            bool missing=false;
-            if(lemmy::store::ReadText(roots.data / L"dlssnr-amd.ini",text,missing) && !missing &&
-               mochi::settings110::Validate(text,error)){
-                result->route=mochi::settings110::Route(text);
-                result->options=ReadOptions(text);
-                result->document=std::move(text);
-                std::error_code ec;
-                const auto model=nr::model_paths::base(roots.data / L"dlssnr-amd",false);
-                const bool installed=std::filesystem::is_regular_file(model,ec);
-                if(!ec || ec==std::errc::no_such_file_or_directory)result->originalInstalled=installed;
-            }else{
-                result->route.blocked=true;
-                result->route.reasons.push_back(error.empty()?"Mochi ayar dosyası okunamadı veya henüz oluşturulmadı.":std::move(error));
-            }
-        }
-    }catch(...){result.reset();}
     {
+        MenuReadout sample;
+        sample.generation=Backend::MochizukiSettingsGeneration();
+        sample.epoch=observed.BeginRead();
+        sample.checked=MenuClock::now();
+        std::optional<Options> options;
+        try {
+            const auto roots=StorageRoots();
+            if(mochi::storage::Usable(roots)){
+                sample.source=roots.data / L"dlssnr-amd.ini";
+                auto result=std::make_shared<MenuSettings>();
+                std::string text,error;
+                bool missing=false;
+                if(lemmy::store::ReadText(sample.source,text,missing) && !missing && mochi::settings110::Validate(text,error)){
+                    result->route=mochi::settings110::Route(text);
+                    result->options=ReadOptions(text);
+                    result->document=std::move(text);
+                    std::error_code ec;
+                    const auto model=nr::model_paths::base(roots.data / L"dlssnr-amd",false);
+                    const bool installed=std::filesystem::is_regular_file(model,ec);
+                    if(!ec || ec==std::errc::no_such_file_or_directory)result->originalInstalled=installed;
+                    options=result->options;
+                }else{
+                    result->route.blocked=true;
+                    result->route.reasons.push_back(error.empty()?"Mochi ayar dosyası okunamadı veya henüz oluşturulmadı.":std::move(error));
+                }
+                sample.settings=std::move(result);
+            }
+        }catch(...){sample.settings.reset();options.reset();}
         std::lock_guard lock(cache.mutex);
-        cache.settings=std::move(result);
-        cache.generation=generation;
-        cache.optionsEpoch=optionsEpoch;
-        cache.checked=started;
+        if(sample.generation==Backend::MochizukiSettingsGeneration())
+            observed.EndRead(sample.epoch,options,sample.generation);
+        cache.sample=std::move(sample);
         cache.retry=MenuClock::now()+std::chrono::milliseconds(250);
         cache.working=false;
     }
@@ -246,16 +261,39 @@ std::shared_ptr<const MenuSettings> ObserveMenuSettings()
     ObserveStorageRoots observe;
     if(!StorageRoots().valid)return {};
     auto& cache=MenuCache();
+    auto& view=DisplayedMenu();
     std::unique_lock lock(cache.mutex,std::try_to_lock);
-    if(!lock)return {};
     const auto now=MenuClock::now();
     const auto generation=Backend::MochizukiSettingsGeneration();
-    const auto optionsEpoch=observed.BeginRead();
-    const bool current=cache.generation==generation && cache.optionsEpoch==optionsEpoch;
-    auto published=current && now-cache.checked<std::chrono::seconds(1)
-        ?cache.settings:nullptr;
-    if(cache.working || (current && now<cache.retry))return published;
+    const auto epoch=observed.BeginRead();
+    if(lock && cache.sample.generation==generation){
+        const auto& sample=cache.sample;
+        if(sample.epoch==epoch){
+            view=sample;
+        }else if(view.generation==generation && view.epoch==epoch && view.settings &&
+                 sample.checked>view.checked){
+            // Only a successful matching local live edit can carry the document
+            // across epochs. Fresh worker metadata has its own observation time.
+            if(sample.source==view.source && sample.settings && !sample.settings->document.empty()){
+                if(view.settings->originalInstalled!=sample.settings->originalInstalled){
+                    auto updated=std::make_shared<MenuSettings>(*view.settings);
+                    updated->originalInstalled=sample.settings->originalInstalled;
+                    view.settings=std::move(updated);
+                }
+                view.checked=sample.checked;
+            }else{
+                view={};
+            }
+        }
+    }
+    const bool current=view.generation==generation && observed.Current(view.epoch);
+    auto published=current && now-view.checked<std::chrono::seconds(1)?view.settings:nullptr;
+    if(!lock || cache.working || (now<cache.retry && (published ||
+       (generation==cache.requestedGeneration && epoch==cache.requestedEpoch))))return published;
     cache.working=true;
+    cache.requestedGeneration=generation;
+    cache.requestedEpoch=epoch;
+    cache.retry=now+std::chrono::milliseconds(250);
     lock.unlock();
     HMODULE module=nullptr;
     if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,reinterpret_cast<LPCWSTR>(&RefreshMenuSettings),&module)){
@@ -265,12 +303,10 @@ std::shared_ptr<const MenuSettings> ObserveMenuSettings()
         }
         FreeLibrary(module);
     }
-    lock.lock();
     cache.working=false;
-    cache.generation=generation;
-    cache.optionsEpoch=optionsEpoch;
-    cache.settings.reset();
-    cache.retry=now+std::chrono::milliseconds(250);
-    return {};
+    return published;
+}
+std::optional<Options> TryReadObservedOptions() {
+    return observed.Read(Backend::MochizukiSettingsGeneration());
 }
 } // namespace DlssNr::LemmylevniControls
