@@ -1,0 +1,1644 @@
+diff --git a/.github/workflows/birim-testleri.yml b/.github/workflows/birim-testleri.yml
+index e924f4297a4b9461df1a9da6b99fbf4ed39f6ac8..f26a0d6147ab18d6fe9988e675c8453cfecce2ed 100644
+--- a/.github/workflows/birim-testleri.yml
++++ b/.github/workflows/birim-testleri.yml
+@@ -509,6 +509,8 @@ jobs:
+           python3 -B tests/test_mochi110_xefg_admission_status.py --out "$EVIDENCE/xefg-admission-status"
+           python3 -B tests/test_mochi110_hotfix_geometry.py --out "$EVIDENCE/hotfix-geometry"
+           python3 -B tests/test_mochi110_hotfix_hooks.py --out "$EVIDENCE/hotfix-hooks"
++          python3 -B tests/test_daniel_carrier_isolation.py --out "$EVIDENCE/daniel-carrier-isolation"
++          python3 -B tests/test_daniel_carrier_isolation.py --standalone --out "$EVIDENCE/daniel-carrier-standalone"
+           for test in mochi110_native_owner mochi110_native_receipts mochi110_native_network test_mochi110_native_states test_mochi110_route_gate mochi110_removed_models; do
+             c++ -std=c++20 -O2 -g -pthread -fsanitize=undefined -fno-sanitize-recover=all -I. -Iexternal/vulkan/include -Ithird_party/mochizuki/windows/src/core "tests/$test.cpp" -o "$EVIDENCE/$test"
+             "$EVIDENCE/$test"
+diff --git a/OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h b/OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..26744bd75a913fb45172c0766a95b5d18b0cc592
+--- /dev/null
++++ b/OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h
+@@ -0,0 +1,13 @@
++#pragma once
++#include <windows.h>
++
++namespace nr::embedded {
++inline bool IsPrivateNrCarrier(HMODULE module) {
++    // Daniel's copy adapter shares an FFX basename with game providers. Its
++    // context/dispatch hooks belong to the Daniel host, including while that
++    // host is still starting. Inspect public markers without calling them.
++    return module && GetProcAddress(module, "LemmylevniFfxCopyIdentity") &&
++        GetProcAddress(module, "LemmylevniFfxCopyBind") &&
++        GetProcAddress(module, "LemmylevniFfxCopyObserve");
++}
++}
+diff --git a/docs/superpowers/plans/2026-11-29-daniel-carrier-isolation.md b/docs/superpowers/plans/2026-11-29-daniel-carrier-isolation.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1d94944c41b61c671620c49b822fbec1dc4f9635
+--- /dev/null
++++ b/docs/superpowers/plans/2026-11-29-daniel-carrier-isolation.md
+@@ -0,0 +1,59 @@
++# Daniel carrier isolation repair
++
++## Scope and evidence
++
++Base: `d38da913800c079f1072d9fb8761a101818a56cc` (complete HF7 source).
++The user's request is to fix Daniel and deliver a complete package without a
++1.04 rollback or asking the user to run another experiment.
++
++A reproducible integration defect exists in the new Mochi native route. Its
++two FFX discovery functions recognize all copies of an FFX basename, including
++the private Daniel copy carrier. They attempt to hook create, destroy, query,
++configure and dispatch. Daniel's readiness check accepts changed create and
++dispatch prologues; those changes can therefore be caused by Mochi alone while
++the Daniel host has not installed its own hooks. The carrier's dispatch caller
++also belongs to Daniel's output provenance contract and must remain intact.
++
++The controlled-boundary RED observes five hook attempts against the private
++carrier and false readiness without host hooks. The baseline is extracted from
++the exact source commit, not reconstructed from a prose model.
++
++## Minimal repair
++
++1. Identify the private carrier by the joint presence of its three existing
++   public identity/bind/observe exports. Inspect exports without executing them.
++2. In the embedded Mochi native build, exclude that module before either FFX
++   scanner allocates a tracking slot or installs hooks. Keep ordinary game FFX
++   providers and the standalone upstream build unchanged.
++3. Preserve Daniel's public API, caller provenance, output receipts, GPU fences,
++   retry behavior, quality settings and bootstrap behavior.
++4. Retain a regression that runs the actual two scanner bodies and readiness
++   check with controlled module enumeration and MinHook boundaries. Compare the
++   immutable failing baseline with current source, including incomplete marker
++   combinations and load ordering.
++5. Update the two upstream adaptation identities, independently review the
++   repair, run affected native integration regressions and build the complete
++   native DLL from a clean committed snapshot.
++6. Assemble a full package using the sealed HF7 payload. Replace the native DLL
++   and necessary current metadata/seals, verify every preserved file, and verify
++   installation/upgrade/rollback using the existing installer. Preserve exact
++   source revisions for reused binaries.
++
++## Separate unresolved incident
++
++The observed PID 5060 incident is an `OptiScalerDx9Host.exe` run. Its source
++explicitly prevents the Mochi native DLL route, so this carrier repair is not
++proof that its open inner XeFG `Present1` has been fixed. That incident's own
++frame fence completed before the open SDK Present. No cross-thread deadlock was
++proved, and no timeout or lock change is justified by the retained evidence.
++
++A second investigation found that the previous real-host fixture started with
++Provider On, while production starts Off and later publishes On. A new public
++API probe covering the real Off-to-On boundary was submitted as GitHub commit
++`9c679c37f617e1f8cbc19a582671a86844ce8f21`. Run `46290693528` failed with no
++assigned runner and zero steps. The probe did not execute; the reason for the
++runner failure is unknown. The new package must not claim actual-host, physical
++GPU, game stability or resolution of the PID 5060 Present incident.
++
++No speculative bootstrap change, new F5 feature, full-version rollback or
++request for user testing is part of this repair.
+diff --git a/packaging/daniel_carrier/README.md b/packaging/daniel_carrier/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..12150dfeabb9a693bd2563202f81efcd5487e048
+--- /dev/null
++++ b/packaging/daniel_carrier/README.md
+@@ -0,0 +1,95 @@
++# Complete HF7 package with Daniel carrier isolation
++
++This assembler changes one executable payload: `opennr/MochizukiNative.dll`.
++It keeps the complete, sealed HF7 package and refreshes only current Native,
++catalog, source, test and seal metadata. The release label is
++`base-r5-daniel-carrier-fix`; the title is **Daniel taşıyıcı izolasyonu**.
++
++It does not modify installer logic, layout, models, quality settings, runtime
++destinations, core, host or x86 proxies. It does not claim that the PID5060 DX9
++XeFG SDK Present1 incident is fixed. Physical game/GPU verification and new F5
++features remain false in current release metadata. Historical evidence remains
++byte-identical and keeps its original source revisions.
++
++## Inputs
++
++- A clean committed checkout descended from HF7
++  `d38da913800c079f1072d9fb8761a101818a56cc`.
++- `--native-build`: a full clean release output from
++  `tools/build-mochizuki-native-cross.py`, containing `MochizukiNative.dll`,
++  `build-result.json`, `source-manifest.json`, and `source-files.json`.
++  Development/incremental/fixture builds are refused. The full source snapshot,
++  source subset, 42 translation units, x64 architecture and pinned export ABI
++  must match the current source.
++- `--test-results`: the current embedded
++  `tests/test_daniel_carrier_isolation.py` `results.json`, rerun after the final
++  commit. Adjacent `compile.log`, all 24 case logs and `carrier-isolation.cpp`
++  must still exist. The assembler validates their hashes, output, exit codes,
++  exact case set and exact generated production bodies against the source.
++- `--base`: optional extracted HF7 full package override. The default is the
++  preserved delivery's validation package. Its two seals, 4,051 members and
++  1,120,052,699 expanded bytes are pinned; all members are verified.
++
++The current raw regression runner report is accepted directly; no hand-authored
++pass wrapper is needed. Baseline RED and standalone controls can be delivered
++separately; this package's current test report explicitly covers the 24 embedded
++cases. It does not claim a full current CPU workflow or Windows execution.
++
++## Assemble and verify
++
++```sh
++python3 packaging/daniel_carrier/release.py \
++  --native-build /path/to/native-build \
++  --revision COMMIT40 \
++  --test-results /path/to/current/results.json \
++  --out /path/to/new-package > /path/to/assembly-receipt.json
++```
++
++Add `--archive /path/to/new-package.zip` only when a ZIP is wanted. Without it,
++the assembler writes the verified package directory and creates no archive;
++the delivery process can create and verify a 7z container separately. Archive
++output must be outside the package and all immutable input directories.
++
++The same arguments with `--verify-only` perform a fresh read-only check of an
++existing output. Source and build evidence must still match. Receipt output
++belongs outside the sealed package, since adding it afterward would invalidate
++the manifest.
++
++On the same filesystem, protected baseline files are hardlinked into a temporary
++stage. Every mutable existing file is copied before any writes; in particular,
++Native, catalog/payload/current metadata and all three seal files are detached.
++The base is fully verified again before publication. No output is overwritten.
++
++## Current versus inherited provenance
++
++`source_revision` identifies the current release source. Native receives that
++new source revision. The inherited core, helper host and DXGI keep their HF7
++source revision in `payload_roles`; their current-release `rebuilt` flags are
++false and their original build receipts remain unchanged. The primary
++`binary_source_revision` and `installer_source_revision` stay at HF7 and their
++scope is explicit. `package_metadata_source_revision` identifies the updated
++packaging metadata.
++
++`evidence/daniel-carrier/hf7-preservation.json` records protected baseline bytes
++and allowed changes, with original seal identities. The final manifest binds
++this receipt and all new evidence. The external assembly receipt includes new
++seal identities and a comparison of every baseline member, avoiding a
++self-hashing evidence cycle.
++
++The source patch reconstructs the new Git tree from the pinned HF7 source and
++is paired with a full source SHA256 snapshot. It does not pretend to recreate
++the original Git commit object; `SOURCE-RECOVERY.md` explains that distinction.
++
++## Checks
++
++```sh
++python3 packaging/daniel_carrier/test_release.py
++```
++
++These tests exercise protected content/size checks, missing/extra files,
++hardlink detachment, inherited revision metadata, false game-fix claims,
++immutable output paths and stale/failed regression evidence rejection. Actual
++candidate assembly requires the final committed Native build and current test
++results. The separate `test_install.py` exercises the real PowerShell installer
++against the sealed candidate; it must run before describing installation as
++tested.
+diff --git a/packaging/daniel_carrier/release.py b/packaging/daniel_carrier/release.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3639fac3fc6468bd9ad43b457d27bc42839ca8e
+--- /dev/null
++++ b/packaging/daniel_carrier/release.py
+@@ -0,0 +1,549 @@
++#!/usr/bin/env python3
++"""Reseal the complete HF7 package with only the Daniel carrier isolation Native DLL."""
++from __future__ import annotations
++
++import argparse
++import copy
++import hashlib
++import importlib.util
++import json
++import os
++from pathlib import Path
++import re
++import shutil
++import subprocess
++import sys
++import tempfile
++import zipfile
++
++HERE = Path(__file__).resolve().parent
++REPO = HERE.parents[1]
++BASE = Path('/workspace/library-files/lemmylevni-r5-hf7-full-20261129/validation/package')
++BASE_REVISION = 'd38da913800c079f1072d9fb8761a101818a56cc'
++RELEASE = 'base-r5-daniel-carrier-fix'
++TITLE = 'Daniel taşıyıcı izolasyonu'
++PREFIX = 'Lemmylevni-1.1-Base-R5-Daniel-Tasiyici-Tam'
++BASE_ZIP = {'bytes': 616387391, 'sha256': '95e11328d323a5dbed671a57d3718960c55e64fba0768961ec0c691dd5804a7a'}
++BASE_7Z = {'bytes': 391149184, 'sha256': 'cc0e7f16fef5934295a40f39c9f79d3f0d8faafa54f8296e5490c39d2c685dd4'}
++BASE_FILES = 4051
++BASE_BYTES = 1120052699
++BASE_MEMBER_INVENTORY_SHA = '3d09a7bb5c6d7c60a1ff68bf65edf496e10d4f43d468a6040555569b590893ff'
++MANIFEST = 'installer/release-manifest.json'
++CRITICAL = 'installer/critical-files.txt'
++RESEAL = {MANIFEST, CRITICAL, 'installer/runtime-files.txt'}
++BASE_SEALS = {
++    MANIFEST: 'fe9bf652579ea1c78c92c3a3e22edb7b75a0b2e33a57b1862c66bc5ec1df8a32',
++    CRITICAL: '1cf9f2f467d26c4850654e49dd3cabdbca090d80abf421bc0cab6fd7aa66ad18',
++}
++NATIVE = 'opennr/MochizukiNative.dll'
++CATALOG = 'installer/components.json'
++PAYLOAD = 'installer/h024/payload.json'
++INFO = 'BUILD-INFO.json'
++TESTS = 'TEST-SONUCLARI.json'
++RECOVERY = 'SOURCE-RECOVERY.md'
++NOTES = 'DANIEL-TASIYICI-DUZELTMESI.md'
++EVIDENCE = 'evidence/daniel-carrier/'
++SOURCE = EVIDENCE + 'source-manifest.json'
++PATCH = EVIDENCE + 'source-changes.patch'
++BUILD = EVIDENCE + 'native-build.json'
++NATIVE_SOURCES = EVIDENCE + 'native-source-files.json'
++TEST_EVIDENCE = EVIDENCE + 'test-results.json'
++PRESERVED = EVIDENCE + 'hf7-preservation.json'
++BASE_RECOVERY = EVIDENCE + 'hf7-source-recovery.md'
++BASE_TESTS = EVIDENCE + 'hf7-test-results.json'
++CHANGED = RESEAL | {NATIVE, CATALOG, PAYLOAD, INFO, TESTS, RECOVERY, 'SOURCE_REVISION.txt', 'OKU-BENI.md'}
++ADDED = {NOTES, SOURCE, PATCH, BUILD, NATIVE_SOURCES, TEST_EVIDENCE, PRESERVED, BASE_RECOVERY, BASE_TESTS}
++SCOPE = {
++    'title': TITLE,
++    'fix': 'MochizukiNative iki FFX tarayıcısının Daniel özel taşıyıcısını atlaması',
++    'physical_game_verified': False,
++    'observed_5060_dx9_fixed': False,
++    'new_f5_features': False,
++}
++NOTE = '''\n\n## Daniel taşıyıcı izolasyonu\n\nBu tam paket HF7 tabanını korur. Yeni `MochizukiNative.dll`, Mochi'nin iki FFX
++tarayıcısının Daniel'e ayrılmış özel taşıyıcıya müdahalesini engeller. Model,
++kalite, F5 özellikleri ve kurulum yolları değiştirilmedi. Ayrıntı ve test sınırları
++`DANIEL-TASIYICI-DUZELTMESI.md` dosyasındadır.\n\nBu düzeltmenin 5060 numaralı DX9 host kaydındaki iç SDK Present1 takılmasını
++çözdüğü doğrulanmadı. Fiziksel GPU/oyun başarısı veya hatasızlık iddiası yoktur.\n'''
++
++
++def load(name, path):
++    spec = importlib.util.spec_from_file_location(name, path)
++    module = importlib.util.module_from_spec(spec)
++    sys.modules[name] = module
++    spec.loader.exec_module(module)
++    return module
++
++
++hf7 = load('daniel_carrier_hf7', REPO / 'packaging/hf7full/release.py')
++seal = hf7.seal
++source = hf7.source
++sha, read, write, require = hf7.sha, hf7.read, hf7.write, hf7.require
++file_identity = hf7.file_identity
++
++
++def compact_identity(row):
++    return {key: row[key] for key in ('bytes', 'sha256')}
++
++
++def preservation(old, new, expected_additions):
++    require(set(old) <= set(new) and set(new) - set(old) == set(expected_additions),
++            'HF7 file inventory differs')
++    protected, changed = {}, {}
++    for name, before in old.items():
++        original, current = compact_identity(before), compact_identity(new[name])
++        if original == current:
++            protected[name] = original
++        else:
++            require(name in CHANGED, 'HF7 protected member changed: ' + name)
++            changed[name] = {'before': original, 'after': current}
++    return {'protected': protected, 'changed': changed, 'added': sorted(expected_additions)}
++
++
++def preservation_receipt(old, new, additions):
++    # The new seal hashes its own preservation document. Avoid that cycle by
++    # recording old seal identities here; the final verifier checks new seals.
++    result = preservation({k: v for k, v in old.items() if k not in RESEAL},
++                          {k: v for k, v in new.items() if k not in RESEAL}, additions)
++    return dict(schema=1, baseline_revision=BASE_REVISION, baseline_files=len(old),
++                baseline_zip=BASE_ZIP, baseline_7z=BASE_7Z,
++                resealed_from={name: compact_identity(old[name]) for name in sorted(RESEAL)}, **result)
++
++
++def inherited(record):
++    record['rebuilt'] = False
++    record['inherited_pinned_binary'] = True
++    record['inherited_from_package_sha256'] = BASE_ZIP['sha256']
++
++
++def metadata(base_catalog, base_info, revision, tree, native_report, native_identity, proof, snapshot_digest):
++    catalog, info = copy.deepcopy(base_catalog), copy.deepcopy(base_info)
++    catalog['source_revision'] = revision
++    catalog['release_build'] = RELEASE
++    catalog['release_scope'] = copy.deepcopy(SCOPE)
++    replaced = 0
++    for component in catalog['components']:
++        for row in component['files']:
++            if row['source'] == NATIVE:
++                row.update(native_identity)
++                replaced += 1
++        if component['id'] == 'mochi':
++            component['native_build'] = copy.deepcopy(native_report)
++        for key in ('helper_host', 'dxgi_proxy'):
++            if key in component:
++                inherited(component[key])
++    require(replaced == 1, 'Expected one catalog Native payload')
++    for role, record in info['payload_roles'].items():
++        if role == 'native':
++            record.update(native_identity, source_revision=revision, rebuilt=True,
++                          inherited_pinned_binary=False)
++            record.pop('inherited_from_package_sha256', None)
++        else:
++            inherited(record)
++    if 'helper_host' in info:
++        inherited(info['helper_host'])
++    for record in info.get('x86_transport', []):
++        inherited(record)
++    info['builds']['native'] = copy.deepcopy(native_report)
++    # The primary core/installer still come from d38; per-role stamps identify
++    # the rebuilt Native DLL. Do not restamp inherited compilation receipts.
++    info.update(source_revision=revision, source_tree=tree, source_ancestor=BASE_REVISION,
++                binary_source_revision=BASE_REVISION, installer_source_revision=BASE_REVISION,
++                package_metadata_source_revision=revision,
++                package_source_manifest_sha256=snapshot_digest,
++                binary_source_revision_scope='OptiScaler core; every binary has its own payload_roles stamp',
++                release_build=RELEASE, release_channel=RELEASE, release_title=TITLE,
++                release_scope=copy.deepcopy(SCOPE), rebuilt_components=['native'],
++                mochi_native_build=copy.deepcopy(native_report), mochi_native_sha256=native_identity['sha256'],
++                mochi_native_source_revision=revision,
++                source_lineage='Lemmylevni 1.1 Base R5 HF7 + Daniel taşıyıcı izolasyonu',
++                source_scope='Only MochizukiNative.dll rebuilt for private Daniel carrier isolation',
++                source_recovery_document=RECOVERY, source_recovery_archive=None, source_recovery_patch=PATCH,
++                regression_evidence_directory=EVIDENCE.rstrip('/'),
++                installer_validation='packaging/daniel_carrier/test_install.py',
++                test_report_sha256=None, physical_gpu_executed=False, game_executed=False,
++                windows_gpu_verified=False, stable_release_accepted=False, stability_guaranteed=False,
++                observed_5060_dx9_fixed=False, new_f5_features=False,
++                prior_delivery_identity=dict(source_revision=BASE_REVISION, zip=BASE_ZIP, seven_zip=BASE_7Z,
++                                             manifest_sha256=BASE_SEALS[MANIFEST], critical_sha256=BASE_SEALS[CRITICAL],
++                                             files=BASE_FILES, bytes=BASE_BYTES,
++                                             published_member_inventory_sha256=BASE_MEMBER_INVENTORY_SHA))
++    tests = dict(schema=1, version='1.1', release_build=RELEASE, release_title=TITLE,
++                 source_revision=revision, source_tree=tree, release_scope=copy.deepcopy(SCOPE),
++                 native_compile_passed=True, reused_binary_source_revision=BASE_REVISION,
++                 targeted_cpu_regressions_passed=True, targeted_case_count=proof['case_count'],
++                 full_current_cpu_workflow_executed=False,
++                 prior_full_cpu_workflow_evidence='evidence/hf7full/cpu-results.json',
++                 test_evidence=TEST_EVIDENCE, windows_executed=False, physical_gpu_executed=False,
++                 game_executed=False, real_neuralhub_host_executed=False, real_minhook_executed=False,
++                 observed_5060_dx9_fixed=False, new_f5_features=False, stability_guaranteed=False,
++                 installer_evidence='Exact sealed package installer execution is recorded separately with its seal hashes.')
++    return catalog, info, tests
++
++
++def validate_outputs(out, archive, inputs):
++    for target in (out, archive):
++        if target is None:
++            continue
++        require(not target.exists() and not target.is_symlink(), 'Output already exists: ' + str(target))
++        require(all(not target.is_relative_to(item) and not item.is_relative_to(target) for item in inputs),
++                'Output overlaps an immutable input: ' + str(target))
++    if archive is not None:
++        require(archive.suffix.lower() == '.zip', '--archive is an optional ZIP; 7z is produced separately')
++        require(not archive.is_relative_to(out) and not out.is_relative_to(archive), 'Archive/package overlap')
++
++
++def validate_case_logs(report, directory, expected_cases):
++    require(report.get('passed') is True and type(report.get('process_exit_code')) is int
++            and report['process_exit_code'] == 0 and type(report.get('compile_exit_code')) is int
++            and report['compile_exit_code'] == 0, 'A passing compiler and regression runner receipt is required')
++    cases = report.get('cases', [])
++    names = [row.get('case') for row in cases]
++    require(len(names) == len(set(names)) and set(names) == set(expected_cases), 'Required regression case set differs')
++    require(all(type(row.get('exit_code')) is int and row['exit_code'] == 0 for row in cases),
++            'A required regression case failed')
++    files = {'compile.log': directory / 'compile.log'}
++    for row in cases:
++        name = row['case']
++        require(isinstance(name, str) and re.fullmatch('[a-z0-9][a-z0-9-]*', name), 'Unsafe regression case name')
++        files[name + '.log'] = directory / (name + '.log')
++    require(set(report.get('log_sha256', {})) == set(files), 'Regression log inventory differs')
++    for name, path in files.items():
++        require(path.is_file() and not path.is_symlink() and sha(path) == report['log_sha256'][name],
++                'Regression log identity differs: ' + name)
++    for row in cases:
++        require(files[row['case'] + '.log'].read_text(encoding='utf-8') == row.get('output'),
++                'Regression log/output differs: ' + row['case'])
++    return files
++
++
++def validate_test_results(path, snapshot, artifact_directory=None):
++    require(path.is_file() and not path.is_symlink(), 'Regression result must be a regular file')
++    report = read(path)
++    directory = artifact_directory if artifact_directory is not None else path.parent
++    expected = {f'normal-{kind}-{markers}' for kind in range(3) for markers in range(7)} | {
++        'preloaded-carrier', 'late-carrier', 'host-first'}
++    artifacts = validate_case_logs(report, directory, expected)
++    require(report.get('source_revision') == snapshot['revision'] and report.get('reference') is None
++            and report.get('embedded') is True, 'Current committed embedded scanner evidence required')
++    require(all(report.get(key) is False for key in
++                ('windows_executed', 'gpu_executed', 'real_host_executed', 'real_minhook_executed')),
++            'Controlled CPU scanner test must not claim Windows, host, MinHook or GPU execution')
++    paths = {
++        'main': 'third_party/mochizuki/windows/src/pe/nr_asi_main.cpp',
++        'hud': 'third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp',
++        'runtime': 'OptiScaler/framegen/nvngx/DanielRuntime.cpp',
++        'helper': 'OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h',
++    }
++    require(report.get('production_sha256') == {name: snapshot['files'][name] for name in paths.values()},
++            'Regression production inputs differ from the Native release source')
++    fixture = 'tests/daniel_carrier_isolation.cpp.in'
++    require(report.get('fixture_sha256') == snapshot['files'][fixture], 'Regression fixture differs from the release source')
++    extract = hf7.load('carrier_test_extract', REPO / 'tests/test_lmxxf_own_submit.py').function
++    bodies = {name: (REPO / relative).read_text(encoding='utf-8') for name, relative in paths.items()}
++    parts = {
++        'MAIN_SCAN': extract(bodies['main'], 'void hook_fg_library(HMODULE m)'),
++        'HUD_SCAN': extract(bodies['hud'], 'void fg_hook_libraries()'),
++        'HOOK_CODE': extract(bodies['hud'], 'bool hook_code(void* fn'),
++        'HOOK_EXPORT': extract(bodies['hud'], 'bool hook_export(HMODULE m'),
++        'READY': extract(bodies['runtime'], 'bool NrCarrierHooksReady()'),
++        'PRIVATE_CARRIER': 'namespace nr::embedded {\n' + extract(
++            bodies['helper'], 'inline bool IsPrivateNrCarrier(HMODULE module)') + '\n}\n',
++    }
++    require(report.get('extracted_body_sha256') == {
++        name: hashlib.sha256(body.encode()).hexdigest() for name, body in parts.items()},
++        'Regression extracted production bodies differ')
++    unit = (REPO / fixture).read_text(encoding='utf-8')
++    for name, body in parts.items():
++        unit = unit.replace('// @' + name + '@', body)
++    generated = directory / 'carrier-isolation.cpp'
++    require(generated.is_file() and not generated.is_symlink() and generated.read_bytes() == unit.encode()
++            and sha(generated) == report.get('unit_sha256'), 'Executed regression unit differs from the committed inputs')
++    artifacts['carrier-isolation.cpp'] = generated
++    command = report.get('compile_command', [])
++    require(isinstance(command, list) and '-fsanitize=address,undefined' in command
++            and '-DNR_EMBEDDED_OWNER=1' in command, 'Required sanitizer/embedded compiler flags missing')
++    proof = dict(case_count=len(expected), source_matches_revision=True,
++                 source_revision=snapshot['revision'], source_manifest_sha256=source.snapshot_digest(snapshot),
++                 runner_sha256=snapshot['files']['tests/test_daniel_carrier_isolation.py'],
++                 windows_executed=False, gpu_executed=False, real_host_executed=False, real_minhook_executed=False,
++                 result_sha256=sha(path), artifacts={name: compact_identity(file_identity(item))
++                                                    for name, item in sorted(artifacts.items())})
++    return proof, artifacts
++
++
++def verify_base(base):
++    require(base.is_dir() and not base.is_symlink(), 'Use the extracted complete HF7 package')
++    for name, digest in BASE_SEALS.items():
++        require(sha(base / name) == digest, 'Published HF7 seal differs: ' + name)
++    manifest = seal.verify_seal(base)
++    files = hf7.inventory(base, manifest)
++    require(manifest.get('source_revision') == BASE_REVISION and manifest.get('release_build') == 'base-r5-hf7-full'
++            and len(files) == BASE_FILES and sum(row['bytes'] for row in files.values()) == BASE_BYTES,
++            'HF7 package source, count or expanded size differs')
++    return manifest, files
++
++
++def frozen_source(revision):
++    snapshot, tree = hf7.frozen_source(revision)
++    require(revision != BASE_REVISION, 'The Native fix requires a new committed source revision')
++    result = subprocess.run(['git', '-C', str(REPO), 'merge-base', '--is-ancestor', BASE_REVISION, revision])
++    require(result.returncode == 0, 'Release source is not descended from the HF7 baseline')
++    changed = set(hf7.git('diff', '--name-only', BASE_REVISION, revision).splitlines())
++    product = {
++        'third_party/mochizuki/windows/src/pe/nr_asi_main.cpp',
++        'third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp',
++        'OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h',
++    }
++    ancillary = {'.github/workflows/birim-testleri.yml', 'provenance/mochi110-upstream.json'}
++    allowed = lambda name: name in product | ancillary or name.startswith((
++        'packaging/daniel_carrier/', 'tests/daniel_carrier_', 'tests/test_daniel_carrier_',
++        'docs/superpowers/plans/2026-11-29-daniel-carrier-'))
++    require(product <= changed and all(allowed(name) for name in changed),
++            'Source change extends outside the reviewed carrier fix: ' + ', '.join(sorted(name for name in changed if not allowed(name))))
++    return snapshot, tree
++
++
++def validate_native(directory, snapshot):
++    report = read(directory / 'build-result.json')
++    binary = directory / 'MochizukiNative.dll'
++    require(binary.is_file() and not binary.is_symlink() and
++            all(report.get(key) is not True for key in ('fixture', 'fixture_payload', 'fixture_build'))
++            and report.get('physical_gpu_tested') is False, 'Native release build/physical test boundary differs')
++    require(read(directory / 'source-manifest.json') == snapshot, 'Native full source snapshot differs')
++    identity = hf7.validate_build('native', binary, report, snapshot, {})
++    hf7.verify_native_sources(directory / 'source-files.json', report, snapshot)
++    return report, identity
++
++
++def source_patch(revision):
++    return subprocess.check_output(['git', '-C', str(REPO), 'diff', '--binary', '--full-index', '--no-ext-diff',
++                                    BASE_REVISION, revision])
++
++
++def notes(revision, native_report, proof):
++    return f'''# {TITLE}
++
++Sürüm: `{RELEASE}`. Yeni Native kaynak commit'i: `{revision}`.
++
++## Düzeltmenin kapsamı
++
++Kapsam: MochiNative FFX taramasının Daniel özel taşıyıcısına müdahalesi.
++MochizukiNative içindeki iki gerçek FFX tarayıcısı, Daniel'e ayrılmış taşıyıcıyı
++artık atlar. Normal oyun FFX modüllerinin taranması korunur. Paket yalnız
++`{NATIVE}` ikilisini yeniden derler; HF7'nin çekirdeği, x64 yardımcı hostu,
++x86 proxy'leri, Daniel başlangıcı/INI/kilitleri ve DX9 sunum kodu değişmedi.
++Model dosyaları, kalite ayarları, kurulum yolları ve F5 özellikleri korunur.
++1.04'e dönüş yapılmadı.
++
++## Gerçekte doğrulananlar
++
++- Native DLL, bu commit'in tam kaynak görüntüsünden {native_report['compiled_translation_units']} birimle temiz derlendi.
++- Native x64 mimarisi ve export ABI'si HF7 ile aynı kaldı.
++- {proof['case_count']} kontrollü CPU vakası iki production tarayıcı gövdesini ve Daniel readiness ölçütünü çalıştırdı.
++  ASan/UBSan açıktı; normal FFX modülleri, önceden yüklü taşıyıcı, sonradan yüklenen
++  taşıyıcı ve önce kurulmuş host kancası durumları kapsandı.
++- Test kaynakları, oluşturulmuş C++ birimi ve log SHA256 değerleri bu kaynak commit'iyle bağlandı.
++- HF7'nin {BASE_FILES} dosyasının tamamı dosya adı, boyut ve SHA256 ile yeniden kontrol edilir.
++  Değişiklik listesi `{PRESERVED}`, yeni tam mühür `{MANIFEST}` içindedir.
++- Kurucu işlem testi bu paketin son mühür kimlikleriyle ayrı kaydedilir; burada
++  henüz yapılmış bir Windows veya oyun testi olarak gösterilmez.
++
++## Açık kalan 5060 bulgusu
++
++5060 DX9 host kaydında açık kalan `OriginalPresent` ve iç `Present1`, XeFG SDK
++sunum zincirindedir. Kayıt, çağrının içeride hangi modülde beklediğini göstermez.
++Daniel kapalı hostunun içinde takıldığı kesinleştirilmiş değildir.
++
++Bu taşıyıcı izolasyonu düzeltmesinin o 5060 olayını çözdüğü doğrulanmadı.
++Fiziksel GPU/oyun yürütmesi, NR inference, görüntü kalitesi, FPS kazancı veya
++hatasızlık garantisi yoktur. Yeni F5 özelliği eklenmedi. Kontrollü CPU testi
++gerçek Windows/MinHook patch işlemi ya da gerçek NeuralHub hostu çalıştırmaz.
++
++## Kurulum ve kaynak kimliği
++
++Bu tam kurulum paketidir. Arşivi oyun klasörünün dışında açın; oyun kapalıyken
++`KUR.bat` ile gerçek oyun EXE'sini seçin. Geri alma ve kaldırma için paketin
++mevcut `GERI-AL.bat` ve `KALDIR.bat` akışı geçerlidir.
++
++Core/host/DXGI ikilileri `{BASE_REVISION}` kaynaklarından aynen korunur.
++Yeni commit yalnız Native DLL ve paketleme/test kayıtlarının güncel kimliğidir;
++ikili başına kaynak kaydı `BUILD-INFO.json` içindeki `payload_roles` alanındadır.
++Eski `evidence/hf7full/` ve diğer tarihsel kanıtlar değiştirilmedi. Güncel test
++özeti `{TESTS}`, kaynak kurtarma adımları `{RECOVERY}` içindedir.
++'''
++
++
++def recovery_doc(revision, tree):
++    return f'''# Daniel taşıyıcı izolasyonu kaynak kurtarması
++
++Güncel kaynak commit'i `{revision}`, Git ağacı `{tree}`.
++Tam kaynak SHA256 görüntüsü `{SOURCE}`; Native gerçek derleme kaydı `{BUILD}`;
++derlemenin kullandığı alt kaynak kümesi `{NATIVE_SOURCES}`.
++
++1. Önce doğrulanmış HF7 `{BASE_REVISION}` kaynak ağacını yeniden kurun.
++   Bu tabanın özgün kurtarma belgesi değiştirilmeden `{BASE_RECOVERY}` altında saklanır.
++2. Temiz HF7 ağacında `{PATCH}` dosyasını `git apply --check` ile doğrulayın,
++   ardından `git apply --index` ile uygulayın. Patch tam blob kimlikleri içerir.
++3. `git write-tree` sonucu yukarıdaki ağaç kimliğiyle eşleşmelidir. Patch bir Git
++   commit nesnesi değildir; özgün commit kimliği için asıl depo/bundle gerekir.
++   Dosyaları ayrıca `{SOURCE}` içindeki tam SHA256 görüntüsüyle karşılaştırın.
++4. `tools/build-mochizuki-native-cross.py` temiz release derleme yolunu kullanın.
++   `packaging/daniel_carrier/release.py`, Native receipt ve kaynak görüntüsü eşleşmeden
++   paket yayınlamaz. Korumalı tam HF7 dosya karşılaştırması `{PRESERVED}` içindedir.
++
++Paket içindeki core/host/DXGI yeniden derlenmedi ve `{BASE_REVISION}` olarak kalır;
++Native `{revision}` kaynaklarından gelir. Tarihsel build kayıtları güncel kaynak
++kimliğine yeniden damgalanmaz. Bu kaynak zinciri fiziksel oyun başarısı değildir.
++'''
++
++
++def verify_stage(stage, base, base_manifest, old_files, snapshot, tree):
++    manifest = seal.verify_seal(stage)
++    files = hf7.inventory(stage, manifest)
++    additions = ADDED | {EVIDENCE + 'test-logs/' + name for name in read(stage / TEST_EVIDENCE)['log_sha256']} | {
++        EVIDENCE + 'test-logs/carrier-isolation.cpp'}
++    delta = preservation(old_files, files, additions)
++    require(NATIVE in delta['changed'], 'Native payload did not change from HF7')
++    require(read(stage / PRESERVED) == preservation_receipt(old_files, files, additions),
++            'Protected HF7 inventory receipt differs')
++    require(manifest['source_revision'] == snapshot['revision'] and manifest['release_build'] == RELEASE
++            and manifest['release_scope'] == SCOPE, 'Current release identity/claim scope differs')
++    expected_manifest = copy.deepcopy(base_manifest)
++    expected_manifest.update(source_revision=snapshot['revision'], release_build=RELEASE, release_scope=SCOPE)
++    for key in ('files', 'runtime'):
++        expected_manifest.pop(key)
++    require({key: value for key, value in manifest.items() if key not in ('files', 'runtime')} == expected_manifest,
++            'Inherited manifest metadata differs')
++    require([(row['destination'], row['source']) for row in manifest['runtime']] ==
++            [(row['destination'], row['source']) for row in base_manifest['runtime']], 'Runtime routes changed')
++    require(read(stage / SOURCE) == snapshot and (stage / 'SOURCE_REVISION.txt').read_text().strip() == snapshot['revision']
++            and (stage / PATCH).read_bytes() == source_patch(snapshot['revision']), 'Packaged source identity differs')
++    report = read(stage / BUILD)
++    identity = hf7.validate_build('native', stage / NATIVE, report, snapshot, {})
++    require(report.get('physical_gpu_tested') is False, 'Native receipt claims an unperformed physical test')
++    hf7.verify_native_sources(stage / NATIVE_SOURCES, report, snapshot)
++    proof, artifacts = validate_test_results(stage / TEST_EVIDENCE, snapshot, stage / EVIDENCE / 'test-logs')
++    catalog, info, tests = metadata(read(base / CATALOG), read(base / INFO), snapshot['revision'], tree,
++                                    report, identity, proof, source.snapshot_digest(snapshot))
++    info['test_report_sha256'] = sha(stage / TESTS)
++    require(read(stage / CATALOG) == catalog and read(stage / INFO) == read(stage / PAYLOAD) == info
++            and read(stage / TESTS) == tests, 'Current package metadata differs')
++    for component in catalog['components']:
++        for row in component['files']:
++            require(all(row[key] == files[row['source']][key] for key in ('sha256', 'bytes', 'architecture', 'exports_sha256')),
++                    'Catalog payload identity differs: ' + row['source'])
++    require((stage / 'OKU-BENI.md').read_bytes() == (base / 'OKU-BENI.md').read_bytes() + NOTE.encode()
++            and (stage / NOTES).read_text() == notes(snapshot['revision'], report, proof)
++            and (stage / RECOVERY).read_text() == recovery_doc(snapshot['revision'], tree), 'Current notes differ')
++    require(sha(stage / BASE_RECOVERY) == old_files[RECOVERY]['sha256']
++            and sha(stage / BASE_TESTS) == old_files[TESTS]['sha256'], 'Inherited source/test notes differ')
++    return files, dict(schema=1, passed=True, release_build=RELEASE, source_revision=snapshot['revision'],
++                       source_tree=tree, files=len(files), baseline_members_checked=len(old_files),
++                       protected_members=len(delta['protected']), changed_members=delta['changed'],
++                       runtime_routes=len(manifest['runtime']), release_scope=copy.deepcopy(SCOPE),
++                       critical_sha256=files[CRITICAL]['sha256'], manifest_sha256=files[MANIFEST]['sha256'],
++                       native=identity, targeted_test_proof=proof, historical_evidence_preserved=True,
++                       baseline_archives_reopened_this_run=False)
++
++
++def assemble(args, base_manifest, old_files, snapshot, tree):
++    validate_outputs(args.out, args.archive, (args.base, args.native_build, args.test_results.parent, REPO))
++    report, identity = validate_native(args.native_build, snapshot)
++    proof, artifacts = validate_test_results(args.test_results, snapshot)
++    require(identity['sha256'] != old_files[NATIVE]['sha256'], 'New Native DLL is identical to HF7')
++    catalog, info, tests = metadata(read(args.base / CATALOG), read(args.base / INFO), snapshot['revision'], tree,
++                                    report, identity, proof, source.snapshot_digest(snapshot))
++    args.out.parent.mkdir(parents=True, exist_ok=True)
++    if args.archive is not None:
++        args.archive.parent.mkdir(parents=True, exist_ok=True)
++    with tempfile.TemporaryDirectory(prefix='.daniel-carrier-stage-', dir=args.out.parent) as temporary:
++        stage = Path(temporary) / PREFIX
++        stage.mkdir()
++        # This helper hardlinks protected bytes only. Every existing writable
++        # member, including all three reseal targets, is copied before writes.
++        hf7.stage_files(args.base, stage, old_files, CHANGED)
++        (stage / EVIDENCE / 'test-logs').mkdir(parents=True)
++        shutil.copyfile(args.native_build / 'MochizukiNative.dll', stage / NATIVE)
++        shutil.copyfile(args.native_build / 'build-result.json', stage / BUILD)
++        shutil.copyfile(args.native_build / 'source-files.json', stage / NATIVE_SOURCES)
++        shutil.copyfile(args.test_results, stage / TEST_EVIDENCE)
++        shutil.copyfile(args.base / RECOVERY, stage / BASE_RECOVERY)
++        shutil.copyfile(args.base / TESTS, stage / BASE_TESTS)
++        for name, path in artifacts.items():
++            shutil.copyfile(path, stage / EVIDENCE / 'test-logs' / name)
++        write(stage / SOURCE, snapshot)
++        (stage / PATCH).write_bytes(source_patch(snapshot['revision']))
++        (stage / 'SOURCE_REVISION.txt').write_text(snapshot['revision'] + '\n', encoding='ascii')
++        (stage / NOTES).write_text(notes(snapshot['revision'], report, proof), encoding='utf-8')
++        (stage / RECOVERY).write_text(recovery_doc(snapshot['revision'], tree), encoding='utf-8')
++        (stage / 'OKU-BENI.md').write_bytes((args.base / 'OKU-BENI.md').read_bytes() + NOTE.encode())
++        write(stage / TESTS, tests)
++        info['test_report_sha256'] = sha(stage / TESTS)
++        for name, value in ((CATALOG, catalog), (INFO, info), (PAYLOAD, info)):
++            write(stage / name, value)
++        additions = ADDED | {EVIDENCE + 'test-logs/' + name for name in artifacts}
++        (stage / PRESERVED).touch(exist_ok=False)
++        preseal = {name: compact_identity(file_identity(stage / name)) for name in set(old_files) | additions}
++        write(stage / PRESERVED, preservation_receipt(old_files, preseal, additions))
++        manifest = copy.deepcopy(base_manifest)
++        manifest.update(source_revision=snapshot['revision'], release_build=RELEASE, release_scope=copy.deepcopy(SCOPE))
++        seal.seal(stage, manifest)
++        files, receipt = verify_stage(stage, args.base, base_manifest, old_files, snapshot, tree)
++        require(verify_base(args.base) == (base_manifest, old_files), 'HF7 baseline changed during assembly')
++        require(frozen_source(snapshot['revision']) == (snapshot, tree), 'Source changed during assembly')
++        if args.archive is not None:
++            with tempfile.TemporaryDirectory(prefix='.daniel-carrier-zip-', dir=args.archive.parent) as archiving:
++                archive = Path(archiving) / args.archive.name
++                with zipfile.ZipFile(archive, 'x', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zipped:
++                    for name in sorted(files):
++                        zipped.write(stage / name, f'{PREFIX}/{name}')
++                receipt['archive'] = hf7.verify_zip(archive, files, PREFIX)
++                os.link(archive, args.archive)
++                try:
++                    require(not args.out.exists(), 'Output appeared during assembly')
++                    stage.rename(args.out)
++                except Exception:
++                    args.archive.unlink()
++                    raise
++        else:
++            require(not args.out.exists(), 'Output appeared during assembly')
++            stage.rename(args.out)
++            receipt['archive'] = None
++    return receipt
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--base', type=Path, default=BASE)
++    parser.add_argument('--native-build', type=Path, required=True)
++    parser.add_argument('--revision', required=True)
++    parser.add_argument('--test-results', type=Path, required=True,
++                        help='Current embedded tests/test_daniel_carrier_isolation.py results.json with adjacent unit/logs')
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--archive', type=Path, help='Optional ZIP; omit when creating the 7z container separately')
++    parser.add_argument('--verify-only', action='store_true', help='Verify an existing package; never write it')
++    args = parser.parse_args()
++    for key, value in vars(args).items():
++        if isinstance(value, Path):
++            require(not value.is_symlink(), 'Symlink input/output rejected: ' + key)
++            setattr(args, key, value.resolve())
++    snapshot, tree = frozen_source(args.revision)
++    base_manifest, old_files = verify_base(args.base)
++    if args.verify_only:
++        files, receipt = verify_stage(args.out, args.base, base_manifest, old_files, snapshot, tree)
++        report, identity = validate_native(args.native_build, snapshot)
++        require(read(args.out / BUILD) == report and file_identity(args.out / NATIVE) == identity,
++                'Verified package differs from supplied Native build')
++        proof, _ = validate_test_results(args.test_results, snapshot)
++        require(receipt['targeted_test_proof'] == proof, 'Verified package differs from supplied regression evidence')
++        if args.archive is not None:
++            receipt['archive'] = hf7.verify_zip(args.archive, files, PREFIX)
++        require(frozen_source(args.revision) == (snapshot, tree), 'Source changed during verification')
++    else:
++        receipt = assemble(args, base_manifest, old_files, snapshot, tree)
++    print(json.dumps(receipt, ensure_ascii=False, indent=2))
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/packaging/daniel_carrier/test_install.py b/packaging/daniel_carrier/test_install.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ad0795f7c28c20773e384178634792378cef8aca
+--- /dev/null
++++ b/packaging/daniel_carrier/test_install.py
+@@ -0,0 +1,352 @@
++#!/usr/bin/env python3
++"""Six real PowerShell filesystem transactions for the native carrier fix.
++
++Two disposable x64 PE parser fixtures import d3d12.dll and version.dll. The
++unchanged installer must choose the root dxgi.dll route. This executes Linux
++PowerShell only: no Windows PE, vendor host, model tool, GPU or game is run.
++"""
++from __future__ import annotations
++
++import argparse
++from contextlib import ExitStack
++from datetime import datetime, timezone
++import fcntl
++import importlib.util
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import sys
++import tempfile
++import time
++
++sys.dont_write_bytecode = True
++REPO = Path(__file__).resolve().parents[2]
++HF7 = 'd38da913800c079f1072d9fb8761a101818a56cc'
++RELEASE = 'base-r5-daniel-carrier-fix'
++DEFAULT_BASE = Path('/workspace/library-files/lemmylevni-r5-hf7-full-20261129/validation/package')
++DEFAULT_PWSH = Path('/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools/pwsh-7.4.6/pwsh')
++BASE_PINS = {
++    'installer/release-manifest.json': 'fe9bf652579ea1c78c92c3a3e22edb7b75a0b2e33a57b1862c66bc5ec1df8a32',
++    'installer/critical-files.txt': '1cf9f2f467d26c4850654e49dd3cabdbca090d80abf421bc0cab6fd7aa66ad18',
++    'opennr/MochizukiNative.dll': '4ce355eac7b31118de018b7d8fe9f4ed410ef03a8e0a2ae8362b24e993931aed',
++}
++NATIVE_SOURCE = 'opennr/MochizukiNative.dll'
++NATIVE_TARGET = 'dlssnr-amd/lemmylevni/MochizukiNative.dll'
++IMPORTS = ['d3d12.dll', 'version.dll']
++
++
++def load(name, path):
++    spec = importlib.util.spec_from_file_location(name, path)
++    module = importlib.util.module_from_spec(spec)
++    sys.modules[name] = module
++    spec.loader.exec_module(module)
++    return module
++
++
++def helpers():
++    # The historical runner imports a sibling named "release". Bind that name
++    # only during its import, without selecting this release's different API.
++    old = load('carrier_install_hf7_release', REPO / 'packaging/hf7full/release.py')
++    previous = sys.modules.get('release')
++    sys.modules['release'] = old
++    try:
++        fixture = load('carrier_install_hf7_helpers', REPO / 'packaging/hf7full/run_installer.py')
++    finally:
++        if previous is None:
++            del sys.modules['release']
++        else:
++            sys.modules['release'] = previous
++    # The old generic x64 helper represents Vulkan. This test's real PE imports
++    # D3D12, so its expected automatic x64 entry is dxgi.dll.
++    fixture.ROUTES['x64'] = ('dxgi.dll', IMPORTS)
++    return old, fixture
++
++
++def utc():
++    return datetime.now(timezone.utc).isoformat()
++
++
++def package_inputs(args, old):
++    require, read, sha = old.require, old.read, old.sha
++    for name, digest in BASE_PINS.items():
++        require(sha(args.base / name) == digest, 'HF7 baseline pin differs: ' + name)
++    baseline = old.seal.verify_seal(args.base)
++    candidate = old.seal.verify_seal(args.package)
++    require(baseline['source_revision'] == HF7 and baseline['release_build'] == 'base-r5-hf7-full',
++            'Expected the delivered HF7-Full baseline')
++    require(candidate['source_revision'] == args.revision and candidate['release_build'] == RELEASE,
++            'Candidate source or release identity differs')
++    before, after = old.inventory(args.base, baseline), old.inventory(args.package, candidate)
++    require([(r['destination'], r['source']) for r in baseline['runtime']] ==
++            [(r['destination'], r['source']) for r in candidate['runtime']], 'Runtime destinations changed')
++    for row in baseline['runtime']:
++        name = row['source']
++        if name != NATIVE_SOURCE:
++            require(before[name] == after[name], 'Other runtime payload changed: ' + name)
++    logic = [name for name in before if name.startswith('installer/') and name.endswith('.ps1')]
++    for name in (*logic, 'KUR.bat', 'GERI-AL.bat', 'KALDIR.bat'):
++        require(before[name]['sha256'] == after[name]['sha256'], 'Installer logic changed: ' + name)
++    native = args.native_build / 'MochizukiNative.dll'
++    report = read(args.native_build / 'build-result.json')
++    expected = after[NATIVE_SOURCE]
++    require(report['source_revision'] == args.revision and report['sha256'] == expected['sha256'] == sha(native)
++            and report['bytes'] == expected['bytes'] == native.stat().st_size,
++            'Candidate Native does not match the separate current build input')
++    require(expected['sha256'] != before[NATIVE_SOURCE]['sha256'], 'Native DLL did not change from HF7')
++    routes = [r for r in candidate['runtime'] if r['destination'] == NATIVE_TARGET]
++    require(routes == [dict(destination=NATIVE_TARGET, source=NATIVE_SOURCE, sha256=expected['sha256'])],
++            'Native runtime source or destination differs')
++    info = read(args.package / 'BUILD-INFO.json')
++    roles = info['payload_roles']
++    require(roles['native']['source_revision'] == args.revision and roles['native']['rebuilt'] is True,
++            'Current Native source provenance differs')
++    require(all(roles[role]['source_revision'] == HF7 and roles[role]['rebuilt'] is False
++                for role in ('core', 'host', 'dxgi')), 'Preserved HF7 role provenance differs')
++    return (args.base, baseline, before), (args.package, candidate, after)
++
++
++def seed_game(game, baseline, env, fixture, pe, ini):
++    (game / 'Game.exe').write_bytes(pe.pe_bytes(IMPORTS, 0x8664))
++    desired = {section: dict(values) for section, values in fixture.DANIEL_SETTINGS.items()}
++    desired.update({
++        'DanielMFG': {'DataPath': env['HF7FULL_DANIEL_FIXTURE']},
++        'CarrierFixtureUser': {'Keep': 'profile bytes'},
++        'Libraries': {'XeFGPath': 'relative/xefg', 'XeLLPath': 'relative/xell'},
++    })
++    data = (baseline / 'opennr/OptiScaler.ini').read_bytes()
++    for section, keys in desired.items():
++        for key, value in keys.items():
++            data = ini.put_ini(data, section, key, value)
++    (game / 'OptiScaler.ini').write_bytes(data + b'\r\n; User profile comment retained\r\n')
++    network = (b'\xef\xbb\xbf; User network preferences\r\n[Lemmylevni]\r\nSettingsSchema=110\r\n'
++               b'Adapter=compatibility\r\n[Network]\r\nModel=CC_SILVER_AARDWOLD_OPTIMIZED\r\n'
++               b'Optimized=1\r\nReset Warm-up=0\r\n[CC_SILVER_AARDWOLD_OPTIMIZED]\r\nLayers=3\r\n'
++               b'[NRFast]\r\nMode=1\r\nPasses=2\r\n[User]\r\nKeep=all bytes\r\n')
++    for name, value in {
++        'dlssnr-amd.ini': network,
++        'Profiller/User.lmp': b'private profile\r\n',
++        'dlssnr-amd/user-assets/known.bin': b'private user model\x00',
++        'DanielMFG/store/settings.ini': b'[Overlay]\r\nToggleKey=255\r\n',
++        'save.dat': b'user save\x00\xff',
++    }.items():
++        path = game / name
++        path.parent.mkdir(parents=True, exist_ok=True)
++        path.write_bytes(value)
++    return desired
++
++
++def run_case(args, out, game, stage, name, baseline, candidate, env, modules, result):
++    old, fixture, pe, lifecycle, ini = modules
++    require, read, sha, write = old.require, old.read, old.sha, old.write
++    desired = seed_game(game, baseline[0], env, fixture, pe, ini)
++    initial = fixture.inventory(game)
++    protected = dict(initial)
++    write(out / '00-user-inventory.json', initial)
++    native_history = []
++
++    def intact():
++        for relative, identity in protected.items():
++            path = game / relative
++            require(path.is_file() and path.stat().st_size == identity['bytes'] and sha(path) == identity['sha256'],
++                    'User or PE fixture bytes changed: ' + relative)
++        fixture.assert_preferences((game / 'OptiScaler.ini').read_bytes(), ini, desired, name)
++
++    def run(label, package, action='install'):
++        live = fixture.inventory(game)
++        live_bytes = sum(row['bytes'] for row in live.values())
++        planned = sum(fixture.projected(live, package[1], package[2], 'x64', {}).values()) \
++            if action == 'install' else live_bytes
++        # Host discovery copies this exact PE into the managed private runtime.
++        if action == 'install':
++            planned += 16 * 1024 * 1024
++        new = action == 'install' and not (game / fixture.HISTORY / 'state.json').exists()
++        budget = fixture.require_space(game, stage, live_bytes, planned, new, lifecycle.transaction_budget, label)
++        result['disk_budgets'].append(dict(case=name, **budget))
++        require(budget['enough'], 'Insufficient transaction capacity: ' + json.dumps(budget))
++        command = [str(args.pwsh), '-NoProfile', '-NonInteractive', '-File', str(package[0] / fixture.INSTALLER),
++                   '-Target', str(game / 'Game.exe'), '-Action', action, '-Mode', 'auto']
++        log = out / (label + '.log')
++        row = dict(case=name, name=label, action=action, argv=command, complete=False, started_utc=utc(),
++                   package_revision=package[1]['source_revision'],
++                   package_critical_sha256=package[2][old.CRITICAL]['sha256'],
++                   installer_sha256=package[2][fixture.INSTALLER]['sha256'],
++                   log=log.relative_to(args.out).as_posix())
++        result['commands'].append(row)
++        started = time.monotonic()
++        with log.open('xb') as stream:
++            result['powershell_execution_attempted'] = True
++            try:
++                done = subprocess.run(command, env=env, stdout=stream, stderr=subprocess.STDOUT,
++                                      timeout=args.timeout_seconds)
++                row.update(complete=True, exit_code=done.returncode)
++                result['powershell_executed'] = True
++            finally:
++                row.update(seconds=round(time.monotonic() - started, 3))
++        row['log_sha256'] = sha(log)
++        write(out / (label + '-command.json'), row)
++        require(done.returncode == 0, 'PowerShell transaction failed: ' + str(log))
++        require(not Path(env['HF7FULL_MODEL_TOOL_ATTEMPT']).exists(), 'Unexpected Windows model tool attempted')
++        intact()
++        current = fixture.inventory(game)
++        write(out / (label + '-inventory.json'), current)
++        native_history.append(dict(step=label, sha256=current.get(NATIVE_TARGET, {}).get('sha256')))
++        print(name + '/' + label + ': actual PowerShell transaction passed', flush=True)
++        return current
++
++    def installed(label, package, current):
++        state, receipt, registry = fixture.assert_installed(game, 'x64', package, current, {})
++        native = package[2][NATIVE_SOURCE]
++        require(current[NATIVE_TARGET] == {key: native[key] for key in ('sha256', 'bytes')},
++                'Installed Native bytes differ')
++        rows = [row for component in registry['components'] for row in component.get('files', [])
++                if row['path'] == NATIVE_TARGET]
++        require(len(rows) == 1 and all(rows[0][key] == native[key]
++                                     for key in ('sha256', 'bytes', 'architecture', 'exports_sha256')),
++                'Installed Native component ownership differs')
++        require(state['layout'] == dict(schema=1, architecture='x64', runtimeRoot='', proxy='dxgi.dll', x86Api='none'),
++                'D3D12 import did not select the actual root x64 DXGI entry')
++        require(sha(game / 'OptiScaler/components.json') == state['componentsHash'] == receipt['components_sha256']
++                and sha(game / 'OptiScaler/h024-assets.json') == state['assetsHash'],
++                'Installed ownership records do not bind their actual bytes')
++        for filename, value in (('state', state), ('assets', receipt), ('components', registry)):
++            write(out / f'{label}-{filename}.json', value)
++        return state
++
++    def removed(current, previous):
++        expected = dict(initial)
++        for relative in fixture.USER_CONFIGS:
++            if relative in previous:
++                expected[relative] = previous[relative]
++        fixture.compare_inventory(current, expected, 'Uninstall inventory with current user configuration')
++        require(NATIVE_TARGET not in current and 'dxgi.dll' not in current, 'Managed binaries survived uninstall')
++        require(read(game / fixture.HISTORY / 'state.json')['status'] == 'uninstalled', 'Uninstall state differs')
++
++    if name == 'fresh':
++        current = run('01-candidate-install', candidate)
++        installed('01-candidate-install', candidate, current)
++        removed(run('02-candidate-uninstall', candidate, 'uninstall'), current)
++        return dict(name=name, passed=True, native_hash_history=native_history,
++                    profile_bytes_preserved=True, uninstall_verified=True)
++
++    before = run('01-hf7-install', baseline)
++    installed('01-hf7-install', baseline, before)
++    current = run('02-candidate-upgrade', candidate)
++    state = installed('02-candidate-upgrade', candidate, current)
++    transaction = state['lastTransaction']
++    require(re.fullmatch(r'transaction-[0-9a-f]{32}', transaction), 'Unexpected transaction directory')
++    backup = game / fixture.HISTORY / transaction
++    operation = read(backup / 'operation.json')
++    require(sha(backup / 'operation.json') == state['lastOperationHash'] and operation['kind'] == 'install',
++            'Upgrade operation record does not match state')
++    native_rows = [row for row in operation['files'] if row['path'] == NATIVE_TARGET]
++    expected_row = dict(path=NATIVE_TARGET, before=baseline[2][NATIVE_SOURCE]['sha256'],
++                        after=candidate[2][NATIVE_SOURCE]['sha256'])
++    require(native_rows == [expected_row], 'Upgrade does not declare the exact old/new Native hashes')
++    require(sha(backup / 'rollback' / NATIVE_TARGET) == expected_row['before'], 'Exact HF7 Native backup is missing')
++    require(sha(backup / 'rollback-inventory.json') == operation['rollbackHash']
++            and sha(backup / 'state-before.json') == operation['stateBeforeHash'], 'Upgrade backup receipt differs')
++    write(out / '02-native-upgrade-backup.json', dict(transaction=transaction, native=expected_row,
++          backup_sha256=sha(backup / 'rollback' / NATIVE_TARGET), operation=operation))
++
++    # A later preference must survive rollback: simply preserving the initial
++    # profile would not exercise the current-user-choice contract.
++    edits = {}
++    for relative, section, key, value in (('OptiScaler.ini', 'DlssNr', 'DanielNrTone', '0.625'),
++                                          ('dlssnr-amd.ini', 'NRFast', 'Passes', '3')):
++        path = game / relative
++        path.write_bytes(ini.put_ini(path.read_bytes(), section, key, value))
++        edits[relative] = dict(bytes=path.stat().st_size, sha256=sha(path))
++        require(edits[relative] != before[relative], 'Post-upgrade user edit did not change bytes')
++        protected[relative] = edits[relative]
++    desired['DlssNr']['DanielNrTone'] = '0.625'
++    write(out / '03-user-preference-edits.json', edits)
++    restored = run('03-rollback-to-hf7', candidate, 'rollback')
++    fixture.compare_inventory(restored, fixture.rollback_expected(before, edits, 'x64'),
++                              'Rollback did not restore the full HF7 inventory with current preferences')
++    installed('03-rollback-to-hf7', baseline, restored)
++    removed(run('04-hf7-uninstall', baseline, 'uninstall'), restored)
++    return dict(name=name, passed=True, native_hash_history=native_history, native_backup_verified=True,
++                exact_hf7_rollback_verified=True, post_upgrade_preferences_preserved=True, uninstall_verified=True)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--base', type=Path, default=DEFAULT_BASE)
++    parser.add_argument('--pwsh', type=Path, default=DEFAULT_PWSH)
++    for option in ('package', 'native-build', 'verified-host-fixture', 'out', 'game-root', 'temp-root'):
++        parser.add_argument('--' + option, type=Path, required=True)
++    parser.add_argument('--revision', required=True)
++    parser.add_argument('--timeout-seconds', type=int, default=900)
++    args = parser.parse_args()
++    old, fixture = helpers()
++    require, sha, write = old.require, old.sha, old.write
++    require(os.name == 'posix', 'Use the POSIX copy-only fixture; Windows PE execution is prohibited')
++    require(60 <= args.timeout_seconds <= 900, 'Timeout must be between 60 and 900 seconds')
++    for key, value in vars(args).items():
++        if isinstance(value, Path):
++            require(not value.is_symlink(), 'Symlink argument: ' + key)
++            setattr(args, key, value.resolve())
++    require(args.game_root.is_dir() and args.temp_root.is_dir(), 'Game and temporary roots must already exist')
++    require(not args.out.exists(), 'Evidence output must be fresh')
++    immutable = (REPO, args.base, args.package, args.native_build, args.verified_host_fixture, args.pwsh)
++    for path in immutable:
++        require(not args.out.is_relative_to(path) and not path.is_relative_to(args.out), 'Evidence overlaps an input')
++    for root in (args.game_root, args.temp_root):
++        require(all(not root.is_relative_to(path) for path in immutable), 'Temporary root is inside an input')
++    snapshot, tree = old.frozen_source(args.revision)
++    baseline, candidate = package_inputs(args, old)
++    host = load('carrier_install_host', REPO / 'packaging/v238/integrated_fixtures.py')
++    pe = load('carrier_install_pe', REPO / 'packaging/v11/tests/fixtures.py')
++    lifecycle = load('carrier_install_lifecycle', REPO / 'packaging/v110/test_mochi_lifecycle.py')
++    ini = load('carrier_install_ini', REPO / 'packaging/v236/test_nr_daniel_install.py')
++    host_bytes = host.verified_host(args.verified_host_fixture)
++    args.out.mkdir(parents=True)
++    result = dict(schema=1, passed=False, baseline_revision=HF7, candidate_revision=args.revision,
++                  fixture_source_sha256=sha(Path(__file__)), source_tree=tree,
++                  baseline_native_sha256=baseline[2][NATIVE_SOURCE]['sha256'],
++                  candidate_native_sha256=candidate[2][NATIVE_SOURCE]['sha256'],
++                  baseline_critical_sha256=baseline[2][old.CRITICAL]['sha256'],
++                  candidate_critical_sha256=candidate[2][old.CRITICAL]['sha256'],
++                  native_build_report_sha256=sha(args.native_build / 'build-result.json'),
++                  pwsh_sha256=sha(args.pwsh), expected_cases=['fresh', 'upgrade'], expected_transactions=6,
++                  pe_fixture=dict(machine='x64', imports=IMPORTS, expected_entry='dxgi.dll'),
++                  host_fixture_sha256=host.HOST_SHA256, cases=[], commands=[], disk_budgets=[],
++                  powershell_execution_attempted=False, powershell_executed=False,
++                  windows_executed=False, real_host_executed=False, physical_gpu_executed=False,
++                  game_executed=False, model_tools_executed=False)
++    try:
++        with ExitStack() as stack:
++            lock = stack.enter_context(Path('/tmp/lemmylevni-heavy-validation.lock').open('a+'))
++            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
++            stage = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='carrier-install-stage-', dir=args.temp_root)))
++            support = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='carrier-install-support-', dir=args.package.parent)))
++            env = fixture.setup_environment(support, args.package, host, host_bytes, stage)
++            version = subprocess.run([str(args.pwsh), '-NoProfile', '-NonInteractive', '-Command',
++                                      '$PSVersionTable.PSVersion.ToString()'], env=env, capture_output=True,
++                                     text=True, timeout=60)
++            require(version.returncode == 0 and version.stdout.strip() == '7.4.6', 'Expected actual PowerShell 7.4.6')
++            result['powershell_version'] = version.stdout.strip()
++            for name in result['expected_cases']:
++                out = args.out / name
++                out.mkdir()
++                with tempfile.TemporaryDirectory(prefix='carrier-install-game-', dir=args.game_root) as temporary:
++                    row = run_case(args, out, Path(temporary), stage, name, baseline, candidate, env,
++                                   (old, fixture, pe, lifecycle, ini), result)
++                    result['cases'].append(row)
++        require(len(result['commands']) == 6 and all(row['complete'] and row['exit_code'] == 0
++                                                   for row in result['commands']), 'Six transactions did not complete')
++        require(old.frozen_source(args.revision) == (snapshot, tree), 'Frozen source changed during validation')
++        require(package_inputs(args, old) == (baseline, candidate), 'Package or build inputs changed during validation')
++        require(host.verified_host(args.verified_host_fixture) == host_bytes, 'Host fixture input changed')
++        result.update(passed=True, input_immutable=True)
++    except Exception as error:
++        result['error'] = str(error)
++        raise
++    finally:
++        write(args.out / 'results.json', result)
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/packaging/daniel_carrier/test_release.py b/packaging/daniel_carrier/test_release.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0bf40fad412d03c85d83cee8db53d9f731da0585
+--- /dev/null
++++ b/packaging/daniel_carrier/test_release.py
+@@ -0,0 +1,194 @@
++#!/usr/bin/env python3
++"""Exercise package preservation and current-versus-inherited provenance guards."""
++from __future__ import annotations
++
++import copy
++import importlib.util
++import hashlib
++import json
++from pathlib import Path
++import tempfile
++import unittest
++
++HERE = Path(__file__).resolve().parent
++MODULE = HERE / 'release.py'
++release = None
++if MODULE.is_file():
++    spec = importlib.util.spec_from_file_location('daniel_carrier_release_test', MODULE)
++    release = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(release)
++
++
++def identity(size, digit):
++    return {'bytes': size, 'sha256': digit * 64, 'architecture': 'data', 'exports_sha256': ''}
++
++
++class PreservationTests(unittest.TestCase):
++    def setUp(self):
++        self.assertIsNotNone(release, 'the carrier-only package assembler is missing')
++        self.old = {
++            'opennr/MochizukiNative.dll': identity(7, '1'),
++            'opennr/OptiScaler.dll': identity(8, '2'),
++            'installer/h024/layout.ps1': identity(9, '3'),
++            'evidence/hf7full/native-build.json': identity(10, '4'),
++        }
++        self.new = copy.deepcopy(self.old)
++        self.new['opennr/MochizukiNative.dll'] = identity(11, '5')
++        self.new['evidence/daniel-carrier/native-build.json'] = identity(12, '6')
++        self.added = {'evidence/daniel-carrier/native-build.json'}
++
++    def test_only_new_native_and_declared_evidence_may_differ(self):
++        receipt = release.preservation(self.old, self.new, self.added)
++        self.assertEqual(set(receipt['changed']), {'opennr/MochizukiNative.dll'})
++        self.assertEqual(receipt['changed']['opennr/MochizukiNative.dll']['before'],
++                         {'bytes': 7, 'sha256': '1' * 64})
++        self.assertEqual(receipt['protected']['opennr/OptiScaler.dll'],
++                         {'bytes': 8, 'sha256': '2' * 64})
++
++    def test_protected_core_or_installer_or_historical_evidence_cannot_change(self):
++        for name in ('opennr/OptiScaler.dll', 'installer/h024/layout.ps1',
++                     'evidence/hf7full/native-build.json'):
++            with self.subTest(name=name):
++                changed = copy.deepcopy(self.new)
++                changed[name]['sha256'] = 'f' * 64
++                with self.assertRaisesRegex(ValueError, 'protected'):
++                    release.preservation(self.old, changed, self.added)
++
++    def test_byte_count_mismatch_cannot_hide_behind_reused_digest(self):
++        self.new['opennr/OptiScaler.dll']['bytes'] += 1
++        with self.assertRaisesRegex(ValueError, 'protected'):
++            release.preservation(self.old, self.new, self.added)
++
++    def test_missing_baseline_member_and_undeclared_addition_are_rejected(self):
++        del self.new['installer/h024/layout.ps1']
++        with self.assertRaisesRegex(ValueError, 'inventory'):
++            release.preservation(self.old, self.new, self.added)
++        self.new = copy.deepcopy(self.old)
++        self.new['unexpected.dll'] = identity(1, '9')
++        with self.assertRaisesRegex(ValueError, 'inventory'):
++            release.preservation(self.old, self.new, set())
++
++    def test_current_metadata_is_detached_from_protected_hardlinks(self):
++        with tempfile.TemporaryDirectory() as directory:
++            base, stage = Path(directory) / 'base', Path(directory) / 'stage'
++            base.mkdir(); stage.mkdir()
++            for name in ('BUILD-INFO.json', 'opennr/OptiScaler.dll'):
++                path = base / name; path.parent.mkdir(parents=True, exist_ok=True)
++                path.write_bytes(b'original')
++            release.hf7.stage_files(base, stage, ('BUILD-INFO.json', 'opennr/OptiScaler.dll'), release.CHANGED)
++            (stage / 'BUILD-INFO.json').write_bytes(b'new metadata')
++            self.assertEqual((base / 'BUILD-INFO.json').read_bytes(), b'original')
++            self.assertEqual((stage / 'opennr/OptiScaler.dll').read_bytes(), b'original')
++
++
++class MetadataTests(unittest.TestCase):
++    def setUp(self):
++        self.assertIsNotNone(release, 'the carrier-only package assembler is missing')
++        self.base_revision = 'd38da913800c079f1072d9fb8761a101818a56cc'
++        self.revision = 'a' * 40
++        self.tree = 'b' * 40
++        self.native = {**identity(99, '9'), 'architecture': 'x64',
++                       'exports_sha256': 'bf266862a86e00d9701ddeb721a401a6481eca3a631b47360c1bb2ab7d0559a5'}
++        old_native = {**identity(7, '1'), 'architecture': 'x64',
++                      'exports_sha256': self.native['exports_sha256']}
++        self.catalog = {'schema': 1, 'source_revision': self.base_revision, 'components': [
++            {'id': 'mochi', 'quality': 'unchanged', 'native_build': {'old': True}, 'files': [
++                {'source': 'opennr/MochizukiNative.dll', 'path': 'dlssnr-amd/lemmylevni/MochizukiNative.dll', **old_native},
++                {'source': 'models/model.bin', 'path': 'models/model.bin', **identity(1000, '3')}]},
++        ]}
++        self.info = {
++            'source_revision': self.base_revision, 'binary_source_revision': self.base_revision,
++            'installer_source_revision': self.base_revision, 'rebuilt_components': ['core', 'host', 'dxgi', 'native'],
++            'payload_roles': {role: {'path': name, 'source_revision': self.base_revision, 'rebuilt': True,
++                                    **(old_native if role == 'native' else identity(8, '2'))}
++                              for role, name in [('core', 'opennr/OptiScaler.dll'), ('host', 'opennr/x86/OptiScalerDx9Host.exe'),
++                                                 ('dxgi', 'opennr/x86/dxgi.dll'), ('native', 'opennr/MochizukiNative.dll')]},
++            'builds': {'core': {'source_revision': self.base_revision, 'passed': True}, 'native': {'old': True}},
++            'optiscaler_build': {'source_revision': self.base_revision, 'passed': True},
++            'mochi_native_build': {'old': True},
++            'helper_host': {'source_revision': self.base_revision, 'rebuilt': True},
++            'x86_transport': [{'source_revision': self.base_revision, 'rebuilt': True}],
++            'historical_provenance': {'source_revision': 'c' * 40, 'validated': True},
++        }
++        self.report = {'source_revision': self.revision, 'passed': True, 'physical_gpu_tested': False}
++        self.proof = {'case_count': 24, 'source_matches_revision': True,
++                      'windows_executed': False, 'gpu_executed': False, 'real_host_executed': False}
++
++    def test_only_native_gets_new_binary_revision_and_current_rebuild_flag(self):
++        catalog_before, info_before = copy.deepcopy(self.catalog), copy.deepcopy(self.info)
++        catalog, info, tests = release.metadata(self.catalog, self.info, self.revision, self.tree,
++                                                self.report, self.native, self.proof, 'd' * 64)
++        self.assertEqual(self.catalog, catalog_before)
++        self.assertEqual(self.info, info_before)
++        self.assertEqual(info['rebuilt_components'], ['native'])
++        for role in ('core', 'host', 'dxgi'):
++            self.assertEqual(info['payload_roles'][role]['source_revision'], self.base_revision)
++            self.assertIs(info['payload_roles'][role]['rebuilt'], False)
++        self.assertEqual(info['payload_roles']['native']['source_revision'], self.revision)
++        self.assertEqual(info['builds']['core'], info_before['builds']['core'])
++        self.assertEqual(info['optiscaler_build'], info_before['optiscaler_build'])
++        self.assertEqual(info['historical_provenance'], info_before['historical_provenance'])
++        self.assertEqual(catalog['components'][0]['files'][1], catalog_before['components'][0]['files'][1])
++        self.assertEqual(catalog['components'][0]['quality'], 'unchanged')
++        self.assertEqual(catalog['components'][0]['files'][0]['sha256'], '9' * 64)
++        self.assertEqual(info['installer_source_revision'], self.base_revision)
++
++    def test_current_claims_do_not_promote_cpu_isolation_to_game_fix(self):
++        catalog, info, tests = release.metadata(self.catalog, self.info, self.revision, self.tree,
++                                                self.report, self.native, self.proof, 'd' * 64)
++        for current in (catalog['release_scope'], info['release_scope'], tests['release_scope']):
++            for key in ('physical_game_verified', 'observed_5060_dx9_fixed', 'new_f5_features'):
++                self.assertIs(current[key], False)
++        self.assertIs(tests['physical_gpu_executed'], False)
++        self.assertIs(tests['game_executed'], False)
++        self.assertIs(tests['full_current_cpu_workflow_executed'], False)
++        self.assertIs(tests['stability_guaranteed'], False)
++
++
++class InputGuardTests(unittest.TestCase):
++    def setUp(self):
++        self.assertIsNotNone(release, 'the carrier-only package assembler is missing')
++
++    def test_output_may_not_replace_or_contain_an_immutable_input(self):
++        self.assertTrue(hasattr(release, 'validate_outputs'), 'immutable output validation is missing')
++        with tempfile.TemporaryDirectory() as directory:
++            root = Path(directory)
++            base, build, tests = (root / name for name in ('base', 'native', 'tests'))
++            for path in (base, build, tests): path.mkdir()
++            for output in (base, base / 'inside', root):
++                with self.subTest(output=output), self.assertRaisesRegex(ValueError, 'overlap|exists'):
++                    release.validate_outputs(output, None, (base, build, tests))
++            release.validate_outputs(root / 'new-package', None, (base, build, tests))
++
++    def test_regression_logs_cannot_be_replaced_after_the_runner_receipt(self):
++        self.assertTrue(hasattr(release, 'validate_case_logs'), 'regression log validation is missing')
++        with tempfile.TemporaryDirectory() as directory:
++            path = Path(directory)
++            (path / 'compile.log').write_bytes(b'compiled\n')
++            (path / 'preloaded-carrier.log').write_bytes(b'PASS\n')
++            report = {
++                'compile_exit_code': 0, 'process_exit_code': 0, 'passed': True,
++                'cases': [{'case': 'preloaded-carrier', 'exit_code': 0, 'output': 'PASS\n'}],
++                'log_sha256': {name: hashlib.sha256((path / name).read_bytes()).hexdigest()
++                               for name in ('compile.log', 'preloaded-carrier.log')},
++            }
++            self.assertEqual(set(release.validate_case_logs(report, path, {'preloaded-carrier'})),
++                             {'compile.log', 'preloaded-carrier.log'})
++            (path / 'preloaded-carrier.log').write_bytes(b'FAIL\n')
++            with self.assertRaisesRegex(ValueError, 'log'):
++                release.validate_case_logs(report, path, {'preloaded-carrier'})
++
++    def test_failed_or_missing_required_case_cannot_be_packaged_as_passing(self):
++        self.assertTrue(hasattr(release, 'validate_case_logs'), 'regression case validation is missing')
++        with tempfile.TemporaryDirectory() as directory:
++            report = {'compile_exit_code': 0, 'process_exit_code': 0, 'passed': True,
++                      'cases': [], 'log_sha256': {}}
++            with self.assertRaisesRegex(ValueError, 'case'):
++                release.validate_case_logs(report, Path(directory), {'late-carrier'})
++            report.update(passed=False, process_exit_code=1)
++            with self.assertRaisesRegex(ValueError, 'passing'):
++                release.validate_case_logs(report, Path(directory), set())
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/provenance/mochi110-upstream.json b/provenance/mochi110-upstream.json
+index 08470dee19aac6559bef0c76350b1736f10413c6..f5511fa1dbc1f338c627e4bac6d1b15c7e642055 100644
+--- a/provenance/mochi110-upstream.json
++++ b/provenance/mochi110-upstream.json
+@@ -10026,16 +10026,16 @@
+       "reason": "Strong rollback for failed buffer/image allocation, bind/map/view/sampler/transition and heap bookkeeping; Retain accepted setup/runner submits until their actual fence succeeds or device loss, including builders without OwnedBuildScope104; Keep lazy ACO source identity, alias layouts and record push metadata with the context/shared pipeline; compact arena pushes from explicit ABI evidence; Register actual driver identity with pipeline-binary support"
+     },
+     "windows/src/pe/nr_asi_hudcap.cpp": {
+-      "sha256": "425168c50b6f600f7114a3a4371a66e6b90c6d67a1f67bfb7b1542c177ba1cdf",
+-      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Native XeSS Frame Reuse resets are keyed by presentId and check exact mandatory depth/motion history even when constants arrive first. Keep the promised mandatory source through the selected proxy Present or cancellation, roll back rejected SDK constants, and discard superseded or cancelled delayed copies. R5 also reserves promised HUD/UI inputs and snapshots their source constants, retains the promised lag across repeated calls, and tracks bounded full-ID reset versions through SDK failures, reentrant callbacks, context recreation and lag-zero acknowledgement. Positive SDK warnings preserve accepted UI/HUD-less inputs. Standalone route remains separate."
++      "sha256": "6b0ed5c7fc1f9c5249cc1ca830fc683f8009c01054be81f44f3d72b757f8d415",
++      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Native XeSS Frame Reuse resets are keyed by presentId and check exact mandatory depth/motion history even when constants arrive first. Keep the promised mandatory source through the selected proxy Present or cancellation, roll back rejected SDK constants, and discard superseded or cancelled delayed copies. R5 also reserves promised HUD/UI inputs and snapshots their source constants, retains the promised lag across repeated calls, and tracks bounded full-ID reset versions through SDK failures, reentrant callbacks, context recreation and lag-zero acknowledgement. Positive SDK warnings preserve accepted UI/HUD-less inputs. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved."
+     },
+     "windows/src/pe/nr_asi_hudcap.hpp": {
+       "sha256": "8e338385c6cd3e5fad3dea2c821810b969689ae4c4f56f479852831a2b7e2f09",
+       "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+     },
+     "windows/src/pe/nr_asi_main.cpp": {
+-      "sha256": "226b3e606395859a910a46cf0fe7537b331d37387e3066bebaa7d5a5d29c2bf5",
+-      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Selected v0.1.0-hotfix adaptations: canonical NGX motion subrect keys, overflow-safe high-resolution motion bounds, per-kind non-system DXGI vtable hooks, and original-slot owner lookup. Local host geometry/output origin and provider ABI are preserved; see mochi110-hotfix.json. Standalone route remains separate."
++      "sha256": "8e3e4662f81929ad1e41af288a9cf479903e2fa2ef808e2a4bedfa106402b0e2",
++      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Selected v0.1.0-hotfix adaptations: canonical NGX motion subrect keys, overflow-safe high-resolution motion bounds, per-kind non-system DXGI vtable hooks, and original-slot owner lookup. Local host geometry/output origin and provider ABI are preserved; see mochi110-hotfix.json. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved."
+     },
+     "windows/src/pe/nr_d3d12_direct_state.cpp": {
+       "sha256": "19f6ff090711fa4d859ab413ffed1619aaf37681240b4355813251a4773ceda4",
+diff --git a/tests/daniel_carrier_isolation.cpp.in b/tests/daniel_carrier_isolation.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba99e47974e30c57e86951acfd37ab97b509449e
+--- /dev/null
++++ b/tests/daniel_carrier_isolation.cpp.in
+@@ -0,0 +1,144 @@
++
++#include <algorithm>
++#include <array>
++#include <atomic>
++#include <cassert>
++#include <cstdint>
++#include <cstring>
++#include <cwchar>
++#include <cwctype>
++#include <iostream>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <set>
++#include <stdexcept>
++#include <string>
++#include <utility>
++#include <vector>
++using DWORD=unsigned;using BOOL=int;using FARPROC=void*;
++constexpr unsigned MAX_PATH=260;
++struct Entry { std::array<unsigned char,24> bytes{};std::string name;unsigned attempts=0;bool host=false; };
++struct Module {std::wstring path;std::map<std::string,Entry> exports;bool loaded=true;};
++using HMODULE=Module*;
++namespace Boundary {
++std::vector<std::unique_ptr<Module>> modules;
++std::map<void*,Entry*> addresses;
++HMODULE carrier=nullptr;
++unsigned changes=0;
++std::wstring Base(const std::wstring& path){const auto n=path.find_last_of(L"\\/");return path.substr(n==path.npos?0:n+1);}
++HMODULE Add(const std::wstring& basename,unsigned markers,bool privatePath=false){
++    auto module=std::make_unique<Module>();
++    module->path=(privatePath?L"C:\\game\\OptiScaler\\DanielMFG\\carrier\\":L"C:\\game\\sdk\\")+basename;
++    auto* m=module.get();modules.push_back(std::move(module));
++    for(const char* n:{"ffxCreateContext","ffxDestroyContext","ffxDispatch","ffxConfigure","ffxQuery"}){
++        auto& e=m->exports[n];e.name=n;e.bytes.fill(0x90);addresses[e.bytes.data()]=&e;
++    }
++    const char* names[]={"LemmylevniFfxCopyIdentity","LemmylevniFfxCopyBind","LemmylevniFfxCopyObserve"};
++    for(unsigned i=0;i<3;++i)if(markers&(1u<<i)){auto& e=m->exports[names[i]];e.name=names[i];e.bytes.fill(0x90);addresses[e.bytes.data()]=&e;}
++    return m;
++}
++unsigned Attempts(HMODULE m){unsigned result=0;for(auto& [name,e]:m->exports)result+=e.attempts;return result;}
++void HostHook(HMODULE m){for(const char* n:{"ffxCreateContext","ffxDispatch"}){auto& e=m->exports.at(n);e.bytes[0]=0xe9;e.bytes[1]=0x48;e.host=true;}}
++}
++void Need(bool condition,const char* why){if(!condition)throw std::runtime_error(why);}
++int _wcsicmp(const wchar_t* a,const wchar_t* b){for(;*a&&*b;++a,++b){const auto x=std::towlower(*a),y=std::towlower(*b);if(x!=y)return x<y?-1:1;}return *a?1:*b?-1:0;}
++FARPROC GetProcAddress(HMODULE m,const char* name){if(!m||!m->loaded)return nullptr;const auto it=m->exports.find(name);return it==m->exports.end()?nullptr:it->second.bytes.data();}
++DWORD GetModuleFileNameW(HMODULE m,wchar_t* out,DWORD cap){if(!m||!m->loaded||m->path.size()>=cap)return 0;std::copy(m->path.begin(),m->path.end(),out);out[m->path.size()]=0;return m->path.size();}
++HMODULE GetModuleHandleW(const wchar_t* name){if(!name)return nullptr;for(auto& m:Boundary::modules)if(m->loaded&&!_wcsicmp(Boundary::Base(m->path).c_str(),name))return m.get();return nullptr;}
++void* GetCurrentProcess(){return nullptr;}
++BOOL K32EnumProcessModules(void*,HMODULE* out,DWORD bytes,DWORD* needed){unsigned count=0;for(auto& m:Boundary::modules)if(m->loaded){if((count+1)*sizeof(HMODULE)<=bytes)out[count]=m.get();++count;}*needed=count*sizeof(HMODULE);return 1;}
++using MH_STATUS=int;constexpr int MH_OK=0;
++int MH_Initialize(){return MH_OK;}
++int MH_CreateHook(void* target,void*,void** real){auto it=Boundary::addresses.find(target);Need(it!=Boundary::addresses.end(),"unexpected hook target");++it->second->attempts;if(real)*real=target;return MH_OK;}
++int MH_EnableHook(void* target){auto* e=Boundary::addresses.at(target);e->bytes[0]=0xe9;e->bytes[1]=0x4d;++Boundary::changes;return MH_OK;}
++const char* MH_StatusToString(int){return "controlled";}
++void log(const char*,...){}
++template<class T>void* as(T fn){return reinterpret_cast<void*>(fn);}
++
++// @PRIVATE_CARRIER@
++namespace MainHooks {
++HMODULE g_self=nullptr,g_opti=nullptr;
++constexpr int kFgSlots=8;
++struct FgSlot {void* xefg_init=nullptr;void* xefg_init_desc=nullptr;void* xefg_destroy=nullptr;void* xefg_get_ptr=nullptr;
++    void* ffx_destroy=nullptr;void* ffx_create=nullptr;void* fsr3_replace=nullptr;void* fsr3_create=nullptr;void* fsr3_create_hwnd=nullptr;};
++std::array<FgSlot,kFgSlots> g_fg_slot;
++void detour_stub(){}
++void* fg_detour_of(int,int){return as(&detour_stub);}
++// @MAIN_SCAN@
++}
++namespace HudHooks {
++constexpr int kFfxSlots=6,kXefgSlots=4;
++struct {std::uint64_t presents=0;}g;
++struct {std::uint64_t looked=0;HMODULE hooked_ffx[kFfxSlots]{};HMODULE hooked_xefg[kXefgSlots]{};bool hooked_sl=false;}gf;
++template<int I>void ffx_configure(){}template<int I>void ffx_dispatch(){}template<int I>void ffx_query(){}
++template<int I>void xefg_tag_at(){}template<int I>void xefg_constants_at(){}template<int I>void xefg_present_id(){}
++void sl_set_tag(){}void sl_set_tag_frame(){}
++void* real_ffx_configure[2*kFfxSlots]{};void* real_ffx_dispatch[2*kFfxSlots]{};void* real_ffx_query[kFfxSlots]{};
++void* real_xefg_tag[kXefgSlots]{};void* real_xefg_constants[kXefgSlots]{};void* real_xefg_present_id[kXefgSlots]{};
++void* real_sl_set_tag=nullptr;void* real_sl_set_tag_frame=nullptr;
++int g_ffx_slot_name[2*kFfxSlots]{};std::atomic<bool> g_ffx_inner[kFfxSlots]{};
++std::mutex xefg_deferred_meta;std::set<void*> xefg_deferred_supported;std::atomic<bool> xefg_tracks_present[kXefgSlots]{};
++namespace fd{bool hooked=false;}namespace xd{bool hooked_tags=false,hooked_constants=false;}
++void* ffx_entry(FARPROC){return nullptr;} // no OptiScaler Detours trampoline in this boundary case
++// @HOOK_CODE@
++// @HOOK_EXPORT@
++// @HUD_SCAN@
++}
++namespace DanielRuntime {
++namespace Scope{bool intact=true;bool Intact(){return intact;}}
++bool ready=true;bool NrReady(){return ready;}
++struct State{
++    struct CarrierEntry{const char* name;FARPROC address=nullptr;std::array<unsigned char,24> original{};};
++    std::array<CarrierEntry,2> carrierEntries{{{"ffxCreateContext"},{"ffxDispatch"}}};
++};
++State state;State& Get(){return state;}
++bool IsHostCaller(const void* pointer){(void)pointer;return false;} // exports remain in the carrier; no host EAT redirect
++FARPROC GetNrCarrierExport(const char* name){return GetProcAddress(Boundary::carrier,name);}
++void Snapshot(){for(auto& e:state.carrierEntries){e.address=GetNrCarrierExport(e.name);std::memcpy(e.original.data(),e.address,e.original.size());}}
++// @READY@
++}
++
++int main(int argc,char** argv){try{
++    Need(argc==2,"case required");const std::string mode=argv[1];
++    const wchar_t* names[]={L"amd_fidelityfx_dx12.dll",L"amd_fidelityfx_loader_dx12.dll",L"amd_fidelityfx_framegeneration_dx12.dll"};
++    if(mode.rfind("normal-",0)==0){
++        const auto kind=unsigned(mode.at(7)-'0'),markers=unsigned(mode.at(9)-'0');
++        Need(kind<3&&markers<7,"invalid normal case");
++        auto* sdk=Boundary::Add(names[kind],markers);
++        MainHooks::hook_fg_library(sdk);HudHooks::fg_hook_libraries();
++        Need(Boundary::Attempts(sdk)==5,"ordinary/partial-marker FFX lost create, destroy, query, configure or dispatch hooks");
++        std::cout<<mode<<" game_ffx_hook_attempts="<<Boundary::Attempts(sdk)<<'\n';
++    }else{
++        auto* sdk=Boundary::Add(names[0],0);
++        Boundary::carrier=Boundary::Add(names[0],7,true);
++        if(mode=="late-carrier"){
++            Boundary::carrier->loaded=false;
++            MainHooks::hook_fg_library(sdk);HudHooks::fg_hook_libraries();
++            Boundary::carrier->loaded=true;
++            // A real loader notification can install create/destroy before LoadNrCarrier snapshots bytes.
++            MainHooks::hook_fg_library(Boundary::carrier);DanielRuntime::Snapshot();
++            HudHooks::g.presents+=60;HudHooks::fg_hook_libraries();
++        }else{
++            DanielRuntime::Snapshot();
++            Need(!DanielRuntime::NrCarrierHooksReady(),"pristine carrier was ready");
++            if(mode=="host-first")Boundary::HostHook(Boundary::carrier);
++            else Need(mode=="preloaded-carrier","unknown case");
++            MainHooks::hook_fg_library(sdk);MainHooks::hook_fg_library(Boundary::carrier);HudHooks::fg_hook_libraries();
++        }
++        const bool ready=DanielRuntime::NrCarrierHooksReady();
++        const auto count=Boundary::Attempts(Boundary::carrier);
++        std::cout<<mode<<" private_hook_attempts="<<count<<" game_ffx_hook_attempts="<<Boundary::Attempts(sdk)
++            <<" ScopeIntact="<<DanielRuntime::Scope::Intact()<<" NrCarrierHooksReady="<<ready
++            <<" host_hooks="<<(mode=="host-first")<<'\n';
++        Need(Boundary::Attempts(sdk)==5,"normal game FFX changed during private exclusion");
++#if !defined(NR_EMBEDDED_OWNER) || !NR_EMBEDDED_OWNER
++        Need(count==5,"standalone FFX discovery was changed by the embedded carrier guard");
++#else
++        if(mode=="preloaded-carrier")Need(!ready,"FALSE READY: only Mochi scanner writers changed both export prologues");
++        if(mode=="host-first")Need(ready,"legitimate host readiness was lost");
++        Need(count==0,"PRIVATE CARRIER INTERCEPTED: native FFX discovery selected the Daniel adapter");
++#endif
++    }
++    std::cout<<"PASS "<<mode<<'\n';return 0;
++}catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}
+diff --git a/tests/test_daniel_carrier_isolation.py b/tests/test_daniel_carrier_isolation.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..df1975ec062646fcfb424cad154eaaa64dde7840
+--- /dev/null
++++ b/tests/test_daniel_carrier_isolation.py
+@@ -0,0 +1,106 @@
++#!/usr/bin/env python3
++"""Execute the two production FFX scanners and Daniel readiness at controlled OS hook boundaries.
++
++The immutable --baseline must reproduce three private-carrier failures; the
++current implementation must keep the carrier untouched without losing game FFX
++hooks. This does not execute Windows, MinHook machine-code patching or the host.
++"""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import subprocess
++
++from test_lmxxf_own_submit import function
++
++ROOT = Path(__file__).resolve().parents[1]
++BASELINE = 'd38da913800c079f1072d9fb8761a101818a56cc'
++CASES = tuple(f'normal-{kind}-{markers}' for kind in range(3) for markers in range(7)) + (
++    'preloaded-carrier', 'late-carrier', 'host-first')
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--repo', type=Path, default=ROOT)
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--baseline', action='store_true', help='Use the immutable pre-fix production bodies; expected red')
++    parser.add_argument('--standalone', action='store_true', help='Check that the non-embedded scanner behavior is preserved')
++    args = parser.parse_args()
++    repo, out = args.repo.resolve(), args.out.resolve()
++    if out.is_relative_to(repo):
++        parser.error('Test evidence must be outside the source tree')
++    out.mkdir(parents=True, exist_ok=True)
++    paths = {
++        'main': 'third_party/mochizuki/windows/src/pe/nr_asi_main.cpp',
++        'hud': 'third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp',
++        'runtime': 'OptiScaler/framegen/nvngx/DanielRuntime.cpp',
++    }
++    bodies = {name: subprocess.check_output(['git', 'show', f'{BASELINE}:{path}'], cwd=repo, text=True)
++              if args.baseline else (repo / path).read_text() for name, path in paths.items()}
++    parts = {
++        'MAIN_SCAN': function(bodies['main'], 'void hook_fg_library(HMODULE m)'),
++        'HUD_SCAN': function(bodies['hud'], 'void fg_hook_libraries()'),
++        'HOOK_CODE': function(bodies['hud'], 'bool hook_code(void* fn'),
++        'HOOK_EXPORT': function(bodies['hud'], 'bool hook_export(HMODULE m'),
++        'READY': function(bodies['runtime'], 'bool NrCarrierHooksReady()'),
++        'PRIVATE_CARRIER': '',
++    }
++    helper = 'OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h'
++    if not args.baseline and (repo / helper).exists():
++        paths['helper'] = helper
++        bodies['helper'] = (repo / helper).read_text()
++        parts['PRIVATE_CARRIER'] = 'namespace nr::embedded {\n' + function(
++            bodies['helper'], 'inline bool IsPrivateNrCarrier(HMODULE module)') + '\n}\n'
++    fixture = Path(__file__).with_name('daniel_carrier_isolation.cpp.in')
++    unit = fixture.read_text()
++    for name, body in parts.items():
++        unit = unit.replace('// @' + name + '@', body)
++    source, binary = out / 'carrier-isolation.cpp', out / 'carrier-isolation'
++    source.write_text(unit)
++    command = [os.environ.get('CXX', 'c++'), '-std=c++20', '-O1', '-g1', '-pthread',
++               '-Wall', '-Wextra', '-Werror', f'-DNR_EMBEDDED_OWNER={0 if args.standalone else 1}',
++               '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-pie', '-no-pie',
++               str(source), '-o', str(binary)]
++    built = subprocess.run(command, capture_output=True, text=True)
++    (out / 'compile.log').write_text(built.stdout + built.stderr)
++    runs = []
++    cases = ('preloaded-carrier',) if args.standalone else CASES
++    if built.returncode:
++        print(built.stderr)
++    else:
++        for case in cases:
++            run = subprocess.run([str(binary), case], capture_output=True, text=True, timeout=10,
++                                 env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
++            output = run.stdout + run.stderr
++            runs.append(dict(case=case, exit_code=run.returncode, output=output))
++            (out / (case + '.log')).write_text(output)
++            print(output, end='')
++    exit_code = int(bool(built.returncode) or len(runs) != len(cases) or any(run['exit_code'] for run in runs))
++    log_paths = [out / 'compile.log'] + [out / (run['case'] + '.log') for run in runs]
++    result = dict(passed=exit_code == 0, process_exit_code=exit_code,
++                  source_revision=BASELINE if args.baseline else subprocess.check_output(
++                      ['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip(),
++                  log_sha256={path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in log_paths},
++                  compile_exit_code=built.returncode, compile_command=command, cases=runs,
++                  reference=BASELINE if args.baseline else None,
++                  embedded=not args.standalone,
++                  production_sha256={paths[name]: hashlib.sha256(body.encode()).hexdigest()
++                                     for name, body in bodies.items()},
++                  extracted_body_sha256={name: hashlib.sha256(body.encode()).hexdigest()
++                                         for name, body in parts.items()},
++                  fixture_sha256=hashlib.sha256(fixture.read_bytes()).hexdigest(),
++                  unit_sha256=hashlib.sha256(unit.encode()).hexdigest(),
++                  windows_executed=False, gpu_executed=False, real_host_executed=False,
++                  real_minhook_executed=False,
++                  controlled_boundaries=['module inventory/export addresses',
++                                         'MinHook registration and in-place byte changes',
++                                         'host startup-ready and scope-intact gates',
++                                         'FFX detour function targets, not dispatch execution',
++                                         'OptiScaler Detours trampoline inspection returns absent'])
++    (out / 'results.json').write_text(json.dumps(result, indent=2) + '\n')
++    return exit_code
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp b/third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp
+index dd5c372112c346180a4d71cf2fc0a381c1063548..10945dc0e4585fe65206a1051e1c20ade23113b0 100644
+--- a/third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp
++++ b/third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp
+@@ -1,4 +1,7 @@
+ #include "nr_embedded_owner.hpp"
++#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
++#include "MochizukiNativeFfxScope.h"
++#endif
+ #include "MochizukiNativeDeferred.h"
+ #include "MochizukiNativeCommandLifetime.h"
+ #include <set>
+@@ -2867,6 +2870,9 @@ void fg_hook_libraries() {
+             int name = -1;
+             for (int k = 0; k < 3; ++k) if (_wcsicmp(base ? base + 1 : path, ffx[k]) == 0) name = k;
+             if (name < 0) continue;
++#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
++            if (nr::embedded::IsPrivateNrCarrier(mods[i])) continue;
++#endif
+             int slot = -1;
+             for (int k = 0; k < kFfxSlots; ++k) {
+                 if (gf.hooked_ffx[k] == mods[i]) { slot = -2; break; }
+diff --git a/third_party/mochizuki/windows/src/pe/nr_asi_main.cpp b/third_party/mochizuki/windows/src/pe/nr_asi_main.cpp
+index 0b1a64d683020cc00e946bab2402831fbc0310b3..036c1c7723e03ac3b2038f823c2f9d8fb96708e4 100644
+--- a/third_party/mochizuki/windows/src/pe/nr_asi_main.cpp
++++ b/third_party/mochizuki/windows/src/pe/nr_asi_main.cpp
+@@ -33,6 +33,9 @@
+ // dlssnr-amd\, dlssnr-amd.log, control.bin for NR Control).
+ #include "nr_path_win.hpp"
+ #include "nr_embedded_owner.hpp"
++#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
++#include "MochizukiNativeFfxScope.h"
++#endif
+ #include "MinHook.h"
+ #include "nr_asi_wilsjo2.hpp"
+ #include "nr_d3d12_direct_state.hpp"
+@@ -4570,6 +4573,9 @@ static_assert(kFgSlots == 8, "fg_detour_of lists eight slots");
+ // notification, those loaded later - before the game's first call into them.
+ void hook_fg_library(HMODULE m) {
+     if (!m || m == g_self || m == g_opti) return;
++#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
++    if (nr::embedded::IsPrivateNrCarrier(m)) return;
++#endif
+     wchar_t path[MAX_PATH] = {};
+     if (!GetModuleFileNameW(m, path, MAX_PATH)) return;
+     std::wstring name = path;

@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "kind": "incremental-source-checkpoint",
+  "release_build": "base-r5-daniel-carrier-fix",
+  "source_only": true,
+  "baseline_revision": "d38da913800c079f1072d9fb8761a101818a56cc",
+  "baseline_tree": "ba9b923a5cc6c4fbe11f0dd241f7f511811911f8",
+  "source_revision": "d5368aa0348ffbf58882fddabf343a7df85720dd",
+  "source_tree": "0721d9c9d81d5037a22e6d644c8387b4e2cc0ab5",
+  "source_files": 11856,
+  "source_bytes": 756708610,
+  "source_ls_tree_sha256": "3bf5ca6c15f6837df249f859ddfae278ab47e933b6485754b6ca2f99f6cd6972",
+  "source_ls_tree_command": [
+    "git",
+    "ls-tree",
+    "-r",
+    "-l",
+    "-z",
+    "d5368aa0348ffbf58882fddabf343a7df85720dd"
+  ],
+  "incremental_commit_count": 1,
+  "reachable_commits": 433,
+  "bundle": {
+    "name": "source-daniel-carrier.bundle",
+    "ref": "HEAD",
+    "bytes": 33538,
+    "sha256": "717a35f067bfff04e44aa6b497d4ab220b36e62e5eecba9186656765b98b4eb8",
+    "format": "v2",
+    "object_format": "sha1",
+    "prerequisites": [
+      "d38da913800c079f1072d9fb8761a101818a56cc"
+    ]
+  },
+  "patch": {
+    "name": "source-changes.patch",
+    "bytes": 101387,
+    "sha256": "1e948207ef46ea13b656be3e09b3b9b81384a9028f7bca0464e353822167c254",
+    "baseline_tree": "ba9b923a5cc6c4fbe11f0dd241f7f511811911f8",
+    "result_tree": "0721d9c9d81d5037a22e6d644c8387b4e2cc0ab5",
+    "full_blob_ids": true,
+    "binary": true
+  },
+  "baseline_recovery": {
+    "library_file_id": "libfile_fde3_f-b30c5768856081918c07c688ee61c8b3_9b76d0a6c7548191b8ed6c61adf04117",
+    "url": "https://chatgpt.com/library?file_id=libfile_fde3_f-b30c5768856081918c07c688ee61c8b3_9b76d0a6c7548191b8ed6c61adf04117&account_id=personal",
+    "archive_name": "Mochi-R5-HF7-Tam-Kaynak-ve-Kanit.zip",
+    "checkpoint_name": "CHECKPOINT-HF7.json",
+    "checkpoint": {
+      "bytes": 1461,
+      "sha256": "eca255ee1991eee276b1332463d8b205230d2606c6b6f9a06fa0d37980001647"
+    },
+    "bundle_name": "source-hf7-full.bundle",
+    "bundle": {
+      "bytes": 583259,
+      "sha256": "bd3a7e428cc4ac22271c3be53576ccfe017d605f79123e2038e4da5fab63342f"
+    },
+    "requires_hf7_source_git_history": true,
+    "package_binaries_are_not_a_source_baseline": true
+  },
+  "changed_source_files": {
+    ".github/workflows/birim-testleri.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "e924f4297a4b9461df1a9da6b99fbf4ed39f6ac8",
+        "bytes": 36618,
+        "sha256": "dccdacfc5b7ff5a4d9750bf0082beac4fbe5a29bd6c7b65942035494a09ec3ff"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "f26a0d6147ab18d6fe9988e675c8453cfecce2ed",
+        "bytes": 36838,
+        "sha256": "1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41"
+      }
+    },
+    "OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "26744bd75a913fb45172c0766a95b5d18b0cc592",
+        "bytes": 539,
+        "sha256": "98a53327fb57e110d6f7375fd5ecd7783cdd3302b7f9f92072f46b4e2f0fbdd0"
+      }
+    },
+    "docs/superpowers/plans/2026-11-29-daniel-carrier-isolation.md": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "1d94944c41b61c671620c49b822fbec1dc4f9635",
+        "bytes": 3399,
+        "sha256": "4aeab5666dbd717fb161beda162e2f995733ef4adfa6b168d926a245c1ea20c4"
+      }
+    },
+    "packaging/daniel_carrier/README.md": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "12150dfeabb9a693bd2563202f81efcd5487e048",
+        "bytes": 4875,
+        "sha256": "7a37290ab032b1221303a43167e55d83d98432a0b76db88b0be6a93d8fcc52e5"
+      }
+    },
+    "packaging/daniel_carrier/release.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "a3639fac3fc6468bd9ad43b457d27bc42839ca8e",
+        "bytes": 32997,
+        "sha256": "5809f974394e6cf9cb63892c9da274ed3df9deb43360de29ea9c06278a69e1cf"
+      }
+    },
+    "packaging/daniel_carrier/test_install.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "ad0795f7c28c20773e384178634792378cef8aca",
+        "bytes": 20924,
+        "sha256": "1113dfde0ecfcb10cb83d328be2dba8c10b7bf3535d55bee75e810ee74b15351"
+      }
+    },
+    "packaging/daniel_carrier/test_release.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "0bf40fad412d03c85d83cee8db53d9f731da0585",
+        "bytes": 11479,
+        "sha256": "b3de6685d2ebad0ce9a9804c1727f86305a13cbbc672b4f4ba1b641069053f83"
+      }
+    },
+    "provenance/mochi110-upstream.json": {
+      "before": {
+        "mode": "100644",
+        "blob": "08470dee19aac6559bef0c76350b1736f10413c6",
+        "bytes": 503558,
+        "sha256": "667534e19150d0b70c66b23f3d9f775711bd750917464b27a933bb2f9d1f828d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "f5511fa1dbc1f338c627e4bac6d1b15c7e642055",
+        "bytes": 504036,
+        "sha256": "0c91808a58981016545a16b135cf751db6fd2b2d66b2dc82122bd812931fb03d"
+      }
+    },
+    "tests/daniel_carrier_isolation.cpp.in": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "ba99e47974e30c57e86951acfd37ab97b509449e",
+        "bytes": 8923,
+        "sha256": "856442fd86c8985c1bdb3e901a06d3f7560862502d7994fe56f5ad9c9f9db6dc"
+      }
+    },
+    "tests/test_daniel_carrier_isolation.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "df1975ec062646fcfb424cad154eaaa64dde7840",
+        "bytes": 5979,
+        "sha256": "d5bb77f385a359cc8f1f2ac8b24edc9d5cbc2e3c371cf5f94fec4746adeaad34"
+      }
+    },
+    "third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp": {
+      "before": {
+        "mode": "100644",
+        "blob": "dd5c372112c346180a4d71cf2fc0a381c1063548",
+        "bytes": 267415,
+        "sha256": "425168c50b6f600f7114a3a4371a66e6b90c6d67a1f67bfb7b1542c177ba1cdf"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "10945dc0e4585fe65206a1051e1c20ade23113b0",
+        "bytes": 267639,
+        "sha256": "6b0ed5c7fc1f9c5249cc1ca830fc683f8009c01054be81f44f3d72b757f8d415"
+      }
+    },
+    "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp": {
+      "before": {
+        "mode": "100644",
+        "blob": "0b1a64d683020cc00e946bab2402831fbc0310b3",
+        "bytes": 628761,
+        "sha256": "226b3e606395859a910a46cf0fe7537b331d37387e3066bebaa7d5a5d29c2bf5"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "036c1c7723e03ac3b2038f823c2f9d8fb96708e4",
+        "bytes": 628969,
+        "sha256": "8e3e4662f81929ad1e41af288a9cf479903e2fa2ef808e2a4bedfa106402b0e2"
+      }
+    }
+  },
+  "verification_receipt": "VERIFICATION.json",
+  "source_snapshot_unchanged": true,
+  "built_native_included": false,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false
+}

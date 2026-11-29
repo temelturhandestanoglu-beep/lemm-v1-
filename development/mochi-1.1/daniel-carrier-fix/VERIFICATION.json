@@ -1,0 +1,487 @@
+{
+  "schema": 1,
+  "passed": true,
+  "source_revision": "d5368aa0348ffbf58882fddabf343a7df85720dd",
+  "source_tree": "0721d9c9d81d5037a22e6d644c8387b4e2cc0ab5",
+  "baseline_revision": "d38da913800c079f1072d9fb8761a101818a56cc",
+  "bundle_verify_passed": true,
+  "bundle_header_exact_prerequisite": true,
+  "bundle_heads": "d5368aa0348ffbf58882fddabf343a7df85720dd HEAD",
+  "patch_apply_cached_check_passed": true,
+  "patch_apply_cached_passed": true,
+  "patch_reconstructed_tree": "0721d9c9d81d5037a22e6d644c8387b4e2cc0ab5",
+  "temporary_index_only": true,
+  "real_index_unchanged": true,
+  "real_index_identity": {
+    "bytes": 1676873,
+    "sha256": "61b39a7b7fcb67113b3735b5d9ac1a59beb7f90a121943ed7011d1e1de555065"
+  },
+  "worktree_status_before": "",
+  "worktree_status_after": "",
+  "worktree_head_unchanged": true,
+  "full_repository_copy_created": false,
+  "independent_baseline_only_repository_replay": false,
+  "scope": "Existing complete Git repository: bundle prerequisite verification and parent-tree patch replay through a temporary index only; no build or executable run.",
+  "commands": [
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "status",
+        "--porcelain=v1",
+        "--untracked-files=all"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "rev-parse",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "rev-parse",
+        "HEAD^{tree}"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "rev-parse",
+        "d38da913800c079f1072d9fb8761a101818a56cc^{tree}"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "show",
+        "-s",
+        "--format=%P",
+        "d5368aa0348ffbf58882fddabf343a7df85720dd"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "rev-parse",
+        "--is-shallow-repository"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "rev-parse",
+        "--show-object-format"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "rev-parse",
+        "--git-path",
+        "index"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "bundle",
+        "create",
+        "--version=2",
+        "/workspace/scratch/1ba8f556e83c/daniel-rootcause/source-carrier-checkpoint/source-daniel-carrier.bundle",
+        "^d38da913800c079f1072d9fb8761a101818a56cc",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "bundle",
+        "list-heads",
+        "/workspace/scratch/1ba8f556e83c/daniel-rootcause/source-carrier-checkpoint/source-daniel-carrier.bundle"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "bundle",
+        "verify",
+        "/workspace/scratch/1ba8f556e83c/daniel-rootcause/source-carrier-checkpoint/source-daniel-carrier.bundle"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "diff",
+        "--binary",
+        "--full-index",
+        "--no-ext-diff",
+        "d38da913800c079f1072d9fb8761a101818a56cc",
+        "d5368aa0348ffbf58882fddabf343a7df85720dd"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "read-tree",
+        "d38da913800c079f1072d9fb8761a101818a56cc"
+      ],
+      "exit_code": 0,
+      "temporary_index": true
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "apply",
+        "--cached",
+        "--check",
+        "/workspace/scratch/1ba8f556e83c/daniel-rootcause/source-carrier-checkpoint/source-changes.patch"
+      ],
+      "exit_code": 0,
+      "temporary_index": true
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "apply",
+        "--cached",
+        "/workspace/scratch/1ba8f556e83c/daniel-rootcause/source-carrier-checkpoint/source-changes.patch"
+      ],
+      "exit_code": 0,
+      "temporary_index": true
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "write-tree"
+      ],
+      "exit_code": 0,
+      "temporary_index": true
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "ls-tree",
+        "-r",
+        "-l",
+        "-z",
+        "d38da913800c079f1072d9fb8761a101818a56cc"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "ls-tree",
+        "-r",
+        "-l",
+        "-z",
+        "d5368aa0348ffbf58882fddabf343a7df85720dd"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "show",
+        "d38da913800c079f1072d9fb8761a101818a56cc:.github/workflows/birim-testleri.yml"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "show",
+        "d38da913800c079f1072d9fb8761a101818a56cc:provenance/mochi110-upstream.json"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "show",
+        "d38da913800c079f1072d9fb8761a101818a56cc:third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "show",
+        "d38da913800c079f1072d9fb8761a101818a56cc:third_party/mochizuki/windows/src/pe/nr_asi_main.cpp"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "status",
+        "--porcelain=v1",
+        "--untracked-files=all"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "rev-parse",
+        "HEAD"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "rev-list",
+        "--count",
+        "d38da913800c079f1072d9fb8761a101818a56cc..d5368aa0348ffbf58882fddabf343a7df85720dd"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    },
+    {
+      "argv": [
+        "git",
+        "--no-optional-locks",
+        "--no-replace-objects",
+        "-C",
+        "/tmp/mochi-daniel-carrier-isolation-20261129",
+        "-c",
+        "pack.threads=1",
+        "rev-list",
+        "--count",
+        "d5368aa0348ffbf58882fddabf343a7df85720dd"
+      ],
+      "exit_code": 0,
+      "temporary_index": false
+    }
+  ],
+  "logs": {
+    "logs/bundle-create.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/bundle-heads.log": {
+      "bytes": 46,
+      "sha256": "26149d90b802a4e8d6efd35daed235762a9810bed0a3ccdaefcc8bd2d4c2bfc0"
+    },
+    "logs/bundle-verify.log": {
+      "bytes": 302,
+      "sha256": "80fe9be4156ae60a97bc2ab7221086884f34b9595e8fb4026c5c9f7a393a96ba"
+    },
+    "logs/patch-apply.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/patch-check.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/patch-read-tree.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/patch-tree.log": {
+      "bytes": 41,
+      "sha256": "fd7e8236260d2f69e17da5b8dae70ec5b28ccfc58821c13cad8f335b35adf90f"
+    }
+  },
+  "bundle": {
+    "bytes": 33538,
+    "sha256": "717a35f067bfff04e44aa6b497d4ab220b36e62e5eecba9186656765b98b4eb8"
+  },
+  "patch": {
+    "bytes": 101387,
+    "sha256": "1e948207ef46ea13b656be3e09b3b9b81384a9028f7bca0464e353822167c254"
+  },
+  "checkpoint_manifest": {
+    "bytes": 6827,
+    "sha256": "bd33e03a4790552aa561a51da9565c497c77f7ec0828fd9e2430671cd5e0b84a"
+  },
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false
+}
