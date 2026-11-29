@@ -129,9 +129,8 @@ def metadata(base_catalog, base_info, revision, tree, native_report, native_iden
                 replaced += 1
         if component['id'] == 'mochi':
             component['native_build'] = copy.deepcopy(native_report)
-        for key in ('helper_host', 'dxgi_proxy'):
-            if key in component:
-                inherited(component[key])
+        # Legacy transport descriptors classify the original source-built
+        # binary. Preserve them; current-release reuse belongs in payload_roles.
     require(replaced == 1, 'Expected one catalog Native payload')
     for role, record in info['payload_roles'].items():
         if role == 'native':
@@ -140,10 +139,6 @@ def metadata(base_catalog, base_info, revision, tree, native_report, native_iden
             record.pop('inherited_from_package_sha256', None)
         else:
             inherited(record)
-    if 'helper_host' in info:
-        inherited(info['helper_host'])
-    for record in info.get('x86_transport', []):
-        inherited(record)
     info['builds']['native'] = copy.deepcopy(native_report)
     # The primary core/installer still come from d38; per-role stamps identify
     # the rebuilt Native DLL. Do not restamp inherited compilation receipts.
