@@ -65,7 +65,7 @@ inline bool DrawMfgTelemetry(bool& enabled, double now, const MochizukiNrInfo* r
             ImGui::Text("Tahmini sahne değişimi: %llu",(unsigned long long)continuity.sceneCuts);
             ImGui::Text("CPU aşamaları (ms): önceki kare bekleme %.3f | kılavuz %.3f | NR kaydı %.3f | gönderim %.3f | toplam %.3f",
                 continuity.waitUs/1000.,continuity.guideUs/1000.,continuity.recordUs/1000.,continuity.submitUs/1000.,continuity.cpuTotalUs/1000.);
-            if(continuity.completionWaited) ImGui::Text("Bu karenin tamamlanmasını bekleme: %.3f ms (pencerede en uzun %.3f ms)",
+            if(continuity.completionWaited) ImGui::Text("Kare/kılavuz tamamlanmasını bekleme: %.3f ms (pencerede en uzun %.3f ms)",
                 continuity.completionWaitUs/1000.,continuity.completionWaitMaxUs/1000.);
             else ImGui::TextUnformatted("Bu karede CPU tamamlanma beklemesi uygulanmadı.");
             if(continuity.intervalCount) ImGui::Text("NR çağrı aralığı (ms): p50 %.3f | p95 %.3f | en uzun %.3f (%u örnek)",

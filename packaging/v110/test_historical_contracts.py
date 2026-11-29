@@ -17,7 +17,7 @@ class CurrentVersionContract(unittest.TestCase):
     def test_actual_resource_keeps_upstream_file_and_new_product_versions_separate(self):
         header = ROOT / 'OptiScaler/resource.h'
         text = header.read_text(encoding='utf-8-sig')
-        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5-hf4')]:
+        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5-hf5')]:
             self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
         compiler = shutil.which('c++')
         self.assertIsNotNone(compiler)
@@ -31,8 +31,8 @@ static_assert(file[0] == 10 && file[1] == 0 && file[2] == 0 && file[3] == 1);
 static_assert(product[0] == 1 && product[1] == 1 && product[2] == 0 && product[3] == 5);
 static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
 static_assert(std::string_view(VER_FORK_VERSION) == "1.1");
-static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5-hf4");
-static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 base-r5-hf4");
+static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5-hf5");
+static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 base-r5-hf5");
 '''
         result = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
                                  '-I', str(header.parent), '-'], input=source, text=True,
@@ -56,7 +56,7 @@ def flatten(suite):
 def load_tests(loader, tests, pattern):
     # Every historical test is retained verbatim except its assertion that the
     # *current* header still says 1.04 rc2. The replacement checks all the same
-    # file/product boundaries with the current 1.1 base-r5-hf4 identity.
+    # file/product boundaries with the current 1.1 base-r5-hf5 identity.
     suite, replaced, adapted = unittest.TestSuite(), 0, 0
     sys.path.insert(0, str(HERE.parent / 'v104'))
     for path in sorted((HERE.parent / 'v104').glob('test_*.py')):

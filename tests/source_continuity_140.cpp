@@ -20,6 +20,8 @@
 #include <utility>
 #include <climits>
 
+namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
+using GuideDetail = GuideProgress::CoreGuideDetail;
 using DlssNr::LegacyFrame::SourceHistory;
 using DlssNr::LegacyFrame::SourceStamp;
 using AmdPreSr::NrSourceDetail::FrameIdentity;

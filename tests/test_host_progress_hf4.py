@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+from test_present_guide_safety import block
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests/host_progress_win_boundary'
@@ -15,9 +16,29 @@ def main():
     parser.add_argument('--present', type=Path, default=ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h')
     parser.add_argument('--backend', type=Path, default=ROOT / 'OptiScaler/dlssnr/backend/LmxxfBackend.cpp')
     parser.add_argument('--consumer-only', action='store_true')
+    parser.add_argument('--prepare-only', action='store_true')
     args = parser.parse_args()
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
+    if not args.consumer_only:
+        present = args.present.read_text()
+        unit = (FIXTURE / 'prepare.cpp.in').read_text()
+        unit = unit.replace('// @PRODUCTION_NATIVE@', block(present, '    void CopyNativeMotion('))
+        unit = unit.replace('// @PRODUCTION_PREPARE@', block(present, '    GuideFrame PrepareGuides('))
+        source, binary = out / 'prepare.cpp', out / 'prepare-boundary'
+        source.write_text(unit)
+        subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-pthread', '-Wall', '-Wextra', '-Werror',
+                        '-fsanitize=address,undefined', '-fno-pie', '-no-pie', '-I' + str(FIXTURE),
+                        '-I' + str(ROOT / 'OptiScaler'), str(source), '-o', str(binary)], check=True)
+        failed = []
+        for case in ('motion-clear', 'depth-copy', 'depth-region', 'native-copy', 'init-failure', 'throw', 'provider'):
+            run = subprocess.run([str(binary), case], timeout=15, env={**os.environ, 'ASAN_OPTIONS':'detect_leaks=0'})
+            if run.returncode:
+                failed.append(case)
+        if failed:
+            raise SystemExit('PrepareGuides failed: ' + ', '.join(failed))
+        if args.prepare_only:
+            return
     backend = args.backend.read_text()
     accepted = backend[backend.index('const bool acceptedWork=finishConsumer ?'):backend.index('        if(beforeConsumer)')]
     consumer = out / 'consumer.cpp'

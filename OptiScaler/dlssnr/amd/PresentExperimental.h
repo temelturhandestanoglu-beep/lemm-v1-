@@ -52,6 +52,7 @@
 #include <mutex>
 #include <memory>
 #include <stdexcept>
+#include <string_view>
 #include <exception>
 #include <vector>
 #define ffxGetCommandListDX12 OptiFfxGetCommandListDX12
@@ -201,6 +202,44 @@ struct Context
     unsigned RemainingGuideBudget() const {
         return MotionEvidence::RemainingMs(liveGuideBudget,liveGuideStart,Lemmylevni::NrContinuity::CpuNowNs());
     }
+    // The fence and this manual-reset event live with the Context across size changes.
+    // After a timeout, keep the registration until both its fence and notification arrive.
+    struct SnapshotWaitEvent {
+        HANDLE handle=nullptr;
+        UINT64 registered=0;
+        bool creationAttempted=false;
+        ~SnapshotWaitEvent() { if(handle) CloseHandle(handle); }
+    } snapshotWait;
+    UINT64 ObserveSnapshotCompletion(UINT64 completed,bool& waited) {
+        if(completed==UINT64_MAX || completed>=serial || !RemainingGuideBudget())return completed;
+        [[maybe_unused]] GuideProgress::PreserveLastError preserve;
+        auto& event=snapshotWait;
+        if(!event.creationAttempted){
+            event.creationAttempted=true;
+            event.handle=GuideProgress::Call(GuideDetail::SnapshotEventCreate, [&] {
+                return CreateEventW(nullptr,TRUE,FALSE,nullptr);
+            });
+        }
+        const bool reusable=event.handle && (!event.registered || (completed>=event.registered &&
+            GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] { return WaitForSingleObject(event.handle,0); })==WAIT_OBJECT_0));
+        if(reusable && GuideProgress::Call(GuideDetail::SnapshotEventReset, [&] { return ResetEvent(event.handle); })){
+            event.registered=0;
+            if(SUCCEEDED(GuideProgress::Call(GuideDetail::SnapshotFenceArm, [&] {
+                    return snapshotFence->SetEventOnCompletion(serial,event.handle);
+                }))){
+                event.registered=serial;
+                GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] {
+                    const auto remaining=RemainingGuideBudget();
+                    if(remaining){
+                        waited=true;
+                        (void)WaitForSingleObject(event.handle,remaining);
+                    }
+                });
+            }
+        }
+        // A wake, a failure and a timeout racing a real completion are all hints.
+        return GuideProgress::Call(GuideDetail::GuideFenceRead, [&] { return snapshotFence->GetCompletedValue(); });
+    }
     FrameLifecycle::FrameIdentity currentIdentity{};
     FrameLifecycle::FrameIdentity CurrentFrameIdentity() const {return currentIdentity;}
     LegacyGuideSafety::FrameStamp previousGuideInput{};
@@ -231,12 +270,22 @@ struct Context
     void CopyNativeMotion() {
         const auto state=static_cast<D3D12_RESOURCE_STATES>(heldNative.mvReceipt.trackedState);
         if(state!=D3D12_RESOURCE_STATE_COPY_SOURCE)
-            Transition(cmd.Get(),heldNative.mv.Get(),state,D3D12_RESOURCE_STATE_COPY_SOURCE);
-        Transition(cmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_DEST);
-        cmd->CopyResource(motion.Get(),heldNative.mv.Get());
-        Transition(cmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            GuideProgress::Call(GuideDetail::NativeMotionToCopySource, [&] {
+                Transition(cmd.Get(),heldNative.mv.Get(),state,D3D12_RESOURCE_STATE_COPY_SOURCE);
+            });
+        GuideProgress::Call(GuideDetail::MotionToCopyDest, [&] {
+            Transition(cmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_DEST);
+        });
+        GuideProgress::Call(GuideDetail::NativeMotionCopy, [&] {
+            cmd->CopyResource(motion.Get(),heldNative.mv.Get());
+        });
+        GuideProgress::Call(GuideDetail::MotionCopyToRead, [&] {
+            Transition(cmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        });
         if(state!=D3D12_RESOURCE_STATE_COPY_SOURCE)
-            Transition(cmd.Get(),heldNative.mv.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,state);
+            GuideProgress::Call(GuideDetail::NativeMotionRestore, [&] {
+                Transition(cmd.Get(),heldNative.mv.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,state);
+            });
     }
     AmdPreSr::NrLayers::Dx12* layers=nullptr; // retained with Context on uncertain submission
     ComPtr<ID3D12Resource> layerOriginal,layerHeld;
@@ -264,6 +313,7 @@ struct Context
     std::unique_ptr<F5LegacyFlow> f5Flow;
     FlowContinuity flowContinuity;
     UINT flowSignature = UINT_MAX;
+    std::string_view loggedFlowProvider="none";
     DlssNr::LegacyFrame::SourceStamp guideSource{};
     // Separate from NR/timing epochs: a foveation/model change does not change the full-size optical-flow pair.
     std::uint64_t guideEpoch=1;
@@ -1165,70 +1215,102 @@ struct Context
         const bool cornerDepth=realDepth && renderWidth && renderHeight;
         if (cornerDepth)
         {
-            const auto desc = realDepth->GetDesc();
+            const auto desc = GuideProgress::Call(GuideDetail::InputDepthDesc, [&] { return realDepth->GetDesc(); });
             ComPtr<ID3D12Device> depthDevice;
             if (realDepth == depth.Get() || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D ||
                 desc.Width != renderWidth || desc.Height != renderHeight || desc.Format != DXGI_FORMAT_R32_FLOAT ||
                 desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0 || desc.MipLevels != 1 ||
-                desc.DepthOrArraySize != 1 || FAILED(realDepth->GetDevice(IID_PPV_ARGS(&depthDevice))) ||
+                desc.DepthOrArraySize != 1 || FAILED(GuideProgress::Call(GuideDetail::InputDepthDevice, [&] {
+                    return realDepth->GetDevice(IID_PPV_ARGS(&depthDevice));
+                })) ||
                 depthDevice.Get() != device.Get())
                 realDepth = nullptr;
         }
         else if (realDepth)
         {
-            const auto desc = realDepth->GetDesc();
+            const auto desc = GuideProgress::Call(GuideDetail::InputDepthDesc, [&] { return realDepth->GetDesc(); });
             ComPtr<ID3D12Device> depthDevice;
             if (realDepth == depth.Get() || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D ||
                 desc.Width != width || desc.Height != height || desc.Format != DXGI_FORMAT_R32_FLOAT ||
                 desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0 || desc.MipLevels != 1 ||
-                desc.DepthOrArraySize != 1 || FAILED(realDepth->GetDevice(IID_PPV_ARGS(&depthDevice))) ||
+                desc.DepthOrArraySize != 1 || FAILED(GuideProgress::Call(GuideDetail::InputDepthDevice, [&] {
+                    return realDepth->GetDevice(IID_PPV_ARGS(&depthDevice));
+                })) ||
                 depthDevice.Get() != device.Get())
                 realDepth = nullptr;
         }
         ID3D12DescriptorHeap* heaps[] = { heap.Get() };
         const auto inputDepthState=usingNative ? static_cast<D3D12_RESOURCE_STATES>(heldNative.depthReceipt.trackedState)
                                               : D3D12_RESOURCE_STATE_COMMON;
-        cmd->SetDescriptorHeaps(1, heaps);
-        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
-        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
-        auto clear = clearCpu->GetCPUDescriptorHandleForHeapStart();
+        GuideProgress::Call(GuideDetail::GuideHeapBind, [&] {
+            cmd->SetDescriptorHeaps(1, heaps);
+        });
+        auto cpu = GuideProgress::Call(GuideDetail::GuideCpuHandle, [&] { return heap->GetCPUDescriptorHandleForHeapStart(); });
+        auto gpu = GuideProgress::Call(GuideDetail::GuideGpuHandle, [&] { return heap->GetGPUDescriptorHandleForHeapStart(); });
+        auto clear = GuideProgress::Call(GuideDetail::GuideClearHandle, [&] { return clearCpu->GetCPUDescriptorHandleForHeapStart(); });
         for (auto r : { motion.Get(), depth.Get() })
         {
             if (r == depth.Get() && realDepth)
             {
                 if(!usingNative && lease) lease->Recorded(realDepth);
-                Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
+                GuideProgress::Call(GuideDetail::DepthToCopyDest, [&] {
+                    Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
+                });
                 if(inputDepthState!=D3D12_RESOURCE_STATE_COPY_SOURCE)
-                    Transition(cmd.Get(), realDepth,inputDepthState,D3D12_RESOURCE_STATE_COPY_SOURCE);
+                    GuideProgress::Call(GuideDetail::InputDepthToCopySource, [&] {
+                        Transition(cmd.Get(), realDepth,inputDepthState,D3D12_RESOURCE_STATE_COPY_SOURCE);
+                    });
                 if (cornerDepth)
                 {
                     D3D12_TEXTURE_COPY_LOCATION to {}, from {};
                     to.pResource = depth.Get();
                     from.pResource = realDepth;
-                    cmd->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+                    GuideProgress::Call(GuideDetail::DepthRegionCopy, [&] {
+                        cmd->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+                    });
                 }
                 else
-                    cmd->CopyResource(depth.Get(), realDepth);
+                    GuideProgress::Call(GuideDetail::DepthResourceCopy, [&] {
+                        cmd->CopyResource(depth.Get(), realDepth);
+                    });
                 if(inputDepthState!=D3D12_RESOURCE_STATE_COPY_SOURCE)
-                    Transition(cmd.Get(), realDepth,D3D12_RESOURCE_STATE_COPY_SOURCE,inputDepthState);
-                Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                    GuideProgress::Call(GuideDetail::InputDepthRestore, [&] {
+                        Transition(cmd.Get(), realDepth,D3D12_RESOURCE_STATE_COPY_SOURCE,inputDepthState);
+                    });
+                GuideProgress::Call(GuideDetail::DepthCopyToRead, [&] {
+                    Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+                });
                 continue;
             }
             D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
-            u.Format = r->GetDesc().Format;
+            const bool isMotion = r == motion.Get();
+            u.Format = GuideProgress::Call(isMotion ? GuideDetail::MotionDesc : GuideDetail::DepthDesc,
+                [&] { return r->GetDesc().Format; });
             u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
             // Distinct descriptors for the two clears, never overwritten while executing.
-            device->CreateUnorderedAccessView(r, nullptr, &u, cpu);
-            device->CreateUnorderedAccessView(r, nullptr, &u, clear);
-            Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            GuideProgress::Call(isMotion ? GuideDetail::MotionShaderUav : GuideDetail::DepthShaderUav, [&] {
+                device->CreateUnorderedAccessView(r, nullptr, &u, cpu);
+            });
+            GuideProgress::Call(isMotion ? GuideDetail::MotionClearUav : GuideDetail::DepthClearUav, [&] {
+                device->CreateUnorderedAccessView(r, nullptr, &u, clear);
+            });
+            GuideProgress::Call(isMotion ? GuideDetail::MotionToUav : GuideDetail::DepthToUav, [&] {
+                Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            });
             float values[4] = { r == depth.Get() ? 0.5f : 0.f, 0, 0, 0 };
-            cmd->ClearUnorderedAccessViewFloat(gpu, clear, r, values, 0, nullptr);
-            Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-            clear.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-            cpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-            gpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+            GuideProgress::Call(isMotion ? GuideDetail::MotionClear : GuideDetail::DepthClear, [&] {
+                cmd->ClearUnorderedAccessViewFloat(gpu, clear, r, values, 0, nullptr);
+            });
+            GuideProgress::Call(isMotion ? GuideDetail::MotionUavToRead : GuideDetail::DepthUavToRead, [&] {
+                Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            });
+            const auto descriptorStride = [&] {
+                return GuideProgress::Call(isMotion ? GuideDetail::MotionDescriptorStride : GuideDetail::DepthDescriptorStride,
+                    [&] { return device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV); });
+            };
+            clear.ptr += descriptorStride();
+            cpu.ptr += descriptorStride();
+            gpu.ptr += descriptorStride();
         }
         const auto config = Config::Instance();
         const bool useF5 = !usingNative && config->LegacyFlowEngine.value_or_default() == 1;
@@ -1244,6 +1326,15 @@ struct Context
                      (flowSettings.stillHud ? 8u : 0u) | (flowSettings.background ? 16u : 0u) | (flowSettings.exposureGuard ? 128u : 0u) : 0u);
         using Reset=FrameLifecycle::ResetReason;
         const auto identity=CurrentFrameIdentity();
+        const std::string_view provider=usingNative ? "native" : useF5 ? "F5" : "FFX";
+        if(loggedFlowProvider!=provider){
+            GuideProgress::Scope transition(GuideDetail::FlowProviderTransition);
+            [[maybe_unused]] GuideProgress::PreserveLastError preserve;
+            LOG_INFO("GUIDE-PROVIDER old={} new={} source={}/{} session={} render={} present={} swapchain={} viewport={}",
+                     loggedFlowProvider,provider,source.identity,source.generation,identity.sessionGeneration,
+                     identity.renderFrameId,identity.presentId,identity.swapchainGeneration,identity.viewportId);
+            loggedFlowProvider=provider;
+        }
         Reset boundary=Reset::None;
         if(lastSubmittedIdentity.Valid() && identity.Valid()) {
             if(lastSubmittedIdentity.sessionGeneration!=identity.sessionGeneration ||
@@ -1276,8 +1367,9 @@ struct Context
             flowValid=true;
         } else if (useF5) {
             if (!f5Flow) {
-                f5Flow = std::make_unique<F5LegacyFlow>();
-                if (!f5Flow->Init(device.Get())) LOG_WARN("F5 motion: {}", f5Flow->Error());
+                f5Flow = GuideProgress::Call(GuideDetail::F5Construct, [&] { return std::make_unique<F5LegacyFlow>(); });
+                if (!GuideProgress::Call(GuideDetail::F5Init, [&] { return f5Flow->Init(device.Get()); }))
+                    LOG_WARN("F5 motion: {}", f5Flow->Error());
                 else LOG_INFO("NR-TRANSIENT-3 spatial cut guard available={}", f5Flow->TransientGuardAvailable());
             }
             sceneCut = GuideProgress::Call(GuideDetail::F5Readback, [&] { return f5Flow->ReadSceneCut(); });
@@ -2382,11 +2474,16 @@ struct Context
                     Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait, GuideDetail::FrameCompletionWait,
                     [&] { return WaitForFrame(frameGrant()); }))heldBack.Reset();
             } else if(!pipelined)ReleaseBackBuffer();
-            observation.completionWaitUs=NC::ElapsedUs(completionWaitStart);
             observation.completionWaited=!snapshotRecorded;
+            if(!snapshotRecorded)observation.completionWaitUs=NC::ElapsedUs(completionWaitStart);
             // Read current cut evidence only from the completion used by export.
             // Leave it available for the next NR history decision.
-            const auto completed=GuideProgress::Call(GuideDetail::GuideFenceRead, [&] { return guideFence->GetCompletedValue(); });
+            auto completed=GuideProgress::Call(GuideDetail::GuideFenceRead, [&] { return guideFence->GetCompletedValue(); });
+            if(snapshotRecorded){
+                if(motionSubmissionProven)
+                    completed=ObserveSnapshotCompletion(completed,observation.completionWaited);
+                observation.completionWaitUs=NC::ElapsedUs(completionWaitStart);
+            }
             guideCompletion={lastGuideFrame.identity,reinterpret_cast<std::uintptr_t>(queue.Get()),
                 reinterpret_cast<std::uintptr_t>(guideFence),reinterpret_cast<std::uintptr_t>(guideList),
                 serial,guideEpoch,completed,reinterpret_cast<std::uintptr_t>(snapshotRecorded?snapshotDepth.Get():depth.Get())};

@@ -415,6 +415,7 @@ struct Context {
     Backend* mochizuki=nullptr;Colour* colourGuard=nullptr;Foveation* foveation=nullptr;
     Timer stageTimer;
     int flowContext=0,format=28,lastFoveationGrid=0,timingModel=0;
+    std::string_view loggedFlowProvider="none";
     UINT width=10,height=10,flowFrames=0,flowSignature=UINT_MAX;
     UINT64 serial=0,postSerial=0,guideEpoch=1,retiredUntil=0,sourceDetailGeneration=1,telemetryEpoch=1,timingEpoch=0;
     bool flowCreated=false,flowFailed=false,flowRecordingPending=false,sceneReadbackPending=false,lastDepthReal=false,guideResetPending=false;

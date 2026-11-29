@@ -27,7 +27,7 @@ constexpr int E_FAIL=-1;
 #define FAILED(value) ((value)<0)
 #define LOG_INFO(...) do{}while(false)
 constexpr int LMXXF_NR_OK=0;
-namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; uint64_t CpuNowNs(){return 1;}uint64_t ElapsedUs(uint64_t){return 1;}}
+namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; uint64_t now=1;uint64_t CpuNowNs(){return now;}uint64_t ElapsedUs(uint64_t since){return (now-since)/1000;}}
 UINT64 currentTick=700;UINT64 GetTickCount64(){return currentTick;}
 enum {D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
       D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_COPY_DEST};
@@ -46,7 +46,48 @@ template<class T> struct Ptr {
     Ptr& operator=(T* p){pointer=p;return *this;}
     explicit operator bool()const{return pointer!=nullptr;}void Reset(){pointer=nullptr;}
 };
-struct Fence {UINT64 signaled=0,completed=0;UINT64 GetCompletedValue()const{return completed;}};
+// Only the D3D fence, Win32 event and monotonic clock are modeled here.
+struct Fence;
+struct TestEvent {Fence* fence=nullptr;UINT64 target=0;bool signaled=false;};
+using HANDLE=TestEvent*;
+constexpr bool TRUE=true,FALSE=false;
+constexpr unsigned WAIT_OBJECT_0=0,WAIT_TIMEOUT=258,WAIT_FAILED=UINT_MAX;
+struct {
+    bool create=true,reset=true,arm=true,complete=true,remove=false;
+    unsigned wake=WAIT_OBJECT_0,createCount=0,closeCount=0,armCount=0,setupMs=0;
+    std::vector<unsigned> grants;
+} eventApi;
+struct Fence {
+    UINT64 signaled=0,completed=0;unsigned reads=0;
+    UINT64 GetCompletedValue(){++reads;return completed;}
+    int SetEventOnCompletion(UINT64 target,HANDLE handle){
+        if(!handle || target!=signaled)throw std::runtime_error("nonexistent event or unsignalled producer");
+        if(handle->fence && handle->fence->completed<handle->target)
+            throw std::runtime_error("second pending registration on reused event");
+        NC::now+=eventApi.setupMs*1000000ull;
+        ++eventApi.armCount;
+        if(!eventApi.arm)return -1;
+        handle->target=target;handle->fence=this;return 0;
+    }
+};
+HANDLE CreateEventW(void*,bool,bool,const wchar_t*){
+    ++eventApi.createCount;return eventApi.create?new TestEvent{}:nullptr;
+}
+bool ResetEvent(HANDLE handle){
+    if(!handle)throw std::runtime_error("reset missing event");
+    if(!eventApi.reset)return false;
+    handle->signaled=false;return true;
+}
+void CloseHandle(HANDLE handle){++eventApi.closeCount;delete handle;}
+unsigned WaitForSingleObject(HANDLE handle,unsigned ms){
+    if(!handle || !handle->fence || ms==UINT_MAX)throw std::runtime_error("unbounded or unarmed wait");
+    if(!ms)return handle->signaled?WAIT_OBJECT_0:WAIT_TIMEOUT;
+    eventApi.grants.push_back(ms);NC::now+=ms*1000000ull;
+    if(eventApi.remove)handle->fence->completed=UINT64_MAX;
+    else if(eventApi.complete)handle->fence->completed=handle->target;
+    handle->signaled=eventApi.wake==WAIT_OBJECT_0;
+    return eventApi.wake;
+}
 struct Queue {
     unsigned refs=1;
     void AddRef(){++refs;}
@@ -223,6 +264,7 @@ struct Context {
     Ptr<ID3D12Resource> flowInput,flowSparse,flowScd,flowScdReadback;
     std::unique_ptr<F5LegacyFlow> f5Flow;
     int flowContext=0,format=28;bool flowCreated=false,flowFailed=false,flowRecordingPending=false,sceneReadbackPending=false;
+    std::string_view loggedFlowProvider="none";
     UINT flowFrames=0,flowSignature=UINT_MAX,width=10,height=10;
     UINT postWidth=20,postHeight=20;LegacyFsr::Stage legacyFsr;
     bool postNativeGuides=false,guideLayoutKnown=false,lastNativeGuideLayout=false;
@@ -240,6 +282,16 @@ struct Context {
     bool completePipelined=false;
     bool usingNative=false,postGuides=true,postSubmissionUnconfirmed=false;
     bool snapshotRecorded=false,requestSnapshots=false;Ptr<Fence> snapshotFence;
+    unsigned liveGuideBudget=0;
+    UINT64 liveGuideStart=1;
+    bool completionWaited=false;UINT64 completionWaitUs=0;
+    void BeginGuideBudget(int chosenBudget,UINT64 frameStart){
+        const bool guides=true;
+        struct {UINT64 cpuStartNs;} observation{frameStart};
+        // @@PRODUCTION_BEGIN_GUIDE_BUDGET@@
+    }
+    // @@PRODUCTION_REMAINING_BUDGET@@
+    // @@PRODUCTION_SNAPSHOT_WAIT@@
     Command snapshotCommand;
     // @@PRODUCTION_COPY_SNAPSHOTS@@
     Ptr<ID3D12Resource> snapshotMotion,snapshotDepth,lastExportedMotion,lastExportedDepth;
@@ -322,6 +374,7 @@ struct Context {
 // @@PRODUCTION_INLINE_FINISH@@
 // @@PRODUCTION_SUBMISSION_ATTEMPT@@
 // @@PRODUCTION_SUBMISSION@@
+        completionWaited=observation.completionWaited;completionWaitUs=observation.completionWaitUs;
         return true;
     }
     void RefuseNr(bool guideSubmitted){
@@ -420,7 +473,76 @@ int main(int argc,char** argv){
     using namespace AmdPresentExperimental;
     try {
         Require(argc==2,"A case is required");const std::string test=argv[1];Context c;context=&c;
-        if(test.starts_with("split-")){
+        if(test.starts_with("wait-")){
+            const bool f5=test=="wait-f5" || test=="wait-f5-cut";
+            Config::Instance()->LegacyFlowEngine.value=f5?1:0;
+            Fence early;ID3D12Resource mv,z;
+            c.motion->state=c.depth->state=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+            c.requestSnapshots=true;c.snapshotFence=&early;c.snapshotMotion=&mv;c.snapshotDepth=&z;
+            c.queue->early=&early;c.queue->completeSnapshot=true;
+            c.Step({71,3},true,true);c.Step({71,3},true,true);
+            c.queue->completeSnapshot=test=="wait-ready";
+            c.queue->failSnapshot=test=="wait-signal-failure";
+            // Prior work consumed 13 ms from the real frame start. The shortened
+            // case also exercises the production cap on a configured value of 40.
+            NC::now=1+(test=="wait-expired"?17:13)*1000000ull;
+            c.BeginGuideBudget(test=="wait-zero"?0:test=="wait-setup-shortened"?40:-1,1);
+            eventApi.create=test!="wait-create-failure";
+            eventApi.reset=test!="wait-reset-failure";
+            eventApi.arm=test!="wait-arm-failure";
+            eventApi.setupMs=test=="wait-setup-expired"?3:test=="wait-setup-shortened"?2:0;
+            eventApi.wake=(test=="wait-timeout" || test=="wait-timeout-complete" || test=="wait-notification-pending")?WAIT_TIMEOUT:
+                          test=="wait-failure"?WAIT_FAILED:WAIT_OBJECT_0;
+            eventApi.complete=test!="wait-stale-wake" && test!="wait-timeout" && test!="wait-failure" &&
+                              test!="wait-registration-pending";
+            eventApi.remove=test=="wait-removed-during";
+            if(test=="wait-removed")early.completed=UINT64_MAX;
+            // A coincidentally high counter cannot replace the failed current Signal.
+            if(test=="wait-signal-failure")early.completed=3;
+            if(test=="wait-current-cut")c.ffiCut=true;
+            if(test=="wait-f5-cut")c.f5Flow->cut=true;
+            const unsigned initialReads=early.reads;
+            c.Step({71,3},true,true);
+            c.postNativeGuides=test=="wait-native-post";
+            Guides result;const bool ready=ExportSwap(&result,c.postNativeGuides || test=="wait-scaled-post");
+            const bool expected=test=="wait-native-post" || test=="wait-notification-pending" || test=="wait-delayed" || test=="wait-ready" || test=="wait-f5" ||
+                test=="wait-timeout-complete" || test=="wait-setup-shortened" || test=="wait-reuse";
+            Require(ready==expected,"snapshot export disagrees with real producer completion");
+            Require(!c.stopped && c.waits==0 && c.fenceStorage.completed==2 && c.fenceStorage.signaled==3 &&
+                    c.guideLease.fence==c.fence.Get() && c.guideLease.value==3,
+                    "snapshot wait retired or disabled NR");
+            if(expected){
+                Require(result.motion.Get()==&mv && result.depth.Get()==&z && c.guideCompletion.value==3 &&
+                        result.deliveredMotion.completionFence==reinterpret_cast<uintptr_t>(&early) &&
+                        result.deliveredMotion.commandList==reinterpret_cast<uintptr_t>(&c.snapshotCommand),
+                        "completed guide exported different resource or proof");
+            }else if(test=="wait-current-cut"){
+                Require(result.motion.Get()==&mv && result.depth.Get()==&z && result.bridgeReset && result.lowConfidence,
+                        "completed FFX scene cut lost its reset inputs");
+            }else Require(!result.motion && !result.depth,"unproven textures escaped to SDK");
+            if(test=="wait-current-cut" || test=="wait-f5-cut")
+                Require(result.cut.submitSerial==3 && c.lastGuideSafety.reason==LegacyGuideSafety::Reason::SceneCut,
+                        "delayed current scene cut omitted from reset");
+            if(f5)Require(c.lastGuideSafety.currentFrame,"delayed F5 sample lost its frame identity");
+            const bool skip=test=="wait-ready" || test=="wait-zero" || test=="wait-expired" ||
+                test=="wait-signal-failure" || test=="wait-removed";
+            const bool attempted=!skip && eventApi.create && eventApi.arm && eventApi.reset && test!="wait-setup-expired";
+            const unsigned expectedGrant=test=="wait-setup-shortened"?1:3;
+            Require(eventApi.grants==(attempted?std::vector<unsigned>{expectedGrant}:std::vector<unsigned>{}),
+                    "wait grant did not use the shared deadline after setup");
+            Require(c.completionWaited==attempted && c.completionWaitUs>=expectedGrant*1000u*attempted,
+                    "snapshot wait timing is inaccurate");
+            Require(eventApi.createCount==(skip?0u:1u),"unneeded event allocation or missing bounded attempt");
+            Require(early.reads-initialReads==(skip?1u:2u),"safety/export did not share final producer sample");
+            if(test=="wait-reuse" || test=="wait-registration-pending" || test=="wait-notification-pending" || test=="wait-create-failure"){
+                // Begin a fresh source frame with 13 ms of prior work.
+                const auto nextStart=NC::now;
+                NC::now=nextStart+13000000ull;c.BeginGuideBudget(16,nextStart);
+                c.Step({71,3},true,true);
+                Require(eventApi.createCount==1 && !eventApi.closeCount,"Context event was allocated per frame");
+                Require(eventApi.armCount==(test=="wait-reuse"?2u:test=="wait-create-failure"?0u:1u),"duplicate or missing event registration");
+            }
+        }else if(test.starts_with("split-")){
             const bool f5=test=="split-f5",missing=test=="split-no-snapshot-fallback";
             Config::Instance()->LegacyFlowEngine.value=f5?1:0;
             Fence early;ID3D12Resource z,exportMv,exportZ;c.depth=&z;

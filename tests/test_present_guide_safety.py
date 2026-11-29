@@ -58,6 +58,13 @@ def sections(text):
         'snapshot': guide_export_types(text) + ((block(text, 'struct GuideSafetySnapshot') + ';') if 'struct GuideSafetySnapshot' in text else
                     text[text.index('using GuideSafetySnapshot='):].split(';', 1)[0] + ';'),
         'export_observation_field': 'GuideExportObservation lastGuideExport{};' if guide_export_types(text) else '',
+        'begin_guide_budget': text[text.index('        const int waitBudget=guides', frame):
+                                  text.index('        const auto frameGrant=', frame)],
+        # The fence, event and clock are the only wait boundaries run on Linux.
+        'remaining_budget': block(text, '    unsigned RemainingGuideBudget() const').replace('Lemmylevni::NrContinuity::CpuNowNs()', 'NC::CpuNowNs()'),
+        'snapshot_wait': (block(text, '    struct SnapshotWaitEvent') + ' snapshotWait;\n' +
+                          block(text, '    UINT64 ObserveSnapshotCompletion('))
+                         if '    struct SnapshotWaitEvent' in text else '',
         'select_owner': block(text,'inline bool Follow('),
         'reset': block(text, '    void ResetGuideHistory('),
         'copy_snapshots': block(text,'    void CopyGuideSnapshot(') + '\n' + block(text,'    bool RecordGuideSnapshots('),
@@ -87,15 +94,16 @@ def sections(text):
     }
 
 
-def main():
+def main(cases=CASES):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--hf4', action='store_true')
+    parser.add_argument('--present', type=Path, help='Compare the same assertions with a prior production header')
     args = parser.parse_args()
-    selected=HF4_CASES if args.hf4 else CASES
+    selected=HF4_CASES if args.hf4 else cases
     root = Path(__file__).resolve().parents[1]
     out = args.out.resolve(); out.mkdir(parents=True, exist_ok=False)
-    source = root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
+    source = args.present or root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
     before = source.read_bytes(); text = before.decode()
     body = sections(text)
     backend=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()

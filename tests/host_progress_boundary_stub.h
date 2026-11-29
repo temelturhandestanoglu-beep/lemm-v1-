@@ -15,6 +15,7 @@ enum class Phase : std::uint32_t {
     NrEnqueue, NrInfo, NrFinishConsumer, NrConsumerExecute, NrRetire,
     NrSignal, NrFrameWait, NrGuideExport, NrException
 };
+struct PreserveLastError {};
 struct Scope {
     explicit Scope(Phase, CoreGuideDetail = CoreGuideDetail::None) noexcept {}
     explicit Scope(CoreGuideDetail) noexcept {}

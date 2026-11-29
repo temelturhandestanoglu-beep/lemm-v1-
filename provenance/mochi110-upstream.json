@@ -10183,5 +10183,12 @@
       "sha256": "5418af74ea7c62bc61cc03bc3e8247631f333f3f17de9ae18a2dff129c7e98a6",
       "reason": "R2 user-requested removal of Experimental and legacy INT4 models; original source remains in the Base1.1 commit history."
     }
+  },
+  "core_hotfix_hf5": {
+    "base_source_commit": "06222f809475575e7edabd990bdbf56f089eaabc",
+    "core_release_build": "base-r5-hf5",
+    "runtime": "Retain the HF4 runtime binary and edition.",
+    "scope": "Use the remaining frame guide budget for the independent snapshot producer fence. Record individual PrepareGuides operations and render-owner flow-provider transitions.",
+    "diagnostic_limit": "The HF4 terminal GuidePrepare sample has no individual API identity. The exact stall cause and physical game acceptance remain unverified."
   }
 }

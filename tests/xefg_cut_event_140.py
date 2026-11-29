@@ -293,6 +293,7 @@ struct Context{
  LegacyGuideSafety::FrameStamp lastGuideFrame{{22,33},44,5,1920,1080},submittedGuideFrame=lastGuideFrame;
  xefg::SceneCutEvidence currentCut{};
  struct F5{bool ReadSceneCut(bool){return true;}bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&){return true;}}f5Object;F5* f5Flow=&f5Object;
+ uint64_t ObserveSnapshotCompletion(uint64_t,bool&){throw "unexpected snapshot wait on no-snapshot route";}
  void ReleaseBackBuffer(){++existingWaits;}bool ReadSceneCut(bool,bool=false){++reads;return true;}
  void Run(){auto* guideFence=fence;auto* guideList=this;const auto guideEpoch=lastGuideFrame.epoch;const bool motionSubmissionProven=guideSubmissionProven;
 '''+completion+r'''lastReset=currentSceneCut;} };
