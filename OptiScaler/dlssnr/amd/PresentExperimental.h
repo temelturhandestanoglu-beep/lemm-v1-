@@ -2,6 +2,7 @@
 #include "../LemmyLutDx12.h"
 #include "AmdBridge.h"
 #include "F5LegacyFlow.h"
+#include <new>
 #include "NativeMotionPair.h"
 #include "../../legacy_motion/native/diagnostics/MotionViewPass.h"
 #include "../../legacy_motion/native/FlowDebugViews.h"
@@ -1349,9 +1350,13 @@ struct Context
                 lastF5Preparation = Preparation::Idle;
             }
             if (lastF5Preparation != previous) {
-                if (lastF5Preparation == Preparation::Failed)
-                    LOG_WARN("F5 motion preparation: {}", f5Preparation.Error());
-                else if (lastF5Preparation == Preparation::Ready)
+                if (lastF5Preparation == Preparation::Failed) {
+                    try {
+                        LOG_WARN("F5 motion preparation: {}", f5Preparation.Error());
+                    } catch (const std::bad_alloc&) {
+                        // Optional reporting must not interrupt the effective provider.
+                    }
+                } else if (lastF5Preparation == Preparation::Ready)
                     LOG_INFO("NR-TRANSIENT-3 spatial cut guard available={}", f5Flow->TransientGuardAvailable());
                 else if (lastF5Preparation == Preparation::Pending)
                     LOG_INFO("F5 motion preparation pending");
@@ -1441,7 +1446,7 @@ struct Context
         if (lastF5Preparation == F5Preparation::State::Pending)
             text += ", F5 preparation pending";
         else if (lastF5Preparation == F5Preparation::State::Failed)
-            text += ", F5 preparation failed: " + f5Preparation.Error();
+            text.append(", F5 preparation failed: ").append(f5Preparation.Error());
         return text;
     }
     void UpdateGuideSafety(bool useF5,bool sceneCut,bool submissionProven=true,bool currentReadbackReady=true)
@@ -2562,17 +2567,23 @@ struct Context
         UpdateGuideSafety(useF5,currentSceneCut,motionSubmissionProven,
             !guides || (guideCompletion.value!=UINT64_MAX && guideCompletion.value>=serial));
         PublishGuideEstimate(motionSubmissionProven,guideList,useF5,currentSceneCut);
-        if (!stopped)
-            status = std::string("NR without upscaling (") +
-                     GuideMotionStatus(useF5,flowValid) +
-                     (lastDepthReal ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
-                     ", stabilized): " +
-                     (danielSourceBlocked ? std::string("Daniel NR: süreçte başka bir canlı kaynak etkin; gerçek kare kullanılıyor")
-                      : danielPrepareCooldown ? std::string("Daniel NR: başarısız hazırlık emekli ediliyor; yeniden deneme bekleniyor")
-                      : !neural     ? std::string("NR off, guides only")
-                      : mochizuki ? mochizuki->Status()
-                      : daniel ? daniel->Status()
-                                  : std::string("NR target is awaiting source preparation"));
+        if (!stopped) {
+            try {
+                status = std::string("NR without upscaling (") +
+                         GuideMotionStatus(useF5,flowValid) +
+                         (lastDepthReal ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
+                         ", stabilized): " +
+                         (danielSourceBlocked ? std::string("Daniel NR: süreçte başka bir canlı kaynak etkin; gerçek kare kullanılıyor")
+                          : danielPrepareCooldown ? std::string("Daniel NR: başarısız hazırlık emekli ediliyor; yeniden deneme bekleniyor")
+                          : !neural     ? std::string("NR off, guides only")
+                          : mochizuki ? mochizuki->Status()
+                          : daniel ? daniel->Status()
+                                      : std::string("NR target is awaiting source preparation"));
+            } catch (const std::bad_alloc&) {
+                if (lastF5Preparation != F5Preparation::State::Failed) throw;
+                // Keep the last published status when the failure report cannot be formatted.
+            }
+        }
         if (stopped) observation.outcome = NC::Outcome::Stopped;
         historyGuard.kept = modified && !stopped && guideSubmissionProven;
         const bool admittedModel = historyGuard.kept && applyModel && observation.outcome == NC::Outcome::SubmittedReal;

@@ -316,20 +316,16 @@ void F5Preparation::RetryFailed() {
         Invalidate();
 }
 
-const std::string& F5Preparation::Error() const {
-    static const std::string allocation{"F5 preparation allocation failed"};
-    static const std::string module{"F5 preparation module acquisition failed"};
-    static const std::string thread{"F5 preparation thread creation failed"};
-    static const std::string empty;
+std::string_view F5Preparation::Error() const noexcept {
     switch (startError_) {
-    case StartError::Allocation: return allocation;
-    case StartError::Module: return module;
-    case StartError::Thread: return thread;
+    case StartError::Allocation: return "F5 preparation allocation failed";
+    case StartError::Module: return "F5 preparation module acquisition failed";
+    case StartError::Thread: return "F5 preparation thread creation failed";
     default: break;
     }
     if (ticket_ && ticket_->state.load(std::memory_order_acquire) == State::Failed)
         return ticket_->error;
-    return empty;
+    return {};
 }
 
 F5Preparation::State F5Preparation::PollOrStart(ID3D12Device* device, std::unique_ptr<F5LegacyFlow>& active) {

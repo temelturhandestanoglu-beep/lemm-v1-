@@ -32,9 +32,11 @@ public:
     State PollOrStart(ID3D12Device*, std::unique_ptr<F5LegacyFlow>& active);
     void Invalidate();
     void RetryFailed();
-    const std::string& Error() const;
+    std::string_view Error() const noexcept;
 };
 ```
+
+Error lookup must not allocate. A diagnostic view of a worker failure remains valid until the ticket is invalidated. If allocation fails while logging or formatting a preparation failure, the effective provider continues and the last published status can be retained.
 
 The implementation may use a private shared work ticket. The ticket owns a strong device reference and candidate, with release/acquire publication. It must not retain Context, command lists, frame images or pointers into mutable configuration. A worker calls only construction and Init, disposes of a failed partial candidate on the worker, publishes a completed result once and never touches an adopted candidate. Render polls and moves the complete candidate once. Device changes invalidate pending results. A detached ticket remains valid until its worker releases it.
 

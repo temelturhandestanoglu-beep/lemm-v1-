@@ -19,7 +19,9 @@ LIFETIME_CASES = ["one_adoption_after_warm_ffx", "one_adoption_after_no_provider
                   "source_change", "generation_change", "device_change", "two_contexts_share_permit",
                   "destruction_while_blocked", "failed_ffx_is_not_a_fallback", "module_failure", "thread_failure",
                   "init_failure", "init_exception", "explicit_reselection_retries", "failure_keeps_warm_ffx",
-                  "hard_reset_completed_unpolled_preserves_last_error"]
+                  "hard_reset_completed_unpolled_preserves_last_error", "ticket_allocation_fails_once",
+                  "ticket_allocation_fails_twice", "failed_status_allocation", "failed_log_allocation",
+                  "adoption_before_worker_exit"]
 
 
 def preparation_source(root):
@@ -77,13 +79,16 @@ def source():
     resources = resources.replace("bool motionStride=true;", "std::atomic<int> refs{0}; void AddRef(){++refs;} void Release(){--refs;SetLastError(95);} bool motionStride=true;")
     worker = preparation_source(ROOT)
     fields = ""
-    status = ""
+    status = frame_status = ""
     if worker:
         status = block(context, "    std::string GuideMotionStatus(")
+        a = context.index("        if (!stopped)", context.index("        PublishGuideEstimate(motionSubmissionProven,"))
+        b = context.index("        if (stopped) observation.outcome", a)
+        frame_status = context[a:b]
         worker = "#define TEST_BACKGROUND_PREPARATION\n" + worker
         fields = context[context.index("    F5Preparation f5Preparation;"):context.index("    FlowContinuity flowContinuity;")]
     fixture = (TESTS / "f5_preparation_hf6_fixture.cpp.in").read_text()
-    sections = {"RESOURCES": resources, "PREPARATION": worker, "FIELDS": fields, "STATUS": status,
+    sections = {"RESOURCES": resources, "PREPARATION": worker, "FIELDS": fields, "STATUS": status, "FRAME_STATUS": frame_status,
                 "PREPARE": block(context, "    GuideFrame PrepareGuides("),
                 "COPY_NATIVE": block(context, "    void CopyNativeMotion("),
                 "RESET": block(context, "    void ResetGuideHistory("),
@@ -100,10 +105,13 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     cpp, binary = out/"f5-preparation.cpp", out/"f5-preparation"
-    cpp.write_text(source())
+    unit, allocator = source().split("// @ALLOCATION_HOOK@")
+    cpp.write_text(unit)
+    hook = out/"fail-allocation.cpp"
+    hook.write_text(allocator)
     command = ["c++", "-std=c++20", "-O1", "-g", "-pthread", "-Wall", "-Wextra", "-Werror",
                "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-pie", "-no-pie",
-               "-I"+str(ROOT/"OptiScaler"), str(cpp), "-o", str(binary)]
+               "-I"+str(ROOT/"OptiScaler"), str(cpp), str(hook), "-o", str(binary)]
     compiled = subprocess.run(command, capture_output=True, text=True)
     (out/"compile.log").write_text(compiled.stdout + compiled.stderr)
     if compiled.returncode:

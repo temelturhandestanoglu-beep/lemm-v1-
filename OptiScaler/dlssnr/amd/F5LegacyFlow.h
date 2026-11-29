@@ -6,6 +6,7 @@
 #include <wrl/client.h>
 #include <memory>
 #include <string>
+#include <string_view>
 
 namespace AmdPresentExperimental {
 // Owned by PresentExperimental::Context. Its caller waits the Context fence
@@ -89,7 +90,7 @@ public:
     State PollOrStart(ID3D12Device*, std::unique_ptr<F5LegacyFlow>& active);
     void Invalidate();
     void RetryFailed();
-    const std::string& Error() const;
+    std::string_view Error() const noexcept;
 private:
     struct Ticket;
     enum class StartError { None, Allocation, Module, Thread };

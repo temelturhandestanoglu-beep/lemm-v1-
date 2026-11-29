@@ -29,7 +29,9 @@ std::thread::id owner=std::this_thread::get_id();
 std::atomic<unsigned> workerJournal=0, partialReads=0, initCalls=0, reads=0, liveCandidates=0;
 unsigned threads=0, closes=0, failureLogs=0;
 std::atomic<int> modules=0;
-bool failModule=false, failThread=false, failInit=false, throwInit=false;
+bool failModule=false, failThread=false, failInit=false, throwInit=false, failLogAllocation=false;
+extern thread_local int failNextAllocations;
+std::atomic<bool> holdWorkerExit=false, workerAtExit=false;
 std::vector<std::thread> workers;
 std::mutex mutex;
 std::condition_variable event;
@@ -40,6 +42,8 @@ void release(){
 }
 void finish(){
     release();
+    holdWorkerExit.store(false,std::memory_order_relaxed);
+    holdWorkerExit.notify_all();
     for(auto& worker:workers) if(worker.joinable())worker.join();
 }
 void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
@@ -57,7 +61,13 @@ bool GetModuleHandleExW(unsigned flags,LPCWSTR address,HMODULE* out){
     *out=reinterpret_cast<void*>(1);++modules;return true;
 }
 void FreeLibrary(HMODULE h){require(h && modules>0,"invalid module release");--modules;SetLastError(91);}
-void FreeLibraryAndExitThread(HMODULE h,DWORD){FreeLibrary(h);}
+void FreeLibraryAndExitThread(HMODULE h,DWORD){
+    if(holdWorkerExit.load(std::memory_order_relaxed)){
+        workerAtExit.store(true,std::memory_order_relaxed);
+        holdWorkerExit.wait(true,std::memory_order_relaxed);
+    }
+    FreeLibrary(h);
+}
 void* CreateThread(void*,unsigned,DWORD(WINAPI *worker)(void*),void* data,unsigned,void*){
     require(modules>0,"thread without module pin");SetLastError(92);
     if(failThread)return nullptr;
@@ -66,7 +76,10 @@ void* CreateThread(void*,unsigned,DWORD(WINAPI *worker)(void*),void* data,unsign
 void CloseHandle(void*){++closes;SetLastError(93);}
 template<class... T> void logMessage(const char* message,T&&...){
     if(std::this_thread::get_id()!=owner)++workerJournal;
-    if(std::string_view(message).starts_with("F5 motion preparation:"))++failureLogs;
+    if(std::string_view(message).starts_with("F5 motion preparation:")){
+        ++failureLogs;
+        if(failLogAllocation)throw std::bad_alloc();
+    }
     SetLastError(94);
 }
 #define LOG_INFO(...) logMessage(__VA_ARGS__)
@@ -158,6 +171,13 @@ struct Context{
     // @STATUS@
 #ifdef TEST_BACKGROUND_PREPARATION
     std::string motionStatus()const{return GuideMotionStatus(lastUsesF5,lastFlowValid);}
+    std::string status="previous status";
+    void publishStatus(){
+        const bool stopped=false,useF5=lastUsesF5,flowValid=lastFlowValid,sceneCut=false,
+                   danielSourceBlocked=false,danielPrepareCooldown=false,neural=false;
+        struct Backend{const char* Status()const{return "";}} *mochizuki=nullptr,*daniel=nullptr;
+        // @FRAME_STATUS@
+    }
 #endif
     GuideFrame frame(){
         [[maybe_unused]] const auto error=GetLastError();
@@ -184,6 +204,42 @@ void run(const std::string& test){
     }
 #ifdef TEST_BACKGROUND_PREPARATION
     using State=F5Preparation::State;
+    if(test=="ticket_allocation_fails_once" || test=="ticket_allocation_fails_twice" ||
+       test=="failed_status_allocation" || test=="failed_log_allocation"){
+        c.flowCreated=true;c.flowFrames=7;c.flowSignature=0;c.loggedFlowProvider="FFX";
+        failNextAllocations=test=="ticket_allocation_fails_twice"?2:1;
+        failLogAllocation=test=="failed_log_allocation";
+        auto g=c.frame();
+        const int unusedFailures=std::exchange(failNextAllocations,0);
+        require(test!="ticket_allocation_fails_twice" || unusedFailures==1,
+                "reporting the failed ticket attempted another allocation");
+        require(failureLogs==1,"missing or repeated failed preparation log");
+        require(g.valid && !g.useF5 && c.lastF5Preparation==State::Failed && c.loggedFlowProvider=="FFX" &&
+                c.flowReadyCalls==1 && !threads && !modules && !liveCandidates && firstDevice.refs==1,
+                "F5 allocation failure lost warm FFX or retained ownership");
+        if(test=="failed_status_allocation"){
+            failNextAllocations=1;c.publishStatus();failNextAllocations=0;
+            require(c.status=="previous status","failed optional status formatting replaced the last status");
+        }
+        c.publishStatus();
+        require(c.status.find("FidelityFX Optical Flow")!=std::string::npos &&
+                c.status.find("F5 preparation allocation failed")!=std::string::npos,"missing allocation diagnostic");
+        return;
+    }
+    if(test=="adoption_before_worker_exit"){
+        holdWorkerExit.store(true,std::memory_order_relaxed);
+        c.frame();blocked();release();
+        // This relaxed marker gives us timing only. The candidate's data must be
+        // published by production PollOrStart, independently of any test join.
+        const auto deadline=std::chrono::steady_clock::now()+1s;
+        while(!workerAtExit.load(std::memory_order_relaxed) && std::chrono::steady_clock::now()<deadline)
+            std::this_thread::yield();
+        require(workerAtExit.load(std::memory_order_relaxed),"worker did not reach its exit barrier");
+        auto first=c.frame();
+        require(first.useF5 && !first.valid && c.f5Flow && c.f5Flow->number==1 &&
+                c.f5Flow->device.Get()==c.device.Get() && modules==1,"owner failed to adopt fully published candidate before exit");
+        return;
+    }
     if(test=="one_adoption_after_warm_ffx" || test=="one_adoption_after_no_provider"){
         const bool ffx=test=="one_adoption_after_warm_ffx";
         c.flowCreated=ffx;c.flowFrames=7;c.flowSignature=0;
@@ -315,3 +371,17 @@ int main(int argc,char** argv){
         std::cout<<"PASS\n";return 0;
     }catch(const std::exception& e){finish();std::cerr<<e.what()<<"\n";return 1;}
 }
+
+// @ALLOCATION_HOOK@
+#include <cstdlib>
+#include <new>
+
+// Linked separately to keep injections at the actual global allocation boundary.
+thread_local int failNextAllocations=0;
+void* operator new(std::size_t bytes){
+    if(failNextAllocations>0){--failNextAllocations;throw std::bad_alloc();}
+    if(void* p=std::malloc(bytes?bytes:1))return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p,std::size_t) noexcept { std::free(p); }

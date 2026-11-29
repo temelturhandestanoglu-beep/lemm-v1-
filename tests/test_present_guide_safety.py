@@ -44,7 +44,7 @@ def sections(text):
     prepare = block(text, '    GuideFrame PrepareGuides(')
     prepare = prepare[prepare.index('        const auto config = Config::Instance();'):].rsplit('}', 1)[0]
     submission_start = text.index('        const auto frameSignal=', frame)
-    submission_end = text.index('        if (!stopped)\n            status = ', submission_start)
+    submission_end = text.index('        if (!stopped)', submission_start)
     history = text.index('        struct HistoryGuard {', frame)
     history_end = text.index('historyGuard{*this,source};', history) + len('historyGuard{*this,source};')
     attempt_start = text.index('        if (!pipelined)\n            heldBack = back;', frame)
