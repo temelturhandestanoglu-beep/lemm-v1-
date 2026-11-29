@@ -331,6 +331,11 @@ template<class C> static DWORD GetFileAttributesW(const C* raw){
 }
 template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,void*,DWORD creation,DWORD flags,void*){
     const auto file=std::filesystem::path(path);
+    if ((flags & FILE_FLAG_BACKUP_SEMANTICS) && fixtureCase=="deny-session-open" &&
+        file.parent_path().filename()=="sessions") {
+        fixtureLastError=5;
+        return INVALID_HANDLE_VALUE;
+    }
     if (creation==CREATE_NEW && fixtureCase=="config-fails") {
         fixtureLastError=5;
         return INVALID_HANDLE_VALUE;
@@ -359,6 +364,10 @@ template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,voi
     return handle;
 }
 static bool GetFileInformationByHandle(HANDLE handle,BY_HANDLE_FILE_INFORMATION* info){
+    if(fixtureCase=="deny-session-info" && handle->path.parent_path().filename()=="sessions"){
+        fixtureLastError=5;
+        return false;
+    }
     info->dwFileAttributes=GetFileAttributesW(handle->path.c_str());
     return info->dwFileAttributes!=INVALID_FILE_ATTRIBUTES;
 }

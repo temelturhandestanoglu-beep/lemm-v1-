@@ -312,13 +312,14 @@ struct SettingsDirectories
         for (size_t i = 0; i < dirs.size(); ++i)
         {
             const auto& dir = dirs[i];
-            bool created = false;
             if (ownedSession)
             {
                 std::error_code error;
-                created = fs::create_directory(dir, error);
+                const bool created = fs::create_directory(dir, error);
                 if (error || (dir == session && !created && *ownedSession != session))
                     throw std::runtime_error("özel ayar dizini oluşturulamadı veya bu oturuma ait değil");
+                // Exclusive creation establishes ownership even if the following pin needs a retry.
+                if (created && dir == session) *ownedSession = session;
             }
             pins[i].handle = CreateFileW(dir.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ, nullptr,
                 OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
@@ -326,7 +327,6 @@ struct SettingsDirectories
             if (pins[i].handle == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(pins[i].handle, &info) ||
                 !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
                 throw std::runtime_error("özel ayar dizini yok veya başka konuma yönlendirilmiş");
-            if (created && dir == session) *ownedSession = session;
         }
     }
 };

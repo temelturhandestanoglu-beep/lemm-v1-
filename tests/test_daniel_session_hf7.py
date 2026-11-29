@@ -136,6 +136,26 @@ def links(binary, root, case):
         assert before == snapshot(), 'altered redirected target'
 
 
+def directory_retry(binary, root, case):
+    expected = files(root, 17)
+    session = expected[1].parent
+    boundary = 'deny-session-open' if case == 'retry-open' else 'deny-session-info'
+    with child(binary, boundary, root, 17) as cmd:
+        assert cmd('boot') == '0', 'directory verification failure started the host'
+        assert session.is_dir() and not list(session.iterdir()), 'failed before exclusive creation or after file writes'
+        if case == 'retry-redirected':
+            outside = root/'outside'
+            session.rename(outside)
+            session.symlink_to(outside, target_is_directory=True)
+            assert cmd('retry') == '0', 'retry followed a redirected process directory'
+            assert not list(outside.iterdir()), 'retry wrote through the redirected directory'
+        else:
+            retry = cmd('retry')
+            assert retry == '1', f'boot=0 retry={retry}, created process directory was stranded'
+            assert list(map(Path, cmd('paths').split('\t'))) == expected
+            provider(expected[1], 'Off')
+
+
 def linked_file(binary, root, filename):
     # The initial replace denial creates an owned session that may be retried.
     with child(binary, 'deny-global', root, 17) as cmd:
@@ -157,6 +177,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     binary = compile_fixture(out)
     cases = ['pair', 'pid-reuse', 'deny-global', 'deny-game', 'zero-pid', 'zero-birth', 'times-denied',
+             'retry-open','retry-info','retry-redirected',
              'preexisting-child','hardlink-log','hardlink-global','hardlink-game',
              *[f'{mode}-{what}' for mode in ('boot', 'live') for what in ('daniel','sessions','child','store')]]
     errors = {}
@@ -166,6 +187,8 @@ def main():
         try:
             if case in ('pair','pid-reuse'):
                 pair(binary, root, case == 'pid-reuse')
+            elif case.startswith('retry-'):
+                directory_retry(binary, root, case)
             elif case.startswith('hardlink-'):
                 linked_file(binary, root, {'hardlink-log':'daniel-mfg.log','hardlink-global':'store/settings.ini',
                                            'hardlink-game':'neuralhub.ini'}[case])
