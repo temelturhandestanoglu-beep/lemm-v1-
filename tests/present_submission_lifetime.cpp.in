@@ -11,6 +11,7 @@ constexpr bool FALSE=false;constexpr unsigned WAIT_OBJECT_0=0,WAIT_TIMEOUT=258;
 #define LOG_WARN(...) ((void)0)
 static unsigned waitResult=WAIT_TIMEOUT;static bool eventAvailable=true;
 HANDLE CreateEventW(void*,bool,bool,void*){return eventAvailable?reinterpret_cast<void*>(1):nullptr;}
+static DWORD GetLastError(){return 0;}
 unsigned WaitForSingleObject(HANDLE,DWORD){return waitResult;}
 void CloseHandle(HANDLE){}
 struct Fence {std::uint64_t completed=7;int eventResult=0;std::uint64_t GetCompletedValue(){return completed;}

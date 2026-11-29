@@ -16,7 +16,15 @@ def block(s,marker):
 state=read('State.h');enum='enum class FGNvngxReplacement : uint32_t'+block(state,'enum class FGNvngxReplacement')+';'
 # Missing enum is a deliberate first-stage failure, before compiling a fixture.
 assert re.search(r'\bDaniel\s*=\s*6\b',enum),'Daniel must append stable serialized value 6'
-config=read('Config.cpp');menu=read('menu/menu_common.cpp')
+config=read('Config.cpp');config_header=read('Config.h');menu=read('menu/menu_common.cpp')
+reload=block(config,'bool Config::Reload(std::filesystem::path iniPath)')
+reload_hook=reload[reload.index('    if (ini.LoadFile(iniPath.c_str()) == SI_OK)'):reload.index('        // Upscalers')]
+assert reload_hook.count('ReloadNrAssetInputs();')==1
+assert reload.index(reload_hook)<reload.index('const bool canUseNvngxReplacement')
+path_fields=[line.strip() for line in config_header.splitlines() if 'CustomOptional<' in line and
+             any(re.search(r'\b'+name+r'\b',line) for name in
+                 ('DanielMfgRuntimePath','DanielMfgDataPath','MainDllPath','MochizukiOriginalModel','MochizukiInt4'))]
+assert len(path_fields)==5
 parse_start=config.index('            const bool canUseNvngxReplacement')
 parse_end=config.index('            if (auto forceXell',parse_start)
 save_start=config.index('        std::string FGNvngxReplacementString = "auto";')
@@ -24,6 +32,10 @@ save_end=config.index('        std::optional<int> ftInput;',save_start)
 settings=re.sub(r'^#.*$', '', read('framegen/HostFgSwitchSettings.h'),flags=re.M)
 unit=r'''
 #include <cassert>
+#include <format>
+#include <fstream>
+#include <SimpleIni.h>
+#include <dlssnr/backend/NrAssetValidity.h>
 #include <cstdint>
 #include <string>
 #include <optional>
@@ -38,11 +50,12 @@ unit=r'''
 #include <diagnostics/FrameDropReport.h>
 #define lstrcmpiA strcasecmp
 std::string wstring_to_string(const std::wstring&s){return {s.begin(),s.end()};}
+@OPTIONS_TYPE@
 @ENUM@
 enum class FGInput {NoFG,Upscaler,NvngxFG,DLSSG,FSRFG,FSRFG30};enum class FGOutput{NoFG,FSRFG,DLSSG,XeFG};
 template<class T>struct Option{std::optional<T> v;T value_or_default()const{return v.value_or(T{});}auto value_for_config()const{return v;}void set_from_config(T x){v=x;}void set_from_config(std::optional<T> x){v=x;}Option&operator=(T x){v=x;return *this;}bool operator==(T x)const{return value_or_default()==x;}bool operator!=(T x)const{return !(*this==x);}friend bool operator==(T x,const Option&y){return y==x;}};
-struct State{FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;std::string fgNvngxCustom,activeFgNvngxCustom;bool externalFrameGeneration=false;static State&Instance(){static State s;return s;}};
-struct Config{Option<::FGInput>FGInput;Option<::FGOutput>FGOutput;Option<::FGNvngxReplacement>FGNvngxReplacement;Option<std::filesystem::path>DanielMfgRuntimePath,DanielMfgDataPath;std::mutex _danielMfgPathsMutex;struct DanielPaths{std::filesystem::path runtime,data;};DanielPaths DanielMfgPaths()const{return {DanielMfgRuntimePath.value_or_default(),DanielMfgDataPath.value_or_default()};}int saves=0;static Config*Instance(){static Config c;return &c;}static Config*InstanceStatic(){return Instance();}bool SaveIni(){++saves;return true;}};
+struct State{bool nvngxIniDetected=false;FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;std::string fgNvngxCustom,activeFgNvngxCustom;bool externalFrameGeneration=false;static State&Instance(){static State s;return s;}};
+struct Config{Option<::FGInput>FGInput;Option<::FGOutput>FGOutput;Option<::FGNvngxReplacement>FGNvngxReplacement;int saves=0;static Config*Instance(){static Config c;return &c;}static Config*InstanceStatic(){return Instance();}bool SaveIni(){++saves;return true;}};
 @SETTINGS@
 struct UiOption{bool disabled=true;std::string label;};
 FGNvngxReplacement nextUiChoice;
@@ -53,11 +66,63 @@ void BeginDisabled(bool value) { disabled = value; }
 bool Button(const char*) { return !disabled; }
 void EndDisabled() { disabled = false; }
 }
-struct Roundtrip:Config{static Config*Instance(){return current;}static inline Config*current;std::string selected="Daniel",saved,savedRuntime,savedData;std::optional<std::string>readString(const char*,const char*){return selected;}std::optional<std::wstring>readWString(const char*,const char* key){return std::string(key)=="RuntimePath"?L"C:/Daniel/runtime.dll":L"C:/Daniel/Data";}struct Ini{Roundtrip*owner;void SetValue(const char* section,const char* key,const char* value){if(std::string(key)=="FGNvngxReplacement")owner->saved=value;else if(std::string(key)=="RuntimePath")owner->savedRuntime=value;else if(std::string(key)=="DataPath")owner->savedData=value;}}ini{this};void Parse(){@PARSE@}void Save(){@SAVE@}};
-int main(){unsigned stateGeneration=1;
+std::wstring string_to_wstring(const std::string& value){return {value.begin(),value.end()};}
+struct Roundtrip:Config{
+    CSimpleIniA ini;
+    std::vector<std::string> _log;
+    mutable std::mutex _danielMfgPathsMutex;
+    std::atomic<const std::filesystem::path*> _normalizedNrLibrary{};
+    std::filesystem::path _nrLegacyDirectory;
+    @FIELDS@
+    @DANIEL_PATHS@;
+    enum class DanielPathTarget {Runtime,Data};
+    @ASSET_METHODS@
+    void PublishNrModelFlagsLocked(){} // Model selection is outside the Daniel path round trip.
+    Roundtrip* Instance(){return this;}
+    bool Parse(const std::filesystem::path& iniPath){
+@LOAD_HOOK@
+@PARSE@
+            return true;
+        }
+        return false;
+    }
+    void Save(const std::filesystem::path& path){
+@SAVE@
+        assert(ini.SaveFile(path.c_str())==SI_OK);
+    }
+};
+int main(int argc,char** argv){
+assert(argc==2);
+const std::filesystem::path file=argv[1];
+unsigned stateGeneration=1;
 static_assert(int(FGNvngxReplacement::None)==0&&int(FGNvngxReplacement::Nukems)==1&&int(FGNvngxReplacement::Arturs)==2&&int(FGNvngxReplacement::FFX)==3&&int(FGNvngxReplacement::Combo)==4&&int(FGNvngxReplacement::Custom)==5&&int(FGNvngxReplacement::Daniel)==6);
-Roundtrip c;c.current=&c;c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::DLSSG;State::Instance().fgNvngxCustom="old-folder";c.Parse();assert(c.FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel);assert(State::Instance().fgNvngxCustom.empty());c.Save();assert(c.saved=="Daniel");assert(c.savedRuntime=="C:/Daniel/runtime.dll"&&c.savedData=="C:/Daniel/Data");Roundtrip c2;c2.current=&c2;c2.FGInput=FGInput::Upscaler;c2.FGOutput=FGOutput::DLSSG;c2.selected=c.saved;c2.Parse();assert(c2.FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel);assert(c2.DanielMfgRuntimePath.value_or_default()==std::filesystem::path(L"C:/Daniel/runtime.dll"));assert(c2.DanielMfgDataPath.value_or_default()==std::filesystem::path(L"C:/Daniel/Data"));
-Roundtrip off;off.current=&off;off.FGInput=FGInput::NoFG;off.FGOutput=FGOutput::NoFG;off.Parse();assert(off.FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel);
+std::ofstream(file)<<"[FrameGen]\nFGNvngxReplacement=Daniel\n[DanielMFG]\nRuntimePath=C:/Daniel/runtime.dll\nDataPath=C:/Daniel/Data\n";
+Roundtrip c;
+c.FGInput=FGInput::Upscaler;c.FGOutput=FGOutput::DLSSG;State::Instance().fgNvngxCustom="old-folder";
+assert(c.Parse(file));
+assert(c.FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel && State::Instance().fgNvngxCustom.empty());
+c.Save(file);
+assert(std::string(c.ini.GetValue("FrameGen","FGNvngxReplacement"))=="Daniel");
+assert(std::string(c.ini.GetValue("DanielMFG","RuntimePath"))=="C:/Daniel/runtime.dll");
+assert(std::string(c.ini.GetValue("DanielMFG","DataPath"))=="C:/Daniel/Data");
+Roundtrip c2;c2.FGInput=FGInput::Upscaler;c2.FGOutput=FGOutput::DLSSG;
+assert(c2.Parse(file) && c2.FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel);
+assert(c2.DanielMfgRuntimePath.value_or_default()==std::filesystem::path(L"C:/Daniel/runtime.dll"));
+assert(c2.DanielMfgDataPath.value_or_default()==std::filesystem::path(L"C:/Daniel/Data"));
+c2.SetDanielMfgPath(Roundtrip::DanielPathTarget::Runtime,"N:/different/custom.dll");
+c2.SetDanielMfgPath(Roundtrip::DanielPathTarget::Data,"D:/Models/New");
+c2.Save(file);
+Roundtrip edited;assert(edited.Parse(file));
+assert(edited.DanielMfgPaths().runtime=="N:/different/custom.dll" && edited.DanielMfgPaths().data=="D:/Models/New");
+std::ofstream(file)<<"[FrameGen]\nFGNvngxReplacement=Daniel\n";
+Roundtrip off;off.FGInput=FGInput::NoFG;off.FGOutput=FGOutput::NoFG;
+assert(off.Parse(file) && off.FGNvngxReplacement.value_or_default()==FGNvngxReplacement::Daniel);
+assert(off.DanielMfgPaths().runtime.empty() && off.DanielMfgPaths().data.empty());
+off.Save(file);
+Roundtrip missing;assert(missing.Parse(file));
+assert(std::string(missing.ini.GetValue("DanielMFG","RuntimePath"))=="auto");
+assert(std::string(missing.ini.GetValue("DanielMFG","DataPath"))=="auto");
+assert(missing.DanielMfgPaths().runtime.empty() && missing.DanielMfgPaths().data.empty());
 auto* config=Config::Instance();auto& state=State::Instance();HostFgSwitch::Selection xe{uint32_t(FGInput::Upscaler),uint32_t(FGOutput::XeFG),0,{}};auto daniel=xe;daniel.output=uint32_t(FGOutput::DLSSG);daniel.replacement=6;auto anr=daniel;anr.replacement=5;anr.custom="ANR";
 HostFgSwitch::Control.Observe(1,1);assert(HostFgSwitch::Supported(xe));assert(HostFgSwitch::Supported(anr));assert(!HostFgSwitch::Supported(daniel));HostFgSwitch::SetActive(xe);HostFgSwitch::RestoreSettings(daniel);assert(!HostFgSwitch::CanApply());assert(HostFgSwitch::SaveSelection());assert(HostFgSwitch::Selected()==daniel&&HostFgSwitch::Current()==xe&&config->saves==1);HostFgSwitch::SetActive(daniel);HostFgSwitch::RestoreSettings(xe);assert(!HostFgSwitch::CanApply());assert(HostFgSwitch::SaveSelection());assert(HostFgSwitch::Current()==daniel);auto inactiveDaniel=daniel;inactiveDaniel.output=uint32_t(FGOutput::NoFG);HostFgSwitch::SetActive(inactiveDaniel);HostFgSwitch::RestoreSettings(xe);assert(!HostFgSwitch::CanApply());HostFgSwitch::SetActive(xe);HostFgSwitch::RestoreSettings(anr);assert(!HostFgSwitch::CanApply());
 HostFgSwitch::RestoreSettings(xe);assert(HostFgSwitch::Control.Queue(xe,anr));HostFgSwitch::RestoreSettings(daniel);assert(HostFgSwitch::SaveSelection());assert(!HostFgSwitch::Control.Take());
@@ -109,6 +174,16 @@ Recorder rate;rate.StartSession(0);for(unsigned i=1;i<=200;++i){f.sequence=i;f.a
 '''
 # Keep actual path parse/save in the fixture; only unrelated helpers are stubbed.
 unit=unit.replace('@ENUM@',enum).replace('@SETTINGS@',settings).replace('@PARSE@',config[parse_start:parse_end]).replace('@SAVE@',config[save_start:save_end])
+methods={'std::optional<std::string> readString(std::string section,std::string key,bool lowercase=false)':'std::optional<std::string> Config::readString(',
+         'std::optional<std::wstring> readWString(std::string section,std::string key,bool lowercase=false)':'std::optional<std::wstring> Config::readWString(',
+         'std::optional<bool> readBool(std::string section,std::string key)':'std::optional<bool> Config::readBool(',
+         'void ReloadNrAssetInputs()':'void Config::ReloadNrAssetInputs()',
+         'DanielPaths DanielMfgPaths() const':'Config::DanielPaths Config::DanielMfgPaths() const',
+         'void SetDanielMfgPath(DanielPathTarget target,std::filesystem::path path)':'void Config::SetDanielMfgPath('}
+unit=unit.replace('@ASSET_METHODS@','\n'.join(decl+block(config,signature) for decl,signature in methods.items()))
+unit=unit.replace('@OPTIONS_TYPE@',config_header[config_header.index('enum HasDefaultValue'):config_header.index('constexpr inline int UnboundKey')])
+unit=unit.replace('@DANIEL_PATHS@','struct DanielPaths'+block(config_header,'struct DanielPaths'))
+unit=unit.replace('@FIELDS@','\n'.join(path_fields)).replace('@LOAD_HOOK@',reload_hook)
 # Read UI IDs from production and exercise two folders plus Daniel.
 base=int(re.search(r'fgNvngxCustomIndex\s*=\s*(\d+)',menu)[1]);assert base>=100
 assert len({6,base,base+1})==3
@@ -131,11 +206,12 @@ for token,marker in [('@INPUT_GUARD@','if (!danielSelected && config->FGInput !=
     unit=unit.replace(token,menu[begin:end]+block(menu,marker))
 source=a.out/'selection.cpp';source.write_text(unit)
 binary=a.out/'selection'
-subprocess.run(['c++','-std=c++23','-pthread','-I'+str(r/'OptiScaler'),str(source),'-o',str(binary)],check=True)
-subprocess.run([str(binary)],check=True)
+subprocess.run(['c++','-std=c++23','-pthread','-I'+str(r/'OptiScaler'),'-I'+str(r/'external/simpleini'),str(source),'-o',str(binary)],check=True)
+subprocess.run([str(binary),str(a.out/'roundtrip.ini')],check=True)
 records=[dict(case='production',exit_code=0)]
 if a.mutations:
     mutants={
+        'omitted-asset-reload':('        ReloadNrAssetInputs();','        /* omitted by old fixture */'),
         'custom-id-collision':('constexpr unsigned fgNvngxCustomIndex=100;','constexpr unsigned fgNvngxCustomIndex=5;'),
         'preference-reset':('!danielSelected && ',''),
         'live-provider-transition':('return LiveProviderTransitionsEnabled()&&current.','return current.'),
@@ -144,13 +220,13 @@ if a.mutations:
     for name,(old,new) in mutants.items():
         assert old in unit,name
         source=a.out/(name+'.cpp');source.write_text(unit.replace(old,new));binary=a.out/name
-        compile=subprocess.run(['c++','-std=c++23','-pthread','-I'+str(r/'OptiScaler'),str(source),'-o',str(binary)],capture_output=True,text=True)
+        compile=subprocess.run(['c++','-std=c++23','-pthread','-I'+str(r/'OptiScaler'),'-I'+str(r/'external/simpleini'),str(source),'-o',str(binary)],capture_output=True,text=True)
         assert compile.returncode==0,compile.stderr
-        result=subprocess.run([str(binary)],capture_output=True,text=True)
+        result=subprocess.run([str(binary),str(a.out/(name+'.ini'))],capture_output=True,text=True)
         (a.out/(name+'.log')).write_text(result.stdout+result.stderr)
         assert result.returncode!=0 and 'Assertion' in result.stderr,name
         records.append(dict(case=name,expected_negative=True,exit_code=result.returncode))
         print('PASS rejected mutation:',name)
 (a.out/'results.json').write_text(json.dumps(dict(cases=records,gpu_executed=False,windows_executed=False,
-    source_sha256={n:hashlib.sha256(read(n).encode()).hexdigest() for n in ['State.h','Config.cpp','menu/menu_common.cpp','framegen/HostFgSwitchSettings.h','telemetry/FrameDropTrace.h','diagnostics/FrameDropReport.h','diagnostics/GameTestReport.h']}),indent=2)+'\n')
+    source_sha256={n:hashlib.sha256(read(n).encode()).hexdigest() for n in ['State.h','Config.h','Config.cpp','dlssnr/backend/NrAssetValidity.h','menu/menu_common.cpp','framegen/HostFgSwitchSettings.h','telemetry/FrameDropTrace.h','diagnostics/FrameDropReport.h','diagnostics/GameTestReport.h']}),indent=2)+'\n')
 print('PASS: real config roundtrip, two custom IDs, restart boundary, preference retention, distinct Daniel trace/report; CPU only')

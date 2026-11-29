@@ -97,7 +97,7 @@ int main(int argc,char**argv){
 }
 '''
 unit=out/'storage-loader.cpp';unit.write_text(text);binary=out/'storage-loader';depfile=out/'dependencies.d'
-cmd=['g++','-std=c++20','-O0','-g','-Wall','-Wextra','-Werror','-Wno-misleading-indentation','-MMD','-MF',str(depfile),'-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root),'-I'+str(root/'external/nlohmann'),str(unit),'-o',str(binary)]
+cmd=['g++','-std=c++20','-O0','-g','-Wall','-Wextra','-Werror','-Wno-misleading-indentation','-MMD','-MF',str(depfile),'-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),'-I'+str(root),'-I'+str(root/'external/nlohmann'),str(unit),'-o',str(binary)]
 build=subprocess.run(cmd,text=True,capture_output=True);(out/'compile.log').write_text(build.stdout+build.stderr)
 rows=[]
 if not build.returncode:
@@ -111,12 +111,15 @@ else: print(build.stderr)
 sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
 # Bind both extracted bodies/generator inputs and the real non-system include graph.
 inputs=[source,Path(__file__),root/'OptiScaler/Util.cpp',
+        root/'OptiScaler/Config.cpp',root/'OptiScaler/Config.h',
+        root/'OptiScaler/framegen/nvngx/DanielRuntime.cpp',root/'OptiScaler/dlssnr/backend/NrAssetCheck.h',
         root/'OptiScaler/dlssnr/backend/LemmylevniControls.cpp',
         root/'OptiScaler/dlssnr/backend/MochizukiProfilesMenu.h',
         root/'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp',
         root/'OptiScaler/dlssnr/backend/mochizuki_runtime/lemmy_settings.hpp',
         root/'OptiScaler/dlssnr/DlssNr_Menu.cpp']
 inputs += [root/'tests'/name for name in ('test_mochizuki_storage_roots20.py','mochizuki_storage_roots20.cpp.in',
+            'nr_asset_controller_fixture.py','nr_asset_check_hf6.cpp.in',
             'test_mochizuki_model_alias20.py','mochizuki_model_alias20.cpp.in',
             'optimized_alias_menu_flags.cpp.in','optimized_alias_profile.cpp.in')]
 if depfile.exists():

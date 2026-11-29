@@ -34,6 +34,7 @@ struct Fence {
     }
     int SetEventOnCompletion(UINT64,HANDLE){waiting=this;return 0;}
 };
+static DWORD GetLastError(){return 0;}
 int WaitForSingleObject(HANDLE,DWORD){if(finishOnWake&&waiting)waiting->completed=1;return wake?WAIT_OBJECT_0:WAIT_TIMEOUT;}
 UINT64 GetTickCount64(){return 10;}
 template<class T>struct ComPtr{T* p=nullptr;ComPtr()=default;ComPtr(T* v):p(v){}T* Get()const{return p;}T* operator->()const{return p;}explicit operator bool()const{return p;}ComPtr& operator=(T* v){p=v;return *this;}T** operator&(){return &p;}void Reset(){p=nullptr;}};

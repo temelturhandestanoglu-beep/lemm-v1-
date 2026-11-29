@@ -67,6 +67,7 @@ FIXTURE = r'''
 #include <string_view>
 #include <thread>
 #include "diagnostics/HostProgress.h"
+#include "dlssnr/backend/NrLiveSwitch.h"
 namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
 using GuideDetail = GuideProgress::CoreGuideDetail;
 #include "framegen/dlssg/OptionsProvider.h"
@@ -232,11 +233,19 @@ namespace AmdPresentExperimental {
  struct {bool estimatedFlow=true,capturedDepth=true;} fsrObservation;
  bool Resume(){return false;}bool WaitForFrame(int){return previousReady;}void TimedOut(const char*){stopped=true;}
  void InvalidateResidualHistory(){} void InvalidateNeuralHistory(){}
- struct NrFrame{};bool nrFirstFramePending=false;
+ struct NrFrame{};
+ bool nrFirstFramePending=false;
+ DlssNr::Backend::Live::Owner nrOwner;
+ LmvEvidence::Correlation nrRequestKey{};
+ static constexpr std::uint64_t requestGeneration=1;
  // This fixture supplies an already-prepared NR owner. The production selector
  // and failure/drain transitions are covered by the live-owner adapter fixture.
- bool UpdateNr(const NrFrame&,const DlssNr::AmdBridge::Settings&,DlssNr::LegacyFrame::SourceStamp,
-               const std::filesystem::path&){return true;}
+ bool UpdateNr(const NrFrame&,const DlssNr::AmdBridge::Settings&,DlssNr::LegacyFrame::SourceStamp stamp,
+               const std::filesystem::path&){
+  nrOwner.Follow({stamp.identity,stamp.generation});
+  nrRequestKey=LmvEvidence::Request(LmvEvidence::Source(LmvEvidence::Current(),stamp.identity,stamp.generation),requestGeneration);
+  return true;
+ }
  struct Lease {void DiscardUnsubmitted(){}} *lease=nullptr;std::string observationDetail;
  bool Frame(ID3D12Resource* realDepth,bool neural){
   ++renderCalls;lastNeural=neural;
@@ -260,6 +269,12 @@ namespace AmdPresentExperimental {
 // @NEURAL_INIT@
 // @FSR@
 // @NEURAL@
+  const auto correlation=LmvEvidence::Current();
+  constexpr auto expected=LmvEvidence::Correlation::SourceIdentity | LmvEvidence::Correlation::SourceGeneration |
+                          LmvEvidence::Correlation::RequestGeneration | LmvEvidence::Correlation::OwnerEpoch;
+  if((correlation.valid&expected)!=expected || correlation.sourceIdentity!=source.identity || correlation.sourceGeneration!=source.generation ||
+     correlation.requestGeneration!=requestGeneration || correlation.ownerEpoch!=nrOwner.Epoch())
+   throw std::runtime_error("selected frame lost source/request/owner correlation");
   nrRecords+=record;
   bool modified=false;
 // @COPY@
