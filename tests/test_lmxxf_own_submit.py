@@ -34,6 +34,9 @@ def idle_queue_tracking(source, header):
 
 FIXTURE=r'''
 #include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
+#ifdef HF6_RECORD_SIGNAL_TEST
+#include "tests/fault_evidence/boundary_observer.h"
+#endif
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
 #include "OptiScaler/dlssnr/amd/PreSrSubmissionState.h"
 #include <functional>
@@ -67,6 +70,25 @@ struct ID3D12CommandQueue{
         events.emplace_back(lists[0]->name);
     }
 };
+#ifdef HF6_RECORD_SIGNAL_TEST
+namespace FE=FixtureEvidence::FE;
+std::vector<FE::Record> signals;
+void ObserveSignal(FE::Adapter::Call& call) noexcept {
+    FixtureEvidence::Dispatch(call);
+    if(call.action!=FE::Adapter::Action::End)return;
+    FE::SlotView row{};
+    FE::Wire::Read(FixtureEvidence::mapping.live[call.span.slot],row);
+    if(row.committed && (unsigned(row.record.site)==33 || unsigned(row.record.site)==107))signals.push_back(row.record);
+}
+template<class T>struct Borrowed {T* ptr;T* Get()const{return ptr;}};
+int PresentSignal(ID3D12CommandQueue* q,ID3D12Fence* f){
+    Borrowed<ID3D12CommandQueue> queue{q};Borrowed<ID3D12Fence> postFence{f};
+    uint64_t postSerial=41;int result=-2;
+    auto Check=[&](int rc){result=rc;};
+    // @@PRESENT_SIGNAL@@
+    return result;
+}
+#endif
 namespace DlssNr::Submission {void Raw(ID3D12CommandQueue* q,UINT n,ID3D12CommandList* const* lists){q->ExecuteCommandLists(n,lists);}inline auto g_rawExecuteCommandLists=&Raw;}
 namespace LmxxfCut {struct Counters{std::atomic<unsigned> enqueueCalls{0};};inline Counters& Pending(){static Counters c;return c;}}
 int sdkResult=LMXXF_NR_OK;
@@ -151,10 +173,21 @@ int main(int argc,char** argv){
         }
         if(name=="snapshot-signal-success" || name=="snapshot-signal-failure"){
             LmxxfBackend::OwnSubmission outcome{};ID3D12Fence fence;fence.fail=name=="snapshot-signal-failure";
+#ifdef HF6_RECORD_SIGNAL_TEST
+            FixtureEvidence::Install();FE::Adapter::dispatch.store(ObserveSignal);
+#endif
             check(backend.SubmitOwnLists(q,p,c,nullptr,nullptr,{},&outcome,&fence,42),"early signal changed valid NR enqueue");
             check(events==std::vector<std::string>{"producer","snapshot-signal","enqueue","consumer","retire"},"early signal did not follow producer before enqueue");
             check(outcome.producerExecuted && outcome.consumerExecuted && outcome.producerSignaled==!fence.fail &&
                   fence.value==(fence.fail?0:42),"failed signal reported readiness or changed owner submission");
+#ifdef HF6_RECORD_SIGNAL_TEST
+            check(PresentSignal(q,&fence)==(fence.fail?-1:0),"present signal changed the native result");
+            check(signals.size()==2 && unsigned(signals[0].site)==107 && unsigned(signals[1].site)==33,
+                  "native signals were attributed to the wrong producer");
+            for(const auto& r:signals)check(r.domain==FE::ResultDomain::HResult && r.raw==(fence.fail?UINT32_MAX:0) &&
+                r.outcome==(fence.fail?FE::Outcome::Failed:FE::Outcome::Returned) && r.details.expected==42 &&
+                r.details.object==reinterpret_cast<uintptr_t>(&fence),"wrong fence signal evidence");
+#endif
             return 0;
         }
         if(name=="guide-submission-order"||name=="guide-enqueue-refusal"){
@@ -227,11 +260,13 @@ def main():
     production=function(cpp,'LmxxfBackend::SubmitOwnLists(')
     types='\n'.join(re.search(pattern,header).group() for pattern in [r'using BeforeOwnConsumer = [^;]+;',r'struct OwnSubmission \{[^}]+\};',r'using FinishOwnConsumer = [^;]+;'])
     declaration=re.search(r'(?:bool|void) SubmitOwnLists\([^;]+;',header).group()
-    unit=args.out/'own-submit.cpp';unit.write_text(FIXTURE.replace('// @@TYPES@@',types).replace('// @@DECLARATION@@',declaration).replace('// @@PRODUCTION@@',production).replace('// @@GAME@@',function(cpp,'LmxxfBackend::SubmitGameLists(')))
+    present=(root/'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
+    post_signal,=(line.strip() for line in present.splitlines() if 'Check(GuideProgress::Call(GuideDetail::PostSignal,' in line)
+    unit=args.out/'own-submit.cpp';unit.write_text(FIXTURE.replace('// @@PRESENT_SIGNAL@@',post_signal).replace('// @@TYPES@@',types).replace('// @@DECLARATION@@',declaration).replace('// @@PRODUCTION@@',production).replace('// @@GAME@@',function(cpp,'LmxxfBackend::SubmitGameLists(')))
     rows=[]
     for variant,flags in [('ubsan',['-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all']),('fast',['-O2','-ffast-math'])]:
         binary=args.out/('own-submit-'+variant)
-        command=['g++','-include',str(root/'tests/host_progress_boundary_stub.h'),'-std=c++20','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),*flags,str(unit),'-o',str(binary)]
+        command=['g++','-DHF6_RECORD_SIGNAL_TEST','-include',str(root/'tests/host_progress_boundary_stub.h'),'-std=c++20','-Wall','-Wextra','-Werror','-pthread','-I'+str(root),'-I'+str(root/'OptiScaler'),*flags,str(unit),'-o',str(binary)]
         built=subprocess.run(command,capture_output=True,text=True)
         (args.out/(variant+'-compile.log')).write_text(built.stdout+built.stderr)
         row={'variant':variant,'command':command,'compile_exit':built.returncode,'cases':[]}

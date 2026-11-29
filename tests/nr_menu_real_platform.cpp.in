@@ -66,7 +66,6 @@ namespace DlssNr::Backend {
 void MochizukiSelectionChanged() noexcept {} // End of the real selection/invalidation edge.
 std::uint64_t MochizukiSettingsGeneration() noexcept{return CheckFixture::settingsGeneration;}
 Kind ObservedSelection(){return Kind::Mochizuki;}
-Kind ActiveKindFromConfig(){return RequestedSelection().kind;}
 // @SELECTOR@
 }
 // @QUEUE@
