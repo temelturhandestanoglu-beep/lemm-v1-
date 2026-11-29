@@ -108,10 +108,13 @@ struct Draft {
         for (const auto& [number, section] : numberedLayers) { (void)number; layers.push_back(section); }
         if (std::find(layers.begin(), layers.end(), selected) == layers.end()) selected = layers.empty() ? "" : layers.front();
     }
-    void Reload() {
+    void Reload(const std::string* observation=nullptr) {
         checked = ImGui::GetTime();
         std::string text;
-        if (!ReadNativeConfig(text, status)) return;
+        if(observation){
+            if(observation->empty()){loaded=false;return;}
+            text=*observation;
+        }else if(!ReadNativeConfig(text,status))return;
         original = edited = std::move(text); loaded = true; status.clear(); Index();
     }
     std::string Get(const std::string& section, const std::string& key, const char* fallback = "") const {
@@ -382,9 +385,9 @@ inline bool OfficialControlsPending() { return OfficialMenu::State().Pending(); 
 inline void RefreshOfficialControls() {
     if (!OfficialControlsPending()) { OfficialMenu::State().loaded = false; OfficialMenu::State().checked = -2; }
 }
-inline void DrawOfficialControls(bool native) {
+inline void DrawOfficialControls(bool native,const std::string* observation=nullptr) {
     auto& d = OfficialMenu::State();
-    if (!d.Pending() && ImGui::GetTime() - d.checked >= 1.0) d.Reload();
+    if (!d.Pending() && ImGui::GetTime() - d.checked >= 1.0) d.Reload(observation);
     if (!ImGui::CollapsingHeader("Mochi 0.1.0 yenilikleri", ImGuiTreeNodeFlags_DefaultOpen)) return;
     if (!native) ImGui::TextWrapped("Bu denetimler resmî kaynak yoluna aittir. Kullanmak için üstten Resmî oyun kaynağına geç'i seçin; mevcut uyumluluk ayarlarınız korunur.");
     ImGui::TextWrapped("Değişiklikler Uygula ile birlikte kaydedilir. Model / katman değişimi güvenli kaynak boşaltmasını ve yeniden hazırlamayı bekleyebilir.");

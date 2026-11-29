@@ -733,7 +733,7 @@ void RenderMenu(Config* config, float menuResScale)
         const bool mochiSelected=Backend::ParseKind(config->NrBackend.value_or_default())==Backend::Kind::Mochizuki;
         const auto menuSettings=mochiSelected?LemmylevniControls::ObserveMenuSettings():nullptr;
         if(mochiSelected && !menuSettings)ImGui::TextDisabled("Mochi ayarları bekleniyor.");
-        const bool officialControlsOwn=mochiSelected && (!menuSettings || LemmylevniControls::DrawNativeSettings(menuSettings->route));
+        const bool officialControlsOwn=mochiSelected && (!menuSettings || LemmylevniControls::DrawNativeSettings(menuSettings->route,&menuSettings->document));
 
         if (Backend::ActiveKindFromConfig() == Backend::Kind::Daniel ||
             Backend::ParseKind(config->NrBackend.value_or_default()) == Backend::Kind::Daniel)

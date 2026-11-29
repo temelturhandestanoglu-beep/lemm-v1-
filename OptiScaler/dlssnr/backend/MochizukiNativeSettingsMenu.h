@@ -10,7 +10,7 @@
 namespace DlssNr::LemmylevniControls {
 // Returns true when native controls own the requested processing. The host must not draw live-looking custom
 // controls underneath: their existing ABI addresses the compatibility adapter only.
-inline bool DrawNativeSettings(const mochi::settings110::RouteRequest& request=NativeRouteRequest())
+inline bool DrawNativeSettings(const mochi::settings110::RouteRequest& request=NativeRouteRequest(),const std::string* observation=nullptr)
 {
     static std::string status,original;
     static std::vector<char> buffer;
@@ -56,17 +56,20 @@ inline bool DrawNativeSettings(const mochi::settings110::RouteRequest& request=N
         ImGui::EndDisabled();
     }
 
-    DrawOfficialControls(editableNative&&!dirty);
+    DrawOfficialControls(editableNative&&!dirty,observation);
     if(dirty)ImGui::TextDisabled("INI düzenlemesi bekliyor; yeni denetimleri kullanmadan önce uygulayın veya yeniden okuyun.");
 
     if(ImGui::CollapsingHeader("Tüm resmî ayarlar ve katman dosyası##Mochi010Ini")){
-        const auto reload=[&]{
+        const auto reload=[&](const std::string* current=nullptr){
             std::string text;
-            if(!ReadNativeConfig(text,status))return;
+            if(current){
+                if(current->empty())return;
+                text=*current;
+            }else if(!ReadNativeConfig(text,status))return;
             original=std::move(text);buffer.assign(mochi::settings110::MaximumBytes+1,0);
             std::copy(original.begin(),original.end(),buffer.begin());loaded=true;dirty=false;status.clear();
         };
-        if(!loaded)reload();
+        if(!loaded)reload(observation);
         ImGui::TextWrapped("Resmî denetimler aynı dlssnr-amd.ini dosyasını okur. [LayerN] ile her katmanın Network, Processing, Placement ve ayarları ayrı seçilir. Frame Reuse yalnız Present, geçerli hareket ve eşlenmiş gecikmeli girdilerle çalışır; Interleaved ile birleşmez. Oyunu yeniden başlatma gerektiren resmî ayarlar bu gereksinimi korur.");
         ImGui::TextWrapped("Bu düzenleyicide resmî görüntü ayarlarını değiştirmek için [Lemmylevni] Adapter=native seçin. Uyumluluk yolunun mevcut görüntü ayarları aşağıdaki Lemmylevni denetimlerinden değiştirilir.");
         ImGui::TextWrapped("F5 mevcut Lemmylevni işlevinde kalır. Resmî ekran görüntüsü işlevini kendi arayüzündeki düğmeden veya F5 dışında atadığınız tuştan kullanın.");

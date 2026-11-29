@@ -20,6 +20,7 @@ struct Options
     bool officialModelExplicit = false;
 };
 struct MenuSettings {
+    std::string document;
     mochi::settings110::RouteRequest route;
     Options options;
     std::optional<bool> originalInstalled;

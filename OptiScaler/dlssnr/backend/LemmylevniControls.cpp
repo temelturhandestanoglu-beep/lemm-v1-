@@ -215,6 +215,7 @@ DWORD WINAPI RefreshMenuSettings(void* module)
                mochi::settings110::Validate(text,error)){
                 result->route=mochi::settings110::Route(text);
                 result->options=ReadOptions(text);
+                result->document=std::move(text);
                 std::error_code ec;
                 const auto model=nr::model_paths::base(roots.data / L"dlssnr-amd",false);
                 const bool installed=std::filesystem::is_regular_file(model,ec);
