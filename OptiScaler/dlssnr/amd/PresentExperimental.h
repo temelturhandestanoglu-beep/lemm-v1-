@@ -211,7 +211,18 @@ struct Context
         ~SnapshotWaitEvent() { if(handle) CloseHandle(handle); }
     } snapshotWait;
     UINT64 ObserveSnapshotCompletion(UINT64 completed,bool& waited) {
-        if(completed==UINT64_MAX || completed>=serial || !RemainingGuideBudget())return completed;
+        // Win32 accepts only whole milliseconds. Round down the time left before
+        // the shared deadline, both before registering and immediately before waiting.
+        const auto remainingWaitMs = [this]() -> unsigned {
+            constexpr std::uint64_t nsPerMs = 1'000'000;
+            const auto nowNs = Lemmylevni::NrContinuity::CpuNowNs();
+            if(nowNs < liveGuideStart)return 0;
+            const auto elapsedNs = nowNs - liveGuideStart;
+            const auto budgetNs = liveGuideBudget * nsPerMs;
+            if(elapsedNs >= budgetNs)return 0;
+            return static_cast<unsigned>((budgetNs - elapsedNs) / nsPerMs);
+        };
+        if(completed==UINT64_MAX || completed>=serial || !remainingWaitMs())return completed;
         [[maybe_unused]] GuideProgress::PreserveLastError preserve;
         auto& event=snapshotWait;
         if(!event.creationAttempted){
@@ -229,7 +240,7 @@ struct Context
                 }))){
                 event.registered=serial;
                 GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] {
-                    const auto remaining=RemainingGuideBudget();
+                    const auto remaining=remainingWaitMs();
                     if(remaining){
                         waited=true;
                         (void)WaitForSingleObject(event.handle,remaining);

@@ -60,8 +60,7 @@ def sections(text):
         'export_observation_field': 'GuideExportObservation lastGuideExport{};' if guide_export_types(text) else '',
         'begin_guide_budget': text[text.index('        const int waitBudget=guides', frame):
                                   text.index('        const auto frameGrant=', frame)],
-        # The fence, event and clock are the only wait boundaries run on Linux.
-        'remaining_budget': block(text, '    unsigned RemainingGuideBudget() const').replace('Lemmylevni::NrContinuity::CpuNowNs()', 'NC::CpuNowNs()'),
+        'remaining_budget': block(text, '    unsigned RemainingGuideBudget() const'),
         'snapshot_wait': (block(text, '    struct SnapshotWaitEvent') + ' snapshotWait;\n' +
                           block(text, '    UINT64 ObserveSnapshotCompletion('))
                          if '    struct SnapshotWaitEvent' in text else '',
@@ -106,6 +105,9 @@ def main(cases=CASES):
     source = args.present or root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
     before = source.read_bytes(); text = before.decode()
     body = sections(text)
+    # The real elapsed-time arithmetic uses the same controllable monotonic clock at both calls.
+    for name in ('remaining_budget', 'snapshot_wait'):
+        body[name] = body[name].replace('Lemmylevni::NrContinuity::CpuNowNs()', 'NC::CpuNowNs()')
     backend=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
     header=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.h').read_text()
     body['backend']=block(backend, 'bool LmxxfBackend::SubmitOwnLists(').replace('LmxxfBackend::SubmitOwnLists(', 'Backend::SubmitOwnLists(', 1)

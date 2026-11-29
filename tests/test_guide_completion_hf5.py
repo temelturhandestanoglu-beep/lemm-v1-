@@ -9,6 +9,7 @@ CASES = (
     'wait-timeout-complete', 'wait-setup-expired', 'wait-setup-shortened',
     'wait-current-cut', 'wait-f5', 'wait-f5-cut', 'wait-reuse', 'wait-registration-pending',
     'wait-native-post', 'wait-scaled-post', 'wait-notification-pending',
+    'wait-fractional-entry', 'wait-fractional-setup', 'wait-fractional-positive',
 )
 
 if __name__ == '__main__':
