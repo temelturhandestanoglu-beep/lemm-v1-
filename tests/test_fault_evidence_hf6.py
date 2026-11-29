@@ -1,6 +1,7 @@
 import argparse
 import json
 from pathlib import Path
+import select
 import subprocess
 import sys
 import tempfile
@@ -22,7 +23,9 @@ def decode(path,*args):
     return run([sys.executable,'-B','tools/read-fault-evidence.py',str(path),'--out',str(OUT/'decoded'),*args])
 def terminated_writer_preserves_committed_slot(exe,cap):
     child=subprocess.Popen([exe,cap],stdout=subprocess.PIPE,text=True)
-    try: assert child.stdout.readline().strip()=='READY'
+    try:
+        assert select.select([child.stdout],[],[],10)[0], 'child did not signal readiness'
+        assert child.stdout.readline().strip()=='READY'
     finally: child.kill();child.wait(timeout=10)
     assert decode(cap).returncode==0
     report=json.loads((OUT/'decoded/Rapor.json').read_text())
@@ -40,8 +43,8 @@ def decoder_controls(cap,tmp):
     spec=importlib.util.spec_from_file_location('lmvd',ROOT/'tools/read-fault-evidence.py')
     cli=importlib.util.module_from_spec(spec);spec.loader.exec_module(cli)
     assert cli.SCHEMA['sites']==cli.site_rows()
-    assert cli.SCHEMA['pools']=={'live':[268,64],'history':[28172,256],'failures':[139788,16]}
-    assert cli.SCHEMA['record_words']==53 and cli.SCHEMA['header_words']==61 and cli.SCHEMA['size']==148048
+    assert cli.SCHEMA['pools']=={'live':[268,64],'history':[29196,256],'failures':[143884,16]}
+    assert cli.SCHEMA['record_words']==54 and cli.SCHEMA['header_words']==61 and cli.SCHEMA['size']==152080
     src=cap.read_bytes()
     def mutate(name,change,rejected=True):
         b=bytearray(src);change(b)
@@ -68,10 +71,10 @@ def decoder_controls(cap,tmp):
         header(b,5,64)
     mutate('build-revision-mismatch',different_revision)
     def bank(b,field,val,sign):
-        base=268;pub=u32(b,base+4);salt=u32(b,base+8);off=base+12+(pub&1)*212
+        base=268;pub=u32(b,base+4);salt=u32(b,base+8);off=base+16+(pub&1)*216
         write32(b,off+4*field,val)
         if sign:
-            write32(b,off+4*52,cli.checksum(struct.unpack_from('<52I',b,off),salt))
+            write32(b,off+4*53,cli.checksum(struct.unpack_from('<53I',b,off),salt))
     for case,field,val,sign in [('torn',3,999,False),('unknown-site',3,999,True),('wrong-ticket',0,31,True),
                                 ('unknown-domain',6,300,True),('unknown-mask',14,0x80000000,True)]:
         report=mutate(case,lambda b:bank(b,field,val,sign),False)
@@ -113,6 +116,7 @@ def integration_contract():
     assert '--out "$EVIDENCE/fault-evidence"' in (ROOT/'.github/workflows/birim-testleri.yml').read_text()
 
 integration_contract()
+good([sys.executable,'-B','tests/fault_evidence/review1.py','--out',str(OUT/'review1')])
 with tempfile.TemporaryDirectory() as folder:
     tmp=Path(folder)
     for name,src in [('state','tests/fault_evidence_hf6.cpp'),('child','tests/fault_evidence/child.cpp')]:
@@ -131,7 +135,7 @@ suites=[
     'capacity_and_ticket_limit','concurrent_complete_records','corrupt_slot_cannot_supply_snapshot_or_retention',
     'early-stop','stop-init','stop-active','scopes',
     'terminated_writer_preserves_committed_slot','corrupt_or_wrong_session_is_not_diagnosed','decoder_controls','integration_contract',
-    'create_new_refuses_existing_file'
+    'create_new_refuses_existing_file','independent_review_regressions'
 ]
 (OUT/'results.json').write_text(json.dumps(dict(passed=True,platform=sys.platform,suites=suites,suite_count=len(suites),
     physical_windows=False,child_termination='POSIX SIGKILL in production inactive-bank publication',sanitizer='UBSan'),indent=2))

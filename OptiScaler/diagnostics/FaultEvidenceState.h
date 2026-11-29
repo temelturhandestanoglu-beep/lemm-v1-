@@ -34,13 +34,15 @@ struct Record {
     SiteId site{}; EvidenceClass evidence{}; Outcome outcome{}; ResultDomain domain{}; EventKind kind{};
     uint64_t entered{},returned{},raw{};
     Correlation correlation{}; Details details{};
+    enum : uint32_t { EndCopy=1, ReturnTimeMissing=2 };
+    uint32_t flags{};
 };
 struct Header {
     uint32_t arch{},pid{};
     uint64_t birth{},capture{},frequency{},qpc{},utc{};
     char product[32]{}, build[96]{}, revision[44]{};
 };
-struct SlotView { bool committed{},incomplete{}; Record record{}; };
+struct SlotView { bool committed{},incomplete{}; Record record{}; bool superseded{}; };
 struct Snapshot {
     Header header{};
     uint32_t lossFlags{},dropped{},overwritten{};
@@ -54,24 +56,29 @@ namespace Wire
 using Word=std::atomic<uint32_t>;
 static_assert(Word::is_always_lock_free && sizeof(Word)==4 && alignof(Word)==4);
 constexpr uint32_t Magic=0x44564d4c, Format=1, Dictionary=1, Endian=0x01020304, MaxTicket=0x7fffffff;
-constexpr unsigned HeaderWords=61, RecordWords=53;
+constexpr unsigned HeaderWords=61, RecordWords=54;
 enum Loss : uint32_t { LiveFull=1, HistoryBusy=2, FailureFull=4, FailureBusy=8, Sequence=16, Stale=32, Inconsistent=64, CounterApproximate=128 };
 using Payload=std::array<uint32_t,RecordWords>;
 using Metadata=std::array<uint32_t,HeaderWords>;
 struct Slot {
-    Word writer{},published{},salt{};
+    Word writer{},published{},salt{},publicationCheck{};
     std::array<Word,RecordWords> bank[2]{};
 };
 struct Mapping {
     Word ready{};
     std::array<Word,HeaderWords> header{};
     Word sequence{},lossFlags{},dropped{},overwritten{},failureGate{};
-    Slot live[64]{},history[256]{},failures[16]{};
-    Word liveOwner[64]{},historySequence{},historyOrder[256]{};
+    Slot live[64]{};
+    Word liveOwner[64]{};
+    Slot history[256]{},failures[16]{};
+    Word historySequence{},historyOrder[256]{};
 };
 static_assert(offsetof(Mapping,sequence)==248 && offsetof(Mapping,live)==268);
-static_assert(sizeof(Slot)==436 && offsetof(Mapping,history)==28172 && offsetof(Mapping,failures)==139788);
-static_assert(sizeof(Mapping)==148048 && sizeof(Mapping)<=1048576);
+static_assert(sizeof(Slot)==448 && offsetof(Slot,publicationCheck)==12 && offsetof(Slot,bank)==16);
+static_assert(offsetof(Slot,bank)+sizeof(Slot::bank[0])==232);
+static_assert(offsetof(Mapping,liveOwner)==28940 && offsetof(Mapping,history)==29196 && offsetof(Mapping,failures)==143884);
+static_assert(offsetof(Mapping,historySequence)==151052 && offsetof(Mapping,historyOrder)==151056);
+static_assert(sizeof(Mapping)==152080 && sizeof(Mapping)<=1048576);
 
 constexpr uint64_t Correlation::*CFields[]={&Correlation::session,&Correlation::generation,&Correlation::frame,&Correlation::render,
     &Correlation::present,&Correlation::viewport,&Correlation::requestGeneration,&Correlation::ownerEpoch,&Correlation::sourceIdentity,
@@ -141,7 +148,12 @@ inline bool ValidRecord(const uint32_t* w,uint32_t pub,unsigned pool) noexcept {
     const auto outcome=Outcome(w[5]);
     const auto kind=EventKind(w[7]);
     if(outcome==Outcome::Running && (pool!=0 || Get(w+10) || w[6] || Get(w+12))) return false;
-    if(outcome!=Outcome::Running && Get(w+10)<Get(w+8)) return false;
+    const bool copied=(w[52]&Record::EndCopy)!=0;
+    const bool missingTime=(w[52]&Record::ReturnTimeMissing)!=0;
+    if(w[52]>3 || (copied && (pool!=1 || !w[1] || (kind!=EventKind::Failure && kind!=EventKind::LongReturn)))) return false;
+    if(kind==EventKind::LongReturn && (!copied || missingTime)) return false;
+    if(missingTime && (outcome==Outcome::Running || Get(w+10) || (kind!=EventKind::Scope && !copied))) return false;
+    if(outcome!=Outcome::Running && !missingTime && Get(w+10)<Get(w+8)) return false;
     if((pool==0 && kind!=EventKind::Scope) || (pool==1 && kind==EventKind::Scope) ||
        (pool==2 && outcome!=Outcome::Failed) || (!w[6] && Get(w+12))) return false;
     for(unsigned i=0;i<11;++i) if(!(w[14]&(1u<<i)) && Get(w+15+2*i)) return false;
@@ -153,18 +165,27 @@ inline bool ValidRecord(const uint32_t* w,uint32_t pub,unsigned pool) noexcept {
     default: return false;
     }
 }
+// A finished bank may temporarily coexist with the closing owner or with a later Begin reservation.
+inline bool LiveOwnerMatches(uint32_t owner,uint32_t publication,Outcome outcome) noexcept {
+    const auto id=publication>>1;
+    if(outcome==Outcome::Running) return owner==id || owner==(id|0x80000000u);
+    return owner==0 || owner==(id|0x80000000u) || (owner<=MaxTicket && owner!=id);
+}
 // Maintenance reads file bytes from an already-open handle, never treats arbitrary
 // mapped bytes as constructed C++ atomics. Unknown slot integrity keeps the file.
 inline bool ValidDiskSlots(const uint32_t* words,size_t count,uint32_t seed) noexcept {
     if(count!=sizeof(Mapping)/4) return false;
-    size_t off=offsetof(Mapping,live)/4;
-    for(unsigned i=1;i<=336;++i,off+=sizeof(Slot)/4){
-        uint32_t pub=words[off+1], salt=words[off+2];
-        if(salt!=(seed^i)) return false;
+    for(unsigned i=0;i<336;++i){
+        const unsigned pool=i<64?0:i<320?1:2;
+        const size_t base=pool==0?offsetof(Mapping,live):pool==1?offsetof(Mapping,history):offsetof(Mapping,failures);
+        const size_t index=pool==0?i:pool==1?i-64:i-320;
+        const auto* slot=words+(base+index*sizeof(Slot))/4;
+        const uint32_t pub=slot[1],salt=slot[2];
+        if(pub!=slot[3] || salt!=(seed^(i+1))) return false;
         if(!pub) continue;
-        const uint32_t* bank=words+off+3+(pub&1u)*RecordWords;
-        const unsigned pool=i<=64?0:i<=320?1:2;
-        if(bank[52]!=Hash(bank,52,salt) || !ValidRecord(bank,pub,pool)) return false;
+        const uint32_t* bank=slot+4+(pub&1u)*RecordWords;
+        if(bank[53]!=Hash(bank,53,salt) || !ValidRecord(bank,pub,pool)) return false;
+        if(pool==0 && !LiveOwnerMatches(words[offsetof(Mapping,liveOwner)/4+index],pub,Outcome(bank[5]))) return false;
     }
     return true;
 }
@@ -188,27 +209,32 @@ inline Payload Encode(const Record& r,uint32_t salt) noexcept {
     Payload w{r.invocation,r.parent,r.thread,uint32_t(r.site),uint32_t(r.evidence),uint32_t(r.outcome),uint32_t(r.domain),uint32_t(r.kind)};
     Put(&w[8],r.entered); Put(&w[10],r.returned); Put(&w[12],r.raw);
     EncodeFields(&w[14],r.correlation,CFields); EncodeFields(&w[37],r.details,DFields);
-    w.back()=Hash(w.data(),52,salt);
+    w[52]=r.flags; w.back()=Hash(w.data(),53,salt);
     return w;
 }
 inline Record Decode(const Payload& w) noexcept {
     Record r{w[0],w[1],w[2],SiteId(w[3]),EvidenceClass(w[4]),Outcome(w[5]),ResultDomain(w[6]),EventKind(w[7]),
              Get(&w[8]),Get(&w[10]),Get(&w[12])};
-    DecodeFields(&w[14],r.correlation,CFields); DecodeFields(&w[37],r.details,DFields);
+    DecodeFields(&w[14],r.correlation,CFields); DecodeFields(&w[37],r.details,DFields); r.flags=w[52];
     return r;
 }
-inline bool Read(const Slot& slot,SlotView& out,int pool=-1) noexcept {
+inline bool Read(const Slot& slot,SlotView& out,int pool=-1,const Word* owner=nullptr) noexcept {
     out={};
     for(unsigned attempt=0;attempt<3;++attempt){
         auto pub=slot.published.load(std::memory_order_acquire);
         out.incomplete=slot.writer.load(std::memory_order_acquire)!=0;
-        if(!pub) return !out.incomplete;
+        if(pub!=slot.publicationCheck.load(std::memory_order_acquire)) continue;
+        if(!pub){
+            if(owner && owner->load(std::memory_order_acquire)) out.incomplete=true;
+            return !out.incomplete;
+        }
         Payload w{};
         const auto& bank=slot.bank[pub&1u];
         for(unsigned i=0;i<w.size();++i) w[i]=bank[i].load(std::memory_order_acquire);
-        if(pub!=slot.published.load(std::memory_order_acquire)) continue;
-        if(w[0]!=(pub>>1) || !w[0] || w.back()!=Hash(w.data(),52,slot.salt.load(std::memory_order_relaxed))) break;
+        if(pub!=slot.published.load(std::memory_order_acquire) || pub!=slot.publicationCheck.load(std::memory_order_acquire)) continue;
+        if(w[0]!=(pub>>1) || !w[0] || w.back()!=Hash(w.data(),53,slot.salt.load(std::memory_order_relaxed))) break;
         if(pool>=0 && !ValidRecord(w.data(),pub,unsigned(pool))) break;
+        if(owner && !LiveOwnerMatches(owner->load(std::memory_order_acquire),pub,Outcome(w[5]))) continue;
         out.record=Decode(w); out.committed=true; return true;
     }
     out.incomplete=true; return false;
@@ -226,7 +252,9 @@ inline void Publish(Slot& s,const Record& r,AfterFirstWord afterFirstWord={}) no
     s.bank[index][0].store(data[0],std::memory_order_release);
     afterFirstWord(); // Empty at production instantiations. The child fixture can die at this exact store boundary.
     for(unsigned i=1;i<data.size();++i) s.bank[index][i].store(data[i],std::memory_order_release);
-    s.published.store((r.invocation<<1)|index,std::memory_order_release);
+    const uint32_t tag=(r.invocation<<1)|index;
+    s.publicationCheck.store(tag,std::memory_order_release);
+    s.published.store(tag,std::memory_order_release);
 }
 inline void Release(Slot& s) noexcept { s.writer.store(0,std::memory_order_release); }
 inline void Count(Mapping& m,Word& word) noexcept {
@@ -245,12 +273,14 @@ inline uint32_t Next(Mapping& m,Word& counter) noexcept {
     Drop(m,Sequence); return 0;
 }
 inline uint32_t Ticket(Mapping& m) noexcept { return Next(m,m.sequence); }
-inline bool SameKey(const Record& a,const Record& b) noexcept {
-    const auto& x=a.correlation; const auto& y=b.correlation;
-    if(x.valid!=y.valid || !x.valid) return a.invocation==b.invocation;
+inline bool SameCorrelation(const Correlation& x,const Correlation& y) noexcept {
+    if(x.valid!=y.valid) return false;
     for(unsigned i=0;i<std::size(CFields);++i)
         if((x.valid&(1u<<i)) && x.*CFields[i]!=y.*CFields[i]) return false;
     return true;
+}
+inline bool SameKey(const Record& a,const Record& b) noexcept {
+    return SameCorrelation(a.correlation,b.correlation) && (a.correlation.valid || a.invocation==b.invocation);
 }
 inline void RetainFailure(Mapping& m,const Record& r) noexcept {
     uint32_t empty=0;
@@ -278,9 +308,9 @@ inline void History(Mapping& m,const Record& r,uint32_t ticket) noexcept {
     if(!Claim(s,ticket)){ Drop(m,HistoryBusy); return; }
     // History stores its unique event ticket; the scope invocation becomes its parent.
     Record event=r;
-    if(ticket!=r.invocation){ event.parent=r.invocation; event.invocation=ticket; }
+    if(ticket!=r.invocation){ event.parent=r.invocation; event.invocation=ticket; event.flags|=Record::EndCopy; }
     auto prior=s.published.load(std::memory_order_relaxed)>>1;
-    if(m.historyOrder[index].load(std::memory_order_relaxed)>=order) Drop(m,HistoryBusy);
+    if(prior>=ticket || m.historyOrder[index].load(std::memory_order_relaxed)>=order) Drop(m,HistoryBusy);
     else { if(prior) Count(m,m.overwritten); m.historyOrder[index].store(order,std::memory_order_relaxed); Publish(s,event); }
     Release(s);
 }
@@ -302,7 +332,9 @@ inline Span Start(Mapping& m,SiteId site,EvidenceClass cls,const Correlation& c,
     }
     Drop(m,LiveFull); return {};
 }
-inline void Finish(Mapping& m,Span span,Outcome outcome,ResultDomain domain,uint64_t raw,const Details* finalDetails,uint64_t now) noexcept {
+template<class AfterFirstWord=ContinuePublication>
+inline void Finish(Mapping& m,Span span,Outcome outcome,ResultDomain domain,uint64_t raw,const Details* finalDetails,
+                   uint64_t now,AfterFirstWord afterFirstWord={}) noexcept {
     if(!span.invocation || span.invocation>MaxTicket || span.slot>=64 || outcome==Outcome::Running) return;
     auto& s=m.live[span.slot];
     auto owner=span.invocation;
@@ -313,11 +345,12 @@ inline void Finish(Mapping& m,Span span,Outcome outcome,ResultDomain domain,uint
         Release(s); Drop(m,Stale); return;
     }
     auto& r=v.record; r.outcome=outcome; r.domain=domain; r.raw=raw; r.returned=now;
+    if(!now || now<r.entered){ r.returned=0; r.flags|=Record::ReturnTimeMissing; Drop(m,Inconsistent); }
     if(finalDetails){
         for(unsigned i=0;i<std::size(DFields);++i) if(finalDetails->valid&(1u<<i)) r.details.*DFields[i]=(*finalDetails).*DFields[i];
         r.details.valid|=finalDetails->valid;
     }
-    Publish(s,r); Release(s); m.liveOwner[span.slot].store(0,std::memory_order_release);
+    Publish(s,r,afterFirstWord); Release(s); m.liveOwner[span.slot].store(0,std::memory_order_release);
     if(outcome==Outcome::Failed) RetainFailure(m,r);
     const uint64_t frequency=m.header[11].load(std::memory_order_relaxed) | (uint64_t(m.header[12].load(std::memory_order_relaxed))<<32);
     if(outcome==Outcome::Failed || (now>=r.entered && now-r.entered>=frequency/20+(frequency%20!=0))){
@@ -342,10 +375,24 @@ inline bool SnapshotInto(const Mapping& m,Snapshot& s) noexcept {
         for(unsigned i=0;i<dst.size();++i){
             if(src[i].salt.load(std::memory_order_acquire)!=(h.back()^(++ordinal))){
                 dst[i]={}; dst[i].incomplete=true;
-            } else Read(src[i],dst[i],pool);
+            } else Read(src[i],dst[i],pool,pool==0?&m.liveOwner[i]:nullptr);
         }
     };
     copy(m.live,s.live,0); copy(m.history,s.history,1); copy(m.failures,s.failures,2);
+    // Sequential slot reads can straddle End. A copied return explicitly names its scope.
+    for(auto& v:s.live){
+        if(!v.committed || v.record.outcome!=Outcome::Running) continue;
+        const auto matches=[&](const SlotView& e){
+            if(!e.committed) return false;
+            const auto& r=e.record;
+            const auto scope=(r.flags&Record::EndCopy)?r.parent:r.kind==EventKind::Scope?r.invocation:0;
+            return scope==v.record.invocation && r.thread==v.record.thread && r.site==v.record.site &&
+                r.entered==v.record.entered && r.evidence==v.record.evidence && SameCorrelation(r.correlation,v.record.correlation);
+        };
+        for(const auto& e:s.history) if(matches(e)){v.superseded=true;break;}
+        if(!v.superseded) for(const auto& e:s.failures) if(matches(e)){v.superseded=true;break;}
+        if(v.superseded){v.incomplete=true;v.committed=false;}
+    }
     s.lossFlags=m.lossFlags.load(); s.dropped=m.dropped.load(); s.overwritten=m.overwritten.load();
     return true;
 }

@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "FaultEvidence.h"
+#include "FaultEvidenceRetention.h"
 #include "../BuildInfo.h"
 #include <algorithm>
 #include <cwchar>
@@ -63,8 +64,13 @@ void Dispatch(Adapter::Call& call) noexcept {
     LastErrorGuard preserve;
     Guarded(call);
 }
+void Construct(Wire::Mapping* address,const Header& header) noexcept {
+    ::new(address) Wire::Mapping{};
+    Wire::Initialize(*address,header);
+}
+template<auto construct=Construct>
 bool InitializeView(Wire::Mapping* address,const Header& header) noexcept {
-    __try { ::new(address) Wire::Mapping{}; Wire::Initialize(*address,header); return true; }
+    __try { construct(address,header); return true; }
     __except(Filter(GetExceptionInformation(),address)){InPageFault(); return false;}
 }
 std::wstring Name(const Header& h){
@@ -114,39 +120,39 @@ bool Retain(const fs::path& directory){
     auto finder=FindFirstFileW((directory/L"Lemmylevni-*.lmvd").c_str(),&entry);
     if(finder==INVALID_HANDLE_VALUE) return GetLastError()==ERROR_FILE_NOT_FOUND;
     struct FindGuard { HANDLE h; ~FindGuard(){FindClose(h);} } close{finder};
-    std::vector<Candidate> dead;
-    bool complete=true;
-    for(unsigned i=0;;++i){
-        if(i>=256) return false;
-        if(!(entry.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))){
-            fs::path name(entry.cFileName);
-            Handle file(CreateFileW((directory/name).c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
-                                    nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
-            Header header{};
-            if(file.h==INVALID_HANDLE_VALUE) complete=false;
-            else if(Own(file.h,name,header)){
-                const auto owner=QueryOwner(header.pid,header.birth);
-                if(owner==Owner::Terminated){
-                    if(ValidBody(file.h,header)) dead.push_back({name,header.birth,header.capture});
-                    else complete=false;
-                }
-                if(owner==Owner::Unknown) complete=false;
-            }
+    const auto inspect=[&](Candidate& candidate){
+        using enum Maintenance::Eligibility;
+        if(entry.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) return Keep;
+        const fs::path name(entry.cFileName);
+        Handle f(CreateFileW((directory/name).c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                             nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+        if(f.h==INVALID_HANDLE_VALUE) return Unknown;
+        Header h{};
+        if(!Own(f.h,name,h)) return Keep;
+        switch(QueryOwner(h.pid,h.birth)){
+        case Owner::Live: return Keep;
+        case Owner::Unknown: return Unknown;
+        case Owner::Terminated:
+            if(!ValidBody(f.h,h)) return Unknown;
+            candidate={name,h.birth,h.capture};
+            return Terminated;
         }
-        if(!FindNextFileW(finder,&entry)){ if(GetLastError()!=ERROR_NO_MORE_FILES) return false; break; }
-    }
-    std::sort(dead.begin(),dead.end(),[](const Candidate& a,const Candidate& b){
-        return a.birth!=b.birth?a.birth>b.birth:a.capture>b.capture;
-    });
-    for(size_t i=16;i<dead.size();++i){
-        // Revalidate the very file handle that would be deleted. Deny new writers, link/reparse changes and renames.
-        const auto& item=dead[i];
+        return Unknown;
+    };
+    const auto next=[&]{
+        if(FindNextFileW(finder,&entry)) return Maintenance::Advance::More;
+        return GetLastError()==ERROR_NO_MORE_FILES?Maintenance::Advance::End:Maintenance::Advance::Error;
+    };
+    const auto remove=[&](const Candidate& item){
+        // Revalidate the same handle that is subsequently marked for deletion.
         Handle f(CreateFileW((directory/item.name).c_str(),GENERIC_READ|DELETE,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
-        Header h{}; FILE_DISPOSITION_INFO disposition{TRUE};
-        if(f.h==INVALID_HANDLE_VALUE || !Own(f.h,item.name,h) || h.birth!=item.birth || h.capture!=item.capture ||
-           QueryOwner(h.pid,h.birth)!=Owner::Terminated || !ValidBody(f.h,h) || !SetFileInformationByHandle(f.h,FileDispositionInfo,&disposition,sizeof(disposition))) complete=false;
-    }
-    return complete;
+        Header h{};
+        FILE_DISPOSITION_INFO disposition{TRUE};
+        return f.h!=INVALID_HANDLE_VALUE && Own(f.h,item.name,h) && h.birth==item.birth && h.capture==item.capture &&
+               QueryOwner(h.pid,h.birth)==Owner::Terminated && ValidBody(f.h,h) &&
+               SetFileInformationByHandle(f.h,FileDispositionInfo,&disposition,sizeof(disposition));
+    };
+    return Maintenance::RetainRecent<Candidate>(inspect,next,remove);
 }
 bool CreateCapture(const fs::path& directory,const Header& h){
     if(!CreateDirectoryW(directory.c_str(),nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS) return false;

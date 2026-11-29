@@ -29,15 +29,26 @@ inline std::atomic<bool> bindingEmitted{false};
 // Parentage is thread-local and lexical. Explicit cross-thread scheduling copies Correlation.
 struct Parents {
     Span chain[64]{}; uint32_t count{};
+    bool Active(const Wire::Mapping& m,Span s,uint32_t thread) const noexcept {
+        const auto& live=m.live[s.slot];
+        const auto tag=live.published.load(std::memory_order_acquire);
+        return (tag>>1)==s.invocation && live.publicationCheck.load(std::memory_order_acquire)==tag &&
+            live.bank[tag&1][2].load(std::memory_order_acquire)==thread &&
+            m.liveOwner[s.slot].load(std::memory_order_acquire)==s.invocation;
+    }
     uint32_t Current(const Wire::Mapping& m,uint32_t thread) noexcept {
-        while(count){
-            auto s=chain[count-1]; const auto& live=m.live[s.slot];
-            const auto tag=live.published.load(std::memory_order_acquire);
-            if((tag>>1)==s.invocation && live.bank[tag&1][2].load(std::memory_order_acquire)==thread &&
-               m.liveOwner[s.slot].load(std::memory_order_acquire)==s.invocation) return s.invocation;
-            --count;
+        while(count && !Active(m,chain[count-1],thread)) --count;
+        return count?chain[count-1].invocation:0;
+    }
+    void Push(Wire::Mapping& m,Span span,uint32_t thread) noexcept {
+        if(!span.invocation) return;
+        if(count==64){
+            unsigned kept=0;
+            for(unsigned i=0;i<count;++i) if(Active(m,chain[i],thread)) chain[kept++]=chain[i];
+            count=kept;
         }
-        return 0;
+        if(count==64){ Wire::Drop(m,Wire::Inconsistent); count=0; }
+        chain[count++]=span;
     }
     void Remove(uint32_t token) noexcept {
         for(unsigned i=count;i>0;--i) if(chain[i-1].invocation==token){
@@ -49,10 +60,16 @@ struct Parents {
 inline thread_local Parents parents{};
 
 inline void RecordCall(Wire::Mapping& m,Call& call,uint32_t thread,uint64_t now) noexcept {
-    if(call.action!=Action::Snapshot && (!now || !thread)){ Wire::Drop(m,Wire::Inconsistent); return; }
+    if((call.action==Action::Begin || call.action==Action::Observe) && (!now || !thread)){ Wire::Drop(m,Wire::Inconsistent); return; }
     switch(call.action){
-    case Action::Begin: call.span=Wire::Start(m,call.site,call.evidence,*call.correlation,*call.details,thread,now,parents.Current(m,thread)); break;
-    case Action::End: Wire::Finish(m,call.span,call.outcome,call.domain,call.raw,call.details,now); break;
+    case Action::Begin:
+        call.span=Wire::Start(m,call.site,call.evidence,*call.correlation,*call.details,thread,now,parents.Current(m,thread));
+        parents.Push(m,call.span,thread);
+        break;
+    case Action::End:
+        if(!thread) Wire::Drop(m,Wire::Inconsistent);
+        Wire::Finish(m,call.span,call.outcome,call.domain,call.raw,call.details,now);
+        break;
     case Action::Observe: Wire::Event(m,call.site,call.kind,*call.correlation,*call.details,call.outcome,call.domain,call.raw,thread,now,parents.Current(m,thread)); break;
     case Action::Snapshot: call.copied=Wire::SnapshotInto(m,*call.snapshot); break;
     }
@@ -86,7 +103,6 @@ inline Span Begin(SiteId site,EvidenceClass cls,const Correlation& c={},const De
     Adapter::Call call{}; call.action=Adapter::Action::Begin; call.site=site; call.evidence=cls;
     call.correlation=&c; call.details=&d;
     Adapter::Invoke(call);
-    if(call.span.invocation && Adapter::parents.count<64) Adapter::parents.chain[Adapter::parents.count++]=call.span;
     return call.span;
 }
 inline void End(Span span,Outcome outcome,ResultDomain domain=ResultDomain::None,uint64_t raw=0,const Details* finalDetails=nullptr) noexcept {

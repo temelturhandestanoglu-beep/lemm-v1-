@@ -41,7 +41,7 @@ def string(w, start, count):
 
 
 def identity(w):
-    require(w[:5] == (MAGIC, 1, 1, 148048, 0x01020304), "Bilinmeyen biçim, sözlük, boyut veya bayt sırası")
+    require(w[:5] == (MAGIC, 1, 1, 152080, 0x01020304), "Bilinmeyen biçim, sözlük, boyut veya bayt sırası")
     require(checksum(w[:60]) == w[60], "Başlık sağlama toplamı uyuşmuyor")
     h = dict(architecture=w[5], pid=w[6], birth=number(w,7), capture=number(w,9),
              frequency=number(w,11), qpc=number(w,13), utc=number(w,15),
@@ -80,9 +80,19 @@ def record(w, published, pool, incomplete):
         require(w[pos]<len(SCHEMA[key]),f"unknown_{key}")
         r[key]=SCHEMA[key][w[pos]]
     require(r['entered']>0 and (not r['parent'] or r['parent']<r['invocation']), "invalid_entry")
+    flags=w[52]
+    require(flags<=3, "unknown_record_flags")
+    r['copied_scope_return']=bool(flags&1)
+    r['return_time_known']=bool(r['returned'])
+    if flags&1:
+        require(pool=='history' and r['parent'] and r['kind'] in ('Failure','LongReturn'), "invalid_scope_copy")
+    if r['kind']=='LongReturn':
+        require(flags==1,"invalid_long_return")
+    if flags&2:
+        require(r['outcome']!='Running' and not r['returned'] and (r['kind']=='Scope' or flags&1), "invalid_missing_time")
     if r['outcome']=='Running':
         require(pool=='live' and r['returned']==0 and r['domain']=='None' and not r['raw'], "invalid_running")
-    else:
+    elif not flags&2:
         require(r['returned']>=r['entered'], "invalid_return")
     require(pool!='live' or r['kind']=='Scope', "invalid_scope")
     require(pool!='failures' or r['outcome']=='Failed', "invalid_failure")
@@ -93,30 +103,39 @@ def record(w, published, pool, incomplete):
 
 def decode(path):
     with path.open('rb') as f:
-        data=f.read(148049)
-    require(len(data)==148048, "Dosya eksik veya biçim boyutunu aşıyor")
+        data=f.read(152081)
+    require(len(data)==152080, "Dosya eksik veya biçim boyutunu aşıyor")
     require(words(data,0,1)[0]==MAGIC,"Başlık yayımlanmamış")
     h=words(data,4,61)
     header=identity(h)
     seq,loss,dropped,overwritten,gate=words(data,248,5)
     coverage=dict(loss_flags=loss,dropped=dropped,history_overwritten=overwritten,
-                  sequence=seq,failure_publication_in_progress=bool(gate),incomplete=[],unreadable=[])
+                  sequence=seq,failure_publication_in_progress=bool(gate),incomplete=[],unreadable=[],superseded_running=[])
     report=dict(format=1,dictionary=1,header=header,coverage=coverage,open=[],completed=[],first_errors=[],history=[],retained_returns=[],observed_errors=[])
     ordinal=0
-    for pool,(base,count) in SCHEMA['pools'].items():
+    for pool in ('live','history','failures'):
+        base,count=SCHEMA['pools'][pool]
         for i in range(count):
             ordinal+=1
-            off=base+436*i
-            writer,pub,salt=words(data,off,3)
-            if writer:
+            off=base+448*i
+            writer,pub,salt,check=words(data,off,4)
+            owner=words(data,28940+4*i,1)[0] if pool=='live' else 0
+            if writer or (not pub and owner):
                 coverage['incomplete'].append([pool,i])
             try:
                 require(salt==h[-1]^ordinal,"slot_identity")
+                require(pub==check,"publication_control")
                 if not pub:
                     continue
-                w=words(data,off+12+212*(pub&1),53)
-                require(checksum(w[:52],salt)==w[52],"checksum")
+                w=words(data,off+16+216*(pub&1),54)
+                require(checksum(w[:53],salt)==w[53],"checksum")
                 r=record(w,pub,pool,bool(writer))
+                if pool=='live':
+                    invocation=pub>>1
+                    if r['outcome']=='Running':
+                        require(owner in (invocation,invocation|0x80000000), "running_owner")
+                    else:
+                        require(owner==(invocation|0x80000000) or (owner<=0x7fffffff and owner!=invocation), "return_owner")
             except ValueError as exc:
                 coverage['unreadable'].append([pool,i,str(exc)])
                 continue
@@ -132,8 +151,19 @@ def decode(path):
                 report['first_errors'].append(r)
             if pool=='live' and r['outcome']=='Running':
                 report['open'].append(r)
-            if r['outcome']=='Returned' and (pool=='live' or r['kind'] in ('Prepared','Submitted','Completed')):
+            if r['outcome']=='Returned' and r['return_time_known'] and (pool=='live' or r['kind'] in ('Prepared','Submitted','Completed','LongReturn')):
                 report['completed'].append(r)
+    def scope_key(r, invocation):
+        return (invocation,r['thread'],r['site_id'],r['entered'],r['evidence'],tuple(r['correlation'].items()))
+    returns={scope_key(r,r['parent']) for r in report['history'] if r['copied_scope_return']}
+    returns.update(scope_key(r,r['invocation']) for r in report['first_errors'] if r['kind']=='Scope')
+    remaining=[]
+    for r in report['open']:
+        if scope_key(r,r['invocation']) in returns:
+            coverage['superseded_running'].append(dict(slot=r['slot'],invocation=r['invocation'],thread=r['thread']))
+        else:
+            remaining.append(r)
+    report['open']=remaining
     report['completed'].sort(key=lambda r:(r['returned'],r['invocation']),reverse=True)
     report['history'].sort(key=lambda r:r['invocation'])
     report['first_errors'].sort(key=lambda r:r['invocation'])
@@ -146,7 +176,7 @@ def decode(path):
 
 
 def bridge(path, report):
-    result=dict(verified=False, observations=[], partial_lines=0, contradictory=False, truncated=False)
+    result=dict(verified=False, observations=[], partial_lines=0, foreign_lines=0, invalid_lines=0, invalid_observations=[], invalid_detail_truncated=False, contradictory=False, truncated=False)
     if not path:
         return result
     h=report['header']
@@ -154,11 +184,17 @@ def bridge(path, report):
     for group in ('open','retained_returns','first_errors','history'):
         for r in report[group]:
             c=r['correlation']
-            if all(c.get(k) for k in ('session','generation','frame')):
+            if all(k in c for k in ('session','generation','frame')):
                 keys.add((c['session'],c['generation'],c['frame']))
     # Existing split HF2 logs lack same-record host birth/PID. Never inherit an adjacent line's identity.
     limit=8*1024*1024
-    by_key={}
+    def invalid(line_no,reason,identity=None):
+        result['invalid_lines']+=1
+        result['contradictory']=True
+        if len(result['invalid_observations'])<256:
+            result['invalid_observations'].append(dict(line=line_no,reason=reason,identity=identity))
+        else:
+            result['invalid_detail_truncated']=True
     with path.open('rb') as f:
         for line_no in range(1,65537):
             data=f.readline(8193)
@@ -174,7 +210,7 @@ def bridge(path, report):
             pairs=re.findall(r'(?:^|\s)([a-zA-Z]+)=([^\s]+)',line)
             fields=dict(pairs)
             if len(fields)!=len(pairs):
-                result['contradictory']=True
+                invalid(line_no,'duplicate_fields')
                 continue
             try:
                 key=tuple(int(fields[n]) for n in ('session','generation','frame'))
@@ -182,11 +218,14 @@ def bridge(path, report):
                 continue
             if key not in keys:
                 continue
-            if fields.get('hostPid')!=str(h['pid']) or fields.get('hostBirth')!=str(h['birth']):
+            if 'hostPid' not in fields or 'hostBirth' not in fields:
                 result['partial_lines']+=1
                 continue
+            if fields['hostPid']!=str(h['pid']) or fields['hostBirth']!=str(h['birth']):
+                result['foreign_lines']+=1
+                continue
             if 'sourceRevision' in fields and fields['sourceRevision']!=h['revision']:
-                result['contradictory']=True
+                invalid(line_no,'source_revision_mismatch',dict(session=key[0],generation=key[1],frame=key[2],hostPid=h['pid'],hostBirth=h['birth']))
                 continue
             facts=[]
             if fields.get('boundary')=='fault' and fields.get('writeAttempted')=='1' and fields.get('localHardExpired')=='1':
@@ -196,14 +235,13 @@ def bridge(path, report):
             if fields.get('peerObserved')=='1' and fields.get('peerWait')=='0' and fields.get('peerExitKnown')=='1':
                 facts.append('peer_exit_observed')
             if facts:
-                by_key.setdefault(key,set()).update(facts)
                 if len(result['observations'])>=256:
                     result['truncated']=True
                     break
                 result['observations'].append(dict(line=line_no,session=key[0],generation=key[1],frame=key[2],facts=facts))
         else:
             result['truncated']=bool(f.read(1))
-    result['verified']=bool(by_key) and not result['contradictory']
+    result['verified']=bool(result['observations'])
     return result
 
 
@@ -213,6 +251,7 @@ def summary(report):
            "Dosya okuması işlem genelinde atomik değildir. Başlangıçtan önceki işlemlerin kapsamı bilinmiyor.",
            f"Açık kaydedilmiş çağrı: {len(report['open'])}. Atlanan: {c['dropped']}. Üzerine yazılan geçmiş: {c['history_overwritten']}.",
            f"Eksik güncelleme: {len(c['incomplete'])}. Okunamayan yuva: {len(c['unreadable'])}. Kayıp bayrakları: {c['loss_flags']}.",
+           f"Daha sonra dönüşü doğrulanan önceki açık gözlem: {len(c['superseded_running'])}.",
            "QPC süreleri çağıran CPU iş parçacığına aittir. İlk fırsat istisnası tek başına süreç çökmesini kanıtlamaz. SDK iç nedeni bilinmiyor."]
     for key,label in [('open','Dönüşü gözlenmedi'),('first_errors','Bu kimlik için saklanan ilk hata'),('completed','Son gözlenen başarılı dönüş veya kilometre taşı')]:
         for r in report[key][:1 if key=='completed' else 64]:

@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import select
 import subprocess
 import sys
 import tempfile
@@ -23,7 +24,7 @@ with tempfile.TemporaryDirectory() as d:
     s=state.read_text()
     boundary='    s.bank[index][0].store(data[0],std::memory_order_release);'
     assert s.count(boundary)==1
-    mutant='    s.published.store((r.invocation<<1)|index,std::memory_order_release);\n'+boundary
+    mutant='    s.publicationCheck.store((r.invocation<<1)|index,std::memory_order_release);\n    s.published.store((r.invocation<<1)|index,std::memory_order_release);\n'+boundary
     state.write_text(s.replace(boundary,mutant))
     for name,src in [('state','tests/fault_evidence_hf6.cpp'),('child','tests/fault_evidence/child.cpp')]:
         cmd=['c++','-std=c++20','-pthread','-O2','-I'+str(tmp),str(repo/src),'-o',str(tmp/name)]
@@ -37,6 +38,7 @@ with tempfile.TemporaryDirectory() as d:
     child=subprocess.Popen(cmd,stdout=subprocess.PIPE,text=True)
     commands.append(cmd)
     try:
+        assert select.select([child.stdout],[],[],10)[0], 'child did not signal readiness'
         assert child.stdout.readline().strip()=='READY'
     finally:
         child.kill()

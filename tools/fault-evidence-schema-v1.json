@@ -1,7 +1,7 @@
 {
   "format": 1,
   "dictionary": 1,
-  "size": 148048,
+  "size": 152080,
   "endian": 16909060,
   "ready_offset": 0,
   "header_offset": 4,
@@ -38,23 +38,24 @@
       64
     ],
     "history": [
-      28172,
+      29196,
       256
     ],
     "failures": [
-      139788,
+      143884,
       16
     ]
   },
-  "slot_size": 436,
+  "slot_size": 448,
   "slot_offsets": {
     "writer": 0,
     "published": 4,
     "salt": 8,
-    "bank0": 12,
-    "bank1": 224
+    "bank0": 16,
+    "bank1": 232,
+    "publicationCheck": 12
   },
-  "record_words": 53,
+  "record_words": 54,
   "record_word_offsets": {
     "invocation": 0,
     "parent": 1,
@@ -71,12 +72,13 @@
     "correlation": 15,
     "details_mask": 37,
     "details": 38,
-    "checksum": 52
+    "checksum": 53,
+    "flags": 52
   },
   "tail_offsets": {
-    "live_owner": 146764,
-    "history_sequence": 147020,
-    "history_order": 147024
+    "live_owner": 28940,
+    "history_sequence": 151052,
+    "history_order": 151056
   },
   "correlation": [
     "session",
@@ -154,5 +156,9 @@
       "OptiScaler/diagnostics/FaultEvidence.cpp",
       "authenticated host binding"
     ]
+  },
+  "record_flags": {
+    "copied_scope_return": 1,
+    "return_time_missing": 2
   }
 }

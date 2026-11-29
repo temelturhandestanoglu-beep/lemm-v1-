@@ -248,6 +248,7 @@
     <ClInclude Include="DllNames.h" />
     <ClInclude Include="diagnostics\FaultEvidence.h" />
     <ClInclude Include="diagnostics\FaultEvidenceState.h" />
+    <ClInclude Include="diagnostics\FaultEvidenceRetention.h" />
     <ClInclude Include="diagnostics\FaultEvidenceSites.def" />
     <ClInclude Include="BuildInfo.h" />
     <ClInclude Include="exports\d3d12.h" />

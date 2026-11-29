@@ -85,6 +85,7 @@
     </ClInclude>
     <ClInclude Include="diagnostics\FaultEvidence.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="diagnostics\FaultEvidenceState.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="diagnostics\FaultEvidenceRetention.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="diagnostics\FaultEvidenceSites.def"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="BuildInfo.h">
       <Filter>Header Files</Filter>
