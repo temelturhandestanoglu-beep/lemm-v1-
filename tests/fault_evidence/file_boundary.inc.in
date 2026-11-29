@@ -17,8 +17,10 @@ bool MoveFileExW(const char*,const char*,DWORD){++renames;return true;}
 void DeleteFileW(const char*){assert(false);}
 // @WRITE@
 void run(bool retry){
-    install();collision=retry;assert(WriteAtomic("path","data")==retry);
+    install();collision=retry;assert(WriteAtomic("path","data",LmvEvidence::DanielFileTarget(LmvEvidence::DanielFileRole::GameIni,u"path"))==retry);
     assert(opens==1+retry && reads==1+retry && errors==1 && writes==retry && flushes==retry && renames==retry);
     FE::Record r;assert(find("DanielFileCreate",FE::Outcome::Failed,&r)==!retry);
-    if(!retry)assert(r.domain==FE::ResultDomain::Win32 && r.raw==5);
+    if(!retry)assert(r.domain==FE::ResultDomain::Win32 && r.raw==5 &&
+        (r.details.valid&(FE::Details::Role|FE::Details::Object))==(FE::Details::Role|FE::Details::Object) &&
+        r.details.role==2 && r.details.object!=0);
 }

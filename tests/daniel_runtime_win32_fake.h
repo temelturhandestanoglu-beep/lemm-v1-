@@ -45,12 +45,14 @@ template<class... Args> static void FixtureLogInfo(std::format_string<Args...> f
 #define LOG_INFO(...) FixtureLogInfo(__VA_ARGS__)
 #define WINAPI
 using DWORD=std::uint32_t; using HMODULE=void*; using FARPROC=void(*)(); using LPCWSTR=const wchar_t*;
-struct Handle {std::FILE* file=nullptr; ~Handle(){if(file)std::fclose(file);} }; using HANDLE=Handle*;
+struct Handle {std::filesystem::path path;std::FILE* file=nullptr; ~Handle(){if(file)std::fclose(file);} }; using HANDLE=Handle*;
 #define INVALID_HANDLE_VALUE reinterpret_cast<HANDLE>(-1)
 constexpr DWORD ERROR_SUCCESS=0,RRF_RT_REG_SZ=1,GENERIC_READ=1,GENERIC_WRITE=2,FILE_SHARE_READ=1;
 constexpr DWORD OPEN_EXISTING=1,CREATE_NEW=2,FILE_ATTRIBUTE_NORMAL=1,FILE_FLAG_WRITE_THROUGH=4;
 constexpr DWORD INVALID_FILE_ATTRIBUTES=~0u,FILE_ATTRIBUTE_REPARSE_POINT=1024;
-constexpr DWORD FILE_ATTRIBUTE_DIRECTORY=16;
+constexpr DWORD FILE_ATTRIBUTE_DIRECTORY=16,FILE_READ_ATTRIBUTES=128,FILE_FLAG_OPEN_REPARSE_POINT=2048,
+    FILE_FLAG_BACKUP_SEMANTICS=4096,ERROR_FILE_NOT_FOUND=2;
+struct BY_HANDLE_FILE_INFORMATION{DWORD dwFileAttributes;};
 constexpr DWORD MOVEFILE_REPLACE_EXISTING=1,MOVEFILE_WRITE_THROUGH=8;
 constexpr DWORD LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR=1,LOAD_LIBRARY_SEARCH_DEFAULT_DIRS=2;
 constexpr DWORD GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4,GET_MODULE_HANDLE_EX_FLAG_PIN=1;
@@ -157,6 +159,12 @@ static const char* HostVersion(){
     if(fixtureCase=="wrong-version") return fixtureNewRuntime?"v0.9.0-pre3":"v0.10.0-pre.1";
     return fixtureNewRuntime?"v0.10.0-pre.1":"v0.9.0-pre3";
 }
+// Host ABI directory strings include a trailing Windows separator on all fixture platforms.
+static std::filesystem::path FixtureDirectory(const wchar_t* value){
+    std::wstring path(value);
+    if(!path.empty() && path.back()==L'\\')path.pop_back();
+    return std::filesystem::path(path);
+}
 static int HostStart(const DanielRuntime::Contract::HostArgs* args){
     FixtureRecord("HOST:HostStart");
     ++hostCalls;argsRetained=args;
@@ -164,9 +172,9 @@ static int HostStart(const DanielRuntime::Contract::HostArgs* args){
     assert(std::string(args->loaderName)=="version");
     assert(std::string(args->loaderVersion)==(fixtureNewRuntime?"v0.10.0-pre.1":"v0.9.0-pre3"));
     auto contents=[](const std::filesystem::path& path){std::ifstream file(path,std::ios::binary);return std::string(std::istreambuf_iterator<char>(file),{});};
-    assert(contents(fixtureRoot/"mod/DanielMFG/store/settings.ini")==DanielRuntime::Contract::kGlobalSettings);
+    assert(contents(FixtureDirectory(args->storeDirectory)/"settings.ini")==DanielRuntime::Contract::kGlobalSettings);
     const bool expectFg = fixtureLaunchFg && fixtureCase!="shared-no-fg";
-    assert(contents(fixtureRoot/"mod/DanielMFG/neuralhub.ini") ==
+    assert(contents(args->iniPath) ==
         DanielRuntime::Shared::GameSettings({false, expectFg}, {},fixtureNewRuntime&&carrierLoads>0));
     assert(!std::filesystem::exists(fixtureRoot/"game/neuralhub.ini"));
     assert(DanielRuntime::Module()==image.data());
@@ -281,7 +289,15 @@ public:
     }
 };}
 static DWORD GetCurrentThreadId(){return static_cast<DWORD>(std::hash<std::thread::id>{}(std::this_thread::get_id())|1u);}
-static DWORD GetCurrentProcessId(){return 12;}
+static DWORD fixturePid=12;
+static uint64_t fixtureBirth=321;
+static DWORD GetCurrentProcessId(){return fixturePid;}
+struct FILETIME {DWORD dwLowDateTime,dwHighDateTime;};
+static HANDLE GetCurrentProcess(){return reinterpret_cast<HANDLE>(1);}
+static bool GetProcessTimes(HANDLE,FILETIME* birth,FILETIME*,FILETIME*,FILETIME*){
+    *birth={DWORD(fixtureBirth),DWORD(fixtureBirth>>32)};
+    return fixtureCase!="times-denied";
+}
 constexpr DWORD ERROR_FILE_EXISTS=80,ERROR_ALREADY_EXISTS=183;
 static unsigned fixtureTempCollisions=0;
 static DWORD GetLastError(){return fixtureLastError;}
@@ -310,10 +326,10 @@ template<class C> static DWORD GetPrivateProfileStringW(LPCWSTR section,LPCWSTR 
 template<class C> static DWORD GetFileAttributesW(const C* raw){
     const std::filesystem::path path(raw);
     if(std::filesystem::is_symlink(path))return FILE_ATTRIBUTE_REPARSE_POINT;
-    if(!std::filesystem::exists(path))return INVALID_FILE_ATTRIBUTES;
+    if(!std::filesystem::exists(path)){fixtureLastError=ERROR_FILE_NOT_FOUND;return INVALID_FILE_ATTRIBUTES;}
     return std::filesystem::is_directory(path)?FILE_ATTRIBUTE_DIRECTORY:FILE_ATTRIBUTE_NORMAL;
 }
-template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,void*,DWORD creation,DWORD,void*){
+template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,void*,DWORD creation,DWORD flags,void*){
     const auto file=std::filesystem::path(path);
     if (creation==CREATE_NEW && fixtureCase=="config-fails") {
         fixtureLastError=5;
@@ -327,6 +343,11 @@ template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,voi
         }
     }
     auto* handle=new Handle;
+    handle->path=file;
+    if (flags & FILE_FLAG_BACKUP_SEMANTICS) {
+        if(GetFileAttributesW(path)!=INVALID_FILE_ATTRIBUTES)return handle;
+        delete handle;return INVALID_HANDLE_VALUE;
+    }
     // C11 exclusive creation gives CREATE_NEW its real existing-file behavior.
     const char* mode=creation==CREATE_NEW ? "wbx" : access==GENERIC_READ ? "rb" : "r+b";
     handle->file=std::fopen(file.string().c_str(),mode);
@@ -337,6 +358,10 @@ template<class C> static HANDLE CreateFileW(const C* path,DWORD access,DWORD,voi
     }
     return handle;
 }
+static bool GetFileInformationByHandle(HANDLE handle,BY_HANDLE_FILE_INFORMATION* info){
+    info->dwFileAttributes=GetFileAttributesW(handle->path.c_str());
+    return info->dwFileAttributes!=INVALID_FILE_ATTRIBUTES;
+}
 static bool WriteFile(HANDLE handle,const void* text,DWORD length,DWORD* written,void*){
     *written=static_cast<DWORD>(std::fwrite(text,1,length,handle->file));
     return *written==length;
@@ -344,6 +369,10 @@ static bool WriteFile(HANDLE handle,const void* text,DWORD length,DWORD* written
 static bool FlushFileBuffers(HANDLE h){return std::fflush(h->file)==0;}
 static bool CloseHandle(HANDLE handle){if(handle && handle!=INVALID_HANDLE_VALUE)delete handle;return true;}
 template<class C> static bool MoveFileExW(const C* from,const C* to,DWORD){
+    const auto name=std::filesystem::path(to).filename();
+    if((fixtureCase=="deny-global" && name=="settings.ini") || (fixtureCase=="deny-game" && name=="neuralhub.ini")){
+        fixtureLastError=5;return false;
+    }
     if(fixtureCase=="rename-and-cleanup-fail")return false;
     std::error_code ec;std::filesystem::rename(std::filesystem::path(from),std::filesystem::path(to),ec);
     // Model an external writer racing the post-replacement verification.
@@ -373,11 +402,14 @@ static HANDLE CreateThread(void*,std::size_t,DWORD(*entry)(void*),void* arg,DWOR
         }
     }).detach();return new Handle;
 }
-static void ConfigureFixture(){
+static void ConfigureFixture(bool installAssets=true){
     fixtureLaunchFg = config.FGNvngxReplacement.value == FGNvngxReplacement::Daniel;
     DanielRuntime::CaptureLaunchFg(fixtureLaunchFg);
     config.MainDllPath=(fixtureRoot/"mod").wstring();
     config._nrModuleDirectory=config._nrLegacyDirectory=fixtureRoot/"mod";
+    auto* dos=reinterpret_cast<IMAGE_DOS_HEADER*>(image.data());dos->e_magic=IMAGE_DOS_SIGNATURE;dos->e_lfanew=64;
+    auto* nt=reinterpret_cast<IMAGE_NT_HEADERS*>(image.data()+64);nt->Signature=IMAGE_NT_SIGNATURE;nt->OptionalHeader.SizeOfImage=image.size();
+    if(!installAssets)return;
     auto touch=[](const std::filesystem::path& path){std::filesystem::create_directories(path.parent_path());std::ofstream(path)<<"asset";};
     touch(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll");
     std::filesystem::resize_file(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll",
@@ -427,6 +459,5 @@ static void ConfigureFixture(){
                 "\n[fg]\nFile=models/fg.dll\nSha256=" << std::string(64,'a') << "\n";
         }
     }
-    auto* dos=reinterpret_cast<IMAGE_DOS_HEADER*>(image.data());dos->e_magic=IMAGE_DOS_SIGNATURE;dos->e_lfanew=64;
-    auto* nt=reinterpret_cast<IMAGE_NT_HEADERS*>(image.data()+64);nt->Signature=IMAGE_NT_SIGNATURE;nt->OptionalHeader.SizeOfImage=image.size();
+
 }

@@ -93,6 +93,9 @@ struct State
     std::string runtimePath;
     std::string nrStatus = "Daniel NR: varlıklar henüz doğrulanmadı";
     std::optional<Paths::SharedBinding> binding;
+    // Bootstrap retries are serialized by verificationMutex.
+    std::uint64_t processBirth = 0;
+    fs::path ownedSession;
     Shared::NrSettings nrSettings;
     std::atomic<Shared::FastRequest> fastRequest {Shared::FastRequest{}};
     // Only bootstrap (before NrReady) and the serialized settings writer publish.
@@ -241,14 +244,13 @@ bool ReadEquals(const fs::path& path, std::string_view expected)
     std::string actual((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
     return !stream.bad() && actual == expected;
 }
-bool WriteAtomic(const fs::path& path, std::string_view text)
+bool WriteAtomic(const fs::path& path, std::string_view text, LmvEvidence::Details target)
 {
-    // Only deterministic mod-owned paths call this function. Reparse points in
-    // the owned tree would permit an accidental write into a user's real store.
-    const DWORD attributes = GetFileAttributesW(path.c_str());
-    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
     if (ReadEquals(path, text)) {
-        LmvEvidence::Milestone(LmvEvidence::Site::DanielSettingsFile,LmvEvidence::EventKind::Transition,LmvEvidence::Value(0));
+        auto unchanged = target;
+        unchanged.valid |= unchanged.Observed;
+        unchanged.observed = 0;
+        LmvEvidence::Milestone(LmvEvidence::Site::DanielSettingsFile,LmvEvidence::EventKind::Transition,unchanged);
         return true;
     }
     static std::atomic<std::uint64_t> nextTemporaryId {0};
@@ -256,6 +258,7 @@ bool WriteAtomic(const fs::path& path, std::string_view text)
                         std::to_wstring(GetCurrentThreadId()) + L"-";
     // A crash or a failed cleanup can leave an older temporary file behind.
     // Only remove a file after CREATE_NEW granted this attempt ownership.
+    DWORD lastCollision = 0;
     for (unsigned attempt = 0; attempt < 16; ++attempt)
     {
         const fs::path temporary = prefix + std::to_wstring(nextTemporaryId.fetch_add(1, std::memory_order_relaxed));
@@ -267,39 +270,92 @@ bool WriteAtomic(const fs::path& path, std::string_view text)
             if (output.handle == INVALID_HANDLE_VALUE)
             {
                 const DWORD error = GetLastError();
-                if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS) continue;
+                if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS) {
+                    lastCollision = error;
+                    continue;
+                }
                 LmvEvidence::Observe(LmvEvidence::Site::DanielFileCreate,LmvEvidence::EventKind::Failure,
-                    LmvEvidence::Current(),{},LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Win32,error);
+                    LmvEvidence::Current(),target,LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Win32,error);
                 return false;
             }
             DWORD count = 0;
-            written = LmvEvidence::WinBool(LmvEvidence::Site::DanielFileWrite, [&] { return WriteFile(output.handle, text.data(), static_cast<DWORD>(text.size()), &count, nullptr); }, []{return GetLastError();}) &&
-                      count == text.size() && LmvEvidence::WinBool(LmvEvidence::Site::DanielFileFlush, [&] { return FlushFileBuffers(output.handle); }, []{return GetLastError();});
+            written = LmvEvidence::WinBool(LmvEvidence::Site::DanielFileWrite,
+                [&] { return WriteFile(output.handle, text.data(), static_cast<DWORD>(text.size()), &count, nullptr); },
+                [] { return GetLastError(); }, target) && count == text.size() &&
+                LmvEvidence::WinBool(LmvEvidence::Site::DanielFileFlush,
+                    [&] { return FlushFileBuffers(output.handle); }, [] { return GetLastError(); }, target);
         }
-        if (!written || !LmvEvidence::WinBool(LmvEvidence::Site::DanielFileReplace, [&] { return MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); }, []{return GetLastError();}))
+        if (!written || !LmvEvidence::WinBool(LmvEvidence::Site::DanielFileReplace,
+                [&] { return MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH); },
+                [] { return GetLastError(); }, target))
         {
             DeleteFileW(temporary.c_str());
             return false;
         }
-        return LmvEvidence::Boolean(LmvEvidence::Site::DanielSettingsFile,[&]{return ReadEquals(path,text);},LmvEvidence::EvidenceClass::FileIo);
+        return LmvEvidence::Boolean(LmvEvidence::Site::DanielSettingsFile,[&]{return ReadEquals(path,text);},
+                                    LmvEvidence::EvidenceClass::FileIo,target);
     }
+    LmvEvidence::Observe(LmvEvidence::Site::DanielFileCreate,LmvEvidence::EventKind::Failure,
+        LmvEvidence::Current(),target,LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Win32,lastCollision);
     return false;
 }
-void PrepareSettings(const Paths::SharedBinding& binding, Shared::Selection enabled, const Shared::NrSettings& settings,
-                     bool nrCapacity = false)
+// Pin parents in order without following reparse points. Windows denies renames
+// while these handles are open, including between validation and replacement.
+struct SettingsDirectories
 {
-    const auto root = binding.storeDirectory.parent_path();
-    for (const auto& directory : { root, binding.storeDirectory })
+    std::array<FileHandle,4> pins;
+    explicit SettingsDirectories(const Paths::SharedBinding& binding, fs::path* ownedSession = nullptr)
     {
-        const DWORD attributes = GetFileAttributesW(directory.c_str());
-        if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
-            throw std::runtime_error("özel ayar dizini başka konuma yönlendirilmiş; başlangıç durduruldu");
-        std::error_code error;
-        fs::create_directories(directory, error);
-        if (error) throw std::runtime_error("özel ayar dizini oluşturulamadı");
+        const auto session = binding.gameIni.parent_path();
+        const auto sessions = session.parent_path();
+        const std::array dirs{sessions.parent_path(), sessions, session, binding.storeDirectory};
+        for (size_t i = 0; i < dirs.size(); ++i)
+        {
+            const auto& dir = dirs[i];
+            bool created = false;
+            if (ownedSession)
+            {
+                std::error_code error;
+                created = fs::create_directory(dir, error);
+                if (error || (dir == session && !created && *ownedSession != session))
+                    throw std::runtime_error("özel ayar dizini oluşturulamadı veya bu oturuma ait değil");
+            }
+            pins[i].handle = CreateFileW(dir.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ, nullptr,
+                OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+            BY_HANDLE_FILE_INFORMATION info{};
+            if (pins[i].handle == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(pins[i].handle, &info) ||
+                !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+                throw std::runtime_error("özel ayar dizini yok veya başka konuma yönlendirilmiş");
+            if (created && dir == session) *ownedSession = session;
+        }
     }
-    if (!WriteAtomic(binding.storeDirectory / L"settings.ini", kGlobalSettings) ||
-        !WriteAtomic(binding.gameIni, Shared::GameSettings(enabled,settings,nrCapacity)))
+};
+void CheckMutableFile(const fs::path& path)
+{
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+    {
+        const DWORD error = GetLastError();
+        if (error == ERROR_FILE_NOT_FOUND) return;
+    }
+    else if (!(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+    {
+        std::error_code error;
+        if (fs::hard_link_count(path, error) == 1 && !error) return;
+    }
+    throw std::runtime_error("özel ayar veya günlük dosyası güvenli biçimde açılamadı");
+}
+void PrepareSettings(const Paths::SharedBinding& binding, Shared::Selection enabled, const Shared::NrSettings& settings,
+                     bool nrCapacity)
+{
+    const auto global = binding.storeDirectory / L"settings.ini";
+    CheckMutableFile(global);
+    CheckMutableFile(binding.gameIni);
+    CheckMutableFile(binding.LogPath());
+    const auto globalTarget = LmvEvidence::DanielFileTarget(LmvEvidence::DanielFileRole::GlobalSettings, global.u16string());
+    const auto gameTarget = LmvEvidence::DanielFileTarget(LmvEvidence::DanielFileRole::GameIni, binding.gameIni.u16string());
+    if (!WriteAtomic(global, kGlobalSettings, globalTarget) ||
+        !WriteAtomic(binding.gameIni, Shared::GameSettings(enabled,settings,nrCapacity), gameTarget))
         throw std::runtime_error("özel NR/FG ayarları atomik yazılamadı/doğrulanamadı; host yüklenmedi");
 }
 std::wstring Directory(const fs::path& path)
@@ -408,8 +464,28 @@ void BootstrapHost()
     const auto requested=Requested();
     LOG_INFO("Daniel runtime stage=Discovery requested_nr={} requested_fg={}", int(requested.nr), int(requested.fg));
     const auto configuredPaths = ReadConfiguredModelPaths();
-    const auto binding = Discover(false, false, configuredPaths);
-    if (!binding) throw std::runtime_error("runtime yolu bulunamadı");
+    const auto discovered = Discover(false, false, configuredPaths);
+    if (!discovered) throw std::runtime_error("runtime yolu bulunamadı");
+    const DWORD pid = GetCurrentProcessId();
+    if (!state.processBirth)
+    {
+        FILETIME created{}, exited{}, kernel{}, user{};
+        if (!LmvEvidence::WinBool(LmvEvidence::Site::DanielSessionBinding,
+                [&] { return GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user); },
+                [] { return GetLastError(); }))
+            throw std::runtime_error("özel ayar oturumu için süreç oluşturma zamanı okunamadı");
+        state.processBirth = (std::uint64_t(created.dwHighDateTime) << 32) | created.dwLowDateTime;
+    }
+    const auto binding = Paths::ForProcessSession(*discovered, pid, state.processBirth);
+    auto identityDetail = LmvEvidence::Value(state.processBirth);
+    identityDetail.valid |= identityDetail.Expected;
+    identityDetail.expected = pid;
+    LmvEvidence::Milestone(LmvEvidence::Site::DanielSessionBinding,
+        binding ? LmvEvidence::EventKind::Transition : LmvEvidence::EventKind::Failure, identityDetail,
+        binding ? LmvEvidence::Outcome::Returned : LmvEvidence::Outcome::Failed);
+    if (!binding) throw std::runtime_error("özel ayar oturumu için süreç kimliği doğrulanamadı");
+    LOG_INFO("Daniel özel ayar oturumu: PID={} oluşturma={} genel={} oyun={} günlük={}", pid, state.processBirth,
+             (binding->storeDirectory / L"settings.ini").string(), binding->gameIni.string(), binding->LogPath().string());
     const auto hostPath = binding->runtimeDirectory / L"neuralhub_host.dll";
     {
         std::lock_guard lock(state.mutex);
@@ -474,6 +550,7 @@ void BootstrapHost()
              int(requested.nr), int(nrValid), int(requested.fg), int(fgValid), int(carrierValid),
              int(enabled.nr), int(enabled.fg));
     state.nrSettings=RequestedNrSettings();
+    SettingsDirectories directories(*binding, &state.ownedSession);
     PrepareSettings(*binding,{false,enabled.fg},state.nrSettings,enabled.nr);
     state.PublishFast(state.nrSettings.FastStrength());
     if (!OptiInput::InstallDanielOverlayKeyHooks())
@@ -482,7 +559,7 @@ void BootstrapHost()
     const auto id = GameId(executable.u16string());
     state.paths = { Directory(binding->storeDirectory), Directory(binding->runtimeDirectory),
                     Directory(binding->dataDirectory), binding->gameIni.wstring(),
-                    (binding->storeDirectory.parent_path() / L"daniel-mfg.log").wstring(),
+                    binding->LogPath().wstring(),
                     Directory(executable.parent_path()), std::wstring(id.begin(), id.end()) };
     state.args = { 80, 1, state.paths[0].c_str(), state.paths[1].c_str(), state.paths[2].c_str(),
                    state.paths[3].c_str(), state.paths[4].c_str(), state.paths[5].c_str(),
@@ -882,16 +959,13 @@ bool ApplyNrSettings(const Shared::NrSettings& requested)
     {
         if (!state.binding) throw std::runtime_error("özel oyun ayar yolu yok");
         const auto& binding = *state.binding;
-        for (const auto& directory : {binding.storeDirectory.parent_path(), binding.storeDirectory})
-        {
-            const DWORD attributes = GetFileAttributesW(directory.c_str());
-            if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY) ||
-                (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
-                throw std::runtime_error("özel ayar dizini yok veya başka konuma yönlendirilmiş");
-        }
-        // Read the started slots, never the menu's pending provider choices.
-        // Bootstrap published these immutable flags before NrReady became true.
-        if (!LmvEvidence::Boolean(LmvEvidence::Site::DanielSettingsFile,[&]{return WriteAtomic(binding.gameIni, Shared::GameSettings({demand, FgReady()}, next,true));},LmvEvidence::EvidenceClass::FileIo))
+        SettingsDirectories directories(binding);
+        CheckMutableFile(binding.gameIni);
+        // The running host keeps its startup FG slot across live NR changes.
+        const auto target = LmvEvidence::DanielFileTarget(LmvEvidence::DanielFileRole::GameIni, binding.gameIni.u16string());
+        if (!LmvEvidence::Boolean(LmvEvidence::Site::DanielSettingsFile, [&] {
+                return WriteAtomic(binding.gameIni, Shared::GameSettings({demand, FgReady()}, next,true), target);
+            }, LmvEvidence::EvidenceClass::FileIo, target))
             throw std::runtime_error("özel oyun ayar dosyası atomik yazılamadı/doğrulanamadı");
         state.nrSettings = next;
         state.PublishFast(next.FastStrength());

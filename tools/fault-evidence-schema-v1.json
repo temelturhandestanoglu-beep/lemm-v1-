@@ -792,6 +792,12 @@
       "backend",
       "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
       "producer queue fence signal"
+    ],
+    "108": [
+      "DanielSessionBinding",
+      "nvngx",
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp",
+      "bind mutable settings to process lifetime"
     ]
   },
   "record_flags": {

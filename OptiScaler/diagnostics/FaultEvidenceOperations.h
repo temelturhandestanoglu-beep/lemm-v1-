@@ -1,5 +1,6 @@
 #pragma once
 #include "FaultEvidence.h"
+#include <string_view>
 
 namespace Lemmylevni::Diagnostics::FaultEvidence::Operations {
 using namespace FaultEvidence;
@@ -23,6 +24,17 @@ inline Details Object(const void* object) noexcept {
     Details d{}; if(object){d.valid=Details::Object;d.object=reinterpret_cast<uintptr_t>(object);} return d;
 }
 inline Details Role(uint64_t id) noexcept {Details d{};d.valid=Details::Role;d.role=id;return d;}
+enum class DanielFileRole : uint64_t { GlobalSettings=1, GameIni=2 };
+// FNV-1a-64 of the exact target path in UTF-16LE, independent of host wchar_t width.
+inline Details DanielFileTarget(DanielFileRole role,std::u16string_view path) noexcept {
+    auto d=Role(static_cast<uint64_t>(role));
+    uint64_t hash=14695981039346656037ull;
+    for(char16_t unit:path){
+        hash=(hash^uint8_t(unit))*1099511628211ull;
+        hash=(hash^uint8_t(unit>>8))*1099511628211ull;
+    }
+    d.valid|=Details::Object;d.object=hash;return d;
+}
 inline Details Value(uint64_t value) noexcept { Details d{};d.valid=Details::Observed;d.observed=value;return d; }
 inline Details Model(uint64_t flags,uint64_t passes) noexcept {
     auto d=Value(passes);d.valid|=Details::Detail;d.detail=flags;return d;
@@ -93,8 +105,8 @@ template<class Handle,class Fn,class Error> auto OpenFile(Site site,Handle inval
     }
     return handle;
 }
-template<class Fn,class Error> auto WinBool(Site site,Fn&& operation,Error&& lastError) {
-    Scope scope(site,EvidenceClass::FileIo,Current());
+template<class Fn,class Error> auto WinBool(Site site,Fn&& operation,Error&& lastError,Details details={}) {
+    Scope scope(site,EvidenceClass::FileIo,Current(),details);
     const auto result=operation();Details d{};
     if(!result){d.valid=Details::AuxiliaryError;d.auxiliaryError=lastError();}
     scope.Returned(ResultDomain::Boolean,uint32_t(result),result!=0,&d);return result;

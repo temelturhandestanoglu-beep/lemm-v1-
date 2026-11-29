@@ -14,7 +14,7 @@ CASES = ('capacity-off', 'capacity-mochi', 'capacity-fg', 'owner-union', 'stale-
          'write-retry','model-drain', 'settings-race', 'bounded-owners', 'rapid-demand')
 MAIN = r'''
 void Need(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
-std::string ReadIni(){std::ifstream file(fixtureRoot/"mod/DanielMFG/neuralhub.ini",std::ios::binary);
+std::string ReadIni(){std::ifstream file(std::filesystem::path(argsRetained->iniPath),std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(file),{});}
 #if LIVE_DEMAND
 void Delivered(std::uintptr_t owner,std::uint64_t epoch,bool enabled){

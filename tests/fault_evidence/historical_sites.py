@@ -39,7 +39,7 @@ tail=[
     ["MochiSetControls","backend","OptiScaler/dlssnr/backend/LmxxfBackend.cpp","runtime SetControls"],
     ["MochiProducerSignal","backend","OptiScaler/dlssnr/backend/LmxxfBackend.cpp","producer queue fence signal"],
 ]
-assert len(schema["sites"])==len(expected)
+assert len(schema["sites"])>=len(expected)
 for i, row in enumerate(tail,99):assert schema["sites"][str(i)]==row
 for site, number, count in (("MochiProducerSignal",107,1),("QueueSignal",33,3)):
     body=(source/schema["sites"][str(number)][2]).read_text()

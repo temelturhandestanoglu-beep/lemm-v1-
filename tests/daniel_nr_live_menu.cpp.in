@@ -445,7 +445,7 @@ int main(int argc, char** argv) {
         ConfigureFixture();
         Need(DanielRuntime::VerifyNrAssets(), "fixture NR assets rejected");
         Need(DanielRuntime::EnsureStarted() && DanielRuntime::NrReady(), "real runtime startup failed");
-        const auto ini = fixtureRoot / "mod/DanielMFG/neuralhub.ini";
+        const std::filesystem::path ini(argsRetained->iniPath);
         Need(NrLine(ini, "Quality") == "Quality=Fast", "initial Quality differs");
         Need(NrLine(ini, "Passes") == "Passes=1", "initial Passes differs");
         Need(NrLine(ini, "StructureIntensity") == "StructureIntensity=1", "initial structure differs");

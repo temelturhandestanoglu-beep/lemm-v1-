@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -25,7 +26,20 @@ struct SharedBinding
 {
     std::filesystem::path runtimeDirectory, dataDirectory, storeDirectory, gameIni;
     std::optional<ModelRecord> nr, fg;
+    std::filesystem::path LogPath() const { return gameIni.parent_path() / L"daniel-mfg.log"; }
 };
+// Project read-only discovery to one process lifetime. Vendor ABI basenames are fixed.
+inline std::optional<SharedBinding> ForProcessSession(const SharedBinding& discovered,
+                                                      std::uint32_t pid, std::uint64_t birth)
+{
+    if (!pid || !birth) return std::nullopt;
+    const auto session = discovered.gameIni.parent_path() / L"sessions" /
+                         (std::to_wstring(pid) + L"-" + std::to_wstring(birth));
+    auto result = discovered;
+    result.storeDirectory = session / L"store";
+    result.gameIni = session / L"neuralhub.ini";
+    return result;
+}
 inline bool HasFile(const std::filesystem::path& file)
 {
     std::error_code ec;
