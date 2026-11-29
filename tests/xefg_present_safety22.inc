@@ -33,7 +33,8 @@ void XeFG_Dx12::StaticDispatch(bool dynamic)
         // @prepare@
     }
     else{
-        LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;
+        IFGFeature* nativeSourceLease=nullptr;
+        LmvEvidence::PresentMutexLease<IFGFeature> frameLock;
         // @paused@
     }
     HRESULT result;

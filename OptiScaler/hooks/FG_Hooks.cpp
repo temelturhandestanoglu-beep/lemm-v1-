@@ -1600,10 +1600,14 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
                  (config->DlssNrPresent.value_or_default() || DlssNr::Backend::PresentWorkRequested())));
     };
     if (auto* candidate = state.currentFG; candidate && candidate->Mutex.isOwnedByCurrentThread() &&
-        candidate->Mutex.getOwner() != 2 &&
-        ((config->FGUseMutexForSwapchain.value_or_default() && candidate->IsActive() && !candidate->IsPaused()) ||
-         needsNativeGuideLease()))
-        return DXGI_ERROR_WAS_STILL_DRAWING;
+        candidate->Mutex.getOwner() != 2)
+    {
+        const bool active = candidate->IsActive() && !candidate->IsPaused();
+        const bool needsFrameLock = active && config->FGUseMutexForSwapchain.value_or_default();
+        const bool needsSuppressionLock = !active && candidate == xefgOwner && !xefgOwner->PresentSafe(false);
+        if (needsFrameLock || needsSuppressionLock || needsNativeGuideLease())
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+    }
 
     if (willPresent)
     {
@@ -1788,7 +1792,9 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (xefgOwner == fg && !xefgOwner->PresentSafe(false))
         {
             xefgPreparationRejected = true;
-            if (guideLock.Owner() == fg || frameLock.Owner() == fg)
+            // Native guide admission may borrow this very provider's label 2.
+            if ((nativeSourceLease == fg || frameLock.Owner() == fg) &&
+                fg->Mutex.isOwnedByCurrentThread() && fg->Mutex.getOwner() == 2)
                 xefgOwner->SuppressAdmission();
             else
             {

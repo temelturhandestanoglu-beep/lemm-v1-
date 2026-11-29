@@ -140,7 +140,8 @@ else:
     if a.present_lock:
         names = ['same-555', 'same-1', 'nested-borrow', 'native-guide-borrow', 'native-guide-555',
                  'native-guide', 'worker-output', 'foreign-holder', 'native-throws', 'probe',
-                 'nonblocking', 'nonblocking-busy', 'nonblocking-early', 'dlssg-nonblocking', 'paused-suppression']
+                 'nonblocking', 'nonblocking-busy', 'nonblocking-early', 'dlssg-nonblocking', 'paused-suppression',
+                 'paused-same-555', 'paused-same-1', 'native-guide-paused-borrow']
     for name in names:
         run = subprocess.run([str(a.out / 'actual'), name], capture_output=True, text=True, timeout=8,
                              env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})

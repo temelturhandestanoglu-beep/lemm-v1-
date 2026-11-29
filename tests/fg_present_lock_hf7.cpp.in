@@ -40,16 +40,16 @@ int main(int argc,char** argv) {
         }
         const bool dlssg=test=="dlssg-nonblocking";
         if (dlssg) state.activeFgOutput=FGOutput::DLSSG;
-        const bool paused=test=="paused-suppression";
+        const bool paused=test.find("paused")!=std::string::npos;
         fg.paused=paused;
         const bool early=test=="nonblocking-early";
         if (early || paused) PresentTest::safe=false;
         const bool probe=test=="probe";
         const bool nonblocking=test.find("nonblocking")!=std::string::npos;
         const UINT flags=probe?DXGI_PRESENT_TEST:nonblocking?DXGI_PRESENT_DO_NOT_WAIT:0;
-        const bool rejected=test=="same-555"||test=="same-1"||test=="native-guide-555"||test=="nonblocking-busy";
-        const bool borrowed=test=="nested-borrow"||test=="native-guide-borrow";
-        const unsigned preheld=borrowed?2:test=="same-1"?1:rejected||probe?555:0;
+        const bool rejected=test=="same-555"||test=="same-1"||test=="native-guide-555"||test=="nonblocking-busy"||test.starts_with("paused-same-");
+        const bool borrowed=test.ends_with("-borrow");
+        const unsigned preheld=borrowed?2:test.ends_with("same-1")?1:rejected||probe?555:0;
         if (preheld) fg.Mutex.lock(preheld);
         const bool heldAcrossCall=!preheld && !paused;
         unsigned nativeEntries=0, done=0, statuses=0, suppressions=0;
@@ -81,7 +81,12 @@ int main(int argc,char** argv) {
                 invocation=r.invocation;
             }
         };
-        PresentTest::suppress=[&]{++suppressions;verifyHold(true);PresentTest::safe=true;};
+        PresentTest::suppress=[&]{
+            ++suppressions;
+            check(fg.Mutex.isOwnedByCurrentThread() && fg.Mutex.getOwner()==2,"suppression lacks the exact provider mutex");
+            verifyHold(!borrowed);
+            PresentTest::safe=true;
+        };
         PresentTest::modernEnd=[&]{++done;verifyHold(heldAcrossCall);};
         PresentTest::status=[&]{++statuses;verifyHold(heldAcrossCall);};
         sdk.delegatePresent=borrowed||test=="worker-output";
@@ -141,7 +146,10 @@ int main(int argc,char** argv) {
         if (rejected||probe||early) check(!state.fgLastFrame&&!PresentTest::marked&&!PresentTest::latencyStarts&&
             !PresentTest::admissions&&!statuses&&!done,"rejected/probe admission mutated frame or latency");
         if (workerOutput) check(observer.get() && nativeCalls==1 && statuses==1 && done==1,"worker output or post-Present missing");
-        if (paused) check(suppressions==1 && invocation,"paused suppression omitted actual hold");
+        if (paused) {
+            check(suppressions==(rejected?0u:1u),"incorrect paused suppression count");
+            check(bool(invocation)==(!borrowed&&!rejected),"incorrect paused hold evidence");
+        }
         std::cout<<"{\"case\":\""<<test<<"\",\"passed\":true,\"hold_invocation\":"<<invocation
                  <<",\"sdk_calls\":"<<nativeEntries<<",\"physical_calls\":"<<nativeCalls<<"}\n";
         return 0;
