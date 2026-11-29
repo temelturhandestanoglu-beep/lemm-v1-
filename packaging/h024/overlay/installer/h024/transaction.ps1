@@ -293,7 +293,7 @@ function H024-QuarantineLegacyNrPlugin($Stage){
  }else{Move-Item -LiteralPath $path -Destination $disabled}
  Write-Host (L11-T 'ui.f128d45ed8cf48fe' @($relative))
 }
-function H024-MfgProfile($Stage){
+function H024-MfgProfile($Stage,[ValidateSet('auto','legacy','modern')][string]$Profile='auto'){
  $path=Join-Path $Stage 'RTXMFG-Universal.json'
  if(Test-Path -LiteralPath $path){
   try{
@@ -303,6 +303,12 @@ function H024-MfgProfile($Stage){
    if($settings -isnot [pscustomobject]){throw (L11-T 'ui.20eba8552d2447de')}
   }catch{H024-Fail 'H024.MfgConfigInvalid' (L11-T 'ui.b356115e6736f518')}
  }else{$settings=[pscustomobject]@{followGame=$true;mode='follow';multiplier=2}}
+ # The JSON is the saved choice: auto keeps it, while a fresh install retains
+ # the original automatic pacer (0). Only an explicit modern profile selects 2.
+ if($Profile -ne 'auto' -or -not $settings.PSObject.Properties['latencyPacing']){
+  $pacing=if($Profile -eq 'modern'){2}else{0}
+  $settings|Add-Member -NotePropertyName latencyPacing -NotePropertyValue $pacing -Force
+ }
  $settings|Add-Member -NotePropertyName optiScalerUi -NotePropertyValue optiscaler -Force
  try{H024-WriteJson $path $settings}catch{H024-Fail 'H024.MfgConfigWrite' (L11-T 'ui.50ea0df9215cf4fd')}
 }
@@ -403,7 +409,7 @@ function H024-Recover($History,$Game,$ExeName,$ExeHash,[int]$Bit=64){
  Remove-Item -LiteralPath $p -Force
 }
 function Invoke-H024 {
- [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$Package,[Parameter(Mandatory=$true)][string]$Target,[ValidateSet('install','undo','uninstall','recover','status','update','rollback')][string]$Action='install',[string]$Engine='mochizuki',[string]$Language='tr',[string]$Models='',[string]$ModelDll='',[string]$Binding='',[string]$Mode='auto',[ValidateSet('auto','dx9','dxgi','opengl')][string]$X86Api='auto',[string]$UpdatePath='',[string]$UpdateUri='',[string]$UpdateSha256='',[string]$Entry='auto')
+ [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$Package,[Parameter(Mandatory=$true)][string]$Target,[ValidateSet('install','undo','uninstall','recover','status','update','rollback')][string]$Action='install',[string]$Engine='mochizuki',[string]$Language='tr',[string]$Models='',[string]$ModelDll='',[string]$Binding='',[string]$Mode='auto',[ValidateSet('auto','dx9','dxgi','opengl')][string]$X86Api='auto',[string]$UpdatePath='',[string]$UpdateUri='',[string]$UpdateSha256='',[string]$Entry='auto',[ValidateSet('auto','legacy','modern')][string]$XeMfgProfile='auto')
  $ErrorActionPreference='Stop'
  . (Join-Path $Package 'installer/modern.ps1');. (Join-Path $Package 'installer/common.ps1')
  $Package=H024-Plain $Package;$Target=H024-Plain $Target;$Game=Split-Path -Parent $Target;$exeName=Split-Path -Leaf $Target
@@ -475,7 +481,7 @@ function Invoke-H024 {
     if($pe.bit -eq 32){H024-X86Profile (Join-Path $runtime 'OptiScaler.ini') $Engine $Language $existingIni $Mode}else{H024-Profile (Join-Path $runtime 'OptiScaler.ini') $Engine $Language $Mode $existingIni}
     $assets=Prepare-H024Assets $Package $runtime $Game $Engine $Models $ModelDll $Binding -RuntimeGame $runtimeGame -StageRoot $stage
     H024-RetireEngineFiles $runtime
-    H024-MfgProfile $runtime
+    H024-MfgProfile $runtime $XeMfgProfile
     $runtimeRecords=@();foreach($row in $map){$file=Join-Path $runtime $row[0];$runtimeRecords+=@{path=$row[0];sha256=$(if(H155-PreserveRuntimeConfig $row[0]){H024-Hash $file}else{$row[1].ToLowerInvariant()});bytes=(Get-Item -LiteralPath $file).Length}}
     $runtimeRecords+=@{path=$hostName;sha256=(H024-Hash (Join-Path $runtime $hostName));bytes=(Get-Item -LiteralPath (Join-Path $runtime $hostName)).Length}
     if($pe.bit -eq 32){$runtimeRecords+=@{path='OptiScalerDx9Host.exe';sha256=(H024-Hash (Join-Path $runtime 'OptiScalerDx9Host.exe'));bytes=(Get-Item -LiteralPath (Join-Path $runtime 'OptiScalerDx9Host.exe')).Length}}

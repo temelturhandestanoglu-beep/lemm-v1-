@@ -293,5 +293,12 @@
   "prerequisite.failed": "Microsoft Visual C++ çalışma zamanı kurulamadı veya hazır değil; oyun dosyaları değiştirilmedi.",
   "prerequisite.exit": "Microsoft Visual C++ kurulumu başarısız oldu. Çıkış kodu: {0}. Oyun dosyaları değiştirilmedi.",
   "prerequisite.restart": "Microsoft Visual C++ kurulumu tamamlandı; Windows yeniden başlatma istiyor. Oyunu açmadan önce Windows’u yeniden başlatın.",
-  "settings.anr_rollback_kept": "Sonradan değiştirdiğiniz ANR ayarları korundu. İşlem öncesindeki dosyalar geri alma işlem günlüğünde ayrıca arşivlendi."
+  "settings.anr_rollback_kept": "Sonradan değiştirdiğiniz ANR ayarları korundu. İşlem öncesindeki dosyalar geri alma işlem günlüğünde ayrıca arşivlendi.",
+  "xemfg.profile.choose": "Seçim (0/1/2, varsayılan 0)",
+  "xemfg.profile.choose_invalid": "0, 1 veya 2 girin.",
+  "xemfg.profile.invalid": "XeMFG profili geçersiz. auto, legacy veya modern seçin.",
+  "xemfg.profile.keep": "0 — Mevcut XeMFG profilini koru (temiz kurulumda Eski oyunlar)",
+  "xemfg.profile.legacy": "1 — Eski oyunlar — BO2 / Space Marine 1",
+  "xemfg.profile.menu": "XeMFG profili:",
+  "xemfg.profile.modern": "2 — Black Flag Resynced / yeni oyunlar"
 }

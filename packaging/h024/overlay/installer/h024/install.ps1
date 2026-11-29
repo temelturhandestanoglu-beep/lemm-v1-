@@ -1,4 +1,4 @@
-﻿param([string]$Target='',[string]$Action='install',[string]$Engine='mochizuki',[string]$Language='tr',[string]$Models='',[string]$ModelDll='',[Alias('ModelSource')][string]$Binding='',[switch]$WaitOnExit,[string]$X86Api='auto',[string]$Mode='auto',[string]$UpdatePath='',[string]$UpdateUri='',[string]$UpdateSha256='',[string]$Entry='auto')
+﻿param([string]$Target='',[string]$Action='install',[string]$Engine='mochizuki',[string]$Language='tr',[string]$Models='',[string]$ModelDll='',[Alias('ModelSource')][string]$Binding='',[switch]$WaitOnExit,[string]$X86Api='auto',[string]$Mode='auto',[string]$UpdatePath='',[string]$UpdateUri='',[string]$UpdateSha256='',[string]$Entry='auto',[string]$XeMfgProfile='auto')
 $ErrorActionPreference='Stop'
 $interactive=-not $Target
 try{
@@ -7,9 +7,10 @@ try{
  if($Engine -ine 'mochizuki'){H024-Fail 'H024.EngineInvalid' (L11-T 'ui.446e14a2d2de3214')}
  if($Language -ine 'tr'){H024-Fail 'H024.LanguageInvalid' (L11-T 'ui.cd0fe82d7807adb6')}
  if($Mode -notin @('auto','nr','mfg','both')){H024-Fail 'H024.ModeInvalid' (L11-T 'ui.50b948b75e9bd757')}
+ if($XeMfgProfile -notin @('auto','legacy','modern')){H024-Fail 'H112.XeMfgProfileInvalid' (L11-T 'xemfg.profile.invalid')}
  if($X86Api -notin @('auto','dx9','dxgi','opengl')){H024-Fail 'H024.X86ApiInvalid' (L11-T 'ui.4ec6634dda7606dc')}
  if($Entry -notin @('auto','dx9','dxgi','opengl','version','winmm','winhttp')){H024-Fail 'H024.EntryInvalid' (L11-T 'entry.invalid')}
- $Action=$Action.ToLowerInvariant();$Engine='mochizuki';$Language='tr';$X86Api=$X86Api.ToLowerInvariant();$Entry=$Entry.ToLowerInvariant();$Mode=$Mode.ToLowerInvariant()
+ $Action=$Action.ToLowerInvariant();$Engine='mochizuki';$Language='tr';$X86Api=$X86Api.ToLowerInvariant();$Entry=$Entry.ToLowerInvariant();$Mode=$Mode.ToLowerInvariant();$XeMfgProfile=$XeMfgProfile.ToLowerInvariant()
  if(-not $Target){
   Add-Type -AssemblyName System.Windows.Forms
   if(-not $PSBoundParameters.ContainsKey('Action')){
@@ -66,9 +67,17 @@ try{
    do{$choice=(Read-Host (L11-T 'ui.cfc1af94b09832bf')).Trim();if(-not $choice){$choice='0'};if($choice -notin @('0','1','2','3')){Write-Host (L11-T 'ui.5a6cff4504acf0b2') -ForegroundColor Yellow}}while($choice -notin @('0','1','2','3'))
    $Mode=switch($choice){'0'{'auto'};'1'{'nr'};'2'{'mfg'};'3'{'both'}}
   }
+  if($interactive -and -not $PSBoundParameters.ContainsKey('XeMfgProfile')){
+   Write-Host (L11-T 'xemfg.profile.menu')
+   Write-Host (L11-T 'xemfg.profile.keep')
+   Write-Host (L11-T 'xemfg.profile.legacy')
+   Write-Host (L11-T 'xemfg.profile.modern')
+   do{$choice=(Read-Host (L11-T 'xemfg.profile.choose')).Trim();if(-not $choice){$choice='0'};if($choice -notin @('0','1','2')){Write-Host (L11-T 'xemfg.profile.choose_invalid') -ForegroundColor Yellow}}while($choice -notin @('0','1','2'))
+   $XeMfgProfile=switch($choice){'0'{'auto'};'1'{'legacy'};'2'{'modern'}}
+  }
  }
  $package=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
- $arguments=@{Package=$package;Target=$Target;Action=$Action;Engine=$Engine;Language=$Language;Models=$Models;ModelDll=$ModelDll;Binding=$Binding;X86Api=$X86Api;Entry=$Entry;Mode=$Mode;UpdatePath=$UpdatePath;UpdateUri=$UpdateUri;UpdateSha256=$UpdateSha256}
+ $arguments=@{Package=$package;Target=$Target;Action=$Action;Engine=$Engine;Language=$Language;Models=$Models;ModelDll=$ModelDll;Binding=$Binding;X86Api=$X86Api;Entry=$Entry;Mode=$Mode;XeMfgProfile=$XeMfgProfile;UpdatePath=$UpdatePath;UpdateUri=$UpdateUri;UpdateSha256=$UpdateSha256}
  try{Invoke-H024 @arguments}catch{
   # Missing NR material is detected before the live-file transaction. Offer one
   # local source picker; never acquire or install a retired provider.
