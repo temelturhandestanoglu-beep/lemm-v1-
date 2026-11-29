@@ -54,6 +54,33 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'resource'):
             release.preservation(old, new, {'bin.dll'}, {'extra'})
 
+    def test_recovery_binds_current_commit_and_preserves_the_historical_document(self):
+        revision, tree = '1' * 40, '2' * 40
+        recovery = release.recovery_doc(revision, tree)
+        for value in (revision, tree, 'Mochi-R5-HF7-Tam-Kaynak-ve-Kanit.zip',
+                      'evidence/hf7full/source-manifest.json', 'evidence/hf7full/r5-source-recovery.md'):
+            self.assertIn(value, recovery)
+        self.assertIn('SOURCE-RECOVERY.md', release.CHANGED)
+
+    def test_diagnostics_verify_committed_bytes_and_schema_adjacency(self):
+        files = release.DIAGNOSTICS
+        self.assertIn('tools/read-fault-evidence.py', files)
+        self.assertIn('tools/fault-evidence-schema-v1.json', files)
+        snapshot = {'files': {name: release.sha(release.REPO / name) for name in files}}
+        for name in files:
+            target = self.stage / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((release.REPO / name).read_bytes())
+        self.assertEqual(release.verify_diagnostics(self.stage, snapshot), snapshot['files'])
+        (self.stage / 'tools/fault-evidence-schema-v1.json').write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError, 'fault-evidence-schema-v1.json'):
+            release.verify_diagnostics(self.stage, snapshot)
+
+    def test_native_is_rebuilt_and_original_probe_is_retained(self):
+        self.assertEqual(release.REBUILT['native'], 'opennr/MochizukiNative.dll')
+        self.assertNotIn(release.PROBE, release.CHANGED)
+        self.assertIn('evidence/hf7full/native-build.json', release.ADDED)
+
 
 if __name__ == '__main__':
     unittest.main()

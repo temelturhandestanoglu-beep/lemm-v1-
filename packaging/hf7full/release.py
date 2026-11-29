@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble and verify the complete HF8 installer from the sealed R5 release."""
+"""Assemble and verify the complete HF7-Full installer from the sealed R5 release."""
 from __future__ import annotations
 
 import argparse
@@ -21,8 +21,8 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-PREFIX = 'Lemmylevni-1.1-Base-R5-HF8'
-RELEASE = 'base-r5-hf8'
+PREFIX = 'Lemmylevni-1.1-Base-R5-HF7-Tam'
+RELEASE = 'base-r5-hf7-full'
 R5 = '7cb87d4125354a22355b99505aa9195dd85d0245'
 HF4 = '06222f809475575e7edabd990bdbf56f089eaabc'
 R5_ARCHIVE = {'bytes': 615335096, 'sha256': '749b8a6cf39e2b311c536e0f2e1119adf8371012e45fcf001c7c696415ec56d6'}
@@ -40,28 +40,39 @@ DXGI = 'opennr/x86/dxgi.dll'
 NR = 'opennr/MochizukiNrRuntime.dll'
 NATIVE = 'opennr/MochizukiNative.dll'
 PROBE = 'opennr/nr_present_probe.exe'
-REBUILT = {'core': CORE, 'host': HOST, 'dxgi': DXGI}
+REBUILT = {'core': CORE, 'host': HOST, 'dxgi': DXGI, 'native': NATIVE}
 SCRIPTS = {'core': 'packaging/h025/rebuild/build-optiscaler-cross.py',
-           'host': 'tools/build-dx9-host-cross.py', 'dxgi': 'tools/build-dxgi-proxy-cross.py'}
+           'host': 'tools/build-dx9-host-cross.py', 'dxgi': 'tools/build-dxgi-proxy-cross.py',
+           'native': 'tools/build-mochizuki-native-cross.py'}
 ABI = {'core': '6c8f4fa0cf105b9f3a7a4cae1915de636f8311ee084e0dc36644adcc545ac28d',
        'host': hashlib.sha256(b'').hexdigest(),
-       'dxgi': '45f3118acc808626ee8136899eb4be274b1e31671b25ba68b6395cdc0d70a55e'}
+       'dxgi': '45f3118acc808626ee8136899eb4be274b1e31671b25ba68b6395cdc0d70a55e',
+       'native': 'bf266862a86e00d9701ddeb721a401a6481eca3a631b47360c1bb2ab7d0559a5'}
 DXGI_STDCALL = ['__CreateDXGIFactory@8', '__CreateDXGIFactory1@8', '__CreateDXGIFactory2@12',
                 '__OptiScalerX86Status@4']
 HF7_CORE_IMPORT_MODULES = '8b4010243c0b9b7b3520171c617706860dc5eca910528d09cd1c034a063cdbec'
 HF4_NR = {'bytes': 2776064, 'sha256': '2126769905d75623e48ff7f77bae0f5c59c64743bd4aec021486855fe6e88154',
           'architecture': 'x64', 'exports_sha256': '0ee28ec2cc98dfb92213fd81d5325d6af199d7920968b674c377975a216bffc2'}
 HF4_REPORT_SHA = '25d0a95c5c13bacfceb77c58b6d52677870ba6b9d1a76594f8d6f8ace0c477d2'
-EVIDENCE = 'evidence/hf8/'
+HF4_SOURCES_SHA = '03ad57bab6c0fb2cad2faadfe14e84c0c92c7bb5b85e84accc7d33df38b11ddd'
+EVIDENCE = 'evidence/hf7full/'
 PRESERVED = EVIDENCE + 'r5-preservation.json'
 SOURCE = EVIDENCE + 'source-manifest.json'
 BUILD_EVIDENCE = {role: EVIDENCE + role + '-build.json' for role in (*REBUILT, 'nr')}
 CPU_EVIDENCE = EVIDENCE + 'cpu-results.json'
 PE_EVIDENCE = EVIDENCE + 'core-pe-version.json'
+NR_SOURCES = EVIDENCE + 'hf4-nr-source-files.json'
+NATIVE_SOURCES = EVIDENCE + 'native-source-files.json'
+RECOVERY = 'SOURCE-RECOVERY.md'
+R5_RECOVERY = EVIDENCE + 'r5-source-recovery.md'
+SOURCE_BUNDLE = 'Mochi-R5-HF7-Tam-Kaynak-ve-Kanit.zip'
+DIAGNOSTICS = ('tools/read-fault-evidence.py', 'tools/fault-evidence-schema-v1.json',
+               'docs/diagnostics/FAULT-EVIDENCE.md')
 CHANGED = RESEAL | set(REBUILT.values()) | {NR, CATALOG, PAYLOAD, LAYOUT, 'BUILD-INFO.json',
-           'SOURCE_REVISION.txt', 'TEST-SONUCLARI.json', 'OKU-BENI.md', 'KULLANIM.md'}
-ADDED = {PRESERVED, SOURCE, CPU_EVIDENCE, PE_EVIDENCE, *BUILD_EVIDENCE.values()}
-DOC_NOTE = (f'\n\n## Lemmylevni 1.1 Base R5 HF8\n\n'
+           'SOURCE_REVISION.txt', 'TEST-SONUCLARI.json', 'OKU-BENI.md', 'KULLANIM.md', RECOVERY}
+ADDED = {PRESERVED, SOURCE, CPU_EVIDENCE, PE_EVIDENCE, NR_SOURCES, NATIVE_SOURCES, R5_RECOVERY,
+         *BUILD_EVIDENCE.values(), *DIAGNOSTICS}
+DOC_NOTE = (f'\n\n## Lemmylevni 1.1 Base R5 HF7-Full\n\n'
             'Bu tam paket ile temiz kurulum yapabilir veya mevcut kurulumu yükseltebilirsiniz. '
             'Arşivi oyun klasörünün dışında açın. Oyun kapalıyken `KUR.bat` dosyasını çalıştırın '
             've oyunun gerçek EXE dosyasını seçin. Yükseltmede aynı EXE dosyasını seçin. '
@@ -69,7 +80,14 @@ DOC_NOTE = (f'\n\n## Lemmylevni 1.1 Base R5 HF8\n\n'
             'dosyaları kaldırır. Daha önce oyun klasörüne elle yama uyguladıysanız '
             'mevcut kurulumun yedeğini saklayın.\n\n'
             '`TEST-SONUCLARI.json` bu paketin kaynak ve CPU kanıtını belirtir. '
-            'R5 belgeleri önceki tabanın sonuçlarını içerir.\n')
+            '`SOURCE-RECOVERY.md` tam sürümün kaynak zincirini açıklar. '
+            'R5 belgeleri önceki tabanın sonuçlarını içerir.\n\n'
+            'LMVD tanı dosyasını çevrimdışı çözmek için paket kökünde '
+            '`python tools/read-fault-evidence.py yakalama.lmvd --out tani` çalıştırın. '
+            'JSON sözlüğü betiğin yanında kalmalıdır. Kullanım ve kayıt anlamları '
+            '`docs/diagnostics/FAULT-EVIDENCE.md` dosyasındadır.\n\n'
+            'DX9 ve OpenGL, R5 ile gelen doğrulanmış eski x86 proxy’lerini kullanır. '
+            'Bu proxy’ler güncel x64 yardımcıya isteğe bağlı ilerleme haritası argümanını vermez.\n')
 
 
 def require(condition, message):
@@ -77,8 +95,36 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def recovery_doc(revision, tree):
+    return f'''# Lemmylevni 1.1 Base R5 HF7 Tam kaynak kurtarması
+
+Bu paketin ürün commit’i `{revision}`, Git ağacı `{tree}`.
+`SOURCE_REVISION.txt` ve `{SOURCE}` güncel kaynağı bağlar.
+Güncel çekirdek, x64 yardımcı, x86 DXGI ve native Mochi derleme kayıtları
+sırasıyla `{BUILD_EVIDENCE['core']}`, `{BUILD_EVIDENCE['host']}`,
+`{BUILD_EVIDENCE['dxgi']}` ve `{BUILD_EVIDENCE['native']}`.
+HF4 Mochizuki NR çalışma zamanı kendi `{HF4}` kaynak commit’i ve
+`{BUILD_EVIDENCE['nr']}` kaydıyla korunur. `{NR_SOURCES}` derlemeye bağlı
+dosya SHA-256 değerlerini taşır. R5 Present probu ve RC2 kökenli DX9/OpenGL
+proxy’lerinin ayrı kaynak ve ikili kimlikleri `BUILD-INFO.json` içindeki
+`payload_roles` bölümündedir.
+
+1. R5’in tam `{R5}` kaynak ağacını, önceki teslimin R5 kurtarma
+   checkpoint’iyle yeniden kurun. R5’in özgün kurtarma belgesi kopyası
+   `{R5_RECOVERY}` altında tarihsel girdi olarak saklanır.
+2. Ayrı `{SOURCE_BUNDLE}` arşivindeki güncel manifesti ve artımlı Git
+   bundle SHA-256 değerini doğrulayın. Bundle, R5 commit’inden bu paketin
+   tam ürün commit’ine giden kaynak geçmişini taşır.
+3. Kurtarma yardımcısını kullanarak yeni bir çıktı dizininde son commit ve
+   Git ağacını doğrulayın. Ürün manifesti `{SOURCE}` ile eşleşmelidir.
+
+`evidence/1.1/` önceki R5 tabanının tarihsel kanıtıdır. Bu paketin güncel CPU,
+PE ve derleme kayıtları `{EVIDENCE}` altındadır.
+'''
+
+
 def load(name, path):
-    spec = importlib.util.spec_from_file_location('hf8_' + name, path)
+    spec = importlib.util.spec_from_file_location('hf7full_' + name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -103,7 +149,7 @@ def git(*args):
 
 def frozen_source(revision):
     require(re.fullmatch('[a-f0-9]{40}', revision) and git('rev-parse', 'HEAD') == revision,
-            'Exact HF8 commit required')
+            'Exact HF7-Full commit required')
     require(not git('status', '--porcelain', '--untracked-files=all'), 'The source checkout is dirty')
     snap = source.source_snapshot(REPO)
     require(snap['revision'] == revision, 'Source snapshot revision differs')
@@ -212,6 +258,14 @@ def validate_build(role, path, report, snap, transports):
                 and all(report.get(k, {}).get('passed') is True
                         for k in ('f5_smooth_shader', 'f5_match_shader', 'daniel_fast_shaders')),
                 'Core clean build, source inventory or shader verification differs')
+    elif role == 'native':
+        digest = source.snapshot_digest(snap)
+        require(all(report.get(k) is True for k in ('full_clean_build', 'release_evidence', 'source_built_native_routes'))
+                and report.get('source_manifest_sha256') == report.get('source_manifest_sha256_after') == digest
+                and report.get('source_file_count') == len(snap['files'])
+                and report.get('compiled_translation_units') == 42, 'Native clean build or release inventory differs')
+        verifier = load('native_recipe', REPO / 'packaging/v110/build.py')
+        verifier.validate_recipe(report, 'native')
     else:
         expected = transports[role]
         require(report.get('cross_compiled') is True and report.get('architecture') == actual['architecture']
@@ -231,6 +285,34 @@ def validate_nr(path, report):
             and report.get('compiled_translation_units') == 7
             and all(report.get(k) is True for k in ('passed', 'source_matches_revision', 'source_unchanged', 'full_clean_build')),
             'HF4 runtime identity differs')
+
+
+def verify_nr_sources(path, report, snapshot):
+    require(sha(path) == report.get('runtime_source_manifest_sha256') == HF4_SOURCES_SHA,
+            'HF4 runtime source manifest identity differs')
+    sources = read(path)
+    require(len(sources) == report.get('runtime_source_file_count') == 124
+            and all(snapshot['files'].get(name) == digest for name, digest in sources.items()),
+            'HF4 runtime source inputs differ from the frozen checkout')
+
+
+def verify_native_sources(path, report, snapshot):
+    require(report.get('runtime_source_manifest_file') == 'source-files.json'
+            and sha(path) == report.get('runtime_source_manifest_sha256'), 'Native source manifest identity differs')
+    sources = read(path)
+    require(len(sources) == report.get('runtime_source_file_count') and len(sources) >= 42
+            and all(snapshot['files'].get(name) == digest for name, digest in sources.items())
+            and set(report['compiled_source_files']) <= sources.keys(), 'Native build inputs differ from the checkout')
+
+
+def verify_diagnostics(stage, snapshot):
+    files = {}
+    for name in DIAGNOSTICS:
+        digest = snapshot['files'].get(name)
+        require(digest is not None and sha(stage / name) == sha(REPO / name) == digest,
+                'Diagnostics source bytes differ: ' + name)
+        files[name] = digest
+    return files
 
 
 def core_import_modules(path, readobj):
@@ -259,9 +341,9 @@ def pe_version(path, readobj):
     signature, struct_version, file_hi, file_lo, product_hi, product_lo, _, _, _, file_type, _, _, _ = \
         struct.unpack_from('<13I', data, offset)
     require((signature, struct_version, file_type) == (0xfeef04bd, 0x10000, 2)
-            and (file_hi, file_lo, product_hi, product_lo) == (10 << 16, 1, (1 << 16) | 1, 8),
-            'Expected HF8 product PE version 1.1.0.8 and file version 10.0.0.1')
-    return {'sha256': sha(path), 'file_version': [10, 0, 0, 1], 'product_version': [1, 1, 0, 8],
+            and (file_hi, file_lo, product_hi, product_lo) == (10 << 16, 1, (1 << 16) | 1, 7),
+            'Expected HF7-Full product PE version 1.1.0.7 and file version 10.0.0.1')
+    return {'sha256': sha(path), 'file_version': [10, 0, 0, 1], 'product_version': [1, 1, 0, 7],
             **core_import_modules(path, readobj)}
 
 
@@ -305,6 +387,7 @@ def release_metadata(base, old_files, snapshot, tree, reports, identities, pe, c
                 row.update(identities[row['source']])
         if component['id'] == 'mochi':
             component['runtime_build'] = reports['nr']
+            component['native_build'] = reports['native']
         if component['id'] == 'bridges':
             component['version'] = '1.1'
             for role, key in (('host', 'helper_host'), ('dxgi', 'dxgi_proxy')):
@@ -326,19 +409,25 @@ def release_metadata(base, old_files, snapshot, tree, reports, identities, pe, c
     role_records = {role: dict(path=name, source_revision=revision, rebuilt=True, **identities[name])
                     for role, name in REBUILT.items()}
     role_records['nr'] = dict(path=NR, source_revision=HF4, rebuilt=False, **HF4_NR)
-    for role, name, built_at in (('native', NATIVE, R5), ('present_probe', PROBE, R5),
+    for role, name, built_at in (('present_probe', PROBE, R5),
                                  ('d3d9', 'opennr/x86/d3d9.dll', original_bridges['source_revision']),
                                  ('opengl32', 'opennr/x86/opengl32.dll', original_bridges['source_revision'])):
         role_records[role] = dict(**old_files[name], source_revision=built_at, rebuilt=False)
+        if role in ('d3d9', 'opengl32'):
+            role_records[role].update(current_transitive_sources_match=False,
+                                      forwards_optional_host_progress_argument=False)
     info.update(source_revision=revision, binary_source_revision=revision, installer_source_revision=revision,
                 source_tree=tree, source_ancestor=R5, installer_source_manifest_sha256=source.snapshot_digest(snapshot),
                 release_build=RELEASE, release_channel=RELEASE, rebuilt_components=list(REBUILT),
                 core_product_version=pe['product_version'], payload_roles=role_records,
+                fault_evidence_tools={name: snapshot['files'][name] for name in DIAGNOSTICS},
+                source_recovery_document=RECOVERY, source_recovery_archive=SOURCE_BUNDLE,
                 host_sha256=identities[CORE]['sha256'], optiscaler_build=reports['core'],
                 mochi_runtime_source_revision=HF4, mochi_runtime_sha256=HF4_NR['sha256'],
                 mochi_build=reports['nr'], mochi_runtime_rebuilt=False, mochi_runtime_inherited_pinned_binary=True,
-                installer_validation='packaging/hf8/run_installer.py', regression_evidence_directory=EVIDENCE.rstrip('/'),
-                source_lineage='Lemmylevni 1.1 Base R5 HF8', source_scope='F5 ve çekirdek kararlılık düzeltmeleri',
+                mochi_native_build=reports['native'], mochi_native_sha256=identities[NATIVE]['sha256'],
+                installer_validation='packaging/hf7full/run_installer.py', regression_evidence_directory=EVIDENCE.rstrip('/'),
+                source_lineage='Lemmylevni 1.1 Base R5 HF7-Full', source_scope='Güncel HF7 çekirdeği ve eşleşen yardımcı dosyalarla tam kurulum; yeni F5 özelliği içermez',
                 test_report_sha256=None,
                 prior_delivery_identity=dict(source_revision=R5, archive=R5_ARCHIVE,
                                              manifest_sha256=R5_SEAL[MANIFEST], critical_sha256=R5_SEAL[CRITICAL]))
@@ -355,7 +444,7 @@ def verify_stage(stage, base, base_manifest, old_files, snapshot, tree, readobj)
     files = inventory(stage, manifest)
     revision = snapshot['revision']
     require(manifest['source_revision'] == revision and manifest['release_build'] == RELEASE
-            and manifest['package_kind'] == 'full-mochi-010-base', 'HF8 release identity differs')
+            and manifest['package_kind'] == 'full-mochi-010-base', 'HF7-Full release identity differs')
     require([(row['destination'], row['source']) for row in manifest['runtime']]
             == [(row['destination'], row['source']) for row in base_manifest['runtime']], 'Runtime routes differ from R5')
     retained = {key: value for key, value in manifest.items() if key not in ('files', 'runtime', 'source_revision', 'release_build')}
@@ -365,7 +454,10 @@ def verify_stage(stage, base, base_manifest, old_files, snapshot, tree, readobj)
     require(read(stage / PRESERVED) == receipt, 'R5 preservation evidence differs')
     for name in ('OKU-BENI.md', 'KULLANIM.md'):
         require((stage / name).read_bytes() == (base / name).read_bytes() + DOC_NOTE.encode(),
-                'HF8 installation instructions differ: ' + name)
+                'HF7-Full installation instructions differ: ' + name)
+    require((stage / RECOVERY).read_bytes() == recovery_doc(revision, tree).encode('utf-8')
+            and sha(stage / R5_RECOVERY) == old_files[RECOVERY]['sha256'], 'Source recovery documents differ')
+    verify_diagnostics(stage, snapshot)
     require(read(stage / SOURCE) == snapshot and (stage / 'SOURCE_REVISION.txt').read_text().strip() == revision,
             'Packaged source snapshot differs')
     reports = {role: read(stage / name) for role, name in BUILD_EVIDENCE.items()}
@@ -374,6 +466,8 @@ def verify_stage(stage, base, base_manifest, old_files, snapshot, tree, readobj)
                   for role, name in REBUILT.items()}
     validate_nr(stage / NR, reports['nr'])
     require(sha(stage / BUILD_EVIDENCE['nr']) == HF4_REPORT_SHA, 'HF4 build report bytes differ')
+    verify_nr_sources(stage / NR_SOURCES, reports['nr'], snapshot)
+    verify_native_sources(stage / NATIVE_SOURCES, reports['native'], snapshot)
     identities[NR] = HF4_NR
     pe = pe_version(stage / CORE, readobj)
     require(read(stage / PE_EVIDENCE) == pe, 'Core PE version receipt differs')
@@ -413,15 +507,18 @@ def assemble(args, base_manifest, old_files, snapshot, tree):
     identities = {name: validate_build(role, binaries[name], reports[role], snapshot, transports)
                   for role, name in REBUILT.items()}
     require(read(inputs['core'] / 'source-manifest.json') == snapshot, 'Core build source snapshot differs')
+    require(read(inputs['native'] / 'source-manifest.json') == snapshot, 'Native build source snapshot differs')
     validate_nr(binaries[NR], reports['nr'])
     require(sha(inputs['nr'] / 'build-result.json') == HF4_REPORT_SHA, 'HF4 build report bytes differ')
+    verify_nr_sources(inputs['nr'] / 'source-files.json', reports['nr'], snapshot)
+    verify_native_sources(inputs['native'] / 'source-files.json', reports['native'], snapshot)
     identities[NR] = HF4_NR
     pe = pe_version(binaries[CORE], args.readobj)
     cpu = read(args.cpu / 'results.json')
     verify_cpu(cpu, snapshot, args.cpu)
     catalog, info, tests = release_metadata(args.base, old_files, snapshot, tree, reports, identities, pe, cpu)
-    with tempfile.TemporaryDirectory(prefix='.hf8-stage-', dir=args.package.parent) as staging, \
-            tempfile.TemporaryDirectory(prefix='.hf8-zip-', dir=args.archive.parent) as archiving:
+    with tempfile.TemporaryDirectory(prefix='.hf7full-stage-', dir=args.package.parent) as staging, \
+            tempfile.TemporaryDirectory(prefix='.hf7full-zip-', dir=args.archive.parent) as archiving:
         stage = Path(staging) / PREFIX
         stage.mkdir()
         stage_files(args.base, stage, old_files, CHANGED)
@@ -438,6 +535,14 @@ def assemble(args, base_manifest, old_files, snapshot, tree):
         for name, value in ((CATALOG, catalog), ('BUILD-INFO.json', info), (PAYLOAD, info)):
             write(stage / name, value)
         (stage / EVIDENCE).mkdir()
+        shutil.copyfile(args.base / RECOVERY, stage / R5_RECOVERY)
+        (stage / RECOVERY).write_bytes(recovery_doc(snapshot['revision'], tree).encode('utf-8'))
+        shutil.copyfile(inputs['nr'] / 'source-files.json', stage / NR_SOURCES)
+        shutil.copyfile(inputs['native'] / 'source-files.json', stage / NATIVE_SOURCES)
+        for name in DIAGNOSTICS:
+            target = stage / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO / name, target)
         for role, name in BUILD_EVIDENCE.items():
             shutil.copyfile(inputs[role] / 'build-result.json', stage / name)
         for name, value in ((SOURCE, snapshot), (CPU_EVIDENCE, cpu), (PE_EVIDENCE, pe)):
@@ -473,7 +578,7 @@ def main():
             child.add_argument('--' + name, type=Path, required=True)
         child.add_argument('--revision', required=True)
         if command == 'assemble':
-            for name in ('core-build', 'host-build', 'dxgi-build', 'hf4-nr-build', 'cpu'):
+            for name in ('core-build', 'host-build', 'dxgi-build', 'native-build', 'hf4-nr-build', 'cpu'):
                 child.add_argument('--' + name, type=Path, required=True)
     args = parser.parse_args()
     for key, value in vars(args).items():
