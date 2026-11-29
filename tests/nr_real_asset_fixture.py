@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from test_daniel_bootstrap import cpp_block, runtime_boundary
 
-CASES=('actual_blocked_draw','actual_blocked_compat','unbound-menu','stable-denial','stable-missing','stable-valid','stable-bad-hash','unchanged-content','unchanged-compat','bad-content',
+CASES=('actual_blocked_draw','actual_blocked_compat','unbound-menu','warm-compat','daniel-denied','win-id-open','win-id-info','win-id-good','stable-denial','stable-missing','stable-valid','stable-bad-hash','unchanged-content','unchanged-compat','bad-content',
        *(f'{name}-{when}' for name in ('runtime','manifest','shader','weight') for when in ('during','after')))
 def sha(data):return hashlib.sha256(data).hexdigest()
 
@@ -114,6 +114,16 @@ struct Config {
     config=source(root/'OptiScaler/Config.cpp')
     menu=source(root/'OptiScaler/dlssnr/DlssNr_Menu.cpp')
     body=re.sub(r'^\s*#include.*$','',source(runtime/'DanielRuntime.cpp'),flags=re.M)
+    # Compile the exact Windows-only file ID branch against the metadata API boundary below.
+    identity=cpp_block(body,'NrFileIdentity FileIdentity(')
+    assert identity.count('#ifdef _WIN32')==1
+    body=body.replace(identity,identity.replace('#ifdef _WIN32','#if 1'))
+    platform=platform.replace('const auto file=std::filesystem::path(path);',
+        'const auto file=std::filesystem::path(path);\n'
+        '    if(access==FILE_READ_ATTRIBUTES && metadataFault==1 && file.filename()=="amd_fidelityfx_dx12.dll")return INVALID_HANDLE_VALUE;')
+    platform=platform.replace('template<class C> static HANDLE CreateFileW',
+        'unsigned metadataFault=0; constexpr DWORD FILE_READ_ATTRIBUTES=128, FILE_SHARE_WRITE=2,FILE_SHARE_DELETE=4;\n'
+        'template<class C> static HANDLE CreateFileW')
     check=source(backend/'NrCheckedAsset.h').replace('#include <windows.h>','')
     # The normal render callback, including Config->Profiles->RequestSelection/Invalidate.
     draw=menu[menu.index('        Backend::EngineMenu::Draw'):menu.index('        ImGui::Separator();',menu.index('        Backend::EngineMenu::Draw'))]
@@ -125,6 +135,10 @@ struct Config {
     assert extra.count(root_entry)==1
     extra=extra.replace(root_entry,root_entry+'\n    if(!CheckFixture::workerRole)++CheckFixture::uiRootCalls;')
     extra=extra.replace('// @READ_OPTIONS@',cpp_block(source(backend/'LemmylevniControlsSettings.h'),'inline Options ReadOptions('))
+    compat=menu[menu.index('            auto lemmy = '):menu.index('            HelpMarker("Lemmylevni Edition')]
+    extra=extra.replace('// @COMPAT_READS@',compat+'\n        CheckFixture::observedModel=oldInstalled;')
+    extra=extra.replace('return mochi::storage::Usable(roots) &&\n        std::filesystem::is_regular_file',
+        'return mochi::storage::Usable(roots) && (++(CheckFixture::workerRole ? CheckFixture::workerModelReads : CheckFixture::uiModelReads),true) &&\n        std::filesystem::is_regular_file')
     extra=extra.replace('// @NATIVE_DRAW@','\n'.join(line for line in menu.splitlines() if 'const bool mochiSelected=' in line or 'const bool officialControlsOwn=' in line))
     extra=extra.replace('// @SELECTOR@','\n'.join(cpp_block(selected,sign) for sign in ('std::atomic<std::uint64_t>& Selection()', 'Live::Request RequestedSelection()', 'bool RequestSelection(')))
     extra=extra.replace('// @QUEUE@',cpp_block(config,'bool Config::QueueNrEngine('))

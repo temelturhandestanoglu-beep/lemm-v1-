@@ -427,6 +427,12 @@ int main(int argc,char** argv) try {
             Need(r.kind==(deferred?LmvEvidence::EventKind::Transition:LmvEvidence::EventKind::Failure),"wrong event kind");
         }
         Need(decisions==1 && failures==unsigned(!deferred),"incorrect retained failure count");
+        if(scenario=="queue-deferred"){
+            using namespace Lemmylevni::Diagnostics::Stage103;
+            Need(Read(Kind::HostSdk).phase==Phase::Unseen,"deferred dispatch started SDK timing");
+            Need(Diagnostic(backend.impl->last).find("dispatch=çağrılmadı")!=std::string::npos,
+                 "deferred receipt reported a dispatch");
+        }
         const std::string why=NrDeferName(backend.impl->last.deferReason);
         Need(why==(scenario=="queue-deferred"?"queue_order":scenario=="api-busy"?"api_busy":"none"),
              "incorrect receipt deferral reason");

@@ -75,7 +75,7 @@ int main(int argc,char** argv){
     io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.Fonts->AddFontDefault();
 #ifdef HF6_REAL_DANIEL
     Need(argc==3,"actual probe fixture path required");
-    ConfigureRealProbe(argv[2],name=="actual_blocked_compat" || name=="unchanged-compat");
+    ConfigureRealProbe(argv[2],name=="actual_blocked_compat" || name=="unchanged-compat" || name=="warm-compat");
     namespace FE=Lemmylevni::Diagnostics::FaultEvidence;
     static std::atomic<std::uint64_t> queuedTicket{},startedTicket{},probedTicket{},probedRequest{};
     Need(FE::Adapter::Arm(),"recorder registration");
@@ -90,7 +90,55 @@ int main(int argc,char** argv){
 #endif
     Panel p;p.Frame();p.Frame();
 #ifdef HF6_REAL_DANIEL
-    if(name=="unbound-menu"){
+    if(name=="warm-compat"){
+        const auto classic=std::filesystem::path(argv[2])/"mod/dlssnr-amd/dlssnr.bin";
+        std::ofstream(classic)<<"optional model";
+        p.Click(p.validate);
+        std::this_thread::sleep_for(std::chrono::milliseconds(275));
+        p.Frame();p.Frame();
+        const auto reads=F::uiRootReads,modelReads=F::uiModelReads,compat=F::compatReads,hash=F::hashStarts;
+        p.Frame();p.Frame();p.Frame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(280));
+        p.Frame();p.Frame();
+        const bool ok=F::compatReads>=compat+3 && F::observedModel && F::uiRootReads==reads &&
+            F::uiModelReads==modelReads && !reads && !modelReads && F::hashStarts==hash;
+        std::cout<<"compat_draws="<<F::compatReads-compat<<" ui_root="<<F::uiRootReads<<" ui_model="<<F::uiModelReads
+                 <<" observed_model="<<F::observedModel<<" hash_delta="<<F::hashStarts-hash<<"\\n";
+        std::filesystem::remove(classic);
+        Need(ok,"warm or expired compatibility draw queried storage or missed installed model");
+    }else if(name=="daniel-denied" || name.starts_with("win-id-")){
+        namespace fs=std::filesystem;
+        const auto dir=fs::path(argv[2])/"mod/OptiScaler/DanielMFG/carrier";
+        const auto file=dir/"amd_fidelityfx_dx12.dll";
+        const auto perms=fs::status(dir).permissions();
+        const bool good=name=="win-id-good";
+        if(name=="daniel-denied")fs::permissions(dir,fs::perms::none);
+        metadataFault=name=="win-id-open"?1u:name=="win-id-info"?2u:0u;
+        auto input=*DanielRuntime::CaptureNrAssetInputs();
+        auto detail=DanielRuntime::ProbeNrAssets(input);
+        p.Click(p.validate);const auto full=p.files;
+        const auto hashes=F::hashStarts,workers=F::launches;
+        bool ok=full.State()==V::Phase::Checked && full.Mochi() && full.Daniel()==good &&
+            detail.identity.complete==good && detail.valid==good;
+        if(good){struct stat st{};Need(stat(file.c_str(),&st)==0,"carrier stat");
+            ok &= detail.identity.files[3].volume==uint32_t(st.st_dev) && detail.identity.files[3].file==st.st_ino;}
+        for(unsigned i=1;i<=3;++i){
+            clockNow+=1001;p.Frame();p.Frame();
+            ok &= p.files.word==full.word && F::launches==workers+i && F::hashStarts==hashes;
+        }
+        std::cout<<"complete="<<detail.identity.complete<<" valid="<<detail.valid<<" checked="<<(full.State()==V::Phase::Checked)
+                 <<" mochi="<<full.Mochi()<<" daniel="<<full.Daniel()<<" polls="<<F::launches-workers
+                 <<" extra_hashes="<<F::hashStarts-hashes;
+        if(name=="daniel-denied")fs::permissions(dir,perms);
+        metadataFault=0;
+        if(!good){
+            clockNow+=1001;p.Frame();p.Frame();
+            ok &= p.files.State()==V::Phase::Unchecked && p.files.Ticket()!=full.Ticket();
+            p.Click(p.validate);ok &= p.files.Mochi() && p.files.Daniel() && F::hashStarts>hashes;
+            std::cout<<" recovered="<<(p.files.Mochi() && p.files.Daniel());
+        }
+        std::cout<<"\\n";Need(ok,"provider-local identity, polling or recovery failure");
+    }else if(name=="unbound-menu"){
         // The first Draw must not resolve an unpublished root. Park the worker at its real filesystem query.
         if(F::uiRootReads)throw std::runtime_error("unbound Draw performed root filesystem query");
         p.parked=true;F::parkRoot=true;p.Click(p.validate);

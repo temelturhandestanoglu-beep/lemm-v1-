@@ -3,6 +3,7 @@
 #include "dlssnr/backend/NrEngineMenu.h"
 namespace CheckFixture {
 unsigned hashStarts=0,hashes=0,launches=0,drops=0,rootReads=0,uiRootCalls=0,uiRootReads=0, nativeReads=0,compatReads=0;
+unsigned uiModelReads=0,workerModelReads=0; bool observedModel=false;
 bool blockIo=false,parkRoot=false,mochiReady=false,danielReady=false;
 bool failModule=false,failThread=false,throwCapture=false,throwIo=false,noCapture=false;
 std::uint64_t generation=1;
@@ -35,6 +36,16 @@ bool ReadFile(HANDLE handle,unsigned char* bytes,DWORD size,DWORD* count,void*){
         if(CheckFixture::blockIo){CheckFixture::entered.release();CheckFixture::resume.acquire();}
     }
     return !ferror(handle->file);
+}
+struct BY_HANDLE_FILE_INFORMATION {DWORD dwVolumeSerialNumber{},nFileIndexHigh{},nFileIndexLow{};};
+bool GetFileInformationByHandle(HANDLE h,BY_HANDLE_FILE_INFORMATION* info){
+    if(metadataFault==2 && h->path.filename()=="amd_fidelityfx_dx12.dll")return false;
+    struct stat st{};
+    if(fstat(fileno(h->file),&st))return false;
+    info->dwVolumeSerialNumber=st.st_dev;
+    info->nFileIndexHigh=uint64_t(st.st_ino)>>32;
+    info->nFileIndexLow=st.st_ino;
+    return true;
 }
 // @CHECKED_ASSET@
 // @RUNTIME@
@@ -89,8 +100,7 @@ void DrawReal(DlssNr::Backend::NrAssetCheck* checker){
     // @NATIVE_DRAW@
     if(mochiSelected && !officialControlsOwn){
         ++CheckFixture::compatReads;
-        (void)LemmylevniControls::Read();
-        (void)LemmylevniControls::OriginalModelInstalled();
+        // @COMPAT_READS@
     }
 }
 void ConfigureRealProbe(const std::filesystem::path& path,bool compatibility){

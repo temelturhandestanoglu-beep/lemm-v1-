@@ -18,7 +18,7 @@ DanielSettingsFile DanielDemand DanielDemandDelivery DanielModelRequest DanielFi
 DanielAssetIndex NrProfileRejected NrSelection NrModelChange MenuKey OverlayApplied NrShortcutApplied DeviceReason11
 DeviceReason12 FirstChance DumpCreate DumpWrite GuideProofDecision GuideExportDecision DanielPresentExecute MochiFrameProof
 NrTypedDecision DanielBridgeExecute FgLock F5StartError F5Init F5SafetyInit F5SceneCut MochiPrepareReceipt XePresentStatus MochiDestroyFailedSession MochiIdleRetireRequest MochiIdleRelease DanielAssetProbe
-MochiDirectEnqueue DanielFileCreate DanielPresentReceipt DanielPreSrReceipt PreSrSubmitDecision DecisionSamples NrAssetWorker
+MochiDirectEnqueue DanielFileCreate DanielPresentReceipt DanielPreSrReceipt PreSrSubmitDecision DecisionSamples NrAssetWorker MochiSetControls MochiProducerSignal
 """.split()
 for number,name in enumerate(expected,1):
     assert schema["sites"][str(number)][0] == name, (number,name)
@@ -28,4 +28,20 @@ assert schema["domain"][:11] == ["None","HResult","Win32","Win32Wait","Ffx","XeF
 rows=[schema["sites"][str(i)] for i in range(1,99)]
 encoded=json.dumps(rows,ensure_ascii=False,separators=(",",":")).encode("utf-8")
 assert hashlib.sha256(encoded).hexdigest()=="a1a855d6fbef2d2122b3e95bf6cbac315593f62abcb1c67ec937d7b613b3312a"
+tail=[
+    ["MochiDirectEnqueue","backend","OptiScaler/dlssnr/backend/LmxxfEvaluateCut.h","direct-list runtime EnqueueHip"],
+    ["DanielFileCreate","nvngx","OptiScaler/framegen/nvngx/DanielRuntime.cpp","terminal CREATE_NEW settings failure"],
+    ["DanielPresentReceipt","amd","OptiScaler/dlssnr/amd/PresentExperimental.h","final Present public output receipt eligibility"],
+    ["DanielPreSrReceipt","amd","OptiScaler/dlssnr/amd/AmdBridge.cpp","pre-SR public output receipt eligibility"],
+    ["PreSrSubmitDecision","amd","OptiScaler/dlssnr/amd/AmdBridge.cpp","pre-SR submission callback eligibility"],
+    ["DecisionSamples","diagnostics","OptiScaler/diagnostics/FaultEvidenceOperations.h","suppressed producer decision repeats"],
+    ["NrAssetWorker","backend","OptiScaler/dlssnr/backend/NrAssetCheck.h","local NR asset verification or metadata worker"],
+    ["MochiSetControls","backend","OptiScaler/dlssnr/backend/LmxxfBackend.cpp","runtime SetControls"],
+    ["MochiProducerSignal","backend","OptiScaler/dlssnr/backend/LmxxfBackend.cpp","producer queue fence signal"],
+]
+assert len(schema["sites"])==len(expected)
+for i, row in enumerate(tail,99):assert schema["sites"][str(i)]==row
+for site, number, count in (("MochiProducerSignal",107,1),("QueueSignal",33,3)):
+    body=(source/schema["sites"][str(number)][2]).read_text()
+    assert body.count("LmvEvidence::Signal(LmvEvidence::Site::"+site+",")==count
 print("PASS", len(expected), "historical sites and 11 domains")

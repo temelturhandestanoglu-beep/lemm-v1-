@@ -19,7 +19,7 @@ BACKEND = "OptiScaler/dlssnr/backend/LmxxfBackend.cpp"
 HOST = "OptiScaler/dlssnr/backend/LmxxfBackend.h"
 CONFIG = "OptiScaler/Config.h"
 FIXTURE = "tests/nr_prepare2381.cpp.in"
-CASES = ("unchanged", "original-changed", "passes-changed", "unlock-changed", "controls-failed", "cached-controls","equivalent-unlock",
+CASES = ("unchanged", "original-changed", "passes-changed", "unlock-changed", "controls-failed", "cached-controls","controls-unwind","controls-no-session","controls-no-function","controls-normal-reject","equivalent-unlock",
          "encoding", "nits", "scale", "follow", "drs-auto", "drs-always", "temporal", "cosmetic", "follow-no-motion", "clamped-scale")
 
 
@@ -108,7 +108,7 @@ def main():
     evidence["compiler"] = subprocess.check_output([cxx, "--version"], text=True).splitlines()[0]
     compile_cmd = [cxx, "-std=c++20", "-O1", "-g", "-pthread", "-Wall", "-Wextra", "-Werror",
                    "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-pie", "-no-pie",
-                   "-I", str(repo / "OptiScaler"), "-I", str((repo/BACKEND).parent), "-I", str((repo/BACKEND).parent/"mochizuki_runtime"), str(unit), "-o", str(binary)]
+                   "-I", str(repo / "tests"), "-I", str(repo / "OptiScaler"), "-I", str((repo/BACKEND).parent), "-I", str((repo/BACKEND).parent/"mochizuki_runtime"), str(unit), "-o", str(binary)]
     compiled = subprocess.run(compile_cmd, capture_output=True, text=True)
     evidence["compile"] = {"argv": compile_cmd, "exit": compiled.returncode}
     (out / "compile.log").write_text("$ " + shlex.join(compile_cmd) + "\n" + compiled.stdout + compiled.stderr +

@@ -23,13 +23,13 @@ def controls(repo, unit, *, config_has_reno=False):
     # settings type, stack helper and stack-selection expression. No DLL or GPU runs.
     adapter = ('namespace nr::renodx {\n'+runtime_settings+'\n}\n'
         'struct RuntimeSubset { bool renodx{},styleGrade{}; uint32_t drsMode{}; nr::renodx::Settings reno{}; };\n'
-        'RuntimeSubset submitted; unsigned attempts{}, lastSent{}, effective{}, controlRc{};\n'
+        'RuntimeSubset submitted; unsigned attempts{}, lastSent{}, effective{}, controlRc{}; bool throwControls{}; void* controlSession{}; unsigned errorReads{};\n'
         'float San(float v,float lo,float hi,float def){return std::isfinite(v)?std::clamp(v,lo,hi):def;}\n'
         'RuntimeSubset Sanitized(const MochizukiNrControls& c){RuntimeSubset out{};\n'
         +next(line for line in native.splitlines() if 'out.drsMode = c.drs_mode' in line)+'\n'
         +san+'\nreturn out; }\n'
-        'int32_t CaptureControls(void*,const MochizukiNrControls* supplied){\n'
-        '++attempts; lastSent=supplied->reno_passes; if(controlRc)return LMXXF_NR_FAILED;\n'
+        'int32_t CaptureControls(void* session,const MochizukiNrControls* supplied){\n'
+        '++attempts; controlSession=session; lastSent=supplied->reno_passes; if(throwControls)throw std::runtime_error("control unwind"); if(controlRc)return -831;\n'
         'submitted=Sanitized(*supplied);return LMXXF_NR_OK; }\n'
         'unsigned Effective(unsigned framePasses){const auto renodx=submitted.renodx;\n'
         'const auto& reno=submitted.reno; '+choice+' return passes; }\n')

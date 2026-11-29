@@ -1,6 +1,7 @@
 // Included after the fixed-revision host methods and 2381 fixture boundaries.
 #include <semaphore>
 #include <thread>
+#include "fault_evidence/boundary_observer.h"
 
 namespace {
 using Host = DlssNr::Backend::LmxxfBackend;
@@ -10,14 +11,31 @@ namespace Recorder = Lemmylevni::Diagnostics::FaultEvidence;
 std::binary_semaphore started{0};
 std::binary_semaphore resumeWorker{0};
 
+unsigned controlEnds=0;
+Recorder::Record lastControl{};
 void ObserveStart(Recorder::Adapter::Call& call) noexcept
 {
+    FixtureEvidence::Dispatch(call);
+    if(call.action==Recorder::Adapter::Action::End){
+        Recorder::SlotView result{};
+        Recorder::Wire::Read(FixtureEvidence::mapping.live[call.span.slot],result);
+        if(result.committed && unsigned(result.record.site)==106){++controlEnds;lastControl=result.record;}
+    }
     if (call.action == Recorder::Adapter::Action::Observe &&
         call.site == Recorder::SiteId::MochiModelWorker &&
         call.kind == Recorder::EventKind::Started) {
         started.release();
         resumeWorker.acquire();
     }
+}
+
+bool ControlResult(unsigned count, Recorder::Outcome outcome, unsigned raw, bool owned)
+{
+    const auto& r=lastControl;
+    std::cout<<"set_controls_end="<<controlEnds<<" actual_raw="<<r.raw<<" sdk_error_reads="<<errorReads<<" ";
+    return controlEnds==count && (!count || (r.outcome==outcome && r.raw==raw &&
+        r.domain==(outcome==Recorder::Outcome::Unwound?Recorder::ResultDomain::None:Recorder::ResultDomain::Lmxxf) &&
+        (!owned || ((r.correlation.valid & Recorder::Correlation::OwnerEpoch) && r.correlation.ownerEpoch==7))));
 }
 
 // Every descriptor comes from the callback installed at api->prepareModel in
@@ -61,8 +79,11 @@ bool CompleteQueued(Host& host, const AmdPreSr::Frame& frame, const char* phase,
     worker.join();
 
     Need(parked && releasedModule && !host.preparingModel.load(), "worker boundary or cleanup failure");
-    if(controlRc){
-        const bool rejected=prepareCalls==before && !host.readyModel.epoch && host.modelRetryAfter!=0 && !host.api->controlsSentValid;
+    if(controlRc || throwControls){
+        const bool typed=ControlResult(1,throwControls?Recorder::Outcome::Unwound:Recorder::Outcome::Failed,
+                                      throwControls?0u:uint32_t(-831),true);
+        const bool rejected=typed && errorReads==unsigned(!throwControls) && attempts==1 &&
+            controlSession==host.session && lastSent==rawPasses && prepareCalls==before && !host.readyModel.epoch && host.modelRetryAfter!=0 && !host.api->controlsSentValid;
         std::cout<<"controls_rejected="<<rejected<<" attempts="<<attempts<<" prepares="<<prepareCalls<<" ready_epoch="<<host.readyModel.epoch<<"\n";
         return rejected;
     }
@@ -155,12 +176,14 @@ int Run(const std::string& name)
     const bool unlockChange=name=="unlock-changed";
     const auto route = mochiRouteGate.Request(DlssNr::Backend::MochiRoute::Adapter::Compatibility, 1);
     Need(mochiRouteGate.Publish(route, true, true), "compatibility admission did not open");
-    Need(Recorder::Adapter::Arm(), "recorder adapter already installed");
-    Recorder::Adapter::Ready(ObserveStart);
+    FixtureEvidence::Install();
+    Recorder::Adapter::dispatch.store(ObserveStart);
 
     Host host;
     host.api->controlDefaults.struct_size=sizeof(MochizukiNrControls);
-    controlRc=name=="controls-failed";
+    controlRc=name=="controls-failed" || name=="controls-normal-reject";
+    throwControls=name=="controls-unwind";
+    host.api->table.GetLastError=[](char*,size_t bytes){Need(bytes==256,"SDK last error buffer size");++errorReads;};
     ID3D12Resource colour;
     AmdPreSr::Frame frame;
     frame.colour = &colour;
@@ -168,19 +191,30 @@ int Run(const std::string& name)
     auto& config = *Config::Instance();
     config.SetNrAssetOriginal(false);
     config.MochizukiRenoPasses = unlockChange ? 8u : 2u;
+    if(name=="controls-no-session" || name=="controls-no-function"){
+        if(name=="controls-no-session")host.session=nullptr;
+        else host.api->setControls=nullptr;
+        const bool ok=!host.SendControls() && !attempts && !errorReads && ControlResult(0,Recorder::Outcome::Failed,0,false);
+        std::cout<<"invariant="<<(ok?"PASS":"FAIL")<<" case="<<name<<"\n";return ok?0:1;
+    }
+    if(name=="controls-normal-reject"){
+        const bool ok=host.Prepare(frame,settings)==Result::Ready && attempts==1 && controlSession==host.session &&
+            lastSent==2 && prepareCalls==1 && errorReads==1 && ControlResult(1,Recorder::Outcome::Failed,uint32_t(-831),false);
+        std::cout<<"invariant="<<(ok?"PASS":"FAIL")<<" case="<<name<<"\n";return ok?0:1;
+    }
     const bool priorCase=originalChange || passesChange || unlockChange || name=="cached-controls" ||
-        name=="equivalent-unlock" || name=="controls-failed" || name=="unchanged";
+        name=="equivalent-unlock" || throwControls || name=="controls-failed" || name=="unchanged";
     if(!priorCase)return LayoutCase(name,host,frame,settings)?0:1;
     if(name=="cached-controls")Need(host.SendControls() && attempts==1,"initial real control acceptance");
     constexpr std::uint64_t epoch = 7;
     auto request = [&] { return host.PrepareAsync(frame, settings, epoch); };
     Need(request() == Result::Deferred && threads == 1 && !prepareCalls, "initial queue boundary");
-    const bool first = CompleteQueued(host, frame, "initial", [&] {
+    bool first = CompleteQueued(host, frame, "initial", [&] {
         if (originalChange) config.SetNrAssetOriginal(true);
         if(unlockChange || name=="equivalent-unlock") config.MochizukiRenoUnlockPasses=true;
         if (passesChange) config.MochizukiRenoPasses = 3u;
     });
-    if(controlRc){
+    if(controlRc || throwControls){
         const bool rejected=first && request()!=Result::Ready && !queuedWorker;
         std::cout<<"invariant="<<(rejected?"PASS":"FAIL")<<" case="<<name<<"\n";return rejected?0:1;
     }
@@ -194,7 +228,9 @@ int Run(const std::string& name)
              host.readyModel.passes == (unlockChange?8u:passesChange ? 3u : 2u), "subsequent key does not reflect new setting");
     }
     Need(request() == Result::Ready && prepareCalls == threads && !queuedWorker, "stable key cache hit failed");
-    if(name=="cached-controls")Need(attempts==1,"equal accepted packet was resent");
+    if(name=="cached-controls")first &= attempts==1 && ControlResult(1,Recorder::Outcome::Returned,0,false);
+    if(name=="unchanged")first &= attempts==1 && !errorReads && controlSession==host.session &&
+        ControlResult(1,Recorder::Outcome::Returned,0,true);
     std::cout << "final_admission=Ready workers=" << threads << " strict_calls=" << prepareCalls << "\n";
     std::cout << "invariant=" << (first ? "PASS" : "FAIL") << " case=" << name << "\n";
     return first ? 0 : 1;
