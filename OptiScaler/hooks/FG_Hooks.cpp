@@ -1792,9 +1792,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (xefgOwner == fg && !xefgOwner->PresentSafe(false))
         {
             xefgPreparationRejected = true;
-            // Native guide admission may borrow this very provider's label 2.
-            if ((nativeSourceLease == fg || frameLock.Owner() == fg) &&
-                fg->Mutex.isOwnedByCurrentThread() && fg->Mutex.getOwner() == 2)
+            // A blocking caller may already hold this provider's Present mutex.
+            if (fg->Mutex.isOwnedByCurrentThread() && fg->Mutex.getOwner() == 2)
                 xefgOwner->SuppressAdmission();
             else
             {

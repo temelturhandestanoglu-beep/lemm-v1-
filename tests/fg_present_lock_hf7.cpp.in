@@ -70,6 +70,8 @@ int main(int argc,char** argv) {
         const auto verifyHold=[&](bool ownedByPresent){
             auto live=recordsFor(heldSite,fg.Mutex);
             check(live.size()==(ownedByPresent?1u:0u),"wrong number of actual Present hold records");
+            if (borrowed)
+                check(fg.Mutex.isOwnedByCurrentThread() && fg.Mutex.getOwner()==2,"outer Present mutex lost");
             if (ownedByPresent) {
                 const auto& r=live.front();
                 check(r.thread==caller && r.evidence==FE::EvidenceClass::CpuLock &&
@@ -149,6 +151,11 @@ int main(int argc,char** argv) {
         if (paused) {
             check(suppressions==(rejected?0u:1u),"incorrect paused suppression count");
             check(bool(invocation)==(!borrowed&&!rejected),"incorrect paused hold evidence");
+            if (borrowed) {
+                check(state.fgLastFrame==1 && PresentTest::marked==1 && PresentTest::latencyStarts==1 &&
+                      PresentTest::admissions==1,"borrowed paused frame was not admitted exactly once");
+                check(done==1 && statuses==1,"borrowed paused Present did not complete fence and status callbacks once");
+            }
         }
         std::cout<<"{\"case\":\""<<test<<"\",\"passed\":true,\"hold_invocation\":"<<invocation
                  <<",\"sdk_calls\":"<<nativeEntries<<",\"physical_calls\":"<<nativeCalls<<"}\n";
