@@ -1,0 +1,167 @@
+{
+  "helper_sha256": "2b4612b743195ba7aab450982e5a155f9735f9a16d67561cc27779cc72ac4fd7",
+  "cases": [
+    {
+      "case": "valid",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198614, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/0/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "empty",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 16, \"bytes\": 36645, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/1/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "foreign-hf4",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 23, \"bytes\": 555551, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/2/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "missing-record",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 24, \"bytes\": 191982, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/3/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "missing-verification",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 24, \"bytes\": 197944, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/4/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "verification-failed",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198615, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/5/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "verification-foreign-tree",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198614, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/6/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "verification-count",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198614, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/7/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "missing-combined",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 24, \"bytes\": 125685, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/8/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "missing-step",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 24, \"bytes\": 185933, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/9/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "missing-raw",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 24, \"bytes\": 198370, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/10/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "changed-combined",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198622, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/11/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "changed-step",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198622, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/12/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "rehashed-step",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 258862, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/13/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "rehashed-raw",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198622, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/14/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "out-of-order-chain",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198614, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/15/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "wrong-base",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198614, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/16/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "false-intermediate-tree",
+      "exit": 0,
+      "plan_written": true,
+      "passed": false,
+      "output": [
+        "{\"files\": 25, \"bytes\": 198614, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpwpezdm58/17/evidence/github-publication/upload-plan.json\"}"
+      ]
+    }
+  ]
+}

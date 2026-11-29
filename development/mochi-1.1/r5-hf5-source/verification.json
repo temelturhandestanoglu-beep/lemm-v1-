@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "isolated_index": "/workspace/library-files/lemmylevni-r5-hf5-20261129/evidence/source-reconstruction/index",
+  "isolated_objects": "/workspace/library-files/lemmylevni-r5-hf5-20261129/evidence/source-reconstruction/objects",
+  "read_only_alternates": "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r3/.git/objects",
+  "reconstructed_tree": "0941c0d7971c916f56a59fdc5ffb1b3a1993839c",
+  "expected_tree": "0941c0d7971c916f56a59fdc5ffb1b3a1993839c",
+  "reconstructed_commit": "59b6e3fafdfe567ba7519316fe1c5b5722b4ba91",
+  "original_worktree_clean": true,
+  "ordered_commit_reconstruction_passed": true,
+  "reconstructed_commits": 3
+}

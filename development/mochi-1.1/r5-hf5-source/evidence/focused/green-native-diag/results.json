@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Wno-unused-variable",
+    "-Wno-unused-parameter",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-native-diag/native_guide_diagnostics.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-native-diag/native_guide_diagnostics"
+  ],
+  "compile_exit": 0,
+  "run_exit": 0,
+  "gpu_executed": false,
+  "production_sha256": {
+    "OptiScaler/menu/menu_overlay_dx.cpp": "f19ac1ae4787e1e829d49f1d889ad5127b46ace26e94bf0e5981335997c4dfe0",
+    "OptiScaler/telemetry/NativeGuideDiagnostics.h": "2e7f7f5b8b6b0a0abed2f8d431b6fa7203bfd93e7395ce57ce898e6c3cc41474"
+  },
+  "extracted_sha256": "e21990713a5deaaa9994eb435ddae437a65461b0cb8a570561627fa064fcf4d1"
+}

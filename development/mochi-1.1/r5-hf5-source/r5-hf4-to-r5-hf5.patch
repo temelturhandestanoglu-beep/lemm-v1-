@@ -1,0 +1,1127 @@
+diff --git a/.github/workflows/birim-testleri.yml b/.github/workflows/birim-testleri.yml
+index 3b3005e2cfc97db3a2041c6e85ad59d1e3353338..6a24fa49725ef6c9a09c7c00004125b90f60a670 100644
+--- a/.github/workflows/birim-testleri.yml
++++ b/.github/workflows/birim-testleri.yml
+@@ -65,7 +65,7 @@ jobs:
+           set -euo pipefail
+           EVIDENCE="$RUNNER_TEMP/stabilization-s9"
+           mkdir -p "$EVIDENCE"
+-          for test in test_f5_photo_cost_s9 test_smooth_region163 test_f5_guide_safety test_f5_repaired_admission test_f5_continuity test_present_guide_safety test_present_submission_lifetime test_f5_history_reuse_s9 test_ffx_guide_gap test_guide_export_diagnostics; do
++          for test in test_f5_photo_cost_s9 test_smooth_region163 test_f5_guide_safety test_f5_repaired_admission test_f5_continuity test_present_guide_safety test_guide_completion_hf5 test_present_submission_lifetime test_f5_history_reuse_s9 test_ffx_guide_gap test_guide_export_diagnostics; do
+             python3 "tests/$test.py" --out "$EVIDENCE/$test" 2>&1 | tee "$EVIDENCE/$test.log"
+           done
+           python3 tests/test_f5_smooth_bytecode163.py 2>&1 | tee "$EVIDENCE/test_f5_smooth_bytecode163.log"
+diff --git a/OptiScaler/diagnostics/CoreGuideDetails.h b/OptiScaler/diagnostics/CoreGuideDetails.h
+index 6df48bb5cc6c462d6b2674130bffc4e69ae0f35b..8a561be9547b4d1b2ec4142b422344f9cfb17f34 100644
+--- a/OptiScaler/diagnostics/CoreGuideDetails.h
++++ b/OptiScaler/diagnostics/CoreGuideDetails.h
+@@ -75,5 +75,43 @@ enum class CoreGuideDetail : std::uint32_t
+     SourceDetailRecord = 0x47000042u,
+     PostLutRecord = 0x47000043u,
+     GuideFenceRead = 0x47000044u,
++    InputDepthDesc = 0x47000045u,
++    InputDepthDevice = 0x47000046u,
++    GuideHeapBind = 0x47000047u,
++    GuideCpuHandle = 0x47000048u,
++    GuideGpuHandle = 0x47000049u,
++    GuideClearHandle = 0x4700004au,
++    MotionDesc = 0x4700004bu,
++    DepthDesc = 0x4700004cu,
++    MotionShaderUav = 0x4700004du,
++    DepthShaderUav = 0x4700004eu,
++    MotionClearUav = 0x4700004fu,
++    DepthClearUav = 0x47000050u,
++    MotionToUav = 0x47000051u,
++    DepthToUav = 0x47000052u,
++    MotionClear = 0x47000053u,
++    DepthClear = 0x47000054u,
++    MotionUavToRead = 0x47000055u,
++    DepthUavToRead = 0x47000056u,
++    DepthToCopyDest = 0x47000057u,
++    InputDepthToCopySource = 0x47000058u,
++    DepthRegionCopy = 0x47000059u,
++    DepthResourceCopy = 0x4700005au,
++    InputDepthRestore = 0x4700005bu,
++    DepthCopyToRead = 0x4700005cu,
++    MotionDescriptorStride = 0x4700005du,
++    DepthDescriptorStride = 0x4700005eu,
++    NativeMotionToCopySource = 0x4700005fu,
++    MotionToCopyDest = 0x47000060u,
++    NativeMotionCopy = 0x47000061u,
++    MotionCopyToRead = 0x47000062u,
++    NativeMotionRestore = 0x47000063u,
++    F5Construct = 0x47000064u,
++    F5Init = 0x47000065u,
++    SnapshotEventCreate = 0x47000066u,
++    SnapshotEventReset = 0x47000067u,
++    SnapshotFenceArm = 0x47000068u,
++    SnapshotEventWait = 0x47000069u,
++    FlowProviderTransition = 0x4700006au,
+ };
+ }
+diff --git a/OptiScaler/dlssnr/amd/PresentExperimental.h b/OptiScaler/dlssnr/amd/PresentExperimental.h
+index 099738f1d9d5dd95ae3b5d8c4afd036aa39badfd..abd42288366c674bfd342c1b7a0e0b51f7c9a96e 100644
+--- a/OptiScaler/dlssnr/amd/PresentExperimental.h
++++ b/OptiScaler/dlssnr/amd/PresentExperimental.h
+@@ -52,6 +52,7 @@
+ #include <mutex>
+ #include <memory>
+ #include <stdexcept>
++#include <string_view>
+ #include <exception>
+ #include <vector>
+ #define ffxGetCommandListDX12 OptiFfxGetCommandListDX12
+@@ -201,6 +202,55 @@ struct Context
+     unsigned RemainingGuideBudget() const {
+         return MotionEvidence::RemainingMs(liveGuideBudget,liveGuideStart,Lemmylevni::NrContinuity::CpuNowNs());
+     }
++    // The fence and this manual-reset event live with the Context across size changes.
++    // After a timeout, keep the registration until both its fence and notification arrive.
++    struct SnapshotWaitEvent {
++        HANDLE handle=nullptr;
++        UINT64 registered=0;
++        bool creationAttempted=false;
++        ~SnapshotWaitEvent() { if(handle) CloseHandle(handle); }
++    } snapshotWait;
++    UINT64 ObserveSnapshotCompletion(UINT64 completed,bool& waited) {
++        // Win32 accepts only whole milliseconds. Round down the time left before
++        // the shared deadline, both before registering and immediately before waiting.
++        const auto remainingWaitMs = [this]() -> unsigned {
++            constexpr std::uint64_t nsPerMs = 1'000'000;
++            const auto nowNs = Lemmylevni::NrContinuity::CpuNowNs();
++            if(nowNs < liveGuideStart)return 0;
++            const auto elapsedNs = nowNs - liveGuideStart;
++            const auto budgetNs = liveGuideBudget * nsPerMs;
++            if(elapsedNs >= budgetNs)return 0;
++            return static_cast<unsigned>((budgetNs - elapsedNs) / nsPerMs);
++        };
++        if(completed==UINT64_MAX || completed>=serial || !remainingWaitMs())return completed;
++        [[maybe_unused]] GuideProgress::PreserveLastError preserve;
++        auto& event=snapshotWait;
++        if(!event.creationAttempted){
++            event.creationAttempted=true;
++            event.handle=GuideProgress::Call(GuideDetail::SnapshotEventCreate, [&] {
++                return CreateEventW(nullptr,TRUE,FALSE,nullptr);
++            });
++        }
++        const bool reusable=event.handle && (!event.registered || (completed>=event.registered &&
++            GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] { return WaitForSingleObject(event.handle,0); })==WAIT_OBJECT_0));
++        if(reusable && GuideProgress::Call(GuideDetail::SnapshotEventReset, [&] { return ResetEvent(event.handle); })){
++            event.registered=0;
++            if(SUCCEEDED(GuideProgress::Call(GuideDetail::SnapshotFenceArm, [&] {
++                    return snapshotFence->SetEventOnCompletion(serial,event.handle);
++                }))){
++                event.registered=serial;
++                GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] {
++                    const auto remaining=remainingWaitMs();
++                    if(remaining){
++                        waited=true;
++                        (void)WaitForSingleObject(event.handle,remaining);
++                    }
++                });
++            }
++        }
++        // A wake, a failure and a timeout racing a real completion are all hints.
++        return GuideProgress::Call(GuideDetail::GuideFenceRead, [&] { return snapshotFence->GetCompletedValue(); });
++    }
+     FrameLifecycle::FrameIdentity currentIdentity{};
+     FrameLifecycle::FrameIdentity CurrentFrameIdentity() const {return currentIdentity;}
+     LegacyGuideSafety::FrameStamp previousGuideInput{};
+@@ -231,12 +281,22 @@ struct Context
+     void CopyNativeMotion() {
+         const auto state=static_cast<D3D12_RESOURCE_STATES>(heldNative.mvReceipt.trackedState);
+         if(state!=D3D12_RESOURCE_STATE_COPY_SOURCE)
+-            Transition(cmd.Get(),heldNative.mv.Get(),state,D3D12_RESOURCE_STATE_COPY_SOURCE);
+-        Transition(cmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_DEST);
+-        cmd->CopyResource(motion.Get(),heldNative.mv.Get());
+-        Transition(cmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
++            GuideProgress::Call(GuideDetail::NativeMotionToCopySource, [&] {
++                Transition(cmd.Get(),heldNative.mv.Get(),state,D3D12_RESOURCE_STATE_COPY_SOURCE);
++            });
++        GuideProgress::Call(GuideDetail::MotionToCopyDest, [&] {
++            Transition(cmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_DEST);
++        });
++        GuideProgress::Call(GuideDetail::NativeMotionCopy, [&] {
++            cmd->CopyResource(motion.Get(),heldNative.mv.Get());
++        });
++        GuideProgress::Call(GuideDetail::MotionCopyToRead, [&] {
++            Transition(cmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
++        });
+         if(state!=D3D12_RESOURCE_STATE_COPY_SOURCE)
+-            Transition(cmd.Get(),heldNative.mv.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,state);
++            GuideProgress::Call(GuideDetail::NativeMotionRestore, [&] {
++                Transition(cmd.Get(),heldNative.mv.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,state);
++            });
+     }
+     AmdPreSr::NrLayers::Dx12* layers=nullptr; // retained with Context on uncertain submission
+     ComPtr<ID3D12Resource> layerOriginal,layerHeld;
+@@ -264,6 +324,7 @@ struct Context
+     std::unique_ptr<F5LegacyFlow> f5Flow;
+     FlowContinuity flowContinuity;
+     UINT flowSignature = UINT_MAX;
++    std::string_view loggedFlowProvider="none";
+     DlssNr::LegacyFrame::SourceStamp guideSource{};
+     // Separate from NR/timing epochs: a foveation/model change does not change the full-size optical-flow pair.
+     std::uint64_t guideEpoch=1;
+@@ -1165,70 +1226,102 @@ struct Context
+         const bool cornerDepth=realDepth && renderWidth && renderHeight;
+         if (cornerDepth)
+         {
+-            const auto desc = realDepth->GetDesc();
++            const auto desc = GuideProgress::Call(GuideDetail::InputDepthDesc, [&] { return realDepth->GetDesc(); });
+             ComPtr<ID3D12Device> depthDevice;
+             if (realDepth == depth.Get() || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D ||
+                 desc.Width != renderWidth || desc.Height != renderHeight || desc.Format != DXGI_FORMAT_R32_FLOAT ||
+                 desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0 || desc.MipLevels != 1 ||
+-                desc.DepthOrArraySize != 1 || FAILED(realDepth->GetDevice(IID_PPV_ARGS(&depthDevice))) ||
++                desc.DepthOrArraySize != 1 || FAILED(GuideProgress::Call(GuideDetail::InputDepthDevice, [&] {
++                    return realDepth->GetDevice(IID_PPV_ARGS(&depthDevice));
++                })) ||
+                 depthDevice.Get() != device.Get())
+                 realDepth = nullptr;
+         }
+         else if (realDepth)
+         {
+-            const auto desc = realDepth->GetDesc();
++            const auto desc = GuideProgress::Call(GuideDetail::InputDepthDesc, [&] { return realDepth->GetDesc(); });
+             ComPtr<ID3D12Device> depthDevice;
+             if (realDepth == depth.Get() || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D ||
+                 desc.Width != width || desc.Height != height || desc.Format != DXGI_FORMAT_R32_FLOAT ||
+                 desc.SampleDesc.Count != 1 || desc.SampleDesc.Quality != 0 || desc.MipLevels != 1 ||
+-                desc.DepthOrArraySize != 1 || FAILED(realDepth->GetDevice(IID_PPV_ARGS(&depthDevice))) ||
++                desc.DepthOrArraySize != 1 || FAILED(GuideProgress::Call(GuideDetail::InputDepthDevice, [&] {
++                    return realDepth->GetDevice(IID_PPV_ARGS(&depthDevice));
++                })) ||
+                 depthDevice.Get() != device.Get())
+                 realDepth = nullptr;
+         }
+         ID3D12DescriptorHeap* heaps[] = { heap.Get() };
+         const auto inputDepthState=usingNative ? static_cast<D3D12_RESOURCE_STATES>(heldNative.depthReceipt.trackedState)
+                                               : D3D12_RESOURCE_STATE_COMMON;
+-        cmd->SetDescriptorHeaps(1, heaps);
+-        auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
+-        auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
+-        auto clear = clearCpu->GetCPUDescriptorHandleForHeapStart();
++        GuideProgress::Call(GuideDetail::GuideHeapBind, [&] {
++            cmd->SetDescriptorHeaps(1, heaps);
++        });
++        auto cpu = GuideProgress::Call(GuideDetail::GuideCpuHandle, [&] { return heap->GetCPUDescriptorHandleForHeapStart(); });
++        auto gpu = GuideProgress::Call(GuideDetail::GuideGpuHandle, [&] { return heap->GetGPUDescriptorHandleForHeapStart(); });
++        auto clear = GuideProgress::Call(GuideDetail::GuideClearHandle, [&] { return clearCpu->GetCPUDescriptorHandleForHeapStart(); });
+         for (auto r : { motion.Get(), depth.Get() })
+         {
+             if (r == depth.Get() && realDepth)
+             {
+                 if(!usingNative && lease) lease->Recorded(realDepth);
+-                Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
++                GuideProgress::Call(GuideDetail::DepthToCopyDest, [&] {
++                    Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST);
++                });
+                 if(inputDepthState!=D3D12_RESOURCE_STATE_COPY_SOURCE)
+-                    Transition(cmd.Get(), realDepth,inputDepthState,D3D12_RESOURCE_STATE_COPY_SOURCE);
++                    GuideProgress::Call(GuideDetail::InputDepthToCopySource, [&] {
++                        Transition(cmd.Get(), realDepth,inputDepthState,D3D12_RESOURCE_STATE_COPY_SOURCE);
++                    });
+                 if (cornerDepth)
+                 {
+                     D3D12_TEXTURE_COPY_LOCATION to {}, from {};
+                     to.pResource = depth.Get();
+                     from.pResource = realDepth;
+-                    cmd->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
++                    GuideProgress::Call(GuideDetail::DepthRegionCopy, [&] {
++                        cmd->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
++                    });
+                 }
+                 else
+-                    cmd->CopyResource(depth.Get(), realDepth);
++                    GuideProgress::Call(GuideDetail::DepthResourceCopy, [&] {
++                        cmd->CopyResource(depth.Get(), realDepth);
++                    });
+                 if(inputDepthState!=D3D12_RESOURCE_STATE_COPY_SOURCE)
+-                    Transition(cmd.Get(), realDepth,D3D12_RESOURCE_STATE_COPY_SOURCE,inputDepthState);
+-                Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COPY_DEST,
+-                           D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
++                    GuideProgress::Call(GuideDetail::InputDepthRestore, [&] {
++                        Transition(cmd.Get(), realDepth,D3D12_RESOURCE_STATE_COPY_SOURCE,inputDepthState);
++                    });
++                GuideProgress::Call(GuideDetail::DepthCopyToRead, [&] {
++                    Transition(cmd.Get(), depth.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
++                });
+                 continue;
+             }
+             D3D12_UNORDERED_ACCESS_VIEW_DESC u {};
+-            u.Format = r->GetDesc().Format;
++            const bool isMotion = r == motion.Get();
++            u.Format = GuideProgress::Call(isMotion ? GuideDetail::MotionDesc : GuideDetail::DepthDesc,
++                [&] { return r->GetDesc().Format; });
+             u.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+             // Distinct descriptors for the two clears, never overwritten while executing.
+-            device->CreateUnorderedAccessView(r, nullptr, &u, cpu);
+-            device->CreateUnorderedAccessView(r, nullptr, &u, clear);
+-            Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
++            GuideProgress::Call(isMotion ? GuideDetail::MotionShaderUav : GuideDetail::DepthShaderUav, [&] {
++                device->CreateUnorderedAccessView(r, nullptr, &u, cpu);
++            });
++            GuideProgress::Call(isMotion ? GuideDetail::MotionClearUav : GuideDetail::DepthClearUav, [&] {
++                device->CreateUnorderedAccessView(r, nullptr, &u, clear);
++            });
++            GuideProgress::Call(isMotion ? GuideDetail::MotionToUav : GuideDetail::DepthToUav, [&] {
++                Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
++            });
+             float values[4] = { r == depth.Get() ? 0.5f : 0.f, 0, 0, 0 };
+-            cmd->ClearUnorderedAccessViewFloat(gpu, clear, r, values, 0, nullptr);
+-            Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+-                       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+-            clear.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+-            cpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+-            gpu.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
++            GuideProgress::Call(isMotion ? GuideDetail::MotionClear : GuideDetail::DepthClear, [&] {
++                cmd->ClearUnorderedAccessViewFloat(gpu, clear, r, values, 0, nullptr);
++            });
++            GuideProgress::Call(isMotion ? GuideDetail::MotionUavToRead : GuideDetail::DepthUavToRead, [&] {
++                Transition(cmd.Get(), r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
++            });
++            const auto descriptorStride = [&] {
++                return GuideProgress::Call(isMotion ? GuideDetail::MotionDescriptorStride : GuideDetail::DepthDescriptorStride,
++                    [&] { return device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV); });
++            };
++            clear.ptr += descriptorStride();
++            cpu.ptr += descriptorStride();
++            gpu.ptr += descriptorStride();
+         }
+         const auto config = Config::Instance();
+         const bool useF5 = !usingNative && config->LegacyFlowEngine.value_or_default() == 1;
+@@ -1244,6 +1337,15 @@ struct Context
+                      (flowSettings.stillHud ? 8u : 0u) | (flowSettings.background ? 16u : 0u) | (flowSettings.exposureGuard ? 128u : 0u) : 0u);
+         using Reset=FrameLifecycle::ResetReason;
+         const auto identity=CurrentFrameIdentity();
++        const std::string_view provider=usingNative ? "native" : useF5 ? "F5" : "FFX";
++        if(loggedFlowProvider!=provider){
++            GuideProgress::Scope transition(GuideDetail::FlowProviderTransition);
++            [[maybe_unused]] GuideProgress::PreserveLastError preserve;
++            LOG_INFO("GUIDE-PROVIDER old={} new={} source={}/{} session={} render={} present={} swapchain={} viewport={}",
++                     loggedFlowProvider,provider,source.identity,source.generation,identity.sessionGeneration,
++                     identity.renderFrameId,identity.presentId,identity.swapchainGeneration,identity.viewportId);
++            loggedFlowProvider=provider;
++        }
+         Reset boundary=Reset::None;
+         if(lastSubmittedIdentity.Valid() && identity.Valid()) {
+             if(lastSubmittedIdentity.sessionGeneration!=identity.sessionGeneration ||
+@@ -1276,8 +1378,9 @@ struct Context
+             flowValid=true;
+         } else if (useF5) {
+             if (!f5Flow) {
+-                f5Flow = std::make_unique<F5LegacyFlow>();
+-                if (!f5Flow->Init(device.Get())) LOG_WARN("F5 motion: {}", f5Flow->Error());
++                f5Flow = GuideProgress::Call(GuideDetail::F5Construct, [&] { return std::make_unique<F5LegacyFlow>(); });
++                if (!GuideProgress::Call(GuideDetail::F5Init, [&] { return f5Flow->Init(device.Get()); }))
++                    LOG_WARN("F5 motion: {}", f5Flow->Error());
+                 else LOG_INFO("NR-TRANSIENT-3 spatial cut guard available={}", f5Flow->TransientGuardAvailable());
+             }
+             sceneCut = GuideProgress::Call(GuideDetail::F5Readback, [&] { return f5Flow->ReadSceneCut(); });
+@@ -2382,11 +2485,16 @@ struct Context
+                     Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait, GuideDetail::FrameCompletionWait,
+                     [&] { return WaitForFrame(frameGrant()); }))heldBack.Reset();
+             } else if(!pipelined)ReleaseBackBuffer();
+-            observation.completionWaitUs=NC::ElapsedUs(completionWaitStart);
+             observation.completionWaited=!snapshotRecorded;
++            if(!snapshotRecorded)observation.completionWaitUs=NC::ElapsedUs(completionWaitStart);
+             // Read current cut evidence only from the completion used by export.
+             // Leave it available for the next NR history decision.
+-            const auto completed=GuideProgress::Call(GuideDetail::GuideFenceRead, [&] { return guideFence->GetCompletedValue(); });
++            auto completed=GuideProgress::Call(GuideDetail::GuideFenceRead, [&] { return guideFence->GetCompletedValue(); });
++            if(snapshotRecorded){
++                if(motionSubmissionProven)
++                    completed=ObserveSnapshotCompletion(completed,observation.completionWaited);
++                observation.completionWaitUs=NC::ElapsedUs(completionWaitStart);
++            }
+             guideCompletion={lastGuideFrame.identity,reinterpret_cast<std::uintptr_t>(queue.Get()),
+                 reinterpret_cast<std::uintptr_t>(guideFence),reinterpret_cast<std::uintptr_t>(guideList),
+                 serial,guideEpoch,completed,reinterpret_cast<std::uintptr_t>(snapshotRecorded?snapshotDepth.Get():depth.Get())};
+diff --git a/OptiScaler/menu/MfgTelemetryMenu.h b/OptiScaler/menu/MfgTelemetryMenu.h
+index 235d39d9f1e9a44801e9d8a99d8a23235b004bcb..c7cbb1a0a324c46e328f9b24d3981cf86db79c47 100644
+--- a/OptiScaler/menu/MfgTelemetryMenu.h
++++ b/OptiScaler/menu/MfgTelemetryMenu.h
+@@ -65,7 +65,7 @@ inline bool DrawMfgTelemetry(bool& enabled, double now, const MochizukiNrInfo* r
+             ImGui::Text("Tahmini sahne değişimi: %llu",(unsigned long long)continuity.sceneCuts);
+             ImGui::Text("CPU aşamaları (ms): önceki kare bekleme %.3f | kılavuz %.3f | NR kaydı %.3f | gönderim %.3f | toplam %.3f",
+                 continuity.waitUs/1000.,continuity.guideUs/1000.,continuity.recordUs/1000.,continuity.submitUs/1000.,continuity.cpuTotalUs/1000.);
+-            if(continuity.completionWaited) ImGui::Text("Bu karenin tamamlanmasını bekleme: %.3f ms (pencerede en uzun %.3f ms)",
++            if(continuity.completionWaited) ImGui::Text("Kare/kılavuz tamamlanmasını bekleme: %.3f ms (pencerede en uzun %.3f ms)",
+                 continuity.completionWaitUs/1000.,continuity.completionWaitMaxUs/1000.);
+             else ImGui::TextUnformatted("Bu karede CPU tamamlanma beklemesi uygulanmadı.");
+             if(continuity.intervalCount) ImGui::Text("NR çağrı aralığı (ms): p50 %.3f | p95 %.3f | en uzun %.3f (%u örnek)",
+diff --git a/OptiScaler/resource.h b/OptiScaler/resource.h
+index 49f83ce9df8b50c999b7fe9e29cef51a3ae1901c..566bbee23d858449d484e9804182310c19efaf5e 100644
+--- a/OptiScaler/resource.h
++++ b/OptiScaler/resource.h
+@@ -30,7 +30,7 @@
+ // show. VER_MAJOR/MINOR/HOTFIX above stay the upstream base: the update check compares them with
+ // upstream's latest release, and they are the DLL's file version.
+ #define VER_FORK_VERSION "1.1"
+-#define VER_FORK_RELEASE_BUILD "base-r5-hf4"
++#define VER_FORK_RELEASE_BUILD "base-r5-hf5"
+ #define VER_FORK_LABEL VER_FORK_VERSION " " VER_FORK_RELEASE_BUILD
+ #ifndef VER_FORK_TAG
+ #define VER_FORK_TAG "-lemmylevni"
+diff --git a/docs/superpowers/plans/2026-11-29-hf5-guide-wait.md b/docs/superpowers/plans/2026-11-29-hf5-guide-wait.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..674fd2aee631245bad8051db4ef0d20560562b00
+--- /dev/null
++++ b/docs/superpowers/plans/2026-11-29-hf5-guide-wait.md
+@@ -0,0 +1,60 @@
++# HF5 Guide Completion Implementation Plan
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
++
++**Goal:** Restore completion-aware admission of independent guide snapshots within the existing frame budget and expose the remaining PrepareGuides stall accurately.
++
++**Architecture:** Keep HF4's independent snapshot and actual producer signal. Add bounded observation of that signal under the existing deadline, retaining one identity-bound final proof. Extend the existing detail word for the remaining preparation boundaries; retain all NR ownership and bridge behavior.
++
++**Tech Stack:** C++20, D3D12, Windows synchronization, Python CPU fixture runners, Linux Windows cross toolchain.
++
++**Spec:** `docs/superpowers/specs/2026-11-29-hf5-guide-wait.md`
++
++## Global Constraints
++
++- Base source: `06222f809475575e7edabd990bdbf56f089eaabc` (HF4).
++- Existing total guide deadline remains default/cap 16 ms; no renewed full allowance and no host deadline changes.
++- A real, matching producer fence observation is mandatory for snapshot export; main/post fences still own reuse and retirement.
++- Journal remains 320 bytes, version 1; all existing detail values and runtime ABI remain unchanged.
++- Only core release identity becomes `base-r5-hf5`; HF4 runtime source edition and delivered binary remain unchanged.
++- File version 10.0.0.1 and product version 1.1.0.5 remain unchanged.
++- No physical GPU/game acceptance is claimed; no speculative F5 initialization redesign or profile/quality change.
++
++## Review Focus
++
++- Snapshot completes during the allowed wait while consumer remains pending: export succeeds without retiring consumer resources.
++- Event setup uses the last portion of the grant: wait does not restart a 16 ms allowance.
++- Event failure, stale wake, failed signal and UINT64_MAX: no unsafe export and no null-handle blocking.
++- Current scene cut or F5 rejection arrives with completion: the same final proof controls both safety and export.
++- Resize/SDK lease or post/native layouts remain live: no event/resource retirement by guide completion alone.
++
++---
++
++### Task 1: Bounded producer completion, precise diagnostics and core identity
++
++**Files:**
++- Modify: `OptiScaler/dlssnr/amd/PresentExperimental.h`
++- Modify: `OptiScaler/diagnostics/CoreGuideDetails.h`
++- Modify: `tests/test_present_guide_safety.py`
++- Modify: `tests/present_guide_safety_fixture.cpp.in`
++- Create: `tests/test_guide_completion_hf5.py` (production extraction/fixture boundary tests; auxiliary `.cpp.in` under tests permitted if needed)
++- Modify: `tests/test_host_progress_hf4.py` and `tests/host_progress_win_boundary/` only for necessary real PrepareGuides detail fixtures
++- Modify: `.github/workflows/birim-testleri.yml` to run the new behavior tests in the existing guide/host group
++- Modify: `OptiScaler/resource.h` and `packaging/v110/test_historical_contracts.py` for the exact current core HF5 identity only
++- Modify: `provenance/mochi110-upstream.json` to add the HF5 scope without changing historical provenance
++- Fixture compatibility edits are allowed only when actual production extraction requires them; keep existing behavioral assertions.
++
++**Interfaces:**
++- Consumes: `MotionEvidence::Completion`, `MotionEvidence::RemainingMs`, `Context::RemainingGuideBudget`, actual snapshot/main/post fence and ownership state, `GuideProgress::Call` and `Scope`.
++- Produces: a Context-owned bounded snapshot completion observation and stable detailed journal markers, used by the unchanged proof gates. Preserve public APIs and `FinishExport` identity validation.
++
++- [ ] **Step 1: Write the failing runtime-boundary regressions.** Name the production break each assertion catches. In `test_guide_completion_hf5.py`, exercise the real extracted Context path with a producer initially one value behind, completion during a 3 ms remaining grant, and a still-pending consumer. Assert matching snapshot export, no main retirement and no renewed budget. Add ready, budget-expired, failed-signal, removed-device, event-failure and delayed scene-cut/F5 cases with literal expected outcomes.
++- [ ] **Step 2: Run against HF4 and retain RED evidence.** Expected failure is rejected normally completing snapshot, not missing symbols or fixture compilation failure. Reuse the existing real Context extraction and substitute only platform boundaries.
++- [ ] **Step 3: Add the minimal Context-owned snapshot wait.** Preserve lifetime and identity proof; read before waiting, recalculate the remaining grant after event setup, wait only on a nonnull event for the real snapshot signal, then read once for authoritative safety/export. Update timing observation to truthfully indicate that a snapshot wait was attempted without claiming a full NR wait.
++- [ ] **Step 4: Add fine PrepareGuides details with behavioral RED/GREEN evidence.** Keep IDs through `0x47000044` unchanged; allocate subsequent values with descriptive names. Cover the spec's unlabelled boundaries, plus a provider-change record before first F5 initialization. Test the real shared journal from an independent reader during a blocked callback and verify unchanged results, call sequence, parent age and LastError.
++- [ ] **Step 5: Run focused GREEN checks.** Run new guide-completion tests, `test_present_guide_safety.py`, `test_guide_export_diagnostics.py`, `test_host_progress_hf4.py`, `test_present_submission_lifetime.py`, native/post guide tests and `packaging/v110/test_historical_contracts.py`, writing outputs under `/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/`. Include event and resize/reuse cases from Review Focus. Do not alter current HF4 runtime behavior or edition.
++- [ ] **Step 6: Self-review, commit and report.** Update only the current core identity to HF5, document the diagnostic limit, and commit the scoped implementation/tests. Controller then runs the full committed workflow and clean core build once after independent review; do not launch a duplicate broad workflow or binary build in the implementer.
++
++## Controller verification and delivery
++
++Review Task 1 against this spec, fix identified defects through the same implementer, then obtain whole-branch review. Freeze the final source/tree, run the committed full CPU workflow and clean core build. Verify exports/imports and unchanged runtime SHA against HF4, create the one-DLL ZIP, preserve a private source checkpoint and project memory, and deliver only the necessary patch with brief test limits.
+diff --git a/docs/superpowers/specs/2026-11-29-hf5-guide-wait.md b/docs/superpowers/specs/2026-11-29-hf5-guide-wait.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..96f9fc13b08c856ef9ab80458c155a35a3cc3d7f
+--- /dev/null
++++ b/docs/superpowers/specs/2026-11-29-hf5-guide-wait.md
+@@ -0,0 +1,89 @@
++# HF5: bounded guide completion and precise prepare diagnostics
++
++## Evidence and outcome
++
++Base source: `06222f809475575e7edabd990bdbf56f089eaabc` (HF4).
++The user's 29 November 2026 03:09:50–03:12:02 Turkey-time session
++`11400839959937025` loaded HF4 core and runtime. After the first real NR
++frame, 31 full FG windows contain 3,694 presents: 12 interpolated, 16 single,
++3,666 unprepared. Of 32 active-NR guide samples, 31 have producer-pending
++with completed=required-1. All sampled IL3 jobs use one actual pass.
++
++HF4 correctly separated the guide snapshot's producer fence from the NR
++consumer fence, but polls the snapshot only once without granting any of
++the remaining guide budget. That poll can reject a normally progressing
++producer before its imminent completion. Fix that admission regression.
++
++The terminal host sample is CoreGuides/GuidePrepare (0x47000010), with an
++inclusive age of 172 ms. It does not identify a single blocked API. Add
++suboperation diagnostics, including cold F5 initialization, without
++claiming to have fixed that separate unexplained stall.
++
++## Required behavior
++
++1. Only an actually submitted and successfully signalled independent
++   snapshot may receive a bounded CPU wait on its own fence. Use the
++   existing total guide deadline (default/cap 16 ms), including time already
++   spent waiting for the previous frame, recording and submitting. Recompute
++   the remaining grant after event setup; do not start a new full allowance.
++2. Poll first. Completed work incurs no wait. Zero/expired budget, failed
++   signal, event failure, a pending fence or device removal never fabricate
++   completion. A final real fence observation is authoritative even if an
++   event wakes spuriously or a timeout races completion. Never arm a null
++   event (that API would block indefinitely). No busy spin or infinite wait.
++3. An event, if used, is owned by the Context/snapshot lifetime, reused
++   safely, and retired only with the existing real completion/retirement
++   proof. No per-frame allocation loop or accumulated registrations. Failure
++   to allocate or arm the event leaves a truthful poll-only/fail-closed guide
++   result; it must not disable or falsely complete NR.
++4. Use one final identity-bound completion observation for current scene-cut
++   readback, F5 safety, producer validation and guide export. Preserve every
++   frame/source/epoch/queue/fence/list/depth validation and SDK lease. The
++   main and post fences still govern allocator/resource reuse and retirement.
++5. Preserve the existing no-snapshot, native, postscaled, nonpipelined,
++   guides-only and failed-submission paths. Do not wait on the full NR
++   consumer in the independent snapshot path. Do not increase host deadlines.
++6. Add stable noncolliding detail IDs to the existing 320-byte version-1
++   journal. Instrument the previously unlabelled potentially blocking
++   PrepareGuides calls: depth description/device queries, heap binding and
++   handle queries, motion/depth UAV creation and clear, state transitions,
++   depth copy, descriptor stride query, native motion copying, F5 construction
++   and first Init. Distinguish motion and depth and the transition direction.
++   Existing detail values remain unchanged. Preserve LastError, exceptions,
++   return values and parent identity/time behavior; no per-frame file logging.
++7. Add a low-frequency flow-provider transition record from the render
++   owner, including old/new provider and current source/frame identity, so a
++   first F5 selection can be correlated with its Init detail. No speculative
++   F5 async redesign or descriptor caching in this patch.
++
++## Release boundary
++
++Only the core DLL is rebuilt as `base-r5-hf5`. Runtime remains exactly the
++HF4 binary and edition. File version 10.0.0.1 and product version 1.1.0.5,
++exports/import module set, journal layout, shader/model/profile choices,
++Frame Reuse preference, bridge and host timeout policy stay unchanged.
++
++Delivery is one ZIP with exactly `OptiScaler64/OptiScaler.dll`, installed
++over HF4. No runtime rebuild, full installer or new dependency. CPU tests
++and cross compilation are not physical GPU/game acceptance.
++
++## Validation
++
++Reproduce an initially pending producer that completes inside the remaining
++grant while the NR consumer stays pending. It must be exported with the
++real matching proof after the fix; HF4 must reject it. Test delayed-current
++scene cut/F5 safety, already-ready/zero-budget/expired-budget, device removal,
++failed signal, event creation/arm/reset/wait failure and stale event wake.
++Test budget consumption during event setup, pending main/post ownership,
++resize/retirement and unchanged no-snapshot fallback. Use actual production
++Context sections, not a reimplementation of the wait algorithm.
++
++For diagnostics, block real extracted PrepareGuides boundary callbacks in
++CPU fixtures and observe the real shared journal from another thread. Pin
++F5 Init and at least one motion clear/UAV and depth-copy boundary, preserved
++parent entry time and no changed call result/order. Preserve evidence that
++the new assertions fail against HF4 rather than merely fail to compile.
++
++Run the final committed full CPU workflow once and a clean core build,
++verify the binary interface and exact two-stage source/build provenance,
++then package the one required DLL. Record game acceptance as pending.
+diff --git a/packaging/v110/test_historical_contracts.py b/packaging/v110/test_historical_contracts.py
+index 15606aed2688adccae4024c150f09a2ca5ed05b0..09e5ed5b4877f789b39abc10fe0d5f782c3075b5 100644
+--- a/packaging/v110/test_historical_contracts.py
++++ b/packaging/v110/test_historical_contracts.py
+@@ -17,7 +17,7 @@ class CurrentVersionContract(unittest.TestCase):
+     def test_actual_resource_keeps_upstream_file_and_new_product_versions_separate(self):
+         header = ROOT / 'OptiScaler/resource.h'
+         text = header.read_text(encoding='utf-8-sig')
+-        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5-hf4')]:
++        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5-hf5')]:
+             self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
+         compiler = shutil.which('c++')
+         self.assertIsNotNone(compiler)
+@@ -31,8 +31,8 @@ static_assert(file[0] == 10 && file[1] == 0 && file[2] == 0 && file[3] == 1);
+ static_assert(product[0] == 1 && product[1] == 1 && product[2] == 0 && product[3] == 5);
+ static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
+ static_assert(std::string_view(VER_FORK_VERSION) == "1.1");
+-static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5-hf4");
+-static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 base-r5-hf4");
++static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5-hf5");
++static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 base-r5-hf5");
+ '''
+         result = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
+                                  '-I', str(header.parent), '-'], input=source, text=True,
+@@ -56,7 +56,7 @@ def flatten(suite):
+ def load_tests(loader, tests, pattern):
+     # Every historical test is retained verbatim except its assertion that the
+     # *current* header still says 1.04 rc2. The replacement checks all the same
+-    # file/product boundaries with the current 1.1 base-r5-hf4 identity.
++    # file/product boundaries with the current 1.1 base-r5-hf5 identity.
+     suite, replaced, adapted = unittest.TestSuite(), 0, 0
+     sys.path.insert(0, str(HERE.parent / 'v104'))
+     for path in sorted((HERE.parent / 'v104').glob('test_*.py')):
+diff --git a/provenance/mochi110-upstream.json b/provenance/mochi110-upstream.json
+index 917a7098a91d0956d4b6ecf900cf2b1b0a4e33f2..c6646b96e4a2445eb098b16e56628d0f29fbb92b 100644
+--- a/provenance/mochi110-upstream.json
++++ b/provenance/mochi110-upstream.json
+@@ -10183,5 +10183,12 @@
+       "sha256": "5418af74ea7c62bc61cc03bc3e8247631f333f3f17de9ae18a2dff129c7e98a6",
+       "reason": "R2 user-requested removal of Experimental and legacy INT4 models; original source remains in the Base1.1 commit history."
+     }
++  },
++  "core_hotfix_hf5": {
++    "base_source_commit": "06222f809475575e7edabd990bdbf56f089eaabc",
++    "core_release_build": "base-r5-hf5",
++    "runtime": "Retain the HF4 runtime binary and edition.",
++    "scope": "Use the remaining frame guide budget for the independent snapshot producer fence. Record individual PrepareGuides operations and render-owner flow-provider transitions.",
++    "diagnostic_limit": "The HF4 terminal GuidePrepare sample has no individual API identity. The exact stall cause and physical game acceptance remain unverified."
+   }
+ }
+diff --git a/tests/f5_history_reuse_s9_fixture.cpp.in b/tests/f5_history_reuse_s9_fixture.cpp.in
+index 78687dfac24a11a55a4d25b6ca7fc97bc610dd2c..4701ff2a47b874f385a73268645bebf1918a11b3 100644
+--- a/tests/f5_history_reuse_s9_fixture.cpp.in
++++ b/tests/f5_history_reuse_s9_fixture.cpp.in
+@@ -415,6 +415,7 @@ struct Context {
+     Backend* mochizuki=nullptr;Colour* colourGuard=nullptr;Foveation* foveation=nullptr;
+     Timer stageTimer;
+     int flowContext=0,format=28,lastFoveationGrid=0,timingModel=0;
++    std::string_view loggedFlowProvider="none";
+     UINT width=10,height=10,flowFrames=0,flowSignature=UINT_MAX;
+     UINT64 serial=0,postSerial=0,guideEpoch=1,retiredUntil=0,sourceDetailGeneration=1,telemetryEpoch=1,timingEpoch=0;
+     bool flowCreated=false,flowFailed=false,flowRecordingPending=false,sceneReadbackPending=false,lastDepthReal=false,guideResetPending=false;
+diff --git a/tests/host_progress_boundary_stub.h b/tests/host_progress_boundary_stub.h
+index 327f4a5f7f971c55b9170c4d949107cc1e321aeb..c5012153488e3edfde01553a8d7ee7b7a1ed7052 100644
+--- a/tests/host_progress_boundary_stub.h
++++ b/tests/host_progress_boundary_stub.h
+@@ -15,6 +15,7 @@ enum class Phase : std::uint32_t {
+     NrEnqueue, NrInfo, NrFinishConsumer, NrConsumerExecute, NrRetire,
+     NrSignal, NrFrameWait, NrGuideExport, NrException
+ };
++struct PreserveLastError {};
+ struct Scope {
+     explicit Scope(Phase, CoreGuideDetail = CoreGuideDetail::None) noexcept {}
+     explicit Scope(CoreGuideDetail) noexcept {}
+diff --git a/tests/host_progress_win_boundary/prepare.cpp.in b/tests/host_progress_win_boundary/prepare.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..5dec5da5af3f43511da6219dcbdda93827e43f60
+--- /dev/null
++++ b/tests/host_progress_win_boundary/prepare.cpp.in
+@@ -0,0 +1,201 @@
++// Real PrepareGuides and CopyNativeMotion; replace only D3D/provider calls and the log sink.
++#include "windows.h"
++#define _WIN32 1
++#include "diagnostics/HostProgress.h"
++#include "dlssnr/amd/LegacyGuideSafety.h"
++#include <algorithm>
++#include <climits>
++#include <iostream>
++#include <sstream>
++#include <stdexcept>
++#include <thread>
++
++namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
++using GuideDetail = GuideProgress::CoreGuideDetail;
++using UINT=unsigned;
++using D3D12_RESOURCE_STATES=int;
++enum { D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COPY_DEST,
++       D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
++       D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_UAV_DIMENSION_TEXTURE2D, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
++       DXGI_FORMAT_R32_FLOAT };
++#define FAILED(value) ((value)<0)
++#define IID_PPV_ARGS(address) (address)
++template<class T> struct ComPtr { T* p=nullptr; T* Get()const{return p;} T* operator->()const{return p;} };
++
++using namespace AmdPresentExperimental;
++GuideProgress::Mapping monitor;
++std::vector<unsigned> operations,observed;
++std::vector<std::string> transitions;
++unsigned throwAt=0,expectedError=11;
++bool initResult=true,errorsPreserved=true;
++std::uint64_t prepareEntered=0;
++bool parentAge=true;
++GuideProgress::Snapshot inspect(){
++    GuideProgress::Snapshot view;
++    if(!GuideProgress::Read(*monitor.View(),view))throw std::runtime_error("journal snapshot unavailable");
++    return view;
++}
++void boundary(unsigned operation){
++    errorsPreserved &= GetLastError()==expectedError;
++    operations.push_back(operation);
++    // Join inside the intercepted D3D/provider call. The render owner cannot leave the
++    // active boundary before the other thread finishes reading the actual shared mapping.
++    std::thread reader([&]{
++        WinBoundary::thread=99;
++        const auto active=inspect();
++        if(active.phase!=GuideProgress::Phase::CoreGuides || active.frame!=3 || active.thread!=43)
++            throw std::runtime_error("journal lost parent or render owner identity");
++        observed.push_back(active.detail-0x47000000u);
++        if(operation==0x10)parentAge &= active.enteredAt==prepareEntered;
++    });
++    reader.join();
++    ++WinBoundary::now;SetLastError(++expectedError);
++    if(operation==throwAt)throw std::runtime_error("D3D failure");
++}
++template<class... Args> void logRecord(const char* format, Args&&...args){
++    if(std::string_view(format).starts_with("GUIDE-PROVIDER")){
++        std::ostringstream line;
++        ((line<<args<<' '),...);transitions.push_back(line.str());
++        operations.push_back(0x6a);
++        std::thread reader([&]{observed.push_back(inspect().detail-0x47000000u);});
++        reader.join();
++        SetLastError(887);
++    }
++}
++#define LOG_INFO(...) logRecord(__VA_ARGS__)
++#define LOG_WARN(...) logRecord(__VA_ARGS__)
++struct Device;
++enum Kind {InputDepth, Motion, Depth, NativeMotion};
++struct ID3D12Resource {
++    Kind kind;Device* device;
++    struct Desc {UINT Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D,Width=10,Height=10,Format=DXGI_FORMAT_R32_FLOAT;
++        struct {UINT Count=1,Quality=0;} SampleDesc;UINT MipLevels=1,DepthOrArraySize=1;};
++    Desc GetDesc(){boundary(kind==InputDepth?0x45:kind==Motion?0x4b:0x4c);return {};}
++    int GetDevice(ComPtr<Device>* out){boundary(0x46);out->p=device;return 0;}
++};
++struct Handle{UINT ptr;};
++struct ID3D12DescriptorHeap{
++    bool visible;
++    Handle GetCPUDescriptorHandleForHeapStart(){boundary(visible?0x48:0x4a);return {visible?100u:300u};}
++    Handle GetGPUDescriptorHandleForHeapStart(){boundary(0x49);return {200u};}
++};
++struct D3D12_UNORDERED_ACCESS_VIEW_DESC {UINT Format,ViewDimension;};
++struct Device {
++    bool motionStride=true;
++    void CreateUnorderedAccessView(ID3D12Resource* r,void*,D3D12_UNORDERED_ACCESS_VIEW_DESC*,Handle h){
++        motionStride=r->kind==Motion;
++        boundary(h.ptr<300?(motionStride?0x4d:0x4e):(motionStride?0x4f:0x50));
++    }
++    UINT GetDescriptorHandleIncrementSize(int){boundary(motionStride?0x5d:0x5e);return 8;}
++};
++using ID3D12Device=Device;
++struct D3D12_TEXTURE_COPY_LOCATION{ID3D12Resource* pResource;};
++struct Command{
++    void SetDescriptorHeaps(UINT,ID3D12DescriptorHeap**){boundary(0x47);}
++    void CopyTextureRegion(D3D12_TEXTURE_COPY_LOCATION*,UINT,UINT,UINT,D3D12_TEXTURE_COPY_LOCATION*,void*){boundary(0x59);}
++    void CopyResource(ID3D12Resource* dst,ID3D12Resource*){boundary(dst->kind==Depth?0x5a:0x61);}
++    void ClearUnorderedAccessViewFloat(Handle gpu,Handle clear,ID3D12Resource* r,const float* values,UINT,void*){
++        bool mv=r->kind==Motion;
++        if(gpu.ptr!=(mv?200u:208u) || clear.ptr!=(mv?300u:308u) || values[0]!=(mv?0.f:0.5f))
++            throw std::runtime_error("changed descriptor or clear value");
++        boundary(mv?0x53:0x54);
++    }
++};
++void Transition(Command*,ID3D12Resource* r,int before,int after){
++    if(r->kind==NativeMotion)boundary(after==D3D12_RESOURCE_STATE_COPY_SOURCE?0x5f:0x63);
++    else if(r->kind==InputDepth)boundary(after==D3D12_RESOURCE_STATE_COPY_SOURCE?0x58:0x5b);
++    else if(after==D3D12_RESOURCE_STATE_COPY_DEST)boundary(r->kind==Motion?0x60:0x57);
++    else if(after==D3D12_RESOURCE_STATE_UNORDERED_ACCESS)boundary(r->kind==Motion?0x51:0x52);
++    else if(before==D3D12_RESOURCE_STATE_COPY_DEST)boundary(r->kind==Motion?0x62:0x5c);
++    else boundary(r->kind==Motion?0x55:0x56);
++}
++namespace Dx12SceneDepth { struct GuideLease{void Recorded(ID3D12Resource*){}}; }
++template<class T> struct Option{T value{};T value_or_default(){return value;}};
++struct Config{
++    Option<int> LegacyFlowEngine{1};Option<bool> LegacyFlowCamera,LegacyFlowEdges,LegacyFlowStillHud,
++        LegacyFlowBackground,NrExposureGuard,FGXeFGDepthInverted;
++    static Config* Instance(){static Config c;return &c;}
++};
++struct F5LegacyFlow{
++    struct Settings{bool camera,edges,stillHud,background,neural,exposureGuard;};
++    F5LegacyFlow(){boundary(0x64);}
++    bool Init(Device*){boundary(0x65);return initResult;}
++    bool ReadSceneCut(){boundary(0x19);return true;}
++    template<class... T> bool Record(T&&...){boundary(0x1a);return initResult;}
++    void Reset(){boundary(0x40);}
++    const char* Error(){return "init failed";}bool TransientGuardAvailable(){return true;}
++};
++struct Context{
++    Device d;Command command;ID3D12DescriptorHeap visible{true},cpu{false};
++    ID3D12Resource mv{Motion,&d},z{Depth,&d},nativeMv{NativeMotion,&d};
++    ComPtr<Device> device{&d};ComPtr<Command> cmd{&command};ComPtr<ID3D12DescriptorHeap> heap{&visible},clearCpu{&cpu};
++    ComPtr<ID3D12Resource> motion{&mv},depth{&z},input{&z};
++    struct{bool depthReversed=true;struct{int trackedState=0;}depthReceipt,mvReceipt;ComPtr<ID3D12Resource> mv;}heldNative;
++    bool usingNative=false,lastDepthReal=false,sceneReadbackPending=false;
++    UINT width=10,height=10,flowSignature=UINT_MAX,flowFrames=0;int format=0;
++    std::uint64_t guideEpoch=1,serial=4;
++    FrameLifecycle::FrameIdentity lastSubmittedIdentity{},identity{44,55,66,77,8};
++    FrameLifecycle::FrameIdentity CurrentFrameIdentity(){return identity;}
++    std::string_view loggedFlowProvider="none";
++    LegacyGuideSafety::FrameStamp lastGuideFrame{};
++    std::unique_ptr<F5LegacyFlow> f5Flow;
++    struct {bool Update(unsigned,bool,bool){boundary(0x10);return false;}} flowContinuity;
++    bool RecordFlow(bool){return true;} bool ReadSceneCut(){return false;} void QueueSceneCut(){}
++    struct GuideFrame{bool valid,reset,sceneCut,useF5,depthReversed;};
++// @PRODUCTION_NATIVE@
++// @PRODUCTION_PREPARE@
++};
++void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
++int main(int argc,char** argv){
++    try{
++        require(argc==2,"one case required");const std::string test=argv[1];
++        static_assert(sizeof(GuideProgress::Shared)==320 && GuideProgress::Version==1);
++        require(monitor.Create(L"prepare",41,987),"map");monitor.SetHost(42);
++        require(GuideProgress::Attach(L"prepare",41) && GuideProgress::BeginFrame(987,1,3,4,5,1,1200),"attach");
++        Context c;c.heldNative.mv={&c.nativeMv};ID3D12Resource real{InputDepth,&c.d};
++        const bool native=test=="native-copy",full=test=="depth-copy",corner=test=="depth-region" || test=="throw";
++        c.usingNative=native;
++        initResult=test!="init-failure";if(test=="throw")throwAt=0x59;
++        WinBoundary::now=1020;GuideProgress::Scope outer(GuideProgress::Phase::CoreGuides,GuideDetail::FrameSetup);
++        WinBoundary::now=prepareEntered=1050;SetLastError(expectedError);
++        auto* offered=(native || full || corner)?&real:nullptr;
++        for(unsigned run=0;run<(test=="provider"?3u:1u);++run){
++            if(run==2)Config::Instance()->LegacyFlowEngine.value=0;
++            prepareEntered=WinBoundary::now;
++            try{
++                const auto result=c.PrepareGuides(offered,{71,3},true,corner?10:0,corner?10:0);
++                require(!throwAt && result.valid==initResult && result.useF5==(!native && run!=2) &&
++                        result.sceneCut==result.useF5 && result.depthReversed==native,"changed prepare outcome");
++            }catch(const std::runtime_error& error){
++                require(throwAt && std::string(error.what())=="D3D failure","changed error/unexpected exception");
++            }
++            const auto parent=inspect();
++            require(parent.detail==0x47000008 && parent.enteredAt==1020 && parentAge,"lost PrepareGuides or outer age");
++        }
++        require(errorsPreserved && GetLastError()==expectedError,"changed caller/D3D LastError");
++        // Literal call sequence pins short circuiting, descriptor increments and cold-only Init.
++        if(test!="provider"){
++            std::vector<unsigned> expected;
++            if(offered)expected={0x45,0x46};
++            expected.insert(expected.end(),{0x47,0x48,0x49,0x4a,0x4b,0x4d,0x4f,0x51,0x53,0x55,0x5d,0x5d,0x5d});
++            if(offered){
++                expected.insert(expected.end(),{0x57,0x58,corner?0x59u:0x5au});
++                if(!throwAt)expected.insert(expected.end(),{0x5b,0x5c});
++            }else expected.insert(expected.end(),{0x4c,0x4e,0x50,0x52,0x54,0x56,0x5e,0x5e,0x5e});
++            if(native)expected.insert(expected.end(),{0x6a,0x5f,0x60,0x61,0x62,0x63,0x10});
++            else if(!throwAt)expected.insert(expected.end(),{0x6a,0x64,0x65,0x19,0x1a,0x10});
++            // Check the blocked reader first, so on HF4 the reported failure is the broad detail.
++            for(size_t i=0;i<operations.size();++i)if(observed[i]!=operations[i])
++                std::cerr<<test<<" operation 0x"<<std::hex<<operations[i]<<" published 0x"<<observed[i]<<'\n';
++            require(observed==operations,"journal omitted an active API boundary");
++            require(operations==expected,"changed API call order or provider record missing");
++        }else{
++            require(transitions==std::vector<std::string>{"none F5 71 3 44 55 66 77 8 ","F5 FFX 71 3 44 55 66 77 8 "},
++                    "missing, repeated or misidentified render-owner provider transition");
++            require(std::count(operations.begin(),operations.end(),0x65)==1 &&
++                    std::find(operations.begin(),operations.end(),0x6a)<std::find(operations.begin(),operations.end(),0x65),
++                    "provider selection not recorded before first F5 Init");
++        }
++        std::cout<<"PASS "<<test<<" actual PrepareGuides journal, return, call order and LastError\n";return 0;
++    }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
++}
+diff --git a/tests/present_guide_safety_fixture.cpp.in b/tests/present_guide_safety_fixture.cpp.in
+index 52727fb99e2cbf4073f1b0f6b0210b5cf46abfe8..237ef8b9ca9afa752cc5bc3ed8ac4fab20d84353 100644
+--- a/tests/present_guide_safety_fixture.cpp.in
++++ b/tests/present_guide_safety_fixture.cpp.in
+@@ -27,7 +27,7 @@ constexpr int E_FAIL=-1;
+ #define FAILED(value) ((value)<0)
+ #define LOG_INFO(...) do{}while(false)
+ constexpr int LMXXF_NR_OK=0;
+-namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; uint64_t CpuNowNs(){return 1;}uint64_t ElapsedUs(uint64_t){return 1;}}
++namespace NC {enum class Outcome{SubmissionFailed,SubmittedUnknown,SubmittedReal,SubmittedBypass}; uint64_t now=1;uint64_t CpuNowNs(){return now;}uint64_t ElapsedUs(uint64_t since){return (now-since)/1000;}}
+ UINT64 currentTick=700;UINT64 GetTickCount64(){return currentTick;}
+ enum {D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+       D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_COPY_DEST};
+@@ -46,7 +46,49 @@ template<class T> struct Ptr {
+     Ptr& operator=(T* p){pointer=p;return *this;}
+     explicit operator bool()const{return pointer!=nullptr;}void Reset(){pointer=nullptr;}
+ };
+-struct Fence {UINT64 signaled=0,completed=0;UINT64 GetCompletedValue()const{return completed;}};
++// Only the D3D fence, Win32 event and monotonic clock are modeled here.
++struct Fence;
++struct TestEvent {Fence* fence=nullptr;UINT64 target=0;bool signaled=false;};
++using HANDLE=TestEvent*;
++constexpr bool TRUE=true,FALSE=false;
++constexpr unsigned WAIT_OBJECT_0=0,WAIT_TIMEOUT=258,WAIT_FAILED=UINT_MAX;
++struct {
++    bool create=true,reset=true,arm=true,complete=true,remove=false;
++    unsigned wake=WAIT_OBJECT_0,createCount=0,closeCount=0,armCount=0;
++    UINT64 setupNs=0;
++    std::vector<unsigned> grants;
++} eventApi;
++struct Fence {
++    UINT64 signaled=0,completed=0;unsigned reads=0;
++    UINT64 GetCompletedValue(){++reads;return completed;}
++    int SetEventOnCompletion(UINT64 target,HANDLE handle){
++        if(!handle || target!=signaled)throw std::runtime_error("nonexistent event or unsignalled producer");
++        if(handle->fence && handle->fence->completed<handle->target)
++            throw std::runtime_error("second pending registration on reused event");
++        NC::now+=eventApi.setupNs;
++        ++eventApi.armCount;
++        if(!eventApi.arm)return -1;
++        handle->target=target;handle->fence=this;return 0;
++    }
++};
++HANDLE CreateEventW(void*,bool,bool,const wchar_t*){
++    ++eventApi.createCount;return eventApi.create?new TestEvent{}:nullptr;
++}
++bool ResetEvent(HANDLE handle){
++    if(!handle)throw std::runtime_error("reset missing event");
++    if(!eventApi.reset)return false;
++    handle->signaled=false;return true;
++}
++void CloseHandle(HANDLE handle){++eventApi.closeCount;delete handle;}
++unsigned WaitForSingleObject(HANDLE handle,unsigned ms){
++    if(!handle || !handle->fence || ms==UINT_MAX)throw std::runtime_error("unbounded or unarmed wait");
++    if(!ms)return handle->signaled?WAIT_OBJECT_0:WAIT_TIMEOUT;
++    eventApi.grants.push_back(ms);NC::now+=ms*1000000ull;
++    if(eventApi.remove)handle->fence->completed=UINT64_MAX;
++    else if(eventApi.complete)handle->fence->completed=handle->target;
++    handle->signaled=eventApi.wake==WAIT_OBJECT_0;
++    return eventApi.wake;
++}
+ struct Queue {
+     unsigned refs=1;
+     void AddRef(){++refs;}
+@@ -223,6 +265,7 @@ struct Context {
+     Ptr<ID3D12Resource> flowInput,flowSparse,flowScd,flowScdReadback;
+     std::unique_ptr<F5LegacyFlow> f5Flow;
+     int flowContext=0,format=28;bool flowCreated=false,flowFailed=false,flowRecordingPending=false,sceneReadbackPending=false;
++    std::string_view loggedFlowProvider="none";
+     UINT flowFrames=0,flowSignature=UINT_MAX,width=10,height=10;
+     UINT postWidth=20,postHeight=20;LegacyFsr::Stage legacyFsr;
+     bool postNativeGuides=false,guideLayoutKnown=false,lastNativeGuideLayout=false;
+@@ -240,6 +283,16 @@ struct Context {
+     bool completePipelined=false;
+     bool usingNative=false,postGuides=true,postSubmissionUnconfirmed=false;
+     bool snapshotRecorded=false,requestSnapshots=false;Ptr<Fence> snapshotFence;
++    unsigned liveGuideBudget=0;
++    UINT64 liveGuideStart=1;
++    bool completionWaited=false;UINT64 completionWaitUs=0;
++    void BeginGuideBudget(int chosenBudget,UINT64 frameStart){
++        const bool guides=true;
++        struct {UINT64 cpuStartNs;} observation{frameStart};
++        // @@PRODUCTION_BEGIN_GUIDE_BUDGET@@
++    }
++    // @@PRODUCTION_REMAINING_BUDGET@@
++    // @@PRODUCTION_SNAPSHOT_WAIT@@
+     Command snapshotCommand;
+     // @@PRODUCTION_COPY_SNAPSHOTS@@
+     Ptr<ID3D12Resource> snapshotMotion,snapshotDepth,lastExportedMotion,lastExportedDepth;
+@@ -322,6 +375,7 @@ struct Context {
+ // @@PRODUCTION_INLINE_FINISH@@
+ // @@PRODUCTION_SUBMISSION_ATTEMPT@@
+ // @@PRODUCTION_SUBMISSION@@
++        completionWaited=observation.completionWaited;completionWaitUs=observation.completionWaitUs;
+         return true;
+     }
+     void RefuseNr(bool guideSubmitted){
+@@ -420,7 +474,89 @@ int main(int argc,char** argv){
+     using namespace AmdPresentExperimental;
+     try {
+         Require(argc==2,"A case is required");const std::string test=argv[1];Context c;context=&c;
+-        if(test.starts_with("split-")){
++        if(test.starts_with("wait-")){
++            const bool f5=test=="wait-f5" || test=="wait-f5-cut";
++            Config::Instance()->LegacyFlowEngine.value=f5?1:0;
++            Fence early;ID3D12Resource mv,z;
++            c.motion->state=c.depth->state=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
++            c.requestSnapshots=true;c.snapshotFence=&early;c.snapshotMotion=&mv;c.snapshotDepth=&z;
++            c.queue->early=&early;c.queue->completeSnapshot=true;
++            c.Step({71,3},true,true);c.Step({71,3},true,true);
++            c.queue->completeSnapshot=test=="wait-ready";
++            c.queue->failSnapshot=test=="wait-signal-failure";
++            // Prior work consumed 13 ms from the real frame start. The shortened
++            // case also exercises the production cap on a configured value of 40.
++            const bool fractionalEntry=test=="wait-fractional-entry";
++            const bool fractionalSetup=test=="wait-fractional-setup";
++            const bool fractionalPositive=test=="wait-fractional-positive";
++            NC::now=1+(test=="wait-expired"?17000000u:fractionalEntry?15900000u:13000000u);
++            c.BeginGuideBudget(test=="wait-zero"?0:test=="wait-setup-shortened"?40:-1,1);
++            eventApi.create=test!="wait-create-failure";
++            eventApi.reset=test!="wait-reset-failure";
++            eventApi.arm=test!="wait-arm-failure";
++            if(test=="wait-setup-expired")eventApi.setupNs=3000000;
++            if(test=="wait-setup-shortened")eventApi.setupNs=2000000;
++            if(fractionalSetup)eventApi.setupNs=2900000;
++            if(fractionalPositive)eventApi.setupNs=1100000;
++            eventApi.wake=(test=="wait-timeout" || test=="wait-timeout-complete" || test=="wait-notification-pending")?WAIT_TIMEOUT:
++                          test=="wait-failure"?WAIT_FAILED:WAIT_OBJECT_0;
++            eventApi.complete=test!="wait-stale-wake" && test!="wait-timeout" && test!="wait-failure" &&
++                              test!="wait-registration-pending";
++            eventApi.remove=test=="wait-removed-during";
++            if(test=="wait-removed")early.completed=UINT64_MAX;
++            // A coincidentally high counter cannot replace the failed current Signal.
++            if(test=="wait-signal-failure")early.completed=3;
++            if(test=="wait-current-cut")c.ffiCut=true;
++            if(test=="wait-f5-cut")c.f5Flow->cut=true;
++            const unsigned initialReads=early.reads;
++            c.Step({71,3},true,true);
++            if(fractionalEntry)
++                Require(!eventApi.armCount && eventApi.grants.empty(),"15.9 ms at entry: expected poll only");
++            if(fractionalSetup)
++                Require(eventApi.armCount==1 && eventApi.grants.empty(),"13 + 2.9 ms after arm: expected no timed wait");
++            if(fractionalPositive)
++                Require(eventApi.grants==std::vector<unsigned>{1},"13 + 1.1 ms after arm: expected exactly 1 ms");
++            c.postNativeGuides=test=="wait-native-post";
++            Guides result;const bool ready=ExportSwap(&result,c.postNativeGuides || test=="wait-scaled-post");
++            const bool expected=fractionalPositive || test=="wait-native-post" || test=="wait-notification-pending" || test=="wait-delayed" || test=="wait-ready" || test=="wait-f5" ||
++                test=="wait-timeout-complete" || test=="wait-setup-shortened" || test=="wait-reuse";
++            Require(ready==expected,"snapshot export disagrees with real producer completion");
++            Require(!c.stopped && c.waits==0 && c.fenceStorage.completed==2 && c.fenceStorage.signaled==3 &&
++                    c.guideLease.fence==c.fence.Get() && c.guideLease.value==3,
++                    "snapshot wait retired or disabled NR");
++            if(expected){
++                Require(result.motion.Get()==&mv && result.depth.Get()==&z && c.guideCompletion.value==3 &&
++                        result.deliveredMotion.completionFence==reinterpret_cast<uintptr_t>(&early) &&
++                        result.deliveredMotion.commandList==reinterpret_cast<uintptr_t>(&c.snapshotCommand),
++                        "completed guide exported different resource or proof");
++            }else if(test=="wait-current-cut"){
++                Require(result.motion.Get()==&mv && result.depth.Get()==&z && result.bridgeReset && result.lowConfidence,
++                        "completed FFX scene cut lost its reset inputs");
++            }else Require(!result.motion && !result.depth,"unproven textures escaped to SDK");
++            if(test=="wait-current-cut" || test=="wait-f5-cut")
++                Require(result.cut.submitSerial==3 && c.lastGuideSafety.reason==LegacyGuideSafety::Reason::SceneCut,
++                        "delayed current scene cut omitted from reset");
++            if(f5)Require(c.lastGuideSafety.currentFrame,"delayed F5 sample lost its frame identity");
++            const bool skip=test=="wait-ready" || test=="wait-zero" || test=="wait-expired" ||
++                test=="wait-signal-failure" || test=="wait-removed" || fractionalEntry;
++            const bool attempted=!skip && eventApi.create && eventApi.arm && eventApi.reset &&
++                                 test!="wait-setup-expired" && !fractionalSetup;
++            const unsigned expectedGrant=(test=="wait-setup-shortened" || fractionalPositive)?1:3;
++            Require(eventApi.grants==(attempted?std::vector<unsigned>{expectedGrant}:std::vector<unsigned>{}),
++                    "wait grant did not use the shared deadline after setup");
++            Require(c.completionWaited==attempted && c.completionWaitUs>=expectedGrant*1000u*attempted,
++                    "snapshot wait timing is inaccurate");
++            Require(eventApi.createCount==(skip?0u:1u),"unneeded event allocation or missing bounded attempt");
++            Require(early.reads-initialReads==(skip?1u:2u),"safety/export did not share final producer sample");
++            if(test=="wait-reuse" || test=="wait-registration-pending" || test=="wait-notification-pending" || test=="wait-create-failure"){
++                // Begin a fresh source frame with 13 ms of prior work.
++                const auto nextStart=NC::now;
++                NC::now=nextStart+13000000ull;c.BeginGuideBudget(16,nextStart);
++                c.Step({71,3},true,true);
++                Require(eventApi.createCount==1 && !eventApi.closeCount,"Context event was allocated per frame");
++                Require(eventApi.armCount==(test=="wait-reuse"?2u:test=="wait-create-failure"?0u:1u),"duplicate or missing event registration");
++            }
++        }else if(test.starts_with("split-")){
+             const bool f5=test=="split-f5",missing=test=="split-no-snapshot-fallback";
+             Config::Instance()->LegacyFlowEngine.value=f5?1:0;
+             Fence early;ID3D12Resource z,exportMv,exportZ;c.depth=&z;
+diff --git a/tests/source_continuity_140.cpp b/tests/source_continuity_140.cpp
+index 2ab5a11fe78bb7fcaba7dd946d6f21a5fd21b31e..65c9038b16a50116494bf989a6bc1ac9f0e016c2 100644
+--- a/tests/source_continuity_140.cpp
++++ b/tests/source_continuity_140.cpp
+@@ -20,6 +20,8 @@
+ #include <utility>
+ #include <climits>
+ 
++namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
++using GuideDetail = GuideProgress::CoreGuideDetail;
+ using DlssNr::LegacyFrame::SourceHistory;
+ using DlssNr::LegacyFrame::SourceStamp;
+ using AmdPreSr::NrSourceDetail::FrameIdentity;
+diff --git a/tests/test_guide_completion_hf5.py b/tests/test_guide_completion_hf5.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8728604a1d993380d67c054a4f1516889afcbb62
+--- /dev/null
++++ b/tests/test_guide_completion_hf5.py
+@@ -0,0 +1,16 @@
++#!/usr/bin/env python3
++"""Run the real Context submission, snapshot observation, safety and export against a controllable fence."""
++from test_present_guide_safety import main
++
++CASES = (
++    'wait-delayed', 'wait-ready', 'wait-zero', 'wait-expired', 'wait-signal-failure',
++    'wait-removed', 'wait-removed-during', 'wait-create-failure', 'wait-reset-failure',
++    'wait-arm-failure', 'wait-failure', 'wait-stale-wake', 'wait-timeout',
++    'wait-timeout-complete', 'wait-setup-expired', 'wait-setup-shortened',
++    'wait-current-cut', 'wait-f5', 'wait-f5-cut', 'wait-reuse', 'wait-registration-pending',
++    'wait-native-post', 'wait-scaled-post', 'wait-notification-pending',
++    'wait-fractional-entry', 'wait-fractional-setup', 'wait-fractional-positive',
++)
++
++if __name__ == '__main__':
++    raise SystemExit(main(CASES))
+diff --git a/tests/test_host_progress_hf4.py b/tests/test_host_progress_hf4.py
+index 6eb9a283b10f8c2c7d4de1642b078785e1a550fb..567ae167efb7d5cbbc8c6f8bc135561cc29717d7 100644
+--- a/tests/test_host_progress_hf4.py
++++ b/tests/test_host_progress_hf4.py
+@@ -4,6 +4,7 @@ import argparse
+ import os
+ from pathlib import Path
+ import subprocess
++from test_present_guide_safety import block
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ FIXTURE = ROOT / 'tests/host_progress_win_boundary'
+@@ -15,9 +16,29 @@ def main():
+     parser.add_argument('--present', type=Path, default=ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h')
+     parser.add_argument('--backend', type=Path, default=ROOT / 'OptiScaler/dlssnr/backend/LmxxfBackend.cpp')
+     parser.add_argument('--consumer-only', action='store_true')
++    parser.add_argument('--prepare-only', action='store_true')
+     args = parser.parse_args()
+     out = args.out
+     out.mkdir(parents=True, exist_ok=True)
++    if not args.consumer_only:
++        present = args.present.read_text()
++        unit = (FIXTURE / 'prepare.cpp.in').read_text()
++        unit = unit.replace('// @PRODUCTION_NATIVE@', block(present, '    void CopyNativeMotion('))
++        unit = unit.replace('// @PRODUCTION_PREPARE@', block(present, '    GuideFrame PrepareGuides('))
++        source, binary = out / 'prepare.cpp', out / 'prepare-boundary'
++        source.write_text(unit)
++        subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-pthread', '-Wall', '-Wextra', '-Werror',
++                        '-fsanitize=address,undefined', '-fno-pie', '-no-pie', '-I' + str(FIXTURE),
++                        '-I' + str(ROOT / 'OptiScaler'), str(source), '-o', str(binary)], check=True)
++        failed = []
++        for case in ('motion-clear', 'depth-copy', 'depth-region', 'native-copy', 'init-failure', 'throw', 'provider'):
++            run = subprocess.run([str(binary), case], timeout=15, env={**os.environ, 'ASAN_OPTIONS':'detect_leaks=0'})
++            if run.returncode:
++                failed.append(case)
++        if failed:
++            raise SystemExit('PrepareGuides failed: ' + ', '.join(failed))
++        if args.prepare_only:
++            return
+     backend = args.backend.read_text()
+     accepted = backend[backend.index('const bool acceptedWork=finishConsumer ?'):backend.index('        if(beforeConsumer)')]
+     consumer = out / 'consumer.cpp'
+diff --git a/tests/test_present_guide_safety.py b/tests/test_present_guide_safety.py
+index af89a86a3da69eee3c64715b2d8051d8ff33d003..cda8b47238a5685648194c390a795ea9782a56d8 100644
+--- a/tests/test_present_guide_safety.py
++++ b/tests/test_present_guide_safety.py
+@@ -58,6 +58,12 @@ def sections(text):
+         'snapshot': guide_export_types(text) + ((block(text, 'struct GuideSafetySnapshot') + ';') if 'struct GuideSafetySnapshot' in text else
+                     text[text.index('using GuideSafetySnapshot='):].split(';', 1)[0] + ';'),
+         'export_observation_field': 'GuideExportObservation lastGuideExport{};' if guide_export_types(text) else '',
++        'begin_guide_budget': text[text.index('        const int waitBudget=guides', frame):
++                                  text.index('        const auto frameGrant=', frame)],
++        'remaining_budget': block(text, '    unsigned RemainingGuideBudget() const'),
++        'snapshot_wait': (block(text, '    struct SnapshotWaitEvent') + ' snapshotWait;\n' +
++                          block(text, '    UINT64 ObserveSnapshotCompletion('))
++                         if '    struct SnapshotWaitEvent' in text else '',
+         'select_owner': block(text,'inline bool Follow('),
+         'reset': block(text, '    void ResetGuideHistory('),
+         'copy_snapshots': block(text,'    void CopyGuideSnapshot(') + '\n' + block(text,'    bool RecordGuideSnapshots('),
+@@ -87,17 +93,21 @@ def sections(text):
+     }
+ 
+ 
+-def main():
++def main(cases=CASES):
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument('--out', type=Path, required=True)
+     parser.add_argument('--hf4', action='store_true')
++    parser.add_argument('--present', type=Path, help='Compare the same assertions with a prior production header')
+     args = parser.parse_args()
+-    selected=HF4_CASES if args.hf4 else CASES
++    selected=HF4_CASES if args.hf4 else cases
+     root = Path(__file__).resolve().parents[1]
+     out = args.out.resolve(); out.mkdir(parents=True, exist_ok=False)
+-    source = root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
++    source = args.present or root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
+     before = source.read_bytes(); text = before.decode()
+     body = sections(text)
++    # The real elapsed-time arithmetic uses the same controllable monotonic clock at both calls.
++    for name in ('remaining_budget', 'snapshot_wait'):
++        body[name] = body[name].replace('Lemmylevni::NrContinuity::CpuNowNs()', 'NC::CpuNowNs()')
+     backend=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
+     header=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.h').read_text()
+     body['backend']=block(backend, 'bool LmxxfBackend::SubmitOwnLists(').replace('LmxxfBackend::SubmitOwnLists(', 'Backend::SubmitOwnLists(', 1)
+diff --git a/tests/xefg_cut_event_140.py b/tests/xefg_cut_event_140.py
+index fc60aaa995920a112720c076cd97b0f91537a532..bb6780172d465a10352db1e7fec3da6b16c1832c 100644
+--- a/tests/xefg_cut_event_140.py
++++ b/tests/xefg_cut_event_140.py
+@@ -293,6 +293,7 @@ struct Context{
+  LegacyGuideSafety::FrameStamp lastGuideFrame{{22,33},44,5,1920,1080},submittedGuideFrame=lastGuideFrame;
+  xefg::SceneCutEvidence currentCut{};
+  struct F5{bool ReadSceneCut(bool){return true;}bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&){return true;}}f5Object;F5* f5Flow=&f5Object;
++ uint64_t ObserveSnapshotCompletion(uint64_t,bool&){throw "unexpected snapshot wait on no-snapshot route";}
+  void ReleaseBackBuffer(){++existingWaits;}bool ReadSceneCut(bool,bool=false){++reads;return true;}
+  void Run(){auto* guideFence=fence;auto* guideList=this;const auto guideEpoch=lastGuideFrame.epoch;const bool motionSubmissionProven=guideSubmissionProven;
+ '''+completion+r'''lastReset=currentSceneCut;} };

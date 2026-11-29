@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "release": "1.1 base-r5-hf5",
+  "base_source_commit": "06222f809475575e7edabd990bdbf56f089eaabc",
+  "source_commit": "59b6e3fafdfe567ba7519316fe1c5b5722b4ba91",
+  "source_tree": "0941c0d7971c916f56a59fdc5ffb1b3a1993839c",
+  "source_manifest_sha256": "67b0c5cd8decb52d455ed23ff1ad233fb793e00112c04beaf154df8dc5608af5",
+  "payload": {
+    "OptiScaler64/OptiScaler.dll": {
+      "path": "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/core/OptiScaler.dll",
+      "bytes": 37761536,
+      "sha256": "bd3aef44a5c75ac12e0e75b37de8e4e1a96176134acc6384691ef6e0fcd12e29",
+      "architecture": "x64"
+    }
+  },
+  "archive": "/workspace/library-files/lemmylevni-r5-hf5-20261129/delivery/Mochi-R5-HF5.zip",
+  "archive_bytes": 10248930,
+  "archive_sha256": "993bafe6845ff48445c0f5185acde6dafc235ab9c0a704a968ab5dfb25a1b050",
+  "full_clean_core_build": true,
+  "compiled_translation_units": {
+    "core": 283
+  },
+  "reused_objects": 0,
+  "runtime_rebuilt": false,
+  "required_existing_runtime": {
+    "release": "base-r5-hf4",
+    "sha256": "2126769905d75623e48ff7f77bae0f5c59c64743bd4aec021486855fe6e88154"
+  },
+  "existing_exports_unchanged": true,
+  "import_module_sets_unchanged": true,
+  "workflow_groups_passed": 48,
+  "independent_review": {
+    "critical": 0,
+    "important": 0,
+    "minor": 0
+  },
+  "physical_gpu_or_game_executed": false,
+  "observed_game_failure_confirmed_fixed": false,
+  "scope": "Bounded completion observation of the independent guide producer; precise PrepareGuides operation details and flow-provider transition evidence.",
+  "remaining_boundary": "The HF4 GuidePrepare172ms stall was not attributable to one API. This patch instruments that gap; a new physical game test is required. IL3/off/IL2 capacity reuse was not exercised in the latest game log.",
+  "install": "With game closed, back up and replace only OptiScaler64/OptiScaler.dll over the existing HF4 installation.",
+  "rollback": "Restore the backed-up HF4 OptiScaler.dll."
+}

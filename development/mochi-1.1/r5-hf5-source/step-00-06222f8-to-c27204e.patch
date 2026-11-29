@@ -1,0 +1,161 @@
+diff --git a/docs/superpowers/plans/2026-11-29-hf5-guide-wait.md b/docs/superpowers/plans/2026-11-29-hf5-guide-wait.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..674fd2aee631245bad8051db4ef0d20560562b00
+--- /dev/null
++++ b/docs/superpowers/plans/2026-11-29-hf5-guide-wait.md
+@@ -0,0 +1,60 @@
++# HF5 Guide Completion Implementation Plan
++
++> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
++
++**Goal:** Restore completion-aware admission of independent guide snapshots within the existing frame budget and expose the remaining PrepareGuides stall accurately.
++
++**Architecture:** Keep HF4's independent snapshot and actual producer signal. Add bounded observation of that signal under the existing deadline, retaining one identity-bound final proof. Extend the existing detail word for the remaining preparation boundaries; retain all NR ownership and bridge behavior.
++
++**Tech Stack:** C++20, D3D12, Windows synchronization, Python CPU fixture runners, Linux Windows cross toolchain.
++
++**Spec:** `docs/superpowers/specs/2026-11-29-hf5-guide-wait.md`
++
++## Global Constraints
++
++- Base source: `06222f809475575e7edabd990bdbf56f089eaabc` (HF4).
++- Existing total guide deadline remains default/cap 16 ms; no renewed full allowance and no host deadline changes.
++- A real, matching producer fence observation is mandatory for snapshot export; main/post fences still own reuse and retirement.
++- Journal remains 320 bytes, version 1; all existing detail values and runtime ABI remain unchanged.
++- Only core release identity becomes `base-r5-hf5`; HF4 runtime source edition and delivered binary remain unchanged.
++- File version 10.0.0.1 and product version 1.1.0.5 remain unchanged.
++- No physical GPU/game acceptance is claimed; no speculative F5 initialization redesign or profile/quality change.
++
++## Review Focus
++
++- Snapshot completes during the allowed wait while consumer remains pending: export succeeds without retiring consumer resources.
++- Event setup uses the last portion of the grant: wait does not restart a 16 ms allowance.
++- Event failure, stale wake, failed signal and UINT64_MAX: no unsafe export and no null-handle blocking.
++- Current scene cut or F5 rejection arrives with completion: the same final proof controls both safety and export.
++- Resize/SDK lease or post/native layouts remain live: no event/resource retirement by guide completion alone.
++
++---
++
++### Task 1: Bounded producer completion, precise diagnostics and core identity
++
++**Files:**
++- Modify: `OptiScaler/dlssnr/amd/PresentExperimental.h`
++- Modify: `OptiScaler/diagnostics/CoreGuideDetails.h`
++- Modify: `tests/test_present_guide_safety.py`
++- Modify: `tests/present_guide_safety_fixture.cpp.in`
++- Create: `tests/test_guide_completion_hf5.py` (production extraction/fixture boundary tests; auxiliary `.cpp.in` under tests permitted if needed)
++- Modify: `tests/test_host_progress_hf4.py` and `tests/host_progress_win_boundary/` only for necessary real PrepareGuides detail fixtures
++- Modify: `.github/workflows/birim-testleri.yml` to run the new behavior tests in the existing guide/host group
++- Modify: `OptiScaler/resource.h` and `packaging/v110/test_historical_contracts.py` for the exact current core HF5 identity only
++- Modify: `provenance/mochi110-upstream.json` to add the HF5 scope without changing historical provenance
++- Fixture compatibility edits are allowed only when actual production extraction requires them; keep existing behavioral assertions.
++
++**Interfaces:**
++- Consumes: `MotionEvidence::Completion`, `MotionEvidence::RemainingMs`, `Context::RemainingGuideBudget`, actual snapshot/main/post fence and ownership state, `GuideProgress::Call` and `Scope`.
++- Produces: a Context-owned bounded snapshot completion observation and stable detailed journal markers, used by the unchanged proof gates. Preserve public APIs and `FinishExport` identity validation.
++
++- [ ] **Step 1: Write the failing runtime-boundary regressions.** Name the production break each assertion catches. In `test_guide_completion_hf5.py`, exercise the real extracted Context path with a producer initially one value behind, completion during a 3 ms remaining grant, and a still-pending consumer. Assert matching snapshot export, no main retirement and no renewed budget. Add ready, budget-expired, failed-signal, removed-device, event-failure and delayed scene-cut/F5 cases with literal expected outcomes.
++- [ ] **Step 2: Run against HF4 and retain RED evidence.** Expected failure is rejected normally completing snapshot, not missing symbols or fixture compilation failure. Reuse the existing real Context extraction and substitute only platform boundaries.
++- [ ] **Step 3: Add the minimal Context-owned snapshot wait.** Preserve lifetime and identity proof; read before waiting, recalculate the remaining grant after event setup, wait only on a nonnull event for the real snapshot signal, then read once for authoritative safety/export. Update timing observation to truthfully indicate that a snapshot wait was attempted without claiming a full NR wait.
++- [ ] **Step 4: Add fine PrepareGuides details with behavioral RED/GREEN evidence.** Keep IDs through `0x47000044` unchanged; allocate subsequent values with descriptive names. Cover the spec's unlabelled boundaries, plus a provider-change record before first F5 initialization. Test the real shared journal from an independent reader during a blocked callback and verify unchanged results, call sequence, parent age and LastError.
++- [ ] **Step 5: Run focused GREEN checks.** Run new guide-completion tests, `test_present_guide_safety.py`, `test_guide_export_diagnostics.py`, `test_host_progress_hf4.py`, `test_present_submission_lifetime.py`, native/post guide tests and `packaging/v110/test_historical_contracts.py`, writing outputs under `/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/`. Include event and resize/reuse cases from Review Focus. Do not alter current HF4 runtime behavior or edition.
++- [ ] **Step 6: Self-review, commit and report.** Update only the current core identity to HF5, document the diagnostic limit, and commit the scoped implementation/tests. Controller then runs the full committed workflow and clean core build once after independent review; do not launch a duplicate broad workflow or binary build in the implementer.
++
++## Controller verification and delivery
++
++Review Task 1 against this spec, fix identified defects through the same implementer, then obtain whole-branch review. Freeze the final source/tree, run the committed full CPU workflow and clean core build. Verify exports/imports and unchanged runtime SHA against HF4, create the one-DLL ZIP, preserve a private source checkpoint and project memory, and deliver only the necessary patch with brief test limits.
+diff --git a/docs/superpowers/specs/2026-11-29-hf5-guide-wait.md b/docs/superpowers/specs/2026-11-29-hf5-guide-wait.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..96f9fc13b08c856ef9ab80458c155a35a3cc3d7f
+--- /dev/null
++++ b/docs/superpowers/specs/2026-11-29-hf5-guide-wait.md
+@@ -0,0 +1,89 @@
++# HF5: bounded guide completion and precise prepare diagnostics
++
++## Evidence and outcome
++
++Base source: `06222f809475575e7edabd990bdbf56f089eaabc` (HF4).
++The user's 29 November 2026 03:09:50–03:12:02 Turkey-time session
++`11400839959937025` loaded HF4 core and runtime. After the first real NR
++frame, 31 full FG windows contain 3,694 presents: 12 interpolated, 16 single,
++3,666 unprepared. Of 32 active-NR guide samples, 31 have producer-pending
++with completed=required-1. All sampled IL3 jobs use one actual pass.
++
++HF4 correctly separated the guide snapshot's producer fence from the NR
++consumer fence, but polls the snapshot only once without granting any of
++the remaining guide budget. That poll can reject a normally progressing
++producer before its imminent completion. Fix that admission regression.
++
++The terminal host sample is CoreGuides/GuidePrepare (0x47000010), with an
++inclusive age of 172 ms. It does not identify a single blocked API. Add
++suboperation diagnostics, including cold F5 initialization, without
++claiming to have fixed that separate unexplained stall.
++
++## Required behavior
++
++1. Only an actually submitted and successfully signalled independent
++   snapshot may receive a bounded CPU wait on its own fence. Use the
++   existing total guide deadline (default/cap 16 ms), including time already
++   spent waiting for the previous frame, recording and submitting. Recompute
++   the remaining grant after event setup; do not start a new full allowance.
++2. Poll first. Completed work incurs no wait. Zero/expired budget, failed
++   signal, event failure, a pending fence or device removal never fabricate
++   completion. A final real fence observation is authoritative even if an
++   event wakes spuriously or a timeout races completion. Never arm a null
++   event (that API would block indefinitely). No busy spin or infinite wait.
++3. An event, if used, is owned by the Context/snapshot lifetime, reused
++   safely, and retired only with the existing real completion/retirement
++   proof. No per-frame allocation loop or accumulated registrations. Failure
++   to allocate or arm the event leaves a truthful poll-only/fail-closed guide
++   result; it must not disable or falsely complete NR.
++4. Use one final identity-bound completion observation for current scene-cut
++   readback, F5 safety, producer validation and guide export. Preserve every
++   frame/source/epoch/queue/fence/list/depth validation and SDK lease. The
++   main and post fences still govern allocator/resource reuse and retirement.
++5. Preserve the existing no-snapshot, native, postscaled, nonpipelined,
++   guides-only and failed-submission paths. Do not wait on the full NR
++   consumer in the independent snapshot path. Do not increase host deadlines.
++6. Add stable noncolliding detail IDs to the existing 320-byte version-1
++   journal. Instrument the previously unlabelled potentially blocking
++   PrepareGuides calls: depth description/device queries, heap binding and
++   handle queries, motion/depth UAV creation and clear, state transitions,
++   depth copy, descriptor stride query, native motion copying, F5 construction
++   and first Init. Distinguish motion and depth and the transition direction.
++   Existing detail values remain unchanged. Preserve LastError, exceptions,
++   return values and parent identity/time behavior; no per-frame file logging.
++7. Add a low-frequency flow-provider transition record from the render
++   owner, including old/new provider and current source/frame identity, so a
++   first F5 selection can be correlated with its Init detail. No speculative
++   F5 async redesign or descriptor caching in this patch.
++
++## Release boundary
++
++Only the core DLL is rebuilt as `base-r5-hf5`. Runtime remains exactly the
++HF4 binary and edition. File version 10.0.0.1 and product version 1.1.0.5,
++exports/import module set, journal layout, shader/model/profile choices,
++Frame Reuse preference, bridge and host timeout policy stay unchanged.
++
++Delivery is one ZIP with exactly `OptiScaler64/OptiScaler.dll`, installed
++over HF4. No runtime rebuild, full installer or new dependency. CPU tests
++and cross compilation are not physical GPU/game acceptance.
++
++## Validation
++
++Reproduce an initially pending producer that completes inside the remaining
++grant while the NR consumer stays pending. It must be exported with the
++real matching proof after the fix; HF4 must reject it. Test delayed-current
++scene cut/F5 safety, already-ready/zero-budget/expired-budget, device removal,
++failed signal, event creation/arm/reset/wait failure and stale event wake.
++Test budget consumption during event setup, pending main/post ownership,
++resize/retirement and unchanged no-snapshot fallback. Use actual production
++Context sections, not a reimplementation of the wait algorithm.
++
++For diagnostics, block real extracted PrepareGuides boundary callbacks in
++CPU fixtures and observe the real shared journal from another thread. Pin
++F5 Init and at least one motion clear/UAV and depth-copy boundary, preserved
++parent entry time and no changed call result/order. Preserve evidence that
++the new assertions fail against HF4 rather than merely fail to compile.
++
++Run the final committed full CPU workflow once and a clean core build,
++verify the binary interface and exact two-stage source/build provenance,
++then package the one required DLL. Record game acceptance as pending.

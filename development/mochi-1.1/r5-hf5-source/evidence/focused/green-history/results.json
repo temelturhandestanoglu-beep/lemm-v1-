@@ -1,0 +1,250 @@
+{
+  "compile_command": [
+    "c++",
+    "-include",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/host_progress_boundary_stub.h",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-pthread",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-history/reproduction.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-history/reproduction"
+  ],
+  "compile_exit_code": 0,
+  "cases": [
+    {
+      "case": "steady",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==11==LeakSanitizer has encountered a fatal error.\n==11==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==11==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "direct-reset-retains-ready",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==13==LeakSanitizer has encountered a fatal error.\n==13==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==13==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "pending-no-recreation",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==15==LeakSanitizer has encountered a fatal error.\n==15==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==15==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "source-change-control",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==17==LeakSanitizer has encountered a fatal error.\n==17==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==17==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "post-pending-no-recreation",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==19==LeakSanitizer has encountered a fatal error.\n==19==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==19==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "generation-change-control",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==21==LeakSanitizer has encountered a fatal error.\n==21==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==21==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "missing-source-identity-control",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==23==LeakSanitizer has encountered a fatal error.\n==23==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==23==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "missing-source-generation-control",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==25==LeakSanitizer has encountered a fatal error.\n==25==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==25==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "dimension-reset-control",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==27==LeakSanitizer has encountered a fatal error.\n==27==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==27==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "dimension-reset-pending",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==29==LeakSanitizer has encountered a fatal error.\n==29==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==29==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "signature-depth-reset-control",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==31==LeakSanitizer has encountered a fatal error.\n==31==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==31==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "unsubmitted-recording-destroys",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==33==LeakSanitizer has encountered a fatal error.\n==33==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==33==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "failed-init-recreated-after-bypass",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==35==LeakSanitizer has encountered a fatal error.\n==35==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==35==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "failed-init-reset-cannot-retry",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==37==LeakSanitizer has encountered a fatal error.\n==37==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==37==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "queue-busy-reuses-pipeline",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==39==LeakSanitizer has encountered a fatal error.\n==39==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==39==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "bridge-bypass-reuses-pipeline",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==41==LeakSanitizer has encountered a fatal error.\n==41==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==41==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "submission-initial-refusal-rebuild",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==43==LeakSanitizer has encountered a fatal error.\n==43==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==43==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "submission-initial-refusal-barriers",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==45==LeakSanitizer has encountered a fatal error.\n==45==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==45==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "submission-warmed-refusal-rebuild",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==47==LeakSanitizer has encountered a fatal error.\n==47==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==47==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "submission-refusal-awaits-fence",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==49==LeakSanitizer has encountered a fatal error.\n==49==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==49==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "submission-enqueue-refused-both-lists-retain",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==51==LeakSanitizer has encountered a fatal error.\n==51==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==51==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "submission-partial-quarantine",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==53==LeakSanitizer has encountered a fatal error.\n==53==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==53==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    },
+    {
+      "case": "submission-final-signal-quarantine",
+      "exit_code": 1,
+      "expected_exit_code": 0,
+      "matched_expected": false,
+      "output": "==55==LeakSanitizer has encountered a fatal error.\n==55==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1\n==55==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)\n"
+    }
+  ],
+  "passed": false,
+  "source_hashes": {
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": "9914526abd83e868eb7baaf4241de5925a5a27b70f738953c9032caeab47ff2c",
+    "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp": "72b3de618623435248ff71c6738a0d20c66fc58092bc7b171e83ccb9ce12fbb6",
+    "OptiScaler/dlssnr/amd/F5LegacyFlow.h": "242c1da988f0505074399d3458cd4b51416ffae9236ae984fc979d1abbe752ec",
+    "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.h": "b6d5bbba942b05eb3bb5bf00ed3b84fadf6d9d3a65aa725cd8eb933daeb1b0c4",
+    "OptiScaler/legacy_motion/motion/TrustMask_Dx12.h": "c4c9e43a769199ba94f742df35a3ecbeb29d09f59ac81948ed5d105b537d5fd2",
+    "OptiScaler/dlssnr/amd/F5GuideCopy.h": "2fcb3ecd08c63a6dfd6f83b01948d5bda4985bd82f987cbcee46a2f588bdbd57",
+    "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp": "278cfd47bb4627f2b2dbbe6d75e65c66caf3d986e5c341c445946a2f67a81309",
+    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "171464f05faab93d1188b0280234e7f439908a9892a5fc76b354e14b41722d84",
+    "OptiScaler/dlssnr/backend/LmxxfBackend.h": "30d05d6c437663655f8123cf391797a5a58cc084652e4241e24f2b654b17b14c"
+  },
+  "extracted_section_hashes": {
+    "WAIT_POST": "4fb58b22bb18a9e2282afa5b8c04507a64b250808284f1a56a30d9c99d1c1d13",
+    "WAIT": "7494ff5282131d4b75660e6face2e551cff56d25a0d5da6200e74be75712feec",
+    "ADVANCE": "88373a96456253edb57feddb72d04eae8a3975e7f2034b616710cf8e8fde5737",
+    "RESIDUAL": "e43764dc2263b9fe3de11eeb1794411c5ca2153a37b1f36966eb97615dfed262",
+    "RESET": "8c841129fad293840d1b27a7a2831df3f7b353ebd5d24c143427cc303fb12cde",
+    "FOLLOW": "af6b9d85301da9f5e57251ce61bbf6b84f069fe13f5f24d5e156b4fa5379636a",
+    "BYPASS": "ae084712980e744a1e90f4dcdc44596eec788db191bda7118375dbfb10629725",
+    "SIZE": "3bd938d72edf143dcdf5c154da64d4518ef79458a9b7b535e9107142cd428ff0",
+    "NEURAL_RESET": "8e1f6827cda8b66d04ce37f678d5db67695850fa66c231badb0ed16d66d50798",
+    "GUIDE_GUARD": "1b6d55bb091d8388875e04afc407bf7edeae0cfb84b9e76eae5c89827b988d25",
+    "PREPARE_SELECTION": "3be0eedbdf492e3af6e961e3634d619a0ca90d8a8b7eb50913eb9066f249ade0",
+    "HISTORY_GUARD": "b51c593c0c2ab8bbd1f594bdd35b8ad34ddb27cfa3d01eebc3e9b88c3adacf1b",
+    "ADMISSION": "cbd1cbef8f30b573c3577429c76971c77e9347e3531b6af51ba8ee562beb6f0a",
+    "F5_CLASS": "b1e0bfd783c9383f2f4431bd3a97c865d77a9218d5d28d9d6d96993d3e17eeac",
+    "COUNTER_VIEW": "757f271a1fc6ab3d8a48989bd5e943f5f0fa8415438b4b4f0c5de63a367605d2",
+    "F5_INIT_SAFETY": "0fdd5698690b8bd875ea416561ae4dac8f8622f46405dfc267c2c91e6e718aca",
+    "F5_INIT": "3b9888ed8ab9ab5d9833e6af6ad0a2937dab34e9f216eab4c76648e3de60a882",
+    "F5_SUBMITTED": "246c07e62e962c3b55d2b8213a62920df9897e66a190322ecf9af3152a1be156",
+    "F5_POLL": "f4b4ad244782e30e91b1e3bfc7b32962af9a21aa4a9955f96eaffd568d6da46a",
+    "F5_READ_CUT": "355e2709c1f27a087851a97463b1b71f6344aa7c0da5cdfb52fef985cfc8e8db",
+    "F5_RESET": "e7000bc41b5ef2d6551654599c9e30432145872347e40cedcbcc2f930afc2e73",
+    "FLOW_RESET": "47e94f3f875e6f9dd8ef265d28082919729fa5a9a565a1c27016a94724f139a4",
+    "TRUST_RESET": "d0d01c1dd07e3edfc0d2caf88635a8f62394bd4a0ee3677b647638c6ad305dff",
+    "FLOW_TEX": "f73c23da8fac94fa582a5f2ef3eedbbb3d830749da30de101d9ecb1218171981",
+    "FLOW_CONSTANTS": "eff4b94483457404d13400b0f88d5251e447c8507abf8a58022c265be2444d23",
+    "FLOW_SETTINGS": "2bad7127dfcb0e78508cf749e4a710d7e22118e5406185fb679a43edceb7cf76",
+    "FLOW_CREATE": "e27507a4a345f1695794761597a1bf619f4fa1495439696f54d525aef47c8f7f",
+    "FLOW_RELEASE": "0392a5480108640d06354a85b99eadfc859774edbd62e2a1c3feae10b25e8f9f",
+    "FLOW_SIZE": "9fa36b99ae404af7dba7c7ada1633d501c09f4e2703b4fff723f7f241f5ee965",
+    "FLOW_TRANSITION": "74d952f9e8a8f84cb1280b8bc557b98d355b9233650d4484760eb4d7d1b4d879",
+    "FLOW_PASS": "8981ba8bfe28db828b260cf1b57115e879100688cc449f1081747851609fb07a",
+    "FLOW_DISPATCH": "f8ba62c6b8a1b2433325c7250fb0882fcc454d9241d4b3bc350208213c736ebb",
+    "FLOW_NAMESPACE_CONSTANTS": "ded123a039ae82346bc1fbf23ec2fbd44d023b13bcd49f1104807bcf84bcdd59",
+    "BACKEND_SUBMIT": "2494b4f36e7318a5a86ef0bd5388ce1b3decc0d7c0de1402b4f4f1af0b69d713",
+    "IDLE_TRACKING": "2b733dfaad903a5adc1a17561cf686f6e54ed032f6988e8537a97cd567c176e7",
+    "BACKEND_TYPES": "d997c31ca6ab47678c57e94cff48b5805cd004a2c6469a61ceb517a6f7ac0b68",
+    "BACKEND_DECL": "8b03dbc6a93430c1735e8733027da7f3690467d17e7ad9e33b11c6e1f46ce11d",
+    "SUBMIT_BEGIN": "c17d5866fe82a4b76e589fdcd15e1ac14199eeaec4e3ca21d0a56dda1ce9c026",
+    "SUBMIT_FAILURE": "d9dcd65b7cd3ae02633c238adf9c51556966236dc91ef57b00ce795213bb0c0f",
+    "SUBMIT_SIGNAL": "460a6f0520cf90a096cbc859b964519de02019d9a4f79eced9287f3a2ee9073d",
+    "SUBMIT_GUIDE_ASSOCIATION": "ce4970760bba692a8f3a837108593857e6372af5a651f6d0998ae09740c336f5"
+  },
+  "source_unchanged": true,
+  "sanitizers": {
+    "compiled": "address,undefined",
+    "ASAN_OPTIONS": null,
+    "LSAN_OPTIONS": null
+  },
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_frequency_proven": false,
+  "scope": "Actual Context reset/follow/bypass/size/fence/admission and submission boundaries; actual backend SubmitOwnLists; actual F5 Init/Reset/readback/submission; actual OpticalFlow CreateTexture/ReleaseTextures/EnsureSize/Transition/Pass/Dispatch/Reset. Driver command execution and shader computation are boundary doubles; actual queued barriers are checked against creation/execution state. F5 remaining Record/trust/scene detector and Init internals remain modeled.",
+  "measured_counts": "Real F5 copy D3DCompile/CreateComputePipelineState/CreateRootSignature/CreateDescriptorHeap/CreateCommittedResource calls hit deterministic spies; no GPU latency is measured. Optical/trust Init counts are separate boundary calls, not their internal PSO counts."
+}

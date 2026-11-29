@@ -1,0 +1,49 @@
+{
+  "session": 11400839959937025,
+  "host_pid": 16188,
+  "game_pid": 14912,
+  "files": [
+    {
+      "name": "OptiScaler(20261129-001245).log",
+      "path": "/workspace/library-files/lemmylevni-r5-hf5-20261129/evidence/input/OptiScaler(20261129-001245).log",
+      "bytes": 234880,
+      "sha256": "1e567e3186cb6a5cc80d0649cc67c2ac0ee9710fcaa941de63dd10e53bb429b0"
+    },
+    {
+      "name": "RTXMFG-Universal.status(20261129-001251).json",
+      "path": "/workspace/library-files/lemmylevni-r5-hf5-20261129/evidence/input/RTXMFG-Universal.status(20261129-001251).json",
+      "bytes": 12259,
+      "sha256": "f5c13c282e341b08c095485ca66ff347fb5a00041afb08b5ea2bdf20253ab67c"
+    },
+    {
+      "name": "RTXMFG-optiscalerdx9host-077FE9E037D97E11(20261129-001245).log",
+      "path": "/workspace/library-files/lemmylevni-r5-hf5-20261129/evidence/input/RTXMFG-optiscalerdx9host-077FE9E037D97E11(20261129-001245).log",
+      "bytes": 44329,
+      "sha256": "3abb7c41bdbe383712b94a30fc62c58c90ce183c6cb8f87e0fd41ff058f47920"
+    },
+    {
+      "name": "dlssnr-amd(20261129-001251).ini",
+      "path": "/workspace/library-files/lemmylevni-r5-hf5-20261129/evidence/input/dlssnr-amd(20261129-001251).ini",
+      "bytes": 2944,
+      "sha256": "c887d444a0e426c866f4c7091f3a1c0054273d5a7340015bd1e3ad645e5a3108"
+    },
+    {
+      "name": "dx9-host(20261129-001245).log",
+      "path": "/workspace/library-files/lemmylevni-r5-hf5-20261129/evidence/input/dx9-host(20261129-001245).log",
+      "bytes": 20569,
+      "sha256": "992914beffa34bacb40903413aa3cfbc095ad3824bf90b773d7d4d0ed73e8504"
+    },
+    {
+      "name": "dxgi-x86(20261129-001245).log",
+      "path": "/workspace/library-files/lemmylevni-r5-hf5-20261129/evidence/input/dxgi-x86(20261129-001245).log",
+      "bytes": 44374,
+      "sha256": "66211be7bf9f0ab909577ee7df73c18536791b691737f61d1571bc368c7ad4b6"
+    },
+    {
+      "name": "mochizuki_nr(20261129-001245).log",
+      "path": "/workspace/library-files/lemmylevni-r5-hf5-20261129/evidence/input/mochizuki_nr(20261129-001245).log",
+      "bytes": 230617,
+      "sha256": "02f0dbe8f8618f8d599562f115899497ef1d4f91348abf8dad4006196d859cbf"
+    }
+  ]
+}

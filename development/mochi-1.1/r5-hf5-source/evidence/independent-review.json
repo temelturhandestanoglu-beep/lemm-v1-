@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "base_source_commit": "06222f809475575e7edabd990bdbf56f089eaabc",
+  "source_commit": "59b6e3fafdfe567ba7519316fe1c5b5722b4ba91",
+  "source_tree": "0941c0d7971c916f56a59fdc5ffb1b3a1993839c",
+  "review_kind": "Independent whole-branch source and external delivery review before build, with scoped publication-guard re-review",
+  "critical": 0,
+  "important": 0,
+  "minor": 0,
+  "source_findings": {
+    "critical": 0,
+    "important": 0,
+    "minor": 0
+  },
+  "external_delivery_findings": {
+    "critical": 0,
+    "important": 0,
+    "minor": 0
+  },
+  "source_quality_verdict": "Ready for frozen source verification",
+  "delivery_verdict": "No open external delivery review findings after scoped publication guard re-review",
+  "reviewed_files": {
+    ".github/workflows/birim-testleri.yml": "0a00170b4ed7201ed41638316c66c99f991e10ef8ce1ad8d20476bae6372de6a",
+    "OptiScaler/diagnostics/CoreGuideDetails.h": "ae498f946cf00312a0daf1c874034c86c8d28daccf782c96e698615934e96fd9",
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": "5987ec1ccf2a6982be25030d5c24b78317c6872af841f7b5bc777af44fdc3abe",
+    "OptiScaler/menu/MfgTelemetryMenu.h": "cd097fd5012203454f40e55dde74872698f1d13479aaf1ca2da8338b802b57d0",
+    "OptiScaler/resource.h": "99dbb5ae65e55a8c0f1f397834b46ddb4056f8af9b503dde6bd11a8e044f4d40",
+    "docs/superpowers/plans/2026-11-29-hf5-guide-wait.md": "83fbc4d081fe53fb47544e7d40412795ab6b5b3614d4f940b10bd98db48cb514",
+    "docs/superpowers/specs/2026-11-29-hf5-guide-wait.md": "62adb69942c6936fbcf885186753028f7f30f24d1a5111e638d1e8a38eba6939",
+    "packaging/v110/test_historical_contracts.py": "dd8b0132284da21ddd5ea550259f15d07e964e39de92051750d947b2b330c967",
+    "provenance/mochi110-upstream.json": "9393cf6f4377512c7f43f64ac4d21fa537500c1e7ab969be6e29d66b4c6ed65d",
+    "tests/f5_history_reuse_s9_fixture.cpp.in": "f1f41fb38f6f814ad862e8220bb90739082953b182525172b6ee990c06354729",
+    "tests/host_progress_boundary_stub.h": "5443efb926ff02ce2b449104cb591a56d358a3ee6e4ce773cdfa17be3ffd2f82",
+    "tests/host_progress_win_boundary/prepare.cpp.in": "9ae432da1d7f6200430c3dcb9bc22c6668ed0a3185fb40b5562f83fc85d427df",
+    "tests/present_guide_safety_fixture.cpp.in": "b14af6205b2c2a5f99ffb00a37cacb382278154c301ad4e05572fd38b78bb5d8",
+    "tests/source_continuity_140.cpp": "96f78f2403ee9d10d08c7aa77a7fe334af0f67f58f8734d2d351673e32a5074d",
+    "tests/test_guide_completion_hf5.py": "118d18a440a1433f1c883466f964c974d5160af530817e29bf2b0c649e3c4639",
+    "tests/test_host_progress_hf4.py": "874b0f611357a4e1a9f9f31eb86d9761e73abe86cd4da52ee563aa96c21fa21b",
+    "tests/test_present_guide_safety.py": "e030d9c51b2bcc22c6fd89be410d53e61dee54426606d06e54e1d5f845ad7be6",
+    "tests/xefg_cut_event_140.py": "45a40618a7c9d50f2211548186b4b06781e16d73abd405ad65dce9c6ad07f35d"
+  },
+  "external_reviewed_files": {
+    "notes/build-core.py": "c9be479d928f1356d544fc234fe30233d2a1d6233b8e17c498ce2728c16f62ff",
+    "notes/run-workflow.py": "9c08447f2cdb62c776c74ed4c2e2b7f1b215696a5dad84300c893e3edd199afe",
+    "notes/cpu_parallel_hf5.py": "4ba9a131863db7755a958f67162b1e8711510b96b2b3380592660c02e2a13d45",
+    "notes/validate-delivery.py": "6d288777030b4ab0c8ca120ebde7db27a457a8d58304cce86987519a933d5680",
+    "notes/make-source-checkpoint.py": "78e71c7844f9c01ae173b992391579cfe5653e69b309c55b6b2c2cf422c1dd1f",
+    "notes/prepare-publication.py": "fcfc4c4a67eeaa937100dc98fdebc47c516829c972caf8dc2e6dd3a31211c4a7",
+    "notes/workflow-config.json": "8609b14411ff5eae8e696517cfbaaca86f90f92c29b850da3536351e88ace1d7"
+  },
+  "review_package_sha256": "de79ba4309c3c0fba5b559f372d5a309c2f428d47b93647c7ab744d5f91c040c",
+  "report": "reviews/branch/review.md",
+  "focused_evidence_reviewed": {
+    "final_guide_cases_passed": 27,
+    "final_context_cases_passed": 50,
+    "new_prepare_cases_passed": 7,
+    "suites_rerun_by_reviewer": false
+  },
+  "release_state_at_review": {
+    "final_cpu_workflow_executed": false,
+    "final_clean_core_build_executed": false,
+    "hf5_dll_or_zip_verified": false,
+    "physical_gpu_or_game_executed": false,
+    "private_publication_executed": false
+  },
+  "open_findings": [],
+  "focused_publication_control": {
+    "environment": "Temporary directory. Only the ROOT assignment in the publication script was redirected. No external upload.",
+    "sealed_hf4_evidence_constant": [
+      {
+        "checkpoint": "matching HF4",
+        "exit": 0,
+        "checkpoint_files": 7,
+        "selected_files": 23,
+        "plan_commit": "06222f809475575e7edabd990bdbf56f089eaabc",
+        "checkpoint_commit": "06222f809475575e7edabd990bdbf56f089eaabc"
+      },
+      {
+        "checkpoint": "empty directory",
+        "exit": 0,
+        "checkpoint_files": 0,
+        "selected_files": 16,
+        "plan_commit": "06222f809475575e7edabd990bdbf56f089eaabc",
+        "checkpoint_commit": null
+      },
+      {
+        "checkpoint": "sealed HF3",
+        "exit": 0,
+        "checkpoint_files": 5,
+        "selected_files": 21,
+        "plan_commit": "06222f809475575e7edabd990bdbf56f089eaabc",
+        "checkpoint_commit": "e0419abf2e98fce63f99b32e9db349fe404280e2"
+      }
+    ],
+    "synthetic_hf5_manifest_and_workflow": [
+      {
+        "checkpoint": "empty directory",
+        "exit": 0,
+        "checkpoint_files": 0,
+        "selected_files": 16,
+        "plan_commit": "59b6e3fafdfe567ba7519316fe1c5b5722b4ba91"
+      },
+      {
+        "checkpoint": "sealed HF4",
+        "exit": 0,
+        "checkpoint_files": 7,
+        "selected_files": 23,
+        "plan_commit": "59b6e3fafdfe567ba7519316fe1c5b5722b4ba91",
+        "checkpoint_commit": "06222f809475575e7edabd990bdbf56f089eaabc"
+      }
+    ]
+  },
+  "report_sha256": "3d9548c5631bdbad21c2d25132522289bd66cf13ba35313bd13515c2453b079c",
+  "followup_report": "reviews/branch/external-fix-review.md",
+  "followup_report_sha256": "d765a4bf50fa0de582852bc963881820baa990f2867af0dba6f44dca237536c5",
+  "resolved_findings": [
+    {
+      "severity": "important",
+      "scope": "external_delivery",
+      "file": "notes/prepare-publication.py",
+      "line": 17,
+      "summary": "Upload plan accepts an absent, unrelated or partially verified source checkpoint.",
+      "original_report_section": "Important 1",
+      "status": "resolved",
+      "original_helper_sha256": "2b4612b743195ba7aab450982e5a155f9735f9a16d67561cc27779cc72ac4fd7",
+      "resolved_helper_sha256": "fcfc4c4a67eeaa937100dc98fdebc47c516829c972caf8dc2e6dd3a31211c4a7",
+      "resolution_report": "reviews/branch/external-fix-review.md",
+      "resolution_report_sha256": "d765a4bf50fa0de582852bc963881820baa990f2867af0dba6f44dca237536c5",
+      "original_review_evidence": "evidence/independent-review-before-publication-fix.json",
+      "original_review_evidence_sha256": "179f298e29f04fa2c1f9ab1ac337d1653c478070024a48463bee3a943185e4a5"
+    }
+  ]
+}

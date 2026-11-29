@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "compile_exit": 0,
+  "run_exit": 0,
+  "command": [
+    "g++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-pthread",
+    "-include",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/diagnostics/HostProgress.h",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-native-lease/native_guide_lease.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-native-lease/native_guide_lease"
+  ],
+  "gpu_executed": false,
+  "production_sha256": {
+    "OptiScaler/hooks/FG_Hooks.cpp": "81b64d1994207c3709d5fba735e16e1ac1246f87ec8cab03cd9ccf05b236162a",
+    "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+  },
+  "extracted_sha256": {
+    "lease": "a4e2439963f4127bf0d0a7ae1f7df10ab541bc0cfee57ba878a7bf6ef1eb3530",
+    "release": "774ec74ca82bcc4e9482aabd59842d702aa4410d4508daa39cfd93e7c0641e38"
+  }
+}

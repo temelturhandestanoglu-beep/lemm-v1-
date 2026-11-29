@@ -1,0 +1,6 @@
+tree 2639109e322494cc06936bcccf98ee464de0bedd
+parent c27204e480e72d4b8caf2f8210e4312306f1fb45
+author Codex <codex@openai.com> 1795912539 +0300
+committer Codex <codex@openai.com> 1795912539 +0300
+
+Bound guide snapshot waits to the remaining frame budget

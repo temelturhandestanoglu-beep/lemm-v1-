@@ -1,0 +1,238 @@
+{
+  "compile_command": [
+    "g++",
+    "-include",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/host_progress_boundary_stub.h",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-pthread",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-pie",
+    "-no-pie",
+    "-DREQUIRE_DIAGNOSTICS=1",
+    "-DHAS_POST_PROOF=1",
+    "-DHAS_PINNED_COMPLETION=1",
+    "-I",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-export/actual_finish_export.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-export/actual_finish_export"
+  ],
+  "compile_exit": 0,
+  "cases": [
+    {
+      "case": "pending",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"pending\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "complete",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"complete\",\"accepted\":true,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "device-removed",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"device-removed\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "current-frame-mismatch",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"current-frame-mismatch\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "stale-resource",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"stale-resource\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "stale-descriptor",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"stale-descriptor\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "unsubmitted",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"unsubmitted\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "no-command-list",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"no-command-list\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "F5-confidence-missing",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"F5-confidence-missing\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "missing-motion",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"missing-motion\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "missing-depth",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"missing-depth\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "resource-pointer-mismatch",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"resource-pointer-mismatch\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "post-complete",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"post-complete\",\"accepted\":true,\"main_fence_polls\":0,\"post_fence_polls\":1,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "post-pending",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"post-pending\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":1,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "post-unsubmitted",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"post-unsubmitted\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "post-removed",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"post-removed\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":1,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "post-main-pending",
+      "exit_code": 0,
+      "stdout": "{\"case\":\"post-main-pending\",\"accepted\":false,\"main_fence_polls\":0,\"post_fence_polls\":0,\"equivalent_to_original\":true}\n",
+      "stderr": ""
+    },
+    {
+      "case": "split-completed-nr-pending",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "pending-at-cut-late-at-export",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-original-pending",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-original-removed",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-original-complete",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-snapshot-pending",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-snapshot-removed",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-snapshot-complete",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-full-foreign-motion",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-full-foreign-depth",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-full-wrong-frame",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-full-wrong-epoch",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-full-wrong-queue",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-full-wrong-fence",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-full-wrong-list",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-full-wrong-serial",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "case": "review-full-complete",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "baseline_fixture": "guide_export_baseline_r2.cpp.in",
+  "baseline_ref": "72e931ec1d9e614985c1aebc5025df8a12641616",
+  "production_body_sha256": "68cc7b1a8677dde273784acd6ec4a951f3b18358924d60159d8d18d9afcbe013",
+  "frame_reset_body_sha256": "f5a48463a9d3fd5d7815aa9bf43080d6bd62efdd7d72ddc88d5bbfc36e8e1e99",
+  "candidate_body_sha256": "19e9400b476ef536ed90629c5220d42a416c8c1f3ef583ba095d6f50b711d2eb",
+  "source_commit": "c27204e480e72d4b8caf2f8210e4312306f1fb45",
+  "gpu_executed": false,
+  "proposal_only": false
+}

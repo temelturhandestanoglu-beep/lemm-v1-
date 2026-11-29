@@ -1,0 +1,216 @@
+{
+  "passed": false,
+  "compile_command": [
+    "c++",
+    "-include",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/host_progress_boundary_stub.h",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/red-guide-final/present-guide-safety.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/red-guide-final/present-guide-safety"
+  ],
+  "compile_exit_code": 0,
+  "source_sha256": "f23112f42905e5a6a30ce67085c33d2ff0d0f1741dec4e52eead4408b04da9c2",
+  "source_unchanged": true,
+  "production_sections": [
+    "guides",
+    "source_sdr",
+    "fast_sdr",
+    "snapshot",
+    "export_observation_field",
+    "remaining_budget",
+    "snapshot_wait",
+    "select_owner",
+    "reset",
+    "copy_snapshots",
+    "last_export",
+    "estimate",
+    "layout",
+    "advance",
+    "neural_reset",
+    "residual_reset",
+    "follow",
+    "bypass",
+    "update",
+    "recording_guard",
+    "prepare",
+    "flow_validity",
+    "submission",
+    "inline_finish",
+    "submission_attempt",
+    "history_guard",
+    "fsr_guard",
+    "swap_export",
+    "resource_export",
+    "backend",
+    "idle_tracking",
+    "backend_types",
+    "backend_decl"
+  ],
+  "section_sha256": {
+    "guides": "c59078f77744e18aad375eab94da9edd92e41611f1b77880039faa942fe631ec",
+    "source_sdr": "44e669bdfd600565f1e8bece9390f30000282ffa838f77c430f3d3fb35d34573",
+    "fast_sdr": "24280cbec0ffad057f5ff96115c5e511eeea22fac56d3dce64cbc511d58b51b0",
+    "snapshot": "8425f5da49a77fe77049b3d771a5031bc697ccaac4249d2824c84eac623f8639",
+    "export_observation_field": "f9966f6f84030a6c41968f0234d43d68dfeef6cc628f2334579741c7a9084697",
+    "remaining_budget": "00f8ba869168add779f29963da5458084059f19511bd4183e912713a1c1a3f6a",
+    "snapshot_wait": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "select_owner": "824f5473bd72608c02dcce939f85c5d87f0f778a91ec98e1a5adef7746ee8b25",
+    "reset": "8c841129fad293840d1b27a7a2831df3f7b353ebd5d24c143427cc303fb12cde",
+    "copy_snapshots": "9b1c0d400097fc6ba5b55f21dbffaff1240dd28360c029025710cb77fb89f5ba",
+    "last_export": "51a17f7d397b08e281af0ffe1bec021f86766c504616ce9a89119c8c6ac00c50",
+    "estimate": "6ee2319fa622f966b7f078c3a0aea7c26dd61b71554efe2d936544db2063e975",
+    "layout": "8da9d51c695e8cc7ded615c6692e9d90c3d8f5bab55403a5bcccd1cc8ebb2e3c",
+    "advance": "88373a96456253edb57feddb72d04eae8a3975e7f2034b616710cf8e8fde5737",
+    "neural_reset": "8e1f6827cda8b66d04ce37f678d5db67695850fa66c231badb0ed16d66d50798",
+    "residual_reset": "e43764dc2263b9fe3de11eeb1794411c5ca2153a37b1f36966eb97615dfed262",
+    "follow": "af6b9d85301da9f5e57251ce61bbf6b84f069fe13f5f24d5e156b4fa5379636a",
+    "bypass": "ae084712980e744a1e90f4dcdc44596eec788db191bda7118375dbfb10629725",
+    "update": "a072450dc012a19b478ad1c83611f4a0d7672a561d5d3aca2f89b7ff3e817083",
+    "recording_guard": "1b6d55bb091d8388875e04afc407bf7edeae0cfb84b9e76eae5c89827b988d25",
+    "prepare": "596610701ee41dd5bfd648c77df0f2f9faa80d8695d2740d3731d8241ec7cf7a",
+    "flow_validity": "c6e863431324bf42ae9bbe3595795ae1c343b43b78883630808fdd1f61136a0b",
+    "submission": "072afc71b503772e3d81cf20b2ce10d5ea2d85701625fa39a4403799f94a38f0",
+    "inline_finish": "eacaa30dda9de32a1c43131cbbcb497d24bcf269c21d62b956e8049974dc7375",
+    "submission_attempt": "239f7067fc3ed6b0a8402f2d960b5a0152c5e7c55164a12595a9adc54bf9dc66",
+    "history_guard": "b51c593c0c2ab8bbd1f594bdd35b8ad34ddb27cfa3d01eebc3e9b88c3adacf1b",
+    "fsr_guard": "c5e013a21ea9191b7ab5440ddce6f585020f6f83de1f057fc861c67301784e43",
+    "swap_export": "aa339eac13a9f80ed50fdcde3814a92f3213342e2eff86eff5fc9502ea09605c",
+    "resource_export": "de56298ac513a2ccc54ae7269965ea4be466d7d105ebb73995829575a15ab211",
+    "backend": "3cbbb6a32ac6ffb3048481b11d5a7f5a9e5262a995f80b3a88607476b6aedc4d",
+    "idle_tracking": "2b733dfaad903a5adc1a17561cf686f6e54ed032f6988e8537a97cd567c176e7",
+    "backend_types": "d997c31ca6ab47678c57e94cff48b5805cd004a2c6469a61ceb517a6f7ac0b68",
+    "backend_decl": "8b03dbc6a93430c1735e8733027da7f3690467d17e7ad9e33b11c6e1f46ce11d"
+  },
+  "cases": [
+    {
+      "case": "wait-delayed",
+      "exit_code": 1,
+      "output": "snapshot export disagrees with real producer completion\n"
+    },
+    {
+      "case": "wait-ready",
+      "exit_code": 0,
+      "output": "wait-ready: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "wait-zero",
+      "exit_code": 0,
+      "output": "wait-zero: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "wait-expired",
+      "exit_code": 0,
+      "output": "wait-expired: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "wait-signal-failure",
+      "exit_code": 0,
+      "output": "wait-signal-failure: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "wait-removed",
+      "exit_code": 0,
+      "output": "wait-removed: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "wait-removed-during",
+      "exit_code": 1,
+      "output": "wait grant did not use the shared deadline after setup\n"
+    },
+    {
+      "case": "wait-create-failure",
+      "exit_code": 1,
+      "output": "unneeded event allocation or missing bounded attempt\n"
+    },
+    {
+      "case": "wait-reset-failure",
+      "exit_code": 1,
+      "output": "unneeded event allocation or missing bounded attempt\n"
+    },
+    {
+      "case": "wait-arm-failure",
+      "exit_code": 1,
+      "output": "unneeded event allocation or missing bounded attempt\n"
+    },
+    {
+      "case": "wait-failure",
+      "exit_code": 1,
+      "output": "wait grant did not use the shared deadline after setup\n"
+    },
+    {
+      "case": "wait-stale-wake",
+      "exit_code": 1,
+      "output": "wait grant did not use the shared deadline after setup\n"
+    },
+    {
+      "case": "wait-timeout",
+      "exit_code": 1,
+      "output": "wait grant did not use the shared deadline after setup\n"
+    },
+    {
+      "case": "wait-timeout-complete",
+      "exit_code": 1,
+      "output": "snapshot export disagrees with real producer completion\n"
+    },
+    {
+      "case": "wait-setup-expired",
+      "exit_code": 1,
+      "output": "unneeded event allocation or missing bounded attempt\n"
+    },
+    {
+      "case": "wait-setup-shortened",
+      "exit_code": 1,
+      "output": "snapshot export disagrees with real producer completion\n"
+    },
+    {
+      "case": "wait-current-cut",
+      "exit_code": 1,
+      "output": "completed FFX scene cut lost its reset inputs\n"
+    },
+    {
+      "case": "wait-f5",
+      "exit_code": 1,
+      "output": "snapshot export disagrees with real producer completion\n"
+    },
+    {
+      "case": "wait-f5-cut",
+      "exit_code": 1,
+      "output": "delayed current scene cut omitted from reset\n"
+    },
+    {
+      "case": "wait-reuse",
+      "exit_code": 1,
+      "output": "snapshot export disagrees with real producer completion\n"
+    },
+    {
+      "case": "wait-registration-pending",
+      "exit_code": 1,
+      "output": "wait grant did not use the shared deadline after setup\n"
+    },
+    {
+      "case": "wait-native-post",
+      "exit_code": 1,
+      "output": "snapshot export disagrees with real producer completion\n"
+    },
+    {
+      "case": "wait-scaled-post",
+      "exit_code": 1,
+      "output": "wait grant did not use the shared deadline after setup\n"
+    },
+    {
+      "case": "wait-notification-pending",
+      "exit_code": 1,
+      "output": "snapshot export disagrees with real producer completion\n"
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "provider_executed": false,
+  "scope": "Actual Context guide sections and both public export branches; GPU/provider boundaries modeled."
+}

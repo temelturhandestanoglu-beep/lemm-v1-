@@ -1,0 +1,346 @@
+{
+  "passed": true,
+  "compile_command": [
+    "c++",
+    "-include",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/host_progress_boundary_stub.h",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-safety-final/present-guide-safety.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-safety-final/present-guide-safety"
+  ],
+  "compile_exit_code": 0,
+  "source_sha256": "aa49175f41aec55cbfa025c8b174d37e3e3c6585fcdfe80811d46e916d58e806",
+  "source_unchanged": true,
+  "production_sections": [
+    "guides",
+    "source_sdr",
+    "fast_sdr",
+    "snapshot",
+    "export_observation_field",
+    "remaining_budget",
+    "snapshot_wait",
+    "select_owner",
+    "reset",
+    "copy_snapshots",
+    "last_export",
+    "estimate",
+    "layout",
+    "advance",
+    "neural_reset",
+    "residual_reset",
+    "follow",
+    "bypass",
+    "update",
+    "recording_guard",
+    "prepare",
+    "flow_validity",
+    "submission",
+    "inline_finish",
+    "submission_attempt",
+    "history_guard",
+    "fsr_guard",
+    "swap_export",
+    "resource_export",
+    "backend",
+    "idle_tracking",
+    "backend_types",
+    "backend_decl"
+  ],
+  "section_sha256": {
+    "guides": "c59078f77744e18aad375eab94da9edd92e41611f1b77880039faa942fe631ec",
+    "source_sdr": "44e669bdfd600565f1e8bece9390f30000282ffa838f77c430f3d3fb35d34573",
+    "fast_sdr": "24280cbec0ffad057f5ff96115c5e511eeea22fac56d3dce64cbc511d58b51b0",
+    "snapshot": "8425f5da49a77fe77049b3d771a5031bc697ccaac4249d2824c84eac623f8639",
+    "export_observation_field": "f9966f6f84030a6c41968f0234d43d68dfeef6cc628f2334579741c7a9084697",
+    "remaining_budget": "00f8ba869168add779f29963da5458084059f19511bd4183e912713a1c1a3f6a",
+    "snapshot_wait": "760f8ec7353dbca3785f0c2ba8086dcd6faefad35a7ccacd32d609235965e4c5",
+    "select_owner": "824f5473bd72608c02dcce939f85c5d87f0f778a91ec98e1a5adef7746ee8b25",
+    "reset": "8c841129fad293840d1b27a7a2831df3f7b353ebd5d24c143427cc303fb12cde",
+    "copy_snapshots": "9b1c0d400097fc6ba5b55f21dbffaff1240dd28360c029025710cb77fb89f5ba",
+    "last_export": "51a17f7d397b08e281af0ffe1bec021f86766c504616ce9a89119c8c6ac00c50",
+    "estimate": "6ee2319fa622f966b7f078c3a0aea7c26dd61b71554efe2d936544db2063e975",
+    "layout": "8da9d51c695e8cc7ded615c6692e9d90c3d8f5bab55403a5bcccd1cc8ebb2e3c",
+    "advance": "88373a96456253edb57feddb72d04eae8a3975e7f2034b616710cf8e8fde5737",
+    "neural_reset": "8e1f6827cda8b66d04ce37f678d5db67695850fa66c231badb0ed16d66d50798",
+    "residual_reset": "e43764dc2263b9fe3de11eeb1794411c5ca2153a37b1f36966eb97615dfed262",
+    "follow": "af6b9d85301da9f5e57251ce61bbf6b84f069fe13f5f24d5e156b4fa5379636a",
+    "bypass": "ae084712980e744a1e90f4dcdc44596eec788db191bda7118375dbfb10629725",
+    "update": "a072450dc012a19b478ad1c83611f4a0d7672a561d5d3aca2f89b7ff3e817083",
+    "recording_guard": "1b6d55bb091d8388875e04afc407bf7edeae0cfb84b9e76eae5c89827b988d25",
+    "prepare": "3be0eedbdf492e3af6e961e3634d619a0ca90d8a8b7eb50913eb9066f249ade0",
+    "flow_validity": "c6e863431324bf42ae9bbe3595795ae1c343b43b78883630808fdd1f61136a0b",
+    "submission": "34c0d4b9dd05c3233fac36518e32903e9209d9763d66406655122d1877beef36",
+    "inline_finish": "eacaa30dda9de32a1c43131cbbcb497d24bcf269c21d62b956e8049974dc7375",
+    "submission_attempt": "239f7067fc3ed6b0a8402f2d960b5a0152c5e7c55164a12595a9adc54bf9dc66",
+    "history_guard": "b51c593c0c2ab8bbd1f594bdd35b8ad34ddb27cfa3d01eebc3e9b88c3adacf1b",
+    "fsr_guard": "c5e013a21ea9191b7ab5440ddce6f585020f6f83de1f057fc861c67301784e43",
+    "swap_export": "aa339eac13a9f80ed50fdcde3814a92f3213342e2eff86eff5fc9502ea09605c",
+    "resource_export": "de56298ac513a2ccc54ae7269965ea4be466d7d105ebb73995829575a15ab211",
+    "backend": "3cbbb6a32ac6ffb3048481b11d5a7f5a9e5262a995f80b3a88607476b6aedc4d",
+    "idle_tracking": "2b733dfaad903a5adc1a17561cf686f6e54ed032f6988e8537a97cd567c176e7",
+    "backend_types": "d997c31ca6ab47678c57e94cff48b5805cd004a2c6469a61ceb517a6f7ac0b68",
+    "backend_decl": "8b03dbc6a93430c1735e8733027da7f3690467d17e7ad9e33b11c6e1f46ce11d"
+  },
+  "cases": [
+    {
+      "case": "split-ready",
+      "exit_code": 0,
+      "output": "split-ready: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-f5",
+      "exit_code": 0,
+      "output": "split-f5: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-pending",
+      "exit_code": 0,
+      "output": "split-pending: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-signal-failure",
+      "exit_code": 0,
+      "output": "split-signal-failure: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-current-cut",
+      "exit_code": 0,
+      "output": "split-current-cut: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-other-queue",
+      "exit_code": 0,
+      "output": "split-other-queue: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-other-fence",
+      "exit_code": 0,
+      "output": "split-other-fence: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-other-epoch",
+      "exit_code": 0,
+      "output": "split-other-epoch: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-other-list",
+      "exit_code": 0,
+      "output": "split-other-list: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-other-frame",
+      "exit_code": 0,
+      "output": "split-other-frame: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-other-depth",
+      "exit_code": 0,
+      "output": "split-other-depth: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "split-no-snapshot-fallback",
+      "exit_code": 0,
+      "output": "split-no-snapshot-fallback: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "foreign-gl-guide-reader",
+      "exit_code": 0,
+      "output": "foreign-gl-guide-reader: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "record-stamp",
+      "exit_code": 0,
+      "output": "record-stamp: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "signal-before-registration",
+      "exit_code": 0,
+      "output": "signal-before-registration: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "completed-recovery",
+      "exit_code": 0,
+      "output": "completed-recovery: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "unsafe-keeps-nr",
+      "exit_code": 0,
+      "output": "unsafe-keeps-nr: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "unknown-keeps-nr",
+      "exit_code": 0,
+      "output": "unknown-keeps-nr: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "current-cut",
+      "exit_code": 0,
+      "output": "current-cut: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "pipelined-delayed",
+      "exit_code": 0,
+      "output": "pipelined-delayed: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "pipelined-completed",
+      "exit_code": 0,
+      "output": "pipelined-completed: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "native-pair-skips-f5",
+      "exit_code": 0,
+      "output": "native-pair-skips-f5: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "cross-queue-present-cycle",
+      "exit_code": 0,
+      "output": "cross-queue-present-cycle: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "source-reset",
+      "exit_code": 0,
+      "output": "source-reset: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "generation-reset",
+      "exit_code": 0,
+      "output": "generation-reset: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "configuration-reset",
+      "exit_code": 0,
+      "output": "configuration-reset: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "owned-bypass-deferred",
+      "exit_code": 0,
+      "output": "owned-bypass-deferred: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "foreign-bypass",
+      "exit_code": 0,
+      "output": "foreign-bypass: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "refused-nr-keeps-guides",
+      "exit_code": 0,
+      "output": "refused-nr-keeps-guides: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "unsubmitted-discard",
+      "exit_code": 0,
+      "output": "unsubmitted-discard: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "possibly-submitted-retained",
+      "exit_code": 0,
+      "output": "possibly-submitted-retained: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "submit-exception-retained",
+      "exit_code": 0,
+      "output": "submit-exception-retained: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "signal-failure",
+      "exit_code": 0,
+      "output": "signal-failure: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "ffx-compatibility",
+      "exit_code": 0,
+      "output": "ffx-compatibility: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "ffx-depth-transition",
+      "exit_code": 0,
+      "output": "ffx-depth-transition: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "both-export-gates",
+      "exit_code": 0,
+      "output": "both-export-gates: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "enqueue-rejected-guides-covered",
+      "exit_code": 0,
+      "output": "enqueue-rejected-guides-covered: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "observed-clock",
+      "exit_code": 0,
+      "output": "observed-clock: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "export-source-identity",
+      "exit_code": 0,
+      "output": "export-source-identity: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "upscaled-guide-resources",
+      "exit_code": 0,
+      "output": "upscaled-guide-resources: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "signal-fence-identity",
+      "exit_code": 0,
+      "output": "signal-fence-identity: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "native-guide-export",
+      "exit_code": 0,
+      "output": "native-guide-export: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "guide-layout-reset",
+      "exit_code": 0,
+      "output": "guide-layout-reset: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "daniel-guides-only",
+      "exit_code": 0,
+      "output": "daniel-guides-only: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "daniel-declined-no-forward",
+      "exit_code": 0,
+      "output": "daniel-declined-no-forward: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "daniel-consumer-failed-before-submit",
+      "exit_code": 0,
+      "output": "daniel-consumer-failed-before-submit: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "wrong-guide-identity-recovery",
+      "exit_code": 0,
+      "output": "wrong-guide-identity-recovery: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "scene-cut-and-missing-resources",
+      "exit_code": 0,
+      "output": "scene-cut-and-missing-resources: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "frame-guide-stage",
+      "exit_code": 0,
+      "output": "frame-guide-stage: passed (actual Context sections, modeled GPU boundaries)\n"
+    },
+    {
+      "case": "daniel-present-transfer",
+      "exit_code": 0,
+      "output": "daniel-present-transfer: passed (actual Context sections, modeled GPU boundaries)\n"
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "provider_executed": false,
+  "scope": "Actual Context guide sections and both public export branches; GPU/provider boundaries modeled."
+}

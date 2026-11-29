@@ -1,0 +1,6 @@
+tree d4349e7d04fe52ee6774358300ae0cbdf9823cf0
+parent 06222f809475575e7edabd990bdbf56f089eaabc
+author Codex <codex@openai.com> 1795911792 +0300
+committer Codex <codex@openai.com> 1795911792 +0300
+
+docs: scope HF5 guide completion regression fix

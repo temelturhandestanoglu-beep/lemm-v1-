@@ -1,0 +1,167 @@
+{
+  "helper_sha256": "fcfc4c4a67eeaa937100dc98fdebc47c516829c972caf8dc2e6dd3a31211c4a7",
+  "cases": [
+    {
+      "case": "valid",
+      "exit": 0,
+      "plan_written": true,
+      "passed": true,
+      "output": [
+        "{\"files\": 26, \"bytes\": 206560, \"plan\": \"/workspace/library-files/lemmylevni-r5-hf5-20261129/build/publication-guard/tmpz_sgyt_p/0/evidence/github-publication/upload-plan.json\"}"
+      ]
+    },
+    {
+      "case": "empty",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: missing or indirect checkpoint file: checkpoint.json"
+      ]
+    },
+    {
+      "case": "foreign-hf4",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: checkpoint differs from delivery base, head or tree"
+      ]
+    },
+    {
+      "case": "missing-record",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: missing or indirect checkpoint file: checkpoint.json"
+      ]
+    },
+    {
+      "case": "missing-verification",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: missing or indirect checkpoint file: verification.json"
+      ]
+    },
+    {
+      "case": "verification-failed",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: checkpoint reconstruction did not pass"
+      ]
+    },
+    {
+      "case": "verification-foreign-tree",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: reconstruction receipt differs from delivery"
+      ]
+    },
+    {
+      "case": "verification-count",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: reconstructed commit count differs from chain"
+      ]
+    },
+    {
+      "case": "missing-combined",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: missing or indirect checkpoint file: r5-hf4-to-r5-hf5.patch"
+      ]
+    },
+    {
+      "case": "missing-step",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: missing or indirect checkpoint file: step-00-06222f8-to-c27204e.patch"
+      ]
+    },
+    {
+      "case": "missing-raw",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: missing or indirect checkpoint file: c27204e480e72d4b8caf2f8210e4312306f1fb45.commit"
+      ]
+    },
+    {
+      "case": "changed-combined",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: patch digest mismatch: r5-hf4-to-r5-hf5.patch"
+      ]
+    },
+    {
+      "case": "changed-step",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: patch digest mismatch: step-00-06222f8-to-c27204e.patch"
+      ]
+    },
+    {
+      "case": "rehashed-step",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: patch differs from verified Git revisions: step-00-06222f8-to-c27204e.patch"
+      ]
+    },
+    {
+      "case": "rehashed-raw",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: raw Git commit identity mismatch: c27204e480e72d4b8caf2f8210e4312306f1fb45"
+      ]
+    },
+    {
+      "case": "out-of-order-chain",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: broken parent chain at step 0"
+      ]
+    },
+    {
+      "case": "wrong-base",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: checkpoint differs from delivery base, head or tree"
+      ]
+    },
+    {
+      "case": "false-intermediate-tree",
+      "exit": 1,
+      "plan_written": false,
+      "passed": true,
+      "output": [
+        "AssertionError: raw commit tree mismatch: c27204e480e72d4b8caf2f8210e4312306f1fb45"
+      ]
+    }
+  ]
+}

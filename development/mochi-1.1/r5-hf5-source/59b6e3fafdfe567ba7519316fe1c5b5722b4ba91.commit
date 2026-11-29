@@ -1,0 +1,6 @@
+tree 0941c0d7971c916f56a59fdc5ffb1b3a1993839c
+parent 5fc5292c068091ea2f38618b58526d76f52d329b
+author Codex <codex@openai.com> 1795913033 +0300
+committer Codex <codex@openai.com> 1795913033 +0300
+
+Round snapshot wait grants down to whole milliseconds

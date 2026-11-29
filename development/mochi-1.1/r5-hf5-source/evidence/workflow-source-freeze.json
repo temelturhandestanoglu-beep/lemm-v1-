@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "revision": "59b6e3fafdfe567ba7519316fe1c5b5722b4ba91",
+  "tree": "0941c0d7971c916f56a59fdc5ffb1b3a1993839c",
+  "source_manifest_sha256": "67b0c5cd8decb52d455ed23ff1ad233fb793e00112c04beaf154df8dc5608af5",
+  "clean": true,
+  "scope": "Full committed CPU workflow; core-only guide-completion hotfix, unchanged HF4 runtime and HF2 bridge retained",
+  "adapter_sha256": "9c08447f2cdb62c776c74ed4c2e2b7f1b215696a5dad84300c893e3edd199afe",
+  "workflow_runner_sha256": "4ba9a131863db7755a958f67162b1e8711510b96b2b3380592660c02e2a13d45",
+  "tool_context_sha256": "ec7c0b388db127c27c844d413a3639b33ba51ee32af7205fe40679a9f8230ed6"
+}

@@ -1,0 +1,144 @@
+diff --git a/OptiScaler/dlssnr/amd/PresentExperimental.h b/OptiScaler/dlssnr/amd/PresentExperimental.h
+index 741b185168b45b17ca08533752d5786336784818..abd42288366c674bfd342c1b7a0e0b51f7c9a96e 100644
+--- a/OptiScaler/dlssnr/amd/PresentExperimental.h
++++ b/OptiScaler/dlssnr/amd/PresentExperimental.h
+@@ -211,7 +211,18 @@ struct Context
+         ~SnapshotWaitEvent() { if(handle) CloseHandle(handle); }
+     } snapshotWait;
+     UINT64 ObserveSnapshotCompletion(UINT64 completed,bool& waited) {
+-        if(completed==UINT64_MAX || completed>=serial || !RemainingGuideBudget())return completed;
++        // Win32 accepts only whole milliseconds. Round down the time left before
++        // the shared deadline, both before registering and immediately before waiting.
++        const auto remainingWaitMs = [this]() -> unsigned {
++            constexpr std::uint64_t nsPerMs = 1'000'000;
++            const auto nowNs = Lemmylevni::NrContinuity::CpuNowNs();
++            if(nowNs < liveGuideStart)return 0;
++            const auto elapsedNs = nowNs - liveGuideStart;
++            const auto budgetNs = liveGuideBudget * nsPerMs;
++            if(elapsedNs >= budgetNs)return 0;
++            return static_cast<unsigned>((budgetNs - elapsedNs) / nsPerMs);
++        };
++        if(completed==UINT64_MAX || completed>=serial || !remainingWaitMs())return completed;
+         [[maybe_unused]] GuideProgress::PreserveLastError preserve;
+         auto& event=snapshotWait;
+         if(!event.creationAttempted){
+@@ -229,7 +240,7 @@ struct Context
+                 }))){
+                 event.registered=serial;
+                 GuideProgress::Call(GuideDetail::SnapshotEventWait, [&] {
+-                    const auto remaining=RemainingGuideBudget();
++                    const auto remaining=remainingWaitMs();
+                     if(remaining){
+                         waited=true;
+                         (void)WaitForSingleObject(event.handle,remaining);
+diff --git a/tests/present_guide_safety_fixture.cpp.in b/tests/present_guide_safety_fixture.cpp.in
+index f8dce7cee1bb13d842bda7b695450ec5005bfe5b..237ef8b9ca9afa752cc5bc3ed8ac4fab20d84353 100644
+--- a/tests/present_guide_safety_fixture.cpp.in
++++ b/tests/present_guide_safety_fixture.cpp.in
+@@ -54,7 +54,8 @@ constexpr bool TRUE=true,FALSE=false;
+ constexpr unsigned WAIT_OBJECT_0=0,WAIT_TIMEOUT=258,WAIT_FAILED=UINT_MAX;
+ struct {
+     bool create=true,reset=true,arm=true,complete=true,remove=false;
+-    unsigned wake=WAIT_OBJECT_0,createCount=0,closeCount=0,armCount=0,setupMs=0;
++    unsigned wake=WAIT_OBJECT_0,createCount=0,closeCount=0,armCount=0;
++    UINT64 setupNs=0;
+     std::vector<unsigned> grants;
+ } eventApi;
+ struct Fence {
+@@ -64,7 +65,7 @@ struct Fence {
+         if(!handle || target!=signaled)throw std::runtime_error("nonexistent event or unsignalled producer");
+         if(handle->fence && handle->fence->completed<handle->target)
+             throw std::runtime_error("second pending registration on reused event");
+-        NC::now+=eventApi.setupMs*1000000ull;
++        NC::now+=eventApi.setupNs;
+         ++eventApi.armCount;
+         if(!eventApi.arm)return -1;
+         handle->target=target;handle->fence=this;return 0;
+@@ -485,12 +486,18 @@ int main(int argc,char** argv){
+             c.queue->failSnapshot=test=="wait-signal-failure";
+             // Prior work consumed 13 ms from the real frame start. The shortened
+             // case also exercises the production cap on a configured value of 40.
+-            NC::now=1+(test=="wait-expired"?17:13)*1000000ull;
++            const bool fractionalEntry=test=="wait-fractional-entry";
++            const bool fractionalSetup=test=="wait-fractional-setup";
++            const bool fractionalPositive=test=="wait-fractional-positive";
++            NC::now=1+(test=="wait-expired"?17000000u:fractionalEntry?15900000u:13000000u);
+             c.BeginGuideBudget(test=="wait-zero"?0:test=="wait-setup-shortened"?40:-1,1);
+             eventApi.create=test!="wait-create-failure";
+             eventApi.reset=test!="wait-reset-failure";
+             eventApi.arm=test!="wait-arm-failure";
+-            eventApi.setupMs=test=="wait-setup-expired"?3:test=="wait-setup-shortened"?2:0;
++            if(test=="wait-setup-expired")eventApi.setupNs=3000000;
++            if(test=="wait-setup-shortened")eventApi.setupNs=2000000;
++            if(fractionalSetup)eventApi.setupNs=2900000;
++            if(fractionalPositive)eventApi.setupNs=1100000;
+             eventApi.wake=(test=="wait-timeout" || test=="wait-timeout-complete" || test=="wait-notification-pending")?WAIT_TIMEOUT:
+                           test=="wait-failure"?WAIT_FAILED:WAIT_OBJECT_0;
+             eventApi.complete=test!="wait-stale-wake" && test!="wait-timeout" && test!="wait-failure" &&
+@@ -503,9 +510,15 @@ int main(int argc,char** argv){
+             if(test=="wait-f5-cut")c.f5Flow->cut=true;
+             const unsigned initialReads=early.reads;
+             c.Step({71,3},true,true);
++            if(fractionalEntry)
++                Require(!eventApi.armCount && eventApi.grants.empty(),"15.9 ms at entry: expected poll only");
++            if(fractionalSetup)
++                Require(eventApi.armCount==1 && eventApi.grants.empty(),"13 + 2.9 ms after arm: expected no timed wait");
++            if(fractionalPositive)
++                Require(eventApi.grants==std::vector<unsigned>{1},"13 + 1.1 ms after arm: expected exactly 1 ms");
+             c.postNativeGuides=test=="wait-native-post";
+             Guides result;const bool ready=ExportSwap(&result,c.postNativeGuides || test=="wait-scaled-post");
+-            const bool expected=test=="wait-native-post" || test=="wait-notification-pending" || test=="wait-delayed" || test=="wait-ready" || test=="wait-f5" ||
++            const bool expected=fractionalPositive || test=="wait-native-post" || test=="wait-notification-pending" || test=="wait-delayed" || test=="wait-ready" || test=="wait-f5" ||
+                 test=="wait-timeout-complete" || test=="wait-setup-shortened" || test=="wait-reuse";
+             Require(ready==expected,"snapshot export disagrees with real producer completion");
+             Require(!c.stopped && c.waits==0 && c.fenceStorage.completed==2 && c.fenceStorage.signaled==3 &&
+@@ -525,9 +538,10 @@ int main(int argc,char** argv){
+                         "delayed current scene cut omitted from reset");
+             if(f5)Require(c.lastGuideSafety.currentFrame,"delayed F5 sample lost its frame identity");
+             const bool skip=test=="wait-ready" || test=="wait-zero" || test=="wait-expired" ||
+-                test=="wait-signal-failure" || test=="wait-removed";
+-            const bool attempted=!skip && eventApi.create && eventApi.arm && eventApi.reset && test!="wait-setup-expired";
+-            const unsigned expectedGrant=test=="wait-setup-shortened"?1:3;
++                test=="wait-signal-failure" || test=="wait-removed" || fractionalEntry;
++            const bool attempted=!skip && eventApi.create && eventApi.arm && eventApi.reset &&
++                                 test!="wait-setup-expired" && !fractionalSetup;
++            const unsigned expectedGrant=(test=="wait-setup-shortened" || fractionalPositive)?1:3;
+             Require(eventApi.grants==(attempted?std::vector<unsigned>{expectedGrant}:std::vector<unsigned>{}),
+                     "wait grant did not use the shared deadline after setup");
+             Require(c.completionWaited==attempted && c.completionWaitUs>=expectedGrant*1000u*attempted,
+diff --git a/tests/test_guide_completion_hf5.py b/tests/test_guide_completion_hf5.py
+index 8af9cc9eaaf4fd97369f3736f20b80d7bcb926e1..8728604a1d993380d67c054a4f1516889afcbb62 100644
+--- a/tests/test_guide_completion_hf5.py
++++ b/tests/test_guide_completion_hf5.py
+@@ -9,6 +9,7 @@ CASES = (
+     'wait-timeout-complete', 'wait-setup-expired', 'wait-setup-shortened',
+     'wait-current-cut', 'wait-f5', 'wait-f5-cut', 'wait-reuse', 'wait-registration-pending',
+     'wait-native-post', 'wait-scaled-post', 'wait-notification-pending',
++    'wait-fractional-entry', 'wait-fractional-setup', 'wait-fractional-positive',
+ )
+ 
+ if __name__ == '__main__':
+diff --git a/tests/test_present_guide_safety.py b/tests/test_present_guide_safety.py
+index d07cf836ad4b1320896c0ef07fe252bc91cdeeec..cda8b47238a5685648194c390a795ea9782a56d8 100644
+--- a/tests/test_present_guide_safety.py
++++ b/tests/test_present_guide_safety.py
+@@ -60,8 +60,7 @@ def sections(text):
+         'export_observation_field': 'GuideExportObservation lastGuideExport{};' if guide_export_types(text) else '',
+         'begin_guide_budget': text[text.index('        const int waitBudget=guides', frame):
+                                   text.index('        const auto frameGrant=', frame)],
+-        # The fence, event and clock are the only wait boundaries run on Linux.
+-        'remaining_budget': block(text, '    unsigned RemainingGuideBudget() const').replace('Lemmylevni::NrContinuity::CpuNowNs()', 'NC::CpuNowNs()'),
++        'remaining_budget': block(text, '    unsigned RemainingGuideBudget() const'),
+         'snapshot_wait': (block(text, '    struct SnapshotWaitEvent') + ' snapshotWait;\n' +
+                           block(text, '    UINT64 ObserveSnapshotCompletion('))
+                          if '    struct SnapshotWaitEvent' in text else '',
+@@ -106,6 +105,9 @@ def main(cases=CASES):
+     source = args.present or root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
+     before = source.read_bytes(); text = before.decode()
+     body = sections(text)
++    # The real elapsed-time arithmetic uses the same controllable monotonic clock at both calls.
++    for name in ('remaining_budget', 'snapshot_wait'):
++        body[name] = body[name].replace('Lemmylevni::NrContinuity::CpuNowNs()', 'NC::CpuNowNs()')
+     backend=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
+     header=(root/'OptiScaler/dlssnr/backend/LmxxfBackend.h').read_text()
+     body['backend']=block(backend, 'bool LmxxfBackend::SubmitOwnLists(').replace('LmxxfBackend::SubmitOwnLists(', 'Backend::SubmitOwnLists(', 1)

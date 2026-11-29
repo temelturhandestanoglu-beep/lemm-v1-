@@ -1,0 +1,7832 @@
+{
+  "core_baseline_sha256": "0dc0e2bed3d101b18a308508035356ab39be5e44b6bc26858f2f695ef5635d24",
+  "core_new_sha256": "bd3aef44a5c75ac12e0e75b37de8e4e1a96176134acc6384691ef6e0fcd12e29",
+  "export_names_and_ordinals_unchanged": true,
+  "exports": [
+    [
+      100,
+      "GetBehaviorValue"
+    ],
+    [
+      101,
+      "D3D12CreateDevice"
+    ],
+    [
+      102,
+      "D3D12GetDebugInterface"
+    ],
+    [
+      103,
+      ""
+    ],
+    [
+      104,
+      "D3D12CoreCreateLayeredDevice"
+    ],
+    [
+      105,
+      "D3D12CoreGetLayeredDeviceSize"
+    ],
+    [
+      106,
+      "D3D12CoreRegisterLayers"
+    ],
+    [
+      107,
+      "D3D12CreateRootSignatureDeserializer"
+    ],
+    [
+      108,
+      "D3D12CreateVersionedRootSignatureDeserializer"
+    ],
+    [
+      109,
+      "D3D12DeviceRemovedExtendedData"
+    ],
+    [
+      110,
+      "D3D12EnableExperimentalFeatures"
+    ],
+    [
+      111,
+      "D3D12GetInterface"
+    ],
+    [
+      112,
+      "D3D12PIXEventsReplaceBlock"
+    ],
+    [
+      113,
+      "D3D12PIXGetThreadInfo"
+    ],
+    [
+      114,
+      "D3D12PIXNotifyWakeFromFenceSignal"
+    ],
+    [
+      115,
+      "D3D12PIXReportCounter"
+    ],
+    [
+      116,
+      "D3D12SerializeRootSignature"
+    ],
+    [
+      117,
+      "D3D12SerializeVersionedRootSignature"
+    ],
+    [
+      118,
+      "AppCacheCheckManifest"
+    ],
+    [
+      119,
+      "AppCacheCloseHandle"
+    ],
+    [
+      120,
+      "AppCacheCreateAndCommitFile"
+    ],
+    [
+      121,
+      "AppCacheDeleteGroup"
+    ],
+    [
+      122,
+      "AppCacheDeleteIEGroup"
+    ],
+    [
+      123,
+      "AppCacheDuplicateHandle"
+    ],
+    [
+      124,
+      "AppCacheFinalize"
+    ],
+    [
+      125,
+      "AppCacheFreeDownloadList"
+    ],
+    [
+      126,
+      "AppCacheFreeGroupList"
+    ],
+    [
+      127,
+      "AppCacheFreeIESpace"
+    ],
+    [
+      128,
+      "AppCacheFreeSpace"
+    ],
+    [
+      129,
+      "AppCacheGetDownloadList"
+    ],
+    [
+      130,
+      "AppCacheGetFallbackUrl"
+    ],
+    [
+      131,
+      "AppCacheGetGroupList"
+    ],
+    [
+      132,
+      "AppCacheGetIEGroupList"
+    ],
+    [
+      133,
+      "AppCacheGetInfo"
+    ],
+    [
+      134,
+      "AppCacheGetManifestUrl"
+    ],
+    [
+      135,
+      "AppCacheLookup"
+    ],
+    [
+      136,
+      "ApplyCompatResolutionQuirking"
+    ],
+    [
+      137,
+      "CloseDriver"
+    ],
+    [
+      138,
+      "CommitUrlCacheEntryA"
+    ],
+    [
+      139,
+      "CommitUrlCacheEntryBinaryBlob"
+    ],
+    [
+      140,
+      "CommitUrlCacheEntryW"
+    ],
+    [
+      141,
+      "CompatString"
+    ],
+    [
+      142,
+      "CompatValue"
+    ],
+    [
+      143,
+      "CreateDXGIFactory"
+    ],
+    [
+      144,
+      "CreateDXGIFactory1"
+    ],
+    [
+      145,
+      "CreateDXGIFactory2"
+    ],
+    [
+      146,
+      "CreateMD5SSOHash"
+    ],
+    [
+      147,
+      "CreateUrlCacheContainerA"
+    ],
+    [
+      148,
+      "CreateUrlCacheContainerW"
+    ],
+    [
+      149,
+      "CreateUrlCacheEntryA"
+    ],
+    [
+      150,
+      "CreateUrlCacheEntryExW"
+    ],
+    [
+      151,
+      "CreateUrlCacheEntryW"
+    ],
+    [
+      152,
+      "CreateUrlCacheGroup"
+    ],
+    [
+      153,
+      "D3DPERF_BeginEvent"
+    ],
+    [
+      154,
+      "D3DPERF_EndEvent"
+    ],
+    [
+      155,
+      "D3DPERF_GetStatus"
+    ],
+    [
+      156,
+      "D3DPERF_QueryRepeatFrame"
+    ],
+    [
+      157,
+      "D3DPERF_SetMarker"
+    ],
+    [
+      158,
+      "D3DPERF_SetOptions"
+    ],
+    [
+      159,
+      "D3DPERF_SetRegion"
+    ],
+    [
+      160,
+      "DXGID3D10CreateDevice"
+    ],
+    [
+      161,
+      "DXGID3D10CreateLayeredDevice"
+    ],
+    [
+      162,
+      "DXGID3D10GetLayeredDeviceSize"
+    ],
+    [
+      163,
+      "DXGID3D10RegisterLayers"
+    ],
+    [
+      164,
+      "DXGIDeclareAdapterRemovalSupport"
+    ],
+    [
+      165,
+      "DXGIDisableVBlankVirtualization"
+    ],
+    [
+      166,
+      "DXGIDumpJournal"
+    ],
+    [
+      167,
+      "DXGIGetDebugInterface1"
+    ],
+    [
+      168,
+      "DXGIReportAdapterConfiguration"
+    ],
+    [
+      169,
+      "DbgHelpCreateUserDumpW"
+    ],
+    [
+      170,
+      "DebugSetLevel"
+    ],
+    [
+      171,
+      "DebugSetMute"
+    ],
+    [
+      172,
+      "DefDriverProc"
+    ],
+    [
+      173,
+      "DeleteIE3Cache"
+    ],
+    [
+      174,
+      "DeleteUrlCacheContainerA"
+    ],
+    [
+      175,
+      "DeleteUrlCacheContainerW"
+    ],
+    [
+      176,
+      "DeleteUrlCacheEntry"
+    ],
+    [
+      177,
+      "DeleteUrlCacheEntryA"
+    ],
+    [
+      178,
+      "DeleteUrlCacheEntryW"
+    ],
+    [
+      179,
+      "DeleteUrlCacheGroup"
+    ],
+    [
+      180,
+      "DeleteWpadCacheForNetworks"
+    ],
+    [
+      181,
+      "DetectAutoProxyUrl"
+    ],
+    [
+      182,
+      "Direct3D9EnableMaximizedWindowedModeShim"
+    ],
+    [
+      183,
+      "Direct3DCreate9"
+    ],
+    [
+      184,
+      "Direct3DCreate9Ex"
+    ],
+    [
+      185,
+      "Direct3DCreate9On12"
+    ],
+    [
+      186,
+      "Direct3DCreate9On12Ex"
+    ],
+    [
+      187,
+      "Direct3DShaderValidatorCreate9"
+    ],
+    [
+      188,
+      "DispatchAPICall"
+    ],
+    [
+      189,
+      "DllCanUnloadNow"
+    ],
+    [
+      190,
+      "DllGetClassObject"
+    ],
+    [
+      191,
+      "DllInstall"
+    ],
+    [
+      192,
+      "DllRegisterServer"
+    ],
+    [
+      193,
+      "DllUnregisterServer"
+    ],
+    [
+      194,
+      "DriverCallback"
+    ],
+    [
+      195,
+      "DrvGetModuleHandle"
+    ],
+    [
+      196,
+      "EnumDirTree"
+    ],
+    [
+      197,
+      "EnumDirTreeW"
+    ],
+    [
+      198,
+      "EnumerateLoadedModules"
+    ],
+    [
+      199,
+      "EnumerateLoadedModules64"
+    ],
+    [
+      200,
+      "EnumerateLoadedModulesEx"
+    ],
+    [
+      201,
+      "EnumerateLoadedModulesExW"
+    ],
+    [
+      202,
+      "EnumerateLoadedModulesW64"
+    ],
+    [
+      203,
+      "ExtensionApiVersion"
+    ],
+    [
+      204,
+      "FindCloseUrlCache"
+    ],
+    [
+      205,
+      "FindDebugInfoFile"
+    ],
+    [
+      206,
+      "FindDebugInfoFileEx"
+    ],
+    [
+      207,
+      "FindDebugInfoFileExW"
+    ],
+    [
+      208,
+      "FindExecutableImage"
+    ],
+    [
+      209,
+      "FindExecutableImageEx"
+    ],
+    [
+      210,
+      "FindExecutableImageExW"
+    ],
+    [
+      211,
+      "FindFileInPath"
+    ],
+    [
+      212,
+      "FindFileInSearchPath"
+    ],
+    [
+      213,
+      "FindFirstUrlCacheContainerA"
+    ],
+    [
+      214,
+      "FindFirstUrlCacheContainerW"
+    ],
+    [
+      215,
+      "FindFirstUrlCacheEntryA"
+    ],
+    [
+      216,
+      "FindFirstUrlCacheEntryExA"
+    ],
+    [
+      217,
+      "FindFirstUrlCacheEntryExW"
+    ],
+    [
+      218,
+      "FindFirstUrlCacheEntryW"
+    ],
+    [
+      219,
+      "FindFirstUrlCacheGroup"
+    ],
+    [
+      220,
+      "FindNextUrlCacheContainerA"
+    ],
+    [
+      221,
+      "FindNextUrlCacheContainerW"
+    ],
+    [
+      222,
+      "FindNextUrlCacheEntryA"
+    ],
+    [
+      223,
+      "FindNextUrlCacheEntryExA"
+    ],
+    [
+      224,
+      "FindNextUrlCacheEntryExW"
+    ],
+    [
+      225,
+      "FindNextUrlCacheEntryW"
+    ],
+    [
+      226,
+      "FindNextUrlCacheGroup"
+    ],
+    [
+      227,
+      "ForceNexusLookup"
+    ],
+    [
+      228,
+      "ForceNexusLookupExW"
+    ],
+    [
+      229,
+      "FreeUrlCacheSpaceA"
+    ],
+    [
+      230,
+      "FreeUrlCacheSpaceW"
+    ],
+    [
+      231,
+      "FtpCommandA"
+    ],
+    [
+      232,
+      "FtpCommandW"
+    ],
+    [
+      233,
+      "FtpCreateDirectoryA"
+    ],
+    [
+      234,
+      "FtpCreateDirectoryW"
+    ],
+    [
+      235,
+      "FtpDeleteFileA"
+    ],
+    [
+      236,
+      "FtpDeleteFileW"
+    ],
+    [
+      237,
+      "FtpFindFirstFileA"
+    ],
+    [
+      238,
+      "FtpFindFirstFileW"
+    ],
+    [
+      239,
+      "FtpGetCurrentDirectoryA"
+    ],
+    [
+      240,
+      "FtpGetCurrentDirectoryW"
+    ],
+    [
+      241,
+      "FtpGetFileA"
+    ],
+    [
+      242,
+      "FtpGetFileEx"
+    ],
+    [
+      243,
+      "FtpGetFileSize"
+    ],
+    [
+      244,
+      "FtpGetFileW"
+    ],
+    [
+      245,
+      "FtpOpenFileA"
+    ],
+    [
+      246,
+      "FtpOpenFileW"
+    ],
+    [
+      247,
+      "FtpPutFileA"
+    ],
+    [
+      248,
+      "FtpPutFileEx"
+    ],
+    [
+      249,
+      "FtpPutFileW"
+    ],
+    [
+      250,
+      "FtpRemoveDirectoryA"
+    ],
+    [
+      251,
+      "FtpRemoveDirectoryW"
+    ],
+    [
+      252,
+      "FtpRenameFileA"
+    ],
+    [
+      253,
+      "FtpRenameFileW"
+    ],
+    [
+      254,
+      "FtpSetCurrentDirectoryA"
+    ],
+    [
+      255,
+      "FtpSetCurrentDirectoryW"
+    ],
+    [
+      256,
+      "GetDriverModuleHandle"
+    ],
+    [
+      257,
+      "GetFfxResourceDescriptionDX11"
+    ],
+    [
+      258,
+      "GetFileVersionInfoA"
+    ],
+    [
+      259,
+      "GetFileVersionInfoByHandle"
+    ],
+    [
+      260,
+      "GetFileVersionInfoExA"
+    ],
+    [
+      261,
+      "GetFileVersionInfoExW"
+    ],
+    [
+      262,
+      "GetFileVersionInfoSizeA"
+    ],
+    [
+      263,
+      "GetFileVersionInfoSizeExA"
+    ],
+    [
+      264,
+      "GetFileVersionInfoSizeExW"
+    ],
+    [
+      265,
+      "GetFileVersionInfoSizeW"
+    ],
+    [
+      266,
+      "GetFileVersionInfoW"
+    ],
+    [
+      267,
+      "GetProxyDllInfo"
+    ],
+    [
+      268,
+      "GetSymLoadError"
+    ],
+    [
+      269,
+      "GetTimestampForLoadedLibrary"
+    ],
+    [
+      270,
+      "GetUrlCacheConfigInfoA"
+    ],
+    [
+      271,
+      "GetUrlCacheConfigInfoW"
+    ],
+    [
+      272,
+      "GetUrlCacheEntryBinaryBlob"
+    ],
+    [
+      273,
+      "GetUrlCacheEntryInfoA"
+    ],
+    [
+      274,
+      "GetUrlCacheEntryInfoExA"
+    ],
+    [
+      275,
+      "GetUrlCacheEntryInfoExW"
+    ],
+    [
+      276,
+      "GetUrlCacheEntryInfoW"
+    ],
+    [
+      277,
+      "GetUrlCacheGroupAttributeA"
+    ],
+    [
+      278,
+      "GetUrlCacheGroupAttributeW"
+    ],
+    [
+      279,
+      "GetUrlCacheHeaderData"
+    ],
+    [
+      280,
+      "GlmfBeginGlsBlock"
+    ],
+    [
+      281,
+      "GlmfCloseMetaFile"
+    ],
+    [
+      282,
+      "GlmfEndGlsBlock"
+    ],
+    [
+      283,
+      "GlmfEndPlayback"
+    ],
+    [
+      284,
+      "GlmfInitPlayback"
+    ],
+    [
+      285,
+      "GlmfPlayGlsRecord"
+    ],
+    [
+      286,
+      "GopherCreateLocatorA"
+    ],
+    [
+      287,
+      "GopherCreateLocatorW"
+    ],
+    [
+      288,
+      "GopherFindFirstFileA"
+    ],
+    [
+      289,
+      "GopherFindFirstFileW"
+    ],
+    [
+      290,
+      "GopherGetAttributeA"
+    ],
+    [
+      291,
+      "GopherGetAttributeW"
+    ],
+    [
+      292,
+      "GopherGetLocatorTypeA"
+    ],
+    [
+      293,
+      "GopherGetLocatorTypeW"
+    ],
+    [
+      294,
+      "GopherOpenFileA"
+    ],
+    [
+      295,
+      "GopherOpenFileW"
+    ],
+    [
+      296,
+      "HttpAddRequestHeadersA"
+    ],
+    [
+      297,
+      "HttpAddRequestHeadersW"
+    ],
+    [
+      298,
+      "HttpCheckDavCompliance"
+    ],
+    [
+      299,
+      "HttpCloseDependencyHandle"
+    ],
+    [
+      300,
+      "HttpDuplicateDependencyHandle"
+    ],
+    [
+      301,
+      "HttpEndRequestA"
+    ],
+    [
+      302,
+      "HttpEndRequestW"
+    ],
+    [
+      303,
+      "HttpGetServerCredentials"
+    ],
+    [
+      304,
+      "HttpGetTunnelSocket"
+    ],
+    [
+      305,
+      "HttpIsHostHstsEnabled"
+    ],
+    [
+      306,
+      "HttpOpenDependencyHandle"
+    ],
+    [
+      307,
+      "HttpOpenRequestA"
+    ],
+    [
+      308,
+      "HttpOpenRequestW"
+    ],
+    [
+      309,
+      "HttpPushClose"
+    ],
+    [
+      310,
+      "HttpPushEnable"
+    ],
+    [
+      311,
+      "HttpPushWait"
+    ],
+    [
+      312,
+      "HttpQueryInfoA"
+    ],
+    [
+      313,
+      "HttpQueryInfoW"
+    ],
+    [
+      314,
+      "HttpSendRequestA"
+    ],
+    [
+      315,
+      "HttpSendRequestExA"
+    ],
+    [
+      316,
+      "HttpSendRequestExW"
+    ],
+    [
+      317,
+      "HttpSendRequestW"
+    ],
+    [
+      318,
+      "HttpWebSocketClose"
+    ],
+    [
+      319,
+      "HttpWebSocketCompleteUpgrade"
+    ],
+    [
+      320,
+      "HttpWebSocketQueryCloseStatus"
+    ],
+    [
+      321,
+      "HttpWebSocketReceive"
+    ],
+    [
+      322,
+      "HttpWebSocketSend"
+    ],
+    [
+      323,
+      "HttpWebSocketShutdown"
+    ],
+    [
+      324,
+      "ImageDirectoryEntryToData"
+    ],
+    [
+      325,
+      "ImageDirectoryEntryToDataEx"
+    ],
+    [
+      326,
+      "ImageRvaToSection"
+    ],
+    [
+      327,
+      "ImageRvaToVa"
+    ],
+    [
+      328,
+      "ImagehlpApiVersion"
+    ],
+    [
+      329,
+      "ImagehlpApiVersionEx"
+    ],
+    [
+      330,
+      "IncrementUrlCacheHeaderData"
+    ],
+    [
+      331,
+      "InternetAlgIdToStringA"
+    ],
+    [
+      332,
+      "InternetAlgIdToStringW"
+    ],
+    [
+      333,
+      "InternetAttemptConnect"
+    ],
+    [
+      334,
+      "InternetAutodial"
+    ],
+    [
+      335,
+      "InternetAutodialCallback"
+    ],
+    [
+      336,
+      "InternetAutodialHangup"
+    ],
+    [
+      337,
+      "InternetCanonicalizeUrlA"
+    ],
+    [
+      338,
+      "InternetCanonicalizeUrlW"
+    ],
+    [
+      339,
+      "InternetCheckConnectionA"
+    ],
+    [
+      340,
+      "InternetCheckConnectionW"
+    ],
+    [
+      341,
+      "InternetClearAllPerSiteCookieDecisions"
+    ],
+    [
+      342,
+      "InternetCloseHandle"
+    ],
+    [
+      343,
+      "InternetCombineUrlA"
+    ],
+    [
+      344,
+      "InternetCombineUrlW"
+    ],
+    [
+      345,
+      "InternetConfirmZoneCrossing"
+    ],
+    [
+      346,
+      "InternetConfirmZoneCrossingA"
+    ],
+    [
+      347,
+      "InternetConfirmZoneCrossingW"
+    ],
+    [
+      348,
+      "InternetConnectA"
+    ],
+    [
+      349,
+      "InternetConnectW"
+    ],
+    [
+      350,
+      "InternetConvertUrlFromWireToWideChar"
+    ],
+    [
+      351,
+      "InternetCrackUrlA"
+    ],
+    [
+      352,
+      "InternetCrackUrlW"
+    ],
+    [
+      353,
+      "InternetCreateUrlA"
+    ],
+    [
+      354,
+      "InternetCreateUrlW"
+    ],
+    [
+      355,
+      "InternetDial"
+    ],
+    [
+      356,
+      "InternetDialA"
+    ],
+    [
+      357,
+      "InternetDialW"
+    ],
+    [
+      358,
+      "InternetEnumPerSiteCookieDecisionA"
+    ],
+    [
+      359,
+      "InternetEnumPerSiteCookieDecisionW"
+    ],
+    [
+      360,
+      "InternetErrorDlg"
+    ],
+    [
+      361,
+      "InternetFindNextFileA"
+    ],
+    [
+      362,
+      "InternetFindNextFileW"
+    ],
+    [
+      363,
+      "InternetFortezzaCommand"
+    ],
+    [
+      364,
+      "InternetFreeCookies"
+    ],
+    [
+      365,
+      "InternetFreeProxyInfoList"
+    ],
+    [
+      366,
+      "InternetGetCertByURL"
+    ],
+    [
+      367,
+      "InternetGetCertByURLA"
+    ],
+    [
+      368,
+      "InternetGetConnectedState"
+    ],
+    [
+      369,
+      "InternetGetConnectedStateEx"
+    ],
+    [
+      370,
+      "InternetGetConnectedStateExA"
+    ],
+    [
+      371,
+      "InternetGetConnectedStateExW"
+    ],
+    [
+      372,
+      "InternetGetCookieA"
+    ],
+    [
+      373,
+      "InternetGetCookieEx2"
+    ],
+    [
+      374,
+      "InternetGetCookieExA"
+    ],
+    [
+      375,
+      "InternetGetCookieExW"
+    ],
+    [
+      376,
+      "InternetGetCookieW"
+    ],
+    [
+      377,
+      "InternetGetLastResponseInfoA"
+    ],
+    [
+      378,
+      "InternetGetLastResponseInfoW"
+    ],
+    [
+      379,
+      "InternetGetPerSiteCookieDecisionA"
+    ],
+    [
+      380,
+      "InternetGetPerSiteCookieDecisionW"
+    ],
+    [
+      381,
+      "InternetGetProxyForUrl"
+    ],
+    [
+      382,
+      "InternetGetSecurityInfoByURL"
+    ],
+    [
+      383,
+      "InternetGetSecurityInfoByURLA"
+    ],
+    [
+      384,
+      "InternetGetSecurityInfoByURLW"
+    ],
+    [
+      385,
+      "InternetGoOnline"
+    ],
+    [
+      386,
+      "InternetGoOnlineA"
+    ],
+    [
+      387,
+      "InternetGoOnlineW"
+    ],
+    [
+      388,
+      "InternetHangUp"
+    ],
+    [
+      389,
+      "InternetInitializeAutoProxyDll"
+    ],
+    [
+      390,
+      "InternetLockRequestFile"
+    ],
+    [
+      391,
+      "InternetOpenA"
+    ],
+    [
+      392,
+      "InternetOpenUrlA"
+    ],
+    [
+      393,
+      "InternetOpenUrlW"
+    ],
+    [
+      394,
+      "InternetOpenW"
+    ],
+    [
+      395,
+      "InternetQueryDataAvailable"
+    ],
+    [
+      396,
+      "InternetQueryFortezzaStatus"
+    ],
+    [
+      397,
+      "InternetQueryOptionA"
+    ],
+    [
+      398,
+      "InternetQueryOptionW"
+    ],
+    [
+      399,
+      "InternetReadFile"
+    ],
+    [
+      400,
+      "InternetReadFileExA"
+    ],
+    [
+      401,
+      "InternetReadFileExW"
+    ],
+    [
+      402,
+      "InternetSecurityProtocolToStringA"
+    ],
+    [
+      403,
+      "InternetSecurityProtocolToStringW"
+    ],
+    [
+      404,
+      "InternetSetCookieA"
+    ],
+    [
+      405,
+      "InternetSetCookieEx2"
+    ],
+    [
+      406,
+      "InternetSetCookieExA"
+    ],
+    [
+      407,
+      "InternetSetCookieExW"
+    ],
+    [
+      408,
+      "InternetSetCookieW"
+    ],
+    [
+      409,
+      "InternetSetDialState"
+    ],
+    [
+      410,
+      "InternetSetDialStateA"
+    ],
+    [
+      411,
+      "InternetSetDialStateW"
+    ],
+    [
+      412,
+      "InternetSetFilePointer"
+    ],
+    [
+      413,
+      "InternetSetOptionA"
+    ],
+    [
+      414,
+      "InternetSetOptionExA"
+    ],
+    [
+      415,
+      "InternetSetOptionExW"
+    ],
+    [
+      416,
+      "InternetSetOptionW"
+    ],
+    [
+      417,
+      "InternetSetPerSiteCookieDecisionA"
+    ],
+    [
+      418,
+      "InternetSetPerSiteCookieDecisionW"
+    ],
+    [
+      419,
+      "InternetSetStatusCallback"
+    ],
+    [
+      420,
+      "InternetSetStatusCallbackA"
+    ],
+    [
+      421,
+      "InternetSetStatusCallbackW"
+    ],
+    [
+      422,
+      "InternetShowSecurityInfoByURL"
+    ],
+    [
+      423,
+      "InternetShowSecurityInfoByURLA"
+    ],
+    [
+      424,
+      "InternetShowSecurityInfoByURLW"
+    ],
+    [
+      425,
+      "InternetTimeFromSystemTime"
+    ],
+    [
+      426,
+      "InternetTimeFromSystemTimeA"
+    ],
+    [
+      427,
+      "InternetTimeFromSystemTimeW"
+    ],
+    [
+      428,
+      "InternetTimeToSystemTime"
+    ],
+    [
+      429,
+      "InternetTimeToSystemTimeA"
+    ],
+    [
+      430,
+      "InternetTimeToSystemTimeW"
+    ],
+    [
+      431,
+      "InternetUnlockRequestFile"
+    ],
+    [
+      432,
+      "InternetWriteFile"
+    ],
+    [
+      433,
+      "InternetWriteFileExA"
+    ],
+    [
+      434,
+      "InternetWriteFileExW"
+    ],
+    [
+      435,
+      "IsHostInProxyBypassList"
+    ],
+    [
+      436,
+      "IsUrlCacheEntryExpiredA"
+    ],
+    [
+      437,
+      "IsUrlCacheEntryExpiredW"
+    ],
+    [
+      438,
+      "LoadUrlCacheContent"
+    ],
+    [
+      439,
+      "MakeSureDirectoryPathExists"
+    ],
+    [
+      440,
+      "MiniDumpReadDumpStream"
+    ],
+    [
+      441,
+      "MiniDumpWriteDump"
+    ],
+    [
+      442,
+      "NVSDK_NGX_D3D11_AllocateParameters"
+    ],
+    [
+      443,
+      "NVSDK_NGX_D3D11_CreateFeature"
+    ],
+    [
+      444,
+      "NVSDK_NGX_D3D11_DestroyParameters"
+    ],
+    [
+      445,
+      "NVSDK_NGX_D3D11_EvaluateFeature"
+    ],
+    [
+      446,
+      "NVSDK_NGX_D3D11_GetCapabilityParameters"
+    ],
+    [
+      447,
+      "NVSDK_NGX_D3D11_GetFeatureRequirements"
+    ],
+    [
+      448,
+      "NVSDK_NGX_D3D11_GetParameters"
+    ],
+    [
+      449,
+      "NVSDK_NGX_D3D11_GetScratchBufferSize"
+    ],
+    [
+      450,
+      "NVSDK_NGX_D3D11_Init"
+    ],
+    [
+      451,
+      "NVSDK_NGX_D3D11_Init_Ext"
+    ],
+    [
+      452,
+      "NVSDK_NGX_D3D11_Init_ProjectID"
+    ],
+    [
+      453,
+      "NVSDK_NGX_D3D11_Init_with_ProjectID"
+    ],
+    [
+      454,
+      "NVSDK_NGX_D3D11_PopulateParameters_Impl"
+    ],
+    [
+      455,
+      "NVSDK_NGX_D3D11_ReleaseFeature"
+    ],
+    [
+      456,
+      "NVSDK_NGX_D3D11_Shutdown"
+    ],
+    [
+      457,
+      "NVSDK_NGX_D3D11_Shutdown1"
+    ],
+    [
+      458,
+      "NVSDK_NGX_D3D12_AllocateParameters"
+    ],
+    [
+      459,
+      "NVSDK_NGX_D3D12_CreateFeature"
+    ],
+    [
+      460,
+      "NVSDK_NGX_D3D12_DestroyParameters"
+    ],
+    [
+      461,
+      "NVSDK_NGX_D3D12_EvaluateFeature"
+    ],
+    [
+      462,
+      "NVSDK_NGX_D3D12_GetCapabilityParameters"
+    ],
+    [
+      463,
+      "NVSDK_NGX_D3D12_GetFeatureRequirements"
+    ],
+    [
+      464,
+      "NVSDK_NGX_D3D12_GetParameters"
+    ],
+    [
+      465,
+      "NVSDK_NGX_D3D12_GetScratchBufferSize"
+    ],
+    [
+      466,
+      "NVSDK_NGX_D3D12_Init"
+    ],
+    [
+      467,
+      "NVSDK_NGX_D3D12_Init_Ext"
+    ],
+    [
+      468,
+      "NVSDK_NGX_D3D12_Init_ProjectID"
+    ],
+    [
+      469,
+      "NVSDK_NGX_D3D12_Init_with_ProjectID"
+    ],
+    [
+      470,
+      "NVSDK_NGX_D3D12_PopulateParameters_Impl"
+    ],
+    [
+      471,
+      "NVSDK_NGX_D3D12_ReleaseFeature"
+    ],
+    [
+      472,
+      "NVSDK_NGX_D3D12_Shutdown"
+    ],
+    [
+      473,
+      "NVSDK_NGX_D3D12_Shutdown1"
+    ],
+    [
+      474,
+      "NVSDK_NGX_UpdateFeature"
+    ],
+    [
+      475,
+      "NVSDK_NGX_VULKAN_AllocateParameters"
+    ],
+    [
+      476,
+      "NVSDK_NGX_VULKAN_CreateFeature"
+    ],
+    [
+      477,
+      "NVSDK_NGX_VULKAN_CreateFeature1"
+    ],
+    [
+      478,
+      "NVSDK_NGX_VULKAN_DestroyParameters"
+    ],
+    [
+      479,
+      "NVSDK_NGX_VULKAN_EvaluateFeature"
+    ],
+    [
+      480,
+      "NVSDK_NGX_VULKAN_GetCapabilityParameters"
+    ],
+    [
+      481,
+      "NVSDK_NGX_VULKAN_GetFeatureDeviceExtensionRequirements"
+    ],
+    [
+      482,
+      "NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements"
+    ],
+    [
+      483,
+      "NVSDK_NGX_VULKAN_GetFeatureRequirements"
+    ],
+    [
+      484,
+      "NVSDK_NGX_VULKAN_GetParameters"
+    ],
+    [
+      485,
+      "NVSDK_NGX_VULKAN_GetScratchBufferSize"
+    ],
+    [
+      486,
+      "NVSDK_NGX_VULKAN_Init"
+    ],
+    [
+      487,
+      "NVSDK_NGX_VULKAN_Init_Ext"
+    ],
+    [
+      488,
+      "NVSDK_NGX_VULKAN_Init_Ext2"
+    ],
+    [
+      489,
+      "NVSDK_NGX_VULKAN_Init_ProjectID"
+    ],
+    [
+      490,
+      "NVSDK_NGX_VULKAN_Init_ProjectID_Ext"
+    ],
+    [
+      491,
+      "NVSDK_NGX_VULKAN_PopulateParameters_Impl"
+    ],
+    [
+      492,
+      "NVSDK_NGX_VULKAN_ReleaseFeature"
+    ],
+    [
+      493,
+      "NVSDK_NGX_VULKAN_Shutdown"
+    ],
+    [
+      494,
+      "NVSDK_NGX_VULKAN_Shutdown1"
+    ],
+    [
+      495,
+      "NotifyCallbackData"
+    ],
+    [
+      496,
+      "OpenDriver"
+    ],
+    [
+      497,
+      "OptiScalerAddText"
+    ],
+    [
+      498,
+      "OptiScalerHostPresentBoundary"
+    ],
+    [
+      499,
+      "OptiScalerIsCrashSnapWorkerStart"
+    ],
+    [
+      500,
+      "OptiScalerOverlayState"
+    ],
+    [
+      501,
+      "PIXBeginCapture"
+    ],
+    [
+      502,
+      "PIXEndCapture"
+    ],
+    [
+      503,
+      "PIXGetCaptureState"
+    ],
+    [
+      504,
+      "PSGPError"
+    ],
+    [
+      505,
+      "PSGPSampleTexture"
+    ],
+    [
+      506,
+      "ParseX509EncodedCertificateForListBoxEntry"
+    ],
+    [
+      507,
+      "PlaySound"
+    ],
+    [
+      508,
+      "PlaySoundA"
+    ],
+    [
+      509,
+      "PlaySoundW"
+    ],
+    [
+      510,
+      "PrivacyGetZonePreferenceW"
+    ],
+    [
+      511,
+      "PrivacySetZonePreferenceW"
+    ],
+    [
+      512,
+      "Private1"
+    ],
+    [
+      513,
+      "RangeMapAddPeImageSections"
+    ],
+    [
+      514,
+      "RangeMapCreate"
+    ],
+    [
+      515,
+      "RangeMapFree"
+    ],
+    [
+      516,
+      "RangeMapRead"
+    ],
+    [
+      517,
+      "RangeMapRemove"
+    ],
+    [
+      518,
+      "RangeMapWrite"
+    ],
+    [
+      519,
+      "ReadUrlCacheEntryStream"
+    ],
+    [
+      520,
+      "ReadUrlCacheEntryStreamEx"
+    ],
+    [
+      521,
+      "RegisterUrlCacheNotification"
+    ],
+    [
+      522,
+      "RemoveInvalidModuleList"
+    ],
+    [
+      523,
+      "ReportSymbolLoadSummary"
+    ],
+    [
+      524,
+      "ResumeSuspendedDownload"
+    ],
+    [
+      525,
+      "RetrieveUrlCacheEntryFileA"
+    ],
+    [
+      526,
+      "RetrieveUrlCacheEntryFileW"
+    ],
+    [
+      527,
+      "RetrieveUrlCacheEntryStreamA"
+    ],
+    [
+      528,
+      "RetrieveUrlCacheEntryStreamW"
+    ],
+    [
+      529,
+      "RunOnceUrlCache"
+    ],
+    [
+      530,
+      "SearchTreeForFile"
+    ],
+    [
+      531,
+      "SearchTreeForFileW"
+    ],
+    [
+      532,
+      "SendDriverMessage"
+    ],
+    [
+      533,
+      "SetAppCompatStringPointer"
+    ],
+    [
+      534,
+      "SetCheckUserInterruptShared"
+    ],
+    [
+      535,
+      "SetSymLoadError"
+    ],
+    [
+      536,
+      "SetUrlCacheConfigInfoA"
+    ],
+    [
+      537,
+      "SetUrlCacheConfigInfoW"
+    ],
+    [
+      538,
+      "SetUrlCacheEntryGroup"
+    ],
+    [
+      539,
+      "SetUrlCacheEntryGroupA"
+    ],
+    [
+      540,
+      "SetUrlCacheEntryGroupW"
+    ],
+    [
+      541,
+      "SetUrlCacheEntryInfoA"
+    ],
+    [
+      542,
+      "SetUrlCacheEntryInfoW"
+    ],
+    [
+      543,
+      "SetUrlCacheGroupAttributeA"
+    ],
+    [
+      544,
+      "SetUrlCacheGroupAttributeW"
+    ],
+    [
+      545,
+      "SetUrlCacheHeaderData"
+    ],
+    [
+      546,
+      "ShowCertificate"
+    ],
+    [
+      547,
+      "ShowClientAuthCerts"
+    ],
+    [
+      548,
+      "ShowSecurityInfo"
+    ],
+    [
+      549,
+      "ShowX509EncodedCertificate"
+    ],
+    [
+      550,
+      "StackWalk"
+    ],
+    [
+      551,
+      "StackWalk64"
+    ],
+    [
+      552,
+      "StackWalkEx"
+    ],
+    [
+      553,
+      "SvchostPushServiceGlobals"
+    ],
+    [
+      554,
+      "SymAddSourceStream"
+    ],
+    [
+      555,
+      "SymAddSourceStreamA"
+    ],
+    [
+      556,
+      "SymAddSourceStreamW"
+    ],
+    [
+      557,
+      "SymAddSymbol"
+    ],
+    [
+      558,
+      "SymAddSymbolW"
+    ],
+    [
+      559,
+      "SymAddrIncludeInlineTrace"
+    ],
+    [
+      560,
+      "SymAllocDiaString"
+    ],
+    [
+      561,
+      "SymCleanup"
+    ],
+    [
+      562,
+      "SymCompareInlineTrace"
+    ],
+    [
+      563,
+      "SymDeleteSymbol"
+    ],
+    [
+      564,
+      "SymDeleteSymbolW"
+    ],
+    [
+      565,
+      "SymEnumLines"
+    ],
+    [
+      566,
+      "SymEnumLinesW"
+    ],
+    [
+      567,
+      "SymEnumProcesses"
+    ],
+    [
+      568,
+      "SymEnumSourceFileTokens"
+    ],
+    [
+      569,
+      "SymEnumSourceFiles"
+    ],
+    [
+      570,
+      "SymEnumSourceFilesW"
+    ],
+    [
+      571,
+      "SymEnumSourceLines"
+    ],
+    [
+      572,
+      "SymEnumSourceLinesW"
+    ],
+    [
+      573,
+      "SymEnumSym"
+    ],
+    [
+      574,
+      "SymEnumSymbols"
+    ],
+    [
+      575,
+      "SymEnumSymbolsEx"
+    ],
+    [
+      576,
+      "SymEnumSymbolsExW"
+    ],
+    [
+      577,
+      "SymEnumSymbolsForAddr"
+    ],
+    [
+      578,
+      "SymEnumSymbolsForAddrW"
+    ],
+    [
+      579,
+      "SymEnumSymbolsW"
+    ],
+    [
+      580,
+      "SymEnumTypes"
+    ],
+    [
+      581,
+      "SymEnumTypesByName"
+    ],
+    [
+      582,
+      "SymEnumTypesByNameW"
+    ],
+    [
+      583,
+      "SymEnumTypesW"
+    ],
+    [
+      584,
+      "SymEnumerateModules"
+    ],
+    [
+      585,
+      "SymEnumerateModules64"
+    ],
+    [
+      586,
+      "SymEnumerateModulesW64"
+    ],
+    [
+      587,
+      "SymEnumerateSymbols"
+    ],
+    [
+      588,
+      "SymEnumerateSymbols64"
+    ],
+    [
+      589,
+      "SymEnumerateSymbolsW"
+    ],
+    [
+      590,
+      "SymEnumerateSymbolsW64"
+    ],
+    [
+      591,
+      "SymFindDebugInfoFile"
+    ],
+    [
+      592,
+      "SymFindDebugInfoFileW"
+    ],
+    [
+      593,
+      "SymFindExecutableImage"
+    ],
+    [
+      594,
+      "SymFindExecutableImageW"
+    ],
+    [
+      595,
+      "SymFindFileInPath"
+    ],
+    [
+      596,
+      "SymFindFileInPathW"
+    ],
+    [
+      597,
+      "SymFreeDiaString"
+    ],
+    [
+      598,
+      "SymFromAddr"
+    ],
+    [
+      599,
+      "SymFromAddrW"
+    ],
+    [
+      600,
+      "SymFromIndex"
+    ],
+    [
+      601,
+      "SymFromIndexW"
+    ],
+    [
+      602,
+      "SymFromInlineContext"
+    ],
+    [
+      603,
+      "SymFromInlineContextW"
+    ],
+    [
+      604,
+      "SymFromName"
+    ],
+    [
+      605,
+      "SymFromNameW"
+    ],
+    [
+      606,
+      "SymFromToken"
+    ],
+    [
+      607,
+      "SymFromTokenW"
+    ],
+    [
+      608,
+      "SymFunctionTableAccess"
+    ],
+    [
+      609,
+      "SymFunctionTableAccess64"
+    ],
+    [
+      610,
+      "SymFunctionTableAccess64AccessRoutines"
+    ],
+    [
+      611,
+      "SymGetDiaSession"
+    ],
+    [
+      612,
+      "SymGetExtendedOption"
+    ],
+    [
+      613,
+      "SymGetFileLineOffsets64"
+    ],
+    [
+      614,
+      "SymGetHomeDirectory"
+    ],
+    [
+      615,
+      "SymGetHomeDirectoryW"
+    ],
+    [
+      616,
+      "SymGetLineFromAddr"
+    ],
+    [
+      617,
+      "SymGetLineFromAddr64"
+    ],
+    [
+      618,
+      "SymGetLineFromAddrEx"
+    ],
+    [
+      619,
+      "SymGetLineFromAddrW64"
+    ],
+    [
+      620,
+      "SymGetLineFromInlineContext"
+    ],
+    [
+      621,
+      "SymGetLineFromInlineContextW"
+    ],
+    [
+      622,
+      "SymGetLineFromName"
+    ],
+    [
+      623,
+      "SymGetLineFromName64"
+    ],
+    [
+      624,
+      "SymGetLineFromNameEx"
+    ],
+    [
+      625,
+      "SymGetLineFromNameW64"
+    ],
+    [
+      626,
+      "SymGetLineNext"
+    ],
+    [
+      627,
+      "SymGetLineNext64"
+    ],
+    [
+      628,
+      "SymGetLineNextEx"
+    ],
+    [
+      629,
+      "SymGetLineNextW64"
+    ],
+    [
+      630,
+      "SymGetLinePrev"
+    ],
+    [
+      631,
+      "SymGetLinePrev64"
+    ],
+    [
+      632,
+      "SymGetLinePrevEx"
+    ],
+    [
+      633,
+      "SymGetLinePrevW64"
+    ],
+    [
+      634,
+      "SymGetModuleBase"
+    ],
+    [
+      635,
+      "SymGetModuleBase64"
+    ],
+    [
+      636,
+      "SymGetModuleInfo"
+    ],
+    [
+      637,
+      "SymGetModuleInfo64"
+    ],
+    [
+      638,
+      "SymGetModuleInfoW"
+    ],
+    [
+      639,
+      "SymGetModuleInfoW64"
+    ],
+    [
+      640,
+      "SymGetOmapBlockBase"
+    ],
+    [
+      641,
+      "SymGetOmaps"
+    ],
+    [
+      642,
+      "SymGetOptions"
+    ],
+    [
+      643,
+      "SymGetScope"
+    ],
+    [
+      644,
+      "SymGetScopeW"
+    ],
+    [
+      645,
+      "SymGetSearchPath"
+    ],
+    [
+      646,
+      "SymGetSearchPathW"
+    ],
+    [
+      647,
+      "SymGetSourceFile"
+    ],
+    [
+      648,
+      "SymGetSourceFileChecksum"
+    ],
+    [
+      649,
+      "SymGetSourceFileChecksumW"
+    ],
+    [
+      650,
+      "SymGetSourceFileFromToken"
+    ],
+    [
+      651,
+      "SymGetSourceFileFromTokenW"
+    ],
+    [
+      652,
+      "SymGetSourceFileToken"
+    ],
+    [
+      653,
+      "SymGetSourceFileTokenW"
+    ],
+    [
+      654,
+      "SymGetSourceFileW"
+    ],
+    [
+      655,
+      "SymGetSourceVarFromToken"
+    ],
+    [
+      656,
+      "SymGetSourceVarFromTokenW"
+    ],
+    [
+      657,
+      "SymGetSymFromAddr"
+    ],
+    [
+      658,
+      "SymGetSymFromAddr64"
+    ],
+    [
+      659,
+      "SymGetSymFromName"
+    ],
+    [
+      660,
+      "SymGetSymFromName64"
+    ],
+    [
+      661,
+      "SymGetSymNext"
+    ],
+    [
+      662,
+      "SymGetSymNext64"
+    ],
+    [
+      663,
+      "SymGetSymPrev"
+    ],
+    [
+      664,
+      "SymGetSymPrev64"
+    ],
+    [
+      665,
+      "SymGetSymbolFile"
+    ],
+    [
+      666,
+      "SymGetSymbolFileW"
+    ],
+    [
+      667,
+      "SymGetTypeFromName"
+    ],
+    [
+      668,
+      "SymGetTypeFromNameW"
+    ],
+    [
+      669,
+      "SymGetTypeInfo"
+    ],
+    [
+      670,
+      "SymGetTypeInfoEx"
+    ],
+    [
+      671,
+      "SymGetUnwindInfo"
+    ],
+    [
+      672,
+      "SymInitialize"
+    ],
+    [
+      673,
+      "SymInitializeW"
+    ],
+    [
+      674,
+      "SymLoadModule"
+    ],
+    [
+      675,
+      "SymLoadModule64"
+    ],
+    [
+      676,
+      "SymLoadModuleEx"
+    ],
+    [
+      677,
+      "SymLoadModuleExW"
+    ],
+    [
+      678,
+      "SymMatchFileName"
+    ],
+    [
+      679,
+      "SymMatchFileNameW"
+    ],
+    [
+      680,
+      "SymMatchString"
+    ],
+    [
+      681,
+      "SymMatchStringA"
+    ],
+    [
+      682,
+      "SymMatchStringW"
+    ],
+    [
+      683,
+      "SymNext"
+    ],
+    [
+      684,
+      "SymNextW"
+    ],
+    [
+      685,
+      "SymPrev"
+    ],
+    [
+      686,
+      "SymPrevW"
+    ],
+    [
+      687,
+      "SymQueryInlineTrace"
+    ],
+    [
+      688,
+      "SymRefreshModuleList"
+    ],
+    [
+      689,
+      "SymRegisterCallback"
+    ],
+    [
+      690,
+      "SymRegisterCallback64"
+    ],
+    [
+      691,
+      "SymRegisterCallbackW64"
+    ],
+    [
+      692,
+      "SymRegisterFunctionEntryCallback"
+    ],
+    [
+      693,
+      "SymRegisterFunctionEntryCallback64"
+    ],
+    [
+      694,
+      "SymSearch"
+    ],
+    [
+      695,
+      "SymSearchW"
+    ],
+    [
+      696,
+      "SymSetContext"
+    ],
+    [
+      697,
+      "SymSetDiaSession"
+    ],
+    [
+      698,
+      "SymSetExtendedOption"
+    ],
+    [
+      699,
+      "SymSetHomeDirectory"
+    ],
+    [
+      700,
+      "SymSetHomeDirectoryW"
+    ],
+    [
+      701,
+      "SymSetOptions"
+    ],
+    [
+      702,
+      "SymSetParentWindow"
+    ],
+    [
+      703,
+      "SymSetScopeFromAddr"
+    ],
+    [
+      704,
+      "SymSetScopeFromIndex"
+    ],
+    [
+      705,
+      "SymSetScopeFromInlineContext"
+    ],
+    [
+      706,
+      "SymSetSearchPath"
+    ],
+    [
+      707,
+      "SymSetSearchPathW"
+    ],
+    [
+      708,
+      "SymSrvDeltaName"
+    ],
+    [
+      709,
+      "SymSrvDeltaNameW"
+    ],
+    [
+      710,
+      "SymSrvGetFileIndexInfo"
+    ],
+    [
+      711,
+      "SymSrvGetFileIndexInfoW"
+    ],
+    [
+      712,
+      "SymSrvGetFileIndexString"
+    ],
+    [
+      713,
+      "SymSrvGetFileIndexStringW"
+    ],
+    [
+      714,
+      "SymSrvGetFileIndexes"
+    ],
+    [
+      715,
+      "SymSrvGetFileIndexesW"
+    ],
+    [
+      716,
+      "SymSrvGetSupplement"
+    ],
+    [
+      717,
+      "SymSrvGetSupplementW"
+    ],
+    [
+      718,
+      "SymSrvIsStore"
+    ],
+    [
+      719,
+      "SymSrvIsStoreW"
+    ],
+    [
+      720,
+      "SymSrvStoreFile"
+    ],
+    [
+      721,
+      "SymSrvStoreFileW"
+    ],
+    [
+      722,
+      "SymSrvStoreSupplement"
+    ],
+    [
+      723,
+      "SymSrvStoreSupplementW"
+    ],
+    [
+      724,
+      "SymUnDName"
+    ],
+    [
+      725,
+      "SymUnDName64"
+    ],
+    [
+      726,
+      "SymUnloadModule"
+    ],
+    [
+      727,
+      "SymUnloadModule64"
+    ],
+    [
+      728,
+      "UnDecorateSymbolName"
+    ],
+    [
+      729,
+      "UnDecorateSymbolNameW"
+    ],
+    [
+      730,
+      "UnlockUrlCacheEntryFile"
+    ],
+    [
+      731,
+      "UnlockUrlCacheEntryFileA"
+    ],
+    [
+      732,
+      "UnlockUrlCacheEntryFileW"
+    ],
+    [
+      733,
+      "UnlockUrlCacheEntryStream"
+    ],
+    [
+      734,
+      "UpdateHMDEmulationStatus"
+    ],
+    [
+      735,
+      "UpdateUrlCacheContentPath"
+    ],
+    [
+      736,
+      "UrlCacheCheckEntriesExist"
+    ],
+    [
+      737,
+      "UrlCacheCloseEntryHandle"
+    ],
+    [
+      738,
+      "UrlCacheContainerSetEntryMaximumAge"
+    ],
+    [
+      739,
+      "UrlCacheCreateContainer"
+    ],
+    [
+      740,
+      "UrlCacheFindFirstEntry"
+    ],
+    [
+      741,
+      "UrlCacheFindNextEntry"
+    ],
+    [
+      742,
+      "UrlCacheFreeEntryInfo"
+    ],
+    [
+      743,
+      "UrlCacheFreeGlobalSpace"
+    ],
+    [
+      744,
+      "UrlCacheGetContentPaths"
+    ],
+    [
+      745,
+      "UrlCacheGetEntryInfo"
+    ],
+    [
+      746,
+      "UrlCacheGetGlobalCacheSize"
+    ],
+    [
+      747,
+      "UrlCacheGetGlobalLimit"
+    ],
+    [
+      748,
+      "UrlCacheReadEntryStream"
+    ],
+    [
+      749,
+      "UrlCacheReloadSettings"
+    ],
+    [
+      750,
+      "UrlCacheRetrieveEntryFile"
+    ],
+    [
+      751,
+      "UrlCacheRetrieveEntryStream"
+    ],
+    [
+      752,
+      "UrlCacheServer"
+    ],
+    [
+      753,
+      "UrlCacheSetGlobalLimit"
+    ],
+    [
+      754,
+      "UrlCacheUpdateEntryExtraData"
+    ],
+    [
+      755,
+      "UrlZonesDetach"
+    ],
+    [
+      756,
+      "VerFindFileA"
+    ],
+    [
+      757,
+      "VerFindFileW"
+    ],
+    [
+      758,
+      "VerInstallFileA"
+    ],
+    [
+      759,
+      "VerInstallFileW"
+    ],
+    [
+      760,
+      "VerLanguageNameA"
+    ],
+    [
+      761,
+      "VerLanguageNameW"
+    ],
+    [
+      762,
+      "VerQueryValueA"
+    ],
+    [
+      763,
+      "VerQueryValueW"
+    ],
+    [
+      764,
+      "WOW32DriverCallback"
+    ],
+    [
+      765,
+      "WOW32ResolveMultiMediaHandle"
+    ],
+    [
+      766,
+      "WOWAppExit"
+    ],
+    [
+      767,
+      "WinDbgExtensionDllInit"
+    ],
+    [
+      768,
+      "WinHttpAddRequestHeaders"
+    ],
+    [
+      769,
+      "WinHttpAddRequestHeadersEx"
+    ],
+    [
+      770,
+      "WinHttpAutoProxySvcMain"
+    ],
+    [
+      771,
+      "WinHttpCheckPlatform"
+    ],
+    [
+      772,
+      "WinHttpCloseHandle"
+    ],
+    [
+      773,
+      "WinHttpConnect"
+    ],
+    [
+      774,
+      "WinHttpConnectionDeletePolicyEntries"
+    ],
+    [
+      775,
+      "WinHttpConnectionDeleteProxyInfo"
+    ],
+    [
+      776,
+      "WinHttpConnectionFreeNameList"
+    ],
+    [
+      777,
+      "WinHttpConnectionFreeProxyInfo"
+    ],
+    [
+      778,
+      "WinHttpConnectionFreeProxyList"
+    ],
+    [
+      779,
+      "WinHttpConnectionGetNameList"
+    ],
+    [
+      780,
+      "WinHttpConnectionGetProxyInfo"
+    ],
+    [
+      781,
+      "WinHttpConnectionGetProxyList"
+    ],
+    [
+      782,
+      "WinHttpConnectionOnlyConvert"
+    ],
+    [
+      783,
+      "WinHttpConnectionOnlyReceive"
+    ],
+    [
+      784,
+      "WinHttpConnectionOnlySend"
+    ],
+    [
+      785,
+      "WinHttpConnectionSetPolicyEntries"
+    ],
+    [
+      786,
+      "WinHttpConnectionSetProxyInfo"
+    ],
+    [
+      787,
+      "WinHttpConnectionUpdateIfIndexTable"
+    ],
+    [
+      788,
+      "WinHttpCrackUrl"
+    ],
+    [
+      789,
+      "WinHttpCreateProxyResolver"
+    ],
+    [
+      790,
+      "WinHttpCreateUrl"
+    ],
+    [
+      791,
+      "WinHttpDetectAutoProxyConfigUrl"
+    ],
+    [
+      792,
+      "WinHttpFreeProxyResult"
+    ],
+    [
+      793,
+      "WinHttpFreeProxyResultEx"
+    ],
+    [
+      794,
+      "WinHttpFreeProxySettings"
+    ],
+    [
+      795,
+      "WinHttpFreeProxySettingsEx"
+    ],
+    [
+      796,
+      "WinHttpFreeQueryConnectionGroupResult"
+    ],
+    [
+      797,
+      "WinHttpGetDefaultProxyConfiguration"
+    ],
+    [
+      798,
+      "WinHttpGetIEProxyConfigForCurrentUser"
+    ],
+    [
+      799,
+      "WinHttpGetProxyForUrl"
+    ],
+    [
+      800,
+      "WinHttpGetProxyForUrlEx"
+    ],
+    [
+      801,
+      "WinHttpGetProxyForUrlEx2"
+    ],
+    [
+      802,
+      "WinHttpGetProxyForUrlHvsi"
+    ],
+    [
+      803,
+      "WinHttpGetProxyResult"
+    ],
+    [
+      804,
+      "WinHttpGetProxyResultEx"
+    ],
+    [
+      805,
+      "WinHttpGetProxySettingsEx"
+    ],
+    [
+      806,
+      "WinHttpGetProxySettingsResultEx"
+    ],
+    [
+      807,
+      "WinHttpGetProxySettingsVersion"
+    ],
+    [
+      808,
+      "WinHttpGetTunnelSocket"
+    ],
+    [
+      809,
+      "WinHttpOpen"
+    ],
+    [
+      810,
+      "WinHttpOpenRequest"
+    ],
+    [
+      811,
+      "WinHttpPacJsWorkerMain"
+    ],
+    [
+      812,
+      "WinHttpProbeConnectivity"
+    ],
+    [
+      813,
+      "WinHttpQueryAuthSchemes"
+    ],
+    [
+      814,
+      "WinHttpQueryConnectionGroup"
+    ],
+    [
+      815,
+      "WinHttpQueryDataAvailable"
+    ],
+    [
+      816,
+      "WinHttpQueryHeaders"
+    ],
+    [
+      817,
+      "WinHttpQueryHeadersEx"
+    ],
+    [
+      818,
+      "WinHttpQueryOption"
+    ],
+    [
+      819,
+      "WinHttpReadData"
+    ],
+    [
+      820,
+      "WinHttpReadDataEx"
+    ],
+    [
+      821,
+      "WinHttpReadProxySettings"
+    ],
+    [
+      822,
+      "WinHttpReadProxySettingsHvsi"
+    ],
+    [
+      823,
+      "WinHttpReceiveResponse"
+    ],
+    [
+      824,
+      "WinHttpRegisterProxyChangeNotification"
+    ],
+    [
+      825,
+      "WinHttpResetAutoProxy"
+    ],
+    [
+      826,
+      "WinHttpSaveProxyCredentials"
+    ],
+    [
+      827,
+      "WinHttpSendRequest"
+    ],
+    [
+      828,
+      "WinHttpSetCredentials"
+    ],
+    [
+      829,
+      "WinHttpSetDefaultProxyConfiguration"
+    ],
+    [
+      830,
+      "WinHttpSetOption"
+    ],
+    [
+      831,
+      "WinHttpSetProxySettingsPerUser"
+    ],
+    [
+      832,
+      "WinHttpSetSecureLegacyServersAppCompat"
+    ],
+    [
+      833,
+      "WinHttpSetStatusCallback"
+    ],
+    [
+      834,
+      "WinHttpSetTimeouts"
+    ],
+    [
+      835,
+      "WinHttpTimeFromSystemTime"
+    ],
+    [
+      836,
+      "WinHttpTimeToSystemTime"
+    ],
+    [
+      837,
+      "WinHttpUnregisterProxyChangeNotification"
+    ],
+    [
+      838,
+      "WinHttpWebSocketClose"
+    ],
+    [
+      839,
+      "WinHttpWebSocketCompleteUpgrade"
+    ],
+    [
+      840,
+      "WinHttpWebSocketQueryCloseStatus"
+    ],
+    [
+      841,
+      "WinHttpWebSocketReceive"
+    ],
+    [
+      842,
+      "WinHttpWebSocketSend"
+    ],
+    [
+      843,
+      "WinHttpWebSocketShutdown"
+    ],
+    [
+      844,
+      "WinHttpWriteData"
+    ],
+    [
+      845,
+      "WinHttpWriteProxySettings"
+    ],
+    [
+      846,
+      "_EFN_DumpImage"
+    ],
+    [
+      847,
+      "_GetFileExtensionFromUrl"
+    ],
+    [
+      848,
+      "aux32Message"
+    ],
+    [
+      849,
+      "auxGetDevCapsA"
+    ],
+    [
+      850,
+      "auxGetDevCapsW"
+    ],
+    [
+      851,
+      "auxGetNumDevs"
+    ],
+    [
+      852,
+      "auxGetVolume"
+    ],
+    [
+      853,
+      "auxOutMessage"
+    ],
+    [
+      854,
+      "auxSetVolume"
+    ],
+    [
+      855,
+      "block"
+    ],
+    [
+      856,
+      "chksym"
+    ],
+    [
+      857,
+      "dbghelp"
+    ],
+    [
+      858,
+      "dh"
+    ],
+    [
+      859,
+      "ffxFsr3ContextCreate"
+    ],
+    [
+      860,
+      "ffxFsr3ContextDestroy"
+    ],
+    [
+      861,
+      "ffxFsr3ContextDispatchUpscale"
+    ],
+    [
+      862,
+      "ffxFsr3ContextGenerateReactiveMask"
+    ],
+    [
+      863,
+      "ffxFsr3GetJitterOffset"
+    ],
+    [
+      864,
+      "ffxFsr3GetJitterPhaseCount"
+    ],
+    [
+      865,
+      "ffxFsr3GetRenderResolutionFromQualityMode"
+    ],
+    [
+      866,
+      "ffxFsr3GetUpscaleRatioFromQualityMode"
+    ],
+    [
+      867,
+      "ffxFsr3ResourceIsNull"
+    ],
+    [
+      868,
+      "ffxFsr3SetUpscalerConstant"
+    ],
+    [
+      869,
+      "ffxFsr3UpscalerContextCreate"
+    ],
+    [
+      870,
+      "ffxFsr3UpscalerContextDestroy"
+    ],
+    [
+      871,
+      "ffxFsr3UpscalerContextDispatch"
+    ],
+    [
+      872,
+      "ffxFsr3UpscalerContextGenerateReactiveMask"
+    ],
+    [
+      873,
+      "ffxFsr3UpscalerGetJitterOffset"
+    ],
+    [
+      874,
+      "ffxFsr3UpscalerGetJitterPhaseCount"
+    ],
+    [
+      875,
+      "ffxFsr3UpscalerGetRenderResolutionFromQualityMode"
+    ],
+    [
+      876,
+      "ffxFsr3UpscalerGetSharedResourceDescriptions"
+    ],
+    [
+      877,
+      "ffxFsr3UpscalerGetUpscaleRatioFromQualityMode"
+    ],
+    [
+      878,
+      "ffxFsr3UpscalerResourceIsNull"
+    ],
+    [
+      879,
+      "ffxFsr3UpscalerSetConstant"
+    ],
+    [
+      880,
+      "ffxGetCommandListDX11"
+    ],
+    [
+      881,
+      "ffxGetDeviceDX11_Fsr31"
+    ],
+    [
+      882,
+      "ffxGetInterfaceDX11"
+    ],
+    [
+      883,
+      "ffxGetScratchMemorySizeDX11"
+    ],
+    [
+      884,
+      "ffxGetSurfaceFormatDX11"
+    ],
+    [
+      885,
+      "ffxSafeReleaseCopyResource"
+    ],
+    [
+      886,
+      "ffxSafeReleasePipeline"
+    ],
+    [
+      887,
+      "ffxSafeReleaseResource"
+    ],
+    [
+      888,
+      "fptr"
+    ],
+    [
+      889,
+      "glAccum"
+    ],
+    [
+      890,
+      "glAlphaFunc"
+    ],
+    [
+      891,
+      "glAreTexturesResident"
+    ],
+    [
+      892,
+      "glArrayElement"
+    ],
+    [
+      893,
+      "glBegin"
+    ],
+    [
+      894,
+      "glBindTexture"
+    ],
+    [
+      895,
+      "glBitmap"
+    ],
+    [
+      896,
+      "glBlendFunc"
+    ],
+    [
+      897,
+      "glCallList"
+    ],
+    [
+      898,
+      "glCallLists"
+    ],
+    [
+      899,
+      "glClear"
+    ],
+    [
+      900,
+      "glClearAccum"
+    ],
+    [
+      901,
+      "glClearColor"
+    ],
+    [
+      902,
+      "glClearDepth"
+    ],
+    [
+      903,
+      "glClearIndex"
+    ],
+    [
+      904,
+      "glClearStencil"
+    ],
+    [
+      905,
+      "glClipPlane"
+    ],
+    [
+      906,
+      "glColor3b"
+    ],
+    [
+      907,
+      "glColor3bv"
+    ],
+    [
+      908,
+      "glColor3d"
+    ],
+    [
+      909,
+      "glColor3dv"
+    ],
+    [
+      910,
+      "glColor3f"
+    ],
+    [
+      911,
+      "glColor3fv"
+    ],
+    [
+      912,
+      "glColor3i"
+    ],
+    [
+      913,
+      "glColor3iv"
+    ],
+    [
+      914,
+      "glColor3s"
+    ],
+    [
+      915,
+      "glColor3sv"
+    ],
+    [
+      916,
+      "glColor3ub"
+    ],
+    [
+      917,
+      "glColor3ubv"
+    ],
+    [
+      918,
+      "glColor3ui"
+    ],
+    [
+      919,
+      "glColor3uiv"
+    ],
+    [
+      920,
+      "glColor3us"
+    ],
+    [
+      921,
+      "glColor3usv"
+    ],
+    [
+      922,
+      "glColor4b"
+    ],
+    [
+      923,
+      "glColor4bv"
+    ],
+    [
+      924,
+      "glColor4d"
+    ],
+    [
+      925,
+      "glColor4dv"
+    ],
+    [
+      926,
+      "glColor4f"
+    ],
+    [
+      927,
+      "glColor4fv"
+    ],
+    [
+      928,
+      "glColor4i"
+    ],
+    [
+      929,
+      "glColor4iv"
+    ],
+    [
+      930,
+      "glColor4s"
+    ],
+    [
+      931,
+      "glColor4sv"
+    ],
+    [
+      932,
+      "glColor4ub"
+    ],
+    [
+      933,
+      "glColor4ubv"
+    ],
+    [
+      934,
+      "glColor4ui"
+    ],
+    [
+      935,
+      "glColor4uiv"
+    ],
+    [
+      936,
+      "glColor4us"
+    ],
+    [
+      937,
+      "glColor4usv"
+    ],
+    [
+      938,
+      "glColorMask"
+    ],
+    [
+      939,
+      "glColorMaterial"
+    ],
+    [
+      940,
+      "glColorPointer"
+    ],
+    [
+      941,
+      "glCopyPixels"
+    ],
+    [
+      942,
+      "glCopyTexImage1D"
+    ],
+    [
+      943,
+      "glCopyTexImage2D"
+    ],
+    [
+      944,
+      "glCopyTexSubImage1D"
+    ],
+    [
+      945,
+      "glCopyTexSubImage2D"
+    ],
+    [
+      946,
+      "glCullFace"
+    ],
+    [
+      947,
+      "glDebugEntry"
+    ],
+    [
+      948,
+      "glDeleteLists"
+    ],
+    [
+      949,
+      "glDeleteTextures"
+    ],
+    [
+      950,
+      "glDepthFunc"
+    ],
+    [
+      951,
+      "glDepthMask"
+    ],
+    [
+      952,
+      "glDepthRange"
+    ],
+    [
+      953,
+      "glDisable"
+    ],
+    [
+      954,
+      "glDisableClientState"
+    ],
+    [
+      955,
+      "glDrawArrays"
+    ],
+    [
+      956,
+      "glDrawBuffer"
+    ],
+    [
+      957,
+      "glDrawElements"
+    ],
+    [
+      958,
+      "glDrawPixels"
+    ],
+    [
+      959,
+      "glEdgeFlag"
+    ],
+    [
+      960,
+      "glEdgeFlagPointer"
+    ],
+    [
+      961,
+      "glEdgeFlagv"
+    ],
+    [
+      962,
+      "glEnable"
+    ],
+    [
+      963,
+      "glEnableClientState"
+    ],
+    [
+      964,
+      "glEnd"
+    ],
+    [
+      965,
+      "glEndList"
+    ],
+    [
+      966,
+      "glEvalCoord1d"
+    ],
+    [
+      967,
+      "glEvalCoord1dv"
+    ],
+    [
+      968,
+      "glEvalCoord1f"
+    ],
+    [
+      969,
+      "glEvalCoord1fv"
+    ],
+    [
+      970,
+      "glEvalCoord2d"
+    ],
+    [
+      971,
+      "glEvalCoord2dv"
+    ],
+    [
+      972,
+      "glEvalCoord2f"
+    ],
+    [
+      973,
+      "glEvalCoord2fv"
+    ],
+    [
+      974,
+      "glEvalMesh1"
+    ],
+    [
+      975,
+      "glEvalMesh2"
+    ],
+    [
+      976,
+      "glEvalPoint1"
+    ],
+    [
+      977,
+      "glEvalPoint2"
+    ],
+    [
+      978,
+      "glFeedbackBuffer"
+    ],
+    [
+      979,
+      "glFinish"
+    ],
+    [
+      980,
+      "glFlush"
+    ],
+    [
+      981,
+      "glFogf"
+    ],
+    [
+      982,
+      "glFogfv"
+    ],
+    [
+      983,
+      "glFogi"
+    ],
+    [
+      984,
+      "glFogiv"
+    ],
+    [
+      985,
+      "glFrontFace"
+    ],
+    [
+      986,
+      "glFrustum"
+    ],
+    [
+      987,
+      "glGenLists"
+    ],
+    [
+      988,
+      "glGenTextures"
+    ],
+    [
+      989,
+      "glGetBooleanv"
+    ],
+    [
+      990,
+      "glGetClipPlane"
+    ],
+    [
+      991,
+      "glGetDoublev"
+    ],
+    [
+      992,
+      "glGetError"
+    ],
+    [
+      993,
+      "glGetFloatv"
+    ],
+    [
+      994,
+      "glGetIntegerv"
+    ],
+    [
+      995,
+      "glGetLightfv"
+    ],
+    [
+      996,
+      "glGetLightiv"
+    ],
+    [
+      997,
+      "glGetMapdv"
+    ],
+    [
+      998,
+      "glGetMapfv"
+    ],
+    [
+      999,
+      "glGetMapiv"
+    ],
+    [
+      1000,
+      "glGetMaterialfv"
+    ],
+    [
+      1001,
+      "glGetMaterialiv"
+    ],
+    [
+      1002,
+      "glGetPixelMapfv"
+    ],
+    [
+      1003,
+      "glGetPixelMapuiv"
+    ],
+    [
+      1004,
+      "glGetPixelMapusv"
+    ],
+    [
+      1005,
+      "glGetPointerv"
+    ],
+    [
+      1006,
+      "glGetPolygonStipple"
+    ],
+    [
+      1007,
+      "glGetString"
+    ],
+    [
+      1008,
+      "glGetTexEnvfv"
+    ],
+    [
+      1009,
+      "glGetTexEnviv"
+    ],
+    [
+      1010,
+      "glGetTexGendv"
+    ],
+    [
+      1011,
+      "glGetTexGenfv"
+    ],
+    [
+      1012,
+      "glGetTexGeniv"
+    ],
+    [
+      1013,
+      "glGetTexImage"
+    ],
+    [
+      1014,
+      "glGetTexLevelParameterfv"
+    ],
+    [
+      1015,
+      "glGetTexLevelParameteriv"
+    ],
+    [
+      1016,
+      "glGetTexParameterfv"
+    ],
+    [
+      1017,
+      "glGetTexParameteriv"
+    ],
+    [
+      1018,
+      "glHint"
+    ],
+    [
+      1019,
+      "glIndexMask"
+    ],
+    [
+      1020,
+      "glIndexPointer"
+    ],
+    [
+      1021,
+      "glIndexd"
+    ],
+    [
+      1022,
+      "glIndexdv"
+    ],
+    [
+      1023,
+      "glIndexf"
+    ],
+    [
+      1024,
+      "glIndexfv"
+    ],
+    [
+      1025,
+      "glIndexi"
+    ],
+    [
+      1026,
+      "glIndexiv"
+    ],
+    [
+      1027,
+      "glIndexs"
+    ],
+    [
+      1028,
+      "glIndexsv"
+    ],
+    [
+      1029,
+      "glIndexub"
+    ],
+    [
+      1030,
+      "glIndexubv"
+    ],
+    [
+      1031,
+      "glInitNames"
+    ],
+    [
+      1032,
+      "glInterleavedArrays"
+    ],
+    [
+      1033,
+      "glIsEnabled"
+    ],
+    [
+      1034,
+      "glIsList"
+    ],
+    [
+      1035,
+      "glIsTexture"
+    ],
+    [
+      1036,
+      "glLightModelf"
+    ],
+    [
+      1037,
+      "glLightModelfv"
+    ],
+    [
+      1038,
+      "glLightModeli"
+    ],
+    [
+      1039,
+      "glLightModeliv"
+    ],
+    [
+      1040,
+      "glLightf"
+    ],
+    [
+      1041,
+      "glLightfv"
+    ],
+    [
+      1042,
+      "glLighti"
+    ],
+    [
+      1043,
+      "glLightiv"
+    ],
+    [
+      1044,
+      "glLineStipple"
+    ],
+    [
+      1045,
+      "glLineWidth"
+    ],
+    [
+      1046,
+      "glListBase"
+    ],
+    [
+      1047,
+      "glLoadIdentity"
+    ],
+    [
+      1048,
+      "glLoadMatrixd"
+    ],
+    [
+      1049,
+      "glLoadMatrixf"
+    ],
+    [
+      1050,
+      "glLoadName"
+    ],
+    [
+      1051,
+      "glLogicOp"
+    ],
+    [
+      1052,
+      "glMap1d"
+    ],
+    [
+      1053,
+      "glMap1f"
+    ],
+    [
+      1054,
+      "glMap2d"
+    ],
+    [
+      1055,
+      "glMap2f"
+    ],
+    [
+      1056,
+      "glMapGrid1d"
+    ],
+    [
+      1057,
+      "glMapGrid1f"
+    ],
+    [
+      1058,
+      "glMapGrid2d"
+    ],
+    [
+      1059,
+      "glMapGrid2f"
+    ],
+    [
+      1060,
+      "glMaterialf"
+    ],
+    [
+      1061,
+      "glMaterialfv"
+    ],
+    [
+      1062,
+      "glMateriali"
+    ],
+    [
+      1063,
+      "glMaterialiv"
+    ],
+    [
+      1064,
+      "glMatrixMode"
+    ],
+    [
+      1065,
+      "glMultMatrixd"
+    ],
+    [
+      1066,
+      "glMultMatrixf"
+    ],
+    [
+      1067,
+      "glNewList"
+    ],
+    [
+      1068,
+      "glNormal3b"
+    ],
+    [
+      1069,
+      "glNormal3bv"
+    ],
+    [
+      1070,
+      "glNormal3d"
+    ],
+    [
+      1071,
+      "glNormal3dv"
+    ],
+    [
+      1072,
+      "glNormal3f"
+    ],
+    [
+      1073,
+      "glNormal3fv"
+    ],
+    [
+      1074,
+      "glNormal3i"
+    ],
+    [
+      1075,
+      "glNormal3iv"
+    ],
+    [
+      1076,
+      "glNormal3s"
+    ],
+    [
+      1077,
+      "glNormal3sv"
+    ],
+    [
+      1078,
+      "glNormalPointer"
+    ],
+    [
+      1079,
+      "glOrtho"
+    ],
+    [
+      1080,
+      "glPassThrough"
+    ],
+    [
+      1081,
+      "glPixelMapfv"
+    ],
+    [
+      1082,
+      "glPixelMapuiv"
+    ],
+    [
+      1083,
+      "glPixelMapusv"
+    ],
+    [
+      1084,
+      "glPixelStoref"
+    ],
+    [
+      1085,
+      "glPixelStorei"
+    ],
+    [
+      1086,
+      "glPixelTransferf"
+    ],
+    [
+      1087,
+      "glPixelTransferi"
+    ],
+    [
+      1088,
+      "glPixelZoom"
+    ],
+    [
+      1089,
+      "glPointSize"
+    ],
+    [
+      1090,
+      "glPolygonMode"
+    ],
+    [
+      1091,
+      "glPolygonOffset"
+    ],
+    [
+      1092,
+      "glPolygonStipple"
+    ],
+    [
+      1093,
+      "glPopAttrib"
+    ],
+    [
+      1094,
+      "glPopClientAttrib"
+    ],
+    [
+      1095,
+      "glPopMatrix"
+    ],
+    [
+      1096,
+      "glPopName"
+    ],
+    [
+      1097,
+      "glPrioritizeTextures"
+    ],
+    [
+      1098,
+      "glPushAttrib"
+    ],
+    [
+      1099,
+      "glPushClientAttrib"
+    ],
+    [
+      1100,
+      "glPushMatrix"
+    ],
+    [
+      1101,
+      "glPushName"
+    ],
+    [
+      1102,
+      "glRasterPos2d"
+    ],
+    [
+      1103,
+      "glRasterPos2dv"
+    ],
+    [
+      1104,
+      "glRasterPos2f"
+    ],
+    [
+      1105,
+      "glRasterPos2fv"
+    ],
+    [
+      1106,
+      "glRasterPos2i"
+    ],
+    [
+      1107,
+      "glRasterPos2iv"
+    ],
+    [
+      1108,
+      "glRasterPos2s"
+    ],
+    [
+      1109,
+      "glRasterPos2sv"
+    ],
+    [
+      1110,
+      "glRasterPos3d"
+    ],
+    [
+      1111,
+      "glRasterPos3dv"
+    ],
+    [
+      1112,
+      "glRasterPos3f"
+    ],
+    [
+      1113,
+      "glRasterPos3fv"
+    ],
+    [
+      1114,
+      "glRasterPos3i"
+    ],
+    [
+      1115,
+      "glRasterPos3iv"
+    ],
+    [
+      1116,
+      "glRasterPos3s"
+    ],
+    [
+      1117,
+      "glRasterPos3sv"
+    ],
+    [
+      1118,
+      "glRasterPos4d"
+    ],
+    [
+      1119,
+      "glRasterPos4dv"
+    ],
+    [
+      1120,
+      "glRasterPos4f"
+    ],
+    [
+      1121,
+      "glRasterPos4fv"
+    ],
+    [
+      1122,
+      "glRasterPos4i"
+    ],
+    [
+      1123,
+      "glRasterPos4iv"
+    ],
+    [
+      1124,
+      "glRasterPos4s"
+    ],
+    [
+      1125,
+      "glRasterPos4sv"
+    ],
+    [
+      1126,
+      "glReadBuffer"
+    ],
+    [
+      1127,
+      "glReadPixels"
+    ],
+    [
+      1128,
+      "glRectd"
+    ],
+    [
+      1129,
+      "glRectdv"
+    ],
+    [
+      1130,
+      "glRectf"
+    ],
+    [
+      1131,
+      "glRectfv"
+    ],
+    [
+      1132,
+      "glRecti"
+    ],
+    [
+      1133,
+      "glRectiv"
+    ],
+    [
+      1134,
+      "glRects"
+    ],
+    [
+      1135,
+      "glRectsv"
+    ],
+    [
+      1136,
+      "glRenderMode"
+    ],
+    [
+      1137,
+      "glRotated"
+    ],
+    [
+      1138,
+      "glRotatef"
+    ],
+    [
+      1139,
+      "glScaled"
+    ],
+    [
+      1140,
+      "glScalef"
+    ],
+    [
+      1141,
+      "glScissor"
+    ],
+    [
+      1142,
+      "glSelectBuffer"
+    ],
+    [
+      1143,
+      "glShadeModel"
+    ],
+    [
+      1144,
+      "glStencilFunc"
+    ],
+    [
+      1145,
+      "glStencilMask"
+    ],
+    [
+      1146,
+      "glStencilOp"
+    ],
+    [
+      1147,
+      "glTexCoord1d"
+    ],
+    [
+      1148,
+      "glTexCoord1dv"
+    ],
+    [
+      1149,
+      "glTexCoord1f"
+    ],
+    [
+      1150,
+      "glTexCoord1fv"
+    ],
+    [
+      1151,
+      "glTexCoord1i"
+    ],
+    [
+      1152,
+      "glTexCoord1iv"
+    ],
+    [
+      1153,
+      "glTexCoord1s"
+    ],
+    [
+      1154,
+      "glTexCoord1sv"
+    ],
+    [
+      1155,
+      "glTexCoord2d"
+    ],
+    [
+      1156,
+      "glTexCoord2dv"
+    ],
+    [
+      1157,
+      "glTexCoord2f"
+    ],
+    [
+      1158,
+      "glTexCoord2fv"
+    ],
+    [
+      1159,
+      "glTexCoord2i"
+    ],
+    [
+      1160,
+      "glTexCoord2iv"
+    ],
+    [
+      1161,
+      "glTexCoord2s"
+    ],
+    [
+      1162,
+      "glTexCoord2sv"
+    ],
+    [
+      1163,
+      "glTexCoord3d"
+    ],
+    [
+      1164,
+      "glTexCoord3dv"
+    ],
+    [
+      1165,
+      "glTexCoord3f"
+    ],
+    [
+      1166,
+      "glTexCoord3fv"
+    ],
+    [
+      1167,
+      "glTexCoord3i"
+    ],
+    [
+      1168,
+      "glTexCoord3iv"
+    ],
+    [
+      1169,
+      "glTexCoord3s"
+    ],
+    [
+      1170,
+      "glTexCoord3sv"
+    ],
+    [
+      1171,
+      "glTexCoord4d"
+    ],
+    [
+      1172,
+      "glTexCoord4dv"
+    ],
+    [
+      1173,
+      "glTexCoord4f"
+    ],
+    [
+      1174,
+      "glTexCoord4fv"
+    ],
+    [
+      1175,
+      "glTexCoord4i"
+    ],
+    [
+      1176,
+      "glTexCoord4iv"
+    ],
+    [
+      1177,
+      "glTexCoord4s"
+    ],
+    [
+      1178,
+      "glTexCoord4sv"
+    ],
+    [
+      1179,
+      "glTexCoordPointer"
+    ],
+    [
+      1180,
+      "glTexEnvf"
+    ],
+    [
+      1181,
+      "glTexEnvfv"
+    ],
+    [
+      1182,
+      "glTexEnvi"
+    ],
+    [
+      1183,
+      "glTexEnviv"
+    ],
+    [
+      1184,
+      "glTexGend"
+    ],
+    [
+      1185,
+      "glTexGendv"
+    ],
+    [
+      1186,
+      "glTexGenf"
+    ],
+    [
+      1187,
+      "glTexGenfv"
+    ],
+    [
+      1188,
+      "glTexGeni"
+    ],
+    [
+      1189,
+      "glTexGeniv"
+    ],
+    [
+      1190,
+      "glTexImage1D"
+    ],
+    [
+      1191,
+      "glTexImage2D"
+    ],
+    [
+      1192,
+      "glTexParameterf"
+    ],
+    [
+      1193,
+      "glTexParameterfv"
+    ],
+    [
+      1194,
+      "glTexParameteri"
+    ],
+    [
+      1195,
+      "glTexParameteriv"
+    ],
+    [
+      1196,
+      "glTexSubImage1D"
+    ],
+    [
+      1197,
+      "glTexSubImage2D"
+    ],
+    [
+      1198,
+      "glTranslated"
+    ],
+    [
+      1199,
+      "glTranslatef"
+    ],
+    [
+      1200,
+      "glVertex2d"
+    ],
+    [
+      1201,
+      "glVertex2dv"
+    ],
+    [
+      1202,
+      "glVertex2f"
+    ],
+    [
+      1203,
+      "glVertex2fv"
+    ],
+    [
+      1204,
+      "glVertex2i"
+    ],
+    [
+      1205,
+      "glVertex2iv"
+    ],
+    [
+      1206,
+      "glVertex2s"
+    ],
+    [
+      1207,
+      "glVertex2sv"
+    ],
+    [
+      1208,
+      "glVertex3d"
+    ],
+    [
+      1209,
+      "glVertex3dv"
+    ],
+    [
+      1210,
+      "glVertex3f"
+    ],
+    [
+      1211,
+      "glVertex3fv"
+    ],
+    [
+      1212,
+      "glVertex3i"
+    ],
+    [
+      1213,
+      "glVertex3iv"
+    ],
+    [
+      1214,
+      "glVertex3s"
+    ],
+    [
+      1215,
+      "glVertex3sv"
+    ],
+    [
+      1216,
+      "glVertex4d"
+    ],
+    [
+      1217,
+      "glVertex4dv"
+    ],
+    [
+      1218,
+      "glVertex4f"
+    ],
+    [
+      1219,
+      "glVertex4fv"
+    ],
+    [
+      1220,
+      "glVertex4i"
+    ],
+    [
+      1221,
+      "glVertex4iv"
+    ],
+    [
+      1222,
+      "glVertex4s"
+    ],
+    [
+      1223,
+      "glVertex4sv"
+    ],
+    [
+      1224,
+      "glVertexPointer"
+    ],
+    [
+      1225,
+      "glViewport"
+    ],
+    [
+      1226,
+      "homedir"
+    ],
+    [
+      1227,
+      "inlinedbg"
+    ],
+    [
+      1228,
+      "itoldyouso"
+    ],
+    [
+      1229,
+      "joy32Message"
+    ],
+    [
+      1230,
+      "joyConfigChanged"
+    ],
+    [
+      1231,
+      "joyGetDevCapsA"
+    ],
+    [
+      1232,
+      "joyGetDevCapsW"
+    ],
+    [
+      1233,
+      "joyGetNumDevs"
+    ],
+    [
+      1234,
+      "joyGetPos"
+    ],
+    [
+      1235,
+      "joyGetPosEx"
+    ],
+    [
+      1236,
+      "joyGetThreshold"
+    ],
+    [
+      1237,
+      "joyReleaseCapture"
+    ],
+    [
+      1238,
+      "joySetCapture"
+    ],
+    [
+      1239,
+      "joySetThreshold"
+    ],
+    [
+      1240,
+      "lmi"
+    ],
+    [
+      1241,
+      "lminfo"
+    ],
+    [
+      1242,
+      "mci32Message"
+    ],
+    [
+      1243,
+      "mciDriverNotify"
+    ],
+    [
+      1244,
+      "mciDriverYield"
+    ],
+    [
+      1245,
+      "mciExecute"
+    ],
+    [
+      1246,
+      "mciFreeCommandResource"
+    ],
+    [
+      1247,
+      "mciGetCreatorTask"
+    ],
+    [
+      1248,
+      "mciGetDeviceIDA"
+    ],
+    [
+      1249,
+      "mciGetDeviceIDFromElementIDA"
+    ],
+    [
+      1250,
+      "mciGetDeviceIDFromElementIDW"
+    ],
+    [
+      1251,
+      "mciGetDeviceIDW"
+    ],
+    [
+      1252,
+      "mciGetDriverData"
+    ],
+    [
+      1253,
+      "mciGetErrorStringA"
+    ],
+    [
+      1254,
+      "mciGetErrorStringW"
+    ],
+    [
+      1255,
+      "mciGetYieldProc"
+    ],
+    [
+      1256,
+      "mciLoadCommandResource"
+    ],
+    [
+      1257,
+      "mciSendCommandA"
+    ],
+    [
+      1258,
+      "mciSendCommandW"
+    ],
+    [
+      1259,
+      "mciSendStringA"
+    ],
+    [
+      1260,
+      "mciSendStringW"
+    ],
+    [
+      1261,
+      "mciSetDriverData"
+    ],
+    [
+      1262,
+      "mciSetYieldProc"
+    ],
+    [
+      1263,
+      "mid32Message"
+    ],
+    [
+      1264,
+      "midiConnect"
+    ],
+    [
+      1265,
+      "midiDisconnect"
+    ],
+    [
+      1266,
+      "midiInAddBuffer"
+    ],
+    [
+      1267,
+      "midiInClose"
+    ],
+    [
+      1268,
+      "midiInGetDevCapsA"
+    ],
+    [
+      1269,
+      "midiInGetDevCapsW"
+    ],
+    [
+      1270,
+      "midiInGetErrorTextA"
+    ],
+    [
+      1271,
+      "midiInGetErrorTextW"
+    ],
+    [
+      1272,
+      "midiInGetID"
+    ],
+    [
+      1273,
+      "midiInGetNumDevs"
+    ],
+    [
+      1274,
+      "midiInMessage"
+    ],
+    [
+      1275,
+      "midiInOpen"
+    ],
+    [
+      1276,
+      "midiInPrepareHeader"
+    ],
+    [
+      1277,
+      "midiInReset"
+    ],
+    [
+      1278,
+      "midiInStart"
+    ],
+    [
+      1279,
+      "midiInStop"
+    ],
+    [
+      1280,
+      "midiInUnprepareHeader"
+    ],
+    [
+      1281,
+      "midiOutCacheDrumPatches"
+    ],
+    [
+      1282,
+      "midiOutCachePatches"
+    ],
+    [
+      1283,
+      "midiOutClose"
+    ],
+    [
+      1284,
+      "midiOutGetDevCapsA"
+    ],
+    [
+      1285,
+      "midiOutGetDevCapsW"
+    ],
+    [
+      1286,
+      "midiOutGetErrorTextA"
+    ],
+    [
+      1287,
+      "midiOutGetErrorTextW"
+    ],
+    [
+      1288,
+      "midiOutGetID"
+    ],
+    [
+      1289,
+      "midiOutGetNumDevs"
+    ],
+    [
+      1290,
+      "midiOutGetVolume"
+    ],
+    [
+      1291,
+      "midiOutLongMsg"
+    ],
+    [
+      1292,
+      "midiOutMessage"
+    ],
+    [
+      1293,
+      "midiOutOpen"
+    ],
+    [
+      1294,
+      "midiOutPrepareHeader"
+    ],
+    [
+      1295,
+      "midiOutReset"
+    ],
+    [
+      1296,
+      "midiOutSetVolume"
+    ],
+    [
+      1297,
+      "midiOutShortMsg"
+    ],
+    [
+      1298,
+      "midiOutUnprepareHeader"
+    ],
+    [
+      1299,
+      "midiStreamClose"
+    ],
+    [
+      1300,
+      "midiStreamOpen"
+    ],
+    [
+      1301,
+      "midiStreamOut"
+    ],
+    [
+      1302,
+      "midiStreamPause"
+    ],
+    [
+      1303,
+      "midiStreamPosition"
+    ],
+    [
+      1304,
+      "midiStreamProperty"
+    ],
+    [
+      1305,
+      "midiStreamRestart"
+    ],
+    [
+      1306,
+      "midiStreamStop"
+    ],
+    [
+      1307,
+      "mixerClose"
+    ],
+    [
+      1308,
+      "mixerGetControlDetailsA"
+    ],
+    [
+      1309,
+      "mixerGetControlDetailsW"
+    ],
+    [
+      1310,
+      "mixerGetDevCapsA"
+    ],
+    [
+      1311,
+      "mixerGetDevCapsW"
+    ],
+    [
+      1312,
+      "mixerGetID"
+    ],
+    [
+      1313,
+      "mixerGetLineControlsA"
+    ],
+    [
+      1314,
+      "mixerGetLineControlsW"
+    ],
+    [
+      1315,
+      "mixerGetLineInfoA"
+    ],
+    [
+      1316,
+      "mixerGetLineInfoW"
+    ],
+    [
+      1317,
+      "mixerGetNumDevs"
+    ],
+    [
+      1318,
+      "mixerMessage"
+    ],
+    [
+      1319,
+      "mixerOpen"
+    ],
+    [
+      1320,
+      "mixerSetControlDetails"
+    ],
+    [
+      1321,
+      "mmDrvInstall"
+    ],
+    [
+      1322,
+      "mmGetCurrentTask"
+    ],
+    [
+      1323,
+      "mmTaskBlock"
+    ],
+    [
+      1324,
+      "mmTaskCreate"
+    ],
+    [
+      1325,
+      "mmTaskSignal"
+    ],
+    [
+      1326,
+      "mmTaskYield"
+    ],
+    [
+      1327,
+      "mmioAdvance"
+    ],
+    [
+      1328,
+      "mmioAscend"
+    ],
+    [
+      1329,
+      "mmioClose"
+    ],
+    [
+      1330,
+      "mmioCreateChunk"
+    ],
+    [
+      1331,
+      "mmioDescend"
+    ],
+    [
+      1332,
+      "mmioFlush"
+    ],
+    [
+      1333,
+      "mmioGetInfo"
+    ],
+    [
+      1334,
+      "mmioInstallIOProcA"
+    ],
+    [
+      1335,
+      "mmioInstallIOProcW"
+    ],
+    [
+      1336,
+      "mmioOpenA"
+    ],
+    [
+      1337,
+      "mmioOpenW"
+    ],
+    [
+      1338,
+      "mmioRead"
+    ],
+    [
+      1339,
+      "mmioRenameA"
+    ],
+    [
+      1340,
+      "mmioRenameW"
+    ],
+    [
+      1341,
+      "mmioSeek"
+    ],
+    [
+      1342,
+      "mmioSendMessage"
+    ],
+    [
+      1343,
+      "mmioSetBuffer"
+    ],
+    [
+      1344,
+      "mmioSetInfo"
+    ],
+    [
+      1345,
+      "mmioStringToFOURCCA"
+    ],
+    [
+      1346,
+      "mmioStringToFOURCCW"
+    ],
+    [
+      1347,
+      "mmioWrite"
+    ],
+    [
+      1348,
+      "mmsystemGetVersion"
+    ],
+    [
+      1349,
+      "mod32Message"
+    ],
+    [
+      1350,
+      "mxd32Message"
+    ],
+    [
+      1351,
+      "nvapi_QueryInterface"
+    ],
+    [
+      1352,
+      "omap"
+    ],
+    [
+      1353,
+      "optdbgdump"
+    ],
+    [
+      1354,
+      "optdbgdumpaddr"
+    ],
+    [
+      1355,
+      "sndPlaySoundA"
+    ],
+    [
+      1356,
+      "sndPlaySoundW"
+    ],
+    [
+      1357,
+      "srcfiles"
+    ],
+    [
+      1358,
+      "stack_force_ebp"
+    ],
+    [
+      1359,
+      "stackdbg"
+    ],
+    [
+      1360,
+      "sym"
+    ],
+    [
+      1361,
+      "symsrv"
+    ],
+    [
+      1362,
+      "tid32Message"
+    ],
+    [
+      1363,
+      "timeBeginPeriod"
+    ],
+    [
+      1364,
+      "timeEndPeriod"
+    ],
+    [
+      1365,
+      "timeGetDevCaps"
+    ],
+    [
+      1366,
+      "timeGetSystemTime"
+    ],
+    [
+      1367,
+      "timeGetTime"
+    ],
+    [
+      1368,
+      "timeKillEvent"
+    ],
+    [
+      1369,
+      "timeSetEvent"
+    ],
+    [
+      1370,
+      "vc7fpo"
+    ],
+    [
+      1371,
+      "waveInAddBuffer"
+    ],
+    [
+      1372,
+      "waveInClose"
+    ],
+    [
+      1373,
+      "waveInGetDevCapsA"
+    ],
+    [
+      1374,
+      "waveInGetDevCapsW"
+    ],
+    [
+      1375,
+      "waveInGetErrorTextA"
+    ],
+    [
+      1376,
+      "waveInGetErrorTextW"
+    ],
+    [
+      1377,
+      "waveInGetID"
+    ],
+    [
+      1378,
+      "waveInGetNumDevs"
+    ],
+    [
+      1379,
+      "waveInGetPosition"
+    ],
+    [
+      1380,
+      "waveInMessage"
+    ],
+    [
+      1381,
+      "waveInOpen"
+    ],
+    [
+      1382,
+      "waveInPrepareHeader"
+    ],
+    [
+      1383,
+      "waveInReset"
+    ],
+    [
+      1384,
+      "waveInStart"
+    ],
+    [
+      1385,
+      "waveInStop"
+    ],
+    [
+      1386,
+      "waveInUnprepareHeader"
+    ],
+    [
+      1387,
+      "waveOutBreakLoop"
+    ],
+    [
+      1388,
+      "waveOutClose"
+    ],
+    [
+      1389,
+      "waveOutGetDevCapsA"
+    ],
+    [
+      1390,
+      "waveOutGetDevCapsW"
+    ],
+    [
+      1391,
+      "waveOutGetErrorTextA"
+    ],
+    [
+      1392,
+      "waveOutGetErrorTextW"
+    ],
+    [
+      1393,
+      "waveOutGetID"
+    ],
+    [
+      1394,
+      "waveOutGetNumDevs"
+    ],
+    [
+      1395,
+      "waveOutGetPitch"
+    ],
+    [
+      1396,
+      "waveOutGetPlaybackRate"
+    ],
+    [
+      1397,
+      "waveOutGetPosition"
+    ],
+    [
+      1398,
+      "waveOutGetVolume"
+    ],
+    [
+      1399,
+      "waveOutMessage"
+    ],
+    [
+      1400,
+      "waveOutOpen"
+    ],
+    [
+      1401,
+      "waveOutPause"
+    ],
+    [
+      1402,
+      "waveOutPrepareHeader"
+    ],
+    [
+      1403,
+      "waveOutReset"
+    ],
+    [
+      1404,
+      "waveOutRestart"
+    ],
+    [
+      1405,
+      "waveOutSetPitch"
+    ],
+    [
+      1406,
+      "waveOutSetPlaybackRate"
+    ],
+    [
+      1407,
+      "waveOutSetVolume"
+    ],
+    [
+      1408,
+      "waveOutUnprepareHeader"
+    ],
+    [
+      1409,
+      "waveOutWrite"
+    ],
+    [
+      1410,
+      "wglChoosePixelFormat"
+    ],
+    [
+      1411,
+      "wglCopyContext"
+    ],
+    [
+      1412,
+      "wglCreateContext"
+    ],
+    [
+      1413,
+      "wglCreateLayerContext"
+    ],
+    [
+      1414,
+      "wglDeleteContext"
+    ],
+    [
+      1415,
+      "wglDescribeLayerPlane"
+    ],
+    [
+      1416,
+      "wglDescribePixelFormat"
+    ],
+    [
+      1417,
+      "wglGetCurrentContext"
+    ],
+    [
+      1418,
+      "wglGetCurrentDC"
+    ],
+    [
+      1419,
+      "wglGetDefaultProcAddress"
+    ],
+    [
+      1420,
+      "wglGetLayerPaletteEntries"
+    ],
+    [
+      1421,
+      "wglGetPixelFormat"
+    ],
+    [
+      1422,
+      "wglGetProcAddress"
+    ],
+    [
+      1423,
+      "wglMakeCurrent"
+    ],
+    [
+      1424,
+      "wglRealizeLayerPalette"
+    ],
+    [
+      1425,
+      "wglSetLayerPaletteEntries"
+    ],
+    [
+      1426,
+      "wglSetPixelFormat"
+    ],
+    [
+      1427,
+      "wglShareLists"
+    ],
+    [
+      1428,
+      "wglSwapBuffers"
+    ],
+    [
+      1429,
+      "wglSwapLayerBuffers"
+    ],
+    [
+      1430,
+      "wglSwapMultipleBuffers"
+    ],
+    [
+      1431,
+      "wglUseFontBitmapsA"
+    ],
+    [
+      1432,
+      "wglUseFontBitmapsW"
+    ],
+    [
+      1433,
+      "wglUseFontOutlinesA"
+    ],
+    [
+      1434,
+      "wglUseFontOutlinesW"
+    ],
+    [
+      1435,
+      "wid32Message"
+    ],
+    [
+      1436,
+      "wod32Message"
+    ],
+    [
+      1437,
+      "xellAILGetDecision"
+    ],
+    [
+      1438,
+      "xellAILGetVersion"
+    ],
+    [
+      1439,
+      "xellAILIsSupportedDevice"
+    ],
+    [
+      1440,
+      "xellAddMarkerData"
+    ],
+    [
+      1441,
+      "xellD3D12CreateContext"
+    ],
+    [
+      1442,
+      "xellD3D12SetAppQueue"
+    ],
+    [
+      1443,
+      "xellDestroyContext"
+    ],
+    [
+      1444,
+      "xellGetContextParameterP"
+    ],
+    [
+      1445,
+      "xellGetFramesReports"
+    ],
+    [
+      1446,
+      "xellGetLastPresentStartFrameId"
+    ],
+    [
+      1447,
+      "xellGetSleepMode"
+    ],
+    [
+      1448,
+      "xellGetVersion"
+    ],
+    [
+      1449,
+      "xellQueryInterface"
+    ],
+    [
+      1450,
+      "xellSetContextParameterP"
+    ],
+    [
+      1451,
+      "xellSetDisplayInfo"
+    ],
+    [
+      1452,
+      "xellSetFgEnabled"
+    ],
+    [
+      1453,
+      "xellSetGeneratedFramesCount"
+    ],
+    [
+      1454,
+      "xellSetLoggingCallback"
+    ],
+    [
+      1455,
+      "xellSetSleepMode"
+    ],
+    [
+      1456,
+      "xellSleep"
+    ],
+    [
+      1457,
+      "LemmylevniBeginFrame103"
+    ],
+    [
+      1458,
+      "LemmylevniEndFrame103"
+    ],
+    [
+      1459,
+      "LemmylevniAttachHostProgress"
+    ]
+  ],
+  "import_module_sets_unchanged": true,
+  "imports_before": [
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-libraryloader-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "DisableThreadLibraryCalls (1)",
+        "FreeLibrary (13)",
+        "FreeLibraryAndExitThread (14)",
+        "GetModuleFileNameA (16)",
+        "GetModuleFileNameW (17)",
+        "GetModuleHandleA (18)",
+        "GetModuleHandleExA (19)",
+        "GetModuleHandleExW (20)",
+        "GetModuleHandleW (21)",
+        "GetProcAddress (22)",
+        "LoadLibraryExA (24)",
+        "LoadLibraryExW (25)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-processthreads-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateProcessW (3)",
+        "CreateThread (6)",
+        "GetCurrentProcess (12)",
+        "GetCurrentProcessId (13)",
+        "GetCurrentThread (16)",
+        "GetCurrentThreadId (17)",
+        "GetExitCodeProcess (19)",
+        "GetProcessId (26)",
+        "GetProcessIdOfThread (27)",
+        "GetProcessTimes (32)",
+        "OpenProcessToken (52)",
+        "OpenThread (53)",
+        "ResumeThread (60)",
+        "SuspendThread (83)",
+        "SwitchToThread (84)",
+        "TerminateProcess (85)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-processenvironment-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetCommandLineW (5)",
+        "GetEnvironmentVariableA (10)",
+        "GetEnvironmentVariableW (11)",
+        "GetStdHandle (12)",
+        "SetEnvironmentVariableA (20)",
+        "SetEnvironmentVariableW (21)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-timezone-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetDynamicTimeZoneInformation (2)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-console-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AllocConsole (0)",
+        "GetConsoleMode (7)",
+        "WriteConsoleA (20)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-file-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateDirectoryW (6)",
+        "CreateFileA (9)",
+        "CreateFileW (10)",
+        "DeleteFileW (15)",
+        "FindClose (18)",
+        "FindFirstFileExW (24)",
+        "FindFirstFileW (26)",
+        "FindNextFileW (32)",
+        "FlushFileBuffers (36)",
+        "GetDriveTypeW (46)",
+        "GetFileAttributesExW (49)",
+        "GetFileAttributesW (50)",
+        "GetFileInformationByHandle (51)",
+        "GetFileSizeEx (53)",
+        "GetFileType (55)",
+        "GetFinalPathNameByHandleW (57)",
+        "GetFullPathNameW (59)",
+        "ReadFile (81)",
+        "SetFileInformationByHandle (93)",
+        "SetFilePointerEx (96)",
+        "WriteFile (101)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-console-l2-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetConsoleScreenBufferInfo (9)",
+        "SetConsoleTextAttribute (28)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-string-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CompareStringOrdinal (1)",
+        "MultiByteToWideChar (6)",
+        "WideCharToMultiByte (7)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-errorhandling-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetLastError (5)",
+        "RaiseException (7)",
+        "SetLastError (13)",
+        "SetUnhandledExceptionFilter (15)",
+        "UnhandledExceptionFilter (17)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-sysinfo-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetLocalTime (6)",
+        "GetSystemDirectoryW (17)",
+        "GetSystemInfo (19)",
+        "GetSystemTime (21)",
+        "GetSystemTimeAsFileTime (24)",
+        "GetTickCount (28)",
+        "GetTickCount64 (29)",
+        "GetWindowsDirectoryA (33)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-profile-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "QueryPerformanceCounter (0)",
+        "QueryPerformanceFrequency (1)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-handle-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CloseHandle (0)",
+        "DuplicateHandle (2)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-file-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetTempPathW (70)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-psapi-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "K32GetModuleInformation (11)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-synch-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AcquireSRWLockExclusive (0)",
+        "AcquireSRWLockShared (1)",
+        "CreateEventExW (5)",
+        "CreateEventW (6)",
+        "CreateMutexW (10)",
+        "CreateWaitableTimerExW (13)",
+        "ReleaseMutex (35)",
+        "ReleaseSRWLockExclusive (36)",
+        "ReleaseSRWLockShared (37)",
+        "ReleaseSemaphore (38)",
+        "ResetEvent (39)",
+        "SetEvent (41)",
+        "SetWaitableTimerEx (43)",
+        "TryAcquireSRWLockExclusive (49)",
+        "TryAcquireSRWLockShared (50)",
+        "WaitForSingleObject (54)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-errorhandling-l1-1-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AddVectoredExceptionHandler (1)",
+        "RemoveVectoredExceptionHandler (10)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-memory-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateFileMappingW (6)",
+        "MapViewOfFile (20)",
+        "OpenFileMappingW (29)",
+        "UnmapViewOfFile (43)",
+        "VirtualAlloc (47)",
+        "VirtualFree (53)",
+        "VirtualProtect (56)",
+        "VirtualProtectEx (57)",
+        "VirtualQuery (59)",
+        "VirtualQueryEx (60)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "KERNEL32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "Module32FirstW (1047)",
+        "Module32NextW (1049)",
+        "TerminateJobObject (1495)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-job-l2-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AssignProcessToJobObject (0)",
+        "CreateJobObjectW (1)",
+        "SetInformationJobObject (6)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-synch-l1-2-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateSemaphoreW (16)",
+        "WaitForMultipleObjects (101)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-synch-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "InitOnceBeginInitialize (19)",
+        "InitOnceComplete (20)",
+        "Sleep (45)",
+        "SleepConditionVariableSRW (47)",
+        "WakeAllConditionVariable (57)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "USER32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AdjustWindowRectEx (4)",
+        "BringWindowToTop (20)",
+        "CallNextHookEx (32)",
+        "CallWindowProcW (34)",
+        "ClientToScreen (78)",
+        "ClipCursor (79)",
+        "CloseClipboard (80)",
+        "CreateWindowExW (122)",
+        "DefWindowProcW (171)",
+        "DestroyWindow (185)",
+        "DispatchMessageW (193)",
+        "DisplayConfigGetDeviceInfo (194)",
+        "EmptyClipboard (237)",
+        "EnumDisplayDevicesA (259)",
+        "EnumDisplaySettingsW (265)",
+        "EnumWindows (273)",
+        "EqualRect (274)",
+        "GetAncestor (293)",
+        "GetAsyncKeyState (296)",
+        "GetCapture (300)",
+        "GetClientRect (314)",
+        "GetClipCursor (315)",
+        "GetClipboardData (317)",
+        "GetCursorInfo (329)",
+        "GetCursorPos (330)",
+        "GetDC (331)",
+        "GetDisplayConfigBufferSizes (340)",
+        "GetForegroundWindow (354)",
+        "GetKeyNameTextW (369)",
+        "GetKeyState (370)",
+        "GetKeyboardLayout (371)",
+        "GetKeyboardState (375)",
+        "GetMessageA (399)",
+        "GetMessageExtraInfo (400)",
+        "GetMessagePos (401)",
+        "GetMessageTime (402)",
+        "GetMessageW (403)",
+        "GetMouseMovePointsEx (406)",
+        "GetParent (410)",
+        "GetPropA (446)",
+        "GetPropW (447)",
+        "GetRawInputBuffer (449)",
+        "GetRawInputData (450)",
+        "GetRegisteredRawInputDevices (456)",
+        "GetWindow (489)",
+        "GetWindowLongPtrW (502)",
+        "GetWindowLongW (503)",
+        "GetWindowRect (510)",
+        "GetWindowThreadProcessId (518)",
+        "IsChild (571)",
+        "IsIconic (579)",
+        "IsWindow (597)",
+        "IsWindowUnicode (603)",
+        "IsWindowVisible (604)",
+        "LoadCursorW (615)",
+        "MapVirtualKeyW (651)",
+        "MessageBoxW (665)",
+        "MonitorFromWindow (670)",
+        "MsgWaitForMultipleObjects (672)",
+        "OpenClipboard (682)",
+        "PeekMessageA (695)",
+        "PeekMessageW (696)",
+        "PostMessageA (699)",
+        "PostMessageW (700)",
+        "PostQuitMessage (701)",
+        "QueryDisplayConfig (712)",
+        "RegisterClassExW (750)",
+        "RegisterClassW (751)",
+        "RegisterRawInputDevices (770)",
+        "ReleaseCapture (784)",
+        "ReleaseDC (785)",
+        "ScreenToClient (798)",
+        "SendInput (807)",
+        "SendMessageA (808)",
+        "SendMessageW (813)",
+        "SetCapture (818)",
+        "SetClipboardData (826)",
+        "SetCursor (831)",
+        "SetCursorPos (833)",
+        "SetFocus (846)",
+        "SetForegroundWindow (848)",
+        "SetLayeredWindowAttributes (854)",
+        "SetPropA (882)",
+        "SetWindowLongPtrW (916)",
+        "SetWindowLongW (917)",
+        "SetWindowPos (920)",
+        "SetWindowsHookExA (928)",
+        "SetWindowsHookExW (930)",
+        "ShowWindow (945)",
+        "ShowWindowAsync (946)",
+        "TrackMouseEvent (971)",
+        "TranslateMessage (978)",
+        "UnhookWindowsHookEx (983)",
+        "UnregisterClassW (989)",
+        "WindowFromDC (1030)",
+        "WindowFromPoint (1032)",
+        "mouse_event (1037)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-processthreads-l1-1-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "FlushInstructionCache (10)",
+        "GetThreadContext (37)",
+        "IsProcessorFeaturePresent (50)",
+        "OpenProcess (51)",
+        "SetThreadContext (72)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "bcrypt.dll",
+      "symbols_with_hints_or_ordinals": [
+        "BCryptCloseAlgorithmProvider (2)",
+        "BCryptCreateHash (6)",
+        "BCryptDestroyHash (14)",
+        "BCryptFinishHash (29)",
+        "BCryptGenRandom (31)",
+        "BCryptHashData (37)",
+        "BCryptOpenAlgorithmProvider (41)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-ntuser-sysparams-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "EnumDisplayMonitors (4)",
+        "GetMonitorInfoW (8)",
+        "GetSystemMetrics (9)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "GDI32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "DescribePixelFormat (406)",
+        "GetDeviceCaps (658)",
+        "GetPixelFormat (717)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-file-l2-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetFileInformationByHandleEx (7)",
+        "MoveFileExW (9)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-errorhandling-l1-1-3.dll",
+      "symbols_with_hints_or_ordinals": [
+        "SetThreadErrorMode (14)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-libraryloader-l1-2-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "LoadLibraryA (63)",
+        "LoadLibraryW (64)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-com-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CoCreateFreeThreadedMarshaler (7)",
+        "CoCreateInstance (9)",
+        "CoInitializeEx (40)",
+        "CoTaskMemFree (67)",
+        "CoUninitialize (70)",
+        "IIDFromString (78)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-rtlsupport-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "RtlCaptureContext (2)",
+        "RtlCaptureStackBackTrace (4)",
+        "RtlLookupFunctionEntry (11)",
+        "RtlVirtualUnwind (17)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-console-l3-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetConsoleWindow (36)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-toolhelp-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateToolhelp32Snapshot (0)",
+        "Thread32First (9)",
+        "Thread32Next (10)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-string-obsolete-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "lstrcmpA (2)",
+        "lstrcmpW (3)",
+        "lstrcmpiA (4)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-io-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "DeviceIoControl (4)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-registry-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "RegGetValueW (20)",
+        "RegOpenKeyExW (30)",
+        "RegQueryValueExW (37)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-privateprofile-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetPrivateProfileStringW (5)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-winrt-string-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "WindowsCreateStringReference (11)",
+        "WindowsDeleteString (12)",
+        "WindowsGetStringRawBuffer (16)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-winrt-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "RoActivateInstance (0)",
+        "RoGetActivationFactory (1)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-heap-l2-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GlobalAlloc (0)",
+        "GlobalFree (2)",
+        "LocalFree (10)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-heap-obsolete-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GlobalLock (4)",
+        "GlobalUnlock (7)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-localization-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "FormatMessageA (8)",
+        "FormatMessageW (9)",
+        "GetLocaleInfoA (19)",
+        "GetLocaleInfoEx (20)",
+        "LCMapStringEx (52)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-sysinfo-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetSystemTimePreciseAsFileTime (25)",
+        "VerSetConditionMask (47)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "SHELL32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "SHCreateItemFromParsingName (161)",
+        "SHGetKnownFolderPath (346)",
+        "ShellExecuteW (432)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-security-base-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetTokenInformation (66)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-security-sddl-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "ConvertSidToStringSidW (1)",
+        "ConvertStringSecurityDescriptorToSecurityDescriptorW (2)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "ADVAPI32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetUserNameW (358)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-kernel32-legacy-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateFileMappingA (9)",
+        "GetComputerNameW (35)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-version-l1-1-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetFileVersionInfoW (3)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-version-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "VerQueryValueW (5)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "WINHTTP.dll",
+      "symbols_with_hints_or_ordinals": [
+        "WinHttpCloseHandle (8)",
+        "WinHttpConnect (9)",
+        "WinHttpOpen (49)",
+        "WinHttpOpenRequest (50)",
+        "WinHttpQueryDataAvailable (58)",
+        "WinHttpQueryHeaders (59)",
+        "WinHttpReadData (62)",
+        "WinHttpReceiveResponse (66)",
+        "WinHttpSendRequest (72)",
+        "WinHttpSetTimeouts (79)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-debug-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "IsDebuggerPresent (5)",
+        "OutputDebugStringW (7)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "MSVCP140.dll",
+      "symbols_with_hints_or_ordinals": [
+        "??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ (47)",
+        "??0?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@IEAA@XZ (53)",
+        "??0?$codecvt@_WDU_Mbstatet@@@std@@QEAA@_K@Z (65)",
+        "??0_Locinfo@std@@QEAA@PEBD@Z (108)",
+        "??0_Lockit@std@@QEAA@H@Z (109)",
+        "??0facet@locale@std@@IEAA@_K@Z (117)",
+        "??0ios_base@std@@IEAA@XZ (119)",
+        "??1?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAA@XZ (137)",
+        "??1?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@UEAA@XZ (139)",
+        "??1?$codecvt@_WDU_Mbstatet@@@std@@MEAA@XZ (144)",
+        "??1_Locinfo@std@@QEAA@XZ (164)",
+        "??1_Lockit@std@@QEAA@XZ (165)",
+        "??1facet@locale@std@@MEAA@XZ (171)",
+        "??1ios_base@std@@UEAA@XZ (172)",
+        "??4?$_Yarn@D@std@@QEAAAEAV01@PEBD@Z (177)",
+        "??5?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@AEAM@Z (208)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@H@Z (255)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@I@Z (256)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@K@Z (258)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@M@Z (259)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@_K@Z (268)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@_N@Z (269)",
+        "??Bid@locale@std@@QEAA_KXZ (305)",
+        "?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ (414)",
+        "?_Fiopen@std@@YAPEAU_iobuf@@PEB_WHH@Z (429)",
+        "?_Getcat@?$codecvt@DDU_Mbstatet@@@std@@SA_KPEAPEBVfacet@locale@2@PEBV42@@Z (433)",
+        "?_Getcat@?$codecvt@_WDU_Mbstatet@@@std@@SA_KPEAPEBVfacet@locale@2@PEBV42@@Z (437)",
+        "?_Getcat@?$ctype@D@std@@SA_KPEAPEBVfacet@locale@2@PEBV42@@Z (438)",
+        "?_Getcvt@_Locinfo@std@@QEBA?AU_Cvtvec@@XZ (456)",
+        "?_Getgloballocale@locale@std@@CAPEAV_Locimp@12@XZ (469)",
+        "?_Id_cnt@id@locale@std@@0HA (494)",
+        "?_Incref@facet@locale@std@@UEAAXXZ (498)",
+        "?_Init@locale@std@@CAPEAV_Locimp@12@_N@Z (527)",
+        "?_Ipfx@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA_N_N@Z (537)",
+        "?_Ipfx@?$basic_istream@_WU?$char_traits@_W@std@@@std@@QEAA_N_N@Z (539)",
+        "?_Locimp_Addfac@_Locimp@locale@std@@CAXPEAV123@PEAVfacet@23@_K@Z (545)",
+        "?_Lock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ (552)",
+        "?_New_Locimp@_Locimp@locale@std@@CAPEAV123@AEBV123@@Z (578)",
+        "?_Osfx@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAXXZ (580)",
+        "?_Sync@ios_base@std@@0_NA (626)",
+        "?_Syserror_map@std@@YAPEBDH@Z (627)",
+        "?_Throw_Cpp_error@std@@YAXH@Z (629)",
+        "?_Unlock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ (639)",
+        "?_Winerror_map@std@@YAHH@Z (645)",
+        "?_Xbad_alloc@std@@YAXXZ (651)",
+        "?_Xbad_function_call@std@@YAXXZ (652)",
+        "?_Xinvalid_argument@std@@YAXPEBD@Z (653)",
+        "?_Xlength_error@std@@YAXPEBD@Z (654)",
+        "?_Xout_of_range@std@@YAXPEBD@Z (655)",
+        "?bad@ios_base@std@@QEBA_NXZ (670)",
+        "?cerr@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A (674)",
+        "?cin@std@@3V?$basic_istream@DU?$char_traits@D@std@@@1@A (675)",
+        "?classic@locale@std@@SAAEBV12@XZ (676)",
+        "?clear@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAAXH_N@Z (678)",
+        "?clear@?$basic_ios@_WU?$char_traits@_W@std@@@std@@QEAAXH_N@Z (682)",
+        "?cout@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A (692)",
+        "?eof@ios_base@std@@QEBA_NXZ (856)",
+        "?fail@ios_base@std@@QEBA_NXZ (863)",
+        "?flush@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@XZ (872)",
+        "?get@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAHXZ (886)",
+        "?getline@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEAD_JD@Z (955)",
+        "?getloc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEBA?AVlocale@2@XZ (960)",
+        "?getloc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@QEBA?AVlocale@2@XZ (962)",
+        "?getloc@ios_base@std@@QEBA?AVlocale@2@XZ (963)",
+        "?good@ios_base@std@@QEBA_NXZ (965)",
+        "?id@?$codecvt@DDU_Mbstatet@@@std@@2V0locale@2@A (969)",
+        "?id@?$codecvt@_WDU_Mbstatet@@@std@@2V0locale@2@A (971)",
+        "?id@?$ctype@D@std@@2V0locale@2@A (975)",
+        "?id@?$numpunct@D@std@@2V0locale@2@A (999)",
+        "?id@?$numpunct@_W@std@@2V0locale@2@A (1001)",
+        "?imbue@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAA?AVlocale@2@AEBV32@@Z (1011)",
+        "?imbue@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAXAEBVlocale@2@@Z (1014)",
+        "?in@?$codecvt@_WDU_Mbstatet@@@std@@QEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEA_W3AEAPEA_W@Z (1022)",
+        "?init@?$basic_ios@DU?$char_traits@D@std@@@std@@IEAAXPEAV?$basic_streambuf@DU?$char_traits@D@std@@@2@_N@Z (1026)",
+        "?init@?$basic_ios@_WU?$char_traits@_W@std@@@std@@IEAAXPEAV?$basic_streambuf@_WU?$char_traits@_W@std@@@2@_N@Z (1028)",
+        "?put@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@D@Z (1121)",
+        "?read@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEAD_J@Z (1165)",
+        "?sbumpc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ (1173)",
+        "?sbumpc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@QEAAGXZ (1175)",
+        "?setbuf@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAPEAV12@PEAD_J@Z (1205)",
+        "?setprecision@std@@YA?AU?$_Smanip@_J@1@_J@Z (1220)",
+        "?setw@std@@YA?AU?$_Smanip@_J@1@_J@Z (1230)",
+        "?sgetc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ (1231)",
+        "?sgetc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@QEAAGXZ (1233)",
+        "?showmanyc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JXZ (1237)",
+        "?showmanyc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@MEAA_JXZ (1239)",
+        "?snextc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ (1240)",
+        "?snextc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@QEAAGXZ (1242)",
+        "?sputc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHD@Z (1246)",
+        "?sync@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHXZ (1277)",
+        "?uflow@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHXZ (1307)",
+        "?uncaught_exceptions@std@@YAHXZ (1311)",
+        "?wcerr@std@@3V?$basic_ostream@_WU?$char_traits@_W@std@@@1@A (1325)",
+        "?wcin@std@@3V?$basic_istream@_WU?$char_traits@_W@std@@@1@A (1327)",
+        "?wcout@std@@3V?$basic_ostream@_WU?$char_traits@_W@std@@@1@A (1331)",
+        "?widen@?$basic_ios@DU?$char_traits@D@std@@@std@@QEBADD@Z (1332)",
+        "?widen@?$basic_ios@_WU?$char_traits@_W@std@@@std@@QEBA_WD@Z (1334)",
+        "?write@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEBD_J@Z (1343)",
+        "?xsgetn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JPEAD_J@Z (1347)",
+        "?xsgetn@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@MEAA_JPEA_W_J@Z (1349)",
+        "?xsputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JPEBD_J@Z (1350)",
+        "?xsputn@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@MEAA_JPEB_W_J@Z (1352)",
+        "_Cnd_broadcast (1355)",
+        "_Cnd_do_broadcast_at_thread_exit (1358)",
+        "_Cnd_init_in_situ (1360)",
+        "_Cnd_signal (1362)",
+        "_Cnd_wait (1365)",
+        "_Mbrtowc (1405)",
+        "_Mtx_init_in_situ (1412)",
+        "_Mtx_lock (1413)",
+        "_Mtx_trylock (1416)",
+        "_Mtx_unlock (1417)",
+        "_Query_perf_counter (1424)",
+        "_Query_perf_frequency (1425)",
+        "_Thrd_detach (1456)",
+        "_Thrd_hardware_concurrency (1459)",
+        "_Thrd_id (1460)",
+        "_Thrd_join (1461)",
+        "_Thrd_yield (1464)",
+        "_Xtime_get_ticks (1484)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "MSVCP140_ATOMIC_WAIT.dll",
+      "symbols_with_hints_or_ordinals": [
+        "__std_atomic_notify_all_direct (4)",
+        "__std_atomic_wait_direct (9)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "VERSION.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetFileVersionInfoSizeW (7)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "IMM32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "ImmGetContext (59)",
+        "ImmReleaseContext (107)",
+        "ImmSetCandidateWindow (114)",
+        "ImmSetCompositionWindow (119)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-interlocked-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "InitializeSListHead (0)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-file-l1-2-2.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AreFileApisANSI (0)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-heap-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "HeapAlloc (2)",
+        "HeapFree (6)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "VCRUNTIME140.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_CxxThrowException (1)",
+        "__C_specific_handler (8)",
+        "__CxxFrameHandler3 (14)",
+        "__RTDynamicCast (24)",
+        "__RTtypeid (25)",
+        "__intrinsic_setjmp (29)",
+        "__std_exception_copy (33)",
+        "__std_exception_destroy (34)",
+        "__std_terminate (35)",
+        "__std_type_info_compare (36)",
+        "__std_type_info_destroy_list (37)",
+        "__std_type_info_hash (38)",
+        "__std_type_info_name (39)",
+        "_purecall (54)",
+        "longjmp (57)",
+        "memchr (58)",
+        "memcmp (59)",
+        "memcpy (60)",
+        "memmove (61)",
+        "memset (62)",
+        "strchr (64)",
+        "strrchr (65)",
+        "strstr (66)",
+        "wcsrchr (69)",
+        "wcsstr (70)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "VCRUNTIME140_1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "__CxxFrameHandler4 (0)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-locale-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "___lc_codepage_func (0)",
+        "localeconv (18)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-stdio-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "__acrt_iob_func (0)",
+        "__stdio_common_vfprintf (3)",
+        "__stdio_common_vsnwprintf_s (12)",
+        "__stdio_common_vsprintf (13)",
+        "__stdio_common_vsprintf_s (15)",
+        "__stdio_common_vsscanf (16)",
+        "__stdio_common_vswprintf (17)",
+        "__stdio_common_vswprintf_s (19)",
+        "_fseeki64 (47)",
+        "_get_stream_buffer_pointers (57)",
+        "_wfopen (98)",
+        "_wfopen_s (99)",
+        "_wfsopen (102)",
+        "fclose (116)",
+        "fflush (119)",
+        "fgetc (120)",
+        "fgetpos (121)",
+        "fgetwc (123)",
+        "fputc (127)",
+        "fputwc (129)",
+        "fread (131)",
+        "freopen_s (134)",
+        "fseek (135)",
+        "fsetpos (136)",
+        "ftell (137)",
+        "fwrite (138)",
+        "setvbuf (152)",
+        "ungetc (157)",
+        "ungetwc (158)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-runtime-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_beginthreadex (20)",
+        "_cexit (22)",
+        "_configure_narrow_argv (24)",
+        "_crt_atexit (30)",
+        "_errno (33)",
+        "_execute_onexit_table (34)",
+        "_initialize_narrow_environment (51)",
+        "_initialize_onexit_table (52)",
+        "_initterm (54)",
+        "_initterm_e (55)",
+        "_invalid_parameter_noinfo_noreturn (57)",
+        "_invoke_watson (58)",
+        "_register_onexit_function (60)",
+        "_seh_filter_dll (63)",
+        "abort (84)",
+        "exit (85)",
+        "terminate (103)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-math-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_dsign (23)",
+        "_fdsign (37)",
+        "_ldsign (60)",
+        "acosf (75)",
+        "asinf (80)",
+        "atan (84)",
+        "atan2f (86)",
+        "atanf (87)",
+        "ceilf (125)",
+        "cosf (145)",
+        "exp2f (180)",
+        "expf (182)",
+        "floor (190)",
+        "floorf (191)",
+        "fmodf (202)",
+        "ldexp (208)",
+        "llround (215)",
+        "log (218)",
+        "log2 (224)",
+        "log2f (225)",
+        "logf (230)",
+        "pow (254)",
+        "powf (255)",
+        "round (265)",
+        "roundf (266)",
+        "sinf (275)",
+        "tan (280)",
+        "tanf (281)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-time-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_gmtime64_s (32)",
+        "_localtime64_s (36)",
+        "_time64 (48)",
+        "strftime (70)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-filesystem-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_lock_file (22)",
+        "_unlock_file (36)",
+        "_wmkdir (52)",
+        "_wstat64i32 (61)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-multibyte-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_mbsicmp (107)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-environment-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_putenv (3)",
+        "_wputenv_s (13)",
+        "getenv (16)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-string-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_strdup (41)",
+        "_stricmp (42)",
+        "_strnicmp (52)",
+        "_wcsicmp (74)",
+        "_wcsnicmp (84)",
+        "isalpha (101)",
+        "isspace (110)",
+        "strcmp (134)",
+        "strcpy (136)",
+        "strcpy_s (137)",
+        "strlen (139)",
+        "strncmp (142)",
+        "strncpy (143)",
+        "strncpy_s (144)",
+        "strnlen (145)",
+        "tolower (151)",
+        "toupper (152)",
+        "towlower (154)",
+        "wcscmp (158)",
+        "wcscpy (160)",
+        "wcscpy_s (161)",
+        "wcslen (163)",
+        "wcsncpy (167)",
+        "wcsncpy_s (168)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-convert-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "atof (79)",
+        "atoi (80)",
+        "strtod (94)",
+        "strtof (95)",
+        "strtol (97)",
+        "strtoll (99)",
+        "strtoul (100)",
+        "strtoull (101)",
+        "wcstombs_s (114)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-heap-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_callnewh (8)",
+        "calloc (23)",
+        "free (24)",
+        "malloc (25)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-utility-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "qsort (25)",
+        "rand (27)",
+        "srand (29)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "d3d12.dll",
+      "symbols_with_hints_or_ordinals": [
+        "(101)",
+        "(102)",
+        "D3D12GetInterface (0)",
+        "D3D12SerializeRootSignature (0)",
+        "D3D12SerializeVersionedRootSignature (0)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "D3DCOMPILER_47.dll",
+      "symbols_with_hints_or_ordinals": [
+        "D3DCompile (0)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "dxgi.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateDXGIFactory1 (0)",
+        "CreateDXGIFactory2 (0)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "vulkan-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "vkAcquireNextImageKHR (0)",
+        "vkAllocateCommandBuffers (0)",
+        "vkAllocateDescriptorSets (0)",
+        "vkAllocateMemory (0)",
+        "vkBeginCommandBuffer (0)",
+        "vkBindBufferMemory (0)",
+        "vkBindImageMemory (0)",
+        "vkCmdBeginRenderPass (0)",
+        "vkCmdBindDescriptorSets (0)",
+        "vkCmdBindIndexBuffer (0)",
+        "vkCmdBindPipeline (0)",
+        "vkCmdBindVertexBuffers (0)",
+        "vkCmdBlitImage (0)",
+        "vkCmdCopyBuffer (0)",
+        "vkCmdCopyBufferToImage (0)",
+        "vkCmdCopyImage (0)",
+        "vkCmdCopyImageToBuffer (0)",
+        "vkCmdDispatch (0)",
+        "vkCmdDrawIndexed (0)",
+        "vkCmdEndRenderPass (0)",
+        "vkCmdPipelineBarrier (0)",
+        "vkCmdPushConstants (0)",
+        "vkCmdResetQueryPool (0)",
+        "vkCmdSetScissor (0)",
+        "vkCmdSetViewport (0)",
+        "vkCmdWriteTimestamp (0)",
+        "vkCreateBuffer (0)",
+        "vkCreateCommandPool (0)",
+        "vkCreateComputePipelines (0)",
+        "vkCreateDescriptorPool (0)",
+        "vkCreateDescriptorSetLayout (0)",
+        "vkCreateFence (0)",
+        "vkCreateFramebuffer (0)",
+        "vkCreateGraphicsPipelines (0)",
+        "vkCreateImage (0)",
+        "vkCreateImageView (0)",
+        "vkCreatePipelineLayout (0)",
+        "vkCreateQueryPool (0)",
+        "vkCreateRenderPass (0)",
+        "vkCreateSampler (0)",
+        "vkCreateSemaphore (0)",
+        "vkCreateShaderModule (0)",
+        "vkCreateSwapchainKHR (0)",
+        "vkDestroyBuffer (0)",
+        "vkDestroyCommandPool (0)",
+        "vkDestroyDescriptorPool (0)",
+        "vkDestroyDescriptorSetLayout (0)",
+        "vkDestroyFence (0)",
+        "vkDestroyFramebuffer (0)",
+        "vkDestroyImage (0)",
+        "vkDestroyImageView (0)",
+        "vkDestroyPipeline (0)",
+        "vkDestroyPipelineLayout (0)",
+        "vkDestroyQueryPool (0)",
+        "vkDestroyRenderPass (0)",
+        "vkDestroySampler (0)",
+        "vkDestroySemaphore (0)",
+        "vkDestroyShaderModule (0)",
+        "vkDestroySurfaceKHR (0)",
+        "vkDestroySwapchainKHR (0)",
+        "vkDeviceWaitIdle (0)",
+        "vkEndCommandBuffer (0)",
+        "vkEnumerateDeviceExtensionProperties (0)",
+        "vkEnumerateInstanceExtensionProperties (0)",
+        "vkFlushMappedMemoryRanges (0)",
+        "vkFreeCommandBuffers (0)",
+        "vkFreeDescriptorSets (0)",
+        "vkFreeMemory (0)",
+        "vkGetBufferMemoryRequirements (0)",
+        "vkGetDeviceProcAddr (0)",
+        "vkGetDeviceQueue (0)",
+        "vkGetImageMemoryRequirements (0)",
+        "vkGetInstanceProcAddr (0)",
+        "vkGetPhysicalDeviceFeatures2 (0)",
+        "vkGetPhysicalDeviceFormatProperties (0)",
+        "vkGetPhysicalDeviceMemoryProperties (0)",
+        "vkGetPhysicalDeviceProperties (0)",
+        "vkGetPhysicalDeviceProperties2 (0)",
+        "vkGetPhysicalDeviceQueueFamilyProperties (0)",
+        "vkGetPhysicalDeviceSurfaceCapabilitiesKHR (0)",
+        "vkGetPhysicalDeviceSurfaceFormatsKHR (0)",
+        "vkGetPhysicalDeviceSurfacePresentModesKHR (0)",
+        "vkGetPhysicalDeviceSurfaceSupportKHR (0)",
+        "vkGetPhysicalDeviceWin32PresentationSupportKHR (0)",
+        "vkGetQueryPoolResults (0)",
+        "vkGetSwapchainImagesKHR (0)",
+        "vkMapMemory (0)",
+        "vkQueuePresentKHR (0)",
+        "vkQueueSubmit (0)",
+        "vkQueueWaitIdle (0)",
+        "vkResetCommandBuffer (0)",
+        "vkResetCommandPool (0)",
+        "vkResetFences (0)",
+        "vkUnmapMemory (0)",
+        "vkUpdateDescriptorSets (0)",
+        "vkWaitForFences (0)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "d3d11.dll",
+      "symbols_with_hints_or_ordinals": [
+        "D3D11CreateDevice (0)"
+      ]
+    }
+  ],
+  "imports_after": [
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-libraryloader-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "DisableThreadLibraryCalls (1)",
+        "FreeLibrary (13)",
+        "FreeLibraryAndExitThread (14)",
+        "GetModuleFileNameA (16)",
+        "GetModuleFileNameW (17)",
+        "GetModuleHandleA (18)",
+        "GetModuleHandleExA (19)",
+        "GetModuleHandleExW (20)",
+        "GetModuleHandleW (21)",
+        "GetProcAddress (22)",
+        "LoadLibraryExA (24)",
+        "LoadLibraryExW (25)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-processthreads-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateProcessW (3)",
+        "CreateThread (6)",
+        "GetCurrentProcess (12)",
+        "GetCurrentProcessId (13)",
+        "GetCurrentThread (16)",
+        "GetCurrentThreadId (17)",
+        "GetExitCodeProcess (19)",
+        "GetProcessId (26)",
+        "GetProcessIdOfThread (27)",
+        "GetProcessTimes (32)",
+        "OpenProcessToken (52)",
+        "OpenThread (53)",
+        "ResumeThread (60)",
+        "SuspendThread (83)",
+        "SwitchToThread (84)",
+        "TerminateProcess (85)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-processenvironment-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetCommandLineW (5)",
+        "GetEnvironmentVariableA (10)",
+        "GetEnvironmentVariableW (11)",
+        "GetStdHandle (12)",
+        "SetEnvironmentVariableA (20)",
+        "SetEnvironmentVariableW (21)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-timezone-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetDynamicTimeZoneInformation (2)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-console-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AllocConsole (0)",
+        "GetConsoleMode (7)",
+        "WriteConsoleA (20)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-file-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateDirectoryW (6)",
+        "CreateFileA (9)",
+        "CreateFileW (10)",
+        "DeleteFileW (15)",
+        "FindClose (18)",
+        "FindFirstFileExW (24)",
+        "FindFirstFileW (26)",
+        "FindNextFileW (32)",
+        "FlushFileBuffers (36)",
+        "GetDriveTypeW (46)",
+        "GetFileAttributesExW (49)",
+        "GetFileAttributesW (50)",
+        "GetFileInformationByHandle (51)",
+        "GetFileSizeEx (53)",
+        "GetFileType (55)",
+        "GetFinalPathNameByHandleW (57)",
+        "GetFullPathNameW (59)",
+        "ReadFile (81)",
+        "SetFileInformationByHandle (93)",
+        "SetFilePointerEx (96)",
+        "WriteFile (101)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-console-l2-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetConsoleScreenBufferInfo (9)",
+        "SetConsoleTextAttribute (28)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-string-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CompareStringOrdinal (1)",
+        "MultiByteToWideChar (6)",
+        "WideCharToMultiByte (7)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-errorhandling-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetLastError (5)",
+        "RaiseException (7)",
+        "SetLastError (13)",
+        "SetUnhandledExceptionFilter (15)",
+        "UnhandledExceptionFilter (17)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-sysinfo-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetLocalTime (6)",
+        "GetSystemDirectoryW (17)",
+        "GetSystemInfo (19)",
+        "GetSystemTime (21)",
+        "GetSystemTimeAsFileTime (24)",
+        "GetTickCount (28)",
+        "GetTickCount64 (29)",
+        "GetWindowsDirectoryA (33)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-profile-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "QueryPerformanceCounter (0)",
+        "QueryPerformanceFrequency (1)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-handle-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CloseHandle (0)",
+        "DuplicateHandle (2)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-file-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetTempPathW (70)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-psapi-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "K32GetModuleInformation (11)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-synch-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AcquireSRWLockExclusive (0)",
+        "AcquireSRWLockShared (1)",
+        "CreateEventExW (5)",
+        "CreateEventW (6)",
+        "CreateMutexW (10)",
+        "CreateWaitableTimerExW (13)",
+        "ReleaseMutex (35)",
+        "ReleaseSRWLockExclusive (36)",
+        "ReleaseSRWLockShared (37)",
+        "ReleaseSemaphore (38)",
+        "ResetEvent (39)",
+        "SetEvent (41)",
+        "SetWaitableTimerEx (43)",
+        "TryAcquireSRWLockExclusive (49)",
+        "TryAcquireSRWLockShared (50)",
+        "WaitForSingleObject (54)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-errorhandling-l1-1-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AddVectoredExceptionHandler (1)",
+        "RemoveVectoredExceptionHandler (10)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-memory-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateFileMappingW (6)",
+        "MapViewOfFile (20)",
+        "OpenFileMappingW (29)",
+        "UnmapViewOfFile (43)",
+        "VirtualAlloc (47)",
+        "VirtualFree (53)",
+        "VirtualProtect (56)",
+        "VirtualProtectEx (57)",
+        "VirtualQuery (59)",
+        "VirtualQueryEx (60)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "KERNEL32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "Module32FirstW (1047)",
+        "Module32NextW (1049)",
+        "TerminateJobObject (1495)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-job-l2-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AssignProcessToJobObject (0)",
+        "CreateJobObjectW (1)",
+        "SetInformationJobObject (6)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-synch-l1-2-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateSemaphoreW (16)",
+        "WaitForMultipleObjects (101)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-synch-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "InitOnceBeginInitialize (19)",
+        "InitOnceComplete (20)",
+        "Sleep (45)",
+        "SleepConditionVariableSRW (47)",
+        "WakeAllConditionVariable (57)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "USER32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AdjustWindowRectEx (4)",
+        "BringWindowToTop (20)",
+        "CallNextHookEx (32)",
+        "CallWindowProcW (34)",
+        "ClientToScreen (78)",
+        "ClipCursor (79)",
+        "CloseClipboard (80)",
+        "CreateWindowExW (122)",
+        "DefWindowProcW (171)",
+        "DestroyWindow (185)",
+        "DispatchMessageW (193)",
+        "DisplayConfigGetDeviceInfo (194)",
+        "EmptyClipboard (237)",
+        "EnumDisplayDevicesA (259)",
+        "EnumDisplaySettingsW (265)",
+        "EnumWindows (273)",
+        "EqualRect (274)",
+        "GetAncestor (293)",
+        "GetAsyncKeyState (296)",
+        "GetCapture (300)",
+        "GetClientRect (314)",
+        "GetClipCursor (315)",
+        "GetClipboardData (317)",
+        "GetCursorInfo (329)",
+        "GetCursorPos (330)",
+        "GetDC (331)",
+        "GetDisplayConfigBufferSizes (340)",
+        "GetForegroundWindow (354)",
+        "GetKeyNameTextW (369)",
+        "GetKeyState (370)",
+        "GetKeyboardLayout (371)",
+        "GetKeyboardState (375)",
+        "GetMessageA (399)",
+        "GetMessageExtraInfo (400)",
+        "GetMessagePos (401)",
+        "GetMessageTime (402)",
+        "GetMessageW (403)",
+        "GetMouseMovePointsEx (406)",
+        "GetParent (410)",
+        "GetPropA (446)",
+        "GetPropW (447)",
+        "GetRawInputBuffer (449)",
+        "GetRawInputData (450)",
+        "GetRegisteredRawInputDevices (456)",
+        "GetWindow (489)",
+        "GetWindowLongPtrW (502)",
+        "GetWindowLongW (503)",
+        "GetWindowRect (510)",
+        "GetWindowThreadProcessId (518)",
+        "IsChild (571)",
+        "IsIconic (579)",
+        "IsWindow (597)",
+        "IsWindowUnicode (603)",
+        "IsWindowVisible (604)",
+        "LoadCursorW (615)",
+        "MapVirtualKeyW (651)",
+        "MessageBoxW (665)",
+        "MonitorFromWindow (670)",
+        "MsgWaitForMultipleObjects (672)",
+        "OpenClipboard (682)",
+        "PeekMessageA (695)",
+        "PeekMessageW (696)",
+        "PostMessageA (699)",
+        "PostMessageW (700)",
+        "PostQuitMessage (701)",
+        "QueryDisplayConfig (712)",
+        "RegisterClassExW (750)",
+        "RegisterClassW (751)",
+        "RegisterRawInputDevices (770)",
+        "ReleaseCapture (784)",
+        "ReleaseDC (785)",
+        "ScreenToClient (798)",
+        "SendInput (807)",
+        "SendMessageA (808)",
+        "SendMessageW (813)",
+        "SetCapture (818)",
+        "SetClipboardData (826)",
+        "SetCursor (831)",
+        "SetCursorPos (833)",
+        "SetFocus (846)",
+        "SetForegroundWindow (848)",
+        "SetLayeredWindowAttributes (854)",
+        "SetPropA (882)",
+        "SetWindowLongPtrW (916)",
+        "SetWindowLongW (917)",
+        "SetWindowPos (920)",
+        "SetWindowsHookExA (928)",
+        "SetWindowsHookExW (930)",
+        "ShowWindow (945)",
+        "ShowWindowAsync (946)",
+        "TrackMouseEvent (971)",
+        "TranslateMessage (978)",
+        "UnhookWindowsHookEx (983)",
+        "UnregisterClassW (989)",
+        "WindowFromDC (1030)",
+        "WindowFromPoint (1032)",
+        "mouse_event (1037)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-processthreads-l1-1-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "FlushInstructionCache (10)",
+        "GetThreadContext (37)",
+        "IsProcessorFeaturePresent (50)",
+        "OpenProcess (51)",
+        "SetThreadContext (72)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "bcrypt.dll",
+      "symbols_with_hints_or_ordinals": [
+        "BCryptCloseAlgorithmProvider (2)",
+        "BCryptCreateHash (6)",
+        "BCryptDestroyHash (14)",
+        "BCryptFinishHash (29)",
+        "BCryptGenRandom (31)",
+        "BCryptHashData (37)",
+        "BCryptOpenAlgorithmProvider (41)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-ntuser-sysparams-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "EnumDisplayMonitors (4)",
+        "GetMonitorInfoW (8)",
+        "GetSystemMetrics (9)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "GDI32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "DescribePixelFormat (406)",
+        "GetDeviceCaps (658)",
+        "GetPixelFormat (717)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-file-l2-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetFileInformationByHandleEx (7)",
+        "MoveFileExW (9)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-errorhandling-l1-1-3.dll",
+      "symbols_with_hints_or_ordinals": [
+        "SetThreadErrorMode (14)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-libraryloader-l1-2-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "LoadLibraryA (63)",
+        "LoadLibraryW (64)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-com-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CoCreateFreeThreadedMarshaler (7)",
+        "CoCreateInstance (9)",
+        "CoInitializeEx (40)",
+        "CoTaskMemFree (67)",
+        "CoUninitialize (70)",
+        "IIDFromString (78)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-rtlsupport-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "RtlCaptureContext (2)",
+        "RtlCaptureStackBackTrace (4)",
+        "RtlLookupFunctionEntry (11)",
+        "RtlVirtualUnwind (17)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-console-l3-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetConsoleWindow (36)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-toolhelp-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateToolhelp32Snapshot (0)",
+        "Thread32First (9)",
+        "Thread32Next (10)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-string-obsolete-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "lstrcmpA (2)",
+        "lstrcmpW (3)",
+        "lstrcmpiA (4)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-io-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "DeviceIoControl (4)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-registry-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "RegGetValueW (20)",
+        "RegOpenKeyExW (30)",
+        "RegQueryValueExW (37)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-privateprofile-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetPrivateProfileStringW (5)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-winrt-string-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "WindowsCreateStringReference (11)",
+        "WindowsDeleteString (12)",
+        "WindowsGetStringRawBuffer (16)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-winrt-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "RoActivateInstance (0)",
+        "RoGetActivationFactory (1)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-heap-l2-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GlobalAlloc (0)",
+        "GlobalFree (2)",
+        "LocalFree (10)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-heap-obsolete-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GlobalLock (4)",
+        "GlobalUnlock (7)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-localization-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "FormatMessageA (8)",
+        "FormatMessageW (9)",
+        "GetLocaleInfoA (19)",
+        "GetLocaleInfoEx (20)",
+        "LCMapStringEx (52)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-sysinfo-l1-2-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetSystemTimePreciseAsFileTime (25)",
+        "VerSetConditionMask (47)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "SHELL32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "SHCreateItemFromParsingName (161)",
+        "SHGetKnownFolderPath (346)",
+        "ShellExecuteW (432)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-security-base-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetTokenInformation (66)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-security-sddl-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "ConvertSidToStringSidW (1)",
+        "ConvertStringSecurityDescriptorToSecurityDescriptorW (2)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "ADVAPI32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetUserNameW (358)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-kernel32-legacy-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateFileMappingA (9)",
+        "GetComputerNameW (35)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-version-l1-1-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetFileVersionInfoW (3)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-version-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "VerQueryValueW (5)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "WINHTTP.dll",
+      "symbols_with_hints_or_ordinals": [
+        "WinHttpCloseHandle (8)",
+        "WinHttpConnect (9)",
+        "WinHttpOpen (49)",
+        "WinHttpOpenRequest (50)",
+        "WinHttpQueryDataAvailable (58)",
+        "WinHttpQueryHeaders (59)",
+        "WinHttpReadData (62)",
+        "WinHttpReceiveResponse (66)",
+        "WinHttpSendRequest (72)",
+        "WinHttpSetTimeouts (79)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-debug-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "IsDebuggerPresent (5)",
+        "OutputDebugStringW (7)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "MSVCP140.dll",
+      "symbols_with_hints_or_ordinals": [
+        "??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ (47)",
+        "??0?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@IEAA@XZ (53)",
+        "??0?$codecvt@_WDU_Mbstatet@@@std@@QEAA@_K@Z (65)",
+        "??0_Locinfo@std@@QEAA@PEBD@Z (108)",
+        "??0_Lockit@std@@QEAA@H@Z (109)",
+        "??0facet@locale@std@@IEAA@_K@Z (117)",
+        "??0ios_base@std@@IEAA@XZ (119)",
+        "??1?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAA@XZ (137)",
+        "??1?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@UEAA@XZ (139)",
+        "??1?$codecvt@_WDU_Mbstatet@@@std@@MEAA@XZ (144)",
+        "??1_Locinfo@std@@QEAA@XZ (164)",
+        "??1_Lockit@std@@QEAA@XZ (165)",
+        "??1facet@locale@std@@MEAA@XZ (171)",
+        "??1ios_base@std@@UEAA@XZ (172)",
+        "??4?$_Yarn@D@std@@QEAAAEAV01@PEBD@Z (177)",
+        "??5?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@AEAM@Z (208)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@H@Z (255)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@I@Z (256)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@K@Z (258)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@M@Z (259)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@_K@Z (268)",
+        "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@_N@Z (269)",
+        "??Bid@locale@std@@QEAA_KXZ (305)",
+        "?_Decref@facet@locale@std@@UEAAPEAV_Facet_base@3@XZ (414)",
+        "?_Fiopen@std@@YAPEAU_iobuf@@PEB_WHH@Z (429)",
+        "?_Getcat@?$codecvt@DDU_Mbstatet@@@std@@SA_KPEAPEBVfacet@locale@2@PEBV42@@Z (433)",
+        "?_Getcat@?$codecvt@_WDU_Mbstatet@@@std@@SA_KPEAPEBVfacet@locale@2@PEBV42@@Z (437)",
+        "?_Getcat@?$ctype@D@std@@SA_KPEAPEBVfacet@locale@2@PEBV42@@Z (438)",
+        "?_Getcvt@_Locinfo@std@@QEBA?AU_Cvtvec@@XZ (456)",
+        "?_Getgloballocale@locale@std@@CAPEAV_Locimp@12@XZ (469)",
+        "?_Id_cnt@id@locale@std@@0HA (494)",
+        "?_Incref@facet@locale@std@@UEAAXXZ (498)",
+        "?_Init@locale@std@@CAPEAV_Locimp@12@_N@Z (527)",
+        "?_Ipfx@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA_N_N@Z (537)",
+        "?_Ipfx@?$basic_istream@_WU?$char_traits@_W@std@@@std@@QEAA_N_N@Z (539)",
+        "?_Locimp_Addfac@_Locimp@locale@std@@CAXPEAV123@PEAVfacet@23@_K@Z (545)",
+        "?_Lock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ (552)",
+        "?_New_Locimp@_Locimp@locale@std@@CAPEAV123@AEBV123@@Z (578)",
+        "?_Osfx@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAXXZ (580)",
+        "?_Sync@ios_base@std@@0_NA (626)",
+        "?_Syserror_map@std@@YAPEBDH@Z (627)",
+        "?_Throw_Cpp_error@std@@YAXH@Z (629)",
+        "?_Unlock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ (639)",
+        "?_Winerror_map@std@@YAHH@Z (645)",
+        "?_Xbad_alloc@std@@YAXXZ (651)",
+        "?_Xbad_function_call@std@@YAXXZ (652)",
+        "?_Xinvalid_argument@std@@YAXPEBD@Z (653)",
+        "?_Xlength_error@std@@YAXPEBD@Z (654)",
+        "?_Xout_of_range@std@@YAXPEBD@Z (655)",
+        "?bad@ios_base@std@@QEBA_NXZ (670)",
+        "?cerr@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A (674)",
+        "?cin@std@@3V?$basic_istream@DU?$char_traits@D@std@@@1@A (675)",
+        "?classic@locale@std@@SAAEBV12@XZ (676)",
+        "?clear@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAAXH_N@Z (678)",
+        "?clear@?$basic_ios@_WU?$char_traits@_W@std@@@std@@QEAAXH_N@Z (682)",
+        "?cout@std@@3V?$basic_ostream@DU?$char_traits@D@std@@@1@A (692)",
+        "?eof@ios_base@std@@QEBA_NXZ (856)",
+        "?fail@ios_base@std@@QEBA_NXZ (863)",
+        "?flush@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@XZ (872)",
+        "?get@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAHXZ (886)",
+        "?getline@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEAD_JD@Z (955)",
+        "?getloc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEBA?AVlocale@2@XZ (960)",
+        "?getloc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@QEBA?AVlocale@2@XZ (962)",
+        "?getloc@ios_base@std@@QEBA?AVlocale@2@XZ (963)",
+        "?good@ios_base@std@@QEBA_NXZ (965)",
+        "?id@?$codecvt@DDU_Mbstatet@@@std@@2V0locale@2@A (969)",
+        "?id@?$codecvt@_WDU_Mbstatet@@@std@@2V0locale@2@A (971)",
+        "?id@?$ctype@D@std@@2V0locale@2@A (975)",
+        "?id@?$numpunct@D@std@@2V0locale@2@A (999)",
+        "?id@?$numpunct@_W@std@@2V0locale@2@A (1001)",
+        "?imbue@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAA?AVlocale@2@AEBV32@@Z (1011)",
+        "?imbue@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAXAEBVlocale@2@@Z (1014)",
+        "?in@?$codecvt@_WDU_Mbstatet@@@std@@QEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEA_W3AEAPEA_W@Z (1022)",
+        "?init@?$basic_ios@DU?$char_traits@D@std@@@std@@IEAAXPEAV?$basic_streambuf@DU?$char_traits@D@std@@@2@_N@Z (1026)",
+        "?init@?$basic_ios@_WU?$char_traits@_W@std@@@std@@IEAAXPEAV?$basic_streambuf@_WU?$char_traits@_W@std@@@2@_N@Z (1028)",
+        "?put@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@D@Z (1121)",
+        "?read@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEAD_J@Z (1165)",
+        "?sbumpc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ (1173)",
+        "?sbumpc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@QEAAGXZ (1175)",
+        "?setbuf@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAPEAV12@PEAD_J@Z (1205)",
+        "?setprecision@std@@YA?AU?$_Smanip@_J@1@_J@Z (1220)",
+        "?setw@std@@YA?AU?$_Smanip@_J@1@_J@Z (1230)",
+        "?sgetc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ (1231)",
+        "?sgetc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@QEAAGXZ (1233)",
+        "?showmanyc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JXZ (1237)",
+        "?showmanyc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@MEAA_JXZ (1239)",
+        "?snextc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ (1240)",
+        "?snextc@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@QEAAGXZ (1242)",
+        "?sputc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHD@Z (1246)",
+        "?sync@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHXZ (1277)",
+        "?uflow@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHXZ (1307)",
+        "?uncaught_exceptions@std@@YAHXZ (1311)",
+        "?wcerr@std@@3V?$basic_ostream@_WU?$char_traits@_W@std@@@1@A (1325)",
+        "?wcin@std@@3V?$basic_istream@_WU?$char_traits@_W@std@@@1@A (1327)",
+        "?wcout@std@@3V?$basic_ostream@_WU?$char_traits@_W@std@@@1@A (1331)",
+        "?widen@?$basic_ios@DU?$char_traits@D@std@@@std@@QEBADD@Z (1332)",
+        "?widen@?$basic_ios@_WU?$char_traits@_W@std@@@std@@QEBA_WD@Z (1334)",
+        "?write@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEBD_J@Z (1343)",
+        "?xsgetn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JPEAD_J@Z (1347)",
+        "?xsgetn@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@MEAA_JPEA_W_J@Z (1349)",
+        "?xsputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JPEBD_J@Z (1350)",
+        "?xsputn@?$basic_streambuf@_WU?$char_traits@_W@std@@@std@@MEAA_JPEB_W_J@Z (1352)",
+        "_Cnd_broadcast (1355)",
+        "_Cnd_do_broadcast_at_thread_exit (1358)",
+        "_Cnd_init_in_situ (1360)",
+        "_Cnd_signal (1362)",
+        "_Cnd_wait (1365)",
+        "_Mbrtowc (1405)",
+        "_Mtx_init_in_situ (1412)",
+        "_Mtx_lock (1413)",
+        "_Mtx_trylock (1416)",
+        "_Mtx_unlock (1417)",
+        "_Query_perf_counter (1424)",
+        "_Query_perf_frequency (1425)",
+        "_Thrd_detach (1456)",
+        "_Thrd_hardware_concurrency (1459)",
+        "_Thrd_id (1460)",
+        "_Thrd_join (1461)",
+        "_Thrd_yield (1464)",
+        "_Xtime_get_ticks (1484)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "MSVCP140_ATOMIC_WAIT.dll",
+      "symbols_with_hints_or_ordinals": [
+        "__std_atomic_notify_all_direct (4)",
+        "__std_atomic_wait_direct (9)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "VERSION.dll",
+      "symbols_with_hints_or_ordinals": [
+        "GetFileVersionInfoSizeW (7)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "IMM32.dll",
+      "symbols_with_hints_or_ordinals": [
+        "ImmGetContext (59)",
+        "ImmReleaseContext (107)",
+        "ImmSetCandidateWindow (114)",
+        "ImmSetCompositionWindow (119)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-interlocked-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "InitializeSListHead (0)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-file-l1-2-2.dll",
+      "symbols_with_hints_or_ordinals": [
+        "AreFileApisANSI (0)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-core-heap-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "HeapAlloc (2)",
+        "HeapFree (6)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "VCRUNTIME140.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_CxxThrowException (1)",
+        "__C_specific_handler (8)",
+        "__CxxFrameHandler3 (14)",
+        "__RTDynamicCast (24)",
+        "__RTtypeid (25)",
+        "__intrinsic_setjmp (29)",
+        "__std_exception_copy (33)",
+        "__std_exception_destroy (34)",
+        "__std_terminate (35)",
+        "__std_type_info_compare (36)",
+        "__std_type_info_destroy_list (37)",
+        "__std_type_info_hash (38)",
+        "__std_type_info_name (39)",
+        "_purecall (54)",
+        "longjmp (57)",
+        "memchr (58)",
+        "memcmp (59)",
+        "memcpy (60)",
+        "memmove (61)",
+        "memset (62)",
+        "strchr (64)",
+        "strrchr (65)",
+        "strstr (66)",
+        "wcsrchr (69)",
+        "wcsstr (70)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "VCRUNTIME140_1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "__CxxFrameHandler4 (0)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-locale-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "___lc_codepage_func (0)",
+        "localeconv (18)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-stdio-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "__acrt_iob_func (0)",
+        "__stdio_common_vfprintf (3)",
+        "__stdio_common_vsnwprintf_s (12)",
+        "__stdio_common_vsprintf (13)",
+        "__stdio_common_vsprintf_s (15)",
+        "__stdio_common_vsscanf (16)",
+        "__stdio_common_vswprintf (17)",
+        "__stdio_common_vswprintf_s (19)",
+        "_fseeki64 (47)",
+        "_get_stream_buffer_pointers (57)",
+        "_wfopen (98)",
+        "_wfopen_s (99)",
+        "_wfsopen (102)",
+        "fclose (116)",
+        "fflush (119)",
+        "fgetc (120)",
+        "fgetpos (121)",
+        "fgetwc (123)",
+        "fputc (127)",
+        "fputwc (129)",
+        "fread (131)",
+        "freopen_s (134)",
+        "fseek (135)",
+        "fsetpos (136)",
+        "ftell (137)",
+        "fwrite (138)",
+        "setvbuf (152)",
+        "ungetc (157)",
+        "ungetwc (158)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-runtime-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_beginthreadex (20)",
+        "_cexit (22)",
+        "_configure_narrow_argv (24)",
+        "_crt_atexit (30)",
+        "_errno (33)",
+        "_execute_onexit_table (34)",
+        "_initialize_narrow_environment (51)",
+        "_initialize_onexit_table (52)",
+        "_initterm (54)",
+        "_initterm_e (55)",
+        "_invalid_parameter_noinfo_noreturn (57)",
+        "_invoke_watson (58)",
+        "_register_onexit_function (60)",
+        "_seh_filter_dll (63)",
+        "abort (84)",
+        "exit (85)",
+        "terminate (103)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-math-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_dsign (23)",
+        "_fdsign (37)",
+        "_ldsign (60)",
+        "acosf (75)",
+        "asinf (80)",
+        "atan (84)",
+        "atan2f (86)",
+        "atanf (87)",
+        "ceilf (125)",
+        "cosf (145)",
+        "exp2f (180)",
+        "expf (182)",
+        "floor (190)",
+        "floorf (191)",
+        "fmodf (202)",
+        "ldexp (208)",
+        "llround (215)",
+        "log (218)",
+        "log2 (224)",
+        "log2f (225)",
+        "logf (230)",
+        "pow (254)",
+        "powf (255)",
+        "round (265)",
+        "roundf (266)",
+        "sinf (275)",
+        "tan (280)",
+        "tanf (281)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-time-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_gmtime64_s (32)",
+        "_localtime64_s (36)",
+        "_time64 (48)",
+        "strftime (70)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-filesystem-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_lock_file (22)",
+        "_unlock_file (36)",
+        "_wmkdir (52)",
+        "_wstat64i32 (61)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-multibyte-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_mbsicmp (107)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-environment-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_putenv (3)",
+        "_wputenv_s (13)",
+        "getenv (16)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-string-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_strdup (41)",
+        "_stricmp (42)",
+        "_strnicmp (52)",
+        "_wcsicmp (74)",
+        "_wcsnicmp (84)",
+        "isalpha (101)",
+        "isspace (110)",
+        "strcmp (134)",
+        "strcpy (136)",
+        "strcpy_s (137)",
+        "strlen (139)",
+        "strncmp (142)",
+        "strncpy (143)",
+        "strncpy_s (144)",
+        "strnlen (145)",
+        "tolower (151)",
+        "toupper (152)",
+        "towlower (154)",
+        "wcscmp (158)",
+        "wcscpy (160)",
+        "wcscpy_s (161)",
+        "wcslen (163)",
+        "wcsncpy (167)",
+        "wcsncpy_s (168)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-convert-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "atof (79)",
+        "atoi (80)",
+        "strtod (94)",
+        "strtof (95)",
+        "strtol (97)",
+        "strtoll (99)",
+        "strtoul (100)",
+        "strtoull (101)",
+        "wcstombs_s (114)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-heap-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "_callnewh (8)",
+        "calloc (23)",
+        "free (24)",
+        "malloc (25)"
+      ]
+    },
+    {
+      "kind": "Import",
+      "name": "api-ms-win-crt-utility-l1-1-0.dll",
+      "symbols_with_hints_or_ordinals": [
+        "qsort (25)",
+        "rand (27)",
+        "srand (29)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "d3d12.dll",
+      "symbols_with_hints_or_ordinals": [
+        "(101)",
+        "(102)",
+        "D3D12GetInterface (0)",
+        "D3D12SerializeRootSignature (0)",
+        "D3D12SerializeVersionedRootSignature (0)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "D3DCOMPILER_47.dll",
+      "symbols_with_hints_or_ordinals": [
+        "D3DCompile (0)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "dxgi.dll",
+      "symbols_with_hints_or_ordinals": [
+        "CreateDXGIFactory1 (0)",
+        "CreateDXGIFactory2 (0)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "vulkan-1.dll",
+      "symbols_with_hints_or_ordinals": [
+        "vkAcquireNextImageKHR (0)",
+        "vkAllocateCommandBuffers (0)",
+        "vkAllocateDescriptorSets (0)",
+        "vkAllocateMemory (0)",
+        "vkBeginCommandBuffer (0)",
+        "vkBindBufferMemory (0)",
+        "vkBindImageMemory (0)",
+        "vkCmdBeginRenderPass (0)",
+        "vkCmdBindDescriptorSets (0)",
+        "vkCmdBindIndexBuffer (0)",
+        "vkCmdBindPipeline (0)",
+        "vkCmdBindVertexBuffers (0)",
+        "vkCmdBlitImage (0)",
+        "vkCmdCopyBuffer (0)",
+        "vkCmdCopyBufferToImage (0)",
+        "vkCmdCopyImage (0)",
+        "vkCmdCopyImageToBuffer (0)",
+        "vkCmdDispatch (0)",
+        "vkCmdDrawIndexed (0)",
+        "vkCmdEndRenderPass (0)",
+        "vkCmdPipelineBarrier (0)",
+        "vkCmdPushConstants (0)",
+        "vkCmdResetQueryPool (0)",
+        "vkCmdSetScissor (0)",
+        "vkCmdSetViewport (0)",
+        "vkCmdWriteTimestamp (0)",
+        "vkCreateBuffer (0)",
+        "vkCreateCommandPool (0)",
+        "vkCreateComputePipelines (0)",
+        "vkCreateDescriptorPool (0)",
+        "vkCreateDescriptorSetLayout (0)",
+        "vkCreateFence (0)",
+        "vkCreateFramebuffer (0)",
+        "vkCreateGraphicsPipelines (0)",
+        "vkCreateImage (0)",
+        "vkCreateImageView (0)",
+        "vkCreatePipelineLayout (0)",
+        "vkCreateQueryPool (0)",
+        "vkCreateRenderPass (0)",
+        "vkCreateSampler (0)",
+        "vkCreateSemaphore (0)",
+        "vkCreateShaderModule (0)",
+        "vkCreateSwapchainKHR (0)",
+        "vkDestroyBuffer (0)",
+        "vkDestroyCommandPool (0)",
+        "vkDestroyDescriptorPool (0)",
+        "vkDestroyDescriptorSetLayout (0)",
+        "vkDestroyFence (0)",
+        "vkDestroyFramebuffer (0)",
+        "vkDestroyImage (0)",
+        "vkDestroyImageView (0)",
+        "vkDestroyPipeline (0)",
+        "vkDestroyPipelineLayout (0)",
+        "vkDestroyQueryPool (0)",
+        "vkDestroyRenderPass (0)",
+        "vkDestroySampler (0)",
+        "vkDestroySemaphore (0)",
+        "vkDestroyShaderModule (0)",
+        "vkDestroySurfaceKHR (0)",
+        "vkDestroySwapchainKHR (0)",
+        "vkDeviceWaitIdle (0)",
+        "vkEndCommandBuffer (0)",
+        "vkEnumerateDeviceExtensionProperties (0)",
+        "vkEnumerateInstanceExtensionProperties (0)",
+        "vkFlushMappedMemoryRanges (0)",
+        "vkFreeCommandBuffers (0)",
+        "vkFreeDescriptorSets (0)",
+        "vkFreeMemory (0)",
+        "vkGetBufferMemoryRequirements (0)",
+        "vkGetDeviceProcAddr (0)",
+        "vkGetDeviceQueue (0)",
+        "vkGetImageMemoryRequirements (0)",
+        "vkGetInstanceProcAddr (0)",
+        "vkGetPhysicalDeviceFeatures2 (0)",
+        "vkGetPhysicalDeviceFormatProperties (0)",
+        "vkGetPhysicalDeviceMemoryProperties (0)",
+        "vkGetPhysicalDeviceProperties (0)",
+        "vkGetPhysicalDeviceProperties2 (0)",
+        "vkGetPhysicalDeviceQueueFamilyProperties (0)",
+        "vkGetPhysicalDeviceSurfaceCapabilitiesKHR (0)",
+        "vkGetPhysicalDeviceSurfaceFormatsKHR (0)",
+        "vkGetPhysicalDeviceSurfacePresentModesKHR (0)",
+        "vkGetPhysicalDeviceSurfaceSupportKHR (0)",
+        "vkGetPhysicalDeviceWin32PresentationSupportKHR (0)",
+        "vkGetQueryPoolResults (0)",
+        "vkGetSwapchainImagesKHR (0)",
+        "vkMapMemory (0)",
+        "vkQueuePresentKHR (0)",
+        "vkQueueSubmit (0)",
+        "vkQueueWaitIdle (0)",
+        "vkResetCommandBuffer (0)",
+        "vkResetCommandPool (0)",
+        "vkResetFences (0)",
+        "vkUnmapMemory (0)",
+        "vkUpdateDescriptorSets (0)",
+        "vkWaitForFences (0)"
+      ]
+    },
+    {
+      "kind": "DelayImport",
+      "name": "d3d11.dll",
+      "symbols_with_hints_or_ordinals": [
+        "D3D11CreateDevice (0)"
+      ]
+    }
+  ],
+  "runtime_unchanged": true,
+  "runtime_sha256": "2126769905d75623e48ff7f77bae0f5c59c64743bd4aec021486855fe6e88154",
+  "runtime_source_edition": "Mochi 0.1.0 / Lemmylevni 1.1 base-r5-hf4",
+  "version_resource_comparison": {
+    "passed": true,
+    "source_commit": "59b6e3fafdfe567ba7519316fe1c5b5722b4ba91",
+    "method": "llvm-readobj --coff-resources; sole VERSIONINFO data, fixed-info header and version fields parsed",
+    "tool": "/workspace/library-files/lemmylevni-r4-resume-20261128/toolchain/tools/windows-cross/usr/lib/llvm-20/bin/llvm-readobj",
+    "unchanged": true,
+    "files": [
+      {
+        "kind": "baseline",
+        "path": "/workspace/library-files/lemmylevni-r5-hf4-20261129/build/core/OptiScaler.dll",
+        "sha256": "0dc0e2bed3d101b18a308508035356ab39be5e44b6bc26858f2f695ef5635d24",
+        "file_version": [
+          10,
+          0,
+          0,
+          1
+        ],
+        "product_version": [
+          1,
+          1,
+          0,
+          5
+        ],
+        "resource_bytes": 796,
+        "fixed_info_signature": "0xFEEF04BD",
+        "file_type": "DLL"
+      },
+      {
+        "kind": "new",
+        "path": "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/core/OptiScaler.dll",
+        "sha256": "bd3aef44a5c75ac12e0e75b37de8e4e1a96176134acc6384691ef6e0fcd12e29",
+        "file_version": [
+          10,
+          0,
+          0,
+          1
+        ],
+        "product_version": [
+          1,
+          1,
+          0,
+          5
+        ],
+        "resource_bytes": 796,
+        "fixed_info_signature": "0xFEEF04BD",
+        "file_type": "DLL"
+      }
+    ]
+  }
+}

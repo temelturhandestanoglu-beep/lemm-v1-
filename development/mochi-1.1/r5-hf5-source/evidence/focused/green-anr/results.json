@@ -1,0 +1,47 @@
+{
+  "passed": true,
+  "baseline": false,
+  "compile_exit": 0,
+  "run_exit": 0,
+  "scope": "Extracted production CPU lifecycle with modeled SDK/queue/resource boundaries; no GPU or FPS validation.",
+  "gpu_executed": false,
+  "fps_gain_verified": false,
+  "compile_command": [
+    "c++",
+    "-include",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler/diagnostics/HostProgress.h",
+    "-std=c++20",
+    "-O1",
+    "-Wall",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/OptiScaler",
+    "-I",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests",
+    "-I",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/external/streamline",
+    "-I",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/external/nvngx_dlss_sdk",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-anr/fixture.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-anr/fixture"
+  ],
+  "production_sha256": {
+    "OptiScaler/framegen/dlssg/DLSSG_Common.cpp": "79bb4a05c95145b794957bbddb600be4e1e75f1831a393ace5df0cbd9eb85529",
+    "OptiScaler/framegen/dlssg/DLSSG_Common.h": "dbf11c8c9ead5325786a1a8dca20626fdb014d169c4bf9698173da2e5491d921",
+    "OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp": "1895f332714e5947c1d343c92828d3d4fd78718700c7def9431d45bc8c73b098",
+    "OptiScaler/framegen/dlssg/DLSSG_Dx12.h": "9c0b908d64036167bef10b195c316659de3e9696402d53155b9e070675b6dd0b",
+    "OptiScaler/framegen/IFGFeature.cpp": "e5ddffdd77ff130886360356e9be1104237c6ef162b4e492aa6f86cc61ce38bf",
+    "OptiScaler/with_dx12/dx11_with_dx12_sc.cpp": "e7fccd93d3a45c823d8dcdc3d24abfa31b9ca5b489030202193b1345e10fe1c0",
+    "OptiScaler/hooks/FG_Hooks.cpp": "81b64d1994207c3709d5fba735e16e1ac1246f87ec8cab03cd9ccf05b236162a",
+    "OptiScaler/menu/menu_overlay_dx.cpp": "f19ac1ae4787e1e829d49f1d889ad5127b46ace26e94bf0e5981335997c4dfe0",
+    "OptiScaler/framegen/dlssg/GuideFormatState.h": "e8d35ae826ef2b97e3541468f90abfb8f4872cccd9c82d7f88582ba4f9a510e3"
+  },
+  "fixture_support_sha256": {
+    "OptiScaler/telemetry/FrameDropTrace.h": "59057e8ce3894aa36e00dcceb0260ce0c4c49fcee610725c9fd6ddace185259e",
+    "OptiScaler/telemetry/GpuTimingPlan.h": "961bc60c20551b519e8ad1a732570aa38f14388fe58bd2eecceb8f6d1bc62856",
+    "tests/fg_lifecycle_boundary103.h": "97e3e11aa20efcfa0b325095c7257377437a6694c913100ecbd5ccdd13e3d612"
+  },
+  "fixture_sha256": "184a028f69cb0020b84e9ca6f7e50f45b99d4ec975ae3b03e6af6a33e0416714"
+}

@@ -1,0 +1,73 @@
+{
+  "passed": true,
+  "compile_command": [
+    "c++",
+    "-include",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix/tests/present_progress_fixture.h",
+    "-I",
+    "/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-lifetime/present-submission.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-r5-hf5-20261129/build/focused/green-lifetime/present-submission"
+  ],
+  "compile_exit_code": 0,
+  "cases": [
+    {
+      "case": "partial-submit-before-serial",
+      "exit_code": 0,
+      "output": "PASS partial-submit-before-serial\n"
+    },
+    {
+      "case": "unconfirmed-cannot-resume",
+      "exit_code": 0,
+      "output": "PASS unconfirmed-cannot-resume\n"
+    },
+    {
+      "case": "permanent-failure-retains-buffer",
+      "exit_code": 0,
+      "output": "PASS permanent-failure-retains-buffer\n"
+    },
+    {
+      "case": "confirmed-pending-retains-buffer",
+      "exit_code": 0,
+      "output": "PASS confirmed-pending-retains-buffer\n"
+    },
+    {
+      "case": "event-wake-is-not-completion",
+      "exit_code": 0,
+      "output": "PASS event-wake-is-not-completion\n"
+    },
+    {
+      "case": "removed-device-is-not-completion",
+      "exit_code": 0,
+      "output": "PASS removed-device-is-not-completion\n"
+    },
+    {
+      "case": "unsubmitted-can-reset",
+      "exit_code": 0,
+      "output": "PASS unsubmitted-can-reset\n"
+    }
+  ],
+  "production_sections_sha256": {
+    "WAIT_POST": "b6aeb93a567a88f6597365a36d510ec4e4aa237ad099b3cda50549039009109c",
+    "WAIT": "e90014be67b4053deebe3207b1bbdc8add0d137cc893ad27e74e3e5a51cec8db",
+    "TIMEOUT": "5c971015643ed12150a43d66122149711b2cee12fee309ada748d720c9341776",
+    "RESUME": "00f6fc0e7127bb71b697daf88aacdfcff0bb51072dceb06b4833f150074103dd",
+    "RELEASE": "dea09ca4cfa7a2a20e1f0e03089c46ba3340c6a8c83d4cd34b0fe75195120228"
+  },
+  "source_sha256": "9914526abd83e868eb7baaf4241de5925a5a27b70f738953c9032caeab47ff2c",
+  "production_source_unchanged": true,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "modeled_boundaries": [
+    "D3D12 fence completed value",
+    "Win32 event wait",
+    "COM resource ownership"
+  ]
+}
