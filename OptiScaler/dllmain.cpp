@@ -3,6 +3,7 @@
 #include <framegen/nvngx/Nvngx_Custom.h>
 #include <dlssnr/backend/Selector.h>
 #include <dlssnr/backend/MochizukiIdle.h>
+#include "diagnostics/FaultEvidence.h"
 #include <dlssnr/backend/MochizukiRouteController.h>
 #include <psapi.h>
 #include "dllmain.h"
@@ -1701,6 +1702,7 @@ void CheckMemoryForProxies()
 
 DWORD WINAPI getGpuInfo(LPVOID hModuleVoid)
 {
+    Lemmylevni::Diagnostics::FaultEvidence::InitializeNative();
     DlssNr::Backend::MochizukiStartRoutes();
     // This thread runs after DllMain returns; CrashSnap prepares its worker here.
     dlssnr::crashsnap::EnableCrashSnap();
@@ -2311,6 +2313,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
     }
 
     case DLL_PROCESS_DETACH:
+        Lemmylevni::Diagnostics::FaultEvidence::Stop();
         // Explicit unload cannot unmap a borrowed worker module. Process termination is signal-only.
         if (lpReserved) DlssNr::Idle::processTerminating.store(true);
         dlssnr::crashsnap::DisableCrashSnap(); // Signal only; never wait under the loader lock.

@@ -246,6 +246,9 @@
     <ClInclude Include="gpu_time\GpuTime_Vk.h" />
     <ClInclude Include="hooks\Amdxc64_Hooks.h" />
     <ClInclude Include="DllNames.h" />
+    <ClInclude Include="diagnostics\FaultEvidence.h" />
+    <ClInclude Include="diagnostics\FaultEvidenceState.h" />
+    <ClInclude Include="diagnostics\FaultEvidenceSites.def" />
     <ClInclude Include="BuildInfo.h" />
     <ClInclude Include="exports\d3d12.h" />
     <ClInclude Include="exports\dbghelp.h" />
@@ -944,6 +947,7 @@
     <ClCompile Include="dlssnr\DlssNr_Menu.cpp" />
     <ClCompile Include="inputs\NVNGX_DLSS_Dx12.cpp" />
     <ClCompile Include="BuildInfo.cpp" />
+    <ClCompile Include="diagnostics\FaultEvidence.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="inputs\NVNGX_DLSS_Vk.cpp" />
     <ClCompile Include="upscalers\xess\XeSSFeature.cpp" />

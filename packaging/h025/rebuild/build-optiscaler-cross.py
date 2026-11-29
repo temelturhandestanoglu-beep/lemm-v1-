@@ -199,6 +199,7 @@ if not args.skip_generate:
 stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d_%H%M%S')
 revision = source_revision(REPO)
 (OBJ / 'resource_build_date.h').write_text(f'#define VER_BUILD_DATE "{stamp}"\n')
+(OBJ / 'resource_build_revision.h').write_text(f'#define OPTI_SOURCE_REVISION "{revision}"\n')
 (OBJ / 'resource_build_commit.h').write_text(f'#define VER_BUILD_COMMIT "{revision[:12]}"\n')
 
 entries = []

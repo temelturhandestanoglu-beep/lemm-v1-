@@ -1,0 +1,158 @@
+{
+  "format": 1,
+  "dictionary": 1,
+  "size": 148048,
+  "endian": 16909060,
+  "ready_offset": 0,
+  "header_offset": 4,
+  "header_words": 61,
+  "header_word_offsets": {
+    "magic": 0,
+    "format": 1,
+    "dictionary": 2,
+    "size": 3,
+    "endian": 4,
+    "arch": 5,
+    "pid": 6,
+    "birth": 7,
+    "capture": 9,
+    "frequency": 11,
+    "qpc": 13,
+    "utc": 15,
+    "product": 17,
+    "build": 25,
+    "revision": 49,
+    "checksum": 60
+  },
+  "controls_offset": 248,
+  "controls": [
+    "sequence",
+    "lossFlags",
+    "dropped",
+    "overwritten",
+    "failureGate"
+  ],
+  "pools": {
+    "live": [
+      268,
+      64
+    ],
+    "history": [
+      28172,
+      256
+    ],
+    "failures": [
+      139788,
+      16
+    ]
+  },
+  "slot_size": 436,
+  "slot_offsets": {
+    "writer": 0,
+    "published": 4,
+    "salt": 8,
+    "bank0": 12,
+    "bank1": 224
+  },
+  "record_words": 53,
+  "record_word_offsets": {
+    "invocation": 0,
+    "parent": 1,
+    "thread": 2,
+    "site": 3,
+    "evidence": 4,
+    "outcome": 5,
+    "domain": 6,
+    "kind": 7,
+    "entered": 8,
+    "returned": 10,
+    "raw": 12,
+    "correlation_mask": 14,
+    "correlation": 15,
+    "details_mask": 37,
+    "details": 38,
+    "checksum": 52
+  },
+  "tail_offsets": {
+    "live_owner": 146764,
+    "history_sequence": 147020,
+    "history_order": 147024
+  },
+  "correlation": [
+    "session",
+    "generation",
+    "frame",
+    "render",
+    "present",
+    "viewport",
+    "requestGeneration",
+    "ownerEpoch",
+    "sourceIdentity",
+    "sourceGeneration",
+    "job"
+  ],
+  "details": [
+    "object",
+    "expected",
+    "observed",
+    "auxiliaryError",
+    "phase",
+    "role",
+    "detail"
+  ],
+  "evidence": [
+    "ApplicationWork",
+    "FileIo",
+    "CpuLock",
+    "CpuWait",
+    "GpuFence",
+    "QueueSubmission",
+    "ExternalSdk",
+    "Present",
+    "Ipc"
+  ],
+  "outcome": [
+    "Running",
+    "Returned",
+    "Failed",
+    "Deferred",
+    "Cancelled",
+    "Unwound",
+    "NoResult"
+  ],
+  "domain": [
+    "None",
+    "HResult",
+    "Win32",
+    "Win32Wait",
+    "Ffx",
+    "XeFG",
+    "Ngx",
+    "ExceptionCode",
+    "Boolean",
+    "Vulkan"
+  ],
+  "kind": [
+    "Request",
+    "Queued",
+    "Started",
+    "Prepared",
+    "Submitted",
+    "Completed",
+    "Cancelled",
+    "Failure",
+    "Input",
+    "BridgeBinding",
+    "LongReturn",
+    "Transition",
+    "Scope"
+  ],
+  "sites": {
+    "1": [
+      "BridgeBinding",
+      "bridge",
+      "OptiScaler/diagnostics/FaultEvidence.cpp",
+      "authenticated host binding"
+    ]
+  }
+}

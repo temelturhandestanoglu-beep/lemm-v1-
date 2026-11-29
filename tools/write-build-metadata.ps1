@@ -40,4 +40,5 @@ function Write-BuildHeader([string]$Path,[string]$Value){
 }
 $date=[DateTime]::UtcNow.ToString('yyyyMMdd_HHmmss',[Globalization.CultureInfo]::InvariantCulture)
 Write-BuildHeader (Join-Path $output 'resource_build_date.h') ('#define VER_BUILD_DATE "'+$date+'"')
+Write-BuildHeader (Join-Path $output 'resource_build_revision.h') ('#define OPTI_SOURCE_REVISION "'+$revision+'"')
 Write-BuildHeader (Join-Path $output 'resource_build_commit.h') ('#define VER_BUILD_COMMIT "'+$revision.Substring(0,12)+'"')

@@ -1,0 +1,2 @@
+// Append only. IDs remain meaningful for every capture of dictionary version 1.
+FE_SITE(1, BridgeBinding, "bridge", "OptiScaler/diagnostics/FaultEvidence.cpp", "authenticated host binding")

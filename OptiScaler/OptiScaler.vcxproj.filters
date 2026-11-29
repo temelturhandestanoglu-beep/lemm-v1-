@@ -83,6 +83,9 @@
     <ClInclude Include="Logger.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="diagnostics\FaultEvidence.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="diagnostics\FaultEvidenceState.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="diagnostics\FaultEvidenceSites.def"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="BuildInfo.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -1171,6 +1174,7 @@
     <ClCompile Include="Config.cpp">
       <Filter>Config</Filter>
     </ClCompile>
+    <ClCompile Include="diagnostics\FaultEvidence.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="BuildInfo.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
