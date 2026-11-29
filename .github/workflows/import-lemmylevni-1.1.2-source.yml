@@ -1,0 +1,249 @@
+name: Import verified Lemmylevni 1.1.2 source history
+
+"on":
+  push:
+    branches: [publish/lemmylevni-1.1.2-source]
+    paths: [.github/workflows/import-lemmylevni-1.1.2-source.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lemmylevni-1.1.2-source-import
+  cancel-in-progress: false
+
+jobs:
+  import-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_HOST: github.com
+      GH_PROMPT_DISABLED: "1"
+      # Replace only this placeholder after the exact kit is uploaded to this repo.
+      SOURCE_ASSET_ID: 810202138
+    steps:
+      # No checkout, third-party actions, repository scripts or build commands.
+      - name: Verify the fixed release kit and create the source ref once
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import shutil
+          import stat
+          import subprocess
+          import sys
+          import tempfile
+          import zipfile
+
+          REPOSITORY = 'temelturhandestanoglu-beep/lemm-v1-'
+          IMPORT_REF = 'refs/heads/publish/lemmylevni-1.1.2-source'
+          TARGET_REF = 'refs/heads/source/lemmylevni-1.1.2-1361815'
+          REMOTE_URL = 'https://github.com/' + REPOSITORY + '.git'
+          HEAD = '13618158c033429e921c77a0c854d4480dc97499'
+          TREE = 'cf584044f5ad3ef16dec8ff52d8df3239967a99b'
+          ROOT = 'fafa40b7a151dc551b1390681b8a67cde8eb950f'
+          HF7 = 'd38da913800c079f1072d9fb8761a101818a56cc'
+          KIT_NAME = 'Lemmylevni-1.1.2-Tam-Kaynak.zip'
+          KIT_BYTES = 386347550
+          KIT_SHA256 = '55f5ac8e07412828261726a72ff0319c7b02ab5baf5e22f4afa3ae6e4054660c'
+          BUNDLE_NAME = 'Lemmylevni-1.1.2-Tam-Gecmis.bundle'
+          BUNDLE_BYTES = 385396075
+          BUNDLE_SHA256 = '12bc103a4ec77413faf46e1d52a1ef19e1800d4ba03c260ad1add5d972ab7eb5'
+          API_VERSION = '2026-03-10'
+
+          PRE_PUSH = '''#!/usr/bin/env python3
+          import sys
+          expected_url = 'https://github.com/temelturhandestanoglu-beep/lemm-v1-.git'
+          expected_ref = 'refs/heads/source/lemmylevni-1.1.2-1361815'
+          expected_head = '13618158c033429e921c77a0c854d4480dc97499'
+          def deny():
+              print('Source import refuses an existing ref, another ref, or another commit.', file=sys.stderr)
+              raise SystemExit(1)
+          if len(sys.argv) != 3 or sys.argv[2] != expected_url:
+              deny()
+          rows = [line.split() for line in sys.stdin if line.strip()]
+          if len(rows) > 1:
+              deny()
+          for row in rows:
+              if len(row) != 4:
+                  deny()
+              local_ref, local_oid, remote_ref, remote_oid = row
+              if (local_ref != expected_ref or local_oid != expected_head or
+                      remote_ref != expected_ref or remote_oid != '0' * 40):
+                  deny()
+          # Zero rows means no ref update; the caller still verifies the remote head.
+          '''
+
+          ASKPASS = '''#!/usr/bin/env python3
+          import os
+          import sys
+          prompt = sys.argv[1] if len(sys.argv) == 2 else ''
+          if prompt.startswith('Username for '):
+              print('x-access-token')
+          elif prompt.startswith('Password for '):
+              sys.stdout.write(os.environ['GH_TOKEN'] + '\\n')
+          else:
+              raise SystemExit(1)
+          '''
+
+          def require(condition, message):
+              if not condition:
+                  raise RuntimeError(message)
+
+          def sha256(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+          def command(argv, *, capture=True, stdout=None):
+              # The token remains in env; no URL, argument, config file or log contains it.
+              result = subprocess.run(argv, env=child_env, check=True,
+                  stdout=stdout if stdout is not None else subprocess.PIPE if capture else None,
+                  text=stdout is None)
+              return result.stdout.strip() if capture and stdout is None else ''
+
+          def api(endpoint):
+              return json.loads(command(['gh', 'api', '--hostname', 'github.com', '--method', 'GET',
+                  '-H', 'Accept: application/vnd.github+json', '-H', 'X-GitHub-Api-Version: ' + API_VERSION,
+                  endpoint]))
+
+          def git(*args):
+              return command(['git', '--git-dir=' + str(bare), '-c', 'credential.helper=',
+                  '-c', 'core.hooksPath=' + str(hooks), *args])
+
+          def remote_head():
+              # Authentication/transport failure raises; it is never treated as an absent ref.
+              lines = git('ls-remote', '--refs', REMOTE_URL, TARGET_REF).splitlines()
+              if not lines:
+                  return None
+              require(len(lines) == 1, 'Unexpected remote ref count')
+              fields = lines[0].split()
+              require(len(fields) == 2 and fields[1] == TARGET_REF and
+                      re.fullmatch('[0-9a-f]{40}', fields[0]), 'Unexpected remote ref response')
+              return fields[0]
+
+          def summary(text):
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as stream:
+                  stream.write(text + '\n')
+
+          work = None
+          try:
+              require(os.environ.get('GITHUB_REPOSITORY') == REPOSITORY, 'Wrong repository')
+              require(os.environ.get('GITHUB_REF') == IMPORT_REF, 'Wrong import branch')
+              require(os.environ.get('GITHUB_EVENT_NAME') == 'push', 'Only the fixed branch push is permitted')
+              asset_id = os.environ.get('SOURCE_ASSET_ID', '')
+              require(re.fullmatch('[1-9][0-9]*', asset_id) is not None, 'Replace SOURCE_ASSET_ID with the verified numeric release asset id')
+              require(bool(os.environ.get('GH_TOKEN')), 'GITHUB_TOKEN is unavailable')
+              require(all(shutil.which(tool) for tool in ('git', 'gh')), 'Runner requires git and gh')
+
+              work = Path(tempfile.mkdtemp(prefix='lmv112-source-import-', dir=os.environ['RUNNER_TEMP']))
+              bare, hooks = work / 'source.git', work / 'hooks'
+              hooks.mkdir()
+              template = work / 'empty-template'
+              template.mkdir()
+              askpass = work / 'askpass.py'
+              askpass.write_text(ASKPASS)
+              askpass.chmod(0o700)
+              (hooks / 'pre-push').write_text(PRE_PUSH)
+              (hooks / 'pre-push').chmod(0o700)
+              child_env = os.environ.copy()
+              for key in tuple(child_env):
+                  if key == 'GH_DEBUG' or key == 'GIT_CURL_VERBOSE' or key.startswith('GIT_TRACE'):
+                      child_env.pop(key)
+              child_env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL='/dev/null',
+                  GIT_TERMINAL_PROMPT='0', GIT_ASKPASS=str(askpass), LC_ALL='C')
+
+              endpoint = 'repos/' + REPOSITORY + '/releases/assets/' + asset_id
+              metadata = api(endpoint)
+              require(metadata.get('id') == int(asset_id) and metadata.get('name') == KIT_NAME and
+                      metadata.get('size') == KIT_BYTES and metadata.get('state') == 'uploaded',
+                      'Release asset identity/size/state differs')
+              if metadata.get('digest'):
+                  require(metadata['digest'] == 'sha256:' + KIT_SHA256, 'Release asset digest differs')
+              kit = work / KIT_NAME
+              with kit.open('xb') as stream:
+                  command(['gh', 'api', '--hostname', 'github.com', '--method', 'GET',
+                      '-H', 'Accept: application/octet-stream', '-H', 'X-GitHub-Api-Version: ' + API_VERSION,
+                      endpoint], capture=False, stdout=stream)
+              require(kit.stat().st_size == KIT_BYTES and sha256(kit) == KIT_SHA256, 'Downloaded kit hash or size differs')
+
+              bundle = work / BUNDLE_NAME
+              with zipfile.ZipFile(kit) as archive:
+                  members = [item for item in archive.infolist() if item.filename == BUNDLE_NAME]
+                  require(len(members) == 1, 'Expected exactly one named bundle member')
+                  item = members[0]
+                  mode = item.external_attr >> 16
+                  require(not item.is_dir() and not stat.S_ISLNK(mode) and
+                          item.file_size == BUNDLE_BYTES and not item.flag_bits & 1,
+                          'Bundle member type/size/encryption differs')
+                  with archive.open(item) as source, bundle.open('xb') as destination:
+                      shutil.copyfileobj(source, destination, 1024 * 1024)
+              require(bundle.stat().st_size == BUNDLE_BYTES and sha256(bundle) == BUNDLE_SHA256,
+                      'Extracted bundle hash or size differs')
+              with bundle.open('rb') as stream:
+                  header = []
+                  for _ in range(16):
+                      line = stream.readline(4096)
+                      require(line and len(line) < 4096, 'Invalid bundle header')
+                      if line == b'\n':
+                          break
+                      header.append(line.rstrip(b'\n'))
+                  else:
+                      raise RuntimeError('Oversized bundle header')
+              require(not any(line.startswith(b'-') for line in header), 'Incremental bundle prerequisites are forbidden')
+              require(header == [b'# v2 git bundle', (HEAD + ' HEAD').encode('ascii')], 'Unexpected bundle header/ref')
+
+              command(['git', '-c', 'init.templateDir=' + str(template), 'init', '--bare', str(bare)])
+              git('bundle', 'verify', str(bundle))  # Must pass in the empty bare repository.
+              require(git('bundle', 'list-heads', str(bundle)) == HEAD + ' HEAD', 'Unexpected advertised bundle ref')
+              git('fetch', '--no-tags', str(bundle), 'HEAD')
+              require(git('rev-parse', 'FETCH_HEAD') == HEAD, 'Fetched commit differs')
+              git('update-ref', TARGET_REF, HEAD, '0' * 40)  # Local bare ref only, create-if-absent.
+              git('symbolic-ref', 'HEAD', TARGET_REF)
+              require(git('rev-parse', 'HEAD') == HEAD, 'Local HEAD differs')
+              require(git('rev-parse', 'HEAD^{tree}') == TREE, 'Source tree differs')
+              require(git('rev-list', '--count', 'HEAD') == '435', 'Commit count differs')
+              require(git('rev-list', '--max-parents=0', 'HEAD') == ROOT, 'Root commit differs')
+              require(git('rev-parse', '--is-shallow-repository') == 'false', 'Shallow source is forbidden')
+              require(not (bare / 'objects/info/alternates').exists(), 'External object storage is forbidden')
+              git('merge-base', '--is-ancestor', HF7, HEAD)
+              git('fsck', '--full', '--strict', '--no-reflogs')
+
+              existing = remote_head()
+              if existing == HEAD:
+                  outcome = 'NOOP: the exact source ref already exists'
+              else:
+                  require(existing is None, 'Target ref exists at another commit; no update is permitted')
+                  # No force, tags, mirror, default-branch update or extra ref.
+                  # pre-push rejects a nonzero advertised old OID even if fast-forward.
+                  git('push', '--porcelain', '--no-progress', REMOTE_URL, TARGET_REF + ':' + TARGET_REF)
+                  outcome = 'Created the verified source ref'
+              require(remote_head() == HEAD, 'Final remote ref does not match the verified source')
+              published = api('repos/' + REPOSITORY + '/git/commits/' + HEAD)
+              require(published.get('sha') == HEAD and published.get('tree', {}).get('sha') == TREE,
+                      'GitHub commit/tree verification failed')
+              require(api('repos/' + REPOSITORY + '/git/commits/' + HF7).get('sha') == HF7,
+                      'HF7 commit is not available from GitHub')
+              summary('## ' + outcome + '\n\n'
+                  + '- Source: `' + HEAD + '`\n- Tree: `' + TREE + '`\n'
+                  + '- Ref: `' + TARGET_REF + '`\n- Complete local history verified: 435 commits.\n'
+                  + '- Kit and bundle SHA-256 verified; empty-repository bundle verification and strict fsck passed.\n'
+                  + '- Source import only. No build, Windows, game or GPU test was performed.\n'
+                  + '- GITHUB_TOKEN pushes do not establish successful product CI runs.\n')
+              print(outcome)
+          except Exception:
+              summary('## Source import failed\n\n'
+                  + 'No success claim is made. Check the failing step for download, integrity, ref, permission or runner errors. '
+                  + 'A push may have succeeded before a later read failed; rerunning verifies the same immutable target. '
+                  + 'No forced update or rollback is attempted.')
+              raise
+          finally:
+              if work is not None:
+                  shutil.rmtree(work)
+          PY
