@@ -252,12 +252,13 @@ int main(){XeFG_Dx12 f;Source(f,true);assert(!f.reset);Source(f,true,false,true)
 ''')
  print('PASS actual final-image reset branch / early-return guard: exact seeded F5 recovery, unsafe guides, cuts, gaps, rejected tags, override, occlusion and SDK toggle')
 if '--baseline' not in sys.argv:
- hook=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();a=hook.index('    bool mutexUsed = false;');b=hook.index('    // Final-image NR on the game',a)
- lease=hook[a:hook.index('    // Admit nonblocking DLSSG',a)]+function(hook,'    if (auto* native=state.currentFG;');release=function(hook,'    if (mutexUsed && mutexOwner != nullptr)')
+ hook=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text();a=hook.index('    LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;');b=hook.index('    // Final-image NR on the game',a)
+ lease=hook[a:hook.index('    // Admit nonblocking DLSSG',a)]+function(hook, '    const auto needsNativeGuideLease =')+';\n'+function(hook,'    if (auto* native=state.currentFG;');release=hook[hook.index('    frameLock.Release();'):hook.index('    // End/Sleep')]
  run(r'''#include <cassert>
 #include <initializer_list>
 #define LOG_TRACE(...)
-struct IFGFeature{struct{unsigned owner=2,locks=0,unlocks=0;void lock(unsigned n){++locks;owner=n;}void unlockThis(unsigned n){assert(n==owner);++unlocks;}unsigned getOwner(){return owner;}}Mutex;};
+constexpr int DXGI_ERROR_WAS_STILL_DRAWING=-14;
+struct IFGFeature{struct{unsigned owner=2,locks=0,unlocks=0;void lock(unsigned n){++locks;owner=n;}void unlockThis(unsigned n){assert(n==owner);++unlocks;}bool isOwnedByCurrentThread(){return false;}unsigned getOwner(){return owner;}}Mutex;};
 enum class FGOutput{XeFG,DLSSG,Other};enum class FGInput{Upscaler,Other};enum class SwapchainInteropApi{None,Other};
 namespace DlssNr::Backend{bool PresentWorkRequested(){return false;}}
 struct Option{bool v=true;bool value_or_default(){return v;}};

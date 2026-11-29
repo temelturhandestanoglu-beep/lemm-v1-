@@ -1,0 +1,149 @@
+#include "tests/fault_evidence/boundary_observer.h"
+namespace FE = FixtureEvidence::FE;
+constexpr auto heldSite = static_cast<FE::SiteId>(111);
+std::vector<FE::Record> recordsFor(FE::SiteId site, OwnedMutex& mutex, FE::Outcome outcome=FE::Outcome::Running) {
+    FE::Snapshot snapshot;
+    check(FE::ReadSnapshot(snapshot),"recorder snapshot");
+    std::vector<FE::Record> records;
+    for (const auto& slot : snapshot.live) {
+        const auto& r = slot.record;
+        if (slot.committed && r.site == site && r.outcome == outcome &&
+            (r.details.valid & FE::Details::Object) && r.details.object == reinterpret_cast<uintptr_t>(&mutex))
+            records.push_back(r);
+    }
+    return records;
+}
+int main(int argc,char** argv) {
+    if (argc != 2) return 2;
+    const std::string test=argv[1];
+    try {
+        FixtureEvidence::Install();
+        IDXGISwapChain4 native;
+        SdkChain sdk;
+        ID3D12CommandQueue queue;
+        XeFG_Dx12 fg;
+        auto& state=State::Instance();
+        state.currentFG=&fg;
+        state.currentFGSwapchain=&sdk;
+        state.swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
+        Config::Instance()->FGUseMutexForSwapchain.stored=true;
+        WrappedIDXGISwapChain4 inner(&native,&queue,nullptr,0,false);
+        sdk.canonical=&inner;
+        fg._swapChain=&sdk;
+        fg._presentOwnerIdentity=XeFG_Dx12::PresentOwnerIdentity(&sdk);
+        check(RegisterFGLifecycleOwner(&sdk),"shared SDK lifecycle registration");
+
+        const bool nativeGuide=test.starts_with("native-guide");
+        if (nativeGuide) {
+            state.swapchainInteropApi=SwapchainInteropApi::None;
+            Config::Instance()->DlssNrPresent.stored=true;
+        }
+        const bool dlssg=test=="dlssg-nonblocking";
+        if (dlssg) state.activeFgOutput=FGOutput::DLSSG;
+        const bool paused=test=="paused-suppression";
+        fg.paused=paused;
+        const bool early=test=="nonblocking-early";
+        if (early || paused) PresentTest::safe=false;
+        const bool probe=test=="probe";
+        const bool nonblocking=test.find("nonblocking")!=std::string::npos;
+        const UINT flags=probe?DXGI_PRESENT_TEST:nonblocking?DXGI_PRESENT_DO_NOT_WAIT:0;
+        const bool rejected=test=="same-555"||test=="same-1"||test=="native-guide-555"||test=="nonblocking-busy";
+        const bool borrowed=test=="nested-borrow"||test=="native-guide-borrow";
+        const unsigned preheld=borrowed?2:test=="same-1"?1:rejected||probe?555:0;
+        if (preheld) fg.Mutex.lock(preheld);
+        const bool heldAcrossCall=!preheld && !paused;
+        unsigned nativeEntries=0, done=0, statuses=0, suppressions=0;
+        unsigned caller=FixtureEvidence::id;
+        unsigned invocation=0;
+        const bool workerOutput=test=="worker-output";
+        std::future<bool> observer;
+        if (workerOutput) {
+            blockNative=true;
+            observer=std::async(std::launch::async,[&] {
+                nativeGate.Reached();
+                const auto live=recordsFor(heldSite,fg.Mutex);
+                const bool sawOwner=live.size()==1 && live.front().thread==caller && fg.Mutex.getOwner()==2;
+                nativeGate.Release();
+                return sawOwner;
+            });
+        }
+        const auto verifyHold=[&](bool ownedByPresent){
+            auto live=recordsFor(heldSite,fg.Mutex);
+            check(live.size()==(ownedByPresent?1u:0u),"wrong number of actual Present hold records");
+            if (ownedByPresent) {
+                const auto& r=live.front();
+                check(r.thread==caller && r.evidence==FE::EvidenceClass::CpuLock &&
+                    (r.details.valid&FE::Details::Role) && r.details.role==2,"wrong hold owner, class or operation");
+                check(fg.Mutex.getOwner()==2,"record without real ownership");
+                check((r.correlation.valid&FE::Correlation::Frame) && r.correlation.frame==37,
+                      "owner lost caller frame correlation");
+                if (invocation) check(invocation==r.invocation,"hold interrupted within call");
+                invocation=r.invocation;
+            }
+        };
+        PresentTest::suppress=[&]{++suppressions;verifyHold(true);PresentTest::safe=true;};
+        PresentTest::modernEnd=[&]{++done;verifyHold(heldAcrossCall);};
+        PresentTest::status=[&]{++statuses;verifyHold(heldAcrossCall);};
+        sdk.delegatePresent=borrowed||test=="worker-output";
+        struct NativeException {};
+        sdk.callback=[&](UINT sync,UINT f,const DXGI_PRESENT_PARAMETERS* args)->HRESULT {
+            ++nativeEntries;
+            verifyHold(heldAcrossCall);
+            if (test=="native-throws") throw NativeException{};
+            if (test=="worker-output") {
+                auto worker=std::async(std::launch::async,[&] {
+                    actor=2;
+                    check(!fg.Mutex.isOwnedByCurrentThread(),"worker inherited mutex");
+                    check(!(LmvEvidence::Current().valid&FE::Correlation::Frame),"worker inherited host frame");
+                    return inner.Present1(sync,f,args);
+                });
+                return worker.get();
+            }
+            return S_OK;
+        };
+        const auto call=[&] {
+            FE::Correlation host{};
+            host.valid=FE::Correlation::Frame;
+            host.frame=37;
+            LmvEvidence::Context context(host);
+            return FGHooks::hkFGPresent(&sdk,0,flags);
+        };
+        HRESULT result=S_OK;
+        if (test=="foreign-holder") {
+            fg.Mutex.lock(2);
+            auto waiter=std::async(std::launch::async,[&]{caller=FixtureEvidence::id;return call();});
+            const auto until=std::chrono::steady_clock::now()+std::chrono::seconds(2);
+            bool waiting=false;
+            while (std::chrono::steady_clock::now()<until) {
+                if (!recordsFor(FE::SiteId::FgLock,fg.Mutex).empty()) {waiting=true;break;}
+                std::this_thread::yield();
+            }
+            const bool prematureHold=!recordsFor(heldSite,fg.Mutex).empty();
+            fg.Mutex.unlockThis(2);
+            result=waiter.get();
+            check(waiting&&!prematureHold,"foreign wait did not precede actual hold");
+        } else {
+            bool threw=false;
+            try { result=call(); } catch(const NativeException&) {threw=true;}
+            check(threw==(test=="native-throws"),"SDK exception not propagated");
+        }
+        check(fg.Mutex.getOwner()==preheld,"Present stole or leaked a mutex");
+        check(recordsFor(heldSite,fg.Mutex).empty(),"live ownership survived release");
+        if (early || test=="native-throws") {
+            auto closed=recordsFor(heldSite,fg.Mutex,early?FE::Outcome::Returned:FE::Outcome::Unwound);
+            check(closed.size()==1 && closed.front().thread==caller && closed.front().details.role==2,
+                  "held span did not close on early return/unwind");
+            invocation=closed.front().invocation;
+        }
+        if (preheld) fg.Mutex.unlockThis(preheld);
+        if (rejected||early) check(result==DXGI_ERROR_WAS_STILL_DRAWING&&nativeEntries==0,"incompatible admission forwarded");
+        else check(result==S_OK&&nativeEntries==1,"wrong SDK forwarding count/result");
+        if (rejected||probe||early) check(!state.fgLastFrame&&!PresentTest::marked&&!PresentTest::latencyStarts&&
+            !PresentTest::admissions&&!statuses&&!done,"rejected/probe admission mutated frame or latency");
+        if (workerOutput) check(observer.get() && nativeCalls==1 && statuses==1 && done==1,"worker output or post-Present missing");
+        if (paused) check(suppressions==1 && invocation,"paused suppression omitted actual hold");
+        std::cout<<"{\"case\":\""<<test<<"\",\"passed\":true,\"hold_invocation\":"<<invocation
+                 <<",\"sdk_calls\":"<<nativeEntries<<",\"physical_calls\":"<<nativeCalls<<"}\n";
+        return 0;
+    } catch(const std::exception& error) {std::cerr<<test<<": "<<error.what()<<"\n";return 1;}
+}

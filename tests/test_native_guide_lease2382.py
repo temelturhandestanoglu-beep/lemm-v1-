@@ -31,8 +31,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     hooks = (root / 'OptiScaler/hooks/FG_Hooks.cpp').read_text()
     mutex = (root / 'OptiScaler/OwnedMutex.h').read_text()
-    lease = function(hooks, '    if (auto* native=state.currentFG;')
-    release = function(hooks, '    if (mutexUsed && mutexOwner != nullptr)')
+    lease = function(hooks, '    const auto needsNativeGuideLease =')+';\n'+function(hooks, '    if (auto* native=state.currentFG;')
+    release = hooks[hooks.index('    frameLock.Release();'):hooks.index('    // End/Sleep')]
     unit = r'''
 #include <cstdio>
 #include <cstdint>
@@ -43,6 +43,7 @@ def main():
 #define LOG_DEBUG(...)
 #define LOG_WARN(...)
 // @MUTEX@
+constexpr int DXGI_ERROR_WAS_STILL_DRAWING=-14;
 struct IFGFeature { OwnedMutex Mutex; };
 enum class FGOutput {XeFG,DLSSG,Other};
 enum class FGInput {Upscaler,Other};
@@ -64,15 +65,15 @@ int main(){
   IFGFeature owner,replacement;State state;state.currentFG=&owner;state.activeFgOutput=output;
   Config settings;settings.FGUseMutexForSwapchain.v=enabled;settings.DlssNrPresent.v=requested;
   auto* config=&settings;const bool willPresent=true;
-  bool mutexUsed=preleased;IFGFeature* mutexOwner=preleased?&owner:nullptr;
+  LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;
   IFGFeature* nativeSourceLease=preleased?&owner:nullptr;
-  if(preleased)owner.Mutex.lock(2);
+  if(preleased)check(guideLock.TryLock(&owner),"setup nonblocking admission");
   // @LEASE@
   // Native FG still prepares guides when NR is off. DLSSG's safety lease is
   // mandatory there too; XeFG retains its existing optional source lease.
   const bool expected=preleased || output==FGOutput::DLSSG || (requested && output==FGOutput::XeFG && enabled);
   check((nativeSourceLease==&owner)==expected,"guide preparation and Present need the exact admitted DLSSG owner");
-  check(mutexUsed==expected && (mutexOwner==&owner)==expected,"native admission records the lease it actually acquired");
+  check((guideLock.Owner()==&owner)==expected,"native admission records the lease it actually acquired");
   if(expected){
    bool entered=false;std::thread other([&]{entered=owner.Mutex.try_lock(555);if(entered)owner.Mutex.unlockThis(555);});other.join();
    check(!entered,"a settings/retirement thread cannot enter between guide preparation and native Present");
@@ -83,12 +84,12 @@ int main(){
  }
  for(int excluded=0;excluded<4;++excluded){
   IFGFeature owner;State state;state.currentFG=&owner;Config settings;auto* config=&settings;
-  bool willPresent=excluded!=0,mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;
+  bool willPresent=excluded!=0;LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;IFGFeature* nativeSourceLease=nullptr;
   if(excluded==1)state.currentFeature=&owner;
   if(excluded==2)state.activeFgInput=FGInput::Other;
   if(excluded==3)state.swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
   // @LEASE@
-  check(!mutexUsed&&!nativeSourceLease&&!mutexOwner,"TEST, upscaler-input and bridge routes retain their own admission");
+  check(!guideLock.Owner()&&!frameLock.Owner()&&!nativeSourceLease,"TEST, upscaler-input and bridge routes retain their own admission");
  }
  std::printf("Native guide lease: %u checks, %u failures; actual CPU mutex and production admission blocks\n",checks,failures);
  return failures?1:0;

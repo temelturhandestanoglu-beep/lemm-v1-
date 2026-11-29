@@ -19,7 +19,7 @@ provider = (root / "OptiScaler/framegen/xefg/XeFG_Dx12.cpp").read_text()
 hook = (root / "OptiScaler/hooks/FG_Hooks.cpp").read_text()
 mutex = (root / "OptiScaler/OwnedMutex.h").read_text()
 start = hook.index("HRESULT FGHooks::FGPresent(")
-prefix = hook[start:hook.index("    bool mutexUsed = false;", start)]
+prefix = hook[start:hook.index("    LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;", start)]
 start = hook.index("        const bool prepared = bridgeDlssg", start)
 prepare = hook[start:hook.index("\n    }\n    else if (willPresent", start)]
 start = hook.index("    const auto* hostGuideOwner = ", start)

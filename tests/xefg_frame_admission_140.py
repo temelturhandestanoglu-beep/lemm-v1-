@@ -652,7 +652,7 @@ HRESULT o_FGSCPresent1(IDXGISwapChain1*,UINT sync,UINT flags,const DXGI_PRESENT_
 HRESULT hook(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
  DLSSG_Dx12* bridgeDlssg=nullptr;void* localToken=nullptr;
 '''
-    body=early+'(void)mutexUsed;(void)mutexOwner;(void)nativeSourceLease;bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;bool nativeForwarded=false,fgFeatureActive=true;HRESULT result;'+forward+'\n    return result;\n}\n'
+    body=early+'(void)guideLock;(void)frameLock;(void)nativeSourceLease;bool xefgPreparationRejected=false;[[maybe_unused]] bool finalImagePrepared=false;auto* fg=state.currentFG;'+preparation+'(void)xefgPreparationRejected;bool willPresent=true,finalImageOwned=true;bool nativeForwarded=false,fgFeatureActive=true;HRESULT result;'+forward+'\n    return result;\n}\n'
     run('#include <initializer_list>\n'+prelude+body+r'''int main(){
  IDXGISwapChain chain;DXGI_PRESENT_PARAMETERS params;static XeFG_Dx12 fg;state.currentFG=&fg;
  for(bool modern:{false,true})for(bool matched:{false,true})for(UINT flags:{0u,DXGI_PRESENT_TEST,DXGI_PRESENT_DO_NOT_WAIT})for(bool present1:{false,true}){

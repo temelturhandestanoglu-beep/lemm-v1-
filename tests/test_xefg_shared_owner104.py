@@ -11,6 +11,7 @@ p = argparse.ArgumentParser()
 p.add_argument('--source', type=Path, default=Path(__file__).resolve().parents[1])
 p.add_argument('--out', type=Path, required=True)
 p.add_argument('--source-ref', help='Extract production bodies from this git ref instead of the working tree')
+p.add_argument('--present-lock', action='store_true', help='Run mutex-enabled HF7 admission and lifetime cases')
 a = p.parse_args()
 a.source, a.out = a.source.resolve(), a.out.resolve()
 a.out.mkdir(parents=True, exist_ok=True)
@@ -36,6 +37,8 @@ fixture = fixture.replace('struct IDXGISwapChain: IDXGIDeviceSubObject {', '''st
  HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC* out){*out={};return S_OK;}
  unsigned GetCurrentBackBufferIndex(){return 0;}''')
 fixture += (here / 'xefg_shared_owner104.cpp.in').read_text()
+if a.present_lock:
+    fixture = fixture[:fixture.index('int main(int argc,char** argv){')] + (here / 'fg_present_lock_hf7.cpp.in').read_text()
 fixture = fixture.replace('@SUPPORT@', (here / 'xefg_shared_owner104_support.h').read_text())
 
 swap = 'OptiScaler/wrapped/wrapped_swapchain.cpp'
@@ -110,7 +113,7 @@ for path in ['OptiScaler/framegen/lifecycle/FrameBundle.h', 'OptiScaler/OwnedMut
 (a.out / 'actual.cpp').write_text(fixture)
 cmd = ['g++', '-std=c++20', '-O1', '-g', '-pthread', '-fsanitize=address,undefined',
        '-fno-sanitize-recover=all', '-no-pie', '-Wl,--wrap=pthread_rwlock_wrlock',
-       '-I' + str(a.out), '-I' + str(a.source), str(a.out / 'actual.cpp'), '-o', str(a.out / 'actual')]
+       '-I' + str(a.source / 'OptiScaler'), '-I' + str(a.out), '-I' + str(a.source), str(a.out / 'actual.cpp'), '-o', str(a.out / 'actual')]
 compile_result = subprocess.run(cmd, capture_output=True, text=True)
 (a.out / 'compile.log').write_text(compile_result.stdout + compile_result.stderr)
 cases = []
@@ -134,6 +137,10 @@ else:
                   'shared-nested-nonblocking-present', 'shared-worker-nonblocking-present1',
                   'shared-nested-probe-present', 'shared-native-busy-present1',
                   'shared-native-removed-present1']
+    if a.present_lock:
+        names = ['same-555', 'same-1', 'nested-borrow', 'native-guide-borrow', 'native-guide-555',
+                 'native-guide', 'worker-output', 'foreign-holder', 'native-throws', 'probe',
+                 'nonblocking', 'nonblocking-busy', 'nonblocking-early', 'dlssg-nonblocking', 'paused-suppression']
     for name in names:
         run = subprocess.run([str(a.out / 'actual'), name], capture_output=True, text=True, timeout=8,
                              env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
@@ -155,7 +162,7 @@ result = {'source': str(a.source), 'source_commit': head, 'source_ref': a.source
           'compile_command': cmd, 'compile_exit': compile_result.returncode, 'production': manifest,
           'fixture_sha256': {name: hashlib.sha256((here / name).read_bytes()).hexdigest() for name in [
               'test_xefg_shared_owner104.py', 'xefg_shared_owner104.cpp.in',
-              'xefg_shared_owner104_support.h', 'xefg_present_admission104.cpp.in']},
+              'xefg_shared_owner104_support.h', 'xefg_present_admission104.cpp.in', *(['fg_present_lock_hf7.cpp.in'] if a.present_lock else [])]},
           'cases': cases}
 (a.out / 'results.json').write_text(json.dumps(result, indent=2) + '\n')
 raise SystemExit(compile_result.returncode or int(any(row['exit_code'] for row in cases)))

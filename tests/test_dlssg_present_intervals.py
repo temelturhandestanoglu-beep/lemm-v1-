@@ -58,7 +58,7 @@ fragments = {
     'interval_end': boundary_end,
     'lock': block(hooks, '    if (willPresent && fg != nullptr && fg->IsActive() && !fg->IsPaused() &&\n        config->FGUseMutexForSwapchain'),
     'gate': block(hooks, '    if (state.activeFgOutput == FGOutput::DLSSG && finalImageOwned'),
-    'unlock': block(hooks, '    if (mutexUsed && mutexOwner != nullptr)'),
+    'unlock': hooks[hooks.index('    frameLock.Release();'):hooks.index('    // End/Sleep')],
     'probe': block(hooks, '    if ((Flags & DXGI_PRESENT_TEST) != 0)'),
     'present_entry': present_entry,
     'nested': block(hooks,'template<class Forward>\nstatic HRESULT ForwardNestedPresent('),
@@ -224,8 +224,8 @@ struct XeFG_Dx12 : IFGFeature {
 HRESULT FGHooks::FGPresent(IDXGISwapChain* This,UINT SyncInterval,UINT Flags,const DXGI_PRESENT_PARAMETERS* pPresentParameters){
     // @present_entry@
     // @probe@
-    bool willPresent=true,mutexUsed=false;
-    IFGFeature* fg=state.currentFG;IFGFeature* mutexOwner=nullptr;
+    bool willPresent=true;
+    IFGFeature* fg=state.currentFG;LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;
     auto* config=&configObject;
     // @lock@
     const auto finalImageChain=state.currentFGSwapchain;

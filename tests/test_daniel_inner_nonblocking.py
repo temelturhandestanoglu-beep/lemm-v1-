@@ -51,7 +51,7 @@ def main():
     early_signature='    if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && state.activeFgOutput == FGOutput::DLSSG &&'
     early=function(hook,early_signature) if early_signature in hook else ''
     match=function(hook,'template<class Current>\nstatic DlssgSourceMatch MatchDlssgSource(')
-    unlock=function(hook,'    if (mutexUsed && mutexOwner != nullptr)')
+    unlock=hook[hook.index('    frameLock.Release();'):hook.index('    // End/Sleep')]
     assert 'if ((Flags & DXGI_PRESENT_DO_NOT_WAIT) != 0 && xefgOwner)' in hook
     old=function(fixture,'HRESULT LocalPresent(')
     new='''// Native COM identity is a controlled boundary; admission uses the actual matcher.
@@ -69,7 +69,7 @@ HRESULT LocalPresent(Native* real,UINT sync,UINT flags,const DXGI_PRESENT_PARAME
  const bool willPresent=(flags & DXGI_PRESENT_TEST)==0;
  auto* config=Config::Instance();auto* fg=State::Instance().currentFG;
  const auto forwardOriginal=[&]{return p?real->Present1(sync,flags,p):real->Present(sync,flags);};
- bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;(void)nativeSourceLease;
+ LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;IFGFeature* nativeSourceLease=nullptr;(void)nativeSourceLease;
 '''+early+'''\n ++bookkeeping;\n'''+lock+'''
  const auto result=p?real->Present1(sync,flags,p):real->Present(sync,flags);
 '''+unlock+'''

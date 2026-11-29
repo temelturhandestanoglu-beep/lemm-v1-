@@ -212,7 +212,7 @@ def main():
     paths = [repo / p for p in ["OptiScaler/OwnedMutex.h", "OptiScaler/hooks/FG_Hooks.cpp", "OptiScaler/framegen/xefg/XeFG_Dx12.cpp"]]
     raw_mutex, hook, provider = [p.read_text() for p in paths]
     prefix = hook[hook.index("HRESULT FGHooks::FGPresent("):]
-    prefix = prefix[:prefix.index("    bool mutexUsed = false;")] + '    throw std::runtime_error("unexpected non-XeFG path");\n}\n'
+    prefix = prefix[:prefix.index("    LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;")] + '    throw std::runtime_error("unexpected non-XeFG path");\n}\n'
     bodies = {
         "mutex": raw_mutex[raw_mutex.index("class OwnedMutex"):],
         "hook": prefix,

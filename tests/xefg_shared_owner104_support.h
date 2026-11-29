@@ -23,6 +23,11 @@ struct IFeature {
  template<class T>void ReadDetailedGpuTimes(T*,std::vector<DetailedGpuTime>&){}
 };
 struct IFeature_Dx11:IFeature {std::optional<double> ReadUpscalerTime(ID3D11DeviceContext*){return {};}};
+namespace PresentTest {
+ inline std::function<void()> modernEnd, status, suppress;
+ inline bool safe=true;
+ inline std::atomic<unsigned> marked=0, latencyStarts=0, admissions=0;
+}
 struct IFGFeature {
  OwnedMutex Mutex;virtual ~IFGFeature()=default;
  struct Generation {unsigned Get()const{return 1;}} streamlineInputGeneration;
@@ -61,8 +66,8 @@ struct XeFG_Dx12:IFGFeature_Dx12 {
  struct PresentTicket {struct {bool generationEnabled=true;int acceptedInterpolations=1;}sample;FrameKey frame;bool prepared=true;};
  xefg::GenerationAccess access;auto GenerationAccess(){return &access;}
  xefg::PresentObservation observation;auto Observation(){return &observation;}
- bool PresentSafe(bool)const{return true;}
- void SkipPresentAdmission(){}void BeginPresentAdmission(){}void SuppressAdmission(){}
+ bool PresentSafe(bool)const{return PresentTest::safe;}
+ void SkipPresentAdmission(){}void BeginPresentAdmission(){++PresentTest::admissions;}void SuppressAdmission(){if(PresentTest::suppress)PresentTest::suppress();}
  unsigned RequestedInterpolationCount()const{return 1;}unsigned AcceptedInterpolationCount()const{return 1;}
  void* SwapchainContext()override{return _swapChainContext;}
  PresentTicket CapturePresentTicket(PresentSource){return {};}
@@ -101,7 +106,7 @@ struct State {
  struct SL {
   bool modernRoute(){return false;}bool modernPresent(XeFG_Dx12*){return true;}
   void modernSkipPresent(XeFG_Dx12*){}void modernDebugPresent(XeFG_Dx12*,IDXGISwapChain*,bool){}
-  void modernEndPresent(XeFG_Dx12*,bool){}
+  void modernEndPresent(XeFG_Dx12*,bool){if(PresentTest::modernEnd)PresentTest::modernEnd();}
  }slFGInputs;
  static State& Instance(){static State s;return s;}
 };
@@ -112,7 +117,7 @@ namespace TvCadence {
   std::array<unsigned,3> outputIdentity{};};
 }
 namespace InputCommon {
- void mark_present_start(IUnknown*){}
+ void mark_present_start(IUnknown*){++PresentTest::marked;}
  std::uint64_t begin_tv_cadence(TvCadence::Input,std::uintptr_t,std::uint64_t){return 0;}
  bool tv_cadence_owns_cap(){return false;}void end_tv_cadence(std::uint64_t,bool){}
  void fg_game_present(ID3D12CommandQueue*,bool,unsigned){}
@@ -134,7 +139,7 @@ namespace DlssNr::LegacyFrame {
  SourceStamp SwapchainSource(IDXGISwapChain* p){return {FrameLifecycle::Dx12::Identity(p)};}
 }
 namespace MenuOverlayDx {void FrameGenerationReturned(DlssNr::LegacyFrame::SourceStamp){}}
-namespace LegacyLatency {void PresentStart(){}void PresentEnd(bool){}}
+namespace LegacyLatency {void PresentStart(){++PresentTest::latencyStarts;}void PresentEnd(bool){}}
 namespace ResTrack_Dx12 {void ClearPossibleHudless(){}}
 namespace Hudfix_Dx12 {void PresentStart(){}void PresentEnd(){}}
 inline void ffxPresentCallback(){}namespace FSR3FG {void ffxPresentCallback(){}}
@@ -145,7 +150,10 @@ struct StreamlineProxy {
  static auto GetNewFrameToken(){return static_cast<sl::Result(*)(sl::FrameToken*&,const uint32_t*)>(nullptr);}
  static auto ReflexSleep(){return static_cast<sl::Result(*)(const sl::FrameToken&)>(nullptr);}
 };
-namespace XeFGProxy {auto GetLastPresentStatus(){return static_cast<int(*)(void*,xefg_swapchain_present_status_t*)>(nullptr);}}
+namespace XeFGProxy {
+ int status(void*,xefg_swapchain_present_status_t*){PresentTest::status();return XEFG_SWAPCHAIN_RESULT_SUCCESS;}
+ auto GetLastPresentStatus(){return PresentTest::status ? status : nullptr;}
+}
 namespace Lemmylevni::Diagnostics::Frame103 {
  void Request(unsigned,ID3D12CommandQueue*){}
  struct Call {Call(std::uintptr_t,UINT,const char*){}void Finish(HRESULT){}};

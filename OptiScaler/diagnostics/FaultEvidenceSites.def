@@ -109,3 +109,4 @@ FE_SITE(107, MochiProducerSignal, "backend", "OptiScaler/dlssnr/backend/LmxxfBac
 FE_SITE(108, DanielSessionBinding, "nvngx", "OptiScaler/framegen/nvngx/DanielRuntime.cpp", "bind mutable settings to process lifetime")
 FE_SITE(109, DanielPrepareStage, "backend", "OptiScaler/dlssnr/backend/DanielNrBackend.cpp", "Daniel background preparation stage and workspace slot")
 FE_SITE(110, DanielPrepareException, "backend", "OptiScaler/dlssnr/backend/DanielNrBackend.cpp", "Daniel preparation exception at last entered stage")
+FE_SITE(111, FgLockHeld, "hooks", "OptiScaler/diagnostics/FaultEvidenceOperations.h", "FGPresent owns provider mutex through operation with recorded label")

@@ -69,19 +69,18 @@ int Run(const std::string& name){
  config->enabled=name!="fg-off";config->FGEnabled=config->enabled;
  config->FGUseMutexForSwapchain=true;state.fgChanged=true;
  const unsigned Flags=preleased?DXGI_PRESENT_DO_NOT_WAIT:0;
- bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;
+ LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;IFGFeature* nativeSourceLease=nullptr;
  // This composition selects only DLSSG; it has no SDK transaction entry.
  const auto lifecycleRole=FrameLifecycle::PresentRole::Physical;
 '''+function(hook,'    const auto forwardOriginal =')+';\n'+early+r'''
- struct LeaseCleanup{IFGFeature*& owner;~LeaseCleanup(){if(owner && owner->Mutex.isOwnedByCurrentThread())owner->Mutex.unlockThis(2);}}cleanup{mutexOwner};
 '''+next(line.strip() for line in hook.splitlines() if 'MenuOverlayDx::FinalImageFrameGen(This,nativeSourceLease);' in line)+r'''
  Check(!state.fgChanged,"actual state evaluation did not consume the changed flag");
  if(preleased){
-   Check(mutexUsed && mutexOwner==&presenter && nativeSourceLease==&presenter,"exact provider lease was not forwarded");
+   Check(guideLock.Owner()==&presenter && nativeSourceLease==&presenter,"exact provider lease was not forwarded");
    Check(presenter.Mutex.isOwnedByCurrentThread() && presenter.Mutex.getOwner()==2,"inner state update released the caller's Present lease");
    bool entered=false;std::thread other([&]{entered=presenter.Mutex.try_lock(999);if(entered)presenter.Mutex.unlockThis(999);});other.join();
    Check(!entered,"another thread entered before Present released its lease");
-   mutexOwner->Mutex.unlockThis(2);
+   guideLock.Release();
  }else Check(presenter.Mutex.getOwner()==0,"ordinary EvaluateState leaked its own mutex");
  std::cout<<"case="<<name<<" pass=1 caller_lease_preserved="<<preleased<<" mutex_owner="<<presenter.Mutex.getOwner()<<'\n';
  return 0;

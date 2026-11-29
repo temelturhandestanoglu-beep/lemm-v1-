@@ -43,12 +43,12 @@ int Admission(){
  auto& state=State::Instance();auto* config=Config::Instance();
  auto* This=state.currentFGSwapchain;const unsigned SyncInterval=0;const void* pPresentParameters=nullptr;
  const unsigned Flags=DXGI_PRESENT_DO_NOT_WAIT;
- bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;IFGFeature* nativeSourceLease=nullptr;
+ LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;IFGFeature* nativeSourceLease=nullptr;
  // This composition selects only DLSSG; it has no SDK transaction entry.
  const auto lifecycleRole=FrameLifecycle::PresentRole::Physical;
 '''+function(hook,'    const auto forwardOriginal =')+';\n'+early+r'''
  MenuOverlayDx::FinalImageFrameGen(nullptr,nativeSourceLease);
- if(mutexUsed && mutexOwner)mutexOwner->Mutex.unlockThis(2);
+ guideLock.Release();
  return 0;
 }
 int main(int argc,char**argv){

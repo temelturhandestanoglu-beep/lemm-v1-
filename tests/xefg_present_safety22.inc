@@ -33,7 +33,7 @@ void XeFG_Dx12::StaticDispatch(bool dynamic)
         // @prepare@
     }
     else{
-        bool mutexUsed=false;IFGFeature* mutexOwner=nullptr;
+        LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;
         // @paused@
     }
     HRESULT result;

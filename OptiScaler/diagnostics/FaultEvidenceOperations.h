@@ -93,6 +93,62 @@ inline bool LockResult(Site site,const void* mutex,bool acquired) noexcept {
 template<class Fn> void Lock(Site site,const void* mutex,Fn&& operation) {
     Scope span(site,EvidenceClass::CpuLock,Current(),Object(mutex));operation();span.Finish(Outcome::Returned);
 }
+// OwnedMutex::getOwner() is an operation label. Only the acquiring thread may
+// borrow label 2, and only a lease that actually acquired it can release it.
+template<class Feature>
+class PresentMutexLease
+{
+    static constexpr uint32_t operation = 2;
+    Feature* owner = nullptr;
+    Span held{};
+    int exceptions = 0;
+
+    void Acquired(Feature* feature) noexcept
+    {
+        owner = feature;
+        auto d = Object(&feature->Mutex);
+        d.valid |= Details::Role;
+        d.role = operation;
+        held = Begin(Site::FgLockHeld, EvidenceClass::CpuLock, Current(), d);
+        if (held.invocation) exceptions = Adapter::countExceptions.load()();
+    }
+
+public:
+    PresentMutexLease() = default;
+    PresentMutexLease(const PresentMutexLease&) = delete;
+    PresentMutexLease& operator=(const PresentMutexLease&) = delete;
+    ~PresentMutexLease() { Release(); }
+
+    bool LockOrBorrow(Feature* feature)
+    {
+        if (feature->Mutex.isOwnedByCurrentThread())
+            return feature->Mutex.getOwner() == operation;
+        Lock(Site::FgLock, &feature->Mutex, [&] { feature->Mutex.lock(operation); });
+        Acquired(feature);
+        return true;
+    }
+
+    bool TryLock(Feature* feature)
+    {
+        if (!LockResult(Site::FgLock, &feature->Mutex, feature->Mutex.try_lock(operation)))
+            return false;
+        Acquired(feature);
+        return true;
+    }
+
+    Feature* Owner() const noexcept { return owner; }
+
+    void Release() noexcept
+    {
+        if (!owner) return;
+        // Publish the end before unlock can admit another thread on this mutex.
+        if (held.invocation)
+            End(held, Adapter::countExceptions.load()() > exceptions ? Outcome::Unwound : Outcome::Returned);
+        owner->Mutex.unlockThis(operation);
+        owner = nullptr;
+    }
+};
+
 template<class Handle,class Fn,class Error> auto OpenFile(Site site,Handle invalid,Fn&& operation,Error&& lastError) {
     Scope scope(site,EvidenceClass::FileIo,Current());
     const auto handle=operation();

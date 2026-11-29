@@ -810,6 +810,12 @@
       "backend",
       "OptiScaler/dlssnr/backend/DanielNrBackend.cpp",
       "Daniel preparation exception at last entered stage"
+    ],
+    "111": [
+      "FgLockHeld",
+      "hooks",
+      "OptiScaler/diagnostics/FaultEvidenceOperations.h",
+      "FGPresent owns provider mutex through operation with recorded label"
     ]
   },
   "record_flags": {

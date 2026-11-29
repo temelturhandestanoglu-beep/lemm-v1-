@@ -16,7 +16,7 @@ def between(src, start, end):
     return src[begin:src.index(end,begin)]
 timing = between(menu,'    // Frames without guides are not frame generation frames.', '    if (!usable && !cutOwner')
 present_entry=hook[hook.index('HRESULT FGHooks::FGPresent('):]
-gates = between(present_entry,'    auto* xefgOwner =','    bool mutexUsed = false;')
+gates = between(present_entry,'    auto* xefgOwner =','    LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;')
 selection = between(provider,'    auto frameRenderTime = XeFGPacing::RenderTimeMs();','    // Report what the provider')
 # Compile the returned-Present branch before the worker wake and the actual hook return dispatch.
 arrival = (between(menu,'void MenuOverlayDx::FrameGenerationPresent(bool returned)', '    const double returnedAt')+'}') if 'FrameGenerationPresent(bool returned)' in menu else ''

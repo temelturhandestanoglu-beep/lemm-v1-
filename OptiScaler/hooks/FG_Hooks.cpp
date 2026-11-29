@@ -1545,10 +1545,10 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     {
         // Retain the lease through native forwarding: a concurrent rearm
         // between a successful Off and this Present would invalidate the proof.
-        auto admissionLock = Lemmylevni::Diagnostics::HostProgress::Call(
-            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
-            [&] { return OwnedTryLockGuard(xefgOwner->Mutex, 2); });
-        if (!LmvEvidence::LockResult(LmvEvidence::Site::FgLock,&xefgOwner->Mutex,static_cast<bool>(admissionLock)))
+        LmvEvidence::PresentMutexLease<XeFG_Dx12> admissionLock;
+        if (!Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
+                [&] { return admissionLock.TryLock(xefgOwner); }))
             return DXGI_ERROR_WAS_STILL_DRAWING;
         MenuOverlayDx::DiscardFrameGenerationTiming();
         xefgOwner->SkipPresentAdmission();
@@ -1559,8 +1559,7 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         state.slFGInputs.modernSkipPresent(xefgOwner);
         return forwardOriginal();
     }
-    bool mutexUsed = false;
-    IFGFeature* mutexOwner = nullptr;
+    LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;
     IFGFeature* nativeSourceLease = nullptr;
     // Admit nonblocking DLSSG calls before any frame/latency/NR bookkeeping.
     // The wrapper's optional swapchain mutex does not cover EvaluateState's
@@ -1585,16 +1584,26 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         auto* owner = state.currentFG;
         if (!Lemmylevni::Diagnostics::HostProgress::Call(
                 Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
-                [&] { return LmvEvidence::LockResult(LmvEvidence::Site::FgLock,&owner->Mutex,owner->Mutex.try_lock(2)); }))
+                [&] { return guideLock.TryLock(owner); }))
             return DXGI_ERROR_WAS_STILL_DRAWING;
-        mutexOwner = owner;
         nativeSourceLease = owner;
-        mutexUsed = true;
     }
     bool xefgPreparationRejected = false;
     auto willPresent = (Flags & DXGI_PRESENT_TEST) == 0;
-    // Capture may prepare latency on a render worker. This source scope cancels
-    // unfinished preparation, serializes bounded CPU mutation, and remains
+    // Capture may prepare latency on a render worker. Reject incompatible
+    // reentry before advancing source, timing or SDK admission state.
+    const auto needsNativeGuideLease = [&] {
+        return !state.currentFeature && state.activeFgInput == FGInput::Upscaler &&
+               state.swapchainInteropApi == SwapchainInteropApi::None &&
+               (state.activeFgOutput == FGOutput::DLSSG ||
+                (state.activeFgOutput == FGOutput::XeFG && config->FGUseMutexForSwapchain.value_or_default() &&
+                 (config->DlssNrPresent.value_or_default() || DlssNr::Backend::PresentWorkRequested())));
+    };
+    if (auto* candidate = state.currentFG; candidate && candidate->Mutex.isOwnedByCurrentThread() &&
+        candidate->Mutex.getOwner() != 2 &&
+        ((config->FGUseMutexForSwapchain.value_or_default() && candidate->IsActive() && !candidate->IsPaused()) ||
+         needsNativeGuideLease()))
+        return DXGI_ERROR_WAS_STILL_DRAWING;
 
     if (willPresent)
     {
@@ -1627,17 +1636,13 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
     // warm hold/rearm mutates the same state as EvaluateState, whose internal
     // mutex is mandatory even when the optional swapchain mutex is disabled.
     // Nonblocking DLSSG admission may already own this lease; never lock twice.
-    if (auto* native=state.currentFG; !mutexUsed && willPresent && native && !state.currentFeature &&
-        (state.activeFgOutput==FGOutput::DLSSG || config->DlssNrPresent.value_or_default() ||
-         DlssNr::Backend::PresentWorkRequested()) &&
-        (state.activeFgOutput==FGOutput::DLSSG || state.activeFgOutput==FGOutput::XeFG) &&
-        state.activeFgInput==FGInput::Upscaler && state.swapchainInteropApi==SwapchainInteropApi::None &&
-        (state.activeFgOutput==FGOutput::DLSSG || config->FGUseMutexForSwapchain.value_or_default()))
+    if (auto* native=state.currentFG; !nativeSourceLease && willPresent && native && needsNativeGuideLease())
     {
-        Lemmylevni::Diagnostics::HostProgress::Call(
-            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock, [&] { LmvEvidence::Lock(LmvEvidence::Site::FgLock,&native->Mutex,[&]{native->Mutex.lock(2);}); });
-        mutexOwner=nativeSourceLease=native;
-        mutexUsed=true;
+        if (!Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
+                [&] { return guideLock.LockOrBorrow(native); }))
+            return DXGI_ERROR_WAS_STILL_DRAWING;
+        nativeSourceLease = native;
     }
     // Final-image NR on the game's frame and XeFG's inputs, before anything below reads FG state
     if (willPresent)
@@ -1704,10 +1709,10 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         !(fg->Mutex.getOwner() == 2 && fg->Mutex.isOwnedByCurrentThread()))
     {
         LOG_TRACE("Waiting FG->Mutex 2, current: {}", fg->Mutex.getOwner());
-        Lemmylevni::Diagnostics::HostProgress::Call(
-            Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock, [&] { LmvEvidence::Lock(LmvEvidence::Site::FgLock,&fg->Mutex,[&]{fg->Mutex.lock(2);}); });
-        mutexOwner=fg;
-        mutexUsed = true;
+        if (!Lemmylevni::Diagnostics::HostProgress::Call(
+                Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
+                [&] { return frameLock.LockOrBorrow(fg); }))
+            return DXGI_ERROR_WAS_STILL_DRAWING;
         LOG_TRACE("Accuired FG->Mutex: {}", fg->Mutex.getOwner());
     }
 
@@ -1783,12 +1788,16 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         if (xefgOwner == fg && !xefgOwner->PresentSafe(false))
         {
             xefgPreparationRejected = true;
-            if (mutexUsed && mutexOwner == fg)
+            if (guideLock.Owner() == fg || frameLock.Owner() == fg)
                 xefgOwner->SuppressAdmission();
-            else if (auto lease = Lemmylevni::Diagnostics::HostProgress::Call(
-                         Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
-                         [&] { return OwnedTryLockGuard(xefgOwner->Mutex, 2); }); LmvEvidence::LockResult(LmvEvidence::Site::FgLock,&xefgOwner->Mutex,static_cast<bool>(lease)))
-                xefgOwner->SuppressAdmission();
+            else
+            {
+                LmvEvidence::PresentMutexLease<XeFG_Dx12> lease;
+                if (Lemmylevni::Diagnostics::HostProgress::Call(
+                        Lemmylevni::Diagnostics::HostProgress::Phase::CoreFgLock,
+                        [&] { return lease.TryLock(xefgOwner); }))
+                    xefgOwner->SuppressAdmission();
+            }
         }
         // MFG Unlocker OptiScaler 1.7.1 (pairfix.1): the game's FSR FG present callback draws its UI on every
         // present, also while FG is off (menus, pause); AMD's own swapchain calls it on that path too. Only the
@@ -2171,11 +2180,8 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
         ReleaseSemaphore(_semaphore, 1, nullptr);
     }
 
-    if (mutexUsed && mutexOwner != nullptr)
-    {
-        LOG_TRACE("Releasing FG->Mutex: {}", mutexOwner->Mutex.getOwner());
-        mutexOwner->Mutex.unlockThis(2);
-    }
+    frameLock.Release();
+    guideLock.Release();
 
     // End/Sleep happens after the measured Present and after releasing the FG mutex.
     // InputCommon accounts for the sleep separately; Dynamic MFG must not count it twice.

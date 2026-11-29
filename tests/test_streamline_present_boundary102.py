@@ -29,7 +29,7 @@ def compose():
     collector = collector[collector.index('struct Sl_Inputs::ModernState'):]
     hook = (ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
     start_present = hook.index('HRESULT FGHooks::FGPresent(')
-    early = hook[hook.index('    auto* xefgOwner = ',start_present):hook.index('    bool mutexUsed = false;', start_present)]
+    early = hook[hook.index('    auto* xefgOwner = ',start_present):hook.index('    LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;', start_present)]
     start = hook.index('    bool nativeForwarded=false;')
     forward = hook[start:hook.index('\n\n    if (finalImage)', start)]
     nested = function(hook, 'template<class Forward>\nstatic HRESULT ForwardNestedPresent(')

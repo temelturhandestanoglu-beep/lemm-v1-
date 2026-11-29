@@ -59,7 +59,7 @@ wrappers = '\n'.join(block(sources['present'], signature) for signature in [
 native_scope = next(line for line in sources['present'].splitlines() if '::Scope xefgObservation(' in line)
 entry = sources['present'].index('HRESULT FGHooks::FGPresent(')
 start = sources['present'].index('    auto* xefgOwner = ', entry)
-fast = sources['present'][start:sources['present'].index('    bool mutexUsed = false;', start)]
+fast = sources['present'][start:sources['present'].index('    LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;', start)]
 mutex = (repo / 'OptiScaler/OwnedMutex.h').read_text()
 mutex = mutex[mutex.index('class OwnedMutex'):]
 fast_fixture = (repo / 'tests/xefg_overlap22.inc').read_text().replace('// @fast@', fast)

@@ -17,8 +17,8 @@ owned=(ROOT/'OptiScaler/OwnedMutex.h').read_text()
 a=menu.index('    if (usable || fg->FrameGenerationContext() == nullptr || !fgEnabled)')
 b=menu.index('    // Frame generation on and its guides made',a)
 evaluation=menu[a:b]
-lease=hook[hook.index('    bool mutexUsed = false;'):hook.index('    // Admit nonblocking DLSSG')] + function(hook,'    if (auto* native=state.currentFG;')
-release=function(hook,'    if (mutexUsed && mutexOwner != nullptr)')
+lease=hook[hook.index('    LmvEvidence::PresentMutexLease<IFGFeature> guideLock, frameLock;'):hook.index('    // Admit nonblocking DLSSG')] + function(hook, '    const auto needsNativeGuideLease =')+';\n'+function(hook,'    if (auto* native=state.currentFG;')
+release=hook[hook.index('    frameLock.Release();'):hook.index('    // End/Sleep')]
 a=hook.index('    const auto* hostGuideOwner = ')
 b=hook.index('    if (finalImage)',a)
 original=hook[a:b]
@@ -28,7 +28,7 @@ if args.mutation=='recursive-evaluate':
  assert evaluation.count(before)==1,'missing production evaluation mutation anchor'
  evaluation=evaluation.replace(before,'cutOwner->EvaluateState(device.Get(), constants);')
 elif args.mutation=='wrong-owner-release':
- before='mutexOwner->Mutex.unlockThis(2);'
+ before='guideLock.Release();'
  assert release.count(before)==1,'missing production release mutation anchor'
  release=release.replace(before,'State::Instance().currentFG->Mutex.unlockThis(2);')
 code=r'''
@@ -56,6 +56,7 @@ struct OwnedMutex {
  void lock(unsigned id){assert(!held && "recursive acquisition inside actually leased FinalImageFrameGen");native.lock();held=true;lastAcquired=owner=id;++locks;}
  void unlockThis(unsigned id){assert(held && owner==id);held=false;owner=0;++unlocks;native.unlock();}
  bool try_lock(unsigned id){if(held)return false;lock(id);return true;}
+ bool isOwnedByCurrentThread()const{return held;}
  unsigned getOwner(){return owner;}
 };
 '''+function(owned,'class OwnedLockGuard')+';\n'+function(owned,'class OwnedTryLockGuard')+r''';
@@ -138,7 +139,7 @@ HRESULT Outer(XeFG_Dx12& object,bool present1=false){
  // Lifecycle admission is outside this cut-history boundary composition.
  const auto lifecycleRole=FrameLifecycle::PresentRole::Physical;
  FinalImage(&object,nativeSourceLease,true);
- originalOwner=&object;expectOuter=mutexUsed;
+ originalOwner=&object;expectOuter=guideLock.Owner()!=nullptr;
  IDXGISwapChain chain;auto* This=&chain;DXGI_PRESENT_PARAMETERS parameters;
  const auto* pPresentParameters=present1?&parameters:nullptr;UINT SyncInterval=3,Flags=17;HRESULT result;
 '''+original+r'''
