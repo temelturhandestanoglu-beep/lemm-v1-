@@ -11,7 +11,7 @@ from test_lmxxf_own_submit import function
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ('obs-context','obs-width','obs-copy','convert', 'bind', 'dispatch-throw', 'dispatch-reject', 'observe', 'foreign-exception',
          'restore', 'invalid', 'success', 'unsubstituted', 'output-oom', 'context-throw', 'long-message',
-         'busy', 'queue-deferred', 'escaped-list', 'receipt-submit', 'queued-frames', 'retain-failure',
+         'busy', 'queue-deferred','api-busy','hooks-unavailable', 'escaped-list', 'receipt-submit', 'queued-frames', 'retain-failure',
          'queued-retention', 'queued-completion', 'queued-unsubmitted', 'fg-busy',
          'queued-signal-failure', 'queued-device-removed', 'queued-discard', 'queued-generation', 'queued-list-reuse',
          'queued-capacity')
@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--repo', type=Path, default=ROOT)
+    parser.add_argument('--case',action='append',choices=CASES)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     core = args.repo / 'OptiScaler'
@@ -28,7 +29,18 @@ def main():
     encoding = (core / 'dlssnr/amd/ColorEncoding.h').read_text()
     frame = (core / 'dlssnr/amd/AmdPreSr.h').read_text()
     source = Path(__file__).with_suffix('.cpp.in').read_text()
+    bridge=(core/'dlssnr/amd/AmdBridge.cpp').read_text()
+    def section(start,end):
+        i=bridge.index(start)
+        return bridge[i:bridge.index(end,i)]
     for marker, body in {
+        '@LAST_RECEIPT@': function(backend,'NrFrameReceipt DanielNrBackend::LastReceipt('),
+        '@MUST_DISCARD@': function(backend,'bool DanielNrBackend::MustDiscard('),
+        '@PUBLISH_DECISION@': section('void PublishFrameDiagnostic(','    try')+'}',
+        '@FRAME_DIAGNOSTIC_SCOPE@': function(bridge,'struct FrameDiagnosticScope')+';',
+        '@CALL_AND_RECEIPT@': section('            auto* result=runtime->RecordOwned(producer,input,settings);','            if(receipt.failed || discard)'),
+        '@RUNTIME_RECORDED@': section('            slot->runtimeRecorded=receipt.cookie','            slot->retained[4]=result;'),
+        '@NO_RECORD_DECISION@': function(bridge,'            if(!slot->runtimeRecorded) {'),
         '@FRAME@': function(frame, 'struct Frame') + ';',
         '@CHECK@': function(encoding, 'static void Check('),
         '@ALLOCATION@': function(encoding, 'if (!output || output->GetDesc()'),
@@ -49,12 +61,12 @@ def main():
     generated = args.out / 'daniel_stage.cpp'
     exe = args.out / 'daniel_stage'
     generated.write_text(source)
-    subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror',
+    subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-pthread', '-Wall', '-Wextra', '-Werror',
                     '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-pie', '-no-pie',
                     '-I', str(core),'-I',str(args.repo/'tests'), str(generated), '-o', str(exe)], check=True)
     failed = False
     rows = []
-    for case in CASES:
+    for case in args.case or CASES:
         run = subprocess.run([str(exe), case], text=True, capture_output=True, timeout=15,
                              env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
         output = run.stdout + run.stderr

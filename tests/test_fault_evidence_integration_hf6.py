@@ -8,9 +8,16 @@ from test_f5_preparation_hf6 import source as preparation_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
+names = ("present", "disabled", "f5", "wait", "receipt", "report", "branches", "unattached",
+         "daniel-stale", "mochi-stale", "daniel-pool", "mochi-pool", "present-record", "present-submit",
+         "presr-record", "presr-submit", "submission-reason", "result-reason", "prep-deferred", "prep-status-throws", "denied",
+         "collision", "deadline", "registered", "sample", *(f"prepared{i}" for i in range(4)))
 parser = argparse.ArgumentParser()
 parser.add_argument("--out", required=True, type=Path)
-out = parser.parse_args().out.resolve()
+parser.add_argument("--case",action="append",choices=(*names,"stale_worker","historical_dictionary"))
+args=parser.parse_args()
+selected=args.case or (*names,"stale_worker","historical_dictionary")
+out = args.out.resolve()
 out.mkdir(parents=True, exist_ok=True)
 source = (TESTS / "fault_evidence/integration.cpp.in").read_text()
 fg = (ROOT / "OptiScaler/hooks/FG_Hooks.cpp").read_text()
@@ -46,6 +53,11 @@ gate=bridge.index("bool allow=false,accepted=false;")
 source=source.replace("// @MOCHI_ALLOW@",statement(bridge[gate:],"            allow="))
 diag=block(bridge,"void PublishFrameDiagnostic(")
 source=source.replace("// @PUBLISH@",diag[diag.index("    using R="):diag.index("    try")])
+source=source.replace("// @FRAME_DIAGNOSTIC_SCOPE@",block(bridge,"struct FrameDiagnosticScope")+";")
+begin=bridge.index("            const auto preparation=runtime->PrepareAsync(input,input.nrEpoch);")
+source=source.replace("// @PREPARATION_DECISION@",bridge[begin:bridge.index("            input.danielEncodedSdr",begin)])
+begin=bridge.index("        } catch(const std::exception& e)",bridge.index("            Fov::PublishedReport.Publish(report);",begin))
+source=source.replace("// @SUBMISSION_CATCH@",bridge[begin:bridge.index("        if(!accepted || !executed)",begin)])
 cpp = out / "integration.cpp"
 cpp.write_text(source)
 run = [str(out / "integration")]
@@ -56,20 +68,18 @@ def attempt(cmd):
     commands.append({"argv": cmd, "exit": p.returncode, "output": p.stdout+p.stderr})
     return p.returncode == 0
 compiled = attempt(compile_cmd)
-names = ("present", "disabled", "f5", "wait", "receipt", "report", "branches", "unattached",
-         "daniel-stale", "mochi-stale", "daniel-pool", "mochi-pool", "present-record", "present-submit",
-         "presr-record", "presr-submit", "submission-reason", "result-reason", "deferred-reason", "denied",
-         "collision", "deadline", "registered", "sample", *(f"prepared{i}" for i in range(4)))
-cases = {name: compiled and attempt(run+[name]) for name in names}
-worker_source, allocator = preparation_fixture().split("// @ALLOCATION_HOOK@")
-worker = out / "stale-worker.cpp"
-worker.write_text(worker_source)
-hook = out / "allocator.cpp"
-hook.write_text(allocator)
-worker_bin = out / "stale-worker"
-cases["stale_worker"] = attempt(["c++","-std=c++20","-O1","-pthread","-DHF6_OBSERVE_STALE","-include",
-    str(TESTS/"fault_evidence/boundary_observer.h"),"-I"+str(ROOT/"OptiScaler"),str(worker),str(hook),"-o",str(worker_bin)]) and attempt([str(worker_bin),"evidence_stale_worker"])
-cases["historical_dictionary"] = attempt(["python3","-B",str(TESTS/"fault_evidence/historical_sites.py")])
+cases = {name: compiled and attempt(run+[name]) for name in names if name in selected}
+if "stale_worker" in selected:
+    worker_source, allocator = preparation_fixture().split("// @ALLOCATION_HOOK@")
+    worker = out / "stale-worker.cpp"
+    worker.write_text(worker_source)
+    hook = out / "allocator.cpp"
+    hook.write_text(allocator)
+    worker_bin = out / "stale-worker"
+    cases["stale_worker"] = attempt(["c++","-std=c++20","-O1","-pthread","-DHF6_OBSERVE_STALE","-include",
+        str(TESTS/"fault_evidence/boundary_observer.h"),"-I"+str(ROOT/"OptiScaler"),str(worker),str(hook),"-o",str(worker_bin)]) and attempt([str(worker_bin),"evidence_stale_worker"])
+if "historical_dictionary" in selected:
+    cases["historical_dictionary"] = attempt(["python3","-B",str(TESTS/"fault_evidence/historical_sites.py")])
 receipt = {"passed": all(cases.values()), "cases": cases, "commands": commands}
 (out/"results.json").write_text(json.dumps(receipt, indent=2)+"\n")
 if not receipt["passed"]:

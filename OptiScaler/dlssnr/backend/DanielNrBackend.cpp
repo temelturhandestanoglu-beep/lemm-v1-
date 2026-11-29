@@ -693,6 +693,7 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
     if (!api.owns_lock() || !DanielRuntime::NrCarrierHooksReady())
     {
         s.recordDeferred=!api.owns_lock();
+        if(s.recordDeferred)s.last.deferReason=NrDeferReason::ApiBusy;
         s.status = "Daniel NR: public taşıyıcı hazır değil veya host meşgul";
         return nullptr;
     }
@@ -750,6 +751,7 @@ ID3D12Resource* DanielNrBackend::RecordOwned(ID3D12GraphicsCommandList* list, co
         s.last.stage = NrRecordStage::ResolveQueue;
         if (!DanielRuntime::Gpu::TrackNrList(list, s.queue.Get()))
         {
+            s.last.deferReason=NrDeferReason::QueueOrder;
             s.recordDeferred=true;
             s.status = "Daniel NR: ortak NR/FG kuyruk sırası doğrulanamadı";
             return nullptr;

@@ -18,6 +18,9 @@
 #include <typeinfo>
 #include <utility>
 #include <cassert>
+#include <latch>
+#include <thread>
+#include "diagnostics/NrFrameDiagnostics.h"
 #include <optional>
 
 using UINT = unsigned;
@@ -76,7 +79,7 @@ template<class T> struct Ptr {
 };
 template<class T>using ComPtr=Ptr<T>;
 std::string scenario;
-int dispatched=0;
+int dispatched=0,trackedLists=0,hookChecks=0;
 ID3D12Resource *input=nullptr;
 struct ID3D12Device {
     ID3D12Resource allocations[64];unsigned created=0;
@@ -113,7 +116,7 @@ struct ColorEncoding {
 };
 }
 namespace DanielRuntime {
-bool NrReady(){return true;} bool NrCarrierHooksReady(){return true;}
+bool NrReady(){return true;} bool NrCarrierHooksReady(){++hookChecks;return scenario!="hooks-unavailable";}
 bool FgReady(){return scenario=="fg-busy";}
 void NrContextDestroyed(){}
 bool IsHostCaller(const void*){return true;}
@@ -121,7 +124,7 @@ auto& ApiMutex(){static std::recursive_mutex m;return m;}
 struct Request {float strength=1.f;bool Covers(const Request&) const {return true;}};
 Request CommittedNrFastRequest(){return {};}
 namespace Shared {std::atomic<const char*> lastFastRecording{};}
-namespace Gpu {bool TrackNrList(ID3D12GraphicsCommandList*,ID3D12CommandQueue*){return scenario!="queue-deferred";}
+namespace Gpu {bool TrackNrList(ID3D12GraphicsCommandList*,ID3D12CommandQueue*){++trackedLists;return scenario!="queue-deferred";}
 void CancelNrList(ID3D12GraphicsCommandList*){}}
 }
 namespace DlssNr::Backend {
@@ -191,6 +194,8 @@ struct DanielNrBackend {
         @PREPARE@
     } storage;
     Impl* impl=&storage;
+    NrFrameReceipt LastReceipt() const;
+    bool MustDiscard(ID3D12CommandList*) const;
     void Submitting(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*);
     void Submitted(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*);
     void DiscardRecorded(ID3D12CommandList*);
@@ -198,6 +203,22 @@ struct DanielNrBackend {
 };
 @RECORD@
 @OWNERSHIP@
+@LAST_RECEIPT@
+@MUST_DISCARD@
+}
+namespace NrDiag=Lemmylevni::NrDiagnostics;
+@PUBLISH_DECISION@
+@FRAME_DIAGNOSTIC_SCOPE@
+void ObservePreSrRefusal(DlssNr::Backend::DanielNrBackend* runtime,ID3D12GraphicsCommandList* producer,
+                        const AmdPreSr::Frame& input){
+    FrameDiagnosticScope diagnostic;auto& observed=diagnostic.event;observed.phase=NrDiag::Phase::Submit;
+    const AmdPreSr::Settings settings{};
+    @CALL_AND_RECEIPT@
+    assert(!result && !discard);
+    struct {bool runtimeRecorded=false;} state;auto* slot=&state;
+    @RUNTIME_RECORDED@
+    @NO_RECORD_DECISION@
+    assert(false);
 }
 // The old transport receipt is deliberately supported so this test diagnoses an
 // actual failed recording on the unmodified source, rather than a compiler error.
@@ -382,6 +403,36 @@ int main(int argc,char** argv) try {
         backend.impl->slots[0].pending.queueSubmitted=true;
     }
     f.identity={4,17,0,2,0};f.nrEpoch=9;
+    if(scenario=="queue-deferred" || scenario=="api-busy" || scenario=="hooks-unavailable"){
+        FixtureEvidence::Install();
+        std::latch locked(1),release(1);std::thread holder;
+        if(scenario=="api-busy"){
+            holder=std::thread([&]{std::lock_guard guard(DanielRuntime::ApiMutex());locked.count_down();release.wait();});
+            locked.wait();
+        }
+        ObservePreSrRefusal(&backend,&list,f);
+        if(holder.joinable()){release.count_down();holder.join();}
+        const bool deferred=scenario!="hooks-unavailable";
+        Need(!dispatched && !backend.impl->last.cookie && !backend.impl->last.mustDiscard && backend.impl->recordDeferred==deferred,"unexpected backend decision");
+        Need(backend.impl->last.stage==(scenario=="queue-deferred"?DlssNr::Backend::NrRecordStage::ResolveQueue:
+            DlssNr::Backend::NrRecordStage::AcquireCarrier),"unexpected recording stage");
+        Need(hookChecks==(scenario!="api-busy") && trackedLists==(scenario=="queue-deferred"),"changed check count/order");
+        FixtureEvidence::FE::Snapshot snap{};Need(FixtureEvidence::FE::ReadSnapshot(snap),"snapshot unavailable");
+        unsigned decisions=0,failures=0;
+        for(const auto& x:snap.failures)failures+=x.committed && x.record.site==LmvEvidence::Site::NrTypedDecision;
+        for(const auto& x:snap.history)if(x.committed && x.record.site==LmvEvidence::Site::NrTypedDecision){
+            ++decisions;const auto& r=x.record;
+            Need(r.details.detail==unsigned(NrDiag::Reason::ResultUnavailable),"wrong final reason");
+            Need(r.outcome==(deferred?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed),"wrong record disposition");
+            Need(r.kind==(deferred?LmvEvidence::EventKind::Transition:LmvEvidence::EventKind::Failure),"wrong event kind");
+        }
+        Need(decisions==1 && failures==unsigned(!deferred),"incorrect retained failure count");
+        const std::string why=NrDeferName(backend.impl->last.deferReason);
+        Need(why==(scenario=="queue-deferred"?"queue_order":scenario=="api-busy"?"api_busy":"none"),
+             "incorrect receipt deferral reason");
+        std::cout<<"PASS "<<scenario<<" dispatch="<<dispatched<<" tracked="<<trackedLists<<" hooks="<<hookChecks
+                 <<" deferred="<<deferred<<" failures="<<failures<<" "<<Diagnostic(backend.impl->last)<<"\n";return 0;
+    }
     auto* output=backend.RecordOwned(&list,f,{});
     using namespace Lemmylevni::Diagnostics::Stage103;
     const auto timing=Read(Kind::HostSdk);
@@ -424,14 +475,12 @@ int main(int argc,char** argv) try {
         has("dispatch=döndü");has("API=0x00000000");return 0;
     }
     Need(output==nullptr && !r.HasPublicOutput(),"failed work exposed an image");
-    if(scenario=="busy" || scenario=="queue-deferred"){
+    if(scenario=="busy"){
         Need(!r.cookie && !r.mustDiscard && dispatched==0,"deferred call reused a receipt or executed work");
-        if(scenario=="busy"){
-            const auto& lease=backend.impl->slots[0].pending;
-            Need(lease.cookie==86 && lease.fenceValue==73 && lease.queueSubmitted &&
-                 backend.impl->slots[0].recording.Get()==&previous,"unfinished lease was replaced by telemetry");
-            has("WaitPriorSubmission");
-        }else has("ResolveQueue");
+        const auto& lease=backend.impl->slots[0].pending;
+        Need(lease.cookie==86 && lease.fenceValue==73 && lease.queueSubmitted &&
+             backend.impl->slots[0].recording.Get()==&previous,"unfinished lease was replaced by telemetry");
+        has("WaitPriorSubmission");
         has("dispatch=çağrılmadı");return 0;
     }
     if(scenario.starts_with("obs-")){

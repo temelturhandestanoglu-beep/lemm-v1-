@@ -661,7 +661,6 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
             input.identity=frame.identity;input.nrEpoch=frame.nrEpoch;
             const auto preparation=runtime->PrepareAsync(input,input.nrEpoch);
             if(preparation!=DlssNr::Backend::Live::Preparation::Ready){
-                diagnostic.observedDefer=preparation==DlssNr::Backend::Live::Preparation::Deferred;
                 static uint64_t lastPreparationLog=0; // frameMutex
                 const auto now=GetTickCount64();
                 if(!lastPreparationLog || now-lastPreparationLog>=2000){
@@ -670,6 +669,8 @@ static bool RunDanielOwned(DlssNr::Backend::DanielNrBackend* runtime,ID3D12Graph
                              serial,epoch,preparation==DlssNr::Backend::Live::Preparation::Deferred?"ertelendi":"başarısız",
                              runtime->RuntimeStatus());
                 }
+                // Status formatting can throw, so only mark the completed deferred exit.
+                diagnostic.observedDefer=preparation==DlssNr::Backend::Live::Preparation::Deferred;
                 return;
             }
             input.danielEncodedSdr = encodedSdr;

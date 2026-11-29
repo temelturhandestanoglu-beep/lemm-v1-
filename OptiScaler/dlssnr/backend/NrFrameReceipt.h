@@ -12,7 +12,7 @@ enum class NrRecordStage {
     Dispatch, Observe, RetainSource, TransitionOutputs, OptionalFilter, RestoreColour, Complete
 };
 enum class NrDispatchState { NotCalled, Entered, Returned };
-enum class NrDeferReason { None, Unsubmitted, PoolFull, SharedFg, GenerationDrain, ListInFlight };
+enum class NrDeferReason { None, Unsubmitted, PoolFull, SharedFg, GenerationDrain, ListInFlight, ApiBusy, QueueOrder };
 inline const char* NrDeferName(NrDeferReason reason) {
     switch(reason){
     case NrDeferReason::Unsubmitted:return "unsubmitted";
@@ -20,6 +20,8 @@ inline const char* NrDeferName(NrDeferReason reason) {
     case NrDeferReason::SharedFg:return "daniel_fg_order";
     case NrDeferReason::GenerationDrain:return "generation_drain";
     case NrDeferReason::ListInFlight:return "list_in_flight";
+    case NrDeferReason::ApiBusy:return "api_busy";
+    case NrDeferReason::QueueOrder:return "queue_order";
     default:return "none";
     }
 }
