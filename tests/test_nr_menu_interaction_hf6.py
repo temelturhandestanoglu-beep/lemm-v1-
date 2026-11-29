@@ -36,7 +36,7 @@ def compose():
     cache_start = controls.index('namespace {\nusing MenuClock')
     production = controls[controls_start:controls_end] + controls[cache_start:]
     tooltip = (ROOT / 'OptiScaler/menu/LemmylevniHelp.h').read_text().split('inline void HelpMarker(')[0]
-    tooltip = tooltip.replace('ImGui::TextUnformatted(text);', 'ImGui::TextUnformatted(text); drawnTooltip=text;') + '}\n'
+    tooltip = tooltip.removeprefix('#pragma once\n').replace('ImGui::TextUnformatted(text);', 'ImGui::TextUnformatted(text); drawnTooltip=text;') + '}\n'
     start = widgets.index('inline bool DrawNetwork(')
     widget_code = widgets[start:widgets.index('// Lemmylevni 1.4.9:', start)]
     def line(fragment):
@@ -62,7 +62,7 @@ def main():
     imgui = ROOT / 'OptiScaler/include/imgui'
     config = out / 'imgui-config.h'
     config.write_text('#include "' + str(imgui / 'imconfig.h') + '"\n#undef IMGUI_ENABLE_FREETYPE\n')
-    cases = ('short','long','delayed','expiry','failed','generation','external','overlap',
+    cases = ('short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
              'foreign-notification','status','invalid','missing','tooltip-unknown','tooltip-absent','tooltip-present')
     exe = out / 'interaction'
     cmd = ['c++','-std=c++20','-O0','-pthread','-DIMGUI_ENABLE_TEST_ENGINE',

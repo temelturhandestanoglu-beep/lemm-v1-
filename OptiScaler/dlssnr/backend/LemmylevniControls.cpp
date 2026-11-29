@@ -84,24 +84,34 @@ static bool SaveObserved(const Options& options, const Options* baseline)
         return mochi::settings110::Transaction(ops,[&](const std::string& original,std::string&)->std::optional<std::string>{
             auto next=CompatibilityDocument(original,options,baseline);
             liveCommit=next && mochi::settings110::LiveCompatibilityEdit(original,*next);
-            sameDocument=editingView && liveCommit && view.settings->document==original;
+            sameDocument=editingView && view.settings->document==original;
             return next;
         },error,&committed);
     },ReadOptions,editingView?&receipt:nullptr);
-    if (sameDocument && receipt && receipt->before==view.epoch) {
-        auto next=std::make_shared<MenuSettings>();
-        next->document=std::move(receipt->document);
-        next->options=receipt->options;
-        next->route=mochi::settings110::Route(next->document);
-        next->originalInstalled=view.settings->originalInstalled;
-        view.settings=std::move(next);
-        view.epoch=receipt->after;
-    }
+    std::optional<MenuWriteRevision> revision;
+    if(sameDocument && receipt && receipt->before==view.epoch)
+        revision.emplace(view.generation);
     if (saved && !liveCommit && (baseline ? baseline->model != options.model : !previous || previous->model != options.model))
         Backend::ModelChanged(Backend::Kind::Mochizuki);
     if(saved) {
         if(liveCommit)Backend::MochizukiLiveSettingsChanged();
         else Backend::MochizukiSettingsChanged();
+    }
+    if(revision){
+        auto route=mochi::settings110::Route(receipt->document);
+        const auto& previousRoute=view.settings->route;
+        if(!previousRoute.blocked && !previousRoute.requiresNative && previousRoute.preference!=mochi::settings110::Preference::Native &&
+           !route.blocked && !route.requiresNative && route.preference==previousRoute.preference &&
+           route.compatibilityModel==previousRoute.compatibilityModel && receipt->options.networkChoice==view.settings->options.networkChoice){
+            auto next=std::make_shared<MenuSettings>();
+            next->route=std::move(route);
+            next->document=std::move(receipt->document);
+            next->options=receipt->options;
+            next->originalInstalled=view.settings->originalInstalled;
+            view.settings=std::move(next);
+            view.epoch=receipt->after;
+            view.generation=revision->generation;
+        }
     }
     return saved;
 }
@@ -286,7 +296,7 @@ std::shared_ptr<const MenuSettings> ObserveMenuSettings()
             }
         }
     }
-    const bool current=view.generation==generation && observed.Current(view.epoch);
+    const bool current=generation!=UINT64_MAX && view.generation==generation && observed.Current(view.epoch);
     auto published=current && now-view.checked<std::chrono::seconds(1)?view.settings:nullptr;
     if(!lock || cache.working || (now<cache.retry && (published ||
        (generation==cache.requestedGeneration && epoch==cache.requestedEpoch))))return published;

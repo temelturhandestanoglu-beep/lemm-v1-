@@ -68,8 +68,9 @@ int main(int argc,char** argv){
     const std::string name=argv[1];
     Util::root=fs::absolute(argv[2]);fs::create_directories(Util::root/"dlssnr-amd");
     const auto file=Util::root/"dlssnr-amd.ini", model=Util::root/"dlssnr-amd/dlssnr.bin";
-    const std::string original="[Lemmylevni]\nSettingsSchema=110\nAdapter=compatibility\n[Network]\n"
+    std::string original="[Lemmylevni]\nSettingsSchema=110\nAdapter=compatibility\n[Network]\n"
         "Model=CC_SMALL_FP8\nFast Passes=1\nFast Method=edit strength\nFast Edit Strength=1.0\n; preserved\n";
+    if(name=="stale-live")original+="\n[RenoDX]\nNRPassesMode=fast\nNRFastMethod=4\nNRFastEditStrength=1\n";
     std::ofstream(file)<<original;
     if(name=="tooltip-unknown")fs::create_symlink(model,model);
     if(name=="tooltip-present")std::ofstream(model)<<"weights";
@@ -80,6 +81,7 @@ int main(int argc,char** argv){
     unsigned writes=0,failures=0,frames=0;
     bool shown=false,lost=false,equalsDisk=true;
     std::string visible;
+    std::optional<bool> visibleModel;
     auto disk=[&]{std::ifstream f(file,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{});};
     auto frame=[&]{
         ImGui::NewFrame();ImGui::SetNextWindowPos({10,10});ImGui::SetNextWindowSize({800,500});
@@ -92,6 +94,7 @@ int main(int argc,char** argv){
             @GUARD@
             @OPTIONS@
             visible=menuSettings->document;
+            visibleModel=menuSettings->originalInstalled;
             equalsDisk &= visible==disk();
             const auto lemmyBeforeEdit=lemmy;
             bool lemmyChanged=false;
@@ -142,7 +145,7 @@ int main(int argc,char** argv){
         const auto y=sliderRect.GetCenter().y;
         auto move=[&](float px){io.AddMousePosEvent(sliderRect.Min.x+px,y);frame();};
         move(40);
-        const bool delayed=name=="delayed" || name=="expiry" || name=="generation";
+        const bool delayed=name=="delayed" || name=="stale-live" || name=="expiry" || name=="generation";
         if(delayed){
             std::this_thread::sleep_for(275ms);park=true;frame();
             if(!entered.try_acquire_for(2s))return 5;
@@ -173,13 +176,17 @@ int main(int argc,char** argv){
             for(float px:{80.f,140.f,220.f,320.f}){
                 if(name=="long")std::this_thread::sleep_for(285ms);
                 move(px);
-                if(name=="delayed" && px==140.f){resume.release();pending.join();}
+                if((name=="delayed" || name=="stale-live") && px==140.f){
+                    if(name=="stale-live")std::ofstream(model)<<"weights";
+                    resume.release();pending.join();
+                }
             }
             io.AddMouseButtonEvent(0,false);frame();
             const auto saved=C::ReadOptions(disk()).fast.edit_strength;
             const auto common=C::TryReadObservedOptions();
             ok=writes==5 && !failures && !lost && equalsDisk && std::abs(saved-2.48f)<0.001f &&
                common && std::abs(common->fast.edit_strength-saved)<0.001f && (name!="long" || launches>=4);
+            if(name=="stale-live")ok &= visibleModel==true && Backend::MochizukiSettingsGeneration()==17;
             std::cout<<std::fixed<<std::setprecision(3)<<"saved="<<saved<<" lost="<<lost<<" matches_disk="<<equalsDisk<<"\n";
         }
     }

@@ -25,6 +25,20 @@ struct MenuSettings {
     Options options;
     std::optional<bool> originalInstalled;
 };
+// Track only successful revision CAS operations inside this writer's synchronous
+// notifications. An intervening revision on another thread breaks the chain.
+class MenuWriteRevision {
+    inline static thread_local MenuWriteRevision* active=nullptr;
+    MenuWriteRevision* previous;
+public:
+    uint64_t generation;
+    explicit MenuWriteRevision(uint64_t initial) : previous(active), generation(initial) { active=this; }
+    ~MenuWriteRevision() { active=previous; }
+    MenuWriteRevision(const MenuWriteRevision&)=delete;
+    static void Advanced(uint64_t before) noexcept {
+        if(active && before!=UINT64_MAX && active->generation==before) ++active->generation;
+    }
+};
 std::shared_ptr<const MenuSettings> ObserveMenuSettings();
 Options Read();
 std::optional<Options> TryReadObservedOptions();

@@ -86,6 +86,7 @@ void Invalidate() noexcept
         auto value=owner.revision.load(std::memory_order_acquire);
         while(value!=UINT64_MAX && !owner.revision.compare_exchange_weak(value,value+1,
               std::memory_order_acq_rel,std::memory_order_acquire)) {}
+        LemmylevniControls::MenuWriteRevision::Advanced(value);
         DlssNr::AssetValidity::Invalidate();
         owner.gate.Request(Adapter::Off,owner.revision.load(std::memory_order_acquire));
         // AdmitNative observes the closed host gate immediately. Only the
