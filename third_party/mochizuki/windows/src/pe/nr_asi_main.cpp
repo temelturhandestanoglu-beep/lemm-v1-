@@ -33,6 +33,9 @@
 // dlssnr-amd\, dlssnr-amd.log, control.bin for NR Control).
 #include "nr_path_win.hpp"
 #include "nr_embedded_owner.hpp"
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+#include "MochizukiNativeFfxScope.h"
+#endif
 #include "MinHook.h"
 #include "nr_asi_wilsjo2.hpp"
 #include "nr_d3d12_direct_state.hpp"
@@ -4570,6 +4573,9 @@ static_assert(kFgSlots == 8, "fg_detour_of lists eight slots");
 // notification, those loaded later - before the game's first call into them.
 void hook_fg_library(HMODULE m) {
     if (!m || m == g_self || m == g_opti) return;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+    if (nr::embedded::IsPrivateNrCarrier(m)) return;
+#endif
     wchar_t path[MAX_PATH] = {};
     if (!GetModuleFileNameW(m, path, MAX_PATH)) return;
     std::wstring name = path;

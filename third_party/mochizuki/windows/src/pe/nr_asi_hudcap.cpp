@@ -1,4 +1,7 @@
 #include "nr_embedded_owner.hpp"
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+#include "MochizukiNativeFfxScope.h"
+#endif
 #include "MochizukiNativeDeferred.h"
 #include "MochizukiNativeCommandLifetime.h"
 #include <set>
@@ -2867,6 +2870,9 @@ void fg_hook_libraries() {
             int name = -1;
             for (int k = 0; k < 3; ++k) if (_wcsicmp(base ? base + 1 : path, ffx[k]) == 0) name = k;
             if (name < 0) continue;
+#if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+            if (nr::embedded::IsPrivateNrCarrier(mods[i])) continue;
+#endif
             int slot = -1;
             for (int k = 0; k < kFfxSlots; ++k) {
                 if (gf.hooked_ffx[k] == mods[i]) { slot = -2; break; }

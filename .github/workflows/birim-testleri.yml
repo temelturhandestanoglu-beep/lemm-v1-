@@ -509,6 +509,8 @@ jobs:
           python3 -B tests/test_mochi110_xefg_admission_status.py --out "$EVIDENCE/xefg-admission-status"
           python3 -B tests/test_mochi110_hotfix_geometry.py --out "$EVIDENCE/hotfix-geometry"
           python3 -B tests/test_mochi110_hotfix_hooks.py --out "$EVIDENCE/hotfix-hooks"
+          python3 -B tests/test_daniel_carrier_isolation.py --out "$EVIDENCE/daniel-carrier-isolation"
+          python3 -B tests/test_daniel_carrier_isolation.py --standalone --out "$EVIDENCE/daniel-carrier-standalone"
           for test in mochi110_native_owner mochi110_native_receipts mochi110_native_network test_mochi110_native_states test_mochi110_route_gate mochi110_removed_models; do
             c++ -std=c++20 -O2 -g -pthread -fsanitize=undefined -fno-sanitize-recover=all -I. -Iexternal/vulkan/include -Ithird_party/mochizuki/windows/src/core "tests/$test.cpp" -o "$EVIDENCE/$test"
             "$EVIDENCE/$test"
