@@ -66,7 +66,7 @@ paths = {
 }
 text = {name: (repo / path).read_text() for name, path in paths.items()}
 host_functions = '\n'.join(production_function(text['host'], marker) for marker in (
-    'Options Read()', 'static bool SaveObserved(', 'bool Write(const Options&',
+    'uint64_t MenuDocumentEpoch()', 'Options Read()', 'static bool SaveObserved(', 'bool Write(const Options&',
     'bool WriteChanges(', 'bool ReadNativeConfig(', 'bool SaveNativeConfig('))
 backend_functions = '\n'.join(production_function(text[key], marker) for key, marker in (
     ('route', 'void Invalidate()'), ('selector', 'void ModelChanged('),

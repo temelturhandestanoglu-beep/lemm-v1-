@@ -54,6 +54,7 @@ std::filesystem::path File()
     return mochi::storage::Usable(roots) ? roots.data / L"dlssnr-amd.ini" : std::filesystem::path {};
 }
 }
+uint64_t MenuDocumentEpoch() { return observed.BeginRead(); }
 Options Read()
 {
     const auto epoch=observed.BeginRead();
@@ -77,6 +78,7 @@ static bool SaveObserved(const Options& options, const Options* baseline)
     auto& view=DisplayedMenu();
     const bool editingView=baseline && view.settings && view.source==file;
     bool sameDocument=false;
+    auto proof=view.proof;
     std::optional<ObservedNrOptions::Committed> receipt;
     const bool saved = observed.Write([&](std::string& committed) {
         lemmy::store::WindowsOps ops(file);
@@ -84,20 +86,26 @@ static bool SaveObserved(const Options& options, const Options* baseline)
         return mochi::settings110::Transaction(ops,[&](const std::string& original,std::string&)->std::optional<std::string>{
             auto next=CompatibilityDocument(original,options,baseline);
             liveCommit=next && mochi::settings110::LiveCompatibilityEdit(original,*next);
-            sameDocument=editingView && view.settings->document==original;
+            const auto start=observed.BeginRead();
+            sameDocument=next && editingView && start==view.epoch+1 && view.settings->document==original;
+            if(sameDocument){
+                if(!liveCommit && (!proof || proof->watcherClaimed))
+                    proof=std::make_shared<MenuWriteProof>(view.generation,original);
+                if(proof && !proof->watcherClaimed)
+                    MenuWriteRevision::OfferDocument(proof,file,*next,start);
+            }
             return next;
         },error,&committed);
     },ReadOptions,editingView?&receipt:nullptr);
-    std::optional<MenuWriteRevision> revision;
-    if(sameDocument && receipt && receipt->before==view.epoch)
-        revision.emplace(view.generation);
+    const bool continued=sameDocument && receipt && receipt->before==view.epoch;
+    MenuWriteRevision revision(continued?proof:nullptr);
     if (saved && !liveCommit && (baseline ? baseline->model != options.model : !previous || previous->model != options.model))
         Backend::ModelChanged(Backend::Kind::Mochizuki);
     if(saved) {
         if(liveCommit)Backend::MochizukiLiveSettingsChanged();
         else Backend::MochizukiSettingsChanged();
     }
-    if(revision){
+    if(continued){
         auto route=mochi::settings110::Route(receipt->document);
         const auto& previousRoute=view.settings->route;
         if(!previousRoute.blocked && !previousRoute.requiresNative && previousRoute.preference!=mochi::settings110::Preference::Native &&
@@ -110,7 +118,8 @@ static bool SaveObserved(const Options& options, const Options* baseline)
             next->originalInstalled=view.settings->originalInstalled;
             view.settings=std::move(next);
             view.epoch=receipt->after;
-            view.generation=revision->Generation();
+            view.proof=std::move(proof);
+            if(view.proof)view.generation=view.proof->Generation();
         }
     }
     return saved;
@@ -276,10 +285,15 @@ std::shared_ptr<const MenuSettings> ObserveMenuSettings()
     const auto now=MenuClock::now();
     const auto generation=Backend::MochizukiSettingsGeneration();
     const auto epoch=observed.BeginRead();
+    if(view.proof)view.generation=view.proof->Generation();
     if(lock && cache.sample.generation==generation){
         const auto& sample=cache.sample;
         if(sample.epoch==epoch){
+            auto proof=view.proof;
+            const bool same=proof && view.epoch==epoch && view.generation==generation && view.source==sample.source &&
+                view.settings && sample.settings && view.settings->document==sample.settings->document;
             view=sample;
+            if(same)view.proof=std::move(proof);
         }else if(view.generation==generation && view.epoch==epoch && view.settings &&
                  sample.checked>view.checked){
             // Only a successful matching local live edit can carry the document

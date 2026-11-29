@@ -68,6 +68,7 @@ public:
 // Only the drawing thread may continue its own previously displayed document.
 struct MenuReadout {
     std::shared_ptr<const MenuSettings> settings;
+    std::shared_ptr<MenuWriteProof> proof;
     std::filesystem::path source;
     uint64_t generation{}, epoch{};
     std::chrono::steady_clock::time_point checked{};

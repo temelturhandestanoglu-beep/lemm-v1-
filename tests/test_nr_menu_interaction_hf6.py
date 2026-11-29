@@ -32,6 +32,8 @@ def compose():
     unit = unit.replace('enum class SaveFault', 'inline void (*onLock)()=nullptr;\nenum class SaveFault')
     unit = unit.replace('bool Lock() override {return fault!=SaveFault::Lock;}',
                         'bool Lock() override {if(onLock)onLock();return fault!=SaveFault::Lock;}')
+    unit = unit.replace('inline void (*onLock)()=nullptr;', 'inline std::function<void()> afterPublish;\ninline void (*onLock)()=nullptr;')
+    unit = unit.replace('return bool(file<<staged);', 'bool ok=bool(file<<staged);file.close();if(ok && afterPublish)afterPublish();return ok;')
     platform = (ROOT / 'tests/nr_menu_interaction_hf6.cpp.in').read_text()
     controls_start = controls.index('namespace DlssNr::LemmylevniControls {')
     controls_end = controls.index('namespace {\nstd::string MigrationHostSettings')
@@ -57,15 +59,18 @@ def compose():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', required=True, type=Path)
-    out = parser.parse_args().out.resolve()
+    parser.add_argument('--watcher-only',action='store_true')
+    args=parser.parse_args()
+    out = args.out.resolve()
     out.mkdir(parents=True)
     unit = out / 'interaction.cpp'
     unit.write_text(compose())
     imgui = ROOT / 'OptiScaler/include/imgui'
     config = out / 'imgui-config.h'
     config.write_text('#include "' + str(imgui / 'imconfig.h') + '"\n#undef IMGUI_ENABLE_FREETYPE\n')
-    cases = ('watch-short','watch-long','watch-external','watch-route','short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
+    cases = ('watch-short','watch-long','watch-before-notify','watch-coalesced','watch-replay','watch-gap','watch-external','watch-route','short','long','delayed','stale-live','expiry','failed','generation','external','overlap',
              'foreign-notification','stale-generation','status','invalid','missing','read-error','tooltip-unknown','tooltip-absent','tooltip-present')
+    if args.watcher_only:cases=tuple(name for name in cases if name.startswith('watch-'))
     exe = out / 'interaction'
     cmd = ['c++','-std=c++20','-O0','-pthread','-DIMGUI_ENABLE_TEST_ENGINE',
            '-DIMGUI_USER_CONFIG="' + str(config) + '"','-I' + str(ROOT),'-I' + str(imgui),

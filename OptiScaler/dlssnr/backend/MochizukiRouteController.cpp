@@ -336,9 +336,14 @@ DWORD WINAPI Run(void*)
             const auto stamp=std::filesystem::last_write_time(path,error);
             if(!error && (!haveStamp || stamp!=fileStamp)) {
                 std::string document,detail;
+                const auto readStart=LemmylevniControls::MenuDocumentEpoch();
                 if(LemmylevniControls::ReadNativeConfig(document,detail)) {
                     if(haveStamp && (!fileDocument || (*fileDocument!=document &&
-                       !mochi::settings110::LiveCompatibilityEdit(*fileDocument,document))))Invalidate();
+                       !mochi::settings110::LiveCompatibilityEdit(*fileDocument,document)))){
+                        LemmylevniControls::MenuWriteRevision revision(LemmylevniControls::MenuWriteRevision::ClaimWatcher(
+                            path,fileDocument?&*fileDocument:nullptr,document,readStart,LemmylevniControls::MenuDocumentEpoch()));
+                        Invalidate();
+                    }
                     fileDocument=std::move(document);
                     fileStamp=stamp;haveStamp=true;
                 } else {
