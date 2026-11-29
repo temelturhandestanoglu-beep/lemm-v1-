@@ -260,3 +260,52 @@ Tam stdout, derleme komutları ve test kaynak bilgileri her grup dizinindedir. N
 CI fixture’ı kapalı paket girdilerinin bulunmadığı koşullarda kontrollü baytlar ve açık test digest’leri kullanır. Dosya adları, maske politikası, shader boyutları ve üretim doğrulayıcı gövdeleri aynıdır. Ek paket koşusunda NeuralHub hostu ile Mochi runtime’lar, seçilen gerçek ağırlık ve shader baytları yerel doğrulanmış girdilerden kopyalandı. `green/draw-real/trust-data.json` dosyasında `fixture_digest_replacements={}` bulunur. Daniel’in beş baytlık indeksli model/carrier örnekleri, üretim Open’a verdikleri SHA ile denetlenir. Kökü zaten bağlı menünün mevcut ayar dosyası okuması ölçümde görünür. Ucuz yoklama dosyanın gözlenen kimliğini karşılaştırır. Aynı dosyada içeriği değiştiren bir yazıcının bütün gözlenen metadatayı eski haline getirmesini tespit etmek tam hash gerektirir.
 
 `git diff --check` geçti. Korunan runtime kaynak dizinleri ve workflow dosyası inceleme tabanıyla aynı. Önceki kimlik kapısındaki 48 grup ve özel 36/41 konumları korunuyor. Sabit runtime DLL SHA-256 değeri `2126769905d75623e48ff7f77bae0f5c59c64743bd4aec021486855fe6e88154`. Tüm workflow, temiz ürün derlemesi, yayın ve bağımsız yeniden inceleme denetleyicinin aşamalarıdır.
+
+
+## İkinci düzeltme turu
+
+İnceleme tabanı `8e614e547be35a61644027fce5cd335d85aaff01`. Davranışsal RED kaynak ve test commit’i `cf6dc744318a3d89e74bcd7d5ff11c22e9a0f9e6`. GREEN uygulama ve test commit’i `6dfa8f1bd7054ddcee546be0719cc17474ae3d3b`. Her iki aşamada komuttan hemen önce ve sonra HEAD, tree ve temiz git durumu kaydedildi.
+
+### Üretim ve kalıcı regresyonlar
+
+1. `OptiScaler/dlssnr/backend/LmxxfBackend.{cpp,h}` içinde sonraki isteğin `Ready` kararı, sahipli işçiye taşınan aynı denetim paketinin ağ kodlamasını ve doğrusal ışık birimini, DRS modunu, çalışma ölçeğini ve etkin hareket kılavuzunu kapsıyor. Host geçerli kılavuzu sunabilirken render çözünürlüğünü izleme de kimliğe katılıyor. Hareket yoksa bu anahtarın takip bileşeni kapalı. Zamansal kılavuz kararı da işçide yakalanmış seçimden geliyor. Paket kaynaklı yedi gerçek düzen değişikliği sıradaki istekte ayrı hazırlık yapıyor. Kayıt bağlantısı `SetControls`, gerçek `FrameInfo`, worker key ve strict callback boyunca korunuyor.
+2. `OptiScaler/dlssnr/backend/NrAssetCheck.h` içinde alınamayan dosya kimliği Mochi'nin olumlu sonucunu engelliyor. Değişmeden kalan aynı eksik gözlem, kendi kaynağı doğrulanmış Daniel sonucunu aynı bilette yayımlamaya ve sonraki metadata yoklamalarında kullanmaya izin veriyor. İstek/sahiplik, seçim, ayarlar, bootstrap, öncesi/sonrası dosya kimliği ve karşılaştırmalı yayın denetimleri yerinde. Geçerli durumdan dosya değişikliğine geçişin eski olumlu biletini iptal ettiği kalıcı vakalar yeniden geçti.
+3. `tests/nr_real_asset_fixture.py`, `tests/nr_menu_real_platform.cpp.in` ve `tests/nr_engine_menu236.cpp` gerçek StorageRoots gövdesinin UI girişlerini, gerçek kök dosya sorgularından ayrı ölçüyor. Gerçek ImGui Draw, ilk çözümlemede park eden işçi bırakılmadan 250 ms'lik NativeRouteRequest önbelleği süresi geçince çalışıyor. Aynı derlenmiş fixture okunabilir, baştan beri eksik, erişim reddi ve bozuk SHA davranışlarında açık denetimi ve üç metadata yoklamasını ölçüyor.
+4. `tests/nr_control_fixture.py`, `tests/nr_model_layout_fixture.py`, `tests/nr_model_worker_hf6.cpp.in` ve `tests/test_nr_model_worker_hf6.py` sabit revizyonun gerçek `SetControls` RenoDX sanitizasyonunu, `DrsExtent` ve kova alanlarını, motion boyutu sınırlandırmasını, `working_resolution`, strict prepare içindeki RenoDX key atamalarını ve `NetworkKey::Covers` gövdelerini derliyor. Her değişiklik park edilmiş eski iş, sonraki istek ve sonraki kararlı kabul boyunca karşılaştırılıyor. Köklere yönelik düzeltme bu turda yalnız fixture'ı değiştirdi.
+
+**Denetim kapsamı.** Uyumluluk hostu RenoDX yolunu açar. Özgün model ve etkin pass sayısı önceki anahtarda kalır. Ağ için kaynak kodlaması, linear unit, DRS ve çalışma çözünürlüğü denetimleri aynı paketten alınır. Geçmiş gücü, yoğunluk, ton ve geçiş uygulaması ağın immutable anahtarı için girdi değildir. Runtime DRS geçmişi, Vulkan biçim/blit kapasitesi, interleaved modu, semantik model/layer seçimi ve diğer runtime/INI varsayımları mevcut sahiplerindedir. Host, aygıt özelliği veya DRS geçmişi nedeniyle bir kontrolün etkisiz kalacağına ilişkin tahmin yapmaz. Bu nedenle geometriyle ilgili bir ayarın gerçekten aynı boyutu verdiği kimi aygıt durumları bir hazırlık çağrısı daha alabilir. Native `Covers` bu durumda mevcut ağın isteği karşıladığını belirler. Üretim değişikliği saf RenoDX derecelendirme ayarlarını anahtara eklemez. Alanların normalizasyonu ve boyutlar hakkındaki CPU karşılaştırması desteklenen RGBA16F ve blit kabulü ile yapılmıştır.
+
+### RED / GREEN komutları ve çıktı
+
+Çalışma dizini `/workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix`. Her komutun tam ortamı, çalıştırılan ikili argümanları, stdout/stderr, derleme ve yerel çalıştırma sonuçları `HF6/validation/asset-check/fix2/{red,green}/<grup>/` altında. Her grubun `command.json` ve `results.json` dosyaları çevreyi, çıkış kodunu ve kaynak kimliğini birlikte veriyor. Tam test çıktısının içerik özeti aşağıda.
+
+```sh
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -B tests/test_nr_model_worker_hf6.py --source /workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix --out /tmp/hf6-fix2-model-grwoj_66/output
+# red/model  exit=1  passed=false  cases=17  stdout_sha256=d2bd67ad0285b347413ddf530fe11c1af9f20ab50311970058b43b67fd841001
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -B tests/test_nr_engine_menu236.py --real-probe --out /tmp/hf6-fix2-menu-gfy1t0gn/output
+# red/menu  exit=1  passed=false  cases=18  stdout_sha256=37aa91445d00cf924ba6e5d669b848ffc913ee2df7988f8cf993ba6eaf9d67c9
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -B tests/test_nr_model_worker_hf6.py --source /workspace/library-files/lemmylevni-r4-resume-20261128/source-r4-hotfix --out /tmp/hf6-fix2-model-anbobcvg/output
+# green/model  exit=0  passed=true  cases=17  stdout_sha256=9a7d4305edd54614f46cb02e4ba80355d33748a4c2531e6860b8064b408065fc
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -B tests/test_nr_engine_menu236.py --real-probe --out /tmp/hf6-fix2-menu-bx2ur4rc/output
+# green/menu  exit=0  passed=true  cases=18  stdout_sha256=be19a9feed8cfbf93483637e0b6c49e53594036e0b9358c7a161cb95afbe68b6
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -B tests/test_nr_engine_menu236.py --out /tmp/hf6-fix2-fake-menu-pb98td87/output
+# green/fake-menu  exit=0  passed=true  cases=16  stdout_sha256=746198d01dd461ca19f9017f5d936c84556ad65e7b09a9c851745acca67b5ed7
+/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -B tests/test_nr_prepare2381.py --out /tmp/hf6-fix2-prepare-wu03gk5c/output
+# green/prepare  exit=0  passed=true  cases=40  stdout_sha256=b58b25ea2e59554813ecfbbffc1825192c1d0c5835ce574ac1ef9dfe8c460a63
+```
+
+| Deney | RED sonucu | GREEN sonucu |
+|---|---|---|
+| Kaynak kodlama 1 → 3 | Native Covers 0, host Ready, bir strict çağrı | Native Covers 0, host Deferred, ikinci strict çağrı güncel ağı karşılıyor |
+| Doğrusal nit, ölçek, takip, DRS auto ve always | Her birinde sonraki host isteği yanlış Ready | Beşinde iki worker ve iki strict çağrı, sonra Ready |
+| Temporal açıkken sıraya alınan kılavuz | Eski işçi yeni false ayarını okudu. Eski ağ 1190×677 oldu | Eski iş 640×360 kılavuzu kullandı, sonraki iş güncel 1190×677 ağı hazırladı |
+| Kozmetik yoğunluk, hareket yokken takip, 1'e kırpılan ölçek | Üçü de tek işçi | Tek işçi ve tek strict çağrı. Eşdeğer pass/unlock ve reddedilen SetControls kontrolleri de geçti |
+| Sabit erişim reddi | `complete=0 stable=1 checked=0 mochi=0 daniel=0 global=0` | `complete=0 stable=1 checked=1 mochi=0 daniel=1 global=1 accepted=1 poll_workers=3 poll_hashes=0 polls=1` |
+| İzin verilen, eksik, bozuk SHA | Bağımsız Daniel kullanılabilir | Her birinde üç yoklama ve sıfır tekrar SHA. Yalnız okunabilir/doğru içeriğin Mochi biti 1 |
+| Park sırasında yayımlanmamış kök | `parked=1 ui_storage_roots=0 ui_filesystem_queries=0` | `parked=1 ui_storage_roots=1 ui_filesystem_queries=0 worker_filesystem_queries=5` |
+
+Gerçek menüde normal ve uyumluluk seçimi, tam özetlemede Off, tek işçi, eski sonucun atılması ve dosya değiştirme vakaları da geçti. Normal kontrol menüsü 16/16, gerçek menü 18/18, sahipli model işçisi 17/17, gerçek aday hazırlık gövdeleri 40/40. Toplam 91 CPU vaka çalıştırması. Win64 hedefli iki gerçek host TU için `python HF6/validation/asset-check/fix2/cross.py 6dfa8f1bd7054ddcee546be0719cc17474ae3d3b` çalıştırıldı. Çıktı `OptiScaler_dlssnr_backend_LmxxfBackend_cpp 0 661` ve `OptiScaler_dlssnr_DlssNr_Menu_cpp 0 777`. Sayılar sırasıyla çıkış kodu ve derleyicinin bildirdiği fiili dosya sayısı. Tam clang-cl argv, cwd, ortam, her dosya ve log SHA değeri `green/windows-syntax/results.json` içinde.
+
+**Kanıt ve sınırlar.** `HF6/validation/asset-check/fix2/results.json`, her iki fazın indeksini ve özgün bağımsız incelemenin dokuz dosya hash’ini tutar. Aşama indekslerindeki `passed` gerçek Boolean’dır. Dokuz davranışsal RED kaydı vardır (yedi model, iki menü). İlk iki RED menü denemesi GCC'nin çoklu TU bağımlılık kaydını ve assembler PATH çözümünü düzelten alıcı denemeleridir. İkisi de ayrı dizinde başarısız olarak saklandı. Davranışsal RED menüsü daha sonra aynı temiz commit üzerinde tüm 18 vakayı çalıştırdı. Son komutlarda her derleme birimine ait gerçek GCC/Clang bağımlılıkları ve Python’un okuduğu üretim/test girdileri doğrulandı. Sentezlenmiş test TU’ları ve dış başlık kaynakları, derleme anında hash’lendi. Önceki fix1 kanıtları ve donmuş kapsam eki yerlerinde korundu.
+
+Gerçek POSIX erişim reddi bu çalıştırmada ayrıcalıksız uid 1000 ile oluştu. Tam menü fixture’ı gerçek Open/dosya akışı ile OpenSSL SHA karşılaştırmasını, commit içindeki belgeli fixture güven verisini ve gerçek ImGui/denetim gövdelerini kullanır. Dosya erişimi Windows ACL ve BCrypt ile denenmedi. Model testindeki CPU D3D kaynak/aygıt vekilleri kontrollü RGBA16F, başarılı blit ve yerel SetControls sınırını sağladı. Bu turda Windows DLL, oyun, Vulkan/GPU, gerçek Present, tam workflow veya paket çalıştırılmadı. Korumalı runtime kaynakları ve binary, ABI, kalite sırası, süre politikaları ve 48 workflow adımı bu turdaki değişiklik listesinde yoktur.
