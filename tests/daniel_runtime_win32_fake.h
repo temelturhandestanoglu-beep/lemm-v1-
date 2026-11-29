@@ -1,4 +1,6 @@
 #pragma once
+#include <framegen/nvngx/DanielNrAssets.h>
+#include <diagnostics/FaultEvidenceOperations.h>
 #include <framegen/nvngx/DanielHostContract.h>
 #include <framegen/nvngx/DanielSharedSettings.h>
 #include <dlssnr/backend/Kind.h>
@@ -81,7 +83,7 @@ static bool hostIdentityVerified=false;
 static const DanielRuntime::Contract::HostArgs* argsRetained=nullptr;
 alignas(16) static std::array<unsigned char,8192> image{};
 namespace DanielRuntime {
-bool IsAvailable(); bool IsNrCarrier(HMODULE); bool NrReady(); bool FgReady(); void CaptureLaunchFg(bool); void StartAsync();bool EnsureStarted();bool IsStarted();HMODULE Module();
+std::string_view StartedVersion(); bool IsAvailable(); bool IsNrCarrier(HMODULE); bool NrReady(); bool FgReady(); void CaptureLaunchFg(bool); void StartAsync();bool EnsureStarted();bool IsStarted();HMODULE Module();
 bool IsNrCarrierLoad(std::wstring_view) noexcept;
 FARPROC GetExport(const char*);bool IsHostCaller(const void*);bool ShouldSuppressOverlayKey(int,const void*);
 std::string Status();std::string RuntimePath();void SetProviderStatus(const std::string&);
@@ -124,6 +126,14 @@ struct Config {
     struct DanielPaths {std::filesystem::path runtime,data;bool operator==(const DanielPaths&) const = default;};
     enum class DanielPathTarget {Runtime,Data};
     mutable std::mutex _danielMfgPathsMutex;
+    struct NrModelFlags {bool original=false,pendingInt4=false;};
+    struct AssetConfig {DanielPaths paths;std::filesystem::path module,legacy;NrModelFlags flags;};
+    std::filesystem::path _nrModuleDirectory,_nrLegacyDirectory;
+    std::atomic<const std::filesystem::path*> _normalizedNrLibrary{};
+    NrModelFlags AssetModelFlags() const{return {};}
+    bool TryCaptureNrAssetConfig(AssetConfig&) const;
+    AssetConfig ReadNrAssetConfig() const;
+    AssetConfig NrAssetConfigLocked() const;
     DanielPaths DanielMfgPaths() const;
     void SetDanielMfgPath(DanielPathTarget target,std::filesystem::path path);
     struct Selection {::FGNvngxReplacement value=::FGNvngxReplacement::Daniel;
@@ -246,12 +256,15 @@ bool Intact() { return scopeInstalled; }
 }
 namespace KernelHooks {bool DanielRoutingReady(){return fixtureCase!="routing-fails";}}
 namespace OptiInput {bool InstallDanielOverlayKeyHooks(){return fixtureCase!="hooks-fail";}}
+static std::promise<void> hashEntered, continueHash,acceptEntered,continueAccept;
+static thread_local bool pauseBeforeAccept=false;
 namespace DlssNr::Backend {class CheckedAsset {
     bool host=false;
 public:
     ~CheckedAsset(){if(host)checkedHostLive=false;}
     bool Open(const std::filesystem::path& p,std::uint64_t bytes,std::string_view sha){
         if(p.filename()=="neuralhub_host.dll") {
+            if(fixtureCase=="nr-stale-config" || fixtureCase=="nr-file-changed"){hashEntered.set_value();continueHash.get_future().wait();}
             host=true;
             // Match CheckedAsset's file-length check as well as the injected hash
             // result. A wrong production profile is a verification rejection,
@@ -364,6 +377,7 @@ static void ConfigureFixture(){
     fixtureLaunchFg = config.FGNvngxReplacement.value == FGNvngxReplacement::Daniel;
     DanielRuntime::CaptureLaunchFg(fixtureLaunchFg);
     config.MainDllPath=(fixtureRoot/"mod").wstring();
+    config._nrModuleDirectory=config._nrLegacyDirectory=fixtureRoot/"mod";
     auto touch=[](const std::filesystem::path& path){std::filesystem::create_directories(path.parent_path());std::ofstream(path)<<"asset";};
     touch(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll");
     std::filesystem::resize_file(fixtureRoot/"mod/DanielMFG/runtime/neuralhub_host.dll",

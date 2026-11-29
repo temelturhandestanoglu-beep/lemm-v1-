@@ -1,0 +1,128 @@
+// Included after the fixed-revision host methods and 2381 fixture boundaries.
+#include <semaphore>
+#include <thread>
+
+namespace {
+using Host = DlssNr::Backend::LmxxfBackend;
+using Result = DlssNr::Backend::Live::Preparation;
+namespace Recorder = Lemmylevni::Diagnostics::FaultEvidence;
+
+std::binary_semaphore started{0};
+std::binary_semaphore resumeWorker{0};
+
+void ObserveStart(Recorder::Adapter::Call& call) noexcept
+{
+    if (call.action == Recorder::Adapter::Action::Observe &&
+        call.site == Recorder::SiteId::MochiModelWorker &&
+        call.kind == Recorder::EventKind::Started) {
+        started.release();
+        resumeWorker.acquire();
+    }
+}
+
+// Every descriptor comes from the callback installed at api->prepareModel in
+// the pinned 2381 fixture. A frame with no guides and firstPass=false adds
+// exactly STRENGTH and DEBUG_VIEW to the captured model bits.
+bool Matches(const LmxxfNrFrameInfo& descriptor, const Host::ModelLayout& layout)
+{
+    const auto expected = layout.modelFlags | LMXXF_NR_FRAME_FLAG_STRENGTH | LMXXF_NR_FRAME_FLAG_DEBUG_VIEW;
+    return descriptor.flags == expected && descriptor.passes == layout.passes;
+}
+
+template<class Change>
+bool CompleteQueued(Host& host, const AmdPreSr::Frame& frame, const char* phase, Change change)
+{
+    Need(queuedWorker == Host::PrepareModelWorker && queuedArgument, "unexpected queued work");
+    // Copy the immutable task data before ownership transfers to its entry.
+    const auto taskKey = static_cast<Host::ModelPreparation*>(queuedArgument)->layout;
+    const auto entry = std::exchange(queuedWorker, nullptr);
+    auto* const argument = std::exchange(queuedArgument, nullptr);
+    const unsigned before = prepareCalls;
+    bool releasedModule = false;
+    std::thread worker([&] {
+        try {
+            entry(argument);
+        } catch (const ThreadExit&) {
+            releasedModule = true;
+        }
+    });
+    // The real worker has taken ownership and emitted Started. Its first
+    // EnsureSession/Prepare and the recording runtime call are still ahead.
+    started.acquire();
+    const bool parked = host.preparingModel.load() && prepareCalls == before;
+    change();
+    const auto& config = *Config::Instance();
+    const bool original = config.MochizukiOriginalModel.value_or_default();
+    const auto passes = config.MochizukiRenoPasses.value_or_default();
+    resumeWorker.release();
+    worker.join();
+
+    Need(parked && releasedModule && !host.preparingModel.load(), "worker boundary or cleanup failure");
+    Need(prepareCalls == before + 1, "strict prepare callback count");
+    Need(captured.struct_size == sizeof(LmxxfNrFrameInfo) && captured.color == frame.colour &&
+         captured.color_width == frame.width && captured.color_height == frame.height,
+         "invalid strict prepare ABI descriptor");
+    Need(host.readyModel == taskKey && host.modelRetryAfter == 0, "worker did not publish the captured layout");
+    const bool consistent = Matches(captured, host.readyModel);
+    std::cout << "phase=" << phase << " epoch=" << taskKey.epoch
+              << " task.flags=" << taskKey.modelFlags << " task.passes=" << taskKey.passes
+              << " parked=1 config.original_at_release=" << original << " config.passes_at_release=" << passes
+              << " runtime.flags=" << captured.flags << " runtime.passes=" << captured.passes
+              << " runtime.original=" << bool(captured.flags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL)
+              << " ready.flags=" << host.readyModel.modelFlags << " ready.passes=" << host.readyModel.passes
+              << " ready.original=" << bool(host.readyModel.modelFlags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL)
+              << " calls=" << prepareCalls << " match=" << consistent << "\n";
+    return consistent;
+}
+
+int Run(const std::string& name)
+{
+    const bool originalChange = name == "original-changed";
+    const bool passesChange = name == "passes-changed";
+    Need(originalChange || passesChange || name == "unchanged", "unknown case");
+    const auto route = mochiRouteGate.Request(DlssNr::Backend::MochiRoute::Adapter::Compatibility, 1);
+    Need(mochiRouteGate.Publish(route, true, true), "compatibility admission did not open");
+    Need(Recorder::Adapter::Arm(), "recorder adapter already installed");
+    Recorder::Adapter::Ready(ObserveStart);
+
+    Host host;
+    ID3D12Resource colour;
+    AmdPreSr::Frame frame;
+    frame.colour = &colour;
+    AmdPreSr::Settings settings;
+    auto& config = *Config::Instance();
+    config.SetNrAssetOriginal(false);
+    config.MochizukiRenoPasses = 2u;
+    constexpr std::uint64_t epoch = 7;
+    auto request = [&] { return host.PrepareAsync(frame, settings, epoch); };
+    Need(request() == Result::Deferred && threads == 1 && !prepareCalls, "initial queue boundary");
+    const bool first = CompleteQueued(host, frame, "initial", [&] {
+        if (originalChange) config.SetNrAssetOriginal(true);
+        if (passesChange) config.MochizukiRenoPasses = 3u;
+    });
+    Need(!(host.readyModel.modelFlags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) &&
+         host.readyModel.passes == 2 && host.readyModel.epoch == epoch, "unexpected initial key");
+
+    if (originalChange || passesChange) {
+        Need(request() == Result::Deferred && threads == 2, "changed key did not queue at same epoch");
+        Need(CompleteQueued(host, frame, "subsequent", [] {}), "stable subsequent build is inconsistent");
+        Need(bool(host.readyModel.modelFlags & LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL) == originalChange &&
+             host.readyModel.passes == (passesChange ? 3u : 2u), "subsequent key does not reflect new setting");
+    }
+    Need(request() == Result::Ready && prepareCalls == threads && !queuedWorker, "stable key cache hit failed");
+    std::cout << "final_admission=Ready workers=" << threads << " strict_calls=" << prepareCalls << "\n";
+    std::cout << "invariant=" << (first ? "PASS" : "FAIL") << " case=" << name << "\n";
+    return first ? 0 : 1;
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    try {
+        Need(argc == 2, "one case required");
+        return Run(argv[1]);
+    } catch (const std::exception& error) {
+        std::cerr << "HARNESS ERROR: " << error.what() << "\n";
+        return 2;
+    }
+}

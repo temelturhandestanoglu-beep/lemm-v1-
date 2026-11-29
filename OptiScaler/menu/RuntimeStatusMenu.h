@@ -84,7 +84,7 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool activeUpscale
     in.options=LemmylevniControls::TryReadObservedOptions();
     if (in.options)
         in.options->model=LemmylevniControls::SelectedModel(in.options->model,
-            !in.options->officialModelExplicit&&config.MochizukiOriginalModel.value_or_default(),false);
+            !in.options->officialModelExplicit&&config.AssetModelFlags().original,false);
     const bool known=MochizukiFastHost::known.load();
     const auto features=MochizukiFastHost::features.load();
     in.observedWork=known && (features&MOCHIZUKI_NR_FEATURE_OBSERVED_WORK);
@@ -105,7 +105,7 @@ inline void DrawRuntimeStatus(Config& config, ::State& state, bool activeUpscale
     if(requested!=running)Row("Bu başlangıçtaki NR motoru",engineName(running));
     if(running==Backend::Kind::Daniel) {
         Row("NR durumu",in.nrEnabled?DanielRuntime::NrStatus():"NR kapalı");
-        Row("NR dosyaları",DanielRuntime::IsNrAvailable()?"Host, model ve görüntü taşıyıcı dosyaları doğrulandı":"Dosyalar doğrulanamadı");
+        Row("NR dosyaları",DanielRuntime::NrAssetStatus(DlssNr::AssetValidity::Read()));
         Row("Host oturumu",DanielRuntime::NrReady()?"Başlatıldı":"Hazır değil");
         Row("Seçilen kalite",config.DanielNrQuality.value_or_default());
         Row("Seçilen geçiş sayısı",std::to_string(config.DanielNrPasses.value_or_default()));

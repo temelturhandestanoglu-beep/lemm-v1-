@@ -139,7 +139,7 @@ MochizukiFrameSettings MochizukiFrame(const Config& cfg)
     MochizukiFrameSettings s {};
     s.passes = std::clamp(cfg.MochizukiRenoPasses.value_or_default(), 1u,
                           cfg.MochizukiRenoUnlockPasses.value_or_default() ? 30u : 4u);
-    const bool original = cfg.MochizukiOriginalModel.value_or_default();
+    const bool original = cfg.AssetModelFlags().original;
     // Cascade detail, anti-halo and the pass 3 estimate do nothing in the RenoDX stage; they go as before.
     s.flags = (original ? LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL : 0) |
               (cfg.MochizukiCascadeDetail.value_or_default() ? LMXXF_NR_FRAME_FLAG_CASCADE_DETAIL : 0) |
@@ -1005,7 +1005,7 @@ DWORD WINAPI LmxxfBackend::PrepareModelWorker(void* opaque)
             std::lock_guard lock(host.recordMutex);
             usable=!host.exiting && !host.idleLeased && !host.idleQuarantined && host.EnsureSession();
         }
-        if(usable){result=host.Prepare(task->frame,task->settings);ready=result==Live::Preparation::Ready;}
+        if(usable){result=host.Prepare(task->frame,task->settings,&task->layout);ready=result==Live::Preparation::Ready;}
     }catch(...){result=Live::Preparation::Failed;}
     const auto outcome=ready?LmvEvidence::Outcome::Returned:result==Live::Preparation::Deferred?LmvEvidence::Outcome::Deferred:LmvEvidence::Outcome::Failed;
     work.Finish(outcome);
@@ -1057,7 +1057,7 @@ Live::Preparation LmxxfBackend::PrepareAsync(const AmdPreSr::Frame& frame,const 
         evidence,LmvEvidence::Object(this));
     CloseHandle(worker);return Result::Deferred;
 }
-Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings)
+Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,const ModelLayout* captured)
 {
     using Result=Live::Preparation;
     MochizukiCompatibilityLease routeAdmission;
@@ -1087,7 +1087,7 @@ Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPr
     if(!api->prepareModel || !(api->features&MOCHIZUKI_NR_FEATURE_STRICT_PREPARE))return Result::Failed;
     SendControls();
     const auto desc=frame.colour->GetDesc();
-    const auto model=MochizukiFrame(*Config::Instance());
+    const auto model=captured ? MochizukiFrameSettings{captured->passes,captured->modelFlags} : MochizukiFrame(*Config::Instance());
     LmxxfNrFrameInfo info{};info.struct_size=sizeof(info);
     info.color=frame.colour;info.color_state=static_cast<uint32_t>(frame.colourState);
     info.color_width=frame.width?frame.width:static_cast<UINT>(desc.Width);

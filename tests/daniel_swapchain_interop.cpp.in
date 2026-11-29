@@ -1,3 +1,5 @@
+#include "../OptiScaler/dlssnr/backend/NrAssetValidity.h"
+#include "../OptiScaler/diagnostics/FaultEvidenceOperations.h"
 #include "daniel_swapchain_interop_win32_fake.h"
 #include "../OptiScaler/framegen/nvngx/DanielSwapchainInterop.h"
 #include "../OptiScaler/dlssnr/backend/Selector.h"

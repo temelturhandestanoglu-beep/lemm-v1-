@@ -1835,6 +1835,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         // Clean up path
         Config::Instance()->MainDllPath.set_volatile_value(
             std::filesystem::absolute(Config::Instance()->MainDllPath.value()));
+        static const std::filesystem::path normalizedLibrary(Config::Instance()->MainDllPath.value());
+        Config::Instance()->PublishNormalizedNrLibrary(&normalizedLibrary);
 
         // If path is not set or incorrect
         if (!Config::Instance()->PluginPath.has_value() ||

@@ -22,8 +22,8 @@ start=source.index(';',start)+1
 end=source.index('        ini.SetValue("DlssNr", "MochizukiOriginalModel"',start)
 code=code.replace('@SAVE_FLAG@',source[start:end])
 header=config_header.read_text()
-accessor=function(header,'    bool PendingMochizukiInt4Migration() const') if 'PendingMochizukiInt4Migration() const' in header else ''
-code=code.replace('@PENDING_ACCESSOR@',accessor)
+from nr_asset_config_fixture import methods
+code=code.replace('@PENDING_ACCESSOR@',methods())
 for marker,path,prefix in [('HOST_INPUT',controls,'std::string MigrationHostSettings()'),
                            ('ENSURE',controls,'bool EnsureMochi010Settings('),
                            ('SET_KEY',hotkeys,'inline bool SetKey('),('READ',hotkeys,'    Settings Read() const'),

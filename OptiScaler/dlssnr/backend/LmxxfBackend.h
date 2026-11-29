@@ -200,7 +200,7 @@ class LmxxfBackend final : public Host
     // Exact session snapshot after Record; telemetry only. Unlike the menu cache
     // this cannot carry a prior network's identity across a model installation.
     bool ReadMochizukiInfo(MochizukiNrInfo& out) const;
-    Live::Preparation Prepare(const AmdPreSr::Frame&, const AmdPreSr::Settings&);
+    Live::Preparation Prepare(const AmdPreSr::Frame&, const AmdPreSr::Settings&, const ModelLayout* captured=nullptr);
     Live::Preparation PrepareAsync(const AmdPreSr::Frame&,const AmdPreSr::Settings&,std::uint64_t epoch);
     bool Quiescent();
     bool RetireGeneration(); // CPU recording ownership; caller also proves its covering GPU fences

@@ -1,3 +1,4 @@
+#include "framegen/nvngx/DanielNrAssets.h"
 #include <cassert>
 #include <array>
 #include "dlssnr/backend/Kind.h"

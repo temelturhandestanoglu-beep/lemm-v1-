@@ -774,6 +774,12 @@
       "diagnostics",
       "OptiScaler/diagnostics/FaultEvidenceOperations.h",
       "suppressed producer decision repeats"
+    ],
+    "105": [
+      "NrAssetWorker",
+      "backend",
+      "OptiScaler/dlssnr/backend/NrAssetCheck.h",
+      "local NR asset verification or metadata worker"
     ]
   },
   "record_flags": {

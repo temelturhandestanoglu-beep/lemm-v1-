@@ -33,8 +33,8 @@ def main():
     menu_test=menu_test.replace('@MENU_SAVE@',function(menu_source,'if (lemmyChanged)'))
     profile_fixture=ROOT/'tests/optimized_alias_profile.cpp.in'
     code=fixture.read_text().replace('@MENU_TEST@',menu_test).replace('@PROFILE_TEST@',profile_fixture.read_text())
-    code=code.replace('@PENDING_ACCESSOR@',function((ROOT/'OptiScaler/Config.h').read_text(),
-                                                  '    bool PendingMochizukiInt4Migration() const'))
+    from nr_asset_config_fixture import methods
+    code=code.replace('@PENDING_ACCESSOR@',methods())
     for marker,source,prefix in [('PROFILE_PREPARE',menu,'    bool Prepare(const Document&'),
                                  ('SETTINGS_READ',settings,'    Settings Read() const'),
                                  ('UTF8_NAME',menu,'inline std::string Utf8Name('),

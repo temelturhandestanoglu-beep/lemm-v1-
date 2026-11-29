@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "NrAssetValidity.h"
 #include "MochizukiRouteController.h"
 #include "MochizukiRouteGate.h"
 #include "MochizukiNativeApi.h"
@@ -85,6 +86,7 @@ void Invalidate() noexcept
         auto value=owner.revision.load(std::memory_order_acquire);
         while(value!=UINT64_MAX && !owner.revision.compare_exchange_weak(value,value+1,
               std::memory_order_acq_rel,std::memory_order_acquire)) {}
+        DlssNr::AssetValidity::Invalidate();
         owner.gate.Request(Adapter::Off,owner.revision.load(std::memory_order_acquire));
         // AdmitNative observes the closed host gate immediately. Only the
         // coordinator thread mutates native lifecycle state, using its epoch.
@@ -212,8 +214,9 @@ bool PrepareNativeDocument(NativeDocument& document,std::string& error)
         return false;
     }
     const auto* config=Config::Instance();
+    const auto flags=config->AssetModelFlags();
     const auto selected=Assets::ResolveModelSelection(document.dataRoot,
-        config->MochizukiOriginalModel.value_or_default(),config->PendingMochizukiInt4Migration(),document.text);
+        flags.original,flags.pendingInt4,document.text);
     if(!selected.valid || !selected.native) {
         error=selected.reason.empty()?"Mochi native model seçimi doğrulanamadı.":selected.reason;return false;
     }

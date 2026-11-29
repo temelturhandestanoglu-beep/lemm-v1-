@@ -8,8 +8,7 @@
 #include "amd/VulkanSeam.h"
 #include "backend/Selector.h"
 #include "backend/NrEngineMenu.h"
-#include "backend/NrEngineAssets.h"
-#include "backend/NrCheckedAsset.h"
+#include "backend/NrAssetCheck.h"
 #include <framegen/nvngx/DanielRuntime.h>
 #include "backend/LemmylevniControlsMenu.h"
 #include "LemmyLutControl.h"
@@ -639,8 +638,9 @@ static uint32_t MochizukiNetwork(std::string& off)
 static void ResetMochizuki(Config* c)
 {
     // The keys the page no longer shows (no effect in the RenoDX stage) go back to their defaults too.
+    c->SetNrAssetOriginal(std::nullopt);
     Unset(c->MochizukiHistoryStrength, c->MochizukiStabilizerStrength, c->MochizukiStabilizerThreshold,
-          c->MochizukiOriginalModel, c->MochizukiCascadeDetail, c->MochizukiAntiHalo,
+          c->MochizukiCascadeDetail, c->MochizukiAntiHalo,
           c->MochizukiJitterHistory, c->MochizukiAntiHaloStrength, c->MochizukiPassEstimate, c->MochizukiApplyModel,
           c->MochizukiUseDepth, c->MochizukiDynamicResolution, c->MochizukiPreprocess, c->MochizukiPreprocessExposure,
           c->MochizukiPreprocessBias, c->MochizukiPreprocessCurve, c->MochizukiPreprocessContrast,
@@ -720,46 +720,11 @@ void RenderMenu(Config* config, float menuResScale)
 
         DrawFrameLifecycle103();
 
-        static Backend::EngineMenu::Availability engineFiles;
-        static Backend::Assets::ModelSelectionWatch modelSelection;
-        static auto storageRoots = LemmylevniControls::StorageRoots();
-        static auto runtimeRoot = storageRoots.data;
-        static bool storageUsable = mochi::storage::Usable(storageRoots);
-        static ULONGLONG lastStoragePoll = 0;
-        const auto now = GetTickCount64();
-        const bool original = config->MochizukiOriginalModel.value_or_default();
-        const auto refreshStorage = [&] {
-            const auto next = LemmylevniControls::StorageRoots();
-            const bool usable = mochi::storage::Usable(next);
-            const bool changed = usable != storageUsable || (usable &&
-                (!mochi::storage::SamePath(next.module, storageRoots.module) ||
-                 !mochi::storage::SamePath(next.data, runtimeRoot)));
-            storageRoots = next;
-            runtimeRoot = next.data;
-            storageUsable = usable;
-            lastStoragePoll = now;
-            return changed;
-        };
-        if (engineFiles.checked && now - lastStoragePoll >= 1000 && refreshStorage())
-            engineFiles = {};
-        if (engineFiles.checked && storageUsable && modelSelection.Changed(runtimeRoot, original, config->PendingMochizukiInt4Migration(), now))
-            engineFiles = {};
-        Backend::EngineMenu::Draw(engineFiles, Backend::ObservedSelection(),
-            Backend::ParseKind(config->NrBackend.value_or_default()), config->NrEngineSwitchSupported(),
-            [&] {
-                Backend::EngineMenu::Availability result;
-                result.checked = true;
-                result.daniel = DanielRuntime::VerifyNrAssets();
-                refreshStorage();
-                if (!storageUsable) return result;
-                const auto& selected = modelSelection.Refresh(runtimeRoot, original, config->PendingMochizukiInt4Migration(), now);
-                result.mochi = Backend::Assets::VerifyMochi(storageRoots.module, runtimeRoot, selected,
-                    [](const auto& path, auto bytes, const auto& sha) {
-                        Backend::CheckedAsset checked;
-                        return checked.Open(path, bytes, sha);
-                    });
-                return result;
-            }, [&](Backend::Kind next, bool available) { config->QueueNrEngine(next, available); });
+        static auto* assetCheck=new Backend::NrAssetCheck;
+        assetCheck->Tick(GetTickCount64());
+        Backend::EngineMenu::Draw(Backend::ObservedSelection(),Backend::RequestedSelection().kind,
+            config->NrEngineSwitchSupported(),[] { return Backend::NrAssetCheck::Picker(); },
+            [] { assetCheck->Click(); },[&](Backend::Kind next,bool available){config->QueueNrEngine(next,available);});
         ImGui::Separator();
 
         // Keep new official controls discoverable even when Mochi assets are missing or
@@ -1034,7 +999,7 @@ void RenderMenu(Config* config, float menuResScale)
             auto lemmy = LemmylevniControls::Read();
             bool lemmyChanged = false;
             lemmy.model = LemmylevniControls::SelectedModel(lemmy.model,
-                !lemmy.officialModelExplicit&&config->MochizukiOriginalModel.value_or_default(), false);
+                !lemmy.officialModelExplicit&&config->AssetModelFlags().original, false);
             const auto lemmyBeforeEdit = lemmy;
             const bool oldInstalled = LemmylevniControls::OriginalModelInstalled();
             HelpMarker("Lemmylevni Edition neural rendering, using the Mochizuki Vulkan engine. "
@@ -1441,7 +1406,7 @@ void RenderMenu(Config* config, float menuResScale)
                 else if (networkSelected)
                 {
                     const auto flags = LemmylevniControls::ModelFlags(lemmy.model);
-                    config->MochizukiOriginalModel = flags.original;
+                    config->SetNrAssetOriginal(flags.original);
                 }
             }
             return;

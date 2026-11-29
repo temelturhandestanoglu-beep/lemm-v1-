@@ -1,6 +1,9 @@
 #include "dlssnr/backend/NrEngineMenu.h"
+#include "nr_asset_controller.inc"
 #include <imgui/imgui_internal.h>
 #include <iostream>
+#include <chrono>
+#include <thread>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -16,27 +19,34 @@ const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*,ImGuiID){return nul
 
 namespace B=DlssNr::Backend;
 void Need(bool v,const char* why){if(!v)throw std::runtime_error(why);}
-template<class T>void Daniel(T& value,bool ready){if constexpr(requires{value.daniel;})value.daniel=ready;}
+namespace V=DlssNr::AssetValidity;
+namespace F=CheckFixture;
 struct Panel {
     B::Kind running=B::Kind::Mochizuki,pending=running;
-    B::EngineMenu::Availability files;
-    bool mochiReady=false,danielReady=false,selectable=true;
-    unsigned checks=0,queued=0;bool lastAvailable=false;
+    B::NrAssetCheck controller;
+    V::View files;
+    bool& mochiReady=F::mochiReady;
+    bool& danielReady=F::danielReady;
+    bool selectable=true, parked=false, changeOnRead=false;
+    unsigned& checks=F::hashes;
+    unsigned queued=0;bool lastAvailable=false;
     ImVec2 validate{},combo{};
     void Frame(){
+        if(!parked)F::Drain();
+        controller.Tick(clockNow);
         itemBounds.clear();labelBounds.clear();
         ImGui::NewFrame();ImGui::SetNextWindowPos(ImVec2(30,30));ImGui::SetNextWindowSize(ImVec2(900,700));
         ImGui::Begin("NR engine regression");const auto start=ImGui::GetCursorScreenPos();
         validate=ImVec2(start.x+80,start.y+ImGui::GetTextLineHeightWithSpacing()+10);
-        B::EngineMenu::Draw(files,running,pending,selectable,[&]{++checks;
-            B::EngineMenu::Availability value{true,mochiReady};Daniel(value,danielReady);return value;},
+        B::EngineMenu::Draw(running,pending,selectable,[&]{return controller.Picker();},[&]{controller.Click();},
             [&](B::Kind kind,bool available){++queued;lastAvailable=available;pending=kind;});
+        files=controller.Picker();
         if(labelBounds.contains("Yerel model dosyalarını denetle"))validate=labelBounds.at("Yerel model dosyalarını denetle").GetCenter();
         if(GImGui->OpenPopupStack.Size==0){const auto r=GImGui->LastItemData.Rect;combo=r.GetCenter();}
         ImGui::End();ImGui::Render();
     }
     void Click(ImVec2 point){auto& io=ImGui::GetIO();io.AddMousePosEvent(point.x,point.y);Frame();
-        io.AddMouseButtonEvent(0,true);Frame();io.AddMouseButtonEvent(0,false);Frame();}
+        io.AddMouseButtonEvent(0,true);Frame();io.AddMouseButtonEvent(0,false);Frame();Frame();}
     bool Open(){Click(combo);Frame();return GImGui->OpenPopupStack.Size!=0;}
     void Choose(int index){auto* window=ImGui::FindWindowByName("##Combo_00");
         Need(window&&window->Active,"engine choice popup not drawn");
@@ -48,19 +58,85 @@ struct Panel {
 };
 int main(int argc,char** argv){
  try{
-    Need(argc==2,"case required");const std::string name=argv[1];
+    Need(argc>=2,"case required");const std::string name=argv[1];
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;
     GImGui->TestEngineHookItems=true;
     io.DisplaySize=ImVec2(1280,900);io.DeltaTime=1.f/60;
     io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.Fonts->AddFontDefault();
+#ifdef HF6_REAL_DANIEL
+    Need(argc==3,"actual probe fixture path required");
+    ConfigureRealProbe(argv[2]);
+    namespace FE=Lemmylevni::Diagnostics::FaultEvidence;
+    static std::atomic<std::uint64_t> queuedTicket{},startedTicket{},probedTicket{},probedRequest{};
+    Need(FE::Adapter::Arm(),"recorder registration");
+    FE::Adapter::Ready([](FE::Adapter::Call& c) noexcept {
+        if(c.action!=FE::Adapter::Action::Observe || !c.correlation)return;
+        if(c.site==FE::SiteId::NrAssetWorker && c.kind==FE::EventKind::Queued)queuedTicket=c.correlation->job;
+        if(c.site==FE::SiteId::NrAssetWorker && c.kind==FE::EventKind::Started)startedTicket=c.correlation->job;
+        if(c.site==FE::SiteId::DanielAssetProbe && c.domain==FE::ResultDomain::Boolean && c.raw==1){
+            probedTicket=c.correlation->job;probedRequest=c.correlation->requestGeneration;
+        }
+    });
+#endif
     Panel p;p.Frame();p.Frame();
     if(name=="name"){
         Need(std::string(B::EngineMenu::Name(B::ParseKind("daniel")))=="Daniel NR","Daniel is presented as Off");
     }else if(name=="explicit_validation"){
-        Need(p.checks==0&&!p.files.checked,"draw performed implicit asset work");
-        p.Click(p.validate);Need(p.checks==1&&p.files.checked,"explicit validation action did not run");
+        Need(p.checks==0&&!(p.files.State()==V::Phase::Checked),"draw performed implicit asset work");
+        p.Click(p.validate);Need(p.checks==1&&(p.files.State()==V::Phase::Checked),"explicit validation action did not run");
         for(int i=0;i<12;++i)p.Frame();Need(p.checks==1&&p.queued==0,"ordinary draw repeated asset work or queued selection");
-        p.mochiReady=p.danielReady=true;p.Click(p.validate);Need(p.checks==2&&p.files.mochi,"recheck did not refresh availability");
+        p.mochiReady=p.danielReady=true;p.Click(p.validate);Need(p.checks==2&&p.files.Mochi(),"recheck did not refresh availability");
+    }else if(name=="blocked_draw" || name=="actual_blocked_draw"){
+        p.parked=true;F::blockIo=true;p.Click(p.validate);
+        Need(F::launches==1 && !p.checks && p.files.State()==V::Phase::Pending,"Draw failed to return before I/O");
+        std::thread worker([]{F::Drain();});F::entered.acquire();
+        p.Click(p.validate);p.Click(p.validate);for(int i=0;i<15;++i)p.Frame();
+        Need(p.Open(),"pending check prevented Off selection");p.Choose(2);
+        const bool interactive=p.queued==1 && p.pending==B::Kind::Off && F::launches==1;
+#ifdef HF6_REAL_DANIEL
+        ChangeRealPath();
+#else
+        V::Invalidate();
+#endif
+        F::resume.release();worker.join();
+#ifdef HF6_REAL_DANIEL
+        Need(!RealAvailable() && queuedTicket!=0 && queuedTicket==startedTicket && startedTicket==probedTicket &&
+             probedRequest==F::generation,"actual hash result/worker correlation or stale global publication");
+#endif
+        Need(interactive && !p.controller.Picker().Daniel(),"Off, single-flight, or stale result failed");
+    }else if(name=="unchanged_polls"){
+        p.danielReady=p.mochiReady=true;p.Click(p.validate);auto first=p.files;
+        Need(first.Mochi() && first.Daniel(),"full check did not publish");
+        for(int i=1;i<=3;++i){
+            clockNow+=1001;p.parked=true;p.Frame();
+            Need(F::queued && p.files.word==first.word && V::Read().Daniel(),"poll closed chooser or Daniel");
+            p.parked=false;p.Frame();
+            Need(p.files.word==first.word && p.checks==1 && F::launches==unsigned(i+1) && p.pending==p.running,"unchanged poll changed ticket/hash/engine");
+        }
+    }else if(name=="stale_poll"){
+        p.danielReady=true;p.Click(p.validate);auto old=p.files;
+        clockNow+=1001;p.parked=true;p.Frame();p.Click(p.validate);
+        Need(F::launches==2 && p.files.State()==V::Phase::Pending && p.files.Ticket()!=old.Ticket(),"explicit request during poll lost");
+        auto newTicket=p.files.Ticket();F::Drain(); // panel closed; queued full check must still complete.
+        Need(V::Read().Ticket()==newTicket && V::Read().Daniel() && F::launches==2,"closed panel stranded or duplicated the queued check");
+        p.parked=false;p.Frame();p.Frame();
+        Need(p.files.Ticket()==newTicket && p.files.Daniel() && p.checks==2,"stale poll overwrote newer result");
+    }else if(name=="start_failures"){
+        F::failModule=true;p.Click(p.validate);Need(p.files.State()==V::Phase::StartFailed&&!F::drops,"module ref failure");
+        F::failModule=false;F::failThread=true;p.Click(p.validate);Need(p.files.State()==V::Phase::StartFailed&&F::drops==1,"thread error leaked module");
+        F::failThread=false;p.danielReady=true;p.Click(p.validate);Need(p.files.Daniel() && F::drops==2,"failed start retained busy");
+    }else if(name=="exception"){
+        F::throwCapture=true;p.Click(p.validate);Need(p.files.State()==V::Phase::StartFailed && !F::launches,"capture exception escaped or stranded Pending");
+        F::throwCapture=false;F::throwIo=true;p.Click(p.validate);Need(!p.files.Daniel() && F::drops==1,"probe exception published ready or leaked");
+        F::throwIo=false;p.danielReady=true;p.Click(p.validate);Need(p.files.Daniel() && F::drops==2,"exception retained busy");
+    }else if(name=="capture_contention"){
+        p.danielReady=true;p.Click(p.validate);F::noCapture=true;p.Click(p.validate);
+        Need(!p.files.Daniel() && !V::Read().Daniel() && p.files.State()==V::Phase::Pending,"old availability survived contended capture");
+        F::noCapture=false;p.Frame();p.Frame();Need(p.files.Daniel() && p.checks==2,"deferred capture lost explicit check");
+    }else if(name=="same_draw_recheck"){
+        p.danielReady=true;p.Click(p.validate);p.parked=true;p.Click(p.validate);
+        Need(!p.files.Daniel() && p.Open(),"recheck kept old availability");
+        p.Choose(1);Need(!p.queued,"unverified pending engine was queued");F::Drain();
     }else if(name=="not_checked"){
         Need(p.Open()&&p.queued==0,"Off choice unavailable before optional asset validation");
         p.Choose(1);Need(p.queued==0,"unverified Daniel selection was admitted");

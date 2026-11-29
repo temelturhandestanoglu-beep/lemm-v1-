@@ -63,7 +63,7 @@ void checkMenuFlags(const fs::path& root,Check check)
         for(const auto edit:{Edit::Fast,Edit::Interleaved,Edit::Warmup,Edit::Edge}) {
             const auto initial=std::string("[Network]\nModel=")+model+"\n";
             std::ofstream(ini)<<initial;
-            host.MochizukiOriginalModel.value=false;host.MochizukiInt4.value=false;
+            host.SetNrAssetOriginal(false);host.MochizukiInt4.value=false;
             frame(edit);
             std::ifstream saved(ini);
             const std::string written(std::istreambuf_iterator<char>(saved),{});
@@ -75,16 +75,16 @@ void checkMenuFlags(const fs::path& root,Check check)
     }
     std::ofstream(classic)<<"fixture";
     std::ofstream(ini)<<"[Network]\nModel=OPTIMIZED\n";
-    host.MochizukiOriginalModel.value=false;
+    host.SetNrAssetOriginal(false);
     frame();select(1);
     check(host.MochizukiOriginalModel.value&&!host.MochizukiInt4.value,
           "clicking the displayed Classic family explicitly commits host Original");
-    host.MochizukiOriginalModel.value=false;host.MochizukiInt4.value=true;
+    host.SetNrAssetOriginal(false);host.MochizukiInt4.value=true;
     frame(Edit::Warmup);
     check(!host.MochizukiOriginalModel.value && host.MochizukiInt4.value,
           "unrelated menu edit preserves independently set host INT4 and Original flags");
     std::ofstream(ini)<<"[Network]\nModel=CC_SMALL_FP8\n";
-    host.MochizukiOriginalModel.value=false;host.MochizukiInt4.value=false;
+    host.SetNrAssetOriginal(false);host.MochizukiInt4.value=false;
     frame();
     const auto attempted=lemmy::store::publishAttempts;
     lemmy::store::saveFault=lemmy::store::SaveFault::Publish;select(1);lemmy::store::saveFault=lemmy::store::SaveFault::None;

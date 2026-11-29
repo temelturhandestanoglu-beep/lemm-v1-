@@ -70,7 +70,11 @@ struct State
     std::atomic<HMODULE> module { nullptr };
     std::atomic<HMODULE> nrCarrier { nullptr };
     std::atomic<std::shared_ptr<const fs::path>> loadingCarrier;
-    std::atomic<bool> nrAvailable { false }, nrStarted { false }, fgStarted { false };
+    std::atomic<std::uint64_t> bootstrapEpoch{0};
+    Asset::View bootstrapTicket;
+    bool bootstrapNrValid=false; // written only by the current bootstrap owner
+    std::mutex nrStatusMutex;
+    std::atomic<bool> nrStarted { false }, fgStarted { false };
     std::atomic<std::size_t> imageBytes { 0 };
     std::atomic<KernelBaseProxy::PFN_GetProcAddress> getProc { nullptr };
     struct CarrierEntry
@@ -150,7 +154,7 @@ void SetStatus(std::string message)
 void SetNrStatus(std::string message)
 {
     auto& state=Get();const auto line="Daniel NR: "+std::move(message);
-    { std::lock_guard lock(state.mutex);if(state.nrStatus==line)return;state.nrStatus=line; }
+    { std::lock_guard lock(state.nrStatusMutex);if(state.nrStatus==line)return;state.nrStatus=line; }
     LOG_INFO("{}",line);
 }
 std::wstring RegistryPath(const wchar_t* name)
@@ -200,21 +204,25 @@ fs::path ReadManagedRuntime(const fs::path& modDirectory)
     // actual host before loading it; explicit user paths remain authoritative.
     return runtime.is_absolute() ? runtime : fs::path{};
 }
+std::optional<Paths::SharedBinding> DiscoverOwned(Paths::Sources sources, bool wantNr, bool wantFg)
+{
+    sources.managedRuntime = ReadManagedRuntime(sources.modDirectory);
+    sources.registryRuntime = RegistryPath(L"RuntimePath");
+    sources.registryStore = RegistryPath(L"StorePath");
+    return Paths::DiscoverShared(sources, ReadModelIndex, wantNr, wantFg);
+}
 std::optional<Paths::SharedBinding> Discover(bool verifyNr=false, bool probeFg=false,
                                              const Config::DanielPaths& paths=ReadConfiguredModelPaths())
 {
-    auto* cfg = Config::Instance();
     Paths::Sources sources;
-    sources.modDirectory = Util::DllPath().parent_path();
-    sources.managedRuntime = ReadManagedRuntime(sources.modDirectory);
-    if (cfg->MainDllPath.has_value()) sources.legacyLibraryDirectory = cfg->MainDllPath.value();
+    const auto config=Config::Instance()->ReadNrAssetConfig();
+    sources.modDirectory=config.module;
+    sources.legacyLibraryDirectory=config.legacy;
     if (!paths.runtime.empty()) sources.explicitRuntime = paths.runtime;
     if (!paths.data.empty()) sources.explicitData = paths.data;
-    sources.registryRuntime = RegistryPath(L"RuntimePath");
-    sources.registryStore = RegistryPath(L"StorePath");
     const auto requested=Requested();
-    const bool needNr=verifyNr || (!probeFg && requested.nr) || (probeFg && NrReady());
-    return Paths::DiscoverShared(sources, ReadModelIndex, needNr, requested.fg || probeFg);
+    return DiscoverOwned(std::move(sources), verifyNr || (!probeFg && requested.nr) || (probeFg && NrReady()),
+                         requested.fg || probeFg);
 }
 struct FileHandle
 {
@@ -324,13 +332,14 @@ bool VerifyModel(const Paths::SharedBinding& binding, Paths::Slot slot,
     std::error_code error;const auto bytes=fs::file_size(file,error);
     return !error&&asset.Open(file,bytes,current->sha256);
 }
-fs::path CarrierPath()
+fs::path CarrierPath(const fs::path& module)
 {
-    return Util::DllPath().parent_path() / L"OptiScaler" / L"DanielMFG" / L"carrier" / L"amd_fidelityfx_dx12.dll";
+    return module / L"OptiScaler" / L"DanielMFG" / L"carrier" / L"amd_fidelityfx_dx12.dll";
 }
-bool VerifyCarrier(DlssNr::Backend::CheckedAsset& asset)
+fs::path CarrierPath() { return CarrierPath(Util::DllPath().parent_path()); }
+bool VerifyCarrier(DlssNr::Backend::CheckedAsset& asset, const fs::path& path)
 {
-    const auto path=CarrierPath();auto sidecar=path;sidecar+=L".sha256";
+    auto sidecar=path;sidecar+=L".sha256";
     std::error_code error;const auto sidecarBytes=fs::file_size(sidecar,error);
     if(error||sidecarBytes<64||sidecarBytes>128)return false;
     std::ifstream stream(sidecar,std::ios::binary);std::string hash,tail;
@@ -429,11 +438,11 @@ void BootstrapHost()
     }
     auto enabled=Shared::Enable(requested,supportsNr,nrValid,fgValid);
     bool carrierValid=false;
-    if(enabled.nr)carrierValid=LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetCarrier, [&] { return VerifyCarrier(carrierAsset); }, LmvEvidence::EvidenceClass::FileIo);
+    if(enabled.nr)carrierValid=LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetCarrier, [&] { return VerifyCarrier(carrierAsset,CarrierPath()); }, LmvEvidence::EvidenceClass::FileIo);
     if(enabled.nr&&!carrierValid){enabled.nr=false;SetNrStatus("copy adapter dosyası/SHA-256 sidecar geçersiz; NR başlatılmadı");}
     else if(requested.nr&&!supportsNr)SetNrStatus("bu host NR için desteklenmiyor; exact v0.10.0-pre.1 gerekli");
     else if(requested.nr&&!nrValid)SetNrStatus("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
-    if(requested.nr)state.nrAvailable.store(nrValid&&carrierValid,std::memory_order_release);
+    state.bootstrapNrValid=requested.nr && nrValid && carrierValid;
     {
         std::lock_guard lock(state.mutex);
         state.available = requested.fg ? fgValid : binding->fg.has_value();
@@ -454,7 +463,7 @@ void BootstrapHost()
         catch (const std::exception& error)
         {
             enabled.nr = false;
-            state.nrAvailable.store(false, std::memory_order_release);
+            state.bootstrapNrValid=false;
             SetNrStatus(error.what());
             if (!enabled.fg) throw;
         }
@@ -546,18 +555,22 @@ DWORD WINAPI Worker(void*)
     catch (...) { SetStatus("beklenmeyen başlangıç hatası"); SetNrStatus("beklenmeyen başlangıç hatası"); state.gate.PreparationFailed(); }
     {
         std::lock_guard lock(state.mutex);
+        Asset::Finish(state.bootstrapTicket,Asset::Phase::Checked,false,state.bootstrapNrValid,
+                      state.bootstrapNrValid?Asset::Reason::Verified:Asset::Reason::Error);
+        state.bootstrapEpoch.fetch_add(1,std::memory_order_release);
+        state.workerThread.store(0, std::memory_order_release);
         state.running = false;
     }
-    state.workerThread.store(0, std::memory_order_release);
     state.completion.notify_all();
     return 0;
 }
 } // namespace
 std::vector<std::wstring> IndexedModelPaths()
 {
-    const auto configured = ReadConfiguredModelPaths();
-    const auto modDirectory = Util::DllPath().parent_path();
-    const fs::path library(Config::Instance()->MainDllPath.value_or(std::wstring{}));
+    const auto config=Config::Instance()->ReadNrAssetConfig();
+    const auto& configured=config.paths;
+    const auto& modDirectory=config.module;
+    const auto& library=config.legacy;
     const fs::path registered = RegistryPath(L"StorePath");
     // Startup publishes the immutable binding before IsStarted() can succeed.
     const auto* liveBinding = IsStarted() && Get().binding ? &*Get().binding : nullptr;
@@ -604,50 +617,212 @@ bool IsIndexedModelPath(const std::filesystem::path& candidate, const std::vecto
                                     model.data(), static_cast<int>(model.size()), TRUE) == CSTR_EQUAL;
     });
 }
-void CaptureLaunchFg(bool selected) { launchFgSelected.store(selected, std::memory_order_release); }
+void CaptureLaunchFg(bool selected) {
+    if(launchFgSelected.exchange(selected,std::memory_order_acq_rel)!=selected)Asset::Invalidate();
+}
+namespace {
+std::optional<NrAssetInputs> CaptureInputs(bool synchronous)
+{
+    auto& state=Get();
+    NrAssetInputs input;
+    input.publication=Asset::Read();
+    input.bootstrap=state.bootstrapEpoch.load(std::memory_order_acquire);
+    if(input.bootstrap & 1)return {};
+    Config::AssetConfig config;
+    if(synchronous)config=Config::Instance()->ReadNrAssetConfig();
+    else if(!Config::Instance()->TryCaptureNrAssetConfig(config))return {};
+    input.module=std::move(config.module);
+    input.legacy=std::move(config.legacy);
+    input.original=config.flags.original;
+    input.pendingInt4=config.flags.pendingInt4;
+    input.wantFg=Requested().fg;
+    input.started=IsStarted();
+    if(input.started){
+        // The started release publishes these process-lifetime directories and args.
+        input.runtime=state.binding->runtimeDirectory;
+        input.data=state.binding->dataDirectory;
+        input.nrStarted=NrReady();
+        input.startedVersion=StartedVersion();
+    }else{
+        input.runtime=std::move(config.paths.runtime);
+        input.data=std::move(config.paths.data);
+    }
+    if(input.bootstrap!=state.bootstrapEpoch.load(std::memory_order_acquire) ||
+       input.publication.word!=Asset::Read().word)return {};
+    return input;
+}
+}
+std::optional<NrAssetInputs> CaptureNrAssetInputs() {return CaptureInputs(false);}
+namespace {
+std::optional<Paths::SharedBinding> BindingFor(const NrAssetInputs& input)
+{
+    if(input.started){
+        Paths::SharedBinding bound{};
+        bound.runtimeDirectory=input.runtime;
+        bound.dataDirectory=input.data;
+        return bound;
+    }
+    Paths::Sources sources;
+    sources.modDirectory=input.module;
+    sources.legacyLibraryDirectory=input.legacy;
+    if(!input.runtime.empty())sources.explicitRuntime=input.runtime;
+    if(!input.data.empty())sources.explicitData=input.data;
+    return DiscoverOwned(std::move(sources),true,input.wantFg);
+}
+NrFileIdentity FileIdentity(const fs::path& path,bool& complete)
+{
+    NrFileIdentity file{};
+    file.path=path;
+    std::error_code error;
+    file.type=fs::symlink_status(path,error).type();
+    if(error==std::errc::no_such_file_or_directory)return file;
+    if(error){complete=false;return file;}
+    if(file.type==fs::file_type::symlink){
+        file.target=fs::weakly_canonical(path,error);
+        if(error){complete=false;return file;}
+    }
+    if(!fs::is_regular_file(path,error)){
+        if(error && error!=std::errc::no_such_file_or_directory)complete=false;
+        return file;
+    }
+    file.size=fs::file_size(path,error);
+    if(error){complete=false;return file;}
+    file.stamp=fs::last_write_time(path,error);
+    if(error)complete=false;
+#ifdef _WIN32
+    FileHandle metadata;
+    metadata.handle=CreateFileW(path.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                                nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    BY_HANDLE_FILE_INFORMATION identity{};
+    if(metadata.handle!=INVALID_HANDLE_VALUE && GetFileInformationByHandle(metadata.handle,&identity)){
+        file.volume=identity.dwVolumeSerialNumber;
+        file.file=(std::uint64_t(identity.nFileIndexHigh)<<32)|identity.nFileIndexLow;
+    }
+#endif
+    return file;
+}
+Asset::Reason CheckNrBinding(const NrAssetInputs& input, const std::optional<Paths::SharedBinding>& binding,
+                             const NrAssetIdentity& observed, bool& stable)
+{
+    if(!binding)return Asset::Reason::Binding;
+    const auto path=binding->runtimeDirectory/L"neuralhub_host.dll";
+    std::error_code error;
+    const auto size=fs::file_size(path,error);
+    const auto* identity=error ? nullptr : FindHostBySize(size);
+    DlssNr::Backend::CheckedAsset host,model,carrier;
+    if(!identity || identity->version!="v0.10.0-pre.1" ||
+       !LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetHost,[&]{return host.Open(path,size,identity->sha256);},LmvEvidence::EvidenceClass::FileIo))
+        return Asset::Reason::Host;
+    FileHandle index;
+    index.handle=LmvEvidence::OpenFile(LmvEvidence::Site::DanielAssetIndex,INVALID_HANDLE_VALUE,
+        [&]{return CreateFileW((binding->dataDirectory/L"index.ini").c_str(),GENERIC_READ,
+                               FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);},[]{return GetLastError();});
+    if(index.handle==INVALID_HANDLE_VALUE)return Asset::Reason::Index;
+    auto current=*binding;
+    const auto indexed=ReadModelIndex(current.dataDirectory,Paths::Slot::Nr);
+    if((indexed && (indexed->file!=observed.indexedFile || indexed->sha256!=observed.indexedSha)) ||
+       (!indexed && !observed.indexedFile.empty())){
+        stable=false;
+        return Asset::Reason::Model;
+    }
+    current.nr=Paths::ValidateModel(current.dataDirectory,indexed);
+    if(!LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetModel,[&]{return VerifyModel(current,Paths::Slot::Nr,model);},LmvEvidence::EvidenceClass::FileIo,LmvEvidence::Role(1)))
+        return Asset::Reason::Model;
+    if(!LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetCarrier,[&]{return VerifyCarrier(carrier,CarrierPath(input.module));},LmvEvidence::EvidenceClass::FileIo))
+        return Asset::Reason::Carrier;
+    return input.started && (!input.nrStarted || input.startedVersion!=identity->version) ? Asset::Reason::Restart : Asset::Reason::Verified;
+}
+NrAssetIdentity ObserveBinding(const NrAssetInputs& input,const std::optional<Paths::SharedBinding>& binding)
+{
+    NrAssetIdentity identity;
+    if(binding){
+        identity.runtime=binding->runtimeDirectory;
+        identity.data=binding->dataDirectory;
+        identity.files[0]=FileIdentity(identity.runtime/L"neuralhub_host.dll",identity.complete);
+        identity.files[1]=FileIdentity(identity.data/L"index.ini",identity.complete);
+        if(auto record=ReadModelIndex(identity.data,Paths::Slot::Nr)){
+            identity.indexedFile=record->file;
+            identity.indexedSha=record->sha256;
+            if(Paths::ValidateModel(identity.data,record))
+                identity.files[2]=FileIdentity(identity.data/record->file,identity.complete);
+        }
+    }
+    const auto carrier=CarrierPath(input.module);
+    identity.files[3]=FileIdentity(carrier,identity.complete);
+    auto sidecar=carrier;sidecar+=L".sha256";
+    identity.files[4]=FileIdentity(sidecar,identity.complete);
+    return identity;
+}
+}
+NrAssetIdentity ObserveNrAssets(const NrAssetInputs& input)
+{
+    return ObserveBinding(input,BindingFor(input));
+}
+NrAssetResult ProbeNrAssets(const NrAssetInputs& input)
+{
+    std::lock_guard verify(Get().verificationMutex);
+    NrAssetResult result;
+    result.publication=input.publication;
+    result.bootstrap=input.bootstrap;
+    const auto binding=BindingFor(input);
+    result.identity=ObserveBinding(input,binding);
+    result.stable=result.identity.complete;
+    try {result.reason=CheckNrBinding(input,binding,result.identity,result.stable);}
+    catch(...) {result.reason=Asset::Reason::Error;}
+    result.valid=result.reason==Asset::Reason::Verified || result.reason==Asset::Reason::Restart;
+    result.stable=result.stable && result.identity==ObserveNrAssets(input);
+    LmvEvidence::Observe(LmvEvidence::Site::DanielAssetProbe,LmvEvidence::EventKind::Transition,LmvEvidence::Current(),{},
+        result.valid?LmvEvidence::Outcome::Returned:LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Boolean,result.valid);
+    return result;
+}
+bool AcceptNrAssetResult(const NrAssetInputs& input,const NrAssetResult& result,bool mochi)
+{
+    if(input.publication.word!=result.publication.word || input.bootstrap!=result.bootstrap ||
+       input.bootstrap!=Get().bootstrapEpoch.load(std::memory_order_acquire))return false;
+    if(!result.stable){Asset::Invalidate(input.publication);return false;}
+    return Asset::Finish(input.publication,Asset::Phase::Checked,mochi,result.valid,result.reason);
+}
 bool VerifyNrAssets()
 {
-    auto& state = Get();
-    std::lock_guard verify(state.verificationMutex);
-    bool valid = false;
-    std::string message;
-    try
-    {
-        // After the one allowed bootstrap, the live host owns one immutable DataDirectory.
-        const auto binding = IsStarted() ? state.binding : Discover(true);
-        if (!binding) throw std::runtime_error("runtime veya Data yolu bulunamadı");
-        const auto path = binding->runtimeDirectory / L"neuralhub_host.dll";
-        std::error_code error;
-        const auto size = fs::file_size(path, error);
-        const auto* identity = error ? nullptr : FindHostBySize(size);
-        DlssNr::Backend::CheckedAsset host, model, carrier;
-        if (!identity || identity->version != "v0.10.0-pre.1" || !LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetHost, [&] { return host.Open(path, size, identity->sha256); }, LmvEvidence::EvidenceClass::FileIo))
-            throw std::runtime_error("v0.10.0-pre.1 host boyutu/SHA-256 doğrulanamadı");
-        FileHandle index;
-        index.handle = LmvEvidence::OpenFile(LmvEvidence::Site::DanielAssetIndex,INVALID_HANDLE_VALUE,
-            [&]{return CreateFileW((binding->dataDirectory / L"index.ini").c_str(), GENERIC_READ,
-                                   FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);},[]{return GetLastError();});
-        auto current = *binding;
-        if (index.handle == INVALID_HANDLE_VALUE) throw std::runtime_error("Data/index.ini okunamadı");
-        current.nr = Paths::ValidateModel(current.dataDirectory, ReadModelIndex(current.dataDirectory, Paths::Slot::Nr));
-        if (!LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetModel, [&] { return VerifyModel(current, Paths::Slot::Nr, model); }, LmvEvidence::EvidenceClass::FileIo,LmvEvidence::Role(1)))
-            throw std::runtime_error("Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı");
-        if (!LmvEvidence::Boolean(LmvEvidence::Site::DanielAssetCarrier, [&] { return VerifyCarrier(carrier); }, LmvEvidence::EvidenceClass::FileIo))
-            throw std::runtime_error("copy adapter dosyası/SHA-256 sidecar doğrulanamadı");
-        valid = true;
-        message = IsStarted() && !NrReady() ? "varlıklar hazır; NR için oyun yeniden başlatılmalı"
-                                           : "host, model ve copy adapter dosyaları doğrulandı";
+    // This compatibility entry is synchronous. Its callers may wait for the
+    // existing bootstrap and path snapshot. The picker uses CaptureNrAssetInputs.
+    auto& state=Get();
+    if(state.bootstrapEpoch.load(std::memory_order_acquire)&1){
+        if(state.workerThread.load(std::memory_order_acquire)==GetCurrentThreadId())return false;
+        std::unique_lock lock(state.mutex);
+        state.completion.wait(lock,[&state]{return !state.running;});
     }
-    catch (const std::exception& e) { message = e.what(); }
-    LmvEvidence::Observe(LmvEvidence::Site::DanielAssetProbe,LmvEvidence::EventKind::Transition,LmvEvidence::Current(),{},
-        valid?LmvEvidence::Outcome::Returned:LmvEvidence::Outcome::Failed,LmvEvidence::ResultDomain::Boolean,valid);
-    state.nrAvailable.store(valid, std::memory_order_release);
-    // A disk check is not a successful startup. Keep a terminal bootstrap
-    // diagnostic visible until the process restarts, even if assets are valid.
-    if (!state.gate.HostLoadCommitted() || IsStarted()) SetNrStatus(message);
-    return valid;
+    auto input=CaptureInputs(true);
+    if(!input)return false;
+    input->publication=Asset::Advance(input->publication,Asset::Phase::Pending,Asset::Origin::Daniel);
+    if(input->publication.State()!=Asset::Phase::Pending)return false;
+    try {
+        auto result=ProbeNrAssets(*input);
+        return AcceptNrAssetResult(*input,result) && result.valid;
+    }catch(...){
+        Asset::Finish(input->publication,Asset::Phase::Checked,false,false,Asset::Reason::Error);
+        return false;
+    }
 }
-bool IsNrAvailable() { return Get().nrAvailable.load(std::memory_order_acquire); }
+bool IsNrAvailable() { return Asset::Read().Daniel(); }
+const char* NrAssetStatus(Asset::View view) {
+    switch(view.State()){
+    case Asset::Phase::Unchecked:return "Dosyalar henüz denetlenmedi.";
+    case Asset::Phase::Pending:return "Dosyalar denetleniyor.";
+    case Asset::Phase::StartFailed:return "Dosya denetimi başlatılamadı.";
+    case Asset::Phase::Checked:break;
+    }
+    switch(view.Detail()){
+    case Asset::Reason::Verified:return "Host, model ve copy adapter dosyaları doğrulandı.";
+    case Asset::Reason::Restart:return "Varlıklar hazır; NR için oyun yeniden başlatılmalı.";
+    case Asset::Reason::Binding:return "Runtime veya Data yolu bulunamadı.";
+    case Asset::Reason::Host:return "v0.10.0-pre.1 host boyutu/SHA-256 doğrulanamadı.";
+    case Asset::Reason::Index:return "Data/index.ini okunamadı.";
+    case Asset::Reason::Model:return "Data/index.ini [nr] kaydı veya model SHA-256 doğrulanamadı.";
+    case Asset::Reason::Carrier:return "Copy adapter dosyası/SHA-256 sidecar doğrulanamadı.";
+    default:return "Dosyalar doğrulanamadı.";
+    }
+}
 bool NrReady() { return IsStarted() && Get().nrStarted.load(std::memory_order_relaxed); }
 bool FgReady() { return IsStarted() && Get().fgStarted.load(std::memory_order_relaxed); }
 bool NrSettingsRestartNeeded()
@@ -850,7 +1025,16 @@ std::string NrSettingsStatus()
         return state.nrSettingsStatus + " Tek ağ geçişi istendi. " + Shared::lastFastRecording.load();
     return state.nrSettingsStatus;
 }
-std::string NrStatus() { auto& state = Get(); std::lock_guard lock(state.mutex); return state.nrStatus; }
+std::string NrStatus() {
+    auto& state=Get();
+    const auto view=Asset::Read();
+    if(view.Source()==Asset::Origin::Bootstrap && view.State()==Asset::Phase::Pending)
+        return "Daniel NR: runtime/model kimliği denetleniyor";
+    if((view.Source()==Asset::Origin::Picker || view.Source()==Asset::Origin::Daniel) &&
+       (!state.gate.HostLoadCommitted() || IsStarted()))return NrAssetStatus(view);
+    std::unique_lock lock(state.nrStatusMutex,std::try_to_lock);
+    return lock ? state.nrStatus : NrAssetStatus(view);
+}
 HMODULE NrCarrierModule() { return Get().nrCarrier.load(std::memory_order_acquire); }
 bool IsNrCarrierLoad(std::wstring_view path) noexcept
 {
@@ -928,17 +1112,22 @@ void StartAsync()
     if (!Selected()) return;
     auto& state = Get();
     std::unique_lock lock(state.mutex);
-    if (!state.gate.TryBegin()) return;
+    if (state.running || !state.gate.TryBegin()) return;
+    state.bootstrapEpoch.fetch_add(1,std::memory_order_acq_rel);
+    state.bootstrapNrValid=false;
+    do {state.bootstrapTicket=Asset::Advance(Asset::Read(),Asset::Phase::Pending,Asset::Origin::Bootstrap);}
+    while (!state.bootstrapTicket.word && Asset::Read().Ticket()!=Asset::MaxTicket);
     state.running = true;
     state.attempted.store(true, std::memory_order_release);
     state.status = "Daniel: runtime/model kimliği ve özel NR/FG ayarları denetleniyor";
-    state.nrStatus = "Daniel NR: runtime/model kimliği denetleniyor";
     // Called from the end of DllMain. Windows serializes thread entry until the
     // loader lock is released; never wait here or run bootstrap inline.
     HANDLE worker = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
     if (worker) CloseHandle(worker);
     else
     {
+        Asset::Finish(state.bootstrapTicket,Asset::Phase::StartFailed,false,false,Asset::Reason::Error);
+        state.bootstrapEpoch.fetch_add(1,std::memory_order_release);
         state.running = false;
         state.gate.PreparationFailed();
         state.status = "Daniel: başlangıç iş parçacığı oluşturulamadı";

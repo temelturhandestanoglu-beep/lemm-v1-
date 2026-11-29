@@ -3,6 +3,7 @@
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiSettingsTransaction.h"
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiLiveSettings.h"
 #include "OptiScaler/dlssnr/backend/Selector.h"
+#include "OptiScaler/dlssnr/backend/NrAssetValidity.h"
 namespace DlssNr::Backend { inline void ModelChanged(Kind) {} inline void MochizukiSettingsChanged() noexcept {} inline void MochizukiLiveSettingsChanged() noexcept {} }
 #include "OptiScaler/dlssnr/backend/MochizukiResultPreset.h"
 // Windows RPC headers define this token before the runtime includes our helper.
@@ -105,7 +106,6 @@ struct Config {
          MochizukiCascadeDetail{false}, MochizukiAntiHalo{false}, MochizukiPassEstimate{false};
     Count MochizukiRenoPasses;
     Flag NrSourceDetail;
-    std::atomic<bool> MochizukiInt4MigrationConsumed{false};
     @PENDING_ACCESSOR@
 };
 struct MochizukiFrameSettings {uint32_t passes,flags;};
@@ -248,7 +248,7 @@ int main(int argc,char** argv){
     check(acoOff.network==3,"retired host flag is dormant with ACO off too");
     check(callerConfig(optimized,{},true).network==3,"RDNA3 preserves the official optimized selection for architecture admission");
     file(ini,"[Network]\nModel=CC_SMALL_FP8");
-    Config originalHost;originalHost.MochizukiOriginalModel.value=true;
+    Config originalHost;originalHost.SetNrAssetOriginal(true);
     check(callerConfig(settings.Read(),originalHost).network==0,"host Original overrides Small");
     for(uint32_t wire=1;wire<=6;++wire){
         const auto before=callerConfig(settings.Read(),originalHost,false,wire);
@@ -263,7 +263,7 @@ int main(int argc,char** argv){
     for(bool wanted:{false,true})for(bool original:{false,true})for(bool int4:{false,true}){
         const std::string omitted="[Network]\nOptimized="+std::string(wanted?"1":"0")+
             "\n[CC_SILVER_AARDWOLD_OPTIMIZED]\nLayers=3\n[Lemmylevni]\nSettingsSchema=110\nAdapter=compatibility\n";
-        Config host;host.MochizukiOriginalModel=original;host.MochizukiInt4=int4;
+        Config host;host.SetNrAssetOriginal(original);host.MochizukiInt4=int4;
         const auto migrated=mochi::settings110::Migrate(omitted,"[DlssNr]\nMochizukiOriginalModel="+std::string(original?"1":"0")+
             "\nMochizukiInt4="+std::string(int4?"1":"0")+"\n");
         file(ini,migrated.text.c_str());const auto read=settings.Read();const auto config=callerConfig(read,host);
@@ -272,7 +272,7 @@ int main(int argc,char** argv){
     }
     for(const auto& choice:std::vector<std::pair<const char*,int>>{{"CC_SILVER_AARDWOLD",0},{"CC_SMALL_FP8",1},{"CC_SMALL_FP8_OPTIMIZED",2},{"CC_SILVER_AARDWOLD_OPTIMIZED",3}}) {
         file(ini,(std::string("[Lemmylevni]\nSettingsSchema=110\n[Network]\nModel=")+choice.first+"\n").c_str());
-        Config stale;stale.MochizukiOriginalModel=true;stale.MochizukiInt4=true;
+        Config stale;stale.SetNrAssetOriginal(true);stale.MochizukiInt4=true;
         check(callerConfig(settings.Read(),stale).network==choice.second,"modern official selection wins dormant flags");
         check(callerConfig(settings.Read(),stale,false,5).network==1,"old ABI Experimental canonicalizes to Small");
         check(callerConfig(settings.Read(),stale,false,6).network==0,"old ABI INT4 canonicalizes to Silver");

@@ -8,6 +8,7 @@
 #include <optional>
 #include <vector>
 #include "DanielSharedSettings.h"
+#include "DanielNrAssets.h"
 
 // Verified optional NR capacity is initialized once; actual owners control the
 // documented live Provider setting. Discovery never loads executable code.

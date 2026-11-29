@@ -5,37 +5,58 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+from nr_asset_controller_fixture import compose
+from test_daniel_bootstrap import runtime_boundary
+import re
 
-CASES=('name','explicit_validation','not_checked','choose_off','future_schema','choose_daniel','independent_availability','unavailable_daniel','return_mochi')
+CASES=('blocked_draw','unchanged_polls','stale_poll','start_failures','exception','capture_contention','same_draw_recheck','name','explicit_validation','not_checked','choose_off','future_schema','choose_daniel','independent_availability','unavailable_daniel','return_mochi')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--out',type=Path,required=True)
     p.add_argument('--menu-header',type=Path,help='Frozen production header for a baseline comparison; copied verbatim')
+    p.add_argument("--real-probe",action="store_true")
     a=p.parse_args();root=Path(__file__).resolve().parents[1];out=a.out.resolve();out.mkdir(parents=True,exist_ok=False)
     imgui=root/'OptiScaler/include/imgui';config=out/'imgui-test-config.h'
     config.write_text('#include "'+str(imgui/'imconfig.h')+'"\n#undef IMGUI_ENABLE_FREETYPE\n')
     sources=[root/'tests/nr_engine_menu236.cpp',*(imgui/(s+'.cpp') for s in ('imgui','imgui_draw','imgui_tables','imgui_widgets'))]
-    flags=[]
+    (out/'nr_asset_controller.inc').write_text(compose(root))
+    flags=['-I'+str(out)]
+    if a.real_probe:
+        flags.append('-DHF6_REAL_DANIEL')
+        runtime=root/'OptiScaler/framegen/nvngx/DanielRuntime.cpp'
+        body=re.sub(r'^\s*#include.*$','',runtime.read_text(),flags=re.M)
+        platform=runtime_boundary(root).replace('            host=true;',
+                    '            RealProbeEntered();\n            host=true;')
+        unit=out/'real-daniel.cpp'
+        unit.write_text('void RealProbeEntered();\n'+platform+'\n'+body+'''
+void ConfigureRealProbe(const std::filesystem::path& path){
+    fixtureRoot=path;fixtureCase="nr-verify";fixtureNewRuntime=true;selectNr=true;
+    config.FGNvngxReplacement.value=FGNvngxReplacement::None;ConfigureFixture();
+}
+void ChangeRealPath(){config.SetDanielMfgPath(Config::DanielPathTarget::Data,fixtureRoot/"changed");}
+bool RealAvailable(){return DanielRuntime::IsNrAvailable();}
+''')
+        sources.append(unit)
     if a.menu_header:
         overlay=out/'include/dlssnr/backend';overlay.mkdir(parents=True)
         (overlay/'NrEngineMenu.h').write_bytes(a.menu_header.read_bytes())
         (overlay/'Kind.h').write_bytes((root/'OptiScaler/dlssnr/backend/Kind.h').read_bytes())
-        flags=['-I'+str(out/'include')]
+        flags.append('-I'+str(out/'include'))
     command=['c++','-std=c++20','-O0','-g','-DIMGUI_ENABLE_TEST_ENGINE','-DIMGUI_USER_CONFIG="'+str(config)+'"',*flags,
              '-I'+str(root/'OptiScaler'),'-I'+str(root/'OptiScaler/include'),'-I'+str(imgui),
              *map(str,sources),'-o',str(out/'menu')]
     built=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(built.stdout+built.stderr)
     cases=[]
     if built.returncode==0:
-        for name in CASES:
-            r=subprocess.run([str(out/'menu'),name],capture_output=True,text=True,timeout=20)
+        for name in (('actual_blocked_draw',) if a.real_probe else CASES):
+            r=subprocess.run([str(out/'menu'),name,*([str(out/'real-assets')] if a.real_probe else [])],capture_output=True,text=True,timeout=20)
             (out/(name+'.log')).write_text(r.stdout+r.stderr);cases.append(dict(name=name,exit_code=r.returncode))
             print(name,r.returncode,(r.stdout+r.stderr).strip())
     else:print(built.stderr)
     sources.extend([Path(__file__),root/'OptiScaler/dlssnr/backend/NrEngineMenu.h',root/'OptiScaler/dlssnr/backend/Kind.h'])
-    report=dict(passed=built.returncode==0 and len(cases)==len(CASES) and all(r['exit_code']==0 for r in cases),
+    report=dict(passed=built.returncode==0 and len(cases)==(1 if a.real_probe else len(CASES)) and all(r['exit_code']==0 for r in cases),
                 compile_exit_code=built.returncode,compile_command=command,cases=cases,
-                sources={str(f.relative_to(root)):hashlib.sha256(f.read_bytes()).hexdigest() for f in sources},
+                sources={str(f.relative_to(root)) if f.is_relative_to(root) else f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in sources},
                 windows_executed=False,gpu_executed=False,host_started=False,actual_imgui=True)
     if a.menu_header:
         report['menu_header_override']={'path':str(a.menu_header.resolve()),'sha256':hashlib.sha256(a.menu_header.read_bytes()).hexdigest()}

@@ -94,7 +94,8 @@ std::string MigrationHostSettings()
         text+='\n';
     };
 #define MZ_HOST(name) add(#name,config.name.value_or_default())
-    MZ_HOST(MochizukiOriginalModel);add("MochizukiInt4",config.PendingMochizukiInt4Migration());MZ_HOST(MochizukiHistoryStrength);
+    const auto flags=config.AssetModelFlags();
+    add("MochizukiOriginalModel",flags.original);add("MochizukiInt4",flags.pendingInt4);MZ_HOST(MochizukiHistoryStrength);
     MZ_HOST(MochizukiNoiseEveryFrame);MZ_HOST(MochizukiStyleGrade);MZ_HOST(MochizukiApplyModel);
     MZ_HOST(MochizukiPreprocess);MZ_HOST(MochizukiPreprocessExposure);MZ_HOST(MochizukiPreprocessBias);
     MZ_HOST(MochizukiPreprocessCurve);MZ_HOST(MochizukiPreprocessContrast);MZ_HOST(MochizukiPreprocessSaturation);
@@ -119,7 +120,7 @@ bool EnsureMochi010Settings(std::string& error)
         lemmy::store::WindowsOps ops(file);
         return mochi::settings110::MigrateFile(ops,host,error,&committed,&changed);
     },ReadOptions);
-    if(saved)Config::Instance()->MochizukiInt4MigrationConsumed.store(true,std::memory_order_release);
+    if(saved)Config::Instance()->ConsumeNrInt4Migration();
     if(saved&&changed)Backend::MochizukiSettingsChanged();
     return saved;
 }

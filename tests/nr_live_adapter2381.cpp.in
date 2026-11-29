@@ -1,3 +1,4 @@
+#include "dlssnr/backend/NrAssetValidity.h"
 #include "dlssnr/backend/Selector.h"
 #include "dlssnr/backend/NrEngineProfiles.h"
 #include "dlssnr/backend/MochizukiRouteController.h"

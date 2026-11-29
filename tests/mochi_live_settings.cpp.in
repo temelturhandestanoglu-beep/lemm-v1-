@@ -1,3 +1,5 @@
+#include "NrAssetValidity.h"
+#include "../../diagnostics/FaultEvidenceOperations.h"
 #include "LemmylevniControlsSettings.h"
 #include "ObservedNrOptions.h"
 #include "mochizuki_runtime/LemmylevniSettingsWin.h"

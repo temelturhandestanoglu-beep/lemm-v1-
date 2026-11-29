@@ -10190,5 +10190,13 @@
     "runtime": "Retain the HF4 runtime binary and edition.",
     "scope": "Use the remaining frame guide budget for the independent snapshot producer fence. Record individual PrepareGuides operations and render-owner flow-provider transitions.",
     "diagnostic_limit": "The HF4 terminal GuidePrepare sample has no individual API identity. The exact stall cause and physical game acceptance remain unverified."
+  },
+  "core_hotfix_hf6": {
+    "core_release_build": "base-r5-hf6",
+    "fixed_product_version": [1, 1, 0, 6],
+    "upstream_file_version": [10, 0, 0, 1],
+    "runtime": "HF4 binary retained",
+    "runtime_sha256": "2126769905d75623e48ff7f77bae0f5c59c64743bd4aec021486855fe6e88154",
+    "scope": "Host transition preparation, operation evidence, asynchronous local asset checks and captured model preparation arguments."
   }
 }

@@ -75,7 +75,9 @@ struct MenuAdapter {
     {
         Document result;result.name="Mevcut görünüm";result.game=Utf8Name(Util::ExePath().filename());
         if(!SafeName(result.game))result.game.clear();
-        VisitHost(config,[&](const char* key,auto& option){result.host[key]=OptionText(option);});
+        VisitHost(config,[&](const char* key,auto& option){if(std::string_view(key)=="MochizukiOriginalModel"){
+            const auto choice=config.NrOriginalChoice();result.host[key]=choice?(*choice?"true":"false"):"auto";
+        } else result.host[key]=OptionText(option);});
         const auto options=LemmylevniControls::Read();
         if(options.officialModelExplicit)result.host["MochizukiOriginalModel"]=options.model==2?"true":"false";
         if(const auto values=LemmylevniControls::Updates(options,nullptr))
@@ -119,7 +121,13 @@ struct MenuAdapter {
     bool PersistNetwork(const Document&){return LemmylevniControls::Write(runtime);}
     void Commit(const Document& value)
     {
-        VisitHost(config,[&](const char* key,auto& option){const auto item=value.host.find(key);if(item!=value.host.end())ApplyOption(option,item->second);});
+        VisitHost(config,[&](const char* key,auto& option){const auto item=value.host.find(key);
+            if(item==value.host.end())return;
+            if(std::string_view(key)=="MochizukiOriginalModel"){
+                const auto& text=item->second;
+                config.SetNrAssetOriginal(text=="auto"?std::nullopt:std::optional{text=="true"||text=="1"});
+            } else ApplyOption(option,item->second);
+        });
         LemmyLut::Controls().CommitPrepared(std::move(preparedLut));
     }
 };

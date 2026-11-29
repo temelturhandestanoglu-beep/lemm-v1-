@@ -101,21 +101,19 @@ void FillMochizukiControls(const Config& config,MochizukiNrControls& c) {
 @SEND_CONTROLS@
 #endif
 }
-namespace DanielRuntime {
-bool VerifyNrAssets(){return false;} // This fixture exercises Mochizuki storage discovery only.
-}
 namespace DlssNr::Backend {
-Kind ActiveKindFromConfig(){return Kind::Mochizuki;}
 Kind ObservedSelection(){return Kind::Mochizuki;}
-Kind ParseKind(const char*){return Kind::Mochizuki;}
 struct CheckedAsset {bool Open(const fs::path&,uint64_t,const std::string&){return false;}};
-namespace EngineMenu {
-struct Availability {bool checked=false,mochi=false,daniel=false;};
-inline Availability observed;
-inline bool manualCheck=false;
-template<class Check,class Queue> void Draw(Availability& files,Kind,Kind,bool,Check check,Queue){
-    if(manualCheck){files=check();manualCheck=false;}observed=files;
 }
+#define STORAGE_ROOTS_FIXTURE
+void CloseHandle(void*){}
+@CHECKER@
+namespace DlssNr::Backend::EngineMenu {
+inline DlssNr::AssetValidity::View observed;
+inline bool manualCheck=false;
+template<class Read,class Check,class Queue> void Draw(Kind,Kind,bool,Read read,Check check,Queue){
+    if(manualCheck){check();manualCheck=false;}
+    CheckFixture::Drain();observed=read();
 }
 }
 static void drawStorageMenu() {
@@ -278,16 +276,16 @@ int main(int argc, char** argv) {
     } else if(scenario=="menu-invalid") {
         using namespace Backend::EngineMenu;
         clockNow=100;manualCheck=true;drawStorageMenu();
-        check(observed.checked && !observed.mochi, "manual unsafe-root check reports an unavailable result");
+        check((observed.State()==DlssNr::AssetValidity::Phase::Checked) && !observed.Mochi(), "manual unsafe-root check reports an unavailable result");
         clockNow=116;drawStorageMenu();
-        check(observed.checked && !observed.mochi, "unsafe-root result remains visible on the next frame");
+        check((observed.State()==DlssNr::AssetValidity::Phase::Checked) && !observed.Mochi(), "unsafe-root result remains visible on the next frame");
         fs::remove(module/"dlssnr-amd");data(module,3);
         clockNow=120;drawStorageMenu();
-        check(observed.checked && !observed.mochi, "root polling observes the existing one-second result budget");
+        check((observed.State()==DlssNr::AssetValidity::Phase::Checked) && !observed.Mochi(), "root polling observes the existing one-second result budget");
         clockNow=1100;drawStorageMenu();
-        check(!observed.checked, "repair invalidates stale unavailable result at the next root poll");
+        check(!(observed.State()==DlssNr::AssetValidity::Phase::Checked), "repair invalidates stale unavailable result at the next root poll");
         clockNow=1101;manualCheck=true;drawStorageMenu();
-        check(observed.checked && LemmylevniControls::Read().warmup==3, "manual revalidation uses the repaired selected root");
+        check((observed.State()==DlssNr::AssetValidity::Phase::Checked) && LemmylevniControls::Read().warmup==3, "manual revalidation uses the repaired selected root");
     } else if (scenario == "path-equality") {
         const auto unicode = module / fs::path(std::u8string(u8"İstanbul-çağrı"));
         check(mochi::storage::SamePath(module, module / ""), "trailing separator keeps root identity");

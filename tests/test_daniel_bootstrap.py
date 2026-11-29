@@ -9,7 +9,9 @@ import subprocess
 
 CASES=['unselected','discovery','wrong-identity','wrong-model-hash','config-fails','hooks-fail','foreign-loaded',
        'routing-fails','load-fails','path-mismatch','pin-fails','missing-exports','wrong-abi','wrong-version','host-refused','success','reentrant','preload-retry','concurrent-ensure','thread-fails']
-CASES += ['unknown-size']
+HF6_CASES=['new-nr-stale-config','new-nr-stale-accept','new-nr-stale-bootstrap','new-nr-rejected-boot',
+           'new-nr-metadata','new-nr-file-changed','new-nr-bad-sha','new-nr-bad-sidecar','new-nr-state-contention']
+CASES += ['unknown-size', *HF6_CASES]
 CASES += ['new-'+case for case in ['unselected','discovery','wrong-identity','wrong-model-hash','config-fails',
           'hooks-fail','foreign-loaded','routing-fails','load-fails','path-mismatch','pin-fails','missing-exports',
           'wrong-abi','wrong-version','host-refused','success','reentrant','preload-retry','concurrent-ensure','thread-fails']]
@@ -65,7 +67,8 @@ def carrier_route(repo):
 def runtime_boundary(repo):
     config=(repo/'OptiScaler/Config.cpp').read_text()
     methods='\n'.join(cpp_block(config, marker) for marker in [
-        'Config::DanielPaths Config::DanielMfgPaths(', 'void Config::SetDanielMfgPath('] if marker in config)
+        'Config::AssetConfig Config::ReadNrAssetConfig(', 'Config::AssetConfig Config::NrAssetConfigLocked(',
+        'bool Config::TryCaptureNrAssetConfig(', 'Config::DanielPaths Config::DanielMfgPaths(', 'void Config::SetDanielMfgPath('] if marker in config)
     return (repo/'tests/daniel_runtime_win32_fake.h').read_text().replace(
         '// @CARRIER_ROUTE@',carrier_route(repo)).replace('// @CONFIG_METHODS@',methods)
 
@@ -74,10 +77,17 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1])
     parser.add_argument('--out',type=Path,required=True)
+    parser.add_argument('--case', action='append', choices=CASES)
     args=parser.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     runtime=args.repo/'OptiScaler/framegen/nvngx/DanielRuntime.cpp'
     if not runtime.exists(): print('FAIL: production Windows runtime bootstrap is absent');return 1
     body=re.sub(r'^\s*#include.*$','',runtime.read_text(),flags=re.M)
+    body=body.replace('    return Asset::Finish(input.publication,Asset::Phase::Checked,mochi,result.valid,result.reason);',
+        '    if(pauseBeforeAccept){acceptEntered.set_value();continueAccept.get_future().wait();}\n'
+        '    return Asset::Finish(input.publication,Asset::Phase::Checked,mochi,result.valid,result.reason);')
+    body=body.replace('        Asset::Finish(state.bootstrapTicket,Asset::Phase::Checked,',
+        '        if(fixtureCase=="nr-rejected-boot"){acceptEntered.set_value();continueAccept.get_future().wait();}\n'
+        '        Asset::Finish(state.bootstrapTicket,Asset::Phase::Checked,')
     source=out/'daniel_bootstrap.cpp'
     boundary=runtime_boundary(args.repo)
     util=(args.repo/'OptiScaler/Util.cpp').read_text()
@@ -92,7 +102,7 @@ def main():
     records=[]
     if compiled.returncode: print(compiled.stderr)
     else:
-        for case in CASES:
+        for case in (args.case or CASES):
             run=subprocess.run([str(out/'daniel_bootstrap'),case,str(out/('fixture-'+case))],capture_output=True,text=True,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'})
             records.append(dict(case=case,exit_code=run.returncode,stdout=run.stdout,stderr=run.stderr))
             (out/(case+'.log')).write_text(run.stdout+run.stderr); print(case,run.returncode,run.stdout.strip(),run.stderr.strip(),flush=True)

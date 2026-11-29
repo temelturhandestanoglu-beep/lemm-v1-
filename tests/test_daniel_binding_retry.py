@@ -46,6 +46,8 @@ FIXTURE = r'''
 #include "../OptiScaler/diagnostics/HostProgress.h"
 #define TEST_WRAPPER_OWNER103
 #include "fg_lifecycle_boundary103.h"
+#include "../OptiScaler/dlssnr/backend/NrAssetValidity.h"
+#include "../OptiScaler/diagnostics/FaultEvidenceOperations.h"
 // @BOUNDARY@
 // @API@
 // @KIND@

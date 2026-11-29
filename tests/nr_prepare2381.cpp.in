@@ -158,8 +158,8 @@ template<class T>struct Option{T stored{};bool specified=true;bool has_value()co
 struct Config{Option<bool>MochizukiTemporal{true},LmxxfTemporal{true},MochizukiJitterHistory{true},LmxxfSmoothResidual{false};
     Option<float>LmxxfSmoothThreshold{1},LmxxfSmoothStrength{1};static Config* Instance(){static Config config;return &config;}};
 namespace LemmylevniControls{int interleaved=2;struct Control{int interleaved;};Control Read(){return {interleaved};}}
-struct Model{unsigned flags=LMXXF_NR_FRAME_FLAG_INT4,passes=3;};Model model;
-Model MochizukiFrame(const Config&){return model;}
+struct MochizukiFrameSettings{unsigned passes=3,flags=LMXXF_NR_FRAME_FLAG_INT4;};MochizukiFrameSettings model;
+MochizukiFrameSettings MochizukiFrame(const Config&){return model;}
 ULONGLONG tick=1000;ULONGLONG GetTickCount64(){return tick;}
 unsigned threads=0;DWORD(*queuedWorker)(void*)=nullptr;void* queuedArgument=nullptr;
 bool GetModuleHandleExW(DWORD,LPCWSTR,HMODULE* out){*out=reinterpret_cast<void*>(1);return true;}
@@ -198,7 +198,7 @@ struct LmxxfBackend{
     // @MODEL_TYPES@
     static DWORD WINAPI PrepareSessionWorker(void*);
     Live::Preparation PrepareAsync(const AmdPreSr::Frame&,const AmdPreSr::Settings&,std::uint64_t);
-    Live::Preparation Prepare(const AmdPreSr::Frame&,const AmdPreSr::Settings&);
+    Live::Preparation Prepare(const AmdPreSr::Frame&,const AmdPreSr::Settings&,const ModelLayout* captured=nullptr);
     void RecordGuideInfo(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,LmxxfNrFrameInfo& fi){
         ID3D12GraphicsCommandList* cmd=nullptr;GameRecording* game=nullptr;
         // @RECORD_GUIDES@

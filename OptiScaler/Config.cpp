@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "dlssnr/backend/NrAssetValidity.h"
 #include "diagnostics/FaultEvidenceOperations.h"
 #include "dlssnr/backend/MochizukiIdle.h"
 #include "dlssnr/backend/Selector.h"
@@ -60,7 +61,8 @@ static std::optional<float> ReadDanielFastStrength(const std::optional<std::stri
 
 Config::Config()
 {
-    absoluteFileName = Util::DllPath().parent_path() / fileName;
+    _nrModuleDirectory = Util::DllPath().parent_path();
+    absoluteFileName = _nrModuleDirectory / fileName;
     Reload(absoluteFileName);
 }
 
@@ -139,6 +141,31 @@ bool Config::ResetFfxDenoiserSettings()
     return contextSettingsChanged;
 }
 
+void Config::ReloadNrAssetInputs()
+{
+    const auto toPath = [](const std::wstring& value) { return std::filesystem::path(value); };
+    const auto runtimePath = readWString("DanielMFG", "RuntimePath").transform(toPath);
+    const auto dataPath = readWString("DanielMFG", "DataPath").transform(toPath);
+    const auto originalModel = readBool("DlssNr", "MochizukiOriginalModel");
+    const auto legacyInt4 = readBool("DlssNr", "MochizukiInt4");
+    const auto legacyPath = readWString("Libraries", "OptiDllPath");
+    {
+        std::lock_guard lock(_danielMfgPathsMutex);
+        const DanielPaths before{DanielMfgRuntimePath.value_or_default(), DanielMfgDataPath.value_or_default()};
+        DanielMfgRuntimePath.set_from_config(runtimePath);
+        DanielMfgDataPath.set_from_config(dataPath);
+        MainDllPath.set_from_config(legacyPath);
+        const auto legacy = std::filesystem::path(MainDllPath.value_or(std::wstring{}));
+        if (before != DanielPaths{DanielMfgRuntimePath.value_or_default(), DanielMfgDataPath.value_or_default()} ||
+            (!_normalizedNrLibrary.load(std::memory_order_acquire) && legacy != _nrLegacyDirectory))
+            DlssNr::AssetValidity::Invalidate();
+        _nrLegacyDirectory = legacy;
+        MochizukiInt4.set_from_config(legacyInt4);
+        MochizukiOriginalModel.set_from_config(originalModel);
+        PublishNrModelFlagsLocked();
+    }
+}
+
 bool Config::Reload(std::filesystem::path iniPath)
 {
     auto pathWStr = iniPath.wstring();
@@ -148,6 +175,7 @@ bool Config::Reload(std::filesystem::path iniPath)
     {
         State::Instance().nvngxIniDetected = exists(iniPath.parent_path() / "nvngx.ini");
         _log.clear();
+        ReloadNrAssetInputs();
 
         // Upscalers
         {
@@ -195,15 +223,6 @@ bool Config::Reload(std::filesystem::path iniPath)
                     FGNvngxReplacement.set_from_config(FGNvngxReplacement::Custom);
                     State::Instance().fgNvngxCustom = FGNvngxReplacementString.value();
                 }
-            }
-
-            const auto toPath = [](const std::wstring& value) { return std::filesystem::path(value); };
-            const auto runtimePath = readWString("DanielMFG", "RuntimePath").transform(toPath);
-            const auto dataPath = readWString("DanielMFG", "DataPath").transform(toPath);
-            {
-                std::lock_guard lock(_danielMfgPathsMutex);
-                DanielMfgRuntimePath.set_from_config(runtimePath);
-                DanielMfgDataPath.set_from_config(dataPath);
             }
 
             if (auto forceXell = readBool("fakenvapi", "ForceXeLL"); forceXell.has_value() && forceXell.value())
@@ -657,8 +676,6 @@ bool Config::Reload(std::filesystem::path iniPath)
             MochizukiStabilizerStrength.set_from_config(readFloat("DlssNr", "MochizukiStabilizerStrength"));
             MochizukiStabilizerThreshold.set_from_config(readFloat("DlssNr", "MochizukiStabilizerThreshold"));
             MochizukiAco.set_from_config(readBool("DlssNr", "MochizukiAco"));
-            MochizukiInt4.set_from_config(readBool("DlssNr", "MochizukiInt4"));
-            MochizukiOriginalModel.set_from_config(readBool("DlssNr", "MochizukiOriginalModel"));
             MochizukiCascadeDetail.set_from_config(readBool("DlssNr", "MochizukiCascadeDetail"));
             MochizukiAntiHalo.set_from_config(readBool("DlssNr", "MochizukiAntiHalo"));
             MochizukiJitterHistory.set_from_config(readBool("DlssNr", "MochizukiJitterHistory"));
@@ -1209,8 +1226,6 @@ bool Config::Reload(std::filesystem::path iniPath)
 
         // Libraries
         {
-            MainDllPath.set_from_config(readWString("Libraries", "OptiDllPath"));
-
             NvngxPath.set_from_config(readWString("Libraries", "NvngxPath"));
             NVNGX_DLSS_Library.set_from_config(readWString("Libraries", "NvngxDlssPath"));
             DLSSFeaturePath.set_from_config(readWString("Libraries", "NvngxFeaturePath"));
@@ -1294,11 +1309,63 @@ Config::DanielPaths Config::DanielMfgPaths() const
     return {DanielMfgRuntimePath.value_or_default(), DanielMfgDataPath.value_or_default()};
 }
 
+bool Config::TryCaptureNrAssetConfig(AssetConfig& out) const
+{
+    std::unique_lock lock(_danielMfgPathsMutex, std::try_to_lock);
+    if (!lock) return false;
+    out = NrAssetConfigLocked();
+    return true;
+}
+Config::AssetConfig Config::ReadNrAssetConfig() const
+{
+    std::lock_guard lock(_danielMfgPathsMutex);
+    return NrAssetConfigLocked();
+}
+Config::AssetConfig Config::NrAssetConfigLocked() const
+{
+    const auto normalized = _normalizedNrLibrary.load(std::memory_order_acquire);
+    return {{DanielMfgRuntimePath.value_or_default(), DanielMfgDataPath.value_or_default()},
+            _nrModuleDirectory, normalized ? *normalized : _nrLegacyDirectory, AssetModelFlags()};
+}
+void Config::PublishNormalizedNrLibrary(const std::filesystem::path* path)
+{
+    _normalizedNrLibrary.store(path, std::memory_order_release);
+    DlssNr::AssetValidity::Invalidate();
+}
+void Config::PublishNrModelFlagsLocked()
+{
+    const auto chosen = MochizukiOriginalModel.value_as_chosen();
+    const unsigned flags = unsigned(MochizukiOriginalModel.value_or_default()) |
+        (unsigned(!_int4MigrationConsumed && MochizukiInt4.value_or_default()) << 1) |
+        (unsigned(chosen.has_value()) << 2) | (unsigned(chosen.value_or(false)) << 3);
+    const auto previous = _nrModelFlags.exchange(flags, std::memory_order_acq_rel);
+    if ((previous ^ flags) & 3)
+        DlssNr::AssetValidity::Invalidate();
+}
+void Config::SetNrAssetOriginal(std::optional<bool> choice)
+{
+    std::lock_guard lock(_danielMfgPathsMutex);
+    MochizukiOriginalModel = choice;
+    PublishNrModelFlagsLocked();
+}
+std::optional<bool> Config::NrOriginalChoice() const
+{
+    const auto flags = _nrModelFlags.load(std::memory_order_acquire);
+    return flags & 4 ? std::optional<bool>{bool(flags & 8)} : std::nullopt;
+}
+void Config::ConsumeNrInt4Migration()
+{
+    std::lock_guard lock(_danielMfgPathsMutex);
+    _int4MigrationConsumed = true;
+    PublishNrModelFlagsLocked();
+}
 void Config::SetDanielMfgPath(DanielPathTarget target, std::filesystem::path path)
 {
     std::lock_guard lock(_danielMfgPathsMutex);
     auto& setting = target == DanielPathTarget::Runtime ? DanielMfgRuntimePath : DanielMfgDataPath;
+    const bool changed = setting.value_or_default() != path;
     setting = std::move(path);
+    if (changed) DlssNr::AssetValidity::Invalidate();
 }
 
 bool Config::LoadFromPath(const wchar_t* InPath)
@@ -1958,12 +2025,19 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "MochizukiStabilizerThreshold",
                      GetFloatValue(Instance()->MochizukiStabilizerThreshold.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiAco", GetBoolValue(Instance()->MochizukiAco.value_for_config()).c_str());
-        if (Instance()->PendingMochizukiInt4Migration())
+        std::optional<bool> originalForConfig;
+        bool pendingInt4;
+        {
+            std::lock_guard lock(_danielMfgPathsMutex);
+            originalForConfig = MochizukiOriginalModel.value_for_config();
+            pendingInt4 = AssetModelFlags().pendingInt4;
+        }
+        if (pendingInt4)
             ini.SetValue("DlssNr", "MochizukiInt4", "true");
         else
             ini.Delete("DlssNr", "MochizukiInt4");
         ini.SetValue("DlssNr", "MochizukiOriginalModel",
-                     GetBoolValue(Instance()->MochizukiOriginalModel.value_for_config()).c_str());
+                     GetBoolValue(originalForConfig).c_str());
         ini.SetValue("DlssNr", "MochizukiCascadeDetail",
                      GetBoolValue(Instance()->MochizukiCascadeDetail.value_for_config()).c_str());
         ini.SetValue("DlssNr", "MochizukiAntiHalo",

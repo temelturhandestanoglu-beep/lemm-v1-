@@ -80,10 +80,10 @@ namespace Util {fs::path root;fs::path DllPath();fs::path ExePath();}
                              ('FEATURES','extern "C" __declspec(dllexport) uint32_t MochizukiNrGetFeatures(')):
         fixture=fixture.replace('@'+marker+'@',function(runtime,signature))
     menu=(ROOT/'OptiScaler/dlssnr/DlssNr_Menu.cpp').read_text()
-    start=menu.index('        static ',menu.index('static Backend::Assets::ModelSelectionWatch')+1)
-    end=menu.index(';',menu.index('runtimeRoot =',start))+1
-    fixture=fixture.replace('@MENU_ROOT@',menu[start:end])
-    start=menu.index('        static Backend::EngineMenu::Availability engineFiles;')
+    from nr_asset_controller_fixture import compose as checker
+    fixture=fixture.replace('@CHECKER@',checker(ROOT))
+    fixture=fixture.replace('@MENU_ROOT@','const auto runtimeRoot=LemmylevniControls::StorageRoots().data;')
+    start=menu.index('        static auto* assetCheck=')
     end=menu.index('        ImGui::Separator();',start)
     fixture=fixture.replace('@MENU_SECTION@',menu[start:end])
     assert '@' not in fixture
@@ -96,7 +96,7 @@ def main():
     args=parser.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     unit=out/'storage-roots.cpp';unit.write_text(compose());exe=out/'storage-roots'
     command=['g++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
-             '-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT),'-I'+str(ROOT/'external/nlohmann'),str(unit),'-o',str(exe)]
+             '-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(ROOT/'OptiScaler'),'-I'+str(ROOT),'-I'+str(ROOT/'external/nlohmann'),str(unit),'-o',str(exe)]
     compiled=subprocess.run(command,capture_output=True,text=True)
     (out/'compile.log').write_text(compiled.stdout+compiled.stderr)
     cases=['copied','normal','x86','both','no-data','invalid-local-file','invalid-local-link','publish-failure',

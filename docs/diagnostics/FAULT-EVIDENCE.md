@@ -108,3 +108,11 @@ FlowBytecode ve FlowCreatePipeline için role değerleri Luma 1, Down 2, Match 3
 - GuideProofDecision için önceki seri bilinmiyorsa beklenen değer yoktur. GuideExportDecision nesil reddinde karşılaştırılan session veya swapchain nesillerini, ResourceStale ve DescriptorStale durumlarında kaynak veya tanımlayıcı nesillerini taşır. Bağımsız post snapshot sağlık okumasının beklenen fence hedefi yoktur.
 - DanielReceipt, DanielPresentReceipt, DanielPreSrReceipt ve PreSrSubmitDecision için detail, ReceiptCheck değeridir. Sırasıyla 1–14 Observe sonucu, modül, cookie, bağlam, liste, kuyruk, çağıran, genişlik, yükseklik, son sonuç, kopya, kimlik, RecordedOutput ve SubmittedOutput koşullarıdır. 16–21 istek türü, istek nesli, oturum ve sahip epoch'u, drain ve havuz kabulüdür. RecordedOutput, SubmittedOutput ve havuz kabulü toplu mantıksal sonuçlardır.
 - Seyrek kararlar her thread ve site için ayrı sayılır. Kaynak veya karar değişince ya da 64. tekrarda DecisionSamples bir önceki grupta bastırılmış gerçek tekrar sayısını taşır. JSON alanı `suppressed_repeats`, ham detayda `observed`; `role` örneklenen site, `detail` ret türü, `phase` aşamadır. Son grubun henüz yayımlanmamış tekrarları anlık görüntüde yer almayabilir.
+
+## HF6 yerel dosya denetimi
+
+`1.1 base-r5-hf6` ürün sürümü `1,1,0,6`, upstream dosya sürümü `10,0,0,1` kullanır. HF4 Mochizuki çalışma zamanının SHA-256 değeri `2126769905d75623e48ff7f77bae0f5c59c64743bd4aec021486855fe6e88154`.
+
+`NrAssetWorker` (105) yerel doğrulama ve dosya üstverisi işlerinin istek neslini ve biletini kaydeder. Tam dosya kontrolü, dosyaların inceleme anındaki durumunu gösterir. `DanielAssetProbe` ve dosya işlemlerinin sonuçları aynı işin bağlamını taşır. Başarılı model hazırlama bildirimi, çalışma zamanına gerçekten gönderilen bayraklar ve geçiş sayısıyla değerlendirilir.
+
+Gelecek sürümlerde CI, sabit sözlük ve çözümleyici uyumluluğunu, arıza enjeksiyonunu, engellenmiş denetim sırasında gerçek menünün yanıt vermesini, eski biletin reddini ve gerçek hazırlama çağrısının hazır model anahtarıyla eşleşmesini sınar.

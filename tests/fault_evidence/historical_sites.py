@@ -18,7 +18,7 @@ DanielSettingsFile DanielDemand DanielDemandDelivery DanielModelRequest DanielFi
 DanielAssetIndex NrProfileRejected NrSelection NrModelChange MenuKey OverlayApplied NrShortcutApplied DeviceReason11
 DeviceReason12 FirstChance DumpCreate DumpWrite GuideProofDecision GuideExportDecision DanielPresentExecute MochiFrameProof
 NrTypedDecision DanielBridgeExecute FgLock F5StartError F5Init F5SafetyInit F5SceneCut MochiPrepareReceipt XePresentStatus MochiDestroyFailedSession MochiIdleRetireRequest MochiIdleRelease DanielAssetProbe
-MochiDirectEnqueue DanielFileCreate DanielPresentReceipt DanielPreSrReceipt PreSrSubmitDecision DecisionSamples
+MochiDirectEnqueue DanielFileCreate DanielPresentReceipt DanielPreSrReceipt PreSrSubmitDecision DecisionSamples NrAssetWorker
 """.split()
 for number,name in enumerate(expected,1):
     assert schema["sites"][str(number)][0] == name, (number,name)

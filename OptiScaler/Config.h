@@ -506,11 +506,14 @@ class Config
     // Read-only pre-R2 input. Preserve a pending true value until the Mochi
     // document is migrated successfully; it never selects a retired graph.
     CustomOptional<bool> MochizukiInt4 { false };
-    std::atomic<bool> MochizukiInt4MigrationConsumed { false };
-    bool PendingMochizukiInt4Migration() const
-    {
-        return !MochizukiInt4MigrationConsumed.load(std::memory_order_acquire) && MochizukiInt4.value_or_default();
+    struct NrModelFlags { bool original, pendingInt4; };
+    NrModelFlags AssetModelFlags() const {
+        const auto flags = _nrModelFlags.load(std::memory_order_acquire);
+        return {bool(flags & 1), bool(flags & 2)};
     }
+    void SetNrAssetOriginal(std::optional<bool> choice);
+    void ConsumeNrInt4Migration();
+    std::optional<bool> NrOriginalChoice() const;
     // The 310.8 model instead of 310.9's new one, which runs when dlssnr-amd\dlssnr-small.bin is there; int4 mixed
     // implies it. A change rebuilds the network (LMXXF_NR_FRAME_FLAG_ORIGINAL_MODEL).
     CustomOptional<bool> MochizukiOriginalModel { false };
@@ -1507,6 +1510,14 @@ class Config
         std::filesystem::path runtime, data;
         bool operator==(const DanielPaths&) const = default;
     };
+    struct AssetConfig {
+        DanielPaths paths;
+        std::filesystem::path module, legacy;
+        NrModelFlags flags{};
+    };
+    bool TryCaptureNrAssetConfig(AssetConfig&) const;
+    AssetConfig ReadNrAssetConfig() const;
+    void PublishNormalizedNrLibrary(const std::filesystem::path* path);
     enum class DanielPathTarget { Runtime, Data };
     DanielPaths DanielMfgPaths() const;
     void SetDanielMfgPath(DanielPathTarget target, std::filesystem::path path);
@@ -1541,6 +1552,13 @@ class Config
     DlssNr::Backend::Profiles::State _nrEngineProfiles;
     mutable std::mutex _nrProfileMutex;
     mutable std::mutex _danielMfgPathsMutex;
+    std::filesystem::path _nrModuleDirectory, _nrLegacyDirectory;
+    std::atomic<const std::filesystem::path*> _normalizedNrLibrary{};
+    std::atomic<unsigned> _nrModelFlags{};
+    bool _int4MigrationConsumed = false;
+    void ReloadNrAssetInputs();
+    void PublishNrModelFlagsLocked();
+    AssetConfig NrAssetConfigLocked() const;
     CustomOptional<std::filesystem::path> DanielMfgRuntimePath { std::filesystem::path {} };
     CustomOptional<std::filesystem::path> DanielMfgDataPath { std::filesystem::path {} };
 

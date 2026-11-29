@@ -1,0 +1,98 @@
+#include "dlssnr/backend/NrAssetValidity.h"
+#include "dlssnr/backend/MochizukiNamedProfiles.h"
+#include <cassert>
+#include <future>
+#include <filesystem>
+#include <mutex>
+#include <optional>
+#include <semaphore>
+#include <thread>
+namespace fs=std::filesystem;
+namespace A=DlssNr::AssetValidity;
+// @OPTION@
+// @BOOL_TEXT@
+struct Ini {
+    std::map<std::string,std::string> values;
+    void Delete(const char*,const char* key){values.erase(key);}
+    void SetValue(const char*,const char* key,const char* value){values[key]=value;}
+};
+struct Config {
+    // @FIELDS@
+    // @MODEL_METHODS@
+    // @PATH_TYPES@
+    AssetConfig NrAssetConfigLocked() const;
+    mutable std::atomic<const fs::path*> _normalizedNrLibrary{};
+    fs::path _nrModuleDirectory{"/module"},_nrLegacyDirectory;
+    std::optional<bool> fromOriginal=true,fromInt4=true;
+    std::wstring fromLibrary=L"/legacy";
+    std::optional<std::wstring> readWString(std::string,std::string key){
+        if(key=="RuntimePath")return L"/rt";
+        if(key=="DataPath")return L"/data";
+        return fromLibrary;
+    }
+    std::optional<bool> readBool(std::string,std::string key){return key=="MochizukiInt4"?fromInt4:fromOriginal;}
+    void ReloadInputs(){ // @RELOAD@
+    }
+    Ini SaveInputs(){Ini ini;
+        // @SAVE@
+        return ini;
+    }
+};
+// @PATH_METHODS@
+// @UNSET@
+// @UNSET_PERSON@
+// @RESET@
+namespace DlssNr::Appearance {
+// @APPLY_OPTION@
+struct Adapter{
+    ::Config& config;
+    int preparedLut{};
+    struct Lut{void CommitPrepared(int){}};
+    struct LemmyLut{static Lut Controls(){return {};}};
+    // @COMMIT@
+};
+}
+void RejectParked(const auto& change){
+    auto pending=A::Advance(A::Read(),A::Phase::Pending,A::Origin::Picker);
+    std::binary_semaphore parked{0},resume{0};
+    bool accepted=false;
+    std::thread worker([&]{parked.release();resume.acquire();
+        accepted=A::Finish(pending,A::Phase::Checked,true,true,A::Reason::Verified);});
+    parked.acquire();change();resume.release();worker.join();
+    assert(!accepted && A::Read().State()==A::Phase::Unchecked);
+}
+int main(){
+    Config c;Config::AssetConfig config;
+    assert(c.TryCaptureNrAssetConfig(config) && !config.flags.original && !config.flags.pendingInt4);
+    RejectParked([&]{c.ReloadInputs();});
+    assert(c.TryCaptureNrAssetConfig(config) && config.flags.original && config.flags.pendingInt4 &&
+           config.module=="/module" && config.legacy=="/legacy" && config.paths.runtime=="/rt" && config.paths.data=="/data");
+    c.fromOriginal=false;c.fromInt4=false;
+    auto same=A::Read();c.ReloadInputs();
+    assert(A::Read().word==same.word && c.AssetModelFlags().original && c.AssetModelFlags().pendingInt4);
+    static const fs::path normalized="/normalized";
+    RejectParked([&]{c.PublishNormalizedNrLibrary(&normalized);});
+    assert(c.TryCaptureNrAssetConfig(config) && config.legacy==normalized);
+    RejectParked([&]{ResetMochizuki(&c);});
+    assert(!c.NrOriginalChoice() && !c.AssetModelFlags().original && c.SaveInputs().values.at("MochizukiOriginalModel")=="auto");
+    DlssNr::Appearance::Adapter adapter{c};
+    DlssNr::Appearance::Document profile;
+    profile.host["MochizukiOriginalModel"]="1";
+    RejectParked([&]{adapter.Commit(profile);});
+    assert(c.NrOriginalChoice()==true && c.SaveInputs().values.at("MochizukiOriginalModel")=="true");
+    profile.host["MochizukiOriginalModel"]="false";
+    RejectParked([&]{adapter.Commit(profile);});
+    assert(c.NrOriginalChoice()==false && c.SaveInputs().values.at("MochizukiOriginalModel")=="auto");
+    profile.host["MochizukiOriginalModel"]="auto";same=A::Read();adapter.Commit(profile);
+    assert(!c.NrOriginalChoice() && A::Read().word==same.word);
+    assert(c.SaveInputs().values.contains("MochizukiInt4"));
+    RejectParked([&]{c.ConsumeNrInt4Migration();});
+    assert(!c.AssetModelFlags().pendingInt4 && !c.SaveInputs().values.contains("MochizukiInt4"));
+    same=A::Read();c.ConsumeNrInt4Migration();assert(A::Read().word==same.word);
+    std::unique_lock lock(c._danielMfgPathsMutex);
+    auto capture=std::async(std::launch::async,[&]{Config::AssetConfig local;return c.TryCaptureNrAssetConfig(local);});
+    auto saver=std::async(std::launch::async,[&]{return c.SaveInputs();});
+    const auto skipped=capture.wait_for(std::chrono::seconds(1));lock.unlock();
+    assert(skipped==std::future_status::ready && !capture.get() && saver.get().values.at("MochizukiOriginalModel")=="auto");
+    std::cout<<"PASS actual ResetMochizuki, named profile commit, grouped Reload, normalized path, migration consumption, optional SaveIni and contended capture\n";
+}

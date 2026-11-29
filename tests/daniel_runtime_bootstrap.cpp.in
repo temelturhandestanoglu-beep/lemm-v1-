@@ -43,7 +43,74 @@ int main(int argc, char** argv)
     if(fixtureCase.find("select-managed")!=std::string::npos) config.FGNvngxReplacement.value=FGNvngxReplacement::None;
     ConfigureFixture();
     assert(DanielRuntime::StartedVersion().empty());
-    if (fixtureCase.starts_with("shared-ngx-live-index-retarget-")) {
+    if (fixtureCase=="nr-stale-config" || fixtureCase=="nr-file-changed") {
+        auto old=std::async(std::launch::async,[]{return DanielRuntime::VerifyNrAssets();});
+        hashEntered.get_future().wait();
+        if(fixtureCase=="nr-file-changed")
+            std::ofstream(fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll.sha256",std::ios::app)<<"\n";
+        else EditDataPathThroughMenu(fixtureRoot/"missing");
+        continueHash.set_value();
+        const auto accepted=old.get();
+        assert(!accepted && !DanielRuntime::IsNrAvailable() && "old probe published after a path edit");
+    } else if (fixtureCase=="nr-stale-accept" || fixtureCase=="nr-stale-bootstrap"){
+        namespace A=DlssNr::AssetValidity;
+        auto input=*DanielRuntime::CaptureNrAssetInputs();
+        input.publication=A::Advance(input.publication,A::Phase::Pending,A::Origin::Picker);
+        auto result=DanielRuntime::ProbeNrAssets(input);
+        assert(result.valid);
+        auto old=std::async(std::launch::async,[&]{pauseBeforeAccept=true;return DanielRuntime::AcceptNrAssetResult(input,result,true);});
+        acceptEntered.get_future().wait();
+        if(fixtureCase=="nr-stale-bootstrap"){
+            assert(DanielRuntime::EnsureStarted() && DanielRuntime::NrReady());
+        }else{
+            EditDataPathThroughMenu(fixtureRoot/"mod/DanielMFG/data");
+            auto next=*DanielRuntime::CaptureNrAssetInputs();
+            next.publication=A::Advance(next.publication,A::Phase::Pending,A::Origin::Picker);
+            assert(DanielRuntime::AcceptNrAssetResult(next,DanielRuntime::ProbeNrAssets(next),false));
+        }
+        const auto current=A::Read();const auto status=DanielRuntime::NrStatus();
+        assert(current.Ticket()!=input.publication.Ticket() && current.Daniel() && !current.Mochi());
+        continueAccept.set_value();
+        assert(!old.get() && A::Read().word==current.word && DanielRuntime::IsNrAvailable() && status==DanielRuntime::NrStatus());
+    } else if(fixtureCase=="nr-rejected-boot"){
+        namespace A=DlssNr::AssetValidity;
+        DanielRuntime::StartAsync();
+        acceptEntered.get_future().wait();
+        EditDataPathThroughMenu(fixtureRoot/"other");
+        assert(!DanielRuntime::CaptureNrAssetInputs() && !DanielRuntime::IsNrAvailable());
+        continueAccept.set_value();
+        auto& s=DanielRuntime::Get();
+        std::unique_lock lock(s.mutex);
+        s.completion.wait(lock,[&]{return !s.running;});lock.unlock();
+        assert(s.started.load() && !A::Read().Daniel() && A::Read().State()==A::Phase::Unchecked);
+    } else if(fixtureCase=="nr-state-contention"){
+        auto& state=DanielRuntime::Get();
+        std::unique_lock held(state.mutex);
+        auto read=std::async(std::launch::async,[]{return DanielRuntime::CaptureNrAssetInputs();});
+        const auto ready=read.wait_for(std::chrono::seconds(1));held.unlock();
+        assert(ready==std::future_status::ready && read.get());
+        std::unique_lock paths(config._danielMfgPathsMutex);
+        auto attempt=std::async(std::launch::async,[]{return DanielRuntime::CaptureNrAssetInputs();});
+        const auto skipped=attempt.wait_for(std::chrono::seconds(1));paths.unlock();
+        assert(skipped==std::future_status::ready && !attempt.get());
+    } else if(fixtureCase=="nr-metadata" || fixtureCase=="nr-bad-sha" || fixtureCase=="nr-bad-sidecar"){
+        const auto data=fixtureRoot/"mod/DanielMFG/data";
+        const auto input=*DanielRuntime::CaptureNrAssetInputs();
+        const auto first=DanielRuntime::ObserveNrAssets(input);
+        assert(first.complete && DanielRuntime::VerifyNrAssets());
+        const auto sidecar=fixtureRoot/"mod/OptiScaler/DanielMFG/carrier/amd_fidelityfx_dx12.dll.sha256";
+        if(fixtureCase=="nr-bad-sidecar")std::filesystem::remove(sidecar);
+        else if(fixtureCase=="nr-bad-sha")std::ofstream(sidecar)<<std::string(64,'d')<<"\n\n";
+        else{
+            const auto stamp=std::filesystem::last_write_time(data/"index.ini");
+            std::ifstream f(data/"index.ini");std::string index((std::istreambuf_iterator<char>(f)),{});f.close();
+            auto at=index.find("[nr]");at=index.find(std::string(64,'a'),at);assert(at!=index.npos);
+            index.replace(at,64,std::string(64,'b'));std::ofstream(data/"index.ini")<<index;
+            std::filesystem::last_write_time(data/"index.ini",stamp);
+        }
+        assert(first!=DanielRuntime::ObserveNrAssets(input));
+        assert(!DanielRuntime::VerifyNrAssets() && !DanielRuntime::IsNrAvailable() && !hostCalls && !loadCalls);
+    } else if (fixtureCase.starts_with("shared-ngx-live-index-retarget-")) {
         namespace fs = std::filesystem;
         const auto data = fixtureRoot/"mod/ExplicitModels";
         const bool retargetFg = fixtureCase.ends_with("-fg");
