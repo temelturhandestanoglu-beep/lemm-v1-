@@ -48,7 +48,7 @@ def main():
         results[name] = bool(condition)
         print(name, "PASS" if condition else "FAIL")
 
-    for mode in ("pending", "failures", "history"):
+    for mode in ("pending", "failures", "history", "unwind"):
         dest = out/mode
         dest.mkdir(exist_ok=True)
         subprocess.run([exe, mode, dest], check=True)
@@ -62,6 +62,16 @@ def main():
             check("first-real-error", [r["site"] for r in report["first_errors"]]==["DanielWorker"]
                   and report["coverage"]["dropped"]==0)
             check("pending-call-behaviour", all(not r["ready"] and r["reads"]==1 and r["refreshes"]==r["frame"] for r in probes))
+        elif mode=="unwind":
+            ended = [r for r in report["retained_returns"] if r["outcome"]=="Unwound"]
+            copies = [r for r in report["history"] if r["outcome"]=="Unwound"]
+            check("unwind-wire", sorted(r["invocation"] for r in ended)==[29,30] and
+                  [(r["parent"],r["invocation"]) for r in copies]==[(30,31)] and not report["first_errors"])
+            for label, text in (("offline",offline),("native",native)):
+                for origin in (29,30):
+                    lines=[ln for ln in text.splitlines() if "DanielPrepareStage" in ln and f"çağrı {origin} |" in ln]
+                    check(f"{label}-unwind-{origin}", len(lines)==1 and "Unwound" in lines[0] and
+                          "Failed" not in lines[0] and ("olay 31" in lines[0])==(origin==30))
         elif mode=="failures":
             expect = ["Deferred","Failed","Deferred"]+["Failed"]*9+["Returned","Failed"]
             check("strict-reasons", [r["outcome"] for r in returns]==expect)

@@ -71,6 +71,16 @@ int main(int argc,char** argv){
         for(unsigned i=0;i<28;++i)probe(4,pending[i%4]);
         Scope worker(SiteId::DanielWorker,EvidenceClass::ApplicationWork);
         worker.Finish(Outcome::Failed);
+    }else if(std::string(argv[1])=="unwind"){
+        for(unsigned i=0;i<28;++i)probe(0,"");
+        auto unwind=[](unsigned elapsed){
+            try {
+                Scope work(SiteId::DanielPrepareStage,EvidenceClass::ApplicationWork,LmvEvidence::Request({},55));
+                tick+=elapsed;
+                throw 7;
+            } catch(int) {}
+        };
+        unwind(0);unwind(60);
     }else if(std::string(argv[1])=="failures"){
         probe(4,pending[1]);probe(4,"colour format 42 is not supported");
         probe(4,pending[0]);probe(4,"geometry allocation failed");

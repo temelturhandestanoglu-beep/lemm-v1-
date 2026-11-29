@@ -137,11 +137,13 @@ inline void AppendErrors(std::string& text,const Json& data){
         for(const auto& slot:data.at(pool)){
             if(!slot.at("committed").get<bool>() || slot.at("superseded").get<bool>())continue;
             const auto& r=slot.at("record");
-            if(r.at("outcome").get<Outcome>()!=Outcome::Failed)continue;
+            const auto outcome=r.at("outcome").get<Outcome>();
+            if(outcome!=Outcome::Failed && outcome!=Outcome::Unwound)continue;
             const auto& origin=r.at("end_origin").is_null()?r.at("invocation"):r.at("end_origin");
             const auto key=Json::array({origin,r.at("thread"),r.at("site"),r.at("entered_qpc"),r.at("class"),r.at("key")});
             if(!seen.insert(key.dump()).second)continue;
-            text+=std::string_view(pool)=="failures"?"\nBu kimlik için saklanan ilk hata: ":"\nDiğer saklanan hata: ";
+            if(outcome==Outcome::Unwound)text+="\nİstisnayla kapanan kapsam: ";
+            else text+=std::string_view(pool)=="failures"?"\nBu kimlik için saklanan ilk hata: ":"\nDiğer saklanan hata: ";
             text+=RecordText(r);
         }
     }

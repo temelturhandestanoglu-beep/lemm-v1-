@@ -303,7 +303,7 @@ def additional_errors(report):
     seen = {key(r) for r in report['first_errors']}
     # Prefer history so a copied ending can name both its origin and its own event.
     for r in (*report['history'], *report['retained_returns']):
-        if r['outcome']=='Failed' and key(r) not in seen:
+        if r['outcome'] in ('Failed','Unwound') and key(r) not in seen:
             seen.add(key(r))
             yield r
 
@@ -322,6 +322,8 @@ def summary(report):
         for r in records:
             identity=(f"çağrı {r['parent']} | olay {r['invocation']}" if r['copied_scope_return'] else f"çağrı {r['invocation']}")
             observation="Kapanış başladı, sonuç yayımlanmadı" if r['end_in_progress'] else label
+            if r['outcome']=='Unwound':
+                observation="İstisnayla kapanan kapsam"
             lines.append(f"{observation}: {r['site']} / {r['operation']} | {identity} | TID {r['thread']} | "
                          f"{describe_record(r)} | kimlik {json.dumps(r['correlation'],ensure_ascii=False)}")
     b=report['bridge']
