@@ -1,0 +1,83 @@
+// Deterministic entry points for a single coordinator thread. Native DLL loading,
+// UI and wake events are outside this CPU test. Receipts are supplied by the case.
+#include "dlssnr/backend/MochizukiRouteGate.h"
+#include "dlssnr/backend/MochizukiNativeControl.h"
+#include "dlssnr/backend/MochizukiNativeOutput.h"
+#include "dlssnr/backend/MochizukiNativeRetention.h"
+#include "dlssnr/backend/MochizukiNativeProvider.h"
+#include "dlssnr/backend/MenuWriteRevision.h"
+#include "nr_embedded_owner.hpp"
+#include <cstring>
+
+namespace nr::pe::menu { void set_visible(bool) {} }
+namespace nr::embedded {
+Pending otherOwners{};
+Pending poll_native_owners() { return otherOwners; }
+std::mutex ticket_mutex;
+std::vector<nr::gpu::Ticket> tickets;
+mochi::native::RetentionLedger resources;
+mochi::native::ProviderHandoffs provider_handoffs;
+mochi::native::OutputEvidence outputs;
+std::atomic<uint64_t> revision{};
+std::atomic<uint32_t> installed_hooks{};
+// @NATIVE_METHODS@
+}
+namespace DlssNr::Backend {
+using MochiRoute::Adapter;
+using HANDLE = void*;
+using HMODULE = void*;
+struct CheckedAsset {};
+void Wake() noexcept {}
+void MochizukiStartRoutes() noexcept {}
+// @COORDINATOR@
+// @ROUTE_METHODS@
+}
+
+namespace NativeFixture {
+using namespace nr::embedded;
+using B::MochiRoute::Adapter;
+
+// The worker's documented, serialized publication point. The native route actually
+// checks the current request, revision and epoch on every new admission.
+uint64_t Activate() {
+    auto& host=B::Owner();
+    const auto request=B::RequestedSelection();
+    Need(request.kind==B::Kind::Mochizuki,"native activation needs a Mochi selection");
+    auto& api=host.nativeTable;
+    api.GetSnapshot=&snapshot;
+    api.PollDrain=&poll;
+    api.StopAdmission=&stop;
+    api.Resume=&resume;
+    host.native.store(&api);
+    owner().configure(&B::AdmitNative,nullptr);
+    Need(owner().initialize(),"native initialize");
+    std::string why;
+    Need(B::MochiRoute::StopActiveNative(api) && B::PollNative(why),"owner not drained before activation");
+    const auto revision=host.revision.load();
+    auto epoch=host.gate.Request(Adapter::Native,revision);
+    host.activationSelection.store((request.generation<<2)|static_cast<unsigned>(request.kind));
+    host.activationRevision.store(revision);
+    host.activationEpoch.store(epoch);
+    host.compatibilityRequested.store(false);
+    host.nativeDrained.store(false);
+    Need(api.Resume(epoch)==MOCHI_NATIVE_OK && host.gate.Publish(epoch,true,true),"cannot publish native route");
+    return epoch;
+}
+
+bool PollStop() {
+    auto& host=B::Owner();
+    Need(B::MochiRoute::StopActiveNative(*host.native.load()),"cannot stop native admission");
+    std::string why;
+    return B::PollNative(why);
+}
+
+nr::gpu::Ticket Submit(std::function<bool()> receipt) {
+    auto lease=nr::embedded::admit();
+    Need(static_cast<bool>(lease),"real native gate rejected test recording");
+    auto ticket=std::make_shared<nr::gpu::Recording>();
+    nr::embedded::observe(ticket);
+    ticket->submitted(std::move(receipt));
+    ticket->seal();
+    return ticket;
+}
+}
