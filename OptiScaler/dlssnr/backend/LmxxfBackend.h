@@ -47,6 +47,9 @@ class LmxxfBackend final : public Host
         UINT modelFlags=0,passes=0;
         bool firstPass=false,depthInverted=false;
         PreparationView colour{},motion{},depth{};
+        UINT sourceEncoding=0,drsMode=0;
+        float linearUnitNits=0.f,resolutionScale=1.f;
+        bool temporalMotion=false,followInputResolution=false;
         bool operator==(const ModelLayout&) const=default;
     };
     struct ModelPreparation;

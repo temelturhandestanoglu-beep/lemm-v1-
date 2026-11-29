@@ -95,6 +95,8 @@ int main(int argc,char** argv){
         if(F::uiRootReads)throw std::runtime_error("unbound Draw performed root filesystem query");
         p.parked=true;F::parkRoot=true;p.Click(p.validate);
         auto w=std::async(std::launch::async,[]{F::Drain();});F::entered.acquire();
+        // NativeRouteRequest caches its answer for 250 ms of steady-clock time.
+        std::this_thread::sleep_for(std::chrono::milliseconds(275));
         const auto reads=F::uiRootReads,calls=F::uiRootCalls;
         p.Frame();p.Frame();
         const bool parked=w.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready;

@@ -149,15 +149,15 @@ private:
         auto mochi=ObserveMochi(input);
         if(task.poll){
             const auto daniel=DanielRuntime::ObserveNrAssets(input.daniel);
-            const bool unchanged=mochi.payload.complete && observed && observed->ticket==view.Ticket() && observed->mochi==mochi &&
+            const bool unchanged=observed && observed->ticket==view.Ticket() && observed->mochi==mochi &&
                 daniel.complete && observed->daniel==daniel;
             if(!unchanged)AssetValidity::Invalidate(view);
             return unchanged;
         }
         const auto before=DanielRuntime::ObserveNrAssets(input.daniel);
-        const bool mochiValid=VerifyMochi(mochi);
+        const bool mochiValid=mochi.payload.complete && VerifyMochi(mochi);
         auto result=DanielRuntime::ProbeNrAssets(input.daniel);
-        if(!mochi.payload.complete || before!=result.identity || !(mochi==ObserveMochi(input)) || !Current(input)){
+        if(before!=result.identity || !(mochi==ObserveMochi(input)) || !Current(input)){
             AssetValidity::Invalidate(view);
             return false;
         }

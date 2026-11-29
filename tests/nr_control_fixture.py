@@ -34,5 +34,5 @@ def controls(repo, unit, *, config_has_reno=False):
         'unsigned Effective(unsigned framePasses){const auto renodx=submitted.renodx;\n'
         'const auto& reno=submitted.reno; '+choice+' return passes; }\n')
     methods=[next(x for x in host.splitlines() if x.startswith('float MzSetting('))]
-    methods.extend(function(host, marker) for marker in ('uint32_t MochizukiDrs(', 'void FillMochizukiControls(', 'void ApplyMochizukiControls(', 'bool LmxxfBackend::SendControls('))
+    methods.extend(function(host, marker) for marker in ('bool MochizukiTemporalEnabled(', 'uint32_t MochizukiDrs(', 'void FillMochizukiControls(', 'void ApplyMochizukiControls(', 'bool LmxxfBackend::SendControls('))
     return prefix+unit.replace('// @CONTROL_CONFIG@','\n'.join(fields)).replace('// @CONTROL_CONSUMER@',adapter).replace('// @CONTROL_HOST@','\n'.join(methods))

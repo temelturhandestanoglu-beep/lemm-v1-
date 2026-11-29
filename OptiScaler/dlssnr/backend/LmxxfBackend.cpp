@@ -154,6 +154,11 @@ MochizukiFrameSettings MochizukiFrame(const Config& cfg)
 // mochizuki's controls from its Mochizuki* keys, into c (the runtime's defaults, for every field not set here). The
 // network always runs in the RenoDX stage: the model, pass, resolution and composition controls are its reno_* ones,
 // and the native route's fields keep the runtime's defaults.
+bool MochizukiTemporalEnabled(const Config& cfg)
+{
+    return cfg.MochizukiTemporal.has_value() ? cfg.MochizukiTemporal.value() : cfg.LmxxfTemporal.value_or_default();
+}
+
 uint32_t MochizukiDrs(const std::string& mode)
 {
     return mode == "exact" ? 0u : mode == "always" ? 2u : 1u;
@@ -1028,16 +1033,22 @@ Live::Preparation LmxxfBackend::PrepareAsync(const AmdPreSr::Frame& frame,const 
         const auto desc=image->GetDesc();
         return PreparationView{desc.Width,desc.Height,static_cast<UINT>(desc.Format),static_cast<UINT>(desc.Flags)};
     };
-    const auto model=MochizukiFrame(*Config::Instance());
-    const ModelLayout key{epoch,frame.width,frame.height,frame.motionWidth,frame.motionHeight,
-        frame.guideWidth,frame.guideHeight,model.flags,model.passes,settings.firstPass,frame.depthInverted,
-        view(frame.colour),view(frame.motion),view(frame.depth)};
-    if(key==readyModel)return Result::Ready;
-    if(GetTickCount64()<modelRetryAfter)return Result::Deferred;
+    const auto& cfg=*Config::Instance();
+    const auto model=MochizukiFrame(cfg);
     MochizukiNrControls controls{};
-    FillMochizukiControls(*Config::Instance(),controls);
+    FillMochizukiControls(cfg,controls);
     controls.reno_passes=model.requestedPasses;
     controls.reno_unlock_passes=model.unlockPasses;
+    const bool temporalMotion=frame.motion && MochizukiTemporalEnabled(cfg);
+    // Source units and stage geometry live for the native network's lifetime.
+    // The runtime decides DRS buckets and whether the device can blit a guide.
+    const ModelLayout key{epoch,frame.width,frame.height,frame.motionWidth,frame.motionHeight,
+        frame.guideWidth,frame.guideHeight,model.flags,model.passes,settings.firstPass,frame.depthInverted,
+        view(frame.colour),view(frame.motion),view(frame.depth),controls.reno_source_encoding,controls.drs_mode,
+        controls.reno_linear_unit_nits,controls.reno_resolution_scale,temporalMotion,
+        temporalMotion && controls.reno_follow_input_res};
+    if(key==readyModel)return Result::Ready;
+    if(GetTickCount64()<modelRetryAfter)return Result::Deferred;
     HMODULE module=nullptr;
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
         reinterpret_cast<LPCWSTR>(&PrepareModelWorker),&module))return Result::Failed;
@@ -1091,9 +1102,8 @@ Live::Preparation LmxxfBackend::Prepare(const AmdPreSr::Frame& frame,const AmdPr
     info.flags=LMXXF_NR_FRAME_FLAG_STRENGTH|LMXXF_NR_FRAME_FLAG_DEBUG_VIEW|model.flags;
     if(settings.firstPass && model.passes>1 && !firstPassRefused)info.flags|=LMXXF_NR_FRAME_FLAG_FIRST_PASS;
     info.transfer_strength=info.color_strength=info.model_scale=1.f;info.passes=model.passes;
-    const auto* cfg=Config::Instance();
-    const bool temporal=cfg->MochizukiTemporal.has_value()?cfg->MochizukiTemporal.value():cfg->LmxxfTemporal.value_or_default();
-    if(temporal && frame.motion){
+    const bool temporalMotion=captured ? captured->temporalMotion : frame.motion && MochizukiTemporalEnabled(*Config::Instance());
+    if(temporalMotion){
         info.flags|=LMXXF_NR_FRAME_FLAG_TEMPORAL;info.motion=frame.motion;
         info.motion_state=static_cast<uint32_t>(frame.motionState);
         info.motion_width=frame.motionWidth;
