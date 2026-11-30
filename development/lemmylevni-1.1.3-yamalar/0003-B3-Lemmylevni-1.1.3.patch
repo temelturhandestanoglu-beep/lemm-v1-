@@ -1,0 +1,2084 @@
+From 123c68f9631def414f46061cf3fd54cbc78b9c31 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 03:54:37 +0300
+Subject: [PATCH] fix(dx9): service shared-copy completion before next
+ admission
+
+---
+ .../evidence/2026-11-30-b3-copy/README.md     | 133 +++++
+ .../acceptance-1-results.json                 | 128 +++++
+ .../2026-11-30-b3-copy/cpu-comparison.json    |  27 +
+ .../green-copy-results.json                   | 153 ++++++
+ .../2026-11-30-b3-copy/red-results.json       | 153 ++++++
+ .../test_bridge_deferred_162.py.log           |   1 +
+ .../test_bridge_host_proxy_162.py.log         |   1 +
+ .../test_bridge_not_issued_r5hf2.py.log       |   5 +
+ .../test_dx9_adapter_237.py.log               |  10 +
+ .../test_dx9_copy_113.py.log                  |  24 +
+ .../test_dx9_late_113.py.log                  |  18 +
+ .../test_exchange_hf2.py.log                  |  50 ++
+ .../test_host_deadline102.py.log              |  43 ++
+ .../test_host_deadline103.py.log              |  33 ++
+ .../test_host_fg_switch.py.log                |  18 +
+ tests/bridge_host_proxy_162.cpp.in            |  54 +-
+ tests/dx9_copy_113.cpp.in                     | 512 ++++++++++++++++++
+ tests/host_deadline103/host.cpp.in            |   2 +-
+ tests/test_bridge_host_proxy_162.py           |   8 +-
+ tests/test_dx9_copy_113.py                    | 114 ++++
+ tests/test_dx9_copy_113_acceptance.py         |  68 +++
+ tests/test_host_deadline102.py                |   2 +-
+ tools/dx9-x86/host.cpp                        | 184 ++++++-
+ 23 files changed, 1699 insertions(+), 42 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/acceptance-1-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/cpu-comparison.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/green-copy-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/red-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_deferred_162.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_host_proxy_162.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_not_issued_r5hf2.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_adapter_237.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_copy_113.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_late_113.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_exchange_hf2.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_host_deadline102.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_host_deadline103.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b3-copy/test_host_fg_switch.py.log
+ create mode 100644 tests/dx9_copy_113.cpp.in
+ create mode 100644 tests/test_dx9_copy_113.py
+ create mode 100644 tests/test_dx9_copy_113_acceptance.py
+
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/README.md b/docs/superpowers/evidence/2026-11-30-b3-copy/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..6431e7de8b0bc14cac3ce20d2477bf19dab66df5
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/README.md
+@@ -0,0 +1,133 @@
++# B3 — defer host copy completion to the next admission
++
++## Result and scope
++
++Acceptance attempt **1 of at most 2 passed: 193/193 counted cases in ten groups**.
++Attempt 2 was not used. The production change is confined to
++`tools/dx9-x86/host.cpp`; no protocol enum or wire layout changed.
++
++The CPU waiting and safe reuse changes are implemented. The requested overlap of
++multiple host frames remains **partial**: one shared stage and one outstanding
++ACK still permit only one submitted host input. The change moves completion
++service out of `Frame`, removes its busy spin, uses an event when supported, and
++keeps the existing ownership contract. It does not create two concurrent host
++inputs or measure a GPU/game performance gain.
++
++No Windows product build, Windows execution, GPU execution or game benchmark was
++performed. The requested final all-role product build remains after B7.
++
++## Changed behavior
++
++`Frame` marks completion after the shared color and depth reads, performs the
++existing Present and core frame scope, then stores `PendingCopy`. It does not
++call `GetData`, wait on an event, flush for completion, or send that frame's ACK.
++
++At the beginning of the next `Run` iteration, before reading any new request,
++`ResumeFrame` services this pending copy. Already-complete work has no blocking
++wait. When the D3D11 device/context expose the fence interfaces, it uses
++`Signal`, `SetEventOnCompletion` and an event/process wait. Otherwise it polls
++the existing event query with `DONOTFLUSH`, submits once with `Flush`, and uses
++`Sleep(0)` between pending checks. Event registration and submission are retained
++across late slices.
++
++A service slice is bounded by 150 ms. An unfinished copy keeps the same pending
++record and emits **no ACK**. Actual query, fence, event, process or device failure
++remains a fault. On completion, the original frame and lifecycle identity produce
++the original `Presented`, negotiated `Deferred`, old-peer `Failed`, or
++`NativeFallback` result. Lifecycle and legacy identified ACK layouts are retained.
++
++The host's 150 ms pending state is separate from B2's bridge answer policy. The
++bridge classifies a healthy outstanding answer as `Late` at 200 ms, or 2000 ms
++during its startup window, and retains the shared stage until the matching ACK
++or final quarantine/exit path. No new “Late ACK” exists. These tests exercise both
++the host's refusal to read a new request before its ACK and the actual bridge's
++refusal to capture over pending input; they are API-boundary fixtures, not a real
++Windows named-pipe/GPU integration run.
++
++When color comes from shared CPU memory and no shared depth is read,
++`UpdateSubresource` has already copied the source data before returning. That
++path now skips the GPU ownership marker and drain entirely. A CPU color path
++with shared or packed depth still waits for depth-read completion before ACK.
++
++## Why the ACK cannot move before Present
++
++The marker follows every GPU read of shared input, so its completion can prove
++input reuse safe before later GPU work finishes. However, the existing ACK also
++reports the actual Present result and its negotiated status. Emitting that ACK
++before Present would invent a result that is not yet known. This implementation
++retains both proof obligations and the original one-request protocol.
++
++## RED evidence and acceptance
++
++The final 23-case fixture compiled with AddressSanitizer and UndefinedBehaviorSanitizer
++against exact original base `13618158c033429e921c77a0c854d4480dc97499`.
++It produced **16 behavioral failures and seven pre-existing safety passes**.
++No compile or scaffold failure was counted as RED evidence. The test explicitly
++fails when `Frame` itself polls, so replacing its old busy loop with another
++bounded loop in the same place cannot satisfy it.
++
++The fixture extracts the full production `Host` class. Actual `Frame`, `Reply`,
++`Run`, completion helpers and wire layouts execute with counted Win32/D3D
++boundaries. Device/stage/shader creation and shader execution are replaced; the
++exact replacement list and production hashes are recorded in the result JSON.
++The existing non-Windows `HostProgress` boundary is included unchanged.
++
++```sh
++python tests/test_dx9_copy_113_acceptance.py --out <new-output-directory> --attempt 1
++```
++
++| Group | Counted cases | Result |
++| --- | ---: | --- |
++| New actual host copy/admission cases | 23 | Pass |
++| Existing host/proxy status and scope executable | 1 | Pass |
++| Host transition cases | 9 | Pass |
++| B2 actual Exchange/Bridge late cases | 18 | Pass |
++| HF2 transport and identity safety | 50 | Pass |
++| Existing host deadline 102 | 43 | Pass |
++| Existing host deadline 103 | 33 | Pass |
++| Bridge zero-wire NotIssued | 5 | Pass |
++| Bridge deferred ACK contract | 1 | Pass |
++| DX9 adapter selection | 10 | Pass |
++| Total | 193 | Pass |
++
++The host transition script also runs its existing menu, policy, window and
++translation-unit checks. Legacy proxy tests retain exact identity scope,
++exception cleanup, partial/missing exports, negotiated/old-peer status and
++D3D9/DXGI/OpenGL result checks. Their intended timeout expectation changed to
++pending ownership with no reply, followed by the original ACK after completion.
++
++## Numeric CPU fixture comparison
++
++The same five frames each receive a deterministic 30 ms completion delay. Linux
++thread CPU time is measured around the actual extracted `Host::Run`, including
++`Frame` and deferred completion service.
++
++| Measure | Original base | B3 |
++| --- | ---: | ---: |
++| Thread CPU time | 150.135 ms | 0.506063 ms |
++| Elapsed wall time | 150.388 ms | 150.851 ms |
++| CPU / wall | 0.998321 | 0.00335472 |
++| `GetData` calls | 1,347,117 | 0 |
++| `YieldProcessor` calls | 1,347,112 | 0 |
++| Event waits | 0 | 5 |
++
++Thread CPU time fell by **99.663% in this fixture**. The simulated GPU delay
++remained 150 ms. This measures supported-fence waiting, not real driver timing.
++The query fallback's yielding and ownership behavior is tested; no numeric CPU
++reduction is claimed for that fallback.
++
++## API basis
++
++- [Microsoft: ID3D11DeviceContext4::Signal](https://learn.microsoft.com/en-us/windows/win32/api/d3d11_3/nf-d3d11_3-id3d11devicecontext4-signal)
++  defines completion after prior immediate-context work.
++- [Microsoft: ID3D11Fence::SetEventOnCompletion](https://learn.microsoft.com/en-us/windows/win32/api/d3d11_3/nf-d3d11_3-id3d11fence-seteventoncompletion)
++  associates an event with the requested fence value.
++- [Microsoft: ID3D11Device5::CreateFence](https://learn.microsoft.com/en-us/windows/win32/api/d3d11_4/nf-d3d11_4-id3d11device5-createfence)
++  defines the optional fence creation API used here.
++- [Microsoft: D3D11_ASYNC_GETDATA_FLAG](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ne-d3d11-d3d11_async_getdata_flag)
++  explains why `DONOTFLUSH` polling needs submission of buffered work.
++- [Microsoft: UpdateSubresource](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-id3d11devicecontext-updatesubresource)
++  documents that source CPU data can be changed once the call returns.
++
++`red-results.json`, `green-copy-results.json`, `acceptance-1-results.json`,
++`cpu-comparison.json` and adjacent group logs contain the recorded evidence.
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/acceptance-1-results.json b/docs/superpowers/evidence/2026-11-30-b3-copy/acceptance-1-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..0910a78aaea7bd903376f459b01efd6014c4d32e
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/acceptance-1-results.json
+@@ -0,0 +1,128 @@
++{
++  "item": "B3",
++  "attempt": 1,
++  "maximum_attempts": 2,
++  "passed": true,
++  "groups": [
++    {
++      "group": "test_dx9_copy_113.py",
++      "exit_code": 0,
++      "cases": 23,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_dx9_copy_113.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_dx9_copy_113"
++      ]
++    },
++    {
++      "group": "test_bridge_host_proxy_162.py",
++      "exit_code": 0,
++      "cases": 1,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_bridge_host_proxy_162.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_bridge_host_proxy_162"
++      ]
++    },
++    {
++      "group": "test_host_fg_switch.py",
++      "exit_code": 0,
++      "cases": 9,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_host_fg_switch.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_host_fg_switch"
++      ]
++    },
++    {
++      "group": "test_dx9_late_113.py",
++      "exit_code": 0,
++      "cases": 18,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_dx9_late_113.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_dx9_late_113"
++      ]
++    },
++    {
++      "group": "test_exchange_hf2.py",
++      "exit_code": 0,
++      "cases": 50,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_exchange_hf2.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_exchange_hf2"
++      ]
++    },
++    {
++      "group": "test_host_deadline102.py",
++      "exit_code": 0,
++      "cases": 43,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_host_deadline102.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_host_deadline102"
++      ]
++    },
++    {
++      "group": "test_host_deadline103.py",
++      "exit_code": 0,
++      "cases": 33,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_host_deadline103.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_host_deadline103"
++      ]
++    },
++    {
++      "group": "test_bridge_not_issued_r5hf2.py",
++      "exit_code": 0,
++      "cases": 5,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_bridge_not_issued_r5hf2.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_bridge_not_issued_r5hf2"
++      ]
++    },
++    {
++      "group": "test_bridge_deferred_162.py",
++      "exit_code": 0,
++      "cases": 1,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_bridge_deferred_162.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_bridge_deferred_162"
++      ]
++    },
++    {
++      "group": "test_dx9_adapter_237.py",
++      "exit_code": 0,
++      "cases": 10,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_dx9_adapter_237.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b3-acceptance-1/test_dx9_adapter_237"
++      ]
++    }
++  ],
++  "case_count": 193,
++  "source_sha256": {
++    "tools/dx9-x86/host.cpp": "a17c6e4b29a20f716aeb97eb3b3b41662c619e70583c8f6458bdce68d5f2c19f",
++    "tools/dx9-x86/bridge.h": "e67f6a14fa660fbb6eb4364541b6e19fa075b74c4d98de90bbe91bcdd59e7f64",
++    "tools/dx9-x86/dx9_exchange.h": "f89c2642ddcf9f53e9545d00812848312bbba4166bf16e2cb11b0c6af71e2f8e",
++    "tools/dx9-x86/dx9_wire.h": "831b946da55458a6f8a214b5cfdaa333d73fd24687652be5c1fcd8c29520f21d"
++  },
++  "windows_executed": false,
++  "gpu_executed": false,
++  "scope": "Production Host Frame/ResumeFrame/Run, actual Exchange/Bridge ownership regressions, existing protocol/proxy/transition safety"
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/cpu-comparison.json b/docs/superpowers/evidence/2026-11-30-b3-copy/cpu-comparison.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..3244049ece2b93977729752f55e3b1892d704eb2
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/cpu-comparison.json
+@@ -0,0 +1,27 @@
++{
++  "scope": "Linux thread CPU clock around actual extracted Host::Run with deterministic 5 x 30ms GPU boundary delays",
++  "baseline": {
++    "case": "fence-wait-cpu-budget",
++    "rounds": 5,
++    "cpu_ms": 150.135,
++    "wall_ms": 150.388,
++    "cpu_to_wall": 0.998321,
++    "query_reads": 1347117,
++    "yield_processor_calls": 1347112,
++    "event_waits": 0
++  },
++  "new": {
++    "case": "fence-wait-cpu-budget",
++    "rounds": 5,
++    "cpu_ms": 0.506063,
++    "wall_ms": 150.851,
++    "cpu_to_wall": 0.00335472,
++    "query_reads": 0,
++    "yield_processor_calls": 0,
++    "event_waits": 5
++  },
++  "cpu_reduction_percent": 99.66292803143837,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "real_multiframe_input_overlap": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/green-copy-results.json b/docs/superpowers/evidence/2026-11-30-b3-copy/green-copy-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..bdb6f2d2f89f327cc3dfee4336b9d93e0128f054
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/green-copy-results.json
+@@ -0,0 +1,153 @@
++{
++  "revision": "d5740df83369ef25a17d12f2b1f2d7d175b017d0",
++  "cases": [
++    {
++      "case": "memory-two-frames-no-gpu-drain",
++      "exit_code": 0,
++      "output": "PASS memory-two-frames-no-gpu-drain"
++    },
++    {
++      "case": "ready-shared-two-frames-no-wait",
++      "exit_code": 0,
++      "output": "PASS ready-shared-two-frames-no-wait"
++    },
++    {
++      "case": "frame-end-defers-copy-check",
++      "exit_code": 0,
++      "output": "PASS frame-end-defers-copy-check"
++    },
++    {
++      "case": "shared-copy-ack-after-proof",
++      "exit_code": 0,
++      "output": "PASS shared-copy-ack-after-proof"
++    },
++    {
++      "case": "shared-copy-150ms-late-not-fault",
++      "exit_code": 0,
++      "output": "PASS shared-copy-150ms-late-not-fault"
++    },
++    {
++      "case": "shared-depth-150ms-late-not-fault",
++      "exit_code": 0,
++      "output": "PASS shared-depth-150ms-late-not-fault"
++    },
++    {
++      "case": "packed-depth-150ms-late-not-fault",
++      "exit_code": 0,
++      "output": "PASS packed-depth-150ms-late-not-fault"
++    },
++    {
++      "case": "fence-150ms-late-not-fault",
++      "exit_code": 0,
++      "output": "PASS fence-150ms-late-not-fault"
++    },
++    {
++      "case": "late-resume-original-ack-identity",
++      "exit_code": 0,
++      "output": "PASS late-resume-original-ack-identity"
++    },
++    {
++      "case": "late-resume-deferred-status",
++      "exit_code": 0,
++      "output": "PASS late-resume-deferred-status"
++    },
++    {
++      "case": "late-resume-old-proxy-failed-status",
++      "exit_code": 0,
++      "output": "PASS late-resume-old-proxy-failed-status"
++    },
++    {
++      "case": "late-resume-native-fallback-status",
++      "exit_code": 0,
++      "output": "PASS late-resume-native-fallback-status"
++    },
++    {
++      "case": "run-drains-before-next-request",
++      "exit_code": 0,
++      "output": "PASS run-drains-before-next-request"
++    },
++    {
++      "case": "run-two-frames-no-unsafe-reuse",
++      "exit_code": 0,
++      "output": "PASS run-two-frames-no-unsafe-reuse"
++    },
++    {
++      "case": "run-retains-identified-ack",
++      "exit_code": 0,
++      "output": "PASS run-retains-identified-ack"
++    },
++    {
++      "case": "pending-stage-cannot-be-reentered",
++      "exit_code": 0,
++      "output": "PASS pending-stage-cannot-be-reentered"
++    },
++    {
++      "case": "copy-error-stays-fault",
++      "exit_code": 0,
++      "output": "PASS copy-error-stays-fault"
++    },
++    {
++      "case": "fence-signal-error-stays-fault",
++      "exit_code": 0,
++      "output": "PASS fence-signal-error-stays-fault"
++    },
++    {
++      "case": "fence-registration-error-stays-fault",
++      "exit_code": 0,
++      "output": "PASS fence-registration-error-stays-fault"
++    },
++    {
++      "case": "fence-wait-error-stays-fault",
++      "exit_code": 0,
++      "output": "PASS fence-wait-error-stays-fault"
++    },
++    {
++      "case": "dead-peer-stops-copy-service",
++      "exit_code": 0,
++      "output": "PASS dead-peer-stops-copy-service"
++    },
++    {
++      "case": "present-device-loss-stays-fault",
++      "exit_code": 0,
++      "output": "PASS present-device-loss-stays-fault"
++    },
++    {
++      "case": "fence-wait-cpu-budget",
++      "exit_code": 0,
++      "output": "METRIC {\"case\":\"fence-wait-cpu-budget\",\"rounds\":5,\"cpu_ms\":0.506063,\"wall_ms\":150.851,\"cpu_to_wall\":0.00335472,\"query_reads\":0,\"yield_processor_calls\":0,\"event_waits\":5}\nPASS fence-wait-cpu-budget"
++    }
++  ],
++  "metrics": [
++    {
++      "case": "fence-wait-cpu-budget",
++      "rounds": 5,
++      "cpu_ms": 0.506063,
++      "wall_ms": 150.851,
++      "cpu_to_wall": 0.00335472,
++      "query_reads": 0,
++      "yield_processor_calls": 0,
++      "event_waits": 5
++    }
++  ],
++  "windows_executed": false,
++  "gpu_executed": false,
++  "cpu_wait_measured": "Linux thread CPU clock around actual extracted Host::Run, including Frame and deferred copy service",
++  "production_host_class_extracted": true,
++  "production_methods_replaced": [
++    "    bool DepthShaders(",
++    "    void DecodeDepth(",
++    "    void ReleaseDepth(",
++    "    void Release(",
++    "    bool Hello(",
++    "    Result Build(",
++    "    Result TakeDepth("
++  ],
++  "production_sha256": {
++    "tools/dx9-x86/host.cpp": "a17c6e4b29a20f716aeb97eb3b3b41662c619e70583c8f6458bdce68d5f2c19f",
++    "tools/dx9-x86/dx9_wire.h": "831b946da55458a6f8a214b5cfdaa333d73fd24687652be5c1fcd8c29520f21d"
++  },
++  "sanitizers": [
++    "address",
++    "undefined"
++  ]
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/red-results.json b/docs/superpowers/evidence/2026-11-30-b3-copy/red-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..13fe38baae1f7263860426e81eada23ccefacdb5
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/red-results.json
+@@ -0,0 +1,153 @@
++{
++  "revision": "13618158c033429e921c77a0c854d4480dc97499",
++  "cases": [
++    {
++      "case": "memory-two-frames-no-gpu-drain",
++      "exit_code": 1,
++      "output": "FAIL CPU memory snapshot must not issue or drain a GPU ownership marker tick=41004 replies=2 queries=40000 endMarkers=2 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "ready-shared-two-frames-no-wait",
++      "exit_code": 0,
++      "output": "PASS ready-shared-two-frames-no-wait"
++    },
++    {
++      "case": "frame-end-defers-copy-check",
++      "exit_code": 1,
++      "output": "FAIL Frame must leave completion checking for the next Run admission tick=1301 replies=1 queries=300 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "shared-copy-ack-after-proof",
++      "exit_code": 0,
++      "output": "PASS shared-copy-ack-after-proof"
++    },
++    {
++      "case": "shared-copy-150ms-late-not-fault",
++      "exit_code": 1,
++      "output": "FAIL Frame must store pending ownership without querying or waiting tick=21002 replies=1 queries=20000 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "shared-depth-150ms-late-not-fault",
++      "exit_code": 1,
++      "output": "FAIL Frame must store pending ownership without querying or waiting tick=21002 replies=1 queries=20000 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "packed-depth-150ms-late-not-fault",
++      "exit_code": 1,
++      "output": "FAIL Frame must store pending ownership without querying or waiting tick=21002 replies=1 queries=20000 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "fence-150ms-late-not-fault",
++      "exit_code": 1,
++      "output": "FAIL Frame must store pending ownership without querying or waiting tick=21002 replies=1 queries=20000 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "late-resume-original-ack-identity",
++      "exit_code": 1,
++      "output": "FAIL Frame must store pending ownership without querying or waiting tick=1301 replies=1 queries=300 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "late-resume-deferred-status",
++      "exit_code": 1,
++      "output": "FAIL Frame must store pending ownership without querying or waiting tick=1301 replies=1 queries=300 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "late-resume-old-proxy-failed-status",
++      "exit_code": 1,
++      "output": "FAIL Frame must store pending ownership without querying or waiting tick=1301 replies=1 queries=300 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "late-resume-native-fallback-status",
++      "exit_code": 1,
++      "output": "FAIL Frame must store pending ownership without querying or waiting tick=1301 replies=1 queries=299 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "run-drains-before-next-request",
++      "exit_code": 0,
++      "output": "PASS run-drains-before-next-request"
++    },
++    {
++      "case": "run-two-frames-no-unsafe-reuse",
++      "exit_code": 0,
++      "output": "PASS run-two-frames-no-unsafe-reuse"
++    },
++    {
++      "case": "run-retains-identified-ack",
++      "exit_code": 0,
++      "output": "PASS run-retains-identified-ack"
++    },
++    {
++      "case": "pending-stage-cannot-be-reentered",
++      "exit_code": 1,
++      "output": "FAIL a pending marker must not be overwritten by another Frame tick=1303 replies=2 queries=301 endMarkers=2 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "copy-error-stays-fault",
++      "exit_code": 0,
++      "output": "PASS copy-error-stays-fault"
++    },
++    {
++      "case": "fence-signal-error-stays-fault",
++      "exit_code": 1,
++      "output": "FAIL actual fence submission error must fault tick=21002 replies=1 queries=20000 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "fence-registration-error-stays-fault",
++      "exit_code": 1,
++      "output": "FAIL fence faults must be observed by deferred copy service tick=21002 replies=1 queries=20000 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "fence-wait-error-stays-fault",
++      "exit_code": 1,
++      "output": "FAIL fence faults must be observed by deferred copy service tick=21002 replies=1 queries=20000 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "dead-peer-stops-copy-service",
++      "exit_code": 1,
++      "output": "FAIL fence faults must be observed by deferred copy service tick=21002 replies=1 queries=20000 endMarkers=1 waits=0 sleeps=0 earlySuccess=0"
++    },
++    {
++      "case": "present-device-loss-stays-fault",
++      "exit_code": 0,
++      "output": "PASS present-device-loss-stays-fault"
++    },
++    {
++      "case": "fence-wait-cpu-budget",
++      "exit_code": 1,
++      "output": "METRIC {\"case\":\"fence-wait-cpu-budget\",\"rounds\":5,\"cpu_ms\":150.135,\"wall_ms\":150.388,\"cpu_to_wall\":0.998321,\"query_reads\":1347117,\"yield_processor_calls\":1347112,\"event_waits\":0}\nFAIL supported fence must block next admission instead of spinning through GPU delay tick=1150 replies=5 queries=1347117 endMarkers=5 waits=0 sleeps=0 earlySuccess=0"
++    }
++  ],
++  "metrics": [
++    {
++      "case": "fence-wait-cpu-budget",
++      "rounds": 5,
++      "cpu_ms": 150.135,
++      "wall_ms": 150.388,
++      "cpu_to_wall": 0.998321,
++      "query_reads": 1347117,
++      "yield_processor_calls": 1347112,
++      "event_waits": 0
++    }
++  ],
++  "windows_executed": false,
++  "gpu_executed": false,
++  "cpu_wait_measured": "Linux thread CPU clock around actual extracted Host::Run, including Frame and deferred copy service",
++  "production_host_class_extracted": true,
++  "production_methods_replaced": [
++    "    bool DepthShaders(",
++    "    void DecodeDepth(",
++    "    void ReleaseDepth(",
++    "    void Release(",
++    "    bool Hello(",
++    "    Result Build(",
++    "    Result TakeDepth("
++  ],
++  "production_sha256": {
++    "tools/dx9-x86/host.cpp": "82e2029427547e54d7e829ef34f260eea92d4c53b297e22852321bcb98b898d1",
++    "tools/dx9-x86/dx9_wire.h": "99944f04d37c35607f31ddb2b58a1ef24d112ad4f432cda3bd28f16f43a8a762"
++  },
++  "sanitizers": [
++    "address",
++    "undefined"
++  ]
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_deferred_162.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_deferred_162.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..9e532f05c0ee5948921abb669de5a9f87282dcc1
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_deferred_162.py.log
+@@ -0,0 +1 @@
++PASS production deferred ACK and subsequent same-host recovery
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_host_proxy_162.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_host_proxy_162.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..26a9d56dd70cf9cca2d8a79b5ea6d92b7895276d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_host_proxy_162.py.log
+@@ -0,0 +1 @@
++PASS production host shared-copy proof, negotiated Deferred, all API result paths
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_not_issued_r5hf2.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_not_issued_r5hf2.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..9938d40aee3bd64ccd83fcfd53965f833dc09f3c
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_bridge_not_issued_r5hf2.py.log
+@@ -0,0 +1,5 @@
++gameplay-unposted 0 PASS gameplay-unposted
++first-unposted 0 PASS first-unposted
++retry-valid 0 PASS retry-valid
++wrong-local-identity 0 PASS wrong-local-identity
++large-text-count 0 PASS large-text-count
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_adapter_237.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_adapter_237.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b04533b5c1f2d402461934295dd860812125190
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_adapter_237.py.log
+@@ -0,0 +1,10 @@
++luid 0 
++monitor 0 
++no-adapters 0 
++adapter-error 0 
++adapter-partial 0 
++adapter-empty-success 0 
++output-error 0 
++output-partial 0 
++output-empty-success 0 
++no-outputs 0 
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_copy_113.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_copy_113.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae3a650011aa9b6799ed5b69bea0f58aa0ec0c1c
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_copy_113.py.log
+@@ -0,0 +1,24 @@
++memory-two-frames-no-gpu-drain 0 PASS memory-two-frames-no-gpu-drain
++ready-shared-two-frames-no-wait 0 PASS ready-shared-two-frames-no-wait
++frame-end-defers-copy-check 0 PASS frame-end-defers-copy-check
++shared-copy-ack-after-proof 0 PASS shared-copy-ack-after-proof
++shared-copy-150ms-late-not-fault 0 PASS shared-copy-150ms-late-not-fault
++shared-depth-150ms-late-not-fault 0 PASS shared-depth-150ms-late-not-fault
++packed-depth-150ms-late-not-fault 0 PASS packed-depth-150ms-late-not-fault
++fence-150ms-late-not-fault 0 PASS fence-150ms-late-not-fault
++late-resume-original-ack-identity 0 PASS late-resume-original-ack-identity
++late-resume-deferred-status 0 PASS late-resume-deferred-status
++late-resume-old-proxy-failed-status 0 PASS late-resume-old-proxy-failed-status
++late-resume-native-fallback-status 0 PASS late-resume-native-fallback-status
++run-drains-before-next-request 0 PASS run-drains-before-next-request
++run-two-frames-no-unsafe-reuse 0 PASS run-two-frames-no-unsafe-reuse
++run-retains-identified-ack 0 PASS run-retains-identified-ack
++pending-stage-cannot-be-reentered 0 PASS pending-stage-cannot-be-reentered
++copy-error-stays-fault 0 PASS copy-error-stays-fault
++fence-signal-error-stays-fault 0 PASS fence-signal-error-stays-fault
++fence-registration-error-stays-fault 0 PASS fence-registration-error-stays-fault
++fence-wait-error-stays-fault 0 PASS fence-wait-error-stays-fault
++dead-peer-stops-copy-service 0 PASS dead-peer-stops-copy-service
++present-device-loss-stays-fault 0 PASS present-device-loss-stays-fault
++fence-wait-cpu-budget 0 METRIC {"case":"fence-wait-cpu-budget","rounds":5,"cpu_ms":0.506063,"wall_ms":150.851,"cpu_to_wall":0.00335472,"query_reads":0,"yield_processor_calls":0,"event_waits":5}
++PASS fence-wait-cpu-budget
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_late_113.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_late_113.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ed6999a0c358a57963db11ee94eac9eccc34e5f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_dx9_late_113.py.log
+@@ -0,0 +1,18 @@
++T1-250ms-ack-retires-without-quarantine 0 PASS T1-250ms-ack-retires-without-quarantine
++T1-250ms-pending-is-late 0 PASS T1-250ms-pending-is-late
++T2-6000ms-stall-quarantines 0 PASS T2-6000ms-stall-quarantines
++T2-dead-peer-is-fault 0 PASS T2-dead-peer-is-fault
++T2-broken-pipe-is-fault 0 PASS T2-broken-pipe-is-fault
++T2-peer-wait-failure-is-fault 0 PASS T2-peer-wait-failure-is-fault
++T3-pending-stage-never-recaptured 0 PASS T3-pending-stage-never-recaptured
++T4-eleventh-late-in-600-frames-faults 0 PASS T4-eleventh-late-in-600-frames-faults
++T4-repeated-poll-is-one-late 0 PASS T4-repeated-poll-is-one-late
++T4-expired-lates-do-not-accumulate 0 PASS T4-expired-lates-do-not-accumulate
++T5-second-startup-frame-1500ms-ack 0 PASS T5-second-startup-frame-1500ms-ack
++T5-game-present120-still-warmup 0 PASS T5-game-present120-still-warmup
++T5-game-present121-marks-late 0 PASS T5-game-present121-marks-late
++T5-restarted-host-warmup 0 PASS T5-restarted-host-warmup
++T5-startup-control-keeps30s 0 PASS T5-startup-control-keeps30s
++late-session-mismatch-faults 0 PASS late-session-mismatch-faults
++late-generation-mismatch-faults 0 PASS late-generation-mismatch-faults
++late-frame-mismatch-faults 0 PASS late-frame-mismatch-faults
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_exchange_hf2.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_exchange_hf2.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..a6e674c245564427b0167b48c3901e5cd53c8c29
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_exchange_hf2.py.log
+@@ -0,0 +1,50 @@
++exchange exact 0 
++exchange partial-write 0 
++exchange partial-read 0 
++exchange hang 0 
++exchange death 0 
++exchange session 0 
++exchange generation 0 
++exchange viewport 0 
++exchange present 0 
++exchange render 0 
++exchange duplicate 0 
++exchange early 0 
++exchange future 0 
++exchange 74 0 
++exchange 76 0 
++exchange 199 0 
++exchange 201 0 
++exchange late-transport 0 
++exchange startup-slow 0 
++exchange no-wire-deadline 0 
++exchange_hf2 no-wire 0 
++exchange_hf2 no-wire-cleanup 0 
++exchange_hf2 queued-no-wire 0 
++exchange_hf2 prewrite-no-wire 0 
++exchange_hf2 attempted-zero-byte 0 
++exchange_hf2 control-no-wire 0 
++exchange_hf2 partial-write-timeout 0 
++exchange_hf2 pending-snapshot 0 
++exchange_hf2 death 0 
++exchange_hf2 post-error 0 
++exchange_hf2 read-error 0 
++exchange_hf2 wait-error 0 
++exchange_hf2 result-error 0 
++exchange_hf2 zero-count 0 
++exchange_hf2 terminate-fails 0 
++exchange_hf2 magic 0 
++exchange_hf2 version 0 
++exchange_hf2 kind 0 
++exchange_hf2 bytes 0 
++exchange_hf2 session 0 
++exchange_hf2 render 0 
++exchange_hf2 present 0 
++exchange_hf2 key-generation 0 
++exchange_hf2 viewport 0 
++exchange_hf2 generation 0 
++exchange_hf2 frame 0 
++exchange_hf2 zero-time 0 
++exchange_hf2 early-time 0 
++exchange_hf2 future-time 0 
++exchange_hf2 late-time 0 
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_host_deadline102.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_host_deadline102.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..c22a4bc7d07155ec1d70195c50fceefdd882352b
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_host_deadline102.py.log
+@@ -0,0 +1,43 @@
++PASS partial-budget
++PASS request-total-budget
++PASS frame-total-budget
++PASS frame-within-budget
++PASS prepost-no-issue
++PASS prepost-partial-issued
++PASS cancel-no-block
++PASS identity-exact
++PASS identity-session
++PASS identity-generation
++PASS identity-frame
++PASS identity-kind
++PASS identity-late
++PASS identity-paused-ready
++PASS identity-paused-late
++PASS identity-paused-incomplete
++PASS identity-paused-session
++PASS identity-paused-before
++PASS identity-zero
++PASS identity-future
++PASS identity-after-read-park
++PASS gameplay-budget
++PASS unanswered-drop
++PASS quarantine-no-reuse
++PASS quarantine-exit-release
++PASS deferred-drop
++PASS resize-build-timeout
++PASS resize-depth-timeout
++PASS resize-old-frame-no-ack
++PASS resize-valid
++PASS resize-private-make-delay
++PASS resize-drop-not-issued
++PASS resize-depth-not-issued
++PASS resize-unissued-section
++PASS provider-restart-keeps-active
++PASS host-exact
++PASS host-session
++PASS host-generation
++PASS host-duplicate
++PASS host-unbuilt
++PASS quarantine-cpu-section
++PASS quarantine-shared-texture
++PASS quarantine-exposed-depth
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_host_deadline103.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_host_deadline103.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..7485d0dbf442ea6500e3d1b362837b340b1471c0
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_host_deadline103.py.log
+@@ -0,0 +1,33 @@
++bridge-soft-real-then-retire 0 
++bridge-resize-while-pending 0 
++bridge-hard-stall 0 
++bridge-core-rejected 0 
++host-valid 0 
++host-old-session 0 
++host-unbuilt 0 
++host-stale-render 0 
++host-stale-present 0 
++host-stale-viewport 0 
++host-stale-stage 0 
++host-stale-frame 0 
++host-session 0 
++host-no-deadline 0 
++exact 0 
++partial-write 0 
++partial-read 0 
++hang 0 
++death 0 
++session 0 
++generation 0 
++viewport 0 
++present 0 
++render 0 
++duplicate 0 
++early 0 
++future 0 
++74 0 
++76 0 
++199 0 
++201 0 
++late-transport 0 
++startup-slow 0 
+diff --git a/docs/superpowers/evidence/2026-11-30-b3-copy/test_host_fg_switch.py.log b/docs/superpowers/evidence/2026-11-30-b3-copy/test_host_fg_switch.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..374a7d2da188fe6f3aa7d721b14c01293de63257
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b3-copy/test_host_fg_switch.py.log
+@@ -0,0 +1,18 @@
++host request identity, stale completion and bounded transition outcomes: passed
++ok: production fallback window ownership/routing passed
++registry: production fallback window ownership/routing passed
++class: production fallback window ownership/routing passed
++pid: production fallback window ownership/routing passed
++size: production fallback window ownership/routing passed
++parent: production fallback window ownership/routing passed
++position: production fallback window ownership/routing passed
++menu-save-once: production restart boundary kept provider and resources
++menu-after-prior-save: production restart boundary kept provider and resources
++xefg-to-anr: production restart boundary kept provider and resources
++anr-to-xefg: production restart boundary kept provider and resources
++queued: production restart boundary kept provider and resources
++stale: production restart boundary kept provider and resources
++save-failed: production restart boundary kept provider and resources
++blocked-teardown: production restart boundary kept provider and resources
++busy-queue: production restart boundary kept provider and resources
++production hidden-window header shares identity across two translation units: passed
+diff --git a/tests/bridge_host_proxy_162.cpp.in b/tests/bridge_host_proxy_162.cpp.in
+index 43e7eb33efce02d3ff1d4b6145e5865744b1553b..bf2b5a0821454b754c98da07b10b82701691d7da 100644
+--- a/tests/bridge_host_proxy_162.cpp.in
++++ b/tests/bridge_host_proxy_162.cpp.in
+@@ -1,24 +1,34 @@
+ #include <algorithm>
+ #include <chrono>
+ #include <framegen/lifecycle/FrameBundle.h>
++#include <diagnostics/HostProgress.h>
+ #include <cstdint>
+ #include <iostream>
++#include <optional>
+ #include <stdexcept>
+-using UINT=unsigned;using DWORD=unsigned;using HRESULT=int;using ULONGLONG=uint64_t;using HWND=void*;using HDC=void*;using BOOL=int;
++using UINT=unsigned;using DWORD=unsigned;using HRESULT=int;using ULONGLONG=uint64_t;using UINT64=uint64_t;using HANDLE=void*;using HWND=void*;using HDC=void*;using BOOL=int;
++namespace HostProgress=Lemmylevni::Diagnostics::HostProgress;
+ #define STDMETHODCALLTYPE
+ #define WINAPI
+ #define ARRAYSIZE(v) (sizeof(v)/sizeof(v[0]))
+ #define FAILED(v) ((v)<0)
+ #define SUCCEEDED(v) ((v)>=0)
+ #define IID_PPV_ARGS(v) (v)
+-constexpr HRESULT S_OK=0,S_FALSE=1,DXGI_ERROR_DEVICE_REMOVED=-1,DXGI_ERROR_DEVICE_RESET=-2,DXGI_ERROR_DEVICE_HUNG=-3,DXGI_ERROR_WAS_STILL_DRAWING=-4,D3DERR_WASSTILLDRAWING=-5;
+-constexpr UINT DXGI_PRESENT_ALLOW_TEARING=1,FrameIntervalMask=255,FrameDepth=256,FrameDeferredAck=512,StateMenu=1,StateFrameGen=2,GpuWaitMs=20000;
++constexpr HRESULT S_OK=0,S_FALSE=1,E_FAIL=-6,DXGI_ERROR_DEVICE_REMOVED=-1,DXGI_ERROR_DEVICE_RESET=-2,DXGI_ERROR_DEVICE_HUNG=-3,DXGI_ERROR_WAS_STILL_DRAWING=-4,D3DERR_WASSTILLDRAWING=-5;
++constexpr UINT DXGI_PRESENT_ALLOW_TEARING=1,FrameIntervalMask=255,FrameDepth=256,FrameDeferredAck=512,StateMenu=1,StateFrameGen=2,GpuWaitMs=20000,CopyWaitMs=150,D3D11_ASYNC_GETDATA_DONOTFLUSH=1;
+ constexpr BOOL FALSE=0,TRUE=1;constexpr unsigned ERROR_BUSY=170;
+-static uint64_t tick=0;uint64_t GetTickCount64(){return tick+=25000;}void YieldProcessor(){}
++constexpr DWORD WAIT_OBJECT_0=0,WAIT_TIMEOUT=258,WAIT_FAILED=0xffffffffu;
++static uint64_t tick=0;uint64_t GetTickCount64(){return ++tick;}void YieldProcessor(){}
++void Sleep(DWORD ms){tick+=ms?ms:1;}
++DWORD GetLastError(){return 0;}
++BOOL ResetEvent(HANDLE){return TRUE;}
++DWORD WaitForSingleObject(HANDLE,DWORD){return WAIT_TIMEOUT;}
++DWORD WaitForMultipleObjects(DWORD,const HANDLE*,BOOL,DWORD){return WAIT_TIMEOUT;}
++struct Handle{HANDLE value=nullptr;explicit operator bool()const{return value!=nullptr;}void reset(HANDLE h=nullptr){value=h;}};
+ template<class...T>void Log(const char*,T...){}
+ struct RECT{};struct RGNDATA{};struct IDirect3DDevice9{};struct IDXGISwapChain{};
+ struct ID3D11Texture2D{};struct ID3D11DepthStencilView{};
+-template<class T>struct ComPtr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}operator bool()const{return p!=nullptr;}T** operator&(){return &p;}};
++template<class T>struct ComPtr{T* p=nullptr;T* Get(){return p;}T* operator->(){return p;}operator bool()const{return p!=nullptr;}T** operator&(){return &p;}void Reset(){p=nullptr;}};
+ namespace dx9wire {struct Frame{uint64_t generation=3,id=9;UINT syncInterval=FrameDeferredAck,textCount=0;wchar_t text[16]{};};}
+ enum class Kind{Frame};enum class Result{Failed,DeviceLost,Presented,Deferred,NativeFallback};
+ struct Device{HRESULT GetDeviceRemovedReason(){return -99;}};
+@@ -28,10 +38,11 @@ Identity observed{};
+ BOOL WINAPI BeginFrame(const Identity* i,UINT size){++begins;if(!allowBegin||size!=sizeof(*i))return FALSE;observed=*i;entered=true;return TRUE;}
+ void WINAPI EndFrame(){++ends;entered=false;}
+ struct Swap{HRESULT result=DXGI_ERROR_WAS_STILL_DRAWING;ID3D11Texture2D back;HRESULT GetBuffer(UINT,ID3D11Texture2D** p){*p=&back;return S_OK;}HRESULT Present(UINT,UINT){++calls;scopeSeen=entered;if(throwDuringPresent)throw std::runtime_error("injected present");return result;}};
+-struct Context{HRESULT done=S_OK;unsigned queryReads=0;void CopyResource(ID3D11Texture2D*,ID3D11Texture2D*){}void UpdateSubresource(ID3D11Texture2D*,int,void*,void*,UINT,int){}void End(void*){}void OMSetRenderTargets(int,void*,ID3D11DepthStencilView*){}HRESULT GetData(void*,void*,int,int){++queryReads;return done;}};
++struct Fence{UINT64 GetCompletedValue(){return 0;}HRESULT SetEventOnCompletion(UINT64,HANDLE){return S_OK;}};
++struct Context{HRESULT done=S_OK;unsigned queryReads=0;void CopyResource(ID3D11Texture2D*,ID3D11Texture2D*){}void UpdateSubresource(ID3D11Texture2D*,int,void*,void*,UINT,int){}void End(void*){}void OMSetRenderTargets(int,void*,ID3D11DepthStencilView*){}HRESULT GetData(void*,void*,int,int){++queryReads;return done;}void Flush(){}HRESULT Signal(Fence*,UINT64){return S_OK;}};
+ using Clock=std::chrono::steady_clock;
+ double ElapsedMs(Clock::time_point begin){return std::chrono::duration<double,std::milli>(Clock::now()-begin).count();}
+-unsigned Remaining(uint64_t deadline){return deadline>tick?1:0;}
++unsigned Remaining(uint64_t deadline){const auto now=GetTickCount64();return deadline>now?unsigned(std::min<uint64_t>(deadline-now,0xffffffffu)):0;}
+ constexpr unsigned GameplaySoftMs=75;
+ struct{} nativePresentKey;
+ template<class Fn> auto TimedNativePresent(Fn fn){return fn();}
+@@ -45,8 +56,12 @@ struct Host {
+  void (*addText)(wchar_t const*,size_t)=nullptr;void (*presentBoundary)(Swap*,uint64_t)=nullptr;uint32_t(*overlayState)()=nullptr;
+  ComPtr<Swap>swap;ComPtr<Device>device;ComPtr<Context>context;ComPtr<ID3D11Texture2D>shared,depthShared,depthTexture;ComPtr<ID3D11DepthStencilView>depthView;
+  ComPtr<int>depthPacked,copied;void* view=nullptr;uint64_t depthFrames=0,presented=0;
++ ComPtr<Fence>copyFence;ComPtr<Context>fenceContext;Handle copyEvent,game;uint64_t copyValue=0;
++ // COPY_STATE
+  Result reply=Result::Failed;unsigned replies=0;uint32_t error=0;
+  bool Reply(Kind,Result r,uint32_t e=0,uint64_t=0,uint32_t=0){reply=r;error=e;++replies;return true;}void DecodeDepth(){}
++ // COMPLETE_FRAME
++ // RESUME_FRAME
+  // HOST
+ };
+ namespace D9 {bool inPresent=false,bridgeDeferred=false;unsigned nativeCalls=0;bool requestedDeferred=true;
+@@ -68,20 +83,29 @@ namespace GL {bool inPresent=false,bridgeDeferred=false;unsigned nativeCalls=0,l
+ void require(bool b,const char* m){if(!b)throw std::runtime_error(m);}
+ int main(){try{
+  Host host;Swap swap;Device device;Context context;host.swap.p=&swap;host.device.p=&device;host.context.p=&context;dx9wire::Frame frame;
+- require(host.Frame(frame)&&host.reply==Result::Deferred&&host.presented==0&&context.queryReads==1,"host must ACK deferred only after shared copy proof and not count visible present");
+- context.done=S_FALSE;require(host.Frame(frame)&&host.reply==Result::Failed,"unfinished shared input never qualifies for deferred ACK");
+- context.done=S_OK;frame.syncInterval=0;require(host.Frame(frame)&&host.reply==Result::Failed,"old proxy receives existing Failed result not unknown Deferred");
+- swap.result=0;require(host.Frame(frame)&&host.reply==Result::Presented&&host.presented==1,"successful frame retains presented ACK/counter");
+- swap.result=DXGI_ERROR_DEVICE_REMOVED;require(!host.Frame(frame)&&host.reply==Result::DeviceLost,"actual loss stops host frame loop");
++ host.shared.p=&swap.back;
++ const auto complete=[&]{return host.Frame(frame)&&host.ResumeFrame()&&!host.pendingCopy;};
++ require(host.Frame(frame)&&host.pendingCopy&&host.replies==0&&context.queryReads==0,
++         "host Frame must leave copy ownership pending without polling or an ACK");
++ require(host.ResumeFrame()&&!host.pendingCopy&&host.reply==Result::Deferred&&host.presented==0&&context.queryReads==1,
++         "host must ACK deferred only after shared copy proof and not count visible present");
++ context.done=S_FALSE;const auto replies=host.replies;
++ require(host.Frame(frame)&&host.ResumeFrame()&&host.pendingCopy&&host.replies==replies,
++         "unfinished shared input stays Late without any Deferred or Failed ACK");
++ context.done=S_OK;require(host.ResumeFrame()&&!host.pendingCopy&&host.replies==replies+1&&host.reply==Result::Deferred,
++                         "late copy completes the original Deferred ACK after proof");
++ frame.syncInterval=0;require(complete()&&host.reply==Result::Failed,"old proxy receives existing Failed result not unknown Deferred");
++ swap.result=0;require(complete()&&host.reply==Result::Presented&&host.presented==1,"successful frame retains presented ACK/counter");
++ swap.result=DXGI_ERROR_DEVICE_REMOVED;require(!complete()&&host.reply==Result::DeviceLost,"actual loss stops host frame loop");
+  Host::Life life{UINT64_MAX,{93,1}};host.lifecycle=&life;swap.result=S_OK;frame.syncInterval=FrameDeferredAck;
+- require(host.Frame(frame)&&scopeSeen&&!entered&&begins==1&&ends==1&&observed==Identity{91,77,93,3,1},
++ require(complete()&&scopeSeen&&!entered&&begins==1&&ends==1&&observed==Identity{91,77,93,3,1},
+          "exact source identity must surround only the actual helper Present");
+  const auto before=calls;
+  allowBegin=false;
+- require(host.Frame(frame)&&host.reply==Result::NativeFallback&&calls==before&&ends==1,
++ require(complete()&&host.reply==Result::NativeFallback&&calls==before&&ends==1,
+          "rejected source identity must drain then return the real game frame");
+  allowBegin=true;host.endFrame=nullptr;
+- require(host.Frame(frame)&&host.reply==Result::NativeFallback&&calls==before&&begins==2,
++ require(complete()&&host.reply==Result::NativeFallback&&calls==before&&begins==2,
+          "partial export pair must not enter the core or Present");
+  host.endFrame=EndFrame;throwDuringPresent=true;
+  try {host.Frame(frame);require(false,"injected Present must throw");}
+diff --git a/tests/dx9_copy_113.cpp.in b/tests/dx9_copy_113.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..81c5603bce4be0e0f75bb7a1f8b84c40f3b6af98
+--- /dev/null
++++ b/tests/dx9_copy_113.cpp.in
+@@ -0,0 +1,512 @@
++#include <algorithm>
++#include <array>
++#include <atomic>
++#include <chrono>
++#include <cstdint>
++#include <cstring>
++#include <iostream>
++#include <limits>
++#include <optional>
++#include <string>
++#include <thread>
++#include <type_traits>
++#include <vector>
++#include <time.h>
++#include <framegen/lifecycle/FrameBundle.h>
++#include <diagnostics/HostProgress.h>
++
++namespace HostProgress = Lemmylevni::Diagnostics::HostProgress;
++using UINT = unsigned;
++using UINT64 = uint64_t;
++using DWORD = uint32_t;
++using HRESULT = int32_t;
++using ULONGLONG = uint64_t;
++using HANDLE = void*;
++using HWND = void*;
++using BOOL = int;
++#define WINAPI
++#define ARRAYSIZE(v) (sizeof(v) / sizeof((v)[0]))
++#define FAILED(v) ((v) < 0)
++#define SUCCEEDED(v) ((v) >= 0)
++#define IID_PPV_ARGS(v) (v)
++constexpr HRESULT S_OK = 0, S_FALSE = 1, E_FAIL = -7;
++constexpr HRESULT DXGI_ERROR_DEVICE_REMOVED = int32_t(0x887A0005u);
++constexpr HRESULT DXGI_ERROR_DEVICE_RESET = int32_t(0x887A0007u);
++constexpr HRESULT DXGI_ERROR_DEVICE_HUNG = int32_t(0x887A0006u);
++constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING = int32_t(0x887A000Au);
++constexpr UINT DXGI_PRESENT_ALLOW_TEARING = 1, D3D11_ASYNC_GETDATA_DONOTFLUSH = 1;
++constexpr DWORD WAIT_OBJECT_0 = 0, WAIT_TIMEOUT = 258, WAIT_FAILED = 0xffffffffu;
++constexpr DWORD INFINITE = 0xffffffffu;
++constexpr BOOL TRUE = 1, FALSE = 0;
++constexpr unsigned D3D11_FENCE_FLAG_NONE = 0;
++
++// @WIRE_TYPES@
++using namespace dx9wire;
++
++using Clock = std::chrono::steady_clock;
++namespace Fixture {
++inline bool realTime = false;
++inline uint64_t tick = 1000;
++inline Clock::time_point realStart = Clock::now();
++inline Clock::time_point readyTime;
++inline unsigned sleepCalls = 0, eventWaits = 0, yields = 0;
++inline DWORD largestWait = 0;
++inline unsigned beginCalls = 0, endCalls = 0, presentCalls = 0;
++inline bool inFrame = false, beginAllowed = true, scopeObserved = false;
++inline FrameLifecycle::FrameIdentity observedIdentity;
++inline unsigned earlySuccessAck = 0, nextReadBeforeAck = 0, prematureReuse = 0;
++inline unsigned copyDelayMs = 0;
++inline bool peerDead = false, waitFailed = false;
++inline std::vector<std::vector<unsigned char>> replies;
++inline std::vector<unsigned char> incoming;
++inline size_t cursor = 0;
++inline std::vector<size_t> frameEnds;
++inline std::vector<uint64_t> replyAt;
++inline unsigned peer;
++inline std::vector<std::string> logs;
++}
++uint64_t rawTick() {
++    return Fixture::realTime ? 1000 + uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(
++               Clock::now() - Fixture::realStart).count()) : Fixture::tick;
++}
++uint64_t GetTickCount64() {
++    if (Fixture::realTime) return rawTick();
++    return Fixture::tick++;
++}
++DWORD Remaining(uint64_t deadline) {
++    if (deadline == UINT64_MAX) return INFINITE;
++    const auto now = GetTickCount64();
++    return now < deadline ? DWORD(deadline - now) : 0;
++}
++void YieldProcessor() {
++    ++Fixture::yields;
++#if defined(__x86_64__) || defined(__i386__)
++    __asm__ __volatile__("pause");
++#else
++    std::atomic_signal_fence(std::memory_order_seq_cst);
++#endif
++}
++void Sleep(DWORD ms) {
++    ++Fixture::sleepCalls;
++    if (!Fixture::realTime) Fixture::tick += ms ? ms : 1;
++    else if (ms) std::this_thread::sleep_for(std::chrono::milliseconds(ms));
++    else std::this_thread::yield();
++}
++DWORD GetLastError() { return 0; }
++void SetLastError(DWORD) {}
++template<class... Args> void Log(const char* text, Args...) { Fixture::logs.emplace_back(text); }
++double ElapsedMs(Clock::time_point start) {
++    return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
++}
++struct Handle {
++    HANDLE value = nullptr;
++    Handle() = default;
++    explicit Handle(HANDLE h) : value(h) {}
++    void reset(HANDLE h = nullptr) { value = h; }
++    explicit operator bool() const { return value != nullptr; }
++};
++struct IUnknown {};
++struct IDXGIFactory2 : IUnknown {};
++struct ID3D11Texture2D : IUnknown {};
++struct ID3D11Query : IUnknown {};
++struct ID3D11DepthStencilView : IUnknown {};
++struct ID3D11ShaderResourceView : IUnknown {};
++struct ID3D11VertexShader : IUnknown {};
++struct ID3D11PixelShader : IUnknown {};
++struct ID3D11DepthStencilState : IUnknown {};
++template<class T> struct ComPtr {
++    T* p = nullptr;
++    T* Get() const { return p; }
++    T* operator->() const { return p; }
++    explicit operator bool() const { return p != nullptr; }
++    T** operator&() { return &p; }
++    void Reset() { p = nullptr; }
++    template<class U> HRESULT As(U** output) { *output = static_cast<U*>(p); return p ? S_OK : E_FAIL; }
++};
++
++struct ID3D11DeviceContext;
++struct ID3D11Fence;
++struct Event { ID3D11Fence* fence = nullptr; UINT64 target = 0; bool signalled = false; };
++inline Event copyEvent;
++struct ID3D11Fence : IUnknown {
++    ID3D11DeviceContext* context = nullptr;
++    UINT64 armed = 0;
++    unsigned reads = 0, registrations = 0;
++    HRESULT registrationError = S_OK;
++    UINT64 GetCompletedValue();
++    HRESULT SetEventOnCompletion(UINT64 value, HANDLE event) {
++        ++registrations;
++        if (FAILED(registrationError)) return registrationError;
++        auto& e = *static_cast<Event*>(event);
++        e.fence = this; e.target = value; e.signalled = false;
++        return S_OK;
++    }
++} copyFence;
++struct ID3D11Device : IUnknown {
++    HRESULT removedReason = S_OK;
++    HRESULT GetDeviceRemovedReason() { return removedReason; }
++    HRESULT CreateFence(UINT64 initial, unsigned, ID3D11Fence** result) {
++        copyFence.armed = initial; *result = &copyFence; return S_OK;
++    }
++};
++using ID3D11Device5 = ID3D11Device;
++struct ID3D11DeviceContext : IUnknown {
++    uint64_t completionAt = 0;
++    HRESULT queryError = S_OK;
++    HRESULT signalError = S_OK;
++    unsigned copyCalls = 0, cpuCopies = 0, ends = 0, queryReads = 0, flushes = 0, signals = 0;
++    bool inputGpuOwned = false;
++    bool Ready() const {
++        return Fixture::realTime ? Clock::now() >= Fixture::readyTime : Fixture::tick >= completionAt;
++    }
++    void CopyResource(ID3D11Texture2D*, ID3D11Texture2D*) {
++        if (inputGpuOwned && !Ready()) ++Fixture::prematureReuse;
++        ++copyCalls; inputGpuOwned = true;
++        if (Fixture::copyDelayMs) {
++            completionAt = rawTick() + Fixture::copyDelayMs;
++            Fixture::readyTime = Clock::now() + std::chrono::milliseconds(Fixture::copyDelayMs);
++        }
++    }
++    void PackedDepthRead() { CopyResource(nullptr, nullptr); }
++    void UpdateSubresource(ID3D11Texture2D*, UINT, const void*, const void*, UINT, UINT) { ++cpuCopies; }
++    void End(ID3D11Query*) { ++ends; }
++    void OMSetRenderTargets(UINT, void*, ID3D11DepthStencilView*) {}
++    void Flush() { ++flushes; }
++    HRESULT GetData(ID3D11Query*, void*, UINT, UINT) {
++        ++queryReads;
++        return FAILED(queryError) ? queryError : Ready() ? S_OK : S_FALSE;
++    }
++    HRESULT Signal(ID3D11Fence* fence, UINT64 value) {
++        ++signals; fence->context = this; fence->armed = value; return signalError;
++    }
++};
++using ID3D11DeviceContext4 = ID3D11DeviceContext;
++UINT64 ID3D11Fence::GetCompletedValue() { ++reads; return context && context->Ready() ? armed : 0; }
++inline ID3D11DeviceContext* activeContext = nullptr;
++HANDLE CreateEventW(void*, BOOL, BOOL, const wchar_t*) { return &copyEvent; }
++BOOL ResetEvent(HANDLE handle) { static_cast<Event*>(handle)->signalled = false; return TRUE; }
++BOOL CloseHandle(HANDLE) { return TRUE; }
++DWORD WaitForSingleObject(HANDLE handle, DWORD timeout) {
++    if (handle == &Fixture::peer) return Fixture::peerDead ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
++    ++Fixture::eventWaits;
++    Fixture::largestWait = std::max(Fixture::largestWait, timeout);
++    if (Fixture::waitFailed) return WAIT_FAILED;
++    auto& event = *static_cast<Event*>(handle);
++    if (!event.fence) return WAIT_FAILED;
++    if (event.fence->GetCompletedValue() >= event.target) return WAIT_OBJECT_0;
++    if (!Fixture::realTime) {
++        const uint64_t until = Fixture::tick + timeout;
++        Fixture::tick = std::min(until, event.fence->context->completionAt);
++    } else {
++        const auto until = Clock::now() + std::chrono::milliseconds(timeout);
++        std::this_thread::sleep_until(std::min(until, Fixture::readyTime));
++    }
++    return event.fence->GetCompletedValue() >= event.target ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
++}
++DWORD WaitForMultipleObjects(DWORD count, const HANDLE* handles, BOOL, DWORD timeout) {
++    if (Fixture::peerDead && count > 1) return WAIT_OBJECT_0 + 1;
++    return count ? WaitForSingleObject(handles[0], timeout) : WAIT_FAILED;
++}
++struct IDXGISwapChain1 : IUnknown {
++    HRESULT result = S_OK;
++    ID3D11Texture2D back;
++    HRESULT GetBuffer(UINT, ID3D11Texture2D** out) { *out = &back; return S_OK; }
++    HRESULT Present(UINT, UINT) {
++        ++Fixture::presentCalls;
++        Fixture::scopeObserved = Fixture::inFrame;
++        return result;
++    }
++};
++BOOL WINAPI beginFrame(const FrameLifecycle::FrameIdentity* identity, UINT bytes) {
++    ++Fixture::beginCalls;
++    if (!Fixture::beginAllowed || bytes != sizeof(*identity)) return FALSE;
++    Fixture::observedIdentity = *identity;
++    Fixture::inFrame = true;
++    return TRUE;
++}
++void WINAPI endFrame() { ++Fixture::endCalls; Fixture::inFrame = false; }
++bool Send(HANDLE, HANDLE, const void* bytes, uint32_t count) {
++    const auto* data = static_cast<const unsigned char*>(bytes);
++    Fixture::replies.emplace_back(data, data + count);
++    Fixture::replyAt.push_back(rawTick());
++    Ack ack;
++    std::memcpy(&ack, data, sizeof(ack));
++    const bool success = ack.result == Result::Presented || ack.result == Result::Deferred || ack.result == Result::NativeFallback;
++    if (success && activeContext->inputGpuOwned && !activeContext->Ready()) ++Fixture::earlySuccessAck;
++    return true;
++}
++bool Receive(HANDLE, HANDLE, void* data, uint32_t count, DWORD = 5000) {
++    const auto completedRequests = std::count_if(Fixture::frameEnds.begin(), Fixture::frameEnds.end(),
++        [](size_t end) { return Fixture::cursor >= end; });
++    if (Fixture::replies.size() < size_t(completedRequests)) ++Fixture::nextReadBeforeAck;
++    if (Fixture::cursor == Fixture::incoming.size()) {
++        return false;
++    }
++    if (Fixture::cursor + count > Fixture::incoming.size()) return false;
++    std::memcpy(data, Fixture::incoming.data() + Fixture::cursor, count);
++    Fixture::cursor += count;
++    return true;
++}
++
++// @HOST@
++
++template<class T> bool Resume(T& host) {
++    if constexpr (requires { host.ResumeFrame(); }) return host.ResumeFrame();
++    return false;
++}
++template<class T> bool Pending(const T& host) {
++    if constexpr (requires { bool(host.pendingCopy); }) return bool(host.pendingCopy);
++    return false;
++}
++template<class T> bool Retire(T& host) {
++    return Pending(host) ? Resume(host) : true;
++}
++template<class T> void EnableFence(T& host, ID3D11DeviceContext& context) {
++    if constexpr (requires { host.copyFence.p; host.fenceContext.p; host.copyEvent.value; }) {
++        host.copyFence.p = &copyFence;
++        host.fenceContext.p = &context;
++        host.copyEvent.value = &copyEvent;
++        copyFence.context = &context;
++    }
++}
++struct FixtureHost {
++    Host host;
++    IDXGISwapChain1 swap;
++    ID3D11Device device;
++    ID3D11DeviceContext context;
++    ID3D11Query query;
++    ID3D11Texture2D color, inputDepth, ownDepth;
++    ID3D11DepthStencilView depthView;
++    dx9wire::Frame frame {3, 9, FrameDeferredAck};
++    FixtureHost() {
++        host.built = true; host.build.generation = 3; host.build.pitch = 640 * 4;
++        host.session = 91; host.extendedSession = true;
++        host.swap.p = &swap; host.device.p = &device; host.context.p = &context;
++        host.copied.p = &query; host.view = &color;
++        host.beginFrame = beginFrame; host.endFrame = endFrame;
++        host.game.value = &Fixture::peer;
++        host.lifecycle = LifecycleFrame {frame, {91, 77, 93, 3, 1}, UINT64_MAX};
++        activeContext = &context;
++    }
++    void Shared(bool useDepth = false) {
++        if (useDepth) {
++            host.depthShared.p = &inputDepth; host.depthTexture.p = &ownDepth; host.depthView.p = &depthView;
++            frame.syncInterval |= FrameDepth;
++            host.lifecycle->frame = frame;
++        } else host.shared.p = &color;
++    }
++};
++bool ackMatches(const FixtureHost& f, Result result) {
++    if (Fixture::replies.size() != 1 || Fixture::replies[0].size() != sizeof(LifecycleAck)) return false;
++    LifecycleAck ack;
++    std::memcpy(&ack, Fixture::replies[0].data(), sizeof(ack));
++    return ack.ack.result == result && ack.ack.generation == 3 && ack.ack.frame == 9 &&
++           ack.ack.header.magic == Magic && ack.ack.header.version == Version &&
++           ack.ack.header.kind == Kind::LifecycleFrame && ack.ack.header.bytes == sizeof(ack) - sizeof(Header) &&
++           ack.key.session == 91 && ack.key.render == 77 && ack.key.present == 93 &&
++           ack.key.generation == 3 && ack.key.viewport == 1 && ack.completedAt != 0 &&
++           !Fixture::earlySuccessAck;
++}
++bool fail(const char* message, const FixtureHost& f) {
++    std::cerr << "FAIL " << message << " tick=" << rawTick() << " replies=" << Fixture::replies.size()
++              << " queries=" << f.context.queryReads << " endMarkers=" << f.context.ends
++              << " waits=" << Fixture::eventWaits << " sleeps=" << Fixture::sleepCalls
++              << " earlySuccess=" << Fixture::earlySuccessAck << '\n';
++    return false;
++}
++double threadCpuMs() {
++    timespec value{}; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &value);
++    return value.tv_sec * 1000.0 + value.tv_nsec / 1000000.0;
++}
++
++void enqueue(const LifecycleFrame& request) {
++    Header header; header.kind = Kind::LifecycleFrame; header.bytes = sizeof(request);
++    const size_t offset = Fixture::incoming.size();
++    Fixture::incoming.resize(offset + sizeof(header) + sizeof(request));
++    std::memcpy(Fixture::incoming.data() + offset, &header, sizeof(header));
++    std::memcpy(Fixture::incoming.data() + offset + sizeof(header), &request, sizeof(request));
++    Fixture::frameEnds.push_back(Fixture::incoming.size());
++}
++
++bool run(const std::string& name) {
++    FixtureHost f;
++    if (name == "memory-two-frames-no-gpu-drain") {
++        f.context.completionAt = UINT64_MAX;
++        const bool first = f.host.Frame(f.frame);
++        ++f.frame.id; f.host.lifecycle->frame = f.frame;
++        ++f.host.lifecycle->key.render; ++f.host.lifecycle->key.present;
++        const bool second = f.host.Frame(f.frame);
++        bool allPresented = Fixture::replies.size() == 2;
++        for (const auto& bytes : Fixture::replies) {
++            Ack ack; std::memcpy(&ack, bytes.data(), sizeof(ack));
++            allPresented &= ack.result == Result::Presented;
++        }
++        return (first && second && allPresented && f.context.cpuCopies == 2 && !f.context.ends &&
++                !f.context.queryReads && !Fixture::eventWaits && !Fixture::sleepCalls && !Pending(f.host)) ||
++               fail("CPU memory snapshot must not issue or drain a GPU ownership marker", f);
++    }
++    f.Shared(name == "shared-depth-150ms-late-not-fault" || name == "packed-depth-150ms-late-not-fault");
++    ID3D11ShaderResourceView packed;
++    if (name == "packed-depth-150ms-late-not-fault") f.host.depthPacked.p = &packed;
++    if (name == "ready-shared-two-frames-no-wait") {
++        const bool first = f.host.Frame(f.frame) && Retire(f.host);
++        ++f.frame.id; f.host.lifecycle->frame = f.frame;
++        const bool second = f.host.Frame(f.frame) && Retire(f.host);
++        return (first && second && Fixture::replies.size() == 2 && !Fixture::eventWaits && !Fixture::sleepCalls &&
++                !f.context.flushes && !Fixture::earlySuccessAck) || fail("ready shared copies must add no waiting", f);
++    }
++    if (name == "frame-end-defers-copy-check") {
++        f.context.completionAt = 1300;
++        return (f.host.Frame(f.frame) && Pending(f.host) && Fixture::replies.empty() &&
++                !f.context.queryReads && !f.context.flushes && !Fixture::eventWaits && !Fixture::sleepCalls &&
++                f.context.ends == 1 && Fixture::presentCalls == 1 && !Fixture::inFrame) ||
++               fail("Frame must leave completion checking for the next Run admission", f);
++    }
++    if (name == "shared-copy-ack-after-proof") {
++        f.context.completionAt = 1050;
++        return (f.host.Frame(f.frame) && Retire(f.host) && ackMatches(f, Result::Presented) &&
++                Fixture::replyAt[0] >= 1050 && f.context.copyCalls == 1 && f.host.presented == 1) ||
++               fail("successful ACK must follow shared-input completion proof", f);
++    }
++    if (name == "copy-error-stays-fault") {
++        f.context.queryError = E_FAIL;
++        const bool accepted = f.host.Frame(f.frame);
++        if (Pending(f.host)) (void)Resume(f.host);
++        return (accepted && ackMatches(f, Result::Failed)) || fail("actual query error must stay failed", f);
++    }
++    if (name == "present-device-loss-stays-fault") {
++        f.swap.result = DXGI_ERROR_DEVICE_REMOVED;
++        f.device.removedReason = DXGI_ERROR_DEVICE_REMOVED;
++        return (!f.host.Frame(f.frame) && ackMatches(f, Result::DeviceLost)) || fail("actual device loss must end host", f);
++    }
++    if (name == "run-drains-before-next-request" || name == "run-two-frames-no-unsafe-reuse") {
++        f.context.completionAt = 1300;
++        const auto request = *f.host.lifecycle;
++        f.host.lifecycle.reset();
++        enqueue(request);
++        const bool two = name == "run-two-frames-no-unsafe-reuse";
++        if (two) {
++            auto next = request;
++            ++next.frame.id; ++next.key.present; ++next.key.render;
++            enqueue(next);
++        }
++        const int result = f.host.Run();
++        const bool correctReply = two ? Fixture::replies.size() == 2 : ackMatches(f, Result::Presented);
++        return (result == 1 && !Fixture::nextReadBeforeAck && correctReply && !Fixture::earlySuccessAck &&
++                !Fixture::prematureReuse && !f.host.lifecycle && !Pending(f.host)) ||
++               fail("Run must finish original ACK before resetting identity or reading another request", f);
++    }
++    if (name == "run-retains-identified-ack") {
++        f.context.completionAt = 1300;
++        f.host.lifecycle.reset(); f.host.extendedSession = false;
++        Header header; header.kind = Kind::IdentifiedFrame; header.bytes = sizeof(IdentifiedFrame);
++        const IdentifiedFrame request {f.frame, f.host.session};
++        Fixture::incoming.resize(sizeof(header) + sizeof(request));
++        std::memcpy(Fixture::incoming.data(), &header, sizeof(header));
++        std::memcpy(Fixture::incoming.data() + sizeof(header), &request, sizeof(request));
++        Fixture::frameEnds.push_back(Fixture::incoming.size());
++        const int result = f.host.Run();
++        IdentifiedAck ack {};
++        if (Fixture::replies.size() == 1 && Fixture::replies[0].size() == sizeof(ack))
++            std::memcpy(&ack, Fixture::replies[0].data(), sizeof(ack));
++        return (result == 1 && ack.ack.header.kind == Kind::IdentifiedFrame && ack.session == 91 &&
++                ack.ack.generation == 3 && ack.ack.frame == 9 && ack.ack.result == Result::Presented &&
++                !f.host.identifiedReply && !Fixture::nextReadBeforeAck && !Fixture::earlySuccessAck) ||
++               fail("deferred copy service must retain legacy identified ACK layout and session", f);
++    }
++    if (name == "fence-wait-cpu-budget") {
++        Fixture::realTime = true;
++        Fixture::realStart = Clock::now();
++        Fixture::copyDelayMs = 30;
++        EnableFence(f.host, f.context);
++        auto request = *f.host.lifecycle;
++        f.host.lifecycle.reset();
++        for (unsigned round = 0; round < 5; ++round) {
++            enqueue(request);
++            ++request.frame.id; ++request.key.render; ++request.key.present;
++        }
++        const auto wallStart = Clock::now();
++        const double cpuStart = threadCpuMs();
++        const int result = f.host.Run();
++        const double cpu = threadCpuMs() - cpuStart, wall = ElapsedMs(wallStart);
++        const double ratio = wall ? cpu / wall : 1.0;
++        std::cout << "METRIC {\"case\":\"fence-wait-cpu-budget\",\"rounds\":5,\"cpu_ms\":" << cpu
++                  << ",\"wall_ms\":" << wall << ",\"cpu_to_wall\":" << ratio
++                  << ",\"query_reads\":" << f.context.queryReads << ",\"yield_processor_calls\":" << Fixture::yields
++                  << ",\"event_waits\":" << Fixture::eventWaits << "}\n";
++        return (result == 1 && Fixture::replies.size() == 5 && !Fixture::earlySuccessAck && ratio < 0.5 &&
++                !Fixture::nextReadBeforeAck && !Fixture::prematureReuse && Fixture::eventWaits == 5 &&
++                !f.context.queryReads) ||
++               fail("supported fence must block next admission instead of spinning through GPU delay", f);
++    }
++    if (name == "fence-signal-error-stays-fault") {
++        EnableFence(f.host, f.context); f.context.signalError = E_FAIL;
++        f.context.completionAt = UINT64_MAX;
++        const bool accepted = f.host.Frame(f.frame);
++        return (!accepted && ackMatches(f, Result::Failed)) || fail("actual fence submission error must fault", f);
++    }
++    if (name == "fence-registration-error-stays-fault" || name == "fence-wait-error-stays-fault" ||
++        name == "dead-peer-stops-copy-service") {
++        EnableFence(f.host, f.context); f.context.completionAt = UINT64_MAX;
++        if (name == "fence-registration-error-stays-fault") copyFence.registrationError = E_FAIL;
++        if (name == "fence-wait-error-stays-fault") Fixture::waitFailed = true;
++        if (name == "dead-peer-stops-copy-service") Fixture::peerDead = true;
++        const bool accepted = f.host.Frame(f.frame);
++        if (!accepted || !Pending(f.host) || !Fixture::replies.empty())
++            return fail("fence faults must be observed by deferred copy service", f);
++        const bool resumed = Resume(f.host);
++        return (accepted && !resumed && ackMatches(f, Result::Failed)) ||
++               fail("actual fence/event/peer failure must not be treated as Late", f);
++    }
++    if (name == "pending-stage-cannot-be-reentered") {
++        f.context.completionAt = 1300;
++        const bool first = f.host.Frame(f.frame);
++        ++f.frame.id;
++        const bool second = f.host.Frame(f.frame);
++        return (first && !second && Pending(f.host) && f.context.copyCalls == 1 && Fixture::replies.empty()) ||
++               fail("a pending marker must not be overwritten by another Frame", f);
++    }
++    f.context.completionAt = 1300;
++    if (name == "fence-150ms-late-not-fault") EnableFence(f.host, f.context);
++    if (name == "shared-copy-150ms-late-not-fault" || name == "shared-depth-150ms-late-not-fault" ||
++        name == "packed-depth-150ms-late-not-fault" || name == "fence-150ms-late-not-fault")
++        f.context.completionAt = UINT64_MAX;
++    Result expected = Result::Presented;
++    if (name == "late-resume-deferred-status") { f.swap.result = DXGI_ERROR_WAS_STILL_DRAWING; expected = Result::Deferred; }
++    if (name == "late-resume-old-proxy-failed-status") {
++        f.swap.result = DXGI_ERROR_WAS_STILL_DRAWING; f.frame.syncInterval = 0; expected = Result::Failed;
++    }
++    if (name == "late-resume-native-fallback-status") { f.host.lifecycle->softDeadline = 999; expected = Result::NativeFallback; }
++    const bool accepted = f.host.Frame(f.frame);
++    if (!accepted || !Pending(f.host) || !Fixture::replies.empty() || f.context.queryReads || Fixture::eventWaits)
++        return fail("Frame must store pending ownership without querying or waiting", f);
++    const auto before = rawTick();
++    const bool alive = Resume(f.host);
++    const auto elapsed = rawTick() - before;
++    if (!alive || !Pending(f.host) || !Fixture::replies.empty() || elapsed > 153 || Fixture::largestWait > 150)
++        return fail("150 ms next-admission timeout must retain pending ownership and emit no fault ACK", f);
++    if ((name == "shared-depth-150ms-late-not-fault" || name == "packed-depth-150ms-late-not-fault") &&
++        (f.context.cpuCopies != 1 || f.context.copyCalls != 1))
++        return fail("shared depth still needs completion proof beside CPU color", f);
++    if (name == "fence-150ms-late-not-fault") {
++        const unsigned registrations = copyFence.registrations;
++        if (!Resume(f.host) || !Pending(f.host) || copyFence.registrations != registrations || f.context.flushes != 1)
++            return fail("Late polling must reuse one event registration and one submission", f);
++    } else if (!Fixture::sleepCalls || f.context.flushes != 1) {
++        return fail("query fallback must yield and flush the pending marker exactly once", f);
++    }
++    Fixture::tick = 1600;
++    f.context.completionAt = 1600;
++    if (!Resume(f.host) || Pending(f.host) || !ackMatches(f, expected))
++        return fail("late completion must send exactly the original ACK and status", f);
++    return (!Fixture::inFrame && Fixture::beginCalls == Fixture::endCalls &&
++            f.host.presented == unsigned(expected == Result::Presented)) ||
++           fail("late result must preserve visible-present and identity-scope counters", f);
++}
++
++int main(int argc, char** argv) {
++    if (argc != 2) return 2;
++    const bool ok = run(argv[1]);
++    if (ok) std::cout << "PASS " << argv[1] << '\n';
++    return ok ? 0 : 1;
++}
+diff --git a/tests/host_deadline103/host.cpp.in b/tests/host_deadline103/host.cpp.in
+index 168c4d5eb9f5998a6238ea92f1aad98b2ed71617..a7ee12adee44c7d40aa9f67d8f335d354bb6579b 100644
+--- a/tests/host_deadline103/host.cpp.in
++++ b/tests/host_deadline103/host.cpp.in
+@@ -8,7 +8,7 @@ namespace HostProgress = Lemmylevni::Diagnostics::HostProgress;
+ template<class... Args> void Log(const char*, Args...) {}
+ struct Host
+ {
+-    bool built=true, extendedSession=true;
++    bool built=true, extendedSession=true, pendingCopy=false;
+     uint64_t session=824,lastFrame=46,lastPresent=204,lastRender=180;
+     std::optional<LifecycleFrame> lifecycle;
+     dx9wire::Build build{.generation=4};
+diff --git a/tests/test_bridge_host_proxy_162.py b/tests/test_bridge_host_proxy_162.py
+index 76db4d05a7231819989e3427c2515a504c9b3352..e40f7a02ccc0440c715d93885dbf3ac5fc546c07 100644
+--- a/tests/test_bridge_host_proxy_162.py
++++ b/tests/test_bridge_host_proxy_162.py
+@@ -1,13 +1,16 @@
+ #!/usr/bin/env python3
+-"""Execute unchanged host Frame and proxy Present bodies around mocked API/IPC boundaries."""
++"""Execute production host admission/completion and proxy Present API boundaries."""
+ from pathlib import Path
+ import argparse,subprocess,os
+-p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1]);p.add_argument('--out',type=Path,required=True);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
++p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,default=Path(__file__).resolve().parents[1]);p.add_argument('--out',type=Path,required=True);p.add_argument('--compile-only',action='store_true');a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True)
+ def extract(path,marker):
+  s=(a.repo/path).read_text();start=s.index(marker);end=s.index('{',start)+1;d=1
+  while d:d+=(s[end]=='{')-(s[end]=='}');end+=1
+  return s[start:end]
+ parts={
++ 'COPY_STATE':extract('tools/dx9-x86/host.cpp','    struct PendingCopy\n')+';\n    std::optional<PendingCopy> pendingCopy;',
++ 'COMPLETE_FRAME':extract('tools/dx9-x86/host.cpp','    bool CompleteFrame('),
++ 'RESUME_FRAME':extract('tools/dx9-x86/host.cpp','    bool ResumeFrame('),
+  'HOST':extract('tools/dx9-x86/host.cpp','    bool Frame(const dx9wire::Frame& frame)'),
+  'D9':extract('tools/dx9-x86/proxy.cpp','HRESULT STDMETHODCALLTYPE HookPresent('),
+  'DXGI':extract('tools/dx9-x86/proxy_dxgi.cpp','HRESULT STDMETHODCALLTYPE HookPresent('),
+@@ -17,4 +20,5 @@ unit=Path(__file__).with_name('bridge_host_proxy_162.cpp.in').read_text()
+ for k,v in parts.items():unit=unit.replace('// '+k,v)
+ cpp=a.out/'host-proxy.cpp';cpp.write_text(unit);exe=a.out/'host-proxy'
+ subprocess.run(['c++','-std=c++20','-I'+str(a.repo/'OptiScaler'),'-Wall','-Wextra','-Werror','-fno-pie','-no-pie','-Wno-unused-parameter','-fsanitize=address,undefined',str(cpp),'-o',str(exe)],check=True)
++if a.compile_only: raise SystemExit(0)
+ raise SystemExit(subprocess.run([str(exe)],env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'}).returncode)
+diff --git a/tests/test_dx9_copy_113.py b/tests/test_dx9_copy_113.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1bfa630910ee66482ea6d618cac7d6e93e6c050
+--- /dev/null
++++ b/tests/test_dx9_copy_113.py
+@@ -0,0 +1,114 @@
++#!/usr/bin/env python3
++"""Compile production host Frame/Reply/Run with counted Win32/D3D boundaries.
++
++The entire Host class is extracted. Shader compilation, device/stage creation,
++and shader drawing are outside this fixture. HostProgress is included unchanged
++using its existing non-Windows boundary; there is no diagnostic wrapper model.
++"""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import subprocess
++
++
++def definition(text, marker):
++    start = text.index(marker)
++    end = text.index('{', start) + 1
++    depth = 1
++    while depth:
++        depth += (text[end] == '{') - (text[end] == '}')
++        end += 1
++    return text[start:end]
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument('--out', type=Path, required=True)
++    args = parser.parse_args()
++    repo = args.repo.resolve()
++    args.out.mkdir(parents=True, exist_ok=True)
++    host_text = (repo / 'tools/dx9-x86/host.cpp').read_text()
++    host = definition(host_text, 'struct Host\n') + ';'
++    substitutions = {
++        '    bool DepthShaders(': '    bool DepthShaders() { return true; }',
++        '    void DecodeDepth(': '    void DecodeDepth() { context->PackedDepthRead(); }',
++        '    void ReleaseDepth(': '    void ReleaseDepth() {}',
++        '    void Release(': '    void Release() { built = false; }',
++        '    bool Hello(': '    bool Hello(const dx9wire::Hello&) { return true; }',
++        '    Result Build(': '    Result Build(const dx9wire::Build&) { return Result::Ready; }',
++        '    Result TakeDepth(': '    Result TakeDepth(const dx9wire::Depth&) { return Result::Ready; }',
++    }
++    for marker, stub in substitutions.items():
++        host = host.replace(definition(host, marker), stub)
++    wire = (repo / 'tools/dx9-x86/dx9_wire.h').read_text()
++    wire_types = wire[wire.index('namespace dx9wire'):wire.index('struct Handle\n')] + '}\n'
++    template = Path(__file__).with_name('dx9_copy_113.cpp.in').read_text()
++    unit = template.replace('// @WIRE_TYPES@', wire_types).replace('// @HOST@', host)
++    cpp = args.out / 'host_red113.cpp'
++    cpp.write_text(unit)
++    binary = args.out / 'host_red113'
++    compiled = subprocess.run([
++        'c++', '-std=c++20', '-fshort-wchar', '-pthread', '-g', '-O1',
++        '-fsanitize=address,undefined', '-fno-pie', '-no-pie',
++        '-I' + str(repo / 'OptiScaler'), str(cpp), '-o', str(binary)
++    ], text=True, capture_output=True)
++    (args.out / 'compile.log').write_text(compiled.stdout + compiled.stderr)
++    if compiled.returncode:
++        print(compiled.stderr)
++        return compiled.returncode
++    cases = (
++        'memory-two-frames-no-gpu-drain',
++        'ready-shared-two-frames-no-wait',
++        'frame-end-defers-copy-check',
++        'shared-copy-ack-after-proof',
++        'shared-copy-150ms-late-not-fault',
++        'shared-depth-150ms-late-not-fault',
++        'packed-depth-150ms-late-not-fault',
++        'fence-150ms-late-not-fault',
++        'late-resume-original-ack-identity',
++        'late-resume-deferred-status',
++        'late-resume-old-proxy-failed-status',
++        'late-resume-native-fallback-status',
++        'run-drains-before-next-request',
++        'run-two-frames-no-unsafe-reuse',
++        'run-retains-identified-ack',
++        'pending-stage-cannot-be-reentered',
++        'copy-error-stays-fault',
++        'fence-signal-error-stays-fault',
++        'fence-registration-error-stays-fault',
++        'fence-wait-error-stays-fault',
++        'dead-peer-stops-copy-service',
++        'present-device-loss-stays-fault',
++        'fence-wait-cpu-budget',
++    )
++    rows = []
++    metrics = []
++    for case in cases:
++        result = subprocess.run([str(binary), case], text=True, capture_output=True, timeout=10,
++                                env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
++        log = result.stdout + result.stderr
++        (args.out / (case + '.log')).write_text(log)
++        print(case, result.returncode, log.strip())
++        rows.append({'case': case, 'exit_code': result.returncode, 'output': log.strip()})
++        for line in result.stdout.splitlines():
++            if line.startswith('METRIC '):
++                metrics.append(json.loads(line[len('METRIC '):]))
++    revision = subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD'], text=True,
++                              capture_output=True, check=True).stdout.strip()
++    report = {'revision': revision, 'cases': rows, 'metrics': metrics,
++              'windows_executed': False, 'gpu_executed': False,
++              'cpu_wait_measured': 'Linux thread CPU clock around actual extracted Host::Run, including Frame and deferred copy service',
++              'production_host_class_extracted': True,
++              'production_methods_replaced': list(substitutions),
++              'production_sha256': {path: hashlib.sha256((repo / path).read_bytes()).hexdigest()
++                                    for path in ('tools/dx9-x86/host.cpp', 'tools/dx9-x86/dx9_wire.h')},
++              'sanitizers': ['address', 'undefined']}
++    (args.out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
++    return int(any(row['exit_code'] for row in rows))
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/tests/test_dx9_copy_113_acceptance.py b/tests/test_dx9_copy_113_acceptance.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae29c87fcdf5c2ef203eb4aaa68d0adf6c511b9f
+--- /dev/null
++++ b/tests/test_dx9_copy_113_acceptance.py
+@@ -0,0 +1,68 @@
++#!/usr/bin/env python3
++"""Complete B3 CPU acceptance, including deferred copy service and B2 ownership regressions."""
++import argparse
++from concurrent.futures import ThreadPoolExecutor
++import hashlib
++import json
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parents[1]
++GROUPS = (
++    'test_dx9_copy_113.py',
++    'test_bridge_host_proxy_162.py',
++    'test_host_fg_switch.py',
++    'test_dx9_late_113.py',
++    'test_exchange_hf2.py',
++    'test_host_deadline102.py',
++    'test_host_deadline103.py',
++    'test_bridge_not_issued_r5hf2.py',
++    'test_bridge_deferred_162.py',
++    'test_dx9_adapter_237.py',
++)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--attempt', type=int, choices=(1, 2), required=True)
++    args = parser.parse_args()
++    args.out.mkdir(parents=True, exist_ok=False)
++
++    def run(name):
++        output = args.out / name.removesuffix('.py')
++        command = [sys.executable, str(ROOT / 'tests' / name), '--out', str(output)]
++        result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, timeout=120,
++                                env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
++        (args.out / (name + '.log')).write_text(result.stdout + result.stderr)
++        cases = None
++        details = output / 'results.json'
++        if details.exists():
++            details = json.loads(details.read_text())
++            cases = len(details['cases']) if 'cases' in details else len(details.get('exit_codes', {}))
++        if name in ('test_bridge_deferred_162.py', 'test_bridge_host_proxy_162.py') and result.returncode == 0:
++            cases = 1 # One executable asserts all negotiated/deferred/identity branches.
++        row = {'group': name, 'exit_code': result.returncode, 'cases': cases, 'command': command}
++        print(json.dumps(row), flush=True)
++        return row
++
++    with ThreadPoolExecutor(max_workers=2) as executor:
++        rows = list(executor.map(run, GROUPS))
++    paths = ('tools/dx9-x86/host.cpp', 'tools/dx9-x86/bridge.h', 'tools/dx9-x86/dx9_exchange.h', 'tools/dx9-x86/dx9_wire.h')
++    report = {
++        'item': 'B3', 'attempt': args.attempt, 'maximum_attempts': 2,
++        'passed': all(row['exit_code'] == 0 for row in rows),
++        'groups': rows, 'case_count': sum(row['cases'] or 0 for row in rows),
++        'source_sha256': {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in paths},
++        'windows_executed': False, 'gpu_executed': False,
++        'scope': 'Production Host Frame/ResumeFrame/Run, actual Exchange/Bridge ownership regressions, existing protocol/proxy/transition safety',
++    }
++    (args.out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
++    print(json.dumps({key: report[key] for key in ('item', 'attempt', 'passed', 'case_count')}))
++    return 0 if report['passed'] else 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/tests/test_host_deadline102.py b/tests/test_host_deadline102.py
+index d762733f78790e329e42a27a84f14449417dff27..4d0f5c2430b131b51392c53650ca1389427f5bf8 100644
+--- a/tests/test_host_deadline102.py
++++ b/tests/test_host_deadline102.py
+@@ -303,7 +303,7 @@ HOST = r'''
+ #include <string>
+ using namespace dx9wire;
+ struct Host {
+- uint64_t session=123,lastFrame=6;bool built=true,identifiedReply=false,extendedSession=false;unsigned dispatched=0;
++ uint64_t session=123,lastFrame=6;bool built=true,identifiedReply=false,extendedSession=false,pendingCopy=false;unsigned dispatched=0;
+  dx9wire::Build build{.generation=4};
+  bool Frame(const dx9wire::Frame&){++dispatched;return true;}
+  int Handle(const dx9wire::IdentifiedFrame& input){
+diff --git a/tools/dx9-x86/host.cpp b/tools/dx9-x86/host.cpp
+index dd526594a4faab685caca32415127780e38f7e09..541890b0eb135aa10349a4121cfc71289aaaa800 100644
+--- a/tools/dx9-x86/host.cpp
++++ b/tools/dx9-x86/host.cpp
+@@ -5,7 +5,7 @@
+ // and menu run there as they do in a D3D11 game.
+ //   OptiScalerDx9Host.exe <pipe name> <game pid>
+ #include <windows.h>
+-#include <d3d11.h>
++#include <d3d11_4.h>
+ #include <d3dcompiler.h>
+ #include <dxgi1_6.h>
+ #include <psapi.h>
+@@ -110,6 +110,20 @@ struct Host
+     bool tearing = false;
+     ComPtr<ID3D11Texture2D> shared;
+     ComPtr<ID3D11Query> copied;
++    ComPtr<ID3D11Fence> copyFence;
++    ComPtr<ID3D11DeviceContext4> fenceContext;
++    Handle copyEvent;
++    uint64_t copyValue = 0;
++    static constexpr DWORD CopyWaitMs = 150;
++    struct PendingCopy
++    {
++        dx9wire::Frame frame;
++        HRESULT presentResult = S_OK;
++        bool missed = false, rejected = false;
++        double presentMs = 0, drainMs = 0;
++        bool submitted = false, lateReported = false;
++    };
++    std::optional<PendingCopy> pendingCopy;
+     Handle section;
+     const void* view = nullptr;
+     dx9wire::Build build {};
+@@ -276,9 +290,21 @@ struct Host
+             Log("D3D11CreateDevice failed %08lX", hr);
+             return false;
+         }
+-        D3D11_QUERY_DESC query { D3D11_QUERY_EVENT, 0 };
+-        if (FAILED(device->CreateQuery(&query, &copied)))
+-            return false;
++        ComPtr<ID3D11Device5> fenceDevice;
++        if (SUCCEEDED(device.As(&fenceDevice)) && SUCCEEDED(context.As(&fenceContext)))
++        {
++            copyEvent.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
++            if (!copyEvent || FAILED(fenceDevice->CreateFence(0, D3D11_FENCE_FLAG_NONE, IID_PPV_ARGS(&copyFence))))
++                copyFence.Reset();
++        }
++        if (!copyFence)
++        {
++            fenceContext.Reset();
++            copyEvent.reset();
++            D3D11_QUERY_DESC query { D3D11_QUERY_EVENT, 0 };
++            if (FAILED(device->CreateQuery(&query, &copied))) return false;
++        }
++        Log("shared-input completion uses %s", copyFence ? "fence event" : "query with Sleep(0)");
+         Log("device ready for window %08X of pid %lu", hello.window, hello.pid);
+         return true;
+     }
+@@ -441,9 +467,11 @@ struct Host
+         return Result::Ready;
+     }
+ 
+-    // Answers the frame; false only when the device is gone and the host should exit.
++    // Shared inputs retain their original ACK until the next admission proves
++    // their GPU reads complete. No copy-completion polling belongs in Frame.
+     bool Frame(const dx9wire::Frame& frame)
+     {
++        if (pendingCopy) return false;
+         if (!built || frame.generation != build.generation)
+             return Reply(Kind::Frame, Result::Failed, 0, frame.id);
+         if (addText && frame.textCount)
+@@ -459,12 +487,24 @@ struct Host
+                 context->CopyResource(back.Get(), shared.Get());
+             else
+                 context->UpdateSubresource(back.Get(), 0, nullptr, view, build.pitch, 0);
+-            // The game side writes the depth again next frame, as the frame: the query covers both copies.
++            // The ownership marker covers every read of the game's color/depth.
+             if (depth && depthPacked)
+                 DecodeDepth();
+             else if (depth)
+                 context->CopyResource(depthTexture.Get(), depthShared.Get());
+-            context->End(copied.Get());
++            if (shared || depth)
++            {
++                if (copyFence)
++                {
++                    const HRESULT signalled = fenceContext->Signal(copyFence.Get(), ++copyValue);
++                    if (FAILED(signalled))
++                    {
++                        Reply(Kind::Frame, Result::Failed, static_cast<uint32_t>(signalled), frame.id);
++                        return false;
++                    }
++                }
++                else context->End(copied.Get());
++            }
+         }
+         // OptiScaler's Present runs before the swap chain's own and reads the depth buffer bound now. A frame without
+         // depth leaves none bound, so OptiScaler makes its own as before.
+@@ -517,16 +557,24 @@ struct Host
+             Reply(Kind::Frame, Result::DeviceLost, static_cast<uint32_t>(reason), frame.id);
+             return false;
+         }
+-        // The game side writes the shared texture again next frame: the copy out of it must be done.
+-        const ULONGLONG deadline = GetTickCount64() + GpuWaitMs;
+-        const auto drainStart = Clock::now();
+-        HRESULT done = S_FALSE;
++        PendingCopy completion {frame, hr, missed, rejected, presentMs};
++        if (shared || depth)
+         {
+-            HostProgress::Scope progress(HostProgress::Phase::HostCopyDrain);
+-            while ((done = context->GetData(copied.Get(), nullptr, 0, 0)) == S_FALSE && GetTickCount64() < deadline)
+-                YieldProcessor();
++            pendingCopy = completion;
++            return true;
+         }
+-        const double drainMs = ElapsedMs(drainStart);
++        // UpdateSubresource has already snapped the shared CPU memory before it
++        // returns. With no shared depth, there is no GPU input ownership to wait on.
++        return CompleteFrame(completion);
++    }
++
++    bool CompleteFrame(const PendingCopy& completion)
++    {
++        const auto& frame = completion.frame;
++        const auto hr = completion.presentResult;
++        const auto missed = completion.missed, rejected = completion.rejected;
++        const auto presentMs = completion.presentMs, drainMs = completion.drainMs;
++        const UINT interval = frame.syncInterval & FrameIntervalMask;
+         if (lifecycle && (frame.id == 1 || frame.id % 600 == 0 || missed || drainMs + presentMs >= GameplaySoftMs))
+         {
+             Log("session=%llu generation=%llu frame=%llu presentId=%llu viewport=%u queueDrainMs=%.3f",
+@@ -534,11 +582,6 @@ struct Host
+             if (!missed && !rejected) Log("session=%llu generation=%llu frame=%llu presentId=%llu presentMs=%.3f",
+                             session, build.generation, frame.id, lifecycle->key.present, presentMs);
+         }
+-        if (done != S_OK)
+-        {
+-            Log("frame %llu: copy out of the game's frame did not finish", frame.id);
+-            return Reply(Kind::Frame, Result::Failed, static_cast<uint32_t>(done), frame.id);
+-        }
+         // No outstanding shared-frame copy or Present remains here. The optional core
+         // export rebinds only its presenter; host/game/pipe/stage identities stay intact.
+         if (missed || rejected)
+@@ -560,10 +603,105 @@ struct Host
+                      state);
+     }
+ 
++    // Serviced only before accepting the next request. A 150 ms slice is Late,
++    // never proof that the game may overwrite its stage. The bridge owns final
++    // request retirement; until then this host keeps the same marker and ACK.
++    bool ResumeFrame()
++    {
++        if (!pendingCopy) return true;
++        auto& pending = *pendingCopy;
++        const auto deadline = GetTickCount64() + CopyWaitMs;
++        const auto drainStart = Clock::now();
++        HRESULT done = S_FALSE;
++        {
++            HostProgress::Scope progress(HostProgress::Phase::HostCopyDrain);
++            if (copyFence)
++            {
++                const auto completed = copyFence->GetCompletedValue();
++                if (completed == UINT64_MAX) done = E_FAIL;
++                else if (completed >= copyValue) done = S_OK;
++                else
++                {
++                    if (!pending.submitted)
++                    {
++                        if (!ResetEvent(copyEvent.value)) done = E_FAIL;
++                        else done = copyFence->SetEventOnCompletion(copyValue, copyEvent.value);
++                        if (SUCCEEDED(done))
++                        {
++                            context->Flush();
++                            pending.submitted = true;
++                            done = S_FALSE;
++                        }
++                    }
++                    if (!FAILED(done))
++                    {
++                        const HANDLE handles[] {copyEvent.value, game.value};
++                        const DWORD waited = WaitForMultipleObjects(2, handles, FALSE, Remaining(deadline));
++                        if (waited == WAIT_OBJECT_0)
++                        {
++                            const auto value = copyFence->GetCompletedValue();
++                            done = value != UINT64_MAX && value >= copyValue ? S_OK : E_FAIL;
++                        }
++                        else if (waited != WAIT_TIMEOUT) done = E_FAIL;
++                    }
++                }
++            }
++            else
++            {
++                while ((done = context->GetData(copied.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH)) == S_FALSE)
++                {
++                    if (!pending.submitted)
++                    {
++                        context->Flush();
++                        pending.submitted = true;
++                    }
++                    if (WaitForSingleObject(game.value, 0) != WAIT_TIMEOUT) { done = E_FAIL; break; }
++                    if (!Remaining(deadline)) break;
++                    Sleep(0);
++                }
++            }
++        }
++        pending.drainMs += ElapsedMs(drainStart);
++        if (done == S_FALSE)
++        {
++            if (!pending.lateReported)
++            {
++                Log("frame %llu: shared-input copy late after %lu ms admission slice; retaining original ACK",
++                    pending.frame.id, CopyWaitMs);
++                pending.lateReported = true;
++            }
++            return true;
++        }
++        if (done != S_OK)
++        {
++            Log("frame %llu: shared-input completion failed %08lX", pending.frame.id, done);
++            Reply(Kind::Frame, Result::Failed, static_cast<uint32_t>(done), pending.frame.id);
++            return false;
++        }
++        const auto completed = pending;
++        pendingCopy.reset();
++        return CompleteFrame(completed);
++    }
++
+     int Run()
+     {
+         for (;;)
+         {
++            if (pendingCopy)
++            {
++                if (!ResumeFrame())
++                {
++                    if (lifecycle) HostProgress::FinishFrame(0);
++                    return 2;
++                }
++                if (pendingCopy) continue;
++                if (lifecycle)
++                {
++                    HostProgress::FinishFrame(1);
++                    lifecycle.reset();
++                }
++                identifiedReply = false;
++            }
+             Header header;
+             if (!Receive(pipe.value, game.value, &header, sizeof(header), INFINITE) || !ValidHeader(header))
+             {
+@@ -634,9 +772,9 @@ struct Host
+                 HostProgress::BeginFrame(session, key.generation, request.frame.id, key.render, key.present,
+                                          key.viewport, request.softDeadline);
+                 const bool frameReturned = Frame(request.frame);
+-                HostProgress::FinishFrame(frameReturned ? 1u : 0u);
++                if (!pendingCopy) HostProgress::FinishFrame(frameReturned ? 1u : 0u);
+                 if (!frameReturned) return 2;
+-                lifecycle.reset();
++                if (!pendingCopy) lifecycle.reset();
+                 break;
+             }
+             case Kind::IdentifiedFrame:
+@@ -647,7 +785,7 @@ struct Host
+                 lastFrame = body.identified.frame.id;
+                 identifiedReply = true;
+                 if (!Frame(body.identified.frame)) return 2;
+-                identifiedReply = false;
++                if (!pendingCopy) identifiedReply = false;
+                 break;
+             case Kind::Drop:
+                 Release();
