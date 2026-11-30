@@ -6,6 +6,7 @@
 #include "LemmylevniHelp.h"
 #include "LemmylevniLocale.h"
 #include "MfgTelemetryMenu.h"
+#include <telemetry/LemmylevniMeasure.h>
 #include "DiagnosticReportMenu.h"
 #include "PresentationObserverHost.h"
 #include "XeFgOverlayText.h"
@@ -1909,6 +1910,7 @@ void MenuCommon::Present()
 
     lastTime = now;
     Lemmylevni::Stall::Present(now);
+    Lemmylevni::Measure::Present(now);
 
     // A game that presents for a while without ever handing Opti an upscaler (DLSS, FSR or XeSS) runs
     // its own path, or a native one straight to the driver: nothing to upscale and no Neural Rendering.
@@ -11509,6 +11511,10 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
         }
         if (auto telemetry = ScopedCollapsingHeader("MFG telemetri ve gecikme"); telemetry.IsHeaderOpen())
         {
+            if(Lemmylevni::Measure::Active.load())ImGui::TextUnformatted("Ölçüm sürüyor (60 sn)...");
+            else if(ImGui::Button("60 saniyelik ölçüm başlat##Measure114"))Lemmylevni::Measure::Start(Util::MillisecondsNow());
+            if(auto s=Lemmylevni::Measure::LastSummary();!s.empty())ImGui::TextWrapped("%s",s.c_str());
+            ImGui::TextWrapped("Sonuç OptiScaler.log ile aynı klasörde Lemmylevni-Olcum-*.txt dosyasına yazılır.");
             int waitBudget=ctx.config->NrQueueBudgetMs.value_or_default();
             bool bounded=waitBudget>=0;
             if(ImGui::Checkbox("Önceki NR işini beklemeyi sınırla##NrQueue136",&bounded))

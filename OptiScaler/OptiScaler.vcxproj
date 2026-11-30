@@ -616,6 +616,8 @@
     <ClInclude Include="menu\menu_overlay_gl.h" />
     <ClInclude Include="wrapped\wrapped_swapchain.h" />
     <ClInclude Include="Logger.h" />
+    <ClInclude Include="LogFilePath.h" />
+    <ClInclude Include="telemetry\LemmylevniMeasure.h" />
     <ClInclude Include="proxies\NVNGX_Proxy.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="hooks\Reflex_Hooks.h" />
@@ -937,6 +939,7 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Logger.cpp" />
+    <ClCompile Include="telemetry\LemmylevniMeasure.cpp" />
     <ClCompile Include="inputs\NVNGX.cpp" />
     <ClCompile Include="inputs\NVNGX_DLSS_Dx11.cpp" />
     <ClCompile Include="shaders\dlssnr\DlssNr_Dx12.cpp" />

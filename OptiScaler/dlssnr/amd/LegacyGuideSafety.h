@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include "../../framegen/lifecycle/FrameBundle.h"
+#include "../../telemetry/LemmylevniMeasure.h"
 
 namespace AmdPresentExperimental::LegacyGuideSafety {
 
@@ -137,9 +138,18 @@ struct AdmissionCounters {
     bool Observe(std::uint64_t frame,const Decision& safety,bool eligible) {
         if(!frame || frame==lastFrame)return false;
         lastFrame=frame;
-        if(safety.reason==Reason::Pending)return pending.Record(frame);
-        if(safety.delayedUsable && eligible)return delayed.Record(frame);
-        if(!eligible && !safety.fgUsable)return fallback.Record(frame);
+        if(safety.reason==Reason::Pending){
+            Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5Pending);
+            return pending.Record(frame);
+        }
+        if(safety.delayedUsable && eligible){
+            Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5Delayed);
+            return delayed.Record(frame);
+        }
+        if(!eligible && !safety.fgUsable){
+            Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5Withheld);
+            return fallback.Record(frame);
+        }
         return false;
     }
 };

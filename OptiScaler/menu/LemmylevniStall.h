@@ -14,6 +14,7 @@
 #include <array>
 #include <algorithm>
 #include <string_view>
+#include <telemetry/LemmylevniMeasure.h>
 
 namespace Lemmylevni::Stall
 {
@@ -58,15 +59,21 @@ inline void Watch()
             DWORD pid = 0;
             GetWindowThreadProcessId(fg, &pid);
             if (snapshot)
+            {
+                Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::Stall);
                 LOG_WARN("STALL: no present for {:.1f} s after {} frames (FG output {}, input {}, nvngx {}{}{}, NR {}, "
                          "state sample age {:.1f} s, game window in front: {})",
                          (now-last)/1000.0, snapshot->presents, snapshot->output.data(), snapshot->input.data(),
                          snapshot->nvngx.data(), snapshot->custom[0] ? " " : "", snapshot->custom.data(),
                          snapshot->nr ? "on" : "off", (now-snapshot->atMs)/1000.0,
                          pid==GetCurrentProcessId() ? "yes" : "no (Alt+Tab / minimised?)");
+            }
             else
+            {
+                Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::Stall);
                 LOG_WARN("STALL: no present for {:.1f} s after {} frames (state snapshot unavailable)",
                          (now-last)/1000.0, presents.load(std::memory_order_relaxed));
+            }
         }
         else if (stalled && last > since)
         {

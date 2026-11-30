@@ -1,0 +1,210 @@
+// The production implementation is included unchanged in this translation unit.
+// Only operating-system, Config storage and log output boundaries are supplied.
+#include "pch.h"
+#include "@@MEASURE_CPP@@"
+#include <menu/MfgTelemetryMenu.h>
+#include <menu/LemmylevniFont.h>
+#include <imgui/imgui_internal.h>
+#include <future>
+#include <fstream>
+#include <regex>
+#include <thread>
+
+namespace Fixture {
+std::filesystem::path executable, directory;
+std::vector<std::string> logs;
+AmdPresentExperimental::LegacyGuideSafety::Snapshot guide;
+ImGuiID telemetryCheckbox=0;
+bool armRestore=false, restoredAfterFile=false, summaryLoggedWhileEnabled=false;
+std::size_t summaryLogSamples=0, restoreCalls=0;
+void Require(bool value,const char* reason){if(!value)throw std::runtime_error(reason);}
+bool Near(double value,double expected,double tolerance=.01){return std::abs(value-expected)<=tolerance;}
+std::vector<std::filesystem::path> Files(){
+    std::vector<std::filesystem::path> result;
+    if(!std::filesystem::exists(directory))return result;
+    for(const auto& entry:std::filesystem::recursive_directory_iterator(directory))
+        if(entry.is_regular_file()&&entry.path().filename().string().starts_with("Lemmylevni-Olcum-")&&entry.path().extension()==".txt")result.push_back(entry.path());
+    return result;
+}
+std::string Read(const std::filesystem::path& path){std::ifstream stream(path,std::ios::binary);return {std::istreambuf_iterator<char>(stream),{}};}
+void Log(std::string text){
+    if(text.starts_with("Lemmylevni 1.1.4 ölçüm")){
+        summaryLoggedWhileEnabled=Config::Instance()->MfgTelemetryEnabled.value_or_default()&&Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).Enabled();
+        summaryLogSamples=Lemmylevni::Measure::Detail::lastTelemetry.sampleCount;
+    }
+    logs.push_back(std::move(text));
+}
+void OnTelemetryStop(){
+    if(armRestore&&!Lemmylevni::Measure::Active.load()){
+        ++restoreCalls;const auto files=Files();
+        restoredAfterFile=files.size()==1&&Read(files.front())==Lemmylevni::Measure::Detail::lastSummary;
+    }
+}
+void Setup(bool previous){
+    std::filesystem::create_directories(directory/"game");std::filesystem::create_directories(directory/"logs");
+    executable=directory/"game/ExampleGame.exe";
+    auto* config=Config::Instance();
+    config->MfgTelemetryEnabled=previous;config->LogFileName=(directory/"logs/custom.log").wstring();
+    config->NrBackend=std::string("mochizuki");config->FGOutput=FGOutput::XeFG;
+    config->LegacyFlowEngine=std::uint32_t(1);config->LemmylevniXeFgPacing=std::string("auto");
+    Lemmylevni::Telemetry::SetEnabled(false);Lemmylevni::Telemetry::SetEnabled(previous);
+    Lemmylevni::Telemetry::PresentationStopHook.store(&OnTelemetryStop);
+    guide.context=9;guide.usingF5=true;guide.mfgEligible=true;armRestore=true;
+}
+void Seed(Lemmylevni::Telemetry::Route route,double finish){
+    using namespace Lemmylevni::Telemetry;auto& recorder=For(route);recorder.SetContext(114);recorder.SetCounts(114,4,4,4);
+    recorder.Present(114,finish-200,true,true,4,true,true,0);
+    recorder.Present(114,finish-50,true,true,4,true,true,0);
+    Require(recorder.Read(finish).sampleCount==2,"fixture failed to seed real Recorder");
+}
+void Finish(double now){std::lock_guard lock(Lemmylevni::Measure::Detail::mutex);Lemmylevni::Measure::Detail::Finish(now);}
+void CheckFinished(bool previous,bool file=true){
+    using namespace Lemmylevni;
+    Require(!Measure::Active.load(),"measurement remained active after finish");
+    Require(Config::Instance()->MfgTelemetryEnabled.value_or_default()==previous,"Config telemetry state was not restored");
+    for(auto& recorder:Telemetry::Recorders)Require(recorder.Enabled()==previous,"actual Recorder enabled state was not restored");
+    Require(!Measure::LastSummary().empty(),"last summary is empty");
+    std::istringstream lines(Measure::LastSummary());std::string line;std::vector<std::string> all;
+    while(std::getline(lines,line))if(!line.empty())all.push_back(line);
+    Require(all.size()==6,"summary does not have exactly six lines");
+    const std::array<std::string,6> prefixes={"Lemmylevni 1.1.4 ölçüm — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: "};
+    for(std::size_t i=0;i<all.size();++i)Require(all[i].starts_with(prefixes[i]),"summary line order or prefix differs");
+    const auto files=Files();Require(files.size()==(file?1u:0u),"unexpected summary file count");
+    if(file){
+        Require(files.front().parent_path()==directory/"logs","summary was not written beside the actual configured log");
+        Require(std::regex_match(files.front().filename().string(),std::regex("Lemmylevni-Olcum-ExampleGame-[0-9]{8}-[0-9]{6}\\.txt")),"summary filename differs");
+        Require(Read(files.front())==Measure::LastSummary(),"UTF-8 file and last summary differ");
+    }
+}
+bool Draw(double now){
+    if(!ImGui::GetCurrentContext()){
+        ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.DisplaySize={1280,960};io.DeltaTime=1.f/60;
+        io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.FontDefault=Lemmylevni::UI::AddMenuFont(*io.Fonts,17);
+    }
+    ImGui::NewFrame();ImGui::SetNextWindowPos({10,10});ImGui::SetNextWindowSize({1200,920});ImGui::Begin("Measure114 actual menu");
+    telemetryCheckbox=ImGui::GetID("Telemetriyi etkinleştir##LemmyTelemetry");
+    bool enabled=Config::Instance()->MfgTelemetryEnabled.value_or_default();
+    const bool changed=Lemmylevni::UI::DrawMfgTelemetry(enabled,now);
+    if(changed)Config::Instance()->MfgTelemetryEnabled=enabled;
+    ImGui::End();ImGui::Render();return changed;
+}
+void Numeric600(){
+    std::vector<float> intervals(594,16.67f);intervals.insert(intervals.end(),6,100.f);
+    const auto stats=Lemmylevni::Measure::Detail::Analyze(intervals);
+    Require(stats.samples==600,"numeric sample count differs");
+    Require(Near(stats.averageFps,57.13208366422331789),"600-interval average differs from hand calculation");
+    Require(Near(stats.low1Fps,10)&&Near(stats.low01Fps,10),"worst interval averages differ");
+    Require(stats.stalls==6,"600-interval stall count differs");
+    for(float value:stats.longest)Require(Near(value,100),"top five intervals differ");
+}
+void Collect600(){
+    using namespace Lemmylevni::Measure;Start(1000);double now=1000;
+    for(unsigned i=0;i<600;++i){now+=i<594?16.67:100.;Present(now);}
+    Require(Active.load()&&Detail::intervalsMs.size()==600,"Present did not record exactly 600 intervals");
+    Finish(now);CheckFinished(false);
+    const auto summary=LastSummary();Require(summary.find("FPS: ort 57.1 | %1 düşük 10.0 | %0,1 düşük 10.0 | takılma 6 |")!=std::string::npos,"rounded summary metrics differ");
+}
+void Inactive(){
+    using namespace Lemmylevni::Measure;Detail::intervalsMs={7.f,13.f};Detail::startMs=12;Detail::lastMs=25;Detail::lastSummary="unchanged";
+    const auto before=Detail::intervalsMs;std::unique_lock lock(Detail::mutex);std::promise<void> entered;
+    auto started=entered.get_future();auto future=std::async(std::launch::async,[&]{entered.set_value();Present(100000);});started.wait();
+    const bool returned=future.wait_for(std::chrono::milliseconds(250))==std::future_status::ready;
+    lock.unlock();future.get();
+    Require(returned,"inactive Present waited for the measurement mutex");
+    Require(Detail::intervalsMs==before&&Detail::startMs==12&&Detail::lastMs==25&&Detail::lastSummary=="unchanged","inactive Present wrote measurement state");
+    Require(logs.empty()&&Files().empty(),"inactive Present produced output");
+}
+void Deadline(bool previous){
+    using namespace Lemmylevni;Measure::Start(1000);Seed(Telemetry::Route::Native,61000);
+    Measure::Present(60999);Require(Measure::Active.load(),"measurement finished before 60000 ms");
+    Measure::Present(61000);CheckFinished(previous);
+    Require(Measure::Detail::lastTelemetry.sampleCount==2&&Measure::Detail::lastTelemetry.gameFps.known,"Finish cleared real Recorder before reading");
+    Require(Near(Measure::Detail::lastTelemetry.gameFps.value,6.666666666666667)&&Near(Measure::Detail::lastTelemetry.sdkQueuedRatio.value,4),"Finish retained incorrect Recorder values");
+    Require(summaryLoggedWhileEnabled&&summaryLogSamples==2,"summary logging happened after telemetry restore");
+    if(!previous)Require(restoreCalls==1&&restoredAfterFile,"telemetry restore occurred before completed file output");
+    const auto priorLogs=logs;const auto priorSummary=Measure::LastSummary();const auto priorFiles=Files();
+    Measure::Present(61000);Measure::Present(120000);
+    Require(logs==priorLogs&&Measure::LastSummary()==priorSummary&&Files()==priorFiles,"Finish executed more than once");
+}
+void CounterDeltas(){
+    using namespace Lemmylevni::Measure;
+    for(std::size_t i=0;i<Totals.size();++i)Count(static_cast<Counter>(i),100+i);
+    Start(1000);const std::array<std::uint64_t,9> deltas={3,5,7,11,13,17,19,23,29};
+    for(std::size_t i=0;i<deltas.size();++i)Count(static_cast<Counter>(i),deltas[i]);
+    Finish(1000);CheckFinished(false);const auto text=LastSummary();
+    for(const char* expected:{"atlanan (kuyruk) 3 |","atlanan (100 ms sınırı) 5 |","durdurulan 7","kesme hazır 11 / geç 13 |","bekleyen 17 |","gecikmeli kabul 19 |","kılavuz verilmeyen 23","STALL: 29"})Require(text.find(expected)!=std::string::npos,"counter delta differs from finish minus start");
+    for(std::size_t i=0;i<deltas.size();++i)Require(Totals[i].load()==100+i+deltas[i],"measurement reset process-lifetime counters");
+}
+void IntervalLimit(){
+    using namespace Lemmylevni::Measure;Start(1000);for(unsigned i=1;i<=20000;++i)Present(1000+i);
+    Present(22000);Require(Detail::intervalsMs.size()==20000,"20001st interval was appended");
+    Require(std::all_of(Detail::intervalsMs.begin(),Detail::intervalsMs.end(),[](float value){return value==1.f;}),"capacity overflow overwrote stored intervals");
+    Finish(22000);CheckFinished(false);Require(LastSummary().find("FPS: ort 1000.0 |")!=std::string::npos,"capacity overflow affected summary");
+}
+void Menu(bool previous,bool disable){
+    using namespace Lemmylevni;Measure::Start(1000);
+    Require(Config::Instance()->MfgTelemetryEnabled.value_or_default(),"Start did not update Config before real menu");
+    Draw(1000);Require(Telemetry::For(Telemetry::Route::Native).Enabled(),"actual DrawMfgTelemetry disabled the new measurement");
+    Seed(Telemetry::Route::Native,61000);
+    if(disable){
+        Draw(60800);ImGui::ActivateItemByID(telemetryCheckbox);
+        Require(Draw(60900),"actual telemetry Checkbox activation did not change its value");
+        Require(!Config::Instance()->MfgTelemetryEnabled.value_or_default()&&!Telemetry::For(Telemetry::Route::Native).Enabled(),"actual menu did not disable telemetry");
+        Require(Measure::Active.load(),"turning telemetry off cancelled measurement");
+    }
+    Measure::Present(61000);CheckFinished(previous);
+    if(disable){
+        Require(Measure::Detail::lastTelemetry.sampleCount==0&&!Measure::Detail::lastTelemetry.gameFps.known,"disabled telemetry retained old known samples");
+        Require(Measure::LastSummary().find("oyun FPS bilinmiyor")!=std::string::npos,"disabled FG was not reported unknown");
+    }else Require(Measure::Detail::lastTelemetry.sampleCount==2,"real menu lost FG samples before Finish");
+}
+void HostFallback(){
+    using namespace Lemmylevni;Measure::Start(1000);Seed(Telemetry::Route::Dx9Host,61000);Measure::Present(61000);CheckFinished(false);
+    const auto snapshot=Measure::Detail::lastTelemetry;Require(snapshot.sampleCount==2&&snapshot.gameFps.known,"Dx9Host sampleCount fallback was omitted");
+    Require(!snapshot.generatedFrames.known&&!snapshot.appliedMultiplier.known,"queued frames fabricated generated frames or actual multiplier");
+    Require(Measure::LastSummary().find("bilinmiyorx")!=std::string::npos,"unknown applied multiplier became a numeric multiplier");
+}
+void StartNoop(){
+    using namespace Lemmylevni::Measure;Start(1000);Present(1010);Count(Counter::Stall,3);Start(2000);
+    Require(Detail::startMs==1000&&Detail::intervalsMs==std::vector<float>{10.f}&&!Detail::prevTelemetry,"Start while active reset measurement or previous state");
+    Finish(2010);CheckFinished(false);Require(LastSummary().find("STALL: 3")!=std::string::npos,"repeated Start reset counter baseline");
+}
+void FileFailure(){
+    Config::Instance()->LogFileName=(directory/"missing-log-parent/custom.log").wstring();executable=directory/"missing-exe-parent/ExampleGame.exe";
+    Lemmylevni::Measure::Start(1000);Finish(1000);CheckFinished(false,false);
+    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with("Lemmylevni 1.1.4 ölçüm");}),"file failure lost log summary");
+}
+void FilePaths(){
+    using Lemmylevni::Logging::FilePath;const auto exe=directory/"game/ExampleGame.exe";
+    Require(FilePath("custom.log",exe)==directory/"game/custom.log","filename log path differs");
+    Require(FilePath(directory/"logs",exe)==directory/"logs/OptiScaler.log","directory log path differs");
+    Require(FilePath(directory/"logs/renamed.log",exe)==directory/"logs/renamed.log","absolute log path differs");
+    const auto cwd=std::filesystem::current_path();std::filesystem::current_path(directory);
+    const auto relative=FilePath("logs/renamed.log",exe);std::filesystem::current_path(cwd);
+    Require(relative==std::filesystem::path("logs/renamed.log"),"relative existing-parent log path changed");
+    Require(FilePath(directory/"absent/custom.log",exe)==directory/"game/OptiScaler.log","missing-parent log fallback differs");
+}
+}
+namespace Util {std::filesystem::path ExePath(){return Fixture::executable;}double MillisecondsNow(){return 0;}}
+namespace DlssNr::AmdBridge {AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus(){return Fixture::guide;}}
+int main(int argc,char** argv){
+    if(argc!=3)return 2;const std::string name=argv[1];Fixture::directory=argv[2];
+    try{
+        const bool previous=name.ends_with("_true");Fixture::Setup(previous);
+        if(name=="statistics_600")Fixture::Numeric600();
+        else if(name=="collect_600")Fixture::Collect600();
+        else if(name=="inactive_no_lock_write")Fixture::Inactive();
+        else if(name.starts_with("deadline_"))Fixture::Deadline(previous);
+        else if(name=="counter_deltas")Fixture::CounterDeltas();
+        else if(name=="interval_limit_20000")Fixture::IntervalLimit();
+        else if(name.starts_with("menu_start_"))Fixture::Menu(previous,false);
+        else if(name.starts_with("menu_off_"))Fixture::Menu(previous,true);
+        else if(name=="dx9host_fallback")Fixture::HostFallback();
+        else if(name=="start_active_noop")Fixture::StartNoop();
+        else if(name=="file_failure_logs_only")Fixture::FileFailure();
+        else if(name=="file_path_resolution")Fixture::FilePaths();
+        else throw std::runtime_error("unknown fixture case");
+        if(ImGui::GetCurrentContext())ImGui::DestroyContext();
+        std::cout<<"{\"case\":"<<std::quoted(name)<<",\"passed\":true}\n";return 0;
+    }catch(const std::exception& e){std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';return 1;}
+}

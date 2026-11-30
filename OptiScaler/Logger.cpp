@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Logger.h"
 #include "LogAsyncPolicy.h"
+#include "LogFilePath.h"
 #include <map>
 #include "Config.h"
 #include <iostream>
@@ -140,27 +141,8 @@ void PrepareLogger()
 
             if (Config::Instance()->LogToFile.value_or_default())
             {
-                auto logPath = std::filesystem::path(Config::Instance()->LogFileName.value_or_default());
-
-                // if just a filename is provided, log to the executable directory
-                if (!logPath.has_parent_path() && !logPath.is_absolute())
-                {
-                    // if LogFileName is just a filename, use it with the executable directory
-                    if (logPath.has_filename())
-                        logPath = Util::ExePath().parent_path() / Config::Instance()->LogFileName.value_or_default();
-                    else
-                        logPath = Util::ExePath().parent_path() / L"OptiScaler.log";
-                }
-                else
-                {
-                    // if LogFileName is just a directory
-                    if (std::filesystem::is_directory(logPath))
-                        logPath = logPath / L"OptiScaler.log";
-
-                    // if the parent folder doesn't exist, log to the executable directory instead
-                    if (!std::filesystem::is_directory(logPath.parent_path()))
-                        logPath = Util::ExePath().parent_path() / L"OptiScaler.log";
-                }
+                auto logPath = Lemmylevni::Logging::FilePath(
+                    Config::Instance()->LogFileName.value_or_default(), Util::ExePath());
 
                 // Reuse the file sink across menu reconfiguration; never truncate a file
                 // while an older queued logger still holds it.

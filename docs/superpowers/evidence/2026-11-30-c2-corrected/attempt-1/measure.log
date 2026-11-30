@@ -1,0 +1,23 @@
+declaration-only-syntax 0
+actual-measure-compile 0
+imgui-compile 0
+imgui_draw-compile 0
+imgui_tables-compile 0
+imgui_widgets-compile 0
+actual-measure-link 0
+statistics_600 0
+collect_600 0
+inactive_no_lock_write 0
+deadline_false 0
+deadline_true 0
+counter_deltas 0
+interval_limit_20000 0
+menu_start_false 0
+menu_start_true 0
+menu_off_false 0
+menu_off_true 0
+dx9host_fallback 0
+start_active_noop 0
+file_failure_logs_only 0
+file_path_resolution 0
+{"passed": true, "actual_cpp_present": true, "cases_passed": 15, "cases_failed": 0, "cases_not_executed": 0, "source_unchanged": true, "error": null}

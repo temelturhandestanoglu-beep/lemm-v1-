@@ -1,0 +1,309 @@
+// This fixture compiles unchanged production headers and verbatim extracted blocks.
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+#include "OptiScaler/telemetry/LemmylevniMeasure.h"
+#include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
+#include "OptiScaler/diagnostics/TrySnapshot.h"
+
+namespace M = Lemmylevni::Measure;
+namespace G = AmdPresentExperimental::LegacyGuideSafety;
+static std::vector<std::string> errors;
+static std::map<std::string, std::uint64_t> details;
+static bool legacyBehavior = true;
+static void Check(bool okay, const char* message) { if (!okay) errors.emplace_back(message); }
+static void Legacy(bool okay, const char* message) { legacyBehavior &= okay; Check(okay, message); }
+static std::uint64_t Total(M::Counter counter) {
+    return M::Totals[static_cast<std::size_t>(counter)].load(std::memory_order_relaxed);
+}
+static void Only(M::Counter counter, std::uint64_t expected) {
+    for (std::size_t i=0; i<M::Totals.size(); ++i)
+        Check(M::Totals[i].load(std::memory_order_relaxed) ==
+              (i==static_cast<std::size_t>(counter) ? expected : 0), "Wrong measurement counter delta");
+}
+
+// Observe actual Count entry without wrapping Count or replacing Counter::Record.
+// The callback performs only primitive reads/writes and cannot recursively instrument itself.
+static const G::AdmissionCounters* observingAdmission = nullptr;
+static unsigned countEntries = 0;
+static std::uint64_t seenPending=0, seenDelayed=0, seenFallback=0, seenFrame=0;
+extern "C" __attribute__((no_instrument_function))
+void __cyg_profile_func_enter(void* function, void*) {
+    if (function == reinterpret_cast<void*>(&M::Count) && observingAdmission) {
+        ++countEntries;
+        seenPending=observingAdmission->pending.total;
+        seenDelayed=observingAdmission->delayed.total;
+        seenFallback=observingAdmission->fallback.total;
+        seenFrame=observingAdmission->lastFrame;
+    }
+}
+extern "C" __attribute__((no_instrument_function))
+void __cyg_profile_func_exit(void*, void*) {}
+
+struct Counts { std::uint64_t p=0,pl=0,d=0,dl=0,f=0,fl=0; };
+struct AdmissionCase {
+    const char* name; std::uint64_t frame, priorFrame;
+    G::Reason reason; bool delayed, fgUsable, eligible;
+    Counts before, after; std::uint64_t lastFrame; bool returned; M::Counter counted; unsigned calls;
+};
+static void Admission(const std::string& name) {
+    using R=G::Reason; using C=M::Counter;
+    const AdmissionCase cases[] = {
+        {"admission-no-frame",0,0,R::Pending,false,false,false,{}, {},0,false,C::F5Pending,0},
+        {"admission-pending-first",1,0,R::Pending,false,false,false,{}, {1,1},1,true,C::F5Pending,1},
+        {"admission-pending-throttled",2,1,R::Pending,false,false,false,{1,1},{2,1},2,false,C::F5Pending,1},
+        {"admission-pending-repeat-frame",1,1,R::Pending,false,false,false,{1,1},{1,1},1,false,C::F5Pending,0},
+        {"admission-pending-log-boundary",601,2,R::Pending,false,false,false,{2,1},{3,601},601,true,C::F5Pending,1},
+        {"admission-pending-priority",1,0,R::Pending,true,true,true,{}, {1,1},1,true,C::F5Pending,1},
+        {"admission-delayed-first",1,0,R::Ready,true,true,true,{}, {0,0,1,1},1,true,C::F5Delayed,1},
+        {"admission-delayed-throttled",2,1,R::Ready,true,true,true,{0,0,1,1},{0,0,2,1},2,false,C::F5Delayed,1},
+        {"admission-delayed-ineligible-usable",1,0,R::Ready,true,true,false,{}, {},1,false,C::F5Delayed,0},
+        {"admission-withheld-first",1,0,R::LowConfidence,false,false,false,{}, {0,0,0,0,1,1},1,true,C::F5Withheld,1},
+        {"admission-withheld-throttled",2,1,R::LowConfidence,false,false,false,{0,0,0,0,1,1},{0,0,0,0,2,1},2,false,C::F5Withheld,1},
+        {"admission-ready",1,0,R::Ready,false,true,true,{}, {},1,false,C::F5Pending,0},
+        {"admission-eligible-no-fg",1,0,R::Ready,false,false,true,{}, {},1,false,C::F5Withheld,0},
+        {"admission-ineligible-fg",1,0,R::Ready,false,true,false,{}, {},1,false,C::F5Withheld,0},
+        {"admission-duplicate-reason-change",7,7,R::Pending,true,false,false,{0,0,1,7},{0,0,1,7},7,false,C::F5Pending,0},
+        {"admission-active-count",1,0,R::Pending,false,false,false,{}, {1,1},1,true,C::F5Pending,1},
+    };
+    const AdmissionCase* trial=nullptr;
+    for (const auto& candidate:cases) if (name==candidate.name) trial=&candidate;
+    if (!trial) throw std::runtime_error("Unknown admission case");
+    const auto& t=*trial;
+    M::Active.store(name=="admission-active-count",std::memory_order_relaxed);
+    G::AdmissionCounters counters;
+    counters.lastFrame=t.priorFrame;
+    counters.pending={t.before.p,t.before.pl}; counters.delayed={t.before.d,t.before.dl};
+    counters.fallback={t.before.f,t.before.fl};
+    G::Decision safety; safety.reason=t.reason; safety.delayedUsable=t.delayed; safety.fgUsable=t.fgUsable;
+    observingAdmission=&counters;
+    const bool returned=counters.Observe(t.frame,safety,t.eligible);
+    observingAdmission=nullptr;
+    Legacy(returned==t.returned,"Original Observe return changed");
+    Legacy(counters.lastFrame==t.lastFrame,"Original duplicate/frame tracking changed");
+    Legacy(counters.pending.total==t.after.p && counters.pending.lastLog==t.after.pl &&
+           counters.delayed.total==t.after.d && counters.delayed.lastLog==t.after.dl &&
+           counters.fallback.total==t.after.f && counters.fallback.lastLog==t.after.fl,
+           "Original Record totals/log throttle changed");
+    Only(t.counted,t.calls);
+    Check(countEntries==t.calls,"Count was not called exactly once for each selected distinct frame");
+    const bool beforeRecord=!t.calls || (countEntries==1 && seenPending==t.before.p &&
+        seenDelayed==t.before.d && seenFallback==t.before.f && seenFrame==t.lastFrame);
+    Check(beforeRecord,"Count did not precede real Counter::Record");
+    details={{"count_entries",countEntries},{"before_record_verified",beforeRecord},
+             {"pending_total",counters.pending.total},{"delayed_total",counters.delayed.total},
+             {"fallback_total",counters.fallback.total},{"returned",returned},{"last_frame",counters.lastFrame}};
+}
+
+struct QueueBoundary { int token=5; int* Get(){return &token;} };
+struct CutPrefixBoundary {
+    G::Completion completion{17,9};
+    bool logAllowed=true, lastReady=false;
+    unsigned observes=0, counts=0, grant=0;
+    std::uint64_t readyAtCount=0, lateAtCount=0;
+    template<class Budget> G::Completion Observe(int* queue,const G::FrameStamp& frame,Budget budget) {
+        Check(queue && *queue==5 && frame.serial==9,"Cut observation boundary arguments changed");
+        ++observes; grant=budget(); return completion;
+    }
+    bool Count(bool ready) {
+        ++counts;lastReady=ready;
+        readyAtCount=Total(M::Counter::F5CutReady);lateAtCount=Total(M::Counter::F5CutLate);
+        return logAllowed;
+    }
+    unsigned ReadyCount() const {return lastReady ? 1 : 0;}
+    unsigned LateCount() const {return lastReady ? 0 : 1;}
+};
+struct ReadbackBoundary {
+    bool ready=true, scene=false; unsigned reads=0;
+    bool ReadCurrentCut(const G::FrameStamp& frame,bool& sceneCut) {
+        Check(frame.serial==9,"Cut readback received a different frame");
+        ++reads;sceneCut=scene;return ready;
+    }
+};
+static unsigned cutLogs=0;
+template<class... Args> static void CutLog(const char*,const Args&...) {++cutLogs;}
+#define LOG_INFO(...) CutLog(__VA_ARGS__)
+struct CutRig {
+    bool orderedFg=true,useF5=true,motionSubmissionProven=true,submitCut=true,currentSceneCut=false;
+    std::uint64_t serial=9;
+    G::FrameStamp lastGuideFrame{{1,2},3,9,1920,1080,{1,9,9,1,0}};
+    G::FrameStamp submittedGuideFrame=lastGuideFrame,currentCut{};
+    G::DecisionFences f5Observed{{17,9},{}};
+    QueueBoundary queue;CutPrefixBoundary cutPrefix;ReadbackBoundary readback;
+    ReadbackBoundary* f5Flow=&readback;
+    unsigned RemainingGuideBudget(){return 16;}
+    bool Run(){
+        namespace LegacyGuideSafety=AmdPresentExperimental::LegacyGuideSafety;
+        // @@CUT_BLOCK@@
+        return currentCutReady;
+    }
+};
+#undef LOG_INFO
+
+struct CutCase {
+    const char* name;
+    bool ordered,f5,proven,submit;std::uint64_t completed;
+    bool readReady,scene,sameFrame,logAllowed;
+    unsigned readyCount,lateCount,observes,reads,logs;std::uint64_t sceneSerial;
+};
+static void Cut(const std::string& name) {
+    const CutCase cases[]={
+        {"cut-ready",true,true,true,true,9,true,false,true,true,1,0,1,1,1,0},
+        {"cut-ready-suppressed-log",true,true,true,true,9,true,false,true,false,1,0,1,1,0,0},
+        {"cut-late-fence",true,true,true,true,8,true,false,true,true,0,1,1,0,1,0},
+        {"cut-late-readback",true,true,true,true,9,false,false,true,true,0,1,1,1,1,0},
+        {"cut-producer-ready",true,true,true,false,9,true,false,true,true,1,0,0,1,1,0},
+        {"cut-producer-late",true,true,true,false,8,true,false,true,true,0,1,0,0,1,0},
+        {"cut-current-scene",true,true,true,true,9,true,true,true,true,1,0,1,1,1,9},
+        {"cut-foreign-scene",true,true,true,true,9,true,true,false,true,1,0,1,1,1,0},
+        {"cut-not-ordered",false,true,true,true,9,true,false,true,true,0,0,0,0,0,0},
+        {"cut-not-f5",true,false,true,true,9,true,false,true,true,0,0,0,0,0,0},
+        {"cut-unproven",true,true,false,true,9,true,false,true,true,0,0,0,0,0,0},
+        {"cut-active-ready",true,true,true,true,9,true,false,true,true,1,0,1,1,1,0},
+        {"cut-removed-fence",true,true,true,true,UINT64_MAX,true,false,true,true,0,1,1,0,1,0},
+    };
+    const CutCase* trial=nullptr;
+    for (const auto& candidate:cases) if (name==candidate.name) trial=&candidate;
+    if (!trial) throw std::runtime_error("Unknown cut case");
+    const auto& t=*trial;CutRig rig;
+    M::Active.store(name=="cut-active-ready",std::memory_order_relaxed);
+    rig.orderedFg=t.ordered;rig.useF5=t.f5;rig.motionSubmissionProven=t.proven;rig.submitCut=t.submit;
+    rig.cutPrefix.completion.value=t.completed;rig.f5Observed.producer.value=t.completed;
+    rig.readback.ready=t.readReady;rig.readback.scene=t.scene;rig.cutPrefix.logAllowed=t.logAllowed;
+    if (!t.sameFrame) ++rig.submittedGuideFrame.source.generation;
+    const bool ready=rig.Run();
+    Legacy(ready==(t.readyCount==1),"Original currentCutReady result changed");
+    Legacy(rig.cutPrefix.observes==t.observes && rig.readback.reads==t.reads,
+           "Original cut observation/readback control flow changed");
+    Legacy(rig.currentCut.serial==t.sceneSerial,"Original current-scene identity update changed");
+    Legacy(rig.cutPrefix.counts==t.readyCount+t.lateCount && cutLogs==t.logs,
+           "Original cut counter/log throttle control flow changed");
+    if (t.observes) Legacy(rig.cutPrefix.grant==16,"Original guide budget callback changed");
+    for (std::size_t i=0;i<M::Totals.size();++i) {
+        const auto want=i==static_cast<std::size_t>(M::Counter::F5CutReady) ? t.readyCount :
+                        i==static_cast<std::size_t>(M::Counter::F5CutLate) ? t.lateCount : 0;
+        Check(M::Totals[i].load(std::memory_order_relaxed)==want,"Wrong ready/late measurement delta");
+    }
+    Check(rig.cutPrefix.readyAtCount==t.readyCount && rig.cutPrefix.lateAtCount==t.lateCount,
+          "Measurement Count did not precede cutPrefix.Count");
+    details={{"cut_prefix_calls",rig.cutPrefix.counts},{"readback_calls",rig.readback.reads},
+             {"ready_at_cut_prefix",rig.cutPrefix.readyAtCount},{"late_at_cut_prefix",rig.cutPrefix.lateAtCount},
+             {"log_calls",cutLogs},{"scene_serial",rig.currentCut.serial}};
+}
+
+using HWND=void*;using DWORD=unsigned long;
+static void Sleep(int);
+static HWND GetForegroundWindow();
+static void GetWindowThreadProcessId(HWND,DWORD*);
+static DWORD GetCurrentProcessId();
+namespace Util {static double MillisecondsNow();}
+struct WatchEnd {};
+struct WatchStep {double now,last;bool snapshot;};
+struct LogEvent {unsigned kind;std::uint64_t count;bool unavailable;};
+static std::vector<WatchStep> watchSteps;
+static std::vector<LogEvent> watchLogs;
+static std::size_t watchStep=0;
+static double nowMs=0;
+template<class... Args> static void WatchLog(const char* format,const Args&...) {
+    const std::string_view text(format);
+    const unsigned kind=text.starts_with("STALL: ") ? 1 : text.starts_with("STALL ended:") ? 2 : 0;
+    watchLogs.push_back({kind,Total(M::Counter::Stall),text.find("snapshot unavailable")!=std::string_view::npos});
+}
+#define LOG_WARN(...) WatchLog(__VA_ARGS__)
+// @@STALL_WATCH@@
+#undef LOG_WARN
+
+static void Sleep(int milliseconds) {
+    Check(milliseconds==1000,"Watch changed its sleep boundary");
+    if (watchStep==watchSteps.size()) throw WatchEnd{};
+    const auto step=watchSteps[watchStep++];nowMs=step.now;
+    Lemmylevni::Stall::lastPresentMs.store(step.last,std::memory_order_relaxed);
+    Lemmylevni::Stall::presents.store(40+watchStep,std::memory_order_relaxed);
+    if (step.snapshot) {
+        Lemmylevni::Stall::Snapshot snapshot;
+        snapshot.atMs=step.last;snapshot.presents=40+watchStep;snapshot.nr=true;
+        Lemmylevni::Stall::CopyLabel(snapshot.output,"XeFG");
+        Lemmylevni::Stall::CopyLabel(snapshot.input,"F5");
+        Check(Lemmylevni::Stall::published.Publish(snapshot),"Real TrySnapshot publish failed");
+    }
+}
+static HWND GetForegroundWindow(){return reinterpret_cast<HWND>(1);}
+static void GetWindowThreadProcessId(HWND window,DWORD* pid){
+    Check(window==reinterpret_cast<HWND>(1),"Unexpected foreground-window boundary argument");*pid=7;
+}
+static DWORD GetCurrentProcessId(){return 7;}
+namespace Util {static double MillisecondsNow(){return nowMs;}}
+
+static void Stall(const std::string& name) {
+    const bool unavailable=name.find("unavailable")!=std::string::npos;
+    std::vector<LogEvent> expected;
+    std::uint64_t expectedCount=0;
+    M::Active.store(name=="stall-active-onset",std::memory_order_relaxed);
+    if (name=="stall-no-present") watchSteps={{10000,0,false},{20000,0,false}};
+    else if (name=="stall-below-threshold") watchSteps={{6099,100,true}};
+    else if (name=="stall-recovery-without-onset") watchSteps={{100,100,false},{6200,6200,false}};
+    else {
+        watchSteps={{6100,100,!unavailable}};expected={{1,1,unavailable}};expectedCount=1;
+        if (name.ends_with("-held")) {
+            watchSteps.push_back({7100,100,!unavailable});watchSteps.push_back({17100,100,!unavailable});
+        } else if (name.ends_with("-recovered") || name.ends_with("-second-onset")) {
+            watchSteps.push_back({6200,6200,!unavailable});expected.push_back({2,1,false});
+            if (name.ends_with("-second-onset")) {
+                watchSteps.push_back({12200,6200,!unavailable});expected.push_back({1,2,unavailable});expectedCount=2;
+            }
+        } else if (!name.ends_with("-onset")) throw std::runtime_error("Unknown stall case");
+    }
+    bool ended=false;
+    try {Lemmylevni::Stall::Watch();} catch(const WatchEnd&) {ended=true;}
+    Legacy(ended && watchStep==watchSteps.size(),"Actual Watch did not consume the scripted OS boundary");
+    Legacy(watchLogs.size()==expected.size(),"Original STALL onset/recovery log sequence changed");
+    for (std::size_t i=0;i<std::min(watchLogs.size(),expected.size());++i) {
+        Legacy(watchLogs[i].kind==expected[i].kind && watchLogs[i].unavailable==expected[i].unavailable,
+               "Original snapshot/none or ended branch changed");
+        Check(watchLogs[i].count==expected[i].count,
+              "Stall Count missing/before-log order wrong, or STALL ended was counted");
+    }
+    Only(M::Counter::Stall,expectedCount);
+    details={{"watch_steps",watchStep},{"log_calls",watchLogs.size()},{"expected_stall_count",expectedCount}};
+}
+
+int main(int argc,char** argv) {
+    const std::string name=argc>1 ? argv[1] : "";
+    Check(!M::Active.load(std::memory_order_relaxed),"Measure is not disabled by default");
+    try {
+        if (name.starts_with("admission-")) Admission(name);
+        else if (name.starts_with("cut-")) Cut(name);
+        else if (name.starts_with("stall-")) Stall(name);
+        else if (name=="measure-default-off-count") {
+            G::AdmissionCounters observer;observer.pending.total=7;observer.lastFrame=23;
+            observingAdmission=&observer;M::Count(M::Counter::F5Pending,3);observingAdmission=nullptr;
+            Only(M::Counter::F5Pending,3);
+            Check(countEntries==1 && seenPending==7 && seenDelayed==0 && seenFallback==0 && seenFrame==23,
+                  "Compiler function-entry observation did not capture the real Count");
+            Check(!M::Active.load(std::memory_order_relaxed),"Count started recording");
+            details={{"instrumentation_positive_control",countEntries==1},{"count_entries",countEntries}};
+        } else throw std::runtime_error("Unknown fixture case");
+    } catch(const std::exception& error) {errors.emplace_back(error.what());}
+    const bool passed=errors.empty();
+    std::cout<<"{\"name\":"<<std::quoted(name)<<",\"passed\":"<<(passed?"true":"false")
+             <<",\"legacy_behavior_passed\":"<<(legacyBehavior?"true":"false")
+             <<",\"active\":"<<(M::Active.load(std::memory_order_relaxed)?"true":"false")<<",\"totals\":[";
+    for (std::size_t i=0;i<M::Totals.size();++i) {
+        if(i)std::cout<<',';std::cout<<M::Totals[i].load(std::memory_order_relaxed);
+    }
+    std::cout<<"],\"details\":{";bool comma=false;
+    for (const auto& [key,value]:details) {if(comma)std::cout<<',';comma=true;std::cout<<std::quoted(key)<<':'<<value;}
+    std::cout<<"},\"errors\":[";
+    for (std::size_t i=0;i<errors.size();++i) {if(i)std::cout<<',';std::cout<<std::quoted(errors[i]);}
+    std::cout<<"]}\n";
+    return passed?0:1;
+}

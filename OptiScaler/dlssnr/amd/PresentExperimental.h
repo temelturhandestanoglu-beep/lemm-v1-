@@ -2690,6 +2690,7 @@ struct Context
             if(f5Observed.cut.Reached(serial))currentCutReady=f5Flow->ReadCurrentCut(lastGuideFrame,currentSceneCut);
             if(currentCutReady && currentSceneCut && LegacyGuideSafety::SameFrame(submittedGuideFrame,lastGuideFrame))
                 currentCut={lastGuideFrame.source,lastGuideFrame.epoch,lastGuideFrame.serial};
+            Lemmylevni::Measure::Count(currentCutReady?Lemmylevni::Measure::Counter::F5CutReady:Lemmylevni::Measure::Counter::F5CutLate);
             if(cutPrefix.Count(currentCutReady))
                 LOG_INFO("F5 cut fence: ready={} late={} (late → kılavuz ihraç edilmedi)",
                          cutPrefix.ReadyCount(),cutPrefix.LateCount());

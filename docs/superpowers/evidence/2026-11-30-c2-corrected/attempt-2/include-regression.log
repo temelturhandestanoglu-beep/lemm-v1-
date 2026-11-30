@@ -1,0 +1,3 @@
+compile 0  
+run 0 PASS production RenderResource: NR-only, FG-only without model, combined NR refusal, invalid motion, confidence bypass preserving NR, transitions, queue/device failure, null input, unavailable bridge; CPU only
+ 

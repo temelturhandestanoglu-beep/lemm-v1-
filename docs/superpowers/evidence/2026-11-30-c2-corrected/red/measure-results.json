@@ -1,0 +1,109 @@
+{
+  "passed": false,
+  "cases": [],
+  "commands": [
+    {
+      "name": "declaration-only-syntax",
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-pthread",
+        "-O1",
+        "-g",
+        "-fsanitize=undefined",
+        "-fno-sanitize-recover=all",
+        "-DIMGUI_USER_CONFIG=\"/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-corrected-red/imconfig-test.h\"",
+        "-I/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-corrected-red/stubs",
+        "-I/workspace/scratch/a61e04918716/src/OptiScaler",
+        "-I/workspace/scratch/a61e04918716/src/OptiScaler/include",
+        "-I/workspace/scratch/a61e04918716/src/external/magic_enum/include/magic_enum",
+        "-I/workspace/scratch/a61e04918716/src/external/spdlog/include/spdlog/fmt/bundled",
+        "-fsyntax-only",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-corrected-red/declaration-only.cpp"
+      ],
+      "exit_code": 0,
+      "log": "declaration-only-syntax.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "actual-measure-compile",
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-pthread",
+        "-O1",
+        "-g",
+        "-fsanitize=undefined",
+        "-fno-sanitize-recover=all",
+        "-DIMGUI_USER_CONFIG=\"/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-corrected-red/imconfig-test.h\"",
+        "-I/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-corrected-red/stubs",
+        "-I/workspace/scratch/a61e04918716/src/OptiScaler",
+        "-I/workspace/scratch/a61e04918716/src/OptiScaler/include",
+        "-I/workspace/scratch/a61e04918716/src/external/magic_enum/include/magic_enum",
+        "-I/workspace/scratch/a61e04918716/src/external/spdlog/include/spdlog/fmt/bundled",
+        "-MMD",
+        "-MF",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-corrected-red/measure114.d",
+        "-c",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-corrected-red/measure114.cpp",
+        "-o",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-corrected-red/measure114.o"
+      ],
+      "exit_code": 1,
+      "log": "actual-measure-compile.log",
+      "log_sha256": "88d6046e8aa15ad29a61f8a4478ab80ce148cf18b5120698029be83d721d878c"
+    }
+  ],
+  "expected_cases": [
+    "statistics_600",
+    "collect_600",
+    "inactive_no_lock_write",
+    "deadline_false",
+    "deadline_true",
+    "counter_deltas",
+    "interval_limit_20000",
+    "menu_start_false",
+    "menu_start_true",
+    "menu_off_false",
+    "menu_off_true",
+    "dx9host_fallback",
+    "start_active_noop",
+    "file_failure_logs_only",
+    "file_path_resolution"
+  ],
+  "actual_cpp_present": false,
+  "windows_executed": false,
+  "hardware_gpu_executed": false,
+  "game_executed": false,
+  "source_sha256": {
+    "OptiScaler/Logger.cpp": "aa8868250c4b0324c2fa58839b3e642cbfafe968c88b9f8686b93bd083ef648b",
+    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
+    "OptiScaler/telemetry/MfgTelemetry.h": "79f28a0417ec8a4e8b17ea32d1babfcde92e87727abc7e80d1cfb8f9d065a2f9",
+    "OptiScaler/menu/MfgTelemetryMenu.h": "cd097fd5012203454f40e55dde74872698f1d13479aaf1ca2da8338b802b57d0",
+    "OptiScaler/Config.h": "2a408eb7d2f071d757e40a11e4a2b756947f6ae952a595636aee3baf84dff32c",
+    "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+    "tests/measure114.cpp.in": "5257a3be3565c8db9619d1ab33b83962fcdb96532f636326095d04e39200fdc0",
+    "tests/test_measure114.py": "2b4412765a4a608dc81e2d5fd5902d23bbb5748053da934cc527a77988ea12dc"
+  },
+  "boundary_algorithms_reimplemented": false,
+  "imgui_scope": "Actual four ImGui units and full MfgTelemetryMenu.h; stb test rasterizer, no platform renderer.",
+  "declaration_only_syntax": {
+    "exit_code": 0,
+    "behavioral_acceptance": false
+  },
+  "error": "Actual production Measure.cpp did not compile; no substitute implementation was used",
+  "source_unchanged": true,
+  "cases_passed": 0,
+  "cases_failed": 0,
+  "cases_not_executed": 15,
+  "fixture_sha256": {
+    "imconfig-test.h": "a8523515b64e2ee329fd696d54463ba3115862c4bbe2522448acc8eb569a3e28",
+    "measure114.cpp": "16be2e619b1cb3f8fb8d152c5d99addecaba4bde3f201f0003273c08543f5f08",
+    "declaration-only.cpp": "d80c0ac83ab376a5902192903043271d456556f13bfbd8e16f9ef9f28e17f546",
+    "stubs/pch.h": "008c984f385ed7be0ee060ad1f5a4b2df4fd4f2ddeaf61c1f9df04dc51df187a",
+    "stubs/measure-declarations.h": "1318db773f6f8a52db2abf57fb0deadc3ec8ea8c9ca050464bb9796e55815b3c",
+    "stubs/Config.h": "42c59f581e207397279e3354ff85f4881fd4da0e28f6b2f1161b45cd130d1cb3",
+    "stubs/Util.h": "50db0949882ba67534218572f41aa942f263fb91223b164165618c5134b7cc61",
+    "stubs/dlssnr/amd/AmdBridge.h": "f12fb164c6d63599648f4977ebf2de4bfdee483e6cf30cb5f0083893e7f3520a"
+  }
+}
