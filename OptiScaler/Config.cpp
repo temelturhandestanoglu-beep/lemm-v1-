@@ -194,6 +194,10 @@ bool Config::Reload(std::filesystem::path iniPath)
 
             FGInput.set_from_config(readString("FrameGen", "FGInput").transform(CodeToEnum<enum FGInput>));
             FGOutput.set_from_config(readString("FrameGen", "FGOutput").transform(CodeToEnum<enum FGOutput>));
+            LemmylevniXeFgPacing.set_from_config(
+                readString("FrameGen", "LemmylevniXeFgPacing", true).transform([](const std::string& value) {
+                    return value == "on" || value == "off" ? value : std::string("auto");
+                }));
 
             const bool canUseNvngxReplacement =
                 FGInput.value_or_default() == FGInput::NvngxFG || FGOutput.value_or_default() == FGOutput::DLSSG;
@@ -1570,6 +1574,8 @@ bool Config::SaveIni()
         ini.SetValue("XeFG", "MaxInterpolatedFrames",
                      GetIntValue(Instance()->FGXeFGMaxInterpolatedFrames.value_for_config()).c_str());
         ini.SetValue("XeFG", "ExtraPacing", GetBoolValue(Instance()->FGXeFGExtraPacing.value_for_config()).c_str());
+        ini.SetValue("FrameGen", "LemmylevniXeFgPacing",
+                     Instance()->LemmylevniXeFgPacing.value_for_config().value_or("auto").c_str());
         ini.SetValue("XeFG", "DynamicMFG", GetBoolValue(Instance()->FGXeFGDynamicMFG.value_for_config()).c_str());
         ini.SetValue("XeFG", "XeFGFlipQueue", Instance()->XeFGFlipQueue.value_or_default() ? "on" : "off");
         ini.SetValue("XeFG", "FramerateTargetDMFG",

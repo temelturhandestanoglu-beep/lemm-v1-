@@ -1,0 +1,84 @@
+{
+  "passed": false,
+  "compile_exit_code": 0,
+  "command": [
+    "c++",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+    "/workspace/scratch/c18ac65890af/dx9-analysis/b5-policy-red/inventory.cpp",
+    "-o",
+    "/workspace/scratch/c18ac65890af/dx9-analysis/b5-policy-red/inventory"
+  ],
+  "cases": [
+    {
+      "case": "all-seven",
+      "exit_code": 0,
+      "output": "PASS all-seven lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
+    },
+    {
+      "case": "session-change",
+      "exit_code": 0,
+      "output": "PASS session-change lines=3 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
+    },
+    {
+      "case": "invalid-json",
+      "exit_code": 0,
+      "output": "PASS invalid-json lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
+    },
+    {
+      "case": "disabled-state",
+      "exit_code": 0,
+      "output": "PASS disabled-state lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
+    },
+    {
+      "case": "combined-antilag",
+      "exit_code": 0,
+      "output": "PASS combined-antilag lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
+    },
+    {
+      "case": "combined-reflex",
+      "exit_code": 0,
+      "output": "PASS combined-reflex lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
+    },
+    {
+      "case": "native-xell",
+      "exit_code": 0,
+      "output": "PASS native-xell lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
+    },
+    {
+      "case": "multiframe-xell-force-disabled",
+      "exit_code": 1,
+      "output": "FAIL live low-latency inventory differs\n"
+    },
+    {
+      "case": "dynamic-antilag-force-disabled",
+      "exit_code": 1,
+      "output": "FAIL live low-latency inventory differs\n"
+    }
+  ],
+  "source_sha256": "73996d75e3ea0731c0ccd32a9fe740e961ec1fcdf4352470a835b312d3468f6a",
+  "source_sha256_all": {
+    "OptiScaler/low_latency/input/input_common.cpp": "73996d75e3ea0731c0ccd32a9fe740e961ec1fcdf4352470a835b312d3468f6a",
+    "OptiScaler/low_latency/low_latency_tech/low_latency_tech.h": "80ba9ae334c152d6e937b28526a9f467d7307c2ad5ba310b3da73b30d93753cc",
+    "OptiScaler/low_latency/low_latency_tech/ll_xell.h": "71772d72feda050fa1ed269e166537391ab1163def33e913c30b66194e3a113c",
+    "OptiScaler/low_latency/low_latency_tech/ll_antilag2.h": "13c6ec67b9f494d820eff7d4fff55f70c003353019a2426bdd8ce676994e9b0d",
+    "OptiScaler/low_latency/low_latency_tech/ll_reflex.h": "f7ec44cba35c13a8bbf6dffcc58e186dbc40b42f6e30a0c3876f6be12a651d3e",
+    "OptiScaler/low_latency/low_latency_tech/ll_reflex.cpp": "ea2ce4d43309c785a6fb176b7078d1f5785ccad8e80aa3cd3dacc6dd0fe12d03"
+  },
+  "source_unchanged": true,
+  "extracted_body_sha256": {
+    "// @UPDATE_PREFIX@": "d2fd0811d985da1157a53f8d082f772da09b68cacf208b884f6d492522aac9e9",
+    "// @XEFG_PACED@": "e8ee47040d35705b65c657c5b971183755d1a207cb382e2b45c7d7031015288e",
+    "// @FORCED_MODE@": "f97480f8d7edb5619ce2dee13b9ae51ca79d6491cddd5ca382e4e95e3c869d59",
+    "// @XELL_METHODS@": "d668cb7641ec5ddb54fca412fc2d0c201d52dc5f5d921774eb6911153fa1756c",
+    "// @ANTILAG_METHODS@": "35a20e952885a1319b0ef837f538f485474913e6db13d8b0366bc474a3140b99",
+    "// @REFLEX_FORCE@": "030e8ef81ddee2746e746b8b57c20045d53a58970b8360e602d658ef4b296d20",
+    "// @REFLEX_METHODS@": "47565dc3724c63bbce8ec6e6afed083f219a6323beb2b66a3a9054ea2b600a44"
+  },
+  "windows_executed": false,
+  "gpu_executed": false
+}

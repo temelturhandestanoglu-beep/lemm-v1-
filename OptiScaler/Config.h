@@ -1415,6 +1415,8 @@ class Config
     // XeFGUnlock to the ceiling rather than passed through.
     CustomOptional<int> FGXeFGMaxInterpolatedFrames { XeFGMaxInterpolations };
     CustomOptional<bool> FGXeFGExtraPacing { true };
+    // auto/on retain the existing ExtraPacing and provider compatibility gates; off only forwards native calls.
+    CustomOptional<std::string> LemmylevniXeFgPacing { "auto" };
     // Lemmylevni 1.4.8: [XeFG] XeFGFlipQueue, read by MFG Unlocker 1.7.1 (its AMD pacer: the RX 9000 driver flip meter
     // at 2X, its flip queue above 2X). Always written as on/off: MFG Unlocker takes absent or auto as on.
     CustomOptional<bool> XeFGFlipQueue { false };

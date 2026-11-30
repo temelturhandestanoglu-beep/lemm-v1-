@@ -15,6 +15,9 @@ h=r'''
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
+template<class T>struct Option {T value;T value_or_default()const{return value;}};
+struct Config{Option<std::string> LemmylevniXeFgPacing{"auto"};static Config* Instance(){static Config c;return &c;}};
 struct LARGE_INTEGER{int64_t QuadPart;};int64_t clockTicks=100000;void QueryPerformanceCounter(LARGE_INTEGER* x){x->QuadPart=clockTicks;}
 void WaitUntil(int64_t t){clockTicks=std::max(clockTicks,t);} void RecordGap(int64_t){}
 constexpr int64_t Headroom=90;constexpr int32_t SampleCount=15;

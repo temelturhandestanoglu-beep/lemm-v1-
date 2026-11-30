@@ -267,6 +267,9 @@ inline std::atomic<int64_t> g_bypassUntil = 0;
 
 inline bool Bypassed()
 {
+    if (Config::Instance()->LemmylevniXeFgPacing.value_or_default() == "off")
+        return true;
+
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
     return now.QuadPart < g_bypassUntil;
@@ -579,6 +582,9 @@ inline void WaitUntil(int64_t targetQpc)
 // so a burst delivers count + 1 frames in total.
 inline void PaceFrame(uint64_t index, uint64_t count)
 {
+    if (Config::Instance()->LemmylevniXeFgPacing.value_or_default() == "off")
+        return;
+
     const int64_t multiplier = static_cast<int64_t>(count) + 1;
 
     // 2X is what the provider already schedules correctly, and it is the
@@ -735,6 +741,9 @@ inline bool ProviderPacesLastFrame(void* ctx, const uint8_t* burst, uint64_t cou
 // the loop covers 1..count-1, which leaves exactly count for this one.
 inline void TryPace(void* ctx, void* arg5, void* arg6, uint64_t arg7, bool isLast)
 {
+    if (Config::Instance()->LemmylevniXeFgPacing.value_or_default() == "off")
+        return;
+
     if (arg5 == nullptr)
         return;
 
@@ -967,6 +976,9 @@ inline bool HookThunk(uint8_t* base, uint32_t rva, uint32_t targetRva, const uin
 // always did.
 inline bool Install(uint8_t* base)
 {
+    if (Config::Instance()->LemmylevniXeFgPacing.value_or_default() == "off")
+        return false;
+
     if (g_enabled)
         return true;
 

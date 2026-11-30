@@ -2,6 +2,7 @@
 using Lemmylevni::Telemetry::GuideStage;
 #include "dlssnr/amd/NrSourceDetailLifetime.h"
 #include "dlssnr/amd/PresentContinuity.h"
+#include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/backend/NrFrameReceipt.h"
 #include "telemetry/FrameProvenance.h"
 #include <functional>
@@ -71,6 +72,13 @@ struct Pass{
  void DiscardUnsubmitted(Cmd*){throw std::logic_error("unexpected Daniel lease discard");}
 };
 struct Context{
+ // This group exercises the existing direct/Mochizuki submission paths with F5 off.
+ // F5 prefix ordering and faults are exercised by the dedicated B1 source-body tests.
+ bool submitCut=false,guideResetPending=false;
+ AmdPresentExperimental::LegacyGuideSafety::FrameStamp lastGuideFrame{};
+ struct CutBoundary{
+  HRESULT Submit(Queue*,const AmdPresentExperimental::LegacyGuideSafety::FrameStamp&){throw std::logic_error("unexpected F5 prefix submission");}
+ } cutPrefix;
  struct {GuideStage submitStage=GuideStage::Submission;} continuityGuard;
  // GuideLease owns depth output lifetime in its dedicated source tests. Here its
  // boundary records ordering and exact final-fence arguments for real Present.

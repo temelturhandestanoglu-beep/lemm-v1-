@@ -1,0 +1,37 @@
+{
+  "passed": false,
+  "compile_exit_code": 0,
+  "command": [
+    "c++",
+    "-std=c++20",
+    "-O1",
+    "-Wall",
+    "-Wextra",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "/workspace/scratch/c18ac65890af/evidence/B5-policy-red-final/option.cpp",
+    "-o",
+    "/workspace/scratch/c18ac65890af/evidence/B5-policy-red-final/option"
+  ],
+  "cases": [
+    {
+      "mode": "off",
+      "exit_code": 1,
+      "output": "mode=off waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\noff still paced, read QPC or altered native forwarding\n"
+    },
+    {
+      "mode": "auto",
+      "exit_code": 0,
+      "output": "mode=auto waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\n"
+    },
+    {
+      "mode": "on",
+      "exit_code": 0,
+      "output": "mode=on waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\n"
+    }
+  ],
+  "source_sha256": "7b9f593b3f6d3ccb0a90174b7dbecfab5ad85046f1e2cc8434f5c639f3dcf4b7",
+  "source_unchanged": true,
+  "windows_executed": false,
+  "gpu_executed": false
+}

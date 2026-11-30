@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "compile_exit_code": 0,
+  "command": [
+    "c++",
+    "-std=c++20",
+    "-O1",
+    "-Wall",
+    "-Wextra",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/pacing-option/option.cpp",
+    "-o",
+    "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/pacing-option/option"
+  ],
+  "cases": [
+    {
+      "mode": "off",
+      "exit_code": 0,
+      "output": "mode=off waits=0 paced=0 bypassed=1 qpc_reads=0 trace=\n"
+    },
+    {
+      "mode": "auto",
+      "exit_code": 0,
+      "output": "mode=auto waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\n"
+    },
+    {
+      "mode": "on",
+      "exit_code": 0,
+      "output": "mode=on waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\n"
+    }
+  ],
+  "source_sha256": "3643d3c5981071d5793e5078ac44e2758bfe1e046a63f93e98d83ae67a2cedce",
+  "source_unchanged": true,
+  "windows_executed": false,
+  "gpu_executed": false
+}

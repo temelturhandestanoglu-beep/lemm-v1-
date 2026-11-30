@@ -20,6 +20,9 @@ h=r'''
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
+template<class T>struct Option {T value;T value_or_default()const{return value;}};
+struct Config{Option<std::string> LemmylevniXeFgPacing{"auto"};static Config* Instance(){static Config c;return &c;}};
 #include <vector>
 struct LARGE_INTEGER {int64_t QuadPart;};int64_t clockTicks=1000000, scheduledWait;
 void QueryPerformanceCounter(LARGE_INTEGER* n){n->QuadPart=clockTicks;}

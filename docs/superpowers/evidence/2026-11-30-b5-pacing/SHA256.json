@@ -1,0 +1,50 @@
+{
+  "baseline-policy-red.json": {
+    "bytes": 1097,
+    "sha256": "33087232c51dbf5d991fbb226a21bc360263e9e13058279e3e07001fd5772258"
+  },
+  "baseline-inventory-red.json": {
+    "bytes": 1609,
+    "sha256": "b763e7906f900158f7ffcb918d92d7d79d029771a1f3365a020ce3fc5ecab353"
+  },
+  "policy-order-red.json": {
+    "bytes": 3545,
+    "sha256": "4aa1fab7a1b8169f6850205ebf2d027591c572d4123dfab9d710f13c000d5015"
+  },
+  "policy-order-green.json": {
+    "bytes": 3670,
+    "sha256": "89c23611a8d815d66f6a79d49feac1e786d97aa2ae42312408841e85f17065a3"
+  },
+  "acceptance-1.json": {
+    "bytes": 4326,
+    "sha256": "4146ed1c005c77dce8aba1c0f0d6f37611af4684c7bad24346ce88e992fd4f93"
+  },
+  "acceptance-2.json": {
+    "bytes": 4325,
+    "sha256": "fa55371b232dbbeb5064b4de5441dfe94f71a7c1314b327b1d7bbc56bf43d11a"
+  },
+  "pacing-option-green.json": {
+    "bytes": 1026,
+    "sha256": "79ef102fc85c8db49e726466e4a811e92abf827c0c427e8c67f856a2b553dca0"
+  },
+  "inventory-green.json": {
+    "bytes": 3682,
+    "sha256": "8dbafae984157e17a0ad0f20e71e832ea93d2f09d82c30389ddb167d920baa6e"
+  },
+  "group-04.log": {
+    "bytes": 2499,
+    "sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87"
+  },
+  "group-06.log": {
+    "bytes": 1682,
+    "sha256": "19d89f7b7326b4219800988cbf0d6c8d763509910b88efd424c26ff2e10f3cda"
+  },
+  "group-27.log": {
+    "bytes": 10671,
+    "sha256": "b07264764b6e37e18ab0903c729b73f6bc68e17c8b3388edb6f0e2a4ac6811b7"
+  },
+  "README.md": {
+    "bytes": 3419,
+    "sha256": "44e3da8c2a43ed5e24364f8dd8f46f93b3acc464e1ae85e70e110308c82cfab1"
+  }
+}

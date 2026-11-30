@@ -20,8 +20,11 @@
 #include <framegen/IFGFeature_Dx12.h>
 #include <nvapi/fakenvapi.h>
 #include <dlssnr/amd/AmdBridge.h>
+#include <proxies/XeFGPacing.h>
+#include <json.hpp>
 
 #include <deque>
+#include <fstream>
 
 std::atomic<std::shared_ptr<LowLatencyTech>> InputCommon::currently_active_tech;
 std::atomic<std::shared_ptr<LowLatencyTech>> InputCommon::xefg_xell;
@@ -1807,6 +1810,49 @@ void InputCommon::update()
     // The FPS limit, or XeFG's Dynamic MFG target while it runs as a cap
     auto fpsLimit = FrameLimit::targetFps();
 
+    const auto logInventory = [&]
+    {
+        // The existing monotonic generation also changes when an FG owner is rebound at the same address.
+        // This is one session snapshot of configured/enabled schedulers, not a claim that they all sleep here.
+        static std::atomic<uint64_t> inventoryGeneration { UINT64_MAX };
+        const auto* fg = state.CurrentFG();
+        const uint64_t generation = fg ? fg->streamlineInputGeneration.Get() : 0;
+        if (inventoryGeneration.exchange(generation, std::memory_order_relaxed) != generation)
+        {
+            const auto pacingMode = Config::Instance()->LemmylevniXeFgPacing.value_or_default();
+            std::string latencyPacing = "unknown";
+            try
+            {
+                std::ifstream file(Util::DllPath().parent_path() / "RTXMFG-Universal.json");
+                if (file)
+                {
+                    const auto settings = nlohmann::json::parse(file, nullptr, false);
+                    if (settings.is_object())
+                        if (const auto value = settings.find("latencyPacing");
+                            value != settings.end() && value->is_number_integer())
+                            latencyPacing = value->dump();
+                }
+            }
+            catch (const std::exception&)
+            {
+                // Unreadable configuration is reported as unknown; never rewrite the user's profile.
+            }
+            const bool enabled = current_tech && current_tech->is_enabled();
+            const auto mode = current_tech ? current_tech->get_mode() : LowLatencyMode::None;
+            const auto markerXeLL = xefg_xell.load();
+            const char* xell = InputXeLL::IsNative() ? "native" :
+                enabled && mode == LowLatencyMode::XeLL ? "sleep-enabled" :
+                markerXeLL && markerXeLL->is_enabled() ? "markers-only" : "off";
+            LOG_INFO("Zamanlayıcı envanteri (durum): XeFGPacing(patch-enabled)={} mode={} "
+                     "MFGUnlocker(provider-owner)={} latencyPacing(file)={} XeLL={} AntiLag2(enabled)={} "
+                     "Reflex(enabled-or-cap)={} FrameLimit(targetFps)={} TvCadence={}",
+                     XeFGPacing::g_enabled && pacingMode != "off", pacingMode, Util::MfgUnlockerOwnsProvider(),
+                     latencyPacing, xell, enabled && mode == LowLatencyMode::AntiLag2,
+                     (enabled && mode == LowLatencyMode::Reflex) || state.reflexLimitsFps,
+                     fpsLimit, tv.scoped.load());
+        }
+    };
+
     // The game's XeFG with its own XeLL, only OptiScaler's FPS limit goes to it. XeLL knows the generated frames.
     if (InputXeLL::IsNative())
     {
@@ -1819,6 +1865,7 @@ void InputCommon::update()
         }
 
         limits_fps = InputXeLL::LimitFps(fpsLimit > 0.0f ? static_cast<uint32_t>(std::round(1'000'000 / fpsLimit)) : 0);
+        logInventory();
         return;
     }
 
@@ -1860,6 +1907,8 @@ void InputCommon::update()
         if (std::exchange(lastXefgPaced, xefgPaced) != xefgPaced || overrideChanged)
             apply_sleep_mode(current_tech.get());
     }
+
+    logInventory();
 
     // Keep live user overrides above, but generated callbacks cannot age the real-source
     // cadence or install the generic mod cap alongside its selected owner.
