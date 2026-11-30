@@ -1,0 +1,1797 @@
+From 89d2bd934c325ad486161dc25aedabfd2e3c32d0 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 06:24:26 +0300
+Subject: [PATCH] D: initialize Windows macro policy before F5 headers
+
+---
+ OptiScaler/dlssnr/amd/F5LegacyFlow.cpp        |    2 +-
+ .../HANDOFF.md                                |   24 +
+ .../README.md                                 |   19 +
+ .../RED-F5LegacyFlow.log                      |   45 +
+ .../RED-command.json                          |   65 ++
+ .../evidence.json                             |  135 +++
+ .../files.json                                |   30 +
+ .../first-core-receipt.json                   |   49 +
+ .../first-core.log                            |  331 ++++++
+ .../first-native-result.json                  | 1006 +++++++++++++++++
+ 10 files changed, 1705 insertions(+), 1 deletion(-)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-native-include-order/HANDOFF.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-native-include-order/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-F5LegacyFlow.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-command.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-native-include-order/evidence.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-native-include-order/files.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core-receipt.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-native-include-order/first-native-result.json
+
+diff --git a/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp b/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp
+index 86916698ef521bdffe2d96d9bb67d27f15939bf3..c30c0aa1c23fa04ab45feaca7f03b9deed697c00 100644
+--- a/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp
++++ b/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp
+@@ -1,6 +1,6 @@
++#include "../../Config.h"
+ #include "F5LegacyFlow.h"
+ #include "F5GuideCopy.h"
+-#include "../../Config.h"
+ #include <d3dcompiler.h>
+ #include <cstring>
+ #include <cmath>
+diff --git a/docs/superpowers/evidence/2026-11-30-d-native-include-order/HANDOFF.md b/docs/superpowers/evidence/2026-11-30-d-native-include-order/HANDOFF.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..db1cb03480dde7ab4a55e99491216a811a37bda9
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-native-include-order/HANDOFF.md
+@@ -0,0 +1,24 @@
++# D — F5LegacyFlow include sırası, uygulanmamış dar yama
++
++## Amaç ve kök neden
++
++İlk gerçek temiz native koşuda F5LegacyFlow.cpp, Windows SDK `max(a,b)` makrosunun iki mevcut `std::numeric_limits<unsigned>::max()` ifadesini açması nedeniyle exit 1 verdi (4 tanı). Gerçek başarısız derleyici günlüğü ve argv bu dizinde kopyalandı.
++
++Taban 13618158 dosyasında Config.h include'ı yoktur. B1'de gelen Config.h, F5LegacyFlow.h sonrasında ilk defa State → IFGFeature → FrameLifecycle başlıklarını bu TU'ya sokuyor. F5 başlıkları önce d3d12.h → windows.h açmış olduğundan Config.h → SysUtils.h içindeki mevcut NOMINMAX tanımı geç kalıyor. F5 kaynak birimi hem tabanda hem şimdiki projede PCH kullanmıyor; gerçek argv de NOMINMAX, PCH veya forced-include sağlamıyor. SysUtils.h ve iki hatalı lifecycle dosyası tabanla bayt aynıdır.
++
++## Tek değişiklik
++
++`D-native-include-order.patch`, mevcut `#include "../../Config.h"` satırını ilk include konumuna taşır. Böylece SysUtils.h mevcut WIN32_LEAN_AND_MEAN ve NOMINMAX tanımlarını ilk Windows.h çağrısından önce koyar. Global macro/flag, header gövdesi, runtime gövdesi, eşik, varsayılan veya B1 davranış değişikliği yoktur. Runtime gövdesinin önce/sonra SHA-256 değeri evidence.json içinde aynıdır.
++
++Yama yalnız scratch dosyasıdır; ortak kaynak değiştirilmedi. Yama uygulanmadı; yeni compile, preprocess veya davranış testi çalıştırılmadı. GREEN iddiası yoktur. Mevcut başarısız üretim TU derlemesi gerçek RED kanıtıdır.
++
++## Root için sonraki adımlar
++
++1. İlk donmuş native koşunun dokuz tarifinin tamamlanmasını bekle ve ilk başarısız koşunun çıktısını koru.
++2. Tek include sırası yamasını D derleme entegrasyonu kapsamında uygula ve ayrı commit al. B1'in kapanmış iki davranış kabul denemesini yeniden açma.
++3. Yeni aynı commit üzerinde 53 CPU grubu, madde sonuçları ve teslim guard kapılarını doğrula.
++4. Gereken ikinci ve son temiz native koşuyu gerçekten yeni çıktı/nesne dizininde çalıştır. İlk koşudan nesne/önbellek alma. Gerçek native deneme sayısını 2 olarak raporla; ilk temiz tek koşu hedefinin derleme hatası nedeniyle sağlanamadığını açıkça yaz.
++
++## Kanıt sınırı
++
++Bu not, mevcut derleyici tanılarıyla sabit kaynak/SDK include zincirinin salt okunur çözümlemesidir. Yamanın derleneceği henüz doğrulanmadı. Windows/GPU/oyun testi yapılmadı.
+diff --git a/docs/superpowers/evidence/2026-11-30-d-native-include-order/README.md b/docs/superpowers/evidence/2026-11-30-d-native-include-order/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..db81ef71167c417ebc69484579e3120b5fb0fa61
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-native-include-order/README.md
+@@ -0,0 +1,19 @@
++# D — Windows başlık sırası derleme düzeltmesi
++
++İlk temiz native koşu, temiz `b291d82e1610dded141b16f540552449c7702a59` kaynağında **8/9 tarif başarılı, 1/9 başarısız** sonuçlandı. 348 gerçek clang derleme çağrısının 347'si geçti. Çekirdekte 284 kaynak biriminin 283'ü geçti; ayrıca ön derlenmiş başlık başarılıydı. Bütün dokuz tarif çalıştırıldı; kaynak önce/sonra aynı kaldı. Süre 1211,126 saniye. Bu başarısız koşudan paket üretilmedi.
++
++Tek başarısız dosya `F5LegacyFlow.cpp`. B1'de eklenen `Config.h` üçüncü include olduğu için F5 başlıkları önce Windows başlıklarını açıyordu. Daha sonra `SysUtils.h` içindeki mevcut `NOMINMAX` tanımı, önceden tanımlanmış `max` makrosunu silemiyordu. `Config.h` üzerinden gelen iki değişmemiş lifecycle başlığındaki `std::numeric_limits<unsigned>::max()` çağrıları bu yüzden derlenmedi. Dört tanı aynı iki makro çakışmasına aittir.
++
++## Değişiklik
++
++Yalnız mevcut `Config.h` include'ı üçüncü satırdan ilk satıra alındı. Böylece zaten var olan `SysUtils.h` tanımı Windows başlıkları açılmadan uygulanır. Yeni bağımlılık, global derleyici bayrağı, çalışma zamanı gövdesi, ayar veya tanılama sarmalayıcısı eklenmedi. Runtime gövdesinin önce/sonra SHA-256 değeri aynı: `e464751f5071371617cc01a77480e16ff8f35299b05052da51780a3bc1b1fbb8`.
++
++## Doğrulama durumu
++
++RED kanıtı, gerçek Windows hedefli ilk temiz derlemenin başarısız komutu ve günlüğüdür; davranış fixture RED'i olarak sunulmaz. Bu commit üretim davranışını genişleten üçüncü bir B1 kabul denemesi değildir. B1'in iki kabul kararı ve kısmi sınırları, B4 geri alma kararı aynen kalır.
++
++Bu commit oluşturulurken yeni native GREEN henüz çalıştırılmadı. Sonraki adım yeni temiz commit üzerinde bütün 53 CPU grubu, son madde ve teslim testleri; sonra yeni boş dizinde gerekli ikinci temiz native koşudur. İlk koşunun hiçbir nesnesi yeniden kullanılmayacaktır. Tek temiz koşu hedefinin ilk derleme hatası nedeniyle sağlanamadığı final raporunda açıkça yazılacaktır. İkinci koşunun sonucu ayrı gerçek receipt ile kaydedilir; ilk başarısız kanıt değiştirilmez.
++
++`first-native-result.json` bütün ilk native koşuyu; `first-core-receipt.json`, `first-core.log`, `RED-command.json` ve `RED-F5LegacyFlow.log` gerçek komut/hata sınırlarını saklar. `evidence.json`, taban dosyalarının aynı olduğunu, PCH kullanılmayan bu birimin include zincirini ve dar değişikliğin gövde eşitliğini kaydeder. `files.json` ham kanıt hash'lerini içerir.
++
++Windows üzerinde uygulama, fiziksel GPU ve oyun testi yapılmadı.
+diff --git a/docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-F5LegacyFlow.log b/docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-F5LegacyFlow.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..aeecdf8917e802eb81413929efe5d388c63276be
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-F5LegacyFlow.log
+@@ -0,0 +1,45 @@
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp:3:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../Config.h:4:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../State.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../framegen/IFGFeature_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/resource_flip/RF_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/Shader_Dx12Utils.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h:104:
++/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/GpuUseTracker103.inc(292,67): error: too few arguments provided to function-like macro invocation
++  292 |             if(state->pending==std::numeric_limits<unsigned>::max()){state->unknown=true;continue;}
++      |                                                                   ^
++/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/shared/minwindef.h(193,9): note: macro 'max' defined here
++  193 | #define max(a,b)            (((a) > (b)) ? (a) : (b))
++      |         ^
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp:3:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../Config.h:4:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../State.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../framegen/IFGFeature_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/resource_flip/RF_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/Shader_Dx12Utils.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h:104:
++/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/GpuUseTracker103.inc(292,30): error: comparison between pointer and integer ('unsigned int' and 'unsigned int (*)() noexcept')
++  292 |             if(state->pending==std::numeric_limits<unsigned>::max()){state->unknown=true;continue;}
++      |                ~~~~~~~~~~~~~~^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp:3:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../Config.h:4:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../State.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../framegen/IFGFeature_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/resource_flip/RF_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/Shader_Dx12Utils.h:7:
++/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h(270,71): error: too few arguments provided to function-like macro invocation
++  270 |         if(e->ended || e->pending==std::numeric_limits<unsigned>::max())
++      |                                                                       ^
++/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/shared/minwindef.h(193,9): note: macro 'max' defined here
++  193 | #define max(a,b)            (((a) > (b)) ? (a) : (b))
++      |         ^
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp:3:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../Config.h:4:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../State.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../framegen/IFGFeature_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/resource_flip/RF_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/Shader_Dx12Utils.h:7:
++/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h(270,34): error: comparison between pointer and integer ('unsigned int' and 'unsigned int (*)() noexcept')
++  270 |         if(e->ended || e->pending==std::numeric_limits<unsigned>::max())
++      |                        ~~~~~~~~~~^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++4 errors generated.
+diff --git a/docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-command.json b/docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-command.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..aca16126a1ae03eb766af6a91ab40add06b7c507
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-command.json
+@@ -0,0 +1,65 @@
++{
++  "name": "OptiScaler_dlssnr_amd_F5LegacyFlow_cpp",
++  "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler",
++  "command": [
++    "/workspace/lemmylevni-tools/windows-cross/usr/lib/llvm-20/bin/clang",
++    "--driver-mode=cl",
++    "--target=x86_64-pc-windows-msvc",
++    "/nologo",
++    "/std:c++latest",
++    "/utf-8",
++    "/MD",
++    "/EHsc",
++    "/O2",
++    "/Ob2",
++    "/Gy",
++    "/Gw",
++    "/fp:fast",
++    "/Zc:__cplusplus",
++    "/Zc:preprocessor",
++    "/W0",
++    "/bigobj",
++    "/clang:-fms-compatibility-version=19.44",
++    "/clang:-ferror-limit=12",
++    "/DNDEBUG",
++    "/D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR",
++    "/D_WINDOWS",
++    "/D_USRDLL",
++    "/DUNICODE",
++    "/D_UNICODE",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/include/",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/vulkan/include",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/nvngx_dlss_sdk",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/xess/inc/xess",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/xess/inc/xell",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/xess/inc/xess_fg",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/FidelityFX-SDK/ffx-api/include/ffx_api",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/simpleini",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/unordered_dense/include",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/spdlog/include",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/freetype",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/streamline",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/streamline1",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/nvapi",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/nlohmann",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/fakenvapi",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/magic_enum/include/magic_enum",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/AntiLag2-SDK",
++    "/I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/external/latencyflex",
++    "/I$(IncludePath)",
++    "/I/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core/obj",
++    "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/crt/include",
++    "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/ucrt",
++    "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/um",
++    "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/shared",
++    "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/winrt",
++    "/clang:-ivfsoverlay",
++    "/clang:/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core/windows-header-case.json",
++    "/c",
++    "/Fo/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core/obj/OptiScaler_dlssnr_amd_F5LegacyFlow_cpp.obj",
++    "--",
++    "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp"
++  ],
++  "exit_code": 1
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-native-include-order/evidence.json b/docs/superpowers/evidence/2026-11-30-d-native-include-order/evidence.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..b719747619ce6712539fc3b8dc7c3a5c68910f27
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-native-include-order/evidence.json
+@@ -0,0 +1,135 @@
++{
++  "schema": "lemmylevni-d-native-include-order-evidence-v1",
++  "created_utc": "2026-11-30T03:09:28.484971+00:00",
++  "classification": "D compile integration: include order only",
++  "source_revision": "b291d82e1610dded141b16f540552449c7702a59",
++  "source_tree": "4c383aab61ea59a80140d7771dc979467e9b3268",
++  "base_revision": "13618158c033429e921c77a0c854d4480dc97499",
++  "source_clean_before": true,
++  "source_clean_after": true,
++  "source_modified": false,
++  "red": {
++    "kind": "actual production translation-unit compiler failure in first full clean native run",
++    "source_revision": "b291d82e1610dded141b16f540552449c7702a59",
++    "compiler_exit_code": 1,
++    "reported_diagnostics": 4,
++    "root_macro_collisions": 2,
++    "original_log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core/OptiScaler_dlssnr_amd_F5LegacyFlow_cpp.log",
++    "copied_log": "RED-F5LegacyFlow.log",
++    "log_sha256": "8bef09254a6591967b5468056fce2dd276c792b19c7cbbfad3217f8cfd852015",
++    "actual_command_record": "RED-command.json",
++    "actual_command_record_sha256": "1378f396c6bcaec370f95f3b5c9ac39e183dc6d1603a44954eee5739f72e102f",
++    "flags_have_NOMINMAX": false,
++    "flags_have_PCH": false,
++    "flags_have_forced_include": false,
++    "complete_native_run_status": "still in progress at evidence capture; do not use as final aggregate result"
++  },
++  "base_and_current_identical_files": [
++    {
++      "path": "OptiScaler/SysUtils.h",
++      "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
++      "current_commit": "b291d82e1610dded141b16f540552449c7702a59",
++      "base_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
++      "current_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
++      "worktree_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
++      "byte_identical": true
++    },
++    {
++      "path": "OptiScaler/framegen/lifecycle/GpuUseTracker103.inc",
++      "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
++      "current_commit": "b291d82e1610dded141b16f540552449c7702a59",
++      "base_sha256": "bef063f6ce42b69ac34a94a91cd4986be95adc3daa0d2e785eed5357056f3024",
++      "current_sha256": "bef063f6ce42b69ac34a94a91cd4986be95adc3daa0d2e785eed5357056f3024",
++      "worktree_sha256": "bef063f6ce42b69ac34a94a91cd4986be95adc3daa0d2e785eed5357056f3024",
++      "byte_identical": true
++    },
++    {
++      "path": "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h",
++      "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
++      "current_commit": "b291d82e1610dded141b16f540552449c7702a59",
++      "base_sha256": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
++      "current_sha256": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
++      "worktree_sha256": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
++      "byte_identical": true
++    }
++  ],
++  "source_file_sha256": {
++    "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp": "a77e604c4a61fe54fd8560411fbec2fb9951f467efd3fde8d35482afcfa34235",
++    "OptiScaler/Config.h": "a204b0bcc72ae06e566a6159610edf4f831f8437948f9b622e3c673df9efd3f6",
++    "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++    "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.h": "c83a1d14647ae0ae310cd423009818b0967c01e5e457373e657d4c83c308523f",
++    "OptiScaler/legacy_motion/motion/SceneCut_Dx12.h": "988af358161346d58d1e8d077585a5629b904b80d6a65c3241a9e19b2629e4b1",
++    "OptiScaler/OptiScaler.vcxproj": "26a55ad3d4535df0c06dea8bed8a6ba17741215ddcbfbea255a71f240e22cc11",
++    "packaging/h025/rebuild/build-optiscaler-cross.py": "881f0fd8672625594209016febfe35859b6c8ad6b9ea0317eb00d6486b5d4972"
++  },
++  "sdk_file_sha256": {
++    "/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/um/d3d12.h": "8a9bd0528b5dac27bb00ae8a90f005db3ea557166bde88713fa2c4731d0f9f55",
++    "/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/shared/minwindef.h": "a9cf08be8407a196104124d5ade2308e204e47d3252bcd2ad20d0f2137843d62"
++  },
++  "base_f5_direct_config_include": false,
++  "current_f5_direct_config_include_line": 3,
++  "include_chain_before_Config": [
++    "F5LegacyFlow.cpp:1 -> F5LegacyFlow.h",
++    "F5LegacyFlow.h:2 -> OpticalFlow_Dx12.h",
++    "OpticalFlow_Dx12.h:33 -> SceneCut_Dx12.h",
++    "SceneCut_Dx12.h:17 -> d3d12.h",
++    "d3d12.h:34 -> windows.h",
++    "minwindef.h:190-200 -> max/min if NOMINMAX undefined"
++  ],
++  "actual_failed_diagnostic_include_chain": [
++    "F5LegacyFlow.cpp:3 -> Config.h",
++    "Config.h:4 -> State.h",
++    "State.h:7 -> IFGFeature_Dx12.h",
++    "IFGFeature_Dx12.h:7 -> RF_Dx12.h",
++    "RF_Dx12.h:7 -> Shader_Dx12Utils.h",
++    "Shader_Dx12Utils.h:7 -> FrameLifecycleDx12.h",
++    "FrameLifecycleDx12.h:104 -> GpuUseTracker103.inc"
++  ],
++  "failure_sites": [
++    "GpuUseTracker103.inc:292 std::numeric_limits<unsigned>::max()",
++    "FrameLifecycleDx12.h:270 std::numeric_limits<unsigned>::max()"
++  ],
++  "macro_prevention_existing": {
++    "config": "Config.h:3 includes SysUtils.h before State.h:4",
++    "sysutils": "SysUtils.h:3 WIN32_LEAN_AND_MEAN; :4 NOMINMAX; :8 Windows.h",
++    "sdk_condition": "minwindef.h:190 #ifndef NOMINMAX guards :193 max and :197 min",
++    "explanation": "NOMINMAX defined after the first Windows inclusion cannot remove an existing max macro."
++  },
++  "same_baseline_recipe_semantics": {
++    "project_file": "OptiScaler/OptiScaler.vcxproj",
++    "exact_NotUsing_entry": "<ClCompile Include=\"dlssnr\\amd\\F5LegacyFlow.cpp\"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>",
++    "same_in_base_and_current": true,
++    "recipe": "packaging/h025/rebuild/build-optiscaler-cross.py",
++    "exact_flag_PCH_fragments_preserved": [
++      "'/clang:-fms-compatibility-version=19.44', '/clang:-ferror-limit=12'",
++      "command += ['/FI' + value for value in pieces(options.get('ForcedIncludeFiles'))]",
++      "if not args.no_pch and options.get('PrecompiledHeader') != 'NotUsing':",
++      "command += ['/Yupch.h', '/Fp' + str(pch)]"
++    ]
++  },
++  "proposed_patch": {
++    "path": "D-native-include-order.patch",
++    "bytes": 370,
++    "sha256": "f0258e72a17ca6c55da81cbe660f7fbf00cc95f3869b0d6f53206900ff68f782",
++    "changed_files": 1,
++    "operation": "Move existing Config.h include from line 3 to line 1; no added include dependency, global flag change or body edit.",
++    "file_sha256_before": "a77e604c4a61fe54fd8560411fbec2fb9951f467efd3fde8d35482afcfa34235",
++    "file_sha256_proposed_after": "8f55fba3a08dc369ac8bc18548fccec4781b3902f2b521cb5ad71347cfc9b3fc",
++    "runtime_body_sha256_before": "e464751f5071371617cc01a77480e16ff8f35299b05052da51780a3bc1b1fbb8",
++    "runtime_body_sha256_after": "e464751f5071371617cc01a77480e16ff8f35299b05052da51780a3bc1b1fbb8",
++    "runtime_body_byte_identical": true
++  },
++  "green": {
++    "status": "NOT_RUN",
++    "reason": "Parent explicitly forbids compile/test/source edits while frozen first full native run proceeds."
++  },
++  "scope_limits": {
++    "new_behavior_tests": 0,
++    "native_compiles_by_this_agent": 0,
++    "B1_acceptance_attempts_unchanged": true,
++    "B1_runtime_scope_expansion": false,
++    "incremental_object_reuse_permitted": false,
++    "next_native_run_requires_new_source_full_CPU_items_guards_and_empty_object_directories": true
++  },
++  "evidence_limit": "Include-order root cause uses existing real compiler diagnostics plus inspected pinned source/header bytes; no new preprocessing or compilation was executed."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-native-include-order/files.json b/docs/superpowers/evidence/2026-11-30-d-native-include-order/files.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..91d201aee6e4c661134a6ed79e0ee6f525d27630
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-native-include-order/files.json
+@@ -0,0 +1,30 @@
++{
++  "HANDOFF.md": {
++    "bytes": 2479,
++    "sha256": "4ff1fdf699a2d3b91aa4933052ff3b4ca5591199931e7f5c116772087e33f5ef"
++  },
++  "RED-F5LegacyFlow.log": {
++    "bytes": 4888,
++    "sha256": "8bef09254a6591967b5468056fce2dd276c792b19c7cbbfad3217f8cfd852015"
++  },
++  "RED-command.json": {
++    "bytes": 3246,
++    "sha256": "1378f396c6bcaec370f95f3b5c9ac39e183dc6d1603a44954eee5739f72e102f"
++  },
++  "evidence.json": {
++    "bytes": 7483,
++    "sha256": "23da607bb3362f243f84edd8b746cd6ad28fed63fe49203284a5e940f3904689"
++  },
++  "first-core-receipt.json": {
++    "bytes": 1983,
++    "sha256": "a384376baa15665057c423773d53f89b8241bca8425f988def46b1bfc1d0f7fc"
++  },
++  "first-core.log": {
++    "bytes": 19681,
++    "sha256": "23444349f932d4a1200696dc96c06bf241e62c59246fcd0436179ec7f2767faf"
++  },
++  "first-native-result.json": {
++    "bytes": 47357,
++    "sha256": "624146c85e0a32902a55c4a5736e2da11a3e4bd36f16b6be777cf33cd0fb1d8c"
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core-receipt.json b/docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core-receipt.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..91822f4a5d850602b53f2dd12992e7ee6ef0826e
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core-receipt.json
+@@ -0,0 +1,49 @@
++{
++  "role": "core",
++  "recipe": "packaging/h025/rebuild/build-optiscaler-cross.py",
++  "command": [
++    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++    "-B",
++    "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/packaging/h025/rebuild/build-optiscaler-cross.py",
++    "--repo",
++    "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++    "--tools-root",
++    "/workspace/lemmylevni-tools",
++    "--out",
++    "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core",
++    "--clean",
++    "--jobs",
++    "2",
++    "--shader-compiler",
++    "/workspace/lemmylevni-tools/sm5/compiler/compile.exe",
++    "--windows-runner",
++    "/workspace/lemmylevni-tools/sm5/assets/wibo-x86_64"
++  ],
++  "expected_compile_invocations": 285,
++  "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core",
++  "exit_code": 1,
++  "started_utc": "2026-11-30T03:03:00.192092+00:00",
++  "finished_utc": "2026-11-30T03:19:07.635756+00:00",
++  "seconds": 967.444,
++  "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++  "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/core.log",
++  "log_sha256": "23444349f932d4a1200696dc96c06bf241e62c59246fcd0436179ec7f2767faf",
++  "recipe_sha256": "881f0fd8672625594209016febfe35859b6c8ad6b9ea0317eb00d6486b5d4972",
++  "output_absent_before": true,
++  "recipe_timeout_seconds": 3600,
++  "git_clean_after": true,
++  "observed_journal": {
++    "available": true,
++    "journal": {
++      "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core/commands.json",
++      "bytes": 1020386,
++      "sha256": "e39330fe97e9f83c283b87a42ce79dff18a3df3a602f8ba6c805f199db08101a"
++    },
++    "compile_invocations_observed": 285,
++    "successful_compile_invocations_observed": 284,
++    "failed_compile_invocations_observed": 1,
++    "unfinished_compile_invocations_observed": 0
++  },
++  "passed": false,
++  "error": "Recipe exited nonzero"
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core.log b/docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..7881bb24c1113496b6ea1e8c3d404d6fd9413472
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core.log
+@@ -0,0 +1,331 @@
++COMPILED OptiScaler/upscalers/legacy_fsr/native_guard.cpp
++COMPILED OptiScaler/upscalers/legacy_fsr/policy.cpp
++COMPILED OptiScaler/upscalers/legacy_fsr/adapter141.cpp
++COMPILED OptiScaler/upscalers/legacy_fsr/sdk_dispatch141.cpp
++COMPILED OptiScaler/upscalers/legacy_fsr/sdk_context141.cpp
++COMPILED OptiScaler/upscalers/legacy_fsr/sdk_dispatch_dx12_141.cpp
++COMPILED OptiScaler/upscalers/legacy_fsr/runtime_dx12_141.cpp
++COMPILED OptiScaler/dlssnr/amd/LegacyFsrStage.cpp
++COMPILED OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp
++COMPILED OptiScaler/legacy_motion/motion/SceneCut_Dx12.cpp
++COMPILED OptiScaler/upscalers/legacy_fsr/runtime_binding141.cpp
++COMPILED OptiScaler/legacy_motion/motion/TrustMask_Dx12.cpp
++FAIL OptiScaler_dlssnr_amd_F5LegacyFlow_cpp exit 1 
++ In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp:3:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../Config.h:4:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../State.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../framegen/IFGFeature_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/resource_flip/RF_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/Shader_Dx12Utils.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h:104:
++/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/GpuUseTracker103.inc(292,67): error: too few arguments provided to function-like macro invocation
++  292 |             if(state->pending==std::numeric_limits<unsigned>::max()){state->unknown=true;continue;}
++      |                                                                   ^
++/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/shared/minwindef.h(193,9): note: macro 'max' defined here
++  193 | #define max(a,b)            (((a) > (b)) ? (a) : (b))
++      |         ^
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp:3:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../Config.h:4:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../State.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../framegen/IFGFeature_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/resource_flip/RF_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/Shader_Dx12Utils.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h:104:
++/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/GpuUseTracker103.inc(292,30): error: comparison between pointer and integer ('unsigned int' and 'unsigned int (*)() noexcept')
++  292 |             if(state->pending==std::numeric_limits<unsigned>::max()){state->unknown=true;continue;}
++      |                ~~~~~~~~~~~~~~^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp:3:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../Config.h:4:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../State.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../framegen/IFGFeature_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/resource_flip/RF_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/Shader_Dx12Utils.h:7:
++/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h(270,71): error: too few arguments provided to function-like macro invocation
++  270 |         if(e->ended || e->pending==std::numeric_limits<unsigned>::max())
++      |                                                                       ^
++/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/shared/minwindef.h(193,9): note: macro 'max' defined here
++  193 | #define max(a,b)            (((a) > (b)) ? (a) : (b))
++      |         ^
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/F5LegacyFlow.cpp:3:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../Config.h:4:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../State.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/../../framegen/IFGFeature_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/resource_flip/RF_Dx12.h:7:
++In file included from /workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/shaders/Shader_Dx12Utils.h:7:
++/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h(270,34): error: comparison between pointer and integer ('unsigned int' and 'unsigned int (*)() noexcept')
++  270 |         if(e->ended || e->pending==std::numeric_limits<unsigned>::max())
++      |                        ~~~~~~~~~~^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++4 errors generated.
++
++COMPILED OptiScaler/dlssnr/amd/CrashSnap.cpp
++COMPILED OptiScaler/low_latency/LegacyLatency.cpp
++COMPILED OptiScaler/dlssnr/amd/AmdBridge.cpp
++COMPILED OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp
++COMPILED OptiScaler/dlssnr/amd/VulkanSeam.cpp
++COMPILED OptiScaler/dlssnr/backend/Selector.cpp
++COMPILED OptiScaler/dlssnr/backend/DanielNrBackend.cpp
++COMPILED OptiScaler/dlssnr/amd/GLPresentExperimental.cpp
++COMPILED OptiScaler/dlssnr/backend/LemmylevniControls.cpp
++COMPILED OptiScaler/dlssnr/backend/LmxxfBackend.cpp
++COMPILED OptiScaler/framegen/nvngx/Nvngx_Combo.cpp
++COMPILED OptiScaler/dlssnr/backend/MochizukiRouteController.cpp
++COMPILED OptiScaler/framegen/reprojection/swapchain/reprojectionSwapchain.cpp
++COMPILED OptiScaler/fsr4/FSR4DriverProvider.cpp
++COMPILED OptiScaler/gpu_time/GpuTime_Dx11.cpp
++COMPILED OptiScaler/gpu_time/GpuTime_Dx12.cpp
++COMPILED OptiScaler/fsr4/FSR4DriverProviderVk.cpp
++COMPILED OptiScaler/gpu_time/GpuTime_Vk.cpp
++COMPILED OptiScaler/hooks/Amdxc64_Hooks.cpp
++COMPILED OptiScaler/framegen/dlssg/DLSSG_Common.cpp
++COMPILED OptiScaler/framegen/dlssg/MfgUnlock.cpp
++COMPILED OptiScaler/framegen/dlssg/DLSSG_Dx12.cpp
++COMPILED OptiScaler/framegen/dlssg/DLSSG_Vk.cpp
++COMPILED OptiScaler/framegen/ffx/FSRFG_Dx12.cpp
++COMPILED OptiScaler/framegen/ffx/FSRFG_Vk.cpp
++COMPILED OptiScaler/framegen/IFGFeature.cpp
++COMPILED OptiScaler/framegen/IFGFeature_Dx12.cpp
++COMPILED OptiScaler/framegen/IFGFeature_Vk.cpp
++COMPILED OptiScaler/framegen/nvngx/Nvngx_FG.cpp
++COMPILED OptiScaler/fsr4/FSR4DriverProviderDx12.cpp
++COMPILED OptiScaler/fsr4/FSR4Models.cpp
++COMPILED OptiScaler/fsr4/FSR4PipelineLayouts.cpp
++COMPILED OptiScaler/fsr4/FSR4Presets.cpp
++COMPILED OptiScaler/hooks/DxgiFactory_Hooks.cpp
++COMPILED OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp
++COMPILED OptiScaler/hooks/D3D12_Hooks.cpp
++COMPILED OptiScaler/hooks/Dxgi_Hooks.cpp
++COMPILED OptiScaler/hooks/Kernel_Hooks.cpp
++COMPILED OptiScaler/hooks/FG_Hooks.cpp
++COMPILED OptiScaler/hooks/LibraryLoad_Hooks.cpp
++COMPILED OptiScaler/shaders/hud_copy/HudCopy_Vk.cpp
++COMPILED OptiScaler/hooks/VulkanwDx12_Hooks.cpp
++COMPILED OptiScaler/shaders/fsrd_preprocess/FSRDPreprocessor_Dx12.cpp
++COMPILED OptiScaler/upscalers/fsr31/FSR31Feature_Dx12.cpp
++COMPILED OptiScaler/upscalers/fsr31/FSRDFeature_Dx12.cpp
++COMPILED OptiScaler/shaders/reproject/mouseInputs/InputCollection.cpp
++COMPILED OptiScaler/include/device_info/device_info.cpp
++COMPILED OptiScaler/inputs/FG/Streamline_Inputs_Sl1_Dx12.cpp
++COMPILED OptiScaler/inputs/FG/Upscaler_Inputs_Dx11wDx12.cpp
++COMPILED OptiScaler/low_latency/input/input_reflex.cpp
++COMPILED OptiScaler/low_latency/input/input_reflex_vk.cpp
++COMPILED OptiScaler/low_latency/input/input_common.cpp
++COMPILED OptiScaler/low_latency/input/input_antilag_vk.cpp
++COMPILED OptiScaler/low_latency/input/input_xell.cpp
++COMPILED OptiScaler/low_latency/input/input_antilag2.cpp
++COMPILED OptiScaler/framegen/reprojection/Reprojection_Dx12.cpp
++COMPILED OptiScaler/shaders/reproject/mouseInputs/RawInputHook.cpp
++COMPILED OptiScaler/shaders/magnifier/Magnifier_Dx11.cpp
++COMPILED OptiScaler/menu/input/input_system.cpp
++COMPILED OptiScaler/menu/input/input_system_cursor.cpp
++COMPILED OptiScaler/menu/input/input_system_detours.cpp
++COMPILED OptiScaler/menu/input/input_system_directinput.cpp
++COMPILED OptiScaler/menu/input/input_system_gameinput.cpp
++COMPILED OptiScaler/menu/input/input_system_hid.cpp
++COMPILED OptiScaler/menu/input/input_system_messages.cpp
++COMPILED OptiScaler/menu/input/input_system_raw.cpp
++COMPILED OptiScaler/menu/input/input_system_window.cpp
++COMPILED OptiScaler/menu/input/input_system_windows_hooks.cpp
++COMPILED OptiScaler/menu/input/input_system_xinput.cpp
++COMPILED OptiScaler/inputs/FSR2_Dx11.cpp
++COMPILED OptiScaler/misc/IdentifyGpu.cpp
++COMPILED OptiScaler/inputs/XeSS_Dx11.cpp
++COMPILED OptiScaler/inputs/FSR2_Vk.cpp
++COMPILED OptiScaler/low_latency/ll_util.cpp
++COMPILED OptiScaler/nvapi/fakenvapi/log.cpp
++COMPILED OptiScaler/low_latency/low_latency_tech/ll_antilag_vk.cpp
++COMPILED OptiScaler/low_latency/low_latency_tech/ll_antilag2.cpp
++COMPILED OptiScaler/low_latency/low_latency_tech/ll_latencyflex.cpp
++COMPILED OptiScaler/low_latency/low_latency_tech/ll_fps_limiter.cpp
++COMPILED OptiScaler/low_latency/low_latency_tech/ll_reflex.cpp
++COMPILED OptiScaler/low_latency/low_latency_tech/ll_reflex_vk.cpp
++COMPILED OptiScaler/low_latency/low_latency_tech/ll_xell.cpp
++COMPILED OptiScaler/nvapi/fakenvapi/nvapi_calls.cpp
++COMPILED OptiScaler/framegen/nvngx/Nvngx_Nukems.cpp
++COMPILED OptiScaler/framegen/nvngx/Nvngx_FFX.cpp
++COMPILED OptiScaler/framegen/nvngx/Nvngx_Custom.cpp
++COMPILED OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp
++COMPILED OptiScaler/framegen/nvngx/DanielRuntimeGpu.cpp
++COMPILED OptiScaler/framegen/nvngx/DanielHostScope.cpp
++COMPILED OptiScaler/framegen/nvngx/DanielSwapchainInterop.cpp
++COMPILED OptiScaler/framegen/nvngx/DanielRuntime.cpp
++COMPILED OptiScaler/framegen/nvngx/Nvngx_Arturs.cpp
++COMPILED OptiScaler/framegen/nvngx/Nvngx_DllProxy.cpp
++COMPILED OptiScaler/OptiTypes.cpp
++COMPILED OptiScaler/NVNGX_Parameter.cpp
++COMPILED OptiScaler/shaders/depth_invert/DI_Dx12.cpp
++COMPILED OptiScaler/shaders/hudless_compare_compute/HCC_Dx12.cpp
++COMPILED OptiScaler/shaders/depth_transfer/DT_Vk.cpp
++COMPILED OptiScaler/shaders/magnifier/Magnifier_Common.cpp
++COMPILED OptiScaler/shaders/hud_copy/HudCopy_Dx12.cpp
++COMPILED OptiScaler/shaders/magnifier/Magnifier_Dx12.cpp
++COMPILED OptiScaler/shaders/menu_blur/MenuBlur_Dx11.cpp
++COMPILED OptiScaler/shaders/menu_blur/MenuBlur_Vk.cpp
++COMPILED OptiScaler/shaders/menu_blur/MenuBlur_Dx12.cpp
++COMPILED OptiScaler/shaders/magnifier/Magnifier_Vk.cpp
++COMPILED OptiScaler/shaders/rcas/RCAS_Common.cpp
++COMPILED OptiScaler/shaders/output_scaling/OS_Vk.cpp
++COMPILED OptiScaler/shaders/rcas/RCAS_Vk.cpp
++COMPILED OptiScaler/shaders/reproject/Reproject.cpp
++COMPILED OptiScaler/shaders/reproject/Reproject_Vk.cpp
++COMPILED OptiScaler/framegen/reprojection/Reprojection_Vk.cpp
++COMPILED OptiScaler/shaders/reproject/Reproject_Dx12.cpp
++COMPILED OptiScaler/shaders/Shader_Common.cpp
++COMPILED OptiScaler/shaders/resource_copy/RC_Vk.cpp
++COMPILED OptiScaler/shaders/render_ui/RUI_Dx12.cpp
++COMPILED OptiScaler/shaders/velocity_convert/VC_Vk.cpp
++COMPILED OptiScaler/shaders/Shader_Dx12.cpp
++COMPILED OptiScaler/shaders/Shader_Vk.cpp
++COMPILED OptiScaler/misc/SkipSpoof.cpp
++COMPILED OptiScaler/misc/FirstLightPTUnlock.cpp
++COMPILED OptiScaler/shaders/Shader_Dx11.cpp
++COMPILED OptiScaler/misc/GameConfigs.cpp
++COMPILED OptiScaler/spoofing/Dxgi_Spoofing.cpp
++COMPILED OptiScaler/spoofing/User32_Spoofing.cpp
++COMPILED OptiScaler/low_latency/input/input_uell.cpp
++COMPILED OptiScaler/spoofing/Vulkan_Spoofing.cpp
++COMPILED OptiScaler/upscalers/dlss/DLSSFeature_Dx11On12.cpp
++COMPILED OptiScaler/upscalers/dlss/DLSSFeature_VkOnDx12.cpp
++COMPILED OptiScaler/upscalers/fsr2_212/FSR2Feature_VkOnDx12_212.cpp
++COMPILED OptiScaler/upscalers/fsr31/FSR31Feature.cpp
++COMPILED OptiScaler/upscalers/ffx/FFXFeature_VkOn12.cpp
++COMPILED OptiScaler/upscalers/IFeature_Vk.cpp
++COMPILED OptiScaler/with_dx12/dx11_with_dx12.cpp
++COMPILED OptiScaler/upscalers/IFeature_VkwDx12.cpp
++COMPILED OptiScaler/with_dx12/with_dx12.cpp
++COMPILED OptiScaler/with_dx12/dx9_with_dx12.cpp
++COMPILED OptiScaler/wrapped/wrapped_factory.cpp
++COMPILED OptiScaler/with_dx12/dx11_with_dx12_sc.cpp
++COMPILED OptiScaler/inputs/FG/FSR3_Dx12_FG.cpp
++COMPILED OptiScaler/inputs/FG/Streamline_Inputs.cpp
++COMPILED OptiScaler/framegen/xefg/XeFG_Dx12.cpp
++COMPILED OptiScaler/hudfix/Hudfix_Dx11.cpp
++COMPILED OptiScaler/hooks/Streamline_Hooks.cpp
++COMPILED OptiScaler/hudfix/Hudfix_Dx12.cpp
++COMPILED OptiScaler/include/imgui/imgui_impl_dx11.cpp
++COMPILED OptiScaler/hudfix/Hudfix_Vk.cpp
++COMPILED OptiScaler/include/imgui/imgui_impl_dx9.cpp
++COMPILED OptiScaler/include/imgui/imgui_impl_opengl3.cpp
++COMPILED OptiScaler/include/imgui/imgui_impl_dx12.cpp
++COMPILED OptiScaler/include/imgui/imgui_impl_vulkan.cpp
++COMPILED OptiScaler/include/imgui/imgui_impl_win32.cpp
++COMPILED OptiScaler/include/sl.param/parameters.cpp
++COMPILED OptiScaler/inputs/FfxApiExe_Dx12.cpp
++COMPILED OptiScaler/include/imgui/imgui_impl_uwp.cpp
++COMPILED OptiScaler/inputs/FG/FfxApi_Dx12_FG.cpp
++COMPILED OptiScaler/inputs/FG/XeFG_Inputs_Dx12.cpp
++COMPILED OptiScaler/inputs/FG/Upscaler_Inputs_Dx12.cpp
++COMPILED OptiScaler/inputs/FG/Upscaler_Inputs.cpp
++COMPILED OptiScaler/inputs/FfxApi_Vk.cpp
++COMPILED OptiScaler/inputs/XeSS_Base.cpp
++COMPILED OptiScaler/inputs/FG/Upscaler_Inputs_Vk.cpp
++COMPILED OptiScaler/inputs/XeSS_Dbg.cpp
++COMPILED OptiScaler/inputs/XeSS_Common.cpp
++COMPILED OptiScaler/inputs/XeSS_Vulkan.cpp
++COMPILED OptiScaler/misc/FrameLimit.cpp
++COMPILED OptiScaler/misc/DeferredRelease.cpp
++COMPILED OptiScaler/misc/Screenshot.cpp
++COMPILED OptiScaler/nvapi/fakenvapi.cpp
++COMPILED OptiScaler/nvapi/NvApiHooks.cpp
++COMPILED OptiScaler/nvapi/NvApiTypes.cpp
++COMPILED OptiScaler/hooks/Reflex_Hooks.cpp
++COMPILED OptiScaler/resource_tracking/ResTrack_dx11.cpp
++COMPILED OptiScaler/shaders/hudless_compare/HC_Dx12.cpp
++COMPILED OptiScaler/resource_tracking/ResTrack_dx12.cpp
++COMPILED OptiScaler/shaders/resource_flip/RF_Dx12.cpp
++COMPILED OptiScaler/shaders/resource_flip/RF_Vk.cpp
++COMPILED OptiScaler/shaders/camera_motion/CM_Dx12.cpp
++COMPILED OptiScaler/shaders/depth_scale/DS_Dx12.cpp
++COMPILED OptiScaler/shaders/depth_transfer/DT_Dx11.cpp
++COMPILED OptiScaler/upscalers/dlssd/DLSSDFeature.cpp
++COMPILED OptiScaler/upscalers/dlssd/DLSSDFeature_Dx11.cpp
++COMPILED OptiScaler/upscalers/dlssd/DLSSDFeature_Dx12.cpp
++COMPILED OptiScaler/upscalers/dlssd/DLSSDFeature_Vk.cpp
++COMPILED OptiScaler/upscalers/dlss/DLSSFeature.cpp
++COMPILED OptiScaler/upscalers/dlss/DLSSFeature_Dx11.cpp
++COMPILED OptiScaler/upscalers/dlss/DLSSFeature_Dx12.cpp
++COMPILED OptiScaler/upscalers/dlss/DLSSFeature_Vk.cpp
++COMPILED OptiScaler/upscalers/FeatureProvider_Dx11.cpp
++COMPILED OptiScaler/upscalers/FeatureProvider_Dx12.cpp
++COMPILED OptiScaler/upscalers/FeatureProvider_Vk.cpp
++COMPILED OptiScaler/upscalers/fsr2_212/FSR2Feature_212.cpp
++COMPILED OptiScaler/upscalers/fsr2_212/FSR2Feature_Dx11On12_212.cpp
++COMPILED OptiScaler/upscalers/fsr2_212/FSR2Feature_Dx12_212.cpp
++COMPILED OptiScaler/upscalers/fsr2_212/FSR2Feature_Vk_212.cpp
++COMPILED OptiScaler/upscalers/fsr31/FSR31Feature_Dx11.cpp
++COMPILED OptiScaler/upscalers/ffx/FFXFeature_Dx11On12.cpp
++COMPILED OptiScaler/upscalers/ffx/FFXFeature.cpp
++COMPILED OptiScaler/upscalers/ffx/FFXFeature_Vk.cpp
++COMPILED OptiScaler/upscalers/ffx/FFXFeature_Dx12.cpp
++COMPILED OptiScaler/upscalers/IFeature_Dx11.cpp
++COMPILED OptiScaler/upscalers/IFeature_Dx11wDx12.cpp
++COMPILED OptiScaler/upscalers/fsr2/FSR2Feature.cpp
++COMPILED OptiScaler/upscalers/fsr2/FSR2Feature_Dx11.cpp
++COMPILED OptiScaler/upscalers/fsr2/FSR2Feature_Dx11On12.cpp
++COMPILED OptiScaler/upscalers/fsr2/FSR2Feature_Dx12.cpp
++COMPILED OptiScaler/Config.cpp
++COMPILED OptiScaler/upscalers/fsr2/FSR2Feature_Vk.cpp
++COMPILED OptiScaler/upscalers/IFeature.cpp
++COMPILED OptiScaler/upscalers/IFeature_Dx12.cpp
++COMPILED OptiScaler/inputs/FSR2_Dx12.cpp
++COMPILED OptiScaler/inputs/FfxApi_Dx12.cpp
++COMPILED OptiScaler/inputs/FSR3_Dx12.cpp
++COMPILED OptiScaler/hooks/D3D11_Hooks.cpp
++COMPILED OptiScaler/hooks/GL_Hooks.cpp
++COMPILED OptiScaler/hooks/Vulkan_Hooks.cpp
++COMPILED OptiScaler/menu/menu_dx_base.cpp
++COMPILED OptiScaler/menu/menu_dx11.cpp
++COMPILED OptiScaler/menu/menu_dx12.cpp
++COMPILED OptiScaler/menu/menu_overlay_base.cpp
++COMPILED OptiScaler/menu/menu_overlay_dx.cpp
++COMPILED OptiScaler/menu/menu_common.cpp
++COMPILED OptiScaler/menu/menu_overlay_vk.cpp
++COMPILED OptiScaler/menu/menu_overlay_dx9.cpp
++COMPILED OptiScaler/proxies/D3D9_Proxy.cpp
++COMPILED OptiScaler/menu/menu_overlay_gl.cpp
++COMPILED OptiScaler/wrapped/wrapped_swapchain.cpp
++COMPILED OptiScaler/include/imgui/imgui.cpp
++COMPILED OptiScaler/include/imgui/imgui_tables.cpp
++COMPILED OptiScaler/include/imgui/imgui_widgets.cpp
++COMPILED OptiScaler/include/imgui/misc/freetype/imgui_freetype.cpp
++COMPILED OptiScaler/include/imgui/imgui_draw.cpp
++COMPILED OptiScaler/inputs/NVNGX.cpp
++COMPILED OptiScaler/Logger.cpp
++COMPILED OptiScaler/inputs/NVNGX_DLSS_Dx11.cpp
++COMPILED OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp
++COMPILED OptiScaler/shaders/dlssnr/DlssNr_Vk.cpp
++COMPILED OptiScaler/dlssnr/DlssNrFeature_Vk.cpp
++COMPILED OptiScaler/dlssnr/DlssNr_ExposureScan.cpp
++COMPILED OptiScaler/dlssnr/DlssNr_Proxy.cpp
++COMPILED OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp
++COMPILED OptiScaler/BuildInfo.cpp
++COMPILED OptiScaler/diagnostics/FaultEvidence.cpp
++COMPILED OptiScaler/dlssnr/DlssNr_Menu.cpp
++COMPILED OptiScaler/inputs/NVNGX_DLSS_Vk.cpp
++COMPILED OptiScaler/upscalers/xess/XeSSFeature.cpp
++COMPILED OptiScaler/dllmain.cpp
++COMPILED OptiScaler/upscalers/xess/XeSSFeature_Dx11.cpp
++COMPILED OptiScaler/upscalers/xess/XeSSFeature_Dx11on12.cpp
++COMPILED OptiScaler/scanner/rtti.cpp
++COMPILED OptiScaler/scanner/scanner.cpp
++COMPILED OptiScaler/upscalers/xess/XeSSFeature_Dx12.cpp
++COMPILED OptiScaler/shaders/bias/Bias_Dx11.cpp
++COMPILED OptiScaler/shaders/auto_exposure/AE_Dx12.cpp
++COMPILED OptiScaler/shaders/bias/Bias_Dx12.cpp
++COMPILED OptiScaler/shaders/format_transfer/FT_Dx12.cpp
++COMPILED OptiScaler/shaders/output_scaling/OS_Dx11.cpp
++COMPILED OptiScaler/shaders/output_scaling/OS_Dx12.cpp
++COMPILED OptiScaler/shaders/rcas/RCAS_Dx11.cpp
++COMPILED OptiScaler/shaders/rcas/RCAS_Dx12.cpp
++COMPILED OptiScaler/upscalers/xess/XeSSFeature_Vk.cpp
++COMPILED OptiScaler/Util.cpp
++COMPILED OptiScaler/inputs/XeSS_Debug.cpp
++COMPILED OptiScaler/version_check.cpp
++COMPILED external/FidelityFX-SDK-v2/Kits/FidelityFX/api/internal/ffx_assert.cpp
++COMPILED external/FidelityFX-SDK-v2/Kits/FidelityFX/api/internal/ffx_message.cpp
++COMPILED external/FidelityFX-SDK-v2/Kits/FidelityFX/api/internal/ffx_object_management.cpp
++COMPILED OptiScaler/inputs/XeSS_Dx12.cpp
++COMPILED external/FidelityFX-SDK-v2/Kits/FidelityFX/backend/dx12/ffx_backends_dx12.cpp
++COMPILED external/FidelityFX-SDK-v2/Kits/FidelityFX/framegeneration/fsr3/internal/ffx_opticalflow.cpp
++COMPILED external/FidelityFX-SDK-v2/Kits/FidelityFX/backend/dx12/ffx_dx12.cpp
++COMPILED external/FidelityFX-SDK-v2/Kits/FidelityFX/framegeneration/fsr3/internal/ffx_opticalflow_shaderblobs.cpp
++COMPILE FAILED 1 of 284
+diff --git a/docs/superpowers/evidence/2026-11-30-d-native-include-order/first-native-result.json b/docs/superpowers/evidence/2026-11-30-d-native-include-order/first-native-result.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..4e6437b5e3e25acd42def555c9febe78b1aabdec
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-native-include-order/first-native-result.json
+@@ -0,0 +1,1006 @@
++{
++  "schema": 1,
++  "passed": false,
++  "product_builds_executed": true,
++  "fixture": false,
++  "source_revision": "b291d82e1610dded141b16f540552449c7702a59",
++  "source_tree": "4c383aab61ea59a80140d7771dc979467e9b3268",
++  "source_manifest_sha256": "95ee17ea10563ddc4acfc3d7fbeb5dfa28f377491b7e8bd0fac6037e929599b7",
++  "source_unchanged": true,
++  "started_utc": "2026-11-30T03:03:00.164016+00:00",
++  "finished_utc": "2026-11-30T03:23:11.290219+00:00",
++  "seconds": 1211.126,
++  "cpu": {
++    "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/cpu/results.json",
++    "bytes": 66743,
++    "sha256": "3266d3460ce79dca50337154b882038dcdcdebf3f3c54a8bd4450ce2c7af1d08"
++  },
++  "items": {
++    "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/items/results.json",
++    "bytes": 40706,
++    "sha256": "081661749cbb327baa3e9dc22bbead3c371ad2408519ea74c9cf629fe3608f57"
++  },
++  "item_status": {
++    "status": "PARTIAL",
++    "applied_items": [
++      "B1",
++      "B2",
++      "B3",
++      "B5",
++      "B6",
++      "B7"
++    ],
++    "rolled_back_items": [
++      "B4"
++    ],
++    "partial_items": [
++      "B1",
++      "B3",
++      "B4",
++      "B6"
++    ],
++    "item_acceptance": {
++      "B1": {
++        "status": "applied",
++        "acceptance_scope": "partial",
++        "limitations": [
++          "T5 için bağımsız Legacy hareket/derinlik çifti bulunmadığından kalite reddinde kılavuz ihraç edilmez; yalnız kalite kaynaklı MFG reset oluşmaz.",
++          "Fence değeri karar aşamasında dondurulur; bütün Present boyunca kelimesi kelimesine tek GetCompletedValue çağrısı sağlanmaz. Bekleme öncesi/sonrası doğrulama ve kaynak emekliliği okumaları sürer.",
++          "Ek Execute, Signal ve renk kopyasının gerçek D3D12 sürücü/GPU maliyeti ölçülmedi; yalnız kontrollü C++ sınır muhasebesi ölçüldü."
++        ],
++        "why": "İkinci ve son kabulde 20/20 ilgili grup geçti; güvenli gecikmeli kabul ve kesme karesinde hatalı ihracın önlenmesi doğrulandı. Ayrı Legacy kılavuz çifti yokken kullanıcının izin verdiği eski kılavuz tutma davranışı korundu."
++      },
++      "B2": {
++        "status": "applied",
++        "acceptance_scope": "full",
++        "limitations": [],
++        "why": "İlk kabulde 7 grup/160 vaka geçti. 250 ms ACK, 5 saniyelik emeklilik sınırı, 600 karede 11 Late, ortak doku yazma yasağı ve ilk 120 oyun karesindeki 2000 ms sınırı kontrol edildi."
++      },
++      "B3": {
++        "status": "applied",
++        "acceptance_scope": "partial",
++        "limitations": [
++          "Tek paylaşılan stage ve ACK hâlâ giriş karelerini sıralar; tam CPU/GPU kare örtüşmesi sağlandığı iddia edilmez.",
++          "CPU bekleme azalması Linux üzerinde kontrollü API sınırlarıyla ölçüldü; fiziksel GPU/FPS kazanımı ölçülmedi."
++        ],
++        "why": "İlk kabulde 10 grup/193 vaka geçti. Meşgul bekleme kaldırıldı; tek stage ve tek ACK protokolü güvenlik nedeniyle korundu."
++      },
++      "B4": {
++        "status": "rolled_back",
++        "acceptance_scope": "partial",
++        "limitations": [
++          "NrPresentWaitCapMs ve yeni 100 ms NR-only Present sınırı final üründe yoktur; eski NrQueueBudgetMs davranışı korunur."
++        ],
++        "why": "İkinci ve son kabulde kanonik 34. grup, B1 ile değişmiş GuideReadLease/GuideReadQueue/estimate fixture arayüzü nedeniyle derlenmedi. İki deneme kuralıyla üretim ve fixture değişiklikleri B3 ağacına geri döndürüldü."
++      },
++      "B5": {
++        "status": "applied",
++        "acceptance_scope": "full",
++        "limitations": [],
++        "why": "İkinci ve son kabulde 12 yeni vaka ve kanonik 4/6/27 grupları geçti. auto/on eski ExtraPacing ve sağlayıcı uyumluluğunu korur; off pacing beklemesini ve QPC okumasını atlar. on eski ExtraPacing=false ayarını zorla açmaz."
++      },
++      "B6": {
++        "status": "applied",
++        "acceptance_scope": "partial",
++        "limitations": [
++          "Gerçek OpenGL shared/overlay girişleri tek çifttir; pending kopyada CanWrite beklemeden native kareye geçer.",
++          "Windows, fiziksel GPU, SDK ve oyun çalıştırılmadı; iki farklı girişli CPU fixture sonucu oyun paralelliği/FPS kanıtı değildir."
++        ],
++        "why": "İlk tam kabulde 7/7 grup ve 152/152 vaka geçti; yeni dokuz vaka exact-base RED sonrası GREEN oldu. İki kopya hedefi/allocator/list tutulur, event ve giriş kaynakları gerçek fence tamamlanmasına kadar yaşar. Tek GL giriş çiftinin yeniden yazılmasını engelleyen CanWrite davranışı korundu."
++      },
++      "B7": {
++        "status": "applied",
++        "acceptance_scope": "full",
++        "limitations": [],
++        "why": "Exact-base üzerinde iki gerçek önişlem/derleme başarılı olup MIT konumu/bildirimi kontrolleri RED verdi. İlk kabulde lisans2, Daniel izolasyonu24, standalone1 ve provenance3 olmak üzere 4/4 grup,30/30 vaka geçti. Özgün539bayt ve işlev gövdesi aynı,1991resmi upstream pin kaydı değişmedi."
++      }
++    }
++  },
++  "recipes": [
++    {
++      "role": "core",
++      "recipe": "packaging/h025/rebuild/build-optiscaler-cross.py",
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++        "-B",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/packaging/h025/rebuild/build-optiscaler-cross.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--tools-root",
++        "/workspace/lemmylevni-tools",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core",
++        "--clean",
++        "--jobs",
++        "2",
++        "--shader-compiler",
++        "/workspace/lemmylevni-tools/sm5/compiler/compile.exe",
++        "--windows-runner",
++        "/workspace/lemmylevni-tools/sm5/assets/wibo-x86_64"
++      ],
++      "expected_compile_invocations": 285,
++      "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core",
++      "exit_code": 1,
++      "started_utc": "2026-11-30T03:03:00.192092+00:00",
++      "finished_utc": "2026-11-30T03:19:07.635756+00:00",
++      "seconds": 967.444,
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/core.log",
++      "log_sha256": "23444349f932d4a1200696dc96c06bf241e62c59246fcd0436179ec7f2767faf",
++      "recipe_sha256": "881f0fd8672625594209016febfe35859b6c8ad6b9ea0317eb00d6486b5d4972",
++      "output_absent_before": true,
++      "recipe_timeout_seconds": 3600,
++      "git_clean_after": true,
++      "observed_journal": {
++        "available": true,
++        "journal": {
++          "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core/commands.json",
++          "bytes": 1020386,
++          "sha256": "e39330fe97e9f83c283b87a42ce79dff18a3df3a602f8ba6c805f199db08101a"
++        },
++        "compile_invocations_observed": 285,
++        "successful_compile_invocations_observed": 284,
++        "failed_compile_invocations_observed": 1,
++        "unfinished_compile_invocations_observed": 0
++      },
++      "passed": false,
++      "error": "Recipe exited nonzero"
++    },
++    {
++      "role": "nr",
++      "recipe": "packaging/h025/rebuild/build-mochizuki-cross.py",
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++        "-B",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/packaging/h025/rebuild/build-mochizuki-cross.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--tools-root",
++        "/workspace/lemmylevni-tools",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr",
++        "--clean",
++        "--jobs",
++        "2",
++        "--glslang",
++        "/workspace/lemmylevni-tools/glslang-16.5.0/bin/glslang"
++      ],
++      "expected_compile_invocations": 7,
++      "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr",
++      "exit_code": 0,
++      "started_utc": "2026-11-30T03:19:07.859482+00:00",
++      "finished_utc": "2026-11-30T03:19:58.130569+00:00",
++      "seconds": 50.271,
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/nr.log",
++      "log_sha256": "d8b0a14610f10a509e8da99d5b81d6568a67008d9d449ecf39b0c51f200f7f11",
++      "recipe_sha256": "941e7f5281588e2bb89bc227a7563084435e489099a852a62bce37d7b25ee9a9",
++      "output_absent_before": true,
++      "recipe_timeout_seconds": 3600,
++      "git_clean_after": true,
++      "observed_journal": {
++        "available": true,
++        "journal": {
++          "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr/commands.json",
++          "bytes": 22092,
++          "sha256": "7b14fb8e85405003b7552363d009056f6cac42966a1f3f2faef69abc7fb37a9b"
++        },
++        "compile_invocations_observed": 7,
++        "successful_compile_invocations_observed": 7,
++        "failed_compile_invocations_observed": 0,
++        "unfinished_compile_invocations_observed": 0
++      },
++      "build_report": {
++        "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr/build-result.json",
++        "bytes": 4278,
++        "sha256": "f0895b6c3e5eedbf5830b6f23c3475fe6cdc0fa9192622c235d14afb684376ac"
++      },
++      "compilation": {
++        "compile_invocations": 7,
++        "compile_outputs": [
++          {
++            "command_index": 7,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr/obj/nr_runtime.obj",
++            "bytes": 3254477,
++            "sha256": "b13661a558c516d494d1f4d6915a3bbdd1e07a3ce620b201ed22392bcfbd9dfe"
++          },
++          {
++            "command_index": 8,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr/obj/nr_native_plan.obj",
++            "bytes": 265598,
++            "sha256": "a572e035880acebdaac123c411493e8ef64fe1f743a4556796244b6330b06871"
++          },
++          {
++            "command_index": 9,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr/obj/nr_renodx.obj",
++            "bytes": 598098,
++            "sha256": "f993f84495c02b1177644e09d736c488f02ca75b6bb6e17a2e40760554938acb"
++          },
++          {
++            "command_index": 10,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr/obj/nr_wilsjo2.obj",
++            "bytes": 434862,
++            "sha256": "6a099e4240e9c1ff258a8aeb140fc3cf283feae2f7e669c30433b4a6697d0ce8"
++          },
++          {
++            "command_index": 11,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr/obj/mz_interpose.obj",
++            "bytes": 344853,
++            "sha256": "359482ef4476d775a0f700e8a88a8a5330514127a198d2e80509971be446b433"
++          },
++          {
++            "command_index": 12,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr/obj/MochizukiNrRuntime.obj",
++            "bytes": 2051696,
++            "sha256": "2a3f18dc54e1811834b4bfda627fb46ba2605d52c5c9160048ae47937173e6f0"
++          },
++          {
++            "command_index": 13,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr/obj/mz_rdna3.obj",
++            "bytes": 478677,
++            "sha256": "a6348eb8c6381bf2ae1c3b4e31b5f4e094ebdcaa9c5f281e8f4424ede7fa435e"
++          }
++        ],
++        "cache_messages": [],
++        "reused_owned_objects": 0,
++        "basis": "Role output did not exist before invocation; all expected unique compile outputs were produced by successful journaled clang commands."
++      },
++      "passed": true
++    },
++    {
++      "role": "native",
++      "recipe": "tools/build-mochizuki-native-cross.py",
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++        "-B",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tools/build-mochizuki-native-cross.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--tools-root",
++        "/workspace/lemmylevni-tools",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native",
++        "--clean",
++        "--jobs",
++        "2",
++        "--glslang",
++        "/workspace/lemmylevni-tools/glslang-16.5.0/bin/glslang"
++      ],
++      "expected_compile_invocations": 46,
++      "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native",
++      "exit_code": 0,
++      "started_utc": "2026-11-30T03:19:58.205599+00:00",
++      "finished_utc": "2026-11-30T03:22:29.427632+00:00",
++      "seconds": 151.222,
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/native.log",
++      "log_sha256": "c133c342f28070369fa013181655ac5c71c47bbfcfa6f11c492676bd2f54b8a6",
++      "recipe_sha256": "decd11b9b18f0cf3795c86f99ec7b1f725bd700827108332af9b4c2a9d850004",
++      "output_absent_before": true,
++      "recipe_timeout_seconds": 3600,
++      "git_clean_after": true,
++      "observed_journal": {
++        "available": true,
++        "journal": {
++          "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/commands.json",
++          "bytes": 126817,
++          "sha256": "ae41f9a9e8db345a26c7c4423743900403135ad3b65d17c31972176ed4085956"
++        },
++        "compile_invocations_observed": 46,
++        "successful_compile_invocations_observed": 46,
++        "failed_compile_invocations_observed": 0,
++        "unfinished_compile_invocations_observed": 0
++      },
++      "build_report": {
++        "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/build-result.json",
++        "bytes": 7444,
++        "sha256": "5c14113840863e6360d51be59f1f513ef9a1d12155f1e091517223fb6871948b"
++      },
++      "compilation": {
++        "compile_invocations": 46,
++        "compile_outputs": [
++          {
++            "command_index": 7,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_runtime.obj",
++            "bytes": 3254453,
++            "sha256": "3390ae88bc61cc5b1b1e842a421ccb30aad410ce2019ca6c7ebc8fe9d13e60d3"
++          },
++          {
++            "command_index": 8,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_native_plan.obj",
++            "bytes": 265640,
++            "sha256": "85e61cb04a02a79049b6abf4094d4d7157d26963e6e38ae407fe074ffc29a254"
++          },
++          {
++            "command_index": 9,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_renodx.obj",
++            "bytes": 598098,
++            "sha256": "63976a73bdc976c45e8e708395a2547b39d41e9d67e9fabbea1467a3087c6f28"
++          },
++          {
++            "command_index": 10,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_frame_reuse.obj",
++            "bytes": 783243,
++            "sha256": "fb8673133bf3a867212e398a1590ba6c7b4def87a5245ed9474c2b59d0a38cb4"
++          },
++          {
++            "command_index": 11,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_wilsjo2.obj",
++            "bytes": 434862,
++            "sha256": "5762f080cff7db8b33d01e072fb52f88239d9f65376dbc0a7dd477ac056c48cb"
++          },
++          {
++            "command_index": 12,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_log.obj",
++            "bytes": 158636,
++            "sha256": "9a7e3df3d6d6441e1f5b29bb941d23cf5f7233a057029771f10b9afff8020e06"
++          },
++          {
++            "command_index": 13,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_crash.obj",
++            "bytes": 21752,
++            "sha256": "ee21da4f50bdbb4f413a0a0f409333431ed0541acb85105b524677b3437ffb63"
++          },
++          {
++            "command_index": 14,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_interop.obj",
++            "bytes": 80100,
++            "sha256": "f2ac5e4ed79aeeaf87a6a8f79b4d7f1d89148b0667fa6141ee304c3d93f0f92d"
++          },
++          {
++            "command_index": 15,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_vram_ledger.obj",
++            "bytes": 42728,
++            "sha256": "5d387226c9864119907d4a0d566d038a50532b595bde5fa3ce8b3f3c8b2dd0ac"
++          },
++          {
++            "command_index": 16,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_vkdevice.obj",
++            "bytes": 471798,
++            "sha256": "2a7e3305cb5ebf5d4ef8d14273671e57dddbb05a9b4786c1a70c539ba9e32078"
++          },
++          {
++            "command_index": 17,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_session.obj",
++            "bytes": 1947580,
++            "sha256": "b9e737c3204f1e5222cacb881e6cfbe0a29cfb3abe1d97bea6420a4280445b22"
++          },
++          {
++            "command_index": 18,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_bridge.obj",
++            "bytes": 525250,
++            "sha256": "f925e2ed0c233db8d2841924cb24c4d2e0e7299ca77d848bb0211c4090696a13"
++          },
++          {
++            "command_index": 19,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_d3d12split.obj",
++            "bytes": 267817,
++            "sha256": "d3b548084a43c6a48f45f8b0c777a3dbf01724ebc031d511b361b67491d32767"
++          },
++          {
++            "command_index": 20,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_config.obj",
++            "bytes": 841057,
++            "sha256": "025e240363bb808f6603addb7a08eb821305b644f5ce13b71c15f76ba49d7b2b"
++          },
++          {
++            "command_index": 21,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_dlssnr_model.obj",
++            "bytes": 341805,
++            "sha256": "13f1f5510e0db5a2c6cdf699ed79ee3ea4301cde918344a82e6e7333342e2dbc"
++          },
++          {
++            "command_index": 22,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_renodx_route.obj",
++            "bytes": 10896,
++            "sha256": "5dc0c3f59e41f9a3f25ee211f4a0c3200763ed21295bd0a328af6e4ed4b28cd1"
++          },
++          {
++            "command_index": 23,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_control.obj",
++            "bytes": 144226,
++            "sha256": "cc9d6f04d9ce78f4c24429f6dc94ed0d6e8092fbae3cf71d33adf3fcac429071"
++          },
++          {
++            "command_index": 24,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_screenshot.obj",
++            "bytes": 351349,
++            "sha256": "3d251ede4190b9154f479c3da379e57a69159a60b2ca4e731c54e96c311bfed0"
++          },
++          {
++            "command_index": 25,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_asi_main.obj",
++            "bytes": 1750912,
++            "sha256": "e6aa141c1cb72aae551e5e71985cc524de437fc982e8e727482913371615a880"
++          },
++          {
++            "command_index": 26,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_asi_wilsjo2.obj",
++            "bytes": 1321171,
++            "sha256": "8d2f5ad1588a657acb5a3f736e39500b52d3e5300434416a4bd0845861f75c89"
++          },
++          {
++            "command_index": 27,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_asi_wilsjo2_vk.obj",
++            "bytes": 424861,
++            "sha256": "f2b3f0c6f4abe404c31c134f6705f813147d1abe1e0cd59ccd31404f0ab9cb7f"
++          },
++          {
++            "command_index": 28,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_asi_hudcap.obj",
++            "bytes": 2953561,
++            "sha256": "cd95483516c1ef69f5f4543bf3b071fa76105cac6aef2ac451886ca47dd0fa4b"
++          },
++          {
++            "command_index": 29,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_pe_menu.obj",
++            "bytes": 2805325,
++            "sha256": "ddd1d835006a004c581c0d50f5decb67facf185f336d8c6e58fabca17a6a824b"
++          },
++          {
++            "command_index": 30,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_d3d12_direct_state.obj",
++            "bytes": 1430106,
++            "sha256": "e86d127803b43af03b5746c92ec5e93741fdc4bb5e474d5cec7a6fc3b5e8c1c4"
++          },
++          {
++            "command_index": 31,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_d3d12_passthrough.obj",
++            "bytes": 835612,
++            "sha256": "6a3db22ad663a1fe5decf7d982b64af17fffc7720c3b533d971ea692fa9d7868"
++          },
++          {
++            "command_index": 32,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_d3d12_passthrough_backend.obj",
++            "bytes": 779764,
++            "sha256": "bb322a04bd39c95de2ee1abf1e81666400b16ce4efaabbbc065f2a6d7a2bb88c"
++          },
++          {
++            "command_index": 33,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_d3d12_passthrough_net.obj",
++            "bytes": 550920,
++            "sha256": "d3fac50735bce79cd4fe3f595f2909a8c927870bc9138c314122612410368d03"
++          },
++          {
++            "command_index": 34,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_renodx_d3d12.obj",
++            "bytes": 583572,
++            "sha256": "4ceefae518edfb5fb3e1f2f3bafed7343fc42cb92b34fbb466b8f9be5b660da3"
++          },
++          {
++            "command_index": 35,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_frame_reuse_d3d12.obj",
++            "bytes": 444179,
++            "sha256": "cf980f69bb8e05304942783c4de8205e5134a31ed15a14adc8af7d677939ad3d"
++          },
++          {
++            "command_index": 36,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_d3d12_passthrough_panel.obj",
++            "bytes": 56283,
++            "sha256": "0f63987b27089d27570ded27d0a129f02711bde744f3b59056910783d9a2857f"
++          },
++          {
++            "command_index": 37,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/MochizukiNative.obj",
++            "bytes": 535342,
++            "sha256": "60a3be93da2c4922c7e1d4cdd95de55ad1fbc8a83448265308c09cdff22e3d19"
++          },
++          {
++            "command_index": 38,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/imgui.obj",
++            "bytes": 930814,
++            "sha256": "ba643ef4a50618ff4d84b5d7cdabef554d8310cf216f6f58560159127fa385ef"
++          },
++          {
++            "command_index": 39,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/imgui_draw.obj",
++            "bytes": 377307,
++            "sha256": "6bdb36fb45d4d1abafb6ad5c5c5dacd1223e68a05eacdbe92b2a1bf77549ac61"
++          },
++          {
++            "command_index": 40,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/imgui_tables.obj",
++            "bytes": 113997,
++            "sha256": "07a2f52da01d439dfcd7c8c5133bf195ac59865936e792bb6ff3404d341ab25d"
++          },
++          {
++            "command_index": 41,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/imgui_widgets.obj",
++            "bytes": 393198,
++            "sha256": "73fcefc8f1571874680a300a932838a13b3b59927ebb80666fecf021ff0ec0b6"
++          },
++          {
++            "command_index": 42,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/imgui_impl_dx11.obj",
++            "bytes": 21270,
++            "sha256": "6925aad2970e8c432115d50ae9e161988ea3fb10132df4df2fd6d5bf9a928316"
++          },
++          {
++            "command_index": 43,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/imgui_impl_vulkan.obj",
++            "bytes": 65635,
++            "sha256": "712b265538ad21eaa8a109c4408eb69fc1cc77b0d1d4b57c2e461f1e1fb6b415"
++          },
++          {
++            "command_index": 44,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/imgui_impl_dx12.obj",
++            "bytes": 27274,
++            "sha256": "003b341f16387f08d1240d6c0905d5f9f014f6a285138cd9610d29e0b53b40bb"
++          },
++          {
++            "command_index": 45,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/hook.obj",
++            "bytes": 16356,
++            "sha256": "5da0e4a2d469c7ce03d629590efb35e79c46885af677130beb51374eea07a4d3"
++          },
++          {
++            "command_index": 46,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/buffer.obj",
++            "bytes": 4025,
++            "sha256": "81d185bc14ad30dbdfc1fa2ff3ba97fbc5aa4129f32181592d1c84b553eff53d"
++          },
++          {
++            "command_index": 47,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/trampoline.obj",
++            "bytes": 2461,
++            "sha256": "033fdc2346ae65269740d9863f7b5213a22bc2684ce8cb0acfa05674855b2191"
++          },
++          {
++            "command_index": 48,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/hde64.obj",
++            "bytes": 6310,
++            "sha256": "696243569d29bd0be7edfd88269896c148b92fa1aa97bc9614a2dc86276aaad1"
++          },
++          {
++            "command_index": 50,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/vulkan_lazy_s.obj",
++            "bytes": 12582,
++            "sha256": "51f365916b83d56a0f46044db73f0eab380fb38f78ae7ce86e430a3ee10ec020"
++          },
++          {
++            "command_index": 51,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/vulkan_lazy_c.obj",
++            "bytes": 34941,
++            "sha256": "5741b9f2dbd89e1b592ff99ad4a23d342e0835751040a603d0fdb8f47bb8c9df"
++          },
++          {
++            "command_index": 52,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_vk_front_thunk.obj",
++            "bytes": 628,
++            "sha256": "a6edeabaf920c5fede66f3e348f751c1353e630e7542cb0f9be59934aee96485"
++          },
++          {
++            "command_index": 56,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/native/obj/nr_present_probe.obj",
++            "bytes": 9239,
++            "sha256": "b0ca932a07ed635a443b409bd7dd5c5a1bb4810f3687c6c61f252988d007928c"
++          }
++        ],
++        "cache_messages": [],
++        "reused_owned_objects": 0,
++        "basis": "Role output did not exist before invocation; all expected unique compile outputs were produced by successful journaled clang commands."
++      },
++      "passed": true
++    },
++    {
++      "role": "host",
++      "recipe": "tools/build-dx9-host-cross.py",
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++        "-B",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tools/build-dx9-host-cross.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--toolchain",
++        "/workspace/lemmylevni-tools",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/host",
++        "--revision",
++        "b291d82e1610dded141b16f540552449c7702a59"
++      ],
++      "expected_compile_invocations": 1,
++      "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/host",
++      "exit_code": 0,
++      "started_utc": "2026-11-30T03:22:29.547814+00:00",
++      "finished_utc": "2026-11-30T03:22:33.122967+00:00",
++      "seconds": 3.575,
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/host.log",
++      "log_sha256": "4f39051746962d25471498eac2b5ccfa3e0018fdab8d04e61893a6c4cd9174b1",
++      "recipe_sha256": "d13ce582d4ad967d9a4f097d466524e63a510cb68d6b3f095416d4eae31bc57b",
++      "output_absent_before": true,
++      "recipe_timeout_seconds": 3600,
++      "git_clean_after": true,
++      "observed_journal": {
++        "available": true,
++        "journal": {
++          "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/host/build-result.json",
++          "bytes": 8170,
++          "sha256": "5c600d43d4b7e6df8e33e84e4a995224ffaa85e55a484edde486740d7e57b952"
++        },
++        "compile_invocations_observed": 1,
++        "successful_compile_invocations_observed": 1,
++        "failed_compile_invocations_observed": 0,
++        "unfinished_compile_invocations_observed": 0
++      },
++      "build_report": {
++        "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/host/build-result.json",
++        "bytes": 8170,
++        "sha256": "5c600d43d4b7e6df8e33e84e4a995224ffaa85e55a484edde486740d7e57b952"
++      },
++      "compilation": {
++        "compile_invocations": 1,
++        "compile_outputs": [
++          {
++            "command_index": 0,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/host/host.obj",
++            "bytes": 116288,
++            "sha256": "2f0a7b7cf9223c34dff1b6e30000047f058ca5a36c08b3ca703c0ceb978e015a"
++          }
++        ],
++        "cache_messages": [],
++        "reused_owned_objects": 0,
++        "basis": "Role output did not exist before invocation; all expected unique compile outputs were produced by successful journaled clang commands."
++      },
++      "passed": true
++    },
++    {
++      "role": "dxgi",
++      "recipe": "tools/build-dxgi-proxy-cross.py",
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++        "-B",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tools/build-dxgi-proxy-cross.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--toolchain",
++        "/workspace/lemmylevni-tools",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/dxgi",
++        "--revision",
++        "b291d82e1610dded141b16f540552449c7702a59",
++        "--kind",
++        "dxgi"
++      ],
++      "expected_compile_invocations": 5,
++      "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/dxgi",
++      "exit_code": 0,
++      "started_utc": "2026-11-30T03:22:33.176558+00:00",
++      "finished_utc": "2026-11-30T03:22:43.069477+00:00",
++      "seconds": 9.893,
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/dxgi.log",
++      "log_sha256": "674bd1791de04144acdff2dd709dffdff514f65f874c0e5d6e6ba13d0c012300",
++      "recipe_sha256": "cf1109aabd5593af646be50df338ea7ead54a9ef194eb93d983d0c706057f868",
++      "output_absent_before": true,
++      "recipe_timeout_seconds": 3600,
++      "git_clean_after": true,
++      "observed_journal": {
++        "available": true,
++        "journal": {
++          "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/dxgi/build-result.json",
++          "bytes": 22539,
++          "sha256": "c6cb4dc9b8975fa645ae6d363a33dde296eed19672af3a1d1ee8fcdb3fabfdab"
++        },
++        "compile_invocations_observed": 5,
++        "successful_compile_invocations_observed": 5,
++        "failed_compile_invocations_observed": 0,
++        "unfinished_compile_invocations_observed": 0
++      },
++      "build_report": {
++        "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/dxgi/build-result.json",
++        "bytes": 22539,
++        "sha256": "c6cb4dc9b8975fa645ae6d363a33dde296eed19672af3a1d1ee8fcdb3fabfdab"
++      },
++      "compilation": {
++        "compile_invocations": 5,
++        "compile_outputs": [
++          {
++            "command_index": 1,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/dxgi/obj/0-proxy_dxgi.obj",
++            "bytes": 298139,
++            "sha256": "cff428ddbf921c0c40735d0a555b8ea56646f13e22e2cecfa64c9037d1cc0cff"
++          },
++          {
++            "command_index": 2,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/dxgi/obj/1-buffer.obj",
++            "bytes": 1998,
++            "sha256": "66e9e611b475f3591e543d0aa884d06022aa4160bbd15c1843357ac0c7028686"
++          },
++          {
++            "command_index": 3,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/dxgi/obj/2-hook.obj",
++            "bytes": 13278,
++            "sha256": "81a988f83c942b5079b697575e777503b32420cc2900054e61f230a30b5bafea"
++          },
++          {
++            "command_index": 4,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/dxgi/obj/3-trampoline.obj",
++            "bytes": 2229,
++            "sha256": "3165e8b13523fc624500a6f140941f550af2340757563d3f4e3df0c4c2e8dd74"
++          },
++          {
++            "command_index": 5,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/dxgi/obj/4-hde32.obj",
++            "bytes": 6054,
++            "sha256": "b919d501d7dd7d1bf144032e39c5299491e996d0efbc55570ac0c69af5f44b05"
++          }
++        ],
++        "cache_messages": [],
++        "reused_owned_objects": 0,
++        "basis": "Role output did not exist before invocation; all expected unique compile outputs were produced by successful journaled clang commands."
++      },
++      "passed": true
++    },
++    {
++      "role": "d3d9",
++      "recipe": "tools/build-dxgi-proxy-cross.py",
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++        "-B",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tools/build-dxgi-proxy-cross.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--toolchain",
++        "/workspace/lemmylevni-tools",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/d3d9",
++        "--revision",
++        "b291d82e1610dded141b16f540552449c7702a59",
++        "--kind",
++        "d3d9"
++      ],
++      "expected_compile_invocations": 1,
++      "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/d3d9",
++      "exit_code": 0,
++      "started_utc": "2026-11-30T03:22:43.134041+00:00",
++      "finished_utc": "2026-11-30T03:22:48.966899+00:00",
++      "seconds": 5.833,
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/d3d9.log",
++      "log_sha256": "3c2458860d62d843e16ce349b38fdb3b1398f72ca95cdbfdd20c92419c9554a0",
++      "recipe_sha256": "cf1109aabd5593af646be50df338ea7ead54a9ef194eb93d983d0c706057f868",
++      "output_absent_before": true,
++      "recipe_timeout_seconds": 3600,
++      "git_clean_after": true,
++      "observed_journal": {
++        "available": true,
++        "journal": {
++          "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/d3d9/build-result.json",
++          "bytes": 12801,
++          "sha256": "b99025b25db2975593ddd223b01732b9149eabbb66d7ca48d05e9f5a06528334"
++        },
++        "compile_invocations_observed": 1,
++        "successful_compile_invocations_observed": 1,
++        "failed_compile_invocations_observed": 0,
++        "unfinished_compile_invocations_observed": 0
++      },
++      "build_report": {
++        "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/d3d9/build-result.json",
++        "bytes": 12801,
++        "sha256": "b99025b25db2975593ddd223b01732b9149eabbb66d7ca48d05e9f5a06528334"
++      },
++      "compilation": {
++        "compile_invocations": 1,
++        "compile_outputs": [
++          {
++            "command_index": 1,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/d3d9/obj/0-proxy.obj",
++            "bytes": 208600,
++            "sha256": "89b6f3a34d4dd7c85c26eea9c58c25757546883a46a2c6f3413f010c56c1c378"
++          }
++        ],
++        "cache_messages": [],
++        "reused_owned_objects": 0,
++        "basis": "Role output did not exist before invocation; all expected unique compile outputs were produced by successful journaled clang commands."
++      },
++      "passed": true
++    },
++    {
++      "role": "opengl32",
++      "recipe": "tools/build-dxgi-proxy-cross.py",
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++        "-B",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tools/build-dxgi-proxy-cross.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--toolchain",
++        "/workspace/lemmylevni-tools",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/opengl32",
++        "--revision",
++        "b291d82e1610dded141b16f540552449c7702a59",
++        "--kind",
++        "opengl32"
++      ],
++      "expected_compile_invocations": 1,
++      "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/opengl32",
++      "exit_code": 0,
++      "started_utc": "2026-11-30T03:22:49.024321+00:00",
++      "finished_utc": "2026-11-30T03:22:54.710324+00:00",
++      "seconds": 5.686,
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/opengl32.log",
++      "log_sha256": "4c19c55685d602495c009e2571018c131bd95b5229dac3b20127a314abe5ff7f",
++      "recipe_sha256": "cf1109aabd5593af646be50df338ea7ead54a9ef194eb93d983d0c706057f868",
++      "output_absent_before": true,
++      "recipe_timeout_seconds": 3600,
++      "git_clean_after": true,
++      "observed_journal": {
++        "available": true,
++        "journal": {
++          "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/opengl32/build-result.json",
++          "bytes": 21654,
++          "sha256": "cbbf7ed13cec86c3dd1893b0b94f34b10703870dfe444e4515d3ab922d5b8e32"
++        },
++        "compile_invocations_observed": 1,
++        "successful_compile_invocations_observed": 1,
++        "failed_compile_invocations_observed": 0,
++        "unfinished_compile_invocations_observed": 0
++      },
++      "build_report": {
++        "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/opengl32/build-result.json",
++        "bytes": 21654,
++        "sha256": "cbbf7ed13cec86c3dd1893b0b94f34b10703870dfe444e4515d3ab922d5b8e32"
++      },
++      "compilation": {
++        "compile_invocations": 1,
++        "compile_outputs": [
++          {
++            "command_index": 1,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/opengl32/obj/0-proxy_gl.obj",
++            "bytes": 272621,
++            "sha256": "ea83b05bc0cdf874d244e546af1f1388bd263b2e7e888b0ceb5c4c1872bff95f"
++          }
++        ],
++        "cache_messages": [],
++        "reused_owned_objects": 0,
++        "basis": "Role output did not exist before invocation; all expected unique compile outputs were produced by successful journaled clang commands."
++      },
++      "passed": true
++    },
++    {
++      "role": "daniel-carrier",
++      "recipe": "packaging/v236/carrier.py",
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++        "-B",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/packaging/v236/carrier.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--tools-root",
++        "/workspace/lemmylevni-tools",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/daniel-carrier"
++      ],
++      "expected_compile_invocations": 1,
++      "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/daniel-carrier",
++      "exit_code": 0,
++      "started_utc": "2026-11-30T03:22:54.765429+00:00",
++      "finished_utc": "2026-11-30T03:23:00.296361+00:00",
++      "seconds": 5.531,
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/daniel-carrier.log",
++      "log_sha256": "422049dc1a5e6de04aab81912c6724517c92bacf457b9ec0b7e2c82ba7311386",
++      "recipe_sha256": "95085f695555cf56e587835a93ba9894e6a07b6c5b1ef86655179d54ab5f93dc",
++      "output_absent_before": true,
++      "recipe_timeout_seconds": 3600,
++      "git_clean_after": true,
++      "observed_journal": {
++        "available": true,
++        "journal": {
++          "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/daniel-carrier/build-result.json",
++          "bytes": 7557,
++          "sha256": "2e5ac97e0cd47d8e5641120396e69b49febafd5bc8b73ac0a229f694feb73ca5"
++        },
++        "compile_invocations_observed": 1,
++        "successful_compile_invocations_observed": 1,
++        "failed_compile_invocations_observed": 0,
++        "unfinished_compile_invocations_observed": 0
++      },
++      "build_report": {
++        "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/daniel-carrier/build-result.json",
++        "bytes": 7557,
++        "sha256": "2e5ac97e0cd47d8e5641120396e69b49febafd5bc8b73ac0a229f694feb73ca5"
++      },
++      "compilation": {
++        "compile_invocations": 1,
++        "compile_outputs": [
++          {
++            "command_index": 0,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/daniel-carrier/carrier.obj",
++            "bytes": 37927,
++            "sha256": "d59e3754cbfbd650d90b276b67158abd7a3406a86919a4becd059dde276f32f9"
++          }
++        ],
++        "cache_messages": [],
++        "reused_owned_objects": 0,
++        "basis": "Role output did not exist before invocation; all expected unique compile outputs were produced by successful journaled clang commands."
++      },
++      "passed": true
++    },
++    {
++      "role": "nr-replay",
++      "recipe": "tools/build-nr-replay-cross.py",
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++        "-B",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tools/build-nr-replay-cross.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--toolchain",
++        "/workspace/lemmylevni-tools",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr-replay",
++        "--revision",
++        "b291d82e1610dded141b16f540552449c7702a59"
++      ],
++      "expected_compile_invocations": 1,
++      "output": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr-replay",
++      "exit_code": 0,
++      "started_utc": "2026-11-30T03:23:00.353028+00:00",
++      "finished_utc": "2026-11-30T03:23:09.043313+00:00",
++      "seconds": 8.69,
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/orchestration/nr-replay.log",
++      "log_sha256": "23705287ff504b92ab12dc6d134c84dc2b06b1784ea7413f5bda7b042de7bfef",
++      "recipe_sha256": "48817a0e76448e5f0c07c887a0544933772034e5d7c3f0b2cba78fab318ba946",
++      "output_absent_before": true,
++      "recipe_timeout_seconds": 3600,
++      "git_clean_after": true,
++      "observed_journal": {
++        "available": true,
++        "journal": {
++          "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr-replay/build-result.json",
++          "bytes": 7320,
++          "sha256": "ecbeb880d17c0c8335d05c92f346da8ef669892c1f05278de84a7dc2258144a0"
++        },
++        "compile_invocations_observed": 1,
++        "successful_compile_invocations_observed": 1,
++        "failed_compile_invocations_observed": 0,
++        "unfinished_compile_invocations_observed": 0
++      },
++      "build_report": {
++        "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr-replay/build-result.json",
++        "bytes": 7320,
++        "sha256": "ecbeb880d17c0c8335d05c92f346da8ef669892c1f05278de84a7dc2258144a0"
++      },
++      "compilation": {
++        "compile_invocations": 1,
++        "compile_outputs": [
++          {
++            "command_index": 0,
++            "path": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/nr-replay/replay.obj",
++            "bytes": 1143472,
++            "sha256": "85bd7bc457f95eef76da78aa65e7855f308fdb7fd9483beade3f3791da9f0df2"
++          }
++        ],
++        "cache_messages": [],
++        "reused_owned_objects": 0,
++        "basis": "Role output did not exist before invocation; all expected unique compile outputs were produced by successful journaled clang commands."
++      },
++      "passed": true
++    }
++  ],
++  "recipes_passed": 8,
++  "recipes_failed": 1,
++  "recipes_not_run": 0,
++  "owned_pe_roles_verified": [],
++  "owned_binaries": {},
++  "errors": [
++    "One or more native recipes failed"
++  ],
++  "compile_invocations_observed": 348,
++  "compiled_invocations": 347,
++  "compile_counts_complete": false,
++  "reused_owned_objects": null,
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false,
++  "orchestration": {
++    "path": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/packaging/v113/run_native.py",
++    "bytes": 23166,
++    "sha256": "8f8015b6f48bec4b0a8c625009fe389c548b0fc5dee9701c8323ee387d6ad3ca"
++  }
++}
