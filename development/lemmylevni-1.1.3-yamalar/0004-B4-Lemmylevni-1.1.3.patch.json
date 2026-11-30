@@ -1,0 +1,23 @@
+{
+  "item": "B4",
+  "number": 4,
+  "filename": "0004-B4-Lemmylevni-1.1.3.patch",
+  "bytes": 49704,
+  "sha256": "da0e5d5a7adbc183829eaf0a11ea1e5eb73e62486914dead7c415f12b5eab615",
+  "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
+  "base_tree": "cf584044f5ad3ef16dec8ff52d8df3239967a99b",
+  "source_commit": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
+  "source_parent": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+  "source_tree": "1f3015af4aafdd4fe30ba97b522f43b1e382eb9f",
+  "git_am_verified": true,
+  "recovered_commit": "ddb7701fa6704c1235579367febfb256b1f0622e",
+  "recovered_tree": "1f3015af4aafdd4fe30ba97b522f43b1e382eb9f",
+  "summary_tr": "YAPILMADI: İki kabul denemesi başarısız. İkinci koşuda 40 yeni vaka ve dört eski grup geçti; group34 B1 fixture imza eksikliğiyle derlenemedi. B4 üretim ve test değişiklikleri tamamen geri alındı; 11907 eski tracked dosya B3 ile birebir. NrPresentWaitCapMs/100ms sınırı uygulanmadı. Bu yama yalnız karar ve rollback kanıtını içerir.",
+  "github_bytes_verified": true,
+  "library_saved": true,
+  "github_commit": "0e8c4c315c61d22aa84601fb808816dbc7740bc3",
+  "github_blob": "d2248cfd40d8de2232ca10da3ae44a510dece94b",
+  "github_url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/blob/0e8c4c315c61d22aa84601fb808816dbc7740bc3/development/lemmylevni-1.1.3-yamalar/0004-B4-Lemmylevni-1.1.3.patch",
+  "library_file_id": "libfile_fde3_f-2433461f313c8191a8570e1e4cb29fe6_9b76d0a6c7548191b8ed6c61adf04117",
+  "remote_sha256": "da0e5d5a7adbc183829eaf0a11ea1e5eb73e62486914dead7c415f12b5eab615"
+}
