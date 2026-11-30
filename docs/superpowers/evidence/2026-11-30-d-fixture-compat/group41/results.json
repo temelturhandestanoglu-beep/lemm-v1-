@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "passed": true,
+  "changed_file": "tests/stall_snapshot.cpp.in",
+  "only_change": "#include \"telemetry/LemmylevniMeasure.h\"",
+  "all_other_fixture_bytes_identical": true,
+  "generator_and_production_unchanged": true,
+  "source_sha256": {
+    "tests/stall_snapshot.cpp.in": "a15bd798881afbeb3b592fa751d3b1991c4114b91eac7e6c0e4f525a7de182a8",
+    "tests/test_nr_frame_diagnostics.py": "62e0c23b28bbbc063269638ad15e47708865495d8c2347faf5ae6df1ef2aa625",
+    "tests/test_nr_completion_155.py": "d0dd0371c248589398d5add6215404275284cdc477fc5155340bbd890e6aa354",
+    "OptiScaler/menu/LemmylevniStall.h": "be6565360e7b84294b4768dca93c2c6eb78ba772716abd00c59f1227a13f377b",
+    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
+    "OptiScaler/diagnostics/TrySnapshot.h": "0975aae3634e27a569965052027a031d768ad64bd330e1d933a095a51d887ef1"
+  },
+  "red_log_sha256": "c54b517d23644b21582edcda753d5207f0672e320f511b38383035200f736622",
+  "child_compile_run_steps": 4,
+  "parent_steps": 5,
+  "nested_timing_steps": 9,
+  "results_sha256": {
+    "green-frames/results.json": "b941c674955bb412abce89df29aa9c0b7b965978fa986e39e8b05bf83436f19b",
+    "green-completion/results.json": "4cab2ed7c61be77560e6033a7a304a786db94af5521e183a7b8c04204237181a",
+    "green-completion/timing/results.json": "d145c2ff021da9f930035400f0a73e228c3c5be2aff2e86b6ee56d8970bc8a51"
+  },
+  "software_vulkan_icd": "/workspace/lemmylevni-tools/software-vulkan/lavapipe.json",
+  "windows_executed": false,
+  "physical_gpu_executed": false
+}

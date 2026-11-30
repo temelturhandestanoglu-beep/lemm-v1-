@@ -1,0 +1,71 @@
+{
+  "commands": [
+    {
+      "name": "nr_frame_diagnostics_compile",
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=undefined",
+        "-pthread",
+        "-I/workspace/scratch/a61e04918716/src/OptiScaler",
+        "/workspace/scratch/a61e04918716/src/tests/nr_frame_diagnostics.cpp",
+        "-o",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-frames/nr_frame_diagnostics"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "nr_frame_diagnostics_run",
+      "command": [
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-frames/nr_frame_diagnostics",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-frames/frame-logs"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "stall_snapshot_compile",
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=undefined",
+        "-pthread",
+        "-I/workspace/scratch/a61e04918716/src/OptiScaler",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-frames/stall_snapshot.cpp",
+        "-o",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-frames/stall_snapshot"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "stall_snapshot_run",
+      "command": [
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-frames/stall_snapshot"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "sources": {
+    "OptiScaler/diagnostics/NrFrameDiagnostics.h": "f05cd22d6a24055de8f9bb7dacb0fe1428ee7ed76766dc78eaad6ac28f1f16bb",
+    "OptiScaler/diagnostics/TrySnapshot.h": "0975aae3634e27a569965052027a031d768ad64bd330e1d933a095a51d887ef1",
+    "OptiScaler/dlssnr/amd/RetainedQueue.h": "c4446bacd8877ea17dbfc87f3e390ec41718cb2b1c10c2fbcf3469862d24310a",
+    "OptiScaler/menu/LemmylevniStall.h": "be6565360e7b84294b4768dca93c2c6eb78ba772716abd00c59f1227a13f377b",
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "c43eac581c89d24c795cd65131ba8668b79e229ef63943c216975b36c35698dc",
+    "tests/nr_frame_diagnostics.cpp": "8b38fae0fd7bbf6e9d7d7a13621820fc60da1087c4b0f6dab8a2505e7cd29a5e",
+    "tests/stall_snapshot.cpp.in": "a15bd798881afbeb3b592fa751d3b1991c4114b91eac7e6c0e4f525a7de182a8",
+    "tests/test_nr_frame_diagnostics.py": "62e0c23b28bbbc063269638ad15e47708865495d8c2347faf5ae6df1ef2aa625"
+  },
+  "portable_cpu_tested": true,
+  "amd_bridge_compiled": false,
+  "windows_executed": false,
+  "gpu_executed": false
+}

@@ -1,0 +1,107 @@
+owner 0 PASS ordered transitions, failed preparation, fence drain, stale request/source, independent owners
+profiles 0 PASS live Off/profile request boundaries
+profiles 0 PASS profiles actual_config_selector_and_present_owner=true
+all-pairs 0 PASS all-pairs actual_config_selector_and_present_owner=true
+failed-target 0 PASS failed-target actual_config_selector_and_present_owner=true
+fence-drain 0 PASS fence-drain actual_config_selector_and_present_owner=true
+present-routing 0 PASS present-routing actual_config_selector_and_present_owner=true
+cancel-off-candidate 0 PASS cancel-off-candidate actual_config_selector_and_present_owner=true
+disabled-profile 0 PASS disabled-profile actual_config_selector_and_present_owner=true
+source-retirement 0 PASS source-retirement actual_config_selector_and_present_owner=true
+native-cold 0 PASS native-cold actual_config_selector_and_present_owner=true
+native-completed-before-select 0 PASS native-completed-before-select actual_config_selector_and_present_owner=true
+daniel-stale-completion 0 PASS daniel-stale-completion actual_config_selector_and_present_owner=true
+native-callback 0 PASS native-callback actual_config_selector_and_present_owner=true
+native-receipt 0 PASS native-receipt actual_config_selector_and_present_owner=true
+native-stale-receipt 0 PASS native-stale-receipt actual_config_selector_and_present_owner=true
+native-cancel-reselect 0 PASS native-cancel-reselect actual_config_selector_and_present_owner=true
+native-tail 0 PASS native-tail actual_config_selector_and_present_owner=true
+native-worker 0 PASS native-worker actual_config_selector_and_present_owner=true
+native-unknown-submit 0 PASS native-unknown-submit actual_config_selector_and_present_owner=true
+daniel-ready 0 PASS daniel-ready real_prepare_bodies=true no_gpu_submission=true
+daniel-no-substitution 0 PASS daniel-no-substitution real_prepare_bodies=true no_gpu_submission=true
+daniel-partial 0 PASS daniel-partial real_prepare_bodies=true no_gpu_submission=true
+daniel-busy 0 PASS daniel-busy real_prepare_bodies=true no_gpu_submission=true
+daniel-no-native-probe 0 PASS daniel-no-native-probe real_prepare_bodies=true no_gpu_submission=true
+daniel-progress-after-prepare 0 PASS daniel-progress-after-prepare real_prepare_bodies=true no_gpu_submission=true
+daniel-context-reuse 0 PASS daniel-context-reuse real_prepare_bodies=true no_gpu_submission=true
+daniel-runtime-pending 0 PASS daniel-runtime-pending real_prepare_bodies=true no_gpu_submission=true
+daniel-hooks-unavailable 0 PASS daniel-hooks-unavailable real_prepare_bodies=true no_gpu_submission=true
+daniel-device-broken 0 PASS daniel-device-broken real_prepare_bodies=true no_gpu_submission=true
+daniel-stopped 0 PASS daniel-stopped real_prepare_bodies=true no_gpu_submission=true
+daniel-exiting 0 PASS daniel-exiting real_prepare_bodies=true no_gpu_submission=true
+daniel-invalid-size 0 PASS daniel-invalid-size real_prepare_bodies=true no_gpu_submission=true
+daniel-missing-colour 0 PASS daniel-missing-colour real_prepare_bodies=true no_gpu_submission=true
+daniel-foreign-colour 0 PASS daniel-foreign-colour real_prepare_bodies=true no_gpu_submission=true
+daniel-unsupported-colour 0 PASS daniel-unsupported-colour real_prepare_bodies=true no_gpu_submission=true
+daniel-multisample 0 PASS daniel-multisample real_prepare_bodies=true no_gpu_submission=true
+daniel-context-failure 0 PASS daniel-context-failure real_prepare_bodies=true no_gpu_submission=true
+daniel-output-failure 0 PASS daniel-output-failure real_prepare_bodies=true no_gpu_submission=true
+daniel-staging-failure 0 PASS daniel-staging-failure real_prepare_bodies=true no_gpu_submission=true
+daniel-converter-failure 0 PASS daniel-converter-failure real_prepare_bodies=true no_gpu_submission=true
+daniel-srgb-staging 0 PASS daniel-srgb-staging real_prepare_bodies=true no_gpu_submission=true
+daniel-denied-srv-staging 0 PASS daniel-denied-srv-staging real_prepare_bodies=true no_gpu_submission=true
+daniel-pending-receipt 0 PASS daniel-pending-receipt real_prepare_bodies=true no_gpu_submission=true
+daniel-submitted-inactive 0 PASS daniel-submitted-inactive real_prepare_bodies=true no_gpu_submission=true
+daniel-failed-fit-retry 0 PASS daniel-failed-fit-retry real_prepare_bodies=true no_gpu_submission=true
+daniel-failed-context-retry 0 PASS daniel-failed-context-retry real_prepare_bodies=true no_gpu_submission=true
+daniel-failed-converter-retry 0 PASS daniel-failed-converter-retry real_prepare_bodies=true no_gpu_submission=true
+daniel-failed-layout-change 0 PASS daniel-failed-layout-change real_prepare_bodies=true no_gpu_submission=true
+daniel-fast-recovery 0 PASS daniel-fast-recovery real_prepare_bodies=true no_gpu_submission=true
+daniel-fast-ready 0 PASS daniel-fast-ready real_prepare_bodies=true no_gpu_submission=true
+daniel-capacity-fit 0 PASS daniel-capacity-fit real_prepare_bodies=true no_gpu_submission=true
+daniel-capacity-convert 0 PASS daniel-capacity-convert real_prepare_bodies=true no_gpu_submission=true
+mochi-route-closed 0 PASS mochi-route-closed real_prepare_bodies=true no_gpu_submission=true
+mochi-hot-session-cold-model 0 PASS mochi-hot-session-cold-model real_prepare_bodies=true no_gpu_submission=true
+mochi-worker-retention 0 retained=6 daniel=1 dropped=0 PASS mochi-worker-retention real_prepare_bodies=true no_gpu_submission=true
+mochi-builder 0 PASS mochi-builder real_prepare_bodies=true no_gpu_submission=true
+mochi-feature 0 PASS mochi-feature real_prepare_bodies=true no_gpu_submission=true
+mochi-unavailable 0 PASS mochi-unavailable real_prepare_bodies=true no_gpu_submission=true
+mochi-guides 0 PASS mochi-guides real_prepare_bodies=true no_gpu_submission=true
+mochi-depth-stencil 0 PASS mochi-depth-stencil real_prepare_bodies=true no_gpu_submission=true
+capacity-off 0 PASS capacity-off host_starts=1
+capacity-mochi 0 PASS capacity-mochi host_starts=1
+capacity-fg 0 PASS capacity-fg host_starts=1
+owner-union 0 PASS owner-union host_starts=1
+stale-owner 0 PASS stale-owner host_starts=1
+write-retry 0 PASS write-retry host_starts=1
+model-drain 0 PASS model-drain host_starts=1
+settings-race 0 PASS settings-race host_starts=1
+bounded-owners 0 PASS bounded-owners host_starts=1
+rapid-demand 0 PASS rapid-demand host_starts=1
+PASS live-off production IFeature geometry preserved
+PASS profile-edits production IFeature geometry preserved
+PASS live-on production IFeature geometry preserved
+PASS split-preference production IFeature geometry preserved
+PASS enlargement-stage production IFeature geometry preserved
+PASS reinitialize production IFeature geometry preserved
+PASS failed-init production IFeature geometry preserved
+PASS dynamic-render production IFeature geometry preserved
+d1277e4681563df2aa10b959bf91022c4df7fbb469cc08bd084ce256ea2edbd8  /workspace/lemmylevni-tools/software-vulkan/lavapipe.json
+compile 0 
+run 0 PASS real fence-only completion, exact reset masks, append-only ABI and bounded local-frame correlation
+
+getinfo-submit-tail 0 ...
+----------------------------------------------------------------------
+Ran 3 tests in 7.675s
+
+OK
+
+frame-diagnostics 1 nr_frame_diagnostics compile 0 
+nr_frame_diagnostics run 0 PASS queue lifetime, bounded frame events/logs, unknown age and coherent snapshots
+
+stall_snapshot compile 1 /workspace/library-files/lemmylevni-1.1.4-20261130/final2-cpu/runner-temp/group-41/runner/release2381/nr-completion/frames/stall_snapshot.cpp: In function ‘void Lemmylevni::Stall::Watch()’:
+/workspace/library-files/lemmylevni-1.1.4-20261130/final2-cpu/runner-temp/group-41/runner/release2381/nr-completion/frames/stall_snapshot.cpp:82:29: error: ‘Lemmylevni::Measure’ has not been declared
+   82 |                 Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::Stall);
+      |                             ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/final2-cpu/runner-temp/group-41/runner/release2381/nr-completion/frames/stall_snapshot.cpp:82:56: error: ‘Lemmylevni::Measure’ has not been declared
+   82 |                 Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::Stall);
+      |                                                        ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/final2-cpu/runner-temp/group-41/runner/release2381/nr-completion/frames/stall_snapshot.cpp:92:29: error: ‘Lemmylevni::Measure’ has not been declared
+   92 |                 Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::Stall);
+      |                             ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/final2-cpu/runner-temp/group-41/runner/release2381/nr-completion/frames/stall_snapshot.cpp:92:56: error: ‘Lemmylevni::Measure’ has not been declared
+   92 |                 Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::Stall);
+      |                                                        ^~~~~~~
+
+

@@ -10,6 +10,7 @@
 #include <cassert>
 #include <iostream>
 #include "diagnostics/TrySnapshot.h"
+#include "telemetry/LemmylevniMeasure.h"
 using HWND=void*;using HMODULE=void*;using LPCWSTR=const wchar_t*;using DWORD=unsigned long;
 constexpr int GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=1,GET_MODULE_HANDLE_EX_FLAG_PIN=2;
 static double clockMs=1000;

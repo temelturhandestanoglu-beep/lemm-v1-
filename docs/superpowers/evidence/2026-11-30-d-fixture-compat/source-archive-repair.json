@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "recorded_utc": "2026-11-30T10:26:57.457185+00:00",
+  "action": "Restore local read/write permission bits to committed Git modes",
+  "files": [
+    {
+      "path": "OptiScaler/dlssnr/amd/NrColourGuardApplyShader.h",
+      "before": "0600",
+      "after": "0644",
+      "git_mode": "100644",
+      "sha256": "f925bdd762b6c8708f83daa58c4f4b01d9adf26bbd026e740f6250c652a6b870",
+      "contents_unchanged": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/NrColourGuardReduceShader.h",
+      "before": "0600",
+      "after": "0644",
+      "git_mode": "100644",
+      "sha256": "a6a361918bdefc735585f657ce320ab487369ffedbd87f4483bb8d370dd0aaea",
+      "contents_unchanged": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/NrColourGuardTilesShader.h",
+      "before": "0600",
+      "after": "0644",
+      "git_mode": "100644",
+      "sha256": "e231e6abf2470ac9823e3c193e2e8b9fc13fadd3f21c26923257713e7949b7ee",
+      "contents_unchanged": true
+    }
+  ],
+  "source_content_or_git_mode_changed": false
+}

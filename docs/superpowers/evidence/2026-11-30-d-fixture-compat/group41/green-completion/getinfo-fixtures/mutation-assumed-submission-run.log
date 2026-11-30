@@ -1,0 +1,36 @@
+PASS meter readback confirms only a real accepted GPU submission
+PASS timing arms only on real submit, including post-submit D3D wait failure
+PASS actual submit publishes Fast only after recording, real submit and output application
+PASS submit alone never publishes GPU completion
+PASS actual submit arms completion independently of queries; skipped/failed submit cannot complete
+PASS meter readback confirms only a real accepted GPU submission
+PASS timing arms only on real submit, including post-submit D3D wait failure
+PASS actual submit publishes Fast only after recording, real submit and output application
+PASS submit alone never publishes GPU completion
+PASS actual submit arms completion independently of queries; skipped/failed submit cannot complete
+PASS meter readback confirms only a real accepted GPU submission
+PASS timing arms only on real submit, including post-submit D3D wait failure
+FAIL actual submit publishes Fast only after recording, real submit and output application
+PASS submit alone never publishes GPU completion
+PASS actual submit arms completion independently of queries; skipped/failed submit cannot complete
+FAIL drop-submit hook does not fabricate active status
+PASS meter readback confirms only a real accepted GPU submission
+PASS timing arms only on real submit, including post-submit D3D wait failure
+PASS actual submit publishes Fast only after recording, real submit and output application
+PASS submit alone never publishes GPU completion
+PASS actual submit arms completion independently of queries; skipped/failed submit cannot complete
+PASS meter readback confirms only a real accepted GPU submission
+PASS timing arms only on real submit, including post-submit D3D wait failure
+PASS actual submit publishes Fast only after recording, real submit and output application
+PASS submit alone never publishes GPU completion
+PASS actual submit arms completion independently of queries; skipped/failed submit cannot complete
+PASS meter readback confirms only a real accepted GPU submission
+PASS timing arms only on real submit, including post-submit D3D wait failure
+PASS actual submit publishes Fast only after recording, real submit and output application
+PASS submit alone never publishes GPU completion
+PASS actual submit arms completion independently of queries; skipped/failed submit cannot complete
+PASS meter readback confirms only a real accepted GPU submission
+PASS timing arms only on real submit, including post-submit D3D wait failure
+PASS actual submit publishes Fast only after recording, real submit and output application
+PASS submit alone never publishes GPU completion
+PASS actual submit arms completion independently of queries; skipped/failed submit cannot complete

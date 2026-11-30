@@ -1,0 +1,46 @@
+{
+  "stage": "fixture37 GREEN",
+  "command": [
+    "python3",
+    "-B",
+    "tests/test_nr_build_contract164.py",
+    "-v"
+  ],
+  "cwd": "/workspace/scratch/a61e04918716/src",
+  "exit_code": 0,
+  "started_utc": "2026-11-30T10:26:58.917663+00:00",
+  "finished_utc": "2026-11-30T10:27:03.603627+00:00",
+  "tests": [
+    "test_full_snapshot_and_recipe_are_attributed_separately",
+    "test_modified_version_dependencies_are_rejected_before_tools",
+    "test_unused_diagnostic_glsl_is_attributed_but_not_generated",
+    "test_aco_cache_identity_is_bound_to_source_commit",
+    "test_modified_retained_header_is_still_rejected_by_full_source_guard",
+    "test_unrelated_modified_committed_file_is_rejected_before_tools",
+    "test_uncommitted_diagnostic_shader_cannot_replace_retained_header",
+    "test_uncommitted_export_definition_is_rejected_before_tools",
+    "test_diagnostic_shader_added_during_probe_generation_is_rejected",
+    "test_runtime_shader_added_during_link_invalidates_output",
+    "test_reused_output_requires_clean_and_clean_removes_stale_files",
+    "test_changed_source_during_link_cannot_leave_releasable_output"
+  ],
+  "expected_tests": 12,
+  "source_revision_before_fixture_change": "a885aa1e9dbeb29c8ffb42eaef62313035a6ee90",
+  "test_sha256": "32eb127067dfda6742c0820660c2bdd557924b57dbb2650ab175963de584d1c1",
+  "test_unchanged_during_run": true,
+  "log_sha256": "093436cf8aaa6cc2e5397103c812b3ece2a2616482defb798cf4faa468902113",
+  "product_builds_executed": false,
+  "scope": "Exact existing12 NrBuildContract methods; actual release builder with original mocked external compiler/linker boundary; only PE fixture import and two explicit version expectations114.",
+  "passed": true,
+  "source_sha256": {
+    "tests/test_nr_build_contract164.py": "32eb127067dfda6742c0820660c2bdd557924b57dbb2650ab175963de584d1c1",
+    "tests/test_release_version114.py": "ff77c2c32f14b3156bcbe698ddac1873e45485dd2f3edd1af8e4b15046be5c8f",
+    "tests/test_release_version113.py": "a1f73e5886ce3c88a12b5ea870968cffcb6b09eb351e840b578afeecae96a09c",
+    "packaging/h025/rebuild/build-mochizuki-cross.py": "941e7f5281588e2bb89bc227a7563084435e489099a852a62bce37d7b25ee9a9",
+    "tools/pe_version.py": "7923d2e2cea4ec19c28c5e8b6f451bd517d082b34115355f8ecb9889d90ad247",
+    "OptiScaler/resource.h": "b5bdec77f39efb53b0256ffe95fd7e55fd7b79c552e3cc54c5c9af86058d508a"
+  },
+  "production_and_historical113_unchanged": true,
+  "patch_sha256": "3df2d2ef5e69b7efe6e0f70489d765db85364b0658c3b209b945e33f6a852953",
+  "diff_check_exit": 0
+}

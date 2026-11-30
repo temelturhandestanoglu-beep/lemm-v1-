@@ -1,0 +1,75 @@
+{
+  "commands": [
+    {
+      "name": "compile",
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-O1",
+        "-g",
+        "-fsanitize=undefined",
+        "-fno-sanitize-recover=all",
+        "-pthread",
+        "/workspace/scratch/a61e04918716/src/tests/nr_completion_155.cpp",
+        "-o",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-completion/completion"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "run",
+      "command": [
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-completion/completion"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "getinfo-submit-tail",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "tests/test_mochizuki_fast_status.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "frame-diagnostics",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "tests/test_nr_frame_diagnostics.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-completion/frames"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "timing-regressions",
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "tests/test_nr_stage_timing_140.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-fixture41/green-completion/timing"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "sources": {
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "f6878ec647e2d872c908e7611a2e2aabbb0e305bf241026ac69dd0e9e3e415b3",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiInfoBytes.h": "d4079335c5302f76c46e673fe9503bd3b55d0c815c053e8ab1d5c76f26501f37",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiCompletion.h": "171a11cbfb2b14621bc502f3d79b91fddd0c45d67675a2a955b77673d3448315",
+    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "d2f2405ca973fb5d6532e352a1b4fb93a20e52fbbac3282574962ec3c737931e",
+    "OptiScaler/diagnostics/NrFrameDiagnostics.h": "f05cd22d6a24055de8f9bb7dacb0fe1428ee7ed76766dc78eaad6ac28f1f16bb",
+    "OptiScaler/diagnostics/NrCompletionLedger.h": "05635cda5c454e05872d55564b8631d66f2bd34f4a3d7c487fac69cb3d75506a",
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "c43eac581c89d24c795cd65131ba8668b79e229ef63943c216975b36c35698dc",
+    "tests/nr_completion_155.cpp": "3a7c37e02dcd6e5cd3ca05bd0511f007e4f9da913e94da4d8965814bdb8b130a",
+    "tests/test_nr_completion_155.py": "d0dd0371c248589398d5add6215404275284cdc477fc5155340bbd890e6aa354",
+    "tests/test_mochizuki_fast_status.py": "f5edfc68bc0e9f3cda8468255f43982c149cf3cbf3f415f35f9f40d4452bd7d1",
+    "tests/nr_stage_timing_abi_140.cpp": "019a8ecb74ab4a5cd0cae1e3a7dcb01e05b8a3771f8cdc46e7c4a96feffa90ff"
+  },
+  "portable_cpu_tested": true,
+  "physical_gpu_executed": false,
+  "windows_executed": false,
+  "note": "timing-regressions uses synthetic SwiftShader Vulkan workload; no model or game executes"
+}

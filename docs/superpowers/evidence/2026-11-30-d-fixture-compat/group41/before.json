@@ -1,0 +1,13 @@
+{
+  "log_source": "final2-cpu/41.log",
+  "red_log_sha256": "c54b517d23644b21582edcda753d5207f0672e320f511b38383035200f736622",
+  "sources": {
+    "tests/stall_snapshot.cpp.in": "f816c0873ab93f1b5a8b3299d371ff5930337adad3b021151fcb2eca669db838",
+    "tests/test_nr_frame_diagnostics.py": "62e0c23b28bbbc063269638ad15e47708865495d8c2347faf5ae6df1ef2aa625",
+    "tests/test_nr_completion_155.py": "d0dd0371c248589398d5add6215404275284cdc477fc5155340bbd890e6aa354",
+    "OptiScaler/menu/LemmylevniStall.h": "be6565360e7b84294b4768dca93c2c6eb78ba772716abd00c59f1227a13f377b",
+    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
+    "OptiScaler/diagnostics/TrySnapshot.h": "0975aae3634e27a569965052027a031d768ad64bd330e1d933a095a51d887ef1"
+  },
+  "failure": "missing real Measure namespace after namespace-only extraction"
+}
