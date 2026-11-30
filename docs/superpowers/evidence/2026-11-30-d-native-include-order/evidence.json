@@ -1,0 +1,135 @@
+{
+  "schema": "lemmylevni-d-native-include-order-evidence-v1",
+  "created_utc": "2026-11-30T03:09:28.484971+00:00",
+  "classification": "D compile integration: include order only",
+  "source_revision": "b291d82e1610dded141b16f540552449c7702a59",
+  "source_tree": "4c383aab61ea59a80140d7771dc979467e9b3268",
+  "base_revision": "13618158c033429e921c77a0c854d4480dc97499",
+  "source_clean_before": true,
+  "source_clean_after": true,
+  "source_modified": false,
+  "red": {
+    "kind": "actual production translation-unit compiler failure in first full clean native run",
+    "source_revision": "b291d82e1610dded141b16f540552449c7702a59",
+    "compiler_exit_code": 1,
+    "reported_diagnostics": 4,
+    "root_macro_collisions": 2,
+    "original_log": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native/core/OptiScaler_dlssnr_amd_F5LegacyFlow_cpp.log",
+    "copied_log": "RED-F5LegacyFlow.log",
+    "log_sha256": "8bef09254a6591967b5468056fce2dd276c792b19c7cbbfad3217f8cfd852015",
+    "actual_command_record": "RED-command.json",
+    "actual_command_record_sha256": "1378f396c6bcaec370f95f3b5c9ac39e183dc6d1603a44954eee5739f72e102f",
+    "flags_have_NOMINMAX": false,
+    "flags_have_PCH": false,
+    "flags_have_forced_include": false,
+    "complete_native_run_status": "still in progress at evidence capture; do not use as final aggregate result"
+  },
+  "base_and_current_identical_files": [
+    {
+      "path": "OptiScaler/SysUtils.h",
+      "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
+      "current_commit": "b291d82e1610dded141b16f540552449c7702a59",
+      "base_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
+      "current_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
+      "worktree_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
+      "byte_identical": true
+    },
+    {
+      "path": "OptiScaler/framegen/lifecycle/GpuUseTracker103.inc",
+      "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
+      "current_commit": "b291d82e1610dded141b16f540552449c7702a59",
+      "base_sha256": "bef063f6ce42b69ac34a94a91cd4986be95adc3daa0d2e785eed5357056f3024",
+      "current_sha256": "bef063f6ce42b69ac34a94a91cd4986be95adc3daa0d2e785eed5357056f3024",
+      "worktree_sha256": "bef063f6ce42b69ac34a94a91cd4986be95adc3daa0d2e785eed5357056f3024",
+      "byte_identical": true
+    },
+    {
+      "path": "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h",
+      "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
+      "current_commit": "b291d82e1610dded141b16f540552449c7702a59",
+      "base_sha256": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
+      "current_sha256": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
+      "worktree_sha256": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
+      "byte_identical": true
+    }
+  ],
+  "source_file_sha256": {
+    "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp": "a77e604c4a61fe54fd8560411fbec2fb9951f467efd3fde8d35482afcfa34235",
+    "OptiScaler/Config.h": "a204b0bcc72ae06e566a6159610edf4f831f8437948f9b622e3c673df9efd3f6",
+    "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+    "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.h": "c83a1d14647ae0ae310cd423009818b0967c01e5e457373e657d4c83c308523f",
+    "OptiScaler/legacy_motion/motion/SceneCut_Dx12.h": "988af358161346d58d1e8d077585a5629b904b80d6a65c3241a9e19b2629e4b1",
+    "OptiScaler/OptiScaler.vcxproj": "26a55ad3d4535df0c06dea8bed8a6ba17741215ddcbfbea255a71f240e22cc11",
+    "packaging/h025/rebuild/build-optiscaler-cross.py": "881f0fd8672625594209016febfe35859b6c8ad6b9ea0317eb00d6486b5d4972"
+  },
+  "sdk_file_sha256": {
+    "/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/um/d3d12.h": "8a9bd0528b5dac27bb00ae8a90f005db3ea557166bde88713fa2c4731d0f9f55",
+    "/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/shared/minwindef.h": "a9cf08be8407a196104124d5ade2308e204e47d3252bcd2ad20d0f2137843d62"
+  },
+  "base_f5_direct_config_include": false,
+  "current_f5_direct_config_include_line": 3,
+  "include_chain_before_Config": [
+    "F5LegacyFlow.cpp:1 -> F5LegacyFlow.h",
+    "F5LegacyFlow.h:2 -> OpticalFlow_Dx12.h",
+    "OpticalFlow_Dx12.h:33 -> SceneCut_Dx12.h",
+    "SceneCut_Dx12.h:17 -> d3d12.h",
+    "d3d12.h:34 -> windows.h",
+    "minwindef.h:190-200 -> max/min if NOMINMAX undefined"
+  ],
+  "actual_failed_diagnostic_include_chain": [
+    "F5LegacyFlow.cpp:3 -> Config.h",
+    "Config.h:4 -> State.h",
+    "State.h:7 -> IFGFeature_Dx12.h",
+    "IFGFeature_Dx12.h:7 -> RF_Dx12.h",
+    "RF_Dx12.h:7 -> Shader_Dx12Utils.h",
+    "Shader_Dx12Utils.h:7 -> FrameLifecycleDx12.h",
+    "FrameLifecycleDx12.h:104 -> GpuUseTracker103.inc"
+  ],
+  "failure_sites": [
+    "GpuUseTracker103.inc:292 std::numeric_limits<unsigned>::max()",
+    "FrameLifecycleDx12.h:270 std::numeric_limits<unsigned>::max()"
+  ],
+  "macro_prevention_existing": {
+    "config": "Config.h:3 includes SysUtils.h before State.h:4",
+    "sysutils": "SysUtils.h:3 WIN32_LEAN_AND_MEAN; :4 NOMINMAX; :8 Windows.h",
+    "sdk_condition": "minwindef.h:190 #ifndef NOMINMAX guards :193 max and :197 min",
+    "explanation": "NOMINMAX defined after the first Windows inclusion cannot remove an existing max macro."
+  },
+  "same_baseline_recipe_semantics": {
+    "project_file": "OptiScaler/OptiScaler.vcxproj",
+    "exact_NotUsing_entry": "<ClCompile Include=\"dlssnr\\amd\\F5LegacyFlow.cpp\"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>",
+    "same_in_base_and_current": true,
+    "recipe": "packaging/h025/rebuild/build-optiscaler-cross.py",
+    "exact_flag_PCH_fragments_preserved": [
+      "'/clang:-fms-compatibility-version=19.44', '/clang:-ferror-limit=12'",
+      "command += ['/FI' + value for value in pieces(options.get('ForcedIncludeFiles'))]",
+      "if not args.no_pch and options.get('PrecompiledHeader') != 'NotUsing':",
+      "command += ['/Yupch.h', '/Fp' + str(pch)]"
+    ]
+  },
+  "proposed_patch": {
+    "path": "D-native-include-order.patch",
+    "bytes": 370,
+    "sha256": "f0258e72a17ca6c55da81cbe660f7fbf00cc95f3869b0d6f53206900ff68f782",
+    "changed_files": 1,
+    "operation": "Move existing Config.h include from line 3 to line 1; no added include dependency, global flag change or body edit.",
+    "file_sha256_before": "a77e604c4a61fe54fd8560411fbec2fb9951f467efd3fde8d35482afcfa34235",
+    "file_sha256_proposed_after": "8f55fba3a08dc369ac8bc18548fccec4781b3902f2b521cb5ad71347cfc9b3fc",
+    "runtime_body_sha256_before": "e464751f5071371617cc01a77480e16ff8f35299b05052da51780a3bc1b1fbb8",
+    "runtime_body_sha256_after": "e464751f5071371617cc01a77480e16ff8f35299b05052da51780a3bc1b1fbb8",
+    "runtime_body_byte_identical": true
+  },
+  "green": {
+    "status": "NOT_RUN",
+    "reason": "Parent explicitly forbids compile/test/source edits while frozen first full native run proceeds."
+  },
+  "scope_limits": {
+    "new_behavior_tests": 0,
+    "native_compiles_by_this_agent": 0,
+    "B1_acceptance_attempts_unchanged": true,
+    "B1_runtime_scope_expansion": false,
+    "incremental_object_reuse_permitted": false,
+    "next_native_run_requires_new_source_full_CPU_items_guards_and_empty_object_directories": true
+  },
+  "evidence_limit": "Include-order root cause uses existing real compiler diagnostics plus inspected pinned source/header bytes; no new preprocessing or compilation was executed."
+}

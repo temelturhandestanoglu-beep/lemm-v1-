@@ -1,0 +1,30 @@
+{
+  "HANDOFF.md": {
+    "bytes": 2479,
+    "sha256": "4ff1fdf699a2d3b91aa4933052ff3b4ca5591199931e7f5c116772087e33f5ef"
+  },
+  "RED-F5LegacyFlow.log": {
+    "bytes": 4888,
+    "sha256": "8bef09254a6591967b5468056fce2dd276c792b19c7cbbfad3217f8cfd852015"
+  },
+  "RED-command.json": {
+    "bytes": 3246,
+    "sha256": "1378f396c6bcaec370f95f3b5c9ac39e183dc6d1603a44954eee5739f72e102f"
+  },
+  "evidence.json": {
+    "bytes": 7483,
+    "sha256": "23da607bb3362f243f84edd8b746cd6ad28fed63fe49203284a5e940f3904689"
+  },
+  "first-core-receipt.json": {
+    "bytes": 1983,
+    "sha256": "a384376baa15665057c423773d53f89b8241bca8425f988def46b1bfc1d0f7fc"
+  },
+  "first-core.log": {
+    "bytes": 19681,
+    "sha256": "23444349f932d4a1200696dc96c06bf241e62c59246fcd0436179ec7f2767faf"
+  },
+  "first-native-result.json": {
+    "bytes": 47357,
+    "sha256": "624146c85e0a32902a55c4a5736e2da11a3e4bd36f16b6be777cf33cd0fb1d8c"
+  }
+}

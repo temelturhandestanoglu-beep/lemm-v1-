@@ -1,6 +1,6 @@
+#include "../../Config.h"
 #include "F5LegacyFlow.h"
 #include "F5GuideCopy.h"
-#include "../../Config.h"
 #include <d3dcompiler.h>
 #include <cstring>
 #include <cmath>
