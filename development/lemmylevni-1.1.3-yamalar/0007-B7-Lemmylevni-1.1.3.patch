@@ -1,0 +1,929 @@
+From e355337f82a66c135ee49352157961a7e2adec9c Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 05:24:45 +0300
+Subject: [PATCH] fix(license): keep the embedded FFX guard inside the MIT
+ source tree
+
+---
+ .../dlssnr/backend/MochizukiNativeFfxScope.h  |  13 --
+ .../evidence/2026-11-30-b7-mit/README.md      |  36 ++++
+ .../evidence/2026-11-30-b7-mit/SHA256SUMS     |  12 ++
+ .../2026-11-30-b7-mit/acceptance-1.json       | 108 ++++++++++
+ .../2026-11-30-b7-mit/frozen-source.json      |  17 ++
+ .../2026-11-30-b7-mit/green-isolation.json    | 202 ++++++++++++++++++
+ .../2026-11-30-b7-mit/green-license.json      |  30 +++
+ .../2026-11-30-b7-mit/green-standalone.json   |  64 ++++++
+ .../2026-11-30-b7-mit/independent-review.json |  50 +++++
+ .../evidence/2026-11-30-b7-mit/isolation.log  |  48 +++++
+ .../evidence/2026-11-30-b7-mit/license.log    |   2 +
+ .../evidence/2026-11-30-b7-mit/provenance.log |   8 +
+ .../evidence/2026-11-30-b7-mit/red-base.json  |  30 +++
+ .../evidence/2026-11-30-b7-mit/standalone.log |   2 +
+ provenance/mochi110-upstream.json             |  12 +-
+ tests/test_daniel_carrier_isolation.py        |   2 +-
+ tests/test_mochi110_source.py                 |   3 +-
+ tests/test_mochi_ffx_license113.py            |  42 ++++
+ .../windows/src/pe/nr_asi_hudcap.cpp          |   2 +-
+ .../mochizuki/windows/src/pe/nr_asi_main.cpp  |   2 +-
+ .../windows/src/pe/nr_embedded_ffx_scope.h    |  35 +++
+ 21 files changed, 699 insertions(+), 21 deletions(-)
+ delete mode 100644 OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/SHA256SUMS
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/acceptance-1.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/frozen-source.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/green-isolation.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/green-license.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/green-standalone.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/independent-review.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/isolation.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/license.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/provenance.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/red-base.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b7-mit/standalone.log
+ create mode 100644 tests/test_mochi_ffx_license113.py
+ create mode 100644 third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h
+
+diff --git a/OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h b/OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h
+deleted file mode 100644
+index 26744bd75a913fb45172c0766a95b5d18b0cc592..0000000000000000000000000000000000000000
+--- a/OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h
++++ /dev/null
+@@ -1,13 +0,0 @@
+-#pragma once
+-#include <windows.h>
+-
+-namespace nr::embedded {
+-inline bool IsPrivateNrCarrier(HMODULE module) {
+-    // Daniel's copy adapter shares an FFX basename with game providers. Its
+-    // context/dispatch hooks belong to the Daniel host, including while that
+-    // host is still starting. Inspect public markers without calling them.
+-    return module && GetProcAddress(module, "LemmylevniFfxCopyIdentity") &&
+-        GetProcAddress(module, "LemmylevniFfxCopyBind") &&
+-        GetProcAddress(module, "LemmylevniFfxCopyObserve");
+-}
+-}
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/README.md b/docs/superpowers/evidence/2026-11-30-b7-mit/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..673e48cfa94f2a4144ec3bdde596890a2b61816f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/README.md
+@@ -0,0 +1,36 @@
++# B7 — gömülü FFX kimlik başlığının MIT ağacına taşınması
++
++## Değişiklik
++
++`OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h`, kullanıcı iş emrindeki konuma, `third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h` yoluna taşındı. Lemmylevni katkıcılarını belirten MIT bildirimi ve `SPDX-License-Identifier: MIT` eklendi. Bildirimin altındaki özgün 539 bayt tabanla birebir aynı; işlevin veya dışa aktarım kimliği denetiminin davranışı değişmedi.
++
++`nr_asi_main.cpp` ve `nr_asi_hudcap.cpp` yalnız yeni include adını kullanır. `NR_EMBEDDED_OWNER` koşulu korunur. Daniel taşıyıcı izolasyon fixture'ı yeni yardımcı dosyayı okur. Provenance yalnız iki include uyarlamasının hash/gerekçelerini ve yeni yerel yardımcı dosya kaydını günceller; 1991 resmi upstream dosyasının pin haritası ve `a0b75c37f9cb78d59fee830301607f1a5f72c875` kimliği değişmedi.
++
++Tarihsel HF7 paketleyicisi `packaging/daniel_carrier/release.py` içindeki iki eski yol, o eski sürümün dondurulmuş kapsamını tanımlar. Bu tarihsel kapı değiştirilmedi; 1.1.3 paketleme yolu onu kaynak kapsamı doğrulayıcısı olarak kullanmaz. Güncel üretim include zincirinde eski başlık adına başvuru yoktur.
++
++## RED
++
++`tests/test_mochi_ffx_license113.py`, iki üretim dosyasının gerçek include satırını alır; gerçek C++ önişlemcisinin bağımlılık çıktısını ve derlemeyi denetler. Exact `13618158` tabanında iki önişlem ve iki derleme başarılıdır; iki davranış vakası yardımcı başlığın MIT ağacında olmaması ve MIT bildirimi taşımaması nedeniyle RED olur. Derleme hatası RED sayılmadı.
++
++Korunan `IsPrivateNrCarrier` gövdesinin SHA-256 değeri:
++
++`9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845`
++
++## GREEN ve kabul
++
++İlk tam kabul **4/4 grup, 30/30 vaka GREEN**, 6,129 saniye; ikinci deneme kullanılmadı.
++
++| Grup | Vaka |
++|---|---:|
++| Gerçek include/önişlem/derleme/MIT konumu ve değişmeyen gövde | 2 |
++| Daniel taşıyıcı izolasyonu | 24 |
++| Gömülü olmayan bağımsız tarayıcı | 1 |
++| Upstream ve yerel uyarlama provenance | 3 |
++
++Koşu boyunca 11.953 izlenen yolun önce/sonra kimliği değişmedi. Tam çalışma kaydı manifest SHA-256:
++
++`fbcf597c76cb35505e0634f73d6364532b03b32e628012c9dc00cd126dfa6413`
++
++Bağımsız incelemede Critical 0, Important 0. `acceptance-1.json`, gerçek komutları, zamanları, çıkış kodlarını ve günlük SHA'larını içerir. Bu madde **TAMAM** olarak kaydedildi. Bütün CPU grupları ve ürün derlemesi ortak D aşamasında çalıştırılacak; bu kabul ürünün derlendiği veya oyunda çalıştığı anlamına gelmez.
++
++Windows, fiziksel GPU ve oyun testi yapılmadı. Daniel ikilisine veya başka bir vendor ikilisine değişiklik yapılmadı.
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/SHA256SUMS b/docs/superpowers/evidence/2026-11-30-b7-mit/SHA256SUMS
+new file mode 100644
+index 0000000000000000000000000000000000000000..d67ad0de0b8f41a2e8f8ff9721438ee03598803d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/SHA256SUMS
+@@ -0,0 +1,12 @@
++c5a4aa24177552ef396587a8f3cb93f9ad3bb57b32d724bb9527dd61ba8b8a62  README.md
++5ed92e29c8691a0983ecf22d7ac133f48660e1fa3c9b0711be924434fbdfa1ea  acceptance-1.json
++caf5dc8737fc14ee7bd3563ff421b6bc41ca79070f96521289ee8ea03a408be2  frozen-source.json
++dbc54f31e8a475452eacf467478eec449473d4029154d6441582633c3a7bed23  green-isolation.json
++9cf5603b336c43995f243c8ca2ccf3d91996c9d6e20202d3c613fbab299accb9  green-license.json
++a516ee5f72b2d92996441734ebe6fc0b5a7ed313c1321e4dfe8247d721dd0b58  green-standalone.json
++01a1426bcea5dfc20e8a9c3b393ca02227142b5a3c6bc266bbe773d378e9d653  independent-review.json
++4ad431470e0d825ea0cb0aa33df29b0b6264074145286b0a0b3d0933d83d6e83  isolation.log
++cf456c579699998d79ad85558206ef043ca912affd3aea9f0dd1a45b679a13eb  license.log
++ba207878d4eaac5a8a1521e1e218baf70a3bce1852d10099b3cfe05561f7406b  provenance.log
++a8be9a0381f19fabb83723ee43d595454cfe64a5cc5f1ca65dc59eea9f4a94c7  red-base.json
++8876b431bfa11458d60719b07b56bb45b78da541e082605906128ba5c1f7dee5  standalone.log
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/acceptance-1.json b/docs/superpowers/evidence/2026-11-30-b7-mit/acceptance-1.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..4536c31faa7c2ac599111c7963acc8504ac14e2a
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/acceptance-1.json
+@@ -0,0 +1,108 @@
++{
++  "item": "B7",
++  "attempt": 1,
++  "source_revision": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
++  "working_source": true,
++  "source_unchanged": true,
++  "working_source_manifest_sha256": "fbcf597c76cb35505e0634f73d6364532b03b32e628012c9dc00cd126dfa6413",
++  "working_source_manifest_sha256_after": "fbcf597c76cb35505e0634f73d6364532b03b32e628012c9dc00cd126dfa6413",
++  "working_source_file_count": 11953,
++  "steps": [
++    {
++      "name": "license",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_mochi_ffx_license113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B7-acceptance-1/license"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "source_revision": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
++      "started_utc": "2026-11-30T02:22:47.637764+00:00",
++      "log": "license.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 0.12,
++      "finished_utc": "2026-11-30T02:22:47.758149+00:00",
++      "log_sha256": "cf456c579699998d79ad85558206ef043ca912affd3aea9f0dd1a45b679a13eb",
++      "cases": 2,
++      "report_sha256": "9cf5603b336c43995f243c8ca2ccf3d91996c9d6e20202d3c613fbab299accb9"
++    },
++    {
++      "name": "isolation",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_daniel_carrier_isolation.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B7-acceptance-1/isolation"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "source_revision": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
++      "started_utc": "2026-11-30T02:22:47.759074+00:00",
++      "log": "isolation.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 2.579,
++      "finished_utc": "2026-11-30T02:22:50.337982+00:00",
++      "log_sha256": "4ad431470e0d825ea0cb0aa33df29b0b6264074145286b0a0b3d0933d83d6e83",
++      "cases": 24,
++      "report_sha256": "dbc54f31e8a475452eacf467478eec449473d4029154d6441582633c3a7bed23"
++    },
++    {
++      "name": "standalone",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_daniel_carrier_isolation.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B7-acceptance-1/standalone",
++        "--standalone"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "source_revision": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
++      "started_utc": "2026-11-30T02:22:50.339419+00:00",
++      "log": "standalone.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 1.834,
++      "finished_utc": "2026-11-30T02:22:52.173426+00:00",
++      "log_sha256": "8876b431bfa11458d60719b07b56bb45b78da541e082605906128ba5c1f7dee5",
++      "cases": 1,
++      "report_sha256": "a516ee5f72b2d92996441734ebe6fc0b5a7ed313c1321e4dfe8247d721dd0b58"
++    },
++    {
++      "name": "provenance",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_mochi110_source.py",
++        "-v"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "source_revision": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
++      "started_utc": "2026-11-30T02:22:52.174382+00:00",
++      "log": "provenance.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 0.548,
++      "finished_utc": "2026-11-30T02:22:52.722791+00:00",
++      "log_sha256": "ba207878d4eaac5a8a1521e1e218baf70a3bce1852d10099b3cfe05561f7406b",
++      "cases": 3
++    }
++  ],
++  "cases": 30,
++  "passed": true,
++  "seconds": 6.129,
++  "product_builds": 0,
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/frozen-source.json b/docs/superpowers/evidence/2026-11-30-b7-mit/frozen-source.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..f3b48f85c059069cf7eb7654c5bb9ab65c4b3e62
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/frozen-source.json
+@@ -0,0 +1,17 @@
++{
++  "item": "B7",
++  "parent": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
++  "sha256": {
++    "OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h": null,
++    "third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h": "4f6d0a1a52640d19191bab810617588113ce7282b005be52b75cd1f6a0f437a2",
++    "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp": "b8fcef308711eecf7ed4aa40a514816e7843abacb854c83fe67e816b82b0c201",
++    "third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp": "d12074b2b8d1dccfe0d9abf0d6a94692284a81fff93fc4ee360ed81942023428",
++    "provenance/mochi110-upstream.json": "6ec60616463e0b38d3fdbb4b32d78738bb28bb7b061a4e908d65f61a6f7051bb",
++    "tests/test_daniel_carrier_isolation.py": "4d36fe5c79f2c95a14e988f9ec8b75186c1e840d2d5e5b5f80ae320d132c94c4",
++    "tests/test_mochi110_source.py": "670381038f842fc5d0eae54aee4519293fe81f61043113b95a418bb66e9635ad",
++    "tests/test_mochi_ffx_license113.py": "79d5c497c03267f2632feb9bc7c04606ea4d95af999c289a65fa01c15a58b76d"
++  },
++  "full_old_header_body_preserved": true,
++  "upstream_file_count": 1991,
++  "upstream_pin": "a0b75c37f9cb78d59fee830301607f1a5f72c875"
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/green-isolation.json b/docs/superpowers/evidence/2026-11-30-b7-mit/green-isolation.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..bfeaaa1892a30f1b81f2927fd85f16b49b5bb9aa
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/green-isolation.json
+@@ -0,0 +1,202 @@
++{
++  "passed": true,
++  "process_exit_code": 0,
++  "source_revision": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
++  "log_sha256": {
++    "compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "normal-0-0.log": "da99ad85b497a3435bf023b91c0b7fad625abdfb9ee0f7a2aa400c9da6e4f428",
++    "normal-0-1.log": "da918de6b3e05f86597239b94e9cd83c2c82c11a4879521a7f7d778bf51703f0",
++    "normal-0-2.log": "6b354b93fd4ed7f07e6d0404a5d569c47a9ca335c65f76e32ef271c8d750d20b",
++    "normal-0-3.log": "07d68d437d4b1bf05b02d51c58cb3e1419eee7087c0b24f6b2ac71660388edbf",
++    "normal-0-4.log": "1c69648082f872f75f732268db5deb0b1aaef9528da3b9dc9eef2cce33acc36b",
++    "normal-0-5.log": "438942d0307837bafc55b9d33fc409740ef98377ea72a8f79e6e5b6a191c56ba",
++    "normal-0-6.log": "0388e3fd61f5b065408943c37ab2fbb631f3303b0f1d683256823675c6bbbec2",
++    "normal-1-0.log": "7f1f597c9ffa0736ce544a701073f1dbb611455f5bdfa886511e4e1c7262fef7",
++    "normal-1-1.log": "b6c35ee95ecf19371c2b5f228f1eafcc5d3f3a867a918e4b259d0a4bf09c4b08",
++    "normal-1-2.log": "0875cee0c26b285d688b4465f41f728ec220acc11649fc43e7b2228c1e122180",
++    "normal-1-3.log": "ce29cc5ccc39a987a5df2c8cdcc498afda950dc6a52987985199def9477938bf",
++    "normal-1-4.log": "e73f551f0fa8eaba6d99b43f12250d5305a93264f5b89de2a276464688988a13",
++    "normal-1-5.log": "97c088f57c43f5bb28e9fec9ba7db4fdb422f3e3ad51f8be7fa95a6318054736",
++    "normal-1-6.log": "8e02c0937c08536b71ad9b7ac220919e9dc3993f3900c43a669a83fdd0e055c7",
++    "normal-2-0.log": "2fb2baeb99f3411d09902c63fc0c64ff169997df4882a4f411c3ce9fb144633d",
++    "normal-2-1.log": "42a97982b75512188d5fafa84951e317456388917dd49711c8253b8bfebb3a6c",
++    "normal-2-2.log": "ddbc67e5401d352d8da83134586d3093828d8e8ffaf703230343d59cda1a5767",
++    "normal-2-3.log": "04b27609c8211a2fdda817bc54fa40d43270f200392ee790a9f8fc2341160b17",
++    "normal-2-4.log": "949be814a6b0d2aa0779f5b88dd30321359b8e69c5e4be33eaec8a0c63f6d48b",
++    "normal-2-5.log": "910822c002488321b28128ab66fa391c8124ac9aba850a612cc32b3c0a48fe8c",
++    "normal-2-6.log": "df3c77f00d1480fb068609124b660ed0181aeeeefe4ae742efb8a1d67a6051db",
++    "preloaded-carrier.log": "3f159c15dbfae85834c1fc244418da7ed3d04b2ea307c02a7626e331434208dd",
++    "late-carrier.log": "79afef6a40e086dc210e6e75d8aebe1c6b3097a99eaf3f2c363c5a807ed138d1",
++    "host-first.log": "97ad5d6571c1a7d659004474b240c5567b8bb62f1bbe5f3573ba3d56c357e650"
++  },
++  "compile_exit_code": 0,
++  "compile_command": [
++    "c++",
++    "-std=c++20",
++    "-O1",
++    "-g1",
++    "-pthread",
++    "-Wall",
++    "-Wextra",
++    "-Werror",
++    "-DNR_EMBEDDED_OWNER=1",
++    "-fsanitize=address,undefined",
++    "-fno-sanitize-recover=all",
++    "-fno-pie",
++    "-no-pie",
++    "/workspace/scratch/c18ac65890af/evidence/B7-acceptance-1/isolation/carrier-isolation.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B7-acceptance-1/isolation/carrier-isolation"
++  ],
++  "cases": [
++    {
++      "case": "normal-0-0",
++      "exit_code": 0,
++      "output": "normal-0-0 game_ffx_hook_attempts=5\nPASS normal-0-0\n"
++    },
++    {
++      "case": "normal-0-1",
++      "exit_code": 0,
++      "output": "normal-0-1 game_ffx_hook_attempts=5\nPASS normal-0-1\n"
++    },
++    {
++      "case": "normal-0-2",
++      "exit_code": 0,
++      "output": "normal-0-2 game_ffx_hook_attempts=5\nPASS normal-0-2\n"
++    },
++    {
++      "case": "normal-0-3",
++      "exit_code": 0,
++      "output": "normal-0-3 game_ffx_hook_attempts=5\nPASS normal-0-3\n"
++    },
++    {
++      "case": "normal-0-4",
++      "exit_code": 0,
++      "output": "normal-0-4 game_ffx_hook_attempts=5\nPASS normal-0-4\n"
++    },
++    {
++      "case": "normal-0-5",
++      "exit_code": 0,
++      "output": "normal-0-5 game_ffx_hook_attempts=5\nPASS normal-0-5\n"
++    },
++    {
++      "case": "normal-0-6",
++      "exit_code": 0,
++      "output": "normal-0-6 game_ffx_hook_attempts=5\nPASS normal-0-6\n"
++    },
++    {
++      "case": "normal-1-0",
++      "exit_code": 0,
++      "output": "normal-1-0 game_ffx_hook_attempts=5\nPASS normal-1-0\n"
++    },
++    {
++      "case": "normal-1-1",
++      "exit_code": 0,
++      "output": "normal-1-1 game_ffx_hook_attempts=5\nPASS normal-1-1\n"
++    },
++    {
++      "case": "normal-1-2",
++      "exit_code": 0,
++      "output": "normal-1-2 game_ffx_hook_attempts=5\nPASS normal-1-2\n"
++    },
++    {
++      "case": "normal-1-3",
++      "exit_code": 0,
++      "output": "normal-1-3 game_ffx_hook_attempts=5\nPASS normal-1-3\n"
++    },
++    {
++      "case": "normal-1-4",
++      "exit_code": 0,
++      "output": "normal-1-4 game_ffx_hook_attempts=5\nPASS normal-1-4\n"
++    },
++    {
++      "case": "normal-1-5",
++      "exit_code": 0,
++      "output": "normal-1-5 game_ffx_hook_attempts=5\nPASS normal-1-5\n"
++    },
++    {
++      "case": "normal-1-6",
++      "exit_code": 0,
++      "output": "normal-1-6 game_ffx_hook_attempts=5\nPASS normal-1-6\n"
++    },
++    {
++      "case": "normal-2-0",
++      "exit_code": 0,
++      "output": "normal-2-0 game_ffx_hook_attempts=5\nPASS normal-2-0\n"
++    },
++    {
++      "case": "normal-2-1",
++      "exit_code": 0,
++      "output": "normal-2-1 game_ffx_hook_attempts=5\nPASS normal-2-1\n"
++    },
++    {
++      "case": "normal-2-2",
++      "exit_code": 0,
++      "output": "normal-2-2 game_ffx_hook_attempts=5\nPASS normal-2-2\n"
++    },
++    {
++      "case": "normal-2-3",
++      "exit_code": 0,
++      "output": "normal-2-3 game_ffx_hook_attempts=5\nPASS normal-2-3\n"
++    },
++    {
++      "case": "normal-2-4",
++      "exit_code": 0,
++      "output": "normal-2-4 game_ffx_hook_attempts=5\nPASS normal-2-4\n"
++    },
++    {
++      "case": "normal-2-5",
++      "exit_code": 0,
++      "output": "normal-2-5 game_ffx_hook_attempts=5\nPASS normal-2-5\n"
++    },
++    {
++      "case": "normal-2-6",
++      "exit_code": 0,
++      "output": "normal-2-6 game_ffx_hook_attempts=5\nPASS normal-2-6\n"
++    },
++    {
++      "case": "preloaded-carrier",
++      "exit_code": 0,
++      "output": "preloaded-carrier private_hook_attempts=0 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=0 host_hooks=0\nPASS preloaded-carrier\n"
++    },
++    {
++      "case": "late-carrier",
++      "exit_code": 0,
++      "output": "late-carrier private_hook_attempts=0 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=0 host_hooks=0\nPASS late-carrier\n"
++    },
++    {
++      "case": "host-first",
++      "exit_code": 0,
++      "output": "host-first private_hook_attempts=0 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=1 host_hooks=1\nPASS host-first\n"
++    }
++  ],
++  "reference": null,
++  "embedded": true,
++  "production_sha256": {
++    "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp": "b8fcef308711eecf7ed4aa40a514816e7843abacb854c83fe67e816b82b0c201",
++    "third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp": "d12074b2b8d1dccfe0d9abf0d6a94692284a81fff93fc4ee360ed81942023428",
++    "OptiScaler/framegen/nvngx/DanielRuntime.cpp": "084720f4bc3e2dc92ef60d8d1c9fd3bae833cbe59720b4537d9c9edb5df49992",
++    "third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h": "4f6d0a1a52640d19191bab810617588113ce7282b005be52b75cd1f6a0f437a2"
++  },
++  "extracted_body_sha256": {
++    "MAIN_SCAN": "3ddc8c3d523fd89a479893af825340f58600cd3316798a85653a4044a78ed225",
++    "HUD_SCAN": "f9df248df3abe4e5247355cd932dbcfe65ac401e9132d7cd672b9152da5f4642",
++    "HOOK_CODE": "e2874691fe53dd1dc153594009d1caafabf8a34b0c7154bdf56e13083d70a93b",
++    "HOOK_EXPORT": "b67a238ba6f058230ee0686b5ddb12188b8d4d99ef8a456ab699264a12963ee6",
++    "READY": "a993b48fbaab7a7337d4ef8956310902d6489617d313374b423a277f2a2b5591",
++    "PRIVATE_CARRIER": "0e351199875a72d90c1711fc7d153c96fb29575e9c520cc65d04737f2bcb97cc"
++  },
++  "fixture_sha256": "856442fd86c8985c1bdb3e901a06d3f7560862502d7994fe56f5ad9c9f9db6dc",
++  "unit_sha256": "460b15fd05568812c335c88dbd7a6fbb7420023efde8d15322d258730d21bc9a",
++  "windows_executed": false,
++  "gpu_executed": false,
++  "real_host_executed": false,
++  "real_minhook_executed": false,
++  "controlled_boundaries": [
++    "module inventory/export addresses",
++    "MinHook registration and in-place byte changes",
++    "host startup-ready and scope-intact gates",
++    "FFX detour function targets, not dispatch execution",
++    "OptiScaler Detours trampoline inspection returns absent"
++  ]
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/green-license.json b/docs/superpowers/evidence/2026-11-30-b7-mit/green-license.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..3316181ab53b37c71964a396c64bf72e30a80aa3
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/green-license.json
+@@ -0,0 +1,30 @@
++{
++  "passed": true,
++  "cases": [
++    {
++      "translation_unit": "nr_asi_main.cpp",
++      "preprocess_exit_code": 0,
++      "compile_exit_code": 0,
++      "dependency": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h",
++      "under_mit_tree": true,
++      "mit_notice": true,
++      "guard_body_sha256": "9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845",
++      "base_guard_body_identical": true,
++      "passed": true
++    },
++    {
++      "translation_unit": "nr_asi_hudcap.cpp",
++      "preprocess_exit_code": 0,
++      "compile_exit_code": 0,
++      "dependency": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h",
++      "under_mit_tree": true,
++      "mit_notice": true,
++      "guard_body_sha256": "9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845",
++      "base_guard_body_identical": true,
++      "passed": true
++    }
++  ],
++  "windows_executed": false,
++  "gpu_executed": false,
++  "scope": "Check the actual preprocessor dependency of the embedded private-carrier guard."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/green-standalone.json b/docs/superpowers/evidence/2026-11-30-b7-mit/green-standalone.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..59cc63a91b9b0fbbd3c2c2f19ce23d85c4c7cd96
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/green-standalone.json
+@@ -0,0 +1,64 @@
++{
++  "passed": true,
++  "process_exit_code": 0,
++  "source_revision": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
++  "log_sha256": {
++    "compile.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "preloaded-carrier.log": "8876b431bfa11458d60719b07b56bb45b78da541e082605906128ba5c1f7dee5"
++  },
++  "compile_exit_code": 0,
++  "compile_command": [
++    "c++",
++    "-std=c++20",
++    "-O1",
++    "-g1",
++    "-pthread",
++    "-Wall",
++    "-Wextra",
++    "-Werror",
++    "-DNR_EMBEDDED_OWNER=0",
++    "-fsanitize=address,undefined",
++    "-fno-sanitize-recover=all",
++    "-fno-pie",
++    "-no-pie",
++    "/workspace/scratch/c18ac65890af/evidence/B7-acceptance-1/standalone/carrier-isolation.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B7-acceptance-1/standalone/carrier-isolation"
++  ],
++  "cases": [
++    {
++      "case": "preloaded-carrier",
++      "exit_code": 0,
++      "output": "preloaded-carrier private_hook_attempts=5 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=1 host_hooks=0\nPASS preloaded-carrier\n"
++    }
++  ],
++  "reference": null,
++  "embedded": false,
++  "production_sha256": {
++    "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp": "b8fcef308711eecf7ed4aa40a514816e7843abacb854c83fe67e816b82b0c201",
++    "third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp": "d12074b2b8d1dccfe0d9abf0d6a94692284a81fff93fc4ee360ed81942023428",
++    "OptiScaler/framegen/nvngx/DanielRuntime.cpp": "084720f4bc3e2dc92ef60d8d1c9fd3bae833cbe59720b4537d9c9edb5df49992",
++    "third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h": "4f6d0a1a52640d19191bab810617588113ce7282b005be52b75cd1f6a0f437a2"
++  },
++  "extracted_body_sha256": {
++    "MAIN_SCAN": "3ddc8c3d523fd89a479893af825340f58600cd3316798a85653a4044a78ed225",
++    "HUD_SCAN": "f9df248df3abe4e5247355cd932dbcfe65ac401e9132d7cd672b9152da5f4642",
++    "HOOK_CODE": "e2874691fe53dd1dc153594009d1caafabf8a34b0c7154bdf56e13083d70a93b",
++    "HOOK_EXPORT": "b67a238ba6f058230ee0686b5ddb12188b8d4d99ef8a456ab699264a12963ee6",
++    "READY": "a993b48fbaab7a7337d4ef8956310902d6489617d313374b423a277f2a2b5591",
++    "PRIVATE_CARRIER": "0e351199875a72d90c1711fc7d153c96fb29575e9c520cc65d04737f2bcb97cc"
++  },
++  "fixture_sha256": "856442fd86c8985c1bdb3e901a06d3f7560862502d7994fe56f5ad9c9f9db6dc",
++  "unit_sha256": "460b15fd05568812c335c88dbd7a6fbb7420023efde8d15322d258730d21bc9a",
++  "windows_executed": false,
++  "gpu_executed": false,
++  "real_host_executed": false,
++  "real_minhook_executed": false,
++  "controlled_boundaries": [
++    "module inventory/export addresses",
++    "MinHook registration and in-place byte changes",
++    "host startup-ready and scope-intact gates",
++    "FFX detour function targets, not dispatch execution",
++    "OptiScaler Detours trampoline inspection returns absent"
++  ]
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/independent-review.json b/docs/superpowers/evidence/2026-11-30-b7-mit/independent-review.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..113ee370d7c690bc719122a40021eef33d14c389
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/independent-review.json
+@@ -0,0 +1,50 @@
++{
++  "schema": 1,
++  "reviewed_utc": "2026-11-30T02:22:15.226878+00:00",
++  "kind": "independent-read-only-code-review",
++  "source_head": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
++  "item": "B7",
++  "critical_findings": [],
++  "important_findings": [],
++  "approved_for_first_full_acceptance": true,
++  "source_changed": false,
++  "tests_executed": false,
++  "product_builds_executed": false,
++  "files_sha256": {
++    "provenance/mochi110-upstream.json": "6ec60616463e0b38d3fdbb4b32d78738bb28bb7b061a4e908d65f61a6f7051bb",
++    "tests/test_daniel_carrier_isolation.py": "4d36fe5c79f2c95a14e988f9ec8b75186c1e840d2d5e5b5f80ae320d132c94c4",
++    "tests/test_mochi110_source.py": "670381038f842fc5d0eae54aee4519293fe81f61043113b95a418bb66e9635ad",
++    "tests/test_mochi_ffx_license113.py": "79d5c497c03267f2632feb9bc7c04606ea4d95af999c289a65fa01c15a58b76d",
++    "third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h": "4f6d0a1a52640d19191bab810617588113ce7282b005be52b75cd1f6a0f437a2",
++    "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp": "b8fcef308711eecf7ed4aa40a514816e7843abacb854c83fe67e816b82b0c201",
++    "third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp": "d12074b2b8d1dccfe0d9abf0d6a94692284a81fff93fc4ee360ed81942023428"
++  },
++  "checks": {
++    "old_helper_removed": true,
++    "entire_original_539_byte_code_suffix_identical": true,
++    "original_code_sha256": "98a53327fb57e110d6f7375fd5ecd7783cdd3302b7f9f92072f46b4e2f0fbdd0",
++    "guard_body_sha256": "9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845",
++    "expected_guard_body_sha256": "9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845",
++    "header_has_full_mit_notice": true,
++    "two_translation_units_only_include_replacement": true,
++    "official_file_pin_count": 1991,
++    "official_file_pin_map_unchanged": true,
++    "official_commit_unchanged": true,
++    "only_provenance_sections_changed": [
++      "adaptations",
++      "integration_helpers"
++    ],
++    "integration_helper_not_official": true,
++    "native_recipe_covers_new_header": true
++  },
++  "test_review": [
++    "New test extracts the actual production include directive and asks the real C++ preprocessor to resolve it with PE and backend include roots; it compiles the resolved unchanged guard with a minimal windows.h declaration stub.",
++    "Base RED evidence has two successful preprocess/compile operations and two behavior failures because the dependency is outside the MIT tree and lacks the MIT notice.",
++    "The test does not compile the entire native translation unit or execute GetProcAddress; existing carrier-isolation and standalone tests remain required in full acceptance."
++  ],
++  "historical_reference_decision": "Only two old helper-path references remain in packaging/daniel_carrier/release.py, the frozen HF7 assembler. They do not supply current native include resolution; preserving them avoids changing historical assembly gates. Current v113 release workflow is separate.",
++  "red_evidence": {
++    "path": "evidence/B7-red-final/results.json",
++    "sha256": "a8be9a0381f19fabb83723ee43d595454cfe64a5cc5f1ca65dc59eea9f4a94c7"
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/isolation.log b/docs/superpowers/evidence/2026-11-30-b7-mit/isolation.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..d008548701766bdb1346617d3a7c70fb198d00ad
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/isolation.log
+@@ -0,0 +1,48 @@
++normal-0-0 game_ffx_hook_attempts=5
++PASS normal-0-0
++normal-0-1 game_ffx_hook_attempts=5
++PASS normal-0-1
++normal-0-2 game_ffx_hook_attempts=5
++PASS normal-0-2
++normal-0-3 game_ffx_hook_attempts=5
++PASS normal-0-3
++normal-0-4 game_ffx_hook_attempts=5
++PASS normal-0-4
++normal-0-5 game_ffx_hook_attempts=5
++PASS normal-0-5
++normal-0-6 game_ffx_hook_attempts=5
++PASS normal-0-6
++normal-1-0 game_ffx_hook_attempts=5
++PASS normal-1-0
++normal-1-1 game_ffx_hook_attempts=5
++PASS normal-1-1
++normal-1-2 game_ffx_hook_attempts=5
++PASS normal-1-2
++normal-1-3 game_ffx_hook_attempts=5
++PASS normal-1-3
++normal-1-4 game_ffx_hook_attempts=5
++PASS normal-1-4
++normal-1-5 game_ffx_hook_attempts=5
++PASS normal-1-5
++normal-1-6 game_ffx_hook_attempts=5
++PASS normal-1-6
++normal-2-0 game_ffx_hook_attempts=5
++PASS normal-2-0
++normal-2-1 game_ffx_hook_attempts=5
++PASS normal-2-1
++normal-2-2 game_ffx_hook_attempts=5
++PASS normal-2-2
++normal-2-3 game_ffx_hook_attempts=5
++PASS normal-2-3
++normal-2-4 game_ffx_hook_attempts=5
++PASS normal-2-4
++normal-2-5 game_ffx_hook_attempts=5
++PASS normal-2-5
++normal-2-6 game_ffx_hook_attempts=5
++PASS normal-2-6
++preloaded-carrier private_hook_attempts=0 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=0 host_hooks=0
++PASS preloaded-carrier
++late-carrier private_hook_attempts=0 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=0 host_hooks=0
++PASS late-carrier
++host-first private_hook_attempts=0 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=1 host_hooks=1
++PASS host-first
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/license.log b/docs/superpowers/evidence/2026-11-30-b7-mit/license.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..22357233c96c5271012a855c900cb5699128e99d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/license.log
+@@ -0,0 +1,2 @@
++{"translation_unit": "nr_asi_main.cpp", "preprocess_exit_code": 0, "compile_exit_code": 0, "dependency": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h", "under_mit_tree": true, "mit_notice": true, "guard_body_sha256": "9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845", "base_guard_body_identical": true, "passed": true}
++{"translation_unit": "nr_asi_hudcap.cpp", "preprocess_exit_code": 0, "compile_exit_code": 0, "dependency": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h", "under_mit_tree": true, "mit_notice": true, "guard_body_sha256": "9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845", "base_guard_body_identical": true, "passed": true}
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/provenance.log b/docs/superpowers/evidence/2026-11-30-b7-mit/provenance.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..f926c2d42bdfd20cc0cca6631281a32201cff0a3
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/provenance.log
+@@ -0,0 +1,8 @@
++test_complete_official_snapshot_and_explicit_adaptations (__main__.UpstreamSource.test_complete_official_snapshot_and_explicit_adaptations) ... ok
++test_new_integration_helpers_are_not_labeled_as_official_files (__main__.UpstreamSource.test_new_integration_helpers_are_not_labeled_as_official_files) ... ok
++test_retained_extensions_keep_separate_baseline_identity (__main__.UpstreamSource.test_retained_extensions_keep_separate_baseline_identity) ... ok
++
++----------------------------------------------------------------------
++Ran 3 tests in 0.486s
++
++OK
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/red-base.json b/docs/superpowers/evidence/2026-11-30-b7-mit/red-base.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..da761b78d281471bb52ad50c0d65a20882427ddb
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/red-base.json
+@@ -0,0 +1,30 @@
++{
++  "passed": false,
++  "cases": [
++    {
++      "translation_unit": "nr_asi_main.cpp",
++      "preprocess_exit_code": 0,
++      "compile_exit_code": 0,
++      "dependency": "/workspace/scratch/1ba8f556e83c/recovery/source/release112-source/OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h",
++      "under_mit_tree": false,
++      "mit_notice": false,
++      "guard_body_sha256": "9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845",
++      "base_guard_body_identical": true,
++      "passed": false
++    },
++    {
++      "translation_unit": "nr_asi_hudcap.cpp",
++      "preprocess_exit_code": 0,
++      "compile_exit_code": 0,
++      "dependency": "/workspace/scratch/1ba8f556e83c/recovery/source/release112-source/OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h",
++      "under_mit_tree": false,
++      "mit_notice": false,
++      "guard_body_sha256": "9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845",
++      "base_guard_body_identical": true,
++      "passed": false
++    }
++  ],
++  "windows_executed": false,
++  "gpu_executed": false,
++  "scope": "Check the actual preprocessor dependency of the embedded private-carrier guard."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b7-mit/standalone.log b/docs/superpowers/evidence/2026-11-30-b7-mit/standalone.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..a4b9c6e28898f8f96bc29bae9c227b86de9179b9
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b7-mit/standalone.log
+@@ -0,0 +1,2 @@
++preloaded-carrier private_hook_attempts=5 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=1 host_hooks=0
++PASS preloaded-carrier
+diff --git a/provenance/mochi110-upstream.json b/provenance/mochi110-upstream.json
+index f5511fa1dbc1f338c627e4bac6d1b15c7e642055..59db4abd0e3eb29e82060be87b3eca74a8c6ffb3 100644
+--- a/provenance/mochi110-upstream.json
++++ b/provenance/mochi110-upstream.json
+@@ -10026,16 +10026,16 @@
+       "reason": "Strong rollback for failed buffer/image allocation, bind/map/view/sampler/transition and heap bookkeeping; Retain accepted setup/runner submits until their actual fence succeeds or device loss, including builders without OwnedBuildScope104; Keep lazy ACO source identity, alias layouts and record push metadata with the context/shared pipeline; compact arena pushes from explicit ABI evidence; Register actual driver identity with pipeline-binary support"
+     },
+     "windows/src/pe/nr_asi_hudcap.cpp": {
+-      "sha256": "6b0ed5c7fc1f9c5249cc1ca830fc683f8009c01054be81f44f3d72b757f8d415",
+-      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Native XeSS Frame Reuse resets are keyed by presentId and check exact mandatory depth/motion history even when constants arrive first. Keep the promised mandatory source through the selected proxy Present or cancellation, roll back rejected SDK constants, and discard superseded or cancelled delayed copies. R5 also reserves promised HUD/UI inputs and snapshots their source constants, retains the promised lag across repeated calls, and tracks bounded full-ID reset versions through SDK failures, reentrant callbacks, context recreation and lag-zero acknowledgement. Positive SDK warnings preserve accepted UI/HUD-less inputs. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved."
++      "sha256": "d12074b2b8d1dccfe0d9abf0d6a94692284a81fff93fc4ee360ed81942023428",
++      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Native XeSS Frame Reuse resets are keyed by presentId and check exact mandatory depth/motion history even when constants arrive first. Keep the promised mandatory source through the selected proxy Present or cancellation, roll back rejected SDK constants, and discard superseded or cancelled delayed copies. R5 also reserves promised HUD/UI inputs and snapshots their source constants, retains the promised lag across repeated calls, and tracks bounded full-ID reset versions through SDK failures, reentrant callbacks, context recreation and lag-zero acknowledgement. Positive SDK warnings preserve accepted UI/HUD-less inputs. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved. B7: private-carrier guard include now resolves inside the MIT source tree; scanner behavior unchanged."
+     },
+     "windows/src/pe/nr_asi_hudcap.hpp": {
+       "sha256": "8e338385c6cd3e5fad3dea2c821810b969689ae4c4f56f479852831a2b7e2f09",
+       "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
+     },
+     "windows/src/pe/nr_asi_main.cpp": {
+-      "sha256": "8e3e4662f81929ad1e41af288a9cf479903e2fa2ef808e2a4bedfa106402b0e2",
+-      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Selected v0.1.0-hotfix adaptations: canonical NGX motion subrect keys, overflow-safe high-resolution motion bounds, per-kind non-system DXGI vtable hooks, and original-slot owner lookup. Local host geometry/output origin and provider ABI are preserved; see mochi110-hotfix.json. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved."
++      "sha256": "b8fcef308711eecf7ed4aa40a514816e7843abacb854c83fe67e816b82b0c201",
++      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Selected v0.1.0-hotfix adaptations: canonical NGX motion subrect keys, overflow-safe high-resolution motion bounds, per-kind non-system DXGI vtable hooks, and original-slot owner lookup. Local host geometry/output origin and provider ABI are preserved; see mochi110-hotfix.json. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved. B7: private-carrier guard include now resolves inside the MIT source tree; scanner behavior unchanged."
+     },
+     "windows/src/pe/nr_d3d12_direct_state.cpp": {
+       "sha256": "19f6ff090711fa4d859ab413ffed1619aaf37681240b4355813251a4773ceda4",
+@@ -10176,6 +10176,10 @@
+     "windows/src/pe/nr_msvc_compat.h": {
+       "sha256": "c5cd417de3a96598477b8bb7f43753989e0d500275c7a9b625dc6e7dc0688992",
+       "reason": "Bind native ACO pipeline cache to actual driver identity and compile the official translation-unit set with the retained MSVC SDK/ImGui dependencies."
++    },
++    "windows/src/pe/nr_embedded_ffx_scope.h": {
++      "sha256": "4f6d0a1a52640d19191bab810617588113ce7282b005be52b75cd1f6a0f437a2",
++      "reason": "Lemmylevni-owned private FFX carrier identity guard moved from the application tree with an explicit MIT notice; function body unchanged."
+     }
+   },
+   "retired_integration_helpers": {
+diff --git a/tests/test_daniel_carrier_isolation.py b/tests/test_daniel_carrier_isolation.py
+index df1975ec062646fcfb424cad154eaaa64dde7840..ddcf661d102b0ab46f02a316cae691354aae6da3 100644
+--- a/tests/test_daniel_carrier_isolation.py
++++ b/tests/test_daniel_carrier_isolation.py
+@@ -46,7 +46,7 @@ def main():
+         'READY': function(bodies['runtime'], 'bool NrCarrierHooksReady()'),
+         'PRIVATE_CARRIER': '',
+     }
+-    helper = 'OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h'
++    helper = 'third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h'
+     if not args.baseline and (repo / helper).exists():
+         paths['helper'] = helper
+         bodies['helper'] = (repo / helper).read_text()
+diff --git a/tests/test_mochi110_source.py b/tests/test_mochi110_source.py
+index 2d8cd5c1f2662ffe19a2fed194f2143bf6e05439..908181199a38f0fa98ff562c2ea773c944057c9c 100644
+--- a/tests/test_mochi110_source.py
++++ b/tests/test_mochi110_source.py
+@@ -60,7 +60,8 @@ class UpstreamSource(unittest.TestCase):
+     def test_new_integration_helpers_are_not_labeled_as_official_files(self):
+         record = json.loads((ROOT / 'provenance/mochi110-upstream.json').read_text())
+         helpers = record['integration_helpers']
+-        self.assertEqual(len(helpers), 6)
++        self.assertEqual(len(helpers), 7)
++        self.assertIn("windows/src/pe/nr_embedded_ffx_scope.h", helpers)
+         self.assertFalse(set(helpers) & (set(record['files']) | set(record['retained_baseline_only_files'])))
+         for name, info in helpers.items():
+             with self.subTest(file=name):
+diff --git a/tests/test_mochi_ffx_license113.py b/tests/test_mochi_ffx_license113.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a1a441a243f25cb7057f15823e612705a34c282
+--- /dev/null
++++ b/tests/test_mochi_ffx_license113.py
+@@ -0,0 +1,42 @@
++#!/usr/bin/env python3
++"""Check the actual preprocessor dependency of the embedded private-carrier guard."""
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import re
++import subprocess
++
++EXPECTED_GUARD_SHA256 = '9a67ad133475bc524e83683d6bb7281769c00cc12753a69fcd2c96376047f845'
++
++def main():
++ p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
++ repo=a.repo.resolve();out=a.out.resolve();out.mkdir(parents=True,exist_ok=False)
++ (out/'windows.h').write_text('using HMODULE=void*; extern "C" void* GetProcAddress(HMODULE,const char*);\n')
++ pe=repo/'third_party/mochizuki/windows/src/pe';backend=repo/'OptiScaler/dlssnr/backend'
++ rows=[]
++ for name in ['nr_asi_main.cpp','nr_asi_hudcap.cpp']:
++  source=pe/name;text=source.read_text()
++  directive=re.search(r'^#include "(?:MochizukiNativeFfxScope|nr_embedded_ffx_scope)\.h"$',text,re.M)
++  if not directive:raise RuntimeError('private carrier include not found in '+name)
++  unit=out/(name+'.cpp');unit.write_text(directive.group()+'\nbool guard(void* m){return nr::embedded::IsPrivateNrCarrier(m);}\n')
++  deps=subprocess.run(['c++','-std=c++20','-M','-I'+str(out),'-I'+str(pe),'-I'+str(backend),str(unit)],text=True,capture_output=True)
++  (out/(name+'.deps')).write_text(deps.stdout+deps.stderr)
++  build=subprocess.run(['c++','-std=c++20','-c','-I'+str(out),'-I'+str(pe),'-I'+str(backend),str(unit),'-o',str(out/(name+'.o'))],text=True,capture_output=True)
++  dependency=[x for x in deps.stdout.replace('\\\n',' ').split() if x.endswith(('MochizukiNativeFfxScope.h','nr_embedded_ffx_scope.h'))]
++  dependency=Path(dependency[0]) if len(dependency)==1 else None
++  under_mit=dependency is not None and dependency.is_relative_to(pe)
++  mit_notice=under_mit and 'SPDX-License-Identifier: MIT' in dependency.read_text()
++  guard_hash=None
++  if dependency is not None:
++   helper=dependency.read_text();start=helper.index('inline bool IsPrivateNrCarrier(');end=helper.index('{',start)+1;depth=1
++   while depth:depth+=(helper[end]=='{')-(helper[end]=='}');end+=1
++   guard_hash=hashlib.sha256(helper[start:end].encode()).hexdigest()
++  same_behavior=guard_hash==EXPECTED_GUARD_SHA256
++  passed=deps.returncode==0 and build.returncode==0 and under_mit and mit_notice and same_behavior
++  row={'translation_unit':name,'preprocess_exit_code':deps.returncode,'compile_exit_code':build.returncode,'dependency':str(dependency),'under_mit_tree':under_mit,'mit_notice':mit_notice,'guard_body_sha256':guard_hash,'base_guard_body_identical':same_behavior,'passed':passed}
++  rows.append(row);print(json.dumps(row))
++ passed=all(row['passed'] for row in rows)
++ (out/'results.json').write_text(json.dumps({'passed':passed,'cases':rows,'windows_executed':False,'gpu_executed':False,'scope':__doc__},indent=2)+'\n')
++ return int(not passed)
++if __name__=='__main__':raise SystemExit(main())
+diff --git a/third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp b/third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp
+index 10945dc0e4585fe65206a1051e1c20ade23113b0..9ba3a8f352cd63900ccd6e46bb3ef13e2f67ce77 100644
+--- a/third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp
++++ b/third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp
+@@ -1,6 +1,6 @@
+ #include "nr_embedded_owner.hpp"
+ #if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+-#include "MochizukiNativeFfxScope.h"
++#include "nr_embedded_ffx_scope.h"
+ #endif
+ #include "MochizukiNativeDeferred.h"
+ #include "MochizukiNativeCommandLifetime.h"
+diff --git a/third_party/mochizuki/windows/src/pe/nr_asi_main.cpp b/third_party/mochizuki/windows/src/pe/nr_asi_main.cpp
+index 036c1c7723e03ac3b2038f823c2f9d8fb96708e4..ae791cf4a2e7df28dd2be4fb63deed5d4ee2f9a3 100644
+--- a/third_party/mochizuki/windows/src/pe/nr_asi_main.cpp
++++ b/third_party/mochizuki/windows/src/pe/nr_asi_main.cpp
+@@ -34,7 +34,7 @@
+ #include "nr_path_win.hpp"
+ #include "nr_embedded_owner.hpp"
+ #if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
+-#include "MochizukiNativeFfxScope.h"
++#include "nr_embedded_ffx_scope.h"
+ #endif
+ #include "MinHook.h"
+ #include "nr_asi_wilsjo2.hpp"
+diff --git a/third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h b/third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..5c8b5e50141fef5d7d54f57cd7edda49db297cde
+--- /dev/null
++++ b/third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: MIT
++//
++// Copyright (c) 2026 Lemmylevni contributors
++//
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++//
++// The above copyright notice and this permission notice shall be included in all
++// copies or substantial portions of the Software.
++//
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++#pragma once
++#include <windows.h>
++
++namespace nr::embedded {
++inline bool IsPrivateNrCarrier(HMODULE module) {
++    // Daniel's copy adapter shares an FFX basename with game providers. Its
++    // context/dispatch hooks belong to the Daniel host, including while that
++    // host is still starting. Inspect public markers without calling them.
++    return module && GetProcAddress(module, "LemmylevniFfxCopyIdentity") &&
++        GetProcAddress(module, "LemmylevniFfxCopyBind") &&
++        GetProcAddress(module, "LemmylevniFfxCopyObserve");
++}
++}
