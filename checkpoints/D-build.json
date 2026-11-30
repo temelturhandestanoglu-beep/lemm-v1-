@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "checkpoint": "D-build",
+  "status": "accepted",
+  "source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "source_tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
+  "source_manifest_sha256": "9fe193657302565c9af82ad4e09f4c9c245d39958ff2f75f978ed1cfa120714a",
+  "source_unchanged": true,
+  "recipes_passed": 9,
+  "recipes_failed": 0,
+  "recipes_not_run": 0,
+  "compile_invocations": 349,
+  "reused_owned_objects": 0,
+  "owned_pe_roles": [
+    "core",
+    "nr",
+    "native",
+    "host",
+    "dxgi",
+    "d3d9",
+    "opengl32",
+    "daniel-carrier",
+    "nr-replay",
+    "present_probe"
+  ],
+  "owned_binaries": {
+    "core": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/core/OptiScaler.dll",
+      "bytes": 38348800,
+      "sha256": "902b00851c29eb63db66ec2a272f5293f1b4bd7f4b5659ef161a0973bb586496"
+    },
+    "nr": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/nr/MochizukiNrRuntime.dll",
+      "bytes": 2777088,
+      "sha256": "b894c15bb61ff8f16ef59f15f17437fb6fbc027b42d6ad81e7ce6ab2f529a1ec"
+    },
+    "native": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/native/MochizukiNative.dll",
+      "bytes": 7929344,
+      "sha256": "92c3dff4a970510325c25a3a17f10f1ca632b44ff93dded6507b8020418075d5"
+    },
+    "host": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/host/OptiScalerDx9Host.exe",
+      "bytes": 209920,
+      "sha256": "8cbc830584a837f3319b24a1239a91810c8427abdb0ac3377feb5adc399ab5d0"
+    },
+    "dxgi": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/dxgi/dxgi.dll",
+      "bytes": 293376,
+      "sha256": "c5fa1f2fdc8cd4184716135c3089355b143fa6885e2be78ada748dcd5e81abea"
+    },
+    "d3d9": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/d3d9/d3d9.dll",
+      "bytes": 227328,
+      "sha256": "c65b1db677bb00e3dfd26aa15e44eef3cbb2737bf164444f03b54befa130339b"
+    },
+    "opengl32": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/opengl32/opengl32.dll",
+      "bytes": 230400,
+      "sha256": "d4d9b001704fd1dd18fcf00725246917b4fa4c29878e320d0b635f116aab66ce"
+    },
+    "daniel-carrier": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/daniel-carrier/amd_fidelityfx_dx12.dll",
+      "bytes": 140288,
+      "sha256": "4e099c45bc812722e5b8ad791f1b8c9c097a0b267c6fcdf47422198e09e8e028"
+    },
+    "nr-replay": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/nr-replay/NR-TEKRAR.exe",
+      "bytes": 537600,
+      "sha256": "a48337e432ed34ea0e66f6216ba356d9e39fdf74235d2a1d449bf820c1d50eb5"
+    },
+    "present_probe": {
+      "path": "/mnt/data/lemmylevni-115/final-builds/native/nr_present_probe.exe",
+      "bytes": 136192,
+      "sha256": "fd830918fae9f08fe9ccf7aee66950d2d8cc08356c094c413a8e3bfd95a1c1d5"
+    }
+  },
+  "results_sha256": "63ead5683031b3f02cd99ea94180bd4acbb4709063874fbd85d994ceeb0c4f3a",
+  "orchestration_log_sha256": "9ce9da443b047ae12cf191394756614e22c40075bbf64c767c6b0ad4edea6ca9",
+  "cpu_results_sha256": "f95794db52830a570ab05a9bf7e5b06e2d72e7e11db8b762ba198e9bfa9c9d5a",
+  "items_results_sha256": "a57238c6c699db6ae115ccad9f227861e6ec30b34a752e5c9ce70ff3f88d5fb1",
+  "large_logs_destination": "compressed release evidence",
+  "next_step": "Assemble package, compare with 1.1.4, defaults32, full installer102; publish only if every gate passes.",
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}
