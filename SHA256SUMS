@@ -2,4 +2,5 @@ a2a3508d6f27e2533c1b6e65aeb1e4b10264a93f8e093be81f55a6db4c09284c  0001-K0-verify
 9a05f2e4bec2455365ee2b1ab3e73cc1aa53cbe4d4be250ef5d204ebd3bd6141  0002-V1-explain-stamp-and-source-path-dependent-binary-di.patch
 d391194e96fa2b6064ef3b5d45821e0786fd682b7830d14d92f9c863f00610a6  0003-E1-expose-F5-confidence-thresholds-without-changing-.patch
 1224583dff6b2e0832a4d761076d3dd8ac1b5ddbdc328c392f96512e8a8dc719  0004-E2-opt-in-F5-to-FFX-after-240-decisions.patch
-d7500c861da3bf6df6fd53bb7490d694f74d20fc04d3175c9974fea814b0d74f  series
+50482ab5c5a963b8a1c92ae6a0b249f8b03137b1651934460ac48eda88a329b0  0005-E3-opt-in-OpenGL-XeFG-input-wait.patch
+56855714201d33703959edb8b2114e26b672e3a1e9646bc85b0cb61fe27be42c  series

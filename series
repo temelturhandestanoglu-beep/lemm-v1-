@@ -2,3 +2,4 @@
 0002-V1-explain-stamp-and-source-path-dependent-binary-di.patch
 0003-E1-expose-F5-confidence-thresholds-without-changing-.patch
 0004-E2-opt-in-F5-to-FFX-after-240-decisions.patch
+0005-E3-opt-in-OpenGL-XeFG-input-wait.patch
