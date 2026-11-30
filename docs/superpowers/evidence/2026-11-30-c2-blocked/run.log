@@ -1,0 +1,6 @@
+{
+  "default_config_enabled": false,
+  "menu_conflict": {"after_spec_start": true, "production_menu_read": false, "checkbox_calls": 1, "checkbox_changed": false, "after_existing_menu": false, "reproduced": true},
+  "finish_restore_conflict": {"before_enabled": true, "sample_count_before": 2, "game_fps_known_before": true, "game_fps_before": 6.66667, "sdk_ratio_known_before": true, "sdk_ratio_before": 2, "after_enabled": false, "sample_count_after": 0, "game_fps_known_after": false, "sample_count_after_reenable": 0, "reproduced": true},
+  "both_conflicts_reproduced": true
+}
