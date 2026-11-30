@@ -1,0 +1,153 @@
+{
+  "revision": "d5740df83369ef25a17d12f2b1f2d7d175b017d0",
+  "cases": [
+    {
+      "case": "memory-two-frames-no-gpu-drain",
+      "exit_code": 0,
+      "output": "PASS memory-two-frames-no-gpu-drain"
+    },
+    {
+      "case": "ready-shared-two-frames-no-wait",
+      "exit_code": 0,
+      "output": "PASS ready-shared-two-frames-no-wait"
+    },
+    {
+      "case": "frame-end-defers-copy-check",
+      "exit_code": 0,
+      "output": "PASS frame-end-defers-copy-check"
+    },
+    {
+      "case": "shared-copy-ack-after-proof",
+      "exit_code": 0,
+      "output": "PASS shared-copy-ack-after-proof"
+    },
+    {
+      "case": "shared-copy-150ms-late-not-fault",
+      "exit_code": 0,
+      "output": "PASS shared-copy-150ms-late-not-fault"
+    },
+    {
+      "case": "shared-depth-150ms-late-not-fault",
+      "exit_code": 0,
+      "output": "PASS shared-depth-150ms-late-not-fault"
+    },
+    {
+      "case": "packed-depth-150ms-late-not-fault",
+      "exit_code": 0,
+      "output": "PASS packed-depth-150ms-late-not-fault"
+    },
+    {
+      "case": "fence-150ms-late-not-fault",
+      "exit_code": 0,
+      "output": "PASS fence-150ms-late-not-fault"
+    },
+    {
+      "case": "late-resume-original-ack-identity",
+      "exit_code": 0,
+      "output": "PASS late-resume-original-ack-identity"
+    },
+    {
+      "case": "late-resume-deferred-status",
+      "exit_code": 0,
+      "output": "PASS late-resume-deferred-status"
+    },
+    {
+      "case": "late-resume-old-proxy-failed-status",
+      "exit_code": 0,
+      "output": "PASS late-resume-old-proxy-failed-status"
+    },
+    {
+      "case": "late-resume-native-fallback-status",
+      "exit_code": 0,
+      "output": "PASS late-resume-native-fallback-status"
+    },
+    {
+      "case": "run-drains-before-next-request",
+      "exit_code": 0,
+      "output": "PASS run-drains-before-next-request"
+    },
+    {
+      "case": "run-two-frames-no-unsafe-reuse",
+      "exit_code": 0,
+      "output": "PASS run-two-frames-no-unsafe-reuse"
+    },
+    {
+      "case": "run-retains-identified-ack",
+      "exit_code": 0,
+      "output": "PASS run-retains-identified-ack"
+    },
+    {
+      "case": "pending-stage-cannot-be-reentered",
+      "exit_code": 0,
+      "output": "PASS pending-stage-cannot-be-reentered"
+    },
+    {
+      "case": "copy-error-stays-fault",
+      "exit_code": 0,
+      "output": "PASS copy-error-stays-fault"
+    },
+    {
+      "case": "fence-signal-error-stays-fault",
+      "exit_code": 0,
+      "output": "PASS fence-signal-error-stays-fault"
+    },
+    {
+      "case": "fence-registration-error-stays-fault",
+      "exit_code": 0,
+      "output": "PASS fence-registration-error-stays-fault"
+    },
+    {
+      "case": "fence-wait-error-stays-fault",
+      "exit_code": 0,
+      "output": "PASS fence-wait-error-stays-fault"
+    },
+    {
+      "case": "dead-peer-stops-copy-service",
+      "exit_code": 0,
+      "output": "PASS dead-peer-stops-copy-service"
+    },
+    {
+      "case": "present-device-loss-stays-fault",
+      "exit_code": 0,
+      "output": "PASS present-device-loss-stays-fault"
+    },
+    {
+      "case": "fence-wait-cpu-budget",
+      "exit_code": 0,
+      "output": "METRIC {\"case\":\"fence-wait-cpu-budget\",\"rounds\":5,\"cpu_ms\":0.506063,\"wall_ms\":150.851,\"cpu_to_wall\":0.00335472,\"query_reads\":0,\"yield_processor_calls\":0,\"event_waits\":5}\nPASS fence-wait-cpu-budget"
+    }
+  ],
+  "metrics": [
+    {
+      "case": "fence-wait-cpu-budget",
+      "rounds": 5,
+      "cpu_ms": 0.506063,
+      "wall_ms": 150.851,
+      "cpu_to_wall": 0.00335472,
+      "query_reads": 0,
+      "yield_processor_calls": 0,
+      "event_waits": 5
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "cpu_wait_measured": "Linux thread CPU clock around actual extracted Host::Run, including Frame and deferred copy service",
+  "production_host_class_extracted": true,
+  "production_methods_replaced": [
+    "    bool DepthShaders(",
+    "    void DecodeDepth(",
+    "    void ReleaseDepth(",
+    "    void Release(",
+    "    bool Hello(",
+    "    Result Build(",
+    "    Result TakeDepth("
+  ],
+  "production_sha256": {
+    "tools/dx9-x86/host.cpp": "a17c6e4b29a20f716aeb97eb3b3b41662c619e70583c8f6458bdce68d5f2c19f",
+    "tools/dx9-x86/dx9_wire.h": "831b946da55458a6f8a214b5cfdaa333d73fd24687652be5c1fcd8c29520f21d"
+  },
+  "sanitizers": [
+    "address",
+    "undefined"
+  ]
+}

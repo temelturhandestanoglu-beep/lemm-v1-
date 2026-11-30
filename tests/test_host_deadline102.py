@@ -303,7 +303,7 @@ HOST = r'''
 #include <string>
 using namespace dx9wire;
 struct Host {
- uint64_t session=123,lastFrame=6;bool built=true,identifiedReply=false,extendedSession=false;unsigned dispatched=0;
+ uint64_t session=123,lastFrame=6;bool built=true,identifiedReply=false,extendedSession=false,pendingCopy=false;unsigned dispatched=0;
  dx9wire::Build build{.generation=4};
  bool Frame(const dx9wire::Frame&){++dispatched;return true;}
  int Handle(const dx9wire::IdentifiedFrame& input){

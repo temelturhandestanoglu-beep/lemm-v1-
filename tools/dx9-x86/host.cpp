@@ -5,7 +5,7 @@
 // and menu run there as they do in a D3D11 game.
 //   OptiScalerDx9Host.exe <pipe name> <game pid>
 #include <windows.h>
-#include <d3d11.h>
+#include <d3d11_4.h>
 #include <d3dcompiler.h>
 #include <dxgi1_6.h>
 #include <psapi.h>
@@ -110,6 +110,20 @@ struct Host
     bool tearing = false;
     ComPtr<ID3D11Texture2D> shared;
     ComPtr<ID3D11Query> copied;
+    ComPtr<ID3D11Fence> copyFence;
+    ComPtr<ID3D11DeviceContext4> fenceContext;
+    Handle copyEvent;
+    uint64_t copyValue = 0;
+    static constexpr DWORD CopyWaitMs = 150;
+    struct PendingCopy
+    {
+        dx9wire::Frame frame;
+        HRESULT presentResult = S_OK;
+        bool missed = false, rejected = false;
+        double presentMs = 0, drainMs = 0;
+        bool submitted = false, lateReported = false;
+    };
+    std::optional<PendingCopy> pendingCopy;
     Handle section;
     const void* view = nullptr;
     dx9wire::Build build {};
@@ -276,9 +290,21 @@ struct Host
             Log("D3D11CreateDevice failed %08lX", hr);
             return false;
         }
-        D3D11_QUERY_DESC query { D3D11_QUERY_EVENT, 0 };
-        if (FAILED(device->CreateQuery(&query, &copied)))
-            return false;
+        ComPtr<ID3D11Device5> fenceDevice;
+        if (SUCCEEDED(device.As(&fenceDevice)) && SUCCEEDED(context.As(&fenceContext)))
+        {
+            copyEvent.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+            if (!copyEvent || FAILED(fenceDevice->CreateFence(0, D3D11_FENCE_FLAG_NONE, IID_PPV_ARGS(&copyFence))))
+                copyFence.Reset();
+        }
+        if (!copyFence)
+        {
+            fenceContext.Reset();
+            copyEvent.reset();
+            D3D11_QUERY_DESC query { D3D11_QUERY_EVENT, 0 };
+            if (FAILED(device->CreateQuery(&query, &copied))) return false;
+        }
+        Log("shared-input completion uses %s", copyFence ? "fence event" : "query with Sleep(0)");
         Log("device ready for window %08X of pid %lu", hello.window, hello.pid);
         return true;
     }
@@ -441,9 +467,11 @@ struct Host
         return Result::Ready;
     }
 
-    // Answers the frame; false only when the device is gone and the host should exit.
+    // Shared inputs retain their original ACK until the next admission proves
+    // their GPU reads complete. No copy-completion polling belongs in Frame.
     bool Frame(const dx9wire::Frame& frame)
     {
+        if (pendingCopy) return false;
         if (!built || frame.generation != build.generation)
             return Reply(Kind::Frame, Result::Failed, 0, frame.id);
         if (addText && frame.textCount)
@@ -459,12 +487,24 @@ struct Host
                 context->CopyResource(back.Get(), shared.Get());
             else
                 context->UpdateSubresource(back.Get(), 0, nullptr, view, build.pitch, 0);
-            // The game side writes the depth again next frame, as the frame: the query covers both copies.
+            // The ownership marker covers every read of the game's color/depth.
             if (depth && depthPacked)
                 DecodeDepth();
             else if (depth)
                 context->CopyResource(depthTexture.Get(), depthShared.Get());
-            context->End(copied.Get());
+            if (shared || depth)
+            {
+                if (copyFence)
+                {
+                    const HRESULT signalled = fenceContext->Signal(copyFence.Get(), ++copyValue);
+                    if (FAILED(signalled))
+                    {
+                        Reply(Kind::Frame, Result::Failed, static_cast<uint32_t>(signalled), frame.id);
+                        return false;
+                    }
+                }
+                else context->End(copied.Get());
+            }
         }
         // OptiScaler's Present runs before the swap chain's own and reads the depth buffer bound now. A frame without
         // depth leaves none bound, so OptiScaler makes its own as before.
@@ -517,27 +557,30 @@ struct Host
             Reply(Kind::Frame, Result::DeviceLost, static_cast<uint32_t>(reason), frame.id);
             return false;
         }
-        // The game side writes the shared texture again next frame: the copy out of it must be done.
-        const ULONGLONG deadline = GetTickCount64() + GpuWaitMs;
-        const auto drainStart = Clock::now();
-        HRESULT done = S_FALSE;
+        PendingCopy completion {frame, hr, missed, rejected, presentMs};
+        if (shared || depth)
         {
-            HostProgress::Scope progress(HostProgress::Phase::HostCopyDrain);
-            while ((done = context->GetData(copied.Get(), nullptr, 0, 0)) == S_FALSE && GetTickCount64() < deadline)
-                YieldProcessor();
+            pendingCopy = completion;
+            return true;
         }
-        const double drainMs = ElapsedMs(drainStart);
+        // UpdateSubresource has already snapped the shared CPU memory before it
+        // returns. With no shared depth, there is no GPU input ownership to wait on.
+        return CompleteFrame(completion);
+    }
+
+    bool CompleteFrame(const PendingCopy& completion)
+    {
+        const auto& frame = completion.frame;
+        const auto hr = completion.presentResult;
+        const auto missed = completion.missed, rejected = completion.rejected;
+        const auto presentMs = completion.presentMs, drainMs = completion.drainMs;
+        const UINT interval = frame.syncInterval & FrameIntervalMask;
         if (lifecycle && (frame.id == 1 || frame.id % 600 == 0 || missed || drainMs + presentMs >= GameplaySoftMs))
         {
             Log("session=%llu generation=%llu frame=%llu presentId=%llu viewport=%u queueDrainMs=%.3f",
                 session, build.generation, frame.id, lifecycle->key.present, lifecycle->key.viewport, drainMs);
             if (!missed && !rejected) Log("session=%llu generation=%llu frame=%llu presentId=%llu presentMs=%.3f",
                             session, build.generation, frame.id, lifecycle->key.present, presentMs);
-        }
-        if (done != S_OK)
-        {
-            Log("frame %llu: copy out of the game's frame did not finish", frame.id);
-            return Reply(Kind::Frame, Result::Failed, static_cast<uint32_t>(done), frame.id);
         }
         // No outstanding shared-frame copy or Present remains here. The optional core
         // export rebinds only its presenter; host/game/pipe/stage identities stay intact.
@@ -560,10 +603,105 @@ struct Host
                      state);
     }
 
+    // Serviced only before accepting the next request. A 150 ms slice is Late,
+    // never proof that the game may overwrite its stage. The bridge owns final
+    // request retirement; until then this host keeps the same marker and ACK.
+    bool ResumeFrame()
+    {
+        if (!pendingCopy) return true;
+        auto& pending = *pendingCopy;
+        const auto deadline = GetTickCount64() + CopyWaitMs;
+        const auto drainStart = Clock::now();
+        HRESULT done = S_FALSE;
+        {
+            HostProgress::Scope progress(HostProgress::Phase::HostCopyDrain);
+            if (copyFence)
+            {
+                const auto completed = copyFence->GetCompletedValue();
+                if (completed == UINT64_MAX) done = E_FAIL;
+                else if (completed >= copyValue) done = S_OK;
+                else
+                {
+                    if (!pending.submitted)
+                    {
+                        if (!ResetEvent(copyEvent.value)) done = E_FAIL;
+                        else done = copyFence->SetEventOnCompletion(copyValue, copyEvent.value);
+                        if (SUCCEEDED(done))
+                        {
+                            context->Flush();
+                            pending.submitted = true;
+                            done = S_FALSE;
+                        }
+                    }
+                    if (!FAILED(done))
+                    {
+                        const HANDLE handles[] {copyEvent.value, game.value};
+                        const DWORD waited = WaitForMultipleObjects(2, handles, FALSE, Remaining(deadline));
+                        if (waited == WAIT_OBJECT_0)
+                        {
+                            const auto value = copyFence->GetCompletedValue();
+                            done = value != UINT64_MAX && value >= copyValue ? S_OK : E_FAIL;
+                        }
+                        else if (waited != WAIT_TIMEOUT) done = E_FAIL;
+                    }
+                }
+            }
+            else
+            {
+                while ((done = context->GetData(copied.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH)) == S_FALSE)
+                {
+                    if (!pending.submitted)
+                    {
+                        context->Flush();
+                        pending.submitted = true;
+                    }
+                    if (WaitForSingleObject(game.value, 0) != WAIT_TIMEOUT) { done = E_FAIL; break; }
+                    if (!Remaining(deadline)) break;
+                    Sleep(0);
+                }
+            }
+        }
+        pending.drainMs += ElapsedMs(drainStart);
+        if (done == S_FALSE)
+        {
+            if (!pending.lateReported)
+            {
+                Log("frame %llu: shared-input copy late after %lu ms admission slice; retaining original ACK",
+                    pending.frame.id, CopyWaitMs);
+                pending.lateReported = true;
+            }
+            return true;
+        }
+        if (done != S_OK)
+        {
+            Log("frame %llu: shared-input completion failed %08lX", pending.frame.id, done);
+            Reply(Kind::Frame, Result::Failed, static_cast<uint32_t>(done), pending.frame.id);
+            return false;
+        }
+        const auto completed = pending;
+        pendingCopy.reset();
+        return CompleteFrame(completed);
+    }
+
     int Run()
     {
         for (;;)
         {
+            if (pendingCopy)
+            {
+                if (!ResumeFrame())
+                {
+                    if (lifecycle) HostProgress::FinishFrame(0);
+                    return 2;
+                }
+                if (pendingCopy) continue;
+                if (lifecycle)
+                {
+                    HostProgress::FinishFrame(1);
+                    lifecycle.reset();
+                }
+                identifiedReply = false;
+            }
             Header header;
             if (!Receive(pipe.value, game.value, &header, sizeof(header), INFINITE) || !ValidHeader(header))
             {
@@ -634,9 +772,9 @@ struct Host
                 HostProgress::BeginFrame(session, key.generation, request.frame.id, key.render, key.present,
                                          key.viewport, request.softDeadline);
                 const bool frameReturned = Frame(request.frame);
-                HostProgress::FinishFrame(frameReturned ? 1u : 0u);
+                if (!pendingCopy) HostProgress::FinishFrame(frameReturned ? 1u : 0u);
                 if (!frameReturned) return 2;
-                lifecycle.reset();
+                if (!pendingCopy) lifecycle.reset();
                 break;
             }
             case Kind::IdentifiedFrame:
@@ -647,7 +785,7 @@ struct Host
                 lastFrame = body.identified.frame.id;
                 identifiedReply = true;
                 if (!Frame(body.identified.frame)) return 2;
-                identifiedReply = false;
+                if (!pendingCopy) identifiedReply = false;
                 break;
             case Kind::Drop:
                 Release();
