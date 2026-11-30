@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "checkpoint": "M1",
+  "status": "completed",
+  "source_revision": "876c9802179a8484ade4d7b1cc77f501170519ee",
+  "source_tree": "6e61dbb4409679cca58c2a2215ecab85915d4b6f",
+  "baseline_revision": "ddf833d7b8026c82d683fbb6d6852174d90c1675",
+  "baseline_tree": "e3af139eb445edd895581c95d68dccfac86e5bbe",
+  "production_files_changed": [
+    "OptiScaler/menu/menu_common.cpp"
+  ],
+  "production_added_lines": 2,
+  "production_removed_lines": 0,
+  "changed_file_sha256": {
+    "OptiScaler/menu/menu_common.cpp": "b99dfb3ef3c7b1f6a5b48eec472b8d1d36a1a5dde04fb8e55441e75850ad0d47",
+    "tests/test_measure_overlay115.py": "df7ae89f5a7a827cc7fcb2e156c7a6b9112561169fb9636223018d214bf8cd21",
+    "tests/measure_overlay115.cpp.in": "0c0857d78f9bcd95e3165cc881eeaff965207276853894843b36cac86aa6ab84"
+  },
+  "red": {
+    "behavioral_passed": 2,
+    "behavioral_failed_as_expected": 2,
+    "source_contracts_passed": 2
+  },
+  "green": {
+    "behavioral_passed": 4,
+    "behavioral_failed": 0,
+    "source_contracts_passed": 2
+  },
+  "regressions": {
+    "test_measure114_cases": 15,
+    "test_measure_experimental115_legacy_cases": 15,
+    "test_measure_experimental115_experimental_cases": 6,
+    "test_measure_experimental115_closed_comparisons": 15
+  },
+  "cpu": {
+    "passed": true,
+    "passed_groups": 53,
+    "failed_groups": 0,
+    "skipped_groups": 0,
+    "source_unchanged": true,
+    "results": {
+      "name": "results.json",
+      "bytes": 83305,
+      "sha256": "fcaccaf2eeb955611a024591a2095af3070650cfd01f69e8b6ea855d171c0914"
+    },
+    "scripts": 53,
+    "logs": 53,
+    "retained_group_manifests": 53
+  },
+  "m1_evidence_result": {
+    "name": "result.json",
+    "bytes": 1290,
+    "sha256": "cf51877d08e93985d1f65694c5aea7500abcec26f676c2ed3d30a4fb13707815"
+  },
+  "release_only_evidence_archive": {
+    "name": "Lemmylevni-1.1.5-M1-Kanitlar.tar.xz",
+    "bytes": 1600444,
+    "sha256": "afd892fbe641ca7988746393361262d7c16cedaac42ba32ee35535aa13afcdf3",
+    "members": 7447,
+    "compression": "xz preset 3",
+    "all_members_readback_verified": true,
+    "temporary_or_binary_test_outputs_included": false
+  },
+  "patch": {
+    "name": "0012-M1-finish-measurement-in-default-overlay.patch",
+    "bytes": 232455,
+    "sha256": "cb2ea86570c4ee5a622f7b94d7edb614b3cfb410af1ebc18c09abb44250df9e8"
+  },
+  "series": {
+    "name": "series",
+    "bytes": 604,
+    "sha256": "bfec7340f47cb82972eca968f0ddc4a921613de9cecf7103e09b80455fff908f"
+  },
+  "checksum_manifest": {
+    "name": "SHA256SUMS",
+    "bytes": 1469,
+    "sha256": "c160dbd1e7f02e0b0132d4a817d903d24ad3d4cdacf5de48c148ab9a9468f216"
+  },
+  "next_step": "D: mandatory measurement documentation note; final same-source CPU/item gates; nine clean builds; 32 defaults cases; full 102 installer transactions; release packaging only after all acceptance gates pass.",
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}
