@@ -1,0 +1,2621 @@
+From b291d82e1610dded141b16f540552449c7702a59 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 05:52:17 +0300
+Subject: [PATCH] D: align final CPU fixtures with retained 1.1.3 interfaces
+
+---
+ .../2026-11-30-d-final-fixtures/README.md     |  16 +
+ .../2026-11-30-d-final-fixtures/files.json    | 110 +++
+ .../first-full-13.log                         |  86 +++
+ .../first-full-21.log                         |  78 ++
+ .../first-full-22.log                         |  11 +
+ .../first-full-35.log                         |  63 ++
+ .../first-full-44.log                         | 671 ++++++++++++++++++
+ .../first-full-cpu.json                       |  43 ++
+ .../fixture-handoff.md                        |  42 ++
+ .../fixture-targeted-results.json             | 401 +++++++++++
+ .../output-locations.json                     |   8 +
+ .../2026-11-30-d-final-fixtures/review.json   |  53 ++
+ .../targeted-13-foveation.log                 |  36 +
+ .../targeted-13-tail-pre-sr-canonical-env.log |   1 +
+ .../targeted-13-tail-pre-sr.log               |   9 +
+ .../targeted-21-live-diagnostics.log          |   5 +
+ .../targeted-21-tail-crossing.log             |  15 +
+ .../targeted-21-tail-freshness.log            |   3 +
+ .../targeted-22-daniel-idle.log               | 120 ++++
+ .../targeted-35-anr-routes-final.log          |  10 +
+ .../targeted-35-anr-routes.log                |  10 +
+ .../targeted-35-combinations-final.log        |  12 +
+ .../targeted-35-combinations.log              |  12 +
+ .../targeted-35-tail-packaging.log            |  39 +
+ .../targeted-initial-group-13.log             |  86 +++
+ .../targeted-initial-group-21.log             |  78 ++
+ .../targeted-initial-group-22.log             |  11 +
+ .../targeted-initial-group-35.log             |  63 ++
+ .../targeted-patch-check.log                  |   0
+ .../version-green-results.json                |  39 +
+ .../version-targeted-results.json             |  29 +
+ packaging/v110/test_historical_contracts.py   |  20 +-
+ packaging/v113/release.py                     |   2 +-
+ tests/foveation_present_fixture.cpp.in        |   9 +
+ tests/test_anr_routes.py                      |  23 +-
+ tests/test_daniel_idle24.py                   |   5 +-
+ tests/test_nr_live_diagnostics.py             |  16 +-
+ 37 files changed, 2218 insertions(+), 17 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/files.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-13.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-21.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-22.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-35.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-44.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-cpu.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/fixture-handoff.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/fixture-targeted-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/output-locations.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/review.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-foveation.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-tail-pre-sr-canonical-env.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-tail-pre-sr.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-live-diagnostics.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-tail-crossing.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-tail-freshness.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-22-daniel-idle.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-anr-routes-final.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-anr-routes.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-combinations-final.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-combinations.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-tail-packaging.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-13.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-21.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-22.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-35.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-patch-check.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/version-green-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-final-fixtures/version-targeted-results.json
+
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/README.md b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..91f2a8ff6e5eae43c0c2589a55a29991002a0405
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/README.md
+@@ -0,0 +1,16 @@
++# D — son CPU koşusunun fixture uyumu
++
++İlk temiz kaynak kimliği `6a8391046e1f605a9d33383150bdbf0031f40be7`, ağaç `147d0da2a2af34ade328efbe4e4b8a9147a4c138`.
++Tam koşu 640,224 saniyede **48/53 başarılı, 5/53 başarısız** sonuçlandı; kaynak önce/sonra değişmedi. Başarısız gruplar 13, 21, 22, 35 ve 44. Native ürün derlemesi bu aşamada başlatılmadı.
++
++13/21/22/35 test taklitleri B1/B5 ile eklenen gerçek alanları veya alıntı sınırını içermiyordu. Bunlar derleme/çıkarma hatasıdır; davranış RED kanıtı sayılmadı. Dört fixture, mevcut assertionları ve vakaları koruyarak gerçek kaynak sınırına uyarlandı. Ek kontroller ordered F5, unordered FG, Legacy, snapshot ve yeni pacing ayarının gerçek Load/Save yolunu çalıştırır. Scratch üzerinde seçilmiş 9/9 komut başarılı; 10.261 üretim dosyası önce/sonra aynı.
++
++44. grubun 60 testinden biri güncel ürün başlığında eski `1.1 base-r5-hf7` kimliğini arıyordu. Güncel sözleşme, iş emrindeki `1.1.3` PE/menu/log kimliğini ve değişmeyen upstream `10.0.0` API kimliğini derleyerek doğrulayacak şekilde güncellendi. Tarihsel test gövdeleri korunuyor; hedefli koşu 60/60 başarılı.
++
++Bu commit üretim davranışını, varsayılanları veya madde kabul kararlarını değiştirmez. B4 geri alınmış kalır. B1/B3/B6 kısmi sınırları devam eder. Kurucu belgeleri Linux PowerShell testinin Windows çalıştırması olmadığını açıkça belirtir; “Oyunda test edilmedi” ibaresi aynen yazılır.
++
++Hedefli sonuçlar tam koşunun yerine geçmez. Sonraki adım bu yeni temiz commit üzerinde tekrar 53/53 CPU, son madde ve teslim kapılarıdır. Bunlar başarılı olmadan tek temiz native ürün derlemesi başlatılmaz.
++
++`first-full-cpu.json` ilk tam koşunun sonucunu, beş `first-full-*.log` gerçek hataları, `fixture-targeted-results.json` ve `version-targeted-results.json` scratch doğrulamalarını saklar. Ara ANR Save alıntısı ve eksik ASAN/LSAN ortamı denemeleri silinmedi. `files.json` eklenen ham kanıt baytlarının SHA-256 listesidir. Tam üretim dosyası hash listeleri scratch kanıtında kendi SHA kimlikleriyle kayıtlıdır; bu küçük kaynak checkpoint'ine tekrar kopyalanmadı.
++
++Windows, fiziksel GPU ve oyun çalıştırılmadı.
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/files.json b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/files.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..305141ea180ebcfb817455f90130060274114fa9
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/files.json
+@@ -0,0 +1,110 @@
++{
++  "first-full-13.log": {
++    "bytes": 4094,
++    "sha256": "d1772bc47b43728d1590f9a89a47d399a1a96a9326b0ba8be95f40e3bf46d407"
++  },
++  "first-full-21.log": {
++    "bytes": 12491,
++    "sha256": "5eac12acbba58af50a185fe568d7e83d9a8d2f97448d24ab771fea49cf4270aa"
++  },
++  "first-full-22.log": {
++    "bytes": 687,
++    "sha256": "68cceb1c3a9b9c461c0d151541498f8b52f4a64fea1cca4440f0c0f899351802"
++  },
++  "first-full-35.log": {
++    "bytes": 3400,
++    "sha256": "8d46201f79fd46119c2721e8cbf01025d3bdd700ec121913da096f2a22a57485"
++  },
++  "first-full-44.log": {
++    "bytes": 36289,
++    "sha256": "1afd83301fe5473961f302ff852cee145c9b05f92b7d119331b85cf5f6a1ac52"
++  },
++  "first-full-cpu.json": {
++    "bytes": 1639,
++    "sha256": "2c470ab294d46b0fc690db9bf5a1647505d955ab86f0d8ec2e86090f0ba4ecd8"
++  },
++  "fixture-handoff.md": {
++    "bytes": 3337,
++    "sha256": "4820e595fc9e6c00030d30dbacc691f9115249c9047cab529e5a788f50d3757d"
++  },
++  "fixture-targeted-results.json": {
++    "bytes": 15461,
++    "sha256": "91be8e882265912d9ca980b32dcb12e44eca8c2789982761a96e364ef7a59de8"
++  },
++  "targeted-13-foveation.log": {
++    "bytes": 2823,
++    "sha256": "786dca79ee10a5c6d796c85ae2edf36bc46c2116d0e3715369fd2b7a445c5adb"
++  },
++  "targeted-13-tail-pre-sr-canonical-env.log": {
++    "bytes": 132,
++    "sha256": "ce8ec59c99fd2c4b8bf098ae92d2e9f01591feebf239a7956b22abe4857893db"
++  },
++  "targeted-13-tail-pre-sr.log": {
++    "bytes": 704,
++    "sha256": "3787dd98dd2592116460886508521aeee51d64716cc5e5d816b99ad16031bcb4"
++  },
++  "targeted-21-live-diagnostics.log": {
++    "bytes": 103,
++    "sha256": "4c3d07d92afc7753a30ff805ffc9063ff846a1ed26df46fe6bf94924aa52aff9"
++  },
++  "targeted-21-tail-crossing.log": {
++    "bytes": 250,
++    "sha256": "3368d674733e8070f9cbde551c23d8a99990d7c0703218fff0ef59acd6b9e169"
++  },
++  "targeted-21-tail-freshness.log": {
++    "bytes": 89,
++    "sha256": "bc53d9d16aba78e9f594a93f627c167a8c75eaae6f016dc5b650cbbf49fb9ede"
++  },
++  "targeted-22-daniel-idle.log": {
++    "bytes": 7807,
++    "sha256": "58fdf017ac3a1a84c016b212674ac244abe3e150cc934a47903acc6fc2d60267"
++  },
++  "targeted-35-anr-routes-final.log": {
++    "bytes": 173,
++    "sha256": "49c4ea871e700887933bdd5d9e6c64de68a839e7bc57312586e3622b07bb91b2"
++  },
++  "targeted-35-anr-routes.log": {
++    "bytes": 209,
++    "sha256": "0d1c043a9023fcf8cfcb352cf7c78b397dd5bc7bf078dff26502c048c73dd0ee"
++  },
++  "targeted-35-combinations-final.log": {
++    "bytes": 182,
++    "sha256": "eb0801ea8a02095c0bfa4bc8c370d24aaa260fb4901a41c1792bf548e1e15d55"
++  },
++  "targeted-35-combinations.log": {
++    "bytes": 182,
++    "sha256": "eb0801ea8a02095c0bfa4bc8c370d24aaa260fb4901a41c1792bf548e1e15d55"
++  },
++  "targeted-35-tail-packaging.log": {
++    "bytes": 5559,
++    "sha256": "ca83bea49bf7851aa8073af7ca435d4f51141cca59f7f9149c835c7d311797bb"
++  },
++  "targeted-initial-group-13.log": {
++    "bytes": 4094,
++    "sha256": "d1772bc47b43728d1590f9a89a47d399a1a96a9326b0ba8be95f40e3bf46d407"
++  },
++  "targeted-initial-group-21.log": {
++    "bytes": 12491,
++    "sha256": "5eac12acbba58af50a185fe568d7e83d9a8d2f97448d24ab771fea49cf4270aa"
++  },
++  "targeted-initial-group-22.log": {
++    "bytes": 687,
++    "sha256": "68cceb1c3a9b9c461c0d151541498f8b52f4a64fea1cca4440f0c0f899351802"
++  },
++  "targeted-initial-group-35.log": {
++    "bytes": 3400,
++    "sha256": "8d46201f79fd46119c2721e8cbf01025d3bdd700ec121913da096f2a22a57485"
++  },
++  "targeted-patch-check.log": {
++    "bytes": 0,
++    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++  },
++  "version-green-results.json": {
++    "bytes": 1255,
++    "sha256": "a3ca4ff5484077f35980d8a41ce3450e22410608558d0a343fbfec8accb3f7bd"
++  },
++  "version-targeted-results.json": {
++    "bytes": 1004,
++    "sha256": "bf54360e4a0684444381b9f59d52d805fe977b258319087b705f57ad93b4e6cd"
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-13.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-13.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d0c6fa58c7b813b701239119c12eb8c346ca024
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-13.log
+@@ -0,0 +1,86 @@
++PASS initial session admitted
++PASS unchanged controls sent once to warm owner
++PASS new session creation barred during lease
++PASS fresh session admitted
++PASS fresh session received identical control bytes exactly once
++PASS same configured asset root and create flags passed to both sessions
++idle-export passed
++idle-owner passed
++publish-nonblocking passed
++scoped-policy passed
++oom-released passed
++oom-retained passed
++oom-shutdown passed
++oom-shutdown-released passed
++oom-destructor passed
++idle-release passed
++ubsan snapshot-signal-success 0
++ubsan snapshot-signal-failure 0
++ubsan game-guide-success 0
++ubsan game-guide-refusal 0
++ubsan game-guide-invalid 0
++ubsan guide-submission-order 0
++ubsan guide-enqueue-refusal 0
++ubsan consumer-throw 0
++ubsan missing-capability 0
++ubsan planned-only 0
++ubsan pre-timing-info 0
++ubsan timing-info 0
++ubsan short-info 0
++ubsan success 0
++ubsan no-pending 0
++ubsan enqueue-failure 0
++ubsan enqueue-failure-no-error-export 0
++ubsan null-queue 0
++ubsan null-producer 0
++ubsan null-consumer 0
++ubsan missing-session 0
++ubsan missing-enqueue 0
++ubsan missing-retire 0
++fast snapshot-signal-success 0
++fast snapshot-signal-failure 0
++fast game-guide-success 0
++fast game-guide-refusal 0
++fast game-guide-invalid 0
++fast guide-submission-order 0
++fast guide-enqueue-refusal 0
++fast consumer-throw 0
++fast missing-capability 0
++fast planned-only 0
++fast pre-timing-info 0
++fast timing-info 0
++fast short-info 0
++fast success 0
++fast no-pending 0
++fast enqueue-failure 0
++fast enqueue-failure-no-error-export 0
++fast null-queue 0
++fast null-producer 0
++fast null-consumer 0
++fast missing-session 0
++fast missing-enqueue 0
++fast missing-retire 0
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp: In member function ‘bool Context::Step(bool, bool, DlssNr::LegacyFrame::Transport, unsigned int, unsigned int)’:
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:615:27: error: ‘submitCut’ was not declared in this scope
++  615 |         if (!pipelined || submitCut)
++      |                           ^~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:626:12: error: ‘submitCut’ was not declared in this scope; did you mean ‘submitStart’?
++  626 |         if(submitCut)Check(cutPrefix.Submit(queue.Get(),lastGuideFrame));
++      |            ^~~~~~~~~
++      |            submitStart
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:626:28: error: ‘cutPrefix’ was not declared in this scope
++  626 |         if(submitCut)Check(cutPrefix.Submit(queue.Get(),lastGuideFrame));
++      |                            ^~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:626:57: error: ‘lastGuideFrame’ was not declared in this scope; did you mean ‘lastGuideSafety’?
++  626 |         if(submitCut)Check(cutPrefix.Submit(queue.Get(),lastGuideFrame));
++      |                                                         ^~~~~~~~~~~~~~
++      |                                                         lastGuideSafety
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:647:20: error: ‘submitCut’ was not declared in this scope; did you mean ‘submitStart’?
++  647 |                 if(submitCut) {
++      |                    ^~~~~~~~~
++      |                    submitStart
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:652:42: error: ‘submitCut’ was not declared in this scope; did you mean ‘submitStart’?
++  652 |                 guideWork.mayBeSubmitted=submitCut;
++      |                                          ^~~~~~~~~
++      |                                          submitStart
++
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-21.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-21.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..402f5672486c5bd0c0703a0da6100eba0e5902df
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-21.log
+@@ -0,0 +1,78 @@
++bridge off-existing-fg-host 0 {"case":"off-existing-fg-host","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge off-existing-fg-native11 0 {"case":"off-existing-fg-native11","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge off-no-fg 0 {"case":"off-no-fg","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge fg-cold 0 {"case":"fg-cold","frames":30,"expected_depth_draws":30,"actual_depth_draws":30,"returned_images":30,"texture_creations":3,"shader_view_creations":30,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge nr-only 0 {"case":"nr-only","frames":30,"expected_depth_draws":30,"actual_depth_draws":30,"returned_images":30,"texture_creations":3,"shader_view_creations":30,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge fsr-only 0 {"case":"fsr-only","frames":30,"expected_depth_draws":30,"actual_depth_draws":30,"returned_images":30,"texture_creations":3,"shader_view_creations":30,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge size-mismatch 0 {"case":"size-mismatch","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge not-target 0 {"case":"not-target","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge native-depth-disabled 0 {"case":"native-depth-disabled","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge native-off-on 0 {"case":"native-off-on","frames":30,"expected_depth_draws":20,"actual_depth_draws":20,"returned_images":20,"texture_creations":3,"shader_view_creations":0,"scene_follow_calls":20,"reached_following_wait":30,"passed":true} 
++bridge other-fg-input 0 {"case":"other-fg-input","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++native continuous 0 PASS continuous setups=1 captures=64 snapshots=64 conversions=64 clears=30 atomics=30 readbacks=30 maps=30 resets=128 signals=128 waits=0 fresh=30 counted=30 reversed=1 
++native off-on 0 PASS off-on setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native null-queue 0 PASS null-queue setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native new-queue 0 PASS new-queue setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
++native new-size 0 PASS new-size setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
++native signal-recovery 0 PASS signal-recovery setups=2 captures=35 snapshots=35 conversions=35 clears=30 atomics=30 readbacks=30 maps=30 resets=70 signals=71 waits=0 fresh=2 counted=30 reversed=1 
++native still-disabled 0 PASS still-disabled setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
++native stale-list 0 PASS stale-list setups=0 captures=0 snapshots=0 conversions=0 clears=0 atomics=0 readbacks=0 maps=0 resets=0 signals=0 waits=0 fresh=0 counted=0 reversed=-1 
++native dirty-frame-rearm 0 PASS dirty-frame-rearm setups=0 captures=0 snapshots=0 conversions=0 clears=0 atomics=0 readbacks=0 maps=0 resets=0 signals=0 waits=0 fresh=0 counted=0 reversed=-1 
++native paused-barrier 0 PASS paused-barrier setups=0 captures=0 snapshots=0 conversions=0 clears=0 atomics=0 readbacks=0 maps=0 resets=0 signals=0 waits=0 fresh=0 counted=0 reversed=-1 
++native late-sample 0 PASS late-sample setups=1 captures=1 snapshots=1 conversions=1 clears=1 atomics=1 readbacks=1 maps=0 resets=2 signals=2 waits=0 fresh=0 counted=0 reversed=-1 
++native drop-sample 0 PASS drop-sample setups=1 captures=1 snapshots=1 conversions=1 clears=1 atomics=1 readbacks=1 maps=0 resets=2 signals=2 waits=0 fresh=0 counted=0 reversed=-1 
++native capture-sidecar-format 0 PASS capture-sidecar-format setups=1 captures=3 snapshots=3 conversions=2 clears=2 atomics=2 readbacks=2 maps=0 resets=5 signals=5 waits=0 fresh=1 counted=0 reversed=-1 
++native capture-sidecar-same-format 0 PASS capture-sidecar-same-format setups=1 captures=3 snapshots=3 conversions=2 clears=2 atomics=2 readbacks=2 maps=0 resets=5 signals=5 waits=0 fresh=1 counted=0 reversed=-1 
++native threshold 0 PASS threshold setups=1 captures=31 snapshots=31 conversions=31 clears=30 atomics=30 readbacks=30 maps=30 resets=62 signals=62 waits=0 fresh=30 counted=30 reversed=1 
++native ambiguous 0 PASS ambiguous setups=1 captures=60 snapshots=60 conversions=60 clears=60 atomics=60 readbacks=60 maps=59 resets=120 signals=120 waits=0 fresh=30 counted=59 reversed=-1 
++native warm-standard 0 PASS warm-standard setups=1 captures=30 snapshots=30 conversions=30 clears=0 atomics=0 readbacks=0 maps=0 resets=60 signals=60 waits=0 fresh=30 counted=0 reversed=0 
++native warm-reversed 0 PASS warm-reversed setups=1 captures=30 snapshots=30 conversions=30 clears=0 atomics=0 readbacks=0 maps=0 resets=60 signals=60 waits=0 fresh=30 counted=0 reversed=1 
++native busy-slots-nonblocking 0 PASS busy-slots-nonblocking setups=3 captures=22 snapshots=3 conversions=3 clears=3 atomics=3 readbacks=3 maps=0 resets=6 signals=6 waits=0 fresh=0 counted=0 reversed=-1 
++native after-discovery 0 PASS after-discovery setups=1 captures=61 snapshots=61 conversions=61 clears=30 atomics=30 readbacks=30 maps=30 resets=122 signals=122 waits=0 fresh=30 counted=30 reversed=1 
++native descriptor-rearm 0 PASS descriptor-rearm setups=3 captures=9 snapshots=4 conversions=4 clears=4 atomics=4 readbacks=4 maps=2 resets=8 signals=8 waits=0 fresh=1 counted=2 reversed=-1 
++native unrelated-fence-no-reuse 0 PASS unrelated-fence-no-reuse setups=3 captures=4 snapshots=4 conversions=4 clears=4 atomics=4 readbacks=4 maps=1 resets=8 signals=8 waits=0 fresh=1 counted=1 reversed=-1 
++native caller-off 0 PASS caller-off setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-null 0 PASS caller-null setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-target 0 PASS caller-target setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-feature 0 PASS caller-feature setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-runtime 0 PASS caller-runtime setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-no-provider 0 PASS caller-no-provider setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-foreign 0 PASS caller-foreign setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-interop 0 PASS caller-interop setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-no-owner 0 PASS caller-no-owner setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-alias 0 PASS caller-alias setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-dlssg 0 PASS caller-dlssg setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-anr 0 PASS caller-anr setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-daniel 0 PASS caller-daniel setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native unsubmitted-list 0 PASS unsubmitted-list setups=1 captures=1 snapshots=1 conversions=1 clears=1 atomics=1 readbacks=1 maps=0 resets=2 signals=2 waits=0 fresh=1 counted=0 reversed=-1 
++native unforwarded-guide-discard 0 PASS unforwarded-guide-discard setups=1 captures=40 snapshots=40 conversions=40 clears=30 atomics=30 readbacks=30 maps=30 resets=80 signals=80 waits=0 fresh=8 counted=30 reversed=1 
++native held-guide-no-overwrite 0 PASS held-guide-no-overwrite setups=2 captures=46 snapshots=46 conversions=46 clears=30 atomics=30 readbacks=30 maps=30 resets=92 signals=92 waits=0 fresh=14 counted=30 reversed=1 
++native idle-cleanup 0 PASS idle-cleanup setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
++.F...
++======================================================================
++FAIL: test_current_completion_wait_is_measured_without_extra_waits (__main__.LiveDiagnostics.test_current_completion_wait_is_measured_without_extra_waits)
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_nr_live_diagnostics.py", line 62, in test_current_completion_wait_is_measured_without_extra_waits
++    self.run_cpp(r'''
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_nr_live_diagnostics.py", line 24, in run_cpp
++    self.assertEqual(built.returncode, 0, built.stderr)
++AssertionError: 1 != 0 : /workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp: In member function ‘void Context::Run()’:
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp:17:49: error: ‘orderedFg’ was not declared in this scope
++   17 |             if(guides && !snapshotRecorded && !(orderedFg && useF5)) {
++      |                                                 ^~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp:17:62: error: ‘useF5’ was not declared in this scope
++   17 |             if(guides && !snapshotRecorded && !(orderedFg && useF5)) {
++      |                                                              ^~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp:22:65: error: ‘orderedFg’ was not declared in this scope
++   22 |             observation.completionWaited=!snapshotRecorded && !(orderedFg && useF5);
++      |                                                                 ^~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp:22:78: error: ‘useF5’ was not declared in this scope
++   22 |             observation.completionWaited=!snapshotRecorded && !(orderedFg && useF5);
++      |                                                                              ^~~~~
++
++
++----------------------------------------------------------------------
++Ran 5 tests in 3.551s
++
++FAILED (failures=1)
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-22.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-22.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..db4e0f5c0b6e1b7e9329d1d4e6d96999dfd97116
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-22.log
+@@ -0,0 +1,11 @@
++Traceback (most recent call last):
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_daniel_idle24.py", line 137, in <module>
++    raise SystemExit(main())
++                     ^^^^^^
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_daniel_idle24.py", line 90, in main
++    driver = outer_paths(repo, driver, functions)
++             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_daniel_idle24.py", line 52, in outer_paths
++    evaluate_body = source[start:source.index(after_evaluate, start)]
++                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++ValueError: substring not found
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-35.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-35.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..de76bb107a3e20ccfa8740fbb5e95eb495ebd247
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-35.log
+@@ -0,0 +1,63 @@
++PASS exact original passthrough
++PASS same source through another interface
++PASS distinct neural source
++PASS bound output through another interface
++PASS different output rejected
++PASS same output pointer as source
++PASS same output identity as source
++PASS dispatch source identity unavailable
++PASS dispatch target identity unavailable
++PASS bind source-target same pointer disarms old request
++PASS bind source-target same identity disarms old request
++PASS bind source identity unavailable
++PASS bind target identity unavailable
++PASS healthy frame after all failed bindings
++PASS source retention preserves observation ABI 2
++PASS null context clears retained output
++PASS empty context clears retained output
++PASS foreign context clears retained output
++PASS stale context generation cannot retain source
++PASS zero context generation cannot retain source
++PASS stale cookie cannot retain source
++PASS zero cookie cannot retain source
++PASS wrong list cannot retain source
++PASS null list cannot retain source
++PASS null retained output is rejected without AddRef
++PASS failed last dispatch cannot retain an older successful copy
++PASS bound but unrecorded copy cannot retain source
++PASS successful passthrough retains the concrete source resource
++PASS retained neural source is concrete and AddRef owned
++PASS repeated retrieval grants a separate owned reference
++PASS caller-owned neural source survives the next Bind
++PASS new Bind invalidates the previous cookie and list
++PASS second dispatch retains its own source
++PASS caller references survive carrier context destruction
++PASS destroyed context cannot acquire another source
++PASS last caller release destroys each retained resource exactly once
++PASS all COM references balanced after destroy
++fresh 0
++x86 0
++custom-main-library 0
++complete-local 0
++complete-registry 0
++augment-fg 0
++augment-nr 0
++changed-fg 0
++changed-nr 0
++fg-only-keeps-store 0
++managed-missing-requested 0
++explicit-partial 0
++explicit-empty 0
++managed-link-escape 0
++PASS queue family and wait ownership, protected create and present, old child visibility, physical-device surface capabilities and recycled adapter LUID
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp: In member function ‘void Config::Load()’:
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp:155:13: error: ‘LemmylevniXeFgPacing’ was not declared in this scope
++  155 |             LemmylevniXeFgPacing.set_from_config(
++      |             ^~~~~~~~~~~~~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp:156:27: error: too many arguments to function ‘std::optional<std::__cxx11::basic_string<char> > readString(const char*, const char*)’
++  156 |                 readString("FrameGen", "LemmylevniXeFgPacing", true).transform([](const std::string& value) {
++      |                 ~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp:110:27: note: declared here
++  110 | std::optional<std::string>readString(const char*,const char*k){auto f=saved.find(k);return f==saved.end()?std::nullopt:std::optional(f->second);}
++      |                           ^~~~~~~~~~
++
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-44.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-44.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..0e1c5f6b6f0b978a359cc917ed9c43c9524cd7c8
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-44.log
+@@ -0,0 +1,671 @@
++PASS exact frame, queue/order/fence/state/descriptor, ledger, owner and retirement contracts
++PASS native fence timelines, COM retention, producer/consumer retirement, failure quarantine and bounded admission (CPU interface fixture)
++compile 0 
++unobserved 0 PASS unobserved
++
++exclusive 0 PASS exclusive
++
++gpu-write 0 PASS gpu-write
++
++all-or-none 0 PASS all-or-none
++
++canonical 0 PASS canonical
++
++replay 0 PASS replay
++
++reset-during-submit 0 PASS reset-during-submit
++
++large-batch 0 PASS large-batch
++
++failed-signal 0 PASS failed-signal
++
++removed 0 PASS removed
++
++vendor 0 PASS vendor
++
++vendor-cancel 0 PASS vendor-cancel
++
++capacity 0 PASS capacity
++
++reentrant-release 0 PASS reentrant-release
++
++generation 0 PASS generation
++
++many-replays 0 PASS many-replays
++
++executed-timestamp 0 PASS executed-timestamp
++
++unsubmitted-timestamp 0 PASS unsubmitted-timestamp
++
++vendor-recording 0 PASS vendor-recording
++
++vendor-exposed 0 PASS vendor-exposed
++
++signal-recovery 0 PASS signal-recovery
++
++signal-recovery-race 0 PASS signal-recovery-race
++
++escape-not-recovered 0 PASS escape-not-recovered
++
++wrong-queue 0 PASS wrong-queue
++
++signal-recovery-reentry 0 PASS signal-recovery-reentry
++
++old-recovery-marker 0 PASS old-recovery-marker
++
++foreign-recovery-marker 0 PASS foreign-recovery-marker
++
++caller-lock-order 0 PASS caller-lock-order
++
++owned-transfer 0 PASS owned-transfer
++
++producer-execution 0 PASS producer-execution
++
++owner-reservation 0 PASS owner-reservation
++
++owner-capacity 0 PASS owner-capacity
++
++owner-release-lock 0 PASS owner-release-lock
++
++empty-recording-pressure 0 PASS empty-recording-pressure
++
++compile 0 
++observation-and-reset 0 
++compile 0 
++large-compute 0 
++proxy-replay 0 
++reset-during-physical 0 
++split-failure 0 
++raw-exception 0 
++failed-signal 0 
++physical-forward 0 
++native-replay 0 
++PASS final copy Release runs outside caller locks and retains quota until returned
++
++PASS owned output records actual resource/list while original source fence stays separate
++
++PASS unsuccessful flip leaves SDK input unexposed
++
++PASS actual IFG CopyResource + DLSSG SetResource keep pending tagged copies distinct after ring wrap
++
++PASS pending vendor survives producer Reset
++
++PASS fence-completion exact native Present consumer attribution
++
++PASS vendor completion plus every actual replay queue and recording Reset required
++
++PASS query-reentry exact native Present consumer attribution
++
++PASS copy collector releases outside metadata locks
++
++PASS failed-present exact native Present consumer attribution
++
++PASS failed-query exact native Present consumer attribution
++
++PASS changed-generation exact native Present consumer attribution
++
++PASS changed-owner exact native Present consumer attribution
++
++PASS overlap-query exact native Present consumer attribution
++
++PASS overlap-present exact native Present consumer attribution
++
++PASS failed-dispatch exact native Present consumer attribution
++
++PASS failed exposed SDK tag remains unknown and retained
++
++PASS 96 real tag/Present/fence/Reset cycles with delayed vendor queue stay bounded and progress
++
++PASS 64 retired pressure preserves active copy then recovers on actual completion
++
++PASS failed-ui-transfer
++
++PASS failed-hudless-transfer
++
++PASS failed-hudless-producer-transfer
++
++PASS failed-fsr-required-ui
++
++PASS failed-reprojection-required-ui
++
++compile 0 
++only-now 0 
++until-present 0 
++wrong-frame 0 
++wrong-owner 0 
++failed-present 0 
++failed-signal 0 
++sdk-failure 0 
++unobserved-list 0 
++replay 0 
++application-queue 0 
++capacity 0 
++removed-device 0 
++copy-cycles 0 
++producer-unsubmitted 0 
++producer-same-queue 0 
++producer-other-pending 0 
++producer-other-complete 0 
++producer-replay 0 
++producer-removed 0 
++compile 0 f/evidence/final-cpu/runner-temp/group-44/runner/release103/test_fsr_owned_slots103/fsr_owned.cpp:969:64: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
++  969 |         for(auto& token:hold)assert(Uses().CancelOwner(token));drain();
++      |                                                                ^~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-44/runner/release103/test_fsr_owned_slots103/fsr_owned.cpp:1051:13: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
++ 1051 |             for(auto& token:owner->_fgRetiredRecordings103[0])assert(Uses().CancelVendorUnexposed(token));drain();
++      |             ^~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-44/runner/release103/test_fsr_owned_slots103/fsr_owned.cpp:1051:107: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
++ 1051 |             for(auto& token:owner->_fgRetiredRecordings103[0])assert(Uses().CancelVendorUnexposed(token));drain();
++      |                                                                                                           ^~~~~
++
++pending-allocator 0 PASS pending-allocator
++
++submit-proof 0 PASS submit-proof
++
++progress 0 PASS progress
++
++cancel-unexposed 0 PASS cancel-unexposed
++
++cancel-sdk 0 PASS cancel-sdk
++
++failed-close 0 PASS failed-close
++
++failed-reset 0 PASS failed-reset
++
++failed-signal 0 PASS failed-signal
++
++signal-recovery 0 PASS signal-recovery
++
++teardown-pending 0 PASS teardown-pending
++
++removed 0 PASS removed
++
++missing-queue 0 PASS missing-queue
++
++create-pressure 0 PASS create-pressure
++
++create-failure 0 PASS create-failure
++
++retired-pressure 0 PASS retired-pressure
++
++release-worker 0 PASS release-worker
++
++queue-pin 0 PASS queue-pin
++
++compile 0 
++held-before-configure 0 
++callback-recording 0 
++callback-wrong-frame 0 
++callback-wrong-generation 0 
++callback-unobserved 0 
++callback-duplicate 0 
++configure-failure 0 
++no-callback-progress 0 
++callback-progress 0 
++context-closure 0 
++failed-context-closure 0 
++producer-unsubmitted 0 
++producer-other-queue 0 
++producer-complete 0 
++callback-operation-busy 0 
++context-reinit-progress 0 
++activate-overwrite 0 
++deactivate-overwrite 0 
++prepare-same-queue 0 
++prepare-other-queue 0 
++prepare-wait-failure 0 
++prepare-unknown 0 
++prepare-removed 0 
++closed-marker-retry 0 
++inputs-same-queue 0 
++inputs-other-queue 0 
++inputs-complete 0 
++inputs-unsubmitted 0 
++inputs-wait-failure 0 
++inputs-replay 0 
++inputs-removed 0 
++compile 0 
++success 0 PASS success
++
++owned-ui 0 PASS owned-ui
++
++unknown 0 PASS unknown
++
++pin-failure 0 PASS pin-failure
++
++compute-list 0 PASS compute-list
++
++predication 0 PASS predication
++
++dispatch-failure 0 PASS dispatch-failure
++
++admission-failure 0 PASS admission-failure
++
++allocation-failure 0 PASS allocation-failure
++
++rotated-output 0 PASS rotated-output
++
++state-failure 0 PASS state-failure
++
++descriptor_reuse 0 PASS: replayable descriptor slot cannot be overwritten
++
++recorded_retention 0 PASS: unsubmitted helper recording retains all objects
++
++immutable_constants 0 PASS: actual RF Dispatch preserves both recorded constant snapshots
++
++timer_unknown 0 PASS: optional GPU timing does not record into an unobserved list
++
++timer_pending_readback 0 PASS: unsubmitted/replayable timing readback is not published
++
++heap_move_owner 0 PASS: heap move transfers every native owner and descriptor range once, leaving a reusable empty source
++
++heap_vector_owner 0 PASS: vector relocation preserves native owners, pending execution, and future replay until exact retirement
++
++ae_recording_cycle 0 PASS: physical AE slots preserve three recordings and reuse only after completion and reset
++
++hcc_reader 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
++
++hcc_vendor 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
++
++hudcopy_reader 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
++
++hudcopy_vendor 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
++
++state_other_recording 0 PASS: actual helper transition cannot mutate another replayable recording's resource
++
++state_same_state_retention 0 PASS: unchanged-state native output admission still retains its recording
++
++stats_pending 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_discarded 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_closed 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_unknown 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_removed 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_completed 0 PASS: actual camera stats read requires completed execution and ended replay
++
++nr_stage_device 0 PASS: pre-SR slots never cross canonical device ownership
++
++owner_active_footprint 0 PASS: 384 simultaneous heap/constant owners fit alongside live helper recordings
++
++nr_stage_outputs 0 PASS: actual pre-SR stage reserves current outputs and bounds unreadied recordings
++
++owner_admission 0 PASS: native allocation is refused before bounded owner capacity is exceeded
++
++owner_release_thread 0 PASS: original native owner ref is released outside caller locks
++
++output_pool 0 PASS: four independent current outputs, bounded rejection, and proof-backed reuse
++
++timer_discarded 0 PASS: timing requires actual completed execution with an unambiguous queue
++
++timer_completed 0 PASS: timing requires actual completed execution with an unambiguous queue
++
++timer_multiqueue 0 PASS: timing requires actual completed execution with an unambiguous queue
++
++menu_cleanup 0 PASS: actual menu cleanup respects recording and queue retirement
++
++menu_cleanup_pending 0 PASS: actual menu cleanup respects recording and queue retirement
++
++menu_reset_failure 0 PASS: actual menu cleanup respects recording and queue retirement
++
++menu_full_cleanup 0 PASS: actual menu cleanup respects recording and queue retirement
++
++menu_native_release 0 PASS: actual menu cleanup respects recording and queue retirement
++
++PASS unknown
++PASS pin_failure
++PASS compute_list
++PASS predication
++PASS dispatch_failure
++PASS tag_failure
++PASS admission_failure
++PASS producer_unknown
++PASS rotated_output
++PASS success
++PASS direct_success
++PASS direct_unknown
++PASS meter_failure
++PASS encode_failure
++PASS down_failure
++PASS resolve_failure
++PASS resolve_success
++os_same 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_resize 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_device 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_busy 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_unknown 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_state_refused 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_success 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_output_state 0 PASS: actual caller preserves settings and reports only complete current output
++
++rcas_same 0 PASS: actual caller preserves settings and reports only complete current output
++
++rcas_resize 0 PASS: actual caller preserves settings and reports only complete current output
++
++forward_failed 0 PASS: actual caller preserves settings and reports only complete current output
++
++legacy_valid 0 PASS: public dormant legacy entry admits no historical SDK/age-retirement work
++
++legacy_missing 0 PASS: public dormant legacy entry admits no historical SDK/age-retirement work
++
++legacy_failed 0 PASS: public dormant legacy entry admits no historical SDK/age-retirement work
++
++ae_busy 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
++
++ae_fallback 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
++
++ae_ready 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
++
++ae_native 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
++
++setup_full 0 PASS: mandatory output geometry is admitted before native upscaling
++
++setup_missing 0 PASS: mandatory output geometry is admitted before native upscaling
++
++setup_busy 0 PASS: mandatory output geometry is admitted before native upscaling
++
++setup_ready 0 PASS: mandatory output geometry is admitted before native upscaling
++
++PASS exact native owner, explicit forwarding, cross-thread exclusion, atomic resize upgrade, generation renewal and address reuse
++PASS unregistered
++PASS present
++PASS present1
++PASS retired
++PASS public-recursion
++PASS delegated
++PASS maintenance-present
++PASS fullscreen-resize
++PASS recursive-native-callback
++PASS concurrent
++PASS resize-during-present
++PASS internal-resize
++PASS internal-resize1
++PASS format-only
++PASS failed-resize
++PASS provider-latched
++PASS only-now-submission-retains-source (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS only-now-reset-after-submit (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS only-now-reset-before-submit (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS only-now-wrong-queue (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS device-removed-cannot-complete (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS borrowed-consumer-fence (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS failed-native-present-retains (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS generation-change-rejects-input (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS upstream-correlation-and-qpc (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS missing-boundary-clears-diagnostics (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS only-now-320-recordings (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS borrowed-old-swapgen-retires (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS acknowledged-context-retire (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS present-release-outside-lock (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS context-release-outside-lock (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS bounded-pending-admission (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS failed-sdk-tag-retains-source (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS native-color-receipt-and-owner (actual modern SL Color path, CPU API boundary)
++PASS transient-color-is-not-an-sdk-copy (actual modern SL Color path, CPU API boundary)
++PASS evaluate-color-is-not-an-sdk-copy (actual modern SL Color path, CPU API boundary)
++PASS rectangle-only-remains-optional (actual modern SL Color path, CPU API boundary)
++PASS absent-color-remains-optional (actual modern SL Color path, CPU API boundary)
++PASS last-present-completion-before-resize (actual modern SL Color path, CPU API boundary)
++PASS pending-color-stops-native-resize (actual modern SL Color path, CPU API boundary)
++PASS failed-present-retains-color (actual modern SL Color path, CPU API boundary)
++PASS failed-signal-retains-color (actual modern SL Color path, CPU API boundary)
++PASS never-consumed-color-retires (actual modern SL Color path, CPU API boundary)
++PASS alias-resize-same-owner (actual modern SL Color path, CPU API boundary)
++PASS unrelated-resize-does-not-release-color (actual modern SL Color path, CPU API boundary)
++PASS foreign-backbuffer-rejected (actual modern SL Color path, CPU API boundary)
++PASS changed-color-declaration-rejected (actual modern SL Color path, CPU API boundary)
++PASS same-color-declaration-is-idempotent (actual modern SL Color path, CPU API boundary)
++PASS native-color-full-extent (actual modern SL Color path, CPU API boundary)
++PASS invalid-color-is-rejected (actual modern SL Color path, CPU API boundary)
++PASS future-color-does-not-cross-present (actual modern SL Color path, CPU API boundary)
++PASS color-release-outside-locks (actual modern SL Color path, CPU API boundary)
++PASS bounded-color-admission (actual modern SL Color path, CPU API boundary)
++PASS removed-color-slots-do-not-exhaust-capacity (actual modern SL Color path, CPU API boundary)
++PASS owned-recording-blocks-native-resize (actual modern SL Color path, CPU API boundary)
++PASS foreign-provider-does-not-block-resize (actual modern SL Color path, CPU API boundary)
++PASS live bank drains every retained slot; conversion bytes counted
++PASS complete bank cache reuse, budget eviction and epoch retirement
++PASS actual RequiredBytes reserves conversion, staging and Fast for three workspaces
++PASS worker retained-job guard and saturated allocation accounting
++PASS workspace
++PASS partial-fit retained full selected quality and reused the completed first workspace
++PASS workspace partial-fit
++PASS partial-convert retained full selected quality and reused the completed first workspace
++PASS workspace partial-convert
++PASS workspace final-retire
++PASS workspace final-ready
++PASS workspace final-exception
++PASS workspace final-empty
++PASS cache
++PASS generation model
++PASS generation receipt
++single-source 0 PASS single-source actual_render_selection_and_update_nr=true windows=false gpu=false
++alternating-mochi 0 PASS alternating-mochi actual_render_selection_and_update_nr=true windows=false gpu=false
++daniel-owner 0 PASS daniel-owner actual_render_selection_and_update_nr=true windows=false gpu=false
++failed-daniel 0 PASS failed-daniel actual_render_selection_and_update_nr=true windows=false gpu=false
++async-rebind 0 PASS async-rebind actual_render_selection_and_update_nr=true windows=false gpu=false
++pending-retirement 0 PASS pending-retirement actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-owner 0 PASS bridge-owner actual_render_selection_and_update_nr=true windows=false gpu=false
++generation 0 PASS generation actual_render_selection_and_update_nr=true windows=false gpu=false
++capacity 0 PASS capacity actual_render_selection_and_update_nr=true windows=false gpu=false
++two-devices 0 PASS two-devices actual_render_selection_and_update_nr=true windows=false gpu=false
++request-change 0 PASS request-change actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-actual-ab 0 PASS bridge-actual-ab actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-actual-pending 0 PASS bridge-actual-pending actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-actual-generation 0 PASS bridge-actual-generation actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-device-handoff 0 PASS bridge-device-handoff actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-soft-real-then-retire 0 
++bridge-resize-while-pending 0 
++bridge-hard-stall 0 
++bridge-core-rejected 0 
++host-valid 0 
++host-old-session 0 
++host-unbuilt 0 
++host-stale-render 0 
++host-stale-present 0 
++host-stale-viewport 0 
++host-stale-stage 0 
++host-stale-frame 0 
++host-session 0 
++host-no-deadline 0 
++exact 0 
++partial-write 0 
++partial-read 0 
++hang 0 
++death 0 
++session 0 
++generation 0 
++viewport 0 
++present 0 
++render 0 
++duplicate 0 
++early 0 
++future 0 
++74 0 
++76 0 
++199 0 
++201 0 
++late-transport 0 
++startup-slow 0 
++ui 0 PASS optional UI: no waits; exact fence/removed/missing/failed Signal checks
++
++queue 0 PASS one deadline across prior marker, fresh marker, and independent queues
++
++collector 0 PASS actual completion predicates bypass age; legacy age-only behavior preserved
++
++PASS actual quarantine: indefinite pending ownership, dead-device release, 64-object/512MiB retired-only caps, active HDR footprint above512MiB, atomic reservations, allocation failure and failed vendor release retain old copies
++
++PASS only-now-copy-before-game-reuse (production SL collector and native copy, CPU D3D12 boundary)
++PASS only-now-destination-retained-to-fence (production SL collector and native copy, CPU D3D12 boundary)
++PASS reset-before-submit-hides-capture (production SL collector and native copy, CPU D3D12 boundary)
++PASS reset-after-submit-keeps-exact-capture (production SL collector and native copy, CPU D3D12 boundary)
++PASS wrong-queue-hides-capture (production SL collector and native copy, CPU D3D12 boundary)
++PASS debug-only-with-fg-disabled (production SL collector and native copy, CPU D3D12 boundary)
++PASS unknown-3d-is-not-2d-motion (production SL collector and native copy, CPU D3D12 boundary)
++PASS native-crop-scale-and-reset (production SL collector and native copy, CPU D3D12 boundary)
++PASS packed-depth-no-unproved-plane-copy (production SL collector and native copy, CPU D3D12 boundary)
++PASS new-boundary-never-reuses-old-frame (production SL collector and native copy, CPU D3D12 boundary)
++PASS sdk-transaction-owner-draws (production SL collector and native copy, CPU D3D12 boundary)
++PASS no-present-owner-no-draw (production SL collector and native copy, CPU D3D12 boundary)
++PASS capture-exact-recording-required (production SL collector and native copy, CPU D3D12 boundary)
++PASS slot-not-reused-before-consumer-fence (production SL collector and native copy, CPU D3D12 boundary)
++PASS only-now-nondirect-list-not-mutated (production SL collector and native copy, CPU D3D12 boundary)
++PASS failed-signal-quarantines-slot (production SL collector and native copy, CPU D3D12 boundary)
++completed-wrapper-resize 0 PASS completed-wrapper-resize (actual native renderer submission/resize, CPU D3D12 boundary)
++
++completed-wrapper-resize1 0 PASS completed-wrapper-resize1 (actual native renderer submission/resize, CPU D3D12 boundary)
++
++completed-hook-resize 0 PASS completed-hook-resize (actual native renderer submission/resize, CPU D3D12 boundary)
++
++completed-hook-resize1 0 PASS completed-hook-resize1 (actual native renderer submission/resize, CPU D3D12 boundary)
++
++pending-blocks-native-resize 0 PASS pending-blocks-native-resize (actual native renderer submission/resize, CPU D3D12 boundary)
++
++failed-signal-retains 0 PASS failed-signal-retains (actual native renderer submission/resize, CPU D3D12 boundary)
++
++alias-retires-native-owner 0 PASS alias-retires-native-owner (actual native renderer submission/resize, CPU D3D12 boundary)
++
++foreign-chain-unaffected 0 PASS foreign-chain-unaffected (actual native renderer submission/resize, CPU D3D12 boundary)
++
++debug-off-unaffected 0 PASS debug-off-unaffected (actual native renderer submission/resize, CPU D3D12 boundary)
++
++release-outside-renderer-lock 0 PASS release-outside-renderer-lock (actual native renderer submission/resize, CPU D3D12 boundary)
++
++pre-submit-failure-releases 0 PASS pre-submit-failure-releases (actual native renderer submission/resize, CPU D3D12 boundary)
++
++completed-render-reuse 0 PASS completed-render-reuse (actual native renderer submission/resize, CPU D3D12 boundary)
++
++sdk-transaction-owner-draws 0 PASS sdk-transaction-owner-draws (actual native renderer submission/resize, CPU D3D12 boundary)
++
++PASS stage journal: actual durations, running/returned failure/exception/not-returned, two events per span, concurrent latest identity and bounded snapshots
++PASS Windows adapter with injected OS/logger boundary: opt-in start/end JSON, escaped site, platform QPC/PID/thread and preserved last-error
++PASS actual Present observer: exact owner/time, unknown identity, probe/nesting, single finish, imported namespace, real duration and null scanout proof
++test_actual_identity_and_complete_groups (test_acceptance103.Acceptance.test_actual_identity_and_complete_groups) ... ok
++test_copy_high_water_and_churn_keep_their_observed_scope (test_acceptance103.Acceptance.test_copy_high_water_and_churn_keep_their_observed_scope) ... ok
++test_displayed_is_not_requested (test_acceptance103.Acceptance.test_displayed_is_not_requested) ... ok
++test_explicit_first_use_is_separate_from_unknown_capture_start (test_acceptance103.Acceptance.test_explicit_first_use_is_separate_from_unknown_capture_start) ... ok
++test_lifecycle_requires_fifty_observed_cycles (test_acceptance103.Acceptance.test_lifecycle_requires_fifty_observed_cycles) ... ok
++test_matrix (test_acceptance103.Acceptance.test_matrix) ... ok
++test_no_inferred_join_from_equal_ids_or_close_qpc (test_acceptance103.Acceptance.test_no_inferred_join_from_equal_ids_or_close_qpc) ... ok
++test_stage_rejects_fabricated_completion_and_conflicting_span (test_acceptance103.Acceptance.test_stage_rejects_fabricated_completion_and_conflicting_span) ... ok
++test_stage_scope_does_not_invent_frame_or_result (test_acceptance103.Acceptance.test_stage_scope_does_not_invent_frame_or_result) ... ok
++test_strict_denominator (test_acceptance103.Acceptance.test_strict_denominator) ... ok
++test_unknown_na_wrong_pid_and_seal (test_acceptance103.Acceptance.test_unknown_na_wrong_pid_and_seal) ... ok
++test_unmeasured_matrix_never_go (test_acceptance103.Acceptance.test_unmeasured_matrix_never_go) ... ok
++test_unobserved_runtime_identity_remains_unknown (test_acceptance103.Acceptance.test_unobserved_runtime_identity_remains_unknown) ... ok
++
++----------------------------------------------------------------------
++Ran 13 tests in 0.050s
++
++OK
++compile 0
++F01 0
++F02 0
++F03 0
++F04 0
++F05 0
++F06 0
++F12 0
++x86 0
++proxy-resize 0
++compile-held 0
++F11 0
++build-destroy 0
++native-progress-during-destroy 0
++test_frame_lifecycle103 0
++test_frame_lifecycle_dx12_103 0
++test_f5_confidence102 0
++test_daniel_stage102 0
++test_streamline_present_boundary102 0
++test_assemble_rejects_carrier_present_only_in_donor (test_aco_templates.AcoTemplates.test_assemble_rejects_carrier_present_only_in_donor) ... ok
++test_assemble_rejects_locked_int4_input_without_its_own_carrier (test_aco_templates.AcoTemplates.test_assemble_rejects_locked_int4_input_without_its_own_carrier) ... ok
++test_exact_carriers_and_record_standin_are_accepted (test_aco_templates.AcoTemplates.test_exact_carriers_and_record_standin_are_accepted) ... ok
++test_bundled_or_pending_feature_is_not_implemented (test_contracts.FeatureGate.test_bundled_or_pending_feature_is_not_implemented) ... ok
++test_complete_map_is_only_a_source_gate (test_contracts.FeatureGate.test_complete_map_is_only_a_source_gate) ... ok
++test_missing_execution_path_is_rejected (test_contracts.FeatureGate.test_missing_execution_path_is_rejected) ... ok
++test_missing_feature_is_a_release_blocker (test_contracts.FeatureGate.test_missing_feature_is_a_release_blocker) ... ok
++test_omitted_control_cannot_hide_behind_the_inventory (test_contracts.FeatureGate.test_omitted_control_cannot_hide_behind_the_inventory) ... ok
++test_binary_name_is_not_enough_to_authorize_replacement (test_contracts.ScopeGate.test_binary_name_is_not_enough_to_authorize_replacement) ... ok
++test_deletion_and_unlisted_addition_are_rejected (test_contracts.ScopeGate.test_deletion_and_unlisted_addition_are_rejected) ... ok
++test_explicit_mochi_adapters_can_change (test_contracts.ScopeGate.test_explicit_mochi_adapters_can_change) ... ok
++test_protected_engines_cannot_change (test_contracts.ScopeGate.test_protected_engines_cannot_change) ... ok
++test_reviewed_r2_retirement_does_not_open_neighboring_controls (test_contracts.ScopeGate.test_reviewed_r2_retirement_does_not_open_neighboring_controls) ... ok
++test_reviewed_r3_continuity_evidence_keeps_exact_scope (test_contracts.ScopeGate.test_reviewed_r3_continuity_evidence_keeps_exact_scope) ... ok
++test_reviewed_r4_plans_do_not_open_unrelated_documents (test_contracts.ScopeGate.test_reviewed_r4_plans_do_not_open_unrelated_documents) ... ok
++test_reviewed_r5_admission_scope_is_exact (test_contracts.ScopeGate.test_reviewed_r5_admission_scope_is_exact) ... ok
++test_reviewed_vulkan_hud_fix_does_not_open_other_provider_files (test_contracts.ScopeGate.test_reviewed_vulkan_hud_fix_does_not_open_other_provider_files) ... ok
++test_lifecycle_requires_every_real_phase_and_distinct_logs (test_final_evidence.ActualCommandEvidence.test_lifecycle_requires_every_real_phase_and_distinct_logs) ... ok
++test_matrix_receipt_cannot_omit_or_alias_logs (test_final_evidence.ActualCommandEvidence.test_matrix_receipt_cannot_omit_or_alias_logs) ... ok
++test_r2_requires_actual_retired_model_upgrade_and_both_rollbacks (test_final_evidence.ActualCommandEvidence.test_r2_requires_actual_retired_model_upgrade_and_both_rollbacks) ... ok
++test_adapter_does_not_hide_missing_moved_renamed_or_extra_hf1_exports (test_hf2_export_contract.Hf2ExportContractTests.test_adapter_does_not_hide_missing_moved_renamed_or_extra_hf1_exports) ... ok
++test_adapter_rejects_missing_moved_duplicate_or_aliased_attach (test_hf2_export_contract.Hf2ExportContractTests.test_adapter_rejects_missing_moved_duplicate_or_aliased_attach) ... ok
++test_frozen_defaults_keep_historical_pins_and_explicit_inputs_parse_verbatim (test_hf2_export_contract.Hf2ExportContractTests.test_frozen_defaults_keep_historical_pins_and_explicit_inputs_parse_verbatim) ... ok
++test_live_core_preserves_all_hf1_names_and_ordinals_and_adds_only_attach (test_hf2_export_contract.Hf2ExportContractTests.test_live_core_preserves_all_hf1_names_and_ordinals_and_adds_only_attach) ... ok
++test_core_adds_only_named_scope_exports_without_ordinal_changes (v110_historical_test_nr_export_contract.NrExportContractTests.test_core_adds_only_named_scope_exports_without_ordinal_changes) ... ok
++test_current_nr_abi_passes_both_entry_point_gates (v110_historical_test_nr_export_contract.NrExportContractTests.test_current_nr_abi_passes_both_entry_point_gates) ... ok
++test_explicit_export_duplicates_are_rejected_before_link (v110_historical_test_nr_export_contract.NrExportContractTests.test_explicit_export_duplicates_are_rejected_before_link) ... ok
++test_historical_recipe_instances_do_not_inherit_the_transition (v110_historical_test_nr_export_contract.NrExportContractTests.test_historical_recipe_instances_do_not_inherit_the_transition) ... ok
++test_last_delivered_candidate_and_new_era_profiles_share_one_process (v110_historical_test_nr_export_contract.NrExportContractTests.test_last_delivered_candidate_and_new_era_profiles_share_one_process) ... ok
++test_linker_definition_produces_the_pinned_name_and_ordinal_table (v110_historical_test_nr_export_contract.NrExportContractTests.test_linker_definition_produces_the_pinned_name_and_ordinal_table) ... ok
++test_new_process_reconstructs_the_abi_binding (v110_historical_test_nr_export_contract.NrExportContractTests.test_new_process_reconstructs_the_abi_binding) ... ok
++test_nr_transition_preserves_build_identity_and_source_guards (v110_historical_test_nr_export_contract.NrExportContractTests.test_nr_transition_preserves_build_identity_and_source_guards) ... ok
++test_old_missing_unknown_extra_or_moved_exports_fail_both_gates (v110_historical_test_nr_export_contract.NrExportContractTests.test_old_missing_unknown_extra_or_moved_exports_fail_both_gates) ... ok
++test_only_the_pinned_old_baseline_can_authorize_transition (v110_historical_test_nr_export_contract.NrExportContractTests.test_only_the_pinned_old_baseline_can_authorize_transition) ... ok
++test_other_roles_keep_the_original_export_contract (v110_historical_test_nr_export_contract.NrExportContractTests.test_other_roles_keep_the_original_export_contract) ... ok
++test_staging_copies_exact_new_abi_and_updates_current_catalog (v110_historical_test_nr_export_contract.NrExportContractTests.test_staging_copies_exact_new_abi_and_updates_current_catalog) ... ok
++test_staging_preserves_original_input_guards (v110_historical_test_nr_export_contract.NrExportContractTests.test_staging_preserves_original_input_guards) ... ok
++test_staging_rejects_old_missing_unknown_extra_or_moved_exports (v110_historical_test_nr_export_contract.NrExportContractTests.test_staging_rejects_old_missing_unknown_extra_or_moved_exports) ... ok
++test_actual_resource_keeps_upstream_file_and_new_product_versions_separate (test_historical_contracts.CurrentVersionContract.test_actual_resource_keeps_upstream_file_and_new_product_versions_separate) ... FAIL
++test_capture_tools_are_bound_to_source_and_packaged_beside_instructions (v110_historical_test_release.ReleaseContractTests.test_capture_tools_are_bound_to_source_and_packaged_beside_instructions) ... ok
++test_current_header_is_accepted_and_old_deliveries_are_rejected (v110_historical_test_release.ReleaseContractTests.test_current_header_is_accepted_and_old_deliveries_are_rejected) ... ok
++test_previous_rc1_header_is_rejected_at_the_same_product_version (v110_historical_test_release.ReleaseContractTests.test_previous_rc1_header_is_rejected_at_the_same_product_version) ... ok
++test_receipts_relabel_exact_product_field_only (v110_historical_test_release.ReleaseContractTests.test_receipts_relabel_exact_product_field_only) ... ok
++test_same_version_upgrade_and_rollback_use_last_delivered_seal (v110_historical_test_release.ReleaseContractTests.test_same_version_upgrade_and_rollback_use_last_delivered_seal) ... ok
++test_saved_f5_is_present_before_the_upgrade_and_checked_at_rollback (v110_historical_test_release.ReleaseContractTests.test_saved_f5_is_present_before_the_upgrade_and_checked_at_rollback) ... ok
++test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version (v110_historical_test_release.SettingsRetryCoreIdentityTests.test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version) ... ok
++test_actual_phase_guard_preserves_identity_source_version_and_status_checks (v110_historical_test_release.SettingsRetryCoreIdentityTests.test_actual_phase_guard_preserves_identity_source_version_and_status_checks) ... ok
++test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes (v110_historical_test_release.SettingsRetryCoreIdentityTests.test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes) ... ok
++test_budget_tracks_real_snapshot_sizes (test_mochi_lifecycle_helpers.LifecycleInputs.test_budget_tracks_real_snapshot_sizes) ... ok
++test_cross_filesystem_inputs_copy_only_on_exdev (test_mochi_lifecycle_helpers.LifecycleInputs.test_cross_filesystem_inputs_copy_only_on_exdev) ... ok
++test_first_normalization_preserves_all_unmanaged_bytes (test_mochi_lifecycle_helpers.LifecycleInputs.test_first_normalization_preserves_all_unmanaged_bytes) ... ok
++test_model_pools_keep_all_official_families_without_retired_models (test_mochi_lifecycle_helpers.LifecycleInputs.test_model_pools_keep_all_official_families_without_retired_models) ... ok
++test_case_collision_and_an_asset_trying_to_escape_are_rejected (test_payload.PayloadRoutes.test_case_collision_and_an_asset_trying_to_escape_are_rejected) ... ok
++test_installer_hook_is_exact_and_cannot_duplicate_a_wrapper (test_payload.PayloadRoutes.test_installer_hook_is_exact_and_cannot_duplicate_a_wrapper) ... ok
++test_legacy_data_is_relocated_and_owned_helpers_remain_available (test_payload.PayloadRoutes.test_legacy_data_is_relocated_and_owned_helpers_remain_available) ... ok
++test_native_module_must_preserve_the_rc2_runtime_root_footprint (test_payload.PayloadRoutes.test_native_module_must_preserve_the_rc2_runtime_root_footprint) ... ok
++test_source_recipe_and_complete_native_unit_set_are_bound (test_payload.PayloadRoutes.test_source_recipe_and_complete_native_unit_set_are_bound) ... ok
++test_repeat_cleanup_preserves_rollback_but_real_asset_changes_do_not (test_receipt_equivalence.ReceiptEquivalence.test_repeat_cleanup_preserves_rollback_but_real_asset_changes_do_not) ... ok
++test_removal_scope_keeps_other_providers_and_official_int4 (test_retired_payload.RetiredPayload.test_removal_scope_keeps_other_providers_and_official_int4) ... ok
++test_retired_graph_assets_do_not_become_install_routes (test_retired_payload.RetiredPayload.test_retired_graph_assets_do_not_become_install_routes) ... ok
++
++======================================================================
++FAIL: test_actual_resource_keeps_upstream_file_and_new_product_versions_separate (test_historical_contracts.CurrentVersionContract.test_actual_resource_keeps_upstream_file_and_new_product_versions_separate)
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/packaging/v110/test_historical_contracts.py", line 21, in test_actual_resource_keeps_upstream_file_and_new_product_versions_separate
++    self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
++AssertionError: Lists differ: ['1.1.3'] != ['1.1']
++
++First differing element 0:
++'1.1.3'
++'1.1'
++
++- ['1.1.3']
++?      --
++
+++ ['1.1']
++
++----------------------------------------------------------------------
++Ran 60 tests in 4.371s
++
++FAILED (failures=1)
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-cpu.json b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-cpu.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..79fe51aaf9e9b88837f2aeed28c5dcdd5abdac1a
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/first-full-cpu.json
+@@ -0,0 +1,43 @@
++{
++  "source_revision": "6a8391046e1f605a9d33383150bdbf0031f40be7",
++  "source_tree": "147d0da2a2af34ade328efbe4e4b8a9147a4c138",
++  "full_run_sha256": "ef4e500afb68b3a79554e16d1281af245bc0c534651bd0b33c1ca56bbf9249c3",
++  "passed_groups": 48,
++  "failed_groups": 5,
++  "source_unchanged": true,
++  "seconds": 640.224,
++  "failures": [
++    {
++      "index": 13,
++      "name": "2.2 NR oturumu ve kuyruk sahipliği (CPU)",
++      "exit": 1,
++      "log_sha256": "d1772bc47b43728d1590f9a89a47d399a1a96a9326b0ba8be95f40e3bf46d407"
++    },
++    {
++      "index": 21,
++      "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)",
++      "exit": 1,
++      "log_sha256": "5eac12acbba58af50a185fe568d7e83d9a8d2f97448d24ab771fea49cf4270aa"
++    },
++    {
++      "index": 22,
++      "name": "2.2 Daniel boşta kapanış çağrıları (CPU)",
++      "exit": 1,
++      "log_sha256": "68cceb1c3a9b9c461c0d151541498f8b52f4a64fea1cca4440f0c0f899351802"
++    },
++    {
++      "index": 35,
++      "name": "2.3.8 Daniel Fast Passes ve yükseltme sözleşmesi (CPU)",
++      "exit": 1,
++      "log_sha256": "8d46201f79fd46119c2721e8cbf01025d3bdd700ec121913da096f2a22a57485"
++    },
++    {
++      "index": 44,
++      "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)",
++      "exit": 1,
++      "log_sha256": "1afd83301fe5473961f302ff852cee145c9b05f92b7d119331b85cf5f6a1ac52"
++    }
++  ],
++  "diagnosis": "Four outdated extraction/mock interfaces after B1/B5 and one obsolete live version assertion. No compiler failure is counted as behavioral RED. Production source frozen during all 53 groups.",
++  "native_product_builds_started": 0
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/fixture-handoff.md b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/fixture-handoff.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..cdf7a815894394bfa58855fb2df3140b042451e6
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/fixture-handoff.md
+@@ -0,0 +1,42 @@
++# D son CPU fixture bakımı
++
++Ortak kaynak değiştirilmedi. Yama, `6a8391046e1f605a9d33383150bdbf0031f40be7` / ağaç `147d0da2a2af34ade328efbe4e4b8a9147a4c138` üzerine kurulan scratch overlay'de doğrulandı. Devam eden 53 grup koşusu bitmeden uygulanmamalı.
++
++- Yama: `prepared/D-final-fixtures.patch`, 12.572 bayt.
++- SHA-256: `be56271220f81c7b337e07d9ed74049c886896d8e24a2954303acc5ef2418202`.
++- Kanıt: `prepared/D-final-fixtures-evidence/results.json`.
++- Kanıt SHA-256: `91be8e882265912d9ca980b32dcb12e44eca8c2789982761a96e364ef7a59de8`.
++- `git apply --check --whitespace=error` sonucu 0. Ortak repo temiz.
++
++## Değişiklikler
++
++| Dosya | İlk hata | Fixture bakımı |
++|---|---|---|
++| `tests/foveation_present_fixture.cpp.in` | Gerçek Submit gövdesinde yeni cut alanları tanımsız. | NR-only vakalarında `submitCut=false`; gerçek FrameStamp tipi; beklenmedik cut çağrısında hata atan sınır. 36 eski vaka korundu. |
++| `tests/test_nr_live_diagnostics.py` | Gerçek completion ifadesinde `orderedFg/useF5` tanımsız. | Eksik alanlar; eski kontroller ve 5 unittest korundu; gerçek ordered F5, unordered F5, Legacy ve snapshot dalları ayrıca çalıştırıldı. |
++| `tests/test_daniel_idle24.py` | EvaluateState sonrası eski metin sınırı bulunamıyor. | Yeni `readerMatches` bildirimi sonrası sınır olarak seçildi. EvaluateState koşulu/çağrısı aynen alıntılanıyor. 71 eski vaka ve C++ sürücü değişmedi. |
++| `tests/test_anr_routes.py` | Paylaşılan Config mock'unda pacing alanı ve `readString` üçüncü argümanı eksik. | Mevcut `auto` varsayılanı; lowercase/auto INI semantiği; gerçek pacing Load ve ayrı bölümdeki gerçek Save ifadesi. Eski 9 vaka + 1 yeni option roundtrip; bu compose'u kullanan 12 kombinasyon vakası korundu. |
++
++Üretim kaynağı, varsayılanı veya tanılama sarmalayıcısı değiştirilmedi. Önce/sonra 10.261 üretim dosyasının SHA-256 listeleri aynı. Dört dosyada taranan 70 + 20 + 0 + 19 eski assertion satırının tamamı korundu; Daniel C++ vaka sürücüsü hiç değiştirilmedi.
++
++## Gerçek koşular
++
++Son seçilmiş komutlar 9/9 başarılı:
++
++| Komut/test | Sonuç |
++|---|---|
++| Foveation present | 36/36 |
++| NR live diagnostics | 5/5; dört ek gerçek dal kontrolü dahil |
++| Daniel idle | 71/71 |
++| Ortak ANR routes | 10/10: eski 9 ve yeni 1 |
++| FG/NR combinations | 12/12 |
++| pre-SR admission | Mevcut toplu assertion koşusu başarılı; ayrı vaka sayısı uydurulmadı |
++| Depth crossing recovery | 14/14 |
++| Depth freshness | Tüm raporlanan kaynak yolları başarılı |
++| Packaging v2382 | 34/34 unittest |
++
++İlk 13/21/22/35 hataları davranış RED değildir: üçü fixture derleme, biri alıntı sınırı hatasıdır. İlk kayıtlar kanıta kopyalandı.
++
++Hazırlık sırasında eklenen ANR roundtrip kontrolü ilk denemede Save alıntısının pacing satırını içermediğini gösterdi; gerçek Save ifadesi eklenince geçti. İlk pre-SR scratch çağrısı kanonik ASAN/LSAN ortamını taşımadığı için LSan/ptrace kurulum hatası verdi; `packaging/v113/run_cpu.py` içindeki mevcut `detect_leaks=0` ortamıyla aynı test tekrar geçti. Bu iki ara başarısızlık silinmedi.
++
++Bu sonuçlar yeni temiz commit üzerindeki tam 53 grup kapısının yerine geçmez. Native ürün derlemesi 0; Windows/GPU/oyun testi yapılmadı.
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/fixture-targeted-results.json b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/fixture-targeted-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..58cb8787b871ec7c33e2d970908abfbaa39d5404
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/fixture-targeted-results.json
+@@ -0,0 +1,401 @@
++{
++  "schema": "lemmylevni113-D-fixture-maintenance-v1",
++  "recorded_at": "2026-11-30T02:47:21.413631+00:00",
++  "frozen_revision": "6a8391046e1f605a9d33383150bdbf0031f40be7",
++  "frozen_tree": "147d0da2a2af34ade328efbe4e4b8a9147a4c138",
++  "scope": "Scratch-only compatibility repair for CPU groups 13, 21, 22, 35 after B1/B5 interface changes; no product source/default/wrapper changes.",
++  "passed": true,
++  "scratch_only": true,
++  "shared_repo_clean": true,
++  "shared_repo_edited": false,
++  "patch": {
++    "patch_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures.patch",
++    "patch_sha256": "be56271220f81c7b337e07d9ed74049c886896d8e24a2954303acc5ef2418202",
++    "patch_bytes": 12572,
++    "apply_check_exit_code": 0,
++    "files": [
++      {
++        "path": "tests/foveation_present_fixture.cpp.in",
++        "before_sha256": "8f0ea5d7e5b4fbde28d6c461d596c3cc668e7d2120372a00cd3ffdb5f5f900fb",
++        "after_sha256": "abdf3011976793064201263ec7f4d9335ab3bc7a63a50bb2f155ec2d04b1ead7",
++        "before_bytes": 31114,
++        "after_bytes": 31616
++      },
++      {
++        "path": "tests/test_nr_live_diagnostics.py",
++        "before_sha256": "723a7f4a295f33b82590b8998a415e77a6f2be3b8d6f37be161e995960b94d45",
++        "after_sha256": "40ba6d0174b56919733460f0b0b447a9ab5e01b0927e330eb6b0b9f5f9f56b13",
++        "before_bytes": 11459,
++        "after_bytes": 12583
++      },
++      {
++        "path": "tests/test_daniel_idle24.py",
++        "before_sha256": "b217cdbed4d38ff9f88577a2b7751fc606317aca399e7667d10dfab1d8bedc1a",
++        "after_sha256": "bea06264ecf7015f100a23dcda270e3e5af18e21c5c0e8996ea407aae91d7032",
++        "before_bytes": 7701,
++        "after_bytes": 7948
++      },
++      {
++        "path": "tests/test_anr_routes.py",
++        "before_sha256": "c14d7061f3d68892c5575eefc668ae2000d5b325c82fc6ed8209319c674774c7",
++        "after_sha256": "0aeaf080c9977ee0d9a2191d5c20359c0303085c32982e13be8543f03f01bf8c",
++        "before_bytes": 15967,
++        "after_bytes": 17601
++      }
++    ]
++  },
++  "production_file_count": 10261,
++  "production_unchanged_before_after": true,
++  "production_manifests": [
++    {
++      "path": "production-before.json",
++      "sha256": "f2c88db7c4b4d9dcecd2ab99ec296de7a286a68010cd1ed52e77f50eb5a432eb",
++      "bytes": 1527369
++    },
++    {
++      "path": "production-after.json",
++      "sha256": "f2c88db7c4b4d9dcecd2ab99ec296de7a286a68010cd1ed52e77f50eb5a432eb",
++      "bytes": 1527369
++    },
++    {
++      "path": "production-final.json",
++      "sha256": "f2c88db7c4b4d9dcecd2ab99ec296de7a286a68010cd1ed52e77f50eb5a432eb",
++      "bytes": 1527369
++    }
++  ],
++  "original_failures": [
++    {
++      "group": 13,
++      "classification": "fixture_compile_or_extraction_failure_not_behavior_RED",
++      "reason": "Fixture compile: submitCut, cutPrefix, lastGuideFrame missing.",
++      "log": {
++        "path": "initial-group-13.log",
++        "sha256": "d1772bc47b43728d1590f9a89a47d399a1a96a9326b0ba8be95f40e3bf46d407",
++        "bytes": 4094
++      }
++    },
++    {
++      "group": 21,
++      "classification": "fixture_compile_or_extraction_failure_not_behavior_RED",
++      "reason": "Fixture compile: orderedFg and useF5 missing.",
++      "log": {
++        "path": "initial-group-21.log",
++        "sha256": "5eac12acbba58af50a185fe568d7e83d9a8d2f97448d24ab771fea49cf4270aa",
++        "bytes": 12491
++      }
++    },
++    {
++      "group": 22,
++      "classification": "fixture_compile_or_extraction_failure_not_behavior_RED",
++      "reason": "Fixture extraction: obsolete post-EvaluateState marker.",
++      "log": {
++        "path": "initial-group-22.log",
++        "sha256": "68cceb1c3a9b9c461c0d151541498f8b52f4a64fea1cca4440f0c0f899351802",
++        "bytes": 687
++      }
++    },
++    {
++      "group": 35,
++      "classification": "fixture_compile_or_extraction_failure_not_behavior_RED",
++      "reason": "Fixture compile: pacing setting and readString lowercase argument missing.",
++      "log": {
++        "path": "initial-group-35.log",
++        "sha256": "8d46201f79fd46119c2721e8cbf01025d3bdd700ec121913da096f2a22a57485",
++        "bytes": 3400
++      }
++    }
++  ],
++  "original_assertions": [
++    {
++      "file": "tests/foveation_present_fixture.cpp.in",
++      "old_assertion_lines": 70,
++      "all_original_assertion_lines_retained": true,
++      "missing": []
++    },
++    {
++      "file": "tests/test_nr_live_diagnostics.py",
++      "old_assertion_lines": 20,
++      "all_original_assertion_lines_retained": true,
++      "missing": []
++    },
++    {
++      "file": "tests/test_daniel_idle24.py",
++      "old_assertion_lines": 0,
++      "all_original_assertion_lines_retained": true,
++      "missing": []
++    },
++    {
++      "file": "tests/test_anr_routes.py",
++      "old_assertion_lines": 19,
++      "all_original_assertion_lines_retained": true,
++      "missing": []
++    }
++  ],
++  "unittest_cases": {
++    "file": "tests/test_nr_live_diagnostics.py",
++    "before": [
++      "test_legacy_nr_rejects_placeholder_but_preserves_current_depth_and_polarity",
++      "test_current_completion_wait_is_measured_without_extra_waits",
++      "test_bridge_depth_capture_uses_the_present_queue_without_an_fg_provider",
++      "test_nr_only_overlay_forwards_current_depth_without_global_cache",
++      "test_runtime_publishes_actual_stage_facts_only_after_submission"
++    ],
++    "after": [
++      "test_legacy_nr_rejects_placeholder_but_preserves_current_depth_and_polarity",
++      "test_current_completion_wait_is_measured_without_extra_waits",
++      "test_bridge_depth_capture_uses_the_present_queue_without_an_fg_provider",
++      "test_nr_only_overlay_forwards_current_depth_without_global_cache",
++      "test_runtime_publishes_actual_stage_facts_only_after_submission"
++    ]
++  },
++  "final_commands_passed": 9,
++  "final_commands_total": 9,
++  "final_commands": [
++    {
++      "name": "13-foveation",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_foveation_present.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/13-foveation"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++      "started_at": "2026-11-30T02:44:14.277921+00:00",
++      "finished_at": "2026-11-30T02:44:19.011292+00:00",
++      "duration_seconds": 4.733373259998189,
++      "exit_code": 0,
++      "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/13-foveation.log",
++      "log_sha256": "786dca79ee10a5c6d796c85ae2edf36bc46c2116d0e3715369fd2b7a445c5adb"
++    },
++    {
++      "name": "21-live-diagnostics",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_nr_live_diagnostics.py"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++      "started_at": "2026-11-30T02:44:19.011636+00:00",
++      "finished_at": "2026-11-30T02:44:21.990995+00:00",
++      "duration_seconds": 2.9793741649991716,
++      "exit_code": 0,
++      "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/21-live-diagnostics.log",
++      "log_sha256": "4c3d07d92afc7753a30ff805ffc9063ff846a1ed26df46fe6bf94924aa52aff9"
++    },
++    {
++      "name": "22-daniel-idle",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_daniel_idle24.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++        "--out",
++        "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/22-daniel-idle"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++      "started_at": "2026-11-30T02:44:21.991362+00:00",
++      "finished_at": "2026-11-30T02:44:32.072745+00:00",
++      "duration_seconds": 10.08139779799967,
++      "exit_code": 0,
++      "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/22-daniel-idle.log",
++      "log_sha256": "58fdf017ac3a1a84c016b212674ac244abe3e150cc934a47903acc6fc2d60267"
++    },
++    {
++      "name": "35-anr-routes-final",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_anr_routes.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/35-anr-routes-final"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++      "started_at": "2026-11-30T02:45:22.768443+00:00",
++      "finished_at": "2026-11-30T02:45:25.260034+00:00",
++      "duration_seconds": 2.491601282003103,
++      "exit_code": 0,
++      "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/35-anr-routes-final.log",
++      "log_sha256": "49c4ea871e700887933bdd5d9e6c64de68a839e7bc57312586e3622b07bb91b2"
++    },
++    {
++      "name": "35-combinations-final",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_fg_nr_combinations238.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/35-combinations-final"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++      "started_at": "2026-11-30T02:45:25.260390+00:00",
++      "finished_at": "2026-11-30T02:45:30.064851+00:00",
++      "duration_seconds": 4.804475498000102,
++      "exit_code": 0,
++      "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/35-combinations-final.log",
++      "log_sha256": "eb0801ea8a02095c0bfa4bc8c370d24aaa260fb4901a41c1792bf548e1e15d55"
++    },
++    {
++      "name": "13-tail-pre-sr-canonical-env",
++      "command": [
++        "python3",
++        "-B",
++        "tests/pre_sr_admission_140.py"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++      "started_at": "2026-11-30T02:46:08.581964+00:00",
++      "finished_at": "2026-11-30T02:46:26.201916+00:00",
++      "duration_seconds": 17.61996174199885,
++      "exit_code": 0,
++      "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/13-tail-pre-sr-canonical-env.log",
++      "log_sha256": "ce8ec59c99fd2c4b8bf098ae92d2e9f01591feebf239a7956b22abe4857893db",
++      "environment": {
++        "PYTHONDONTWRITEBYTECODE": "1",
++        "ASAN_OPTIONS": "detect_leaks=0",
++        "LSAN_OPTIONS": "detect_leaks=0"
++      },
++      "environment_source": "packaging/v113/run_cpu.py:83",
++      "previous_setup_failure": "LeakSanitizer cannot run under ptrace; prior scratch invocation omitted the canonical runner environment; no fixture code was changed for this retry."
++    },
++    {
++      "name": "21-tail-crossing",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_depth_crossing_recovery.py"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++      "started_at": "2026-11-30T02:45:46.064118+00:00",
++      "finished_at": "2026-11-30T02:45:49.199792+00:00",
++      "duration_seconds": 3.1356857430000673,
++      "exit_code": 0,
++      "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/21-tail-crossing.log",
++      "log_sha256": "3368d674733e8070f9cbde551c23d8a99990d7c0703218fff0ef59acd6b9e169"
++    },
++    {
++      "name": "21-tail-freshness",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_depth_freshness_141.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/21-tail-freshness"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++      "started_at": "2026-11-30T02:45:49.200175+00:00",
++      "finished_at": "2026-11-30T02:45:50.593362+00:00",
++      "duration_seconds": 1.3932029230018088,
++      "exit_code": 0,
++      "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/21-tail-freshness.log",
++      "log_sha256": "bc53d9d16aba78e9f594a93f627c167a8c75eaae6f016dc5b650cbbf49fb9ede"
++    },
++    {
++      "name": "35-tail-packaging",
++      "command": [
++        "python3",
++        "-B",
++        "-m",
++        "unittest",
++        "discover",
++        "-s",
++        "packaging/v2382",
++        "-p",
++        "test_*.py",
++        "-v"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++      "started_at": "2026-11-30T02:45:50.593837+00:00",
++      "finished_at": "2026-11-30T02:45:53.953778+00:00",
++      "duration_seconds": 3.3599690759983787,
++      "exit_code": 0,
++      "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/35-tail-packaging.log",
++      "log_sha256": "ca83bea49bf7851aa8073af7ca435d4f51141cca59f7f9149c835c7d311797bb"
++    }
++  ],
++  "target_cases": {
++    "foveation": {
++      "passed": 36,
++      "total": 36
++    },
++    "live_diagnostics": {
++      "passed": 5,
++      "total": 5,
++      "extra_actual_branch_checks": 4
++    },
++    "daniel_idle": {
++      "passed": 71,
++      "total": 71
++    },
++    "anr_routes": {
++      "passed": 10,
++      "total": 10,
++      "retained_original_cases": 9,
++      "new_case": "pacing-option-load"
++    },
++    "fg_nr_combinations": {
++      "passed": 12,
++      "total": 12
++    }
++  },
++  "tail_results": {
++    "pre_sr_admission": "aggregate assertions passed; no invented per-case count",
++    "depth_crossing": {
++      "passed": 14,
++      "total": 14
++    },
++    "depth_freshness": "all source-path result entries passed",
++    "packaging_v2382_unittests": {
++      "passed": 34,
++      "total": 34
++    }
++  },
++  "nonfinal_probe_failures": [
++    {
++      "name": "35-anr-routes",
++      "classification": "added fixture case exposed that original Save extraction omitted the later pacing Save statement; now exact statement is extracted; product unchanged",
++      "record": {
++        "name": "35-anr-routes",
++        "command": [
++          "python3",
++          "-B",
++          "tests/test_anr_routes.py",
++          "--out",
++          "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/35-anr-routes"
++        ],
++        "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++        "started_at": "2026-11-30T02:44:32.073322+00:00",
++        "finished_at": "2026-11-30T02:44:33.944999+00:00",
++        "duration_seconds": 1.8716885009998805,
++        "exit_code": 1,
++        "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/35-anr-routes.log",
++        "log_sha256": "0d1c043a9023fcf8cfcb352cf7c78b397dd5bc7bf078dff26502c048c73dd0ee"
++      }
++    },
++    {
++      "name": "13-tail-pre-sr",
++      "classification": "scratch harness omitted canonical leak-sanitizer environment; LSan ptrace refusal, not behavior failure; rerun with existing packaging/v113/run_cpu.py environment passed",
++      "record": {
++        "name": "13-tail-pre-sr",
++        "command": [
++          "python3",
++          "-B",
++          "tests/pre_sr_admission_140.py"
++        ],
++        "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay",
++        "started_at": "2026-11-30T02:45:30.065370+00:00",
++        "finished_at": "2026-11-30T02:45:46.063523+00:00",
++        "duration_seconds": 15.998165495999274,
++        "exit_code": 1,
++        "log_path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-evidence/13-tail-pre-sr.log",
++        "log_sha256": "3787dd98dd2592116460886508521aeee51d64716cc5e5d816b99ad16031bcb4"
++      }
++    }
++  ],
++  "full_cpu53_pass_claimed": false,
++  "native_builds_executed": 0,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "game_executed": false,
++  "next_step": "Root may review/apply only after the running 53-group frozen-source sweep finishes. Final CPU gate must run against a new clean committed revision; this scratch evidence is not that gate."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/output-locations.json b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/output-locations.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..df7114d19f4da4214a4db8cf6db798ce6b134fd0
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/output-locations.json
+@@ -0,0 +1,8 @@
++{
++  "final_validation_root": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130",
++  "cpu": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/cpu",
++  "items": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/items",
++  "guards": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/guards",
++  "native": "/workspace/library-files/lemmylevni-1.1.3-final-validation-20261130/native",
++  "reason": "Scratch free4.08GB; final intermediate/output files on separate17.47GB free filesystem. Same source and pinned tools; no cache objects."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/review.json b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/review.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3e86a09f188ab96ab44a5eb01136a420966909f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/review.json
+@@ -0,0 +1,53 @@
++{
++  "schema": 1,
++  "reviewed_utc": "2026-11-30T02:51:17.899763+00:00",
++  "kind": "independent-read-only-fixture-review",
++  "source_head": "6a8391046e1f605a9d33383150bdbf0031f40be7",
++  "patch": {
++    "path": "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures.patch",
++    "sha256": "be56271220f81c7b337e07d9ed74049c886896d8e24a2954303acc5ef2418202",
++    "bytes": 12572
++  },
++  "critical_findings": [],
++  "important_findings": [],
++  "approved_for_application": true,
++  "source_modified_by_reviewer": false,
++  "tests_executed_by_reviewer": false,
++  "native_builds_executed_by_reviewer": 0,
++  "files": {
++    "tests/foveation_present_fixture.cpp.in": {
++      "before_sha256": "8f0ea5d7e5b4fbde28d6c461d596c3cc668e7d2120372a00cd3ffdb5f5f900fb",
++      "after_sha256": "abdf3011976793064201263ec7f4d9335ab3bc7a63a50bb2f155ec2d04b1ead7"
++    },
++    "tests/test_nr_live_diagnostics.py": {
++      "before_sha256": "723a7f4a295f33b82590b8998a415e77a6f2be3b8d6f37be161e995960b94d45",
++      "after_sha256": "40ba6d0174b56919733460f0b0b447a9ab5e01b0927e330eb6b0b9f5f9f56b13"
++    },
++    "tests/test_daniel_idle24.py": {
++      "before_sha256": "b217cdbed4d38ff9f88577a2b7751fc606317aca399e7667d10dfab1d8bedc1a",
++      "after_sha256": "bea06264ecf7015f100a23dcda270e3e5af18e21c5c0e8996ea407aae91d7032"
++    },
++    "tests/test_anr_routes.py": {
++      "before_sha256": "c14d7061f3d68892c5575eefc668ae2000d5b325c82fc6ed8209319c674774c7",
++      "after_sha256": "0aeaf080c9977ee0d9a2191d5c20359c0303085c32982e13be8543f03f01bf8c"
++    }
++  },
++  "checks": {
++    "daniel_evaluate_excerpt_byte_identical_to_original_base": true,
++    "daniel_cpp_case_driver_byte_identical": true,
++    "daniel_stop_boundary": "Before the new readerMatches declaration, after the complete original EvaluateState condition and HostProgress::Call; no original evaluated lifecycle statement is omitted.",
++    "foveation_boundary": "The existing NR/foveation fixture has guides=false and does not prepare a cut prefix; submitCut=false supplies that known boundary, and an unexpected Submit throws instead of faking success.",
++    "nr_diagnostics": "Original two current/pipelined wait assertions retained; ordered/unordered F5, Legacy and snapshot branch assertions added using unchanged extracted production expression.",
++    "readString": "Actual Config::readString lowercases a copy, maps case-insensitive auto/missing to nullopt, otherwise returns lower/original according to its third parameter. The modeled boundary now matches those relevant semantics; telemetry logging remains intentionally outside the model.",
++    "anr_save": "Original extracted FG Save/Load bodies retained. The exact separate production LemmylevniXeFgPacing SetValue statement is appended; tests do not fabricate persistence.",
++    "anr_old_cases": "All nine original cases retained; one pacing option roundtrip case added, with missing/on/off/AUTO/ON/OFF/invalid coverage and FG selection unchanged assertions."
++  },
++  "evidence_review": {
++    "path": "prepared/D-final-fixtures-evidence/results.json",
++    "sha256": "91be8e882265912d9ca980b32dcb12e44eca8c2789982761a96e364ef7a59de8",
++    "observed_commands": "9/9 recorded successes; original compile/extraction errors and intermediate scratch failures are preserved and not called behavioral RED.",
++    "scope": "Does not replace same-final-commit full 53 CPU or native build gates."
++  },
++  "shared_repo_clean": false,
++  "shared_repo_state_note": "The source checkout was clean at initial review. Root applied the reviewed patches while the receipt was being written; before hashes are bound to the explicit 6a839104 commit blobs. The reviewer changed no source and performed no test/build execution."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-foveation.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-foveation.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..285822083bbf6269250d8b363b1f75d498eebf52
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-foveation.log
+@@ -0,0 +1,36 @@
++PASS first-engine-frame (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS first-engine-frame-public (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS daniel-public-reduced (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS daniel-no-substitution (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS off (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS unsupported (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS owned-legacy-transports (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS always-drs (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS reduced (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS nr-off (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS record-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS consumer-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS warp-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS unwarp-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS invalid-flow (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS provider-throws (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS same-profile (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS profile-change (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS resize (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS toggle (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS telemetry-source-toggle (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS telemetry-same-source (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS telemetry-old-epoch (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS telemetry-failed-neural-keeps-flow (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS telemetry-gpu-log-rate (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-after-submit (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-read-failed (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-measure-off (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-consumer-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-enqueue-rejected (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-zero-real-passes (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-legacy-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-partial-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-submit-throws (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-failed-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
++PASS model-short-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-tail-pre-sr-canonical-env.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-tail-pre-sr-canonical-env.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..40dd67849e00e58b38c98701077cf5555d6cfdad
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-tail-pre-sr-canonical-env.log
+@@ -0,0 +1 @@
++pre_sr_admission_140: actual runtime publication -> game submit -> deferred effects/SR, fallback/replay and FIFO fence cases passed
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-tail-pre-sr.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-tail-pre-sr.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..e4cb94809209defe34fdec76be442d8ce918735e
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-13-tail-pre-sr.log
+@@ -0,0 +1,9 @@
++==46==LeakSanitizer has encountered a fatal error.
++==46==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1
++==46==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)
++Traceback (most recent call last):
++  File "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay/tests/pre_sr_admission_140.py", line 90, in <module>
++    subprocess.run([exe],check=True)
++  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
++    raise CalledProcessError(retcode, process.args,
++subprocess.CalledProcessError: Command '[PosixPath('/tmp/tmpbgfadqm0/pre-sr')]' returned non-zero exit status 1.
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-live-diagnostics.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-live-diagnostics.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..f423abb44e58338fa796316795511e99d364559d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-live-diagnostics.log
+@@ -0,0 +1,5 @@
++.....
++----------------------------------------------------------------------
++Ran 5 tests in 2.906s
++
++OK
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-tail-crossing.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-tail-crossing.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..fab73db8b7bf6c677f84a3f357997313c8aa45ab
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-tail-crossing.log
+@@ -0,0 +1,15 @@
++transient retry recovered at 250ms
++PASS transient
++PASS backoff
++PASS epoch
++PASS missing
++PASS signal
++PASS missing-queue
++PASS writes
++PASS ring
++PASS write-failure
++PASS teardown
++PASS invalid-epoch
++PASS host-input
++PASS queue-switch
++PASS queue-wait-failure
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-tail-freshness.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-tail-freshness.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..87236fa6db5abef638bf812339a1cbce5efee453
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-21-tail-freshness.log
+@@ -0,0 +1,3 @@
++kind=9 checks=425 failures=0
++kind=32 checks=360 failures=0
++kind=64 checks=253 failures=0
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-22-daniel-idle.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-22-daniel-idle.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..73877d05e061004c61796bd81f6b593eceaf13f4
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-22-daniel-idle.log
+@@ -0,0 +1,120 @@
++daniel-disabled-steady exit=0
++case=daniel-disabled-steady frames=120 dlssg_calls=0 reflex_calls=0 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=121
++daniel-first-disable-duplicates exit=0
++case=daniel-first-disable-duplicates frames=1 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=1
++non-daniel-disabled-steady exit=0
++case=non-daniel-disabled-steady frames=120 dlssg_calls=0 reflex_calls=0 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=121
++daniel-enabled-stable-count exit=0
++case=daniel-enabled-stable-count frames=120 dlssg_calls=1 reflex_calls=120 sdk_on=1 pending_disable=0 active=1 released_boundary_calls=0
++daniel-disabled-rejected-retry exit=0
++case=daniel-disabled-rejected-retry frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2
++daniel-disabled-busy-retry exit=0
++case=daniel-disabled-busy-retry frames=1 dlssg_calls=0 reflex_calls=0 sdk_on=1 pending_disable=2 active=0 released_boundary_calls=0
++case=daniel-disabled-busy-retry frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2
++explicit-full-off-remains-uncached exit=0
++case=explicit-full-off-remains-uncached frames=0 dlssg_calls=2 reflex_calls=2 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=1
++retained-off-needs-full-off exit=0
++case=retained-off-needs-full-off frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++observed-external-on-needs-off exit=0
++case=observed-external-on-needs-off frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++inactive-sdk-on exit=0
++case=inactive-sdk-on frames=1 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=1
++reflex-failure exit=0
++case=reflex-failure frames=2 dlssg_calls=2 reflex_calls=2 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2
++case=reflex-failure frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=4
++reflex-missing exit=0
++case=reflex-missing frames=2 dlssg_calls=2 reflex_calls=0 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2
++case=reflex-missing frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=4
++game-reflex exit=0
++case=game-reflex frames=1 dlssg_calls=0 reflex_calls=0 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2
++case=game-reflex frames=1 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2
++stronger-reentrant exit=0
++case=stronger-reentrant frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++mutation-during-reflex exit=0
++case=mutation-during-reflex frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++settled-busy exit=0
++case=settled-busy frames=1 dlssg_calls=0 reflex_calls=0 sdk_on=0 pending_disable=2 active=0 released_boundary_calls=1
++case=settled-busy frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-viewport exit=0
++case=change-viewport frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-dlssg-setter exit=0
++case=change-dlssg-setter frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-reflex-setter exit=0
++case=change-reflex-setter frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-device exit=0
++case=change-device frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-swapchain exit=0
++case=change-swapchain frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-global-chain exit=0
++case=change-global-chain frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-bound-owner exit=0
++case=change-bound-owner frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-generation exit=0
++case=change-generation frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-queue exit=0
++case=change-queue frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-settings exit=0
++case=change-settings frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-swapchain-settings exit=0
++case=change-swapchain-settings frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-enabled-period exit=0
++case=change-enabled-period frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++change-output-period exit=0
++case=change-output-period frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=4
++change-replacement-period exit=0
++case=change-replacement-period frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=4
++second-presenter exit=0
++case=second-presenter frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=3
++shutdown-transaction-admission exit=0
++missing-dlssg-admission exit=0
++case=missing-dlssg-admission frames=2 dlssg_calls=1 reflex_calls=1 sdk_on=0 pending_disable=0 active=0 released_boundary_calls=2
++bridge/disabled exit=0
++route=bridge first_dlssg=1 first_reflex=1 frames=120 steady_dlssg=0 steady_reflex=0 game_reflex_kept=1
++bridge/effective-on exit=0
++bridge/raw-on exit=0
++bridge/enabled exit=0
++bridge/custom exit=0
++bridge/xefg exit=0
++bridge/format-pending exit=0
++bridge/held exit=0
++bridge/shutting-down exit=0
++native/disabled exit=0
++route=native first_dlssg=1 first_reflex=1 frames=120 steady_dlssg=0 steady_reflex=0 game_reflex_kept=1
++native/effective-on exit=0
++native/raw-on exit=0
++native/enabled exit=0
++native/custom exit=0
++native/xefg exit=0
++native/format-pending exit=0
++native/held exit=0
++native/shutting-down exit=0
++dx9/disabled exit=0
++route=dx9 first_dlssg=1 first_reflex=1 frames=120 steady_dlssg=0 steady_reflex=0 game_reflex_kept=1
++dx9/effective-on exit=0
++dx9/raw-on exit=0
++dx9/enabled exit=0
++dx9/custom exit=0
++dx9/xefg exit=0
++dx9/format-pending exit=0
++dx9/held exit=0
++dx9/shutting-down exit=0
++native/disabled-unleased exit=0
++route=native first_dlssg=1 first_reflex=1 frames=120 steady_dlssg=0 steady_reflex=0 game_reflex_kept=1
++native/cut-owner exit=0
++dx9/unpublished-chain exit=0
++bridge/terminal-held exit=0
++case=bridge/terminal-held held=0 format_pending=0 waits=1 frees=1 full_offs=1 sdk_on=0 admitted_frames=121 events=RWOF
++bridge/terminal-held-wait-retry exit=0
++case=bridge/terminal-held-wait-retry held=0 format_pending=0 waits=1 frees=1 full_offs=1 sdk_on=0 admitted_frames=121 events=RWOF
++bridge/terminal-format exit=0
++case=bridge/terminal-format held=0 format_pending=0 waits=0 frees=0 full_offs=1 sdk_on=0 admitted_frames=121 events=O
++bridge/terminal-format-off-retry exit=0
++case=bridge/terminal-format-off-retry held=0 format_pending=0 waits=0 frees=0 full_offs=1 sdk_on=0 admitted_frames=121 events=O
++native/terminal-format exit=0
++case=native/terminal-format held=0 format_pending=0 waits=0 frees=0 full_offs=1 sdk_on=0 admitted_frames=121 events=O
++dx9/terminal-format exit=0
++case=dx9/terminal-format held=0 format_pending=0 waits=0 frees=0 full_offs=1 sdk_on=0 admitted_frames=121 events=O
++bridge/missing-runtime exit=0
++case=bridge/missing-runtime active=0 pending=2 sdk_on=1
++bridge/missing-local-chain exit=0
++case=bridge/missing-local-chain active=0 pending=0 sdk_on=0
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-anr-routes-final.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-anr-routes-final.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..e15b779cae29561f64305c30519c7b3d67dad69a
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-anr-routes-final.log
+@@ -0,0 +1,10 @@
++daniel-opti 0 
++daniel-fsr31 0 
++daniel-fsr30 0 
++opti 0 
++native-dlss 0 
++native-fsr31 0 
++native-fsr30 0 
++missing-streamline 0 
++xefg-anr-xefg-roundtrip 0 
++pacing-option-load 0 
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-anr-routes.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-anr-routes.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..f31081a02df9fe24d8ad24090b113ca6f383d8fe
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-anr-routes.log
+@@ -0,0 +1,10 @@
++daniel-opti 0 
++daniel-fsr31 0 
++daniel-fsr30 0 
++opti 0 
++native-dlss 0 
++native-fsr31 0 
++native-fsr30 0 
++missing-streamline 0 
++xefg-anr-xefg-roundtrip 0 
++pacing-option-load 1 actual pacing Save changed the value
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-combinations-final.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-combinations-final.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..1881f396fec27ef9ca4b7ddbf6624f25802c3000
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-combinations-final.log
+@@ -0,0 +1,12 @@
++stale-daniel-fg 0 
++fsr31-xefg 0 
++fsr30-xefg 0 
++fsr31-dlssg 0 
++upscaler-xefg 0 
++fg-off 0 
++nr-off 0 
++mochizuki 0 
++menu-api 0 
++x86-daniel-bridge 0 
++daniel-dlssg 0 
++delayed-bootstrap 0 
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-combinations.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-combinations.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..1881f396fec27ef9ca4b7ddbf6624f25802c3000
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-combinations.log
+@@ -0,0 +1,12 @@
++stale-daniel-fg 0 
++fsr31-xefg 0 
++fsr30-xefg 0 
++fsr31-dlssg 0 
++upscaler-xefg 0 
++fg-off 0 
++nr-off 0 
++mochizuki 0 
++menu-api 0 
++x86-daniel-bridge 0 
++daniel-dlssg 0 
++delayed-bootstrap 0 
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-tail-packaging.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-tail-packaging.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..014aec1d30d56590ba509105a1b89c549942ffde
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-35-tail-packaging.log
+@@ -0,0 +1,39 @@
++test_corrupt_host_fixture_is_rejected_before_test_process (v2382_inherited_test_integrated_fixtures.VerifiedHostFixtureTests.test_corrupt_host_fixture_is_rejected_before_test_process) ... ok
++test_managed_nr_must_match_original_and_index (v2382_inherited_test_integrated_fixtures.VerifiedHostFixtureTests.test_managed_nr_must_match_original_and_index) ... ok
++test_only_expected_matrix_input_changes (v2382_inherited_test_integrated_fixtures.VerifiedHostFixtureTests.test_only_expected_matrix_input_changes) ... ok
++test_modified_standard_contract_rejected (v2382_inherited_test_integrated_metadata.IntegratedMetadataTests.test_modified_standard_contract_rejected) ... ok
++test_private_composition_and_historical_setup_identity (v2382_inherited_test_integrated_metadata.IntegratedMetadataTests.test_private_composition_and_historical_setup_identity) ... ok
++test_changed_canonical_content_cancels_removal_before_first_unlink (v2382_inherited_test_payload_cleanup.CleanupTests.test_changed_canonical_content_cancels_removal_before_first_unlink) ... ok
++test_composition_rejects_restored_alias_and_missing_or_altered_runtime (v2382_inherited_test_payload_cleanup.CleanupTests.test_composition_rejects_restored_alias_and_missing_or_altered_runtime) ... ok
++test_extra_or_linked_copy_cancels_removal (v2382_inherited_test_payload_cleanup.CleanupTests.test_extra_or_linked_copy_cancels_removal) ... ok
++test_rejects_lost_or_redirected_runtime_route_and_changed_pin (v2382_inherited_test_payload_cleanup.CleanupTests.test_rejects_lost_or_redirected_runtime_route_and_changed_pin) ... ok
++test_staging_removes_only_duplicate_bytes (v2382_inherited_test_payload_cleanup.CleanupTests.test_staging_removes_only_duplicate_bytes) ... ok
++test_current_nr_abi_passes_both_entry_point_gates (test_nr_export_contract.NrExportContractTests.test_current_nr_abi_passes_both_entry_point_gates) ... ok
++test_historical_recipe_instances_do_not_inherit_the_transition (test_nr_export_contract.NrExportContractTests.test_historical_recipe_instances_do_not_inherit_the_transition) ... ok
++test_linker_definition_produces_the_pinned_name_and_ordinal_table (test_nr_export_contract.NrExportContractTests.test_linker_definition_produces_the_pinned_name_and_ordinal_table) ... ok
++test_new_process_reconstructs_the_abi_binding (test_nr_export_contract.NrExportContractTests.test_new_process_reconstructs_the_abi_binding) ... ok
++test_nr_transition_preserves_build_identity_and_source_guards (test_nr_export_contract.NrExportContractTests.test_nr_transition_preserves_build_identity_and_source_guards) ... ok
++test_old_missing_unknown_extra_or_moved_exports_fail_both_gates (test_nr_export_contract.NrExportContractTests.test_old_missing_unknown_extra_or_moved_exports_fail_both_gates) ... ok
++test_only_the_pinned_old_baseline_can_authorize_transition (test_nr_export_contract.NrExportContractTests.test_only_the_pinned_old_baseline_can_authorize_transition) ... ok
++test_other_roles_keep_the_original_export_contract (test_nr_export_contract.NrExportContractTests.test_other_roles_keep_the_original_export_contract) ... ok
++test_staging_copies_exact_new_abi_and_updates_current_catalog (test_nr_export_contract.NrExportContractTests.test_staging_copies_exact_new_abi_and_updates_current_catalog) ... ok
++test_staging_preserves_original_input_guards (test_nr_export_contract.NrExportContractTests.test_staging_preserves_original_input_guards) ... ok
++test_staging_rejects_old_missing_unknown_extra_or_moved_exports (test_nr_export_contract.NrExportContractTests.test_staging_rejects_old_missing_unknown_extra_or_moved_exports) ... ok
++test_bad_or_linked_asset_prevents_any_copy (test_recovered_assets.RecoveredAssetTests.test_bad_or_linked_asset_prevents_any_copy) ... ok
++test_changed_copy_is_rejected (test_recovered_assets.RecoveredAssetTests.test_changed_copy_is_rejected) ... ok
++test_failed_previous_identity_prevents_copy (test_recovered_assets.RecoveredAssetTests.test_failed_previous_identity_prevents_copy) ... ok
++test_original_archive_route_is_retained (test_recovered_assets.RecoveredAssetTests.test_original_archive_route_is_retained) ... ok
++test_sealed_previous_assets_copy_byte_for_byte (test_recovered_assets.RecoveredAssetTests.test_sealed_previous_assets_copy_byte_for_byte) ... ok
++test_current_header_passes_and_previous_header_fails (test_release.ReleaseTests.test_current_header_passes_and_previous_header_fails) ... ok
++test_installer_receipt_relabels_only_exact_version_field (test_release.ReleaseTests.test_installer_receipt_relabels_only_exact_version_field) ... ok
++test_upgrade_lifecycle_uses_current_and_last_delivered_seals (test_release.ReleaseTests.test_upgrade_lifecycle_uses_current_and_last_delivered_seals) ... ok
++test_receipt_binds_upgrade_retry_rollback_and_profile_bytes (test_release.SettingsRetryTests.test_receipt_binds_upgrade_retry_rollback_and_profile_bytes) ... ok
++test_receipt_rejects_extra_saved_profile_edits (test_release.SettingsRetryTests.test_receipt_rejects_extra_saved_profile_edits) ... ok
++test_receipt_rejects_inactive_profile_and_changed_private_paths (test_release.SettingsRetryTests.test_receipt_rejects_inactive_profile_and_changed_private_paths) ... ok
++test_receipt_rejects_wrong_input_binding (test_release.SettingsRetryTests.test_receipt_rejects_wrong_input_binding) ... ok
++test_receipt_rejects_wrong_model_bytes_consistent_across_all_phases (test_release.SettingsRetryTests.test_receipt_rejects_wrong_model_bytes_consistent_across_all_phases) ... ok
++
++----------------------------------------------------------------------
++Ran 34 tests in 3.238s
++
++OK
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-13.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-13.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d0c6fa58c7b813b701239119c12eb8c346ca024
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-13.log
+@@ -0,0 +1,86 @@
++PASS initial session admitted
++PASS unchanged controls sent once to warm owner
++PASS new session creation barred during lease
++PASS fresh session admitted
++PASS fresh session received identical control bytes exactly once
++PASS same configured asset root and create flags passed to both sessions
++idle-export passed
++idle-owner passed
++publish-nonblocking passed
++scoped-policy passed
++oom-released passed
++oom-retained passed
++oom-shutdown passed
++oom-shutdown-released passed
++oom-destructor passed
++idle-release passed
++ubsan snapshot-signal-success 0
++ubsan snapshot-signal-failure 0
++ubsan game-guide-success 0
++ubsan game-guide-refusal 0
++ubsan game-guide-invalid 0
++ubsan guide-submission-order 0
++ubsan guide-enqueue-refusal 0
++ubsan consumer-throw 0
++ubsan missing-capability 0
++ubsan planned-only 0
++ubsan pre-timing-info 0
++ubsan timing-info 0
++ubsan short-info 0
++ubsan success 0
++ubsan no-pending 0
++ubsan enqueue-failure 0
++ubsan enqueue-failure-no-error-export 0
++ubsan null-queue 0
++ubsan null-producer 0
++ubsan null-consumer 0
++ubsan missing-session 0
++ubsan missing-enqueue 0
++ubsan missing-retire 0
++fast snapshot-signal-success 0
++fast snapshot-signal-failure 0
++fast game-guide-success 0
++fast game-guide-refusal 0
++fast game-guide-invalid 0
++fast guide-submission-order 0
++fast guide-enqueue-refusal 0
++fast consumer-throw 0
++fast missing-capability 0
++fast planned-only 0
++fast pre-timing-info 0
++fast timing-info 0
++fast short-info 0
++fast success 0
++fast no-pending 0
++fast enqueue-failure 0
++fast enqueue-failure-no-error-export 0
++fast null-queue 0
++fast null-producer 0
++fast null-consumer 0
++fast missing-session 0
++fast missing-enqueue 0
++fast missing-retire 0
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp: In member function ‘bool Context::Step(bool, bool, DlssNr::LegacyFrame::Transport, unsigned int, unsigned int)’:
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:615:27: error: ‘submitCut’ was not declared in this scope
++  615 |         if (!pipelined || submitCut)
++      |                           ^~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:626:12: error: ‘submitCut’ was not declared in this scope; did you mean ‘submitStart’?
++  626 |         if(submitCut)Check(cutPrefix.Submit(queue.Get(),lastGuideFrame));
++      |            ^~~~~~~~~
++      |            submitStart
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:626:28: error: ‘cutPrefix’ was not declared in this scope
++  626 |         if(submitCut)Check(cutPrefix.Submit(queue.Get(),lastGuideFrame));
++      |                            ^~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:626:57: error: ‘lastGuideFrame’ was not declared in this scope; did you mean ‘lastGuideSafety’?
++  626 |         if(submitCut)Check(cutPrefix.Submit(queue.Get(),lastGuideFrame));
++      |                                                         ^~~~~~~~~~~~~~
++      |                                                         lastGuideSafety
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:647:20: error: ‘submitCut’ was not declared in this scope; did you mean ‘submitStart’?
++  647 |                 if(submitCut) {
++      |                    ^~~~~~~~~
++      |                    submitStart
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-13/runner/release22/test_foveation_present/foveation-present.cpp:652:42: error: ‘submitCut’ was not declared in this scope; did you mean ‘submitStart’?
++  652 |                 guideWork.mayBeSubmitted=submitCut;
++      |                                          ^~~~~~~~~
++      |                                          submitStart
++
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-21.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-21.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..402f5672486c5bd0c0703a0da6100eba0e5902df
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-21.log
+@@ -0,0 +1,78 @@
++bridge off-existing-fg-host 0 {"case":"off-existing-fg-host","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge off-existing-fg-native11 0 {"case":"off-existing-fg-native11","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge off-no-fg 0 {"case":"off-no-fg","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge fg-cold 0 {"case":"fg-cold","frames":30,"expected_depth_draws":30,"actual_depth_draws":30,"returned_images":30,"texture_creations":3,"shader_view_creations":30,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge nr-only 0 {"case":"nr-only","frames":30,"expected_depth_draws":30,"actual_depth_draws":30,"returned_images":30,"texture_creations":3,"shader_view_creations":30,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge fsr-only 0 {"case":"fsr-only","frames":30,"expected_depth_draws":30,"actual_depth_draws":30,"returned_images":30,"texture_creations":3,"shader_view_creations":30,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge size-mismatch 0 {"case":"size-mismatch","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge not-target 0 {"case":"not-target","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge native-depth-disabled 0 {"case":"native-depth-disabled","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++bridge native-off-on 0 {"case":"native-off-on","frames":30,"expected_depth_draws":20,"actual_depth_draws":20,"returned_images":20,"texture_creations":3,"shader_view_creations":0,"scene_follow_calls":20,"reached_following_wait":30,"passed":true} 
++bridge other-fg-input 0 {"case":"other-fg-input","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
++native continuous 0 PASS continuous setups=1 captures=64 snapshots=64 conversions=64 clears=30 atomics=30 readbacks=30 maps=30 resets=128 signals=128 waits=0 fresh=30 counted=30 reversed=1 
++native off-on 0 PASS off-on setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native null-queue 0 PASS null-queue setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native new-queue 0 PASS new-queue setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
++native new-size 0 PASS new-size setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
++native signal-recovery 0 PASS signal-recovery setups=2 captures=35 snapshots=35 conversions=35 clears=30 atomics=30 readbacks=30 maps=30 resets=70 signals=71 waits=0 fresh=2 counted=30 reversed=1 
++native still-disabled 0 PASS still-disabled setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
++native stale-list 0 PASS stale-list setups=0 captures=0 snapshots=0 conversions=0 clears=0 atomics=0 readbacks=0 maps=0 resets=0 signals=0 waits=0 fresh=0 counted=0 reversed=-1 
++native dirty-frame-rearm 0 PASS dirty-frame-rearm setups=0 captures=0 snapshots=0 conversions=0 clears=0 atomics=0 readbacks=0 maps=0 resets=0 signals=0 waits=0 fresh=0 counted=0 reversed=-1 
++native paused-barrier 0 PASS paused-barrier setups=0 captures=0 snapshots=0 conversions=0 clears=0 atomics=0 readbacks=0 maps=0 resets=0 signals=0 waits=0 fresh=0 counted=0 reversed=-1 
++native late-sample 0 PASS late-sample setups=1 captures=1 snapshots=1 conversions=1 clears=1 atomics=1 readbacks=1 maps=0 resets=2 signals=2 waits=0 fresh=0 counted=0 reversed=-1 
++native drop-sample 0 PASS drop-sample setups=1 captures=1 snapshots=1 conversions=1 clears=1 atomics=1 readbacks=1 maps=0 resets=2 signals=2 waits=0 fresh=0 counted=0 reversed=-1 
++native capture-sidecar-format 0 PASS capture-sidecar-format setups=1 captures=3 snapshots=3 conversions=2 clears=2 atomics=2 readbacks=2 maps=0 resets=5 signals=5 waits=0 fresh=1 counted=0 reversed=-1 
++native capture-sidecar-same-format 0 PASS capture-sidecar-same-format setups=1 captures=3 snapshots=3 conversions=2 clears=2 atomics=2 readbacks=2 maps=0 resets=5 signals=5 waits=0 fresh=1 counted=0 reversed=-1 
++native threshold 0 PASS threshold setups=1 captures=31 snapshots=31 conversions=31 clears=30 atomics=30 readbacks=30 maps=30 resets=62 signals=62 waits=0 fresh=30 counted=30 reversed=1 
++native ambiguous 0 PASS ambiguous setups=1 captures=60 snapshots=60 conversions=60 clears=60 atomics=60 readbacks=60 maps=59 resets=120 signals=120 waits=0 fresh=30 counted=59 reversed=-1 
++native warm-standard 0 PASS warm-standard setups=1 captures=30 snapshots=30 conversions=30 clears=0 atomics=0 readbacks=0 maps=0 resets=60 signals=60 waits=0 fresh=30 counted=0 reversed=0 
++native warm-reversed 0 PASS warm-reversed setups=1 captures=30 snapshots=30 conversions=30 clears=0 atomics=0 readbacks=0 maps=0 resets=60 signals=60 waits=0 fresh=30 counted=0 reversed=1 
++native busy-slots-nonblocking 0 PASS busy-slots-nonblocking setups=3 captures=22 snapshots=3 conversions=3 clears=3 atomics=3 readbacks=3 maps=0 resets=6 signals=6 waits=0 fresh=0 counted=0 reversed=-1 
++native after-discovery 0 PASS after-discovery setups=1 captures=61 snapshots=61 conversions=61 clears=30 atomics=30 readbacks=30 maps=30 resets=122 signals=122 waits=0 fresh=30 counted=30 reversed=1 
++native descriptor-rearm 0 PASS descriptor-rearm setups=3 captures=9 snapshots=4 conversions=4 clears=4 atomics=4 readbacks=4 maps=2 resets=8 signals=8 waits=0 fresh=1 counted=2 reversed=-1 
++native unrelated-fence-no-reuse 0 PASS unrelated-fence-no-reuse setups=3 captures=4 snapshots=4 conversions=4 clears=4 atomics=4 readbacks=4 maps=1 resets=8 signals=8 waits=0 fresh=1 counted=1 reversed=-1 
++native caller-off 0 PASS caller-off setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-null 0 PASS caller-null setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-target 0 PASS caller-target setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-feature 0 PASS caller-feature setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-runtime 0 PASS caller-runtime setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-no-provider 0 PASS caller-no-provider setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
++native caller-foreign 0 PASS caller-foreign setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-interop 0 PASS caller-interop setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-no-owner 0 PASS caller-no-owner setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-alias 0 PASS caller-alias setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-dlssg 0 PASS caller-dlssg setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-anr 0 PASS caller-anr setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native caller-daniel 0 PASS caller-daniel setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
++native unsubmitted-list 0 PASS unsubmitted-list setups=1 captures=1 snapshots=1 conversions=1 clears=1 atomics=1 readbacks=1 maps=0 resets=2 signals=2 waits=0 fresh=1 counted=0 reversed=-1 
++native unforwarded-guide-discard 0 PASS unforwarded-guide-discard setups=1 captures=40 snapshots=40 conversions=40 clears=30 atomics=30 readbacks=30 maps=30 resets=80 signals=80 waits=0 fresh=8 counted=30 reversed=1 
++native held-guide-no-overwrite 0 PASS held-guide-no-overwrite setups=2 captures=46 snapshots=46 conversions=46 clears=30 atomics=30 readbacks=30 maps=30 resets=92 signals=92 waits=0 fresh=14 counted=30 reversed=1 
++native idle-cleanup 0 PASS idle-cleanup setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
++.F...
++======================================================================
++FAIL: test_current_completion_wait_is_measured_without_extra_waits (__main__.LiveDiagnostics.test_current_completion_wait_is_measured_without_extra_waits)
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_nr_live_diagnostics.py", line 62, in test_current_completion_wait_is_measured_without_extra_waits
++    self.run_cpp(r'''
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_nr_live_diagnostics.py", line 24, in run_cpp
++    self.assertEqual(built.returncode, 0, built.stderr)
++AssertionError: 1 != 0 : /workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp: In member function ‘void Context::Run()’:
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp:17:49: error: ‘orderedFg’ was not declared in this scope
++   17 |             if(guides && !snapshotRecorded && !(orderedFg && useF5)) {
++      |                                                 ^~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp:17:62: error: ‘useF5’ was not declared in this scope
++   17 |             if(guides && !snapshotRecorded && !(orderedFg && useF5)) {
++      |                                                              ^~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp:22:65: error: ‘orderedFg’ was not declared in this scope
++   22 |             observation.completionWaited=!snapshotRecorded && !(orderedFg && useF5);
++      |                                                                 ^~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-21/tmp/tmpn7vpspg4/test.cpp:22:78: error: ‘useF5’ was not declared in this scope
++   22 |             observation.completionWaited=!snapshotRecorded && !(orderedFg && useF5);
++      |                                                                              ^~~~~
++
++
++----------------------------------------------------------------------
++Ran 5 tests in 3.551s
++
++FAILED (failures=1)
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-22.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-22.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..db4e0f5c0b6e1b7e9329d1d4e6d96999dfd97116
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-22.log
+@@ -0,0 +1,11 @@
++Traceback (most recent call last):
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_daniel_idle24.py", line 137, in <module>
++    raise SystemExit(main())
++                     ^^^^^^
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_daniel_idle24.py", line 90, in main
++    driver = outer_paths(repo, driver, functions)
++             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_daniel_idle24.py", line 52, in outer_paths
++    evaluate_body = source[start:source.index(after_evaluate, start)]
++                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++ValueError: substring not found
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-35.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-35.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..de76bb107a3e20ccfa8740fbb5e95eb495ebd247
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-initial-group-35.log
+@@ -0,0 +1,63 @@
++PASS exact original passthrough
++PASS same source through another interface
++PASS distinct neural source
++PASS bound output through another interface
++PASS different output rejected
++PASS same output pointer as source
++PASS same output identity as source
++PASS dispatch source identity unavailable
++PASS dispatch target identity unavailable
++PASS bind source-target same pointer disarms old request
++PASS bind source-target same identity disarms old request
++PASS bind source identity unavailable
++PASS bind target identity unavailable
++PASS healthy frame after all failed bindings
++PASS source retention preserves observation ABI 2
++PASS null context clears retained output
++PASS empty context clears retained output
++PASS foreign context clears retained output
++PASS stale context generation cannot retain source
++PASS zero context generation cannot retain source
++PASS stale cookie cannot retain source
++PASS zero cookie cannot retain source
++PASS wrong list cannot retain source
++PASS null list cannot retain source
++PASS null retained output is rejected without AddRef
++PASS failed last dispatch cannot retain an older successful copy
++PASS bound but unrecorded copy cannot retain source
++PASS successful passthrough retains the concrete source resource
++PASS retained neural source is concrete and AddRef owned
++PASS repeated retrieval grants a separate owned reference
++PASS caller-owned neural source survives the next Bind
++PASS new Bind invalidates the previous cookie and list
++PASS second dispatch retains its own source
++PASS caller references survive carrier context destruction
++PASS destroyed context cannot acquire another source
++PASS last caller release destroys each retained resource exactly once
++PASS all COM references balanced after destroy
++fresh 0
++x86 0
++custom-main-library 0
++complete-local 0
++complete-registry 0
++augment-fg 0
++augment-nr 0
++changed-fg 0
++changed-nr 0
++fg-only-keeps-store 0
++managed-missing-requested 0
++explicit-partial 0
++explicit-empty 0
++managed-link-escape 0
++PASS queue family and wait ownership, protected create and present, old child visibility, physical-device surface capabilities and recycled adapter LUID
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp: In member function ‘void Config::Load()’:
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp:155:13: error: ‘LemmylevniXeFgPacing’ was not declared in this scope
++  155 |             LemmylevniXeFgPacing.set_from_config(
++      |             ^~~~~~~~~~~~~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp:156:27: error: too many arguments to function ‘std::optional<std::__cxx11::basic_string<char> > readString(const char*, const char*)’
++  156 |                 readString("FrameGen", "LemmylevniXeFgPacing", true).transform([](const std::string& value) {
++      |                 ~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp:110:27: note: declared here
++  110 | std::optional<std::string>readString(const char*,const char*k){auto f=saved.find(k);return f==saved.end()?std::nullopt:std::optional(f->second);}
++      |                           ^~~~~~~~~~
++
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-patch-check.log b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/targeted-patch-check.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/version-green-results.json b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/version-green-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..5b3d9418ba8f2bdfe1c482d54e0602c849862319
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/version-green-results.json
+@@ -0,0 +1,39 @@
++{
++  "schema": 1,
++  "passed": true,
++  "command": [
++    "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
++    "-B",
++    "-m",
++    "unittest",
++    "discover",
++    "-s",
++    "packaging/v110",
++    "-p",
++    "test_*.py",
++    "-v"
++  ],
++  "cwd": "/workspace/scratch/c18ac65890af/prepared/D-final-contract/overlay",
++  "source_revision": "6a8391046e1f605a9d33383150bdbf0031f40be7",
++  "source_manifest_sha256": "0712cb21a6d08aed427947978ce3d65c1abe5e97b9b6aa9ab67ef611c746b086",
++  "source_manifest_sha256_after": "0712cb21a6d08aed427947978ce3d65c1abe5e97b9b6aa9ab67ef611c746b086",
++  "original_source_unchanged": true,
++  "overlay_changes_after_test": [],
++  "overlay_shared_source_files": 11995,
++  "overlay_independent_changed_files": [
++    "packaging/v110/test_historical_contracts.py"
++  ],
++  "exit_code": 0,
++  "started_utc": "2026-11-30T02:40:17.498877+00:00",
++  "finished_utc": "2026-11-30T02:40:24.817940+00:00",
++  "seconds": 7.319,
++  "log_sha256": "f491f5b8ea10c7f77136f5dfd07bbb44c64ce4c4fa74600ce74fda6c74200690",
++  "fixture": true,
++  "product_builds_executed": false,
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false,
++  "unittest_cases": 60,
++  "passed_cases": 60,
++  "git_apply_check_exit": 0
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-final-fixtures/version-targeted-results.json b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/version-targeted-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..5d43e359df9ec1560b9001b93b40034e3a861edc
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-final-fixtures/version-targeted-results.json
+@@ -0,0 +1,29 @@
++{
++  "source_current_header_red": {
++    "source": "evidence/final-cpu/44.log",
++    "sha256": "1afd83301fe5473961f302ff852cee145c9b05f92b7d119331b85cf5f6a1ac52",
++    "test_group_cases": 60,
++    "passed_cases": 59,
++    "failed_cases": 1,
++    "compile_or_setup_errors": 0,
++    "failure": "CurrentVersionContract expects 1.1 although actual required D header is 1.1.3; assertion before compiler invocation"
++  },
++  "scratch_green": {
++    "source": "prepared/D-final-contract/green/results.json",
++    "sha256": "a3ca4ff5484077f35980d8a41ce3450e22410608558d0a343fbfec8accb3f7bd",
++    "test_group_cases": 60,
++    "passed_cases": 60,
++    "failed_cases": 0,
++    "original_source_unchanged": true,
++    "product_builds_executed": false
++  },
++  "patch": {
++    "path": "prepared/D-final-contract.patch",
++    "sha256": "bd3ceec2385356c61a55bc0fdffe18105f612985ecfc9ff0c917a0921d0ee062",
++    "bytes": 3283,
++    "changed_files": [
++      "packaging/v110/test_historical_contracts.py"
++    ]
++  },
++  "source_modified": false
++}
+diff --git a/packaging/v110/test_historical_contracts.py b/packaging/v110/test_historical_contracts.py
+index 9019aa6dfe17764237e2c408352223082cf67858..109d3f43f88922d1a2d5ad88fd38f8eec6b8b177 100644
+--- a/packaging/v110/test_historical_contracts.py
++++ b/packaging/v110/test_historical_contracts.py
+@@ -14,10 +14,10 @@ ROOT = HERE.parents[1]
+ 
+ 
+ class CurrentVersionContract(unittest.TestCase):
+-    def test_actual_resource_keeps_upstream_file_and_new_product_versions_separate(self):
++    def test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate(self):
+         header = ROOT / 'OptiScaler/resource.h'
+         text = header.read_text(encoding='utf-8-sig')
+-        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5-hf7')]:
++        for name, expected in [('VER_FORK_VERSION', '1.1.3'), ('VER_FORK_RELEASE_BUILD', 'release-1.1.3')]:
+             self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
+         compiler = shutil.which('c++')
+         self.assertIsNotNone(compiler)
+@@ -27,12 +27,15 @@ class CurrentVersionContract(unittest.TestCase):
+ #include <string_view>
+ constexpr unsigned file[] = {VER_FILE_VERSION};
+ constexpr unsigned product[] = {VER_PRODUCT_VERSION};
+-static_assert(file[0] == 10 && file[1] == 0 && file[2] == 0 && file[3] == 1);
+-static_assert(product[0] == 1 && product[1] == 1 && product[2] == 0 && product[3] == 7);
++static_assert(file[0] == 1 && file[1] == 1 && file[2] == 3 && file[3] == 0);
++static_assert(product[0] == 1 && product[1] == 1 && product[2] == 3 && product[3] == 0);
+ static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
+-static_assert(std::string_view(VER_FORK_VERSION) == "1.1");
+-static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5-hf7");
+-static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 base-r5-hf7");
++static_assert(std::string_view(VER_FORK_VERSION) == "1.1.3");
++static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "release-1.1.3");
++static_assert(std::string_view(VER_FILE_VERSION_STR) == "1.1.3");
++static_assert(std::string_view(VER_PRODUCT_VERSION_STR) == "1.1.3");
++static_assert(std::string_view(VER_FORK_LABEL) == "1.1.3");
++static_assert(std::string_view(VER_DISPLAY_VERSION_STR) == "1.1.3-lemmylevni (Debug) (Debug Build)");
+ '''
+         result = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
+                                  '-I', str(header.parent), '-'], input=source, text=True,
+@@ -42,6 +45,7 @@ static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 ba
+         resource = data.decode('utf-16') if data.startswith((b'\xff\xfe', b'\xfe\xff')) else data.decode('utf-8')
+         self.assertRegex(resource, r'\bFILEVERSION\s+VER_FILE_VERSION\b')
+         self.assertRegex(resource, r'\bPRODUCTVERSION\s+VER_PRODUCT_VERSION\b')
++        self.assertRegex(resource, r'"FileVersion",\s+VER_FILE_VERSION_STR\b')
+         self.assertRegex(resource, r'"ProductVersion",\s+VER_PRODUCT_VERSION_STR\b')
+ 
+ 
+@@ -56,7 +60,7 @@ def flatten(suite):
+ def load_tests(loader, tests, pattern):
+     # Every historical test is retained verbatim except its assertion that the
+     # *current* header still says 1.04 rc2. The replacement checks all the same
+-    # file/product boundaries with the current 1.1 base-r5-hf7 identity.
++    # current fork PE/display identity while preserving the upstream API version.
+     suite, replaced, adapted = unittest.TestSuite(), 0, 0
+     sys.path.insert(0, str(HERE.parent / 'v104'))
+     for path in sorted((HERE.parent / 'v104').glob('test_*.py')):
+diff --git a/packaging/v113/release.py b/packaging/v113/release.py
+index a3ef663edcfebe56d9c16b72b7a24d2f7983d7b3..06da7336437217a83208f56c8f42a60c00277074 100644
+--- a/packaging/v113/release.py
++++ b/packaging/v113/release.py
+@@ -227,7 +227,7 @@ Kurucu, yalnız anahtar yoksa {defaults} yazar. Kayıtlı değerler değiştiril
+ 
+ Tam CPU koşusu 53 grubun tümünü ve gerçek çıkış günlüklerini kapsar. Temiz derleme raporları, PE sürüm/ABI ve kaynak kimlikleri doğrulanır. Son mühürlü paketle x86/x64 temiz kurulum, 1.1.2 yükseltme, aynı paketle yeniden kurulum, geri alma ve kaldırma kanıtları `Dogrulama/` altındadır.
+ 
+-**Bu ortamda gerçek Windows oyunu veya fiziksel GPU çalıştırılmadı. FPS, oyun kararlılığı veya bütün oyunlarla uyumluluk sonucu üretilmedi.**
++**Oyunda test edilmedi.** Kurucu kanıtları Linux üzerindeki PowerShell çalışmasına aittir; Windows üzerinde kurulum çalıştırıldığı anlamına gelmez. **Gerçek Windows oyunu veya fiziksel GPU çalıştırılmadı. FPS, oyun kararlılığı veya bütün oyunlarla uyumluluk sonucu üretilmedi.**
+ 
+ `Dogrulama/FILES-SHA256.txt` tüm paket dosyalarının; `Dogrulama/UNCHANGED-SHA256.txt` 1.1.2 ile aynı kalan bütün dosyaların kimliğini listeler. Kaynaklar ayrı `Lemmylevni-1.1.3-Kaynak.zip` içindedir. Tarihsel belgeler ve eski kanıtlar kendi sürümlerine aittir.
+ '''
+diff --git a/tests/foveation_present_fixture.cpp.in b/tests/foveation_present_fixture.cpp.in
+index e4cbbda2a3831fd9cdaeefa5ff0d2b78684005f4..c38b467366bf23eaabb2f7bb27d2fc3fc8a335e7 100644
+--- a/tests/foveation_present_fixture.cpp.in
++++ b/tests/foveation_present_fixture.cpp.in
+@@ -252,6 +252,15 @@ struct Context {
+     // exercise the first-frame geometry boundary before admission completes.
+     bool nrFirstFramePending=false;
+     AmdPresentExperimental::LegacyGuideSafety::Decision lastGuideSafety{};
++    AmdPresentExperimental::LegacyGuideSafety::FrameStamp lastGuideFrame{};
++    // These NR/foveation cases do not prepare FG guides or a cut prefix.
++    // Keep the real submission branch; fail if it unexpectedly reaches this boundary.
++    static constexpr bool submitCut=false;
++    struct {
++        int Submit(Queue*,const AmdPresentExperimental::LegacyGuideSafety::FrameStamp&){
++            throw std::logic_error("NR-only foveation unexpectedly submitted a cut prefix");
++        }
++    } cutPrefix;
+     struct GuideGuard {bool mayBeSubmitted=false;};
+     void InvalidateResidualHistory(){if(stabilizer)stabilizer->Invalidate();}
+     void AdvanceSourceEpoch(){if(sourceDetailGeneration)++sourceDetailGeneration;}
+diff --git a/tests/test_anr_routes.py b/tests/test_anr_routes.py
+index e643c8c465000348bc081d9508f6db1a178dc6e2..a589d48bf4163baa7be163954d38712400bee930 100644
+--- a/tests/test_anr_routes.py
++++ b/tests/test_anr_routes.py
+@@ -23,6 +23,10 @@ def compose(root):
+     boot_identity='\n'.join(line.strip() for line in boot.splitlines() if line.strip().startswith(('State::Instance().activeFgInput = Config::Instance()->FGInput.value_or_default();','State::Instance().activeFgOutput = Config::Instance()->FGOutput.value_or_default();','State::Instance().activeFgNvngx = Config::Instance()->FGNvngxReplacement.value_or_default();','State::Instance().activeFgNvngxCustom = State::Instance().fgNvngxCustom;')))
+     selection_save=block(menu,'auto saveFgSelection =')+';'
+     save=config[config.index('        std::string FGInputString ='):config.index('        std::optional<int> ftInput;',config.index('        std::string FGInputString ='))]
++    # The pacing key is saved in the later XeFG section. Retain that exact
++    # statement as well so the added option roundtrip exercises real persistence.
++    pacing_save=config.index('        ini.SetValue("FrameGen", "LemmylevniXeFgPacing",')
++    save+='\n'+config[pacing_save:config.index(';',pacing_save)+1]
+     load=config[config.index('            FGInput.set_from_config'):config.index('\n\n            if',config.index('                    State::Instance().fgNvngxCustom ='))]
+     status=block(hooks,'static bool CheckForFGStatus()')
+     router=block(hooks,'    if (State::Instance().currentFG == nullptr)')
+@@ -54,9 +58,11 @@ struct FSRFG_Dx12:FakeFG{};struct XeFG_Dx12:FakeFG{};struct DLSSG_Dx12:FakeFG{};
+ struct State {::FGInput activeFgInput=FGInput::NoFG; ::FGOutput activeFgOutput=FGOutput::NoFG; ::FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None; bool gameDlssgNative=false; FakeFG*currentFG=nullptr; std::string fgNvngxCustom,activeFgNvngxCustom; struct {struct{int Width=1,Height=1;}BufferDesc;}currentSwapchainDesc; static State&Instance(){static State s;return s;} };
+ std::map<std::string,std::string>saved;
+ struct Ini {void SetValue(const char*,const char*k,const char*v){saved[k]=v;}}ini;
+-struct Config {Setting<::FGInput>FGInput;Setting<::FGOutput>FGOutput;Setting<::FGNvngxReplacement>FGNvngxReplacement;Setting<std::filesystem::path>DanielMfgRuntimePath,DanielMfgDataPath;struct DanielPaths{std::filesystem::path runtime,data;};DanielPaths DanielMfgPaths()const{return {DanielMfgRuntimePath.value_or_default(),DanielMfgDataPath.value_or_default()};}Setting<bool>FSRFGSkipDispatchForHudless;static Config*Instance(){static Config c;return &c;}bool SaveIni();void Load();};
++struct Config {Setting<::FGInput>FGInput;Setting<::FGOutput>FGOutput;Setting<::FGNvngxReplacement>FGNvngxReplacement;Setting<std::string>LemmylevniXeFgPacing{"auto"};Setting<std::filesystem::path>DanielMfgRuntimePath,DanielMfgDataPath;struct DanielPaths{std::filesystem::path runtime,data;};DanielPaths DanielMfgPaths()const{return {DanielMfgRuntimePath.value_or_default(),DanielMfgDataPath.value_or_default()};}Setting<bool>FSRFGSkipDispatchForHudless;static Config*Instance(){static Config c;return &c;}bool SaveIni();void Load();};
+ Config*Instance(){return Config::Instance();}
+-std::optional<std::string>readString(const char*,const char*k){auto f=saved.find(k);return f==saved.end()?std::nullopt:std::optional(f->second);}
++// Modeled INI boundary matches Config::readString's optional lowercase argument
++// and case-insensitive "auto" sentinel; the Load/Save bodies below are production code.
++std::optional<std::string>readString(const char*,const char*k,bool lowercase=false){auto f=saved.find(k);if(f==saved.end())return std::nullopt;auto lower=f->second;std::ranges::transform(lower,lower.begin(),ToLower);if(lower=="auto")return std::nullopt;return lowercase?lower:f->second;}
+ std::optional<std::wstring>readWString(const char*section,const char*key){return readString(section,key).transform([](const std::string&v){return std::wstring(v.begin(),v.end());});}
+ std::string wstring_to_string(const std::wstring&v){return {v.begin(),v.end()};}
+ int lstrcmpiA(const char*a,const char*b){std::string x=a,y=b;std::ranges::transform(x,x.begin(),ToLower);std::ranges::transform(y,y.begin(),ToLower);return x.compare(y);}
+@@ -100,6 +106,17 @@ int dispatchNative(ffxContext*context,ffxDispatchDescHeader*desc){const auto typ
+ return -88;}
+ void check(bool b,const char*s){if(!b){std::cerr<<s<<'\n';std::exit(1);}}
+ int main(int argc,char**argv){std::string mode=argv[1];auto*config=Config::Instance();auto&state=State::Instance();
++ if(mode=="pacing-option-load"){
++  config->Load();check(config->LemmylevniXeFgPacing.value_or_default()=="auto","missing pacing key changed the production default");
++  for(const auto&raw:{"on","off","AUTO","ON","OFF","invalid"}){
++   saved.clear();saved["LemmylevniXeFgPacing"]=raw;*config=Config{};config->Load();
++   const std::string expected=std::string(raw)=="ON"||std::string(raw)=="on"?"on":std::string(raw)=="OFF"||std::string(raw)=="off"?"off":"auto";
++   check(config->LemmylevniXeFgPacing.value_or_default()==expected,"actual pacing Load lost lowercase/default/invalid handling");
++   check(config->FGInput.value_or_default()==FGInput::NoFG&&config->FGOutput.value_or_default()==FGOutput::NoFG&&config->FGNvngxReplacement.value_or_default()==FGNvngxReplacement::None,"pacing-only Load changed FG route");
++   config->SaveIni();check(saved["LemmylevniXeFgPacing"]==expected,"actual pacing Save changed the value");
++  }
++  return 0;
++ }
+  if(mode=="daniel-opti"||mode=="daniel-fsr31"||mode=="daniel-fsr30"){
+   state.activeFgInput=FGInput::Upscaler;state.activeFgOutput=FGOutput::XeFG;state.activeFgNvngx=FGNvngxReplacement::None;
+   const auto expected=mode=="daniel-opti"?FGInput::Upscaler:mode=="daniel-fsr31"?FGInput::FSRFG:FGInput::FSRFG30;
+@@ -153,7 +170,7 @@ def main():
+     r=subprocess.run(cmd,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr)
+     if r.returncode:print(r.stderr);return r.returncode
+     records=[]
+-    for case in ['daniel-opti','daniel-fsr31','daniel-fsr30','opti','native-dlss','native-fsr31','native-fsr30','missing-streamline','xefg-anr-xefg-roundtrip']:
++    for case in ['daniel-opti','daniel-fsr31','daniel-fsr30','opti','native-dlss','native-fsr31','native-fsr30','missing-streamline','xefg-anr-xefg-roundtrip','pacing-option-load']:
+         r=subprocess.run([str(binary),case],capture_output=True,text=True);records.append({'case':case,'exit_code':r.returncode,'output':r.stdout+r.stderr});print(case,r.returncode,(r.stdout+r.stderr).strip())
+     (out/'results.json').write_text(json.dumps({'cases':records,'production_sha256':{k:hashlib.sha256(v.encode()).hexdigest()for k,v in replacements.items()},'gpu_executed':False,'windows_executed':False,'modeled_boundaries':['INI storage','non-host selection save (host lifecycle covered by test_host_fg_switch.py)','Streamline load status','native graphics types','FG resource setters']},indent=2)+'\n')
+     return int(any(x['exit_code']for x in records))
+diff --git a/tests/test_daniel_idle24.py b/tests/test_daniel_idle24.py
+index 94962c1132bb6834762f750b9f4338f9f40987c2..c2d3c857a5e6ccaf45cd211ea06b5fb4afb53a56 100644
+--- a/tests/test_daniel_idle24.py
++++ b/tests/test_daniel_idle24.py
+@@ -25,7 +25,7 @@ CASES = [
+ ROUTES = {
+     "bridge": ("OptiScaler/with_dx12/dx11_with_dx12_sc.cpp",
+                "_fg->SetFrameTimeDelta(std::clamp", "if (usable || !_fg->FrameGenerationContext()",
+-               "if (usable && _fg->IsActive()", 12),
++               "const bool readerMatches=", 12),
+     "native": ("OptiScaler/menu/menu_overlay_dx.cpp",
+                "fg->SetFrameTimeDelta(_nativeFrameReturn.IntervalFor", "if (usable || fg->FrameGenerationContext()",
+                "// Frame generation on", 4),
+@@ -49,6 +49,9 @@ def outer_paths(repo, driver, functions):
+         start = source.index(end_brace, source.index(timing)) + len(end_brace)
+         pre = source[start:source.index("FG_Constants constants {};", start)]
+         start = source.index(evaluate, start)
++        # Stop at the post-evaluation admission boundary. The bridge now checks
++        # XeFG reader identity there; this Daniel lifecycle probe still executes
++        # the complete, unchanged EvaluateState condition and call immediately before it.
+         evaluate_body = source[start:source.index(after_evaluate, start)]
+         functions.extend((pre, evaluate_body))
+         driver = driver.replace(f"// @{route}_pre@", pre).replace(f"// @{route}_evaluate@", evaluate_body)
+diff --git a/tests/test_nr_live_diagnostics.py b/tests/test_nr_live_diagnostics.py
+index f81aece9af422656be4e8fdc6aadc01c50e07d27..7f626685b4a4df28b34fa164e2f62ae48ac4f789 100644
+--- a/tests/test_nr_live_diagnostics.py
++++ b/tests/test_nr_live_diagnostics.py
+@@ -64,10 +64,10 @@ int main(){Context c;auto f=c.Build(true);
+ #include <cstdio>
+ std::uint64_t clockNs=1000000;
+ namespace NC {std::uint64_t CpuNowNs(){return clockNs;}std::uint64_t ElapsedUs(std::uint64_t start){return (clockNs-start)/1000;}}
+-struct Context {bool pipelined=false,guides=false,snapshotRecorded=false;unsigned waits=0;
++struct Context {bool pipelined=false,guides=false,snapshotRecorded=false,orderedFg=false,useF5=false;unsigned waits=0;
+  struct {std::uint64_t completionWaitUs=0;bool completionWaited=false;}observation;
+- // This telemetry probe supplies no FG guide consumer. Its separately tested
+- // bounded completion branch stays in the extracted production expression.
++ // Keep the actual current-frame completion branch for both NR-only and
++ // ordered/unordered FG consumers; the resource and clock boundaries are modeled.
+  struct {void Reset(){}}heldBack;
+  unsigned frameGrant(){return 0;}bool WaitForFrame(unsigned){++waits;return true;}
+  void ReleaseBackBuffer(){++waits;clockNs+=18000000;}
+@@ -78,7 +78,15 @@ int main(){Context c;c.Run();
+  if(c.waits!=1 || c.observation.completionWaitUs!=18000 || !c.observation.completionWaited){std::puts("FAIL existing current-frame wait is hidden from telemetry");return 1;}
+  Context piped;piped.pipelined=true;piped.Run();
+  if(piped.waits || piped.observation.completionWaitUs || piped.observation.completionWaited){std::puts("FAIL pipelined frame gained a wait");return 1;}
+- std::puts("PASS one existing current wait measured; pipeline does not wait");}
++ Context unordered;unordered.pipelined=true;unordered.guides=true;unordered.useF5=true;unordered.Run();
++ if(unordered.waits!=1 || !unordered.observation.completionWaited){std::puts("FAIL unordered FG lost its completion wait");return 1;}
++ Context ordered;ordered.pipelined=true;ordered.guides=true;ordered.orderedFg=true;ordered.useF5=true;ordered.Run();
++ if(ordered.waits || ordered.observation.completionWaitUs || ordered.observation.completionWaited){std::puts("FAIL ordered F5 gained an extra completion wait");return 1;}
++ Context legacy;legacy.pipelined=true;legacy.guides=true;legacy.orderedFg=true;legacy.Run();
++ if(legacy.waits!=1 || !legacy.observation.completionWaited){std::puts("FAIL Legacy FG completion wait changed");return 1;}
++ Context snapshot;snapshot.pipelined=true;snapshot.guides=true;snapshot.snapshotRecorded=true;snapshot.Run();
++ if(snapshot.waits || snapshot.observation.completionWaitUs || snapshot.observation.completionWaited){std::puts("FAIL recorded snapshot gained a completion wait");return 1;}
++ std::puts("PASS one existing current wait measured; pipeline, ordered F5 and snapshots add no wait; unordered and Legacy FG retain their wait");}
+ ''')
+ 
+     def test_bridge_depth_capture_uses_the_present_queue_without_an_fg_provider(self):
