@@ -1,0 +1,6 @@
+test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate (test_historical_contracts.CurrentVersionContract.test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.091s
+
+OK

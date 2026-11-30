@@ -1,0 +1,106 @@
+{
+  "status": "first_final_acceptance_rejected",
+  "acceptance_attempt": 1,
+  "source_revision": "67f8a5d87e2260262af34ef16c68149c264495ef",
+  "source_tree": "6438f6acb9a63ce7eb8a4a39a2906ce97ac822c7",
+  "cpu": {
+    "passed": 51,
+    "failed": 2,
+    "skipped": 0,
+    "seconds": 459.283,
+    "source_unchanged": true,
+    "failed_groups": [
+      37,
+      44
+    ]
+  },
+  "reason": "The D version bump exposed two stale live-current 1.1.4 test expectations. Product algorithms, historical release pins and assertions were not changed.",
+  "final_item_commands": [
+    {
+      "item": "E1",
+      "passed": true,
+      "exit_code": 0,
+      "counts": {
+        "cases": 5
+      }
+    },
+    {
+      "item": "E2",
+      "passed": true,
+      "exit_code": 0,
+      "counts": {
+        "contracts": 5,
+        "unit.executed_cases": 7,
+        "shared_source_checks": 10,
+        "baseline_safety.result.cases": 68,
+        "candidate_safety.result.cases": 69,
+        "closed_equality": 68
+      }
+    },
+    {
+      "item": "E3",
+      "passed": true,
+      "exit_code": 0,
+      "counts": {
+        "source_contracts": 4,
+        "shared_production": 5,
+        "baseline.cases": 10,
+        "current.cases": 24,
+        "closed_raw_byte_comparisons": 10
+      }
+    },
+    {
+      "item": "E4",
+      "passed": true,
+      "exit_code": 0,
+      "counts": {
+        "source_contracts": 3,
+        "shared_production": 8,
+        "compile": 8,
+        "baseline.cases": 15,
+        "current.cases": 15,
+        "experimental_cases": 6,
+        "closed_comparisons": 15
+      }
+    },
+    {
+      "item": "D",
+      "passed": true,
+      "exit_code": 0,
+      "counts": {
+        "unittest_log": 7
+      }
+    }
+  ],
+  "narrow_correction": {
+    "files": [
+      {
+        "path": "packaging/v110/test_historical_contracts.py",
+        "before_sha256": "f15b3cc594c23f1e3b5ec61f0da79d63fdae5642903a66228724d63185f899ae",
+        "after_sha256": "77bd8cbf80ad63fb44b1ce517ef45d2ca65096737a7cb4f5619b5994651df887"
+      },
+      {
+        "path": "tests/test_nr_build_contract164.py",
+        "before_sha256": "72bbd8545fef32e35170e14f618c2e28a13c42c5aa8654b5ecd28dc6d192c35c",
+        "after_sha256": "4192f4ab1ba3f2c8bb2eb25f04cedaea888629752c0f10631533614fa272eb2e"
+      }
+    ],
+    "targeted_existing_tests": {
+      "historical_live_version": 1,
+      "nr_build_contract": 12,
+      "failures": 0
+    },
+    "independent_read_only_review": "Only live-current expected versions changed; no assertion removed, weakened, skipped, or made conditional. Upstream 10.0.0 and historical fixtures preserved."
+  },
+  "remaining": "Commit and verify patch backup, then execute second full acceptance on the new frozen source. No native product build has run on the rejected first source.",
+  "external_evidence": {
+    "filename": "Lemmylevni-1.1.5-D-Ilk-Deneme-Kanitlar.tar.xz",
+    "bytes": 3066736,
+    "sha256": "af0edbb92aeafc20fdac9bdd9f719a5ff6c2352639dbc39fba9321de8aea698d",
+    "contents": [
+      "full first final CPU results, preserved inner results and logs",
+      "full first final item results and artifacts",
+      "targeted existing-test correction GREEN logs"
+    ]
+  }
+}

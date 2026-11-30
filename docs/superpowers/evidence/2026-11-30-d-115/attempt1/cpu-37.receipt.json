@@ -1,0 +1,38 @@
+{
+  "index": 37,
+  "name": "2.0 resmi kaynak uyarlamaları (CPU)",
+  "exit": 1,
+  "seconds": 118.004,
+  "started_utc": "2026-11-30T18:02:56.983719+00:00",
+  "finished_utc": "2026-11-30T18:04:54.988028+00:00",
+  "script": "37.sh",
+  "script_sha256": "69d76ba5812b5d9b4d415518239d8303457e46b79dd3263f20f296b9d5ec401b",
+  "log": "37.log",
+  "log_sha256": "371aadec7cf3c3e409f89152fd83a91139f46ecc2030a78c5669bba6e611f09d",
+  "exclusive": false,
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-current/final-cpu/37.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "temporary_environment": {
+    "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/runner",
+    "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/tmp",
+    "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/tmp",
+    "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/tmp"
+  },
+  "retained_evidence": {
+    "schema": 1,
+    "storage_scope": "release-only",
+    "file_count": 2252,
+    "source_bytes": 215958,
+    "manifest": {
+      "path": "group-evidence/group-37/manifest.json.gz",
+      "sha256": "d3f8b034986876e1dee3d74164ea34977fd886e06c333f71ce37e1277742ab3a",
+      "bytes": 22353,
+      "encoding": "gzip",
+      "uncompressed_bytes": 1381490,
+      "uncompressed_sha256": "eb60cb85fe705c2577074b5c664ed288b095877353c61d51592196804a79c4b4"
+    }
+  }
+}

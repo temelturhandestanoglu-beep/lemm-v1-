@@ -1,0 +1,27 @@
+[
+  {
+    "name": "historical-live-version",
+    "command": [
+      "python3",
+      "-B",
+      "-m",
+      "unittest",
+      "test_historical_contracts.CurrentVersionContract",
+      "-v"
+    ],
+    "cwd": "/workspace/lemmylevni-src/packaging/v110",
+    "exit_code": 0,
+    "log": "historical-live-version.log"
+  },
+  {
+    "name": "nr-build-contract",
+    "command": [
+      "python3",
+      "-B",
+      "tests/test_nr_build_contract164.py"
+    ],
+    "cwd": "/workspace/lemmylevni-src",
+    "exit_code": 0,
+    "log": "nr-build-contract.log"
+  }
+]

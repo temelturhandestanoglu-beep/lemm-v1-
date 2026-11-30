@@ -17,3 +17,7 @@
 +Windows, physical GPU and game execution were not performed. CPU/software Vulkan, Linux PowerShell, PE parsing and Windows-target cross-compilation do not establish those runtime results.
 +
 Original RED unittest logs preserve their exact bytes, including progress-line trailing spaces. raw-log-fidelity.json identifies the three files; implementation/test/packaging whitespace checks remain clean.
+
+## First final acceptance and narrow version-test correction
+
+Frozen source `67f8a5d87e2260262af34ef16c68149c264495ef` passed all E1–E4 and D final item commands, but the full CPU run passed 51/53 groups. Groups 37 and 44 retained live-current 1.1.4 version expectations. Only those expectations in two existing test files were updated to 1.1.5; no product algorithm, historical pin, assertion scope or skip changed. Existing targeted tests then passed 1/1 and 12/12. `attempt1/result.json` records identities, actual counts and the compressed full evidence asset. Second final acceptance and native products remain pending on the corrected frozen source.
