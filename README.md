@@ -75,7 +75,7 @@ git push origin <commit>:refs/heads/<dal-adı>
   geçerli dal adı `work/lemmylevni-1.1.5` olmalı (betik bunu denetler).
 - `--workers 2`'den fazlası bellek yetmezliğinde derleyiciyi öldürebilir (1.1.5'te bir koşu bu yüzden 52/53).
 - PowerShell 7 gerekir: kurucu testleri ve 24, 43, 44. gruplar.
-- DXC gerekir (`LEMMYLEVNI_DXC`): 36. grup. Yazılım Vulkan / lavapipe gerekir (`LEMMYLEVNI_TEST_VK_ICD`): 36 ve 41.
+- DXC gerekir (`LEMMYLEVNI_DXC`): 36. grup. Yazılım Vulkan / lavapipe gerekir (`LEMMYLEVNI_VULKAN_ICD`): 36 ve 41.
   gruplar.
 - Root olarak çalıştırılırsa 33. gruptaki "erişim reddedildi" testi yanlış kırılır (root dosya izinlerini
   atlar); root olmayan kullanıcıyla ya da `CAP_DAC_OVERRIDE` kaldırılarak çalıştırın.
