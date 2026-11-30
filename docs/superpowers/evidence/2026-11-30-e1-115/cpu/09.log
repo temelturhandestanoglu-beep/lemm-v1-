@@ -1,0 +1,90 @@
+healthy-2x-6x 0 case=healthy-2x-6x dispatch_actual=1 dispatch_expected=1 constants_accepted=5 requested_generated=5 sdk_accepted_generated=5 sdk_on=1 sdk_calls=5 present_safe=1
+initial-on-rejected 0 case=initial-on-rejected dispatch_actual=0 dispatch_expected=0 constants_accepted=0 requested_generated=-1 sdk_accepted_generated=0 sdk_on=0 sdk_calls=2 present_safe=1
+multiplier-change-rejected 0 case=multiplier-change-rejected dispatch_actual=0 dispatch_expected=0 constants_accepted=1 requested_generated=1 sdk_accepted_generated=0 sdk_on=0 sdk_calls=3 present_safe=1
+reflex-rejected 0 case=reflex-rejected dispatch_actual=0 dispatch_expected=0 constants_accepted=0 requested_generated=-1 sdk_accepted_generated=0 sdk_on=0 sdk_calls=2 present_safe=1
+guide-recovery-on-rejected 0 case=guide-recovery-on-rejected dispatch_actual=0 dispatch_expected=0 constants_accepted=1 requested_generated=-1 sdk_accepted_generated=0 sdk_on=0 sdk_calls=2 present_safe=1
+busy-options 0 case=busy-options dispatch_actual=0 dispatch_expected=0 constants_accepted=0 requested_generated=-1 sdk_accepted_generated=0 sdk_on=0 sdk_calls=2 present_safe=1
+retry-after-rejection 0 case=retry-after-rejection dispatch_actual=1 dispatch_expected=1 constants_accepted=1 requested_generated=1 sdk_accepted_generated=1 sdk_on=1 sdk_calls=3 present_safe=1
+partial-options-off-refused 0 case=partial-options-off-refused dispatch_actual=0 dispatch_expected=0 constants_accepted=0 requested_generated=-1 sdk_accepted_generated=0 sdk_on=0 sdk_calls=3 present_safe=1
+native-failure-before-options 0 case=native-failure-before-options dispatch_actual=0 dispatch_expected=0 constants_accepted=0 requested_generated=-1 sdk_accepted_generated=0 sdk_on=0 sdk_calls=1 present_safe=1
+native-failure-during-guide-recovery 0 case=native-failure-during-guide-recovery dispatch_actual=0 dispatch_expected=0 constants_accepted=0 requested_generated=-1 sdk_accepted_generated=0 sdk_on=0 sdk_calls=1 present_safe=1
+busy-nonblocking 0 0 case=busy-nonblocking Present1=0 flags=8 blocked_until_fg_mutex_release=0 expected_wait=0 native_calls=0 local_calls=1 result=887a000a expected_result=887a000a
+busy-nonblocking 1 0 case=busy-nonblocking Present1=1 flags=8 blocked_until_fg_mutex_release=0 expected_wait=0 native_calls=0 local_calls=1 result=887a000a expected_result=887a000a
+free-nonblocking 0 0 case=free-nonblocking Present1=0 flags=8 blocked_until_fg_mutex_release=0 expected_wait=0 native_calls=1 local_calls=1 result=0 expected_result=0
+free-nonblocking 1 0 case=free-nonblocking Present1=1 flags=8 blocked_until_fg_mutex_release=0 expected_wait=0 native_calls=1 local_calls=1 result=0 expected_result=0
+busy-normal 0 0 case=busy-normal Present1=0 flags=0 blocked_until_fg_mutex_release=1 expected_wait=1 native_calls=1 local_calls=1 result=0 expected_result=0
+busy-normal 1 0 case=busy-normal Present1=1 flags=0 blocked_until_fg_mutex_release=1 expected_wait=1 native_calls=1 local_calls=1 result=0 expected_result=0
+busy-probe 0 0 case=busy-probe Present1=0 flags=9 blocked_until_fg_mutex_release=0 expected_wait=0 native_calls=1 local_calls=0 result=0 expected_result=0
+busy-probe 1 0 case=busy-probe Present1=1 flags=9 blocked_until_fg_mutex_release=0 expected_wait=0 native_calls=1 local_calls=0 result=0 expected_result=0
+busy-foreign-present 0 0 case=busy-foreign-present Present1=0 flags=8 blocked_until_fg_mutex_release=0 expected_wait=0 native_calls=0 local_calls=1 result=887a000a expected_result=887a000a
+busy-foreign-present 1 0 case=busy-foreign-present Present1=1 flags=8 blocked_until_fg_mutex_release=0 expected_wait=0 native_calls=0 local_calls=1 result=887a000a expected_result=887a000a
+busy-foreign-normal 0 0 case=busy-foreign-normal Present1=0 flags=0 blocked_until_fg_mutex_release=1 expected_wait=1 native_calls=1 local_calls=1 result=0 expected_result=0
+busy-foreign-normal 1 0 case=busy-foreign-normal Present1=1 flags=0 blocked_until_fg_mutex_release=1 expected_wait=1 native_calls=1 local_calls=1 result=0 expected_result=0
+healthy-shutdown 0 case=healthy-shutdown actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1
+healthy-release-swapchain 0 case=healthy-release-swapchain actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1
+refused-shutdown 0 case=refused-shutdown actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=2 release_operations=0 deleted_helpers=0 present_safe=0
+refused-release-swapchain 0 case=refused-release-swapchain actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=2 release_operations=0 deleted_helpers=0 present_safe=0
+native-fault-off-refused 0 case=native-fault-off-refused actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=3 release_operations=0 deleted_helpers=0 present_safe=0
+guide-held-off-refused 0 case=guide-held-off-refused actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=1 release_operations=0 deleted_helpers=0 present_safe=0
+direct-release-refused 0 case=direct-release-refused actual=0 expected=0 sdk_on=1 checked_return=0 pending_disable=2 release_operations=0 deleted_helpers=0 present_safe=0
+destroy-context-refused 0 case=destroy-context-refused actual=0 expected=0 sdk_on=1 checked_return=0 pending_disable=2 release_operations=0 deleted_helpers=0 present_safe=0
+retry-shutdown 0 case=retry-shutdown actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1
+retry-release-swapchain 0 case=retry-release-swapchain actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1
+destructor-off-refused 0 case=destructor-off-refused actual=0 expected=0 sdk_on=1 checked_return=0 pending_disable=0 release_operations=0 deleted_helpers=0 present_safe=1
+release-already-in-progress 0 case=release-already-in-progress actual=0 expected=0 sdk_on=1 checked_return=1 pending_disable=0 release_operations=0 deleted_helpers=0 present_safe=1
+evaluate-disable-retry 0 case=evaluate-disable-retry actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=1 deleted_helpers=0 present_safe=1
+evaluate-busy-disable-retry 0 case=evaluate-busy-disable-retry actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=1 deleted_helpers=0 present_safe=1
+menu-shutdown-retry 0 case=menu-shutdown-retry actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1
+menu-swapchain-retry 0 case=menu-swapchain-retry actual=1 expected=1 sdk_on=0 checked_return=1 pending_disable=0 release_operations=2 deleted_helpers=2 present_safe=1
+fg-on-changed 0 case=fg-on-changed pass=1 caller_lease_preserved=1 mutex_owner=0
+fg-off 0 case=fg-off pass=1 caller_lease_preserved=1 mutex_owner=0
+ordinary-evaluation 0 case=ordinary-evaluation pass=1 caller_lease_preserved=0 mutex_owner=0
+ffx/destroy-rejection-retry 0 
+ffx/replacement-rejection-retry 0 
+ffx/replacement-success-stale-owner 0 
+fsr3/destroy-rejection-retry 0 
+fsr3/replacement-rejection-retry 0 
+fsr3/replacement-success-stale-owner 0 
+quality 0 INTERACTION quality config=reference mouse_released=true
+PRIVATE_INI expected=Quality=Reference actual=Quality=Reference
+PASS quality private_ini_delivery=true host_reload_unmeasured=true
+passes 0 INTERACTION passes config=3 mouse_released=true
+PRIVATE_INI expected=Passes=3 actual=Passes=3
+PASS passes private_ini_delivery=true host_reload_unmeasured=true
+structure 0 INTERACTION structure config=2 mouse_released=true
+PRIVATE_INI expected=StructureIntensity=2 actual=StructureIntensity=2
+PASS structure private_ini_delivery=true host_reload_unmeasured=true
+tone 0 INTERACTION tone config=2 mouse_released=true
+PRIVATE_INI expected=ToneIntensity=2 actual=ToneIntensity=2
+PASS tone private_ini_delivery=true host_reload_unmeasured=true
+drag_release 0 DRAG held_ini=Passes=1 final_ini=Passes=2 writes=1
+PASS drag_release real_writer=true host_reload_unmeasured=true
+unchanged_redraw 0 REDRAW frames=128 same_value_release=true mtime_unchanged=true new_writes=0
+PASS unchanged_redraw real_writer=true host_reload_unmeasured=true
+failed_write_retry 0 RETRY failed_edits=1 failed_clicks=1 successful_clicks=1 old_bytes_preserved=true
+PASS failed_write_retry real_writer=true host_reload_unmeasured=true
+failed_revert 0 REVERT config=0 expected=ToneIntensity=0 actual=ToneIntensity=0 writes_after_failure=1
+PASS failed_revert real_writer=true host_reload_unmeasured=true
+hide_mid_drag 0 HIDE config=2 expected=Passes=2 actual=Passes=2 attempts=1 imgui_frame_started=0
+HIDDEN committed=Passes=2 hidden_frames=65 new_writes=0 reopen_writes=0
+PASS hide_mid_drag real_writer=true host_reload_unmeasured=true
+hide_failed_retry 0 HIDE config=2 expected=Passes=2 actual=Passes=1 attempts=1 imgui_frame_started=0
+HIDDEN_RETRY failed_hide_attempts=1 hidden_new_attempts=0 reopen_auto_attempts=0 retry_writes=1
+PASS hide_failed_retry real_writer=true host_reload_unmeasured=true
+model 0 PASS model real_writer=true host_reload_unmeasured=true
+fast_hide_retry 0 PASS fast_hide_retry real_writer=true host_reload_unmeasured=true
+fast_fraction 0 PASS fast_fraction real_writer=true host_reload_unmeasured=true
+fast_enable_failure 0 PASS fast_enable_failure real_writer=true host_reload_unmeasured=true
+fast_request_aba 0 PASS fast_request_aba real_writer=true host_reload_unmeasured=true
+temp_collision 0 TEMP attempts=2 leftovers_preserved=1
+PASS temp_collision real_writer=true host_reload_unmeasured=true
+temp_collision_budget 0 TEMP attempts=16 leftovers_preserved=16
+PASS temp_collision_budget real_writer=true host_reload_unmeasured=true
+temp_cleanup_retry 0 TEMP attempts=1 leftovers_preserved=1
+PASS temp_cleanup_retry real_writer=true host_reload_unmeasured=true
+fast_ini_strength 0 PASS fast_ini_strength real_writer=true host_reload_unmeasured=true
+fg_stage_on 0 PASS fg_stage_on real_imgui=true host_calls=1
+fg_restart_on 0 PASS fg_restart_on real_imgui=true host_calls=1
+fg_stage_off 0 PASS fg_stage_off real_imgui=true host_calls=1
+fg_restart_off 0 PASS fg_restart_off real_imgui=true host_calls=1
+fg_missing 0 PASS fg_missing real_imgui=true host_calls=1

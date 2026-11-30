@@ -1,0 +1,16 @@
+{
+  "index": 46,
+  "name": "1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)",
+  "exit": 0,
+  "seconds": 357.307,
+  "script": "46.sh",
+  "script_sha256": "011bc94bb266464d3fe3ffc8a5b51be5849c0451d3177c34ef7baa99250fbd56",
+  "log": "46.log",
+  "log_sha256": "160703659a66cd010f36719255af038b3feaafde8d8072489df21c7e701bb33d",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-work/e1-cpu/46.sh"
+  ],
+  "cwd": "/home/agent/lemmylevni-115-work/repo",
+  "exclusive": false
+}

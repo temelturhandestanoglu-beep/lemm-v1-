@@ -1,0 +1,182 @@
+local resize-busy-nonblocking 0 xefg 0 OBS local resize-busy-nonblocking entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a
+PASS local resize-busy-nonblocking
+local resize-busy-nonblocking 0 dlssg 0 OBS local resize-busy-nonblocking entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a
+PASS local resize-busy-nonblocking
+local resize-busy-nonblocking 1 xefg 0 OBS local resize-busy-nonblocking entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a
+PASS local resize-busy-nonblocking
+local resize-busy-nonblocking 1 dlssg 0 OBS local resize-busy-nonblocking entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a
+PASS local resize-busy-nonblocking
+local resize-free-nonblocking 0 xefg 0 OBS local resize-free-nonblocking entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-free-nonblocking
+local resize-free-nonblocking 0 dlssg 0 OBS local resize-free-nonblocking entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-free-nonblocking
+local resize-free-nonblocking 1 xefg 0 OBS local resize-free-nonblocking entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-free-nonblocking
+local resize-free-nonblocking 1 dlssg 0 OBS local resize-free-nonblocking entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-free-nonblocking
+local resize-busy-blocking 0 xefg 0 OBS local resize-busy-blocking entry=0 provider=XeFG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-busy-blocking
+local resize-busy-blocking 0 dlssg 0 OBS local resize-busy-blocking entry=0 provider=DLSSG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-busy-blocking
+local resize-busy-blocking 1 xefg 0 OBS local resize-busy-blocking entry=1 provider=XeFG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-busy-blocking
+local resize-busy-blocking 1 dlssg 0 OBS local resize-busy-blocking entry=1 provider=DLSSG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-busy-blocking
+local resize-free-blocking 0 xefg 0 OBS local resize-free-blocking entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-free-blocking
+local resize-free-blocking 0 dlssg 0 OBS local resize-free-blocking entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-free-blocking
+local resize-free-blocking 1 xefg 0 OBS local resize-free-blocking entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-free-blocking
+local resize-free-blocking 1 dlssg 0 OBS local resize-free-blocking entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local resize-free-blocking
+local resize-busy-probe 0 xefg 0 OBS local resize-busy-probe entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local resize-busy-probe
+local resize-busy-probe 0 dlssg 0 OBS local resize-busy-probe entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local resize-busy-probe
+local resize-busy-probe 1 xefg 0 OBS local resize-busy-probe entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local resize-busy-probe
+local resize-busy-probe 1 dlssg 0 OBS local resize-busy-probe entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local resize-busy-probe
+local resize-free-probe 0 xefg 0 OBS local resize-free-probe entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local resize-free-probe
+local resize-free-probe 0 dlssg 0 OBS local resize-free-probe entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local resize-free-probe
+local resize-free-probe 1 xefg 0 OBS local resize-free-probe entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local resize-free-probe
+local resize-free-probe 1 dlssg 0 OBS local resize-free-probe entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local resize-free-probe
+local native-error 0 xefg 0 OBS local native-error entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005
+PASS local native-error
+local native-error 0 dlssg 0 OBS local native-error entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005
+PASS local native-error
+local native-error 1 xefg 0 OBS local native-error entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005
+PASS local native-error
+local native-error 1 dlssg 0 OBS local native-error entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005
+PASS local native-error
+local native-busy 0 xefg 0 OBS local native-busy entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a
+PASS local native-busy
+local native-busy 0 dlssg 0 OBS local native-busy entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a
+PASS local native-busy
+local native-busy 1 xefg 0 OBS local native-busy entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a
+PASS local native-busy
+local native-busy 1 dlssg 0 OBS local native-busy entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a
+PASS local native-busy
+local outer-same 0 xefg 0 OBS local outer-same entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-same
+local outer-same 0 dlssg 0 OBS local outer-same entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-same
+local outer-same 1 xefg 0 OBS local outer-same entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-same
+local outer-same 1 dlssg 0 OBS local outer-same entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-same
+local outer-foreign 0 xefg 0 OBS local outer-foreign entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-foreign
+local outer-foreign 0 dlssg 0 OBS local outer-foreign entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-foreign
+local outer-foreign 1 xefg 0 OBS local outer-foreign entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-foreign
+local outer-foreign 1 dlssg 0 OBS local outer-foreign entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-foreign
+local outer-probe 0 xefg 0 OBS local outer-probe entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-probe
+local outer-probe 0 dlssg 0 OBS local outer-probe entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-probe
+local outer-probe 1 xefg 0 OBS local outer-probe entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-probe
+local outer-probe 1 dlssg 0 OBS local outer-probe entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a
+PASS local outer-probe
+local no-host 0 xefg 0 OBS local no-host entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a
+PASS local no-host
+local no-host 0 dlssg 0 OBS local no-host entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local no-host
+local no-host 1 xefg 0 OBS local no-host entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a
+PASS local no-host
+local no-host 1 dlssg 0 OBS local no-host entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local no-host
+local no-bridge 0 xefg 0 OBS local no-bridge entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local no-bridge
+local no-bridge 0 dlssg 0 OBS local no-bridge entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local no-bridge
+local no-bridge 1 xefg 0 OBS local no-bridge entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local no-bridge
+local no-bridge 1 dlssg 0 OBS local no-bridge entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0
+PASS local no-bridge
+local shutdown 0 xefg 0 OBS local shutdown entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local shutdown
+local shutdown 0 dlssg 0 OBS local shutdown entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local shutdown
+local shutdown 1 xefg 0 OBS local shutdown entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local shutdown
+local shutdown 1 dlssg 0 OBS local shutdown entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0
+PASS local shutdown
+tail nonblocking-token 0 0 OBS tail nonblocking-token entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0
+PASS tail nonblocking-token
+tail nonblocking-token 1 0 OBS tail nonblocking-token entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0
+PASS tail nonblocking-token
+tail nonblocking-no-token 0 0 OBS tail nonblocking-no-token entry=0 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0
+PASS tail nonblocking-no-token
+tail nonblocking-no-token 1 0 OBS tail nonblocking-no-token entry=1 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0
+PASS tail nonblocking-no-token
+tail nonblocking-error 0 0 OBS tail nonblocking-error entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a0005
+PASS tail nonblocking-error
+tail nonblocking-error 1 0 OBS tail nonblocking-error entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a0005
+PASS tail nonblocking-error
+tail nonblocking-native-busy 0 0 OBS tail nonblocking-native-busy entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a000a
+PASS tail nonblocking-native-busy
+tail nonblocking-native-busy 1 0 OBS tail nonblocking-native-busy entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a000a
+PASS tail nonblocking-native-busy
+tail blocking-token 0 0 OBS tail blocking-token entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0
+PASS tail blocking-token
+tail blocking-token 1 0 OBS tail blocking-token entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0
+PASS tail blocking-token
+tail blocking-no-token 0 0 OBS tail blocking-no-token entry=0 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=32332000 owner_on_return=0 result=0
+PASS tail blocking-no-token
+tail blocking-no-token 1 0 OBS tail blocking-no-token entry=1 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=32332000 owner_on_return=0 result=0
+PASS tail blocking-no-token
+tail blocking-error 0 0 OBS tail blocking-error entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a0005
+PASS tail blocking-error
+tail blocking-error 1 0 OBS tail blocking-error entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a0005
+PASS tail blocking-error
+tail blocking-native-busy 0 0 OBS tail blocking-native-busy entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a000a
+PASS tail blocking-native-busy
+tail blocking-native-busy 1 0 OBS tail blocking-native-busy entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a000a
+PASS tail blocking-native-busy
+tail probe 0 0 OBS tail probe entry=0 native=1 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=0
+PASS tail probe
+tail probe 1 0 OBS tail probe entry=1 native=1 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=0
+PASS tail probe
+tail busy-555 0 0 OBS tail busy-555 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a
+PASS tail busy-555
+tail busy-555 1 0 OBS tail busy-555 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a
+PASS tail busy-555
+tail busy-2 0 0 OBS tail busy-2 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a
+PASS tail busy-2
+tail busy-2 1 0 OBS tail busy-2 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a
+PASS tail busy-2
+tail same-555 0 0 OBS tail same-555 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a
+PASS tail same-555
+tail same-555 1 0 OBS tail same-555 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a
+PASS tail same-555
+tail same-2 0 0 OBS tail same-2 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a
+PASS tail same-2
+tail same-2 1 0 OBS tail same-2 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a
+PASS tail same-2
+tail no-optional-mutex 0 0 OBS tail no-optional-mutex entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0
+PASS tail no-optional-mutex
+tail no-optional-mutex 1 0 OBS tail no-optional-mutex entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0
+PASS tail no-optional-mutex
+tail foreign-blocking 0 0 OBS tail foreign-blocking entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0
+PASS tail foreign-blocking
+tail foreign-blocking 1 0 OBS tail foreign-blocking entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0
+PASS tail foreign-blocking
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.501s
+
+OK
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.022s
+
+OK

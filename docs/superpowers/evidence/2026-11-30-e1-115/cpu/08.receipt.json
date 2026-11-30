@@ -1,0 +1,16 @@
+{
+  "index": 8,
+  "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)",
+  "exit": 0,
+  "seconds": 99.483,
+  "script": "08.sh",
+  "script_sha256": "0a6dbb3502a07c7ede160d3dc6db46fe4ce8b198e5c502f06296b5cb031a0adc",
+  "log": "08.log",
+  "log_sha256": "ea0a3445309af10bc25f647481da1c246bc159eb17b05a1e2220b83b307e65f3",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-work/e1-cpu/08.sh"
+  ],
+  "cwd": "/home/agent/lemmylevni-115-work/repo",
+  "exclusive": false
+}

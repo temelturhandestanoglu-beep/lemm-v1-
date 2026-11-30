@@ -1,0 +1,109 @@
+query-only 0 
+partial-dispatch 0 
+stale-post 0 
+post-colour 0 
+inline-colour 0 
+inline-combined 0 
+incomplete-guides 0 
+format-retry 0 
+option-retry 0 
+same-failure-cached 0 
+partial-close-error 0 
+bypassed-off 0 
+unrelated-bypass 0 
+busy-off 0 
+busy-enabled 0 
+draw-format-flip 0 
+draw-partial-stretch 0 
+draw-restore-fail 0 
+draw-replace-outputs 0 
+system-chain 0 
+system-original 0 
+bare-name 0 
+local-copy 0 
+serve-original 0 
+nested-overlay 0 
+overlay-while-d3d 0 
+overlay-while-vk 0 
+failed-probe-retry 0 
+vk-success 0 
+vk-failed-nested 0 
+own-instance 0 
+foreign-pass-through 0 
+identify-factory 0 
+interop-factory 0 
+interop-system-factory 0 
+k32-w 0 
+k32-a 0 
+k32-exw-data 0 
+k32-exa-resource 0 
+kb-exw-file 0 
+k32-exw-search 0 
+luid 0 
+monitor 0 
+no-adapters 0 
+adapter-error 0 
+adapter-partial 0 
+adapter-empty-success 0 
+output-error 0 
+output-partial 0 
+output-empty-success 0 
+no-outputs 0 
+.
+----------------------------------------------------------------------
+Ran 1 test in 5.301s
+
+OK
+compile 0 
+run 0 PASS explicit experimental captured frame records real FSR without claiming engine metadata
+PASS experimental route still rejects synthetic depth stale resources false jitter and unknown input
+PASS experimental route preserves the native ownership and explicit request gates
+PASS experimental SR controller cannot acquire an existing FG provider
+PASS experimental history advances only after real presentation and stays separate from native history
+PASS experimental dispatch failure has no successful output receipt and resets retry
+PASS exact bare provider name and the selected context provider ID are enforced
+PASS complete scene records the real SDK descriptor without history commit
+PASS driver version suffix is accepted
+PASS wrong provider and misleading version strings never dispatch
+PASS failed or null provider query never dispatches
+PASS SDK dispatch error returns no commit receipt
+PASS native takeover invalidates the permit before any SDK call
+PASS unknown ownership and user disabled do not invoke SDK
+PASS actual resource format size identity state and output alias are enforced
+PASS context device queue bounds and creation flags must match
+PASS missing SDK pointers context or command list fail safely
+PASS estimated motion stale source and missing real jitter never dispatch
+PASS HUD heuristic cannot enter temporal upscaling
+PASS double values must survive float narrowing
+PASS SRGB transfer and inverted infinite depth follow context flags
+PASS only actual presentation commit advances sequential history
+PASS SR recording does not request removal of existing XeMFG
+PASS failed recording invalidates history before same frame retry
+SDK recording tests: 24 passed, 0 failed
+
+compile 0 
+run 0 PASS SDK 2.4 creation identifies the 4.1.2 header API version
+PASS official bare provider version names select the exact queried provider
+PASS bare lookalike and changed live provider names are rejected
+PASS exact provider id from runtime and persistent descriptor chain
+PASS old and lookalike versions cannot substitute
+PASS zero or excessive provider counts rejected
+PASS provider list growth cannot overrun selection
+PASS invalid dimensions flags pointers rejected before SDK
+PASS existing context and foreign chain never overwritten
+PASS create error with partial handle is destroyed
+PASS live provider mismatch rejected and destroyed
+PASS destroy failure keeps context and descriptor ownership
+PASS cleanup failure cannot publish rejected context
+PASS missing context after successful create rejected
+14 passed, 0 failed
+
+test_dx11_license_and_link_inputs_bind_to_source_snapshot (test_release.ReleaseTests.test_dx11_license_and_link_inputs_bind_to_source_snapshot) ... ok
+test_installer_receipt_relabels_only_the_exact_field (test_release.ReleaseTests.test_installer_receipt_relabels_only_the_exact_field) ... ok
+test_new_profile_keeps_old_inputs_pinned (test_release.ReleaseTests.test_new_profile_keeps_old_inputs_pinned) ... ok
+test_only_exact_fork_header_qualifies (test_release.ReleaseTests.test_only_exact_fork_header_qualifies) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.430s
+
+OK

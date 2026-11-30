@@ -1,0 +1,16 @@
+{
+  "index": 16,
+  "name": "2.2 kare kimliği, SDK durumu ve beklemeyen menü (CPU)",
+  "exit": 0,
+  "seconds": 36.891,
+  "script": "16.sh",
+  "script_sha256": "06003e2dbcf09dc944a7c067eb6c40423750dcf3d0a4bc6e3a61051a8c1c0c74",
+  "log": "16.log",
+  "log_sha256": "efd6096c0cffa6cfa3e1072cd184dee87d56cf1171b1c918c70d7473ee4aae3d",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-work/e1-cpu/16.sh"
+  ],
+  "cwd": "/home/agent/lemmylevni-115-work/repo",
+  "exclusive": false
+}

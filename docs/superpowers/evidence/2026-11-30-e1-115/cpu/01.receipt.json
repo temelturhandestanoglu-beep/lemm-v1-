@@ -1,0 +1,16 @@
+{
+  "index": 1,
+  "name": "C++ birim testleri",
+  "exit": 0,
+  "seconds": 10.058,
+  "script": "01.sh",
+  "script_sha256": "20fe007ccd819617a066cbd653b4db83af5657a7036636a992849261eb950bfe",
+  "log": "01.log",
+  "log_sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-work/e1-cpu/01.sh"
+  ],
+  "cwd": "/home/agent/lemmylevni-115-work/repo",
+  "exclusive": false
+}

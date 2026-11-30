@@ -1,0 +1,16 @@
+{
+  "index": 42,
+  "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)",
+  "exit": 0,
+  "seconds": 67.552,
+  "script": "42.sh",
+  "script_sha256": "7dd761fd816a97e30eb955cfb296f4cd7097b5c8337ce172ea5020187607b777",
+  "log": "42.log",
+  "log_sha256": "7e492a36ab736d4d5669dac48cad88745d8029ed65dc779c348481f3e58e61e9",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-work/e1-cpu/42.sh"
+  ],
+  "cwd": "/home/agent/lemmylevni-115-work/repo",
+  "exclusive": false
+}

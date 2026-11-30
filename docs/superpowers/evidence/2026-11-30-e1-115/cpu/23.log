@@ -1,0 +1,85 @@
+dx12-initial-disabled: exit=0
+api=dx12 case=initial-disabled configure_calls=0 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+dx12-enabled-apply: exit=0
+api=dx12 case=enabled-apply configure_calls=1 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+dx12-enabled-change: exit=0
+api=dx12 case=enabled-change configure_calls=2 tuning_enabled=1 sdk_margin_ms=0.02 sdk_variance=0.3 sdk_default=0
+dx12-steady-unchanged: exit=0
+api=dx12 case=steady-unchanged configure_calls=1 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+dx12-disable-after-enabled: exit=0
+api=dx12 case=disable-after-enabled configure_calls=2 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+dx12-reenable-after-disable: exit=0
+api=dx12 case=reenable-after-disable configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+dx12-failed-startup-retry: exit=0
+api=dx12 case=failed-startup-retry configure_calls=2 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+dx12-failed-apply-retry: exit=0
+api=dx12 case=failed-apply-retry configure_calls=2 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+dx12-failed-restore-retry: exit=0
+api=dx12 case=failed-restore-retry configure_calls=3 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+dx12-no-context: exit=0
+api=dx12 case=no-context configure_calls=1 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+dx12-replacement-disabled: exit=0
+api=dx12 case=replacement-disabled configure_calls=1 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+dx12-replacement-enabled: exit=0
+api=dx12 case=replacement-enabled configure_calls=2 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+dx12-same-address-recreated: exit=0
+api=dx12 case=same-address-recreated configure_calls=1 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+dx12-unsupported-version: exit=0
+api=dx12 case=unsupported-version configure_calls=1 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+dx12-unsupported-version-restore: exit=0
+api=dx12 case=unsupported-version-restore configure_calls=2 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+dx12-retry-unapplied-edit: exit=0
+api=dx12 case=retry-unapplied-edit configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.25 sdk_default=0
+dx12-shared-off: exit=0
+api=second-owner case=shared-off configure_calls=4 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+api=dx12 case=shared-off configure_calls=4 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+dx12-new-apply-supersedes-retry: exit=0
+api=dx12 case=new-apply-supersedes-retry configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.875 sdk_default=0
+dx12-replacement-uses-submitted-settings: exit=0
+api=dx12 case=replacement-uses-submitted-settings configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.25 sdk_default=0
+dx12-same-address-stale-ack: exit=0
+api=dx12 case=same-address-stale-ack configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.25 sdk_default=0
+vulkan-initial-disabled: exit=0
+api=vulkan case=initial-disabled configure_calls=0 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+vulkan-enabled-apply: exit=0
+api=vulkan case=enabled-apply configure_calls=1 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+vulkan-enabled-change: exit=0
+api=vulkan case=enabled-change configure_calls=2 tuning_enabled=1 sdk_margin_ms=0.02 sdk_variance=0.3 sdk_default=0
+vulkan-steady-unchanged: exit=0
+api=vulkan case=steady-unchanged configure_calls=1 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+vulkan-disable-after-enabled: exit=0
+api=vulkan case=disable-after-enabled configure_calls=2 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+vulkan-reenable-after-disable: exit=0
+api=vulkan case=reenable-after-disable configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+vulkan-failed-startup-retry: exit=0
+api=vulkan case=failed-startup-retry configure_calls=2 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+vulkan-failed-apply-retry: exit=0
+api=vulkan case=failed-apply-retry configure_calls=2 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+vulkan-failed-restore-retry: exit=0
+api=vulkan case=failed-restore-retry configure_calls=3 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+vulkan-no-context: exit=0
+api=vulkan case=no-context configure_calls=1 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+vulkan-replacement-disabled: exit=0
+api=vulkan case=replacement-disabled configure_calls=1 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+vulkan-replacement-enabled: exit=0
+api=vulkan case=replacement-enabled configure_calls=2 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+vulkan-same-address-recreated: exit=0
+api=vulkan case=same-address-recreated configure_calls=1 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+vulkan-unsupported-version: exit=0
+api=vulkan case=unsupported-version configure_calls=1 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+vulkan-unsupported-version-restore: exit=0
+api=vulkan case=unsupported-version-restore configure_calls=2 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+vulkan-retry-unapplied-edit: exit=0
+api=vulkan case=retry-unapplied-edit configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.25 sdk_default=0
+vulkan-shared-off: exit=0
+api=second-owner case=shared-off configure_calls=4 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+api=vulkan case=shared-off configure_calls=4 tuning_enabled=0 sdk_margin_ms=0.1 sdk_variance=0.1 sdk_default=1
+vulkan-new-apply-supersedes-retry: exit=0
+api=vulkan case=new-apply-supersedes-retry configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.875 sdk_default=0
+vulkan-replacement-uses-submitted-settings: exit=0
+api=vulkan case=replacement-uses-submitted-settings configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.25 sdk_default=0
+vulkan-same-address-stale-ack: exit=0
+api=vulkan case=same-address-stale-ack configure_calls=3 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.25 sdk_default=0
+vulkan-fg-restart: exit=0
+api=vulkan case=fg-restart configure_calls=1 tuning_enabled=1 sdk_margin_ms=0.75 sdk_variance=0.4 sdk_default=0
+41/41 passed

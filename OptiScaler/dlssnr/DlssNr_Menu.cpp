@@ -925,6 +925,20 @@ void RenderMenu(Config* config, float menuResScale)
                 if (ImGui::Checkbox("Recover uncovered background", &background)) config->LegacyFlowBackground=background;
                 HelpMarker("Uses real depth from two frames to give newly revealed background its surface's motion. Has no effect with synthetic depth."
                            "\nUses the existing XeFG inverted-depth setting; an incorrect depth convention can worsen results.");
+                int f5Enter=static_cast<int>(config->F5ConfidenceEnterPercent.value_or_default());
+                if(ImGui::SliderInt("F5 güven: reddetme eşiği (deneysel)##F5Enter115",&f5Enter,2,60,"%%%d",ImGuiSliderFlags_AlwaysClamp)){
+                    config->F5ConfidenceEnterPercent=static_cast<uint32_t>(f5Enter);
+                    if(config->F5ConfidenceExitPercent.value_or_default()>=static_cast<uint32_t>(f5Enter))
+                        config->F5ConfidenceExitPercent=static_cast<uint32_t>(f5Enter-1);
+                }
+                int f5Exit=static_cast<int>((std::min)(config->F5ConfidenceExitPercent.value_or_default(),
+                                                       config->F5ConfidenceEnterPercent.value_or_default()-1));
+                if(ImGui::SliderInt("F5 güven: geri dönme eşiği (deneysel)##F5Exit115",&f5Exit,1,(std::max)(1,f5Enter-1),"%%%d",ImGuiSliderFlags_AlwaysClamp))
+                    config->F5ConfidenceExitPercent=static_cast<uint32_t>(f5Exit);
+                HelpMarker("Varsayılan %15 / %10; değiştirilmezse davranış aynıdır. F5, güvenilmez piksel oranı reddetme eşiğine ulaşınca"
+                           " o karenin hareket kılavuzunu MFG'ye vermez; oran geri dönme eşiğinin altına inince yeniden verir."
+                           "\nEşiği yükseltmek MFG'ye daha çok kare verir (daha az takılma), ama hatalı hareketli karelerde ara karede"
+                           " bozulma artabilir. Düşürmek tersini yapar. Hemen etkilidir; geçmiş sıfırlanmaz.");
             }
         }
         bool hudLayers=config->NrHudLayers.value_or_default();

@@ -1,0 +1,16 @@
+{
+  "index": 22,
+  "name": "2.2 Daniel boşta kapanış çağrıları (CPU)",
+  "exit": 0,
+  "seconds": 9.824,
+  "script": "22.sh",
+  "script_sha256": "820c2362af69fd4b3deedae191d4c3400bce31ff31a2bb82f46a2ddc9ea21237",
+  "log": "22.log",
+  "log_sha256": "58fdf017ac3a1a84c016b212674ac244abe3e150cc934a47903acc6fc2d60267",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-work/e1-cpu/22.sh"
+  ],
+  "cwd": "/home/agent/lemmylevni-115-work/repo",
+  "exclusive": false
+}

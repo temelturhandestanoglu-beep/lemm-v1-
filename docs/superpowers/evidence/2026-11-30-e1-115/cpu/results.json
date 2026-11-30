@@ -1,0 +1,871 @@
+{
+  "stage": "E1",
+  "kind": "in-progress-worktree-regression",
+  "passed": true,
+  "passed_groups": 53,
+  "failed_groups": 0,
+  "skipped_groups": 0,
+  "source_unchanged": true,
+  "source_head": "2084849e78155c01075188fbba0d51b9c71024e2",
+  "source_manifest_sha256": "4ce71e8bffa981781a5918c508dc96fc96a13fa7d8d423cecf4d9df8feb545fd",
+  "source_manifest_sha256_after": "4ce71e8bffa981781a5918c508dc96fc96a13fa7d8d423cecf4d9df8feb545fd",
+  "workflow_sha256": "1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41",
+  "steps": [
+    {
+      "index": 1,
+      "name": "C++ birim testleri",
+      "exit": 0,
+      "seconds": 10.058,
+      "script": "01.sh",
+      "script_sha256": "20fe007ccd819617a066cbd653b4db83af5657a7036636a992849261eb950bfe",
+      "log": "01.log",
+      "log_sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/01.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 2,
+      "name": "Alpha11 FG sahipliği ve Vulkan görüntü listesi regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 12.469,
+      "script": "02.sh",
+      "script_sha256": "3adc56748e1e604fa2600e634c90c8c997afceee13dc119586ed2625068041f7",
+      "log": "02.log",
+      "log_sha256": "10c1f31933edd501005296f844c8594bbe5fd7e29a20125d7cf98e186beddfbe",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/02.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 3,
+      "name": "Python testleri",
+      "exit": 0,
+      "seconds": 14.241,
+      "script": "03.sh",
+      "script_sha256": "6d05717b0f0454f8decd62f8e8845e97c6e2aa3c6e052815aa7eb563cbd44acf",
+      "log": "03.log",
+      "log_sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/03.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 4,
+      "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları",
+      "exit": 0,
+      "seconds": 36.436,
+      "script": "04.sh",
+      "script_sha256": "708ef1f427c6dd936e6985a279cd5b462f282257b573d909c265f74046c2e544",
+      "log": "04.log",
+      "log_sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/04.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 5,
+      "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 123.422,
+      "script": "05.sh",
+      "script_sha256": "de281700ffc74e57c04e1b683b0b70e2bfd7d2b94aeb4a9d20cb9c94f35ae07d",
+      "log": "05.log",
+      "log_sha256": "22d4de3d464da857fbc1939cfc3cd613a2d1a9427061c6a92bec6e829ea86607",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/05.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 6,
+      "name": "Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)",
+      "exit": 0,
+      "seconds": 41.317,
+      "script": "06.sh",
+      "script_sha256": "04b6028f2a7225f24dabde4f492aa55909dd86a976ce0c8fd52fafd73416736e",
+      "log": "06.log",
+      "log_sha256": "19d89f7b7326b4219800988cbf0d6c8d763509910b88efd424c26ff2e10f3cda",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/06.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 7,
+      "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 70.798,
+      "script": "07.sh",
+      "script_sha256": "65c584226f34356658fb9504a22f3d78e421cd90a32602eff967b2b7034375b6",
+      "log": "07.log",
+      "log_sha256": "6e499eba4f0dd81e5190304330cc9729b19ca3931ec95e7d0b9166ff6e5531a8",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/07.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 8,
+      "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)",
+      "exit": 0,
+      "seconds": 99.483,
+      "script": "08.sh",
+      "script_sha256": "0a6dbb3502a07c7ede160d3dc6db46fe4ce8b198e5c502f06296b5cb031a0adc",
+      "log": "08.log",
+      "log_sha256": "ea0a3445309af10bc25f647481da1c246bc159eb17b05a1e2220b83b307e65f3",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/08.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 9,
+      "name": "Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 96.848,
+      "script": "09.sh",
+      "script_sha256": "d5e55fd380fb33a252196e02d0e53144a3d22b6abadf3f845a095e8ac2821b6b",
+      "log": "09.log",
+      "log_sha256": "56da22c5953f9f00f2ae7c43e91d03782ab4e1c39979324d83205ab88fb171b6",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/09.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 10,
+      "name": "2.0 bloklamama ve NGX kapanış regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 48.144,
+      "script": "10.sh",
+      "script_sha256": "f1d6bcd8257edadd11d699744fff06cd2917097ca25248ff147b6206c87127f1",
+      "log": "10.log",
+      "log_sha256": "7bece5aabb237c3375775113256d1ca73d67a41ead5c1146203eb787acb28d41",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/10.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 11,
+      "name": "2.1 Present ve kaynak çıkarma regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 8.174,
+      "script": "11.sh",
+      "script_sha256": "577580455bd118edc8ab63ea4d17e5cf418521aa20e688306c7d66f348dcded8",
+      "log": "11.log",
+      "log_sha256": "b2a6358b3afedfeccb4019c9dbcdfb17029f4a2b1a7e27f357122091ae26fd67",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/11.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 12,
+      "name": "FPS incelemesi hareket geçerliliği ve sunum bildirimleri (CPU)",
+      "exit": 0,
+      "seconds": 24.44,
+      "script": "12.sh",
+      "script_sha256": "64c403b6a97a511a26aa336d942f44be59399d7fd2e1d68723d26bfc730e9ae9",
+      "log": "12.log",
+      "log_sha256": "eb921b3e3a6c7178a5d1d8ba76e3fc66840ea1e17e608c025c4b89dc97ef8b10",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/12.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 13,
+      "name": "2.2 NR oturumu ve kuyruk sahipliği (CPU)",
+      "exit": 0,
+      "seconds": 82.39,
+      "script": "13.sh",
+      "script_sha256": "bafb629c4dff64f71d12350fe0b2a5e9b51273614d67f1eb83d96a68a0145971",
+      "log": "13.log",
+      "log_sha256": "31eb90e1a894936146cc83b1d69c7363e1e89c12b6eaf1575c4b3843f4668c72",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/13.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 14,
+      "name": "2.2 XeSS gerçek girdiler ve yaşam döngüsü (CPU)",
+      "exit": 0,
+      "seconds": 15.257,
+      "script": "14.sh",
+      "script_sha256": "634a00ffd16aad22a0b9ff59a145af70a3c805b520a16dce2e4f55d8ffb8997d",
+      "log": "14.log",
+      "log_sha256": "e4dae7dbf5c1b3214f0a522673d70348a17560c82719540baf6e63994fc67bd2",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/14.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 15,
+      "name": "2.2 Türkçe Durum sekmesi ve gözlem sahipliği (CPU)",
+      "exit": 0,
+      "seconds": 7.55,
+      "script": "15.sh",
+      "script_sha256": "d1e2650a7740c77c9e1abfc08ab82d05f91e4a27208f7b5d9a110210d2dcf235",
+      "log": "15.log",
+      "log_sha256": "50132c9d7d007e4b5bf9ed4171f78d84c01a0762f59eb9e881c46563ca974ad9",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/15.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 16,
+      "name": "2.2 kare kimliği, SDK durumu ve beklemeyen menü (CPU)",
+      "exit": 0,
+      "seconds": 36.891,
+      "script": "16.sh",
+      "script_sha256": "06003e2dbcf09dc944a7c067eb6c40423750dcf3d0a4bc6e3a61051a8c1c0c74",
+      "log": "16.log",
+      "log_sha256": "efd6096c0cffa6cfa3e1072cd184dee87d56cf1171b1c918c70d7473ee4aae3d",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/16.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 17,
+      "name": "2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)",
+      "exit": 0,
+      "seconds": 16.465,
+      "script": "17.sh",
+      "script_sha256": "71f861021f1e3dc4dfbdc6274938b3818fcac80c326b933fbe8ad9a966524d08",
+      "log": "17.log",
+      "log_sha256": "790471e3c5002b6752d75c95f8d4de56b7ea5678ffbeab68e4fb1b17b7219612",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/17.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 18,
+      "name": "2.2 Vulkan çocuk sunumu ve ortak kaynak ömrü (CPU)",
+      "exit": 0,
+      "seconds": 23.74,
+      "script": "18.sh",
+      "script_sha256": "b26478aea74a284c5309faa903a3309ec04835b00dafee93dd73fc7640d8c580",
+      "log": "18.log",
+      "log_sha256": "224a96ab9a9f84ad761876d0f0fd9d3ed8e7cfb72e60abdb73134bb9956a8a50",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/18.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 19,
+      "name": "2.2 yerel ANR Vulkan ayar reddi ve sunum kabulü (CPU)",
+      "exit": 0,
+      "seconds": 17.964,
+      "script": "19.sh",
+      "script_sha256": "0a4df9323d00f3fd131ded151c61ec948a562a16488166011fd4b69a74b0e317",
+      "log": "19.log",
+      "log_sha256": "ea81170fb06ee38a28ba3646805d5f4e37843eed70fbf4cc46b1179e8693adf5",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/19.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 20,
+      "name": "2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)",
+      "exit": 0,
+      "seconds": 6.394,
+      "script": "20.sh",
+      "script_sha256": "ad7ef54cfa68962eda38525e874a9591d85d06e784599ad0767f1df19a62377e",
+      "log": "20.log",
+      "log_sha256": "02cf8418e2625859741e5d1968e0e26b0e8715366ce1c38f2449d026b36d2ac5",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/20.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 21,
+      "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)",
+      "exit": 0,
+      "seconds": 22.27,
+      "script": "21.sh",
+      "script_sha256": "56384d9b81594a8e4eafff9f0572288531431f9354f803349b6003083d24219d",
+      "log": "21.log",
+      "log_sha256": "6ea944b5b0dd3368c1dcd1a250a7a48e48425fc5b83e8c703f92d6886a9a76c7",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/21.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 22,
+      "name": "2.2 Daniel boşta kapanış çağrıları (CPU)",
+      "exit": 0,
+      "seconds": 9.824,
+      "script": "22.sh",
+      "script_sha256": "820c2362af69fd4b3deedae191d4c3400bce31ff31a2bb82f46a2ddc9ea21237",
+      "log": "22.log",
+      "log_sha256": "58fdf017ac3a1a84c016b212674ac244abe3e150cc934a47903acc6fc2d60267",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/22.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 23,
+      "name": "2.2 FSR özel zamanlama kapatma ve yeniden deneme (CPU)",
+      "exit": 0,
+      "seconds": 3.03,
+      "script": "23.sh",
+      "script_sha256": "eac4430f4ea5cdec9724613730387d7a3039de600048b27411d1b9f93ce7ea92",
+      "log": "23.log",
+      "log_sha256": "cbc905e5a369121910b629f87c953b825302feeb791fa19b8b238aaf316e8281",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/23.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 24,
+      "name": "2.0 kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 101.555,
+      "script": "24.sh",
+      "script_sha256": "869826e1c8f750ddd5e145f54f06ca6f7ec3838848253302d88694757bf7ba63",
+      "log": "24.log",
+      "log_sha256": "af899fa95cf1c88cd7ac4e9d775672c423190093a7c1ff7c00413aa4e9643b4a",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/24.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 25,
+      "name": "2.3 native derinlik kayıt ve metadata sınırları (CPU)",
+      "exit": 0,
+      "seconds": 5.745,
+      "script": "25.sh",
+      "script_sha256": "96ce890ce6c641cea70fd5e24fcb74ea91a95d4d9bdefd6acfc421ac042b681e",
+      "log": "25.log",
+      "log_sha256": "aedfc358c7d8205d1fbd338c5b97beaf82673cb831a8baf435de9c23416a8acb",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/25.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 26,
+      "name": "2.3 aynı çözünürlükte F5, exposure ve OOM toparlanması (CPU)",
+      "exit": 0,
+      "seconds": 9.823,
+      "script": "26.sh",
+      "script_sha256": "a6754f36548d6bf014089e212e469bdf49a6ab24005910880eae2a81a7d58dab",
+      "log": "26.log",
+      "log_sha256": "eeab07715b69877d5da7d6f07936f323f4e55bba87873ee3120b645d6ccffbb1",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/26.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 27,
+      "name": "2.3 kuyruk, sunum ve upstream hata yolları (CPU)",
+      "exit": 0,
+      "seconds": 17.563,
+      "script": "27.sh",
+      "script_sha256": "0979f09f736ba3ebcfaa49d03db0ab99bdcf13dbfc5f8d1fcdb0b39a48091c7f",
+      "log": "27.log",
+      "log_sha256": "b07264764b6e37e18ab0903c729b73f6bc68e17c8b3388edb6f0e2a4ac6811b7",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/27.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 28,
+      "name": "2.1 kurtarma sürümü kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 2.032,
+      "script": "28.sh",
+      "script_sha256": "b74cf1a2c575cc4cd40ae7f345c35bed43a672d64aa0f4cb01ab8256c6b56cc5",
+      "log": "28.log",
+      "log_sha256": "0a6cf90e1dec1c7fba32d46a3db8041c7e85c6362aeb476c1887e818719d2567",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/28.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 29,
+      "name": "2.2 kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 7.255,
+      "script": "29.sh",
+      "script_sha256": "6ba2752955fca82071df46ef8883aab2223077947178bbdae8e0abd880b3950f",
+      "log": "29.log",
+      "log_sha256": "f5d929756f7c41c608cd65318354ca79e7c0ac2c4a48ae9ba4f48ac4d8a0fa20",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/29.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 30,
+      "name": "2.3 kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 14.895,
+      "script": "30.sh",
+      "script_sha256": "4394d032fad247142a53ecd8a1c33b6af6ef88e9f8b5c5a0d3f7174ac8e93700",
+      "log": "30.log",
+      "log_sha256": "cf191b6c803b4571aa48f4cd4229f0dbb41c019a9b9a36c0d86e9f6f6f4010d7",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/30.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 31,
+      "name": "2.3.1 kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 13.911,
+      "script": "31.sh",
+      "script_sha256": "1238ee3d7418be35c1ae423ce49169cc5581394cd938aa946690eb538183f8e4",
+      "log": "31.log",
+      "log_sha256": "f180215d3bdc6392f03757016700720c4bf2363694916fc202ba2f22328880fb",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/31.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 32,
+      "name": "2.3.1 yarım Vulkan kaynak kurulumunda temizlik (CPU)",
+      "exit": 0,
+      "seconds": 8.68,
+      "script": "32.sh",
+      "script_sha256": "fb748f723366157024b801444035e2892e52132f32533b27ec26b8cfb469acbe",
+      "log": "32.log",
+      "log_sha256": "27c7e7cfa40708f05c3ccba1c1a008543d8998bb096c806e37bfa213fd244552",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/32.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 33,
+      "name": "2.3.6 Daniel NR, F5 ve paket sözleşmesi (CPU)",
+      "exit": 0,
+      "seconds": 142.806,
+      "script": "33.sh",
+      "script_sha256": "89a0955f1248da583fcd201734c4ad10c632fe5bba08786db4d4595cbcdb710e",
+      "log": "33.log",
+      "log_sha256": "4fa7c2d3319475bab1489b9033cf0e3b80acbb1a0e1120e48c0f8df8b811d901",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/33.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 34,
+      "name": "2.3.7 eski oyun FSR, DXVK ve tam paket regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 25.165,
+      "script": "34.sh",
+      "script_sha256": "f023fdcf5dc9a6dac7cbcfb7f14f5a8e6a2c33e9798e6e9993a0b684f2993540",
+      "log": "34.log",
+      "log_sha256": "1d70865c8e9de7d67aefd539e6eb14ddc37e058e6c00342d3fa783f4320d6a84",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/34.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 35,
+      "name": "2.3.8 Daniel Fast Passes ve yükseltme sözleşmesi (CPU)",
+      "exit": 0,
+      "seconds": 18.789,
+      "script": "35.sh",
+      "script_sha256": "05ecc0595ff82e34ecc12dba575fb5900e6c125c22af99a59c9556befd8c26cc",
+      "log": "35.log",
+      "log_sha256": "8ad561494e6121377ca90e1f24a9028d2114f54244d77b84ec561ce90a96aea7",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/35.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 36,
+      "name": "2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)",
+      "exit": 0,
+      "seconds": 8.305,
+      "script": "36.sh",
+      "script_sha256": "8b87a95e69092309814d5bab9f4a8f77751f289f1720637ce5e3c5fa1b8a765b",
+      "log": "36.log",
+      "log_sha256": "456012b41ed11e396d94a5f968e8039fd3c710af51d1a87f6556896bd7fe7bc2",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/36.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": true
+    },
+    {
+      "index": 37,
+      "name": "2.0 resmi kaynak uyarlamaları (CPU)",
+      "exit": 0,
+      "seconds": 118.982,
+      "script": "37.sh",
+      "script_sha256": "69d76ba5812b5d9b4d415518239d8303457e46b79dd3263f20f296b9d5ec401b",
+      "log": "37.log",
+      "log_sha256": "81c12ff4640d262c38fd59007bc54217f4deec49d328535a3ad508c83394e8ac",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/37.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 38,
+      "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)",
+      "exit": 0,
+      "seconds": 38.138,
+      "script": "38.sh",
+      "script_sha256": "8b25ece523218193fea003f3eebe93612251b269159fb828ccf4e01545fb0d49",
+      "log": "38.log",
+      "log_sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/38.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 39,
+      "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)",
+      "exit": 0,
+      "seconds": 3.074,
+      "script": "39.sh",
+      "script_sha256": "b1b35faef805b248072e8b0d835695dba26a80d8fd038fe76994ffb65bf71079",
+      "log": "39.log",
+      "log_sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/39.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 40,
+      "name": "2.3.8.1 Daniel GPU sıralaması ve kaynak ömrü (CPU)",
+      "exit": 0,
+      "seconds": 6.325,
+      "script": "40.sh",
+      "script_sha256": "74130264303fe559b672ee50d32961e64f2944610d99f12c070a9b51eba71dc5",
+      "log": "40.log",
+      "log_sha256": "406fa8ca39edec2ac4a5d5a7096316ff4b54c5dc5771e80f97ae983b24bddee2",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/40.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 41,
+      "name": "2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU ve yazılımsal Vulkan)",
+      "exit": 0,
+      "seconds": 61.916,
+      "script": "41.sh",
+      "script_sha256": "df1ed1bca92c039e51402fb91fb5c077ae0dee0529abee30136212f19af3ac78",
+      "log": "41.log",
+      "log_sha256": "bd6c3ea3d09b98906aa675a16f1181ef1965b97121474871b05f38b9fa410fc7",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/41.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": true
+    },
+    {
+      "index": 42,
+      "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)",
+      "exit": 0,
+      "seconds": 67.552,
+      "script": "42.sh",
+      "script_sha256": "7dd761fd816a97e30eb955cfb296f4cd7097b5c8337ce172ea5020187607b777",
+      "log": "42.log",
+      "log_sha256": "7e492a36ab736d4d5669dac48cad88745d8029ed65dc779c348481f3e58e61e9",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/42.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 43,
+      "name": "1.02 kare sözleşmesi, kayıt, x86 süre sınırı, F5 ve tanılama",
+      "exit": 0,
+      "seconds": 35.253,
+      "script": "43.sh",
+      "script_sha256": "740b593bb9d3bb1a2d04ce93a4c539258af5113d2f146ec08b370ec5d92827b1",
+      "log": "43.log",
+      "log_sha256": "a6598082fc39488d6053e186a29d7b1337367a272dc7de9a3098e96b685bb726",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/43.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 44,
+      "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)",
+      "exit": 0,
+      "seconds": 204.744,
+      "script": "44.sh",
+      "script_sha256": "9437820a212f2c29106b26c980053cdd7f7f479679f7fb0a1dff6c047524016b",
+      "log": "44.log",
+      "log_sha256": "9e30c7c17824ce595abc1249b9ee6849a6c54619e1cebcc69f42d983d08bc126",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/44.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 45,
+      "name": "1.04 rapor düzeltmeleri, AE replay, COM ve gönderim sınırları (CPU)",
+      "exit": 0,
+      "seconds": 115.315,
+      "script": "45.sh",
+      "script_sha256": "7a97aadddb2fd9ec26f75dca31792d21f156f9095af8df0263b03821a0817fde",
+      "log": "45.log",
+      "log_sha256": "da503b41b61600bb0d4b25065b514a8ea2465c95d77b4fc060b2de2d69c62d53",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/45.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 46,
+      "name": "1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)",
+      "exit": 0,
+      "seconds": 357.307,
+      "script": "46.sh",
+      "script_sha256": "011bc94bb266464d3fe3ffc8a5b51be5849c0451d3177c34ef7baa99250fbd56",
+      "log": "46.log",
+      "log_sha256": "160703659a66cd010f36719255af038b3feaafde8d8072489df21c7e701bb33d",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/46.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 47,
+      "name": "1.1 mevcut kare üretimi HUD ve sağlayıcı hata yolları (CPU)",
+      "exit": 0,
+      "seconds": 9.367,
+      "script": "47.sh",
+      "script_sha256": "0a5c9795cfb1d1c594983a250fca66bd85b6c57aae3544da90b52c51019ce7a1",
+      "log": "47.log",
+      "log_sha256": "69243161fd9491ea8ae102919388354c79caf47b0da026ea28a0ed71bf5b14fe",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/47.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 48,
+      "name": "1.1 HF4 CoreGuides alt aşama ve durum okuyucu sürekliliği (CPU)",
+      "exit": 0,
+      "seconds": 40.68,
+      "script": "48.sh",
+      "script_sha256": "279e6178eb8d6304ff0378678f0796a11c87c3df486240d7043f49532e98798d",
+      "log": "48.log",
+      "log_sha256": "399438d2e323236d2b7579dec97f8e26b92c42a3fca32584060116eff96da364",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/48.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 49,
+      "name": "HF7 süreç başına Daniel ayar dosyaları (CPU)",
+      "exit": 0,
+      "seconds": 6.404,
+      "script": "49.sh",
+      "script_sha256": "22e712a416ebec99c8076790871101d46ea414cf72e2e7e8cb38399e9000e705",
+      "log": "49.log",
+      "log_sha256": "50108656b8c8964763355c5a09257727e61d67277e9adecc6c1a0388126b694c",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/49.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 50,
+      "name": "HF7 Daniel hazırlık aşamaları (CPU)",
+      "exit": 0,
+      "seconds": 11.723,
+      "script": "50.sh",
+      "script_sha256": "b9e3ddc65c4260f30f869e06756fb752e025b3606f9404ca5dae211d970b3794",
+      "log": "50.log",
+      "log_sha256": "c0de8f24e3008065d8510eb8042ccaf3a1fe55c67c8c8d3c7271cd3664c6b792",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/50.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 51,
+      "name": "HF7 Present kilit sahipliği (CPU)",
+      "exit": 0,
+      "seconds": 14.387,
+      "script": "51.sh",
+      "script_sha256": "199c4ccac061d4e87cd21647c15adf348a13399ade6e1d897f99cfcbb6c09991",
+      "log": "51.log",
+      "log_sha256": "6b9199229051c4982effd6838d6114e1335d6f9841cff37be180140105dea555",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/51.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 52,
+      "name": "HF7 hazırlık ve doktor raporları (CPU)",
+      "exit": 0,
+      "seconds": 5.297,
+      "script": "52.sh",
+      "script_sha256": "d117da4c598654c5ed2081f0ca8a5e8460bc2b14ded4dd7be8a4c45e36aceec4",
+      "log": "52.log",
+      "log_sha256": "460513cf6c75668289ede3045d78e5b9e96c77ca758874eb704729c1220d8a11",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/52.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    },
+    {
+      "index": 53,
+      "name": "HF7 tam paket kimliği ve kurulum kanıtı yardımcıları (CPU)",
+      "exit": 0,
+      "seconds": 0.267,
+      "script": "53.sh",
+      "script_sha256": "02a4a242259ce26a21f96cd33f54e3549f250bb4d19b0af73025ea331f74f838",
+      "log": "53.log",
+      "log_sha256": "a664d2c381cd38171c13e2025309cfc77be0d9556845294915fa3017971d89f1",
+      "command": [
+        "bash",
+        "/tmp/lemmylevni-115-work/e1-cpu/53.sh"
+      ],
+      "cwd": "/home/agent/lemmylevni-115-work/repo",
+      "exclusive": false
+    }
+  ],
+  "workers": 6,
+  "seconds": 472.91,
+  "finished_utc": "2026-11-30T13:04:24.289825+00:00",
+  "final_release_attestation": false,
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false,
+  "runner_sha256": "5847832efbf5bbb3d3a20533ced03fe767d733ab1f299c9db873aedb91678abc"
+}

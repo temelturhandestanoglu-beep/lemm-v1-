@@ -1,0 +1,16 @@
+{
+  "index": 33,
+  "name": "2.3.6 Daniel NR, F5 ve paket sözleşmesi (CPU)",
+  "exit": 0,
+  "seconds": 142.806,
+  "script": "33.sh",
+  "script_sha256": "89a0955f1248da583fcd201734c4ad10c632fe5bba08786db4d4595cbcdb710e",
+  "log": "33.log",
+  "log_sha256": "4fa7c2d3319475bab1489b9033cf0e3b80acbb1a0e1120e48c0f8df8b811d901",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-work/e1-cpu/33.sh"
+  ],
+  "cwd": "/home/agent/lemmylevni-115-work/repo",
+  "exclusive": false
+}
