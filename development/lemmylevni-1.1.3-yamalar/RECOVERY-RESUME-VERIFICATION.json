@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "passed": true,
+  "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
+  "base_tree": "cf584044f5ad3ef16dec8ff52d8df3239967a99b",
+  "manifest_sha256": "7c6cd794c6a62d14c43cbb6b5e34a0c477863290695e29221bb2accbfa8fdaac",
+  "repo": "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+  "git_version": "git version 2.56.1",
+  "resume_prefix_count": 8,
+  "commands": [],
+  "records": [],
+  "no_push": true,
+  "no_reset": true,
+  "no_new_bundle": true,
+  "no_raw_commit_write": true,
+  "exact_commits": 8,
+  "last_commit": "6a8391046e1f605a9d33383150bdbf0031f40be7",
+  "last_tree": "147d0da2a2af34ade328efbe4e4b8a9147a4c138",
+  "unrelated_refs_unchanged": true
+}
