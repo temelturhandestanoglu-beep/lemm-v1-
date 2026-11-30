@@ -1,0 +1,21 @@
+{
+  "scope": "Existing sparse test checkout expansion only; product source read-only",
+  "parent": "b291d82e1610dded141b16f540552449c7702a59",
+  "new_original_commit_absent_before_am": "89d2bd934c325ad486161dc25aedabfd2e3c32d0",
+  "patch_sha256": "89c6325971aff4a824912cc7996c0d63430d50dd5eec0bb72acab840195e308e",
+  "previous_sparse_patterns_sha256": "0bb84b514989cc0a285255e764605836c33e828a00fe5d31867309b7a4afba2d",
+  "new_sparse_patterns_sha256": "24af2ae161d1b5e956fbbaf8998c5a3725cb7019cb60f37c8c56fe73b3979e9d",
+  "added_patch_paths": [
+    "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+    "docs/superpowers/evidence/2026-11-30-d-native-include-order/HANDOFF.md",
+    "docs/superpowers/evidence/2026-11-30-d-native-include-order/README.md",
+    "docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-F5LegacyFlow.log",
+    "docs/superpowers/evidence/2026-11-30-d-native-include-order/RED-command.json",
+    "docs/superpowers/evidence/2026-11-30-d-native-include-order/evidence.json",
+    "docs/superpowers/evidence/2026-11-30-d-native-include-order/files.json",
+    "docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core-receipt.json",
+    "docs/superpowers/evidence/2026-11-30-d-native-include-order/first-core.log",
+    "docs/superpowers/evidence/2026-11-30-d-native-include-order/first-native-result.json"
+  ],
+  "target": "/workspace/scratch/c18ac65890af/recovery-exact-sparse"
+}
