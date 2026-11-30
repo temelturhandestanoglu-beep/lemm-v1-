@@ -1,0 +1,430 @@
+{
+  "schema": 1,
+  "passed": true,
+  "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
+  "base_tree": "cf584044f5ad3ef16dec8ff52d8df3239967a99b",
+  "manifest_sha256": "7c6cd794c6a62d14c43cbb6b5e34a0c477863290695e29221bb2accbfa8fdaac",
+  "repo": "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+  "git_version": "git version 2.56.1",
+  "resume_prefix_count": 0,
+  "commands": [
+    {
+      "patch": "0001-B1-Lemmylevni-1.1.3.patch",
+      "argv": [
+        "git",
+        "-C",
+        "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.attributesFile=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "commit.cleanup=verbatim",
+        "-c",
+        "i18n.commitEncoding=UTF-8",
+        "am",
+        "--no-3way",
+        "--no-gpg-sign",
+        "--no-message-id",
+        "--no-scissors",
+        "--whitespace=nowarn",
+        "/workspace/scratch/c18ac65890af/checkpoints/0001-B1-Lemmylevni-1.1.3.patch"
+      ],
+      "started_utc": "2026-11-30T02:49:02.646460+00:00",
+      "exit_code": 0,
+      "stdout": "Applying: B1: order delayed F5 guides behind a current-frame cut receipt\n",
+      "stderr": "",
+      "original_author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1795997362 +0300"
+      },
+      "original_committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1795998464 +0300"
+      }
+    },
+    {
+      "patch": "0002-B2-Lemmylevni-1.1.3.patch",
+      "argv": [
+        "git",
+        "-C",
+        "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.attributesFile=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "commit.cleanup=verbatim",
+        "-c",
+        "i18n.commitEncoding=UTF-8",
+        "am",
+        "--no-3way",
+        "--no-gpg-sign",
+        "--no-message-id",
+        "--no-scissors",
+        "--whitespace=nowarn",
+        "/workspace/scratch/c18ac65890af/checkpoints/0002-B2-Lemmylevni-1.1.3.patch"
+      ],
+      "started_utc": "2026-11-30T02:49:02.751961+00:00",
+      "exit_code": 0,
+      "stdout": "Applying: fix(dx9): retain shared input through recoverable late answers\n",
+      "stderr": "",
+      "original_author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1795999006 +0300"
+      },
+      "original_committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1795999006 +0300"
+      }
+    },
+    {
+      "patch": "0003-B3-Lemmylevni-1.1.3.patch",
+      "argv": [
+        "git",
+        "-C",
+        "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.attributesFile=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "commit.cleanup=verbatim",
+        "-c",
+        "i18n.commitEncoding=UTF-8",
+        "am",
+        "--no-3way",
+        "--no-gpg-sign",
+        "--no-message-id",
+        "--no-scissors",
+        "--whitespace=nowarn",
+        "/workspace/scratch/c18ac65890af/checkpoints/0003-B3-Lemmylevni-1.1.3.patch"
+      ],
+      "started_utc": "2026-11-30T02:49:02.820814+00:00",
+      "exit_code": 0,
+      "stdout": "Applying: fix(dx9): service shared-copy completion before next admission\n",
+      "stderr": "",
+      "original_author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796000077 +0300"
+      },
+      "original_committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796000077 +0300"
+      }
+    },
+    {
+      "patch": "0004-B4-Lemmylevni-1.1.3.patch",
+      "argv": [
+        "git",
+        "-C",
+        "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.attributesFile=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "commit.cleanup=verbatim",
+        "-c",
+        "i18n.commitEncoding=UTF-8",
+        "am",
+        "--no-3way",
+        "--no-gpg-sign",
+        "--no-message-id",
+        "--no-scissors",
+        "--whitespace=nowarn",
+        "/workspace/scratch/c18ac65890af/checkpoints/0004-B4-Lemmylevni-1.1.3.patch"
+      ],
+      "started_utc": "2026-11-30T02:49:02.890533+00:00",
+      "exit_code": 0,
+      "stdout": "Applying: docs: record B4 rollback after two acceptance attempts\n",
+      "stderr": "",
+      "original_author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796002198 +0300"
+      },
+      "original_committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796002198 +0300"
+      }
+    },
+    {
+      "patch": "0005-B5-Lemmylevni-1.1.3.patch",
+      "argv": [
+        "git",
+        "-C",
+        "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.attributesFile=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "commit.cleanup=verbatim",
+        "-c",
+        "i18n.commitEncoding=UTF-8",
+        "am",
+        "--no-3way",
+        "--no-gpg-sign",
+        "--no-message-id",
+        "--no-scissors",
+        "--whitespace=nowarn",
+        "/workspace/scratch/c18ac65890af/checkpoints/0005-B5-Lemmylevni-1.1.3.patch"
+      ],
+      "started_utc": "2026-11-30T02:49:02.944671+00:00",
+      "exit_code": 0,
+      "stdout": "Applying: fix(pacing): add opt-out and policy-applied session inventory\n",
+      "stderr": "",
+      "original_author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796003309 +0300"
+      },
+      "original_committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796003309 +0300"
+      }
+    },
+    {
+      "patch": "0006-B6-Lemmylevni-1.1.3.patch",
+      "argv": [
+        "git",
+        "-C",
+        "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.attributesFile=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "commit.cleanup=verbatim",
+        "-c",
+        "i18n.commitEncoding=UTF-8",
+        "am",
+        "--no-3way",
+        "--no-gpg-sign",
+        "--no-message-id",
+        "--no-scissors",
+        "--whitespace=nowarn",
+        "/workspace/scratch/c18ac65890af/checkpoints/0006-B6-Lemmylevni-1.1.3.patch"
+      ],
+      "started_utc": "2026-11-30T02:49:03.005588+00:00",
+      "exit_code": 0,
+      "stdout": "Applying: fix(opengl): retain a two-slot child copy ring across native fallbacks\n",
+      "stderr": "",
+      "original_author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005147 +0300"
+      },
+      "original_committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005147 +0300"
+      }
+    },
+    {
+      "patch": "0007-B7-Lemmylevni-1.1.3.patch",
+      "argv": [
+        "git",
+        "-C",
+        "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.attributesFile=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "commit.cleanup=verbatim",
+        "-c",
+        "i18n.commitEncoding=UTF-8",
+        "am",
+        "--no-3way",
+        "--no-gpg-sign",
+        "--no-message-id",
+        "--no-scissors",
+        "--whitespace=nowarn",
+        "/workspace/scratch/c18ac65890af/checkpoints/0007-B7-Lemmylevni-1.1.3.patch"
+      ],
+      "started_utc": "2026-11-30T02:49:03.065307+00:00",
+      "exit_code": 0,
+      "stdout": "Applying: fix(license): keep the embedded FFX guard inside the MIT source tree\n",
+      "stderr": "",
+      "original_author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005485 +0300"
+      },
+      "original_committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005485 +0300"
+      }
+    },
+    {
+      "patch": "0008-D-Lemmylevni-1.1.3.patch",
+      "argv": [
+        "git",
+        "-C",
+        "/workspace/scratch/c18ac65890af/recovery-exact-sparse",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.attributesFile=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "commit.cleanup=verbatim",
+        "-c",
+        "i18n.commitEncoding=UTF-8",
+        "am",
+        "--no-3way",
+        "--no-gpg-sign",
+        "--no-message-id",
+        "--no-scissors",
+        "--whitespace=nowarn",
+        "/workspace/scratch/c18ac65890af/checkpoints/0008-D-Lemmylevni-1.1.3.patch"
+      ],
+      "started_utc": "2026-11-30T02:49:03.151197+00:00",
+      "exit_code": 0,
+      "stdout": "Applying: build: freeze 1.1.3 identity and verified clean release pipeline\n",
+      "stderr": "",
+      "original_author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005861 +0300"
+      },
+      "original_committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005861 +0300"
+      }
+    }
+  ],
+  "records": [
+    {
+      "number": 1,
+      "expected_commit": "b13b1d820cb8577797ba8b3ae012a31d591aeb97",
+      "actual_commit": "b13b1d820cb8577797ba8b3ae012a31d591aeb97",
+      "expected_tree": "4821991d20ee4e34a27803de60b8aa69ab81753f",
+      "actual_tree": "4821991d20ee4e34a27803de60b8aa69ab81753f",
+      "commit_equal": true,
+      "tree_equal": true,
+      "commit_bytes_equal": true
+    },
+    {
+      "number": 2,
+      "expected_commit": "d5740df83369ef25a17d12f2b1f2d7d175b017d0",
+      "actual_commit": "d5740df83369ef25a17d12f2b1f2d7d175b017d0",
+      "expected_tree": "c6730702f636219b590ae113dec919ab137aa5e3",
+      "actual_tree": "c6730702f636219b590ae113dec919ab137aa5e3",
+      "commit_equal": true,
+      "tree_equal": true,
+      "commit_bytes_equal": true
+    },
+    {
+      "number": 3,
+      "expected_commit": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "actual_commit": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "expected_tree": "7de4f9bea2cb751001d3a96cc90870016bdc8b23",
+      "actual_tree": "7de4f9bea2cb751001d3a96cc90870016bdc8b23",
+      "commit_equal": true,
+      "tree_equal": true,
+      "commit_bytes_equal": true
+    },
+    {
+      "number": 4,
+      "expected_commit": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
+      "actual_commit": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
+      "expected_tree": "1f3015af4aafdd4fe30ba97b522f43b1e382eb9f",
+      "actual_tree": "1f3015af4aafdd4fe30ba97b522f43b1e382eb9f",
+      "commit_equal": true,
+      "tree_equal": true,
+      "commit_bytes_equal": true
+    },
+    {
+      "number": 5,
+      "expected_commit": "0e416d875d4246eebc2d86819cac0d168e5d0e91",
+      "actual_commit": "0e416d875d4246eebc2d86819cac0d168e5d0e91",
+      "expected_tree": "ba5ae15eedbc60d93681d26e4874e4ecbf9835b2",
+      "actual_tree": "ba5ae15eedbc60d93681d26e4874e4ecbf9835b2",
+      "commit_equal": true,
+      "tree_equal": true,
+      "commit_bytes_equal": true
+    },
+    {
+      "number": 6,
+      "expected_commit": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
+      "actual_commit": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
+      "expected_tree": "5817b1666cb0b947a7ccd4e4eb6a90488b9e599f",
+      "actual_tree": "5817b1666cb0b947a7ccd4e4eb6a90488b9e599f",
+      "commit_equal": true,
+      "tree_equal": true,
+      "commit_bytes_equal": true
+    },
+    {
+      "number": 7,
+      "expected_commit": "e355337f82a66c135ee49352157961a7e2adec9c",
+      "actual_commit": "e355337f82a66c135ee49352157961a7e2adec9c",
+      "expected_tree": "94e69ce9031cdcdb6c909ca8a86c2120ac9b2b2b",
+      "actual_tree": "94e69ce9031cdcdb6c909ca8a86c2120ac9b2b2b",
+      "commit_equal": true,
+      "tree_equal": true,
+      "commit_bytes_equal": true
+    },
+    {
+      "number": 8,
+      "expected_commit": "6a8391046e1f605a9d33383150bdbf0031f40be7",
+      "actual_commit": "6a8391046e1f605a9d33383150bdbf0031f40be7",
+      "expected_tree": "147d0da2a2af34ade328efbe4e4b8a9147a4c138",
+      "actual_tree": "147d0da2a2af34ade328efbe4e4b8a9147a4c138",
+      "commit_equal": true,
+      "tree_equal": true,
+      "commit_bytes_equal": true
+    }
+  ],
+  "no_push": true,
+  "no_reset": true,
+  "no_new_bundle": true,
+  "no_raw_commit_write": true,
+  "exact_commits": 8,
+  "last_commit": "6a8391046e1f605a9d33383150bdbf0031f40be7",
+  "last_tree": "147d0da2a2af34ade328efbe4e4b8a9147a4c138",
+  "unrelated_refs_unchanged": true
+}
