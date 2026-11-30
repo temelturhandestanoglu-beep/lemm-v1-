@@ -53,6 +53,19 @@ Yeni `apply --resume` çağrısı sekizli exact prefix'ten **tek normal `git am`
 
 Dokuzuncu orijinal commit test deposunda git am öncesinde yoktu; sonrasında kendi nesne deposunda oluştu. Kaynak deposu yalnız okundu. Bu kurtarma kanıtı, ürünün derlendiği veya oyun testinin geçtiği anlamına gelmez.
 
+### Onuncu yama: güncel exact sonuç
+
+`0010-D3-Lemmylevni-1.1.3.patch` (98.167 bayt, SHA-256 `89c6325971aff4a824912cc7996c0d63430d50dd5eec0bb72acab840195e308e`) metadata sonuna eklendi. Dokuzlu manifest `RECOVERY-COMMITS-9.json` olarak ve bütün 9/9 kanıtları değiştirilmeden korundu.
+
+Dokuzlu exact HEAD'den tek normal `git am` ile ileri gidildi. Sonuç **10/10 aynı commit + 10/10 aynı tree + 10/10 aynı ham commit metni**; bütün önceki kararlar yeni HEAD'in gerçek atası.
+
+- Son commit: `89d2bd934c325ad486161dc25aedabfd2e3c32d0`
+- Son tree: `ff0b7b071f729e697ae184292abfe79d776cefbc`
+- Onlu metadata SHA-256: `abc2133da447552fc6353cadd0942dafc3af049ad41ddbc7199d7f20fdc054db`
+- Yeni kanıtlar: `RECOVERY-VERIFICATION-10.json`, `RECOVERY-ALL-10.json`, `RECOVERY-TEST-SETUP-10.json`.
+
+Onuncu commit uygulamadan önce kurtarma deposunda yoktu. Kaynak checkout'una, mevcut diğer dallara veya remote'a yazılmadı. Yeni kaynak için derleme/CPU sonuçları bu kurtarma kanıtından ayrı değerlendirilir.
+
 ### Yeni maddeler için metadata ekleme
 
 Yeni commit'in normal format-patch/JSON/series kaydı hazır olduktan sonra:
