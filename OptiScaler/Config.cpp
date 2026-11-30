@@ -543,6 +543,8 @@ bool Config::Reload(std::filesystem::path iniPath)
             DlssNrPresent.set_from_config(readBool("DlssNr", "PresentWithoutUpscaler"));
             if(auto value=readInt("DlssNr","NrQueueBudgetMs");value.has_value())
                 NrQueueBudgetMs.set_from_config(*value>=0&&*value<=16?*value:-1);
+            if(auto value=readInt("DlssNr","NrPresentWaitCapMs");value.has_value())
+                NrPresentWaitCapMs.set_from_config(std::clamp(*value,16,4000));
             if (auto profile = readInt("DlssNr", "Foveation"); profile.has_value())
                 NrFoveation.set_from_config(*profile >= 0 && *profile <= 3 ? *profile : 0);
             NrHudLayers.set_from_config(readBool("DlssNr", "NrHudLayers"));
@@ -1881,6 +1883,7 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "NrHudLayers", GetBoolValue(Instance()->NrHudLayers.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrExposureGuard", GetBoolValue(Instance()->NrExposureGuard.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrQueueBudgetMs", GetIntValue(Instance()->NrQueueBudgetMs.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrPresentWaitCapMs", GetIntValue(Instance()->NrPresentWaitCapMs.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuard", GetBoolValue(Instance()->NrColourGuard.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuardLimit", GetFloatValue(Instance()->NrColourGuardLimit.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuardManualLock", GetBoolValue(Instance()->NrColourGuardManualLock.value_for_config()).c_str());
