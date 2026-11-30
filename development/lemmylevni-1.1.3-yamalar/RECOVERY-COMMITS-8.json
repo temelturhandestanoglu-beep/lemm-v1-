@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "purpose": "Exact original unsigned Git commit recovery using format-patch and git am",
+  "base_commit": "13618158c033429e921c77a0c854d4480dc97499",
+  "base_tree": "cf584044f5ad3ef16dec8ff52d8df3239967a99b",
+  "branch": "work/lemmylevni-1.1.3",
+  "source_asset_id": 810202138,
+  "source_zip_sha256": "55f5ac8e07412828261726a72ff0319c7b02ab5baf5e22f4afa3ae6e4054660c",
+  "commits": [
+    {
+      "number": 1,
+      "item": "B1",
+      "patch": "0001-B1-Lemmylevni-1.1.3.patch",
+      "patch_bytes": 154071,
+      "patch_sha256": "220edbdc06c5616dde85ff24a8098b36a9f8d05effc4711b82f97a2eb42ba230",
+      "commit": "b13b1d820cb8577797ba8b3ae012a31d591aeb97",
+      "tree": "4821991d20ee4e34a27803de60b8aa69ab81753f",
+      "parent": "13618158c033429e921c77a0c854d4480dc97499",
+      "author_line": "Codex <codex@openai.com> 1795997362 +0300",
+      "committer_line": "Codex <codex@openai.com> 1795998464 +0300",
+      "message": "B1: order delayed F5 guides behind a current-frame cut receipt\n",
+      "commit_object_sha256": "7c3bb0793e5cf6b8c1485a94a898992831ef50b084915b011b45eb33d05b48ad",
+      "author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1795997362 +0300"
+      },
+      "committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1795998464 +0300"
+      }
+    },
+    {
+      "number": 2,
+      "item": "B2",
+      "patch": "0002-B2-Lemmylevni-1.1.3.patch",
+      "patch_bytes": 82420,
+      "patch_sha256": "d7baf846efce701575233b7248dfc60e410e1a58625034d3735129a38ac96217",
+      "commit": "d5740df83369ef25a17d12f2b1f2d7d175b017d0",
+      "tree": "c6730702f636219b590ae113dec919ab137aa5e3",
+      "parent": "b13b1d820cb8577797ba8b3ae012a31d591aeb97",
+      "author_line": "Codex <codex@openai.com> 1795999006 +0300",
+      "committer_line": "Codex <codex@openai.com> 1795999006 +0300",
+      "message": "fix(dx9): retain shared input through recoverable late answers\n",
+      "commit_object_sha256": "a6e2ce747898b251cbeff217336709de8d0b028b8a3628e2b7156dcd47d933e7",
+      "author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1795999006 +0300"
+      },
+      "committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1795999006 +0300"
+      }
+    },
+    {
+      "number": 3,
+      "item": "B3",
+      "patch": "0003-B3-Lemmylevni-1.1.3.patch",
+      "patch_bytes": 100303,
+      "patch_sha256": "a8230c73f029baea0e3e85817b6c276ddc493536f82984d26510b81c9bb95dbd",
+      "commit": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "tree": "7de4f9bea2cb751001d3a96cc90870016bdc8b23",
+      "parent": "d5740df83369ef25a17d12f2b1f2d7d175b017d0",
+      "author_line": "Codex <codex@openai.com> 1796000077 +0300",
+      "committer_line": "Codex <codex@openai.com> 1796000077 +0300",
+      "message": "fix(dx9): service shared-copy completion before next admission\n",
+      "commit_object_sha256": "3e545bee574aa436da4e5339cdde5e608b164ef4927ef1700c4d91d9d1c1e855",
+      "author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796000077 +0300"
+      },
+      "committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796000077 +0300"
+      }
+    },
+    {
+      "number": 4,
+      "item": "B4",
+      "patch": "0004-B4-Lemmylevni-1.1.3.patch",
+      "patch_bytes": 49704,
+      "patch_sha256": "da0e5d5a7adbc183829eaf0a11ea1e5eb73e62486914dead7c415f12b5eab615",
+      "commit": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
+      "tree": "1f3015af4aafdd4fe30ba97b522f43b1e382eb9f",
+      "parent": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "author_line": "Codex <codex@openai.com> 1796002198 +0300",
+      "committer_line": "Codex <codex@openai.com> 1796002198 +0300",
+      "message": "docs: record B4 rollback after two acceptance attempts\n",
+      "commit_object_sha256": "795b0676dd5749cda3f9596d5b4358f8b446d94fa0ff41fcc9b3f7617d7846ef",
+      "author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796002198 +0300"
+      },
+      "committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796002198 +0300"
+      }
+    },
+    {
+      "number": 5,
+      "item": "B5",
+      "patch": "0005-B5-Lemmylevni-1.1.3.patch",
+      "patch_bytes": 78822,
+      "patch_sha256": "8005cd24d3f4dae0cc4de21138f0e53433caf0e742519d3fc84c2d58297d0e5c",
+      "commit": "0e416d875d4246eebc2d86819cac0d168e5d0e91",
+      "tree": "ba5ae15eedbc60d93681d26e4874e4ecbf9835b2",
+      "parent": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
+      "author_line": "Codex <codex@openai.com> 1796003309 +0300",
+      "committer_line": "Codex <codex@openai.com> 1796003309 +0300",
+      "message": "fix(pacing): add opt-out and policy-applied session inventory\n",
+      "commit_object_sha256": "dc018806fa5a0c940151dbcd9e576f45a747e0cbf5b877e419ae5db3df3f6ff4",
+      "author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796003309 +0300"
+      },
+      "committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796003309 +0300"
+      }
+    },
+    {
+      "number": 6,
+      "item": "B6",
+      "patch": "0006-B6-Lemmylevni-1.1.3.patch",
+      "patch_bytes": 82579,
+      "patch_sha256": "1a29eda68f7782f13318c16f022ed60add61026e3c8099220c1958bee0b8f2f5",
+      "commit": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
+      "tree": "5817b1666cb0b947a7ccd4e4eb6a90488b9e599f",
+      "parent": "0e416d875d4246eebc2d86819cac0d168e5d0e91",
+      "author_line": "Codex <codex@openai.com> 1796005147 +0300",
+      "committer_line": "Codex <codex@openai.com> 1796005147 +0300",
+      "message": "fix(opengl): retain a two-slot child copy ring across native fallbacks\n",
+      "commit_object_sha256": "6568b31ee0f3accbd4dd269a315ea30c341c395874e9b8d2106e4351d036715f",
+      "author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005147 +0300"
+      },
+      "committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005147 +0300"
+      }
+    },
+    {
+      "number": 7,
+      "item": "B7",
+      "patch": "0007-B7-Lemmylevni-1.1.3.patch",
+      "patch_bytes": 51133,
+      "patch_sha256": "d3dbf5a3d5dc8d0a6bed54143764f71b1979ae34b255db4d24107e2f5b9c356e",
+      "commit": "e355337f82a66c135ee49352157961a7e2adec9c",
+      "tree": "94e69ce9031cdcdb6c909ca8a86c2120ac9b2b2b",
+      "parent": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
+      "author_line": "Codex <codex@openai.com> 1796005485 +0300",
+      "committer_line": "Codex <codex@openai.com> 1796005485 +0300",
+      "message": "fix(license): keep the embedded FFX guard inside the MIT source tree\n",
+      "commit_object_sha256": "aa278e53bce6e628f515ecc5d92a9311293548b92374d661ddeacbd2addee980",
+      "author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005485 +0300"
+      },
+      "committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005485 +0300"
+      }
+    },
+    {
+      "number": 8,
+      "item": "D",
+      "patch": "0008-D-Lemmylevni-1.1.3.patch",
+      "patch_bytes": 402623,
+      "patch_sha256": "a7e466f61ec310564469b4fc8c38c6b8011ad7f4b520e426d04c890c5f438888",
+      "commit": "6a8391046e1f605a9d33383150bdbf0031f40be7",
+      "tree": "147d0da2a2af34ade328efbe4e4b8a9147a4c138",
+      "parent": "e355337f82a66c135ee49352157961a7e2adec9c",
+      "author_line": "Codex <codex@openai.com> 1796005861 +0300",
+      "committer_line": "Codex <codex@openai.com> 1796005861 +0300",
+      "message": "build: freeze 1.1.3 identity and verified clean release pipeline\n",
+      "commit_object_sha256": "ab14530a59e43b9cabb1d41bea33df6d9d87451bbb9cf6d6a2bd50592db5071e",
+      "author": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005861 +0300"
+      },
+      "committer": {
+        "name": "Codex",
+        "email": "codex@openai.com",
+        "date": "1796005861 +0300"
+      }
+    }
+  ],
+  "last_commit": "6a8391046e1f605a9d33383150bdbf0031f40be7",
+  "last_tree": "147d0da2a2af34ade328efbe4e4b8a9147a4c138"
+}
