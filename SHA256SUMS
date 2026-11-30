@@ -1,3 +1,4 @@
-056c9d87b8244533ca0fea452cfb3b0bd3374b576fa4e801375ef9ab7864151c  0001-K0-verify-exact-1.1.4-base-and-record-initial-source.patch
-bd1f57f086be1cbffcf9c0141e665911b9c9a082d7c66bb43cf2f29e49f854db  0002-V1-explain-stamp-and-source-path-dependent-binary-di.patch
-f700b2075c315da23fb586d8e7f672ed09ed4a0540ed5adb7624ad8829f033fb  series
+a2a3508d6f27e2533c1b6e65aeb1e4b10264a93f8e093be81f55a6db4c09284c  0001-K0-verify-exact-1.1.4-base-and-record-initial-source.patch
+9a05f2e4bec2455365ee2b1ab3e73cc1aa53cbe4d4be250ef5d204ebd3bd6141  0002-V1-explain-stamp-and-source-path-dependent-binary-di.patch
+d391194e96fa2b6064ef3b5d45821e0786fd682b7830d14d92f9c863f00610a6  0003-E1-expose-F5-confidence-thresholds-without-changing-.patch
+f1e372b12df084a1420a818cfd37eaa806f7db41b88b534c65f9131a71518265  series
