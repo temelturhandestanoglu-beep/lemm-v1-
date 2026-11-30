@@ -447,6 +447,11 @@ static void DrawColourGuardControls(Config* config)
     float colourLimit=manualColour?config->NrColourGuardManualLimit.value_or_default():config->NrColourGuardLimit.value_or_default();
     if(ImGui::SliderFloat("Renk düzeltme sınırı##NrColourGuardLimit",&colourLimit,.25f,2.f,"%.2f durak",ImGuiSliderFlags_AlwaysClamp))
     {if(manualColour)config->NrColourGuardManualLimit=colourLimit;else config->NrColourGuardLimit=colourLimit;}
+    float fidelity=config->NrChromaFidelity.value_or_default();
+    if(ImGui::SliderFloat("Renk sadakati##NrChromaFidelity114",&fidelity,0.f,1.f,"%.2f",ImGuiSliderFlags_AlwaysClamp))
+        config->NrChromaFidelity=fidelity;
+    HelpMarker("0: NR'nin renkleri olduğu gibi. 1: renk tonu ve doygunluk oyunun orijinalinden, ışık ve ayrıntı NR'den."
+               " Yüzlerin ve renklerin NR ile değişmesini sınırlar. Yalnız NR renk koruması açıkken etkilidir.");
     if(ImGui::Button("NR tonunu seç ve kilitle##NrColourGuardCapture")){
         config->NrColourGuardManualLock=true;manualColour=true;
         AmdPreSr::NrColourGuard::RequestCapture();

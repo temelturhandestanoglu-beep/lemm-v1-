@@ -1,0 +1,163 @@
+{
+  "source_revision": "c77447789c1c4a51f7a2826916ee8e8a5806dffa",
+  "before": {
+    "OptiScaler/dlssnr/amd/NrColourGuard.hlsl": "92e80b1b620ee69d08361f14adea93780b2340ce1ce328513668e5fab948f9ca",
+    "OptiScaler/dlssnr/amd/NrColourGuardPalette.h": "34ee44ed0cfeb6113053ce35c790b855651b8ad20206653472114614a72adb61",
+    "OptiScaler/dlssnr/amd/NrColourGuardCore.h": "9a097c7956c90f71cbbaba90d4b2a00037d545ecc8550c2292cc2e49ca6b06ed"
+  },
+  "commands": [
+    {
+      "name": "portable-unit-api-red",
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-O2",
+        "/workspace/scratch/a61e04918716/src/tests/nr_chroma_fidelity114.cpp",
+        "-o",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-red/nr-chroma-unit"
+      ],
+      "exit_code": 1
+    },
+    {
+      "name": "baseline-spirv-Tiles",
+      "command": [
+        "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+        "-spirv",
+        "-T",
+        "cs_6_0",
+        "-E",
+        "Tiles",
+        "-O3",
+        "-HV",
+        "2016",
+        "-Ges",
+        "-WX",
+        "-fspv-target-env=vulkan1.1",
+        "-fspv-use-unknown-image-format",
+        "-fvk-t-shift",
+        "0",
+        "0",
+        "-fvk-u-shift",
+        "2",
+        "0",
+        "-fvk-b-shift",
+        "5",
+        "0",
+        "/workspace/scratch/a61e04918716/src/OptiScaler/dlssnr/amd/NrColourGuard.hlsl",
+        "-Fo",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-red/spirv/Tiles.spv"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "baseline-spirv-Reduce",
+      "command": [
+        "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+        "-spirv",
+        "-T",
+        "cs_6_0",
+        "-E",
+        "Reduce",
+        "-O3",
+        "-HV",
+        "2016",
+        "-Ges",
+        "-WX",
+        "-fspv-target-env=vulkan1.1",
+        "-fspv-use-unknown-image-format",
+        "-fvk-t-shift",
+        "0",
+        "0",
+        "-fvk-u-shift",
+        "2",
+        "0",
+        "-fvk-b-shift",
+        "5",
+        "0",
+        "/workspace/scratch/a61e04918716/src/OptiScaler/dlssnr/amd/NrColourGuard.hlsl",
+        "-Fo",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-red/spirv/Reduce.spv"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "baseline-spirv-Apply",
+      "command": [
+        "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+        "-spirv",
+        "-T",
+        "cs_6_0",
+        "-E",
+        "Apply",
+        "-O3",
+        "-HV",
+        "2016",
+        "-Ges",
+        "-WX",
+        "-fspv-target-env=vulkan1.1",
+        "-fspv-use-unknown-image-format",
+        "-fvk-t-shift",
+        "0",
+        "0",
+        "-fvk-u-shift",
+        "2",
+        "0",
+        "-fvk-b-shift",
+        "5",
+        "0",
+        "/workspace/scratch/a61e04918716/src/OptiScaler/dlssnr/amd/NrColourGuard.hlsl",
+        "-Fo",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-red/spirv/Apply.spv"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "compile-actual-shader-fixture",
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-O2",
+        "-I/workspace/scratch/a61e04918716/src/external/vulkan/include",
+        "/workspace/scratch/a61e04918716/src/tests/nr_colour_guard_vulkan.cpp",
+        "-Wl,-l:libvulkan.so.1",
+        "-o",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-red/vulkan-test"
+      ],
+      "exit_code": 0
+    },
+    {
+      "name": "baseline-actual-shader-behavior-red",
+      "command": [
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-red/vulkan-test",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-red/spirv",
+        "--chroma-only",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-red/chroma-zero.bin"
+      ],
+      "exit_code": 1
+    }
+  ],
+  "windows_executed": false,
+  "gpu_hardware_executed": false,
+  "started": 1796029108.034342,
+  "missing_api_compile_red": true,
+  "actual_shader_behavior_red": true,
+  "after": {
+    "OptiScaler/dlssnr/amd/NrColourGuard.hlsl": "92e80b1b620ee69d08361f14adea93780b2340ce1ce328513668e5fab948f9ca",
+    "OptiScaler/dlssnr/amd/NrColourGuardPalette.h": "34ee44ed0cfeb6113053ce35c790b855651b8ad20206653472114614a72adb61",
+    "OptiScaler/dlssnr/amd/NrColourGuardCore.h": "9a097c7956c90f71cbbaba90d4b2a00037d545ecc8550c2292cc2e49ca6b06ed"
+  },
+  "source_unchanged": true,
+  "ended": 1796029143.8246071,
+  "baseline_zero": {
+    "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-red/chroma-zero.bin",
+    "bytes": 524288,
+    "sha256": "76c57dcd17cd341af4d84a5c5e47962e82c77f3d9bb4836df524938e143b799c"
+  },
+  "test_sha256": {
+    "tests/nr_chroma_fidelity114.cpp": "fd722e31f10bb77c99a9be11f6e6de70ec56baf69795438653982caed20e0ac2",
+    "tests/nr_colour_guard_vulkan.cpp": "0b4fbd184889fd67aaee5b765be145b99151ac02631abbc8306cbbc5186caf57",
+    "tools/test-nr-colour-guard.py": "8c09a00ee4c4be0951563436c4ef47df5d84142146df3f1a6f1e70136997ffa4",
+    "tests/frame_admission_140_present.h": "e1b9bb1aa1e5e655e050656dbbaef92f44bf8f69de6f86f9d4b44fc8e0c4d3cd",
+    "tests/present_source_detail.cpp.in": "241872d4550f83a876e8337ccd83c7dd1a2dd4bb9dc0cd333a3827b33b9cc081"
+  }
+}

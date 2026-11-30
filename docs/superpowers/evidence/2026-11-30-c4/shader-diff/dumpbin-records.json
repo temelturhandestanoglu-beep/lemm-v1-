@@ -1,0 +1,62 @@
+[
+  {
+    "label": "baseline",
+    "stage": "tiles",
+    "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-baseline-shader/tiles/NrColourGuardTilesShader.cso",
+    "bytes": 8244,
+    "sha256": "ed14515b291c055959fe2d47bde76d61af00e8c14796a1dfac0259ca0416863b",
+    "command": [
+      "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+      "-dumpbin",
+      "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-baseline-shader/tiles/NrColourGuardTilesShader.cso"
+    ],
+    "exit_code": 0,
+    "disassembly": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-shader-diff/tiles-baseline.ll",
+    "disassembly_sha256": "fd47bb5ef4730b0f06ae1ab0ce6f41afa1d5a6f8cc3ebdc1c8ce89f0ffdaad28"
+  },
+  {
+    "label": "baseline",
+    "stage": "reduce",
+    "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-baseline-shader/reduce/NrColourGuardReduceShader.cso",
+    "bytes": 62500,
+    "sha256": "3a536302dea0d0cfd03a3d29cd75719aa9f582b55529671793c2fa7e93366b1f",
+    "command": [
+      "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+      "-dumpbin",
+      "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-baseline-shader/reduce/NrColourGuardReduceShader.cso"
+    ],
+    "exit_code": 0,
+    "disassembly": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-shader-diff/reduce-baseline.ll",
+    "disassembly_sha256": "6077b47dfa1876c54d3c2019ebb3e3d631ab4fccb6bebca8aacdfb8daa835467"
+  },
+  {
+    "label": "current",
+    "stage": "tiles",
+    "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-shader-generated/tiles/NrColourGuardTilesShader.cso",
+    "bytes": 8244,
+    "sha256": "908f7fe546039c3c220a438b763f1879f5f72026605657d08977f5002f4d2084",
+    "command": [
+      "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+      "-dumpbin",
+      "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-shader-generated/tiles/NrColourGuardTilesShader.cso"
+    ],
+    "exit_code": 0,
+    "disassembly": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-shader-diff/tiles-current.ll",
+    "disassembly_sha256": "52630e4b4ee6d593842c07baa76ce7503a1e8f9304796c852f2581d5d68e5761"
+  },
+  {
+    "label": "current",
+    "stage": "reduce",
+    "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-shader-generated/reduce/NrColourGuardReduceShader.cso",
+    "bytes": 62504,
+    "sha256": "5f2f2e4283f2a71366d349b13264a90fcfcba0a6c7c12b0ded9592057215edcd",
+    "command": [
+      "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+      "-dumpbin",
+      "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-shader-generated/reduce/NrColourGuardReduceShader.cso"
+    ],
+    "exit_code": 0,
+    "disassembly": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C4-shader-diff/reduce-current.ll",
+    "disassembly_sha256": "402bf5b708a90501d6e5f8833ee95b5356a1c4648d0585d03a463badd2ac3a8b"
+  }
+]

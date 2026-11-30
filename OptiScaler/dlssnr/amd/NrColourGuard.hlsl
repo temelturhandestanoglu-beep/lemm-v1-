@@ -9,6 +9,7 @@ RWStructuredBuffer<float4> statistics : register(u2);
 cbuffer Parameters : register(b0) {
     uint width,height,tilesX,captureToken;
     uint epoch,resetReference;float correctionLimit;float elapsed;
+    float chromaFidelity;
 }
 cbuffer ModelAdmission : register(b1) {uint modelAdmitted;}
 #define NCG_BANKS 4
@@ -205,5 +206,6 @@ void Apply(uint3 id:SV_DispatchThreadID){
     if(modelAdmitted==0){composed[id.xy]=float4(model.r,model.g,model.b,model.a);return;}
     float4 v=state[NCG_SHIFT];NcgEstimate shift={v.x,v.y,v.z,0};
     NcgColour result=NcgCorrect(model,shift);
+    if(chromaFidelity>0.f)result=NcgChromaFidelity(result,Colour(sourcePicture.Load(int3(id.xy,0))),chromaFidelity);
     composed[id.xy]=float4(result.r,result.g,result.b,result.a);
 }

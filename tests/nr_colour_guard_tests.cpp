@@ -60,7 +60,7 @@ int main(){
 
  // Actual runtime telemetry clears prior admission at Begin/Prepared, including
  // Fast-disabled real NR. A covering consumer fence alone never authorizes it.
- DlssNr::MochizukiFast::Telemetry fast;nr::fast::FramePlan plan{};plan.requested.on=false;
+ DlssNr::MochizukiFast::Telemetry fast;nr::lemmy_fast::FramePlan plan{};plan.requested.on=false;
  auto attempt=fast.Begin(100,17);fast.Prepared(attempt,plan,101);
  info={};info.struct_size=sizeof info;info.model_generation=2;info.model_settings_generation=3;info.prepared_colour_flags=1;
  fast.CopyTo(info);assert(!MochizukiColour::Admitted(&info,17,2,3));

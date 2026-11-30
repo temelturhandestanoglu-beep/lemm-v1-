@@ -334,6 +334,7 @@ class Config
     // Spatial source-detail composition; only the native D3D12 Present SDR path consumes it.
     CustomOptional<bool> NrColourGuard { true }; // Automatic source-conditioned NR tone reference; SDR Present only.
     CustomOptional<float> NrColourGuardLimit { 1.0f }; // .25..2 stops; no image-history blend.
+    CustomOptional<float> NrChromaFidelity { 0.0f };
     CustomOptional<bool> NrColourGuardManualLock { false }; // Explicit capture; no automatic replacement.
     CustomOptional<float> NrColourGuardManualLimit { 2.0f }; // Independent stronger manual bound; same confidence gates.
     CustomOptional<bool> NrSourceDetail { false };

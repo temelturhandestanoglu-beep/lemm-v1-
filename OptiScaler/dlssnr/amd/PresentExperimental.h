@@ -2387,7 +2387,7 @@ struct Context
                 {
                     if (!colourGuard) colourGuard = new AmdPreSr::NrColourGuard::Dx12(device.Get(), fence.Get(), telemetryId);
                     colourGuard->Observe(true);
-                    result = GuideProgress::Call(GuideDetail::ColourRecord, [&] { return colourGuard->Record(cmd.Get(), input.Get(), result, width, height, colourLimit, preparedIdentity,manualColour); });
+                    result = GuideProgress::Call(GuideDetail::ColourRecord, [&] { return colourGuard->Record(cmd.Get(), input.Get(), result, width, height, colourLimit, preparedIdentity,manualColour,std::clamp(cfg.NrChromaFidelity.value_or_default(),0.f,1.f)); });
                 }
                 else if (colourRequested && !colourSupported)
                 {

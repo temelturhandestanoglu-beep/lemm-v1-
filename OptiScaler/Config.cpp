@@ -7,6 +7,7 @@
 #include <telemetry/FrameDropTrace.h>
 
 #include "Config.h"
+#include <cmath>
 
 #include "Util.h"
 
@@ -549,6 +550,8 @@ bool Config::Reload(std::filesystem::path iniPath)
             NrExposureGuard.set_from_config(readBool("DlssNr", "NrExposureGuard"));
             NrColourGuard.set_from_config(readBool("DlssNr", "NrColourGuard"));
             NrColourGuardLimit.set_from_config(readFloat("DlssNr", "NrColourGuardLimit"));
+            if(auto value=readFloat("DlssNr","NrChromaFidelity");value.has_value())
+                NrChromaFidelity.set_from_config(std::isfinite(*value)?std::clamp(*value,0.f,1.f):0.f);
             NrColourGuardManualLock.set_from_config(readBool("DlssNr", "NrColourGuardManualLock"));
             NrColourGuardManualLimit.set_from_config(readFloat("DlssNr", "NrColourGuardManualLimit"));
             NrSourceDetail.set_from_config(readBool("DlssNr", "NrSourceDetail"));
@@ -1883,6 +1886,7 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "NrQueueBudgetMs", GetIntValue(Instance()->NrQueueBudgetMs.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuard", GetBoolValue(Instance()->NrColourGuard.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuardLimit", GetFloatValue(Instance()->NrColourGuardLimit.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "NrChromaFidelity", GetFloatValue(Instance()->NrChromaFidelity.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuardManualLock", GetBoolValue(Instance()->NrColourGuardManualLock.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuardManualLimit", GetFloatValue(Instance()->NrColourGuardManualLimit.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrSourceDetail", GetBoolValue(Instance()->NrSourceDetail.value_for_config()).c_str());

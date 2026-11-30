@@ -1,0 +1,206 @@
+{
+  "passed": true,
+  "dxc_dumpbin_exit_codes": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "stages": [
+    {
+      "stage": "tiles",
+      "executable_functions": 1,
+      "executable_function_lines": 1038,
+      "llvm_instruction_lines": 986,
+      "executable_functions_identical": true,
+      "executable_function_sha256": "68d461a6ccf4481da9181eaad417fb6a3208e729cffa244f3832d720f3dd299f",
+      "intrinsic_declarations_identical": true,
+      "declaration_count": 10,
+      "normalized_entire_disassembly_identical": true,
+      "normalized_disassembly_sha256": "df9f37016feb13888aef93764c692645306daf2322ca88bf9cad38ef00d569c3",
+      "changed_lines": 4,
+      "allowed_differences": [
+        "shader hash",
+        "cbuffer reflection size 32 -> 36",
+        "Parameters LLVM type gains ninth float",
+        "cbuffer resource metadata size 32 -> 36"
+      ],
+      "containers": {
+        "baseline": {
+          "container_version": 1,
+          "bytes": 8244,
+          "parts": {
+            "SFI0": {
+              "offset": 56,
+              "bytes": 8,
+              "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+            },
+            "ISG1": {
+              "offset": 72,
+              "bytes": 8,
+              "sha256": "7b742c398b1a841a160d67298c4e11857acc1db71c3f90509722ca74733cb814"
+            },
+            "OSG1": {
+              "offset": 88,
+              "bytes": 8,
+              "sha256": "7b742c398b1a841a160d67298c4e11857acc1db71c3f90509722ca74733cb814"
+            },
+            "PSV0": {
+              "offset": 104,
+              "bytes": 200,
+              "sha256": "4a99aa43be28f11f09fcf13beb83373fd396dc9612e9a4c562826805b08f2c97"
+            },
+            "HASH": {
+              "offset": 312,
+              "bytes": 20,
+              "sha256": "1315d1e477e41537ab65e5bbaed6e36b6cc60f74fd8c15ea8da60d77e03fe22e"
+            },
+            "DXIL": {
+              "offset": 340,
+              "bytes": 7896,
+              "sha256": "4f91d1199c0b6dda9d969182bee003b22e1b28f72ae72a34d0d735239f0f3870"
+            }
+          }
+        },
+        "current": {
+          "container_version": 1,
+          "bytes": 8244,
+          "parts": {
+            "SFI0": {
+              "offset": 56,
+              "bytes": 8,
+              "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+            },
+            "ISG1": {
+              "offset": 72,
+              "bytes": 8,
+              "sha256": "7b742c398b1a841a160d67298c4e11857acc1db71c3f90509722ca74733cb814"
+            },
+            "OSG1": {
+              "offset": 88,
+              "bytes": 8,
+              "sha256": "7b742c398b1a841a160d67298c4e11857acc1db71c3f90509722ca74733cb814"
+            },
+            "PSV0": {
+              "offset": 104,
+              "bytes": 200,
+              "sha256": "4a99aa43be28f11f09fcf13beb83373fd396dc9612e9a4c562826805b08f2c97"
+            },
+            "HASH": {
+              "offset": 312,
+              "bytes": 20,
+              "sha256": "add0bf574ba8990855678477b1cf679cef10bc4f35a53d71b09ce91f9919c728"
+            },
+            "DXIL": {
+              "offset": 340,
+              "bytes": 7896,
+              "sha256": "f8c64eff7270a58f65dd65d73f1f6597290f3cfd855076973956cb35f03219a7"
+            }
+          }
+        }
+      },
+      "changed_container_parts": [
+        "HASH",
+        "DXIL"
+      ]
+    },
+    {
+      "stage": "reduce",
+      "executable_functions": 1,
+      "executable_function_lines": 9532,
+      "llvm_instruction_lines": 9054,
+      "executable_functions_identical": true,
+      "executable_function_sha256": "2456ed17e778028ea2f2d4dfdbdcd42aa0edff22945f905837b7a1324fe5bd44",
+      "intrinsic_declarations_identical": true,
+      "declaration_count": 9,
+      "normalized_entire_disassembly_identical": true,
+      "normalized_disassembly_sha256": "c60fdbcdd6375483be4658a335a5af3a145fe3857f09da0d6692fa56a61af234",
+      "changed_lines": 4,
+      "allowed_differences": [
+        "shader hash",
+        "cbuffer reflection size 32 -> 36",
+        "Parameters LLVM type gains ninth float",
+        "cbuffer resource metadata size 32 -> 36"
+      ],
+      "containers": {
+        "baseline": {
+          "container_version": 1,
+          "bytes": 62500,
+          "parts": {
+            "SFI0": {
+              "offset": 56,
+              "bytes": 8,
+              "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+            },
+            "ISG1": {
+              "offset": 72,
+              "bytes": 8,
+              "sha256": "7b742c398b1a841a160d67298c4e11857acc1db71c3f90509722ca74733cb814"
+            },
+            "OSG1": {
+              "offset": 88,
+              "bytes": 8,
+              "sha256": "7b742c398b1a841a160d67298c4e11857acc1db71c3f90509722ca74733cb814"
+            },
+            "PSV0": {
+              "offset": 104,
+              "bytes": 176,
+              "sha256": "60700775b8d1a74324e23ae09144cc53257035fd3db7404b1164340ff6f59b3b"
+            },
+            "HASH": {
+              "offset": 288,
+              "bytes": 20,
+              "sha256": "28cf4d9f7b84881044b42c1c0c0de7fd9eb578a54c7822b9e7773be6e6269541"
+            },
+            "DXIL": {
+              "offset": 316,
+              "bytes": 62176,
+              "sha256": "41fa6348daa9e6b88493be2b0ac709ba1022247879590455a79e391538a240b3"
+            }
+          }
+        },
+        "current": {
+          "container_version": 1,
+          "bytes": 62504,
+          "parts": {
+            "SFI0": {
+              "offset": 56,
+              "bytes": 8,
+              "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+            },
+            "ISG1": {
+              "offset": 72,
+              "bytes": 8,
+              "sha256": "7b742c398b1a841a160d67298c4e11857acc1db71c3f90509722ca74733cb814"
+            },
+            "OSG1": {
+              "offset": 88,
+              "bytes": 8,
+              "sha256": "7b742c398b1a841a160d67298c4e11857acc1db71c3f90509722ca74733cb814"
+            },
+            "PSV0": {
+              "offset": 104,
+              "bytes": 176,
+              "sha256": "60700775b8d1a74324e23ae09144cc53257035fd3db7404b1164340ff6f59b3b"
+            },
+            "HASH": {
+              "offset": 288,
+              "bytes": 20,
+              "sha256": "1a54d18dd3b2d6cbfb95954cfb9251df9fad4d7b6cc1dd7ef952ace29f6ff128"
+            },
+            "DXIL": {
+              "offset": 316,
+              "bytes": 62180,
+              "sha256": "88dc266b9f897a6c83c8522c437794980910eb279f96f91c0f3e28e7354fba85"
+            }
+          }
+        }
+      },
+      "changed_container_parts": [
+        "HASH",
+        "DXIL"
+      ]
+    }
+  ],
+  "scope": "Exact pinned DXC textual DXIL disassembly and DXBC container comparison; function definitions and declarations match byte-for-byte. This proves unchanged DXIL instruction text, not vendor final GPU machine code."
+}

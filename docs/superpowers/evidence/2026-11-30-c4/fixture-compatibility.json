@@ -1,0 +1,26 @@
+{
+  "baseline_revision": "89d2bd934c325ad486161dc25aedabfd2e3c32d0",
+  "source_comparison": [
+    {
+      "path": "tests/nr_colour_guard_tests.cpp",
+      "baseline_sha256": "bf3041f96ed3f20fa808b5c735991bc1db156273fc5f1563858ad8908355a300",
+      "current_sha256": "fa59f067865c7d3a40cd1b435a629be32a3b84918ed606f3a666f0ff7b0d0152",
+      "identical": false
+    },
+    {
+      "path": "third_party/mochizuki/windows/src/core/nr_fast_frame_plan.hpp",
+      "baseline_sha256": "96095fa6b9550325e589017f870ab8b67661fa32b24e8c7553207da9be044bca",
+      "current_sha256": "96095fa6b9550325e589017f870ab8b67661fa32b24e8c7553207da9be044bca",
+      "identical": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiFastTelemetry.h",
+      "baseline_sha256": "684e91d8f87fec4f489db1d66a6c0d19c3f6d77edd547bcdb2c4ff1be9a3326c",
+      "current_sha256": "684e91d8f87fec4f489db1d66a6c0d19c3f6d77edd547bcdb2c4ff1be9a3326c",
+      "identical": true
+    }
+  ],
+  "failure_log_sha256": "73efe776c83034d324cec41630031ebf5bb79ccde09a4cee62a2d8a140bb62f8",
+  "reason": "Existing baseline test refers to nr::fast::FramePlan, while unchanged production declares nr::lemmy_fast::FramePlan.",
+  "fixture_only_replacement": "nr::fast::FramePlan -> nr::lemmy_fast::FramePlan"
+}

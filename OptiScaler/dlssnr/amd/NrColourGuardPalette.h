@@ -76,5 +76,18 @@ NCP_INLINE NcgColour NcgCorrect(NcgColour model,NcgEstimate shift){
     q.r=NcgEncode(n.r+(q.r-n.r)*mix);q.g=NcgEncode(n.g+(q.g-n.g)*mix);q.b=NcgEncode(n.b+(q.b-n.b)*mix);q.a=model.a;
     return q;
 }
+// 1.1.4 C4: keep the corrected NR luminance, move chromaticity toward the game's source.
+NCP_INLINE NcgColour NcgChromaFidelity(NcgColour corrected,NcgColour source,float fidelity){
+    if(!(fidelity>0.f)||!NcgValidColour(corrected)||!NcgValidColour(source))return corrected;
+    fidelity=NcgMin(fidelity,1.f);
+    NcgColour n=corrected;n.r=NcgDecode(n.r);n.g=NcgDecode(n.g);n.b=NcgDecode(n.b);
+    NcgColour s=source;s.r=NcgDecode(s.r);s.g=NcgDecode(s.g);s.b=NcgDecode(s.b);
+    float ny=NcgLuma(n),sy=NcgLuma(s);if(ny<=1e-7f||sy<=1e-7f)return corrected;
+    float k=ny/sy;NcgColour q=s;q.r*=k;q.g*=k;q.b*=k;           // source hue/saturation at NR luminance
+    float mix=fidelity*NcgMin(NcgGamut(n.r,q.r),NcgMin(NcgGamut(n.g,q.g),NcgGamut(n.b,q.b)));
+    NcgColour o=corrected;
+    o.r=NcgEncode(n.r+(q.r-n.r)*mix);o.g=NcgEncode(n.g+(q.g-n.g)*mix);o.b=NcgEncode(n.b+(q.b-n.b)*mix);
+    return o;
+}
 #undef NCP_INLINE
 #endif

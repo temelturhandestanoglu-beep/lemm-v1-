@@ -1,0 +1,26 @@
+[
+  {
+    "stage": "Tiles",
+    "identical": false,
+    "old_bytes": 8244,
+    "new_bytes": 8244,
+    "old_sha256": "ed14515b291c055959fe2d47bde76d61af00e8c14796a1dfac0259ca0416863b",
+    "new_sha256": "908f7fe546039c3c220a438b763f1879f5f72026605657d08977f5002f4d2084"
+  },
+  {
+    "stage": "Reduce",
+    "identical": false,
+    "old_bytes": 62500,
+    "new_bytes": 62504,
+    "old_sha256": "3a536302dea0d0cfd03a3d29cd75719aa9f582b55529671793c2fa7e93366b1f",
+    "new_sha256": "5f2f2e4283f2a71366d349b13264a90fcfcba0a6c7c12b0ded9592057215edcd"
+  },
+  {
+    "stage": "Apply",
+    "identical": false,
+    "old_bytes": 3236,
+    "new_bytes": 4288,
+    "old_sha256": "7c1fec894505a4716c3105185bba41d04e8821b7344cbe77ed9c959ea75ba545",
+    "new_sha256": "fffa0321dcc39e5062bb296cb3f10f674ab4bcb368d7b0cfc504a56d848537da"
+  }
+]

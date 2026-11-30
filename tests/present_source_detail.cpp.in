@@ -21,7 +21,7 @@ constexpr int DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709=0,HDR=12;
 struct Colour{bool valid=false;int dxgiColorSpace=0;};struct State{Colour outputColorSpace;static State& Instance(){static State s;return s;}};
 bool SdrBackBuffer(int f){return f==28||(f==24&&State::Instance().outputColorSpace.dxgiColorSpace==0);}
 template<class T>struct Option{T value{};T value_or_default()const{return value;}};
-struct Config{Option<bool> NrColourGuard{false};Option<bool> NrColourGuardManualLock{false};Option<float> NrColourGuardManualLimit{2.f};Option<float> NrColourGuardLimit{1.f};Option<bool> NrSourceDetail{false};Option<float> NrSourceDetailStrength{.75f};static Config* Instance(){static Config c;return &c;}};
+struct Config{Option<bool> NrColourGuard{false};Option<bool> NrColourGuardManualLock{false};Option<float> NrColourGuardManualLimit{2.f};Option<float> NrColourGuardLimit{1.f};Option<float> NrChromaFidelity{0.f};Option<bool> NrSourceDetail{false};Option<float> NrSourceDetailStrength{.75f};static Config* Instance(){static Config c;return &c;}};
 namespace AmdPreSr::NrColourGuard { struct Dx12 {template<class... T>Dx12(T...){ } void Observe(bool){} template<class... T>ID3D12Resource* Record(Cmd*,ID3D12Resource*,ID3D12Resource* result,T...){return result;} }; }
 ID3D12Resource sourceImage{1},modelImage{2},detailImage{3};
 unsigned detailCreated=0,detailRecords=0,lutRecords=0;ID3D12Resource* lutInput=nullptr;

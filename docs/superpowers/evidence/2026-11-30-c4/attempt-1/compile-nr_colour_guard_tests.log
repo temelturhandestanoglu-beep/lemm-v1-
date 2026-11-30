@@ -1,0 +1,13 @@
+/workspace/scratch/a61e04918716/src/tests/nr_colour_guard_tests.cpp: In function ‘int main()’:
+/workspace/scratch/a61e04918716/src/tests/nr_colour_guard_tests.cpp:63:44: error: ‘nr::fast’ has not been declared
+   63 |  DlssNr::MochizukiFast::Telemetry fast;nr::fast::FramePlan plan{};plan.requested.on=false;
+      |                                            ^~~~
+/workspace/scratch/a61e04918716/src/tests/nr_colour_guard_tests.cpp:63:67: error: ‘plan’ was not declared in this scope; did you mean ‘nr::lemmy_fast::plan’?
+   63 |  DlssNr::MochizukiFast::Telemetry fast;nr::fast::FramePlan plan{};plan.requested.on=false;
+      |                                                                   ^~~~
+      |                                                                   nr::lemmy_fast::plan
+In file included from /workspace/scratch/a61e04918716/src/tests/../OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiFastTelemetry.h:3,
+                 from /workspace/scratch/a61e04918716/src/tests/nr_colour_guard_tests.cpp:2:
+/workspace/scratch/a61e04918716/src/tests/../OptiScaler/dlssnr/backend/mochizuki_runtime/../../../../third_party/mochizuki/windows/src/core/nr_fast_frame_plan.hpp:52:18: note: ‘nr::lemmy_fast::plan’ declared here
+   52 | inline FramePlan plan(const Settings& requested, uint32_t passes, const void* runtime, bool available) {
+      |                  ^~~~

@@ -16,7 +16,7 @@ struct Option {float value;float value_or_default()const{return value;}};
 struct BoolOption {bool value;bool value_or_default()const{return value;}};
 struct Config {
  Option MochizukiStabilizerStrength{1},MochizukiStabilizerThreshold{1},NrColourGuardLimit{1},NrSourceDetailStrength{1},NrSourceDetail{1};
- BoolOption NrColourGuard{true},NrColourGuardManualLock{false};Option NrColourGuardManualLimit{2};
+ BoolOption NrColourGuard{true},NrColourGuardManualLock{false};Option NrColourGuardManualLimit{2},NrChromaFidelity{0};
  static Config* Instance(){static Config c;return &c;}
 };
 constexpr int D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=3,D3D12_RESOURCE_STATE_COMMON=0,D3D12_RESOURCE_STATE_COPY_SOURCE=4,D3D12_RESOURCE_STATE_COPY_DEST=5;
@@ -27,7 +27,7 @@ struct Effect {
  template<class... T>Effect(T...){}
  ID3D12Resource* Change(Command* c,ID3D12Resource* r,int delta){++recorded;c->actions.push_back([this,r,delta]{out.pixel=r->pixel+delta;});return &out;}
  template<class T>ID3D12Resource* Record(Command* c,T,ID3D12Resource* r,bool continuous,float,float,ID3D12Resource*){blend=continuous;return Change(c,r,continuous?100:1);}
- template<class T>ID3D12Resource* Record(Command* c,ID3D12Resource*,ID3D12Resource* r,unsigned,unsigned,float strength,T,bool manual=false){lastManual=manual;lastStrength=strength;return Change(c,r,1);}
+ template<class T>ID3D12Resource* Record(Command* c,ID3D12Resource*,ID3D12Resource* r,unsigned,unsigned,float strength,T,bool manual=false,float fidelity=0){(void)fidelity;lastManual=manual;lastStrength=strength;return Change(c,r,1);}
  template<class T>ID3D12Resource* Record(Command* c,ID3D12Resource*,ID3D12Resource*,ID3D12Resource* r,unsigned,unsigned,float,T){return reject?r:Change(c,r,1);}
  ID3D12Resource* Record(Command* c,ID3D12Resource* r,unsigned,unsigned,bool){return Change(c,r,5);}
  void Observe(bool active){if(mode.Observe(active))++transitions;}void Idle(){}void Invalidate(){}bool WantsAdmission(Command*){return true;}

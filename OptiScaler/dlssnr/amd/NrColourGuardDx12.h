@@ -10,6 +10,7 @@
 #include <wrl/client.h>
 #include <memory>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <initializer_list>
 
@@ -48,8 +49,8 @@ class Dx12 final
     ComPtr<IUnknown> deviceIdentity, fenceIdentity;
     std::uintptr_t owner;
     std::unique_ptr<Slot> slot;
-    struct Constants { UINT width,height,tilesX,captureToken,epoch,resetReference;float correctionLimit,elapsed; };
-    static_assert(sizeof(Constants) == 32);
+    struct Constants { UINT width,height,tilesX,captureToken,epoch,resetReference;float correctionLimit,elapsed,chromaFidelity; };
+    static_assert(sizeof(Constants) == 36);
     FrameIdentity referenceIdentity{};
     ReferenceMode mode;
     uint32_t lastRequest=0;
@@ -93,7 +94,7 @@ class Dx12 final
         D3D12_ROOT_PARAMETER params[3]{};
         params[0].ParameterType=D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
         params[0].DescriptorTable={2,ranges};
-        params[1].ParameterType=D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;params[1].Constants={0,0,8};
+        params[1].ParameterType=D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;params[1].Constants={0,0,9};
         params[2].ParameterType=D3D12_ROOT_PARAMETER_TYPE_CBV;params[2].Descriptor={1,0};
         D3D12_ROOT_SIGNATURE_DESC desc{};desc.NumParameters=3;desc.pParameters=params;
         ComPtr<ID3DBlob> blob,errors;ComPtr<ID3D12RootSignature> root;
@@ -183,8 +184,9 @@ class Dx12 final
         else if(PublishedStatus.load()!=Status::Requested)PublishedStatus.store(Status::NeedReference);
     }
     ID3D12Resource* Record(ID3D12GraphicsCommandList* cmd, ID3D12Resource* source, ID3D12Resource* model,
-                          UINT width, UINT height, float strength, const FrameIdentity& identity,bool manualLock=false)
+                          UINT width, UINT height, float strength, const FrameIdentity& identity,bool manualLock=false,float chromaFidelity=0.f)
     {
+        if(!std::isfinite(chromaFidelity)||chromaFidelity<0.f||chromaFidelity>1.f)chromaFidelity=0.f;
         if(mode.SelectManual(manualLock)){
             referenceReady=false;referenceIdentity={};lastFrameTick=lastStatusTick=0;
             if(PublishedStatus.load()!=Status::Requested)PublishedStatus.store(Status::NeedReference);
@@ -283,13 +285,13 @@ class Dx12 final
         const float dt=lastFrameTick?std::min(.1f,float(tick-lastFrameTick)*.001f):0.f;
         lastFrameTick=tick;
         // bit 0 resets storage; bit 1 forbids automatic reference learning/replacement.
-        const Constants constants{width,height,tilesX,capture,mode.epoch,(s.initialized?0u:1u)|(manualLock?2u:0u),strength,dt};
+        const Constants constants{width,height,tilesX,capture,mode.epoch,(s.initialized?0u:1u)|(manualLock?2u:0u),strength,dt,chromaFidelity};
         Barrier(cmd,s.output.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         ID3D12DescriptorHeap* heaps[] = {s.heap.Get()};
         cmd->SetDescriptorHeaps(1,heaps);
         cmd->SetComputeRootSignature(s.root.Get());
         cmd->SetComputeRootDescriptorTable(0,s.heap->GetGPUDescriptorHandleForHeapStart());
-        cmd->SetComputeRoot32BitConstants(1,8,&constants,0);
+        cmd->SetComputeRoot32BitConstants(1,9,&constants,0);
         cmd->SetComputeRootConstantBufferView(2,s.admission->GetGPUVirtualAddress());
         cmd->SetPipelineState(s.tiles.Get());cmd->Dispatch(tilesX,tilesY,1);Uav(cmd,s.statistics.Get());
         cmd->SetPipelineState(s.reduce.Get());cmd->Dispatch(1,1,1);Uav(cmd,s.state.Get());

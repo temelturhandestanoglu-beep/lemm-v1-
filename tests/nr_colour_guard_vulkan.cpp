@@ -14,7 +14,8 @@
 void check(VkResult r){if(r!=VK_SUCCESS)throw std::runtime_error("Vulkan error "+std::to_string(r));}
 struct Buffer {VkBuffer handle{};VkDeviceMemory memory{};void* mapped{};VkDeviceSize bytes{};};
 struct Image {VkImage handle{};VkImageView view{};VkDeviceMemory memory{};};
-struct Params {uint32_t width,height,tilesX,capture,epoch,reset;float limit,dt;};
+struct Params {uint32_t width,height,tilesX,capture,epoch,reset;float limit,dt,chromaFidelity;};
+static_assert(sizeof(Params)==36);
 struct Harness {
  VkInstance instance{};VkPhysicalDevice physical{};VkDevice device{};VkQueue queue{};uint32_t family{};
  VkCommandPool pool{};VkCommandBuffer cmd{};VkDescriptorSetLayout setLayout{};VkPipelineLayout layout{};
@@ -36,7 +37,7 @@ struct Harness {
  VkDescriptorImageInfo images[]={{VK_NULL_HANDLE,source.view,VK_IMAGE_LAYOUT_GENERAL},{VK_NULL_HANDLE,model.view,VK_IMAGE_LAYOUT_GENERAL},{VK_NULL_HANDLE,output.view,VK_IMAGE_LAYOUT_GENERAL}};VkDescriptorBufferInfo buffers[]={{state.handle,0,state.bytes},{stats.handle,0,stats.bytes},{uniform.handle,0,uniform.bytes},{admission.handle,0,admission.bytes}};VkWriteDescriptorSet writes[7]{};for(int i=0;i<7;++i){writes[i]={VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};writes[i].dstSet=set;writes[i].dstBinding=i;writes[i].descriptorCount=1;writes[i].descriptorType=types[i];if(i<3)writes[i].pImageInfo=&images[i];else writes[i].pBufferInfo=&buffers[i-3];}vkUpdateDescriptorSets(device,7,writes,0,nullptr);
  const char* entries[]={"Tiles","Reduce","Apply"};for(int i=0;i<3;++i){std::ifstream f(path+"/"+entries[i]+".spv",std::ios::binary|std::ios::ate);if(!f)throw std::runtime_error("missing SPIR-V");size_t bytes=size_t(f.tellg());std::vector<uint32_t> code(bytes/4);f.seekg(0);f.read(reinterpret_cast<char*>(code.data()),bytes);VkShaderModuleCreateInfo sm{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};sm.codeSize=bytes;sm.pCode=code.data();VkShaderModule module{};check(vkCreateShaderModule(device,&sm,nullptr,&module));VkComputePipelineCreateInfo pc{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};pc.layout=layout;pc.stage={VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO};pc.stage.stage=VK_SHADER_STAGE_COMPUTE_BIT;pc.stage.module=module;pc.stage.pName=entries[i];check(vkCreateComputePipelines(device,VK_NULL_HANDLE,1,&pc,nullptr,&pipelines[i]));vkDestroyShaderModule(device,module,nullptr);}
  }
- std::vector<NcgColour> run(const std::vector<NcgColour>& s,const std::vector<NcgColour>& n,uint32_t capture=0,uint32_t epoch=1,bool reset=false,float dt=1.f/60.f,bool manual=false,float limit=1.f){++executedFrames;assert(s.size()==width*height&&n.size()==s.size());std::memcpy(sourceUpload.mapped,s.data(),sourceUpload.bytes);std::memcpy(modelUpload.mapped,n.data(),modelUpload.bytes);Params p{width,height,(width+31)/32,capture,epoch,(reset?1u:0u)|(manual?2u:0u),limit,dt};std::memcpy(uniform.mapped,&p,sizeof p);check(vkResetCommandBuffer(cmd,0));VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};check(vkBeginCommandBuffer(cmd,&begin));
+ std::vector<NcgColour> run(const std::vector<NcgColour>& s,const std::vector<NcgColour>& n,uint32_t capture=0,uint32_t epoch=1,bool reset=false,float dt=1.f/60.f,bool manual=false,float limit=1.f,float chromaFidelity=0.f){++executedFrames;assert(s.size()==width*height&&n.size()==s.size());std::memcpy(sourceUpload.mapped,s.data(),sourceUpload.bytes);std::memcpy(modelUpload.mapped,n.data(),modelUpload.bytes);Params p{width,height,(width+31)/32,capture,epoch,(reset?1u:0u)|(manual?2u:0u),limit,dt,chromaFidelity};std::memcpy(uniform.mapped,&p,sizeof p);check(vkResetCommandBuffer(cmd,0));VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};check(vkBeginCommandBuffer(cmd,&begin));
  if(!initialized){for(Image* i:{&source,&model,&output}){VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};b.image=i->handle;b.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;b.newLayout=VK_IMAGE_LAYOUT_GENERAL;b.srcQueueFamilyIndex=b.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;b.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};b.dstAccessMask=VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT;vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,0,0,nullptr,0,nullptr,1,&b);}initialized=true;}
  VkBufferImageCopy copy{};copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};copy.imageExtent={width,height,1};vkCmdCopyBufferToImage(cmd,sourceUpload.handle,source.handle,VK_IMAGE_LAYOUT_GENERAL,1,&copy);vkCmdCopyBufferToImage(cmd,modelUpload.handle,model.handle,VK_IMAGE_LAYOUT_GENERAL,1,&copy);barrier();vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,layout,0,1,&set,0,nullptr);
  vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipelines[0]);vkCmdDispatch(cmd,(width+31)/32,(height+31)/32,1);barrier();vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipelines[1]);vkCmdDispatch(cmd,1,1,1);barrier();vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipelines[2]);vkCmdDispatch(cmd,(width+7)/8,(height+7)/8,1);barrier();vkCmdCopyImageToBuffer(cmd,output.handle,VK_IMAGE_LAYOUT_GENERAL,readback.handle,1,&copy);barrier();check(vkEndCommandBuffer(cmd));VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};submit.commandBufferCount=1;submit.pCommandBuffers=&cmd;check(vkQueueSubmit(queue,1,&submit,VK_NULL_HANDLE));check(vkQueueWaitIdle(queue));std::vector<NcgColour> out(s.size());if(!halfOutput)std::memcpy(out.data(),readback.mapped,readback.bytes);
@@ -46,7 +47,46 @@ struct Harness {
 };
 NcgColour encode(float r,float g,float b){return {NcgEncode(r),NcgEncode(g),NcgEncode(b),.37f};}
 NcgColour grade(NcgColour s,float dx=0,float dy=0,float exposure=1){float r=NcgDecode(s.r),g=NcgDecode(s.g),b=NcgDecode(s.b);float sx=std::log2(r/g),sy=std::log2(b/g);return encode(r*std::exp2(.06f*sx+.025f*sx*sx+.08f+dx)*exposure,g*exposure,b*std::exp2(-.05f*sy+.02f*sy*sy-.04f+dy)*exposure);}
-int main(int argc,char**argv){if(argc!=2)return 2;Harness h(argv[1]);const std::array<NcgColour,7> colours={encode(.16f,.2f,.16f),encode(.24f,.16f,.14f),encode(.1f,.2f,.26f),encode(.14f,.14f,.14f),encode(.3f,.17f,.28f),encode(.08f,.2f,.1f),encode(.1f,.18f,.32f)};
+// Execute C4 against the actual compiled HLSL, with no CPU implementation of
+// NcgChromaFidelity in the oracle. The same fixture must fail on baseline HLSL.
+void ChromaFidelity114(const char* path,const char* zeroOutput){
+ Harness h(path);const std::array<NcgColour,7> colours={encode(.16f,.2f,.16f),encode(.24f,.16f,.14f),encode(.1f,.2f,.26f),encode(.14f,.14f,.14f),encode(.3f,.17f,.28f),encode(.08f,.2f,.1f),encode(.1f,.18f,.32f)};
+ auto require=[](bool yes,const char* what){if(!yes)throw std::runtime_error(what);};
+ auto linear=[](NcgColour c){auto d=[](float x){return x<=.04045f?double(x)/12.92:std::pow((double(x)+.055)/1.055,2.4);};return std::array<double,3>{d(c.r),d(c.g),d(c.b)};};
+ auto luma=[](const std::array<double,3>& c){return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+ std::vector<NcgColour>s(h.width*h.height),n(s.size());for(size_t i=0;i<s.size();++i){s[i]=colours[i%7];n[i]=grade(s[i]);}
+ h.run(s,n,1,900,true,1.f/60.f,true);
+ for(size_t i=0;i<s.size();++i)n[i]=grade(s[i],.35f,-.25f);
+ auto zero=h.run(s,n,0,900,false,1.f/60.f,true,1.f,0.f);
+ const auto* shift=reinterpret_cast<const float*>(h.state.mapped)+255*4;
+ require(shift[2]>.98f&&std::abs(shift[0]-.35f)<.001f&&std::abs(shift[1]+.25f)<.001f,"C4 fixture did not establish a real nonzero NR correction");
+ if(zeroOutput){std::ofstream f(zeroOutput,std::ios::binary);f.write(reinterpret_cast<const char*>(zero.data()),zero.size()*sizeof(NcgColour));if(!f)throw std::runtime_error("cannot save C4 zero-fidelity evidence");}
+ auto again=h.run(s,n,0,900,false,1.f/60.f,true,1.f,0.f);
+ require(std::memcmp(zero.data(),again.data(),zero.size()*sizeof(NcgColour))==0,"C4 fidelity=0 output changed bits");
+ std::cout<<"chroma114_zero_identical=true\n"<<std::flush;
+ auto full=h.run(s,n,0,900,false,1.f/60.f,true,1.f,1.f);
+ double worstLuma=0,worstChroma=0,worstMiddle=0;
+ for(size_t i=0;i<s.size();++i){auto src=linear(s[i]),before=linear(zero[i]),after=linear(full[i]);double sy=luma(src),ny=luma(before),oy=luma(after);
+   worstLuma=std::max(worstLuma,std::abs(oy-ny));worstChroma=std::max({worstChroma,std::abs(after[0]/oy-src[0]/sy),std::abs(after[2]/oy-src[2]/sy)});
+   require(std::abs(oy-ny)<=1e-5,"C4 fidelity=1 changed corrected NR luminance");
+   if(std::abs(after[0]/oy-src[0]/sy)>1e-4||std::abs(after[2]/oy-src[2]/sy)>1e-4){std::cerr<<"C4 chromaticity mismatch pixel="<<i<<" r/y="<<after[0]/oy<<" expected="<<src[0]/sy<<" b/y="<<after[2]/oy<<" expected="<<src[2]/sy<<'\n';throw std::runtime_error("C4 fidelity=1 did not retain source chromaticity");}
+   require(full[i].a==n[i].a,"C4 fidelity=1 changed alpha");}
+ auto middle=h.run(s,n,0,900,false,1.f/60.f,true,1.f,.5f);
+ for(size_t i=0;i<s.size();++i){auto a=linear(zero[i]),b=linear(full[i]),m=linear(middle[i]);for(unsigned c=0;c<3;++c){const auto error=std::abs(m[c]-.5*(a[c]+b[c]));worstMiddle=std::max(worstMiddle,error);require(error<=1e-5,"C4 fidelity=.5 is not the linear midpoint");}}
+ // Single-colour, manual/no-reference inputs isolate gamut and exact bypasses.
+ for(auto saturated:{std::array<float,3>{.95f,.001f,.001f},std::array<float,3>{.001f,.95f,.001f},std::array<float,3>{.001f,.001f,.95f}}){
+   std::fill(s.begin(),s.end(),encode(saturated[0],saturated[1],saturated[2]));std::fill(n.begin(),n.end(),encode(.8f,.8f,.8f));
+   auto result=h.run(s,n,0,901,true,1.f/60.f,true,1.f,1.f);
+   for(size_t i=0;i<result.size();++i){auto c=result[i];require(c.r>=0&&c.r<=1&&c.g>=0&&c.g<=1&&c.b>=0&&c.b<=1,"C4 gamut channel exceeds [0,1]");require(std::abs(luma(linear(c))-luma(linear(n[i])))<=1e-5,"C4 gamut limiting changed luminance");}}
+ std::fill(s.begin(),s.end(),encode(0,0,0));std::fill(n.begin(),n.end(),encode(.21f,.16f,.27f));
+ auto blackSource=h.run(s,n,0,902,true,1.f/60.f,true,1.f,1.f);require(std::memcmp(blackSource.data(),n.data(),n.size()*sizeof(NcgColour))==0,"C4 black source did not bypass exactly");
+ std::fill(s.begin(),s.end(),encode(.21f,.16f,.27f));std::fill(n.begin(),n.end(),encode(0,0,0));
+ auto blackModel=h.run(s,n,0,903,true,1.f/60.f,true,1.f,1.f);require(std::memcmp(blackModel.data(),n.data(),n.size()*sizeof(NcgColour))==0,"C4 black NR did not bypass exactly");
+ std::fill(n.begin(),n.end(),encode(.29f,.12f,.18f));std::array<unsigned char,4384>stateBefore{};std::memcpy(stateBefore.data(),h.state.mapped,stateBefore.size());*static_cast<uint32_t*>(h.admission.mapped)=0;
+ auto refused=h.run(s,n,99,999,true,1.f/60.f,true,1.f,1.f);require(std::memcmp(refused.data(),n.data(),n.size()*sizeof(NcgColour))==0,"C4 admission=0 changed image");require(std::memcmp(stateBefore.data(),h.state.mapped,stateBefore.size())==0,"C4 admission=0 changed reference state");
+ std::cout<<"chroma114_cases=7 chroma114_frames="<<h.executedFrames<<" chroma114_luma_error="<<worstLuma<<" chroma114_chroma_error="<<worstChroma<<" chroma114_midpoint_error="<<worstMiddle<<"\n";
+}
+int main(int argc,char**argv){if(argc!=2&&argc!=4)return 2;try{ChromaFidelity114(argv[1],argc==4?argv[3]:nullptr);}catch(const std::exception&e){std::cerr<<"C4 actual shader FAILED: "<<e.what()<<'\n';return 1;}if(argc==4&&std::string(argv[2])=="--chroma-only")return 0;Harness h(argv[1]);const std::array<NcgColour,7> colours={encode(.16f,.2f,.16f),encode(.24f,.16f,.14f),encode(.1f,.2f,.26f),encode(.14f,.14f,.14f),encode(.3f,.17f,.28f),encode(.08f,.2f,.1f),encode(.1f,.18f,.32f)};
  std::vector<NcgColour> s(h.width*h.height),n(s.size());for(size_t i=0;i<s.size();++i){s[i]=colours[i%colours.size()];n[i]=grade(s[i]);}
  auto out=h.run(s,n,1,1,true);auto* meta=reinterpret_cast<uint32_t*>(h.state.mapped)+254*4;assert(meta[2]==1&&meta[3]==1);assert(std::memcmp(out.data(),n.data(),n.size()*sizeof(NcgColour))==0);
  double worstLuma=0,worstReference=0;auto started=std::chrono::steady_clock::now();
