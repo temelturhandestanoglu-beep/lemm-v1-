@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "final_source_acceptance": false,
+  "e4_historical_decision_commit": "d83d98e1f842d57fac0558cc0d33992275ce7b66",
+  "e5_revert_commit": "352bdbeb45d2d97b4d0713a4aed2c7ffef1659f5",
+  "e5_revert_restored_tree": "d8fab99289192a010777de9cad01fba1030da5f0",
+  "e4_fence_cleanup": {
+    "status": "accepted_committed_and_remote_verified",
+    "commit": "35333cc6eecccb3d3a2b33b0cb436d7687a34978",
+    "requirement": "Remove DxgiX86SharedFence field/read/write and E4 summary suffix; final --without-dxgi-fence test required.",
+    "targeted_validation": "Actual GREEN/log bytes validated by final E4 contract",
+    "targeted_result_path": "/tmp/lemmylevni-115-current/e5-cleanup-green/results.json",
+    "targeted_result_sha256": "a81757b0bc9a9e636d9091475f06dcaecd3d8078db96309944c4d5a468cf6a51",
+    "targeted_working_head": "352bdbeb45d2d97b4d0713a4aed2c7ffef1659f5",
+    "tree": "2a456e8e80c2f04c3706114baca543d2379fc09c",
+    "patch": {
+      "number": "0009",
+      "sha256": "af563539b20281af59c665eb2576b31e22b39081cc17c6a1da507b75babffeda",
+      "branch_commit": "7eefcb970978f8b48651a5fa803e211f40291d25"
+    },
+    "cpu": {
+      "passed_groups": 53,
+      "total_groups": 53,
+      "failed_groups": 0,
+      "seconds": 668.575
+    },
+    "targeted_counts": {
+      "legacy_passed": 15,
+      "experimental_passed": 6,
+      "closed_equal": 15
+    },
+    "verification": {
+      "reported_by": "root",
+      "source_commit_tree_and_patch_bytes_verified_remotely": true
+    }
+  },
+  "final_revision_policy": "Read exact clean HEAD at execution; never treat the historical E3/E4 decision trees as final source trees.",
+  "version_test": {
+    "proposed_source": "/tmp/lemmylevni-115-current/d-version-prep/test_release_version115.py",
+    "sha256": "10f9727eaab07cb2be97100116a9dff7d650abefa119af0c5c1946d91299d78b",
+    "cases": [
+      "test_build_recipes_remain_valid_python",
+      "test_malformed_resource_cannot_be_accepted_by_string_search",
+      "test_menu_log_and_upstream_version_use_actual_header",
+      "test_msvc_resource_padding_is_accepted",
+      "test_pe32_and_pe32plus_versions",
+      "test_resource_generation_records_every_version_input",
+      "test_wrong_fixed_or_string_version_is_rejected"
+    ]
+  },
+  "user_continuation": {
+    "proposed_source": "/tmp/lemmylevni-115-current/d-prep/proposal/docs/superpowers/evidence/2026-11-30-inherited-e2-115/ChatGPT-Devam-1.1.5-2.md",
+    "final_source_path": "docs/superpowers/evidence/2026-11-30-inherited-e2-115/ChatGPT-Devam-1.1.5-2.md",
+    "sha256": "0eaa670a8dcb8ec7872c8601d0d6806747fce5ba68652b492e00d1704950f47a"
+  },
+  "planned_patch_sequence": {
+    "cleanup": "0009",
+    "D": "0010"
+  },
+  "D_integration_parent_commit": "35333cc6eecccb3d3a2b33b0cb436d7687a34978",
+  "D_integration_parent_tree": "2a456e8e80c2f04c3706114baca543d2379fc09c",
+  "post_build_source_commit_allowed": false
+}

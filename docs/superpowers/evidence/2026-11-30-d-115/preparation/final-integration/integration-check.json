@@ -1,0 +1,85 @@
+{
+  "configuration_ready": true,
+  "historical_terminal_accepted": true,
+  "accepted_item_ids": [
+    "E1",
+    "E2",
+    "E3",
+    "E4"
+  ],
+  "historical_file_count": 191,
+  "history_ancestor_check_head": "352bdbeb45d2d97b4d0713a4aed2c7ffef1659f5",
+  "e5_included": false,
+  "e5_runtime_entry_absent": true,
+  "final_e4_without_dxgi_fence": true,
+  "final_D_unittest_ids": [
+    "test_build_recipes_remain_valid_python",
+    "test_malformed_resource_cannot_be_accepted_by_string_search",
+    "test_menu_log_and_upstream_version_use_actual_header",
+    "test_msvc_resource_padding_is_accepted",
+    "test_pe32_and_pe32plus_versions",
+    "test_resource_generation_records_every_version_input",
+    "test_wrong_fixed_or_string_version_is_rejected"
+  ],
+  "actual_D_114_RED_rejected": "Actual result differs: passed",
+  "e5_default_absent": true,
+  "only_E5_instruction_row_removed": true,
+  "cpu_preservation_functions_unchanged_by_provenance_patch": true,
+  "csv_preservation_enabled": true,
+  "final_commands_executed": false,
+  "final_source_acceptance": false,
+  "plan_only": [
+    [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+      "-B",
+      "/workspace/lemmylevni-src/tests/test_f5_thresholds_menu115.py",
+      "--repo",
+      "/workspace/lemmylevni-src",
+      "--out",
+      "/tmp/lemmylevni-115-current/final-items/runs/E1-e1"
+    ],
+    [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+      "-B",
+      "/workspace/lemmylevni-src/tests/test_f5_auto_ffx115.py",
+      "--repo",
+      "/workspace/lemmylevni-src",
+      "--out",
+      "/tmp/lemmylevni-115-current/final-items/runs/E2-e2",
+      "--baseline",
+      "cb755caca94290c42fbb71cdf4caa08331b8bd82"
+    ],
+    [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+      "-B",
+      "/workspace/lemmylevni-src/tests/test_gl_input_wait115.py",
+      "--repo",
+      "/workspace/lemmylevni-src",
+      "--out",
+      "/tmp/lemmylevni-115-current/final-items/runs/E3-e3",
+      "--baseline",
+      "9ae86940869b3f30f6a79b954d5558e576a3ef60"
+    ],
+    [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+      "-B",
+      "/workspace/lemmylevni-src/tests/test_measure_experimental115.py",
+      "--repo",
+      "/workspace/lemmylevni-src",
+      "--out",
+      "/tmp/lemmylevni-115-current/final-items/runs/E4-e4",
+      "--baseline",
+      "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+      "--without-dxgi-fence"
+    ],
+    [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+      "-B",
+      "/workspace/lemmylevni-src/tests/test_release_version115.py",
+      "--repo",
+      "/workspace/lemmylevni-src",
+      "--out",
+      "/tmp/lemmylevni-115-current/final-items/runs/D-d"
+    ]
+  ]
+}

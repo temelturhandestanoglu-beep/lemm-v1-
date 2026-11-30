@@ -1,0 +1,332 @@
+[
+  {
+    "phase": "red-114",
+    "fixture_only": true,
+    "candidate_seal_validated": false,
+    "exit_code": 1,
+    "cases": 32,
+    "passed_cases": 8,
+    "failures": [
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-auto-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-auto-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-auto-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed",
+        "name": "32-auto-daniel-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-legacy-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-legacy-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-legacy-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed",
+        "name": "32-legacy-daniel-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-modern-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-modern-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-modern-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed",
+        "name": "32-modern-daniel-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-auto-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-auto-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-auto-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed",
+        "name": "64-auto-daniel-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-legacy-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-legacy-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-legacy-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed",
+        "name": "64-legacy-daniel-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-modern-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-modern-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-modern-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed",
+        "name": "64-modern-daniel-missing",
+        "passed": false
+      }
+    ]
+  },
+  {
+    "phase": "green-e5-included",
+    "fixture_only": true,
+    "candidate_seal_validated": false,
+    "exit_code": 1,
+    "cases": 32,
+    "passed_cases": 14,
+    "failures": [
+      {
+        "name": "32-auto-fresh",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "32-auto-upgrade-missing",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "32-auto-upgrade-custom",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "32-legacy-fresh",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "32-legacy-upgrade-missing",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "32-legacy-upgrade-custom",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "32-modern-fresh",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "32-modern-upgrade-missing",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "32-modern-upgrade-custom",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "64-auto-fresh",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "64-auto-upgrade-missing",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "64-auto-upgrade-custom",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "64-legacy-fresh",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "64-legacy-upgrade-missing",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "64-legacy-upgrade-custom",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "64-modern-fresh",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "64-modern-upgrade-missing",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      },
+      {
+        "name": "64-modern-upgrade-custom",
+        "passed": false,
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist."
+      }
+    ]
+  },
+  {
+    "phase": "green-e5-excluded",
+    "fixture_only": true,
+    "candidate_seal_validated": false,
+    "exit_code": 1,
+    "cases": 32,
+    "passed_cases": 14,
+    "failures": [
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-auto-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-auto-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-auto-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-legacy-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-legacy-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-legacy-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-modern-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-modern-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "32-modern-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-auto-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-auto-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-auto-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-legacy-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-legacy-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-legacy-upgrade-custom",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-modern-fresh",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-modern-upgrade-missing",
+        "passed": false
+      },
+      {
+        "error": "Cannot find path '/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture/installer/retired-config.json' because it does not exist.",
+        "name": "64-modern-upgrade-custom",
+        "passed": false
+      }
+    ]
+  }
+]

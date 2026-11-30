@@ -1,0 +1,46 @@
+test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects) ... 
+  test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects) (artifact='runner/results.json') ... FAIL
+  test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects) (artifact='runner/nested/test.log') ... FAIL
+  test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects) (artifact='tmp/test.out') ... FAIL
+test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects) ... ERROR
+
+======================================================================
+ERROR: test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lemmylevni-115-current/d-prep/packaging/v115/test_cpu_preservation.py", line 47, in test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects
+    files = self.evidence.validate_cpu_retained(self.root, {'index': 1, 'retained_evidence': ref})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'v115_preserve_evidence' has no attribute 'validate_cpu_retained'
+
+======================================================================
+FAIL: test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects) (artifact='runner/results.json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lemmylevni-115-current/d-prep/packaging/v115/test_cpu_preservation.py", line 44, in test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects
+    with self.subTest(artifact=name): self.assertIn(data, remaining, 'Required result/log bytes were deleted: ' + name)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: b'{"fixture_only":true,"result":"retained"}\n' not found in [] : Required result/log bytes were deleted: runner/results.json
+
+======================================================================
+FAIL: test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects) (artifact='runner/nested/test.log')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lemmylevni-115-current/d-prep/packaging/v115/test_cpu_preservation.py", line 44, in test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects
+    with self.subTest(artifact=name): self.assertIn(data, remaining, 'Required result/log bytes were deleted: ' + name)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: b'actual inner stdout\n' not found in [] : Required result/log bytes were deleted: runner/nested/test.log
+
+======================================================================
+FAIL: test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects) (artifact='tmp/test.out')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lemmylevni-115-current/d-prep/packaging/v115/test_cpu_preservation.py", line 44, in test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects
+    with self.subTest(artifact=name): self.assertIn(data, remaining, 'Required result/log bytes were deleted: ' + name)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: b'actual inner comparison output\n' not found in [] : Required result/log bytes were deleted: tmp/test.out
+
+----------------------------------------------------------------------
+Ran 1 test in 0.050s
+
+FAILED (failures=3, errors=1)

@@ -1,0 +1,10 @@
+test_complete_114_upgrade_and_rollback_matrix_is_accepted (__main__.DAdapters.test_complete_114_upgrade_and_rollback_matrix_is_accepted) ... ok
+test_excluded_e5_adds_no_shared_fence_key (__main__.DAdapters.test_excluded_e5_adds_no_shared_fence_key) ... ok
+test_existing_custom_empty_comment_and_case_bytes_survive (__main__.DAdapters.test_existing_custom_empty_comment_and_case_bytes_survive) ... ok
+test_missing_114_rollback_and_altered_log_are_rejected (__main__.DAdapters.test_missing_114_rollback_and_altered_log_are_rejected) ... ok
+test_new_defaults_are_added_when_absent (__main__.DAdapters.test_new_defaults_are_added_when_absent) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.658s
+
+OK

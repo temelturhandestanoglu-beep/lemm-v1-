@@ -1,0 +1,19 @@
+cases=32 failed=18
+32-auto-fresh: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+32-auto-upgrade-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+32-auto-daniel-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+32-legacy-fresh: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+32-legacy-upgrade-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+32-legacy-daniel-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+32-modern-fresh: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+32-modern-upgrade-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+32-modern-daniel-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+64-auto-fresh: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+64-auto-upgrade-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+64-auto-daniel-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+64-legacy-fresh: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+64-legacy-upgrade-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+64-legacy-daniel-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+64-modern-fresh: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+64-modern-upgrade-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed
+64-modern-daniel-missing: F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed

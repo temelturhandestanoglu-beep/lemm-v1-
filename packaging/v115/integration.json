@@ -1,0 +1,1029 @@
+{
+  "schema": 1,
+  "ready": true,
+  "e5_included": false,
+  "base_directory": "/workspace/library-files/lemmylevni-1.1.4-20261130/package",
+  "accepted_items": [
+    {
+      "id": "E1",
+      "decision_commit": "cb755caca94290c42fbb71cdf4caa08331b8bd82",
+      "acceptance_attempts": 1,
+      "history_root": "docs/superpowers/evidence/2026-11-30-e1-115",
+      "required_history": [
+        "README.md",
+        "red/result.json",
+        "green/result.json",
+        "cpu/results.json"
+      ]
+    },
+    {
+      "id": "E2",
+      "decision_commit": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+      "acceptance_attempts": null,
+      "history_root": "docs/superpowers/evidence/2026-11-30-e2-115",
+      "required_history": [
+        "README.md",
+        "red/result.json",
+        "red/open-case.log",
+        "green/result.json",
+        "green/open-case.log",
+        "green/b1-legacy-baseline.log",
+        "green/b1-legacy-candidate.log",
+        "green/unit/compile.log",
+        "green/unit/disabled_10000.log",
+        "green/unit/below_threshold_71.log",
+        "green/unit/threshold_72_and_latch.log",
+        "green/unit/ignored_decisions.log",
+        "green/unit/percent_change_clears.log",
+        "green/unit/engine_change_clears.log",
+        "green/unit/closed_predicates.log",
+        "green/parity/baseline/split-ready.log",
+        "green/parity/baseline/split-f5.log",
+        "green/parity/baseline/split-pending.log",
+        "green/parity/baseline/split-signal-failure.log",
+        "green/parity/baseline/split-current-cut.log",
+        "green/parity/baseline/split-other-queue.log",
+        "green/parity/baseline/split-other-fence.log",
+        "green/parity/baseline/split-other-epoch.log",
+        "green/parity/baseline/split-other-list.log",
+        "green/parity/baseline/split-other-frame.log",
+        "green/parity/baseline/split-other-depth.log",
+        "green/parity/baseline/split-no-snapshot-fallback.log",
+        "green/parity/baseline/foreign-gl-guide-reader.log",
+        "green/parity/baseline/record-stamp.log",
+        "green/parity/baseline/signal-before-registration.log",
+        "green/parity/baseline/completed-recovery.log",
+        "green/parity/baseline/unsafe-keeps-nr.log",
+        "green/parity/baseline/unknown-keeps-nr.log",
+        "green/parity/baseline/current-cut.log",
+        "green/parity/baseline/pipelined-delayed.log",
+        "green/parity/baseline/pipelined-completed.log",
+        "green/parity/baseline/native-pair-skips-f5.log",
+        "green/parity/baseline/cross-queue-present-cycle.log",
+        "green/parity/baseline/source-reset.log",
+        "green/parity/baseline/generation-reset.log",
+        "green/parity/baseline/configuration-reset.log",
+        "green/parity/baseline/owned-bypass-deferred.log",
+        "green/parity/baseline/foreign-bypass.log",
+        "green/parity/baseline/refused-nr-keeps-guides.log",
+        "green/parity/baseline/unsubmitted-discard.log",
+        "green/parity/baseline/possibly-submitted-retained.log",
+        "green/parity/baseline/submit-exception-retained.log",
+        "green/parity/baseline/signal-failure.log",
+        "green/parity/baseline/ffx-compatibility.log",
+        "green/parity/baseline/ffx-depth-transition.log",
+        "green/parity/baseline/both-export-gates.log",
+        "green/parity/baseline/enqueue-rejected-guides-covered.log",
+        "green/parity/baseline/observed-clock.log",
+        "green/parity/baseline/export-source-identity.log",
+        "green/parity/baseline/upscaled-guide-resources.log",
+        "green/parity/baseline/signal-fence-identity.log",
+        "green/parity/baseline/native-guide-export.log",
+        "green/parity/baseline/guide-layout-reset.log",
+        "green/parity/baseline/daniel-guides-only.log",
+        "green/parity/baseline/daniel-declined-no-forward.log",
+        "green/parity/baseline/daniel-consumer-failed-before-submit.log",
+        "green/parity/baseline/wrong-guide-identity-recovery.log",
+        "green/parity/baseline/scene-cut-and-missing-resources.log",
+        "green/parity/baseline/frame-guide-stage.log",
+        "green/parity/baseline/daniel-present-transfer.log",
+        "green/parity/baseline/b1-race.log",
+        "green/parity/baseline/b1-cut-race.log",
+        "green/parity/baseline/b1-snapshot-observation.log",
+        "green/parity/baseline/b1-steady.log",
+        "green/parity/baseline/b1-cut.log",
+        "green/parity/baseline/b1-stale.log",
+        "green/parity/baseline/b1-source-resize.log",
+        "green/parity/baseline/b1-fallback.log",
+        "green/parity/baseline/b1-legacy.log",
+        "green/parity/baseline/b1-pending.log",
+        "green/parity/baseline/b1-timeline.log",
+        "green/parity/baseline/b1-queue.log",
+        "green/parity/baseline/b1-post-reader.log",
+        "green/parity/baseline/b1-counters.log",
+        "green/parity/baseline/b1-cut-warmup.log",
+        "green/parity/baseline/b1-cut-budget.log",
+        "green/parity/baseline/b1-cut-late.log",
+        "green/parity/baseline/e2-disabled-stream.log",
+        "green/parity/candidate/split-ready.log",
+        "green/parity/candidate/split-f5.log",
+        "green/parity/candidate/split-pending.log",
+        "green/parity/candidate/split-signal-failure.log",
+        "green/parity/candidate/split-current-cut.log",
+        "green/parity/candidate/split-other-queue.log",
+        "green/parity/candidate/split-other-fence.log",
+        "green/parity/candidate/split-other-epoch.log",
+        "green/parity/candidate/split-other-list.log",
+        "green/parity/candidate/split-other-frame.log",
+        "green/parity/candidate/split-other-depth.log",
+        "green/parity/candidate/split-no-snapshot-fallback.log",
+        "green/parity/candidate/foreign-gl-guide-reader.log",
+        "green/parity/candidate/record-stamp.log",
+        "green/parity/candidate/signal-before-registration.log",
+        "green/parity/candidate/completed-recovery.log",
+        "green/parity/candidate/unsafe-keeps-nr.log",
+        "green/parity/candidate/unknown-keeps-nr.log",
+        "green/parity/candidate/current-cut.log",
+        "green/parity/candidate/pipelined-delayed.log",
+        "green/parity/candidate/pipelined-completed.log",
+        "green/parity/candidate/native-pair-skips-f5.log",
+        "green/parity/candidate/cross-queue-present-cycle.log",
+        "green/parity/candidate/source-reset.log",
+        "green/parity/candidate/generation-reset.log",
+        "green/parity/candidate/configuration-reset.log",
+        "green/parity/candidate/owned-bypass-deferred.log",
+        "green/parity/candidate/foreign-bypass.log",
+        "green/parity/candidate/refused-nr-keeps-guides.log",
+        "green/parity/candidate/unsubmitted-discard.log",
+        "green/parity/candidate/possibly-submitted-retained.log",
+        "green/parity/candidate/submit-exception-retained.log",
+        "green/parity/candidate/signal-failure.log",
+        "green/parity/candidate/ffx-compatibility.log",
+        "green/parity/candidate/ffx-depth-transition.log",
+        "green/parity/candidate/both-export-gates.log",
+        "green/parity/candidate/enqueue-rejected-guides-covered.log",
+        "green/parity/candidate/observed-clock.log",
+        "green/parity/candidate/export-source-identity.log",
+        "green/parity/candidate/upscaled-guide-resources.log",
+        "green/parity/candidate/signal-fence-identity.log",
+        "green/parity/candidate/native-guide-export.log",
+        "green/parity/candidate/guide-layout-reset.log",
+        "green/parity/candidate/daniel-guides-only.log",
+        "green/parity/candidate/daniel-declined-no-forward.log",
+        "green/parity/candidate/daniel-consumer-failed-before-submit.log",
+        "green/parity/candidate/wrong-guide-identity-recovery.log",
+        "green/parity/candidate/scene-cut-and-missing-resources.log",
+        "green/parity/candidate/frame-guide-stage.log",
+        "green/parity/candidate/daniel-present-transfer.log",
+        "green/parity/candidate/b1-race.log",
+        "green/parity/candidate/b1-cut-race.log",
+        "green/parity/candidate/b1-snapshot-observation.log",
+        "green/parity/candidate/b1-steady.log",
+        "green/parity/candidate/b1-cut.log",
+        "green/parity/candidate/b1-stale.log",
+        "green/parity/candidate/b1-source-resize.log",
+        "green/parity/candidate/b1-fallback.log",
+        "green/parity/candidate/b1-legacy.log",
+        "green/parity/candidate/b1-pending.log",
+        "green/parity/candidate/b1-timeline.log",
+        "green/parity/candidate/b1-queue.log",
+        "green/parity/candidate/b1-post-reader.log",
+        "green/parity/candidate/b1-counters.log",
+        "green/parity/candidate/b1-cut-warmup.log",
+        "green/parity/candidate/b1-cut-budget.log",
+        "green/parity/candidate/b1-cut-late.log",
+        "green/parity/candidate/e2-disabled-stream.log",
+        "review/production-review.json",
+        "review/attempt-source-binding.json",
+        "review/assembled-evidence-checks.json",
+        "cpu-first/results.json",
+        "cpu-environment-abort/environment-interruption.json",
+        "cpu-final/results.json"
+      ],
+      "acceptance_provenance": {
+        "kind": "user_confirmed_continuation",
+        "status": "inherited_complete",
+        "attempt_count": "not_recorded",
+        "source_path": "docs/superpowers/evidence/2026-11-30-inherited-e2-115/ChatGPT-Devam-1.1.5-2.md",
+        "source_sha256": "0eaa670a8dcb8ec7872c8601d0d6806747fce5ba68652b492e00d1704950f47a",
+        "final_targeted_rerun_required": true,
+        "final_cpu_required": true
+      }
+    },
+    {
+      "id": "E3",
+      "decision_commit": "e0ba3b38073de24c14d8be21e80f9623a3d79da5",
+      "acceptance_attempts": 2,
+      "history_root": "docs/superpowers/evidence/2026-11-30-e3-115",
+      "required_history": [
+        "README.md",
+        "baseline-cpu.json",
+        "changed-files.json",
+        "cpu-attempt-1.json",
+        "cpu-final.json",
+        "e2-regression.json",
+        "external-evidence.json",
+        "fixture-compatibility.json",
+        "green/raw-logs.json",
+        "green/results.json",
+        "legacy-b6/raw-logs.json",
+        "legacy-b6/results.json",
+        "red/raw-logs.json",
+        "red/results.json",
+        "result.json",
+        "run_cpu115.py",
+        "sdk-result.json",
+        "source-recovery.json",
+        "tool-archives.json",
+        "toolchain-result.json"
+      ]
+    },
+    {
+      "id": "E4",
+      "decision_commit": "d83d98e1f842d57fac0558cc0d33992275ce7b66",
+      "acceptance_attempts": 1,
+      "history_root": "docs/superpowers/evidence/2026-11-30-e4-115",
+      "required_history": [
+        "README.md",
+        "changed-files.json",
+        "cpu-final.json",
+        "e3-remote-verification.json",
+        "external-evidence.json",
+        "green/raw-logs.json",
+        "green/results.json",
+        "red/raw-logs.json",
+        "red/results.json",
+        "result.json"
+      ]
+    }
+  ],
+  "omitted_items": [
+    {
+      "id": "E5",
+      "status": "rolled_back",
+      "acceptance_attempts": 2,
+      "why": "Exact aday her iki denemede 32/46 geçti; 14 host vakası paketli LifecycleFrame::softDeadline alanına std::min üzerinden hizasız uint64_t referans bağlanması nedeniyle UBSan ile başarısız oldu. Kısmi E5 kabul edilmedi ve aday git revert ile tam E4 ağacına döndürüldü.",
+      "candidate_commit": "2c0f3bcf97ff03763f65b6d6f23a6b64855c8596",
+      "candidate_tree": "03dd36dcba2a38343f7274d21cd5f186615cb5fa",
+      "revert_commit": "352bdbeb45d2d97b4d0713a4aed2c7ffef1659f5",
+      "restored_tree": "d8fab99289192a010777de9cad01fba1030da5f0",
+      "candidate_attempts": [
+        {
+          "number": 1,
+          "passed": 32,
+          "total": 46,
+          "compile_passed": 3,
+          "sanitizer_failed": 14,
+          "closed_equal": 9,
+          "closed_total": 9,
+          "missing_host_capability_equal": 3
+        },
+        {
+          "number": 2,
+          "passed": 32,
+          "total": 46,
+          "compile_passed": 3,
+          "sanitizer_failed": 14,
+          "closed_equal": 9,
+          "closed_total": 9,
+          "missing_host_capability_equal": 3
+        }
+      ],
+      "rejection_evidence": {
+        "commit": "2c0f3bcf97ff03763f65b6d6f23a6b64855c8596",
+        "path": "docs/superpowers/evidence/2026-11-30-e5-rejected-115/result.json",
+        "sha256": "2fd1146c128acfd48d1cc3ed8756a938eec0c4d9bde3d12ce50538b72daa8136"
+      },
+      "final_cleanup_contract": "E4 final test requires --without-dxgi-fence; no field/read/write/summary suffix or packaged SharedFence default."
+    }
+  ],
+  "final_tests": [
+    {
+      "item": "E1",
+      "name": "e1",
+      "script": "tests/test_f5_thresholds_menu115.py",
+      "result_filename": "result.json",
+      "arguments": [
+        "--repo",
+        "{repo}",
+        "--out",
+        "{out}"
+      ],
+      "contract": {
+        "equals": {
+          "passed": true,
+          "item": "E1",
+          "baseline_commit": "e5013a88ee12281b31d363ab5cf0125ae170d9ec",
+          "source_commit": "{revision}",
+          "tests": 5,
+          "failed": 0,
+          "windows_gpu_game_tested": false
+        },
+        "collections": [
+          {
+            "path": "cases",
+            "count": 5,
+            "identity": "case",
+            "ids": [
+              "two_sliders_inside_f5_block",
+              "threshold_defaults_15_10_byte_equal",
+              "ini_read_statements_byte_equal",
+              "ini_write_lines_byte_equal",
+              "e1_only_menu_production_change"
+            ],
+            "equals": {
+              "passed": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "item": "E2",
+      "name": "e2",
+      "script": "tests/test_f5_auto_ffx115.py",
+      "result_filename": "result.json",
+      "arguments": [
+        "--repo",
+        "{repo}",
+        "--out",
+        "{out}",
+        "--baseline",
+        "cb755caca94290c42fbb71cdf4caa08331b8bd82"
+      ],
+      "contract": {
+        "equals": {
+          "passed": true,
+          "item": "E2",
+          "baseline_commit": "cb755caca94290c42fbb71cdf4caa08331b8bd82",
+          "source_commit": "{revision}",
+          "source_unchanged": true,
+          "unit.passed": true,
+          "unit.compile_attempted": true,
+          "unit.compile.exit_code": 0,
+          "unit.expected_cases": 7,
+          "legacy_cases_expected": 50,
+          "b1_cases_expected": 17,
+          "b1_legacy_exact": true,
+          "baseline_safety.run.exit_code": 0,
+          "baseline_safety.result.passed": true,
+          "baseline_safety.result.compile_exit_code": 0,
+          "baseline_safety.result.source_unchanged": true,
+          "baseline_safety.result.deterministic_host_timing": true,
+          "candidate_safety.run.exit_code": 0,
+          "candidate_safety.result.passed": true,
+          "candidate_safety.result.compile_exit_code": 0,
+          "candidate_safety.result.source_unchanged": true,
+          "candidate_safety.result.deterministic_host_timing": true,
+          "windows_executed": false,
+          "gpu_executed": false,
+          "game_executed": false
+        },
+        "collections": [
+          {
+            "path": "contracts",
+            "count": 5,
+            "identity": "case",
+            "ids": [
+              "helper_and_project",
+              "config_default_read_save",
+              "actual_context_integration",
+              "menu_scope_and_values",
+              "effective_motion_status_label"
+            ],
+            "equals": {
+              "passed": true
+            }
+          },
+          {
+            "path": "unit.executed_cases",
+            "count": 7,
+            "identity": "case",
+            "ids": [
+              "disabled_10000",
+              "below_threshold_71",
+              "threshold_72_and_latch",
+              "ignored_decisions",
+              "percent_change_clears",
+              "engine_change_clears",
+              "closed_predicates"
+            ],
+            "equals": {
+              "exit_code": 0
+            }
+          },
+          {
+            "path": "shared_source_checks",
+            "count": 10,
+            "identity": "path",
+            "ids": [
+              "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+              "OptiScaler/dlssnr/amd/F5LegacyFlow.h",
+              "OptiScaler/dlssnr/amd/LegacyGuideSafety.h",
+              "OptiScaler/dlssnr/amd/MotionEvidence.h",
+              "OptiScaler/dlssnr/amd/F5CutPrefix.h",
+              "OptiScaler/dlssnr/amd/FlowContinuity.h",
+              "OptiScaler/dlssnr/amd/GuideReadLease.h",
+              "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+              "OptiScaler/dlssnr/backend/LmxxfBackend.h",
+              "OptiScaler/menu/LemmylevniStatusLine.h"
+            ],
+            "equals": {
+              "matches": true
+            }
+          },
+          {
+            "path": "baseline_safety.result.cases",
+            "count": 68,
+            "identity": "case",
+            "ids": [
+              "split-ready",
+              "split-f5",
+              "split-pending",
+              "split-signal-failure",
+              "split-current-cut",
+              "split-other-queue",
+              "split-other-fence",
+              "split-other-epoch",
+              "split-other-list",
+              "split-other-frame",
+              "split-other-depth",
+              "split-no-snapshot-fallback",
+              "foreign-gl-guide-reader",
+              "record-stamp",
+              "signal-before-registration",
+              "completed-recovery",
+              "unsafe-keeps-nr",
+              "unknown-keeps-nr",
+              "current-cut",
+              "pipelined-delayed",
+              "pipelined-completed",
+              "native-pair-skips-f5",
+              "cross-queue-present-cycle",
+              "source-reset",
+              "generation-reset",
+              "configuration-reset",
+              "owned-bypass-deferred",
+              "foreign-bypass",
+              "refused-nr-keeps-guides",
+              "unsubmitted-discard",
+              "possibly-submitted-retained",
+              "submit-exception-retained",
+              "signal-failure",
+              "ffx-compatibility",
+              "ffx-depth-transition",
+              "both-export-gates",
+              "enqueue-rejected-guides-covered",
+              "observed-clock",
+              "export-source-identity",
+              "upscaled-guide-resources",
+              "signal-fence-identity",
+              "native-guide-export",
+              "guide-layout-reset",
+              "daniel-guides-only",
+              "daniel-declined-no-forward",
+              "daniel-consumer-failed-before-submit",
+              "wrong-guide-identity-recovery",
+              "scene-cut-and-missing-resources",
+              "frame-guide-stage",
+              "daniel-present-transfer",
+              "b1-race",
+              "b1-cut-race",
+              "b1-snapshot-observation",
+              "b1-steady",
+              "b1-cut",
+              "b1-stale",
+              "b1-source-resize",
+              "b1-fallback",
+              "b1-legacy",
+              "b1-pending",
+              "b1-timeline",
+              "b1-queue",
+              "b1-post-reader",
+              "b1-counters",
+              "b1-cut-warmup",
+              "b1-cut-budget",
+              "b1-cut-late",
+              "e2-disabled-stream"
+            ],
+            "equals": {
+              "exit_code": 0
+            }
+          },
+          {
+            "path": "candidate_safety.result.cases",
+            "count": 69,
+            "identity": "case",
+            "ids": [
+              "split-ready",
+              "split-f5",
+              "split-pending",
+              "split-signal-failure",
+              "split-current-cut",
+              "split-other-queue",
+              "split-other-fence",
+              "split-other-epoch",
+              "split-other-list",
+              "split-other-frame",
+              "split-other-depth",
+              "split-no-snapshot-fallback",
+              "foreign-gl-guide-reader",
+              "record-stamp",
+              "signal-before-registration",
+              "completed-recovery",
+              "unsafe-keeps-nr",
+              "unknown-keeps-nr",
+              "current-cut",
+              "pipelined-delayed",
+              "pipelined-completed",
+              "native-pair-skips-f5",
+              "cross-queue-present-cycle",
+              "source-reset",
+              "generation-reset",
+              "configuration-reset",
+              "owned-bypass-deferred",
+              "foreign-bypass",
+              "refused-nr-keeps-guides",
+              "unsubmitted-discard",
+              "possibly-submitted-retained",
+              "submit-exception-retained",
+              "signal-failure",
+              "ffx-compatibility",
+              "ffx-depth-transition",
+              "both-export-gates",
+              "enqueue-rejected-guides-covered",
+              "observed-clock",
+              "export-source-identity",
+              "upscaled-guide-resources",
+              "signal-fence-identity",
+              "native-guide-export",
+              "guide-layout-reset",
+              "daniel-guides-only",
+              "daniel-declined-no-forward",
+              "daniel-consumer-failed-before-submit",
+              "wrong-guide-identity-recovery",
+              "scene-cut-and-missing-resources",
+              "frame-guide-stage",
+              "daniel-present-transfer",
+              "b1-race",
+              "b1-cut-race",
+              "b1-snapshot-observation",
+              "b1-steady",
+              "b1-cut",
+              "b1-stale",
+              "b1-source-resize",
+              "b1-fallback",
+              "b1-legacy",
+              "b1-pending",
+              "b1-timeline",
+              "b1-queue",
+              "b1-post-reader",
+              "b1-counters",
+              "b1-cut-warmup",
+              "b1-cut-budget",
+              "b1-cut-late",
+              "e2-disabled-stream",
+              "e2-auto-240"
+            ],
+            "equals": {
+              "exit_code": 0
+            }
+          },
+          {
+            "path": "closed_equality",
+            "count": 68,
+            "identity": "case",
+            "ids": [
+              "split-ready",
+              "split-f5",
+              "split-pending",
+              "split-signal-failure",
+              "split-current-cut",
+              "split-other-queue",
+              "split-other-fence",
+              "split-other-epoch",
+              "split-other-list",
+              "split-other-frame",
+              "split-other-depth",
+              "split-no-snapshot-fallback",
+              "foreign-gl-guide-reader",
+              "record-stamp",
+              "signal-before-registration",
+              "completed-recovery",
+              "unsafe-keeps-nr",
+              "unknown-keeps-nr",
+              "current-cut",
+              "pipelined-delayed",
+              "pipelined-completed",
+              "native-pair-skips-f5",
+              "cross-queue-present-cycle",
+              "source-reset",
+              "generation-reset",
+              "configuration-reset",
+              "owned-bypass-deferred",
+              "foreign-bypass",
+              "refused-nr-keeps-guides",
+              "unsubmitted-discard",
+              "possibly-submitted-retained",
+              "submit-exception-retained",
+              "signal-failure",
+              "ffx-compatibility",
+              "ffx-depth-transition",
+              "both-export-gates",
+              "enqueue-rejected-guides-covered",
+              "observed-clock",
+              "export-source-identity",
+              "upscaled-guide-resources",
+              "signal-fence-identity",
+              "native-guide-export",
+              "guide-layout-reset",
+              "daniel-guides-only",
+              "daniel-declined-no-forward",
+              "daniel-consumer-failed-before-submit",
+              "wrong-guide-identity-recovery",
+              "scene-cut-and-missing-resources",
+              "frame-guide-stage",
+              "daniel-present-transfer",
+              "b1-race",
+              "b1-cut-race",
+              "b1-snapshot-observation",
+              "b1-steady",
+              "b1-cut",
+              "b1-stale",
+              "b1-source-resize",
+              "b1-fallback",
+              "b1-legacy",
+              "b1-pending",
+              "b1-timeline",
+              "b1-queue",
+              "b1-post-reader",
+              "b1-counters",
+              "b1-cut-warmup",
+              "b1-cut-budget",
+              "b1-cut-late",
+              "e2-disabled-stream"
+            ],
+            "equals": {
+              "available": true,
+              "byte_equal": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "item": "E3",
+      "name": "e3",
+      "script": "tests/test_gl_input_wait115.py",
+      "result_filename": "results.json",
+      "arguments": [
+        "--repo",
+        "{repo}",
+        "--out",
+        "{out}",
+        "--baseline",
+        "9ae86940869b3f30f6a79b954d5558e576a3ef60"
+      ],
+      "contract": {
+        "equals": {
+          "passed": true,
+          "baseline_commit": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+          "working_head": "{revision}",
+          "source_untouched": true,
+          "baseline.compile.exit_code": 0,
+          "current.compile.exit_code": 0,
+          "baseline.has_wait_signature": false,
+          "current.has_wait_signature": true,
+          "baseline.extracted_methods_unchanged": true,
+          "current.extracted_methods_unchanged": true,
+          "real_production_bodies": [
+            "CanWrite",
+            "Pause",
+            "Present",
+            "Release"
+          ],
+          "undefined_behavior_sanitizer": true,
+          "windows_executed": false,
+          "gpu_executed": false
+        },
+        "collections": [
+          {
+            "path": "source_contracts",
+            "count": 4,
+            "identity": "case",
+            "ids": [
+              "config_default_clamp_and_save",
+              "only_wanted_gets_wait_argument",
+              "menu_scope_and_clamp",
+              "signature_and_counter_order"
+            ],
+            "equals": {
+              "passed": true
+            }
+          },
+          {
+            "path": "shared_production",
+            "count": 5,
+            "identity": "path",
+            "ids": [
+              "OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp",
+              "OptiScaler/dlssnr/amd/ChildFgSettings.h",
+              "OptiScaler/low_latency/input/input_xell.cpp",
+              "OptiScaler/dlssnr/amd/PresentExperimental.h",
+              "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
+            ],
+            "equals": {
+              "matches": true
+            }
+          },
+          {
+            "path": "baseline.cases",
+            "count": 10,
+            "identity": "case",
+            "ids": [
+              "closed-no-fence",
+              "closed-idle",
+              "closed-one",
+              "closed-two",
+              "closed-partial",
+              "closed-complete",
+              "closed-default",
+              "closed-removed",
+              "closed-retiring",
+              "closed-tagged"
+            ],
+            "equals": {
+              "exit_code": 0
+            }
+          },
+          {
+            "path": "current.cases",
+            "count": 24,
+            "identity": "case",
+            "ids": [
+              "closed-no-fence",
+              "closed-idle",
+              "closed-one",
+              "closed-two",
+              "closed-partial",
+              "closed-complete",
+              "closed-default",
+              "closed-removed",
+              "closed-retiring",
+              "closed-tagged",
+              "wait-completion-newest",
+              "wait-timeout-warn-once",
+              "wait-no-pending",
+              "wait-partial-spurious",
+              "event-create-failed",
+              "event-reset-failed",
+              "event-arm-failed",
+              "wait-api-failed",
+              "removed-before-wait",
+              "removed-after-wait",
+              "event-retirement-timeout",
+              "event-retirement-signal-failed",
+              "event-reuse-after-timeout",
+              "summary-every-300"
+            ],
+            "equals": {
+              "exit_code": 0
+            }
+          },
+          {
+            "path": "closed_raw_byte_comparisons",
+            "count": 10,
+            "identity": "case",
+            "ids": [
+              "closed-no-fence",
+              "closed-idle",
+              "closed-one",
+              "closed-two",
+              "closed-partial",
+              "closed-complete",
+              "closed-default",
+              "closed-removed",
+              "closed-retiring",
+              "closed-tagged"
+            ],
+            "equals": {
+              "equal": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "item": "E4",
+      "name": "e4",
+      "script": "tests/test_measure_experimental115.py",
+      "result_filename": "results.json",
+      "arguments": [
+        "--repo",
+        "{repo}",
+        "--out",
+        "{out}",
+        "--baseline",
+        "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+        "--without-dxgi-fence"
+      ],
+      "contract": {
+        "equals": {
+          "passed": true,
+          "schema": 1,
+          "baseline_commit": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+          "working_head": "{revision}",
+          "source_unchanged": true,
+          "dxgi_fence_policy": "removed",
+          "legacy_cases_passed": 15,
+          "experimental_cases_passed": 6,
+          "closed_equal": 15,
+          "raw_measurement_values_normalized": false,
+          "actual_measure_cpp_bytes_unchanged": true,
+          "boundary_algorithms_reimplemented": false,
+          "windows_executed": false,
+          "hardware_gpu_executed": false,
+          "game_executed": false,
+          "baseline.actual_config_presence.E4_HAVE_GL_FIELD": 1,
+          "baseline.actual_config_presence.E4_HAVE_DXGI_FIELD": 0,
+          "baseline.actual_config_presence.E4_HAVE_GL_COUNTERS": 1,
+          "baseline.actual_config_presence.E4_WITHOUT_DXGI_FENCE": 1,
+          "current.actual_config_presence.E4_HAVE_GL_FIELD": 1,
+          "current.actual_config_presence.E4_HAVE_DXGI_FIELD": 0,
+          "current.actual_config_presence.E4_HAVE_GL_COUNTERS": 1,
+          "current.actual_config_presence.E4_WITHOUT_DXGI_FENCE": 1
+        },
+        "collections": [
+          {
+            "path": "source_contracts",
+            "count": 3,
+            "identity": "case",
+            "ids": [
+              "title_label_and_summary_position",
+              "dxgi_config_and_suffix_policy",
+              "existing_algorithms_unchanged"
+            ],
+            "equals": {
+              "passed": true
+            }
+          },
+          {
+            "path": "shared_production",
+            "count": 8,
+            "identity": "path",
+            "ids": [
+              "OptiScaler/telemetry/MfgTelemetry.h",
+              "OptiScaler/LogFilePath.h",
+              "OptiScaler/menu/MfgTelemetryMenu.h",
+              "OptiScaler/dlssnr/amd/LegacyGuideSafety.h",
+              "OptiScaler/include/imgui/imgui.cpp",
+              "OptiScaler/include/imgui/imgui_draw.cpp",
+              "OptiScaler/include/imgui/imgui_tables.cpp",
+              "OptiScaler/include/imgui/imgui_widgets.cpp"
+            ],
+            "equals": {
+              "matches": true
+            }
+          },
+          {
+            "path": "compile",
+            "count": 8,
+            "identity": "name",
+            "ids": [
+              "imgui",
+              "imgui_draw",
+              "imgui_tables",
+              "imgui_widgets",
+              "baseline-measure",
+              "baseline-link",
+              "current-measure",
+              "current-link"
+            ],
+            "equals": {
+              "exit_code": 0
+            }
+          },
+          {
+            "path": "baseline.cases",
+            "count": 15,
+            "identity": "case",
+            "ids": [
+              "statistics_600",
+              "collect_600",
+              "inactive_no_lock_write",
+              "deadline_false",
+              "deadline_true",
+              "counter_deltas",
+              "interval_limit_20000",
+              "menu_start_false",
+              "menu_start_true",
+              "menu_off_false",
+              "menu_off_true",
+              "dx9host_fallback",
+              "start_active_noop",
+              "file_failure_logs_only",
+              "file_path_resolution"
+            ],
+            "equals": {
+              "passed": true,
+              "exit_code": 0
+            }
+          },
+          {
+            "path": "current.cases",
+            "count": 15,
+            "identity": "case",
+            "ids": [
+              "statistics_600",
+              "collect_600",
+              "inactive_no_lock_write",
+              "deadline_false",
+              "deadline_true",
+              "counter_deltas",
+              "interval_limit_20000",
+              "menu_start_false",
+              "menu_start_true",
+              "menu_off_false",
+              "menu_off_true",
+              "dx9host_fallback",
+              "start_active_noop",
+              "file_failure_logs_only",
+              "file_path_resolution"
+            ],
+            "equals": {
+              "passed": true,
+              "exit_code": 0
+            }
+          },
+          {
+            "path": "experimental_cases",
+            "count": 6,
+            "identity": "case",
+            "ids": [
+              "experimental-default",
+              "experimental-configured-deltas",
+              "experimental-disabled-ffx-count",
+              "experimental-upper-limits",
+              "experimental-rounding-low",
+              "experimental-finish-time-settings"
+            ],
+            "equals": {
+              "passed": true,
+              "exit_code": 0
+            }
+          },
+          {
+            "path": "closed_comparisons",
+            "count": 15,
+            "identity": "case",
+            "ids": [
+              "statistics_600",
+              "collect_600",
+              "inactive_no_lock_write",
+              "deadline_false",
+              "deadline_true",
+              "counter_deltas",
+              "interval_limit_20000",
+              "menu_start_false",
+              "menu_start_true",
+              "menu_off_false",
+              "menu_off_true",
+              "dx9host_fallback",
+              "start_active_noop",
+              "file_failure_logs_only",
+              "file_path_resolution"
+            ],
+            "equals": {
+              "equal": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "item": "D",
+      "name": "d",
+      "script": "tests/test_release_version115.py",
+      "result_filename": "results.json",
+      "arguments": [
+        "--repo",
+        "{repo}",
+        "--out",
+        "{out}"
+      ],
+      "contract": {
+        "equals": {
+          "schema": 1,
+          "passed": true,
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "product_roles_built": false,
+          "windows_executed": false,
+          "gpu_executed": false
+        },
+        "collections": [],
+        "unittest_log": {
+          "path": "tests.log",
+          "cases": [
+            "test_build_recipes_remain_valid_python",
+            "test_malformed_resource_cannot_be_accepted_by_string_search",
+            "test_menu_log_and_upstream_version_use_actual_header",
+            "test_msvc_resource_padding_is_accepted",
+            "test_pe32_and_pe32plus_versions",
+            "test_resource_generation_records_every_version_input",
+            "test_wrong_fixed_or_string_version_is_rejected"
+          ]
+        }
+      }
+    }
+  ],
+  "integration_notes": [
+    "Ready means all fixed inputs are complete; no production CPU/native/installer/package acceptance is asserted.",
+    "Final revision/tree come from the CLI and exact clean Git HEAD. The version115 and E4 cleanup tests must pass on that source.",
+    "E1 scope belongs to cb755cac and its parent, with current menu/Config invariant tests. Historical E3/E4 production hashes are not final-D-source hashes.",
+    "E2 attempts remain null only under the pinned inherited_complete continuation provenance.",
+    "E5 is rolled back. E4 --without-dxgi-fence and e5_included=false are required. Final cleanup commit identity is a separate context record."
+  ]
+}

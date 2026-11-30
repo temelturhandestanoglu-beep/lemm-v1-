@@ -1,0 +1,578 @@
+{
+  "schema": 1,
+  "fixture": true,
+  "final_terminal_accepted": false,
+  "scope": "Real JSONSchema validation only; future item decisions remain unresolved",
+  "validator": "jsonschema.Draft202012Validator",
+  "validator_version": "4.26.0",
+  "schema_file": "/tmp/lemmylevni-115-current/d-prep/packaging/v115/items.schema.json",
+  "schema_sha256": "631c776aa14a6055f8ce9043fd07999bc97acfe2f41d760d986f2860d0e65ad0",
+  "passed": false,
+  "cases": [
+    {
+      "case": "inherited_e2_null_exact_provenance",
+      "expected_acceptance": true,
+      "accepted": false,
+      "passed": false,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "recorded_integer_1_compatibility_fixture",
+      "expected_acceptance": true,
+      "accepted": true,
+      "passed": true,
+      "error_count": 0
+    },
+    {
+      "case": "recorded_integer_2_compatibility_fixture",
+      "expected_acceptance": true,
+      "accepted": true,
+      "passed": true,
+      "error_count": 0
+    },
+    {
+      "case": "null_provenance_missing_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_null_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_wrong_commit_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "e1_null_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "e3_null_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "e4_null_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "e5_null_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_wrong_kind_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_wrong_status_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_wrong_attempt_count_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_wrong_source_path_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_wrong_source_sha256_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_wrong_final_targeted_rerun_required_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_wrong_final_cpu_required_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_missing_field_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "null_provenance_extra_field_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "None is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "zero_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "0 is less than the minimum of 1",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "minimum"
+        ]
+      }
+    },
+    {
+      "case": "third_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "3 is greater than the maximum of 2",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "maximum"
+        ]
+      }
+    },
+    {
+      "case": "negative_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "-1 is less than the minimum of 1",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "minimum"
+        ]
+      }
+    },
+    {
+      "case": "boolean_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "True is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "string_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "'1' is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "fraction_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "1.5 is not of type 'integer'",
+        "instance_path": [
+          "items",
+          1,
+          "acceptance_attempts"
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "properties",
+          "acceptance_attempts",
+          "type"
+        ]
+      }
+    },
+    {
+      "case": "missing_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error_count": 1,
+      "first_error": {
+        "message": "'acceptance_attempts' is a required property",
+        "instance_path": [
+          "items",
+          1
+        ],
+        "schema_path": [
+          "properties",
+          "items",
+          "items",
+          "required"
+        ]
+      }
+    }
+  ],
+  "passed_cases": 25,
+  "failed_cases": 1
+}

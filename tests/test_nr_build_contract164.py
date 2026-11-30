@@ -12,7 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / 'packaging/h025/rebuild/build-mochizuki-cross.py'
 VERSION_INPUTS = ('OptiScaler/resource.h', 'tools/pe_version.py', 'tools/pe-version-resource.rc.in')
-pe_spec = importlib.util.spec_from_file_location('nr_contract_pe_fixture', ROOT / 'tests/test_release_version114.py')
+pe_spec = importlib.util.spec_from_file_location('nr_contract_pe_fixture', ROOT / 'tests/test_release_version115.py')
 pe_fixture = importlib.util.module_from_spec(pe_spec)
 pe_spec.loader.exec_module(pe_fixture)
 

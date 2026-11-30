@@ -1,0 +1,12 @@
+test_build_recipes_remain_valid_python (__main__.VersionTests.test_build_recipes_remain_valid_python) ... ok
+test_malformed_resource_cannot_be_accepted_by_string_search (__main__.VersionTests.test_malformed_resource_cannot_be_accepted_by_string_search) ... ok
+test_menu_log_and_upstream_version_use_actual_header (__main__.VersionTests.test_menu_log_and_upstream_version_use_actual_header) ... ok
+test_msvc_resource_padding_is_accepted (__main__.VersionTests.test_msvc_resource_padding_is_accepted) ... ok
+test_pe32_and_pe32plus_versions (__main__.VersionTests.test_pe32_and_pe32plus_versions) ... ok
+test_resource_generation_records_every_version_input (__main__.VersionTests.test_resource_generation_records_every_version_input) ... ok
+test_wrong_fixed_or_string_version_is_rejected (__main__.VersionTests.test_wrong_fixed_or_string_version_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.098s
+
+OK

@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "configuration_ready": true,
+  "terminal_schema_valid": true,
+  "accepted_items": [
+    "E1",
+    "E2",
+    "E3",
+    "E4"
+  ],
+  "e5_included": false,
+  "omitted_items": [
+    "E5"
+  ],
+  "integration_sha256": "225cb197865c06a1a8f9d4231fc1ec45f37312b193ee4189ec66fcd15d46b46e",
+  "terminal_sha256": "5fca9329274261191fb5e18ae95252d614f77a9249808a65b50800ed7967c5d3",
+  "historical_file_counts": {
+    "E1": 4,
+    "E2": 157,
+    "E3": 20,
+    "E4": 10
+  },
+  "history_hashes_checked_against_actual_decision_commits": true,
+  "final_source_acceptance": false,
+  "production_cpu_executed": false,
+  "native_build_executed": false,
+  "full_installer_executed": false,
+  "final_cleanup_context": "Completed in final-source-context.json with actual source/tree/patch identities and root-verified cleanup results.",
+  "experimental_section_removed_only_e5_row": true,
+  "user_continuation_exact_copy": true,
+  "cleanup_commit": "35333cc6eecccb3d3a2b33b0cb436d7687a34978",
+  "cleanup_tree": "2a456e8e80c2f04c3706114baca543d2379fc09c",
+  "cleanup_context_sha256": "4400eb96551be5eda184196eafe3da5a1f8dfcb259a3abd36465783779f6f968"
+}

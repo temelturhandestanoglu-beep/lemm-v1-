@@ -1,0 +1,144 @@
+{
+  "scope": "External D preparation helpers only; no production acceptance or native build.",
+  "source_checkout_modified_by_this_task": false,
+  "production_build_executed": false,
+  "full_install_matrix_executed": false,
+  "integration_ready": false,
+  "helper_checks": {
+    "final-helpers.log": {
+      "tests": 14,
+      "exit_code": 0,
+      "sha256": "152149025f1c1bf8c6b432477fb20bf4b888e358a4f4813bb725a752330c5e22"
+    },
+    "final-packaging-guards.log": {
+      "tests": 27,
+      "exit_code": 0,
+      "sha256": "15954ed430cac4ec64c555a37e5e6ce01b7f5ff3c3a1c5e0b6bf163c4b710f54"
+    }
+  },
+  "actual_powershell_profile_checks": [
+    {
+      "phase": "red-114-complete-fixture",
+      "exit_code": 1,
+      "cases": 32,
+      "passed_cases": 14
+    },
+    {
+      "phase": "green-e5-included-complete-fixture",
+      "exit_code": 0,
+      "cases": 32,
+      "passed_cases": 32
+    },
+    {
+      "phase": "green-e5-excluded-complete-fixture",
+      "exit_code": 0,
+      "cases": 32,
+      "passed_cases": 32
+    }
+  ],
+  "packaging_files": [
+    {
+      "path": "packaging/v115/README.md",
+      "bytes": 9404,
+      "sha256": "44cd5af759b16093ddf242a63e9b2dc578f3bb8b7300f5611ec66a39c8b414ea",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/cpu_group_ids.json",
+      "bytes": 4988,
+      "sha256": "2713fa7f5b6d9096d18b6429bf38afc31de874719f3d29c4d267c237fa2f4643",
+      "versus_v114": "identical"
+    },
+    {
+      "path": "packaging/v115/evidence.py",
+      "bytes": 27672,
+      "sha256": "c81452d49e09dceb46a5e47644e36f840e1b822631e3648d2f7db622789bd367",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/experimental-instructions.md",
+      "bytes": 1494,
+      "sha256": "6137ab5195a01fa477ac46b703593bf7d7cf3f587497123906b62c8ced442c99",
+      "versus_v114": "added"
+    },
+    {
+      "path": "packaging/v115/installer.py",
+      "bytes": 4256,
+      "sha256": "78dddcee8b4188c6407f2dc4810eb9b1b6b8fdf1746611d8914833f0c9a69a92",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/integration.json",
+      "bytes": 2743,
+      "sha256": "76d334bb51f69a0b6850ea7e18a8346588ca37211a693f708aec99c80277ebe8",
+      "versus_v114": "added"
+    },
+    {
+      "path": "packaging/v115/items.schema.json",
+      "bytes": 2172,
+      "sha256": "631c776aa14a6055f8ce9043fd07999bc97acfe2f41d760d986f2860d0e65ad0",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/release.py",
+      "bytes": 39116,
+      "sha256": "4a0c67c09ec4b848c91d1aa66132ac13d44165d41259a679ea12f7ca59241c32",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/run_cpu.py",
+      "bytes": 9997,
+      "sha256": "55fe3247e348361577c0a505cace1e15c375c02b44b0d18a1bd536daace595f6",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/run_items.py",
+      "bytes": 14224,
+      "sha256": "6835403ae6d52755466657e431fa762fcb4dfc3ae5b3699f479a65a722560c84",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/run_native.py",
+      "bytes": 25159,
+      "sha256": "9c13b8d172ff778a7aa27a2bfcd6ee4e3ced5726b8db4d6bb46cb1b6336f4a8b",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/test_evidence.py",
+      "bytes": 7038,
+      "sha256": "988d842bebfa2697f58072e083c1b828e3d1c7d6909e411b33d4d9ecc8a0a1dc",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/test_install.py",
+      "bytes": 47011,
+      "sha256": "dc9f3166ba24ff42e50560b6818967fe5bcaa6b882a5ac6f6eae4b831cfd0296",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/test_installer_defaults.py",
+      "bytes": 12738,
+      "sha256": "9486a845fd8d3a073da9a14db934635ec9aab3f638737afcf57ad75581bdd6da",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/test_item_scope.py",
+      "bytes": 2765,
+      "sha256": "165a0506343e246514b9332798c04612f2bfb9e75129a12dd68603378d3313c9",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/test_release.py",
+      "bytes": 8868,
+      "sha256": "89cc30494f808887965d75009e2bdd940699cdc44a6dfe987f3f0b8215e92716",
+      "versus_v114": "changed"
+    },
+    {
+      "path": "packaging/v115/test_version_evidence.py",
+      "bytes": 9003,
+      "sha256": "092d63aa4cebd407b99a2ed3e6c2bca5664f1a8347d93bffe5214f5d3c00bd24",
+      "versus_v114": "changed"
+    }
+  ],
+  "packaging_total_bytes": 228648
+}

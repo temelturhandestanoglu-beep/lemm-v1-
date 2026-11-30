@@ -1,0 +1,124 @@
+{
+  "phase": "source-freeze-candidate",
+  "version": "1.1.5",
+  "source_parent": "35333cc6eecccb3d3a2b33b0cb436d7687a34978",
+  "source_directory": "/workspace/lemmylevni-src",
+  "e5_included": false,
+  "version_tests": {
+    "passed": 7,
+    "total": 7
+  },
+  "integrated_packaging_guard_tests": {
+    "passed": 31,
+    "total": 31
+  },
+  "final_pipeline_executed_before_commit": false,
+  "final_evidence_location": "Release ZIP Dogrulama tree, generated against the frozen source commit",
+  "changed_implementation_files": [
+    {
+      "path": "OptiScaler/resource.h",
+      "size": 2212,
+      "sha256": "e92e615b5225f446b339f0ab2f7e9a40782a5158811a2a2c178d72415b787de4"
+    },
+    {
+      "path": "packaging/v115/README.md",
+      "size": 10592,
+      "sha256": "c85acd30e68a8f6457faa5afaa32ec65ce77118b5628e6f8e508b7bdad440239"
+    },
+    {
+      "path": "packaging/v115/cpu_group_ids.json",
+      "size": 4988,
+      "sha256": "2713fa7f5b6d9096d18b6429bf38afc31de874719f3d29c4d267c237fa2f4643"
+    },
+    {
+      "path": "packaging/v115/evidence.py",
+      "size": 33820,
+      "sha256": "bc1ca95f8d18bb8d1fd10b7b4d9fecdef4e6fb085211b9c41a2c4b92e456502b"
+    },
+    {
+      "path": "packaging/v115/experimental-instructions.md",
+      "size": 1255,
+      "sha256": "5b7c106f5f5da5062cb9dbffe3ee79affc9d052acf64c22fe3dc51b2dde69614"
+    },
+    {
+      "path": "packaging/v115/installer.py",
+      "size": 4256,
+      "sha256": "78dddcee8b4188c6407f2dc4810eb9b1b6b8fdf1746611d8914833f0c9a69a92"
+    },
+    {
+      "path": "packaging/v115/integration.json",
+      "size": 36794,
+      "sha256": "225cb197865c06a1a8f9d4231fc1ec45f37312b193ee4189ec66fcd15d46b46e"
+    },
+    {
+      "path": "packaging/v115/items.schema.json",
+      "size": 3504,
+      "sha256": "84a74d392e8d62c96887a02f905b320d17343987f5c5c4adf0b6ade8e77ccdc5"
+    },
+    {
+      "path": "packaging/v115/release.py",
+      "size": 39116,
+      "sha256": "4a0c67c09ec4b848c91d1aa66132ac13d44165d41259a679ea12f7ca59241c32"
+    },
+    {
+      "path": "packaging/v115/run_cpu.py",
+      "size": 13417,
+      "sha256": "9b23cda24d6eb8ebfbfce08e8fe17d9e1b1acf9131f34570a801cbb7c908d8fc"
+    },
+    {
+      "path": "packaging/v115/run_items.py",
+      "size": 14224,
+      "sha256": "6835403ae6d52755466657e431fa762fcb4dfc3ae5b3699f479a65a722560c84"
+    },
+    {
+      "path": "packaging/v115/run_native.py",
+      "size": 25159,
+      "sha256": "9c13b8d172ff778a7aa27a2bfcd6ee4e3ced5726b8db4d6bb46cb1b6336f4a8b"
+    },
+    {
+      "path": "packaging/v115/test_cpu_preservation.py",
+      "size": 5609,
+      "sha256": "228bb33f6a16e75b334918230f781791997dbcbec7f9a813b9c49f1a88106970"
+    },
+    {
+      "path": "packaging/v115/test_evidence.py",
+      "size": 8446,
+      "sha256": "ab9cc5239fa88865ef68f5420f6e645b9a509c82d42c9d6e97274b18fec18c18"
+    },
+    {
+      "path": "packaging/v115/test_install.py",
+      "size": 47034,
+      "sha256": "92e87e94f29e46b308924d3544ae9ce1b51c155bec2495bf6652abeffc6f922c"
+    },
+    {
+      "path": "packaging/v115/test_installer_defaults.py",
+      "size": 12738,
+      "sha256": "9486a845fd8d3a073da9a14db934635ec9aab3f638737afcf57ad75581bdd6da"
+    },
+    {
+      "path": "packaging/v115/test_item_scope.py",
+      "size": 2765,
+      "sha256": "165a0506343e246514b9332798c04612f2bfb9e75129a12dd68603378d3313c9"
+    },
+    {
+      "path": "packaging/v115/test_release.py",
+      "size": 8868,
+      "sha256": "89cc30494f808887965d75009e2bdd940699cdc44a6dfe987f3f0b8215e92716"
+    },
+    {
+      "path": "packaging/v115/test_version_evidence.py",
+      "size": 9003,
+      "sha256": "092d63aa4cebd407b99a2ed3e6c2bca5664f1a8347d93bffe5214f5d3c00bd24"
+    },
+    {
+      "path": "tests/test_nr_build_contract164.py",
+      "size": 16669,
+      "sha256": "72bbd8545fef32e35170e14f618c2e28a13c42c5aa8654b5ecd28dc6d192c35c"
+    },
+    {
+      "path": "tests/test_release_version115.py",
+      "size": 10195,
+      "sha256": "10f9727eaab07cb2be97100116a9dff7d650abefa119af0c5c1946d91299d78b"
+    }
+  ]
+}

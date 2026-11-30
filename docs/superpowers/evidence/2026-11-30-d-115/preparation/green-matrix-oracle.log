@@ -1,0 +1,7 @@
+test_oracle_controls_cover_all_configured_default_keys (test_d_adapters.DAdapters.test_oracle_controls_cover_all_configured_default_keys) ... ok
+test_first_baseline_defaults_match_each_historical_release (test_d_adapters.DAdapters.test_first_baseline_defaults_match_each_historical_release) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.020s
+
+OK

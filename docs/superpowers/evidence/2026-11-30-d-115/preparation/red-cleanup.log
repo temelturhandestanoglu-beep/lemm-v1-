@@ -1,0 +1,42 @@
+test_114_header_cannot_pass_115_pe_version_gate (__main__.CleanupAndGates.test_114_header_cannot_pass_115_pe_version_gate) ... ok
+test_cpu_cleanup_removes_only_its_finished_group (__main__.CleanupAndGates.test_cpu_cleanup_removes_only_its_finished_group) ... FAIL
+test_incomplete_integration_cannot_start_production_acceptance (__main__.CleanupAndGates.test_incomplete_integration_cannot_start_production_acceptance) ... FAIL
+test_native_cleanup_rejects_object_outside_role (__main__.CleanupAndGates.test_native_cleanup_rejects_object_outside_role) ... FAIL
+test_native_cleanup_requires_acceptance_and_preserves_product_evidence (__main__.CleanupAndGates.test_native_cleanup_requires_acceptance_and_preserves_product_evidence) ... FAIL
+
+======================================================================
+FAIL: test_cpu_cleanup_removes_only_its_finished_group (__main__.CleanupAndGates.test_cpu_cleanup_removes_only_its_finished_group)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lemmylevni-115-current/d-prep/tests/test_d_cleanup_and_gates.py", line 32, in test_cpu_cleanup_removes_only_its_finished_group
+    self.assertTrue(callable(getattr(runner, 'cleanup_group', None)), 'CPU group cleanup missing')
+AssertionError: False is not true : CPU group cleanup missing
+
+======================================================================
+FAIL: test_incomplete_integration_cannot_start_production_acceptance (__main__.CleanupAndGates.test_incomplete_integration_cannot_start_production_acceptance)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lemmylevni-115-current/d-prep/tests/test_d_cleanup_and_gates.py", line 75, in test_incomplete_integration_cannot_start_production_acceptance
+    self.assertTrue(callable(getattr(evidence, 'integration_config', None)), 'Explicit integration gate missing')
+AssertionError: False is not true : Explicit integration gate missing
+
+======================================================================
+FAIL: test_native_cleanup_rejects_object_outside_role (__main__.CleanupAndGates.test_native_cleanup_rejects_object_outside_role)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lemmylevni-115-current/d-prep/tests/test_d_cleanup_and_gates.py", line 64, in test_native_cleanup_rejects_object_outside_role
+    self.assertTrue(callable(getattr(runner, 'cleanup_intermediates', None)), 'Native role cleanup missing')
+AssertionError: False is not true : Native role cleanup missing
+
+======================================================================
+FAIL: test_native_cleanup_requires_acceptance_and_preserves_product_evidence (__main__.CleanupAndGates.test_native_cleanup_requires_acceptance_and_preserves_product_evidence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lemmylevni-115-current/d-prep/tests/test_d_cleanup_and_gates.py", line 44, in test_native_cleanup_requires_acceptance_and_preserves_product_evidence
+    self.assertTrue(callable(getattr(runner, 'cleanup_intermediates', None)), 'Native role cleanup missing')
+AssertionError: False is not true : Native role cleanup missing
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.044s
+
+FAILED (failures=4)

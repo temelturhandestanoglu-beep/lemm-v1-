@@ -1,0 +1,14 @@
+test_result_contract_rejects_duplicate_or_unexecuted_cases (__main__.CleanupAndGates.test_result_contract_rejects_duplicate_or_unexecuted_cases) ... FAIL
+
+======================================================================
+FAIL: test_result_contract_rejects_duplicate_or_unexecuted_cases (__main__.CleanupAndGates.test_result_contract_rejects_duplicate_or_unexecuted_cases)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lemmylevni-115-current/d-prep/tests/test_d_cleanup_and_gates.py", line 88, in test_result_contract_rejects_duplicate_or_unexecuted_cases
+    self.assertTrue(callable(getattr(runner, 'validate_result_contract', None)), 'E result contract validation missing')
+AssertionError: False is not true : E result contract validation missing
+
+----------------------------------------------------------------------
+Ran 1 test in 0.022s
+
+FAILED (failures=1)

@@ -1,0 +1,14 @@
+{
+  "phase": "RED",
+  "fixture_only": true,
+  "command": [
+    "python",
+    "-B",
+    "/tmp/lemmylevni-115-current/d-prep/tests/test_d_adapters.py",
+    "DAdapters.test_new_defaults_are_added_when_absent",
+    "DAdapters.test_complete_114_upgrade_and_rollback_matrix_is_accepted"
+  ],
+  "module_directory": "/workspace/lemmylevni-src/packaging/v114",
+  "exit_code": 1,
+  "expected_missing_defaults_and_three_baseline_matrix": true
+}

@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemmylevni.invalid/schemas/1.1.5/items.schema.json",
+  "title": "1.1.5 accepted terminal decisions; exact commitments are in integration.json",
+  "type": "object",
+  "required": [
+    "schema",
+    "items"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "template_only": {
+      "const": false
+    },
+    "items": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "decision_commit",
+          "acceptance_attempts",
+          "acceptance_scope",
+          "limitations",
+          "summary_tr",
+          "why",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "E1",
+              "E2",
+              "E3",
+              "E4",
+              "E5"
+            ]
+          },
+          "status": {
+            "const": "applied"
+          },
+          "decision_commit": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "acceptance_attempts": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2
+          },
+          "acceptance_scope": {
+            "const": "full"
+          },
+          "limitations": {
+            "const": []
+          },
+          "summary_tr": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "source",
+                "sha256"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "pattern": "^/"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "acceptance_attempts"
+              ],
+              "properties": {
+                "acceptance_attempts": {
+                  "type": "null"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "acceptance_provenance"
+              ],
+              "properties": {
+                "id": {
+                  "const": "E2"
+                },
+                "decision_commit": {
+                  "const": "9ae86940869b3f30f6a79b954d5558e576a3ef60"
+                },
+                "acceptance_provenance": {
+                  "const": {
+                    "kind": "user_confirmed_continuation",
+                    "status": "inherited_complete",
+                    "attempt_count": "not_recorded",
+                    "source_path": "docs/superpowers/evidence/2026-11-30-inherited-e2-115/ChatGPT-Devam-1.1.5-2.md",
+                    "source_sha256": "0eaa670a8dcb8ec7872c8601d0d6806747fce5ba68652b492e00d1704950f47a",
+                    "final_targeted_rerun_required": true,
+                    "final_cpu_required": true
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

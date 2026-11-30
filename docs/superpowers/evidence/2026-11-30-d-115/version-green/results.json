@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "passed": true,
+  "tests": 7,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "source_sha256": {
+    "OptiScaler/resource.h": "e92e615b5225f446b339f0ab2f7e9a40782a5158811a2a2c178d72415b787de4",
+    "tools/pe_version.py": "7923d2e2cea4ec19c28c5e8b6f451bd517d082b34115355f8ecb9889d90ad247",
+    "tools/pe-version-resource.rc.in": "159af7b1aed04576034240a1775bbdd8eefac8ece1fa0c7fc6e7765307021ad8"
+  },
+  "product_roles_built": false,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "scope": "CPU parser fixtures and actual display/header compilation; final product PE files are checked by each clean builder."
+}

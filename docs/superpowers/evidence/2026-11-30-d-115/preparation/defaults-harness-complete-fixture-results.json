@@ -1,0 +1,165 @@
+[
+  {
+    "phase": "red-114-complete-fixture",
+    "fixture_only": true,
+    "candidate_seal_validated": false,
+    "command": [
+      "/workspace/lemmylevni-tools/pwsh-7.4.6/pwsh",
+      "-NoProfile",
+      "-NonInteractive",
+      "-File",
+      "/tmp/lemmylevni-115-current/d-prep/test-work/installer-defaults-harness.ps1",
+      "-Package",
+      "/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture",
+      "-Output",
+      "/tmp/lemmylevni-115-current/d-prep/test-work/red-114-complete-fixture",
+      "-E5Included",
+      "true"
+    ],
+    "exit_code": 1,
+    "cases": 32,
+    "passed_cases": 14,
+    "failures": [
+      {
+        "passed": false,
+        "name": "32-auto-fresh",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "32-auto-upgrade-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "32-auto-daniel-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "32-legacy-fresh",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "32-legacy-upgrade-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "32-legacy-daniel-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "32-modern-fresh",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "32-modern-upgrade-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "32-modern-daniel-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "64-auto-fresh",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "64-auto-upgrade-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "64-auto-daniel-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "64-legacy-fresh",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "64-legacy-upgrade-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "64-legacy-daniel-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "64-modern-fresh",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "64-modern-upgrade-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      },
+      {
+        "passed": false,
+        "name": "64-modern-daniel-missing",
+        "error": "F5AutoFfxPercent default/preservation failed; GlFgInputWaitMs default/preservation failed; SharedFence inclusion/default/preservation failed"
+      }
+    ],
+    "log": "/tmp/lemmylevni-115-current/d-prep/evidence/defaults-red-114-complete-fixture.log",
+    "log_sha256": "e61129df8882720b34f940acd89fe76a9ec5fbbfd52f56376cc92a21bdc82294"
+  },
+  {
+    "phase": "green-e5-included-complete-fixture",
+    "fixture_only": true,
+    "candidate_seal_validated": false,
+    "command": [
+      "/workspace/lemmylevni-tools/pwsh-7.4.6/pwsh",
+      "-NoProfile",
+      "-NonInteractive",
+      "-File",
+      "/tmp/lemmylevni-115-current/d-prep/test-work/installer-defaults-harness.ps1",
+      "-Package",
+      "/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture",
+      "-Output",
+      "/tmp/lemmylevni-115-current/d-prep/test-work/green-e5-included-complete-fixture",
+      "-E5Included",
+      "true"
+    ],
+    "exit_code": 0,
+    "cases": 32,
+    "passed_cases": 32,
+    "failures": [],
+    "log": "/tmp/lemmylevni-115-current/d-prep/evidence/defaults-green-e5-included-complete-fixture.log",
+    "log_sha256": "8e7e82b256c7cfa8b40e0a4ebd94bb7c99a65ba6975ac3d8aad0e48076eb107b"
+  },
+  {
+    "phase": "green-e5-excluded-complete-fixture",
+    "fixture_only": true,
+    "candidate_seal_validated": false,
+    "command": [
+      "/workspace/lemmylevni-tools/pwsh-7.4.6/pwsh",
+      "-NoProfile",
+      "-NonInteractive",
+      "-File",
+      "/tmp/lemmylevni-115-current/d-prep/test-work/installer-defaults-harness.ps1",
+      "-Package",
+      "/tmp/lemmylevni-115-current/d-prep/test-work/installer-harness-fixture",
+      "-Output",
+      "/tmp/lemmylevni-115-current/d-prep/test-work/green-e5-excluded-complete-fixture",
+      "-E5Included",
+      "false"
+    ],
+    "exit_code": 0,
+    "cases": 32,
+    "passed_cases": 32,
+    "failures": [],
+    "log": "/tmp/lemmylevni-115-current/d-prep/evidence/defaults-green-e5-excluded-complete-fixture.log",
+    "log_sha256": "8e7e82b256c7cfa8b40e0a4ebd94bb7c99a65ba6975ac3d8aad0e48076eb107b"
+  }
+]

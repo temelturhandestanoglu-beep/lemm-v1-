@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "fixture": true,
+  "final_integration_accepted": false,
+  "scope": "Validator unit tests only; no future item decision or test execution claimed",
+  "evidence_source": "/tmp/lemmylevni-115-current/d-prep/packaging/v115/evidence.py",
+  "evidence_sha256": "34704261816119e465958aed307a9b62a4de439d60085de1a1c4b7df40231911",
+  "binding_hook_present": false,
+  "passed": false,
+  "cases": [
+    {
+      "case": "inherited_e2_null_exact_provenance",
+      "expected_acceptance": true,
+      "accepted": false,
+      "passed": false,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "recorded_integer_compatibility_fixture",
+      "expected_acceptance": true,
+      "accepted": true,
+      "passed": true,
+      "error": null
+    },
+    {
+      "case": "null_requires_provenance",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "null_requires_exact_e2_commit",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "null_requires_continuation_sha",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "null_requires_continuation_path",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "null_requires_explicit_inheritance",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "null_does_not_invent_attempt_count",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "null_requires_final_targeted_rerun",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "null_requires_final_cpu",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "zero_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "third_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "bool_attempt_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "e1_null_provenance_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "e3_null_provenance_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "e4_null_provenance_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    },
+    {
+      "case": "e5_null_provenance_rejected",
+      "expected_acceptance": false,
+      "accepted": false,
+      "passed": true,
+      "error": "Final integration requires actual decision commits and acceptance attempts"
+    }
+  ],
+  "passed_cases": 16,
+  "failed_cases": 1
+}
