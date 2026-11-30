@@ -21,7 +21,6 @@
 #include <telemetry/NrContinuity.h>
 #include <telemetry/FrameProvenance.h>
 #include <telemetry/FramePacing.h>
-#include <telemetry/LemmylevniMeasure.h>
 #include <telemetry/GuideStage.h>
 #include <diagnostics/HostProgress.h>
 #include <Util.h>
@@ -547,7 +546,6 @@ struct Context
     // Stopped by a frame the GPU had not finished in time rather than by a failure: Resume picks NR up again once it
     // has. A screen transition or a capture can hold the game's queue, and NR's frame behind it, for seconds.
     bool timedOut = false;
-    ULONGLONG nrOnlyBusySince=0;
     bool WaitForFrame(DWORD ms = 4000)
     {
         // The main fence precedes PostUpscale. It never proves completion of that later submission.
@@ -1795,19 +1793,12 @@ struct Context
         namespace Pacing=Lemmylevni::FramePacing;
         const int chosenBudget=Config::Instance()->NrQueueBudgetMs.value_or_default();
         const int waitBudget=guides ? (chosenBudget<0?16:std::clamp(chosenBudget,0,16)) : chosenBudget;
-        // 1.1.4 C1: NR-only + established (-1) budget → one shared Present deadline, never 4 s.
-        const bool capNrOnly=!guides && chosenBudget<0;
-        const unsigned nrOnlyCap=static_cast<unsigned>(std::clamp(
-            Config::Instance()->NrPresentWaitCapMs.value_or_default(),16,4000));
         liveGuideBudget=guides?static_cast<unsigned>(waitBudget):0u;
         liveGuideStart=guides?observation.cpuStartNs:0;
         const auto frameGrant=[&] {
-            if(guides)return MotionEvidence::RemainingMs(static_cast<unsigned>(waitBudget),observation.cpuStartNs,NC::CpuNowNs(),cutDeadline);
-            if(capNrOnly)return MotionEvidence::RemainingMs(nrOnlyCap,observation.cpuStartNs,NC::CpuNowNs(),true);
-            return Pacing::WaitBudget(waitBudget);
+            return guides?MotionEvidence::RemainingMs(static_cast<unsigned>(waitBudget),observation.cpuStartNs,NC::CpuNowNs(),cutDeadline):
+                          Pacing::WaitBudget(waitBudget);
         };
-        // Classification budget: capped NR-only frames are Busy (skip NR this frame), not Timeout.
-        const int classifyBudget=capNrOnly?0:waitBudget;
         bool previousFrameReady=false;
         {NC::CpuSpan wait(observation.waitUs);
          previousFrameReady=Lemmylevni::Diagnostics::HostProgress::Call(
@@ -1817,9 +1808,9 @@ struct Context
         if (!previousFrameReady)
         {
             const auto postAdmission=postFence?Pacing::Classify(GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return postFence->GetCompletedValue(); }),postSerial,
-                postSubmissionUnconfirmed,classifyBudget):Pacing::State::Ready;
+                postSubmissionUnconfirmed,waitBudget):Pacing::State::Ready;
             admission=postAdmission!=Pacing::State::Ready?postAdmission:
-                Pacing::Classify(GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }),serial,frameSubmissionUnconfirmed,classifyBudget);
+                Pacing::Classify(GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }),serial,frameSubmissionUnconfirmed,waitBudget);
             // A fence can complete between the budgeted wait and the classification above.
             // Finalize the same ownership checks without waiting again, including post resources.
             if (admission==Pacing::State::Ready && !WaitForFrame(0))
@@ -1829,31 +1820,14 @@ struct Context
         if (admission!=Pacing::State::Ready)
         {
             if(admission==Pacing::State::Busy){
-                if(capNrOnly){
-                    const ULONGLONG nowTick=GetTickCount64();
-                    if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
-                    else if(nowTick-nrOnlyBusySince>=4000){
-                        // Same outcome as the old 4 s wait: a real hang still stops NR.
-                        nrOnlyBusySince=0;
-                        Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
-                        observation.outcome=NC::Outcome::Timeout;
-                        TimedOut("on the previous frame (NR-only cap held 4 s)");
-                        return false;
-                    }
-                    Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
-                } else {
-                    Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
-                }
                 observation.outcome=NC::Outcome::QueueBusy;
                 status="Önceki NR işi sürüyor; bu kare bekleme bütçesi nedeniyle atlandı";
-                return false;
+                return false; // HistoryGuard invalidates history; no allocator/resource is reused.
             }
             observation.outcome = admission==Pacing::State::Unsafe ? NC::Outcome::Stopped : NC::Outcome::Timeout;
-            Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
             TimedOut("on the previous frame");
             return false;
         }
-        nrOnlyBusySince=0;
         const bool useLayers=neural && layer && layer->texture && Lemmylevni::NrLayers::Matches(layer->stamp,layer->expected);
         Lemmylevni::NrLayers::StatusAt=GetTickCount64();Lemmylevni::NrLayers::Status=Config::Instance()->NrHudLayers.value_or_default()?(useLayers?2:1):0;
         layerHeld.Reset();

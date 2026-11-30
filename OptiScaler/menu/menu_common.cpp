@@ -11515,12 +11515,6 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
                 ctx.config->NrQueueBudgetMs=waitBudget=bounded?0:-1;
             if(bounded&&ImGui::SliderInt("Bekleme bütçesi (ms)##NrQueueBudget136",&waitBudget,0,16))
                 ctx.config->NrQueueBudgetMs=waitBudget;
-            if(!bounded){
-                int cap=ctx.config->NrPresentWaitCapMs.value_or_default();
-                if(ImGui::SliderInt("Yalnız NR: en uzun bekleme (ms)##NrPresentCap114",&cap,16,4000,"%d ms",ImGuiSliderFlags_AlwaysClamp))
-                    ctx.config->NrPresentWaitCapMs=cap;
-                ImGui::TextWrapped("FG kapalıyken önceki NR işi bu süreyi aşarsa o kare NR'siz gösterilir, NR kapanmaz. 4 saniye boyunca hiç yetişmezse NR eskisi gibi durur. Varsayılan 100 ms.");
-            }
             ImGui::TextWrapped("Varsayılan kapalıdır. Açıldığında önceki NR işi bütçede bitmezse yeni kareye NR uygulanmaz. Kalite ayarları değişmez; NR/FG sürekliliği etkilenebilir. Bu sınır bütün GPU beklemelerini veya toplam gecikmeyi sınırlamaz.");
             bool enabled = ctx.config->MfgTelemetryEnabled.value_or_default();
             MochizukiNrInfo runtimeInfo {};
