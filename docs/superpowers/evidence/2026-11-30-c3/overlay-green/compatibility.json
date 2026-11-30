@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "passed": true,
+  "case_count": 11,
+  "passed_cases": 11,
+  "test_sha256": "1c92077bf9a09b19b6e160fdd3227785fe9e8cd7e9732aa9dcefdb23a8f26aa6",
+  "original_test_sha256": "2e7f3c6c7b2760ef9f643ad411786dc5cee91dfb4bc1be41582cbc8f23b90181",
+  "expectations_and_case_runner_byte_identical": true,
+  "extraction_prefix_byte_identical": true,
+  "expectations_and_case_runner_sha256": "015d9f3ad5e93117ccf2150b1d5527c10a37b161c64bf7135843b1022070bfdb",
+  "production_sources_sha256": {
+    "OptiScaler/menu/menu_common.cpp": "f399073203b48a6be5af075892faa7f2315eb801688348b35f899dcadd8bed7c",
+    "OptiScaler/menu/LemmylevniStatusLine.h": "2b86e73834ed06695e2deb0cdab5cd0fb3144efd1623fbcb035e446c197cf4e2",
+    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
+    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d"
+  },
+  "compile_log_bytes": 0,
+  "results_sha256": "76cca4e15c7d03484376d161e47abe6429fae9f8dbe6b441b6cfebf26b8e2e8e",
+  "windows_executed": false,
+  "physical_gpu_executed": false
+}

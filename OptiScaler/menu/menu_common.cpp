@@ -7,6 +7,7 @@
 #include "LemmylevniLocale.h"
 #include "MfgTelemetryMenu.h"
 #include <telemetry/LemmylevniMeasure.h>
+#include <menu/LemmylevniStatusLine.h>
 #include "DiagnosticReportMenu.h"
 #include "PresentationObserverHost.h"
 #include "XeFgOverlayText.h"
@@ -2919,6 +2920,12 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             else
                 lines.push_back({ StrFmt("%s | %s%s%s%s", api.c_str(), fpsPart.c_str(), fgText.c_str(),
                                          featurePart.c_str(), neuralPart.c_str()) });
+            static Lemmylevni::StatusLine::State statusLineState;
+            if(config->LemmylevniStatusLine.value_or_default()){
+                const auto snapshot=DlssNr::AmdBridge::LegacyGuideStatus();
+                lines.push_back({Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
+                    snapshot.usingF5,config->LegacyFlowEngine.value_or_default()==0,snapshot.mfgEligible)});
+            } else statusLineState={};
             if (!dlssgRatePart.empty())
                 lines.push_back({dlssgRatePart});
 
@@ -11515,6 +11522,9 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
             else if(ImGui::Button("60 saniyelik ölçüm başlat##Measure114"))Lemmylevni::Measure::Start(Util::MillisecondsNow());
             if(auto s=Lemmylevni::Measure::LastSummary();!s.empty())ImGui::TextWrapped("%s",s.c_str());
             ImGui::TextWrapped("Sonuç OptiScaler.log ile aynı klasörde Lemmylevni-Olcum-*.txt dosyasına yazılır.");
+            bool statusLine=ctx.config->LemmylevniStatusLine.value_or_default();
+            if(ImGui::Checkbox("FPS katmanında Lemmylevni durum satırı##StatusLine114",&statusLine))
+                ctx.config->LemmylevniStatusLine=statusLine;
             int waitBudget=ctx.config->NrQueueBudgetMs.value_or_default();
             bool bounded=waitBudget>=0;
             if(ImGui::Checkbox("Önceki NR işini beklemeyi sınırla##NrQueue136",&bounded))

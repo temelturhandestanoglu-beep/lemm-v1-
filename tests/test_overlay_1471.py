@@ -39,6 +39,8 @@ def main():
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
 #include "menu/XeFgOverlayText.h"
+#include "menu/LemmylevniStatusLine.h"
+#include "dlssnr/amd/LegacyGuideSafety.h"
 #include "framegen/dlssg/PresentedRate.h"
 #include <algorithm>
 #include <atomic>
@@ -51,12 +53,15 @@ def main():
 #include <vector>
 template<class T> struct Setting { T value{}; T value_or_default() const { return value; } };
 struct Config {
-    Setting<bool> DlssNrEnabled, DlssNrCompareTags, DlssNrCompareSwap;
-    Setting<unsigned> DlssNrCompare;
+    Setting<bool> DlssNrEnabled, DlssNrCompareTags, DlssNrCompareSwap, LemmylevniStatusLine;
+    Setting<unsigned> DlssNrCompare, LegacyFlowEngine;
     Setting<float> DlssNrCompareSplit, DlssNrTagScale;
     static Config* Instance() { static Config c; return &c; }
 };
-namespace DlssNr::AmdBridge { float neuralMs=1; float NeuralMsLast() { return neuralMs; } }
+namespace DlssNr::AmdBridge {
+    float neuralMs=1; float NeuralMsLast() { return neuralMs; }
+    AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus() { return {}; }
+}
 struct MenuCommon { static double bridge; static double BridgeGameFrameTime(double){ return bridge; }
     static void RenderNrCompareTags(); };
 double MenuCommon::bridge=0;
@@ -77,6 +82,7 @@ struct Context { double fgOutputFrameTimeMs=0; };
 // @HELPER@
 // @TAGS@
 std::string Fps(Fg* fg, bool xefgOverlay, Context ctx, double frameTime, double averageFrameTime, int overlayType, DLSSG_Dx12* dlssgOutput=nullptr) {
+    auto* config=Config::Instance();
     double frameRate=frameTime>0?1000/frameTime:0,now=100;
     std::string fpsPart;
     auto telemetryRoute=Lemmylevni::Telemetry::Route::Native;

@@ -1,0 +1,75 @@
+{
+  "cases": [
+    {
+      "case": "fps-no-inferred-base",
+      "exit_code": 0,
+      "stdout": "PASS fps-no-inferred-base\n",
+      "stderr": ""
+    },
+    {
+      "case": "fps-unknown",
+      "exit_code": 0,
+      "stdout": "PASS fps-unknown\n",
+      "stderr": ""
+    },
+    {
+      "case": "fps-output-source",
+      "exit_code": 0,
+      "stdout": "PASS fps-output-source\n",
+      "stderr": ""
+    },
+    {
+      "case": "fps-bridge",
+      "exit_code": 0,
+      "stdout": "PASS fps-bridge\n",
+      "stderr": ""
+    },
+    {
+      "case": "fps-xefg",
+      "exit_code": 0,
+      "stdout": "PASS fps-xefg\n",
+      "stderr": ""
+    },
+    {
+      "case": "fps-apex",
+      "exit_code": 0,
+      "stdout": "PASS fps-apex\n",
+      "stderr": ""
+    },
+    {
+      "case": "nr-disabled",
+      "exit_code": 0,
+      "stdout": "PASS nr-disabled\n",
+      "stderr": ""
+    },
+    {
+      "case": "nr-no-model",
+      "exit_code": 0,
+      "stdout": "PASS nr-no-model\n",
+      "stderr": ""
+    },
+    {
+      "case": "nr-tags-disabled",
+      "exit_code": 0,
+      "stdout": "PASS nr-tags-disabled\n",
+      "stderr": ""
+    },
+    {
+      "case": "nr-compare-disabled",
+      "exit_code": 0,
+      "stdout": "PASS nr-compare-disabled\n",
+      "stderr": ""
+    },
+    {
+      "case": "nr-active",
+      "exit_code": 0,
+      "stdout": "PASS nr-active\n",
+      "stderr": ""
+    }
+  ],
+  "production_sha256": "4f1e4b811bc20505e2a98dd7a363eefdca7d810f80be04ba2d748b80c08d4802",
+  "gpu_executed": false,
+  "windows_executed": false,
+  "imgui": "real CPU draw lists, stb rasterizer; production FreeType",
+  "scope": "Production FPS text block and NR comparison draw function; controlled Config/timing/FG boundaries"
+}

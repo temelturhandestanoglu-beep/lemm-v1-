@@ -1,0 +1,73 @@
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include "telemetry/LemmylevniMeasure.h"
+#ifndef C3_STATUS_HEADER
+#define C3_STATUS_HEADER "menu/LemmylevniStatusLine.h"
+#endif
+#include C3_STATUS_HEADER
+
+using namespace Lemmylevni;
+static void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
+static void equal(const std::string& observed,const std::string& expected){
+    if(observed!=expected)throw std::runtime_error("Unexpected actual status text: "+observed);
+}
+static void add(Measure::Counter counter,std::uint64_t n){Measure::Count(counter,n);}
+int main(int argc,char** argv){
+    const std::string name=argc>1?argv[1]:"";
+    for(auto& counter:Measure::Totals)counter.store(0);
+    StatusLine::State state{};
+    try{
+        if(name=="disabled"){
+            add(Measure::Counter::F5CutLate,50);
+            equal(StatusLine::Format(state,false,0,true,true,true,true),"");
+            equal(StatusLine::Format(state,false,5000,true,true,true,true),"");
+        }else if(name=="motion_precedence"){
+            equal(StatusLine::Format(state,true,0,false,true,true,true),"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            equal(StatusLine::Format(state,true,0,true,true,true,false),"Hareket: F5 | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            equal(StatusLine::Format(state,true,0,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            equal(StatusLine::Format(state,true,0,true,false,true,true),"Hareket: Legacy | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            equal(StatusLine::Format(state,true,0,true,false,false,false),"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+        }else if(name=="mfg_snapshot_required"){
+            equal(StatusLine::Format(state,true,0,false,false,false,true),"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            equal(StatusLine::Format(state,true,0,true,false,false,true),"Hareket: Oyun | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            equal(StatusLine::Format(state,true,0,true,false,false,false),"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+        }else if(name=="initial_baseline"){
+            add(Measure::Counter::F5CutLate,120);
+            add(Measure::Counter::NrCapSkip,110);
+            add(Measure::Counter::NrQueueBusy,90);
+            equal(StatusLine::Format(state,true,2000,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            equal(StatusLine::Format(state,true,3000,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+        }else if(name=="interval_and_multiple_ticks"){
+            equal(StatusLine::Format(state,true,0,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            add(Measure::Counter::F5CutLate,3);add(Measure::Counter::NrCapSkip,3);add(Measure::Counter::NrQueueBusy,4);
+            add(Measure::Counter::NrTimedOut,99);add(Measure::Counter::F5CutReady,77);
+            equal(StatusLine::Format(state,true,999,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            equal(StatusLine::Format(state,true,1000,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 3 | NR atlanan/sn: 7");
+            add(Measure::Counter::F5CutLate,2);add(Measure::Counter::NrCapSkip,4);
+            equal(StatusLine::Format(state,true,1999,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 3 | NR atlanan/sn: 7");
+            equal(StatusLine::Format(state,true,2000,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 2 | NR atlanan/sn: 4");
+            equal(StatusLine::Format(state,true,3000,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+        }else if(name=="raw_differences_not_normalized"){
+            (void)StatusLine::Format(state,true,100,true,true,false,true);
+            add(Measure::Counter::F5CutLate,9);add(Measure::Counter::NrCapSkip,5);add(Measure::Counter::NrQueueBusy,6);
+            equal(StatusLine::Format(state,true,2600,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 9 | NR atlanan/sn: 11");
+        }else if(name=="off_on_reset"){
+            (void)StatusLine::Format(state,true,0,true,true,false,true);
+            add(Measure::Counter::F5CutLate,4);add(Measure::Counter::NrQueueBusy,8);
+            equal(StatusLine::Format(state,true,1000,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 4 | NR atlanan/sn: 8");
+            equal(StatusLine::Format(state,false,1100,true,true,false,true),"");
+            add(Measure::Counter::F5CutLate,100);add(Measure::Counter::NrCapSkip,200);
+            equal(StatusLine::Format(state,true,5000,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
+            add(Measure::Counter::F5CutLate,2);add(Measure::Counter::NrQueueBusy,3);
+            equal(StatusLine::Format(state,true,6000,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 2 | NR atlanan/sn: 3");
+        }else throw std::runtime_error("Unknown formatter case");
+        std::cout<<"{\"passed\":true,\"case\":"<<std::quoted(name)<<"}\n";return 0;
+    }catch(const std::exception& error){
+        std::cout<<"{\"passed\":false,\"case\":"<<std::quoted(name)<<",\"error\":"<<std::quoted(error.what())<<"}\n";return 1;
+    }
+}

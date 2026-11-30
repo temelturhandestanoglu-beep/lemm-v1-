@@ -618,6 +618,7 @@
     <ClInclude Include="Logger.h" />
     <ClInclude Include="LogFilePath.h" />
     <ClInclude Include="telemetry\LemmylevniMeasure.h" />
+    <ClInclude Include="menu\LemmylevniStatusLine.h" />
     <ClInclude Include="proxies\NVNGX_Proxy.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="hooks\Reflex_Hooks.h" />
