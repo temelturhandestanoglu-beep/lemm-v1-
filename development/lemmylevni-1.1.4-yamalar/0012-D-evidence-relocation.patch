@@ -1,0 +1,727 @@
+From a885aa1e9dbeb29c8ffb42eaef62313035a6ee90 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 13:13:08 +0300
+Subject: [PATCH] D: verify immutable evidence after delivery relocation
+
+---
+ .../2026-11-30-d-relocation/README.md         | 13 +++
+ .../final-cpu-interrupted.json                |  9 ++
+ .../final-items-interrupted.json              |  9 ++
+ .../relocation-green/result.json              | 28 ++++++
+ .../relocation-green/tests.log                | 41 ++++++++
+ .../relocation-red/result.json                | 17 ++++
+ .../relocation-red/tests.log                  | 96 +++++++++++++++++++
+ packaging/v114/evidence.py                    | 70 ++++++++++++--
+ packaging/v114/run_cpu.py                     |  1 +
+ packaging/v114/run_items.py                   | 70 ++++++++------
+ packaging/v114/test_evidence.py               | 45 +++++++++
+ packaging/v114/test_item_scope.py             | 38 +++++++-
+ 12 files changed, 394 insertions(+), 43 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-relocation/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-relocation/final-cpu-interrupted.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-relocation/final-items-interrupted.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-relocation/relocation-green/result.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-relocation/relocation-green/tests.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-relocation/relocation-red/result.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-relocation/relocation-red/tests.log
+
+diff --git a/docs/superpowers/evidence/2026-11-30-d-relocation/README.md b/docs/superpowers/evidence/2026-11-30-d-relocation/README.md
+new file mode 100644
+index 00000000..398b1a07
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-relocation/README.md
+@@ -0,0 +1,13 @@
++# D — taşınan kanıt doğrulaması
++
++Son bağımsız inceleme, ilk teslim tarifi dondurulduktan sonra bir yol bağlama hatası buldu. `assemble`, CPU ve madde kanıtlarını teslim klasörüne aynı baytlarla kopyalıyordu; `archive` ise kaydedilmiş argv ve iç log yollarını kopyanın yeni mutlak yolu ile karşılaştırıyordu. Özellikle C2/C3 logları ve C4 referans yolu doğru kopya olsa da reddedilecekti.
++
++İlk temiz CPU/madde koşuları (`4cc140bccad93cb41ae7aa014d390b3969ff13e4`) bu inceleme üzerine çıkış130 ile kesildi. Tam kabul sayılmaz; kısmi çıktıları silinmedi. Native derleme başlamamıştı. Ürün kodu ve C1–C4 kabulü değişmedi.
++
++## RED → GREEN
++
++Yeni taşıma sınırı testleri gerçek tarihsel rapor/log/fragment dosyalarını izole özgün klasörlere, ardından ayrı kopya köklerine taşıdı. Özgün izole klasör silindikten sonra eski doğrulayıcı RED verdi (bir failure ve beş yol sub-error). Güncel **36/36 boundary testi GREEN**; gerçek 53 CPU script/log/receipt kopyası ve C1/C2/C3/C4'ün altı sonuç biçimi yalnız kopyadan doğrulanır. Kopyalanan dosya hash'leri korunur. Bu kapı testidir; yeni tam ürün regresyonunun yerine geçmez.
++
++Raporlarda özgün `execution_root` ve `source_root` kaydedilir; argv özgün kimliğiyle doğrulanır. Dosya erişimleri güvenli göreli ek üzerinden güncel kopyaya yapılır. Özgün dosyalara fallback yapılmaz. Dışarı kaçan, bağ içeren veya hash'i değişmiş kanıt reddedilir. C4 referansının kimliği özgün köke, boyut/hash/bayt karşılaştırması kopya köküne bağlıdır. Dxc/ICD dosyaları koşu öncesi/sonrası doğrulanıp hash bağlı `tool-identities.json` kaydında korunur; paket doğrulaması eski araç dosyasını açmaz.
++
++Build kanıtlarının mevcut v113 taşıma yolu aynı hatayı içermediği için değiştirilmedi. Yeni son koşu ayrı `final2-cpu` / `final2-items` dizinlerinde, bu düzeltmeyi içeren temiz commit üzerinde yapılacaktır.
+diff --git a/docs/superpowers/evidence/2026-11-30-d-relocation/final-cpu-interrupted.json b/docs/superpowers/evidence/2026-11-30-d-relocation/final-cpu-interrupted.json
+new file mode 100644
+index 00000000..7c529d5e
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-relocation/final-cpu-interrupted.json
+@@ -0,0 +1,9 @@
++{
++  "passed": false,
++  "complete": false,
++  "interrupted": true,
++  "source_revision": "4cc140bccad93cb41ae7aa014d390b3969ff13e4",
++  "exit_code": 130,
++  "utc": "2026-11-30T10:05:04.880582+00:00",
++  "reason": "Independent review found an evidence-relocation validation defect before native build; preserve partial outputs, repeat final same-source run after D validator correction."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-relocation/final-items-interrupted.json b/docs/superpowers/evidence/2026-11-30-d-relocation/final-items-interrupted.json
+new file mode 100644
+index 00000000..9d973d88
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-relocation/final-items-interrupted.json
+@@ -0,0 +1,9 @@
++{
++  "passed": false,
++  "complete": false,
++  "interrupted": true,
++  "source_revision": "4cc140bccad93cb41ae7aa014d390b3969ff13e4",
++  "exit_code": 130,
++  "utc": "2026-11-30T10:05:04.880816+00:00",
++  "reason": "Independent review found an evidence-relocation validation defect before native build; preserve partial outputs, repeat final same-source run after D validator correction."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-green/result.json b/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-green/result.json
+new file mode 100644
+index 00000000..2e1babed
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-green/result.json
+@@ -0,0 +1,28 @@
++{
++  "command": [
++    "python3",
++    "-B",
++    "-m",
++    "unittest",
++    "-v",
++    "test_evidence",
++    "test_item_scope",
++    "test_version_evidence"
++  ],
++  "exit_code": 0,
++  "log_sha256": "8e442ee140ca3d25b01e7dfe7627311f3ee1ba8428c40156fd439517434b4821",
++  "kind": "relocation-boundary and owned gates",
++  "product_execution": false,
++  "source_base": "4cc140bccad93cb41ae7aa014d390b3969ff13e4",
++  "source_sha256": {
++    "packaging/v114/evidence.py": "5b68f26d61f1380cc87bbbf927dbb984f9aed4d2a207f5279c18b1aefcff75d0",
++    "packaging/v114/run_cpu.py": "923162f382e4e71abd3afabcdeef291a613480fcbd2d18c2c787762aa2dccceb",
++    "packaging/v114/run_items.py": "a40b1c5db054977d93a0795ae48a2779ac9a4e1cea13b6376ddf023de64fceef",
++    "packaging/v114/test_evidence.py": "2265f9f5047abab7ad41e2bda7407a7a2ffb19b9325f98abe4d4360ca83e0504",
++    "packaging/v114/test_item_scope.py": "91fa7bd2a5f44ce0ea40a322940896ab544d09996203925db3e63339402cc972"
++  },
++  "ast_valid": true,
++  "diff_check_exit": 0,
++  "working_tree_status": " M packaging/v114/evidence.py\n M packaging/v114/run_cpu.py\n M packaging/v114/run_items.py\n M packaging/v114/test_evidence.py\n M packaging/v114/test_item_scope.py\n",
++  "passed": true
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-green/tests.log b/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-green/tests.log
+new file mode 100644
+index 00000000..e20f6a56
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-green/tests.log
+@@ -0,0 +1,41 @@
++test_cpu_canonical_ids_unchanged_from_113 (test_evidence.EvidenceBoundaryTests.test_cpu_canonical_ids_unchanged_from_113) ... ok
++test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted (test_evidence.EvidenceBoundaryTests.test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted) ... ok
++test_cpu_recorded_execution_root_must_match_actual_argv_identity (test_evidence.EvidenceBoundaryTests.test_cpu_recorded_execution_root_must_match_actual_argv_identity) ... ok
++test_log_hash_is_verified_before_evidence_is_accepted (test_evidence.EvidenceBoundaryTests.test_log_hash_is_verified_before_evidence_is_accepted) ... ok
++test_missing_cpu_groups_never_pass_with_true_summary (test_evidence.EvidenceBoundaryTests.test_missing_cpu_groups_never_pass_with_true_summary) ... ok
++test_missing_terminal_item_cannot_be_reported_complete (test_evidence.EvidenceBoundaryTests.test_missing_terminal_item_cannot_be_reported_complete) ... ok
++test_native_inventory_is_nine_recipes_349_actual_compiles (test_evidence.EvidenceBoundaryTests.test_native_inventory_is_nine_recipes_349_actual_compiles) ... ok
++test_path_traversal_and_symlink_evidence_are_rejected (test_evidence.EvidenceBoundaryTests.test_path_traversal_and_symlink_evidence_are_rejected) ... ok
++test_vendor_probe_is_not_an_owned_replacement (test_evidence.EvidenceBoundaryTests.test_vendor_probe_is_not_an_owned_replacement) ... ok
++test_acceptance_cannot_be_relabelled_or_given_a_fictitious_rollback (test_item_scope.ItemAcceptanceScopeTests.test_acceptance_cannot_be_relabelled_or_given_a_fictitious_rollback) ... ok
++test_all_four_actual_accepted_decisions_have_separate_attempt_counts (test_item_scope.ItemAcceptanceScopeTests.test_all_four_actual_accepted_decisions_have_separate_attempt_counts) ... ok
++test_c1_success_flag_cannot_hide_missing_or_unequal_126_baseline_comparisons (test_item_scope.ItemAcceptanceScopeTests.test_c1_success_flag_cannot_hide_missing_or_unequal_126_baseline_comparisons) ... ok
++test_c2_success_flag_cannot_hide_duplicate_case_or_nonzero_actual_command (test_item_scope.ItemAcceptanceScopeTests.test_c2_success_flag_cannot_hide_duplicate_case_or_nonzero_actual_command) ... ok
++test_c3_result_singular_name_and_all_twenty_executed_cases_are_required (test_item_scope.ItemAcceptanceScopeTests.test_c3_result_singular_name_and_all_twenty_executed_cases_are_required) ... ok
++test_c4_config_cannot_hide_missing_case_or_nonzero_exit (test_item_scope.ItemAcceptanceScopeTests.test_c4_config_cannot_hide_missing_case_or_nonzero_exit) ... ok
++test_c4_requires_actual_pinned_baseline_byte_comparison (test_item_scope.ItemAcceptanceScopeTests.test_c4_requires_actual_pinned_baseline_byte_comparison) ... ok
++test_changed_history_hash_is_rejected (test_item_scope.ItemAcceptanceScopeTests.test_changed_history_hash_is_rejected) ... ok
++test_final_plan_has_all_seven_actual_entrypoints_and_158_cases (test_item_scope.ItemAcceptanceScopeTests.test_final_plan_has_all_seven_actual_entrypoints_and_158_cases) ... ok
++test_historical_rejects_do_not_increment_corrected_c1_attempts (test_item_scope.ItemAcceptanceScopeTests.test_historical_rejects_do_not_increment_corrected_c1_attempts) ... ok
++test_history_must_match_own_commit_and_complete_result_inventory (test_item_scope.ItemAcceptanceScopeTests.test_history_must_match_own_commit_and_complete_result_inventory) ... ok
++test_item_mapping_rejects_escape_or_mismatched_original_root (test_item_scope.ItemAcceptanceScopeTests.test_item_mapping_rejects_escape_or_mismatched_original_root) ... ok
++test_materialized_history_keeps_commit_path_and_hash_binding (test_item_scope.ItemAcceptanceScopeTests.test_materialized_history_keeps_commit_path_and_hash_binding) ... ok
++test_old_c1_rejection_cannot_replace_corrected_acceptance (test_item_scope.ItemAcceptanceScopeTests.test_old_c1_rejection_cannot_replace_corrected_acceptance) ... ok
++test_old_c2_and_c3_blocked_states_are_not_current_acceptance (test_item_scope.ItemAcceptanceScopeTests.test_old_c2_and_c3_blocked_states_are_not_current_acceptance) ... ok
++test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) ... ok
++test_result_source_hash_cannot_be_empty_or_mismatch_final_snapshot (test_item_scope.ItemAcceptanceScopeTests.test_result_source_hash_cannot_be_empty_or_mismatch_final_snapshot) ... ok
++test_schema_covers_terminal_and_final_reports (test_item_scope.ItemAcceptanceScopeTests.test_schema_covers_terminal_and_final_reports) ... ok
++test_duplicate_release_marker_is_rejected (test_version_evidence.VersionEvidenceTests.test_duplicate_release_marker_is_rejected) ... ok
++test_exact_real_resource_dependency_for_each_builder_reaches_pe_validation (test_version_evidence.VersionEvidenceTests.test_exact_real_resource_dependency_for_each_builder_reaches_pe_validation) ... ok
++test_extra_dependency_cannot_turn_exact_provenance_into_a_subset_check (test_version_evidence.VersionEvidenceTests.test_extra_dependency_cannot_turn_exact_provenance_into_a_subset_check) ... ok
++test_missing_release_marker_is_rejected (test_version_evidence.VersionEvidenceTests.test_missing_release_marker_is_rejected) ... ok
++test_omitted_resource_dependency_is_rejected_for_each_builder (test_version_evidence.VersionEvidenceTests.test_omitted_resource_dependency_is_rejected_for_each_builder) ... ok
++test_resource_from_another_role_is_rejected (test_version_evidence.VersionEvidenceTests.test_resource_from_another_role_is_rejected) ... ok
++test_self_consistent_other_release_versions_are_rejected (test_version_evidence.VersionEvidenceTests.test_self_consistent_other_release_versions_are_rejected) ... ok
++test_version_hash_must_also_match_the_frozen_source_snapshot (test_version_evidence.VersionEvidenceTests.test_version_hash_must_also_match_the_frozen_source_snapshot) ... ok
++test_wrong_release_marker_is_rejected (test_version_evidence.VersionEvidenceTests.test_wrong_release_marker_is_rejected) ... ok
++
++----------------------------------------------------------------------
++Ran 36 tests in 1.781s
++
++OK
+diff --git a/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-red/result.json b/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-red/result.json
+new file mode 100644
+index 00000000..ec2506f2
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-red/result.json
+@@ -0,0 +1,17 @@
++{
++  "command": [
++    "python3",
++    "-B",
++    "-m",
++    "unittest",
++    "-v",
++    "test_evidence.EvidenceBoundaryTests.test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted",
++    "test_evidence.EvidenceBoundaryTests.test_cpu_recorded_execution_root_must_match_actual_argv_identity",
++    "test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files",
++    "test_item_scope.ItemAcceptanceScopeTests.test_item_mapping_rejects_escape_or_mismatched_original_root"
++  ],
++  "exit_code": 1,
++  "log_sha256": "7404334383fabe41adf50599a469b0ea87156bb753030d47d8c851cf06add754",
++  "kind": "relocation-boundary RED",
++  "product_execution": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-red/tests.log b/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-red/tests.log
+new file mode 100644
+index 00000000..707d6293
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-relocation/relocation-red/tests.log
+@@ -0,0 +1,96 @@
++test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted (test_evidence.EvidenceBoundaryTests.test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted) ... ERROR
++test_cpu_recorded_execution_root_must_match_actual_argv_identity (test_evidence.EvidenceBoundaryTests.test_cpu_recorded_execution_root_must_match_actual_argv_identity) ... FAIL
++test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) ... 
++  test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='present') ... ERROR
++  test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='status') ... ERROR
++  test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='colour') ... ERROR
++  test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='config') ... ERROR
++test_item_mapping_rejects_escape_or_mismatched_original_root (test_item_scope.ItemAcceptanceScopeTests.test_item_mapping_rejects_escape_or_mismatched_original_root) ... ok
++
++======================================================================
++ERROR: test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted (test_evidence.EvidenceBoundaryTests.test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted)
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_evidence.py", line 88, in test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted
++    after = self.evidence.validate_cpu(copied / 'results.json', snapshot, report['source_tree'])
++            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/evidence.py", line 172, in validate_cpu
++    require(row['script'] == f"{row['index']:02d}.sh" and row['log'] == f"{row['index']:02d}.log"
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/evidence.py", line 71, in require
++    raise RuntimeError(message)
++RuntimeError: CPU group did not execute the exact recorded workflow command
++
++======================================================================
++ERROR: test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='present')
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_item_scope.py", line 176, in test_real_item_results_relocate_byte_identically_without_original_files
++    actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
++             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 543, in validate_test_result
++    successful_command(build);local_file(run_dir, build.get('log', ''))
++                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 460, in local_file
++    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(run_dir.resolve()),
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 30, in require
++    raise RuntimeError(message)
++RuntimeError: Actual test log/artifact missing or outside run: /tmp/v114-item-gate-b9pgtk2j/runs/present/current/compile.log
++
++======================================================================
++ERROR: test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='status')
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_item_scope.py", line 176, in test_real_item_results_relocate_byte_identically_without_original_files
++    actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
++             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 591, in validate_test_result
++    successful_command(command);local_file(run_dir, command.get('log', ''), command.get('log_sha256'))
++                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 460, in local_file
++    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(run_dir.resolve()),
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 30, in require
++    raise RuntimeError(message)
++RuntimeError: Actual test log/artifact missing or outside run: /tmp/v114-item-gate-b9pgtk2j/runs/status/fixture-syntax.log
++
++======================================================================
++ERROR: test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='colour')
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_item_scope.py", line 176, in test_real_item_results_relocate_byte_identically_without_original_files
++    actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
++             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 602, in validate_test_result
++    require(Path(baseline.get('path', '')).resolve() == baseline_path.resolve() and baseline_path.is_file()
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 30, in require
++    raise RuntimeError(message)
++RuntimeError: Actual shader baseline input is not the copied pinned file
++
++======================================================================
++ERROR: test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='config')
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_item_scope.py", line 176, in test_real_item_results_relocate_byte_identically_without_original_files
++    actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
++             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 616, in validate_test_result
++    successful_command(build);local_file(run_dir, build.get('log', ''))
++                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 460, in local_file
++    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(run_dir.resolve()),
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 30, in require
++    raise RuntimeError(message)
++RuntimeError: Actual test log/artifact missing or outside run: /tmp/v114-item-gate-b9pgtk2j/runs/config/config-compile.log
++
++======================================================================
++FAIL: test_cpu_recorded_execution_root_must_match_actual_argv_identity (test_evidence.EvidenceBoundaryTests.test_cpu_recorded_execution_root_must_match_actual_argv_identity)
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_evidence.py", line 96, in test_cpu_recorded_execution_root_must_match_actual_argv_identity
++    with self.assertRaises(RuntimeError):
++         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++AssertionError: RuntimeError not raised
++
++----------------------------------------------------------------------
++Ran 4 tests in 0.478s
++
++FAILED (failures=1, errors=5)
+diff --git a/packaging/v114/evidence.py b/packaging/v114/evidence.py
+index b5524065..2c3af843 100644
+--- a/packaging/v114/evidence.py
++++ b/packaging/v114/evidence.py
+@@ -118,6 +118,48 @@ def bound_file(root, record):
+     return path
+ 
+ 
++def absolute_identity(value, label):
++    """Validate a recorded POSIX path lexically; never consult its old filesystem."""
++    require(isinstance(value, str) and value and '\\' not in value and '\x00' not in value,
++            'Invalid recorded absolute path: ' + label)
++    path = PurePosixPath(value)
++    require(path.is_absolute() and path.parts[0] == '/' and len(path.parts) > 1
++            and '..' not in path.parts and '.' not in path.parts and path.as_posix() == value,
++            'Unsafe recorded absolute path: ' + label)
++    return Path(value)
++
++
++def execution_roots(report):
++    original = absolute_identity(report.get('execution_root'), 'execution_root')
++    source = absolute_identity(report.get('source_root'), 'source_root')
++    require(not original.is_relative_to(source) and not source.is_relative_to(original),
++            'Recorded evidence and source roots must be distinct')
++    return original, source
++
++
++def relocated_file(copy_root, original_root, value, digest=None):
++    """Read only the copied artifact, using the original path as immutable identity."""
++    original_root = absolute_identity(str(original_root), 'original evidence root')
++    require(isinstance(value, str) and value, 'Missing actual test artifact path')
++    if PurePosixPath(value).is_absolute():
++        original = absolute_identity(value, 'original artifact')
++        require(original.is_relative_to(original_root), 'Artifact escapes recorded execution root')
++        relative = safe_relative(original.relative_to(original_root).as_posix())
++    else:
++        relative = safe_relative(value)
++    copy_root = Path(copy_root)
++    require(copy_root.is_dir() and not copy_root.is_symlink(), 'Copied evidence root missing or linked')
++    root = copy_root.resolve()
++    path = root / relative
++    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root)
++            and all(not parent.is_symlink() for parent in path.parents if parent != root and root in parent.parents),
++            'Copied artifact missing, linked or outside evidence: ' + str(relative))
++    if digest is not None:
++        require(re.fullmatch('[0-9a-f]{64}', str(digest)) is not None and sha(path) == digest,
++                'Copied artifact hash differs: ' + str(relative))
++    return path
++
++
+ def frozen_source(repo, revision):
+     repo = Path(repo).resolve()
+     require(re.fullmatch('[0-9a-f]{40}', revision) is not None, 'Full committed revision required')
+@@ -136,7 +178,7 @@ def frozen_source(repo, revision):
+ 
+ 
+ def validate_cpu(path, snapshot, tree):
+-    path = Path(path)
++    path = Path(path).resolve()
+     report = read(path)
+     expected = read(HERE / 'cpu_group_ids.json')
+     steps = report.get('steps', [])
+@@ -152,6 +194,7 @@ def validate_cpu(path, snapshot, tree):
+     require(report.get('source_manifest_sha256') == report.get('source_manifest_sha256_after') == snapshot_digest(snapshot)
+             and report.get('workflow_sha256') == snapshot['files'].get('.github/workflows/birim-testleri.yml'),
+             'CPU source snapshot or workflow identity differs')
++    original_root, source_root = execution_roots(report)
+     import yaml
+     workflow = bound_file(path.parent, {'path': report.get('workflow_path', ''), 'sha256': report.get('workflow_sha256')})
+     workflow_steps = [row for row in yaml.safe_load(workflow.read_bytes())['jobs']['test']['steps'] if 'run' in row]
+@@ -171,7 +214,8 @@ def validate_cpu(path, snapshot, tree):
+             files[row[kind]] = evidence
+         require(row['script'] == f"{row['index']:02d}.sh" and row['log'] == f"{row['index']:02d}.log"
+                 and files[row['script']].read_bytes() == workflow_step['run'].encode('utf-8')
+-                and row['command'] == ['bash', str(path.parent / row['script'])],
++                and row['command'] == ['bash', str(original_root / row['script'])]
++                and row.get('cwd') == str(source_root),
+                 'CPU group did not execute the exact recorded workflow command')
+         receipt = path.parent / (f"{row['index']:02d}.receipt.json")
+         require(receipt.is_file() and not receipt.is_symlink() and read(receipt) == row,
+@@ -225,6 +269,8 @@ def validate_items(path, snapshot, tree, repo=None):
+             'Final C-item clean source binding differs')
+     require(report.get('source_manifest_sha256') == report.get('source_manifest_sha256_after') == snapshot_digest(snapshot),
+             'Final item source manifest differs')
++    original_root, source_root = execution_roots(report)
++    python_executable = absolute_identity(report.get('python_executable'), 'python_executable')
+     files = {path.name: path}
+     runner = load('v114_verify_final_items', HERE / 'run_items.py')
+     acceptance = {}
+@@ -265,10 +311,14 @@ def validate_items(path, snapshot, tree, repo=None):
+     tool_inputs = report.get('tool_inputs', {})
+     require(set(tool_inputs) == {'dxc', 'icd'}, 'Actual shader tool input inventory required')
+     for key, record in tool_inputs.items():
+-        actual = Path(record.get('path', ''))
+-        require(actual.is_absolute() and actual.is_file() and not actual.is_symlink()
+-                and sha(actual) == record.get('sha256') and actual.stat().st_size == record.get('bytes'),
+-                'Shader tool input changed: ' + key)
++        absolute_identity(record.get('path'), 'shader tool ' + key)
++        require(re.fullmatch('[0-9a-f]{64}', str(record.get('sha256', ''))) is not None
++                and type(record.get('bytes')) is int and record['bytes'] > 0,
++                'Recorded shader tool identity invalid: ' + key)
++    tool_ref = report.get('input_evidence', {}).get('tool-identities.json', {})
++    tool_receipt = bound_file(path.parent, tool_ref);files[tool_ref['path']] = tool_receipt
++    require(read(tool_receipt) == {'before': tool_inputs, 'after': tool_inputs, 'unchanged': True},
++            'Actual before/after shader tool identities differ')
+     options = SimpleNamespace(dxc=Path(tool_inputs['dxc']['path']), icd=Path(tool_inputs['icd']['path']))
+     for row, spec in zip(commands, specs):
+         require(row.get('source_revision') == snapshot['revision'] and row.get('source_tree') == tree
+@@ -278,9 +328,8 @@ def validate_items(path, snapshot, tree, repo=None):
+                 and isinstance(row.get('command'), list) and row['command']
+                 and row.get('started_utc') and row.get('finished_utc'),
+                 'Final regression command did not successfully execute on frozen source')
+-        source_root = Path(repo).resolve() if repo is not None else Path(row.get('cwd', ''))
+-        require(source_root.is_absolute() and row.get('cwd') == str(source_root), 'Final regression working directory differs')
+-        expected = runner.command_for(spec, source_root, path.parent, options)
++        require(row.get('cwd') == str(source_root), 'Final regression recorded working directory differs')
++        expected = runner.command_for(spec, source_root, original_root, options, python_executable=str(python_executable))
+         require(row['command'] == expected, 'Final regression exact entrypoint/arguments differ')
+         log = bound_file(path.parent, {'path': row.get('log', ''), 'sha256': row.get('log_sha256')})
+         files[row['log']] = log
+@@ -298,7 +347,8 @@ def validate_items(path, snapshot, tree, repo=None):
+         require(required_result.relative_to(path.parent).as_posix() in names, 'Final test result hash missing')
+         for child in runner.artifact_paths(run_dir):
+             require(child.relative_to(path.parent).as_posix() in names, 'Unbound final test artifact: ' + str(child))
+-        observed = runner.validate_test_result(spec, run_dir, log, snapshot)
++        observed = runner.validate_test_result(spec, run_dir, log, snapshot,
++                                               original_run_dir=original_root / 'runs' / (row['item'] + '-' + row['name']))
+         require(all(row.get(key) == value for key, value in observed.items()), 'Final test result metrics differ')
+     for name in ('source-manifest.json', 'source-manifest-after.json', 'terminal-input.json'):
+         record = report.get('input_evidence', {}).get(name, {})
+diff --git a/packaging/v114/run_cpu.py b/packaging/v114/run_cpu.py
+index cdd9e24b..31e289c9 100644
+--- a/packaging/v114/run_cpu.py
++++ b/packaging/v114/run_cpu.py
+@@ -158,6 +158,7 @@ def main():
+             raise RuntimeError(f'Workflow command content changed: {i}')
+     write(out / 'source-manifest-after.json', after)
+     report = dict(schema=1, source_revision=before['revision'], source_commit=before['revision'], source_tree=tree,
++                  execution_root=str(out), source_root=str(repo),
+                   source_manifest_sha256=identity.snapshot_digest(before),
+                   source_manifest_sha256_after=identity.snapshot_digest(after),
+                   source_unchanged=before == after and clean_after, source_clean_before=clean,
+diff --git a/packaging/v114/run_items.py b/packaging/v114/run_items.py
+index 3a344818..6e24bcf1 100644
+--- a/packaging/v114/run_items.py
++++ b/packaging/v114/run_items.py
+@@ -405,8 +405,8 @@ def test_specs(items):
+             for item, name, script, format_, count in rows]
+ 
+ 
+-def command_for(spec, repo, out, args=None):
+-    command = [sys.executable, '-B', str(repo / spec['script'])]
++def command_for(spec, repo, out, args=None, python_executable=None):
++    command = [python_executable or sys.executable, '-B', str(repo / spec['script'])]
+     if spec['format'] != 'colour':
+         command += ['--repo', str(repo)]
+     command += ['--out', str(out / 'runs' / (spec['item'] + '-' + spec['name']))]
+@@ -453,15 +453,9 @@ def artifact_paths(run_dir):
+     return paths
+ 
+ 
+-def local_file(run_dir, value, digest=None):
+-    path = Path(value)
+-    if not path.is_absolute():
+-        path = run_dir / path
+-    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(run_dir.resolve()),
+-            'Actual test log/artifact missing or outside run: ' + str(path))
+-    if digest is not None:
+-        require(sha(path) == digest, 'Actual test artifact hash differs: ' + str(path))
+-    return path
++def local_file(run_dir, value, digest=None, original_run_dir=None):
++    original = original_run_dir if original_run_dir is not None else Path(run_dir).resolve()
++    return EV.relocated_file(run_dir, original, value, digest)
+ 
+ 
+ def successful_command(row):
+@@ -507,8 +501,11 @@ def parity_inventory():
+     return rows
+ 
+ 
+-def validate_test_result(spec, run_dir, log, snapshot=None):
++def validate_test_result(spec, run_dir, log, snapshot=None, original_run_dir=None):
+     run_dir, log = Path(run_dir), Path(log)
++    original_run_dir = EV.absolute_identity(str(original_run_dir if original_run_dir is not None else run_dir.resolve()),
++                                            'original test run directory')
++    artifact = lambda value, digest=None: local_file(run_dir, value, digest, original_run_dir)
+     format_ = spec['format']
+     result_path = run_dir / ('result.json' if format_ == 'status' else 'results.json')
+     require(result_path.is_file() and not result_path.is_symlink(), 'No actual test result: ' + spec['name'])
+@@ -521,14 +518,14 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
+     if format_ == 'version':
+         require(result.get('tests') == 7 and all(result.get(key) == 0 for key in ('failures', 'errors', 'skipped'))
+                 and result.get('product_roles_built') is False, 'Seven complete CPU version cases required')
+-        text = local_file(run_dir, 'tests.log').read_text()
++        text = artifact('tests.log').read_text()
+         require(re.search(r'^Ran 7 tests in .+$', text, re.M) and re.search(r'^OK$', text, re.M)
+                 and not re.search(r'\b(?:FAILED|skipped|expected failure)\b', text), 'Actual version unittest log differs')
+         for name in VERSION_CASES:
+             require(re.search(r'^' + re.escape(name) + r' \([^\n]+\) \.\.\. ok$', text, re.M),
+                     'Actual version case missing: ' + name)
+         for name in ('display-compile.log', 'display-run.log', 'display-command.json'):
+-            local_file(run_dir, name)
++            artifact(name)
+         return metrics
+     rows = result.get('test_cases') if format_ == 'colour' else result.get('executed' if format_ == 'status' else 'cases')
+     observed_ids = rows if format_ == 'colour' else [case_id(row) for row in rows] if isinstance(rows, list) else None
+@@ -540,7 +537,7 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
+         require(result.get('baseline_ref') == EV.BASE_REVISION, 'C1 exact 1.1.3 parity baseline differs')
+         require(set(result.get('builds', {})) == {'current', 'baseline'}, 'Both actual C1 builds required')
+         for name, build in result['builds'].items():
+-            successful_command(build);local_file(run_dir, build.get('log', ''))
++            successful_command(build);artifact(build.get('log', ''))
+         require(result['builds']['baseline'].get('source_sha256') == BASELINE_SOURCE_SHA256,
+                 'C1 baseline production fragment bytes differ')
+         comparisons = result.get('comparisons', [])
+@@ -564,22 +561,22 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
+         commands = result.get('commands', [])
+         require([row.get('name') for row in commands] == COMMAND_NAMES['measure'], 'Actual Measure command inventory differs')
+         for command in commands:
+-            successful_command(command);local_file(run_dir, command.get('log', ''), command.get('log_sha256'))
++            successful_command(command);artifact(command.get('log', ''), command.get('log_sha256'))
+         require(result.get('declaration_only_syntax', {}).get('exit_code') == 0
+                 and result['declaration_only_syntax'].get('behavioral_acceptance') is False,
+                 'Declaration-only check is not behavioral acceptance')
+         require(bool(result.get('fixture_sha256')), 'Actual generated Measure fixtures missing')
+-        for name, digest in result['fixture_sha256'].items():local_file(run_dir, name, digest)
++        for name, digest in result['fixture_sha256'].items():artifact(name, digest)
+     elif format_ == 'hooks':
+         require(result.get('expected_cases') == result.get('passed_cases') == 42 and result.get('failed_cases') == 0,
+                 'Actual C2 counter-hook coverage incomplete')
+         successful_command(result.get('build'))
+-        local_file(run_dir, 'build.stdout');local_file(run_dir, 'build.stderr')
++        artifact('build.stdout');artifact('build.stderr')
+         for row in rows:
+             require(row.get('legacy_behavior_passed') is True and row.get('errors') == [], 'Actual legacy behavior/hook assertion failed')
+-            local_file(run_dir, row['name'] + '.stdout');local_file(run_dir, row['name'] + '.stderr')
++            artifact(row['name'] + '.stdout');artifact(row['name'] + '.stderr')
+         for key, name in [('cut_block', 'cut-block.cpp'), ('stall_watch', 'stall-watch.cpp'), ('compiled_unit', 'measure_hooks114.cpp')]:
+-            path = local_file(run_dir, name)
++            path = artifact(name)
+             # The cut fragment alone is saved with one additional trailing newline.
+             data = path.read_bytes()[:-1] if key == 'cut_block' else path.read_bytes()
+             require(hashlib.sha256(data).hexdigest() == result.get('extraction_sha256', {}).get(key), 'Actual hook extraction hash differs')
+@@ -588,24 +585,27 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
+                 and result.get('errors') == [] and set(result.get('compiles', {})) == {'formatter', 'config', 'menu'},
+                 'Actual C3 production units/coverage incomplete')
+         for command in [result.get('declaration_only_syntax'), *result['compiles'].values(), *rows]:
+-            successful_command(command);local_file(run_dir, command.get('log', ''), command.get('log_sha256'))
++            successful_command(command);artifact(command.get('log', ''), command.get('log_sha256'))
+         require(set(result.get('fragments', {})) == set(STATUS_FRAGMENTS), 'Actual C3 extraction inventory differs')
+-        for fragment in result['fragments'].values():local_file(run_dir, fragment.get('path', ''), fragment.get('sha256'))
++        for fragment in result['fragments'].values():artifact(fragment.get('path', ''), fragment.get('sha256'))
+     elif format_ == 'colour':
+         require(result.get('software_vulkan_executed') is True, 'Actual compiled shader did not execute on software Vulkan')
+         baseline = result.get('chroma_zero_baseline', {})
+         require(baseline.get('equal') is True and baseline.get('sha256') == baseline.get('actual_sha256') == EV.CHROMA_ZERO_SHA256
+                 and baseline.get('bytes') == EV.CHROMA_ZERO_BYTES, 'Actual pinned baseline byte comparison required')
+-        output = local_file(run_dir, 'chroma-zero.bin', EV.CHROMA_ZERO_SHA256)
++        output = artifact('chroma-zero.bin', EV.CHROMA_ZERO_SHA256)
+         require(output.stat().st_size == EV.CHROMA_ZERO_BYTES, 'Actual zero readback size differs')
+-        baseline_path = run_dir.parent.parent / 'inputs/chroma-zero-baseline.bin'
+-        require(Path(baseline.get('path', '')).resolve() == baseline_path.resolve() and baseline_path.is_file()
+-                and not baseline_path.is_symlink() and sha(baseline_path) == EV.CHROMA_ZERO_SHA256
+-                and output.read_bytes() == baseline_path.read_bytes(), 'Actual shader baseline input is not the copied pinned file')
++        original_input = original_run_dir.parent.parent / 'inputs/chroma-zero-baseline.bin'
++        require(EV.absolute_identity(baseline.get('path'), 'original shader baseline') == original_input,
++                'Actual shader baseline path differs from the recorded input')
++        baseline_path = EV.relocated_file(run_dir.parent.parent / 'inputs', original_input.parent,
++                                          baseline['path'], EV.CHROMA_ZERO_SHA256)
++        require(baseline_path.stat().st_size == EV.CHROMA_ZERO_BYTES and output.read_bytes() == baseline_path.read_bytes(),
++                'Actual shader baseline differs from the copied pinned file')
+         commands = result.get('commands', [])
+         require([row.get('name') for row in commands] == COMMAND_NAMES['colour'], 'Actual shader command inventory differs')
+         for command in commands:
+-            successful_command(command);local_file(run_dir, command['name'] + '.log')
++            successful_command(command);artifact(command['name'] + '.log')
+         require(result.get('metrics', {}).get('chroma114_cases') == 7, 'Seven actual shader chroma scenarios required')
+     elif format_ == 'config':
+         require(result.get('schema_status') == 'GREEN' and result.get('schema')
+@@ -613,7 +613,7 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
+                 and result.get('cases_passed') == 31 and result.get('cases_failed') == result.get('cases_not_executed') == 0
+                 and set(result.get('builds', {})) == {'config', 'dx12'}, 'Actual C4 Config/root-constant coverage incomplete')
+         for build in result['builds'].values():
+-            successful_command(build);local_file(run_dir, build.get('log', ''))
++            successful_command(build);artifact(build.get('log', ''))
+     else:
+         raise RuntimeError('Unknown final test result format')
+     return metrics
+@@ -696,15 +696,23 @@ def main():
+     clean_after = not git(repo, 'status', '--porcelain=v1', '--untracked-files=all')
+     unchanged = before == after and clean_after
+     write(out / 'source-manifest-after.json', after)
++    after_tools = {}
++    for name, record in tool_inputs.items():
++        path = Path(record['path'])
++        after_tools[name] = (dict(path=record['path'], sha256=sha(path), bytes=path.stat().st_size)
++                             if path.is_file() and not path.is_symlink() else None)
++    tools_unchanged = after_tools == tool_inputs
++    write(out / 'tool-identities.json', {'before': tool_inputs, 'after': after_tools, 'unchanged': tools_unchanged})
+     inputs = {name: {'path': name, 'sha256': sha(out / name)}
+-              for name in ('source-manifest.json', 'source-manifest-after.json', 'terminal-input.json')}
++              for name in ('source-manifest.json', 'source-manifest-after.json', 'terminal-input.json', 'tool-identities.json')}
+     report = dict(schema=1, source_revision=args.revision, source_tree=tree,
++                  execution_root=str(out), source_root=str(repo), python_executable=sys.executable,
+                   source_unchanged=unchanged, source_clean_before=True, source_clean_after=clean_after,
+                   source_manifest_sha256=EV.snapshot_digest(before), source_manifest_sha256_after=EV.snapshot_digest(after),
+                   items=historical, final_commands=rows, tool_inputs=tool_inputs, input_evidence=inputs,
+                   chroma_zero_baseline={'path': baseline_copy.relative_to(out).as_posix(), 'sha256': sha(baseline_copy),
+                                         'bytes': baseline_copy.stat().st_size, 'original_path': str(baseline)},
+-                  passed=unchanged and len(rows)==7 and all(row['passed'] for row in rows),
++                  passed=unchanged and tools_unchanged and len(rows)==7 and all(row['passed'] for row in rows),
+                   command_count=len(rows), passed_commands=sum(row['passed'] for row in rows),
+                   failed_commands=sum(not row['passed'] for row in rows),
+                   validated_passed_cases=sum(row.get('passed_cases', 0) for row in rows),
+diff --git a/packaging/v114/test_evidence.py b/packaging/v114/test_evidence.py
+index ae635b6a..04f6a3ae 100644
+--- a/packaging/v114/test_evidence.py
++++ b/packaging/v114/test_evidence.py
+@@ -5,6 +5,9 @@ from __future__ import annotations
+ import importlib.util
+ import os
+ import json
++import shutil
++import subprocess
++import zipfile
+ from pathlib import Path
+ import tempfile
+ import unittest
+@@ -51,6 +54,48 @@ class EvidenceBoundaryTests(unittest.TestCase):
+         with self.assertRaisesRegex(RuntimeError, 'hash'):
+             self.evidence.bound_file(self.root, {'path': 'run.log', 'sha256': '0' * 64})
+ 
++    def cpu_relocation_fixture(self):
++        # Real retained 1.1.3 CPU executions, copied as validator input only.
++        # The fixture metadata establishes one isolated execution location;
++        # every actual workflow script/log byte remains unchanged.
++        original = self.root / 'execution/cpu';original.mkdir(parents=True)
++        baseline = Path('/workspace/shared/lemmylevni-1.1.3-delivery/Lemmylevni-1.1.3-Tam.zip')
++        with zipfile.ZipFile(baseline) as archive:
++            report = json.loads(archive.read('Dogrulama/cpu/results.json'))
++            snapshot = json.loads(archive.read('Dogrulama/source-manifest.json'))
++            prior_root = str(Path(report['steps'][0]['command'][1]).parent)
++            report = json.loads(json.dumps(report).replace(prior_root, str(original)))
++            for row in report['steps']:
++                for key in ('log', 'script'):
++                    (original / row[key]).write_bytes(archive.read('Dogrulama/cpu/' + row[key]))
++                (original / f"{row['index']:02d}.receipt.json").write_text(json.dumps(row))
++        report.update(execution_root=str(original), source_root=report['steps'][0]['cwd'], workflow_path='workflow.yml')
++        workflow = subprocess.check_output(['git', '-C', str(HERE.parents[1]), 'show',
++                                           report['source_revision'] + ':.github/workflows/birim-testleri.yml'])
++        (original / 'workflow.yml').write_bytes(workflow)
++        for name in ('source-manifest.json', 'source-manifest-after.json'):
++            (original / name).write_text(json.dumps(snapshot))
++        (original / 'results.json').write_text(json.dumps(report))
++        return original, report, snapshot
++
++    def test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted(self):
++        original, report, snapshot = self.cpu_relocation_fixture()
++        before = self.evidence.validate_cpu(original / 'results.json', snapshot, report['source_tree'])
++        copied = self.root / 'archive/Dogrulama/cpu';shutil.copytree(original, copied)
++        expected = {path.relative_to(original).as_posix():path.read_bytes() for path in original.rglob('*') if path.is_file()}
++        shutil.rmtree(original)
++        self.assertFalse(original.exists())
++        after = self.evidence.validate_cpu(copied / 'results.json', snapshot, report['source_tree'])
++        self.assertEqual(before[0], after[0])
++        self.assertEqual(expected, {path.relative_to(copied).as_posix():path.read_bytes() for path in copied.rglob('*') if path.is_file()})
++
++    def test_cpu_recorded_execution_root_must_match_actual_argv_identity(self):
++        original, report, snapshot = self.cpu_relocation_fixture()
++        report['execution_root'] = str(self.root / 'unrelated-execution')
++        (original / 'results.json').write_text(json.dumps(report))
++        with self.assertRaises(RuntimeError):
++            self.evidence.validate_cpu(original / 'results.json', snapshot, report['source_tree'])
++
+     def test_native_inventory_is_nine_recipes_349_actual_compiles(self):
+         native = self.evidence.load('v114_native_inventory_test', HERE / 'run_native.py')
+         plan = native.commands(Path('/source'), Path('/tools'), Path('/output'), 'a'*40)
+diff --git a/packaging/v114/test_item_scope.py b/packaging/v114/test_item_scope.py
+index fab0a108..7ee0d624 100644
+--- a/packaging/v114/test_item_scope.py
++++ b/packaging/v114/test_item_scope.py
+@@ -8,6 +8,7 @@ import os
+ from pathlib import Path
+ import subprocess
+ import shutil
++import inspect
+ import tempfile
+ from types import SimpleNamespace
+ import unittest
+@@ -119,7 +120,7 @@ class ItemAcceptanceScopeTests(unittest.TestCase):
+         self.assertIn('--out', version)
+         self.assertEqual(sum(x['expected_cases'] for x in specs), 158)
+ 
+-    def broken_result(self, group, filename, transform):
++    def retained_result(self, group, filename):
+         history = {
+             'present': 'c1-corrected/green.json',
+             'measure': 'c2-corrected/attempt-2/measure-results.json',
+@@ -151,9 +152,42 @@ class ItemAcceptanceScopeTests(unittest.TestCase):
+         destination = target / filename;destination.write_text(json.dumps(result))
+         observed = runner.validate_test_result(spec, target, log)
+         self.assertEqual(observed['passed_cases'], spec['expected_cases'])
+-        transform(result);destination.write_text(json.dumps(result))
++        return spec, target, log, result
++
++    def broken_result(self, group, filename, transform):
++        spec, target, log, result = self.retained_result(group, filename)
++        transform(result);(target / filename).write_text(json.dumps(result))
+         with self.assertRaises(RuntimeError):runner.validate_test_result(spec, target, log)
+ 
++    def test_real_item_results_relocate_byte_identically_without_original_files(self):
++        controls = [self.retained_result(group, 'result.json' if group=='status' else 'results.json')
++                    for group in ('present', 'measure', 'hooks', 'status', 'colour', 'config')]
++        archive_temp = tempfile.TemporaryDirectory(prefix='v114-item-archive-');self.addCleanup(archive_temp.cleanup)
++        copied = Path(archive_temp.name) / 'Dogrulama/items';shutil.copytree(self.root, copied)
++        before = {path.relative_to(self.root).as_posix():runner.sha(path) for path in self.root.rglob('*') if path.is_file()}
++        shutil.rmtree(self.root)
++        self.assertFalse(self.root.exists())
++        for spec, original_run, _, result in controls:
++            with self.subTest(group=spec['format']):
++                run = copied / original_run.relative_to(self.root)
++                # Compatibility dispatch makes the pre-fix RED hit its actual
++                # absolute-path failure, not a missing-keyword TypeError.
++                kwargs = {'original_run_dir': original_run} if 'original_run_dir' in inspect.signature(runner.validate_test_result).parameters else {}
++                actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
++                self.assertEqual(actual['passed_cases'], spec['expected_cases'])
++        self.assertEqual(before, {path.relative_to(copied).as_posix():runner.sha(path) for path in copied.rglob('*') if path.is_file()})
++
++    def test_item_mapping_rejects_escape_or_mismatched_original_root(self):
++        spec, original, log, result = self.retained_result('status', 'result.json')
++        archive_temp = tempfile.TemporaryDirectory(prefix='v114-map-boundary-');self.addCleanup(archive_temp.cleanup)
++        copied = Path(archive_temp.name) / 'status';shutil.copytree(original, copied)
++        for value in (str(original.parent/'foreign/menu-compile.log'), str(original)+'/../status/menu-compile.log'):
++            altered = copy.deepcopy(result);altered['compiles']['menu']['log'] = value
++            (copied/'result.json').write_text(json.dumps(altered))
++            kwargs = {'original_run_dir': original} if 'original_run_dir' in inspect.signature(runner.validate_test_result).parameters else {}
++            with self.subTest(value=value), self.assertRaises(RuntimeError):
++                runner.validate_test_result(spec, copied, log, **kwargs)
++
+     def test_c1_success_flag_cannot_hide_missing_or_unequal_126_baseline_comparisons(self):
+         self.broken_result('present', 'results.json', lambda r:r['comparisons'].pop())
+         self.broken_result('present', 'results.json', lambda r:r['comparisons'][0]['baseline'].update(observed={'invented': True}))
+-- 
+2.56.1
+
