@@ -1,0 +1,68 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "name": "upgrade112-x86-auto",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade112-x86-legacy",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade112-x86-modern",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade112-x64-auto",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade112-x64-legacy",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade112-x64-modern",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade113-x86-auto",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade113-x86-legacy",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade113-x86-modern",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade113-x64-auto",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade113-x64-legacy",
+      "passed": true,
+      "input_matches_red": true
+    },
+    {
+      "name": "upgrade113-x64-modern",
+      "passed": true,
+      "input_matches_red": true
+    }
+  ],
+  "case_count": 12,
+  "fixture_only": true,
+  "powershell_executed": false
+}

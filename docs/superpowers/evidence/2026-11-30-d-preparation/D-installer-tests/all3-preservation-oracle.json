@@ -1,0 +1,132 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "name": "missing-added",
+      "passed": true,
+      "expected_accept": true,
+      "actual_accept": true
+    },
+    {
+      "name": "custom-byte-identical",
+      "passed": true,
+      "expected_accept": true,
+      "actual_accept": true
+    },
+    {
+      "name": "empty-byte-identical",
+      "passed": true,
+      "expected_accept": true,
+      "actual_accept": true
+    },
+    {
+      "name": "existing-custom-overwrite",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "existing-empty-overwrite",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "existing-cap-overwrite",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "existing-status-overwrite",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "existing-empty-cap-overwrite",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "existing-empty-status-overwrite",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "existing-comment-rewrite",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "existing-case-rewrite",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "wrong-inserted-default",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "wrong-inserted-cap",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "wrong-inserted-status",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "unknown-key-overwrite",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "missing-insertion",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "missing-cap-insertion",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "missing-status-insertion",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "duplicate-insertion",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "duplicate-cap-insertion",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    },
+    {
+      "name": "duplicate-status-insertion",
+      "passed": true,
+      "expected_accept": false,
+      "actual_accept": false
+    }
+  ],
+  "cases_count": 21
+}

@@ -1,0 +1,25 @@
+.EF...
+======================================================================
+ERROR: test_complete_two_baseline_matrix_is_required (__main__.DeliveryGuards.test_complete_two_baseline_matrix_is_required)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_release.py", line 38, in test_complete_two_baseline_matrix_is_required
+    self.assertEqual(release.validate_install_matrix(
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'v114_release_tests' has no attribute 'validate_install_matrix'
+
+======================================================================
+FAIL: test_current_package_preserves_previous_release_evidence (__main__.DeliveryGuards.test_current_package_preserves_previous_release_evidence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_release.py", line 62, in test_current_package_preserves_previous_release_evidence
+    self.assertEqual(release.installer.DEFAULTS, {
+AssertionError: {'DlssNr': {'NrChromaFidelity': '0'}} != {'DlssNr': {'NrPresentWaitCapMs': '100', 'NrChromaFideli[48 chars]se'}}
+- {'DlssNr': {'NrChromaFidelity': '0'}}
++ {'DlssNr': {'NrChromaFidelity': '0', 'NrPresentWaitCapMs': '100'},
++  'Menu': {'LemmylevniStatusLine': 'false'}}
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.004s
+
+FAILED (failures=1, errors=1)

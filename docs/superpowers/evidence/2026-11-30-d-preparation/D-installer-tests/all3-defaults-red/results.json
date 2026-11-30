@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "passed": false,
+  "cases": [
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "32-auto-fresh",
+      "passed": false
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "32-auto-upgrade-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "32-auto-upgrade-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "32-auto-daniel-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "32-auto-daniel-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "32-legacy-fresh",
+      "passed": false
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "32-legacy-upgrade-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "32-legacy-upgrade-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "32-legacy-daniel-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "32-legacy-daniel-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "32-modern-fresh",
+      "passed": false
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "32-modern-upgrade-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "32-modern-upgrade-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "32-modern-daniel-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "32-modern-daniel-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "64-auto-fresh",
+      "passed": false
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "64-auto-upgrade-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "64-auto-upgrade-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "64-auto-daniel-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "64-auto-daniel-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "64-legacy-fresh",
+      "passed": false
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "64-legacy-upgrade-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "64-legacy-upgrade-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "64-legacy-daniel-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "64-legacy-daniel-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "64-modern-fresh",
+      "passed": false
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "64-modern-upgrade-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "64-modern-upgrade-custom"
+    },
+    {
+      "error": "NrPresentWaitCapMs default/preservation failed; LemmylevniStatusLine default/preservation failed",
+      "name": "64-modern-daniel-missing",
+      "passed": false
+    },
+    {
+      "passed": true,
+      "name": "64-modern-daniel-custom"
+    },
+    {
+      "passed": true,
+      "name": "empty-value"
+    },
+    {
+      "passed": true,
+      "name": "invalid-zero-writes"
+    }
+  ],
+  "command": [
+    "/workspace/lemmylevni-tools/pwsh-7.4.6/pwsh",
+    "-NoProfile",
+    "-NonInteractive",
+    "-File",
+    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-installer-tests/all3-defaults-red/profile-tests.ps1",
+    "-Package",
+    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-installer-tests/all3-defaults-red/profile-fixture-b993e8sj/package",
+    "-Output",
+    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/D-installer-tests/all3-defaults-red/cases"
+  ],
+  "exit_code": 1,
+  "powershell_sha256": "827b5d8ed210a85bf06214e500a955f5ad72bd0afd90127de727eb7d5d70187e",
+  "baseline_transaction_sha256": "58e98d635fa4ef6d7499d54de0f6495372f2cb6bb24bc9ae464f974e5158dc0b",
+  "tested_transaction_sha256": "8813c1e8dcf2638482808700dd022ab4bb0ec8945592305aa2c6d7c4e7f9b3c6",
+  "adapter_applied": true,
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "log_sha256": "35f5a3ca0a63b8be25492abca22bf5ddb88c5cf71fb9058b947d5295c4f939a5"
+}
