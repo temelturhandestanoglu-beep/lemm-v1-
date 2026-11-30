@@ -118,6 +118,48 @@ def bound_file(root, record):
     return path
 
 
+def absolute_identity(value, label):
+    """Validate a recorded POSIX path lexically; never consult its old filesystem."""
+    require(isinstance(value, str) and value and '\\' not in value and '\x00' not in value,
+            'Invalid recorded absolute path: ' + label)
+    path = PurePosixPath(value)
+    require(path.is_absolute() and path.parts[0] == '/' and len(path.parts) > 1
+            and '..' not in path.parts and '.' not in path.parts and path.as_posix() == value,
+            'Unsafe recorded absolute path: ' + label)
+    return Path(value)
+
+
+def execution_roots(report):
+    original = absolute_identity(report.get('execution_root'), 'execution_root')
+    source = absolute_identity(report.get('source_root'), 'source_root')
+    require(not original.is_relative_to(source) and not source.is_relative_to(original),
+            'Recorded evidence and source roots must be distinct')
+    return original, source
+
+
+def relocated_file(copy_root, original_root, value, digest=None):
+    """Read only the copied artifact, using the original path as immutable identity."""
+    original_root = absolute_identity(str(original_root), 'original evidence root')
+    require(isinstance(value, str) and value, 'Missing actual test artifact path')
+    if PurePosixPath(value).is_absolute():
+        original = absolute_identity(value, 'original artifact')
+        require(original.is_relative_to(original_root), 'Artifact escapes recorded execution root')
+        relative = safe_relative(original.relative_to(original_root).as_posix())
+    else:
+        relative = safe_relative(value)
+    copy_root = Path(copy_root)
+    require(copy_root.is_dir() and not copy_root.is_symlink(), 'Copied evidence root missing or linked')
+    root = copy_root.resolve()
+    path = root / relative
+    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(root)
+            and all(not parent.is_symlink() for parent in path.parents if parent != root and root in parent.parents),
+            'Copied artifact missing, linked or outside evidence: ' + str(relative))
+    if digest is not None:
+        require(re.fullmatch('[0-9a-f]{64}', str(digest)) is not None and sha(path) == digest,
+                'Copied artifact hash differs: ' + str(relative))
+    return path
+
+
 def frozen_source(repo, revision):
     repo = Path(repo).resolve()
     require(re.fullmatch('[0-9a-f]{40}', revision) is not None, 'Full committed revision required')
@@ -136,7 +178,7 @@ def frozen_source(repo, revision):
 
 
 def validate_cpu(path, snapshot, tree):
-    path = Path(path)
+    path = Path(path).resolve()
     report = read(path)
     expected = read(HERE / 'cpu_group_ids.json')
     steps = report.get('steps', [])
@@ -152,6 +194,7 @@ def validate_cpu(path, snapshot, tree):
     require(report.get('source_manifest_sha256') == report.get('source_manifest_sha256_after') == snapshot_digest(snapshot)
             and report.get('workflow_sha256') == snapshot['files'].get('.github/workflows/birim-testleri.yml'),
             'CPU source snapshot or workflow identity differs')
+    original_root, source_root = execution_roots(report)
     import yaml
     workflow = bound_file(path.parent, {'path': report.get('workflow_path', ''), 'sha256': report.get('workflow_sha256')})
     workflow_steps = [row for row in yaml.safe_load(workflow.read_bytes())['jobs']['test']['steps'] if 'run' in row]
@@ -171,7 +214,8 @@ def validate_cpu(path, snapshot, tree):
             files[row[kind]] = evidence
         require(row['script'] == f"{row['index']:02d}.sh" and row['log'] == f"{row['index']:02d}.log"
                 and files[row['script']].read_bytes() == workflow_step['run'].encode('utf-8')
-                and row['command'] == ['bash', str(path.parent / row['script'])],
+                and row['command'] == ['bash', str(original_root / row['script'])]
+                and row.get('cwd') == str(source_root),
                 'CPU group did not execute the exact recorded workflow command')
         receipt = path.parent / (f"{row['index']:02d}.receipt.json")
         require(receipt.is_file() and not receipt.is_symlink() and read(receipt) == row,
@@ -225,6 +269,8 @@ def validate_items(path, snapshot, tree, repo=None):
             'Final C-item clean source binding differs')
     require(report.get('source_manifest_sha256') == report.get('source_manifest_sha256_after') == snapshot_digest(snapshot),
             'Final item source manifest differs')
+    original_root, source_root = execution_roots(report)
+    python_executable = absolute_identity(report.get('python_executable'), 'python_executable')
     files = {path.name: path}
     runner = load('v114_verify_final_items', HERE / 'run_items.py')
     acceptance = {}
@@ -265,10 +311,14 @@ def validate_items(path, snapshot, tree, repo=None):
     tool_inputs = report.get('tool_inputs', {})
     require(set(tool_inputs) == {'dxc', 'icd'}, 'Actual shader tool input inventory required')
     for key, record in tool_inputs.items():
-        actual = Path(record.get('path', ''))
-        require(actual.is_absolute() and actual.is_file() and not actual.is_symlink()
-                and sha(actual) == record.get('sha256') and actual.stat().st_size == record.get('bytes'),
-                'Shader tool input changed: ' + key)
+        absolute_identity(record.get('path'), 'shader tool ' + key)
+        require(re.fullmatch('[0-9a-f]{64}', str(record.get('sha256', ''))) is not None
+                and type(record.get('bytes')) is int and record['bytes'] > 0,
+                'Recorded shader tool identity invalid: ' + key)
+    tool_ref = report.get('input_evidence', {}).get('tool-identities.json', {})
+    tool_receipt = bound_file(path.parent, tool_ref);files[tool_ref['path']] = tool_receipt
+    require(read(tool_receipt) == {'before': tool_inputs, 'after': tool_inputs, 'unchanged': True},
+            'Actual before/after shader tool identities differ')
     options = SimpleNamespace(dxc=Path(tool_inputs['dxc']['path']), icd=Path(tool_inputs['icd']['path']))
     for row, spec in zip(commands, specs):
         require(row.get('source_revision') == snapshot['revision'] and row.get('source_tree') == tree
@@ -278,9 +328,8 @@ def validate_items(path, snapshot, tree, repo=None):
                 and isinstance(row.get('command'), list) and row['command']
                 and row.get('started_utc') and row.get('finished_utc'),
                 'Final regression command did not successfully execute on frozen source')
-        source_root = Path(repo).resolve() if repo is not None else Path(row.get('cwd', ''))
-        require(source_root.is_absolute() and row.get('cwd') == str(source_root), 'Final regression working directory differs')
-        expected = runner.command_for(spec, source_root, path.parent, options)
+        require(row.get('cwd') == str(source_root), 'Final regression recorded working directory differs')
+        expected = runner.command_for(spec, source_root, original_root, options, python_executable=str(python_executable))
         require(row['command'] == expected, 'Final regression exact entrypoint/arguments differ')
         log = bound_file(path.parent, {'path': row.get('log', ''), 'sha256': row.get('log_sha256')})
         files[row['log']] = log
@@ -298,7 +347,8 @@ def validate_items(path, snapshot, tree, repo=None):
         require(required_result.relative_to(path.parent).as_posix() in names, 'Final test result hash missing')
         for child in runner.artifact_paths(run_dir):
             require(child.relative_to(path.parent).as_posix() in names, 'Unbound final test artifact: ' + str(child))
-        observed = runner.validate_test_result(spec, run_dir, log, snapshot)
+        observed = runner.validate_test_result(spec, run_dir, log, snapshot,
+                                               original_run_dir=original_root / 'runs' / (row['item'] + '-' + row['name']))
         require(all(row.get(key) == value for key, value in observed.items()), 'Final test result metrics differ')
     for name in ('source-manifest.json', 'source-manifest-after.json', 'terminal-input.json'):
         record = report.get('input_evidence', {}).get(name, {})

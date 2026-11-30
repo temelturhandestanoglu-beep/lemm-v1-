@@ -1,0 +1,96 @@
+test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted (test_evidence.EvidenceBoundaryTests.test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted) ... ERROR
+test_cpu_recorded_execution_root_must_match_actual_argv_identity (test_evidence.EvidenceBoundaryTests.test_cpu_recorded_execution_root_must_match_actual_argv_identity) ... FAIL
+test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) ... 
+  test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='present') ... ERROR
+  test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='status') ... ERROR
+  test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='colour') ... ERROR
+  test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='config') ... ERROR
+test_item_mapping_rejects_escape_or_mismatched_original_root (test_item_scope.ItemAcceptanceScopeTests.test_item_mapping_rejects_escape_or_mismatched_original_root) ... ok
+
+======================================================================
+ERROR: test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted (test_evidence.EvidenceBoundaryTests.test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_evidence.py", line 88, in test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted
+    after = self.evidence.validate_cpu(copied / 'results.json', snapshot, report['source_tree'])
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/evidence.py", line 172, in validate_cpu
+    require(row['script'] == f"{row['index']:02d}.sh" and row['log'] == f"{row['index']:02d}.log"
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/evidence.py", line 71, in require
+    raise RuntimeError(message)
+RuntimeError: CPU group did not execute the exact recorded workflow command
+
+======================================================================
+ERROR: test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='present')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_item_scope.py", line 176, in test_real_item_results_relocate_byte_identically_without_original_files
+    actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 543, in validate_test_result
+    successful_command(build);local_file(run_dir, build.get('log', ''))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 460, in local_file
+    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(run_dir.resolve()),
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 30, in require
+    raise RuntimeError(message)
+RuntimeError: Actual test log/artifact missing or outside run: /tmp/v114-item-gate-b9pgtk2j/runs/present/current/compile.log
+
+======================================================================
+ERROR: test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='status')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_item_scope.py", line 176, in test_real_item_results_relocate_byte_identically_without_original_files
+    actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 591, in validate_test_result
+    successful_command(command);local_file(run_dir, command.get('log', ''), command.get('log_sha256'))
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 460, in local_file
+    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(run_dir.resolve()),
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 30, in require
+    raise RuntimeError(message)
+RuntimeError: Actual test log/artifact missing or outside run: /tmp/v114-item-gate-b9pgtk2j/runs/status/fixture-syntax.log
+
+======================================================================
+ERROR: test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='colour')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_item_scope.py", line 176, in test_real_item_results_relocate_byte_identically_without_original_files
+    actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 602, in validate_test_result
+    require(Path(baseline.get('path', '')).resolve() == baseline_path.resolve() and baseline_path.is_file()
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 30, in require
+    raise RuntimeError(message)
+RuntimeError: Actual shader baseline input is not the copied pinned file
+
+======================================================================
+ERROR: test_real_item_results_relocate_byte_identically_without_original_files (test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files) (group='config')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_item_scope.py", line 176, in test_real_item_results_relocate_byte_identically_without_original_files
+    actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 616, in validate_test_result
+    successful_command(build);local_file(run_dir, build.get('log', ''))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 460, in local_file
+    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(run_dir.resolve()),
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/run_items.py", line 30, in require
+    raise RuntimeError(message)
+RuntimeError: Actual test log/artifact missing or outside run: /tmp/v114-item-gate-b9pgtk2j/runs/config/config-compile.log
+
+======================================================================
+FAIL: test_cpu_recorded_execution_root_must_match_actual_argv_identity (test_evidence.EvidenceBoundaryTests.test_cpu_recorded_execution_root_must_match_actual_argv_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a61e04918716/src/packaging/v114/test_evidence.py", line 96, in test_cpu_recorded_execution_root_must_match_actual_argv_identity
+    with self.assertRaises(RuntimeError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.478s
+
+FAILED (failures=1, errors=5)

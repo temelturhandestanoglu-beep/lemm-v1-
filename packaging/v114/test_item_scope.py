@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import shutil
+import inspect
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -119,7 +120,7 @@ class ItemAcceptanceScopeTests(unittest.TestCase):
         self.assertIn('--out', version)
         self.assertEqual(sum(x['expected_cases'] for x in specs), 158)
 
-    def broken_result(self, group, filename, transform):
+    def retained_result(self, group, filename):
         history = {
             'present': 'c1-corrected/green.json',
             'measure': 'c2-corrected/attempt-2/measure-results.json',
@@ -151,8 +152,41 @@ class ItemAcceptanceScopeTests(unittest.TestCase):
         destination = target / filename;destination.write_text(json.dumps(result))
         observed = runner.validate_test_result(spec, target, log)
         self.assertEqual(observed['passed_cases'], spec['expected_cases'])
-        transform(result);destination.write_text(json.dumps(result))
+        return spec, target, log, result
+
+    def broken_result(self, group, filename, transform):
+        spec, target, log, result = self.retained_result(group, filename)
+        transform(result);(target / filename).write_text(json.dumps(result))
         with self.assertRaises(RuntimeError):runner.validate_test_result(spec, target, log)
+
+    def test_real_item_results_relocate_byte_identically_without_original_files(self):
+        controls = [self.retained_result(group, 'result.json' if group=='status' else 'results.json')
+                    for group in ('present', 'measure', 'hooks', 'status', 'colour', 'config')]
+        archive_temp = tempfile.TemporaryDirectory(prefix='v114-item-archive-');self.addCleanup(archive_temp.cleanup)
+        copied = Path(archive_temp.name) / 'Dogrulama/items';shutil.copytree(self.root, copied)
+        before = {path.relative_to(self.root).as_posix():runner.sha(path) for path in self.root.rglob('*') if path.is_file()}
+        shutil.rmtree(self.root)
+        self.assertFalse(self.root.exists())
+        for spec, original_run, _, result in controls:
+            with self.subTest(group=spec['format']):
+                run = copied / original_run.relative_to(self.root)
+                # Compatibility dispatch makes the pre-fix RED hit its actual
+                # absolute-path failure, not a missing-keyword TypeError.
+                kwargs = {'original_run_dir': original_run} if 'original_run_dir' in inspect.signature(runner.validate_test_result).parameters else {}
+                actual = runner.validate_test_result(spec, run, copied/'run.log', **kwargs)
+                self.assertEqual(actual['passed_cases'], spec['expected_cases'])
+        self.assertEqual(before, {path.relative_to(copied).as_posix():runner.sha(path) for path in copied.rglob('*') if path.is_file()})
+
+    def test_item_mapping_rejects_escape_or_mismatched_original_root(self):
+        spec, original, log, result = self.retained_result('status', 'result.json')
+        archive_temp = tempfile.TemporaryDirectory(prefix='v114-map-boundary-');self.addCleanup(archive_temp.cleanup)
+        copied = Path(archive_temp.name) / 'status';shutil.copytree(original, copied)
+        for value in (str(original.parent/'foreign/menu-compile.log'), str(original)+'/../status/menu-compile.log'):
+            altered = copy.deepcopy(result);altered['compiles']['menu']['log'] = value
+            (copied/'result.json').write_text(json.dumps(altered))
+            kwargs = {'original_run_dir': original} if 'original_run_dir' in inspect.signature(runner.validate_test_result).parameters else {}
+            with self.subTest(value=value), self.assertRaises(RuntimeError):
+                runner.validate_test_result(spec, copied, log, **kwargs)
 
     def test_c1_success_flag_cannot_hide_missing_or_unequal_126_baseline_comparisons(self):
         self.broken_result('present', 'results.json', lambda r:r['comparisons'].pop())

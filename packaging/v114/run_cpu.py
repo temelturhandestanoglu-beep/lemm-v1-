@@ -158,6 +158,7 @@ def main():
             raise RuntimeError(f'Workflow command content changed: {i}')
     write(out / 'source-manifest-after.json', after)
     report = dict(schema=1, source_revision=before['revision'], source_commit=before['revision'], source_tree=tree,
+                  execution_root=str(out), source_root=str(repo),
                   source_manifest_sha256=identity.snapshot_digest(before),
                   source_manifest_sha256_after=identity.snapshot_digest(after),
                   source_unchanged=before == after and clean_after, source_clean_before=clean,

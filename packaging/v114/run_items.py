@@ -405,8 +405,8 @@ def test_specs(items):
             for item, name, script, format_, count in rows]
 
 
-def command_for(spec, repo, out, args=None):
-    command = [sys.executable, '-B', str(repo / spec['script'])]
+def command_for(spec, repo, out, args=None, python_executable=None):
+    command = [python_executable or sys.executable, '-B', str(repo / spec['script'])]
     if spec['format'] != 'colour':
         command += ['--repo', str(repo)]
     command += ['--out', str(out / 'runs' / (spec['item'] + '-' + spec['name']))]
@@ -453,15 +453,9 @@ def artifact_paths(run_dir):
     return paths
 
 
-def local_file(run_dir, value, digest=None):
-    path = Path(value)
-    if not path.is_absolute():
-        path = run_dir / path
-    require(path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(run_dir.resolve()),
-            'Actual test log/artifact missing or outside run: ' + str(path))
-    if digest is not None:
-        require(sha(path) == digest, 'Actual test artifact hash differs: ' + str(path))
-    return path
+def local_file(run_dir, value, digest=None, original_run_dir=None):
+    original = original_run_dir if original_run_dir is not None else Path(run_dir).resolve()
+    return EV.relocated_file(run_dir, original, value, digest)
 
 
 def successful_command(row):
@@ -507,8 +501,11 @@ def parity_inventory():
     return rows
 
 
-def validate_test_result(spec, run_dir, log, snapshot=None):
+def validate_test_result(spec, run_dir, log, snapshot=None, original_run_dir=None):
     run_dir, log = Path(run_dir), Path(log)
+    original_run_dir = EV.absolute_identity(str(original_run_dir if original_run_dir is not None else run_dir.resolve()),
+                                            'original test run directory')
+    artifact = lambda value, digest=None: local_file(run_dir, value, digest, original_run_dir)
     format_ = spec['format']
     result_path = run_dir / ('result.json' if format_ == 'status' else 'results.json')
     require(result_path.is_file() and not result_path.is_symlink(), 'No actual test result: ' + spec['name'])
@@ -521,14 +518,14 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
     if format_ == 'version':
         require(result.get('tests') == 7 and all(result.get(key) == 0 for key in ('failures', 'errors', 'skipped'))
                 and result.get('product_roles_built') is False, 'Seven complete CPU version cases required')
-        text = local_file(run_dir, 'tests.log').read_text()
+        text = artifact('tests.log').read_text()
         require(re.search(r'^Ran 7 tests in .+$', text, re.M) and re.search(r'^OK$', text, re.M)
                 and not re.search(r'\b(?:FAILED|skipped|expected failure)\b', text), 'Actual version unittest log differs')
         for name in VERSION_CASES:
             require(re.search(r'^' + re.escape(name) + r' \([^\n]+\) \.\.\. ok$', text, re.M),
                     'Actual version case missing: ' + name)
         for name in ('display-compile.log', 'display-run.log', 'display-command.json'):
-            local_file(run_dir, name)
+            artifact(name)
         return metrics
     rows = result.get('test_cases') if format_ == 'colour' else result.get('executed' if format_ == 'status' else 'cases')
     observed_ids = rows if format_ == 'colour' else [case_id(row) for row in rows] if isinstance(rows, list) else None
@@ -540,7 +537,7 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
         require(result.get('baseline_ref') == EV.BASE_REVISION, 'C1 exact 1.1.3 parity baseline differs')
         require(set(result.get('builds', {})) == {'current', 'baseline'}, 'Both actual C1 builds required')
         for name, build in result['builds'].items():
-            successful_command(build);local_file(run_dir, build.get('log', ''))
+            successful_command(build);artifact(build.get('log', ''))
         require(result['builds']['baseline'].get('source_sha256') == BASELINE_SOURCE_SHA256,
                 'C1 baseline production fragment bytes differ')
         comparisons = result.get('comparisons', [])
@@ -564,22 +561,22 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
         commands = result.get('commands', [])
         require([row.get('name') for row in commands] == COMMAND_NAMES['measure'], 'Actual Measure command inventory differs')
         for command in commands:
-            successful_command(command);local_file(run_dir, command.get('log', ''), command.get('log_sha256'))
+            successful_command(command);artifact(command.get('log', ''), command.get('log_sha256'))
         require(result.get('declaration_only_syntax', {}).get('exit_code') == 0
                 and result['declaration_only_syntax'].get('behavioral_acceptance') is False,
                 'Declaration-only check is not behavioral acceptance')
         require(bool(result.get('fixture_sha256')), 'Actual generated Measure fixtures missing')
-        for name, digest in result['fixture_sha256'].items():local_file(run_dir, name, digest)
+        for name, digest in result['fixture_sha256'].items():artifact(name, digest)
     elif format_ == 'hooks':
         require(result.get('expected_cases') == result.get('passed_cases') == 42 and result.get('failed_cases') == 0,
                 'Actual C2 counter-hook coverage incomplete')
         successful_command(result.get('build'))
-        local_file(run_dir, 'build.stdout');local_file(run_dir, 'build.stderr')
+        artifact('build.stdout');artifact('build.stderr')
         for row in rows:
             require(row.get('legacy_behavior_passed') is True and row.get('errors') == [], 'Actual legacy behavior/hook assertion failed')
-            local_file(run_dir, row['name'] + '.stdout');local_file(run_dir, row['name'] + '.stderr')
+            artifact(row['name'] + '.stdout');artifact(row['name'] + '.stderr')
         for key, name in [('cut_block', 'cut-block.cpp'), ('stall_watch', 'stall-watch.cpp'), ('compiled_unit', 'measure_hooks114.cpp')]:
-            path = local_file(run_dir, name)
+            path = artifact(name)
             # The cut fragment alone is saved with one additional trailing newline.
             data = path.read_bytes()[:-1] if key == 'cut_block' else path.read_bytes()
             require(hashlib.sha256(data).hexdigest() == result.get('extraction_sha256', {}).get(key), 'Actual hook extraction hash differs')
@@ -588,24 +585,27 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
                 and result.get('errors') == [] and set(result.get('compiles', {})) == {'formatter', 'config', 'menu'},
                 'Actual C3 production units/coverage incomplete')
         for command in [result.get('declaration_only_syntax'), *result['compiles'].values(), *rows]:
-            successful_command(command);local_file(run_dir, command.get('log', ''), command.get('log_sha256'))
+            successful_command(command);artifact(command.get('log', ''), command.get('log_sha256'))
         require(set(result.get('fragments', {})) == set(STATUS_FRAGMENTS), 'Actual C3 extraction inventory differs')
-        for fragment in result['fragments'].values():local_file(run_dir, fragment.get('path', ''), fragment.get('sha256'))
+        for fragment in result['fragments'].values():artifact(fragment.get('path', ''), fragment.get('sha256'))
     elif format_ == 'colour':
         require(result.get('software_vulkan_executed') is True, 'Actual compiled shader did not execute on software Vulkan')
         baseline = result.get('chroma_zero_baseline', {})
         require(baseline.get('equal') is True and baseline.get('sha256') == baseline.get('actual_sha256') == EV.CHROMA_ZERO_SHA256
                 and baseline.get('bytes') == EV.CHROMA_ZERO_BYTES, 'Actual pinned baseline byte comparison required')
-        output = local_file(run_dir, 'chroma-zero.bin', EV.CHROMA_ZERO_SHA256)
+        output = artifact('chroma-zero.bin', EV.CHROMA_ZERO_SHA256)
         require(output.stat().st_size == EV.CHROMA_ZERO_BYTES, 'Actual zero readback size differs')
-        baseline_path = run_dir.parent.parent / 'inputs/chroma-zero-baseline.bin'
-        require(Path(baseline.get('path', '')).resolve() == baseline_path.resolve() and baseline_path.is_file()
-                and not baseline_path.is_symlink() and sha(baseline_path) == EV.CHROMA_ZERO_SHA256
-                and output.read_bytes() == baseline_path.read_bytes(), 'Actual shader baseline input is not the copied pinned file')
+        original_input = original_run_dir.parent.parent / 'inputs/chroma-zero-baseline.bin'
+        require(EV.absolute_identity(baseline.get('path'), 'original shader baseline') == original_input,
+                'Actual shader baseline path differs from the recorded input')
+        baseline_path = EV.relocated_file(run_dir.parent.parent / 'inputs', original_input.parent,
+                                          baseline['path'], EV.CHROMA_ZERO_SHA256)
+        require(baseline_path.stat().st_size == EV.CHROMA_ZERO_BYTES and output.read_bytes() == baseline_path.read_bytes(),
+                'Actual shader baseline differs from the copied pinned file')
         commands = result.get('commands', [])
         require([row.get('name') for row in commands] == COMMAND_NAMES['colour'], 'Actual shader command inventory differs')
         for command in commands:
-            successful_command(command);local_file(run_dir, command['name'] + '.log')
+            successful_command(command);artifact(command['name'] + '.log')
         require(result.get('metrics', {}).get('chroma114_cases') == 7, 'Seven actual shader chroma scenarios required')
     elif format_ == 'config':
         require(result.get('schema_status') == 'GREEN' and result.get('schema')
@@ -613,7 +613,7 @@ def validate_test_result(spec, run_dir, log, snapshot=None):
                 and result.get('cases_passed') == 31 and result.get('cases_failed') == result.get('cases_not_executed') == 0
                 and set(result.get('builds', {})) == {'config', 'dx12'}, 'Actual C4 Config/root-constant coverage incomplete')
         for build in result['builds'].values():
-            successful_command(build);local_file(run_dir, build.get('log', ''))
+            successful_command(build);artifact(build.get('log', ''))
     else:
         raise RuntimeError('Unknown final test result format')
     return metrics
@@ -696,15 +696,23 @@ def main():
     clean_after = not git(repo, 'status', '--porcelain=v1', '--untracked-files=all')
     unchanged = before == after and clean_after
     write(out / 'source-manifest-after.json', after)
+    after_tools = {}
+    for name, record in tool_inputs.items():
+        path = Path(record['path'])
+        after_tools[name] = (dict(path=record['path'], sha256=sha(path), bytes=path.stat().st_size)
+                             if path.is_file() and not path.is_symlink() else None)
+    tools_unchanged = after_tools == tool_inputs
+    write(out / 'tool-identities.json', {'before': tool_inputs, 'after': after_tools, 'unchanged': tools_unchanged})
     inputs = {name: {'path': name, 'sha256': sha(out / name)}
-              for name in ('source-manifest.json', 'source-manifest-after.json', 'terminal-input.json')}
+              for name in ('source-manifest.json', 'source-manifest-after.json', 'terminal-input.json', 'tool-identities.json')}
     report = dict(schema=1, source_revision=args.revision, source_tree=tree,
+                  execution_root=str(out), source_root=str(repo), python_executable=sys.executable,
                   source_unchanged=unchanged, source_clean_before=True, source_clean_after=clean_after,
                   source_manifest_sha256=EV.snapshot_digest(before), source_manifest_sha256_after=EV.snapshot_digest(after),
                   items=historical, final_commands=rows, tool_inputs=tool_inputs, input_evidence=inputs,
                   chroma_zero_baseline={'path': baseline_copy.relative_to(out).as_posix(), 'sha256': sha(baseline_copy),
                                         'bytes': baseline_copy.stat().st_size, 'original_path': str(baseline)},
-                  passed=unchanged and len(rows)==7 and all(row['passed'] for row in rows),
+                  passed=unchanged and tools_unchanged and len(rows)==7 and all(row['passed'] for row in rows),
                   command_count=len(rows), passed_commands=sum(row['passed'] for row in rows),
                   failed_commands=sum(not row['passed'] for row in rows),
                   validated_passed_cases=sum(row.get('passed_cases', 0) for row in rows),

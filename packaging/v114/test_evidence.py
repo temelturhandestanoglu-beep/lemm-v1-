@@ -5,6 +5,9 @@ from __future__ import annotations
 import importlib.util
 import os
 import json
+import shutil
+import subprocess
+import zipfile
 from pathlib import Path
 import tempfile
 import unittest
@@ -50,6 +53,48 @@ class EvidenceBoundaryTests(unittest.TestCase):
         path = self.root / 'run.log'; path.write_bytes(b'failed')
         with self.assertRaisesRegex(RuntimeError, 'hash'):
             self.evidence.bound_file(self.root, {'path': 'run.log', 'sha256': '0' * 64})
+
+    def cpu_relocation_fixture(self):
+        # Real retained 1.1.3 CPU executions, copied as validator input only.
+        # The fixture metadata establishes one isolated execution location;
+        # every actual workflow script/log byte remains unchanged.
+        original = self.root / 'execution/cpu';original.mkdir(parents=True)
+        baseline = Path('/workspace/shared/lemmylevni-1.1.3-delivery/Lemmylevni-1.1.3-Tam.zip')
+        with zipfile.ZipFile(baseline) as archive:
+            report = json.loads(archive.read('Dogrulama/cpu/results.json'))
+            snapshot = json.loads(archive.read('Dogrulama/source-manifest.json'))
+            prior_root = str(Path(report['steps'][0]['command'][1]).parent)
+            report = json.loads(json.dumps(report).replace(prior_root, str(original)))
+            for row in report['steps']:
+                for key in ('log', 'script'):
+                    (original / row[key]).write_bytes(archive.read('Dogrulama/cpu/' + row[key]))
+                (original / f"{row['index']:02d}.receipt.json").write_text(json.dumps(row))
+        report.update(execution_root=str(original), source_root=report['steps'][0]['cwd'], workflow_path='workflow.yml')
+        workflow = subprocess.check_output(['git', '-C', str(HERE.parents[1]), 'show',
+                                           report['source_revision'] + ':.github/workflows/birim-testleri.yml'])
+        (original / 'workflow.yml').write_bytes(workflow)
+        for name in ('source-manifest.json', 'source-manifest-after.json'):
+            (original / name).write_text(json.dumps(snapshot))
+        (original / 'results.json').write_text(json.dumps(report))
+        return original, report, snapshot
+
+    def test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted(self):
+        original, report, snapshot = self.cpu_relocation_fixture()
+        before = self.evidence.validate_cpu(original / 'results.json', snapshot, report['source_tree'])
+        copied = self.root / 'archive/Dogrulama/cpu';shutil.copytree(original, copied)
+        expected = {path.relative_to(original).as_posix():path.read_bytes() for path in original.rglob('*') if path.is_file()}
+        shutil.rmtree(original)
+        self.assertFalse(original.exists())
+        after = self.evidence.validate_cpu(copied / 'results.json', snapshot, report['source_tree'])
+        self.assertEqual(before[0], after[0])
+        self.assertEqual(expected, {path.relative_to(copied).as_posix():path.read_bytes() for path in copied.rglob('*') if path.is_file()})
+
+    def test_cpu_recorded_execution_root_must_match_actual_argv_identity(self):
+        original, report, snapshot = self.cpu_relocation_fixture()
+        report['execution_root'] = str(self.root / 'unrelated-execution')
+        (original / 'results.json').write_text(json.dumps(report))
+        with self.assertRaises(RuntimeError):
+            self.evidence.validate_cpu(original / 'results.json', snapshot, report['source_tree'])
 
     def test_native_inventory_is_nine_recipes_349_actual_compiles(self):
         native = self.evidence.load('v114_native_inventory_test', HERE / 'run_native.py')

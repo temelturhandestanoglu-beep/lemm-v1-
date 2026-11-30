@@ -1,0 +1,9 @@
+{
+  "passed": false,
+  "complete": false,
+  "interrupted": true,
+  "source_revision": "4cc140bccad93cb41ae7aa014d390b3969ff13e4",
+  "exit_code": 130,
+  "utc": "2026-11-30T10:05:04.880816+00:00",
+  "reason": "Independent review found an evidence-relocation validation defect before native build; preserve partial outputs, repeat final same-source run after D validator correction."
+}

@@ -1,0 +1,17 @@
+{
+  "command": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "test_evidence.EvidenceBoundaryTests.test_cpu_evidence_relocates_unchanged_after_original_directory_is_deleted",
+    "test_evidence.EvidenceBoundaryTests.test_cpu_recorded_execution_root_must_match_actual_argv_identity",
+    "test_item_scope.ItemAcceptanceScopeTests.test_real_item_results_relocate_byte_identically_without_original_files",
+    "test_item_scope.ItemAcceptanceScopeTests.test_item_mapping_rejects_escape_or_mismatched_original_root"
+  ],
+  "exit_code": 1,
+  "log_sha256": "7404334383fabe41adf50599a469b0ea87156bb753030d47d8c851cf06add754",
+  "kind": "relocation-boundary RED",
+  "product_execution": false
+}
