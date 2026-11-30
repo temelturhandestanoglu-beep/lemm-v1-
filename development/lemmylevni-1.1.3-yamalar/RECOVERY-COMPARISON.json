@@ -1,0 +1,85 @@
+{
+  "passed": true,
+  "scope": "Eight original commits reconstructed by git am, with original committer fields; no raw object transport",
+  "normal_vs_exact": [
+    {
+      "item": "B1",
+      "ordinary_git_am_commit": "9096bd99a7edde0362e061067b2682ce3bb4c2d6",
+      "ordinary_commit_differs": true,
+      "ordinary_tree_equal": true,
+      "ordinary_committer": "Lemmylevni recovery verification <recovery@example.invalid> 1795998503 +0300",
+      "expected_committer": "Codex <codex@openai.com> 1795998464 +0300",
+      "exact_commit_created_in_target_object_store": true
+    },
+    {
+      "item": "B2",
+      "ordinary_git_am_commit": "1c59a5660f21ca18d3cdfb434b82239331cb3d91",
+      "ordinary_commit_differs": true,
+      "ordinary_tree_equal": true,
+      "ordinary_committer": "Lemmylevni recovery verification <recovery@example.invalid> 1795999036 +0300",
+      "expected_committer": "Codex <codex@openai.com> 1795999006 +0300",
+      "exact_commit_created_in_target_object_store": true
+    },
+    {
+      "item": "B3",
+      "ordinary_git_am_commit": "103cdf4be7dff05a890744a1f6d322affbd020d9",
+      "ordinary_commit_differs": true,
+      "ordinary_tree_equal": true,
+      "ordinary_committer": "Lemmylevni recovery verification <recovery@example.invalid> 1796000110 +0300",
+      "expected_committer": "Codex <codex@openai.com> 1796000077 +0300",
+      "exact_commit_created_in_target_object_store": true
+    },
+    {
+      "item": "B4",
+      "ordinary_git_am_commit": "ddb7701fa6704c1235579367febfb256b1f0622e",
+      "ordinary_commit_differs": true,
+      "ordinary_tree_equal": true,
+      "ordinary_committer": "Lemmylevni recovery verification <recovery@example.invalid> 1796002256 +0300",
+      "expected_committer": "Codex <codex@openai.com> 1796002198 +0300",
+      "exact_commit_created_in_target_object_store": true
+    },
+    {
+      "item": "B5",
+      "ordinary_git_am_commit": "c8b4223622568cd9a36e32fdfdf137acf77ad4a7",
+      "ordinary_commit_differs": true,
+      "ordinary_tree_equal": true,
+      "ordinary_committer": "Lemmylevni recovery verification <recovery@example.invalid> 1796003327 +0300",
+      "expected_committer": "Codex <codex@openai.com> 1796003309 +0300",
+      "exact_commit_created_in_target_object_store": true
+    },
+    {
+      "item": "B6",
+      "ordinary_git_am_commit": "12e7404f1111301b2a0d7135ec529b9bfb95a09b",
+      "ordinary_commit_differs": true,
+      "ordinary_tree_equal": true,
+      "ordinary_committer": "Lemmylevni recovery verification <recovery@example.invalid> 1796005162 +0300",
+      "expected_committer": "Codex <codex@openai.com> 1796005147 +0300",
+      "exact_commit_created_in_target_object_store": true
+    },
+    {
+      "item": "B7",
+      "ordinary_git_am_commit": "331b7de7624524a4594b855e74bcfbed9d7595b2",
+      "ordinary_commit_differs": true,
+      "ordinary_tree_equal": true,
+      "ordinary_committer": "Lemmylevni recovery verification <recovery@example.invalid> 1796005500 +0300",
+      "expected_committer": "Codex <codex@openai.com> 1796005485 +0300",
+      "exact_commit_created_in_target_object_store": true
+    },
+    {
+      "item": "D",
+      "ordinary_git_am_commit": "90652a259c19f09fe57a3c848f4f6088a8d47c78",
+      "ordinary_commit_differs": true,
+      "ordinary_tree_equal": true,
+      "ordinary_committer": "Lemmylevni recovery verification <recovery@example.invalid> 1796005926 +0300",
+      "expected_committer": "Codex <codex@openai.com> 1796005861 +0300",
+      "exact_commit_created_in_target_object_store": true
+    }
+  ],
+  "existing_branch_guard": {
+    "exit_code": 1,
+    "refs_unchanged": true,
+    "receipt_not_created": true,
+    "stderr": "Traceback (most recent call last):\n  File \"/workspace/scratch/c18ac65890af/checkpoints/recover-exact.py\", line 271, in <module>\n    main()\n  File \"/workspace/scratch/c18ac65890af/checkpoints/recover-exact.py\", line 267, in main\n    (capture if args.command == 'capture' else apply)(args)\n  File \"/workspace/scratch/c18ac65890af/checkpoints/recover-exact.py\", line 197, in apply\n    require(branch_ref not in original_refs, 'Target branch already exists; default recovery never overwrites it')\n  File \"/workspace/scratch/c18ac65890af/checkpoints/recover-exact.py\", line 28, in require\n    raise RuntimeError(message)\nRuntimeError: Target branch already exists; default recovery never overwrites it\n"
+  },
+  "exact_replay_receipt_sha256": "f4316f4d85d34020ab96a9a41b82a26368dfba0d0d74cf899fe8d4dad43148d0"
+}
