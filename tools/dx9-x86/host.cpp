@@ -113,6 +113,7 @@ struct Host
     ComPtr<ID3D11Fence> copyFence;
     ComPtr<ID3D11DeviceContext4> fenceContext;
     Handle copyEvent;
+    ComPtr<ID3D11Fence> gameFence; Handle gameFenceEvent; uint64_t gameFenceMisses = 0;
     uint64_t copyValue = 0;
     static constexpr DWORD CopyWaitMs = 150;
     struct PendingCopy
@@ -215,6 +216,7 @@ struct Host
     void Release()
     {
         built = false;
+        gameFence.Reset();
         ReleaseDepth();
         shared.Reset();
         if (view)
@@ -294,6 +296,7 @@ struct Host
         if (SUCCEEDED(device.As(&fenceDevice)) && SUCCEEDED(context.As(&fenceContext)))
         {
             copyEvent.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+            gameFenceEvent.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
             if (!copyEvent || FAILED(fenceDevice->CreateFence(0, D3D11_FENCE_FLAG_NONE, IID_PPV_ARGS(&copyFence))))
                 copyFence.Reset();
         }
@@ -467,6 +470,41 @@ struct Host
         return Result::Ready;
     }
 
+    Result TakeGameFence(const dx9wire::GameFence& request)
+    {
+        Handle handle(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(request.handle))); // closed on return
+        gameFence.Reset();
+        ComPtr<ID3D11Device5> device5;
+        if (!built || request.generation != build.generation || !handle || !gameFenceEvent ||
+            FAILED(device.As(&device5)) || FAILED(device5->OpenSharedFence(handle.value, IID_PPV_ARGS(&gameFence))))
+        {
+            gameFence.Reset();
+            Log("stage %llu: game-side shared fence refused", request.generation);
+            return Result::Failed;
+        }
+        Log("stage %llu: game-side shared fence taken", request.generation);
+        return Result::Ready;
+    }
+
+    // Bounded CPU wait on this host thread; never a GPU-side Wait on a peer fence.
+    bool WaitGameFence(uint64_t value)
+    {
+        const uint64_t limit = (std::min)(lifecycle->softDeadline, GetTickCount64() + CopyWaitMs);
+        for (;;)
+        {
+            const uint64_t completed = gameFence->GetCompletedValue();
+            if (completed == UINT64_MAX) return false;
+            if (completed >= value) return true;
+            const DWORD left = Remaining(limit);
+            if (!left) return false;
+            if (!ResetEvent(gameFenceEvent.value) || FAILED(gameFence->SetEventOnCompletion(value, gameFenceEvent.value)))
+                return false;
+            const HANDLE handles[] { gameFenceEvent.value, game.value };
+            const DWORD waited = WaitForMultipleObjects(2, handles, FALSE, left);
+            if (waited != WAIT_OBJECT_0 && waited != WAIT_TIMEOUT) return false;
+        }
+    }
+
     // Shared inputs retain their original ACK until the next admission proves
     // their GPU reads complete. No copy-completion polling belongs in Frame.
     bool Frame(const dx9wire::Frame& frame)
@@ -474,6 +512,21 @@ struct Host
         if (pendingCopy) return false;
         if (!built || frame.generation != build.generation)
             return Reply(Kind::Frame, Result::Failed, 0, frame.id);
+        if (frame.syncInterval & FrameGameFence)
+        {
+            uint64_t value = 0;
+            if (!lifecycle || !gameFence || frame.textCount > 12)
+                return Reply(Kind::Frame, Result::Failed, 0, frame.id);
+            std::memcpy(&value, &frame.text[12], sizeof(value));
+            if (!value || !WaitGameFence(value))
+            {
+                if (++gameFenceMisses == 1 || gameFenceMisses % 60 == 0)
+                    Log("frame %llu: game-side copy not complete within the admission slice (%llu misses); native fallback",
+                        frame.id, gameFenceMisses);
+                // No GPU read of the shared colour or depth was issued for this frame.
+                return CompleteFrame(PendingCopy{frame, DXGI_ERROR_WAS_STILL_DRAWING, true, false});
+            }
+        }
         if (addText && frame.textCount)
             addText(frame.text, std::min<uint32_t>(frame.textCount, ARRAYSIZE(frame.text)));
         const UINT interval = frame.syncInterval & FrameIntervalMask;
@@ -714,6 +767,7 @@ struct Host
                 dx9wire::Build build;
                 dx9wire::Frame frame;
                 dx9wire::Depth depth;
+                dx9wire::GameFence gameFence;
                 dx9wire::Session session;
                 dx9wire::IdentifiedFrame identified;
                 dx9wire::LifecycleFrame lifecycle;
@@ -724,11 +778,12 @@ struct Host
             switch (header.kind)
             {
             case Kind::Hello:
+            {
                 // HostDepth: this host takes the game side's scene depth (dx9_wire.h).
-                ok = Reply(Kind::Hello, Hello(body.hello) ? Result::Ready : Result::Failed, 0, 0, 0,
-                           HostDepth | HostPackedDepth | HostDeferred | HostIdentity |
-                           (beginFrame && endFrame ? HostLifecycleFrame : 0));
+                const bool helloOk = Hello(body.hello);
+                ok = Reply(Kind::Hello, helloOk ? Result::Ready : Result::Failed, 0, 0, 0, HostDepth | HostPackedDepth | HostDeferred | HostIdentity | (beginFrame && endFrame ? HostLifecycleFrame : 0) | (copyFence && gameFenceEvent ? HostGameFence : 0));
                 break;
+            }
             case Kind::LifecycleSession:
             case Kind::Session:
                 // One nonce per authenticated pipe/process. Never rebind a live
@@ -741,6 +796,9 @@ struct Host
                 break;
             case Kind::Depth:
                 ok = Reply(Kind::Depth, TakeDepth(body.depth));
+                break;
+            case Kind::GameFence:
+                ok = Reply(Kind::GameFence, TakeGameFence(body.gameFence));
                 break;
             case Kind::Build:
                 ok = Reply(Kind::Build, Build(body.build));

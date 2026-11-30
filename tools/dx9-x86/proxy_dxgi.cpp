@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <d3d10_1.h>
 #include <d3d11.h>
+#include <d3d11_4.h>
 #include <dxgi1_2.h>
 #include <algorithm>
 #include <cmath>
@@ -1167,6 +1168,10 @@ struct Dxgi
         ComPtr<ID3D11Texture2D> texture11, readback11;
         ComPtr<ID3D11Query> done11;
         HANDLE shared = nullptr;
+        ComPtr<ID3D11Fence> gameFence;
+        ComPtr<ID3D11DeviceContext4> context4;
+        bool gameFenceTaken = false, gameFenceFrame = false;
+        uint64_t gameFenceValue = 0;
         Handle section;
         void* view = nullptr;
         UINT width = 0, height = 0;
@@ -1174,10 +1179,44 @@ struct Dxgi
         // This frame's scene depth is in sceneDepth's shared texture (D3D11 with a shared copy only).
         bool depthFrame = false;
 
+        void ReleaseGameFence() { gameFence.Reset(); context4.Reset(); gameFenceTaken = gameFenceFrame = false; gameFenceValue = 0; }
+        bool FenceBuild(dx9wire::GameFence& out, HANDLE process)
+        {
+            ReleaseGameFence();
+            if (!Setting(L"SharedFence", false) || !d3d11 || !shared || !context) return false;
+            ComPtr<ID3D11Device5> device5;
+            HANDLE local = nullptr, remote = nullptr;
+            if (FAILED(d3d11.As(&device5)) || FAILED(context.As(&context4)) ||
+                FAILED(device5->CreateFence(0, D3D11_FENCE_FLAG_SHARED, IID_PPV_ARGS(&gameFence))) ||
+                FAILED(gameFence->CreateSharedHandle(nullptr, GENERIC_ALL, nullptr, &local)))
+            {
+                Log("shared fence unavailable on this device; the CPU wait stays");
+                ReleaseGameFence();
+                return false;
+            }
+            const BOOL duplicated = DuplicateHandle(GetCurrentProcess(), local, process, &remote, 0, FALSE, DUPLICATE_SAME_ACCESS);
+            CloseHandle(local);
+            if (!duplicated) { ReleaseGameFence(); return false; }
+            out.handle = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(remote));
+            return true;
+        }
+        void FenceReclaim(HANDLE process, uint64_t handle)
+        {
+            // The host never saw this handle. Take back and close its duplicate (as Build does for a section).
+            Handle reclaimed;
+            (void)DuplicateHandle(process, reinterpret_cast<HANDLE>(static_cast<uintptr_t>(handle)), GetCurrentProcess(),
+                                  &reclaimed.value, 0, FALSE, DUPLICATE_CLOSE_SOURCE | DUPLICATE_SAME_ACCESS);
+            ReleaseGameFence();
+        }
+        void FenceAnswered(bool taken) { if (taken) gameFenceTaken = true; else ReleaseGameFence(); }
+        bool FenceFrame() const { return gameFenceFrame; }
+        uint64_t FenceValue() const { return gameFenceValue; }
+
         void Quarantine() { sceneDepth.QuarantineShared(); }
 
         void Release()
         {
+            ReleaseGameFence();
             sceneDepth.End();
             depthFrame = false;
             if (view)
@@ -1308,7 +1347,7 @@ struct Dxgi
             DXGI_SURFACE_DESC desc {};
             back->GetDesc(&desc);
             const auto resolved = static_cast<DXGI_FORMAT>(wire);
-            depthFrame = false;
+            depthFrame = false; gameFenceFrame = false;
             if (d3d11)
             {
                 // Before the frame's copy: the query the host waits for covers the depth too.
@@ -1322,6 +1361,19 @@ struct Dxgi
                     context->CopyResource(texture11.Get(), source.Get());
                 if (shared)
                 {
+                    if (gameFenceTaken)
+                    {
+                        const uint64_t value = gameFenceValue + 1;
+                        if (SUCCEEDED(context4->Signal(gameFence.Get(), value)))
+                        {
+                            context->Flush();
+                            gameFenceValue = value;
+                            gameFenceFrame = true;
+                            return true;
+                        }
+                        Log("shared fence signal failed; this stage returns to the CPU wait");
+                        ReleaseGameFence();
+                    }
                     context->End(done11.Get());
                     return Wait([&] { return context->GetData(done11.Get(), nullptr, 0, 0); });
                 }

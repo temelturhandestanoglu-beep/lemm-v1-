@@ -1,0 +1,82 @@
+{
+  "item": "E5",
+  "status": "rejected_pending_revert",
+  "acceptance_attempts": 2,
+  "parent_commit": "d83d98e1f842d57fac0558cc0d33992275ce7b66",
+  "parent_tree": "d8fab99289192a010777de9cad01fba1030da5f0",
+  "baseline_revision": "e5013a88ee12281b31d363ab5cf0125ae170d9ec",
+  "red": {
+    "passed": 16,
+    "total": 46,
+    "compile_passed": 3
+  },
+  "candidate_attempts": [
+    {
+      "number": 1,
+      "passed": 32,
+      "total": 46,
+      "compile_passed": 3,
+      "sanitizer_failed": 14,
+      "closed_equal": 9,
+      "closed_total": 9,
+      "missing_host_capability_equal": 3
+    },
+    {
+      "number": 2,
+      "passed": 32,
+      "total": 46,
+      "compile_passed": 3,
+      "sanitizer_failed": 14,
+      "closed_equal": 9,
+      "closed_total": 9,
+      "missing_host_capability_equal": 3
+    }
+  ],
+  "same_production_bytes_both_attempts": true,
+  "reason": "The exact requested WaitGameFence std::min binds a uint64_t reference to packed LifecycleFrame::softDeadline at an address not aligned to 8 bytes. Actual extracted Host fixture reports UBSan reference-binding and load errors.",
+  "host_layout": {
+    "sizeof_host": 576,
+    "alignof_host": 8,
+    "sizeof_handle": 8,
+    "sizeof_comptr": 8,
+    "sizeof_lifecycle_frame": 100,
+    "alignof_lifecycle_frame": 1,
+    "sizeof_optional_lifecycle": 101,
+    "host_lifecycle_offset": 386,
+    "lifecycle_soft_deadline_offset": 92,
+    "soft_deadline_address_modulo8": 6,
+    "fixture_frame_address_modulo8": 0
+  },
+  "source_locations": [
+    {
+      "path": "tools/dx9-x86/host.cpp",
+      "line": 137,
+      "marker": "    std::optional<LifecycleFrame> lifecycle;",
+      "present": true
+    },
+    {
+      "path": "tools/dx9-x86/host.cpp",
+      "line": 490,
+      "marker": "    bool WaitGameFence(",
+      "present": true
+    },
+    {
+      "path": "tools/dx9-x86/dx9_wire.h",
+      "line": 179,
+      "marker": "struct LifecycleFrame\n",
+      "present": true
+    },
+    {
+      "path": "tools/dx9-x86/dx9_wire.h",
+      "line": 96,
+      "marker": "#pragma pack(push, 1)",
+      "present": true
+    }
+  ],
+  "native_cross_builds_executed": false,
+  "full_cpu_on_rejected_candidate": false,
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false,
+  "next_action": "git revert this candidate; then separate E4 storage/read/write/summary-suffix cleanup commit"
+}

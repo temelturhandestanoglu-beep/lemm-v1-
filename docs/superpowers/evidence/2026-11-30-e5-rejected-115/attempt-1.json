@@ -1,0 +1,1091 @@
+{
+  "item": "E5",
+  "revision": "d83d98e1f842d57fac0558cc0d33992275ce7b66",
+  "baseline_revision": "e5013a88ee12281b31d363ab5cf0125ae170d9ec",
+  "passed": false,
+  "passed_cases": 32,
+  "case_count": 46,
+  "cases": [
+    {
+      "case": "closed-dxgi-build",
+      "e5_6_item": 1,
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+          "dump",
+          "dxgi",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-dxgi-build-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+          "dump",
+          "dxgi",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-dxgi-build-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-dxgi-depth",
+      "e5_6_item": 1,
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI depth requests=2 bytes=104 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+          "dump",
+          "dxgi",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-dxgi-depth-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI depth requests=2 bytes=104 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+          "dump",
+          "dxgi",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-dxgi-depth-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 104,
+        "sha256": "df0a9c297a2cc1e390ef9039a8db5461727834af55376282cefe4a0ca42da6c8",
+        "requests": 2,
+        "kind_counts": {
+          "2": 1,
+          "6": 1
+        },
+        "first_kinds": [
+          2,
+          6
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-dxgi-600-frames",
+      "e5_6_item": 1,
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI 600-frames requests=602 bytes=69704 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+          "dump",
+          "dxgi",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-dxgi-600-frames-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI 600-frames requests=602 bytes=69704 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+          "dump",
+          "dxgi",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-dxgi-600-frames-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 69704,
+        "sha256": "c4a90e6c34fd59411aa606615ac729a299f29ecd86efc7f294439af4d5c44ae5",
+        "requests": 602,
+        "kind_counts": {
+          "2": 1,
+          "6": 1,
+          "9": 600
+        },
+        "first_kinds": [
+          2,
+          6,
+          9
+        ],
+        "typed_frames": 86
+      }
+    },
+    {
+      "case": "closed-d3d9-build",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+          "dump",
+          "d3d9",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-d3d9-build-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+          "dump",
+          "d3d9",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-d3d9-build-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-d3d9-depth",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 depth requests=2 bytes=104 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+          "dump",
+          "d3d9",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-d3d9-depth-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 depth requests=2 bytes=104 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+          "dump",
+          "d3d9",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-d3d9-depth-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 104,
+        "sha256": "df0a9c297a2cc1e390ef9039a8db5461727834af55376282cefe4a0ca42da6c8",
+        "requests": 2,
+        "kind_counts": {
+          "2": 1,
+          "6": 1
+        },
+        "first_kinds": [
+          2,
+          6
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-d3d9-600-frames",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 600-frames requests=602 bytes=69704 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+          "dump",
+          "d3d9",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-d3d9-600-frames-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 600-frames requests=602 bytes=69704 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+          "dump",
+          "d3d9",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-d3d9-600-frames-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 69704,
+        "sha256": "c4a90e6c34fd59411aa606615ac729a299f29ecd86efc7f294439af4d5c44ae5",
+        "requests": 602,
+        "kind_counts": {
+          "2": 1,
+          "6": 1,
+          "9": 600
+        },
+        "first_kinds": [
+          2,
+          6,
+          9
+        ],
+        "typed_frames": 86
+      }
+    },
+    {
+      "case": "closed-gl-build",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+          "dump",
+          "gl",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-gl-build-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+          "dump",
+          "gl",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-gl-build-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-gl-depth",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL depth requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+          "dump",
+          "gl",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-gl-depth-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL depth requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+          "dump",
+          "gl",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-gl-depth-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-gl-600-frames",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL 600-frames requests=601 bytes=69656 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+          "dump",
+          "gl",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-gl-600-frames-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL 600-frames requests=601 bytes=69656 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+          "dump",
+          "gl",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-attempt-1/closed-gl-600-frames-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 69656,
+        "sha256": "722d38f09e216256cb5baaba73652470e2201cbaaec94432863ca027f9512f11",
+        "requests": 601,
+        "kind_counts": {
+          "2": 1,
+          "9": 600
+        },
+        "first_kinds": [
+          2,
+          9,
+          9
+        ],
+        "typed_frames": 86
+      }
+    },
+    {
+      "case": "host-capability-absent-build",
+      "e5_6_item": 3,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS DXGI build requests=1 bytes=56 frames=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+        "dump",
+        "dxgi",
+        "build",
+        "/tmp/lemmylevni-115-current/e5-attempt-1/host-capability-absent-build.bin",
+        "no-capability"
+      ],
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "host-capability-absent-depth",
+      "e5_6_item": 3,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS DXGI depth requests=2 bytes=104 frames=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+        "dump",
+        "dxgi",
+        "depth",
+        "/tmp/lemmylevni-115-current/e5-attempt-1/host-capability-absent-depth.bin",
+        "no-capability"
+      ],
+      "byte_equal": true,
+      "trace": {
+        "bytes": 104,
+        "sha256": "df0a9c297a2cc1e390ef9039a8db5461727834af55376282cefe4a0ca42da6c8",
+        "requests": 2,
+        "kind_counts": {
+          "2": 1,
+          "6": 1
+        },
+        "first_kinds": [
+          2,
+          6
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "host-capability-absent-600-frames",
+      "e5_6_item": 3,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS DXGI 600-frames requests=602 bytes=69704 frames=600",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+        "dump",
+        "dxgi",
+        "600-frames",
+        "/tmp/lemmylevni-115-current/e5-attempt-1/host-capability-absent-600-frames.bin",
+        "no-capability"
+      ],
+      "byte_equal": true,
+      "trace": {
+        "bytes": 69704,
+        "sha256": "c4a90e6c34fd59411aa606615ac729a299f29ecd86efc7f294439af4d5c44ae5",
+        "requests": 602,
+        "kind_counts": {
+          "2": 1,
+          "6": 1,
+          "9": 600
+        },
+        "first_kinds": [
+          2,
+          6,
+          9
+        ],
+        "typed_frames": 86
+      }
+    },
+    {
+      "case": "enabled-order-text64",
+      "e5_6_item": 2,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS enabled-order-text64",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+        "enabled-order-text64"
+      ]
+    },
+    {
+      "case": "missing-lifecycle-no-offer",
+      "e5_6_item": 2,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS missing-lifecycle-no-offer",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+        "missing-lifecycle-no-offer"
+      ]
+    },
+    {
+      "case": "issued-false-reclaim-once",
+      "e5_6_item": 4,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS issued-false-reclaim-once",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+        "issued-false-reclaim-once"
+      ]
+    },
+    {
+      "case": "deferred-answer-drained-once",
+      "e5_6_item": 5,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS deferred-answer-drained-once",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+        "deferred-answer-drained-once"
+      ]
+    },
+    {
+      "case": "refused-drop-reoffer",
+      "e5_6_item": 6,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS refused-drop-reoffer",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+        "refused-drop-reoffer"
+      ]
+    },
+    {
+      "case": "refused-rebuild-reoffer",
+      "e5_6_item": 6,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS refused-rebuild-reoffer",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+        "refused-rebuild-reoffer"
+      ]
+    },
+    {
+      "case": "ready-2ms-copy-after-fence",
+      "e5_6_item": 7,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS ready-2ms-copy-after-fence\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7f2fd2a0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f2fd2a0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7f2fd2a0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f2fd2a0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "ready-2ms-copy-after-fence"
+      ]
+    },
+    {
+      "case": "timeout-soft50-shared",
+      "e5_6_item": 8,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS timeout-soft50-shared\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7f340920067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f340920067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7f340920067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f340920067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^ \n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:97: runtime error: load of misaligned address 0x7f340920067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f340920067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "timeout-soft50-shared"
+      ]
+    },
+    {
+      "case": "timeout-cap150-shared",
+      "e5_6_item": 8,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS timeout-cap150-shared\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7fb01a20067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fb01a20067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7fb01a20067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fb01a20067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "timeout-cap150-shared"
+      ]
+    },
+    {
+      "case": "timeout-soft50-memory",
+      "e5_6_item": 8,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS timeout-soft50-memory\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7fcaf360067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fcaf360067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7fcaf360067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fcaf360067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^ \n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:97: runtime error: load of misaligned address 0x7fcaf360067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fcaf360067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "timeout-soft50-memory"
+      ]
+    },
+    {
+      "case": "timeout-cap150-memory",
+      "e5_6_item": 8,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS timeout-cap150-memory\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7f3384a0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f3384a0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7f3384a0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f3384a0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "timeout-cap150-memory"
+      ]
+    },
+    {
+      "case": "timeout-soft50-depth",
+      "e5_6_item": 8,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS timeout-soft50-depth\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7ffbc760067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7ffbc760067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7ffbc760067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7ffbc760067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:97: runtime error: load of misaligned address 0x7ffbc760067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7ffbc760067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "timeout-soft50-depth"
+      ]
+    },
+    {
+      "case": "timeout-cap150-depth",
+      "e5_6_item": 8,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS timeout-cap150-depth\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7f58d0e0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f58d0e0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7f58d0e0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f58d0e0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "timeout-cap150-depth"
+      ]
+    },
+    {
+      "case": "timeout-soft50-packed",
+      "e5_6_item": 8,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS timeout-soft50-packed\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7f4f8680067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f4f8680067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7f4f8680067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f4f8680067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:97: runtime error: load of misaligned address 0x7f4f8680067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f4f8680067e: note: pointer points here\n 01 00 00 00 1a 04  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "timeout-soft50-packed"
+      ]
+    },
+    {
+      "case": "timeout-cap150-packed",
+      "e5_6_item": 8,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS timeout-cap150-packed\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7f32f960067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f32f960067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7f32f960067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f32f960067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "timeout-cap150-packed"
+      ]
+    },
+    {
+      "case": "malformed-text13",
+      "e5_6_item": 9,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS malformed-text13",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "malformed-text13"
+      ]
+    },
+    {
+      "case": "missing-lifecycle",
+      "e5_6_item": 9,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS missing-lifecycle",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "missing-lifecycle"
+      ]
+    },
+    {
+      "case": "missing-game-fence",
+      "e5_6_item": 9,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS missing-game-fence",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "missing-game-fence"
+      ]
+    },
+    {
+      "case": "completed-value-max",
+      "e5_6_item": 10,
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS completed-value-max\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7fd38780067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fd38780067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7fd38780067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fd38780067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "completed-value-max"
+      ]
+    },
+    {
+      "case": "hello-00",
+      "e5_6_item": 11,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS hello-00",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "hello-00"
+      ]
+    },
+    {
+      "case": "hello-01",
+      "e5_6_item": 11,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS hello-01",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "hello-01"
+      ]
+    },
+    {
+      "case": "hello-10",
+      "e5_6_item": 11,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS hello-10",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "hello-10"
+      ]
+    },
+    {
+      "case": "hello-11",
+      "e5_6_item": 11,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS hello-11",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "hello-11"
+      ]
+    },
+    {
+      "case": "zero-target",
+      "e5_6_item": "additional",
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS zero-target",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "zero-target"
+      ]
+    },
+    {
+      "case": "reset-failure",
+      "e5_6_item": "additional",
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS reset-failure\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7fe1e680067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fe1e680067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7fe1e680067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fe1e680067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "reset-failure"
+      ]
+    },
+    {
+      "case": "registration-failure",
+      "e5_6_item": "additional",
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS registration-failure\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7f402860067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f402860067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7f402860067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f402860067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "registration-failure"
+      ]
+    },
+    {
+      "case": "wait-failure",
+      "e5_6_item": "additional",
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS wait-failure\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7fdac4c0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fdac4c0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7fdac4c0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7fdac4c0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "wait-failure"
+      ]
+    },
+    {
+      "case": "dead-peer",
+      "e5_6_item": "additional",
+      "exit_code": 66,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": true,
+      "output": "PASS dead-peer\n/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7f4b41a0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f4b41a0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^ \n/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7f4b41a0067e for type 'const long unsigned int', which requires 8 byte alignment\n0x7f4b41a0067e: note: pointer points here\n 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  12 07\n             ^",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "dead-peer"
+      ]
+    },
+    {
+      "case": "take-success",
+      "e5_6_item": "additional",
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS take-success",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "take-success"
+      ]
+    },
+    {
+      "case": "take-wrong-generation",
+      "e5_6_item": "additional",
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS take-wrong-generation",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "take-wrong-generation"
+      ]
+    },
+    {
+      "case": "take-unbuilt",
+      "e5_6_item": "additional",
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS take-unbuilt",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "take-unbuilt"
+      ]
+    },
+    {
+      "case": "take-no-event",
+      "e5_6_item": "additional",
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS take-no-event",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "take-no-event"
+      ]
+    },
+    {
+      "case": "take-open-failure",
+      "e5_6_item": "additional",
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS take-open-failure",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "take-open-failure"
+      ]
+    },
+    {
+      "case": "release-keeps-event",
+      "e5_6_item": "additional",
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS release-keeps-event",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+        "release-keeps-event"
+      ]
+    }
+  ],
+  "compilations": [
+    {
+      "binary": "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge",
+      "exit_code": 0,
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-fshort-wchar",
+        "-pthread",
+        "-g",
+        "-O1",
+        "-fsanitize=address,undefined",
+        "-fno-pie",
+        "-no-pie",
+        "-I/workspace/lemmylevni-src/tests/game_fence115",
+        "-I/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/source/tools/dx9-x86",
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge.cpp",
+        "-o",
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-bridge/bridge"
+      ]
+    },
+    {
+      "binary": "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge",
+      "exit_code": 0,
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-fshort-wchar",
+        "-pthread",
+        "-g",
+        "-O1",
+        "-fsanitize=address,undefined",
+        "-fno-pie",
+        "-no-pie",
+        "-I/workspace/lemmylevni-src/tests/game_fence115",
+        "-I/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/source/tools/dx9-x86",
+        "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge.cpp",
+        "-o",
+        "/tmp/lemmylevni-115-current/e5-attempt-1/baseline-bridge/bridge"
+      ]
+    },
+    {
+      "binary": "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host",
+      "exit_code": 0,
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-fshort-wchar",
+        "-pthread",
+        "-g",
+        "-O1",
+        "-fsanitize=address,undefined",
+        "-fno-pie",
+        "-no-pie",
+        "-I/workspace/lemmylevni-src/OptiScaler",
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host.cpp",
+        "-o",
+        "/tmp/lemmylevni-115-current/e5-attempt-1/current-host/host"
+      ]
+    }
+  ],
+  "replaced_boundary_methods": {
+    "bridge": {
+      "    bool Connect(": "    bool Connect(Device*) { return true; }",
+      "    static DWORD WINAPI StartHost(": "    static DWORD WINAPI StartHost(void*) { return 1; }",
+      "    bool Surface(": "    bool Surface() { return true; }",
+      "    void ReportExchange(": "    void ReportExchange(const char*) {}"
+    },
+    "host": {
+      "    bool DepthShaders(": "    bool DepthShaders() { return true; }",
+      "    Result Build(": "    Result Build(const dx9wire::Build& request) { Release(); build = request; built = true; return Result::Ready; }",
+      "    Result TakeDepth(": "    Result TakeDepth(const dx9wire::Depth&) { return Result::Ready; }"
+    }
+  },
+  "production_sha256": {
+    "tools/dx9-x86/bridge.h": "498a230b21822602e53ddbce2e6d6d19ab9d9ec9ed90251048a2ebf8acbf9f87",
+    "tools/dx9-x86/host.cpp": "1b835525bfb5901b396999072443b673b063c8d1e8f59da4413a76164d8104ff",
+    "tools/dx9-x86/dx9_wire.h": "37ea2472f90418e23ba062b3cd2db5a30bb50f699b389b49c0ad421a34c796ca",
+    "tools/dx9-x86/dx9_exchange.h": "f89c2642ddcf9f53e9545d00812848312bbba4166bf16e2cb11b0c6af71e2f8e",
+    "tools/dx9-x86/source_pacing.h": "bd0e736bb958f85f26f2476de308680127b486e247807ef7559ad0aebb66f0fe",
+    "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8"
+  },
+  "preserved_bridge_body_sha256": {
+    "    bool Ensure(": "e5a2576d63b8a5e26c4d5e20ff206c0f8a3dc88956e12eff3ba88a90598562f0",
+    "    bool DrainControl(": "ac6dc63da3865492de5be62eed307fd2f6529740c688c9e5e53f32a2ba19c5d6",
+    "    bool Control(": "84ed64b3c56028a6a8638e9d93243d99609390b91f8340f37114ff1edbbcdc75",
+    "    bool Present(": "795e1bc0469e908d7d28ee7d3122944388dbf656b1439c4760482a8f232b5147",
+    "    bool Answer(": "1b24a657f357a76929d62552b11bb5ecb5815176a3afc039bbcd355820214eae",
+    "    void Drop(": "90f593725ffbc243ef0091287c249014ba3109d63afd42c44e7352225c44c279"
+  },
+  "preserved_host_body_sha256": {
+    "    bool Frame(": "d97a4e818b44e98f20a9596ff50d69a7dde3adca2c227af908fc5098d41f69eb",
+    "    bool WaitGameFence(": "3aaa223edfd11cc18bf7a96926bc91b3da418e057b27827111c8a28501a3b547",
+    "    Result TakeGameFence(": "b980cae7aff6f4a4eeb4b05af3d393a2c7ae6e6760d4b72b2a3dd981d5f4e693",
+    "    bool Hello(": "c268cb2fd9912f1ad0decf3d73e7f71a780541d0c1dda70b5b8dddb7e5e6e395",
+    "    int Run(": "4a8f8942cb310595620c772dfe9193c45a56e97cb4d847da13ef7df591b46c4a",
+    "    bool Reply(": "bb5b4da7837c7d1710f306218ac21276f571841cf3b4ffe9bffc69ae4e267f66",
+    "    bool CompleteFrame(": "0e92ecaf79683ceb4ef8b60a3e76438ee090d79084f258ac17800cbca8838d61",
+    "    bool ResumeFrame(": "a1018af52d7646926ef78faba3702ac978eed244ca9ab03c5b4bc9761edd75d3",
+    "    void DecodeDepth(": "44609be1286cf12fd258af49afefd7230f4013f35253cc466aecaeeed8db1542",
+    "    void Release(": "603da44323965404494e1ffe4eff08b8c0d1534122e159ec0c1e4bdb62e39a9d"
+  },
+  "production_exchange_included": true,
+  "production_hostprogress_included": true,
+  "new_progress_wrapper": false,
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "host_layout": {
+    "sizeof_host": 576,
+    "alignof_host": 8,
+    "sizeof_handle": 8,
+    "sizeof_comptr": 8,
+    "sizeof_lifecycle_frame": 100,
+    "alignof_lifecycle_frame": 1,
+    "sizeof_optional_lifecycle": 101,
+    "host_lifecycle_offset": 386,
+    "lifecycle_soft_deadline_offset": 92,
+    "soft_deadline_address_modulo8": 6,
+    "fixture_frame_address_modulo8": 0
+  },
+  "source_locations": [
+    {
+      "path": "tools/dx9-x86/host.cpp",
+      "line": 137,
+      "marker": "    std::optional<LifecycleFrame> lifecycle;",
+      "present": true
+    },
+    {
+      "path": "tools/dx9-x86/host.cpp",
+      "line": 490,
+      "marker": "    bool WaitGameFence(",
+      "present": true
+    },
+    {
+      "path": "tools/dx9-x86/dx9_wire.h",
+      "line": 179,
+      "marker": "struct LifecycleFrame\n",
+      "present": true
+    },
+    {
+      "path": "tools/dx9-x86/dx9_wire.h",
+      "line": 96,
+      "marker": "#pragma pack(push, 1)",
+      "present": true
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "clock": "deterministic Win32 boundary ticks, no wall-clock GPU measurement"
+}

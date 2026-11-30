@@ -1,0 +1,30 @@
+{
+  "item": "E4",
+  "source_commit": "d83d98e1f842d57fac0558cc0d33992275ce7b66",
+  "source_tree": "d8fab99289192a010777de9cad01fba1030da5f0",
+  "patch_commit": "d12b2c7f7bcda1bf43e08d2698bc32d469c881c5",
+  "patch_tree": "e49095efeed957983beea682fc27eb22982fda8d",
+  "files": [
+    {
+      "path": "0006-E4-experimental-measurement-settings.patch",
+      "blob": "fe54a8dc42225216863201dc54e8de2b03bbd7d5",
+      "sha256": "9b27e377b8874b01b7d0c543d3a0297bdae5193bc01dd6089f1be4df533b4466",
+      "size": 273862,
+      "remote_bytes_equal": true
+    },
+    {
+      "path": "SHA256SUMS",
+      "blob": "8758858a5a1489e58373bd85d9aa48d17ae15aa0",
+      "sha256": "89e2a872c494eb1b32bc74ab8ebca643c6cefc0464b61ae483830212716ad203",
+      "size": 804,
+      "remote_bytes_equal": true
+    },
+    {
+      "path": "series",
+      "blob": "9034788eb7235b018b2df79acc77619ce4c7d7bb",
+      "sha256": "70a60f6ac4286b2444b688cfbe4fdaabc28ca1a1f48dcd9babf67fc84db66ff4",
+      "size": 335,
+      "remote_bytes_equal": true
+    }
+  ]
+}
