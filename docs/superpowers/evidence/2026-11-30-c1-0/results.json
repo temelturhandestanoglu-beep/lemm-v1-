@@ -1,0 +1,16 @@
+{
+  "item": "C1.0",
+  "baseline_commit": "89d2bd934c325ad486161dc25aedabfd2e3c32d0",
+  "baseline_tree": "ff0b7b071f729e697ae184292abfe79d776cefbc",
+  "prior_fixture_fix": "6a8391046e1f605a9d33383150bdbf0031f40be7",
+  "canonical_group": 34,
+  "commands": 7,
+  "exit_code": 0,
+  "production_changed": false,
+  "red_required": false,
+  "reason": "Fixture was already aligned in the exact requested baseline; no artificial regression introduced.",
+  "sha256": {
+    "C1.0-baseline-group34.log": "caa8f3144249908fb1a35b7859f5e792a151fbb1d17368d55f6f6e8bf7bd208e",
+    "C1.0-baseline-group34.sh": "f023fdcf5dc9a6dac7cbcfb7f14f5a8e6a2c33e9798e6e9993a0b684f2993540"
+  }
+}
