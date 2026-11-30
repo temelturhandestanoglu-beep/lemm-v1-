@@ -1,0 +1,16 @@
+{
+  "source": "Fresh signed-in GitHub downloads; no old source bytes used",
+  "passed": true,
+  "base_revision": "e5013a88ee12281b31d363ab5cf0125ae170d9ec",
+  "base_tree": "180d3ca838ea4b6e4832f648f0cf26d24f9da370",
+  "base_files": 12279,
+  "target_revision": "ddf833d7b8026c82d683fbb6d6852174d90c1675",
+  "target_tree": "e3af139eb445edd895581c95d68dccfac86e5bbe",
+  "target_files": 13324,
+  "patches_verified": 11,
+  "patches_applied": 11,
+  "fresh_github_target_reconstruction": true,
+  "canonical_path": "/workspace/lemmylevni-src",
+  "canonical_bytes_replaced_from_fresh_github_inputs": true,
+  "canonical_clean": true
+}

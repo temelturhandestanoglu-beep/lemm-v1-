@@ -1,0 +1,16 @@
+SUMMARY-BEGIN
+unchanged
+SUMMARY-END
+LOG-BEGIN
+LOG-END
+STATE active=0 telemetry=0 start=12 last=25 samples=0 context=0 requested=0 accepted=0 capacity=0 issue=0 summaryWhileEnabled=0 summarySamples=0 restores=0 restoredAfterFile=0 recorders=00000
+METRIC gameFps known=0 value=0
+METRIC sdkQueuedFps known=0 value=0
+METRIC sdkQueuedRatio known=0 value=0
+METRIC generatedFrames known=0 value=0
+METRIC appliedMultiplier known=0 value=0
+METRIC neuralMs known=0 value=0
+METRIC flowMs known=0 value=0
+STAT samples=2 mean=100 low1=76.92307692307692 low01=76.92307692307692 stalls=0 intervalHash=12279162701658765563 longest=13,7,0,0,0,
+COUNTERS 0 0 0 0 0 0 0 0 0
+{"case":"inactive_no_lock_write","passed":true}

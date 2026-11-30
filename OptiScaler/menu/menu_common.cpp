@@ -2015,6 +2015,8 @@ void MenuCommon::UpdateRenderTiming(RenderMenuContext& ctx)
         }
 
         lastTime = now;
+        Lemmylevni::Stall::Present(now);
+        Lemmylevni::Measure::Present(now);
 
         if (_handle != nullptr)
             UpdateManualInput(_handle);

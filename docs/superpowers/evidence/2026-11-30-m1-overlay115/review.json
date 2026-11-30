@@ -1,0 +1,15 @@
+{
+  "review": "independent read-only review of M1 production diff and tests",
+  "critical": 0,
+  "important": 0,
+  "minor": 0,
+  "duplicate_call_negative": {
+    "frames": 256,
+    "intervals": 256,
+    "measure_entries": 512,
+    "minimum_calls_per_frame": 2,
+    "maximum_calls_per_frame": 2,
+    "exit_code": 1
+  },
+  "scope": "Targeted code/test review; full CPU acceptance still separate. Windows/GPU/game not executed."
+}

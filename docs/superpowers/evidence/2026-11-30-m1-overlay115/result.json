@@ -1,0 +1,34 @@
+{
+  "baseline_revision": "ddf833d7b8026c82d683fbb6d6852174d90c1675",
+  "baseline_tree": "e3af139eb445edd895581c95d68dccfac86e5bbe",
+  "production_files_changed": [
+    "OptiScaler/menu/menu_common.cpp"
+  ],
+  "production_added_lines": 2,
+  "production_removed_lines": 0,
+  "red": {
+    "behavioral_passed": 2,
+    "behavioral_failed_as_expected": 2,
+    "source_contracts_passed": 2
+  },
+  "green": {
+    "behavioral_passed": 4,
+    "behavioral_failed": 0,
+    "source_contracts_passed": 2
+  },
+  "regressions": {
+    "test_measure114_cases": 15,
+    "test_measure_experimental115_legacy_cases": 15,
+    "test_measure_experimental115_experimental_cases": 6,
+    "test_measure_experimental115_closed_comparisons": 15
+  },
+  "full_cpu_acceptance_location": "work/lemmylevni-1.1.5-yamalar/checkpoints/M1.json (recorded after the frozen-commit run)",
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false,
+  "changed_file_sha256": {
+    "OptiScaler/menu/menu_common.cpp": "b99dfb3ef3c7b1f6a5b48eec472b8d1d36a1a5dde04fb8e55441e75850ad0d47",
+    "tests/test_measure_overlay115.py": "df7ae89f5a7a827cc7fcb2e156c7a6b9112561169fb9636223018d214bf8cd21",
+    "tests/measure_overlay115.cpp.in": "0c0857d78f9bcd95e3165cc881eeaff965207276853894843b36cac86aa6ab84"
+  }
+}
