@@ -1,0 +1,185 @@
+{
+  "encoding": "utf-8",
+  "logs": [
+    {
+      "name": "baseline-closed-complete.log",
+      "sha256": "8a8fe6edc7ddbb255b3487389a8323151b4f40a414a976251fe99e4a9ca1e65d",
+      "content": "result=1 enabled=1 visible=1 retiring=0 reset=0 serial=2 marker=0 refs=00 off=0 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 2\nPASS closed-complete\n"
+    },
+    {
+      "name": "baseline-closed-default.log",
+      "sha256": "8dca127e70ee2f98f68aa2b9a6b9c2eccaf149f33f9a37503d6851df422c8a64",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 0\nsdk.enabled 0\nwindow.show 0\nPASS closed-default\n"
+    },
+    {
+      "name": "baseline-closed-idle.log",
+      "sha256": "0147ece3bb0b4222815387f3f767c7384650b3dc73e233a5efe1bd2514c9ce63",
+      "content": "result=1 enabled=0 visible=1 retiring=0 reset=0 serial=0 marker=0 refs=00 off=0 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 0\nPASS closed-idle\n"
+    },
+    {
+      "name": "baseline-closed-no-fence.log",
+      "sha256": "ae79ad3e0935f76a6766c161b3fe8f5918bfddae4dbcc350fd714f98d3ec2172",
+      "content": "result=1 enabled=0 visible=0 retiring=0 reset=0 serial=0 marker=0 refs=00 off=0 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nPASS closed-no-fence\n"
+    },
+    {
+      "name": "baseline-closed-one.log",
+      "sha256": "7c51c81fc628b6be2117a1588f0d277d44487e03bbea150789202fd49cefe948",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=1 marker=0 refs=10 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 0\nsdk.enabled 0\nwindow.show 0\nPASS closed-one\n"
+    },
+    {
+      "name": "baseline-closed-partial.log",
+      "sha256": "39c0f88613488d4414cfc74ef99719cfd5528c5f56db363ec2049976696c92b5",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=01 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 1\nsdk.enabled 0\nwindow.show 0\nPASS closed-partial\n"
+    },
+    {
+      "name": "baseline-closed-removed.log",
+      "sha256": "ef0aab5963799691ea2b72065ea8949b552235d04b6d95ddde1a69d15a59ef98",
+      "content": "result=1 enabled=0 visible=0 retiring=0 reset=1 serial=0 marker=0 refs=00 off=1 destroyed=1 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 18446744073709551615\nsdk.enabled 0\nwindow.show 0\nfence.read 18446744073709551615\nsdk.destroy\nxell.destroy\nwindow.destroy\nPASS closed-removed\n"
+    },
+    {
+      "name": "baseline-closed-retiring.log",
+      "sha256": "5954b88e4bd5ef81a4c3cb3e4da24df2e3371b5f2bb59dc9c9526a205b6c3b45",
+      "content": "result=0 enabled=0 visible=0 retiring=1 reset=1 serial=3 marker=3 refs=11 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nsdk.enabled 0\nwindow.show 0\nfence.read 0\nqueue.signal 3\nfence.read 0\nPASS closed-retiring\n"
+    },
+    {
+      "name": "baseline-closed-tagged.log",
+      "sha256": "b9ef29e67071d9f6808dc04350bd70dd128c0b5b1be16ef83a6d0619bc19178a",
+      "content": "result=0 enabled=0 visible=0 retiring=1 reset=1 serial=3 marker=3 refs=11 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nsdk.enabled 0\nwindow.show 0\nfence.read 0\nqueue.signal 3\nfence.read 0\nPASS closed-tagged\n"
+    },
+    {
+      "name": "baseline-closed-two.log",
+      "sha256": "e4be4db6d909807f27fef2f1ad75cd213cb6d3b9c9ec659d8118f81dc64986ae",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 0\nsdk.enabled 0\nwindow.show 0\nPASS closed-two\n"
+    },
+    {
+      "name": "baseline-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "name": "current-closed-complete.log",
+      "sha256": "8a8fe6edc7ddbb255b3487389a8323151b4f40a414a976251fe99e4a9ca1e65d",
+      "content": "result=1 enabled=1 visible=1 retiring=0 reset=0 serial=2 marker=0 refs=00 off=0 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 2\nPASS closed-complete\n"
+    },
+    {
+      "name": "current-closed-default.log",
+      "sha256": "8dca127e70ee2f98f68aa2b9a6b9c2eccaf149f33f9a37503d6851df422c8a64",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 0\nsdk.enabled 0\nwindow.show 0\nPASS closed-default\n"
+    },
+    {
+      "name": "current-closed-idle.log",
+      "sha256": "0147ece3bb0b4222815387f3f767c7384650b3dc73e233a5efe1bd2514c9ce63",
+      "content": "result=1 enabled=0 visible=1 retiring=0 reset=0 serial=0 marker=0 refs=00 off=0 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 0\nPASS closed-idle\n"
+    },
+    {
+      "name": "current-closed-no-fence.log",
+      "sha256": "ae79ad3e0935f76a6766c161b3fe8f5918bfddae4dbcc350fd714f98d3ec2172",
+      "content": "result=1 enabled=0 visible=0 retiring=0 reset=0 serial=0 marker=0 refs=00 off=0 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nPASS closed-no-fence\n"
+    },
+    {
+      "name": "current-closed-one.log",
+      "sha256": "7c51c81fc628b6be2117a1588f0d277d44487e03bbea150789202fd49cefe948",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=1 marker=0 refs=10 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 0\nsdk.enabled 0\nwindow.show 0\nPASS closed-one\n"
+    },
+    {
+      "name": "current-closed-partial.log",
+      "sha256": "39c0f88613488d4414cfc74ef99719cfd5528c5f56db363ec2049976696c92b5",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=01 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 1\nsdk.enabled 0\nwindow.show 0\nPASS closed-partial\n"
+    },
+    {
+      "name": "current-closed-removed.log",
+      "sha256": "ef0aab5963799691ea2b72065ea8949b552235d04b6d95ddde1a69d15a59ef98",
+      "content": "result=1 enabled=0 visible=0 retiring=0 reset=1 serial=0 marker=0 refs=00 off=1 destroyed=1 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 18446744073709551615\nsdk.enabled 0\nwindow.show 0\nfence.read 18446744073709551615\nsdk.destroy\nxell.destroy\nwindow.destroy\nPASS closed-removed\n"
+    },
+    {
+      "name": "current-closed-retiring.log",
+      "sha256": "5954b88e4bd5ef81a4c3cb3e4da24df2e3371b5f2bb59dc9c9526a205b6c3b45",
+      "content": "result=0 enabled=0 visible=0 retiring=1 reset=1 serial=3 marker=3 refs=11 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nsdk.enabled 0\nwindow.show 0\nfence.read 0\nqueue.signal 3\nfence.read 0\nPASS closed-retiring\n"
+    },
+    {
+      "name": "current-closed-tagged.log",
+      "sha256": "b9ef29e67071d9f6808dc04350bd70dd128c0b5b1be16ef83a6d0619bc19178a",
+      "content": "result=0 enabled=0 visible=0 retiring=1 reset=1 serial=3 marker=3 refs=11 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nsdk.enabled 0\nwindow.show 0\nfence.read 0\nqueue.signal 3\nfence.read 0\nPASS closed-tagged\n"
+    },
+    {
+      "name": "current-closed-two.log",
+      "sha256": "e4be4db6d909807f27fef2f1ad75cd213cb6d3b9c9ec659d8118f81dc64986ae",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 0\nsdk.enabled 0\nwindow.show 0\nPASS closed-two\n"
+    },
+    {
+      "name": "current-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "name": "current-event-arm-failed.log",
+      "sha256": "bcc005bbc78fce2bdd3160a94248efa56f256628e77c708b724d9cfa8ac6a744",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=1 early_close=0 waited=0 late=1 warns=1 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.arm event=1 value=2\nfence.read 0\nlog.warn {} XeFG: the previous copy was still running after {} ms; this frame stays native\nsdk.enabled 0\nwindow.show 0\nPASS event-arm-failed\n"
+    },
+    {
+      "name": "current-event-create-failed.log",
+      "sha256": "d9efdb4426eadb680af961411f56248be5fafff430991ee17389a89671184002",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=0 early_close=0 waited=0 late=1 warns=1 summaries=0\nfence.read 0\nevent.create.failed\nfence.read 0\nlog.warn {} XeFG: the previous copy was still running after {} ms; this frame stays native\nsdk.enabled 0\nwindow.show 0\nPASS event-create-failed\n"
+    },
+    {
+      "name": "current-event-reset-failed.log",
+      "sha256": "34207d8e58e0360657f63f84ececb81bc761c67aaa801e865cbf340b12a480c6",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=1 early_close=0 waited=0 late=1 warns=1 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.read 0\nlog.warn {} XeFG: the previous copy was still running after {} ms; this frame stays native\nsdk.enabled 0\nwindow.show 0\nPASS event-reset-failed\n"
+    },
+    {
+      "name": "current-event-retirement-signal-failed.log",
+      "sha256": "28708a196b16c9885848aae3b694f72307a92800243a1d181fdf14cb9e1d43ec",
+      "content": "result=1 enabled=0 visible=0 retiring=0 reset=1 serial=0 marker=0 refs=00 off=1 destroyed=1 events=0 early_close=0 waited=0 late=1 warns=1 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=8 status=258\nfence.read 0\nlog.warn {} XeFG: the previous copy was still running after {} ms; this frame stays native\nsdk.enabled 0\nwindow.show 0\nfence.read 0\nevent.create id=2 manual=1 initial=0\nevent.reset 2\nfence.arm event=2 value=1\nevent.wait id=2 grant=100\nevent.wake id=2 elapsed=100 status=258\nfence.read 0\nfence.read 0\nqueue.signal 3\nfence.read 0\nqueue.signal 4\nfence.read 0\nfence.read 2\nfence.read 2\nfence.read 4\nfence.read 4\nsdk.destroy\nxell.destroy\nevent.close id=2 completed=4\nevent.close id=1 completed=4\nwindow.destroy\nPASS event-retirement-signal-failed\n"
+    },
+    {
+      "name": "current-event-retirement-timeout.log",
+      "sha256": "e868572dd960d6120392c03111d39d35190b2e13956e52f8949a87d805fcc256",
+      "content": "result=1 enabled=0 visible=0 retiring=0 reset=1 serial=0 marker=0 refs=00 off=1 destroyed=1 events=0 early_close=0 waited=0 late=1 warns=1 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=8 status=258\nfence.read 0\nlog.warn {} XeFG: the previous copy was still running after {} ms; this frame stays native\nsdk.enabled 0\nwindow.show 0\nfence.read 0\nevent.create id=2 manual=1 initial=0\nevent.reset 2\nfence.arm event=2 value=1\nevent.wait id=2 grant=100\nevent.wake id=2 elapsed=100 status=258\nfence.read 0\nfence.read 0\nqueue.signal 3\nfence.read 0\nfence.read 2\nfence.read 2\nfence.read 3\nfence.read 3\nsdk.destroy\nxell.destroy\nevent.close id=2 completed=3\nevent.close id=1 completed=3\nwindow.destroy\nPASS event-retirement-timeout\n"
+    },
+    {
+      "name": "current-event-reuse-after-timeout.log",
+      "sha256": "b8c622aaa95eda3b5b4128d68ea9abbfb27b23099908f53d669bdb4f021a5ff7",
+      "content": "result=1 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=00 off=1 destroyed=0 events=1 early_close=0 waited=1 late=1 warns=1 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=8 status=258\nfence.read 0\nlog.warn {} XeFG: the previous copy was still running after {} ms; this frame stays native\nsdk.enabled 0\nwindow.show 0\nfence.read 0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=3 status=0\nfence.read 2\nPASS event-reuse-after-timeout\n"
+    },
+    {
+      "name": "current-removed-after-wait.log",
+      "sha256": "2394526a5023aa77073af64f4a9f2f729b6bc4d14f57f21f5e24ba61798a1750",
+      "content": "result=1 enabled=0 visible=0 retiring=0 reset=1 serial=0 marker=0 refs=00 off=1 destroyed=1 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=3 status=0\nfence.read 18446744073709551615\nsdk.enabled 0\nwindow.show 0\nfence.read 18446744073709551615\nsdk.destroy\nxell.destroy\nevent.close id=1 completed=0\nwindow.destroy\nPASS removed-after-wait\n"
+    },
+    {
+      "name": "current-removed-before-wait.log",
+      "sha256": "01dbd010fb5eb12dcbd28be4cf6f5a70048817bca7ff6677c1c18fbb5d7a0974",
+      "content": "result=1 enabled=0 visible=0 retiring=0 reset=1 serial=0 marker=0 refs=00 off=1 destroyed=1 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 18446744073709551615\nsdk.enabled 0\nwindow.show 0\nfence.read 18446744073709551615\nsdk.destroy\nxell.destroy\nwindow.destroy\nPASS removed-before-wait\n"
+    },
+    {
+      "name": "current-summary-every-300.log",
+      "sha256": "e22f48d329fa736c8a4ccfb69dff7ee15f45ae69fdb57aa7b6ee3729c210d3a1",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=1 early_close=0 waited=0 late=300 warns=1 summaries=1\n300 bounded waits; one warning; summary only at wait 300\nPASS summary-every-300\n"
+    },
+    {
+      "name": "current-wait-api-failed.log",
+      "sha256": "0cefebc918fa38934413d87e740d9f829c3357c40a2b5a18142ffbfae748005b",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=1 early_close=0 waited=0 late=1 warns=1 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=0 status=-1\nfence.read 0\nlog.warn {} XeFG: the previous copy was still running after {} ms; this frame stays native\nsdk.enabled 0\nwindow.show 0\nPASS wait-api-failed\n"
+    },
+    {
+      "name": "current-wait-completion-newest.log",
+      "sha256": "ea1fb430434ea30159e366f3c64b7fdc6fd7a796c4373502101dc183ac2a28ae",
+      "content": "result=1 enabled=1 visible=1 retiring=0 reset=0 serial=2 marker=0 refs=00 off=0 destroyed=0 events=1 early_close=0 waited=1 late=0 warns=0 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=3 status=0\nfence.read 2\nPASS wait-completion-newest\n"
+    },
+    {
+      "name": "current-wait-no-pending.log",
+      "sha256": "9cefc252433dc17c0d66471a11f1a23987f55d1096ec78b6f044db8e5e7478fc",
+      "content": "result=1 enabled=1 visible=1 retiring=0 reset=0 serial=2 marker=0 refs=00 off=0 destroyed=0 events=0 early_close=0 waited=0 late=0 warns=0 summaries=0\nfence.read 2\nPASS wait-no-pending\n"
+    },
+    {
+      "name": "current-wait-partial-spurious.log",
+      "sha256": "8668378f0b5dcc7cb9b0d1cad87b7d16f4e9005edc19b9ed966acd0e06424c73",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=01 off=1 destroyed=0 events=1 early_close=0 waited=0 late=1 warns=1 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=3 status=0\nfence.read 1\nlog.warn {} XeFG: the previous copy was still running after {} ms; this frame stays native\nsdk.enabled 0\nwindow.show 0\nPASS wait-partial-spurious\n"
+    },
+    {
+      "name": "current-wait-timeout-warn-once.log",
+      "sha256": "5d1fce6e7a3c76c080824a3d8231a2dc3d6cfc3d0b4e340576795595c2caf9df",
+      "content": "result=0 enabled=0 visible=0 retiring=0 reset=1 serial=2 marker=0 refs=11 off=1 destroyed=0 events=1 early_close=0 waited=0 late=2 warns=1 summaries=0\nfence.read 0\nevent.create id=1 manual=0 initial=0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=8 status=258\nfence.read 0\nlog.warn {} XeFG: the previous copy was still running after {} ms; this frame stays native\nsdk.enabled 0\nwindow.show 0\nfence.read 0\nevent.reset 1\nfence.arm event=1 value=2\nevent.wait id=1 grant=8\nevent.wake id=1 elapsed=8 status=258\nfence.read 0\nPASS wait-timeout-warn-once\n"
+    }
+  ]
+}

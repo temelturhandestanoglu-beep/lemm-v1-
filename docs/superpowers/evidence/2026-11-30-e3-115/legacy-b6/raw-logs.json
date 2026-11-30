@@ -1,0 +1,55 @@
+{
+  "encoding": "utf-8",
+  "logs": [
+    {
+      "name": "compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "content": ""
+    },
+    {
+      "name": "cpu-read-ownership.log",
+      "sha256": "1227de9af7c899215587316895565338d536c8a25a641ab8b0da8844db7b696f",
+      "content": "first=1 waits=0 max_ms=0\nPASS cpu-read-ownership\n"
+    },
+    {
+      "name": "event-lifetime.log",
+      "sha256": "1448373de51dd85b98b2d569d8c3e655f867785e591662bc36649fdf2fe36e0f",
+      "content": "first=1 waits=0 max_ms=0\narms=1 closed_pending=0 open=1\nPASS event-lifetime\n"
+    },
+    {
+      "name": "first-two.log",
+      "sha256": "2d937cc459212b230fea35b37ea6823ae8183f8825e91ef587ea23e840ef0bcf",
+      "content": "first=1 waits=0 max_ms=0\nsecond=1 waits=0\nPASS first-two\n"
+    },
+    {
+      "name": "native-resume.log",
+      "sha256": "912cb86e4bb97ada1b10e88a143602230c9a31d46d2021085ab9cf9779b2ba41",
+      "content": "first=1 waits=0 max_ms=0\nPASS native-resume\n"
+    },
+    {
+      "name": "queue-barriers.log",
+      "sha256": "f873dcb7e18ef400deec47951874ccaa56f98cfe611fc14e70f46f9dd2f165db",
+      "content": "first=1 waits=0 max_ms=0\nregistered_queue_matches=1 barrier_copy_order=1 foreign_queue_rejected=1\nPASS queue-barriers\n"
+    },
+    {
+      "name": "removed.log",
+      "sha256": "5f91d41aa1660a92ac351667bd3e91088f8d286c5773f25907c4ae66f1c19d5a",
+      "content": "first=1 waits=0 max_ms=0\nPASS removed\n"
+    },
+    {
+      "name": "reuse-completion.log",
+      "sha256": "a2edfd6cd73660a3d2b58c15570ea1adfc42abbde6b50fab8034b58fd8904a6b",
+      "content": "first=1 waits=0 max_ms=0\nPASS reuse-completion\n"
+    },
+    {
+      "name": "reuse-timeout.log",
+      "sha256": "f20fa3d9fa61790d4acbe5cb414f78ca327e36c77c7ff8e1c672c19860fab531",
+      "content": "first=1 waits=0 max_ms=0\nreuse_grant_ms=100 submissions_during_timeout=0\nPASS reuse-timeout\n"
+    },
+    {
+      "name": "spurious-wake.log",
+      "sha256": "57b337cfb535b03b788fb55f49f645f4100d9e36d438c2d6d5dff9481b9686e5",
+      "content": "first=1 waits=0 max_ms=0\narms=1 closed_pending=0 open=1\nPASS spurious-wake\n"
+    }
+  ]
+}

@@ -10,6 +10,7 @@
 #include <proxies/XeFGPacing.h>
 #include <proxies/XeLL_Proxy.h>
 #include <low_latency/input/input_xell.h>
+#include <telemetry/LemmylevniMeasure.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
 #include <wrl/client.h>
@@ -66,6 +67,9 @@ struct FgPresenter
     std::array<CopySlot, 2> copies;
     unsigned nextCopy = 0;
     bool copyBusy = false;
+    HANDLE inputWait = nullptr; // auto-reset; closed only where copy events are closed
+    std::uint64_t inputWaits = 0, inputLate = 0;
+    double inputWaitSumMs = 0, inputWaitMaxMs = 0;
     ComPtr<ID3D12Resource> taggedMotion, taggedDepth;
     bool retiring = false, offRejected = false, destroyRejected = false;
     uint64_t retirementMarker = 0;
@@ -113,15 +117,45 @@ struct FgPresenter
         diagnostics.Paused(context, api);
     }
 
-    bool CanWrite()
+    bool CanWrite(DWORD waitMs = 0)
     {
         if (retiring || taggedMotion)
             return Release();
         if (!fence)
             return true;
-        const uint64_t completed = fence->GetCompletedValue();
+        uint64_t completed = fence->GetCompletedValue();
         if (completed == UINT64_MAX)
             return Release();
+        if (waitMs)
+        {
+            uint64_t newest = 0;
+            for (const auto& copy : copies)
+                if (copy.value > completed) newest = (std::max)(newest, copy.value);
+            if (newest)
+            {
+                if (!inputWait) inputWait = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+                const auto waitStart = std::chrono::steady_clock::now();
+                if (inputWait && ResetEvent(inputWait) &&
+                    SUCCEEDED(fence->SetEventOnCompletion(newest, inputWait)))
+                    WaitForSingleObject(inputWait, waitMs);
+                completed = fence->GetCompletedValue();
+                if (completed == UINT64_MAX)
+                    return Release();
+                const double waited = std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - waitStart).count();
+                ++inputWaits;
+                inputWaitSumMs += waited;
+                inputWaitMaxMs = (std::max)(inputWaitMaxMs, waited);
+                const bool late = completed < newest;
+                Lemmylevni::Measure::Count(late ? Lemmylevni::Measure::Counter::GlInputLate
+                                                : Lemmylevni::Measure::Counter::GlInputWait);
+                if (late && ++inputLate == 1)
+                    LOG_WARN("{} XeFG: the previous copy was still running after {} ms; this frame stays native", api, waitMs);
+                if (inputWaits % 300 == 0)
+                    LOG_INFO("{} XeFG input wait: {} waits, {} late, mean/max {:.3f}/{:.3f} ms", api, inputWaits,
+                             inputLate, inputWaitSumMs / inputWaits, inputWaitMaxMs);
+            }
+        }
         bool pending = false;
         for (auto& copy : copies)
         {
@@ -196,6 +230,12 @@ struct FgPresenter
             if (copy.completed)
                 CloseHandle(copy.completed);
             copy = {};
+        }
+        if (inputWait)
+        {
+            // The same retirement marker covers this registration (newest <= serial).
+            CloseHandle(inputWait);
+            inputWait = nullptr;
         }
         nextCopy = 0;
         copyBusy = false;

@@ -1,0 +1,51 @@
+{
+  "item": "E3",
+  "status": "accepted",
+  "baseline_commit": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+  "baseline_tree": "42f59769d60366aaac5f8b77f7c198155c4bc1c7",
+  "source_directory": "/workspace/lemmylevni-src",
+  "acceptance_attempts": 2,
+  "red": {
+    "contracts_passed": 0,
+    "contracts_total": 4,
+    "runtime_passed": 12,
+    "runtime_total": 24,
+    "compile_failures": 0,
+    "closed_equal": 10,
+    "closed_total": 10
+  },
+  "green": {
+    "contracts_passed": 4,
+    "contracts_total": 4,
+    "runtime_passed": 24,
+    "runtime_total": 24,
+    "closed_equal": 10,
+    "closed_total": 10
+  },
+  "legacy_b6_passed": 9,
+  "legacy_e2": {
+    "contracts": 5,
+    "unit_cases": 7,
+    "closed_equal": 68,
+    "closed_total": 68
+  },
+  "cpu_attempts": [
+    {
+      "attempt": 1,
+      "passed": 52,
+      "total": 53,
+      "failed_group": 17,
+      "reason": "Existing Config boundary lacked new GlFgInputWaitMs field; production unchanged by correction."
+    },
+    {
+      "attempt": 2,
+      "passed": 53,
+      "total": 53,
+      "source_unchanged": true
+    }
+  ],
+  "new_default": 0,
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

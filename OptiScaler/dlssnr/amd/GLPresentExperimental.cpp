@@ -519,7 +519,7 @@ bool Wanted()
         return false;
     auto config = Config::Instance();
     const bool neural = DlssNr::Backend::PresentWorkRequested();
-    const bool childReady = route.fg.CanWrite();
+    const bool childReady = route.fg.CanWrite(static_cast<DWORD>(std::clamp(Config::Instance()->GlFgInputWaitMs.value_or_default(),0,33)));
     const bool wanted = childReady && (neural || FgWanted()) && DlssNr::Backend::PresentRuntimeSupported() &&
                         !route.stopped && DlssNr::Backend::PresentRuntimeSupported();
 

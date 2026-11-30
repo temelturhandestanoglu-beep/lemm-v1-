@@ -1,0 +1,11 @@
+{
+  "first_failed_group": 17,
+  "reason": "The existing GL parent-route fixture did not declare the new default-off Config storage read by production Wanted().",
+  "production_changed_for_fix": false,
+  "test_file": "tests/test_gl_child_lifetime22.py",
+  "change": "Add zero-initialized GlFgInputWaitMs field to the existing Config boundary.",
+  "isolated_compile_exit": 0,
+  "isolated_run_exit": 0,
+  "scenarios": 19,
+  "assertions": 340
+}

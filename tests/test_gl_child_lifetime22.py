@@ -35,7 +35,7 @@ def main():
     paths['XELL'] = ROOT/'OptiScaler/low_latency/input/input_xell.cpp'
     sources = {key: path.read_text() for key,path in paths.items()}
     unit = render(ROOT, sources).split('struct VulkanPresenter:')[0]
-    unit = unit.replace('struct Config{', 'struct Config{Value<bool> DlssNrEnabled{true}, DlssNrPresent{true};Value<int> AmdNrScale{};')
+    unit = unit.replace('struct Config{', 'struct Config{Value<bool> DlssNrEnabled{true}, DlssNrPresent{true};Value<int> AmdNrScale{}, GlFgInputWaitMs{};')
     parent = sources['PARENT']
     producer = sources['PRODUCER']
     fields = parent[parent.index('    std::mutex access;'):parent.index('    void EndGuideRead(')]

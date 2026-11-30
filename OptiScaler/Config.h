@@ -333,6 +333,7 @@ class Config
     // NR-only (no FG guides) Present wait cap when NrQueueBudgetMs<0. 16..4000 ms.
     CustomOptional<int> NrPresentWaitCapMs { 100 };
     CustomOptional<int> F5AutoFfxPercent { 0 };
+    CustomOptional<int> GlFgInputWaitMs { 0 };
     CustomOptional<int> NrFoveation { 0 };
     // Spatial source-detail composition; only the native D3D12 Present SDR path consumes it.
     CustomOptional<bool> NrColourGuard { true }; // Automatic source-conditioned NR tone reference; SDR Present only.

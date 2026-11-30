@@ -107,7 +107,7 @@ def contracts(repo):
                          r'lastGuideFrame\.boundaryReason==FrameLifecycle::ResetReason::None,', update), 'Counted decision gate differs'
         assert update.count('Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5AutoFfx);') == 1
         assert 'F5-AUTO-FFX:' in update
-        assert re.search(r'Stall,\s*F5AutoFfx,\s*Count', text['OptiScaler/telemetry/LemmylevniMeasure.h'])
+        assert re.search(r'Stall,\s*F5AutoFfx,\s*GlInputWait,\s*GlInputLate,\s*Count', text['OptiScaler/telemetry/LemmylevniMeasure.h'])
         return {'production_predicate_sites': 3, 'counter_sites': 1,
                 'counted_only': 'F5, submitted, running, valid flow, no scene cut, no boundary'}
 

@@ -11541,6 +11541,12 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
                 ImGui::TextWrapped("FG kapalıyken önceki NR işi bu süreyi aşarsa o kare NR'siz gösterilir, NR kapanmaz. 4 saniye boyunca hiç yetişmezse NR eskisi gibi durur. Varsayılan 100 ms.");
             }
             ImGui::TextWrapped("Varsayılan kapalıdır. Açıldığında önceki NR işi bütçede bitmezse yeni kareye NR uygulanmaz. Kalite ayarları değişmez; NR/FG sürekliliği etkilenebilir. Bu sınır bütün GPU beklemelerini veya toplam gecikmeyi sınırlamaz.");
+            int glWait=std::clamp(ctx.config->GlFgInputWaitMs.value_or_default(),0,33);
+            if(ImGui::SliderInt("OpenGL XeFG: giriş meşgulse bekle (deneysel)##GlFgInputWait115",&glWait,0,33,"%d ms",ImGuiSliderFlags_AlwaysClamp))
+                ctx.config->GlFgInputWaitMs=glWait;
+            ImGui::TextWrapped("Yalnız OpenGL oyunlarda, XeFG açıkken. 0 = kapalı (1.1.4 davranışı): önceki kare kopyası bitmemişse o kare NR'siz"
+                               " gösterilir ve XeFG kısa süre durur. Açıkken en çok seçilen süre kadar beklenir; kopya yetişirse kare normal işlenir."
+                               " Gecikme yalnız GPU geride kaldığında artar.");
             bool enabled = ctx.config->MfgTelemetryEnabled.value_or_default();
             MochizukiNrInfo runtimeInfo {};
             const bool haveRuntimeInfo = DlssNr::Backend::LmxxfBackend::MochizukiInfo(runtimeInfo);
