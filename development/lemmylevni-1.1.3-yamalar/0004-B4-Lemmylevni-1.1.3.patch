@@ -1,0 +1,1141 @@
+From 52d2de0201fe30cedd63dd4dc74903ddc2059dc0 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 04:29:58 +0300
+Subject: [PATCH] docs: record B4 rollback after two acceptance attempts
+
+---
+ .../evidence/2026-11-30-b4-nr-cap/README.md   |  22 +++
+ .../evidence/2026-11-30-b4-nr-cap/SHA256.txt  |  12 ++
+ .../acceptance-1-results.json                 | 177 +++++++++++++++++
+ .../acceptance-1-review-decision.json         |  20 ++
+ .../acceptance-2-group-34.log                 |  87 +++++++++
+ .../acceptance-2-results.json                 | 180 ++++++++++++++++++
+ .../configuration-results.json                |  32 ++++
+ .../fg-baseline-results.json                  |  48 +++++
+ .../fg-rejected-candidate-results.json        |  48 +++++
+ .../2026-11-30-b4-nr-cap/interop-results.json | 132 +++++++++++++
+ .../rejected-candidate-manifest.json          | 113 +++++++++++
+ .../2026-11-30-b4-nr-cap/rollback.json        |  38 ++++
+ .../wait-cap-results.json                     | 120 ++++++++++++
+ 13 files changed, 1029 insertions(+)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/SHA256.txt
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-1-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-1-review-decision.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-2-group-34.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-2-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/configuration-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/fg-baseline-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/fg-rejected-candidate-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/interop-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/rejected-candidate-manifest.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/rollback.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b4-nr-cap/wait-cap-results.json
+
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/README.md b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf1e655d1f94f3d090a87f1ee81ffe06c3dc106d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/README.md
+@@ -0,0 +1,22 @@
++# B4 NR Present bekleme sınırı — geri alındı
++
++**Terminal durum: `rolled_back`, 2/2 kabul denemesi. B4 ürün değişikliği uygulanmadı.**
++
++İlk kabulde yeni 38 CPU vakası ve kanonik 7/21 grupları geçti; 17/18/34 fixture derlemeleri başarısızdı. Bağımsız inceleme ayrıca NR-only sınırının iki FG tamamlanma dalını değiştirdiğini gösterdi. Gerçek gövde kontrolü B3 kaynakta 300 ms bekleme / 4000 ms grant / stopped=false, ilk adayda 16 ms / 16 ms / stopped=true verdi. İlk aday reddedildi.
++
++İkinci aday FG ayrımını korudu. Yeni **40/40 CPU vakası** (14 bekleme/politika,17 interop,9 gerçek Config round-trip) ve kanonik **7/17/18/21 grupları** geçti. Grup34 içindeki `test_fsr_admission_1472.py` fixture'ı B1'in `GuideReadLease`, `GuideReadQueue` ve `Guides.estimate` bağımlılıklarını tanımlamadığından derlenemedi. Grup34 tamamlanmadı. İkinci kabul başarısız olduğu için B4 tamamen geri alındı; üçüncü kabul veya ek ürün düzeltmesi yapılmadı.
++
++## Geri alma kanıtı
++
++- Taban: `123c68f9631def414f46061cf3fd54cbc78b9c31` (B3).
++- 12 değiştirilmiş kaynak/fixture dosyası geri yüklendi; 3 yeni B4 testi ürün ağacından kaldırıldı.
++- B3 ağacındaki **11907 tracked dosyanın tamamı**, mevcut gerçek baytlardan hesaplanan Git blob SHA-1 ile doğrulandı: **0 fark**.
++- Bu commit yalnız karar/kanıt belgeleri içerir. Ürün kodu ve test fixture'ları B3 ile aynıdır.
++- Reddedilen adayın 15 tam dosyası, yeniden uygulanabilir patch'i ve bütün günlükleri `/workspace/scratch/c18ac65890af/evidence/B4-rejected-candidate` ve `B4-acceptance-*` altında korunur. Aday D aşamasında yeniden uygulanmayacaktır.
++- Aday patch SHA-256: `a3598eb034098e768d007b4c0d076b48374a8b69ce7b4c997663cb746dd2b071`.
++
++## Kapsam
++
++Bunlar gerçek üretim gövdelerinin kontrollü CPU sınırlarıyla testidir. Windows, sürücü, fiziksel GPU veya oyun çalıştırılmadı; ürün rolü derlenmedi ve tam53 CPU grubu koşulmadı. D3D11 giriş kopyası Wait11 ve resize beklemeleri B4'ün NR fence kapsamından ayrıdır.
++
++FSR harness bağımlılıkları, ürün davranışını değiştirmeyen ayrı D test-fixture uyumluluğu çalışmasında değerlendirilebilir. Bu çalışma B4'ü yeniden uygulamaz veya üçüncü B4 kabulü oluşturmaz.
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/SHA256.txt b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/SHA256.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..bb2f35af3c2101bc8bcb1d989bd4301215cbb059
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/SHA256.txt
+@@ -0,0 +1,12 @@
++822d5bbd3ea3fb15dcf675042541c57c6a6b81209113693cda11f34c6d2a7801  README.md
++d818be4a1ba883d9cf92dc04505856db78d2ba0d3c2901193da7d1a58dd20802  acceptance-1-results.json
++a45503dc43aa0eb2a0cc66256238c234dffafd967b2bfe1367011053670b9ac2  acceptance-1-review-decision.json
++0f899668e22a35221a003e7b912d98cfd33c085399980ef7f99771c02f0898c8  acceptance-2-group-34.log
++60386ef0aef281718e9a67a32b47e9d2f8f3ef7a2e7d5075f79cd806c869cdd3  acceptance-2-results.json
++5deb947506a435e2c7ee64564149bd2f8514270d1256de175fd1bdb627e1dece  configuration-results.json
++7f6b73b8be1d327356a48f713e9890cf70406bb190fd86709e133aecab4624ac  fg-baseline-results.json
++fd2bc00ea2548a66310088f0bfcd336a5087f5b100b2be7496a95f2c852f8585  fg-rejected-candidate-results.json
++523dd7343097be3d86ee974038ac4593c03c645d35cfe3b590c3c747bead57de  interop-results.json
++47d33bcfe1e610d1faa3e252f0db25f90133965125ea09db7d470cc0ce680f4a  rejected-candidate-manifest.json
++336c4f1a201c409608fc8a10f77d25fbb9e86e45edf274f94084eb0922c69f40  rollback.json
++c7dcc1782fce937494fc3e0833bd0770d7be55c1acae710e40eccb6e44e3ce12  wait-cap-results.json
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-1-results.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-1-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..22b096d91e80be2ae2be9af0f3308f71dfef023a
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-1-results.json
+@@ -0,0 +1,177 @@
++{
++  "item": "B4",
++  "attempt": 1,
++  "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++  "working_source": true,
++  "source_unchanged": true,
++  "protected_sources_unchanged": {
++    "OptiScaler/telemetry/FramePacing.h": true,
++    "OptiScaler/dlssnr/amd/StallWatch.h": true,
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": true
++  },
++  "steps": [
++    {
++      "name": "wait-cap",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_nr_present_wait_cap113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-1/wait-cap"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:13:52.335002+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "wait-cap.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 2.81,
++      "finished_utc": "2026-11-30T01:13:55.144769+00:00",
++      "log_sha256": "6fcc0b7d97ef28f14cbe45a7c5d4263271ff4d8a08677a7831f1dce8a26a08af",
++      "cases": 12,
++      "report_sha256": "0799700dc9b5b0ebfee385ce7c26e8ae2b340619289068bc1a38648fdcd501d7"
++    },
++    {
++      "name": "interop",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_nr_present_interop_cap113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-1/interop"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:13:55.147615+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "interop.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 2.934,
++      "finished_utc": "2026-11-30T01:13:58.081651+00:00",
++      "log_sha256": "34c8aa611feafcffdf929025a632f6a4eefeb760dad6ac167464594eba346792",
++      "cases": 17,
++      "report_sha256": "4550d76c955b62c99bcf2326017e492bd1d372020c2f4ec970cddcef7bca5bc8"
++    },
++    {
++      "name": "configuration",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_nr_present_cap_config113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-1/configuration"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:13:58.082594+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "configuration.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 0.576,
++      "finished_utc": "2026-11-30T01:13:58.658579+00:00",
++      "log_sha256": "111196d0817a311d33512485b2d255566b50b759c257820e912b8191673fb1f8",
++      "cases": 9,
++      "report_sha256": "0f7d5439a0771761f524c345d5f5dc7e317868bd6919ea91e569de30083320cc"
++    },
++    {
++      "name": "group-07",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-1/07.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:13:58.659406+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-07.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 52.943,
++      "finished_utc": "2026-11-30T01:14:51.603086+00:00",
++      "log_sha256": "1025b890b6c45f606361fa85c0cf0b3c202b3ccdaa01129a68d375e72c4268a9"
++    },
++    {
++      "name": "group-17",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-1/17.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:14:51.606594+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-17.log",
++      "exit_code": 1,
++      "passed": false,
++      "seconds": 2.075,
++      "finished_utc": "2026-11-30T01:14:53.684013+00:00",
++      "log_sha256": "9969bbc4473c3848c3ece4b700e9a782767137921cb6abd1d1e5bdea83433fed"
++    },
++    {
++      "name": "group-18",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-1/18.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:14:53.685298+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-18.log",
++      "exit_code": 1,
++      "passed": false,
++      "seconds": 5.077,
++      "finished_utc": "2026-11-30T01:14:58.762452+00:00",
++      "log_sha256": "d9590b3125d48096bcbf4fc1d58a7a58ad8bf71f66ea9941402877570ff71b2b"
++    },
++    {
++      "name": "group-21",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-1/21.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:14:58.763447+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-21.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 16.285,
++      "finished_utc": "2026-11-30T01:15:15.048946+00:00",
++      "log_sha256": "a14426163e564d8ac3ba4be5e14f8eb328ab2f6c728820106cbb011b580656fa"
++    },
++    {
++      "name": "group-34",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-1/34.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:15:15.050206+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-34.log",
++      "exit_code": 1,
++      "passed": false,
++      "seconds": 3.301,
++      "finished_utc": "2026-11-30T01:15:18.351604+00:00",
++      "log_sha256": "7802dd1b54892d7ab246417404d50e7e39698307b8f1ef661a0824f1e9534edd"
++    }
++  ],
++  "passed": false,
++  "new_case_count": 38,
++  "canonical_groups": [
++    7,
++    17,
++    18,
++    21,
++    34
++  ],
++  "seconds": 87.488,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "product_builds": 0,
++  "full_cpu_suite_run": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-1-review-decision.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-1-review-decision.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1ad332382dbb0fbb8a0c03eb5ebe913a420b914
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-1-review-decision.json
+@@ -0,0 +1,20 @@
++{
++  "item": "B4",
++  "attempt": 1,
++  "accepted": false,
++  "decision": "rejected_by_review",
++  "reason": "NR-only cap was also applied to existing guides=true snapshot/ordered-F5 nonpipelined completion path; preserve its historical default release wait.",
++  "behavioral_tests_passed": 38,
++  "canonical_passed": [
++    7,
++    21
++  ],
++  "canonical_compile_failed": [
++    17,
++    18,
++    34
++  ],
++  "product_source_sha256": "d3fb9dfa9797e89eb64a08c7e1c6b2175c19ee653fbb2d9491f121b1368c24f7",
++  "next_full_acceptance_attempt": 2,
++  "maximum_full_acceptance_attempts": 2
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-2-group-34.log b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-2-group-34.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..5c759909b4f217f5d7be56768ee413aed54b9ce1
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-2-group-34.log
+@@ -0,0 +1,87 @@
++query-only 0 
++partial-dispatch 0 
++stale-post 0 
++post-colour 0 
++inline-colour 0 
++inline-combined 0 
++incomplete-guides 0 
++format-retry 0 
++option-retry 0 
++same-failure-cached 0 
++partial-close-error 0 
++bypassed-off 0 
++unrelated-bypass 0 
++busy-off 0 
++busy-enabled 0 
++draw-format-flip 0 
++draw-partial-stretch 0 
++draw-restore-fail 0 
++draw-replace-outputs 0 
++system-chain 0 
++system-original 0 
++bare-name 0 
++local-copy 0 
++serve-original 0 
++nested-overlay 0 
++overlay-while-d3d 0 
++overlay-while-vk 0 
++failed-probe-retry 0 
++vk-success 0 
++vk-failed-nested 0 
++own-instance 0 
++foreign-pass-through 0 
++identify-factory 0 
++interop-factory 0 
++interop-system-factory 0 
++k32-w 0 
++k32-a 0 
++k32-exw-data 0 
++k32-exa-resource 0 
++kb-exw-file 0 
++k32-exw-search 0 
++luid 0 
++monitor 0 
++no-adapters 0 
++adapter-error 0 
++adapter-partial 0 
++adapter-empty-success 0 
++output-error 0 
++output-partial 0 
++output-empty-success 0 
++no-outputs 0 
++F
++======================================================================
++FAIL: test_production_admission_depth_fallback_and_lifecycle (__main__.FsrAdmission1472Test.test_production_admission_depth_fallback_and_lifecycle)
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_fsr_admission_1472.py", line 426, in test_production_admission_depth_fallback_and_lifecycle
++    self.assertEqual(build.returncode, 0, 'HARNESS COMPILE ERROR:\n' + build.stderr)
++AssertionError: 1 != 0 : HARNESS COMPILE ERROR:
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp: In member function ‘bool AmdPresentExperimental::ContextFixture::Frame(ID3D12Resource*, bool)’:
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:384:30: warning: unused variable ‘danielQueueMatches’ [-Wunused-variable]
++  384 |   Model* daniel=nullptr;bool danielQueueMatches=false;
++      |                              ^~~~~~~~~~~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp: In member function ‘bool Presenter::Present(ID3D12Resource*)’:
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:574:29: error: ‘GuideReadLease’ is not a member of ‘AmdPresentExperimental’
++  574 |     AmdPresentExperimental::GuideReadLease fgReadLease;
++      |                             ^~~~~~~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:581:48: error: ‘struct XeFG_Dx12’ has no member named ‘GuideReadQueue’
++  581 |         auto* fgReadQueue=xeReader ? xeReader->GuideReadQueue(_fgSwapChain) : nullptr;
++      |                                                ^~~~~~~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp: In lambda function:
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:604:71: error: ‘fgReadLease’ was not declared in this scope
++  604 |                                                          fgReadQueue,&fgReadLease);
++      |                                                                       ^~~~~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp: In member function ‘bool Presenter::Present(ID3D12Resource*)’:
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:771:46: error: ‘struct AmdPresentExperimental::Guides’ has no member named ‘estimate’
++  771 |             const bool readerMatches=!guides.estimate.confidence.sampleSerial ||
++      |                                              ^~~~~~~~
++/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:772:85: error: ‘struct XeFG_Dx12’ has no member named ‘GuideReadQueue’
++  772 |                 (xeReader && xeReader==_fg && fgReadQueue && fgReadQueue==xeReader->GuideReadQueue(_fgSwapChain));
++      |                                                                                     ^~~~~~~~~~~~~~
++
++
++----------------------------------------------------------------------
++Ran 1 test in 2.042s
++
++FAILED (failures=1)
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-2-results.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-2-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e2cb930dc7fe7faeb363b659660c3127dd62ac0
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/acceptance-2-results.json
+@@ -0,0 +1,180 @@
++{
++  "item": "B4",
++  "attempt": 2,
++  "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++  "working_source": true,
++  "source_unchanged": true,
++  "protected_sources_unchanged": {
++    "OptiScaler/telemetry/FramePacing.h": true,
++    "OptiScaler/dlssnr/amd/StallWatch.h": true,
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": true
++  },
++  "working_source_manifest_sha256": "7b82a1722d69853af5f309a903b42bb07eb91e1bcad9b0651b3845f51899fc0f",
++  "working_source_manifest_sha256_after": "7b82a1722d69853af5f309a903b42bb07eb91e1bcad9b0651b3845f51899fc0f",
++  "working_source_file_count": 11910,
++  "steps": [
++    {
++      "name": "wait-cap",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_nr_present_wait_cap113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/wait-cap"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:23:42.339205+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "wait-cap.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 2.659,
++      "finished_utc": "2026-11-30T01:23:44.998370+00:00",
++      "log_sha256": "9edcee12e0916d2a943024f8d38bba95455a05f3649f64786cd3c1a34531246c",
++      "cases": 14,
++      "report_sha256": "c7dcc1782fce937494fc3e0833bd0770d7be55c1acae710e40eccb6e44e3ce12"
++    },
++    {
++      "name": "interop",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_nr_present_interop_cap113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/interop"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:23:44.999140+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "interop.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 2.596,
++      "finished_utc": "2026-11-30T01:23:47.595344+00:00",
++      "log_sha256": "34c8aa611feafcffdf929025a632f6a4eefeb760dad6ac167464594eba346792",
++      "cases": 17,
++      "report_sha256": "523dd7343097be3d86ee974038ac4593c03c645d35cfe3b590c3c747bead57de"
++    },
++    {
++      "name": "configuration",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_nr_present_cap_config113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/configuration"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:23:47.596168+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "configuration.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 0.571,
++      "finished_utc": "2026-11-30T01:23:48.167061+00:00",
++      "log_sha256": "111196d0817a311d33512485b2d255566b50b759c257820e912b8191673fb1f8",
++      "cases": 9,
++      "report_sha256": "5deb947506a435e2c7ee64564149bd2f8514270d1256de175fd1bdb627e1dece"
++    },
++    {
++      "name": "group-07",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/07.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:23:48.167738+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-07.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 52.025,
++      "finished_utc": "2026-11-30T01:24:40.192954+00:00",
++      "log_sha256": "d05c0067d9150c4ffc9016864ae15c36e14a8e9bbe3790b544385b275abc7159"
++    },
++    {
++      "name": "group-17",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/17.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:24:40.194463+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-17.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 10.994,
++      "finished_utc": "2026-11-30T01:24:51.190651+00:00",
++      "log_sha256": "bde2ec8aec8d75afc6b37a05bf146e6897a2ac3038c1b33114c90d868d12094d"
++    },
++    {
++      "name": "group-18",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/18.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:24:51.191718+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-18.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 19.208,
++      "finished_utc": "2026-11-30T01:25:10.399951+00:00",
++      "log_sha256": "34adeb992735c04eadcdcdc2be079582c4575f3cc9fadf20ee2cdcb37e7c91fb"
++    },
++    {
++      "name": "group-21",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/21.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:25:10.400803+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-21.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 16.835,
++      "finished_utc": "2026-11-30T01:25:27.235431+00:00",
++      "log_sha256": "e02f0f62036b9d54d1118e77f56f123355c945ca029fbeebdfa8af70ae752ebf"
++    },
++    {
++      "name": "group-34",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/34.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:25:27.236638+00:00",
++      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++      "log": "group-34.log",
++      "exit_code": 1,
++      "passed": false,
++      "seconds": 11.102,
++      "finished_utc": "2026-11-30T01:25:38.338689+00:00",
++      "log_sha256": "0f899668e22a35221a003e7b912d98cfd33c085399980ef7f99771c02f0898c8"
++    }
++  ],
++  "passed": false,
++  "new_case_count": 40,
++  "canonical_groups": [
++    7,
++    17,
++    18,
++    21,
++    34
++  ],
++  "seconds": 117.494,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "product_builds": 0,
++  "full_cpu_suite_run": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/configuration-results.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/configuration-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6dd93f4d9b83f4af72dc2064586011e5d41a71f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/configuration-results.json
+@@ -0,0 +1,32 @@
++{
++  "passed": true,
++  "compile_exit_code": 0,
++  "exit_code": 0,
++  "case_count": 9,
++  "command": [
++    "c++",
++    "-std=c++20",
++    "-Wall",
++    "-Wextra",
++    "-Werror",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/configuration/config.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/configuration/config"
++  ],
++  "scope": "Compile actual NR cap declaration, INI read/write and CustomOptional bodies.",
++  "source_sha256": {
++    "OptiScaler/Config.h": "47cb6e350937803d4bd1ff848b91af35afe51a4f7533aba190ac5c55c94a845a",
++    "OptiScaler/Config.cpp": "bdd16d397a59389a7209effd170a411d227942a85d098afde9a0690a5535d2bc"
++  },
++  "production_sections_sha256": {
++    "OPTIONAL": "a99b394b18cae9debb45d8a7ac31d518529a1c7bf91f11f9067ceeebe18f3b9c",
++    "INTEGER": "5672d559894ecf45b0d7b87fb8352afac41a96d0c040d77b081ed5ac8e97a166",
++    "DECLARATION": "869d2d1d7acd67b03025047d6d3b1168dbc2736bd3b837e79f81e57b32ba89e3",
++    "LOAD": "9036b39161e3668de9e8513651bea2ea7fbba68b7e06d39053785b30186d939c",
++    "SAVE": "68e80ed4529b903e10cd16e88042cb1dbea10dcf63df6c2a11f7bb6498e9bf9f"
++  },
++  "windows_executed": false,
++  "gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/fg-baseline-results.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/fg-baseline-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..088e40a768bc5b217a134631e4611d5a88d0eb87
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/fg-baseline-results.json
+@@ -0,0 +1,48 @@
++{
++  "passed": true,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/present_progress_fixture.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++    "/workspace/scratch/c18ac65890af/evidence/B4-fg-controls-baseline/nr-cap.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B4-fg-controls-baseline/nr-cap"
++  ],
++  "cases": [
++    {
++      "case": "fg-snapshot-completion",
++      "exit_code": 0,
++      "output": "fg_wait_ms=300 largest_grant_ms=4000 stopped=0\nPASS fg-snapshot-completion\n"
++    },
++    {
++      "case": "fg-ordered-completion",
++      "exit_code": 0,
++      "output": "fg_wait_ms=300 largest_grant_ms=4000 stopped=0\nPASS fg-ordered-completion\n"
++    }
++  ],
++  "source_sha256": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "97298ceb3f24c0db7bfdfc95fe2acc52ee9ade97030c37fe98cb85588ffae343",
++    "OptiScaler/dlssnr/amd/StallWatch.h": "99c59f3acbe5f0f10931ac5f517dcfe089a49ebe977a52ca69a22bf0d9f50b8d",
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "c43eac581c89d24c795cd65131ba8668b79e229ef63943c216975b36c35698dc"
++  },
++  "source_paths": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "/workspace/scratch/c18ac65890af/evidence/B4-source-before/OptiScaler/dlssnr/amd/PresentExperimental.h",
++    "OptiScaler/dlssnr/amd/StallWatch.h": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/StallWatch.h",
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/AmdBridge.cpp"
++  },
++  "requested_cases": [
++    "fg-snapshot-completion",
++    "fg-ordered-completion"
++  ],
++  "full_case_set": false,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "scope": "Run actual NR admission/wait and StallWatch bodies with controlled fence time."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/fg-rejected-candidate-results.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/fg-rejected-candidate-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..33172ac45c95231923645e106402eefd03fe3e5d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/fg-rejected-candidate-results.json
+@@ -0,0 +1,48 @@
++{
++  "passed": false,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/present_progress_fixture.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++    "/workspace/scratch/c18ac65890af/evidence/B4-fg-controls-rejected-candidate/nr-cap.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B4-fg-controls-rejected-candidate/nr-cap"
++  ],
++  "cases": [
++    {
++      "case": "fg-snapshot-completion",
++      "exit_code": 1,
++      "output": "fg_wait_ms=16 largest_grant_ms=16 stopped=1\nFAIL NR-only change altered the established nonpipelined FG completion wait\n"
++    },
++    {
++      "case": "fg-ordered-completion",
++      "exit_code": 1,
++      "output": "fg_wait_ms=16 largest_grant_ms=16 stopped=1\nFAIL NR-only change altered the established nonpipelined FG completion wait\n"
++    }
++  ],
++  "source_sha256": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "d3fb9dfa9797e89eb64a08c7e1c6b2175c19ee653fbb2d9491f121b1368c24f7",
++    "OptiScaler/dlssnr/amd/StallWatch.h": "99c59f3acbe5f0f10931ac5f517dcfe089a49ebe977a52ca69a22bf0d9f50b8d",
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "c43eac581c89d24c795cd65131ba8668b79e229ef63943c216975b36c35698dc"
++  },
++  "source_paths": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/PresentExperimental.h",
++    "OptiScaler/dlssnr/amd/StallWatch.h": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/StallWatch.h",
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/AmdBridge.cpp"
++  },
++  "requested_cases": [
++    "fg-snapshot-completion",
++    "fg-ordered-completion"
++  ],
++  "full_case_set": false,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "scope": "Run actual NR admission/wait and StallWatch bodies with controlled fence time."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/interop-results.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/interop-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a31f6d25ae4a96e3f37130d109acf6021d9955c
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/interop-results.json
+@@ -0,0 +1,132 @@
++{
++  "scope": "Execute real NR resource-copy and fence-less Bridge11 wait/entry gates on CPU.\n\nExternal D3D11 input-query, GPU submission and copy operations are controlled\nboundaries. Actual Context wait/release/resume, resource completion gate,\nBridge11 entry/fence-less branch, StallWatch and StandDown bodies are extracted\nunchanged. No Windows, driver, physical GPU or game executes.\n",
++  "passed": true,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/present_progress_fixture.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/interop/nr-interop.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/interop/nr-interop"
++  ],
++  "cases": [
++    {
++      "case": "render-pending",
++      "exit_code": 0,
++      "output": "admitted=0 pending=1 stopped=0 wait_ms=20 elapsed_ns=20000000\nPASS render-pending\n"
++    },
++    {
++      "case": "render-post-pending",
++      "exit_code": 0,
++      "output": "admitted=0 pending=1 stopped=0 wait_ms=20 elapsed_ns=20000000\nPASS render-post-pending\n"
++    },
++    {
++      "case": "render-false-wake",
++      "exit_code": 0,
++      "output": "admitted=0 pending=1 stopped=0 wait_ms=0 elapsed_ns=0\nPASS render-false-wake\n"
++    },
++    {
++      "case": "render-unconfirmed",
++      "exit_code": 0,
++      "output": "admitted=0 pending=0 stopped=1 wait_ms=0 elapsed_ns=0\nPASS render-unconfirmed\n"
++    },
++    {
++      "case": "render-post-unconfirmed",
++      "exit_code": 0,
++      "output": "admitted=0 pending=0 stopped=1 wait_ms=0 elapsed_ns=0\nPASS render-post-unconfirmed\n"
++    },
++    {
++      "case": "render-removed",
++      "exit_code": 0,
++      "output": "admitted=0 pending=0 stopped=1 wait_ms=0 elapsed_ns=0\nPASS render-removed\n"
++    },
++    {
++      "case": "render-post-removed",
++      "exit_code": 0,
++      "output": "admitted=0 pending=0 stopped=1 wait_ms=0 elapsed_ns=0\nPASS render-post-removed\n"
++    },
++    {
++      "case": "render-ready",
++      "exit_code": 0,
++      "output": "admitted=1 pending=0 stopped=0 wait_ms=0 elapsed_ns=0\nPASS render-ready\n"
++    },
++    {
++      "case": "render-fractional-budget",
++      "exit_code": 0,
++      "output": "admitted=0 pending=1 stopped=0 wait_ms=19 elapsed_ns=19000000\nPASS render-fractional-budget\n"
++    },
++    {
++      "case": "render-guide-poll",
++      "exit_code": 0,
++      "output": "admitted=0 pending=1 stopped=0 wait_ms=0 elapsed_ns=0\nPASS render-guide-poll\n"
++    },
++    {
++      "case": "bridge-completion",
++      "exit_code": 0,
++      "output": "writes=1 copies=0 submits=1 unsafe_writes=0 wait_ms=100 enabled=1\nPASS bridge-completion\n"
++    },
++    {
++      "case": "bridge-next-write",
++      "exit_code": 0,
++      "output": "writes=0 copies=0 submits=0 unsafe_writes=0 wait_ms=0 enabled=1\nPASS bridge-next-write\n"
++    },
++    {
++      "case": "bridge-resume",
++      "exit_code": 0,
++      "output": "writes=1 copies=0 submits=1 unsafe_writes=0 wait_ms=100 enabled=1\nPASS bridge-resume\n"
++    },
++    {
++      "case": "bridge-post-pending",
++      "exit_code": 0,
++      "output": "writes=0 copies=0 submits=0 unsafe_writes=0 wait_ms=0 enabled=1\nPASS bridge-post-pending\n"
++    },
++    {
++      "case": "bridge-unconfirmed",
++      "exit_code": 0,
++      "output": "writes=0 copies=0 submits=0 unsafe_writes=0 wait_ms=0 enabled=1\nPASS bridge-unconfirmed\n"
++    },
++    {
++      "case": "bridge-removed",
++      "exit_code": 0,
++      "output": "writes=0 copies=0 submits=0 unsafe_writes=0 wait_ms=0 enabled=1\nPASS bridge-removed\n"
++    },
++    {
++      "case": "bridge-watchdog",
++      "exit_code": 0,
++      "output": "writes=1 copies=0 submits=1 unsafe_writes=0 wait_ms=100 enabled=0\nPASS bridge-watchdog\n"
++    }
++  ],
++  "production_sections_sha256": {
++    "ADMISSION": "a9bc4a651734110413924a8e146d92fdcc70652eb49e3407a8cd4cbebf75a2ff",
++    "COMPLETION": "3cc4526320b809ac465e287cff0dcd7db8c907acf15596e0b1827f88f06f471a",
++    "WAIT": "b2a1b813c67eb109afdc0be4458ada0bb1e7c086fea043a2738fbc7728f1f527",
++    "WAIT_POST": "ba36bad05b68647b6cbbf9a6db9488b65e0e5a19fcfc8d73ced901db8a1f91f7",
++    "RELEASE": "a0c936288baa7fa748fe55a834b287a13e13779161c076a9bef987b5bdd0de0e",
++    "TIMEOUT": "5c971015643ed12150a43d66122149711b2cee12fee309ada748d720c9341776",
++    "RESUME": "00f6fc0e7127bb71b697daf88aacdfcff0bb51072dceb06b4833f150074103dd",
++    "REMAINING": "04ccda8a2cea7baf6c3ecc7b1b01c0348be7d8cdfed87bb1e81397fcff2eb450",
++    "STALL": "15dea63fb4ceb40dc7e0671b669ea9c0dd52d704b1dd31ad43e2311d535c0421",
++    "STANDDOWN": "6b3d004ea2d94708249c429e40b0de9e630e4cce1722e41463be867a4cb54257",
++    "COPY_BACK": "062004443972a94ccdcce52c4a48e45b852f9ad293e80a7cee4bffe1462b195a",
++    "BRIDGE_ENTRY": "5deb926769ef3103c06103138f7cbbfce19a51e573adeb8a012367e7cd41bf7a",
++    "BRIDGE_PENDING": "bb3412f947c51ad855cf61779c59a7643258b7c33df2f44e7c397bf52affb6da",
++    "INPUT_COPY": "069e2f7b2c7ad0db5a292d27dc5f861ca75eb55b5a0cb474983ab4ada70a6ed5",
++    "BRIDGE_NO_FENCE": "78f4bccd187c75bcc69e8a2c1dda33f57fcd4cf19565d0f8689a50072f60e127"
++  },
++  "source_sha256": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "7e0e6771f858cebf0c5f1866ca0d8801088d218af9903353692c65035bdd1046",
++    "OptiScaler/dlssnr/amd/StallWatch.h": "99c59f3acbe5f0f10931ac5f517dcfe089a49ebe977a52ca69a22bf0d9f50b8d",
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "c43eac581c89d24c795cd65131ba8668b79e229ef63943c216975b36c35698dc",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa"
++  },
++  "windows_executed": false,
++  "gpu_executed": false,
++  "input_query_wait_modeled_ready": true
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/rejected-candidate-manifest.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/rejected-candidate-manifest.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..18adb74df3bc35b92abaf8a3d5b71ecad594d3bd
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/rejected-candidate-manifest.json
+@@ -0,0 +1,113 @@
++{
++  "status": "rejected_and_rolled_back",
++  "base_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++  "acceptance_attempts": 2,
++  "files": [
++    {
++      "path": "OptiScaler/Config.cpp",
++      "before_sha256": "b32851b8e61a95e5e9e193e9a15f36f918ad6dbba62bd27dbedf5fd67eff0d6a",
++      "candidate_sha256": "bdd16d397a59389a7209effd170a411d227942a85d098afde9a0690a5535d2bc",
++      "bytes": 173667,
++      "new_file": false
++    },
++    {
++      "path": "OptiScaler/Config.h",
++      "before_sha256": "a42c75502f7503eeae6886468f409af201e8efc0f2112261bc70c30b2952b401",
++      "candidate_sha256": "47cb6e350937803d4bd1ff848b91af35afe51a4f7533aba190ac5c55c94a845a",
++      "bytes": 85508,
++      "new_file": false
++    },
++    {
++      "path": "OptiScaler/dlssnr/amd/PresentExperimental.h",
++      "before_sha256": "97298ceb3f24c0db7bfdfc95fe2acc52ee9ade97030c37fe98cb85588ffae343",
++      "candidate_sha256": "7e0e6771f858cebf0c5f1866ca0d8801088d218af9903353692c65035bdd1046",
++      "bytes": 246270,
++      "new_file": false
++    },
++    {
++      "path": "tests/f5_history_reuse_s9_fixture.cpp.in",
++      "before_sha256": "776242c823c62f7e46d0ec68d82d7f1aca6f59160edee14b59a90a1a6396cd78",
++      "candidate_sha256": "5707ad229c6bb9778e893cf7759670562882557418101340489a4d0fcf37846d",
++      "bytes": 47470,
++      "new_file": false
++    },
++    {
++      "path": "tests/gl_child_lifetime_fixture.cpp.in",
++      "before_sha256": "7e3d116e3b51dd7aa047c5d7c4cd5df4f91c694849db088cb4e87e6e698ccedf",
++      "candidate_sha256": "29a9efe0deaca589f4c3266e7a2be2fcbf73605bef82da3b29909274b87beb68",
++      "bytes": 22360,
++      "new_file": false
++    },
++    {
++      "path": "tests/legacy_fsr/stage237.cpp.in",
++      "before_sha256": "020637daf12722255ac6042353b24c390ec20cf5f587355aaa05a28bb1a3a272",
++      "candidate_sha256": "6e5772478677c5d4d0391f9ab27fa2d07f1b4b28b72be25b393623d5da98b025",
++      "bytes": 18847,
++      "new_file": false
++    },
++    {
++      "path": "tests/native_guides162_fixture.cpp.in",
++      "before_sha256": "5b113507886839d24c57c5b831c4b8c6f26f9e26af0ce24a062dc2e4183b1316",
++      "candidate_sha256": "c1c94c18daef836d9a7e0014b52165587ce6f3444dbbe1cac02812facb6211fb",
++      "bytes": 20022,
++      "new_file": false
++    },
++    {
++      "path": "tests/present_guide_safety_fixture.cpp.in",
++      "before_sha256": "3f73cc09c6d5d257ff913e5d59fb68007f2fe2c33728895740f4790ce12aff59",
++      "candidate_sha256": "99c383e40945c98800549a99232baa0410d391d3404e700b46a23b9a9b3bca55",
++      "bytes": 83065,
++      "new_file": false
++    },
++    {
++      "path": "tests/test_fsr_admission_1472.py",
++      "before_sha256": "644cc12b855d83faca19c5ac82df295228709d01e3fc986ccaadcf717255fde0",
++      "candidate_sha256": "b823bdbb845dfbf2f47fe6f9a063f31fbd42b3d4039db86592cb5fe49b1d2d11",
++      "bytes": 27192,
++      "new_file": false
++    },
++    {
++      "path": "tests/test_nr_live_diagnostics.py",
++      "before_sha256": "723a7f4a295f33b82590b8998a415e77a6f2be3b8d6f37be161e995960b94d45",
++      "candidate_sha256": "3609809c5e9a9809780b7534d845c736e4b06e50e0df814c781a54a3513e6faf",
++      "bytes": 11550,
++      "new_file": false
++    },
++    {
++      "path": "tests/test_nr_present_cap_config113.py",
++      "before_sha256": null,
++      "candidate_sha256": "8feef077d582578116e7f10a9bcb1a5f05cdd5da32e403c1f06e5b9e0ab95a8d",
++      "bytes": 4550,
++      "new_file": true
++    },
++    {
++      "path": "tests/test_nr_present_interop_cap113.py",
++      "before_sha256": null,
++      "candidate_sha256": "bfe22cb5a7d9c9afb8cbda709f8169e5ff36fac7de17c5f4b4f8c29f490d9e85",
++      "bytes": 13278,
++      "new_file": true
++    },
++    {
++      "path": "tests/test_nr_present_wait_cap113.py",
++      "before_sha256": null,
++      "candidate_sha256": "d272c46e9a6e1d2f2633542e171e61db486fa29a50d4cafadf1a433eb104e727",
++      "bytes": 12677,
++      "new_file": true
++    },
++    {
++      "path": "tests/vk_parent_nr_lifetime23.cpp.in",
++      "before_sha256": "316ffe0ebc013b4402a77d2f2d2e53c6d704398a1a899788bcb9158247e6637f",
++      "candidate_sha256": "d1f45d631561bee5919d688bbf70452513eb08cebd5f4d42152f9292b63031ff",
++      "bytes": 8740,
++      "new_file": false
++    },
++    {
++      "path": "tests/xefg_cut_event_140.py",
++      "before_sha256": "d0a6a23978d196799170d8110fe6685363b169fdc51baebf09c8bffe7ef0f27a",
++      "candidate_sha256": "04c47fa8868874c71bc7717120ffec19f227c9f9a0b9deb185a42fadaf6283de",
++      "bytes": 22616,
++      "new_file": false
++    }
++  ],
++  "patch_sha256": "a3598eb034098e768d007b4c0d076b48374a8b69ce7b4c997663cb746dd2b071"
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/rollback.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/rollback.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..852360693b23040121549e4ee02a19860c9acf39
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/rollback.json
+@@ -0,0 +1,38 @@
++{
++  "item": "B4",
++  "status": "rolled_back",
++  "acceptance_attempts": 2,
++  "base_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
++  "base_tree": "7de4f9bea2cb751001d3a96cc90870016bdc8b23",
++  "production_and_fixtures_restored": [
++    "OptiScaler/Config.cpp",
++    "OptiScaler/Config.h",
++    "OptiScaler/dlssnr/amd/PresentExperimental.h",
++    "tests/f5_history_reuse_s9_fixture.cpp.in",
++    "tests/gl_child_lifetime_fixture.cpp.in",
++    "tests/legacy_fsr/stage237.cpp.in",
++    "tests/native_guides162_fixture.cpp.in",
++    "tests/present_guide_safety_fixture.cpp.in",
++    "tests/test_fsr_admission_1472.py",
++    "tests/test_nr_live_diagnostics.py",
++    "tests/vk_parent_nr_lifetime23.cpp.in",
++    "tests/xefg_cut_event_140.py"
++  ],
++  "new_tests_removed": [
++    "tests/test_nr_present_wait_cap113.py",
++    "tests/test_nr_present_interop_cap113.py",
++    "tests/test_nr_present_cap_config113.py"
++  ],
++  "all_base_tracked_bytes_match": true,
++  "base_tracked_file_count": 11907,
++  "mismatches": [],
++  "verification_algorithm": "SHA-1 of Git blob header plus exact current file bytes, checked against every B3 tree entry",
++  "full_verification_sha256": "754d03062a62fe3feff61cbd048535ac81b2c187dc51f748ee0717f4fd8f9a9c",
++  "remaining_git_status": "?? docs/superpowers/plans/2026-11-30-lemmylevni-1.1.3.md\n",
++  "candidate_patch_sha256": "a3598eb034098e768d007b4c0d076b48374a8b69ce7b4c997663cb746dd2b071",
++  "candidate_patch_reapplies": true,
++  "candidate_not_authorized_for_reapplication": true,
++  "product_builds": 0,
++  "third_acceptance_attempt_run": false,
++  "new_nr_wait_cap_in_product": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b4-nr-cap/wait-cap-results.json b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/wait-cap-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..bee0e48da7beb9f1d97c68e7b1cf7250c1e953b0
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b4-nr-cap/wait-cap-results.json
+@@ -0,0 +1,120 @@
++{
++  "passed": true,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/present_progress_fixture.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/wait-cap/nr-cap.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/wait-cap/nr-cap"
++  ],
++  "cases": [
++    {
++      "case": "300ms",
++      "exit_code": 0,
++      "output": "present_wait_ms=100 admitted=0 stopped=0\nPASS 300ms\n"
++    },
++    {
++      "case": "completion-300ms",
++      "exit_code": 0,
++      "output": "present_wait_ms=100 held_back=1 stopped=0\nPASS completion-300ms\n"
++    },
++    {
++      "case": "shared-budget",
++      "exit_code": 0,
++      "output": "present_wait_ms=100 held_back=1 stopped=0\nPASS shared-budget\n"
++    },
++    {
++      "case": "post-300ms",
++      "exit_code": 0,
++      "output": "post_present_wait_ms=100\nPASS post-300ms\n"
++    },
++    {
++      "case": "5000ms",
++      "exit_code": 0,
++      "output": "largest_grant_ms=100 elapsed_ms=2000 StandDown=1\nPASS 5000ms\n"
++    },
++    {
++      "case": "limits",
++      "exit_code": 0,
++      "output": "PASS limits\n"
++    },
++    {
++      "case": "explicit-budget",
++      "exit_code": 0,
++      "output": "PASS explicit-budget\n"
++    },
++    {
++      "case": "device-removed",
++      "exit_code": 0,
++      "output": "PASS device-removed\n"
++    },
++    {
++      "case": "4000-policy",
++      "exit_code": 0,
++      "output": "PASS 4000-policy\n"
++    },
++    {
++      "case": "fg-default",
++      "exit_code": 0,
++      "output": "PASS fg-default\n"
++    },
++    {
++      "case": "fg-explicit",
++      "exit_code": 0,
++      "output": "PASS fg-explicit\n"
++    },
++    {
++      "case": "global-policy",
++      "exit_code": 0,
++      "output": "PASS global-policy\n"
++    },
++    {
++      "case": "fg-snapshot-completion",
++      "exit_code": 0,
++      "output": "fg_wait_ms=300 largest_grant_ms=4000 stopped=0\nPASS fg-snapshot-completion\n"
++    },
++    {
++      "case": "fg-ordered-completion",
++      "exit_code": 0,
++      "output": "fg_wait_ms=300 largest_grant_ms=4000 stopped=0\nPASS fg-ordered-completion\n"
++    }
++  ],
++  "source_sha256": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "7e0e6771f858cebf0c5f1866ca0d8801088d218af9903353692c65035bdd1046",
++    "OptiScaler/dlssnr/amd/StallWatch.h": "99c59f3acbe5f0f10931ac5f517dcfe089a49ebe977a52ca69a22bf0d9f50b8d",
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "c43eac581c89d24c795cd65131ba8668b79e229ef63943c216975b36c35698dc"
++  },
++  "source_paths": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/PresentExperimental.h",
++    "OptiScaler/dlssnr/amd/StallWatch.h": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/StallWatch.h",
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/AmdBridge.cpp"
++  },
++  "requested_cases": [
++    "300ms",
++    "completion-300ms",
++    "shared-budget",
++    "post-300ms",
++    "5000ms",
++    "limits",
++    "explicit-budget",
++    "device-removed",
++    "4000-policy",
++    "fg-default",
++    "fg-explicit",
++    "global-policy",
++    "fg-snapshot-completion",
++    "fg-ordered-completion"
++  ],
++  "full_case_set": true,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "scope": "Run actual NR admission/wait and StallWatch bodies with controlled fence time."
++}
