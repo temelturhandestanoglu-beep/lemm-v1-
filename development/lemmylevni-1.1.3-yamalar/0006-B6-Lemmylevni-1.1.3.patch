@@ -1,0 +1,1313 @@
+From 2fb2a4c4888f5081c5b56a9800478a68f57e3661 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 05:19:07 +0300
+Subject: [PATCH] fix(opengl): retain a two-slot child copy ring across native
+ fallbacks
+
+---
+ OptiScaler/dlssnr/amd/FgChildPresenter.h      | 176 +++++++++++++-----
+ .../evidence/2026-11-30-b6-ring/README.md     |  50 +++++
+ .../evidence/2026-11-30-b6-ring/SHA256SUMS    |  13 ++
+ .../2026-11-30-b6-ring/acceptance-1.json      | 176 ++++++++++++++++++
+ .../2026-11-30-b6-ring/frozen-source.json     |  25 +++
+ .../2026-11-30-b6-ring/green-ring.json        |  73 ++++++++
+ .../independent-review.json                   |  71 +++++++
+ .../evidence/2026-11-30-b6-ring/red-base.json |  73 ++++++++
+ .../test_child_diagnostics.log                |   3 +
+ .../test_child_mfg_evidence.log               |   2 +
+ .../test_gl_child_lifetime22.log              |   3 +
+ .../test_gl_child_ring113.log                 |  23 +++
+ .../test_native_guides162.log                 |  36 ++++
+ .../test_vk_child_lifetime23.log              |  28 +++
+ .../test_vk_parent_nr_lifetime23.log          |  12 ++
+ tests/child_diagnostics_fixture.cpp.in        |   4 +-
+ tests/gl_child_lifetime_fixture.cpp.in        |  65 +++++--
+ tests/native_guides162_fixture.cpp.in         |   3 +
+ tests/test_gl_child_ring113.py                | 151 +++++++++++++++
+ 19 files changed, 922 insertions(+), 65 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/SHA256SUMS
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/acceptance-1.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/frozen-source.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/green-ring.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/independent-review.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/red-base.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/test_child_diagnostics.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/test_child_mfg_evidence.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/test_gl_child_lifetime22.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/test_gl_child_ring113.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/test_native_guides162.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/test_vk_child_lifetime23.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b6-ring/test_vk_parent_nr_lifetime23.log
+ create mode 100644 tests/test_gl_child_ring113.py
+
+diff --git a/OptiScaler/dlssnr/amd/FgChildPresenter.h b/OptiScaler/dlssnr/amd/FgChildPresenter.h
+index a82a441e0be4fc35357d38af9fdbe9186a293f01..1d4b28f445e1d5d3cd380b2e91e87af81125bc70 100644
+--- a/OptiScaler/dlssnr/amd/FgChildPresenter.h
++++ b/OptiScaler/dlssnr/amd/FgChildPresenter.h
+@@ -15,6 +15,7 @@
+ #include <wrl/client.h>
+ 
+ #include <algorithm>
++#include <array>
+ #include <chrono>
+ #include <condition_variable>
+ #include <memory>
+@@ -50,14 +51,21 @@ struct FgPresenter
+     xefg_swapchain_handle_t context = nullptr;
+     xell_context_handle_t xell = nullptr;
+     ComPtr<IDXGISwapChain3> swap;
+-    ComPtr<ID3D12CommandAllocator> allocator;
+-    ComPtr<ID3D12GraphicsCommandList> command;
+     ComPtr<ID3D12Fence> fence;
+-    ComPtr<ID3D12Resource> hudless;
+     // The application queue and both sides of the copy must survive an ambiguous
+     // submission. The SDK may also keep UNTIL_NEXT_PRESENT tags on a partial frame.
+     ComPtr<ID3D12CommandQueue> workQueue;
+-    ComPtr<ID3D12Resource> copyBack, copyOverlay, copyColour;
++    struct CopySlot
++    {
++        ComPtr<ID3D12CommandAllocator> allocator;
++        ComPtr<ID3D12GraphicsCommandList> command;
++        ComPtr<ID3D12Resource> hudless, back, overlay, colour;
++        uint64_t value = 0, registered = 0;
++        HANDLE completed = nullptr;
++    };
++    std::array<CopySlot, 2> copies;
++    unsigned nextCopy = 0;
++    bool copyBusy = false;
+     ComPtr<ID3D12Resource> taggedMotion, taggedDepth;
+     bool retiring = false, offRejected = false, destroyRejected = false;
+     uint64_t retirementMarker = 0;
+@@ -107,8 +115,33 @@ struct FgPresenter
+ 
+     bool CanWrite()
+     {
+-        // Retirement may poll a single queue marker once per call, without waiting.
+-        return (!retiring && !copyBack && !taggedMotion) || Release();
++        if (retiring || taggedMotion)
++            return Release();
++        if (!fence)
++            return true;
++        const uint64_t completed = fence->GetCompletedValue();
++        if (completed == UINT64_MAX)
++            return Release();
++        bool pending = false;
++        for (auto& copy : copies)
++        {
++            if (copy.value > completed)
++                pending = true;
++            else
++            {
++                copy.back.Reset();
++                copy.overlay.Reset();
++                copy.colour.Reset();
++            }
++        }
++        // GL owns one shared colour/overlay pair. A free output slot cannot
++        // authorize the CPU/GL producer to overwrite an input still being read.
++        if (pending)
++        {
++            Pause();
++            return false;
++        }
++        return true;
+     }
+ 
+     bool Release()
+@@ -131,9 +164,12 @@ struct FgPresenter
+                 return false;
+         }
+ 
+-        copyBack.Reset();
+-        copyOverlay.Reset();
+-        copyColour.Reset();
++        for (auto& copy : copies)
++        {
++            copy.back.Reset();
++            copy.overlay.Reset();
++            copy.colour.Reset();
++        }
+         swap.Reset(); // release all application proxy/backbuffer refs before XeFG Destroy
+         const auto oldContext = context;
+         if (context && XeFGProxy::Destroy()(context) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+@@ -153,10 +189,17 @@ struct FgPresenter
+         }
+         diagnostics.Released(this, oldContext, api);
+         xell = nullptr;
+-        command.Reset();
+-        allocator.Reset();
++        for (auto& copy : copies)
++        {
++            // The covering marker (or device removal) above also covers every
++            // event registration, including one whose 100 ms wait timed out.
++            if (copy.completed)
++                CloseHandle(copy.completed);
++            copy = {};
++        }
++        nextCopy = 0;
++        copyBusy = false;
+         fence.Reset();
+-        hudless.Reset();
+         workQueue.Reset();
+         if (window && !DestroyWindow(window))
+             PostMessageW(window, WM_CLOSE, 0, 0);
+@@ -370,13 +413,18 @@ struct FgPresenter
+         hudlessDesc.DepthOrArraySize = hudlessDesc.MipLevels = 1;
+         hudlessDesc.Format = format;
+         hudlessDesc.SampleDesc.Count = 1;
+-        if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &hudlessDesc,
+-                                                   D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&hudless))) ||
+-            FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator))) ||
+-            FAILED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr,
+-                                             IID_PPV_ARGS(&command))) ||
+-            FAILED(command->Close()))
+-            return diagnostics.Fail(this, nullptr, api, Issue::XeFgInitialization);
++        for (auto& copy : copies)
++        {
++            if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &hudlessDesc,
++                                                       D3D12_RESOURCE_STATE_COMMON, nullptr,
++                                                       IID_PPV_ARGS(&copy.hudless))) ||
++                FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
++                                                     IID_PPV_ARGS(&copy.allocator))) ||
++                FAILED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, copy.allocator.Get(), nullptr,
++                                                 IID_PPV_ARGS(&copy.command))) ||
++                FAILED(copy.command->Close()))
++                return diagnostics.Fail(this, nullptr, api, Issue::XeFgInitialization);
++        }
+         const DWORD parentThread = GetWindowThreadProcessId(parent, nullptr);
+         LOG_INFO(
+             "{} XeFG presenter created at {}x{}, maximum {} interpolations; parent thread {}, presenter thread {}, "
+@@ -392,12 +440,56 @@ struct FgPresenter
+     {
+         using Lemmylevni::Telemetry::Issue;
+         using Lemmylevni::Telemetry::Motion;
+-        if (retiring || copyBack || taggedMotion || !swap || queue != workQueue.Get())
++        copyBusy = false;
++        if (retiring || taggedMotion || !swap || queue != workQueue.Get())
+             return diagnostics.Fail(this, context, api, Issue::XeFgInitialization);
+         if (!guides.motion || !guides.depth || !guides.width || !guides.height)
+             return diagnostics.Fail(this, context, api, Issue::MotionInvalid, Motion::Invalid);
+         if (!settings.Apply(context, maximum, api))
+             return diagnostics.Fail(this, context, api, Issue::SdkRejected);
++        uint64_t completedCopy = fence->GetCompletedValue();
++        if (completedCopy == UINT64_MAX)
++            return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
++        // Poll the previous frame, but wait only when this output slot is reused.
++        for (auto& previousCopy : copies)
++        {
++            if (previousCopy.value <= completedCopy)
++            {
++                previousCopy.back.Reset();
++                previousCopy.overlay.Reset();
++                previousCopy.colour.Reset();
++            }
++        }
++        auto& copy = copies[nextCopy];
++        if (copy.value > completedCopy)
++        {
++            if (!copy.completed)
++                copy.completed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
++            if (!copy.completed)
++                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
++            if (copy.registered != copy.value)
++            {
++                if (!ResetEvent(copy.completed) || FAILED(fence->SetEventOnCompletion(copy.value, copy.completed)))
++                    return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
++                copy.registered = copy.value;
++            }
++            const DWORD waited = WaitForSingleObject(copy.completed, 100);
++            if (waited != WAIT_OBJECT_0 && waited != WAIT_TIMEOUT)
++                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
++            completedCopy = fence->GetCompletedValue();
++            if (completedCopy == UINT64_MAX)
++                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
++            if (completedCopy < copy.value)
++            {
++                // Keep the registered event and all inputs alive. This frame is
++                // native; a later frame may reuse the slot after completion.
++                copyBusy = true;
++                return false;
++            }
++        }
++        auto& allocator = copy.allocator;
++        auto& command = copy.command;
++        auto& hudless = copy.hudless;
+         auto& telemetry = ChildFgSettings::Telemetry(api);
+         const auto telemetryKey = reinterpret_cast<std::uintptr_t>(context);
+         telemetry.SetDisplayTarget(telemetryKey, GetCurrentProcessId(), reinterpret_cast<std::uintptr_t>(window));
+@@ -419,30 +511,20 @@ struct FgPresenter
+         if (FAILED(command->Close()))
+             return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+         ID3D12CommandList* lists[] { command.Get() };
+-        copyBack = back;
+-        copyOverlay = overlaid;
+-        copyColour = colour;
++        copy.back = back;
++        copy.overlay = overlaid;
++        copy.colour = colour;
++        copy.value = ++serial;
+         queue->ExecuteCommandLists(1, lists);
+-        if (FAILED(queue->Signal(fence.Get(), ++serial)))
+-            return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+-        uint64_t completedCopy = fence->GetCompletedValue();
+-        if (completedCopy < serial)
++        if (FAILED(queue->Signal(fence.Get(), copy.value)))
+         {
+-            HANDLE completed = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+-            if (!completed)
+-                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+-            const bool done = SUCCEEDED(fence->SetEventOnCompletion(serial, completed)) &&
+-                              WaitForSingleObject(completed, 4000) == WAIT_OBJECT_0;
+-            CloseHandle(completed);
+-            if (!done)
+-                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+-            completedCopy = fence->GetCompletedValue();
+-        }
+-        if (completedCopy < serial || completedCopy == UINT64_MAX)
++            retiring = true;
+             return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+-        copyBack.Reset();
+-        copyOverlay.Reset();
+-        copyColour.Reset();
++        }
++        // XeFG was initialized with workQueue and the identity check above
++        // keeps these copies and the matching Present on that same queue.
++        // UNTIL_NEXT_PRESENT permits subsequent queued writes after Present;
++        // only allocator/list reuse and CPU/GL input writes require completion.
+         const uint32_t id = ++frameId;
+         taggedMotion = guides.motion;
+         taggedDepth = guides.depth;
+@@ -497,6 +579,7 @@ struct FgPresenter
+         Lemmylevni::FrameProvenance::Published.Present(guides.provenance,GetTickCount64(),true);
+         taggedMotion.Reset();
+         taggedDepth.Reset();
++        nextCopy = (nextCopy + 1) % copies.size();
+         resetOnResume = false;
+         if (telemetry.Enabled() || id == 2 || id % 30 == 0)
+         {
+@@ -570,9 +653,14 @@ struct FgPresenter
+             }
+             if (!failed && window && !Present(overlaid, colour, guides, queue))
+             {
+-                Release();
+-                failed = true;
+-                LOG_ERROR("{} XeFG: presentation failed; NR can resume after child retirement", api);
++                if (copyBusy)
++                    Pause();
++                else
++                {
++                    Release();
++                    failed = true;
++                    LOG_ERROR("{} XeFG: presentation failed; NR can resume after child retirement", api);
++                }
+             }
+         }
+         else if (window && !guides.motion)
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/README.md b/docs/superpowers/evidence/2026-11-30-b6-ring/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..7796072afdd98752d2ffc4e8a6d15384359b19e5
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/README.md
+@@ -0,0 +1,50 @@
++# B6 — OpenGL FG kopya halkası
++
++## Kapsam ve sınır
++
++İki bağımsız hedef dokusu, allocator ve command list; her yuvanın kendi kopya fence değeri ve kalıcı event kaydı var. Her Present sonundaki 4000 ms bekleme kaldırıldı. Yalnız tekrar kullanılacak yuvanın önceki kopyası bitmemişse en fazla 100 ms beklenir. Zaman aşımında yeni Execute, Signal veya SDK etiketi yapılmaz; oturum kalıcı olarak kapatılmaz.
++
++Gerçek OpenGL geçişinin `shared`/`overlay` girişleri hâlâ tek çifttir. `CanWrite`, bu kaynakları okumakta olan bir kopya varsa beklemeden false döner ve native kareyi görünür bırakır. İki ayrı girişle çalışan fixture sonucu, gerçek GL yolunda iki tamamlanmamış girişin üst üste yazılabildiği veya oyun FPS artışı ölçüldüğü anlamına gelmez. Bu nedenle ürün maddesinin kapsamı **KISMİ** olarak raporlanır.
++
++## Kaynak ve kuyruk kanıtı
++
++- `FgChildPresenter.h::Create` aynı queue nesnesini `workQueue` içinde tutar ve `D3D12InitFromSwapChainDesc` çağrısına verir. `Present`, başka queue nesnesini reddeder. Kopya listesi bu queue üzerinde yürütülür.
++- Hudless renk `UNTIL_NEXT_PRESENT` geçerliliği ile etiketlenir. Depodaki resmi XeSS-FG kılavuzunun Resource Tagging bölümü, eşleşen Present sonrasında aynı sıradaki GPU yazmaları ile yeniden kullanımı gösterir (`external/xess/doc/xess_fg_developer_guide_english.md`, 734–760). Bu sözleşme SDK'nın özel kuyruklarının CPU'da bitmiş sayılması değildir.
++- SDK Present sonrasında sıradaki kopyanın aynı queue üzerinde yazılması mümkündür. Allocator yeniden kullanımı ve CPU/GL giriş yazması ise gerçek kopya fence tamamlanmasına bağlıdır.
++- Barrier dizisi aynı kaldı: backbuffer PRESENT→COPY_DEST→PRESENT; hudless COMMON→COPY_DEST→COMMON. Yeni fixture gerçek Create/Present gövdeleriyle bu sırayı ve kayıtlı kuyruk kimliğini izler.
++
++## Kaynak sahipliği
++
++Giriş, backbuffer, allocator/list ve hedef kaynakları GPU kullanımı bitmeden bırakılmaz. Signal başarısızlığında belirsiz submit retirement'a alınır. SDK etiketi veya Present başarısızlığında eski güvenli retirement/destroy davranışı korunur. Destroy reddinde oturum yeniden kullanılmaz.
++
++100 ms zaman aşımı event'i kapatmaz. Aynı fence değeri için yeniden event kaydı yapılmaz. Başarısız/spurious wake, tamamlanma kanıtı sayılmaz. Event yalnız kaydı kapsayan retirement tamamlanması veya cihaz kaybından sonra kapatılır.
++
++## RED → GREEN
++
++Yeni `tests/test_gl_child_ring113.py` gerçek üretim Create/Present/CanWrite/Step/Release gövdelerini kontrollü Win32/D3D12/SDK sınırlarında çalıştırır. Exact base RED: derleme 0, dokuz davranış vakasının dokuzu başarısız. Eski ilk Present 4000 ms grant ile bekledi; bekleyen event'i kapatma sayacı 1 oldu.
++
++Geliştirme adayı: dokuz vaka GREEN. İlk iki farklı girişte bekleme 0, hudless/allocator/list kimlikleri farklı. Halka yeniden kullanımında grant 100 ms, timeout sırasında submit 0. Event kaydı 1, tamamlanmadan Close 0; false wake sonrası yeniden kullanım yok. Sonraki tamamlanmada aynı oturum devam ediyor. Kayıtlı queue ile Execute queue aynı; yabancı queue reddediliyor.
++
++Eski GL lifetime testi: 19 senaryo ve 340 assertion GREEN. Signal/Off/Destroy/partial tag/GL giriş yazma korumaları kaldırılmadı. Event/arm/timeout vakaları artık ilk kopyanın sonundan tekrar kullanılan yuvanın admission sınırına taşındı. Timeout artık kalıcı başarısızlık beklemiyor; gerçek parent yöntemlerinde girişin yeniden yazılmaması ve sonradan devam etmesi bekleniyor.
++
++`native_guides162_fixture.cpp.in` yalnız B1'in eklediği `lastGuideSafety.delayedUsable=false` ve `fgReader.queue=nullptr` mock alanlarıyla güncellendi. F5 üretim kodu veya B4 bekleme sınırı eklenmedi.
++
++## Kabul
++
++İlk tam kabul **7/7 grup, 152/152 vaka GREEN**, 22,949 saniye. İkinci deneme kullanılmadı. Kök üretim incelemesi ve bağımsız fixture incelemesinde Critical/Important bulgu yok.
++
++| Grup | Geçen vaka | Ek gözlem |
++|---|---:|---|
++| Yeni halka | 9 | İlk iki Present 0 wait; reuse grant 100 ms |
++| GL parent/child lifetime | 19 | 340 assertion |
++| Child diagnostics | 47 | 772 assertion |
++| Child MFG settings | 1 | Mevcut ayar/kapasite kanıtları |
++| Native guides | 36 | 48 admission interleaving alt denetimi |
++| Vulkan child/producer | 28 | 16 lifetime + 12 producer |
++| Vulkan parent NR | 12 | Mevcut kopya/retirement korumaları |
++
++Koşu boyunca 11.936 kaynak dosyası değişmedi. Önce/sonra manifest SHA-256:
++`84011eeb8666b8c0ba9ec69d1d65729a67c810c1a0950f4d12d988ec0b24b881`.
++GL parent, Vulkan, XeLL ve F5 üretim kaynakları B5 commit'i ile aynıdır. `acceptance-1.json` gerçek komutlar, çıkış kodları, süreler ve log SHA-256 değerlerini içerir. CPU fixture kabulü sağlandı; tek GL giriş sınırlaması nedeniyle ürün kapsamı KISMİ kalır. Tüm 53 CPU grubu ve native derleme sonraki ortak D kapısıdır; bu maddede çalıştırılmış sayılmadı.
++
++Windows süreçleri, gerçek XeFG SDK, fiziksel GPU ve oyun çalıştırılmadı. Sayılar CPU fixture gözlemleridir; gerçek bekleme/GPU süresi veya oyun performansı ölçümü değildir.
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/SHA256SUMS b/docs/superpowers/evidence/2026-11-30-b6-ring/SHA256SUMS
+new file mode 100644
+index 0000000000000000000000000000000000000000..619edbfc348fa7605e02b1c194cdad97460b2e08
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/SHA256SUMS
+@@ -0,0 +1,13 @@
++565e270545496aba4ad7cffe35dc1b9e0802fd07fe208af2dd1e4f2509ee0575  README.md
++ea4414a7c229726461bf9a2a6b8cad387bcb5ddc0a3a2c6a0df933020453a2f4  acceptance-1.json
++2ceb57f9690d5f6ef44d99a3bf901f7e95c18c919615f865f2eb34b96468f3a8  frozen-source.json
++d4a8a49c46a5bc22aceb84780a25f9ce896b0ad91a0622eac281f16eded6b48d  green-ring.json
++6b43abf562ad4981d9873807b834fc5ee36b0dc0e6531ce5785baeeadd0caa72  independent-review.json
++e8b8290f74ff44e483d71352c8d93fae24a654cda607d64e098bddbee95563ba  red-base.json
++b773af125ef045a0036302a7a1299fa2a36db419cac45b1cc15e09ad88bbd3d6  test_child_diagnostics.log
++ac0c49168b993efb9f594a60b42d22a082dff1a67ff9fe714c9e431353d759ba  test_child_mfg_evidence.log
++faa256cc98251d70258f9fb0710b771173143242c745d20b5573087547d8d6e7  test_gl_child_lifetime22.log
++6ccfa15d8b4bc2cd20bee588ed04d6f9dc087751052d81b4ed8ed3dd79b468f0  test_gl_child_ring113.log
++a895b4fb143f4cf45f2774691577da5680a87190cf5e254e3b7f8cf9726ceeb5  test_native_guides162.log
++f85375f671b577af891cfc36f3aa0eb669cd41b7d793adf4bc461c96737ec1f2  test_vk_child_lifetime23.log
++0f449400d88858d099768257557d25a605f9f39312bb1dd96ad033752d0ff746  test_vk_parent_nr_lifetime23.log
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/acceptance-1.json b/docs/superpowers/evidence/2026-11-30-b6-ring/acceptance-1.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d1910f559f845585db04179d08edb778edacacc
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/acceptance-1.json
+@@ -0,0 +1,176 @@
++{
++  "item": "B6",
++  "attempt": 1,
++  "source_revision": "0e416d875d4246eebc2d86819cac0d168e5d0e91",
++  "working_source": true,
++  "source_unchanged": true,
++  "protected_sources_unchanged": {
++    "OptiScaler/dlssnr/amd/GLPresentExperimental.cpp": true,
++    "OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp": true,
++    "OptiScaler/low_latency/input/input_xell.cpp": true,
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": true
++  },
++  "steps": [
++    {
++      "name": "test_gl_child_ring113",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_gl_child_ring113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B6-acceptance-1/test_gl_child_ring113"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T02:16:51.404451+00:00",
++      "log": "test_gl_child_ring113.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 5.6,
++      "finished_utc": "2026-11-30T02:16:57.004962+00:00",
++      "log_sha256": "6ccfa15d8b4bc2cd20bee588ed04d6f9dc087751052d81b4ed8ed3dd79b468f0",
++      "report_sha256": "d4a8a49c46a5bc22aceb84780a25f9ce896b0ad91a0622eac281f16eded6b48d",
++      "cases": 9
++    },
++    {
++      "name": "test_gl_child_lifetime22",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_gl_child_lifetime22.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B6-acceptance-1/test_gl_child_lifetime22"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T02:16:51.405241+00:00",
++      "log": "test_gl_child_lifetime22.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 4.964,
++      "finished_utc": "2026-11-30T02:16:56.371153+00:00",
++      "log_sha256": "faa256cc98251d70258f9fb0710b771173143242c745d20b5573087547d8d6e7",
++      "report_sha256": "96b8a1499e09876cd60b207a8c021e4734c93cd8262784affe9a2ca81ae66121",
++      "cases": 19,
++      "assertions": 340
++    },
++    {
++      "name": "test_child_diagnostics",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_child_diagnostics.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B6-acceptance-1/test_child_diagnostics"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T02:16:51.405943+00:00",
++      "log": "test_child_diagnostics.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 6.63,
++      "finished_utc": "2026-11-30T02:16:58.036892+00:00",
++      "log_sha256": "b773af125ef045a0036302a7a1299fa2a36db419cac45b1cc15e09ad88bbd3d6",
++      "report_sha256": "3e238e0d63d9c6c8630672d7544e779e85967e1396dcffbcd23392a5f82fb4e9",
++      "cases": 47,
++      "assertions": 772
++    },
++    {
++      "name": "test_child_mfg_evidence",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_child_mfg_evidence.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B6-acceptance-1/test_child_mfg_evidence"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T02:16:56.371900+00:00",
++      "log": "test_child_mfg_evidence.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 0.979,
++      "finished_utc": "2026-11-30T02:16:57.350937+00:00",
++      "log_sha256": "ac0c49168b993efb9f594a60b42d22a082dff1a67ff9fe714c9e431353d759ba",
++      "report_sha256": "77828c6a3b596e57412c5f879c9a7ea550e796017bc4e9fcf36ffd150bae4b7b",
++      "cases": 1
++    },
++    {
++      "name": "test_native_guides162",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_native_guides162.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B6-acceptance-1/test_native_guides162"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T02:16:57.005625+00:00",
++      "log": "test_native_guides162.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 2.65,
++      "finished_utc": "2026-11-30T02:16:59.655752+00:00",
++      "log_sha256": "a895b4fb143f4cf45f2774691577da5680a87190cf5e254e3b7f8cf9726ceeb5",
++      "report_sha256": "4ddbfa5251bccdcd133cfe541a10f46c37c8a20d92d2039a223c8484da6a350f",
++      "cases": 36
++    },
++    {
++      "name": "test_vk_child_lifetime23",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_vk_child_lifetime23.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B6-acceptance-1/test_vk_child_lifetime23"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T02:16:57.351438+00:00",
++      "log": "test_vk_child_lifetime23.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 15.89,
++      "finished_utc": "2026-11-30T02:17:13.241923+00:00",
++      "log_sha256": "f85375f671b577af891cfc36f3aa0eb669cd41b7d793adf4bc461c96737ec1f2",
++      "report_sha256": "7007dd750985d7c54d475ec1501d08aff897ba0294dd601d38a76a46b936e3b9",
++      "cases": 28
++    },
++    {
++      "name": "test_vk_parent_nr_lifetime23",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_vk_parent_nr_lifetime23.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B6-acceptance-1/test_vk_parent_nr_lifetime23"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T02:16:58.037592+00:00",
++      "log": "test_vk_parent_nr_lifetime23.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 3.345,
++      "finished_utc": "2026-11-30T02:17:01.382265+00:00",
++      "log_sha256": "0f449400d88858d099768257557d25a605f9f39312bb1dd96ad033752d0ff746",
++      "report_sha256": "dee1c1bfa51a5cdb4d2799f6fbdb78d678f4a7ad6125725f242fc35a8da2c68a",
++      "cases": 12
++    }
++  ],
++  "working_source_manifest_sha256": "84011eeb8666b8c0ba9ec69d1d65729a67c810c1a0950f4d12d988ec0b24b881",
++  "working_source_manifest_sha256_after": "84011eeb8666b8c0ba9ec69d1d65729a67c810c1a0950f4d12d988ec0b24b881",
++  "working_source_file_count": 11936,
++  "new_case_count": 9,
++  "case_count": 152,
++  "group_count": 7,
++  "passed_groups": 7,
++  "passed": true,
++  "seconds": 22.949,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "product_builds": 0,
++  "full_cpu_suite_run": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/frozen-source.json b/docs/superpowers/evidence/2026-11-30-b6-ring/frozen-source.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..57d93543c32fd0aff9fbb46b620a758c46619b15
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/frozen-source.json
+@@ -0,0 +1,25 @@
++{
++  "revision": "0e416d875d4246eebc2d86819cac0d168e5d0e91",
++  "acceptance_attempts_used": 0,
++  "frozen": true,
++  "sha256": {
++    "OptiScaler/dlssnr/amd/FgChildPresenter.h": "92a5a635f9a3182d31ececd72c7a4220020310aabed78fda9dfb4d23c476a7b3",
++    "tests/child_diagnostics_fixture.cpp.in": "63ce954fe55ac86b17cbfc51fa55239b55cd02422730f8940e422f54c67c8e57",
++    "tests/gl_child_lifetime_fixture.cpp.in": "3824288153dcc9432621ddb1c3ccc3ddcb0e6bb33832f4c253f1f1bc10055d61",
++    "tests/native_guides162_fixture.cpp.in": "c1fad3177037b31a607521f5929f8d05ff36c5f228a6579d4137b01479262724",
++    "tests/test_gl_child_ring113.py": "aff05d3b3b0c0c1828682fe255e9b51e5468f8574a2efd39a787cfba6f103463"
++  },
++  "new_test_cases": 9,
++  "baseline_red": "b6-analysis/red-final/results.json",
++  "candidate_development_green": "b6-analysis/green-final-dev/results.json",
++  "old_gl_development_green": "b6-analysis/lifetime-dev-1/results.json",
++  "planned_groups": [
++    "test_gl_child_ring113",
++    "test_gl_child_lifetime22",
++    "test_child_diagnostics",
++    "test_child_mfg_evidence",
++    "test_native_guides162",
++    "test_vk_child_lifetime23",
++    "test_vk_parent_nr_lifetime23"
++  ]
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/green-ring.json b/docs/superpowers/evidence/2026-11-30-b6-ring/green-ring.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..827fa10eea62fcd64fc647b1812e69d6befc08b0
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/green-ring.json
+@@ -0,0 +1,73 @@
++{
++  "passed": true,
++  "command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/host_progress_boundary_stub.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler",
++    "/workspace/scratch/c18ac65890af/evidence/B6-acceptance-1/test_gl_child_ring113/child-ring.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B6-acceptance-1/test_gl_child_ring113/child-ring"
++  ],
++  "compile_exit_code": 0,
++  "cases": [
++    {
++      "case": "first-two",
++      "exit_code": 0,
++      "output": "first=1 waits=0 max_ms=0\nsecond=1 waits=0\nPASS first-two\n"
++    },
++    {
++      "case": "reuse-timeout",
++      "exit_code": 0,
++      "output": "first=1 waits=0 max_ms=0\nreuse_grant_ms=100 submissions_during_timeout=0\nPASS reuse-timeout\n"
++    },
++    {
++      "case": "reuse-completion",
++      "exit_code": 0,
++      "output": "first=1 waits=0 max_ms=0\nPASS reuse-completion\n"
++    },
++    {
++      "case": "queue-barriers",
++      "exit_code": 0,
++      "output": "first=1 waits=0 max_ms=0\nregistered_queue_matches=1 barrier_copy_order=1 foreign_queue_rejected=1\nPASS queue-barriers\n"
++    },
++    {
++      "case": "cpu-read-ownership",
++      "exit_code": 0,
++      "output": "first=1 waits=0 max_ms=0\nPASS cpu-read-ownership\n"
++    },
++    {
++      "case": "removed",
++      "exit_code": 0,
++      "output": "first=1 waits=0 max_ms=0\nPASS removed\n"
++    },
++    {
++      "case": "event-lifetime",
++      "exit_code": 0,
++      "output": "first=1 waits=0 max_ms=0\narms=1 closed_pending=0 open=1\nPASS event-lifetime\n"
++    },
++    {
++      "case": "spurious-wake",
++      "exit_code": 0,
++      "output": "first=1 waits=0 max_ms=0\narms=1 closed_pending=0 open=1\nPASS spurious-wake\n"
++    },
++    {
++      "case": "native-resume",
++      "exit_code": 0,
++      "output": "first=1 waits=0 max_ms=0\nPASS native-resume\n"
++    }
++  ],
++  "source_sha256": {
++    "OptiScaler/dlssnr/amd/ChildFgSettings.h": "e2a16955d4325eb8da00bd823a9bb4ac8ff66b773a24aea4db54dbfe17986d48",
++    "OptiScaler/dlssnr/amd/FgChildPresenter.h": "92a5a635f9a3182d31ececd72c7a4220020310aabed78fda9dfb4d23c476a7b3",
++    "OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp": "909fa1c04bc7b8c6a5514e957c17aa36974aa4dfdc779f72dbcfd4c20bf6216e",
++    "OptiScaler/low_latency/input/input_xell.cpp": "e4570b9f191771d4469c61e59bb57a5bac2d4689686700e5bb86a946a17cf4bf"
++  },
++  "windows_executed": false,
++  "gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/independent-review.json b/docs/superpowers/evidence/2026-11-30-b6-ring/independent-review.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..cc40c8b73d89b9dba90ca2bb461aad8724fefddc
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/independent-review.json
+@@ -0,0 +1,71 @@
++{
++  "reviewer": "/root/item_runner",
++  "scope": "Read-only independent test/source-extraction review before B6 acceptance attempt 1; no code edits or test command execution.",
++  "frozen_hashes_match": true,
++  "red_production_sources_exact_base": {
++    "OptiScaler/dlssnr/amd/ChildFgSettings.h": true,
++    "OptiScaler/dlssnr/amd/FgChildPresenter.h": true,
++    "OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp": true,
++    "OptiScaler/low_latency/input/input_xell.cpp": true
++  },
++  "red_compile_exit": 0,
++  "red_behavior_failures": 9,
++  "green_compile_exit": 0,
++  "green_case_count": 9,
++  "green_case_passes": 9,
++  "production_methods": {
++    "bool Create": {
++      "exact_production_body_in_fixture": true,
++      "sha256": "789481f366e0ef253ed0d803cb468b2ac72078dd58954997031bf87cde7e0b5a"
++    },
++    "bool Present": {
++      "exact_production_body_in_fixture": true,
++      "sha256": "513ede73fd68adc168439d45e3742f3b72aea7ff8bceeba82e261510d2442763"
++    },
++    "void Pause": {
++      "exact_production_body_in_fixture": true,
++      "sha256": "2022f7c05feee19dd4053e75c55a233371c282910ef88a61a12be4367b64e452"
++    },
++    "bool CanWrite": {
++      "exact_production_body_in_fixture": true,
++      "sha256": "585062aea615cc3ed6e02e173c617b4fab1202252ff834d4cba3f35d323d477b"
++    },
++    "void Step": {
++      "exact_production_body_in_fixture": true,
++      "sha256": "ee34d9d1d154835747f1e7175bd8dc670da5e2d05c191c8d0487ab0d4a781c84"
++    },
++    "bool Release": {
++      "exact_production_body_in_fixture": true,
++      "sha256": "643e24c2e39ac4b34bbb7ea4cc747d7eeea9715b5a597914996008fb2750f50c"
++    }
++  },
++  "critical_findings": [],
++  "important_findings": [],
++  "nonblocking_notes": [
++    {
++      "path": "tests/test_gl_child_ring113.py",
++      "lines": "23–53, 98–134",
++      "note": "Two distinct input resources produce distinct targets, allocators and lists with zero wait; next reuse receives exactly100ms; API trace checks registered queue identity, barrier/copy/Execute/Signal/tag/Present order and rejects foreign queue."
++    },
++    {
++      "path": "tests/test_gl_child_ring113.py",
++      "lines": "58–78",
++      "note": "Event-lifetime and spurious-wake cases hold a registered event after timeout, forbid duplicate registration and new submission before proof, then verify close after covering retirement. Native-resume verifies temporary hide/off and later enable without permanent failure."
++    },
++    {
++      "path": "tests/gl_child_lifetime_fixture.cpp.in",
++      "lines": "182–247, 250–302, 332–491",
++      "note": "Five pending-copy modes remain; event errors move from end-of-copy to reused-slot admission. Transient timeout cases no longer demand permanent retirement. Existing real parent Process/Wanted/PresentGenerated blocks still verify no shared-input writes, and separate resize/generation/partial-tag/Off/Destroy/stop/canvas safety scenarios remain. Transient-case resize is not duplicated within the timeout loop; no demonstrated production defect."
++    },
++    {
++      "path": "tests/native_guides162_fixture.cpp.in",
++      "lines": "97, 143–144",
++      "note": "Only missing B1 state fields are supplied: delayedUsable=false and unbound reader queue=null; production body and old assertions unchanged."
++    }
++  ],
++  "limitations": [
++    "The ring fixture uses independent input textures. The real GL bridge retains a single shared input and CanWrite can withhold later FG frames until input reads retire; fixture success does not show physical GPU overlap or FPS gain.",
++    "API test doubles measure state/order/ownership and a100ms grant, not real Windows scheduling duration or GPU execution."
++  ],
++  "recommendation": "No blocking findings from this scope. Proceed to the planned first full B6 acceptance run; do not report acceptance until all selected groups actually pass."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/red-base.json b/docs/superpowers/evidence/2026-11-30-b6-ring/red-base.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..81b50aa6a2a629c2ad9bd54b1ee0513aa79e1f0e
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/red-base.json
+@@ -0,0 +1,73 @@
++{
++  "passed": false,
++  "command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/1ba8f556e83c/recovery/source/release112-source/tests/host_progress_boundary_stub.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/1ba8f556e83c/recovery/source/release112-source/OptiScaler",
++    "/workspace/scratch/c18ac65890af/b6-analysis/red-final/child-ring.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/b6-analysis/red-final/child-ring"
++  ],
++  "compile_exit_code": 0,
++  "cases": [
++    {
++      "case": "first-two",
++      "exit_code": -6,
++      "output": "first=0 waits=1 max_ms=4000\nsecond=0 waits=1\nFAIL line 1382: first&&second&&waitGrants.empty()\n"
++    },
++    {
++      "case": "reuse-timeout",
++      "exit_code": -6,
++      "output": "first=0 waits=1 max_ms=4000\nFAIL line 1387: first\n"
++    },
++    {
++      "case": "reuse-completion",
++      "exit_code": -6,
++      "output": "first=0 waits=1 max_ms=4000\nFAIL line 1396: first\n"
++    },
++    {
++      "case": "queue-barriers",
++      "exit_code": -6,
++      "output": "first=0 waits=1 max_ms=4000\nFAIL line 1402: first&&registeredQueue==&queue\n"
++    },
++    {
++      "case": "cpu-read-ownership",
++      "exit_code": -6,
++      "output": "first=0 waits=1 max_ms=4000\nFAIL line 1411: first\n"
++    },
++    {
++      "case": "removed",
++      "exit_code": -6,
++      "output": "first=0 waits=1 max_ms=4000\nFAIL line 1436: first\n"
++    },
++    {
++      "case": "event-lifetime",
++      "exit_code": -6,
++      "output": "first=0 waits=1 max_ms=4000\narms=1 closed_pending=1 open=0\nFAIL line 1417: eventArms==1&&earlyClose==0&&openEvents==1\n"
++    },
++    {
++      "case": "spurious-wake",
++      "exit_code": -6,
++      "output": "first=0 waits=1 max_ms=4000\narms=1 closed_pending=1 open=0\nFAIL line 1417: eventArms==1&&earlyClose==0&&openEvents==1\n"
++    },
++    {
++      "case": "native-resume",
++      "exit_code": -6,
++      "output": "first=0 waits=1 max_ms=4000\nFAIL line 1426: first&&p.visible&&p.enabled\n"
++    }
++  ],
++  "source_sha256": {
++    "OptiScaler/dlssnr/amd/ChildFgSettings.h": "e2a16955d4325eb8da00bd823a9bb4ac8ff66b773a24aea4db54dbfe17986d48",
++    "OptiScaler/dlssnr/amd/FgChildPresenter.h": "81f84d03fdb7db2ad3b28ec9507474c276e347225181efdae078f0bf1bf731ff",
++    "OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp": "909fa1c04bc7b8c6a5514e957c17aa36974aa4dfdc779f72dbcfd4c20bf6216e",
++    "OptiScaler/low_latency/input/input_xell.cpp": "e4570b9f191771d4469c61e59bb57a5bac2d4689686700e5bb86a946a17cf4bf"
++  },
++  "windows_executed": false,
++  "gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/test_child_diagnostics.log b/docs/superpowers/evidence/2026-11-30-b6-ring/test_child_diagnostics.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..c16e38784d3d4e562e2e2055555a31f8c5388642
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/test_child_diagnostics.log
+@@ -0,0 +1,3 @@
++compile 0 
++run 0 PASS 47 production presenter scenarios; 772 assertions; CPU mocks only
++
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/test_child_mfg_evidence.log b/docs/superpowers/evidence/2026-11-30-b6-ring/test_child_mfg_evidence.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..593c8f29a367fde4e9cdb4fdb10eb4f196bef844
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/test_child_mfg_evidence.log
+@@ -0,0 +1,2 @@
++compile 0
++run 0
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/test_gl_child_lifetime22.log b/docs/superpowers/evidence/2026-11-30-b6-ring/test_gl_child_lifetime22.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..1511252e93b2041cb71a903c38dfd820032f76e3
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/test_gl_child_lifetime22.log
+@@ -0,0 +1,3 @@
++compile 0 
++run 0 PASS 19 production child/parent scenarios; 340 assertions
++
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/test_gl_child_ring113.log b/docs/superpowers/evidence/2026-11-30-b6-ring/test_gl_child_ring113.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..5bd1c23201e1eb7f6560e9566fabb654e57d2870
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/test_gl_child_ring113.log
+@@ -0,0 +1,23 @@
++first-two 0 first=1 waits=0 max_ms=0
++second=1 waits=0
++PASS first-two
++reuse-timeout 0 first=1 waits=0 max_ms=0
++reuse_grant_ms=100 submissions_during_timeout=0
++PASS reuse-timeout
++reuse-completion 0 first=1 waits=0 max_ms=0
++PASS reuse-completion
++queue-barriers 0 first=1 waits=0 max_ms=0
++registered_queue_matches=1 barrier_copy_order=1 foreign_queue_rejected=1
++PASS queue-barriers
++cpu-read-ownership 0 first=1 waits=0 max_ms=0
++PASS cpu-read-ownership
++removed 0 first=1 waits=0 max_ms=0
++PASS removed
++event-lifetime 0 first=1 waits=0 max_ms=0
++arms=1 closed_pending=0 open=1
++PASS event-lifetime
++spurious-wake 0 first=1 waits=0 max_ms=0
++arms=1 closed_pending=0 open=1
++PASS spurious-wake
++native-resume 0 first=1 waits=0 max_ms=0
++PASS native-resume
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/test_native_guides162.log b/docs/superpowers/evidence/2026-11-30-b6-ring/test_native_guides162.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..99fa6426a6b4c10fc5e964455235bb694b0f9453
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/test_native_guides162.log
+@@ -0,0 +1,36 @@
++retire-export-pair 0 PASS retire-export-pair
++record-native 0 PASS record-native
++record-scaled 0 PASS record-scaled
++leased-resize 0 PASS leased-resize
++busy 0 PASS busy
++removed 0 PASS removed
++false-wake 0 PASS false-wake
++completed 0 PASS completed
++failed-signal 0 PASS failed-signal
++execute-throw 0 PASS execute-throw
++main-does-not-cover-post 0 PASS main-does-not-cover-post
++resume-post-busy 0 PASS resume-post-busy
++native-off 0 PASS native-off
++native-on 0 PASS native-on
++native-odd 0 PASS native-odd
++native-anisotropic 0 PASS native-anisotropic
++native-one 0 PASS native-one
++native-stale 0 PASS native-stale
++native-foreign 0 PASS native-foreign
++native-epoch 0 PASS native-epoch
++native-serial 0 PASS native-serial
++native-token 0 PASS native-token
++native-skipped 0 PASS native-skipped
++native-mismatch 0 PASS native-mismatch
++native-missing 0 PASS native-missing
++native-stretch 0 PASS native-stretch
++post-busy-budget 0 PASS post-busy-budget
++admission-interleavings 0 48 main/post admission interleavings PASS admission-interleavings
++render-skipped-no-stale 0 PASS render-skipped-no-stale
++queue-change 0 PASS queue-change
++resize 0 PASS resize
++direct-reset 0 PASS direct-reset
++stage-native 0 PASS stage-native
++stage-full 0 PASS stage-full
++stage-nontarget 0 PASS stage-nontarget
++stage-nontarget-native-request 0 PASS stage-nontarget-native-request
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/test_vk_child_lifetime23.log b/docs/superpowers/evidence/2026-11-30-b6-ring/test_vk_child_lifetime23.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..9a07895635399e1b168ab4a9d9b7f0f449ea2dac
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/test_vk_child_lifetime23.log
+@@ -0,0 +1,28 @@
++{"scenario":"healthy","copy_accepted":true,"healthy_presented":true,"copy_still_pending":false,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"queued-copy-drains-on-release","copy_accepted":true,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"fence-timeout","copy_accepted":true,"healthy_presented":false,"copy_still_pending":true,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"signal-failure","copy_accepted":false,"healthy_presented":false,"copy_still_pending":true,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"event-allocation-failure","copy_accepted":true,"healthy_presented":false,"copy_still_pending":true,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"event-arm-failure","copy_accepted":true,"healthy_presented":false,"copy_still_pending":true,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"destroy-rejected","copy_accepted":true,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"partial-tag-destroy-rejected","copy_accepted":false,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":1,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"off-rejected","copy_accepted":false,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"child-signal-retry","copy_accepted":false,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":true,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"child-timeout-retry","copy_accepted":true,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":true,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"two-copy-slots","copy_accepted":false,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":true,"unsafe":false}
++{"scenario":"parent-vulkan-timeout","copy_accepted":false,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":false,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":true,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"parent-canvas-busy","copy_accepted":false,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":false,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":true,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"xell-destroy-rejected","copy_accepted":false,"healthy_presented":false,"copy_still_pending":false,"release_attempted_queue_signal":false,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":true,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"device-removed","copy_accepted":true,"healthy_presented":false,"copy_still_pending":true,"release_attempted_queue_signal":true,"early_resource_releases":[],"sdk_destroy_before_copy_retirement":false,"sdk_owner_lost_after_rejected_destroy":false,"xell_destroyed_while_xefg_live":false,"accepted_tags_before_release":0,"accepted_tags_owner_lost":false,"failed_off_recorded_disabled":false,"recovery_verified":false,"parent_retained":false,"two_copy_slots_verified":false,"unsafe":false}
++{"scenario":"vulkan-pending","guide_lease_held":true,"foreign_frame_accepted":false,"matching_present_still_pending":true,"accepted_guide_contents_overwritten":false,"bounded_worker_wait_ms":0,"unsafe":false}
++{"scenario":"vulkan-same-queue","guide_lease_held":true,"foreign_frame_accepted":false,"matching_present_still_pending":true,"accepted_guide_contents_overwritten":false,"bounded_worker_wait_ms":0,"unsafe":false}
++{"scenario":"leased-control","guide_lease_held":true,"foreign_frame_accepted":false,"matching_present_still_pending":true,"accepted_guide_contents_overwritten":false,"bounded_worker_wait_ms":0,"unsafe":false}
++{"scenario":"completed-control","guide_lease_held":false,"foreign_frame_accepted":true,"matching_present_still_pending":false,"accepted_guide_contents_overwritten":true,"bounded_worker_wait_ms":0,"unsafe":false}
++{"scenario":"skipped-present","guide_lease_held":false,"foreign_frame_accepted":true,"matching_present_still_pending":false,"accepted_guide_contents_overwritten":true,"bounded_worker_wait_ms":0,"unsafe":false}
++{"scenario":"partial-tag-retained","guide_lease_held":true,"foreign_frame_accepted":false,"matching_present_still_pending":false,"accepted_guide_contents_overwritten":false,"bounded_worker_wait_ms":0,"unsafe":false}
++{"scenario":"partial-tag-retired","guide_lease_held":false,"foreign_frame_accepted":true,"matching_present_still_pending":false,"accepted_guide_contents_overwritten":true,"bounded_worker_wait_ms":0,"unsafe":false}
++{"scenario":"xell-only-retained","guide_lease_held":false,"foreign_frame_accepted":true,"matching_present_still_pending":false,"accepted_guide_contents_overwritten":true,"bounded_worker_wait_ms":0,"unsafe":false}
++{"scenario":"worker-timeout","guide_lease_held":true,"foreign_frame_accepted":false,"matching_present_still_pending":true,"accepted_guide_contents_overwritten":false,"bounded_worker_wait_ms":4000,"unsafe":false}
++{"scenario":"worker-show-race","guide_lease_held":true,"foreign_frame_accepted":false,"matching_present_still_pending":true,"accepted_guide_contents_overwritten":false,"bounded_worker_wait_ms":4000,"unsafe":false}
++{"scenario":"protected-show-race","guide_lease_held":true,"foreign_frame_accepted":false,"matching_present_still_pending":true,"accepted_guide_contents_overwritten":false,"bounded_worker_wait_ms":0,"unsafe":false}
++{"scenario":"pipelined-no-fg","guide_lease_held":false,"foreign_frame_accepted":true,"matching_present_still_pending":false,"accepted_guide_contents_overwritten":true,"bounded_worker_wait_ms":0,"unsafe":false}
+diff --git a/docs/superpowers/evidence/2026-11-30-b6-ring/test_vk_parent_nr_lifetime23.log b/docs/superpowers/evidence/2026-11-30-b6-ring/test_vk_parent_nr_lifetime23.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..6dc12be9f257753c602893907d81be3f51a10670
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b6-ring/test_vk_parent_nr_lifetime23.log
+@@ -0,0 +1,12 @@
++{"scenario":"parent-nr-pending","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":false,"nr_work_pending":true,"source_retained":true,"parent_quarantined":true,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":1,"event_waits":1,"unsafe":false}
++{"scenario":"parent-nr-completed","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":true,"nr_work_pending":false,"source_retained":false,"parent_quarantined":false,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":1,"event_waits":0,"unsafe":false}
++{"scenario":"parent-nr-completes-during-wait","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":true,"nr_work_pending":false,"source_retained":false,"parent_quarantined":false,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":1,"event_waits":1,"unsafe":false}
++{"scenario":"parent-signal-rejected","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":false,"nr_work_pending":true,"source_retained":true,"parent_quarantined":true,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":1,"event_waits":0,"unsafe":false}
++{"scenario":"parent-fence-create-rejected","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":false,"nr_work_pending":true,"source_retained":true,"parent_quarantined":true,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":1,"event_waits":0,"unsafe":false}
++{"scenario":"parent-event-allocation-failed","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":false,"nr_work_pending":true,"source_retained":true,"parent_quarantined":true,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":1,"event_waits":0,"unsafe":false}
++{"scenario":"parent-event-arm-failed","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":false,"nr_work_pending":true,"source_retained":true,"parent_quarantined":true,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":1,"event_waits":0,"unsafe":false}
++{"scenario":"parent-wake-without-completion","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":false,"nr_work_pending":true,"source_retained":true,"parent_quarantined":true,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":1,"event_waits":1,"unsafe":false}
++{"scenario":"parent-device-removed","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":false,"nr_work_pending":true,"source_retained":true,"parent_quarantined":true,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":1,"event_waits":0,"unsafe":false}
++{"scenario":"parent-missing-device","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":false,"nr_work_pending":true,"source_retained":true,"parent_quarantined":true,"fresh_lifetime_checked":false,"early_source_resets":0,"fence_creations":0,"event_waits":0,"unsafe":false}
++{"scenario":"parent-empty","child_initialized":false,"released":true,"unsafe":false}
++{"scenario":"parent-new-lifetime-pending","child_initialized":false,"canvas_registered":false,"canvas_ready":true,"canvas_waits_before_parent":0,"parent_reported_released":false,"nr_work_pending":true,"source_retained":true,"parent_quarantined":true,"fresh_lifetime_checked":true,"early_source_resets":0,"fence_creations":2,"event_waits":1,"unsafe":false}
+diff --git a/tests/child_diagnostics_fixture.cpp.in b/tests/child_diagnostics_fixture.cpp.in
+index eb9c37491c3feb95ce2c83945be4510a9b2b9082..0ed1aa55f9adf59f7c96a6790ca4fe788eb07c8b 100644
+--- a/tests/child_diagnostics_fixture.cpp.in
++++ b/tests/child_diagnostics_fixture.cpp.in
+@@ -1,6 +1,7 @@
+ // CPU fixtures for extracted production Create/Present/Pause/Release bodies.
+ // The SDK, Windows and D3D12 interfaces below are controlled test doubles.
+ #include <algorithm>
++#include <array>
+ #include <atomic>
+ #include <cassert>
+ #include <chrono>
+@@ -34,7 +35,7 @@ constexpr int GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4,GET_MODULE_HANDLE_EX_FLAG
+ int GetModuleHandleExW(int,LPCWSTR,HMODULE*){return 1;}
+ using HWND=void*;using HANDLE=void*;using DWORD=unsigned;using UINT=unsigned;using BOOL=int;
+ using DXGI_FORMAT=int;using xefg_swapchain_handle_t=void*;using xell_context_handle_t=void*;
+-constexpr int FALSE=0,TRUE=1,WM_CLOSE=0,WAIT_OBJECT_0=0,DXGI_USAGE_RENDER_TARGET_OUTPUT=0,
++constexpr int FALSE=0,TRUE=1,WM_CLOSE=0,WAIT_OBJECT_0=0,WAIT_TIMEOUT=258,DXGI_USAGE_RENDER_TARGET_OUTPUT=0,
+  DXGI_SWAP_EFFECT_FLIP_DISCARD=0,DXGI_SCALING_STRETCH=0,D3D12_HEAP_TYPE_DEFAULT=0,
+  D3D12_RESOURCE_DIMENSION_TEXTURE2D=0,D3D12_HEAP_FLAG_NONE=0,D3D12_RESOURCE_STATE_COMMON=0,
+  D3D12_RESOURCE_STATE_PRESENT=1,D3D12_RESOURCE_STATE_COPY_DEST=2,D3D12_COMMAND_LIST_TYPE_DIRECT=0,
+@@ -104,6 +105,7 @@ DWORD GetLastError(){return 0;}DWORD GetWindowThreadProcessId(HWND,void*){return
+ DWORD GetCurrentProcessId(){return 7;}
+ BOOL DestroyWindow(HWND){return TRUE;}void PostMessageW(HWND,int,int,int){}BOOL IsWindowVisible(HWND){return TRUE;}
+ HANDLE CreateEventW(void*,BOOL,BOOL,void*){return Gpu::failEvent?nullptr:reinterpret_cast<void*>(1);}int WaitForSingleObject(HANDLE,int){return Gpu::failWait?258:WAIT_OBJECT_0;}void CloseHandle(HANDLE){}
++BOOL ResetEvent(HANDLE h){return h!=nullptr;}
+ int CreateDXGIFactory1(int,ComPtr<IDXGIFactory2>*p){static IDXGIFactory2 v;p->ptr=&v;return fault==Fault::Factory?-1:0;}
+ struct MONITORINFOEXW {unsigned cbSize=0;wchar_t szDevice[32]{};};struct DEVMODEW {unsigned dmSize=0,dmDisplayFrequency=0;};
+ void*MonitorFromWindow(HWND,int){return nullptr;}BOOL GetMonitorInfoW(void*,MONITORINFOEXW*){return FALSE;}BOOL EnumDisplaySettingsW(wchar_t*,int,DEVMODEW*){return FALSE;}
+diff --git a/tests/gl_child_lifetime_fixture.cpp.in b/tests/gl_child_lifetime_fixture.cpp.in
+index 902f1dafdc788104a3cbd040b01dacb4020e1c3c..f7edc72d86b93019a31ab613a7495ee148a68695 100644
+--- a/tests/gl_child_lifetime_fixture.cpp.in
++++ b/tests/gl_child_lifetime_fixture.cpp.in
+@@ -175,8 +175,9 @@ void prepare(Route& r){
+     r.fgPending=true;
+ }
+ 
+-// These four paths all submit first. A signaled but incomplete marker and an
+-// unsuccessful Signal are tested separately, including repeated parent admissions.
++// Signal failure follows the production parent/Step path. Event failures now
++// occur only when Present reuses a pending ring slot, so that boundary is invoked
++// directly; the subsequent parent admissions still execute the real GL methods.
+ enum class Failure {Signal, Event, Arm, Timeout, WakeWithoutCompletion};
+ void pendingCopy(Failure failure){
+     ++scenarios;
+@@ -184,28 +185,41 @@ void pendingCopy(Failure failure){
+     auto& p=r.fg;
+     CHECK(p.Create(parent,&device,&queue,1280,720,0));
+     Gpu::automatic=false;
+-    fault=failure==Failure::Signal?Fault::Signal:Fault::None;
+-    Gpu::failEvent=failure==Failure::Event;
+-    Gpu::failArm=failure==Failure::Arm;
+-    Gpu::failWait=failure==Failure::Timeout;
+     const auto submissions=Gpu::executes, presentations=Gpu::presents, destroys=Gpu::destroys;
+-    PresentGenerated(parent);
+-    CHECK(r.fgFailed && Gpu::executes==submissions+1 && Gpu::presents==presentations);
+-    CHECK(p.retiring && p.copyBack && p.copyColour.Get()==&shared && p.copyOverlay.Get()==&overlay);
+-    CHECK(p.workQueue.Get()==&queue && p.allocator && p.command && p.fence && p.swap && p.hudless && p.context && p.xell);
++    const bool transient=failure==Failure::Timeout || failure==Failure::WakeWithoutCompletion;
++    if(failure==Failure::Signal){
++        fault=Fault::Signal;
++        PresentGenerated(parent);
++        CHECK(r.fgFailed && Gpu::executes==submissions+1 && Gpu::presents==presentations);
++    }else{
++        CHECK(p.Present(&overlay,&shared,r.guides,&queue));
++        CHECK(p.Present(&overlay,&shared,r.guides,&queue));
++        CHECK(Gpu::executes==submissions+2 && Gpu::presents==presentations+2);
++        Gpu::failEvent=failure==Failure::Event;
++        Gpu::failArm=failure==Failure::Arm;
++        Gpu::failWait=failure==Failure::Timeout;
++        CHECK(!p.Present(&overlay,&shared,r.guides,&queue));
++        CHECK(Gpu::executes==submissions+2 && Gpu::presents==presentations+2);
++        CHECK(p.copyBusy==transient && !p.retiring && !r.fgFailed);
++        if(!transient)CHECK(!p.Release());
++        else CHECK(!p.CanWrite());
++    }
++    CHECK(p.retiring==!transient && p.copies[0].back && p.copies[0].colour.Get()==&shared && p.copies[0].overlay.Get()==&overlay);
++    CHECK(p.workQueue.Get()==&queue && p.copies[0].allocator && p.copies[0].command && p.fence && p.swap && p.copies[0].hudless && p.context && p.xell);
+     CHECK(!p.visible && Gpu::destroys==destroys);
++    const auto queued=Gpu::executes;
+     const auto priorWrites=writes,priorGL=glReleases,priorBuild=resizes,priorRender=renders,priorCreate=Gpu::creates;
+     for(int i=0;i<3;++i){
+         CHECK(!Wanted());
+         Process(parent,1280,720,1);
+-        Process(parent,1920,1080,2);
++        if(!transient)Process(parent,1920,1080,2);
+         r.fgPending=true;
+         PresentGenerated(parent);
+-        CHECK(!r.Build(1920,1080));
++        if(!transient)CHECK(!r.Build(1920,1080));
+         CHECK(!p.Create(parent,&device,&queue,1280,720,0));
+         CHECK(r.generation==1 && r.shared.Get()==&shared && r.overlay.Get()==&overlay);
+         CHECK(glReleases==priorGL && resizes==priorBuild && writes==priorWrites && renders==priorRender);
+-        CHECK(Gpu::creates==priorCreate && Gpu::executes==submissions+1);
++        CHECK(Gpu::creates==priorCreate && Gpu::executes==queued);
+     }
+     fault=Fault::None;
+     CHECK(!p.CanWrite());
+@@ -213,12 +227,23 @@ void pendingCopy(Failure failure){
+     CHECK(tail>0);
+     Gpu::completed=tail-1;
+     CHECK(!p.CanWrite());
+-    Gpu::atDestroy=[&]{CHECK(!p.copyBack && !p.swap && p.xell && p.hudless && p.workQueue);};
++    Gpu::atDestroy=[&]{CHECK(!p.copies[0].back && !p.copies[1].back && !p.swap && p.xell && p.copies[0].hudless && p.workQueue);};
+     Gpu::completed=tail;
+     CHECK(p.CanWrite());
+-    CHECK(!p.context && !p.xell && !p.workQueue && !p.copyColour && !p.copyOverlay && !p.allocator && !p.fence);
++    if(!transient){
++        CHECK(!p.context && !p.xell && !p.workQueue && !p.copies[0].colour && !p.copies[0].overlay && !p.copies[0].allocator && !p.fence);
++    }else{
++        CHECK(p.context && p.xell && p.workQueue && !p.copies[0].colour && !p.copies[1].colour && !p.retiring && !r.fgFailed);
++    }
+     Process(parent,1280,720,1);
+-    CHECK(writes==priorWrites+1 && renders==priorRender+1 && r.fgFailed);
++    CHECK(writes==priorWrites+1 && renders==priorRender+1);
++    CHECK(r.fgFailed==(failure==Failure::Signal));
++    if(transient){
++        Gpu::automatic=true;Gpu::failWait=false;
++        PresentGenerated(parent);
++        CHECK(!r.fgFailed && p.enabled && p.visible && Gpu::creates==priorCreate);
++        CHECK(p.Release());
++    }
+     resetControls();
+ }
+ 
+@@ -375,7 +400,7 @@ void rejectedRegisteredXeLL(){
+     const auto oldNative=Gpu::xellDestroys, oldCreate=Gpu::localCreates;
+     Gpu::rejectXeLLDestroy=true;
+     CHECK(!p.Release() && p.destroyRejected && !p.context && p.xell==wrapper);
+-    CHECK(wrapper->real && !IsForeign(wrapper) && p.workQueue && p.hudless);
++    CHECK(wrapper->real && !IsForeign(wrapper) && p.workQueue && p.copies[0].hudless);
+     Gpu::rejectXeLLDestroy=false;
+     for(int i=0;i<3;++i){
+         CHECK(!Wanted() && !p.Release() && !p.Create(parent,&device,&queue,1280,720,0));
+@@ -397,7 +422,7 @@ void refusedDestroyAndDetach(){
+     context->BeforeResize();CHECK(context->resets==oldResets);
+     fault=Fault::TagDepth;
+     Gpu::rejectDestroy=true;
+-    Gpu::atDestroy=[&]{CHECK(!p.copyBack && !p.swap && p.xell && p.hudless);
++    Gpu::atDestroy=[&]{CHECK(!p.copies[0].back && !p.copies[1].back && !p.swap && p.xell && p.copies[0].hudless);
+                         CHECK(p.taggedMotion.Get()==&motion && p.taggedDepth.Get()==&depth);};
+     const auto oldXeLL=Gpu::xellDestroys, oldDestroy=Gpu::destroys;
+     PresentGenerated(parent);
+@@ -432,11 +457,11 @@ void pendingStopAndDetach(){
+     auto* r=new Route;prepare(*r);
+     fault=Fault::Signal;
+     PresentGenerated(parent);
+-    CHECK(r->fg.copyBack && r->fg.context);
++    CHECK(r->fg.copies[0].back && r->fg.context);
+     r->Stop("fixture");
+     const int oldDtors=routeDestructions,oldDestroy=Gpu::destroys;
+     RouteDeleter{}(r);
+-    CHECK(routeDestructions==oldDtors && r->fg.copyBack && r->fg.workQueue && Gpu::destroys==oldDestroy);
++    CHECK(routeDestructions==oldDtors && r->fg.copies[0].back && r->fg.workQueue && Gpu::destroys==oldDestroy);
+     Gpu::removed=true;
+     CHECK(r->fg.Release() && !r->fg.context && !r->fg.workQueue);
+     RouteDeleter{}(r);
+diff --git a/tests/native_guides162_fixture.cpp.in b/tests/native_guides162_fixture.cpp.in
+index 631aed755790f55ccbe19e778192694094e29ae5..0d810c1c13a00fc12062a167e104d3626c0b3ddd 100644
+--- a/tests/native_guides162_fixture.cpp.in
++++ b/tests/native_guides162_fixture.cpp.in
+@@ -94,6 +94,7 @@ struct Context{
+     UINT width=640,height=360,postWidth=0,postHeight=0;UINT64 serial=1,postSerial=0,guideEpoch=1;
+     bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false,postGuides=false,postNativeGuides=false,postDepthReversed=false;
+     bool stopped=false,timedOut=false,resizeMissed=false,lastDepthReal=true,lastFlowValid=true,lastGuideDepthReversed=false;
++    struct {bool delayedUsable=false;} lastGuideSafety;
+     LegacyGuideSafety::FrameStamp submittedGuideFrame{};Lemmylevni::FrameProvenance::Token frameToken{};
+     DlssNr::LegacyFrame::SourceStamp guideSource{};LegacyFsr::Stage legacyFsr;unsigned sizeResets=0;
+     std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
+@@ -139,6 +140,8 @@ Context* context=nullptr;std::vector<Context*> contexts;
+ // @@FOLLOW@@
+ bool RenderPost(Context& c,UINT64 serialBefore){
+     bool guides=false;GuideStage stage{};
++    // This post-upscale replay does not bind an SDK reader for delayed guides.
++    struct {Queue* queue=nullptr;} fgReader;
+     context=&c;const bool nrFirst=true,preferNativeXeFgGuides=true;
+     struct{UINT renderWidth,renderHeight;}pending{c.width,c.height};
+     struct{DlssNr::LegacyFrame::SourceStamp source;}attempt{{71,3}};
+diff --git a/tests/test_gl_child_ring113.py b/tests/test_gl_child_ring113.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..efa0c5fe245c6a6150e54e192edf03f3fca5e896
+--- /dev/null
++++ b/tests/test_gl_child_ring113.py
+@@ -0,0 +1,151 @@
++#!/usr/bin/env python3
++"""Execute the complete production GL child Present with controlled GPU completion."""
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import re
++import subprocess
++import sys
++
++DRIVER=r'''
++int main(int argc,char**argv){
++ if(argc!=2)return 2;
++ const std::string mode=argv[1];Lemmylevni::Telemetry::SetEnabled(true);
++ ID3D12Device device;ID3D12CommandQueue queue;
++ ID3D12Resource colours[3],overlays[3],motion,depth;
++ Guides g;g.motion=&motion;g.depth=&depth;
++ OpenGlPresenter p;CHECK(p.Create(reinterpret_cast<HWND>(1),&device,&queue,1280,720,0));
++ Gpu::automatic=false;
++ if(mode=="spurious-wake")spuriousWake=true;
++ const bool first=p.Present(&overlays[0],&colours[0],g,&queue);
++ std::cout<<"first="<<first<<" waits="<<waitGrants.size()<<" max_ms="<<(waitGrants.empty()?0:*std::max_element(waitGrants.begin(),waitGrants.end()))<<std::endl;
++ if(mode=="first-two"){
++   const bool second=p.Present(&overlays[1],&colours[1],g,&queue);
++   std::cout<<"second="<<second<<" waits="<<waitGrants.size()<<std::endl;
++   CHECK(first&&second&&waitGrants.empty());
++   CHECK(hudlessTags.size()==2&&hudlessTags[0]!=hudlessTags[1]);
++   CHECK(resetAllocators.size()==2&&resetAllocators[0]!=resetAllocators[1]);
++   CHECK(resetLists.size()==2&&resetLists[0]!=resetLists[1]);
++ }else if(mode=="reuse-timeout"){
++   CHECK(first);CHECK(p.Present(&overlays[1],&colours[1],g,&queue));
++   const auto submits=Gpu::executes;
++   CHECK(!p.Present(&overlays[2],&colours[2],g,&queue));
++   CHECK(!waitGrants.empty()&&*std::max_element(waitGrants.begin(),waitGrants.end())<=100);
++   CHECK(Gpu::executes==submits&&!p.retiring);
++   Gpu::completed=Gpu::lastSignal;
++   CHECK(p.Present(&overlays[2],&colours[2],g,&queue));
++   std::cout<<"reuse_grant_ms="<<waitGrants.back()<<" submissions_during_timeout=0"<<std::endl;
++ }else if(mode=="reuse-completion"){
++   CHECK(first);CHECK(p.Present(&overlays[1],&colours[1],g,&queue));
++   completeOnWait=true;
++   CHECK(p.Present(&overlays[2],&colours[2],g,&queue));
++   CHECK(waitGrants.size()==1&&waitGrants[0]==100);
++   CHECK(resetAllocators.size()==3&&resetAllocators[0]==resetAllocators[2]);
++ }else if(mode=="queue-barriers"){
++   CHECK(first&&registeredQueue==&queue);
++   CHECK(submittedQueues.size()==1&&submittedQueues[0]==registeredQueue);
++   const std::vector<int> expected{112,10,121,102,10,120,20,30,41,42,43,50};
++   CHECK(operationTrace==expected);
++   ID3D12CommandQueue foreign;
++   CHECK(!p.Present(&overlays[1],&colours[1],g,&foreign));
++   CHECK(operationTrace==expected&&submittedQueues.size()==1);
++   std::cout<<"registered_queue_matches=1 barrier_copy_order=1 foreign_queue_rejected=1"<<std::endl;
++ }else if(mode=="cpu-read-ownership"){
++   CHECK(first);CHECK(!p.CanWrite());
++   CHECK(!p.retiring);
++   Gpu::completed=Gpu::lastSignal;CHECK(p.CanWrite());
++ }else if(mode=="event-lifetime"||mode=="spurious-wake"){
++   if(first){CHECK(p.Present(&overlays[1],&colours[1],g,&queue));CHECK(!p.Present(&overlays[2],&colours[2],g,&queue));}
++   std::cout<<"arms="<<eventArms<<" closed_pending="<<earlyClose<<" open="<<openEvents<<std::endl;
++   CHECK(eventArms==1&&earlyClose==0&&openEvents==1);
++   CHECK(first);
++   const auto submits=Gpu::executes;
++   CHECK(!p.Present(&overlays[2],&colours[2],g,&queue));
++   CHECK(eventArms==1&&earlyClose==0&&openEvents==1&&Gpu::executes==submits&&!p.retiring);
++   Gpu::completed=Gpu::lastSignal;
++   CHECK(p.Present(&overlays[2],&colours[2],g,&queue));
++   Gpu::automatic=true;CHECK(p.Release());CHECK(openEvents==0&&earlyClose==0);
++ }else if(mode=="native-resume"){
++   CHECK(first&&p.visible&&p.enabled);
++   CHECK(!p.CanWrite()&&!p.retiring&&!p.visible&&!p.enabled);
++   bool failed=false;
++   p.Step(reinterpret_cast<HWND>(1),&device,&queue,&overlays[1],&colours[1],g,failed);
++   CHECK(!failed&&!p.retiring);
++   Gpu::completed=Gpu::lastSignal;
++   CHECK(p.CanWrite());
++   p.Step(reinterpret_cast<HWND>(1),&device,&queue,&overlays[2],&colours[2],g,failed);
++   CHECK(!failed&&!p.retiring&&p.visible&&p.enabled);
++ }else if(mode=="removed"){
++   CHECK(first);Gpu::removed=true;
++   CHECK(!p.Present(&overlays[1],&colours[1],g,&queue));
++ }else return 2;
++ Gpu::automatic=true;CHECK(p.Release());
++ std::cout<<"PASS "<<mode<<std::endl;return 0;
++}
++'''
++
++def main():
++    parser=argparse.ArgumentParser();parser.add_argument('--repo',type=Path,required=True);parser.add_argument('--out',type=Path,required=True);args=parser.parse_args()
++    root=args.repo.resolve();out=args.out.resolve();out.mkdir(parents=True,exist_ok=False)
++    sys.path.insert(0,str(root/'tests'))
++    from child_presenter_fixture import render
++    paths={'SETTINGS':'OptiScaler/dlssnr/amd/ChildFgSettings.h','GL':'OptiScaler/dlssnr/amd/FgChildPresenter.h','VK':'OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp','XELL':'OptiScaler/low_latency/input/input_xell.cpp'}
++    sources={k:(root/v).read_text() for k,v in paths.items()}
++    unit=render(root,sources).split('int main(){')[0]
++    needle='HANDLE CreateEventW(void*,BOOL,BOOL,void*){return Gpu::failEvent?nullptr:reinterpret_cast<void*>(1);}int WaitForSingleObject(HANDLE,int){return Gpu::failWait?258:WAIT_OBJECT_0;}void CloseHandle(HANDLE){}'
++    if needle not in unit:raise RuntimeError('fixture Win32 wait boundary changed')
++    unit=unit.replace(needle,r'''std::vector<unsigned> waitGrants;
++HANDLE CreateEventW(void*,BOOL,BOOL,void*){if(Gpu::failEvent)return nullptr;CHECK(nextEvent<64);auto&e=events[nextEvent++];e.open=true;++openEvents;return &e;}
++int WaitForSingleObject(HANDLE h,int ms){CHECK(h&&static_cast<Event*>(h)->open);waitGrants.push_back(ms);if(completeOnWait){Gpu::completed=Gpu::lastSignal;return WAIT_OBJECT_0;}return spuriousWake?WAIT_OBJECT_0:258;}
++void CloseHandle(HANDLE h){auto&e=*static_cast<Event*>(h);CHECK(e.open);if(!Gpu::removed&&e.target>Gpu::completed)++earlyClose;e.open=false;--openEvents;}''')
++    if 'BOOL ResetEvent(' not in unit:
++        unit=unit.replace('std::vector<unsigned> waitGrants;','std::vector<unsigned> waitGrants;\nBOOL ResetEvent(HANDLE h){CHECK(h&&static_cast<Event*>(h)->open);return TRUE;}')
++    if 'WAIT_TIMEOUT=258' not in unit:
++        unit=unit.replace('std::vector<unsigned> waitGrants;','constexpr int WAIT_TIMEOUT=258;\nstd::vector<unsigned> waitGrants;')
++    # Each native Create call produces a distinct identity; singleton doubles would
++    # let a nominal two-slot ring accidentally reuse the same texture/allocator.
++    replacements={
++        'static ID3D12Resource v;p->ptr=&v;return fault==Fault::Resource?-1:0;':
++          'static ID3D12Resource values[32];static unsigned next=0;CHECK(next<32);p->ptr=&values[next++];return fault==Fault::Resource?-1:0;',
++        'static ID3D12CommandAllocator v;p->ptr=&v;return 0;':
++          'static ID3D12CommandAllocator values[32];static unsigned next=0;CHECK(next<32);p->ptr=&values[next++];return 0;',
++        'static ID3D12GraphicsCommandList v;p->ptr=&v;return 0;':
++          'static ID3D12GraphicsCommandList values[32];static unsigned next=0;CHECK(next<32);p->ptr=&values[next++];return 0;',
++        'struct ID3D12CommandList {};':
++          'struct Event{bool open=false;uint64_t target=0;}; Event events[64];unsigned nextEvent=0,eventArms=0,earlyClose=0,openEvents=0;bool spuriousWake=false,completeOnWait=false; void* registeredQueue=nullptr; std::vector<void*> submittedQueues; std::vector<int> operationTrace; std::vector<void*> resetAllocators,resetLists; std::vector<ID3D12Resource*> hudlessTags; struct ID3D12CommandList {};',
++        'int SetEventOnCompletion(uint64_t,HANDLE){return Gpu::failArm?-1:0;}':
++          'int SetEventOnCompletion(uint64_t value,HANDLE h){if(Gpu::failArm)return -1;CHECK(h&&static_cast<Event*>(h)->open);static_cast<Event*>(h)->target=value;++eventArms;return 0;}',
++        'int Reset(ID3D12CommandAllocator*,void*){return fault==Fault::CommandReset?-1:0;}':
++          'int Reset(ID3D12CommandAllocator* allocator,void*){resetAllocators.push_back(allocator);resetLists.push_back(this);return fault==Fault::CommandReset?-1:0;}',
++        'int Tag(void*,void*,unsigned,xefg_swapchain_d3d12_resource_data_t*p){':
++          'int Tag(void*,void*,unsigned,xefg_swapchain_d3d12_resource_data_t*p){operationTrace.push_back(40+p->type);if(p->type==XEFG_SWAPCHAIN_RES_HUDLESS_COLOR)hudlessTags.push_back(p->pResource);',
++        'int Initialize(void*,HWND,DXGI_SWAP_CHAIN_DESC1*,void*,ID3D12CommandQueue*,IDXGIFactory2*,xefg_swapchain_d3d12_init_params_t*){':
++          'int Initialize(void*,HWND,DXGI_SWAP_CHAIN_DESC1*,void*,ID3D12CommandQueue* q,IDXGIFactory2*,xefg_swapchain_d3d12_init_params_t*){registeredQueue=q;',
++        'void ExecuteCommandLists(int,ID3D12CommandList**){++Gpu::executes;}':
++          'void ExecuteCommandLists(int,ID3D12CommandList**){++Gpu::executes;submittedQueues.push_back(this);operationTrace.push_back(20);}',
++        'int Signal(ID3D12Fence*,uint64_t value){++Gpu::signals;':
++          'int Signal(ID3D12Fence*,uint64_t value){++Gpu::signals;operationTrace.push_back(30);',
++        'void CopyResource(ID3D12Resource*,ID3D12Resource*){}':
++          'void CopyResource(ID3D12Resource*,ID3D12Resource*){operationTrace.push_back(10);}',
++        'void Transition(ID3D12GraphicsCommandList*,ID3D12Resource*,int,int){}':
++          'void Transition(ID3D12GraphicsCommandList*,ID3D12Resource*,int before,int after){operationTrace.push_back(100+10*before+after);}',
++        'int Present(int,int){++Gpu::presents;':
++          'int Present(int,int){++Gpu::presents;operationTrace.push_back(50);',
++    }
++    for before,after in replacements.items():
++        if unit.count(before)!=1:raise RuntimeError('D3D boundary changed: '+before)
++        unit=unit.replace(before,after)
++    cpp=out/'child-ring.cpp';cpp.write_text(unit+DRIVER);exe=out/'child-ring' 
++    command=['c++','-include',str(root/'tests/host_progress_boundary_stub.h'),'-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root/'OptiScaler'),str(cpp),'-o',str(exe)]
++    compile=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(compile.stdout+compile.stderr)
++    rows=[]
++    if not compile.returncode:
++        for case in ['first-two','reuse-timeout','reuse-completion','queue-barriers','cpu-read-ownership','removed','event-lifetime','spurious-wake','native-resume']:
++            run=subprocess.run([str(exe),case],capture_output=True,text=True,timeout=15);output=run.stdout+run.stderr
++            rows.append({'case':case,'exit_code':run.returncode,'output':output});(out/(case+'.log')).write_text(output);print(case,run.returncode,output.strip())
++    else:print(compile.stderr)
++    passed=not compile.returncode and len(rows)==9 and all(not row['exit_code'] for row in rows)
++    (out/'results.json').write_text(json.dumps({'passed':passed,'command':command,'compile_exit_code':compile.returncode,'cases':rows,'source_sha256':{paths[k]:hashlib.sha256(t.encode()).hexdigest() for k,t in sources.items()},'windows_executed':False,'gpu_executed':False},indent=2)+'\n')
++    return int(not passed)
++if __name__=='__main__':raise SystemExit(main())
