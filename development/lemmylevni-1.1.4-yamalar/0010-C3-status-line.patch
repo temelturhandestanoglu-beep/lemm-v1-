@@ -1,0 +1,1593 @@
+From 0f5b81f4a64b3aa105d7ba49ac1c22fd4f0c2319 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 12:51:10 +0300
+Subject: [PATCH] C3: show optional Lemmylevni status below FPS
+
+---
+ OptiScaler/Config.cpp                         |   2 +
+ OptiScaler/Config.h                           |   1 +
+ OptiScaler/OptiScaler.vcxproj                 |   1 +
+ OptiScaler/OptiScaler.vcxproj.filters         |   3 +
+ OptiScaler/menu/LemmylevniStatusLine.h        |  35 ++
+ OptiScaler/menu/menu_common.cpp               |  10 +
+ .../evidence/2026-11-30-c3/README.md          |  17 +
+ .../2026-11-30-c3/green/config-auto.log       |   1 +
+ .../2026-11-30-c3/green/config-compile.log    |   0
+ .../2026-11-30-c3/green/config-false.log      |   1 +
+ .../2026-11-30-c3/green/config-invalid.log    |   1 +
+ .../2026-11-30-c3/green/config-missing.log    |   1 +
+ .../2026-11-30-c3/green/config-roundtrip.log  |   1 +
+ .../2026-11-30-c3/green/config-true.log       |   1 +
+ .../2026-11-30-c3/green/config-uppercase.log  |   1 +
+ .../2026-11-30-c3/green/fixture-syntax.log    |   0
+ .../2026-11-30-c3/green/formatter-compile.log |   0
+ .../green/formatter-disabled.log              |   1 +
+ .../green/formatter-initial_baseline.log      |   1 +
+ .../formatter-interval_and_multiple_ticks.log |   1 +
+ .../green/formatter-mfg_snapshot_required.log |   1 +
+ .../green/formatter-motion_precedence.log     |   1 +
+ .../green/formatter-off_on_reset.log          |   1 +
+ ...rmatter-raw_differences_not_normalized.log |   1 +
+ .../2026-11-30-c3/green/frozen-tests.json     |   7 +
+ .../2026-11-30-c3/green/menu-checkbox.log     |   1 +
+ .../2026-11-30-c3/green/menu-compile.log      |   0
+ .../green/menu-overlay_after_line1.log        |   1 +
+ .../green/menu-overlay_detailed.log           |   1 +
+ .../green/menu-overlay_disabled.log           |   1 +
+ .../green/menu-overlay_motion_snapshot.log    |   1 +
+ .../green/menu-overlay_tick_reset.log         |   1 +
+ .../evidence/2026-11-30-c3/green/result.json  | 411 ++++++++++++++++++
+ .../overlay-green/compatibility.json          |  21 +
+ .../2026-11-30-c3/overlay-green/compile.log   |   0
+ .../2026-11-30-c3/overlay-green/results.json  |  75 ++++
+ .../2026-11-30-c3/overlay-red/compile.log     |  39 ++
+ .../2026-11-30-c3/overlay-red/results.json    |  18 +
+ .../2026-11-30-c3/red/fixture-syntax.log      |   0
+ .../2026-11-30-c3/red/formatter-compile.log   |   4 +
+ .../2026-11-30-c3/red/frozen-tests.json       |   7 +
+ .../evidence/2026-11-30-c3/red/result.json    |  68 +++
+ tests/status_line114.cpp.in                   |  73 ++++
+ tests/test_overlay_1471.py                    |  12 +-
+ tests/test_status_line114.py                  | 354 +++++++++++++++
+ 45 files changed, 1175 insertions(+), 3 deletions(-)
+ create mode 100644 OptiScaler/menu/LemmylevniStatusLine.h
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/config-auto.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/config-compile.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/config-false.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/config-invalid.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/config-missing.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/config-roundtrip.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/config-true.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/config-uppercase.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/fixture-syntax.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/formatter-compile.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/formatter-disabled.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/formatter-initial_baseline.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/formatter-interval_and_multiple_ticks.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/formatter-mfg_snapshot_required.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/formatter-motion_precedence.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/formatter-off_on_reset.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/formatter-raw_differences_not_normalized.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/frozen-tests.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/menu-checkbox.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/menu-compile.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_after_line1.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_detailed.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_disabled.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_motion_snapshot.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_tick_reset.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/green/result.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/overlay-green/compatibility.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/overlay-green/compile.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/overlay-green/results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/overlay-red/compile.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/overlay-red/results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/red/fixture-syntax.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/red/formatter-compile.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/red/frozen-tests.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c3/red/result.json
+ create mode 100644 tests/status_line114.cpp.in
+ create mode 100644 tests/test_status_line114.py
+
+diff --git a/OptiScaler/Config.cpp b/OptiScaler/Config.cpp
+index 0f422c43..5735b394 100644
+--- a/OptiScaler/Config.cpp
++++ b/OptiScaler/Config.cpp
+@@ -895,6 +895,7 @@ bool Config::Reload(std::filesystem::path iniPath)
+             ShortcutKey.set_from_config(readShortcut("Menu", "ShortcutKey"));
+             ExtendedLimits.set_from_config(readBool("Menu", "ExtendedLimits"));
+             ShowFps.set_from_config(readBool("Menu", "ShowFps"));
++            LemmylevniStatusLine.set_from_config(readBool("Menu", "LemmylevniStatusLine"));
+             UseHQFont.set_from_config(readBool("Menu", "UseHQFont"));
+             DisableSplash.set_from_config(readBool("Menu", "DisableSplash"));
+ 
+@@ -2271,6 +2272,7 @@ bool Config::SaveIni()
+ 
+         ini.SetValue("Menu", "ExtendedLimits", GetBoolValue(Instance()->ExtendedLimits.value_for_config()).c_str());
+         ini.SetValue("Menu", "ShowFps", GetBoolValue(Instance()->ShowFps.value_for_config()).c_str());
++        ini.SetValue("Menu", "LemmylevniStatusLine", GetBoolValue(Instance()->LemmylevniStatusLine.value_for_config()).c_str());
+         ini.SetValue("Menu", "UseHQFont", GetBoolValue(Instance()->UseHQFont.value_for_config()).c_str());
+         ini.SetValue("Menu", "DisableSplash", GetBoolValue(Instance()->DisableSplash.value_for_config()).c_str());
+ 
+diff --git a/OptiScaler/Config.h b/OptiScaler/Config.h
+index 18c89e6a..a0a0a15c 100644
+--- a/OptiScaler/Config.h
++++ b/OptiScaler/Config.h
+@@ -947,6 +947,7 @@ class Config
+     CustomOptional<int> ShortcutKey { VK_INSERT };
+     CustomOptional<bool> ExtendedLimits { false };
+     CustomOptional<bool> ShowFps { false };
++    CustomOptional<bool> LemmylevniStatusLine { false };
+     /// 0 Top Left, 1 Top Right, 2 Bottom Left, 3 Bottom Right
+     CustomOptional<FpsOverlayPos> FpsOverlayPosition { FpsOverlayPos_TopLeft };
+     /// 0 Only FPS, 1 +Avg FPS & Upscaler info 2 +Frame Time,
+diff --git a/OptiScaler/OptiScaler.vcxproj b/OptiScaler/OptiScaler.vcxproj
+index 4e6b57ca..1c732b45 100644
+--- a/OptiScaler/OptiScaler.vcxproj
++++ b/OptiScaler/OptiScaler.vcxproj
+@@ -618,6 +618,7 @@
+     <ClInclude Include="Logger.h" />
+     <ClInclude Include="LogFilePath.h" />
+     <ClInclude Include="telemetry\LemmylevniMeasure.h" />
++    <ClInclude Include="menu\LemmylevniStatusLine.h" />
+     <ClInclude Include="proxies\NVNGX_Proxy.h" />
+     <ClInclude Include="pch.h" />
+     <ClInclude Include="hooks\Reflex_Hooks.h" />
+diff --git a/OptiScaler/OptiScaler.vcxproj.filters b/OptiScaler/OptiScaler.vcxproj.filters
+index 6826216f..6d2c87d5 100644
+--- a/OptiScaler/OptiScaler.vcxproj.filters
++++ b/OptiScaler/OptiScaler.vcxproj.filters
+@@ -89,6 +89,9 @@
+     <ClInclude Include="telemetry\LemmylevniMeasure.h">
+       <Filter>Header Files</Filter>
+     </ClInclude>
++    <ClInclude Include="menu\LemmylevniStatusLine.h">
++      <Filter>Header Files</Filter>
++    </ClInclude>
+     <ClInclude Include="diagnostics\FaultEvidence.h"><Filter>Header Files</Filter></ClInclude>
+     <ClInclude Include="diagnostics\FaultEvidenceState.h"><Filter>Header Files</Filter></ClInclude>
+     <ClInclude Include="diagnostics\FaultEvidenceRetention.h"><Filter>Header Files</Filter></ClInclude>
+diff --git a/OptiScaler/menu/LemmylevniStatusLine.h b/OptiScaler/menu/LemmylevniStatusLine.h
+new file mode 100644
+index 00000000..9ed81358
+--- /dev/null
++++ b/OptiScaler/menu/LemmylevniStatusLine.h
+@@ -0,0 +1,35 @@
++#pragma once
++#include "../telemetry/LemmylevniMeasure.h"
++
++namespace Lemmylevni::StatusLine {
++struct State {
++    bool initialized=false;
++    double previousMs=0;
++    std::uint64_t previousLate=0,previousNrSkipped=0;
++    std::uint64_t latePerSecond=0,nrSkippedPerSecond=0;
++};
++
++// The caller owns one sampling state; formatting has no ImGui dependency.
++inline std::string Format(State& state,bool enabled,double nowMs,bool hasSnapshot,
++                          bool usingF5,bool legacyEngine,bool mfgEligible) {
++    if(!enabled){state={};return {};}
++    const auto total=[](Measure::Counter counter){
++        return Measure::Totals[static_cast<std::size_t>(counter)].load(std::memory_order_relaxed);
++    };
++    const auto late=total(Measure::Counter::F5CutLate);
++    const auto skipped=total(Measure::Counter::NrCapSkip)+total(Measure::Counter::NrQueueBusy);
++    if(!state.initialized || nowMs<state.previousMs){
++        state={true,nowMs,late,skipped,0,0};
++    } else if(nowMs-state.previousMs>=1000.0){
++        state.latePerSecond=late-state.previousLate;
++        state.nrSkippedPerSecond=skipped-state.previousNrSkipped;
++        state.previousMs=nowMs;
++        state.previousLate=late;
++        state.previousNrSkipped=skipped;
++    }
++    const char* motion=!hasSnapshot?"Oyun":usingF5?"F5":legacyEngine?"Legacy":"Oyun";
++    return std::string("Hareket: ")+motion+" | MFG uygun: "+(hasSnapshot&&mfgEligible?"evet":"hayır")+
++        " | Geç kesme/sn: "+std::to_string(state.latePerSecond)+
++        " | NR atlanan/sn: "+std::to_string(state.nrSkippedPerSecond);
++}
++}
+diff --git a/OptiScaler/menu/menu_common.cpp b/OptiScaler/menu/menu_common.cpp
+index 7544d90a..b298643e 100644
+--- a/OptiScaler/menu/menu_common.cpp
++++ b/OptiScaler/menu/menu_common.cpp
+@@ -7,6 +7,7 @@
+ #include "LemmylevniLocale.h"
+ #include "MfgTelemetryMenu.h"
+ #include <telemetry/LemmylevniMeasure.h>
++#include <menu/LemmylevniStatusLine.h>
+ #include "DiagnosticReportMenu.h"
+ #include "PresentationObserverHost.h"
+ #include "XeFgOverlayText.h"
+@@ -2919,6 +2920,12 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
+             else
+                 lines.push_back({ StrFmt("%s | %s%s%s%s", api.c_str(), fpsPart.c_str(), fgText.c_str(),
+                                          featurePart.c_str(), neuralPart.c_str()) });
++            static Lemmylevni::StatusLine::State statusLineState;
++            if(config->LemmylevniStatusLine.value_or_default()){
++                const auto snapshot=DlssNr::AmdBridge::LegacyGuideStatus();
++                lines.push_back({Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
++                    snapshot.usingF5,config->LegacyFlowEngine.value_or_default()==0,snapshot.mfgEligible)});
++            } else statusLineState={};
+             if (!dlssgRatePart.empty())
+                 lines.push_back({dlssgRatePart});
+ 
+@@ -11515,6 +11522,9 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
+             else if(ImGui::Button("60 saniyelik ölçüm başlat##Measure114"))Lemmylevni::Measure::Start(Util::MillisecondsNow());
+             if(auto s=Lemmylevni::Measure::LastSummary();!s.empty())ImGui::TextWrapped("%s",s.c_str());
+             ImGui::TextWrapped("Sonuç OptiScaler.log ile aynı klasörde Lemmylevni-Olcum-*.txt dosyasına yazılır.");
++            bool statusLine=ctx.config->LemmylevniStatusLine.value_or_default();
++            if(ImGui::Checkbox("FPS katmanında Lemmylevni durum satırı##StatusLine114",&statusLine))
++                ctx.config->LemmylevniStatusLine=statusLine;
+             int waitBudget=ctx.config->NrQueueBudgetMs.value_or_default();
+             bool bounded=waitBudget>=0;
+             if(ImGui::Checkbox("Önceki NR işini beklemeyi sınırla##NrQueue136",&bounded))
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/README.md b/docs/superpowers/evidence/2026-11-30-c3/README.md
+new file mode 100644
+index 00000000..7db8eb52
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/README.md
+@@ -0,0 +1,17 @@
++# C3 — FPS katmanında Lemmylevni durum satırı
++
++Durum: **TAMAM**. `[Menu] LemmylevniStatusLine=false` varsayılanı, gerçek Config bool okuma/yazması ve MFG telemetri bölümündeki istenen Checkbox eklendi. FPS katmanında Line 1'in hemen ardından ayrı satır gösterilir. Kapalıyken metin üretilmez; açılışta mevcut sayaçlar başlangıç alınır.
++
++Hareket kaynağı mevcut snapshot varlığı (`context!=0`), `usingF5` önceliği ve tanımlı Legacy motoru (`LegacyFlowEngine==0`) ile seçilir. Snapshot yokken Oyun / MFG hayır gösterilir. F5CutLate ve NrCapSkip+NrQueueBusy ham farkları statik örnekleme durumuyla 1000 ms'de bir güncellenir. Talimattaki gibi farklar kullanılır; aralığa göre ek normalizasyon yapılmaz. İsteğe bağlı satır kapatıldığında örnekleme sıfırlanır. Biçim fonksiyonu ImGui'den bağımsızdır.
++
++## RED → GREEN
++
++Dondurulan fixture yalnız bildirimlerle söz dizimini geçti. Gerçek başlangıç kaynağında yeni başlık ve Config alanı bulunmadığı için RED oldu; 20 davranış vakası çalışmış sayılmadı. Üretim eklendikten sonra aynı test baytlarıyla **20/20 GREEN**: formatter 7, gerçek Config/SimpleIni 7, gerçek menü parçası/checkbox 6. Kaynak ve test SHA-256 değerleri raporlarda; test boyunca kaynak değişmedi.
++
++Gerçek menü kodu Line 1 başlangıcından sonraki oran satırına kadar aynen çıkarılıp çalıştırılır; ayrı bir overlay algoritması kullanılmaz. Checkbox okuma/atama ifadeleri de gerçek kaynak parçalarıdır. Snapshot, Config depolaması ve zaman sınırları kontrollüdür; gerçek Measure::Totals ve biçim fonksiyonu çalışır.
++
++Bağımsız kod incelemesinde kritik/önemli kusur bulunmadı. Bu CPU kabulüdür; Windows, fiziksel GPU ve oyun çalıştırılmadı. D'de son temiz kaynak üzerinde tekrar doğrulanacaktır.
++
++## Eski overlay fixture uyumu
++
++Mevcut `test_overlay_1471.py`, eklenen gerçek kodu otomatik çıkardığından önce eksik Config/helper/snapshot bağlarıyla derleme RED'i verdi; 11 vaka çalışmış sayılmadı. Yalnız gerçek başlıklar, iki Config alanı, Snapshot getter sınırı ve yerel Config pointer'ı eklendi. Aynı 11 eski beklentiyle **11/11 GREEN**. Extraction başlangıcı, C++ vaka gövdeleri ve Python vaka/rapor sonu tabanla byte düzeyinde aynı; karşılaştırma `overlay-green/compatibility.json` içinde. Üretim değişmeden doğrulandı.
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/config-auto.log b/docs/superpowers/evidence/2026-11-30-c3/green/config-auto.log
+new file mode 100644
+index 00000000..736bdea9
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/config-auto.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"auto","effective":false,"saved_value":"auto"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/config-compile.log b/docs/superpowers/evidence/2026-11-30-c3/green/config-compile.log
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/config-false.log b/docs/superpowers/evidence/2026-11-30-c3/green/config-false.log
+new file mode 100644
+index 00000000..7c708f9c
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/config-false.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"false","effective":false,"saved_value":"auto"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/config-invalid.log b/docs/superpowers/evidence/2026-11-30-c3/green/config-invalid.log
+new file mode 100644
+index 00000000..72db283f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/config-invalid.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"invalid","effective":false,"saved_value":"auto"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/config-missing.log b/docs/superpowers/evidence/2026-11-30-c3/green/config-missing.log
+new file mode 100644
+index 00000000..c41ece15
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/config-missing.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"missing","effective":false,"saved_value":"auto"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/config-roundtrip.log b/docs/superpowers/evidence/2026-11-30-c3/green/config-roundtrip.log
+new file mode 100644
+index 00000000..9fc755f4
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/config-roundtrip.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"roundtrip","effective":true,"saved_value":"true"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/config-true.log b/docs/superpowers/evidence/2026-11-30-c3/green/config-true.log
+new file mode 100644
+index 00000000..aa7a17a9
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/config-true.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"true","effective":true,"saved_value":"true"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/config-uppercase.log b/docs/superpowers/evidence/2026-11-30-c3/green/config-uppercase.log
+new file mode 100644
+index 00000000..5fd3f24b
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/config-uppercase.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"uppercase","effective":true,"saved_value":"true"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/fixture-syntax.log b/docs/superpowers/evidence/2026-11-30-c3/green/fixture-syntax.log
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/formatter-compile.log b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-compile.log
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/formatter-disabled.log b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-disabled.log
+new file mode 100644
+index 00000000..6aa01afa
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-disabled.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"disabled"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/formatter-initial_baseline.log b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-initial_baseline.log
+new file mode 100644
+index 00000000..7f1dc813
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-initial_baseline.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"initial_baseline"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/formatter-interval_and_multiple_ticks.log b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-interval_and_multiple_ticks.log
+new file mode 100644
+index 00000000..d8e93f6d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-interval_and_multiple_ticks.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"interval_and_multiple_ticks"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/formatter-mfg_snapshot_required.log b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-mfg_snapshot_required.log
+new file mode 100644
+index 00000000..6eebc828
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-mfg_snapshot_required.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"mfg_snapshot_required"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/formatter-motion_precedence.log b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-motion_precedence.log
+new file mode 100644
+index 00000000..d3639e46
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-motion_precedence.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"motion_precedence"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/formatter-off_on_reset.log b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-off_on_reset.log
+new file mode 100644
+index 00000000..99a89628
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-off_on_reset.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"off_on_reset"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/formatter-raw_differences_not_normalized.log b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-raw_differences_not_normalized.log
+new file mode 100644
+index 00000000..a3997f28
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/formatter-raw_differences_not_normalized.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"raw_differences_not_normalized"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/frozen-tests.json b/docs/superpowers/evidence/2026-11-30-c3/green/frozen-tests.json
+new file mode 100644
+index 00000000..f786f679
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/frozen-tests.json
+@@ -0,0 +1,7 @@
++{
++  "head": "b4c340913f96f1ff8377589b62de40b0307b41d4",
++  "test_sha256": {
++    "tests/test_status_line114.py": "be337b4a63c557a7bebaf19cd2c9258508ae77325af4bdbf249738ef87de4a95",
++    "tests/status_line114.cpp.in": "124b838fc29911a450ff85d0e76057ade51fa945a123187f0740c1089ee117e2"
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/menu-checkbox.log b/docs/superpowers/evidence/2026-11-30-c3/green/menu-checkbox.log
+new file mode 100644
+index 00000000..07e07ab6
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/menu-checkbox.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"checkbox"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/menu-compile.log b/docs/superpowers/evidence/2026-11-30-c3/green/menu-compile.log
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_after_line1.log b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_after_line1.log
+new file mode 100644
+index 00000000..c580330d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_after_line1.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"overlay_after_line1"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_detailed.log b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_detailed.log
+new file mode 100644
+index 00000000..618d6bb3
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_detailed.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"overlay_detailed"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_disabled.log b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_disabled.log
+new file mode 100644
+index 00000000..0b213e67
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_disabled.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"overlay_disabled"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_motion_snapshot.log b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_motion_snapshot.log
+new file mode 100644
+index 00000000..8c4b1964
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_motion_snapshot.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"overlay_motion_snapshot"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_tick_reset.log b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_tick_reset.log
+new file mode 100644
+index 00000000..2995eec8
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/menu-overlay_tick_reset.log
+@@ -0,0 +1 @@
++{"passed":true,"case":"overlay_tick_reset"}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/green/result.json b/docs/superpowers/evidence/2026-11-30-c3/green/result.json
+new file mode 100644
+index 00000000..67545d99
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/green/result.json
+@@ -0,0 +1,411 @@
++{
++  "schema": "lemmylevni-c3-status-line-114-v1",
++  "head": "b4c340913f96f1ff8377589b62de40b0307b41d4",
++  "source_sha256": {
++    "OptiScaler/menu/LemmylevniStatusLine.h": "2b86e73834ed06695e2deb0cdab5cd0fb3144efd1623fbcb035e446c197cf4e2",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/Config.h": "d3b34db3026f3c5733713930b6348c6454a8a043077dfbefd3d352c75a5e3d0c",
++    "OptiScaler/Config.cpp": "b44bad15814a2fcb13af7ac1757d8ee6d61af1f857fa428cb031f510fbd4c185",
++    "OptiScaler/menu/menu_common.cpp": "f399073203b48a6be5af075892faa7f2315eb801688348b35f899dcadd8bed7c",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
++    "OptiScaler/dlssnr/backend/LegacyFrameHistory.h": "f19e43c4c174873f43e75eda806b4897457ed668e9102e27c2d12b464b1a0ec0",
++    "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8",
++    "external/simpleini/SimpleIni.h": "969e5b019ba5dfd9f40e9a618f18669c761da20a25026ef0531e4edb769bd86e"
++  },
++  "test_sha256": {
++    "tests/test_status_line114.py": "be337b4a63c557a7bebaf19cd2c9258508ae77325af4bdbf249738ef87de4a95",
++    "tests/status_line114.cpp.in": "124b838fc29911a450ff85d0e76057ade51fa945a123187f0740c1089ee117e2"
++  },
++  "cases_expected": 20,
++  "actual_production": true,
++  "executed": [
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter",
++        "disabled"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter-disabled.log",
++      "log_sha256": "0fa3628ce606ec5902ef7cbacb93a813c32541c1dbc1bc5dd5c2058dd3f407fb",
++      "group": "formatter",
++      "case": "disabled",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter",
++        "motion_precedence"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter-motion_precedence.log",
++      "log_sha256": "f3d406bc3a5edd2d10fd640f4ec8ee9b48d1ed548dc84bf38d798e90530c18a5",
++      "group": "formatter",
++      "case": "motion_precedence",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter",
++        "mfg_snapshot_required"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter-mfg_snapshot_required.log",
++      "log_sha256": "06952f661edf51ffefe94d9449ff67e28e27a42ca28024a26b332f253fb24b24",
++      "group": "formatter",
++      "case": "mfg_snapshot_required",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter",
++        "initial_baseline"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter-initial_baseline.log",
++      "log_sha256": "a7470fc1c5b13d20425fac2d04de8ff22ffa793877641d8a10cb5f8525b20175",
++      "group": "formatter",
++      "case": "initial_baseline",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter",
++        "interval_and_multiple_ticks"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter-interval_and_multiple_ticks.log",
++      "log_sha256": "c11bdd38a21b7df1302327711c7144d339d9a1211a0b9e2dbaa85cb1adbf0a25",
++      "group": "formatter",
++      "case": "interval_and_multiple_ticks",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter",
++        "raw_differences_not_normalized"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter-raw_differences_not_normalized.log",
++      "log_sha256": "307dae16488117616b9b6b9b2685104f9917867befdd842f839cc27f8da2f962",
++      "group": "formatter",
++      "case": "raw_differences_not_normalized",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter",
++        "off_on_reset"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter-off_on_reset.log",
++      "log_sha256": "c5cd8d1cda65adc2e327df5c92c51235a2b9feb03f1d6263a9f55297780bd7a1",
++      "group": "formatter",
++      "case": "off_on_reset",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config",
++        "missing"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config-missing.log",
++      "log_sha256": "d47888b18193fa39958bbd7d9b7ca3fc64f61b9656217a6f9b3de30d3b58b29b",
++      "group": "config",
++      "case": "missing",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config",
++        "false"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config-false.log",
++      "log_sha256": "5105acdeb899a70806503771e92a7d55197cd7184648dd14c574c0cb61800fa9",
++      "group": "config",
++      "case": "false",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config",
++        "true"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config-true.log",
++      "log_sha256": "4cd951861bd949d352516d68a27c0bd214d9f6cad7ec5ddd906a3b9a02e7308c",
++      "group": "config",
++      "case": "true",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config",
++        "auto"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config-auto.log",
++      "log_sha256": "ac1e2007189a407f16ff35c7350fc7046fd17a8e85d9eed1b4b348b3904a0c19",
++      "group": "config",
++      "case": "auto",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config",
++        "invalid"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config-invalid.log",
++      "log_sha256": "7cbbfeff84df1fa8c692fa692967e665e19cdae53161bf2790e743079d911d92",
++      "group": "config",
++      "case": "invalid",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config",
++        "uppercase"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config-uppercase.log",
++      "log_sha256": "9dd0471c9480325cd1778d0873da43762745d6cdc1f4febcd5a49b4356ed5176",
++      "group": "config",
++      "case": "uppercase",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config",
++        "roundtrip"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config-roundtrip.log",
++      "log_sha256": "b321e68716ef698dd06931dfd93a7f010e0d70c71777ac343268a7fcb211d589",
++      "group": "config",
++      "case": "roundtrip",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu",
++        "overlay_disabled"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu-overlay_disabled.log",
++      "log_sha256": "3e12a130bb9eab2e2d8f50a58de1c77c628cc3624d1262f0e8295ef35d7e23d4",
++      "group": "menu",
++      "case": "overlay_disabled",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu",
++        "overlay_after_line1"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu-overlay_after_line1.log",
++      "log_sha256": "8ec9224f00951a49d6c0e65819fdbcf56e3b5a8449cd084a036b3418428da15d",
++      "group": "menu",
++      "case": "overlay_after_line1",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu",
++        "overlay_detailed"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu-overlay_detailed.log",
++      "log_sha256": "d44fb09c2961b5e7d91c58712100b53c8b425745e34786642950fc1eb951834a",
++      "group": "menu",
++      "case": "overlay_detailed",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu",
++        "overlay_motion_snapshot"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu-overlay_motion_snapshot.log",
++      "log_sha256": "82f2846bda66e274a0bffc89c63168c766e5acabb69d0c9fe60eb9f6a2e31a47",
++      "group": "menu",
++      "case": "overlay_motion_snapshot",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu",
++        "overlay_tick_reset"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu-overlay_tick_reset.log",
++      "log_sha256": "d7ec5e911e54372a5698f800cdb343f78e2895f8cc12da8199696a349bdc42ab",
++      "group": "menu",
++      "case": "overlay_tick_reset",
++      "passed": true
++    },
++    {
++      "command": [
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu",
++        "checkbox"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu-checkbox.log",
++      "log_sha256": "47de5911e084c0e9a96d8a5857eec0cc8d46b9cebe920a1d48b7b5ae7f5ee0ed",
++      "group": "menu",
++      "case": "checkbox",
++      "passed": true
++    }
++  ],
++  "compiles": {
++    "formatter": {
++      "command": [
++        "c++",
++        "-std=c++20",
++        "-O0",
++        "-pthread",
++        "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++        "-I/workspace/scratch/a61e04918716/src/external/simpleini",
++        "-I/workspace/scratch/a61e04918716/src/external/spdlog/include/spdlog/fmt/bundled",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter.cpp",
++        "-o",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter-compile.log",
++      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    "config": {
++      "command": [
++        "c++",
++        "-std=c++20",
++        "-O0",
++        "-pthread",
++        "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++        "-I/workspace/scratch/a61e04918716/src/external/simpleini",
++        "-I/workspace/scratch/a61e04918716/src/external/spdlog/include/spdlog/fmt/bundled",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config.cpp",
++        "-o",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/config-compile.log",
++      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    "menu": {
++      "command": [
++        "c++",
++        "-std=c++20",
++        "-O0",
++        "-pthread",
++        "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++        "-I/workspace/scratch/a61e04918716/src/external/simpleini",
++        "-I/workspace/scratch/a61e04918716/src/external/spdlog/include/spdlog/fmt/bundled",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu.cpp",
++        "-o",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 0,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/menu-compile.log",
++      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    }
++  },
++  "errors": [],
++  "fragments": {
++    "config.OPTIONAL": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-config-optional.txt",
++      "sha256": "901f0bc2ed70ea2f816cb956f14d1daadf1789bb1b8947141130078109701e88"
++    },
++    "config.DECLARATION": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-config-declaration.txt",
++      "sha256": "a4044d621dcd2bfc17e07d7c143b4a0c2bcd2df8abb03da56360c26f098bf0e9"
++    },
++    "config.READ": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-config-read.txt",
++      "sha256": "3094d541bf76a3dfa7eb5d6535df98404ee8fc3febc5f6818aea317c8a8d3f1e"
++    },
++    "config.SAVE": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-config-save.txt",
++      "sha256": "db2cf5ecd63d3f446524c6bc52b9cdfded5adcff02f05f9dd1a54015598669d5"
++    },
++    "config.GET_BOOL": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-config-get_bool.txt",
++      "sha256": "0b4227488de01b281a0147fd5e15f98305f85a2cd5b37a57aa5d930aa08df8e3"
++    },
++    "config.READ_STRING": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-config-read_string.txt",
++      "sha256": "517d5de969ed6cf299db8cc296ba06a7719ae404a2238a6cbaa39a013a8f1644"
++    },
++    "config.READ_BOOL": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-config-read_bool.txt",
++      "sha256": "3ffd77582e27881a2e0457bdb21dab44353e4b1413db0d644186c786b137e15a"
++    },
++    "menu.OPTIONAL": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-menu-optional.txt",
++      "sha256": "901f0bc2ed70ea2f816cb956f14d1daadf1789bb1b8947141130078109701e88"
++    },
++    "menu.DECLARATION": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-menu-declaration.txt",
++      "sha256": "a4044d621dcd2bfc17e07d7c143b4a0c2bcd2df8abb03da56360c26f098bf0e9"
++    },
++    "menu.LEGACY_DECLARATION": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-menu-legacy_declaration.txt",
++      "sha256": "5eb96477321f4377670035fdcfb646727f05ab6010c9ef0647eb248e8852fb02"
++    },
++    "menu.OVERLAY": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-menu-overlay.txt",
++      "sha256": "52d4e2416ecfa51ee479b887c0d4e5b3d573703f6df0ad2bfb3de89e662a5d05"
++    },
++    "menu.CHECKBOX": {
++      "path": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/actual-menu-checkbox.txt",
++      "sha256": "997b406dedaa33e7ddf960b0e6574112c844516d27fed43d5ae6eac8647c3264"
++    }
++  },
++  "declaration_only_syntax": {
++    "command": [
++      "c++",
++      "-std=c++20",
++      "-O0",
++      "-pthread",
++      "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++      "-I/workspace/scratch/a61e04918716/src/external/simpleini",
++      "-I/workspace/scratch/a61e04918716/src/external/spdlog/include/spdlog/fmt/bundled",
++      "-DC3_STATUS_HEADER=\"/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/declarations-only.h\"",
++      "-fsyntax-only",
++      "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/formatter.cpp"
++    ],
++    "cwd": "/workspace/scratch/a61e04918716/src",
++    "exit_code": 0,
++    "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-green/fixture-syntax.log",
++    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++  },
++  "source_unchanged": true,
++  "passed_cases": 20,
++  "passed": true
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/overlay-green/compatibility.json b/docs/superpowers/evidence/2026-11-30-c3/overlay-green/compatibility.json
+new file mode 100644
+index 00000000..b96a9a3e
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/overlay-green/compatibility.json
+@@ -0,0 +1,21 @@
++{
++  "schema": 1,
++  "passed": true,
++  "case_count": 11,
++  "passed_cases": 11,
++  "test_sha256": "1c92077bf9a09b19b6e160fdd3227785fe9e8cd7e9732aa9dcefdb23a8f26aa6",
++  "original_test_sha256": "2e7f3c6c7b2760ef9f643ad411786dc5cee91dfb4bc1be41582cbc8f23b90181",
++  "expectations_and_case_runner_byte_identical": true,
++  "extraction_prefix_byte_identical": true,
++  "expectations_and_case_runner_sha256": "015d9f3ad5e93117ccf2150b1d5527c10a37b161c64bf7135843b1022070bfdb",
++  "production_sources_sha256": {
++    "OptiScaler/menu/menu_common.cpp": "f399073203b48a6be5af075892faa7f2315eb801688348b35f899dcadd8bed7c",
++    "OptiScaler/menu/LemmylevniStatusLine.h": "2b86e73834ed06695e2deb0cdab5cd0fb3144efd1623fbcb035e446c197cf4e2",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d"
++  },
++  "compile_log_bytes": 0,
++  "results_sha256": "76cca4e15c7d03484376d161e47abe6429fae9f8dbe6b441b6cfebf26b8e2e8e",
++  "windows_executed": false,
++  "physical_gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/overlay-green/compile.log b/docs/superpowers/evidence/2026-11-30-c3/overlay-green/compile.log
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/overlay-green/results.json b/docs/superpowers/evidence/2026-11-30-c3/overlay-green/results.json
+new file mode 100644
+index 00000000..dbd2317f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/overlay-green/results.json
+@@ -0,0 +1,75 @@
++{
++  "cases": [
++    {
++      "case": "fps-no-inferred-base",
++      "exit_code": 0,
++      "stdout": "PASS fps-no-inferred-base\n",
++      "stderr": ""
++    },
++    {
++      "case": "fps-unknown",
++      "exit_code": 0,
++      "stdout": "PASS fps-unknown\n",
++      "stderr": ""
++    },
++    {
++      "case": "fps-output-source",
++      "exit_code": 0,
++      "stdout": "PASS fps-output-source\n",
++      "stderr": ""
++    },
++    {
++      "case": "fps-bridge",
++      "exit_code": 0,
++      "stdout": "PASS fps-bridge\n",
++      "stderr": ""
++    },
++    {
++      "case": "fps-xefg",
++      "exit_code": 0,
++      "stdout": "PASS fps-xefg\n",
++      "stderr": ""
++    },
++    {
++      "case": "fps-apex",
++      "exit_code": 0,
++      "stdout": "PASS fps-apex\n",
++      "stderr": ""
++    },
++    {
++      "case": "nr-disabled",
++      "exit_code": 0,
++      "stdout": "PASS nr-disabled\n",
++      "stderr": ""
++    },
++    {
++      "case": "nr-no-model",
++      "exit_code": 0,
++      "stdout": "PASS nr-no-model\n",
++      "stderr": ""
++    },
++    {
++      "case": "nr-tags-disabled",
++      "exit_code": 0,
++      "stdout": "PASS nr-tags-disabled\n",
++      "stderr": ""
++    },
++    {
++      "case": "nr-compare-disabled",
++      "exit_code": 0,
++      "stdout": "PASS nr-compare-disabled\n",
++      "stderr": ""
++    },
++    {
++      "case": "nr-active",
++      "exit_code": 0,
++      "stdout": "PASS nr-active\n",
++      "stderr": ""
++    }
++  ],
++  "production_sha256": "4f1e4b811bc20505e2a98dd7a363eefdca7d810f80be04ba2d748b80c08d4802",
++  "gpu_executed": false,
++  "windows_executed": false,
++  "imgui": "real CPU draw lists, stb rasterizer; production FreeType",
++  "scope": "Production FPS text block and NR comparison draw function; controlled Config/timing/FG boundaries"
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/overlay-red/compile.log b/docs/superpowers/evidence/2026-11-30-c3/overlay-red/compile.log
+new file mode 100644
+index 00000000..7694136b
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/overlay-red/compile.log
+@@ -0,0 +1,39 @@
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-overlay-red/overlay.cpp: In function ‘std::string Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)’:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-overlay-red/overlay.cpp:178:32: error: ‘StatusLine’ in namespace ‘Lemmylevni’ does not name a type
++  178 |             static Lemmylevni::StatusLine::State statusLineState;
++      |                                ^~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-overlay-red/overlay.cpp:179:16: error: ‘config’ was not declared in this scope; did you mean ‘Config’?
++  179 |             if(config->LemmylevniStatusLine.value_or_default()){
++      |                ^~~~~~
++      |                Config
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-overlay-red/overlay.cpp:180:56: error: ‘LegacyGuideStatus’ is not a member of ‘DlssNr::AmdBridge’
++  180 |                 const auto snapshot=DlssNr::AmdBridge::LegacyGuideStatus();
++      |                                                        ^~~~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-overlay-red/overlay.cpp:181:46: error: ‘Lemmylevni::StatusLine’ has not been declared
++  181 |                 lines.push_back({Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
++      |                                              ^~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-overlay-red/overlay.cpp:181:65: error: ‘statusLineState’ was not declared in this scope
++  181 |                 lines.push_back({Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
++      |                                                                 ^~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-overlay-red/overlay.cpp:181:32: error: no matching function for call to ‘std::vector<Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine>::push_back(<brace-enclosed initializer list>)’
++  181 |                 lines.push_back({Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
++      |                 ~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++  182 |                     snapshot.usingF5,config->LegacyFlowEngine.value_or_default()==0,snapshot.mfgEligible)});
++      |                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++In file included from /usr/include/c++/14/vector:66,
++                 from /workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-overlay-red/overlay.cpp:14:
++/usr/include/c++/14/bits/stl_vector.h:1283:7: note: candidate: ‘constexpr void std::vector<_Tp, _Alloc>::push_back(const value_type&) [with _Tp = Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine; _Alloc = std::allocator<Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine>; value_type = Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine]’
++ 1283 |       push_back(const value_type& __x)
++      |       ^~~~~~~~~
++/usr/include/c++/14/bits/stl_vector.h:1283:35: note:   no known conversion for argument 1 from ‘<brace-enclosed initializer list>’ to ‘const std::vector<Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine>::value_type&’ {aka ‘const Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine&’}
++ 1283 |       push_back(const value_type& __x)
++      |                 ~~~~~~~~~~~~~~~~~~^~~
++/usr/include/c++/14/bits/stl_vector.h:1300:7: note: candidate: ‘constexpr void std::vector<_Tp, _Alloc>::push_back(value_type&&) [with _Tp = Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine; _Alloc = std::allocator<Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine>; value_type = Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine]’
++ 1300 |       push_back(value_type&& __x)
++      |       ^~~~~~~~~
++/usr/include/c++/14/bits/stl_vector.h:1300:30: note:   no known conversion for argument 1 from ‘<brace-enclosed initializer list>’ to ‘std::vector<Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine>::value_type&&’ {aka ‘Fps(Fg*, bool, Context, double, double, int, DLSSG_Dx12*)::OverlayLine&&’}
++ 1300 |       push_back(value_type&& __x)
++      |                 ~~~~~~~~~~~~~^~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-overlay-red/overlay.cpp:183:20: error: ‘statusLineState’ was not declared in this scope
++  183 |             } else statusLineState={};
++      |                    ^~~~~~~~~~~~~~~
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/overlay-red/results.json b/docs/superpowers/evidence/2026-11-30-c3/overlay-red/results.json
+new file mode 100644
+index 00000000..16278e9b
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/overlay-red/results.json
+@@ -0,0 +1,18 @@
++{
++  "schema": 1,
++  "passed": false,
++  "stage": "compile",
++  "exit_code": 1,
++  "expected_cases": 11,
++  "executed_cases": 0,
++  "failure_kind": "missing mechanical fixture bindings",
++  "test_sha256": "2e7f3c6c7b2760ef9f643ad411786dc5cee91dfb4bc1be41582cbc8f23b90181",
++  "compile_log_sha256": "3288819cc3c6cb5534c10235cffc8deb9e32e82cdc596baa8f9ec2071f05f2c6",
++  "missing_symbols": [
++    "Lemmylevni::StatusLine",
++    "local config pointer",
++    "DlssNr::AmdBridge::LegacyGuideStatus"
++  ],
++  "windows_executed": false,
++  "physical_gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/red/fixture-syntax.log b/docs/superpowers/evidence/2026-11-30-c3/red/fixture-syntax.log
+new file mode 100644
+index 00000000..e69de29b
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/red/formatter-compile.log b/docs/superpowers/evidence/2026-11-30-c3/red/formatter-compile.log
+new file mode 100644
+index 00000000..1b553686
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/red/formatter-compile.log
+@@ -0,0 +1,4 @@
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-red/formatter.cpp:10:26: fatal error: menu/LemmylevniStatusLine.h: No such file or directory
++   10 | #define C3_STATUS_HEADER "menu/LemmylevniStatusLine.h"
++      |                          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++compilation terminated.
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/red/frozen-tests.json b/docs/superpowers/evidence/2026-11-30-c3/red/frozen-tests.json
+new file mode 100644
+index 00000000..f786f679
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/red/frozen-tests.json
+@@ -0,0 +1,7 @@
++{
++  "head": "b4c340913f96f1ff8377589b62de40b0307b41d4",
++  "test_sha256": {
++    "tests/test_status_line114.py": "be337b4a63c557a7bebaf19cd2c9258508ae77325af4bdbf249738ef87de4a95",
++    "tests/status_line114.cpp.in": "124b838fc29911a450ff85d0e76057ade51fa945a123187f0740c1089ee117e2"
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c3/red/result.json b/docs/superpowers/evidence/2026-11-30-c3/red/result.json
+new file mode 100644
+index 00000000..0bb234bb
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c3/red/result.json
+@@ -0,0 +1,68 @@
++{
++  "schema": "lemmylevni-c3-status-line-114-v1",
++  "head": "b4c340913f96f1ff8377589b62de40b0307b41d4",
++  "source_sha256": {
++    "OptiScaler/menu/LemmylevniStatusLine.h": null,
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/Config.h": "2a408eb7d2f071d757e40a11e4a2b756947f6ae952a595636aee3baf84dff32c",
++    "OptiScaler/Config.cpp": "5771e4da487e9d857dab479f4c44c76c836671115000d72f57f929b75eb3cdac",
++    "OptiScaler/menu/menu_common.cpp": "bf1dda5367a5058fdb92446ecf4aa262be6392c4d4191d7d97a0a8c99798dbb0",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
++    "OptiScaler/dlssnr/backend/LegacyFrameHistory.h": "f19e43c4c174873f43e75eda806b4897457ed668e9102e27c2d12b464b1a0ec0",
++    "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8",
++    "external/simpleini/SimpleIni.h": "969e5b019ba5dfd9f40e9a618f18669c761da20a25026ef0531e4edb769bd86e"
++  },
++  "test_sha256": {
++    "tests/test_status_line114.py": "be337b4a63c557a7bebaf19cd2c9258508ae77325af4bdbf249738ef87de4a95",
++    "tests/status_line114.cpp.in": "124b838fc29911a450ff85d0e76057ade51fa945a123187f0740c1089ee117e2"
++  },
++  "cases_expected": 20,
++  "actual_production": true,
++  "executed": [],
++  "compiles": {
++    "formatter": {
++      "command": [
++        "c++",
++        "-std=c++20",
++        "-O0",
++        "-pthread",
++        "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++        "-I/workspace/scratch/a61e04918716/src/external/simpleini",
++        "-I/workspace/scratch/a61e04918716/src/external/spdlog/include/spdlog/fmt/bundled",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-red/formatter.cpp",
++        "-o",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-red/formatter"
++      ],
++      "cwd": "/workspace/scratch/a61e04918716/src",
++      "exit_code": 1,
++      "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-red/formatter-compile.log",
++      "log_sha256": "8fee003cf32363e634b056c9be92a49e07998a11d5ef52278b2d1a56fcf2bab7"
++    }
++  },
++  "errors": [
++    "Actual production fragment missing: Config declaration",
++    "Actual production formatter compile failed"
++  ],
++  "fragments": {},
++  "declaration_only_syntax": {
++    "command": [
++      "c++",
++      "-std=c++20",
++      "-O0",
++      "-pthread",
++      "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++      "-I/workspace/scratch/a61e04918716/src/external/simpleini",
++      "-I/workspace/scratch/a61e04918716/src/external/spdlog/include/spdlog/fmt/bundled",
++      "-DC3_STATUS_HEADER=\"/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-red/declarations-only.h\"",
++      "-fsyntax-only",
++      "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-red/formatter.cpp"
++    ],
++    "cwd": "/workspace/scratch/a61e04918716/src",
++    "exit_code": 0,
++    "log": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C3-red/fixture-syntax.log",
++    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++  },
++  "source_unchanged": true,
++  "passed_cases": 0,
++  "passed": false
++}
+diff --git a/tests/status_line114.cpp.in b/tests/status_line114.cpp.in
+new file mode 100644
+index 00000000..67f7887e
+--- /dev/null
++++ b/tests/status_line114.cpp.in
+@@ -0,0 +1,73 @@
++#include <array>
++#include <atomic>
++#include <cstdint>
++#include <iomanip>
++#include <iostream>
++#include <stdexcept>
++#include <string>
++#include "telemetry/LemmylevniMeasure.h"
++#ifndef C3_STATUS_HEADER
++#define C3_STATUS_HEADER "menu/LemmylevniStatusLine.h"
++#endif
++#include C3_STATUS_HEADER
++
++using namespace Lemmylevni;
++static void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
++static void equal(const std::string& observed,const std::string& expected){
++    if(observed!=expected)throw std::runtime_error("Unexpected actual status text: "+observed);
++}
++static void add(Measure::Counter counter,std::uint64_t n){Measure::Count(counter,n);}
++int main(int argc,char** argv){
++    const std::string name=argc>1?argv[1]:"";
++    for(auto& counter:Measure::Totals)counter.store(0);
++    StatusLine::State state{};
++    try{
++        if(name=="disabled"){
++            add(Measure::Counter::F5CutLate,50);
++            equal(StatusLine::Format(state,false,0,true,true,true,true),"");
++            equal(StatusLine::Format(state,false,5000,true,true,true,true),"");
++        }else if(name=="motion_precedence"){
++            equal(StatusLine::Format(state,true,0,false,true,true,true),"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            equal(StatusLine::Format(state,true,0,true,true,true,false),"Hareket: F5 | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            equal(StatusLine::Format(state,true,0,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            equal(StatusLine::Format(state,true,0,true,false,true,true),"Hareket: Legacy | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            equal(StatusLine::Format(state,true,0,true,false,false,false),"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++        }else if(name=="mfg_snapshot_required"){
++            equal(StatusLine::Format(state,true,0,false,false,false,true),"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            equal(StatusLine::Format(state,true,0,true,false,false,true),"Hareket: Oyun | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            equal(StatusLine::Format(state,true,0,true,false,false,false),"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++        }else if(name=="initial_baseline"){
++            add(Measure::Counter::F5CutLate,120);
++            add(Measure::Counter::NrCapSkip,110);
++            add(Measure::Counter::NrQueueBusy,90);
++            equal(StatusLine::Format(state,true,2000,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            equal(StatusLine::Format(state,true,3000,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++        }else if(name=="interval_and_multiple_ticks"){
++            equal(StatusLine::Format(state,true,0,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            add(Measure::Counter::F5CutLate,3);add(Measure::Counter::NrCapSkip,3);add(Measure::Counter::NrQueueBusy,4);
++            add(Measure::Counter::NrTimedOut,99);add(Measure::Counter::F5CutReady,77);
++            equal(StatusLine::Format(state,true,999,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            equal(StatusLine::Format(state,true,1000,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 3 | NR atlanan/sn: 7");
++            add(Measure::Counter::F5CutLate,2);add(Measure::Counter::NrCapSkip,4);
++            equal(StatusLine::Format(state,true,1999,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 3 | NR atlanan/sn: 7");
++            equal(StatusLine::Format(state,true,2000,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 2 | NR atlanan/sn: 4");
++            equal(StatusLine::Format(state,true,3000,true,false,true,false),"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++        }else if(name=="raw_differences_not_normalized"){
++            (void)StatusLine::Format(state,true,100,true,true,false,true);
++            add(Measure::Counter::F5CutLate,9);add(Measure::Counter::NrCapSkip,5);add(Measure::Counter::NrQueueBusy,6);
++            equal(StatusLine::Format(state,true,2600,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 9 | NR atlanan/sn: 11");
++        }else if(name=="off_on_reset"){
++            (void)StatusLine::Format(state,true,0,true,true,false,true);
++            add(Measure::Counter::F5CutLate,4);add(Measure::Counter::NrQueueBusy,8);
++            equal(StatusLine::Format(state,true,1000,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 4 | NR atlanan/sn: 8");
++            equal(StatusLine::Format(state,false,1100,true,true,false,true),"");
++            add(Measure::Counter::F5CutLate,100);add(Measure::Counter::NrCapSkip,200);
++            equal(StatusLine::Format(state,true,5000,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            add(Measure::Counter::F5CutLate,2);add(Measure::Counter::NrQueueBusy,3);
++            equal(StatusLine::Format(state,true,6000,true,true,false,true),"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 2 | NR atlanan/sn: 3");
++        }else throw std::runtime_error("Unknown formatter case");
++        std::cout<<"{\"passed\":true,\"case\":"<<std::quoted(name)<<"}\n";return 0;
++    }catch(const std::exception& error){
++        std::cout<<"{\"passed\":false,\"case\":"<<std::quoted(name)<<",\"error\":"<<std::quoted(error.what())<<"}\n";return 1;
++    }
++}
+diff --git a/tests/test_overlay_1471.py b/tests/test_overlay_1471.py
+index 5aa0a8dc..30325801 100644
+--- a/tests/test_overlay_1471.py
++++ b/tests/test_overlay_1471.py
+@@ -39,6 +39,8 @@ def main():
+ #include "imgui/imgui.h"
+ #include "imgui/imgui_internal.h"
+ #include "menu/XeFgOverlayText.h"
++#include "menu/LemmylevniStatusLine.h"
++#include "dlssnr/amd/LegacyGuideSafety.h"
+ #include "framegen/dlssg/PresentedRate.h"
+ #include <algorithm>
+ #include <atomic>
+@@ -51,12 +53,15 @@ def main():
+ #include <vector>
+ template<class T> struct Setting { T value{}; T value_or_default() const { return value; } };
+ struct Config {
+-    Setting<bool> DlssNrEnabled, DlssNrCompareTags, DlssNrCompareSwap;
+-    Setting<unsigned> DlssNrCompare;
++    Setting<bool> DlssNrEnabled, DlssNrCompareTags, DlssNrCompareSwap, LemmylevniStatusLine;
++    Setting<unsigned> DlssNrCompare, LegacyFlowEngine;
+     Setting<float> DlssNrCompareSplit, DlssNrTagScale;
+     static Config* Instance() { static Config c; return &c; }
+ };
+-namespace DlssNr::AmdBridge { float neuralMs=1; float NeuralMsLast() { return neuralMs; } }
++namespace DlssNr::AmdBridge {
++    float neuralMs=1; float NeuralMsLast() { return neuralMs; }
++    AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus() { return {}; }
++}
+ struct MenuCommon { static double bridge; static double BridgeGameFrameTime(double){ return bridge; }
+     static void RenderNrCompareTags(); };
+ double MenuCommon::bridge=0;
+@@ -77,6 +82,7 @@ struct Context { double fgOutputFrameTimeMs=0; };
+ // @HELPER@
+ // @TAGS@
+ std::string Fps(Fg* fg, bool xefgOverlay, Context ctx, double frameTime, double averageFrameTime, int overlayType, DLSSG_Dx12* dlssgOutput=nullptr) {
++    auto* config=Config::Instance();
+     double frameRate=frameTime>0?1000/frameTime:0,now=100;
+     std::string fpsPart;
+     auto telemetryRoute=Lemmylevni::Telemetry::Route::Native;
+diff --git a/tests/test_status_line114.py b/tests/test_status_line114.py
+new file mode 100644
+index 00000000..324755f1
+--- /dev/null
++++ b/tests/test_status_line114.py
+@@ -0,0 +1,354 @@
++#!/usr/bin/env python3
++"""Execute C3's real formatter, Config statements and extracted menu call sites.
++
++The actual inline Measure counters supply events. Config uses the production
++CustomOptional/readString/readBool/GetBoolValue and SimpleIni. Overlay insertion
++and checkbox statements are copied byte-for-byte from menu_common.cpp; platform
++snapshot, clock and ImGui checkbox boundaries are controlled by the fixture.
++Declaration-only syntax checking never counts as behavioral acceptance.
++"""
++from __future__ import annotations
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import re
++import subprocess
++import sys
++
++FORMAT_CASES = ('disabled', 'motion_precedence', 'mfg_snapshot_required', 'initial_baseline',
++                'interval_and_multiple_ticks', 'raw_differences_not_normalized', 'off_on_reset')
++CONFIG_CASES = ('missing', 'false', 'true', 'auto', 'invalid', 'uppercase', 'roundtrip')
++MENU_CASES = ('overlay_disabled', 'overlay_after_line1', 'overlay_detailed',
++              'overlay_motion_snapshot', 'overlay_tick_reset', 'checkbox')
++PATHS = ('OptiScaler/menu/LemmylevniStatusLine.h', 'OptiScaler/telemetry/LemmylevniMeasure.h',
++         'OptiScaler/Config.h', 'OptiScaler/Config.cpp', 'OptiScaler/menu/menu_common.cpp',
++         'OptiScaler/dlssnr/amd/LegacyGuideSafety.h', 'OptiScaler/dlssnr/backend/LegacyFrameHistory.h',
++         'OptiScaler/framegen/lifecycle/FrameBundle.h', 'external/simpleini/SimpleIni.h')
++
++
++def sha(path):
++    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
++
++
++def block(text, marker):
++    start = text.index(marker)
++    opening = text.index('{', start)
++    end, depth = opening + 1, 1
++    while depth:
++        depth += (text[end] == '{') - (text[end] == '}')
++        end += 1
++    return text[start:end]
++
++
++def match(pattern, text, name):
++    found = re.search(pattern, text, re.S)
++    if found is None:
++        raise ValueError('Actual production fragment missing: ' + name)
++    return found.group()
++
++
++def render(template, parts):
++    for key, value in parts.items():
++        template = template.replace('// @@' + key + '@@', value)
++    if '// @@' in template:
++        raise ValueError('Unfilled fixture fragment')
++    return template
++
++
++CONFIG = r'''
++#include <algorithm>
++#include <cctype>
++#include <concepts>
++#include <cstdint>
++#include <iomanip>
++#include <iostream>
++#include <optional>
++#include <ranges>
++#include <stdexcept>
++#include <string>
++#include <utility>
++#include <vector>
++#define SI_NO_CONVERSION
++#include "SimpleIni.h"
++#define FMT_HEADER_ONLY
++#include "format.h"
++// std::format is only the Config read-log formatting boundary on this host.
++namespace std {using fmt::format;}
++// @@OPTIONAL@@
++// @@GET_BOOL@@
++struct Config{
++    // @@DECLARATION@@
++    CSimpleIniA ini;
++    std::vector<std::string> _log;
++    static Config* Instance(){static Config value;return &value;}
++    std::optional<std::string> readString(std::string,std::string,bool);
++    std::optional<bool> readBool(std::string,std::string);
++    void Load(const std::string& text){
++        ini.Reset();ini.LoadData(text.c_str());
++        // @@READ@@
++    }
++    std::string Save(){
++        // @@SAVE@@
++        std::string text;ini.Save(text);return text;
++    }
++};
++// @@READ_STRING@@
++// @@READ_BOOL@@
++static void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
++int main(int argc,char** argv){
++    const std::string name=argc>1?argv[1]:"";
++    auto& config=*Config::Instance();
++    try{
++        require(!config.LemmylevniStatusLine.value_or_default(),"Actual Config default is not false");
++        std::string value;bool expected=false;
++        if(name=="missing"){}
++        else if(name=="false")value="false";
++        else if(name=="true"){value="true";expected=true;}
++        else if(name=="auto")value="auto";
++        else if(name=="invalid")value="not-a-bool";
++        else if(name=="uppercase"){value="TRUE";expected=true;}
++        else if(name=="roundtrip"){value="true";expected=true;}
++        else throw std::runtime_error("Unknown Config case");
++        config.Load("[Menu]\n"+(value.empty()?std::string{}:"LemmylevniStatusLine="+value+"\n"));
++        require(config.LemmylevniStatusLine.value_or_default()==expected,"Actual Config read differs");
++        const std::string saved=config.Save();CSimpleIniA parsed;parsed.LoadData(saved.c_str());
++        const char* result=parsed.GetValue("Menu","LemmylevniStatusLine",nullptr);
++        require(result!=nullptr,"Actual Config save omitted Menu.LemmylevniStatusLine");
++        require(std::string(result)==(expected?"true":"auto"),"Actual Config serialization differs");
++        config.LemmylevniStatusLine.reset();config.Load(saved);
++        require(config.LemmylevniStatusLine.value_or_default()==expected,"Actual Config roundtrip differs");
++        if(name=="roundtrip"){
++            config.LemmylevniStatusLine=false;const std::string second=config.Save();
++            config.LemmylevniStatusLine.reset();config.Load(second);
++            require(!config.LemmylevniStatusLine.value_or_default(),"Runtime false did not survive save/reload");
++        }
++        std::cout<<"{\"passed\":true,\"case\":"<<std::quoted(name)<<",\"effective\":"<<(expected?"true":"false")<<",\"saved_value\":"<<std::quoted(result)<<"}\n";return 0;
++    }catch(const std::exception& error){
++        std::cout<<"{\"passed\":false,\"case\":"<<std::quoted(name)<<",\"error\":"<<std::quoted(error.what())<<"}\n";return 1;
++    }
++}
++'''
++
++MENU = r'''
++#include <algorithm>
++#include <array>
++#include <atomic>
++#include <cmath>
++#include <concepts>
++#include <cstdarg>
++#include <cstdint>
++#include <cstdio>
++#include <iomanip>
++#include <iostream>
++#include <optional>
++#include <stdexcept>
++#include <string>
++#include <utility>
++#include <vector>
++#include "menu/LemmylevniStatusLine.h"
++#include "dlssnr/amd/LegacyGuideSafety.h"
++// @@OPTIONAL@@
++struct Config{
++    // @@DECLARATION@@
++    // @@LEGACY_DECLARATION@@
++    static Config* Instance(){static Config value;return &value;}
++};
++static double fixtureNow=0;
++namespace Util{double MillisecondsNow(){return fixtureNow;}}
++static AmdPresentExperimental::LegacyGuideSafety::Snapshot fixtureSnapshot{};
++namespace DlssNr::AmdBridge{auto LegacyGuideStatus(){return fixtureSnapshot;}}
++struct OverlayLine{std::string text;};
++enum{FpsOverlay_JustFPS=0,FpsOverlay_Simple=1};
++static std::string StrFmt(const char* pattern,...){
++    char text[1024];va_list args;va_start(args,pattern);std::vsnprintf(text,sizeof(text),pattern,args);va_end(args);return text;
++}
++static std::vector<OverlayLine> Overlay(bool detailed=false){
++    auto* config=Config::Instance();
++    const int overlayType=detailed?FpsOverlay_Simple:FpsOverlay_JustFPS;
++    const double now=fixtureNow;
++    const std::string api="API",fpsPart="FPS",fgText=" FG",featurePart=" FEATURE",neuralPart=" NR",dlssgRatePart="DLSSG RATE";
++    std::vector<OverlayLine> lines;
++    // @@OVERLAY@@
++    return lines;
++}
++namespace ImGui{
++    static bool changed=false;static unsigned calls=0;static std::string label;
++    bool Checkbox(const char* text,bool* value){++calls;label=text;if(changed)*value=!*value;return changed;}
++}
++static void Checkbox(){
++    struct Context{Config* config;}ctx{Config::Instance()};
++    // @@CHECKBOX@@
++}
++static void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
++static void text(const std::vector<OverlayLine>& lines,std::size_t index,const std::string& expected){
++    require(index<lines.size(),"Actual overlay omitted expected line");
++    if(lines[index].text!=expected)throw std::runtime_error("Unexpected actual overlay text: "+lines[index].text);
++}
++int main(int argc,char** argv){
++    const std::string name=argc>1?argv[1]:"";
++    auto& config=*Config::Instance();
++    for(auto& counter:Lemmylevni::Measure::Totals)counter.store(0);
++    try{
++        if(name=="overlay_disabled"){
++            fixtureSnapshot.context=1;fixtureSnapshot.usingF5=true;fixtureSnapshot.mfgEligible=true;
++            const auto lines=Overlay();require(lines.size()==2,"Disabled C3 added overlay text");text(lines,0,"FPS");text(lines,1,"DLSSG RATE");
++        }else if(name=="overlay_after_line1"||name=="overlay_detailed"){
++            config.LemmylevniStatusLine=true;fixtureSnapshot.context=1;fixtureSnapshot.usingF5=true;fixtureSnapshot.mfgEligible=true;
++            const auto lines=Overlay(name=="overlay_detailed");require(lines.size()==3,"Enabled C3 line count differs");
++            text(lines,0,name=="overlay_detailed"?"API | FPS FG FEATURE NR":"FPS");
++            text(lines,1,"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");text(lines,2,"DLSSG RATE");
++        }else if(name=="overlay_motion_snapshot"){
++            config.LemmylevniStatusLine=true;config.LegacyFlowEngine=0u;fixtureSnapshot.context=1;
++            text(Overlay(),1,"Hareket: Legacy | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            config.LegacyFlowEngine=1u;
++            text(Overlay(),1,"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            fixtureSnapshot.usingF5=true;fixtureSnapshot.mfgEligible=true;
++            text(Overlay(),1,"Hareket: F5 | MFG uygun: evet | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            fixtureSnapshot.context=0;
++            text(Overlay(),1,"Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++        }else if(name=="overlay_tick_reset"){
++            using namespace Lemmylevni::Measure;
++            config.LemmylevniStatusLine=true;fixtureSnapshot.context=1;fixtureSnapshot.usingF5=true;
++            (void)Overlay();Count(Counter::F5CutLate,3);Count(Counter::NrQueueBusy,2);Count(Counter::NrCapSkip,2);
++            fixtureNow=1000;text(Overlay(),1,"Hareket: F5 | MFG uygun: hayır | Geç kesme/sn: 3 | NR atlanan/sn: 4");
++            config.LemmylevniStatusLine=false;fixtureNow=1100;require(Overlay().size()==2,"Disabled actual overlay retained status line");
++            Count(Counter::F5CutLate,100);Count(Counter::NrQueueBusy,100);
++            config.LemmylevniStatusLine=true;fixtureNow=5000;
++            text(Overlay(),1,"Hareket: F5 | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0");
++            Count(Counter::F5CutLate,1);Count(Counter::NrCapSkip,2);fixtureNow=6000;
++            text(Overlay(),1,"Hareket: F5 | MFG uygun: hayır | Geç kesme/sn: 1 | NR atlanan/sn: 2");
++        }else if(name=="checkbox"){
++            Checkbox();require(ImGui::calls==1&&!config.LemmylevniStatusLine.value_or_default(),"Unchanged checkbox altered Config");
++            require(ImGui::label=="FPS katmanında Lemmylevni durum satırı##StatusLine114","Actual checkbox label differs");
++            ImGui::changed=true;Checkbox();require(config.LemmylevniStatusLine.value_or_default(),"Checked menu value was not assigned to Config");
++            ImGui::changed=false;Checkbox();require(config.LemmylevniStatusLine.value_or_default(),"No-change menu value lost Config");
++            ImGui::changed=true;Checkbox();require(!config.LemmylevniStatusLine.value_or_default(),"Unchecked menu value was not assigned to Config");
++        }else throw std::runtime_error("Unknown menu case");
++        std::cout<<"{\"passed\":true,\"case\":"<<std::quoted(name)<<"}\n";return 0;
++    }catch(const std::exception& error){
++        std::cout<<"{\"passed\":false,\"case\":"<<std::quoted(name)<<",\"error\":"<<std::quoted(error.what())<<"}\n";return 1;
++    }
++}
++'''
++
++
++def fragments(repo):
++    header = (repo / 'OptiScaler/Config.h').read_text()
++    config = (repo / 'OptiScaler/Config.cpp').read_text()
++    menu = (repo / 'OptiScaler/menu/menu_common.cpp').read_text()
++    optional = block(header, 'enum HasDefaultValue') + ';\n' + block(header, 'template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptional') + ';'
++    declaration = match(r'CustomOptional<bool>\s+LemmylevniStatusLine\s*\{[^;]+;', header, 'Config declaration')
++    config_parts = {
++        'OPTIONAL': optional, 'DECLARATION': declaration,
++        'READ': match(r'LemmylevniStatusLine\.set_from_config\([^;]+;', config, 'Config read'),
++        'SAVE': match(r'ini\.SetValue\("Menu",\s*"LemmylevniStatusLine",[^;]+;', config, 'Config save'),
++        'GET_BOOL': block(config, 'std::string GetBoolValue('),
++        'READ_STRING': block(config, 'std::optional<std::string> Config::readString('),
++        'READ_BOOL': block(config, 'std::optional<bool> Config::readBool('),
++    }
++    start = menu.index('if (overlayType == FpsOverlay_JustFPS)', menu.index('std::vector<OverlayLine> lines;'))
++    end = menu.index('if (overlayType >= FpsOverlay_Simple', start)
++    overlay = menu[start:end]
++    if 'LemmylevniStatusLine' not in overlay or 'StatusLine::Format' not in overlay:
++        raise ValueError('Actual C3 overlay integration missing immediately after Line1')
++    telemetry = block(menu, 'if (auto telemetry = ScopedCollapsingHeader("MFG telemetri ve gecikme")')
++    declaration_match = re.search(r'bool\s+(\w+)\s*=\s*ctx\.config->LemmylevniStatusLine\.value_or_default\(\)\s*;', telemetry)
++    if declaration_match is None:
++        raise ValueError('Actual C3 checkbox Config read missing from MFG section')
++    if_start = telemetry.index('if', declaration_match.end())
++    opening = telemetry.index('(', if_start)
++    pos, depth = opening + 1, 1
++    while depth:
++        depth += (telemetry[pos] == '(') - (telemetry[pos] == ')')
++        pos += 1
++    condition = telemetry[if_start:pos]
++    if 'ImGui::Checkbox' not in condition or 'FPS katmanında Lemmylevni durum satırı##StatusLine114' not in condition:
++        raise ValueError('Actual C3 checkbox label/call missing')
++    while telemetry[pos].isspace():
++        pos += 1
++    if telemetry[pos] == '{':
++        close, depth = pos + 1, 1
++        while depth:
++            depth += (telemetry[close] == '{') - (telemetry[close] == '}')
++            close += 1
++    else:
++        close = telemetry.index(';', pos) + 1
++    checkbox = telemetry[declaration_match.start():close]
++    if not re.search(r'ctx\.config->LemmylevniStatusLine\s*=', checkbox):
++        raise ValueError('Actual C3 checkbox Config assignment missing')
++    menu_parts = {'OPTIONAL': optional, 'DECLARATION': declaration,
++                  'LEGACY_DECLARATION': match(r'CustomOptional<uint32_t>\s+LegacyFlowEngine\s*\{[^;]+;', header, 'LegacyFlowEngine declaration'),
++                  'OVERLAY': overlay, 'CHECKBOX': checkbox}
++    return config_parts, menu_parts
++
++
++def execute(command, cwd, logfile):
++    completed = subprocess.run(command, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
++    logfile.write_text(completed.stdout)
++    return {'command': [str(item) for item in command], 'cwd': str(cwd), 'exit_code': completed.returncode,
++            'log': str(logfile), 'log_sha256': sha(logfile)}
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--compiler', default='c++')
++    args = parser.parse_args();repo = args.repo.resolve();out = args.out.resolve()
++    out.mkdir(parents=True, exist_ok=False)
++    sources = {name: sha(repo / name) if (repo / name).exists() else None for name in PATHS}
++    owned = ('tests/test_status_line114.py', 'tests/status_line114.cpp.in')
++    frozen = {name: sha(repo / name) for name in owned}
++    head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
++    report = {'schema': 'lemmylevni-c3-status-line-114-v1', 'head': head, 'source_sha256': sources,
++              'test_sha256': frozen, 'cases_expected': len(FORMAT_CASES)+len(CONFIG_CASES)+len(MENU_CASES),
++              'actual_production': True, 'executed': [], 'compiles': {}, 'errors': [], 'fragments': {}}
++    (out / 'frozen-tests.json').write_text(json.dumps({'head': head, 'test_sha256': frozen}, indent=2)+'\n')
++    formatter = out / 'formatter.cpp';formatter.write_text((repo / 'tests/status_line114.cpp.in').read_text())
++    syntax_header = out / 'declarations-only.h'
++    syntax_header.write_text('#pragma once\n#include <string>\nnamespace Lemmylevni::StatusLine {struct State {}; std::string Format(State&,bool,double,bool,bool,bool,bool);}\n')
++    base = [args.compiler, '-std=c++20', '-O0', '-pthread', '-I'+str(repo / 'OptiScaler'),
++            '-I'+str(repo / 'external/simpleini'), '-I'+str(repo / 'external/spdlog/include/spdlog/fmt/bundled')]
++    syntax = execute(base+['-DC3_STATUS_HEADER="'+str(syntax_header)+'"', '-fsyntax-only', str(formatter)], repo, out / 'fixture-syntax.log')
++    report['declaration_only_syntax'] = syntax
++    if syntax['exit_code'] != 0:
++        report['errors'].append('Declaration-only fixture syntax failed; this is not product RED')
++    units = [('formatter', formatter, FORMAT_CASES)]
++    try:
++        config_parts, menu_parts = fragments(repo)
++        for group, parts in (('config', config_parts), ('menu', menu_parts)):
++            for name, source in parts.items():
++                target = out / ('actual-'+group+'-'+name.lower()+'.txt');target.write_text(source)
++                report['fragments'][group+'.'+name] = {'path': str(target), 'sha256': sha(target)}
++        config_source = out / 'config.cpp';config_source.write_text(render(CONFIG, config_parts))
++        menu_source = out / 'menu.cpp';menu_source.write_text(render(MENU, menu_parts))
++        units += [('config', config_source, CONFIG_CASES), ('menu', menu_source, MENU_CASES)]
++    except (ValueError, IndexError) as error:
++        report['errors'].append(str(error))
++    for name, source, cases in units:
++        executable = out / name
++        compiled = execute(base+[str(source), '-o', str(executable)], repo, out / (name+'-compile.log'))
++        report['compiles'][name] = compiled
++        if compiled['exit_code'] != 0:
++            report['errors'].append('Actual production '+name+' compile failed')
++            continue
++        for case in cases:
++            result = execute([str(executable), case], repo, out / (name+'-'+case+'.log'))
++            result.update({'group': name, 'case': case, 'passed': result['exit_code']==0})
++            report['executed'].append(result)
++    after = {name: sha(repo / name) if (repo / name).exists() else None for name in PATHS}
++    report['source_unchanged'] = sources == after
++    report['passed_cases'] = sum(item['passed'] for item in report['executed'])
++    report['passed'] = (report['source_unchanged'] and not report['errors'] and
++                        report['passed_cases'] == report['cases_expected'])
++    (out / 'result.json').write_text(json.dumps(report, indent=2, ensure_ascii=False)+'\n')
++    print(json.dumps({'passed': report['passed'], 'expected': report['cases_expected'],
++                      'executed': len(report['executed']), 'passed_cases': report['passed_cases'],
++                      'source_unchanged': report['source_unchanged'], 'errors': report['errors'],
++                      'result': str(out / 'result.json')}, ensure_ascii=False))
++    return 0 if report['passed'] else 1
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+-- 
+2.56.1
+
