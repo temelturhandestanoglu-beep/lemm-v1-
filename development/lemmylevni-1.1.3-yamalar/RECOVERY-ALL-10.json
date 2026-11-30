@@ -1,0 +1,107 @@
+{
+  "passed": true,
+  "exact_commits": 10,
+  "original_nine_metadata_unchanged": true,
+  "records": [
+    {
+      "item": "B1",
+      "commit": "b13b1d820cb8577797ba8b3ae012a31d591aeb97",
+      "tree": "4821991d20ee4e34a27803de60b8aa69ab81753f",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    },
+    {
+      "item": "B2",
+      "commit": "d5740df83369ef25a17d12f2b1f2d7d175b017d0",
+      "tree": "c6730702f636219b590ae113dec919ab137aa5e3",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    },
+    {
+      "item": "B3",
+      "commit": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "tree": "7de4f9bea2cb751001d3a96cc90870016bdc8b23",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    },
+    {
+      "item": "B4",
+      "commit": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
+      "tree": "1f3015af4aafdd4fe30ba97b522f43b1e382eb9f",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    },
+    {
+      "item": "B5",
+      "commit": "0e416d875d4246eebc2d86819cac0d168e5d0e91",
+      "tree": "ba5ae15eedbc60d93681d26e4874e4ecbf9835b2",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    },
+    {
+      "item": "B6",
+      "commit": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
+      "tree": "5817b1666cb0b947a7ccd4e4eb6a90488b9e599f",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    },
+    {
+      "item": "B7",
+      "commit": "e355337f82a66c135ee49352157961a7e2adec9c",
+      "tree": "94e69ce9031cdcdb6c909ca8a86c2120ac9b2b2b",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    },
+    {
+      "item": "D",
+      "commit": "6a8391046e1f605a9d33383150bdbf0031f40be7",
+      "tree": "147d0da2a2af34ade328efbe4e4b8a9147a4c138",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    },
+    {
+      "item": "D2",
+      "commit": "b291d82e1610dded141b16f540552449c7702a59",
+      "tree": "4c383aab61ea59a80140d7771dc979467e9b3268",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    },
+    {
+      "item": "D3",
+      "commit": "89d2bd934c325ad486161dc25aedabfd2e3c32d0",
+      "tree": "ff0b7b071f729e697ae184292abfe79d776cefbc",
+      "original_commit_bytes_equal": true,
+      "tree_equal": true,
+      "ancestor_of_final": true,
+      "created_in_target_object_store": true
+    }
+  ],
+  "last_commit": "89d2bd934c325ad486161dc25aedabfd2e3c32d0",
+  "last_tree": "ff0b7b071f729e697ae184292abfe79d776cefbc",
+  "manifest_sha256": "abc2133da447552fc6353cadd0942dafc3af049ad41ddbc7199d7f20fdc054db",
+  "historical_nine_manifest_sha256": "91d6c9a9f4cd2ade1dddd7c3be0f29b3e142a0d6e0d91665c9429b16e94a1a81",
+  "previous_nine_proof_sha256": "51493abb5920209a23b5eba9bd1b1265cdc3b8fdf1b814e46f4d03711f979a52",
+  "tenth_append_receipt_sha256": "83e975da8b2124727daf4022cd6b85ffba040dedc81582dfb64bc7758ec65d68",
+  "source_writes": false,
+  "no_push": true,
+  "no_reset": true,
+  "no_new_bundle": true
+}
