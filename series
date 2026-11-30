@@ -6,3 +6,4 @@
 0006-E4-experimental-measurement-settings.patch
 0007-E5-rejected-shared-fence-candidate.patch
 0008-Revert-E5-shared-fence-candidate.patch
+0009-E4-cleanup-after-E5-rollback.patch
