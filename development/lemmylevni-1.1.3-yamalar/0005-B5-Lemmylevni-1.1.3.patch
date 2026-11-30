@@ -1,0 +1,1496 @@
+From 0e416d875d4246eebc2d86819cac0d168e5d0e91 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 04:48:29 +0300
+Subject: [PATCH] fix(pacing): add opt-out and policy-applied session inventory
+
+---
+ OptiScaler/Config.cpp                         |   6 +
+ OptiScaler/Config.h                           |   2 +
+ OptiScaler/low_latency/input/input_common.cpp |  49 ++++++
+ OptiScaler/proxies/XeFGPacing.h               |  12 ++
+ .../evidence/2026-11-30-b5-pacing/README.md   |  23 +++
+ .../evidence/2026-11-30-b5-pacing/SHA256.json |  50 ++++++
+ .../2026-11-30-b5-pacing/acceptance-1.json    | 123 ++++++++++++++
+ .../2026-11-30-b5-pacing/acceptance-2.json    | 123 ++++++++++++++
+ .../baseline-inventory-red.json               |  57 +++++++
+ .../baseline-policy-red.json                  |  37 +++++
+ .../2026-11-30-b5-pacing/group-04.log         |  40 +++++
+ .../2026-11-30-b5-pacing/group-06.log         |  24 +++
+ .../2026-11-30-b5-pacing/group-27.log         | 155 ++++++++++++++++++
+ .../2026-11-30-b5-pacing/inventory-green.json |  84 ++++++++++
+ .../pacing-option-green.json                  |  37 +++++
+ .../policy-order-green.json                   |  84 ++++++++++
+ .../policy-order-red.json                     |  84 ++++++++++
+ tests/present_submission_boundary.cpp.in      |   8 +
+ tests/test_pacing_inventory113.py             | 153 +++++++++++++++++
+ tests/test_xefg_pacing158.py                  |   3 +
+ tests/test_xefg_pacing_option113.py           |  69 ++++++++
+ tests/test_xefg_resume158.py                  |   3 +
+ 22 files changed, 1226 insertions(+)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/SHA256.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/acceptance-1.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/acceptance-2.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/baseline-inventory-red.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/baseline-policy-red.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/group-04.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/group-06.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/group-27.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/inventory-green.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/pacing-option-green.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/policy-order-green.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b5-pacing/policy-order-red.json
+ create mode 100644 tests/test_pacing_inventory113.py
+ create mode 100644 tests/test_xefg_pacing_option113.py
+
+diff --git a/OptiScaler/Config.cpp b/OptiScaler/Config.cpp
+index 25999c353d340c5669ff0b642c5f7a04669df523..3d016a3a5bfa01c8e05a6a3a248445b905db432e 100644
+--- a/OptiScaler/Config.cpp
++++ b/OptiScaler/Config.cpp
+@@ -194,6 +194,10 @@ bool Config::Reload(std::filesystem::path iniPath)
+ 
+             FGInput.set_from_config(readString("FrameGen", "FGInput").transform(CodeToEnum<enum FGInput>));
+             FGOutput.set_from_config(readString("FrameGen", "FGOutput").transform(CodeToEnum<enum FGOutput>));
++            LemmylevniXeFgPacing.set_from_config(
++                readString("FrameGen", "LemmylevniXeFgPacing", true).transform([](const std::string& value) {
++                    return value == "on" || value == "off" ? value : std::string("auto");
++                }));
+ 
+             const bool canUseNvngxReplacement =
+                 FGInput.value_or_default() == FGInput::NvngxFG || FGOutput.value_or_default() == FGOutput::DLSSG;
+@@ -1570,6 +1574,8 @@ bool Config::SaveIni()
+         ini.SetValue("XeFG", "MaxInterpolatedFrames",
+                      GetIntValue(Instance()->FGXeFGMaxInterpolatedFrames.value_for_config()).c_str());
+         ini.SetValue("XeFG", "ExtraPacing", GetBoolValue(Instance()->FGXeFGExtraPacing.value_for_config()).c_str());
++        ini.SetValue("FrameGen", "LemmylevniXeFgPacing",
++                     Instance()->LemmylevniXeFgPacing.value_for_config().value_or("auto").c_str());
+         ini.SetValue("XeFG", "DynamicMFG", GetBoolValue(Instance()->FGXeFGDynamicMFG.value_for_config()).c_str());
+         ini.SetValue("XeFG", "XeFGFlipQueue", Instance()->XeFGFlipQueue.value_or_default() ? "on" : "off");
+         ini.SetValue("XeFG", "FramerateTargetDMFG",
+diff --git a/OptiScaler/Config.h b/OptiScaler/Config.h
+index 41670cc5a4735c4d4ca2c9ec7e37dcb9c9e3fcc5..c0b8f10179d07a16c435ca654862e78da812ec6b 100644
+--- a/OptiScaler/Config.h
++++ b/OptiScaler/Config.h
+@@ -1415,6 +1415,8 @@ class Config
+     // XeFGUnlock to the ceiling rather than passed through.
+     CustomOptional<int> FGXeFGMaxInterpolatedFrames { XeFGMaxInterpolations };
+     CustomOptional<bool> FGXeFGExtraPacing { true };
++    // auto/on retain the existing ExtraPacing and provider compatibility gates; off only forwards native calls.
++    CustomOptional<std::string> LemmylevniXeFgPacing { "auto" };
+     // Lemmylevni 1.4.8: [XeFG] XeFGFlipQueue, read by MFG Unlocker 1.7.1 (its AMD pacer: the RX 9000 driver flip meter
+     // at 2X, its flip queue above 2X). Always written as on/off: MFG Unlocker takes absent or auto as on.
+     CustomOptional<bool> XeFGFlipQueue { false };
+diff --git a/OptiScaler/low_latency/input/input_common.cpp b/OptiScaler/low_latency/input/input_common.cpp
+index 408d80098b3359e29088678400b53f32583f9628..e7412347fb847111a690ce19a56676d40631c4e9 100644
+--- a/OptiScaler/low_latency/input/input_common.cpp
++++ b/OptiScaler/low_latency/input/input_common.cpp
+@@ -20,8 +20,11 @@
+ #include <framegen/IFGFeature_Dx12.h>
+ #include <nvapi/fakenvapi.h>
+ #include <dlssnr/amd/AmdBridge.h>
++#include <proxies/XeFGPacing.h>
++#include <json.hpp>
+ 
+ #include <deque>
++#include <fstream>
+ 
+ std::atomic<std::shared_ptr<LowLatencyTech>> InputCommon::currently_active_tech;
+ std::atomic<std::shared_ptr<LowLatencyTech>> InputCommon::xefg_xell;
+@@ -1807,6 +1810,49 @@ void InputCommon::update()
+     // The FPS limit, or XeFG's Dynamic MFG target while it runs as a cap
+     auto fpsLimit = FrameLimit::targetFps();
+ 
++    const auto logInventory = [&]
++    {
++        // The existing monotonic generation also changes when an FG owner is rebound at the same address.
++        // This is one session snapshot of configured/enabled schedulers, not a claim that they all sleep here.
++        static std::atomic<uint64_t> inventoryGeneration { UINT64_MAX };
++        const auto* fg = state.CurrentFG();
++        const uint64_t generation = fg ? fg->streamlineInputGeneration.Get() : 0;
++        if (inventoryGeneration.exchange(generation, std::memory_order_relaxed) != generation)
++        {
++            const auto pacingMode = Config::Instance()->LemmylevniXeFgPacing.value_or_default();
++            std::string latencyPacing = "unknown";
++            try
++            {
++                std::ifstream file(Util::DllPath().parent_path() / "RTXMFG-Universal.json");
++                if (file)
++                {
++                    const auto settings = nlohmann::json::parse(file, nullptr, false);
++                    if (settings.is_object())
++                        if (const auto value = settings.find("latencyPacing");
++                            value != settings.end() && value->is_number_integer())
++                            latencyPacing = value->dump();
++                }
++            }
++            catch (const std::exception&)
++            {
++                // Unreadable configuration is reported as unknown; never rewrite the user's profile.
++            }
++            const bool enabled = current_tech && current_tech->is_enabled();
++            const auto mode = current_tech ? current_tech->get_mode() : LowLatencyMode::None;
++            const auto markerXeLL = xefg_xell.load();
++            const char* xell = InputXeLL::IsNative() ? "native" :
++                enabled && mode == LowLatencyMode::XeLL ? "sleep-enabled" :
++                markerXeLL && markerXeLL->is_enabled() ? "markers-only" : "off";
++            LOG_INFO("Zamanlayıcı envanteri (durum): XeFGPacing(patch-enabled)={} mode={} "
++                     "MFGUnlocker(provider-owner)={} latencyPacing(file)={} XeLL={} AntiLag2(enabled)={} "
++                     "Reflex(enabled-or-cap)={} FrameLimit(targetFps)={} TvCadence={}",
++                     XeFGPacing::g_enabled && pacingMode != "off", pacingMode, Util::MfgUnlockerOwnsProvider(),
++                     latencyPacing, xell, enabled && mode == LowLatencyMode::AntiLag2,
++                     (enabled && mode == LowLatencyMode::Reflex) || state.reflexLimitsFps,
++                     fpsLimit, tv.scoped.load());
++        }
++    };
++
+     // The game's XeFG with its own XeLL, only OptiScaler's FPS limit goes to it. XeLL knows the generated frames.
+     if (InputXeLL::IsNative())
+     {
+@@ -1819,6 +1865,7 @@ void InputCommon::update()
+         }
+ 
+         limits_fps = InputXeLL::LimitFps(fpsLimit > 0.0f ? static_cast<uint32_t>(std::round(1'000'000 / fpsLimit)) : 0);
++        logInventory();
+         return;
+     }
+ 
+@@ -1861,6 +1908,8 @@ void InputCommon::update()
+             apply_sleep_mode(current_tech.get());
+     }
+ 
++    logInventory();
++
+     // Keep live user overrides above, but generated callbacks cannot age the real-source
+     // cadence or install the generic mod cap alongside its selected owner.
+     if (tv.scoped) return;
+diff --git a/OptiScaler/proxies/XeFGPacing.h b/OptiScaler/proxies/XeFGPacing.h
+index afa7a2b70dad2c949fc39c3daad1f0d686720b6e..1bdb537e27d3b286f1d3221a645bda72825f4d5e 100644
+--- a/OptiScaler/proxies/XeFGPacing.h
++++ b/OptiScaler/proxies/XeFGPacing.h
+@@ -267,6 +267,9 @@ inline std::atomic<int64_t> g_bypassUntil = 0;
+ 
+ inline bool Bypassed()
+ {
++    if (Config::Instance()->LemmylevniXeFgPacing.value_or_default() == "off")
++        return true;
++
+     LARGE_INTEGER now;
+     QueryPerformanceCounter(&now);
+     return now.QuadPart < g_bypassUntil;
+@@ -579,6 +582,9 @@ inline void WaitUntil(int64_t targetQpc)
+ // so a burst delivers count + 1 frames in total.
+ inline void PaceFrame(uint64_t index, uint64_t count)
+ {
++    if (Config::Instance()->LemmylevniXeFgPacing.value_or_default() == "off")
++        return;
++
+     const int64_t multiplier = static_cast<int64_t>(count) + 1;
+ 
+     // 2X is what the provider already schedules correctly, and it is the
+@@ -735,6 +741,9 @@ inline bool ProviderPacesLastFrame(void* ctx, const uint8_t* burst, uint64_t cou
+ // the loop covers 1..count-1, which leaves exactly count for this one.
+ inline void TryPace(void* ctx, void* arg5, void* arg6, uint64_t arg7, bool isLast)
+ {
++    if (Config::Instance()->LemmylevniXeFgPacing.value_or_default() == "off")
++        return;
++
+     if (arg5 == nullptr)
+         return;
+ 
+@@ -967,6 +976,9 @@ inline bool HookThunk(uint8_t* base, uint32_t rva, uint32_t targetRva, const uin
+ // always did.
+ inline bool Install(uint8_t* base)
+ {
++    if (Config::Instance()->LemmylevniXeFgPacing.value_or_default() == "off")
++        return false;
++
+     if (g_enabled)
+         return true;
+ 
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/README.md b/docs/superpowers/evidence/2026-11-30-b5-pacing/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..746a88c618f0c8368d194f2cfcb50abd87134204
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/README.md
+@@ -0,0 +1,23 @@
++# B5 — XeFG pacing seçeneği ve oturum envanteri
++
++## Kanıt
++
++Taban: `13618158c033429e921c77a0c854d4480dc97499`. Gerçek `PaceFrame` ve `Bypassed` gövdeleri, kontrollü QPC ile çalıştırıldı. Taban `off` için üç `WaitUntil`, üç paced frame ve on QPC okuması üretti: davranış RED. `auto`/`on` kontrol izi `1003600000,1007200000,1010800000` olarak korundu. Taban envanter testi yedi senaryoda log eksikliğini yakaladı; derleme başarılıydı.
++
++## Değişiklik
++
++`[FrameGen] LemmylevniXeFgPacing=auto|on|off`; varsayılan `auto`. `auto` ve `on` eski `ExtraPacing`, sağlayıcı uyumluluğu ve geçici bypass kapılarını korur. `on`, eski `ExtraPacing=false` tercihini zorla değiştirmez. Geçersiz değerler `auto` olur. `off`, pacing ve timestamp değişikliğini engeller; yerel sağlayıcı çağrıları aktarılır. Model/kalite/çözünürlük ve XeFGFlipQueue değişmez.
++
++Oturum kimliği mevcut monoton `StreamlineInputGeneration` ile izlenir. Envanter mevcut Force State politikasından sonra, native XeLL yolunda kendi LimitFps işleminden sonra bir kez yazılır. Aynı adresteki yeni oturum da ayırt edilir. JSON yalnız okunur; bilinmeyen/bozuk değer `unknown` olarak belirtilir. XeLL için `native`, `sleep-enabled`, `markers-only`, `off` ayrımı vardır. Diğer alanlar patch durumu, MFG provider sahibi, dosyadaki latencyPacing, AntiLag2 etkinliği, Reflex etkinliği/cap bayrağı, FrameLimit hedefi ve TvCadence durumudur; hepsinin aynı anda CPU beklemesi yaptığı iddia edilmez. Yerel log lambda'sı sağlayıcı/API işlemlerini sarmalamaz.
++
++## Test
++
++İlk tam kabul başarısız oldu: yeni 10/10 vaka geçti; eski 4/6 grupları ortamın LeakSanitizer/ptrace kısıtına, 27. grup B1 cut-prefix alanlarını tanımlamayan eski submission fixture'ına takıldı. Bağımsız inceleme ayrıca ilk envanterin politika uygulanmadan yazıldığını buldu. Gerçek update ve XeLL/AntiLag2/Reflex etkinlik/setter gövdelerini çalıştıran iki yeni senaryo bu ilk adayda RED verdi; log sırası düzeltildi.
++
++İkinci ve son kabul: **5/5 grup GREEN**, **12/12 yeni vaka GREEN**, eski kanonik **4/6/27 grupları GREEN**; 77.988 saniye. Üretim kaynakları koşu boyunca değişmedi. `off`: WaitUntil=0, paced=0, QPC okuması=0, native bypass=true. `auto` ve `on` tabanla aynı zaman izini verdi. Envanter dokuz senaryoda doğru; 600 tekrar boyunca ek satır yok, aynı adresteki yenilenme ve yeni sahipte birer yeni satır var, kullanıcı JSON baytları aynı. İlk çağrıda ForceDisable olan XeLL/AntiLag2 doğru kapalı durumla loglandı.
++
++Canonical koşu, doğrulanmış taban ortamıyla aynı `ASAN_OPTIONS=detect_leaks=0` ve `LSAN_OPTIONS=detect_leaks=0` kullandı; AddressSanitizer ve UBSan davranış kontrolleri devam etti. Submission fixture yalnız F5 kapalı eski yollar için eksik tip/bildirim kazandı; beklenmeyen F5 prefix çağrısı hata üretir, mevcut on kısmi-submit/fence senaryosu değiştirilmedi. 4. gruptaki 140 pacing senaryosu/13.860 aralık kontrolü ve 6. gruptaki 144 özel Present aktarım denemesi geçti.
++
++## Kabul
++
++**TAMAM — yerel CPU kapsamı.** İkinci ve son madde kabulü GREEN; bağımsız ikinci incelemede Critical/Important açık bulgu yok. Tam 53 CPU grubu son temiz kaynakta D aşamasında koşulacak. Bu madde için native ürün derlemesi, Windows, fiziksel GPU veya oyun testi yapılmadı. Varsayılan pacing değiştirilmedi.
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/SHA256.json b/docs/superpowers/evidence/2026-11-30-b5-pacing/SHA256.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c1a5949765564c7e267c8f624f3cde69391cd64
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/SHA256.json
+@@ -0,0 +1,50 @@
++{
++  "baseline-policy-red.json": {
++    "bytes": 1097,
++    "sha256": "33087232c51dbf5d991fbb226a21bc360263e9e13058279e3e07001fd5772258"
++  },
++  "baseline-inventory-red.json": {
++    "bytes": 1609,
++    "sha256": "b763e7906f900158f7ffcb918d92d7d79d029771a1f3365a020ce3fc5ecab353"
++  },
++  "policy-order-red.json": {
++    "bytes": 3545,
++    "sha256": "4aa1fab7a1b8169f6850205ebf2d027591c572d4123dfab9d710f13c000d5015"
++  },
++  "policy-order-green.json": {
++    "bytes": 3670,
++    "sha256": "89c23611a8d815d66f6a79d49feac1e786d97aa2ae42312408841e85f17065a3"
++  },
++  "acceptance-1.json": {
++    "bytes": 4326,
++    "sha256": "4146ed1c005c77dce8aba1c0f0d6f37611af4684c7bad24346ce88e992fd4f93"
++  },
++  "acceptance-2.json": {
++    "bytes": 4325,
++    "sha256": "fa55371b232dbbeb5064b4de5441dfe94f71a7c1314b327b1d7bbc56bf43d11a"
++  },
++  "pacing-option-green.json": {
++    "bytes": 1026,
++    "sha256": "79ef102fc85c8db49e726466e4a811e92abf827c0c427e8c67f856a2b553dca0"
++  },
++  "inventory-green.json": {
++    "bytes": 3682,
++    "sha256": "8dbafae984157e17a0ad0f20e71e832ea93d2f09d82c30389ddb167d920baa6e"
++  },
++  "group-04.log": {
++    "bytes": 2499,
++    "sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87"
++  },
++  "group-06.log": {
++    "bytes": 1682,
++    "sha256": "19d89f7b7326b4219800988cbf0d6c8d763509910b88efd424c26ff2e10f3cda"
++  },
++  "group-27.log": {
++    "bytes": 10671,
++    "sha256": "b07264764b6e37e18ab0903c729b73f6bc68e17c8b3388edb6f0e2a4ac6811b7"
++  },
++  "README.md": {
++    "bytes": 3419,
++    "sha256": "44e3da8c2a43ed5e24364f8dd8f46f93b3acc464e1ae85e70e110308c82cfab1"
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/acceptance-1.json b/docs/superpowers/evidence/2026-11-30-b5-pacing/acceptance-1.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..aaa3bf58a217820a96c1c822cd0b918a44acc354
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/acceptance-1.json
+@@ -0,0 +1,123 @@
++{
++  "item": "B5",
++  "attempt": 1,
++  "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++  "working_source": true,
++  "source_unchanged": true,
++  "protected_sources_unchanged": {
++    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": true,
++    "OptiScaler/misc/TvCadence.h": true,
++    "OptiScaler/misc/FrameLimit.cpp": true
++  },
++  "working_source_manifest_sha256": "e663d9b3b3fafe795d9fdab774b6061e75410e02271f64e18568897b1d071033",
++  "working_source_manifest_sha256_after": "e663d9b3b3fafe795d9fdab774b6061e75410e02271f64e18568897b1d071033",
++  "working_source_file_count": 11922,
++  "steps": [
++    {
++      "name": "pacing-option",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_xefg_pacing_option113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-1/pacing-option"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:33:03.789000+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "pacing-option.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 0.93,
++      "finished_utc": "2026-11-30T01:33:04.719326+00:00",
++      "log_sha256": "7d4bfce2d4a2227daa8fa47ecf9e23d62b2fd21a5700a7bc03cad496b6668177",
++      "cases": 3,
++      "report_sha256": "bc1857c754c95ff479baa397cd4da13567295404799c0d77d8b960c59e8074d2"
++    },
++    {
++      "name": "inventory",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_pacing_inventory113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-1/inventory"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:33:04.719999+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "inventory.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 7.155,
++      "finished_utc": "2026-11-30T01:33:11.875217+00:00",
++      "log_sha256": "b052c5cea789fb40097cd433ebda815cef05748000a850587522a420e631f25b",
++      "cases": 7,
++      "report_sha256": "744aaa20f78badf66134a2a98fbd98438722a68c8306041df46fef31e19decf9"
++    },
++    {
++      "name": "group-04",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-1/04.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:33:11.875929+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "group-04.log",
++      "exit_code": 1,
++      "passed": false,
++      "seconds": 0.529,
++      "finished_utc": "2026-11-30T01:33:12.404890+00:00",
++      "log_sha256": "33bc0abb3c389d9f40ff7a6749f063c166d8689c3c18bcf9cbeeedab7c8d6b32"
++    },
++    {
++      "name": "group-06",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-1/06.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:33:12.405455+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "group-06.log",
++      "exit_code": 1,
++      "passed": false,
++      "seconds": 3.74,
++      "finished_utc": "2026-11-30T01:33:16.145451+00:00",
++      "log_sha256": "75361e37ddb4b49109582fc4ebd7d0c33b3e790ae052b65f8d528722cb31b02b"
++    },
++    {
++      "name": "group-27",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-1/27.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:33:16.146729+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "group-27.log",
++      "exit_code": 1,
++      "passed": false,
++      "seconds": 11.434,
++      "finished_utc": "2026-11-30T01:33:27.581028+00:00",
++      "log_sha256": "847a0bf38f1870fdefaff733ccd603a7e1606f6881cf55904f960a54ad6c2f85"
++    }
++  ],
++  "passed": false,
++  "new_case_count": 10,
++  "canonical_groups": [
++    4,
++    6,
++    27
++  ],
++  "seconds": 24.916,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "product_builds": 0,
++  "full_cpu_suite_run": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/acceptance-2.json b/docs/superpowers/evidence/2026-11-30-b5-pacing/acceptance-2.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..830731f12cac7ab1edde0507c861a90580f8ee2a
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/acceptance-2.json
+@@ -0,0 +1,123 @@
++{
++  "item": "B5",
++  "attempt": 2,
++  "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++  "working_source": true,
++  "source_unchanged": true,
++  "protected_sources_unchanged": {
++    "OptiScaler/framegen/xefg/XeFG_Dx12.cpp": true,
++    "OptiScaler/misc/TvCadence.h": true,
++    "OptiScaler/misc/FrameLimit.cpp": true
++  },
++  "working_source_manifest_sha256": "b47015d2b7a7223172830956a2798d2f1e6d76c08e406f6de26cc642f96f379f",
++  "working_source_manifest_sha256_after": "b47015d2b7a7223172830956a2798d2f1e6d76c08e406f6de26cc642f96f379f",
++  "working_source_file_count": 11922,
++  "steps": [
++    {
++      "name": "pacing-option",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_xefg_pacing_option113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/pacing-option"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:45:42.651763+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "pacing-option.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 1.067,
++      "finished_utc": "2026-11-30T01:45:43.718869+00:00",
++      "log_sha256": "7d4bfce2d4a2227daa8fa47ecf9e23d62b2fd21a5700a7bc03cad496b6668177",
++      "cases": 3,
++      "report_sha256": "79ef102fc85c8db49e726466e4a811e92abf827c0c427e8c67f856a2b553dca0"
++    },
++    {
++      "name": "inventory",
++      "command": [
++        "python3",
++        "-B",
++        "tests/test_pacing_inventory113.py",
++        "--repo",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++        "--out",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/inventory"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:45:43.719718+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "inventory.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 7.186,
++      "finished_utc": "2026-11-30T01:45:50.906025+00:00",
++      "log_sha256": "7ea03c1738ca3c228c7b81b86677076ef9c338b9e12ceede21459f4c537e7bce",
++      "cases": 9,
++      "report_sha256": "8dbafae984157e17a0ad0f20e71e832ea93d2f09d82c30389ddb167d920baa6e"
++    },
++    {
++      "name": "group-04",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/04.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:45:50.906983+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "group-04.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 27.71,
++      "finished_utc": "2026-11-30T01:46:18.616938+00:00",
++      "log_sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87"
++    },
++    {
++      "name": "group-06",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/06.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:46:18.618119+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "group-06.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 29.288,
++      "finished_utc": "2026-11-30T01:46:47.906140+00:00",
++      "log_sha256": "19d89f7b7326b4219800988cbf0d6c8d763509910b88efd424c26ff2e10f3cda"
++    },
++    {
++      "name": "group-27",
++      "command": [
++        "bash",
++        "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/27.sh"
++      ],
++      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++      "started_utc": "2026-11-30T01:46:47.907294+00:00",
++      "source_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
++      "log": "group-27.log",
++      "exit_code": 0,
++      "passed": true,
++      "seconds": 11.246,
++      "finished_utc": "2026-11-30T01:46:59.155800+00:00",
++      "log_sha256": "b07264764b6e37e18ab0903c729b73f6bc68e17c8b3388edb6f0e2a4ac6811b7"
++    }
++  ],
++  "passed": true,
++  "new_case_count": 12,
++  "canonical_groups": [
++    4,
++    6,
++    27
++  ],
++  "seconds": 77.988,
++  "windows_executed": false,
++  "gpu_executed": false,
++  "product_builds": 0,
++  "full_cpu_suite_run": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/baseline-inventory-red.json b/docs/superpowers/evidence/2026-11-30-b5-pacing/baseline-inventory-red.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..443154d8cc3fb7621d5aaa630eb60df4a6c05270
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/baseline-inventory-red.json
+@@ -0,0 +1,57 @@
++{
++  "passed": false,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/1ba8f556e83c/recovery/source/release112-source",
++    "/workspace/scratch/c18ac65890af/evidence/B5-inventory-red-final/inventory.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B5-inventory-red-final/inventory"
++  ],
++  "cases": [
++    {
++      "case": "all-seven",
++      "exit_code": 1,
++      "output": "FAIL session did not produce exactly one inventory line\n"
++    },
++    {
++      "case": "session-change",
++      "exit_code": 1,
++      "output": "FAIL session did not produce exactly one inventory line\n"
++    },
++    {
++      "case": "invalid-json",
++      "exit_code": 1,
++      "output": "FAIL session did not produce exactly one inventory line\n"
++    },
++    {
++      "case": "disabled-state",
++      "exit_code": 1,
++      "output": "FAIL session did not produce exactly one inventory line\n"
++    },
++    {
++      "case": "combined-antilag",
++      "exit_code": 1,
++      "output": "FAIL session did not produce exactly one inventory line\n"
++    },
++    {
++      "case": "combined-reflex",
++      "exit_code": 1,
++      "output": "FAIL session did not produce exactly one inventory line\n"
++    },
++    {
++      "case": "native-xell",
++      "exit_code": 1,
++      "output": "FAIL session did not produce exactly one inventory line\n"
++    }
++  ],
++  "source_sha256": "84ec9cf22d5df8f8e7157793e3f0db467f7bc1738e81f2212a1dbcb14adf7e89",
++  "source_unchanged": true,
++  "windows_executed": false,
++  "gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/baseline-policy-red.json b/docs/superpowers/evidence/2026-11-30-b5-pacing/baseline-policy-red.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..377f9fa4181f0421d43bd81253893d5d0cb34a96
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/baseline-policy-red.json
+@@ -0,0 +1,37 @@
++{
++  "passed": false,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-std=c++20",
++    "-O1",
++    "-Wall",
++    "-Wextra",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "/workspace/scratch/c18ac65890af/evidence/B5-policy-red-final/option.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B5-policy-red-final/option"
++  ],
++  "cases": [
++    {
++      "mode": "off",
++      "exit_code": 1,
++      "output": "mode=off waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\noff still paced, read QPC or altered native forwarding\n"
++    },
++    {
++      "mode": "auto",
++      "exit_code": 0,
++      "output": "mode=auto waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\n"
++    },
++    {
++      "mode": "on",
++      "exit_code": 0,
++      "output": "mode=on waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\n"
++    }
++  ],
++  "source_sha256": "7b9f593b3f6d3ccb0a90174b7dbecfab5ad85046f1e2cc8434f5c639f3dcf4b7",
++  "source_unchanged": true,
++  "windows_executed": false,
++  "gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/group-04.log b/docs/superpowers/evidence/2026-11-30-b5-pacing/group-04.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..756186cc16132e1bb4d35d5dc0d74f78eb469823
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/group-04.log
+@@ -0,0 +1,40 @@
++projection_cases=360 failed=0 finite_failures=0
++tag_tail_cases=48 failures=0 invalid_barriers=0
++even-spacing failures 0 / 55
++new-frame failures 0 / 55
++new-frame-and-anchor failures 0 / 55
++tv failures 0 / 55
++game-thread failures 0 / 55
++pause failures 0 / 55
++test-present failures 0 / 55
++isolated-hitch failures 0 / 25
++source-arrives-during-timer failures 0 / 20
++event-create-failure failures 0 / 20
++multiwait-failure failures 0 / 20
++nonblocking-present failures 0 / 25
++regular-after-nonblocking failures 0 / 25
++regular-after-test failures 0 / 25
++example (fps,multiplier,test,wait_ms,expected_ms,pass) ['5', '2', '0', '100.0100', '100.0000', '1']
++example (fps,multiplier,test,wait_ms,expected_ms,pass) ['8', '4', '0', '31.2600', '31.2500', '1']
++example (fps,multiplier,test,wait_ms,expected_ms,pass) ['20', '3', '2', '2.0000', '2.0000', '1']
++example (fps,multiplier,test,wait_ms,expected_ms,pass) ['5', '2', '11', '0.0000', '0.0000', '1']
++example (fps,multiplier,test,wait_ms,expected_ms,pass) ['10', '2', '12', '50.0100', '50.0000', '1']
++constant: 28 cases; peak estimation error 0.000000 ms
++intermittent: 28 cases; peak estimation error 0.000000 ms
++wall: 28 cases; peak estimation error 0.000000 ms
++mixed: 28 cases; peak estimation error 0.000000 ms
++step-and-hitch: 28 cases; peak estimation error 0.000000 ms
++140 scenarios, 13860 interval checks
++resume_failures=0
++HUD alpha: 10 selector paths, 450 channel checks, 0 failures
++temporal_camera_cases=66 failures=0
++scale cases=98 failures=0
++PASS exact SL identity, zero/absent, viewports, DRS, rectangles, poison, immediate sink and recording/queue proof
++SL_explicit_output_independent_offsets=4/4 mismatched_sizes_admitted=0
++PASS actual adapter bodies: deferred/ONLY_NOW sinks, constants-before/after tags, offsets, local HUD proof, epoch/null/ownership/PCL and legacy promotion
++skip-debug-reentry: legacy_during_log=1 exact_promoted_in_log=0 legacy_during_original=1
++PASS fix1 I1-I3, fix2 F1 and fix3 F2 batch lease, mandatory stability, legacy lifetime, skipped metadata and log reentry
++PASS actual exact constants completion / source-stale-attempted guards / SDK attempt watermark and reset boundary
++PASS actual SL hooks: original calls/results, RR probes before scoped metadata, null/backbuffer, quirk-skip, legacy and other-provider routes
++PASS actual existing execute seams: unsplit forwarding once, split success/failure, direct queue, passive observer owners retained
++valid=280 cuts=40 missing_or_infinite_rejected=560 failures=0 sdk_images=0
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/group-06.log b/docs/superpowers/evidence/2026-11-30-b5-pacing/group-06.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..76292e866b6c6ed8d302adf4c0f7c16f0885fba8
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/group-06.log
+@@ -0,0 +1,24 @@
++PASS main: retained tear-offs, common pointers, unsupported aliases and final Release
++PASS factory: retained tear-offs, common pointers, unsupported aliases and final Release
++PASS reprojection: retained tear-offs, common pointers, unsupported aliases and final Release
++PASS production QueueIdle: owner isolation, failure, stale-event, timeout/retry, balanced retirement
++PASS preserved factory reference and unchanged owner overload 0
++PASS preserved factory reference and unchanged owner overload 1
++PASS one native Release per caller, dead pointer identity cleanup
++PASS HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers( failure blocks native call
++PASS HRESULT STDMETHODCALLTYPE WrappedIDXGISwapChain4::ResizeBuffers1( failure blocks native call
++PASS HRESULT FGHooks::hkResizeBuffers( failure blocks native call
++PASS HRESULT FGHooks::hkResizeBuffers1( failure blocks native call
++PASS native resize API selected once, original HRESULT
++PASS provider cleanup failure blocks replacement overload 0
++PASS provider cleanup failure blocks replacement overload 1
++PASS source replacement requires menu retirement evidence; stale cleanup cannot mutate B
++PASS last Release guard order and deferred cleanup
++PASS deferred old wrapper retires only its menu generation, never replacement FG/menu
++PASS distinct Present1 interface aliases share owner key and final/deferred menu retirement
++PASS native final Release retires the original NR source only after all cleanup succeeds
++present-thunk trials=144 unexpected_special_pacing=0 normal_control_failures=0 failures=0
++dx_overlapping calls=2 wrong_frame=0 tags=0
++vulkan_locked calls=2 wrong_frame=0 tags=2
++failures=0
++null_token_ubsan=0 
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/group-27.log b/docs/superpowers/evidence/2026-11-30-b5-pacing/group-27.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..9f28a196ae7f5076d612fd539637457f58a410f6
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/group-27.log
+@@ -0,0 +1,155 @@
++PASS missing-explicit-true
++PASS present-explicit-true
++PASS present-explicit-true-win11
++PASS present-explicit-true-wine
++PASS present-explicit-true-newer-sdk
++PASS directory-explicit-true
++PASS lookup-error-explicit-true
++PASS present-explicit-false
++PASS missing-explicit-false
++PASS missing-auto-win10
++PASS present-auto-win10
++PASS directory-auto-win10
++PASS lookup-error-auto-win10
++PASS present-auto-win11
++PASS missing-auto-win11
++PASS present-auto-wine
++PASS present-auto-current-sdk
++PASS present-auto-newer-sdk
++18/18 Agility cases passed
++capture=0 nested=1 cached=interop restored=interop fg_alive=0
++PASS queue-0-nested
++capture=0 nested=0 cached=fg restored=fg fg_alive=1
++PASS queue-0-outer
++capture=1 nested=1 cached=interop restored=interop fg_alive=0
++PASS queue-1-nested
++capture=1 nested=0 cached=fg restored=fg fg_alive=1
++PASS queue-1-outer
++capture=2 nested=1 cached=interop restored=interop fg_alive=0
++PASS queue-2-nested
++capture=2 nested=0 cached=fg restored=fg fg_alive=1
++PASS queue-2-outer
++capture=3 nested=1 cached=interop restored=interop fg_alive=0
++PASS queue-3-nested
++capture=3 nested=0 cached=fg restored=fg fg_alive=1
++PASS queue-3-outer
++capture=4 nested=1 cached=interop restored=interop fg_alive=0
++PASS queue-4-nested
++capture=4 nested=0 cached=fg restored=fg fg_alive=1
++PASS queue-4-outer
++capture=5 nested=1 cached=interop restored=interop fg_alive=0
++PASS queue-5-nested
++capture=5 nested=0 cached=fg restored=fg fg_alive=1
++PASS queue-5-outer
++capture=6 nested=1 cached=interop restored=interop fg_alive=0
++PASS queue-6-nested
++capture=6 nested=0 cached=fg restored=fg fg_alive=1
++PASS queue-6-outer
++capture=7 nested=1 cached=interop restored=interop fg_alive=0
++PASS queue-7-nested
++capture=7 nested=0 cached=fg restored=fg fg_alive=1
++PASS queue-7-outer
++time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=0 detailed_entries=0
++PASS timing-interop-native12
++time_calls=1 detail_calls=1 wrong_api_object=0 immediate_context_calls=1 context_refs=1 fg_calls=0 detailed_entries=0
++PASS timing-interop-dx11
++time_calls=1 detail_calls=1 wrong_api_object=0 immediate_context_calls=1 context_refs=1 fg_calls=0 detailed_entries=0
++PASS timing-interop-wrapper
++time_calls=1 detail_calls=1 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=1 detailed_entries=1
++PASS timing-native12
++time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=1 detailed_entries=1
++PASS timing-native-vulkan
++time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=1 detailed_entries=1
++PASS timing-native-wrapper
++time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=0 detailed_entries=0
++PASS timing-inactive
++time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=0 detailed_entries=0
++PASS timing-test-present
++time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=4096 detailed_entries=1
++PASS timing-native-wrapper-repeated
++time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=1 context_refs=1 fg_calls=0 detailed_entries=0
++PASS timing-interop-null-context
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=2 native_present=2
++PASS vk-normal
++events=present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-disabled
++events=present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-foreign-swapchain
++events=screenshot,render-menu,wait,present, orphan_waits=0 wait_failures=1 successful_submits=0 native_present=1
++PASS vk-wait-error
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-end-error
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,present,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=2
++PASS vk-end-retry
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence,create-fence,present,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=2
++PASS vk-submit-retry
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,destroy-fence,create-fence,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-reset-error
++events=screenshot,render-menu,wait,destroy-fence, orphan_waits=0 wait_failures=1 successful_submits=0 native_present=0
++PASS vk-wait-lost
++events=screenshot,render-menu,wait,pool,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-pool-lost
++events=screenshot,render-menu,wait,pool,begin,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-begin-lost
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-end-lost
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-reset-lost
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-submit-lost
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present,screenshot,render-menu,wait,present, orphan_waits=0 wait_failures=1 successful_submits=1 native_present=2
++PASS vk-wait-pending-error
++events=present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-null-fence
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence,create-fence,present,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=2
++PASS vk-submit-fence-oom
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence,create-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-submit-fence-lost
++events=screenshot,render-menu,idle,destroy-fence,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-reentrant-rebuild
++events=present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-many-waits
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present,idle, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=1
++PASS vk-cleanup-unconfirmed
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,idle,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-submit-unknown
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,destroy-fence,create-fence,present,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=2
++PASS vk-reset-partial-error
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,destroy-fence,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=1
++PASS vk-device-recreated
++events= orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-create-rejected-publication
++events= orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-create-accepted-publication
++events= orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
++PASS vk-create-stale-publication
++events=screenshot,render-menu,wait,pool,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-pool-error
++events=screenshot,render-menu,wait,pool,begin,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-begin-error
++events=screenshot,render-menu,wait,pool,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-chain-pool
++events=screenshot,render-menu,wait,pool,begin,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-chain-begin
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-chain-end
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,destroy-fence,create-fence,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-chain-reset
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence,create-fence,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-chain-submit
++events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
++PASS vk-recoverable-native-out-of-date
++61/61 passed; CPU exact-source extraction, no native GPU execution
++input timing matched checks=140 warm=20 boundary=28 policy_controls=4 peak_error_ms=0.000 failures=0
++OS thread stress: calls=20000 workers=4 matched_pairs=13061 fallback_pairs=6939 errors=0
++PASS composed production lease -> final-image evaluation -> original Present/Present1 -> exact release: normal, fgChanged/recreate, disabled, explicit-off, standalone and TaskB owner556
++consumer-throws-after-recording 0 PASS consumer-throws-after-recording
++provider-throws-after-producer 0 PASS provider-throws-after-producer
++rejected-model-still-covers-consumer 0 PASS rejected-model-still-covers-consumer
++final-signal-failure 0 PASS final-signal-failure
++success-awaits-actual-fence-and-reset 0 PASS success-awaits-actual-fence-and-reset
++lease-rejection-keeps-context-pinned 0 PASS lease-rejection-keeps-context-pinned
++no-detail-provider-failure 0 PASS no-detail-provider-failure
++direct-execute-failure 0 PASS direct-execute-failure
++serial-exhaustion-before-submit 0 PASS serial-exhaustion-before-submit
++previous-unconfirmed-blocks-submit 0 PASS previous-unconfirmed-blocks-submit
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/inventory-green.json b/docs/superpowers/evidence/2026-11-30-b5-pacing/inventory-green.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..edf8840857780c59b3a862060c46759de5267a57
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/inventory-green.json
+@@ -0,0 +1,84 @@
++{
++  "passed": true,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++    "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/inventory/inventory.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/inventory/inventory"
++  ],
++  "cases": [
++    {
++      "case": "all-seven",
++      "exit_code": 0,
++      "output": "PASS all-seven lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "session-change",
++      "exit_code": 0,
++      "output": "PASS session-change lines=3 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "invalid-json",
++      "exit_code": 0,
++      "output": "PASS invalid-json lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "disabled-state",
++      "exit_code": 0,
++      "output": "PASS disabled-state lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "combined-antilag",
++      "exit_code": 0,
++      "output": "PASS combined-antilag lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "combined-reflex",
++      "exit_code": 0,
++      "output": "PASS combined-reflex lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "native-xell",
++      "exit_code": 0,
++      "output": "PASS native-xell lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "multiframe-xell-force-disabled",
++      "exit_code": 0,
++      "output": "PASS multiframe-xell-force-disabled lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=1\n"
++    },
++    {
++      "case": "dynamic-antilag-force-disabled",
++      "exit_code": 0,
++      "output": "PASS dynamic-antilag-force-disabled lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=1\n"
++    }
++  ],
++  "source_sha256": "ede77a584a1ae516ed81501281a7ff8512b43397f5fddab84267f263efa27005",
++  "source_sha256_all": {
++    "OptiScaler/low_latency/input/input_common.cpp": "ede77a584a1ae516ed81501281a7ff8512b43397f5fddab84267f263efa27005",
++    "OptiScaler/low_latency/low_latency_tech/low_latency_tech.h": "80ba9ae334c152d6e937b28526a9f467d7307c2ad5ba310b3da73b30d93753cc",
++    "OptiScaler/low_latency/low_latency_tech/ll_xell.h": "71772d72feda050fa1ed269e166537391ab1163def33e913c30b66194e3a113c",
++    "OptiScaler/low_latency/low_latency_tech/ll_antilag2.h": "13c6ec67b9f494d820eff7d4fff55f70c003353019a2426bdd8ce676994e9b0d",
++    "OptiScaler/low_latency/low_latency_tech/ll_reflex.h": "f7ec44cba35c13a8bbf6dffcc58e186dbc40b42f6e30a0c3876f6be12a651d3e",
++    "OptiScaler/low_latency/low_latency_tech/ll_reflex.cpp": "ea2ce4d43309c785a6fb176b7078d1f5785ccad8e80aa3cd3dacc6dd0fe12d03"
++  },
++  "source_unchanged": true,
++  "extracted_body_sha256": {
++    "// @UPDATE_PREFIX@": "3728a55ae78855ebaa3d9915ad0217ad6ce86eda9d1af6ccf7401b0292ad8aba",
++    "// @XEFG_PACED@": "e8ee47040d35705b65c657c5b971183755d1a207cb382e2b45c7d7031015288e",
++    "// @FORCED_MODE@": "f97480f8d7edb5619ce2dee13b9ae51ca79d6491cddd5ca382e4e95e3c869d59",
++    "// @XELL_METHODS@": "d668cb7641ec5ddb54fca412fc2d0c201d52dc5f5d921774eb6911153fa1756c",
++    "// @ANTILAG_METHODS@": "35a20e952885a1319b0ef837f538f485474913e6db13d8b0366bc474a3140b99",
++    "// @REFLEX_FORCE@": "030e8ef81ddee2746e746b8b57c20045d53a58970b8360e602d658ef4b296d20",
++    "// @REFLEX_METHODS@": "47565dc3724c63bbce8ec6e6afed083f219a6323beb2b66a3a9054ea2b600a44"
++  },
++  "windows_executed": false,
++  "gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/pacing-option-green.json b/docs/superpowers/evidence/2026-11-30-b5-pacing/pacing-option-green.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..78f161bac7f03127ab0095c17bd31d79627033ca
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/pacing-option-green.json
+@@ -0,0 +1,37 @@
++{
++  "passed": true,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-std=c++20",
++    "-O1",
++    "-Wall",
++    "-Wextra",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/pacing-option/option.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/evidence/B5-acceptance-2/pacing-option/option"
++  ],
++  "cases": [
++    {
++      "mode": "off",
++      "exit_code": 0,
++      "output": "mode=off waits=0 paced=0 bypassed=1 qpc_reads=0 trace=\n"
++    },
++    {
++      "mode": "auto",
++      "exit_code": 0,
++      "output": "mode=auto waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\n"
++    },
++    {
++      "mode": "on",
++      "exit_code": 0,
++      "output": "mode=on waits=3 paced=3 bypassed=0 qpc_reads=10 trace=1003600000,1007200000,1010800000,\n"
++    }
++  ],
++  "source_sha256": "3643d3c5981071d5793e5078ac44e2758bfe1e046a63f93e98d83ae67a2cedce",
++  "source_unchanged": true,
++  "windows_executed": false,
++  "gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/policy-order-green.json b/docs/superpowers/evidence/2026-11-30-b5-pacing/policy-order-green.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..90a7746c97a915c4b35a3fab3206ff744e67aaa2
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/policy-order-green.json
+@@ -0,0 +1,84 @@
++{
++  "passed": true,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++    "/workspace/scratch/c18ac65890af/dx9-analysis/b5-policy-green/inventory.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/dx9-analysis/b5-policy-green/inventory"
++  ],
++  "cases": [
++    {
++      "case": "all-seven",
++      "exit_code": 0,
++      "output": "PASS all-seven lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "session-change",
++      "exit_code": 0,
++      "output": "PASS session-change lines=3 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "invalid-json",
++      "exit_code": 0,
++      "output": "PASS invalid-json lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "disabled-state",
++      "exit_code": 0,
++      "output": "PASS disabled-state lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "combined-antilag",
++      "exit_code": 0,
++      "output": "PASS combined-antilag lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "combined-reflex",
++      "exit_code": 0,
++      "output": "PASS combined-reflex lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "native-xell",
++      "exit_code": 0,
++      "output": "PASS native-xell lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "multiframe-xell-force-disabled",
++      "exit_code": 0,
++      "output": "PASS multiframe-xell-force-disabled lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=1\n"
++    },
++    {
++      "case": "dynamic-antilag-force-disabled",
++      "exit_code": 0,
++      "output": "PASS dynamic-antilag-force-disabled lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=1\n"
++    }
++  ],
++  "source_sha256": "ede77a584a1ae516ed81501281a7ff8512b43397f5fddab84267f263efa27005",
++  "source_sha256_all": {
++    "OptiScaler/low_latency/input/input_common.cpp": "ede77a584a1ae516ed81501281a7ff8512b43397f5fddab84267f263efa27005",
++    "OptiScaler/low_latency/low_latency_tech/low_latency_tech.h": "80ba9ae334c152d6e937b28526a9f467d7307c2ad5ba310b3da73b30d93753cc",
++    "OptiScaler/low_latency/low_latency_tech/ll_xell.h": "71772d72feda050fa1ed269e166537391ab1163def33e913c30b66194e3a113c",
++    "OptiScaler/low_latency/low_latency_tech/ll_antilag2.h": "13c6ec67b9f494d820eff7d4fff55f70c003353019a2426bdd8ce676994e9b0d",
++    "OptiScaler/low_latency/low_latency_tech/ll_reflex.h": "f7ec44cba35c13a8bbf6dffcc58e186dbc40b42f6e30a0c3876f6be12a651d3e",
++    "OptiScaler/low_latency/low_latency_tech/ll_reflex.cpp": "ea2ce4d43309c785a6fb176b7078d1f5785ccad8e80aa3cd3dacc6dd0fe12d03"
++  },
++  "source_unchanged": true,
++  "extracted_body_sha256": {
++    "// @UPDATE_PREFIX@": "3728a55ae78855ebaa3d9915ad0217ad6ce86eda9d1af6ccf7401b0292ad8aba",
++    "// @XEFG_PACED@": "e8ee47040d35705b65c657c5b971183755d1a207cb382e2b45c7d7031015288e",
++    "// @FORCED_MODE@": "f97480f8d7edb5619ce2dee13b9ae51ca79d6491cddd5ca382e4e95e3c869d59",
++    "// @XELL_METHODS@": "d668cb7641ec5ddb54fca412fc2d0c201d52dc5f5d921774eb6911153fa1756c",
++    "// @ANTILAG_METHODS@": "35a20e952885a1319b0ef837f538f485474913e6db13d8b0366bc474a3140b99",
++    "// @REFLEX_FORCE@": "030e8ef81ddee2746e746b8b57c20045d53a58970b8360e602d658ef4b296d20",
++    "// @REFLEX_METHODS@": "47565dc3724c63bbce8ec6e6afed083f219a6323beb2b66a3a9054ea2b600a44"
++  },
++  "windows_executed": false,
++  "gpu_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b5-pacing/policy-order-red.json b/docs/superpowers/evidence/2026-11-30-b5-pacing/policy-order-red.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..5d07b675e2542e7cc0a41aea8dc39c18f09224b1
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b5-pacing/policy-order-red.json
+@@ -0,0 +1,84 @@
++{
++  "passed": false,
++  "compile_exit_code": 0,
++  "command": [
++    "c++",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
++    "/workspace/scratch/c18ac65890af/dx9-analysis/b5-policy-red/inventory.cpp",
++    "-o",
++    "/workspace/scratch/c18ac65890af/dx9-analysis/b5-policy-red/inventory"
++  ],
++  "cases": [
++    {
++      "case": "all-seven",
++      "exit_code": 0,
++      "output": "PASS all-seven lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "session-change",
++      "exit_code": 0,
++      "output": "PASS session-change lines=3 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "invalid-json",
++      "exit_code": 0,
++      "output": "PASS invalid-json lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "disabled-state",
++      "exit_code": 0,
++      "output": "PASS disabled-state lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "combined-antilag",
++      "exit_code": 0,
++      "output": "PASS combined-antilag lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "combined-reflex",
++      "exit_code": 0,
++      "output": "PASS combined-reflex lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "native-xell",
++      "exit_code": 0,
++      "output": "PASS native-xell lines=1 repeated_presents=600 JSON_unchanged=1 policy_disabled=0\n"
++    },
++    {
++      "case": "multiframe-xell-force-disabled",
++      "exit_code": 1,
++      "output": "FAIL live low-latency inventory differs\n"
++    },
++    {
++      "case": "dynamic-antilag-force-disabled",
++      "exit_code": 1,
++      "output": "FAIL live low-latency inventory differs\n"
++    }
++  ],
++  "source_sha256": "73996d75e3ea0731c0ccd32a9fe740e961ec1fcdf4352470a835b312d3468f6a",
++  "source_sha256_all": {
++    "OptiScaler/low_latency/input/input_common.cpp": "73996d75e3ea0731c0ccd32a9fe740e961ec1fcdf4352470a835b312d3468f6a",
++    "OptiScaler/low_latency/low_latency_tech/low_latency_tech.h": "80ba9ae334c152d6e937b28526a9f467d7307c2ad5ba310b3da73b30d93753cc",
++    "OptiScaler/low_latency/low_latency_tech/ll_xell.h": "71772d72feda050fa1ed269e166537391ab1163def33e913c30b66194e3a113c",
++    "OptiScaler/low_latency/low_latency_tech/ll_antilag2.h": "13c6ec67b9f494d820eff7d4fff55f70c003353019a2426bdd8ce676994e9b0d",
++    "OptiScaler/low_latency/low_latency_tech/ll_reflex.h": "f7ec44cba35c13a8bbf6dffcc58e186dbc40b42f6e30a0c3876f6be12a651d3e",
++    "OptiScaler/low_latency/low_latency_tech/ll_reflex.cpp": "ea2ce4d43309c785a6fb176b7078d1f5785ccad8e80aa3cd3dacc6dd0fe12d03"
++  },
++  "source_unchanged": true,
++  "extracted_body_sha256": {
++    "// @UPDATE_PREFIX@": "d2fd0811d985da1157a53f8d082f772da09b68cacf208b884f6d492522aac9e9",
++    "// @XEFG_PACED@": "e8ee47040d35705b65c657c5b971183755d1a207cb382e2b45c7d7031015288e",
++    "// @FORCED_MODE@": "f97480f8d7edb5619ce2dee13b9ae51ca79d6491cddd5ca382e4e95e3c869d59",
++    "// @XELL_METHODS@": "d668cb7641ec5ddb54fca412fc2d0c201d52dc5f5d921774eb6911153fa1756c",
++    "// @ANTILAG_METHODS@": "35a20e952885a1319b0ef837f538f485474913e6db13d8b0366bc474a3140b99",
++    "// @REFLEX_FORCE@": "030e8ef81ddee2746e746b8b57c20045d53a58970b8360e602d658ef4b296d20",
++    "// @REFLEX_METHODS@": "47565dc3724c63bbce8ec6e6afed083f219a6323beb2b66a3a9054ea2b600a44"
++  },
++  "windows_executed": false,
++  "gpu_executed": false
++}
+diff --git a/tests/present_submission_boundary.cpp.in b/tests/present_submission_boundary.cpp.in
+index 00caa116933b13064c2f6af9527e91c735e4d13f..17170a04b65d9535849d04b14504b88607ba29f4 100644
+--- a/tests/present_submission_boundary.cpp.in
++++ b/tests/present_submission_boundary.cpp.in
+@@ -2,6 +2,7 @@
+ using Lemmylevni::Telemetry::GuideStage;
+ #include "dlssnr/amd/NrSourceDetailLifetime.h"
+ #include "dlssnr/amd/PresentContinuity.h"
++#include "dlssnr/amd/LegacyGuideSafety.h"
+ #include "dlssnr/backend/NrFrameReceipt.h"
+ #include "telemetry/FrameProvenance.h"
+ #include <functional>
+@@ -71,6 +72,13 @@ struct Pass{
+  void DiscardUnsubmitted(Cmd*){throw std::logic_error("unexpected Daniel lease discard");}
+ };
+ struct Context{
++ // This group exercises the existing direct/Mochizuki submission paths with F5 off.
++ // F5 prefix ordering and faults are exercised by the dedicated B1 source-body tests.
++ bool submitCut=false,guideResetPending=false;
++ AmdPresentExperimental::LegacyGuideSafety::FrameStamp lastGuideFrame{};
++ struct CutBoundary{
++  HRESULT Submit(Queue*,const AmdPresentExperimental::LegacyGuideSafety::FrameStamp&){throw std::logic_error("unexpected F5 prefix submission");}
++ } cutPrefix;
+  struct {GuideStage submitStage=GuideStage::Submission;} continuityGuard;
+  // GuideLease owns depth output lifetime in its dedicated source tests. Here its
+  // boundary records ordering and exact final-fence arguments for real Present.
+diff --git a/tests/test_pacing_inventory113.py b/tests/test_pacing_inventory113.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..210113a3a9c7df149159ede652c9317052be386c
+--- /dev/null
++++ b/tests/test_pacing_inventory113.py
+@@ -0,0 +1,153 @@
++#!/usr/bin/env python3
++"""Execute update through Force State policy, with actual low-latency predicates and JSON."""
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import subprocess
++
++FIXTURE = r'''
++#include <atomic>
++#include <cmath>
++#include <cstdint>
++#include <filesystem>
++#include <fstream>
++#include <iostream>
++#include <memory>
++#include <mutex>
++#include <optional>
++#include <sstream>
++#include <stdexcept>
++#include <string>
++#include <utility>
++#include <vector>
++#include "external/nlohmann/json.hpp"
++#include "OptiScaler/framegen/StreamlineInputGeneration.h"
++enum class LowLatencyMode {None,Auto,LatencyFlex,AntiLag2,XeLL,AntiLagVk,Reflex,FpsLimiter};
++enum class ForceReflex {InGame,ForceDisable,ForceEnable};
++enum class FGOutput {None,XeFG,DLSSG};
++namespace sl {enum class DLSSGMode {eOff,eOn,eDynamic};}
++template<class T>struct Option {T value;T value_or_default()const{return value;}void set_volatile_value(T next){value=next;}std::optional<T> value_for_config()const{return {};}};
++struct Config {Option<std::string> LemmylevniXeFgPacing{"auto"};Option<bool> FGXeFGExtraPacing{true};Option<ForceReflex> FN_ForceReflex{ForceReflex::InGame};static Config* Instance(){static Config v;return &v;}};
++// Game state and vendor/OS boundaries are fixture data. All enable predicates,
++// override setters, forced-mode setter and the XeFG pacing predicate below are extracted.
++struct LowLatencyTech {
++ ForceReflex low_latency_override=ForceReflex::InGame;bool low_latency_enabled=true,forced_mode=false;
++ virtual ~LowLatencyTech()=default;
++ virtual LowLatencyMode get_mode()=0;virtual bool is_enabled()=0;virtual void set_low_latency_override(ForceReflex)=0;
++ // @FORCED_MODE@
++};
++struct XeLL:LowLatencyTech {std::atomic_bool retirement_pending=false;
++ // @XELL_METHODS@
++};
++struct AntiLag2:LowLatencyTech {
++ // @ANTILAG_METHODS@
++};
++// @REFLEX_FORCE@
++struct Reflex:LowLatencyTech {
++ // @REFLEX_METHODS@
++};
++struct Fg {StreamlineInputGeneration streamlineInputGeneration;};
++struct State {Fg sessions[2];Fg* fg=&sessions[0];bool reflexLimitsFps=false;FGOutput activeFgOutput=FGOutput::XeFG;sl::DLSSGMode dlssgLastSetMode=sl::DLSSGMode::eOff;unsigned dlssgDetectedInterpolationCount=0;Fg* CurrentFG(){return fg;}static State& Instance(){static State s;return s;}};
++namespace XeFGPacing {bool g_enabled=true;}
++namespace InputXeLL {bool native=false;unsigned limitCalls=0;bool IsNative(){return native;}bool LimitFps(uint32_t interval){++limitCalls;return interval!=0;}}
++namespace FrameLimit {float fps=60;float targetFps(){return fps;}}
++namespace Util {std::filesystem::path dll;std::filesystem::path DllPath(){return dll;}bool MfgUnlockerOwnsProvider(){return true;}}
++namespace magic_enum {template<class T>std::string enum_name(T value){return std::to_string(static_cast<int>(value));}}
++struct {std::atomic_bool scoped=false,profile=false;}tv;
++struct Log {std::string format;std::vector<std::string> args;};
++std::vector<Log> logs;
++template<class T>std::string ToString(const T& v){std::ostringstream s;s<<v;return s.str();}
++template<class... T>void LogInfo(const char* format,const T&... values){if(std::string(format).find("Zamanlayıcı envanteri")!=std::string::npos)logs.push_back({format,{ToString(values)...}});}
++#define LOG_INFO(...) LogInfo(__VA_ARGS__)
++struct InputCommon {
++ static inline std::atomic<std::shared_ptr<LowLatencyTech>> currently_active_tech{std::make_shared<XeLL>()},xefg_xell;
++ static inline unsigned present_count=0,sleepModeCalls=0,deinitCalls=0;
++ static inline LowLatencyMode activeOutput=LowLatencyMode::XeLL;
++ static inline std::mutex create_tech_mutex;
++ static inline bool limits_fps=false;
++ static bool deinit_current_tech(){++deinitCalls;currently_active_tech.store(nullptr);return true;}
++ static void apply_sleep_mode(LowLatencyTech*){++sleepModeCalls;}
++ static bool xefg_paced() // @XEFG_PACED@
++ static void update(){
++ // @UPDATE_PREFIX@
++ }
++};
++void require(bool v,const char* why){if(!v)throw std::runtime_error(why);}
++int main(int argc,char**argv){try{
++ require(argc==3,"case and directory required");const std::string name=argv[1];Util::dll=std::filesystem::path(argv[2])/"OptiScaler.dll";
++ if(name=="disabled-state"){
++   Config::Instance()->LemmylevniXeFgPacing.value="off";InputCommon::currently_active_tech.load()->low_latency_enabled=false;FrameLimit::fps=0;tv.scoped=true;
++ }else if(name=="combined-antilag"||name=="combined-reflex"){
++   if(name=="combined-antilag")InputCommon::currently_active_tech.store(std::make_shared<AntiLag2>());
++   else InputCommon::currently_active_tech.store(std::make_shared<Reflex>());
++   InputCommon::activeOutput=InputCommon::currently_active_tech.load()->get_mode();
++   InputCommon::xefg_xell.store(std::make_shared<XeLL>());
++ }else if(name=="native-xell"){
++   InputXeLL::native=true;InputCommon::currently_active_tech.store(nullptr);
++ }else if(name=="multiframe-xell-force-disabled"||name=="dynamic-antilag-force-disabled"){
++   State::Instance().activeFgOutput=FGOutput::DLSSG;
++   if(name=="multiframe-xell-force-disabled")State::Instance().dlssgDetectedInterpolationCount=3;
++   else {InputCommon::currently_active_tech.store(std::make_shared<AntiLag2>());InputCommon::activeOutput=LowLatencyMode::AntiLag2;State::Instance().dlssgLastSetMode=sl::DLSSGMode::eDynamic;}
++ }
++ const auto path=Util::dll.parent_path()/"RTXMFG-Universal.json";
++ {std::ofstream f(path);f<<(name=="invalid-json"?"{bad json}":"{\"latencyPacing\":0,\"unchanged\":7}");}
++ InputCommon::update();require(logs.size()==1,"session did not produce exactly one inventory line");
++ const bool policyDisabled=name=="multiframe-xell-force-disabled"||name=="dynamic-antilag-force-disabled";
++ if(policyDisabled){require(Config::Instance()->FN_ForceReflex.value_or_default()==ForceReflex::ForceDisable&&!InputCommon::currently_active_tech.load()->is_enabled(),"actual first-update policy did not disable the output");require(InputCommon::sleepModeCalls==1,"actual override change did not reach sleep-mode application");}
++ for(const auto* field:{"XeFGPacing","latencyPacing","XeLL","AntiLag2","Reflex","FrameLimit","TvCadence"})
++   require(logs[0].format.find(field)!=std::string::npos,"inventory omitted a required scheduler");
++ require(logs[0].args.size()==9,"inventory values not independently observable");
++ const bool disabled=name=="disabled-state";
++ require(logs[0].args[0]==(disabled?"0":"1")&&logs[0].args[1]==(disabled?"off":"auto")&&logs[0].args[2]=="1","XeFG/MFG presence wrong");
++ require(logs[0].args[3]==(name=="invalid-json"?"unknown":"0"),"latencyPacing was guessed or read from wrong path");
++ const auto xell=disabled||policyDisabled?"off":name=="native-xell"?"native":name=="combined-antilag"||name=="combined-reflex"?"markers-only":"sleep-enabled";
++ require(logs[0].args[4]==xell&&logs[0].args[5]==(name=="combined-antilag"?"1":"0")&&logs[0].args[6]==(name=="combined-reflex"?"1":"0")&&logs[0].args[7]==(disabled?"0":"60")&&logs[0].args[8]==(disabled?"1":"0"),"live low-latency inventory differs");
++ for(int i=0;i<600;++i)InputCommon::update();require(logs.size()==1,"unchanged session logged every frame");
++ if(name=="session-change"){
++   State::Instance().fg->streamlineInputGeneration.Renew();InputCommon::update();require(logs.size()==2,"same-address renewed FG session was not inventoried");
++   State::Instance().fg=&State::Instance().sessions[1];InputCommon::update();require(logs.size()==3,"new FG owner was not inventoried");
++ }
++ std::ifstream f(path);std::string saved((std::istreambuf_iterator<char>(f)),{});
++ require(saved==(name=="invalid-json"?"{bad json}":"{\"latencyPacing\":0,\"unchanged\":7}"),"diagnostic changed user JSON");
++ std::cout<<"PASS "<<name<<" lines="<<logs.size()<<" repeated_presents=600 JSON_unchanged=1 policy_disabled="<<policyDisabled<<"\n";return 0;
++}catch(const std::exception&e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}
++'''
++
++def definition(source, signature, body_only=False):
++    start=source.index(signature);opening=source.index('{',start);depth=1;end=opening+1
++    while depth:
++        depth+=(source[end]=='{')-(source[end]=='}');end+=1
++    return source[opening if body_only else start:end]
++
++def main():
++    p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
++    root=a.repo.resolve();out=a.out.resolve();out.mkdir(parents=True,exist_ok=False)
++    source=root/'OptiScaler/low_latency/input/input_common.cpp';raw=source.read_bytes();s=raw.decode()
++    start=s.index('{',s.index('void InputCommon::update()'))+1
++    end=s.index('    // Keep live user overrides above',start)
++    inputs={source:raw};extracts={'// @UPDATE_PREFIX@':s[start:end],'// @XEFG_PACED@':definition(s,'bool InputCommon::xefg_paced()',True)}
++    def read(relative):
++        path=root/relative;inputs[path]=path.read_bytes();return inputs[path].decode()
++    ll='OptiScaler/low_latency/low_latency_tech/'
++    extracts['// @FORCED_MODE@']=definition(read(ll+'low_latency_tech.h'),'virtual void set_forced_mode')
++    for marker,name in [('// @XELL_METHODS@','ll_xell.h'),('// @ANTILAG_METHODS@','ll_antilag2.h')]:
++        text=read(ll+name)
++        extracts[marker]='\n'.join(definition(text,signature) for signature in ['LowLatencyMode get_mode()','void set_low_latency_override(','bool is_enabled()'])
++    reflex=read(ll+'ll_reflex.h')
++    extracts['// @REFLEX_FORCE@']=definition(reflex,'inline ForceReflex RealReflexForceState()')
++    extracts['// @REFLEX_METHODS@']='\n'.join(definition(reflex,signature) for signature in ['LowLatencyMode get_mode()','void set_low_latency_override('])+'\nbool is_enabled() override '+definition(read(ll+'ll_reflex.cpp'),'bool Reflex::is_enabled()',True)
++    generated=FIXTURE
++    for marker,value in extracts.items():generated=generated.replace(marker,value)
++    cpp=out/'inventory.cpp';cpp.write_text(generated);exe=out/'inventory'
++    command=['c++','-std=c++20','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all','-I'+str(root),str(cpp),'-o',str(exe)]
++    build=subprocess.run(command,capture_output=True,text=True);(out/'compile.log').write_text(build.stdout+build.stderr);rows=[]
++    if not build.returncode:
++        for name in ['all-seven','session-change','invalid-json','disabled-state','combined-antilag','combined-reflex','native-xell','multiframe-xell-force-disabled','dynamic-antilag-force-disabled']:
++            folder=out/name;folder.mkdir();r=subprocess.run([str(exe),name,str(folder)],capture_output=True,text=True,timeout=20)
++            output=r.stdout+r.stderr;rows.append({'case':name,'exit_code':r.returncode,'output':output});(out/(name+'.log')).write_text(output);print(output,end='')
++    else:print(build.stderr)
++    passed=not build.returncode and len(rows)==9 and all(not x['exit_code'] for x in rows)
++    (out/'results.json').write_text(json.dumps({'passed':passed,'compile_exit_code':build.returncode,'command':command,'cases':rows,'source_sha256':hashlib.sha256(raw).hexdigest(),'source_sha256_all':{str(path.relative_to(root)):hashlib.sha256(data).hexdigest() for path,data in inputs.items()},'source_unchanged':all(path.read_bytes()==data for path,data in inputs.items()),'extracted_body_sha256':{key:hashlib.sha256(value.encode()).hexdigest() for key,value in extracts.items()},'windows_executed':False,'gpu_executed':False},indent=2)+'\n')
++    return int(not passed)
++if __name__=='__main__':raise SystemExit(main())
+diff --git a/tests/test_xefg_pacing158.py b/tests/test_xefg_pacing158.py
+index aa5fae5c923e6862de1c4e7537f4ccae1fbdce88..7d76ffd986be8230d8d126f6d843e7e5e617f392 100644
+--- a/tests/test_xefg_pacing158.py
++++ b/tests/test_xefg_pacing158.py
+@@ -20,6 +20,9 @@ h=r'''
+ #include <cstdint>
+ #include <cstdio>
+ #include <cstring>
++#include <string>
++template<class T>struct Option {T value;T value_or_default()const{return value;}};
++struct Config{Option<std::string> LemmylevniXeFgPacing{"auto"};static Config* Instance(){static Config c;return &c;}};
+ #include <vector>
+ struct LARGE_INTEGER {int64_t QuadPart;};int64_t clockTicks=1000000, scheduledWait;
+ void QueryPerformanceCounter(LARGE_INTEGER* n){n->QuadPart=clockTicks;}
+diff --git a/tests/test_xefg_pacing_option113.py b/tests/test_xefg_pacing_option113.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c6e17e49b6ce68568611972fc2d5f347094cc710
+--- /dev/null
++++ b/tests/test_xefg_pacing_option113.py
+@@ -0,0 +1,69 @@
++#!/usr/bin/env python3
++"""Replay the production PaceFrame against a deterministic performance counter."""
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import subprocess
++
++def block(text,marker):
++    start=text.index(marker);end=text.index('{',start)+1;depth=1
++    while depth:
++        depth+=(text[end]=='{')-(text[end]=='}');end+=1
++    return text[start:end]
++
++SOURCE=r'''
++#include <algorithm>
++#include <atomic>
++#include <cstdint>
++#include <iostream>
++#include <stdexcept>
++#include <string>
++#include <vector>
++template<class T>struct Option {T value;T value_or_default()const{return value;}};
++struct Config{Option<std::string> LemmylevniXeFgPacing{"auto"};static Config* Instance(){static Config c;return &c;}};
++struct LARGE_INTEGER{int64_t QuadPart=0;};
++int64_t clockTicks=1000000000;
++unsigned qpcReads=0;
++std::atomic<int64_t> g_bypassUntil{0};
++void QueryPerformanceCounter(LARGE_INTEGER* p){++qpcReads;p->QuadPart=clockTicks;}
++int64_t QpcFromNs(int64_t v){return v;}
++std::vector<int64_t> waits;
++void WaitUntil(int64_t v){waits.push_back(v);clockTicks=std::max(clockTicks,v);}
++void RecordGap(int64_t){}
++void NoteFrame(uint64_t,uint64_t,int64_t){}
++int64_t g_periodNs=16000000,g_intervalQpc=3600000,g_targetQpc=0,g_burstBlockQpc=0;
++bool g_loggedFirstBurst=false;
++unsigned g_pacedFrames=0;
++#define LOG_INFO(...) ((void)0)
++// @BYPASS@
++// @PACE@
++void require(bool value,const char* message){if(!value)throw std::runtime_error(message);}
++int main(int argc,char** argv){try{
++ require(argc==2,"mode required");Config::Instance()->LemmylevniXeFgPacing.value=argv[1];
++ const bool bypassed=Bypassed();
++ PaceFrame(1,3);PaceFrame(2,3);PaceFrame(3,3);
++ std::cout<<"mode="<<argv[1]<<" waits="<<waits.size()<<" paced="<<g_pacedFrames<<" bypassed="<<bypassed<<" qpc_reads="<<qpcReads<<" trace=";
++ for(auto t:waits)std::cout<<t<<',';std::cout<<'\n';
++ if(std::string(argv[1])=="off")require(waits.empty()&&g_pacedFrames==0&&bypassed&&qpcReads==0,"off still paced, read QPC or altered native forwarding");
++ else require(waits==std::vector<int64_t>{1003600000,1007200000,1010800000}&&g_pacedFrames==3,"auto/on changed baseline trace");
++ return 0;
++}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
++'''
++
++def main():
++ p=argparse.ArgumentParser();p.add_argument('--repo',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
++ root=a.repo.resolve();out=a.out.resolve();out.mkdir(parents=True,exist_ok=False)
++ path=root/'OptiScaler/proxies/XeFGPacing.h';before=path.read_bytes();text=before.decode()
++ cpp=out/'option.cpp';cpp.write_text(SOURCE.replace('// @BYPASS@',block(text,'inline bool Bypassed()')).replace('// @PACE@',block(text,'inline void PaceFrame(')));exe=out/'option'
++ cmd=['c++','-std=c++20','-O1','-Wall','-Wextra','-fsanitize=undefined','-fno-sanitize-recover=all',str(cpp),'-o',str(exe)]
++ build=subprocess.run(cmd,text=True,capture_output=True);(out/'compile.log').write_text(build.stdout+build.stderr);rows=[]
++ if not build.returncode:
++  for mode in ['off','auto','on']:
++   r=subprocess.run([str(exe),mode],capture_output=True,text=True);output=r.stdout+r.stderr
++   rows.append({'mode':mode,'exit_code':r.returncode,'output':output});(out/(mode+'.log')).write_text(output);print(output,end='')
++ else:print(build.stderr)
++ passed=not build.returncode and len(rows)==3 and all(x['exit_code']==0 for x in rows)
++ (out/'results.json').write_text(json.dumps({'passed':passed,'compile_exit_code':build.returncode,'command':cmd,'cases':rows,'source_sha256':hashlib.sha256(before).hexdigest(),'source_unchanged':path.read_bytes()==before,'windows_executed':False,'gpu_executed':False},indent=2)+'\n')
++ return int(not passed)
++if __name__=='__main__':raise SystemExit(main())
+diff --git a/tests/test_xefg_resume158.py b/tests/test_xefg_resume158.py
+index 9fcf840a74b4e7982c0407caed2fa27023f38507..f0624a3158eed7b289503ce5f988e2a24212d91a 100644
+--- a/tests/test_xefg_resume158.py
++++ b/tests/test_xefg_resume158.py
+@@ -15,6 +15,9 @@ h=r'''
+ #include <cstdint>
+ #include <cstdio>
+ #include <cstring>
++#include <string>
++template<class T>struct Option {T value;T value_or_default()const{return value;}};
++struct Config{Option<std::string> LemmylevniXeFgPacing{"auto"};static Config* Instance(){static Config c;return &c;}};
+ struct LARGE_INTEGER{int64_t QuadPart;};int64_t clockTicks=100000;void QueryPerformanceCounter(LARGE_INTEGER* x){x->QuadPart=clockTicks;}
+ void WaitUntil(int64_t t){clockTicks=std::max(clockTicks,t);} void RecordGap(int64_t){}
+ constexpr int64_t Headroom=90;constexpr int32_t SampleCount=15;
