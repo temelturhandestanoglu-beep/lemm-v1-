@@ -438,13 +438,13 @@ class Release22(unittest.TestCase):
         provider_lock = dict(files=pins[:30], notices=pins[30:])
         b.write(package / 'installer/components.json', catalog)
 
-        # Reproduce the historical installer bytes through the original adapter.
+        # Historical 1.6.4 bytes are frozen independently of today's installer.
+        # Provenance is retained beside the fixture; the production seal is unchanged.
         folder = package / 'installer/h024'
-        for name in ('components.ps1', 'transaction.ps1'):
-            shutil.copyfile(ROOT / 'packaging/h024/overlay/installer/h024' / name, folder / name)
-        load('fixture_metadata_adapter', ROOT / 'packaging/v156/build.py').install_metadata_adapter(package)
         transaction = folder / 'transaction.ps1'
-        transaction.write_bytes(transaction.read_bytes().replace(b'1.5.6', b'1.6.4'))
+        shutil.copyfile(b.SHARED / 'tests/fixtures/base164-transaction.ps1', transaction)
+        shutil.copyfile(ROOT / 'packaging/v156/metadata.ps1', folder / 'v156-metadata.ps1')
+        self.assertEqual(sha(transaction), b.release20.BASE_TRANSACTION_SHA256)
         preservation = b.patch_installer_user_files(package)
         for name in ('components.ps1', 'assets.ps1'):
             shutil.copyfile(b.SHARED / 'tests/fixtures' / ('base164-' + name), folder / name)

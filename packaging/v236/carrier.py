@@ -32,6 +32,7 @@ def load(name, relative):
 common = load('release236_carrier_common', 'packaging/v155/build.py')
 identity = load('release236_carrier_source', 'packaging/h025/rebuild/source_identity.py')
 require, sha = common.require, common.sha
+versions = load('release236_carrier_version', 'tools/pe_version.py')
 
 
 def runtime_routes(rows):
@@ -78,6 +79,9 @@ def build(repo, cross, out):
     require(not subprocess.check_output(['git', '-C', str(repo), 'status', '--porcelain=v1', '--untracked-files=all']),
             'Carrier build source must be a clean Git worktree')
     snapshot = identity.source_snapshot(repo)
+    version_inputs = versions.source_hashes(repo, SOURCE.with_suffix('.rc.in').as_posix())
+    require(all(snapshot['files'].get(name) == digest for name, digest in version_inputs.items()),
+            'Uncommitted carrier version resource input')
     llvm, sdk = cross / 'usr/lib/llvm-20/bin', cross / 'msvc'
     compiler, resource, linker = [llvm / tool for tool in ('clang', 'llvm-rc', 'lld-link')]
     include = [sdk / name for name in ('crt/include', 'sdk/include/ucrt', 'sdk/include/um',
@@ -98,16 +102,20 @@ def build(repo, cross, out):
     commands = {
         'compile': [str(compiler), '--driver-mode=cl', '--target=x86_64-pc-windows-msvc', *compile_options,
                     *('/imsvc' + str(path) for path in include), '/c', '/Fo' + str(obj), '--', str(SOURCE)],
-        'resource': [str(resource), *('/I' + str(path) for path in include), '/FO' + str(res), '--', str(rc)],
+        'resource': [str(resource), '/I' + str(repo / 'OptiScaler'),
+                     *('/I' + str(path) for path in include), '/FO' + str(res), '--', str(rc)],
         'link': [str(linker), '/DLL', '/MACHINE:X64', '/Brepro', '/INCREMENTAL:NO', '/OUT:' + str(binary),
                  *('/LIBPATH:' + str(path) for path in library), str(obj), str(res),
                  'd3d12.lib', 'dxgi.lib', 'dxguid.lib', 'kernel32.lib'],
     }
     env = dict(os.environ, LD_LIBRARY_PATH=str(cross / 'usr/lib/x86_64-linux-gnu') + os.pathsep
                + os.environ.get('LD_LIBRARY_PATH', ''))
+    command_results = {}
     for step, command in commands.items():
         with (out / (step + '.log')).open('wb') as log:
-            subprocess.run(command, env=env, cwd=repo, stdout=log, stderr=subprocess.STDOUT, check=True)
+            completed = subprocess.run(command, env=env, cwd=repo, stdout=log, stderr=subprocess.STDOUT, check=True)
+        command_results[step] = {'command': command, 'exit_code': completed.returncode}
+    version_record = versions.verify_pe(binary, versions.read_version(repo))
     require(identity.source_snapshot(repo) == snapshot, 'Product source changed during carrier build')
     record = file_identity(binary)
     digest = identity.snapshot_digest(snapshot)
@@ -115,7 +123,9 @@ def build(repo, cross, out):
                   source_manifest_sha256=digest, source_manifest_sha256_after=digest, source_matches_revision=True,
                   source_unchanged=True, full_clean_build=True, cross_compiled=True, windows_executed=False,
                   physical_gpu_executed=False, build_script_sha256=sha(Path(__file__)),
-                  tool_sha256={tool.name: sha(tool) for tool in tools}, commands=commands, **record)
+                  tool_sha256={tool.name: sha(tool) for tool in tools}, commands=commands,
+                  command_results=command_results, pe_version=version_record, version_source_sha256=version_inputs,
+                  version_resource_sha256=sha(res), **record)
     validate_build(binary, report, snapshot)
     common.write(out / 'build-result.json', report)
     print(f'{binary}: {record["sha256"]}', flush=True)

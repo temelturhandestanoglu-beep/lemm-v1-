@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "source_revision": "fafa40b7a151dc551b1390681b8a67cde8eb950f",
+  "inputs": [
+    {
+      "path": "packaging/h024/overlay/installer/h024/components.ps1",
+      "revision": "fafa40b7a151dc551b1390681b8a67cde8eb950f",
+      "git_blob": "77c3ee00b5210f4658f4ecb9d83a97caf6e62b4a",
+      "sha256": "2d9cba5d4a112ceabba0de2226d5922c708a83f86f7df11f52bbcd83069562c5",
+      "bytes": 30958
+    },
+    {
+      "path": "packaging/h024/overlay/installer/h024/transaction.ps1",
+      "revision": "fafa40b7a151dc551b1390681b8a67cde8eb950f",
+      "git_blob": "00fc9db6657b675c5c3193fff9d1cf2c7c4c8e0d",
+      "sha256": "51e688a2b0d598d0aff85cc95ec626139b9cfbec9abcc09f4332d9b8be248625",
+      "bytes": 42684
+    }
+  ],
+  "adapter": {
+    "path": "packaging/v156/build.py",
+    "sha256": "2b635cec0498ba47726f8eeda5e5c8c4b80687e1f3fa61b27157b487d87c1cd8",
+    "metadata_sha256": "fc967df2331f72d8161d9bc0f75afd59ae42efc3e34b0ffddbab6e1f96fc924e"
+  },
+  "after_adapter_sha256": "8b85c49d85eba6b4c5c482f82a51603259fc7b642ca857e1552c474dfe5ca026",
+  "version_substitution": "1.5.6 -> 1.6.4",
+  "fixture": {
+    "path": "packaging/v20/tests/fixtures/base164-transaction.ps1",
+    "sha256": "c2aff6ca33e55437032c6bfd3d06cab8452841c6e2c1b19a7df1a1fbcce8c672",
+    "bytes": 42773,
+    "expected_sha256": "c2aff6ca33e55437032c6bfd3d06cab8452841c6e2c1b19a7df1a1fbcce8c672",
+    "matches_production_pin": true
+  },
+  "production_modified": false,
+  "scope": "Historical fixture only; original production BASE_TRANSACTION_SHA256 remains unchanged."
+}

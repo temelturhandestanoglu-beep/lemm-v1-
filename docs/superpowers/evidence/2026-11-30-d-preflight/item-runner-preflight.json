@@ -1,0 +1,77 @@
+{
+  "passed": true,
+  "python_ast": true,
+  "checks": [
+    {
+      "check": "historical-parser-B1-17",
+      "passed": true,
+      "actual": {
+        "cases": 17,
+        "passed_cases": 17,
+        "result_sha256": "0660d40e6c00f6ba86a5b95fa4e9a2ebe01e5e75ec933acc0c1ac4e64e7bda87"
+      }
+    },
+    {
+      "check": "historical-parser-B2-18",
+      "passed": true,
+      "actual": {
+        "cases": 18,
+        "passed_cases": 18,
+        "result_sha256": "d72e9f2935ba420fcf745d457bd8b6ad32e464003497e792a212a8564160df65"
+      }
+    },
+    {
+      "check": "historical-parser-B3-23",
+      "passed": true,
+      "actual": {
+        "cases": 23,
+        "passed_cases": 23,
+        "result_sha256": "2afb8122674ab6dbcc4c9c5f00842c85a9e2a279a6def8ae13ce47b102b3417c"
+      }
+    },
+    {
+      "check": "historical-parser-B5-3",
+      "passed": true,
+      "actual": {
+        "cases": 3,
+        "passed_cases": 3,
+        "result_sha256": "79ef102fc85c8db49e726466e4a811e92abf827c0c427e8c67f856a2b553dca0"
+      }
+    },
+    {
+      "check": "historical-parser-B5-9",
+      "passed": true,
+      "actual": {
+        "cases": 9,
+        "passed_cases": 9,
+        "result_sha256": "8dbafae984157e17a0ad0f20e71e832ea93d2f09d82c30389ddb167d920baa6e"
+      }
+    },
+    {
+      "check": "pending-seed-rejected",
+      "passed": true,
+      "message": "A completed terminal input is required; the seed is not evidence"
+    },
+    {
+      "check": "actual-B7-red-report-rejected",
+      "passed": true,
+      "message": "Test result failed: passed"
+    },
+    {
+      "check": "actual-B4-decision-tree-restored",
+      "passed": true,
+      "base_tracked_file_count": 11907,
+      "mismatches": []
+    },
+    {
+      "check": "plan-left-output-absent",
+      "passed": true
+    }
+  ],
+  "runner_sha256": "8670b89a1d0a68a6f6e6f745f7a6720923ae02ae6a2d29d6936e6941a4bbed37",
+  "seed_sha256": "a999a36d3a35de18c3adf9ff671f525a13cfac5c0cebf1d2a271c7c2263c37a2",
+  "product_builds": 0,
+  "final_tests_executed": false,
+  "scope": "Runner syntax/plan and parser against existing historical receipts; actual recorded B4 rollback commit tree comparison. No final-source B1–B7 command run.",
+  "after_preflight_note": "Receipt/result files are now included as hash-bound item evidence; syntax parsed after this orchestration-only addition. Historical parser and rollback code were unchanged."
+}

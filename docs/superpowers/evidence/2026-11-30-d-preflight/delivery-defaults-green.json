@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "passed": true,
+  "cases": [
+    {
+      "name": "32-auto-fresh",
+      "passed": true
+    },
+    {
+      "name": "32-auto-upgrade-missing",
+      "passed": true
+    },
+    {
+      "name": "32-auto-upgrade-custom",
+      "passed": true
+    },
+    {
+      "name": "32-auto-daniel-missing",
+      "passed": true
+    },
+    {
+      "name": "32-auto-daniel-custom",
+      "passed": true
+    },
+    {
+      "name": "32-legacy-fresh",
+      "passed": true
+    },
+    {
+      "name": "32-legacy-upgrade-missing",
+      "passed": true
+    },
+    {
+      "name": "32-legacy-upgrade-custom",
+      "passed": true
+    },
+    {
+      "name": "32-legacy-daniel-missing",
+      "passed": true
+    },
+    {
+      "name": "32-legacy-daniel-custom",
+      "passed": true
+    },
+    {
+      "name": "32-modern-fresh",
+      "passed": true
+    },
+    {
+      "name": "32-modern-upgrade-missing",
+      "passed": true
+    },
+    {
+      "name": "32-modern-upgrade-custom",
+      "passed": true
+    },
+    {
+      "name": "32-modern-daniel-missing",
+      "passed": true
+    },
+    {
+      "name": "32-modern-daniel-custom",
+      "passed": true
+    },
+    {
+      "name": "64-auto-fresh",
+      "passed": true
+    },
+    {
+      "name": "64-auto-upgrade-missing",
+      "passed": true
+    },
+    {
+      "name": "64-auto-upgrade-custom",
+      "passed": true
+    },
+    {
+      "name": "64-auto-daniel-missing",
+      "passed": true
+    },
+    {
+      "name": "64-auto-daniel-custom",
+      "passed": true
+    },
+    {
+      "name": "64-legacy-fresh",
+      "passed": true
+    },
+    {
+      "name": "64-legacy-upgrade-missing",
+      "passed": true
+    },
+    {
+      "name": "64-legacy-upgrade-custom",
+      "passed": true
+    },
+    {
+      "name": "64-legacy-daniel-missing",
+      "passed": true
+    },
+    {
+      "name": "64-legacy-daniel-custom",
+      "passed": true
+    },
+    {
+      "name": "64-modern-fresh",
+      "passed": true
+    },
+    {
+      "name": "64-modern-upgrade-missing",
+      "passed": true
+    },
+    {
+      "name": "64-modern-upgrade-custom",
+      "passed": true
+    },
+    {
+      "name": "64-modern-daniel-missing",
+      "passed": true
+    },
+    {
+      "name": "64-modern-daniel-custom",
+      "passed": true
+    },
+    {
+      "name": "empty-value",
+      "passed": true
+    },
+    {
+      "name": "invalid-zero-writes",
+      "passed": true
+    }
+  ],
+  "command": [
+    "/workspace/lemmylevni-tools/pwsh-7.4.6/pwsh",
+    "-NoProfile",
+    "-NonInteractive",
+    "-File",
+    "/workspace/scratch/c18ac65890af/delivery-draft/evidence/rollback-defaults-green/profile-tests.ps1",
+    "-Package",
+    "/workspace/scratch/c18ac65890af/delivery-draft/evidence/rollback-defaults-green/profile-fixture-89fxql2u/package",
+    "-Output",
+    "/workspace/scratch/c18ac65890af/delivery-draft/evidence/rollback-defaults-green/cases"
+  ],
+  "exit_code": 0,
+  "powershell_sha256": "827b5d8ed210a85bf06214e500a955f5ad72bd0afd90127de727eb7d5d70187e",
+  "baseline_transaction_sha256": "9073709421d459212f27ea6ea9a12a5369c30ffb92134841b38f0745ff2e31d5",
+  "tested_transaction_sha256": "16c6197d267a41d2625c2a61c791d613cecd9d4626679d43f0b248d319f17f54",
+  "adapter_applied": true,
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "log_sha256": "8e7e82b256c7cfa8b40e0a4ebd94bb7c99a65ba6975ac3d8aad0e48076eb107b"
+}

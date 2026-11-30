@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise NR release attribution without performing a second full DLL build."""
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import subprocess
@@ -10,6 +11,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / 'packaging/h025/rebuild/build-mochizuki-cross.py'
+VERSION_INPUTS = ('OptiScaler/resource.h', 'tools/pe_version.py', 'tools/pe-version-resource.rc.in')
+pe_spec = importlib.util.spec_from_file_location('nr_contract_pe_fixture', ROOT / 'tests/test_release_version113.py')
+pe_fixture = importlib.util.module_from_spec(pe_spec)
+pe_spec.loader.exec_module(pe_fixture)
 
 
 class NrBuildContract(unittest.TestCase):
@@ -21,6 +26,10 @@ class NrBuildContract(unittest.TestCase):
         self.runtime = 'OptiScaler/dlssnr/backend/mochizuki_runtime/'
         self.core = 'third_party/mochizuki/windows/src/core/'
         self.write('README.md', 'committed documentation\n')
+        for relative in VERSION_INPUTS:
+            self.write(relative, (ROOT / relative).read_text())
+        self.linked_fixture = self.base / 'fixture-pe32plus.bin'
+        self.linked_fixture.write_bytes(pe_fixture.image())
         self.write('tools/build-mochizuki-runtime.cmd',
                    'set "NR_DEFINES=/DTEST=1"\nset "CFLAGS=/DNR_LEMMY_NATIVE_UI=1"\nset "MZI=/DMZI=1"\n')
         self.write('tools/build-nr-fast-single.py', 'import sys\nassert sys.argv[-1] == "--check"\n')
@@ -52,16 +61,18 @@ if '--version' in args:
 target = None
 if '-o' in args: target = args[args.index('-o') + 1]
 for arg in args:
-    if arg.startswith('/Fo'): target = arg[3:]
+    if arg.startswith(('/Fo', '/FO')): target = arg[3:]
     if arg.startswith('/OUT:'): target = arg[5:]
 if target is None: sys.exit('unexpected compiler invocation')
 if '/c' in args and not pathlib.Path(args[-1]).is_file(): sys.exit('missing translation unit')
-pathlib.Path(target).write_bytes(b'fixture output')
+payload = pathlib.Path(@FIXTURE_PE@).read_bytes() if pathlib.Path(sys.argv[0]).name == 'lld-link' else b'fixture output'
+pathlib.Path(target).write_bytes(payload)
 if pathlib.Path(sys.argv[0]).name == 'lld-link':
     marker = pathlib.Path.cwd() / 'mutate-on-link'
     if marker.exists(): (pathlib.Path.cwd() / 'README.md').write_text('changed during link')
 '''
-        for path in [llvm / 'clang', llvm / 'lld-link', self.base / 'glslang']:
+        tool = tool.replace('@FIXTURE_PE@', repr(str(self.linked_fixture)))
+        for path in [llvm / 'clang', llvm / 'lld-link', llvm / 'llvm-rc', self.base / 'glslang']:
             path.write_text(tool); path.chmod(0o755)
 
     def write(self, relative, text):
@@ -104,6 +115,13 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
         self.assertEqual(result['runtime_source_manifest_sha256'], hashlib.sha256(focused.read_bytes()).hexdigest())
         self.assertEqual(result['runtime_source_file_count'], len(json.loads(focused.read_text())))
         self.assertIn(self.runtime + 'MochizukiNrRuntime.def', json.loads(focused.read_text()))
+        focused_hashes = json.loads(focused.read_text())
+        self.assertTrue(set(VERSION_INPUTS).issubset(focused_hashes))
+        self.assertEqual(result['version_source_sha256'], {name: snapshot['files'][name] for name in VERSION_INPUTS})
+        self.assertEqual(result['pe_version']['file_version'], [1, 1, 3, 0])
+        self.assertEqual(result['pe_version']['product_version_string'], '1.1.3')
+        self.assertEqual(result['version_resource_tool_sha256'], hashlib.sha256(
+            (self.tools / 'usr/lib/llvm-20/bin/llvm-rc').read_bytes()).hexdigest())
         self.assertEqual(result['compiled_translation_units'], 7)
         self.assertEqual(len(result['helper_shaders']['generated']), 6)
         self.assertEqual(result['helper_shaders']['retained'], {})
@@ -128,6 +146,20 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
         self.assertEqual(commands[-1]['name'], 'link')
         self.assertIn('/MACHINE:X64', commands[-1]['command'])
         self.assertIn('verify-fast-single-shaders', {row['name'] for row in commands})
+        self.assertIn('version-resource', {row['name'] for row in commands})
+        self.assertTrue(all(row['exit_code'] == 0 for row in commands))
+
+    def test_modified_version_dependencies_are_rejected_before_tools(self):
+        for relative in VERSION_INPUTS:
+            with self.subTest(relative=relative):
+                path = self.repo / relative
+                original = path.read_bytes()
+                path.write_bytes(original + b'\nchanged version dependency\n')
+                built = self.build('--clean')
+                self.assertNotEqual(built.returncode, 0)
+                self.assertIn('Source differs from committed bytes: ' + relative, built.stderr)
+                self.assertFalse((self.out / 'toolchain.json').exists())
+                path.write_bytes(original)
 
     def test_unused_diagnostic_glsl_is_attributed_but_not_generated(self):
         relative = self.core + 'stage_stats.comp'

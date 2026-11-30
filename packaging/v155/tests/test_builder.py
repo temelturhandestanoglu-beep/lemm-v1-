@@ -10,6 +10,7 @@ import subprocess
 import argparse
 import ast
 import hashlib
+import shutil
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -25,6 +26,12 @@ spec.loader.exec_module(fx)
 source_spec = importlib.util.spec_from_file_location('builder_source_identity', ROOT / 'packaging/h025/rebuild/source_identity.py')
 source_identity = importlib.util.module_from_spec(source_spec)
 source_spec.loader.exec_module(source_identity)
+version_spec = importlib.util.spec_from_file_location('report_pe_version', ROOT / 'tools/pe_version.py')
+pe_version = importlib.util.module_from_spec(version_spec)
+version_spec.loader.exec_module(pe_version)
+pe_fixture_spec = importlib.util.spec_from_file_location('report_pe_fixture', ROOT / 'tests/test_release_version113.py')
+pe_fixture = importlib.util.module_from_spec(pe_fixture_spec)
+pe_fixture_spec.loader.exec_module(pe_fixture)
 
 
 class BuilderTests(unittest.TestCase):
@@ -36,6 +43,30 @@ class BuilderTests(unittest.TestCase):
     def require_builder(self):
         self.assertIsNotNone(build, '1.5.5 builder missing')
 
+    def report_sources(self, template):
+        # Real committed files back each mocked report input. External compiler
+        # execution is deliberately outside these report-propagation tests.
+        repository = self.root / 'source'
+        (repository / 'OptiScaler').mkdir(parents=True)
+        (repository / 'OptiScaler/main.cpp').write_text('#include "version.h"\nint version() { return VERSION; }\n')
+        (repository / 'OptiScaler/version.h').write_text('#define VERSION 162\n')
+        for name in (pe_version.HEADER, pe_version.HELPER, template,
+                     'OptiScaler/dlssnr/backend/DanielFast.hlsl', 'tools/build-mochizuki-runtime.cmd'):
+            target = repository / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
+        subprocess.run(['git', 'init', '-q', str(repository)], check=True)
+        subprocess.run(['git', '-C', str(repository), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(repository), '-c', 'user.email=test@example.invalid',
+                        '-c', 'user.name=Test', 'commit', '-qm', 'report source'], check=True)
+        snapshot = source_identity.source_snapshot(repository)
+        llvm = self.root / 'llvm'
+        llvm.mkdir()
+        (llvm / 'llvm-rc').write_bytes(b'resource compiler receipt fixture')
+        res = self.root / 'version.res'
+        res.write_bytes(b'resource output receipt fixture')
+        return repository, snapshot, llvm, res, pe_version.source_hashes(repository, template)
+
     def test_actual_runtime_build_report_is_accepted_by_package_consumer(self):
         script = ROOT / 'packaging/h025/rebuild/build-mochizuki-cross.py'
         tree = ast.parse(script.read_text())
@@ -45,15 +76,28 @@ class BuilderTests(unittest.TestCase):
                    and any(isinstance(key, ast.Constant) and key.value == 'source_commit' for key in node.value.keys)]
         self.assertEqual(len(reports), 1, 'runtime report producer must be unambiguous')
         dll = self.root / 'runtime.dll'
-        data = bytearray(fx.pe_bytes(['kernel32.dll'], 0x8664))
-        data[0x96:0x98] = (0x2022).to_bytes(2, 'little')
+        data = pe_fixture.image()
         dll.write_bytes(data)
-        (self.root / 'source-files.json').write_text('{}')
-        revision = 'a' * 40
+        repository, source_before, llvm, res, inputs = self.report_sources(pe_version.TEMPLATE)
+        source_after = source_identity.source_snapshot(repository)
+        revision = source_before['revision']
+        source_hashes = {**inputs, 'OptiScaler/main.cpp': hashlib.sha256((repository / 'OptiScaler/main.cpp').read_bytes()).hexdigest()}
+        (self.root / 'source-files.json').write_text(json.dumps(source_hashes))
+        version_record = pe_version.verify_pe(dll, pe_version.read_version(repository))
         report = eval(compile(ast.Expression(reports[0]), str(script), 'eval'),
-                      dict(dll=dll, data=bytes(data), sources=['runtime.cpp'], source_commit=revision,
-                           hashlib=hashlib, out=self.root))
+                      dict(dll=dll, data=data, sources=['runtime.cpp'], source_commit=revision,
+                           hashlib=hashlib, out=self.root, source_before=source_before, source_after=source_after,
+                           source_hashes=source_hashes, snapshot_digest=source_identity.snapshot_digest,
+                           build_script_sha256=hashlib.sha256(script.read_bytes()).hexdigest(),
+                           recipe_path=repository / 'tools/build-mochizuki-runtime.cmd',
+                           helper_shaders={'generated': {}, 'retained': {}},
+                           pe_version=pe_version, version_record=version_record, llvm=llvm,
+                           version_plan={'source_sha256': inputs, 'resource': res}))
         build.check_build(dll, report, revision)
+        self.assertEqual(report['pe_version'], version_record)
+        self.assertEqual(report['version_source_sha256'], inputs)
+        self.assertEqual(report['version_resource_sha256'], hashlib.sha256(res.read_bytes()).hexdigest())
+        self.assertEqual(report['version_resource_tool_sha256'], hashlib.sha256((llvm / 'llvm-rc').read_bytes()).hexdigest())
 
     def test_actual_core_report_explicitly_marks_successful_link(self):
         script = ROOT / 'packaging/h025/rebuild/build-optiscaler-cross.py'
@@ -65,49 +109,50 @@ class BuilderTests(unittest.TestCase):
                            for key in node.value.keys)]
         self.assertEqual(len(reports), 1)
         dll = self.root / 'OptiScaler.dll'
-        data = bytearray(fx.pe_bytes([], 0x8664))
-        data[0x96:0x98] = (0x2022).to_bytes(2, 'little')
+        data = pe_fixture.image()
         dll.write_bytes(data)
-        repository = self.root / 'source'
-        (repository / 'OptiScaler').mkdir(parents=True)
-        (repository / 'OptiScaler/main.cpp').write_text('#include "version.h"\nint version() { return VERSION; }\n')
-        (repository / 'OptiScaler/version.h').write_text('#define VERSION 162\n')
-        subprocess.run(['git', 'init', '-q', str(repository)], check=True)
-        subprocess.run(['git', '-C', str(repository), 'add', '.'], check=True)
-        subprocess.run(['git', '-C', str(repository), '-c', 'user.email=test@example.invalid',
-                        '-c', 'user.name=Test', 'commit', '-qm', 'report source'], check=True)
-        source_before = source_identity.source_snapshot(repository)
+        repository, source_before, llvm, res, version_inputs = self.report_sources('OptiScaler/OptiScaler.rc')
         source_after = source_identity.source_snapshot(repository)
         revision = source_before['revision']
         manifest_digest = source_identity.snapshot_digest(source_before)
-        shader = json.loads(
-            (ROOT / 'OptiScaler/legacy_motion/native/F5SmoothShader.json').read_text())
-        # Model the completed shader gate; this test checks report propagation.
-        f5_smooth_report = dict(
-            passed=True, shader_compiled=True, source_unchanged=True,
-            **{key: shader[key] for key in
-               ('profile', 'entrypoint', 'bytecode_sha256', 'bytes', 'compiler')})
+        shader = json.loads((ROOT / 'OptiScaler/legacy_motion/native/F5SmoothShader.json').read_text())
+        # Model completed shader gates; only propagation of their evidence is tested.
+        f5_smooth_report = dict(passed=True, shader_compiled=True, source_unchanged=True,
+            **{key: shader[key] for key in ('profile', 'entrypoint', 'bytecode_sha256', 'bytes', 'compiler')})
+        match = json.loads((ROOT / 'OptiScaler/legacy_motion/native/F5MatchShader.json').read_text())
+        f5_match_report = dict(passed=True, shader_compiled=True, source_unchanged=True,
+            **{key: match[key] for key in ('profile', 'entrypoint', 'bytecode_sha256', 'bytes', 'compiler')})
+        daniel_fast_header = b'four-pass shader header fixture'
+        daniel_fast_bytecode = {name: ('DXBC fixture ' + name).encode() for name in ('Prep', 'Coefficients', 'Mean', 'Apply')}
+        version_record = pe_version.verify_pe(dll, pe_version.read_version(repository))
         for clean, reused in [(True, None), (False, None), (False, 'OptiScaler/main.cpp')]:
             with self.subTest(clean=clean, reused=reused):
                 report = eval(compile(ast.Expression(reports[0]), str(script), 'eval'),
-                              dict(dll=dll, data=bytes(data), hashlib=hashlib, Path=Path, __file__=str(script),
+                              dict(dll=dll, data=data, hashlib=hashlib, Path=Path, __file__=str(script),
                                    snapshot_digest=source_identity.snapshot_digest,
                                    source_before=source_before, source_after=source_after,
-                                   f5_smooth_report=f5_smooth_report,
+                                   f5_smooth_report=f5_smooth_report, f5_match_report=f5_match_report,
+                                   daniel_fast_header=daniel_fast_header, daniel_fast_bytecode=daniel_fast_bytecode,
+                                   pe_version=pe_version, version_record=version_record, version_inputs=version_inputs, res=res,
                                    subprocess=SimpleNamespace(check_output=lambda *a, **k: 'fixture compiler'),
-                                   LLVM=self.root, env={}, results=['completed object'], revision=revision,
+                                   LLVM=llvm, env={}, results=['completed object'], revision=revision,
                                    args=SimpleNamespace(clean=clean, only=None, reuse_objects_except=reused)))
                 self.assertIs(report.get('passed'), True, 'patch consumer requires explicit successful build evidence')
                 build.check_build(dll, report, revision)
                 self.assertEqual(report['source_manifest_sha256'], manifest_digest)
                 self.assertEqual(report['source_manifest_sha256_after'], manifest_digest)
-                self.assertEqual(report['source_file_count'], 2)
+                self.assertEqual(report['source_file_count'], len(source_before['files']))
                 self.assertIs(report['source_matches_revision'], True)
                 self.assertIs(report['source_unchanged'], True)
                 self.assertIs(report['full_clean_build'], clean)
                 self.assertEqual(report['controlled_incremental_rebuild'], reused)
                 self.assertEqual(report['build_script_sha256'], hashlib.sha256(script.read_bytes()).hexdigest())
                 self.assertEqual(report['f5_smooth_shader'], f5_smooth_report)
+                self.assertEqual(report['f5_match_shader'], f5_match_report)
+                self.assertEqual(report['pe_version'], version_record)
+                self.assertEqual(report['version_source_sha256'], version_inputs)
+                self.assertEqual(report['version_resource_sha256'], hashlib.sha256(res.read_bytes()).hexdigest())
+                self.assertEqual(report['version_resource_tool_sha256'], hashlib.sha256((llvm / 'llvm-rc').read_bytes()).hexdigest())
 
     def test_collision_preserves_existing_output(self):
         self.require_builder()
@@ -203,6 +248,11 @@ class BuilderTests(unittest.TestCase):
         (repository / 'tools').mkdir()
         (repository / 'tools/nr-replay-136.cpp').write_text('#include "replay_fixture.h"\nint main() { return 0; }\n')
         (repository / 'tools/replay_fixture.h').write_text('// real archive consumer fixture\n')
+        version_inputs = ('tools/build-nr-replay-cross.py', pe_version.HEADER, pe_version.HELPER, pe_version.TEMPLATE)
+        for name in version_inputs:
+            target = repository / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
         for marker in ('SOURCE_REVISION.txt', 'SOURCE-IDENTITY.json', 'SOURCE-SHA256.json'):
             (repository / marker).write_text('stale tracked marker')
         subprocess.run(['git', '-C', str(repository), 'add', '.'], check=True)
@@ -233,7 +283,15 @@ class BuilderTests(unittest.TestCase):
         spec.loader.exec_module(consumer)
         actual, sources = consumer.checked_sources(extracted / 'Lemmylevni-1.5.5-Kaynak', revision)
         self.assertEqual(actual, revision)
-        self.assertEqual(set(sources), {'tools/nr-replay-136.cpp', 'tools/replay_fixture.h'})
+        self.assertEqual(set(sources), {'tools/nr-replay-136.cpp', 'tools/replay_fixture.h', *version_inputs})
+        for name in version_inputs:
+            target = extracted / 'Lemmylevni-1.5.5-Kaynak' / name
+            original = target.read_bytes()
+            with self.subTest(changed_version_input=name):
+                target.write_bytes(original + b'\nchanged version dependency\n')
+                with self.assertRaises(RuntimeError):
+                    consumer.checked_sources(extracted / 'Lemmylevni-1.5.5-Kaynak', revision)
+                target.write_bytes(original)
 
     def test_full_build_manifest_tracks_actual_inputs_and_direct_install_map(self):
         self.require_builder()

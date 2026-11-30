@@ -1,0 +1,100 @@
+{
+  "task": "D B1 fixture compatibility after terminal B4 rollback",
+  "status": "targeted_green_scratch_only",
+  "base_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+  "rollback_decision_revision": "52d2de0201fe30cedd63dd4dc74903ddc2059dc0",
+  "patch": "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/D-fsr-fixture.patch",
+  "patch_sha256": "9540c47f9341a250ee0baeb7be167584a3ee81111e1a1b982fd20776b31a46f4",
+  "source_identity_sha256": "89fd2e6b3ac098348a664836a573a53d7f2121254d937287c8054a7e84e30b47",
+  "changed_files": [
+    {
+      "path": "tests/legacy_fsr/stage237.cpp.in",
+      "before_sha256": "020637daf12722255ac6042353b24c390ec20cf5f587355aaa05a28bb1a3a272",
+      "after_sha256": "0cf09ede4f9f5dac3eec6af97a23afe3077c9041d7821515c0f9a3f48deb195c"
+    },
+    {
+      "path": "tests/native_guides162_fixture.cpp.in",
+      "before_sha256": "5b113507886839d24c57c5b831c4b8c6f26f9e26af0ce24a062dc2e4183b1316",
+      "after_sha256": "c1fad3177037b31a607521f5929f8d05ff36c5f228a6579d4137b01479262724"
+    },
+    {
+      "path": "tests/test_fsr_admission_1472.py",
+      "before_sha256": "644cc12b855d83faca19c5ac82df295228709d01e3fc986ccaadcf717255fde0",
+      "after_sha256": "a868b67548cf9f9b34716df1876ec9c03e6d2da5b37beb86b4468ccdbfa44299"
+    }
+  ],
+  "all_other_45_dependency_files_unchanged": true,
+  "all_11_fsr_production_sections_identical": true,
+  "stage_and_native_extraction_scripts_unchanged": true,
+  "runs": [
+    {
+      "fixture": "fsr-admission",
+      "baseline_red_result": "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/evidence/baseline-red/result.json",
+      "fixed_green_result": "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/evidence/compatibility-green/result.json",
+      "count": 76,
+      "unit": "assertions",
+      "elapsed_seconds": 4.334
+    },
+    {
+      "fixture": "legacy-stage",
+      "baseline_red_result": "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/evidence/legacy-stage-red/result.json",
+      "fixed_green_result": "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/evidence/legacy-stage-green/result.json",
+      "count": 19,
+      "unit": "cases",
+      "elapsed_seconds": 7.226
+    },
+    {
+      "fixture": "native-guides",
+      "baseline_red_result": "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/evidence/native-guides-red/result.json",
+      "fixed_green_result": "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/evidence/native-guides-green/result.json",
+      "count": 36,
+      "unit": "cases",
+      "elapsed_seconds": 3.567
+    }
+  ],
+  "native_admission_interleavings_within_one_case": 48,
+  "fsr_existing_assertions": 68,
+  "fsr_new_assertions": 8,
+  "compile_warning": "FSR extracted caller: anrTagsAcceptedThisFrame is set but unused because later post-Present section is outside this fixture; no compile errors or sanitizer failures.",
+  "patch_check": {
+    "command": [
+      "git",
+      "apply",
+      "--check",
+      "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/D-fsr-fixture.patch"
+    ],
+    "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+    "exit_code": 0
+  },
+  "shared_repository_target_files": [
+    {
+      "path": "tests/legacy_fsr/stage237.cpp.in",
+      "sha256": "020637daf12722255ac6042353b24c390ec20cf5f587355aaa05a28bb1a3a272",
+      "same_as_B3": true
+    },
+    {
+      "path": "tests/native_guides162_fixture.cpp.in",
+      "sha256": "5b113507886839d24c57c5b831c4b8c6f26f9e26af0ce24a062dc2e4183b1316",
+      "same_as_B3": true
+    },
+    {
+      "path": "tests/test_fsr_admission_1472.py",
+      "sha256": "644cc12b855d83faca19c5ac82df295228709d01e3fc986ccaadcf717255fde0",
+      "same_as_B3": true
+    }
+  ],
+  "product_edits": false,
+  "product_builds": 0,
+  "full_cpu_suite_run": false,
+  "gpu_execution": false,
+  "windows_execution": false,
+  "b4_acceptance_attempt": false,
+  "b4_candidate_reapplied": false,
+  "independent_review": {
+    "result": "no blocking findings",
+    "report": "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/independent-review.json",
+    "sha256": "35542460f514d074dd3e0881251814d4d978c49bce7e839f2445bc3b7c90b22d"
+  },
+  "prior_D_artifacts_written_by_this_task": false,
+  "prior_D_artifact_observation": "/workspace/scratch/c18ac65890af/prepared/D-fsr-fixture/external-artifact-observation.json"
+}

@@ -18,6 +18,8 @@ import subprocess
 import sys
 import threading
 import xml.etree.ElementTree as ET
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+import pe_version
 from source_identity import source_revision, source_snapshot, snapshot_digest
 
 def case_insensitive_overlay(roots, output):
@@ -59,6 +61,10 @@ parser.add_argument('--windows-runner', type=Path, required=True, help='Task-loc
 args = parser.parse_args()
 REPO = args.repo.resolve()
 source_before = source_snapshot(REPO)
+version_inputs = pe_version.source_hashes(REPO, "OptiScaler/OptiScaler.rc")
+version_expected = pe_version.read_version(REPO)
+if any(source_before["files"].get(name) != digest for name, digest in version_inputs.items()):
+    raise RuntimeError("Uncommitted version resource input")
 PROJECT = REPO / 'OptiScaler'
 OUT = args.out.resolve()
 OBJ = OUT / 'obj'
@@ -118,8 +124,10 @@ commands = []
 command_lock = threading.Lock()
 def run(command, name, cwd=PROJECT):
     with command_lock:
-        commands.append({'name': name, 'cwd': str(cwd), 'command': command})
+        receipt = {'name': name, 'cwd': str(cwd), 'command': command}
+        commands.append(receipt)
     result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, errors='replace')
+    receipt['exit_code'] = result.returncode
     (OUT / (name + '.log')).write_text(result.stdout + result.stderr)
     if result.returncode:
         print('FAIL', name, 'exit', result.returncode, '\n', (result.stdout + result.stderr)[-14000:], flush=True)
@@ -333,6 +341,11 @@ code = run([link_command[0], '@' + str(rsp)], 'link')
 (OUT / 'commands.json').write_text(json.dumps(commands, indent=2) + '\n')
 if code:
     sys.exit(code)
+try:
+    version_record = pe_version.verify_pe(dll, version_expected)
+except Exception:
+    dll.unlink(missing_ok=True)
+    raise
 data = dll.read_bytes()
 smooth_bytecode = (OBJ / 'f5-smooth/Smooth.cso').read_bytes()
 if not f5_smooth_report.get('passed') or not f5_smooth_report.get('shader_compiled') or smooth_bytecode not in data:
@@ -355,6 +368,9 @@ result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).h
           'compiler': subprocess.check_output([str(LLVM / 'clang'), '--version'], env=env, text=True),
           'compiled_translation_units': len(results), 'source_revision': revision,
           'runtime_tested': False, 'controlled_incremental_rebuild': args.reuse_objects_except,
+          'pe_version': version_record, 'version_source_sha256': version_inputs,
+          'version_resource_sha256': pe_version.sha(res),
+          'version_resource_tool_sha256': pe_version.sha(LLVM / 'llvm-rc'),
           'source_manifest_sha256': snapshot_digest(source_before),
           'source_manifest_sha256_after': snapshot_digest(source_after),
           'source_file_count': len(source_before['files']),

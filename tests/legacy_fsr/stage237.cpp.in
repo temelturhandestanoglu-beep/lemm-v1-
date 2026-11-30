@@ -3,6 +3,7 @@
 #include "tests/legacy_fsr/sdk_dispatch141_tests.cpp"
 #undef main
 #include <algorithm>
+#include <atomic>
 #include <memory>
 #include <utility>
 #include "diagnostics/HostProgress.h"
@@ -31,6 +32,16 @@ template<class T> struct Ref {
     void Reset(){value=nullptr;}
 };
 struct ID3D12Resource {unsigned state=0;};
+namespace FrameLifecycle::Dx12 {
+// This FSR-stage fixture has no SDK guide consumer. Do not manufacture a
+// positive queue-retirement proof if that boundary is unexpectedly reached.
+struct StageFixtureUses {
+    bool CanReuse(ID3D12Resource*) const {
+        throw std::logic_error("unexpected cross-queue guide consumer in FSR-stage fixture");
+    }
+};
+inline StageFixtureUses& Uses(){static StageFixtureUses uses;return uses;}
+}
 struct ID3D12CommandQueue {};
 struct ID3D12Fence {};
 struct ID3D12GraphicsCommandList {
@@ -193,6 +204,8 @@ struct Config {
 unsigned long long GetTickCount64(){return 1;}
 struct Context {
     Stage& legacyFsr;
+    Ref<ID3D12Resource> crossQueueMotion,crossQueueDepth;
+    std::atomic_bool guidesLeased{false};bool cutDeadline=false;
     struct SampleFence {
         unsigned long long completed=0;
         auto GetCompletedValue()const{return completed;}

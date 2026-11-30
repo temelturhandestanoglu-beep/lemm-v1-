@@ -14,6 +14,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+import pe_version
 from source_identity import source_snapshot, snapshot_digest
 
 ROOT = Path.cwd()
@@ -62,6 +64,7 @@ def runtime_source_hashes():
         for path in sorted(base_path.rglob('*')):
             if path.is_file() and path.suffix in {'.cpp','.hpp','.h','.comp','.def'}:
                 hashes[path.relative_to(repo).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    hashes.update(pe_version.source_hashes(repo, pe_version.TEMPLATE))
     return hashes
 
 def committed_shader_digest(source):
@@ -88,8 +91,10 @@ for name, command in [('clang', [llvm / 'clang', '--version']),
 (out / 'toolchain.json').write_text(json.dumps(tool_records, indent=2) + '\n')
 
 def run(command, name):
-    commands.append({'name': name, 'cwd': str(repo), 'command': [str(x) for x in command]})
+    receipt = {'name': name, 'cwd': str(repo), 'command': [str(x) for x in command]}
+    commands.append(receipt)
     p = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, errors='replace')
+    receipt['exit_code'] = p.returncode
     (out / (name + '.log')).write_text(p.stdout + p.stderr)
     if p.returncode:
         print('FAIL', name, (p.stdout + p.stderr)[-12000:], flush=True)
@@ -158,12 +163,16 @@ if any(code for code, _ in results):
     print('COMPILE FAILED', sum(bool(code) for code, _ in results), 'of', len(results))
     sys.exit(1)
 dll = out / 'MochizukiNrRuntime.dll'
+version_plan = pe_version.prepare_resource(repo, obj, dll.name, 'Lemmylevni Mochizuki NR runtime',
+                                           'dll', llvm / 'llvm-rc', system)
+if run(version_plan['command'], 'version-resource'):
+    sys.exit(1)
 link = [str(llvm / 'lld-link'), '/nologo', '/DLL', '/MACHINE:X64', '/OPT:REF', '/OPT:ICF',
         '/INCREMENTAL:NO', '/OUT:' + str(dll), '/IMPLIB:' + str(out / 'MochizukiNrRuntime.lib'),
         '/DEF:' + str(runtime / 'MochizukiNrRuntime.def')]
 link += ['/LIBPATH:' + str(p) for p in [msvc / 'crt/lib/x86_64',
         msvc / 'sdk/lib/um/x86_64', msvc / 'sdk/lib/ucrt/x86_64']]
-link += [str(path) for _, path in results]
+link += [str(path) for _, path in results] + [str(version_plan['resource'])]
 link += [str(args.vulkan_lib.resolve() if args.vulkan_lib else repo / 'OptiScaler/library/vulkan/vulkan-1.lib'), 'd3d12.lib', 'shell32.lib',
          'kernel32.lib', 'user32.lib', 'advapi32.lib', 'ole32.lib']
 code = run(link, 'link')
@@ -171,6 +180,7 @@ code = run(link, 'link')
 if code:
     sys.exit(code)
 try:
+    version_record = pe_version.verify_pe(dll, version_plan['expected'])
     source_after = source_snapshot(repo)
     if source_after != source_before:
         raise RuntimeError('Source changed during build; DLL cannot be released')
@@ -183,6 +193,9 @@ except Exception:
 data = dll.read_bytes()
 result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
           'compiled_translation_units': len(sources), 'native_runtime_dll_only': True,
+          'pe_version': version_record, 'version_source_sha256': version_plan['source_sha256'],
+          'version_resource_sha256': pe_version.sha(version_plan['resource']),
+          'version_resource_tool_sha256': pe_version.sha(llvm / 'llvm-rc'),
           'shader_payload': 'Mochi v0.1.0 a0b75c37 full payload plus pinned Lemmylevni extension shaders',
           'source_commit': source_commit,
           'source_revision': source_commit,

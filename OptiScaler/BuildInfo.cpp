@@ -14,6 +14,6 @@ namespace BuildInfo
 {
 const char* ProductName() { return VER_PRODUCT_NAME; }
 
-const char* ProductVersion() { return VER_PRODUCT_VERSION_STR; }
+const char* ProductVersion() { return VER_DISPLAY_VERSION_STR; }
 const char* SourceRevision() { return OPTI_SOURCE_REVISION; }
 } // namespace BuildInfo

@@ -1,0 +1,116 @@
+{
+  "scope": "Scratch D metadata, report fixtures, and historical groups 29/30/31 only",
+  "product_builds": 0,
+  "full_cpu_suite_run": false,
+  "base_unchanged": true,
+  "overlay_unchanged": true,
+  "tests": [
+    {
+      "name": "helper-source",
+      "command": [
+        "python3",
+        "-B",
+        "packaging/v11/tests/test_helper_build_source.py"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 0.141,
+      "test_counts": [
+        7
+      ],
+      "test_count": 7,
+      "log_sha256": "354de7570f516bdda12860a1269a022f464a034a487154a644d46000b5cd6c09"
+    },
+    {
+      "name": "report-archive",
+      "command": [
+        "python3",
+        "-B",
+        "packaging/v155/tests/test_builder.py"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 0.61,
+      "test_counts": [
+        12
+      ],
+      "test_count": 12,
+      "log_sha256": "041b2e54b52f8fccef8331cb70c6e44c72bdc86bea2044b629b7b5e33979aaa6"
+    },
+    {
+      "name": "nr-contract",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_nr_build_contract164.py"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 4.672,
+      "test_counts": [
+        12
+      ],
+      "test_count": 12,
+      "log_sha256": "98c7408a7c5cffb95a27350cfddbb456821a64d2bd37759fc79c234e8ea26a9e"
+    },
+    {
+      "name": "group-29",
+      "command": [
+        "bash",
+        "/workspace/scratch/c18ac65890af/evidence/D-targeted-attempt1/29.sh"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 5.722,
+      "test_counts": [
+        15,
+        4,
+        5,
+        8
+      ],
+      "test_count": 32,
+      "log_sha256": "e0c4206838362693446e2e6dfcf4954cd6506d91fe4035648b64a56493b6e058"
+    },
+    {
+      "name": "group-30",
+      "command": [
+        "bash",
+        "/workspace/scratch/c18ac65890af/evidence/D-targeted-attempt1/30.sh"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 10.456,
+      "test_counts": [
+        16,
+        6,
+        5,
+        10,
+        8
+      ],
+      "test_count": 45,
+      "log_sha256": "cf7e1f631827b650953d6084bdd216bbeea772651df4c93d5bf1617cc9ee35a8"
+    },
+    {
+      "name": "group-31",
+      "command": [
+        "bash",
+        "/workspace/scratch/c18ac65890af/evidence/D-targeted-attempt1/31.sh"
+      ],
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 9.936,
+      "test_counts": [
+        17,
+        9,
+        5,
+        10,
+        8
+      ],
+      "test_count": 49,
+      "log_sha256": "a67ee4fe5bd179dcf86a7bdb19163839e8458e57155225a4a84853fd1e53ff49"
+    }
+  ],
+  "test_count": 157,
+  "passed": true,
+  "seconds": 35.955
+}

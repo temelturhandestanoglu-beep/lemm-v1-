@@ -15,6 +15,10 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pe_version
 
 
 UNITS = [
@@ -69,6 +73,7 @@ def source_hashes(repo, kind='dxgi'):
         found[relative] = hashlib.sha256(data).hexdigest()
         for name in re.findall(rb'^\s*#\s*include\s*"([^"\r\n]+)"', data, re.M):
             pending.append(path.parent / name.decode('utf-8'))
+    found.update(pe_version.source_hashes(repo, pe_version.TEMPLATE))
     return dict(sorted(found.items()))
 
 
@@ -206,7 +211,8 @@ def main():
     revision, before, differences = source_identity(repo, args.revision, args.allow_working_tree, args.kind)
     compiler = cross / 'usr/lib/llvm-20/bin/clang'
     linker, readobj = compiler.with_name('lld-link'), compiler.with_name('llvm-readobj')
-    for tool in (compiler, linker, readobj):
+    resource = compiler.with_name('llvm-rc')
+    for tool in (compiler, linker, readobj, resource):
         require(tool.is_file(), 'Missing pinned tool: ' + str(tool))
     includes = [sdk / name for name in ['crt/include', 'sdk/include/ucrt', 'sdk/include/um',
                                        'sdk/include/shared', 'sdk/include/winrt']]
@@ -241,7 +247,8 @@ def main():
               'source_identity_mode': 'git-head' if (repo / '.git').exists() else 'archive-manifest',
               'source_matches_revision': not differences, 'working_tree_explicitly_allowed': args.allow_working_tree,
               'build_script_sha256': sha(Path(__file__)),
-              'tool_sha256': {str(tool): sha(tool) for tool in (compiler, linker, readobj)},
+              'tool_sha256': {str(tool): sha(tool) for tool in (compiler, linker, readobj, resource)},
+              'full_clean_build': True,
               'commands': [], 'windows_executed': False, 'gpu_executed': False, 'game_executed': False,
               'cross_compiled': True, 'production_files_modified': False, 'proxy_kind': args.kind}
 
@@ -280,10 +287,17 @@ def main():
                    '/OUT:' + str(binary), '/IMPLIB:' + str(out / (args.kind + '.lib')),
                    '/DEF:' + str(copied / target['defs'][0])] + target['link_options']
         command += ['/LIBPATH:' + str(path) for path in libraries]
-        command += [str(path) for path in object_paths] + ['user32.lib', 'kernel32.lib', 'dxguid.lib', 'psapi.lib'] + target['libraries']
+        version_plan = pe_version.prepare_resource(copied, objects, binary.name,
+                                                   'Lemmylevni x86 ' + args.kind + ' proxy', 'dll', resource, includes)
+        run('version-resource', version_plan['command'])
+        command += [str(path) for path in object_paths] + [str(version_plan['resource'])]
+        command += ['user32.lib', 'kernel32.lib', 'dxguid.lib', 'psapi.lib'] + target['libraries']
         run('link', command)
         run('pe-inspection', [str(readobj), '--file-headers', '--coff-exports', '--coff-imports', str(binary)])
         report.update(verify_pe(binary, expected, binary.name))
+        report['pe_version'] = pe_version.verify_pe(binary, version_plan['expected'])
+        report['version_source_sha256'] = version_plan['source_sha256']
+        report['version_resource_sha256'] = sha(version_plan['resource'])
         after_revision, after, after_differences = source_identity(repo, revision, args.allow_working_tree, args.kind)
         require(after_revision == revision and before == after and differences == after_differences,
                 'Source changed during build; output rejected')

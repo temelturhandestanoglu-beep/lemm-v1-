@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Structural documentation only. evidence.py additionally verifies exact B1..B7 order, final clean source/tree, ancestor commits, actual referenced file SHA-256, safe paths, real command logs and rollback proof. This file is not an acceptance receipt.",
+  "title": "Lemmylevni 1.1.3 final B-item evidence",
+  "type": "object",
+  "required": [
+    "schema",
+    "passed",
+    "source_unchanged",
+    "source_revision",
+    "source_tree",
+    "items",
+    "final_commands"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "passed": {
+      "const": true
+    },
+    "source_unchanged": {
+      "const": true
+    },
+    "source_revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "source_tree": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "final_commands": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/command"
+      }
+    }
+  },
+  "$defs": {
+    "file_ref": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "acceptance_scope",
+        "limitations",
+        "why",
+        "summary_tr",
+        "acceptance_attempts",
+        "decision_commit",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6",
+            "B7"
+          ]
+        },
+        "status": {
+          "enum": [
+            "applied",
+            "rolled_back"
+          ]
+        },
+        "summary_tr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "acceptance_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "decision_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/file_ref"
+          }
+        },
+        "rollback": {
+          "$ref": "#/$defs/file_ref"
+        },
+        "acceptance_scope": {
+          "enum": [
+            "full",
+            "partial"
+          ]
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "why": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "rolled_back"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "rollback"
+            ],
+            "properties": {
+              "acceptance_scope": {
+                "const": "partial"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "acceptance_scope": {
+                "const": "partial"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "limitations": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "limitations": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "command": {
+      "type": "object",
+      "required": [
+        "item",
+        "source_revision",
+        "source_tree",
+        "exit_code",
+        "command",
+        "started_utc",
+        "finished_utc",
+        "log",
+        "log_sha256"
+      ],
+      "properties": {
+        "item": {
+          "enum": [
+            "B1",
+            "B2",
+            "B3",
+            "B4",
+            "B5",
+            "B6",
+            "B7"
+          ]
+        },
+        "source_revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "source_tree": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "exit_code": {
+          "const": 0
+        },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "started_utc": {
+          "type": "string",
+          "minLength": 1
+        },
+        "finished_utc": {
+          "type": "string",
+          "minLength": 1
+        },
+        "log": {
+          "type": "string",
+          "minLength": 1
+        },
+        "log_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

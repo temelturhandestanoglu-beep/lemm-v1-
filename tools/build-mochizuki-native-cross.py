@@ -16,6 +16,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pe_version
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--repo', required=True, type=Path)
 parser.add_argument('--out', required=True, type=Path)
@@ -57,8 +60,10 @@ commands = []
 def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def run(command, name):
     command = [str(x) for x in command]
-    commands.append({'name': name, 'command': command})
+    receipt = {'name': name, 'command': command}
+    commands.append(receipt)
     p = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, errors='replace')
+    receipt['exit_code'] = p.returncode
     (out / (name + '.log')).write_text(p.stdout + p.stderr)
     if p.returncode: print('FAIL', name, (p.stdout + p.stderr)[-14000:], flush=True)
     return p
@@ -94,6 +99,7 @@ for f in [Path(__file__).resolve(), recipe, vulkan / 'registry/vk.xml', up / 'wi
           up / 'windows/build/vulkan_lazy.sh', repo / 'OptiScaler/menu/font/Hack-Regular.ttf',
           up / 'windows/shaders/control/menu_compose.vert', up / 'windows/shaders/control/menu_compose.frag']:
     manifest[f.relative_to(repo).as_posix()] = digest(f)
+manifest.update(pe_version.source_hashes(repo, pe_version.TEMPLATE))
 (out / 'source-files.json').write_text(json.dumps(manifest, indent=2) + '\n')
 source_id = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
 if source_before:
@@ -119,7 +125,7 @@ includes = [vulkan / 'include', up / 'windows/src', core, pe, up / 'windows/src/
             minhook / 'include', minhook / 'src', imgui]
 base = [llvm / 'clang', '--driver-mode=cl', '--target=x86_64-pc-windows-msvc', '/nologo', '/std:c++20',
         '/O2', '/EHsc', '/MT', '/DNDEBUG', '/DNOMINMAX', '/D_CRT_SECURE_NO_WARNINGS', '/DNR_INT4=1', '/DNR_EMBEDDED_OWNER=1',
-        '/DNR_BUILD_STAMP="0.1.0-lemmylevni-1.1-' + stamp[:12] + '"',
+        '/DNR_BUILD_STAMP="0.1.0-lemmylevni-' + pe_version.read_version(repo)['text'] + '-' + stamp[:12] + '"',
         '/clang:-fms-compatibility-version=19.44', '/clang:-ferror-limit=12']
 base += ['/I' + str(p) for p in includes] + ['/imsvc' + str(p) for p in system]
 base += ['/FI' + str(pe / 'nr_msvc_compat.h')]
@@ -178,16 +184,25 @@ libraries = ['d3d12.lib', 'd3d11.lib', 'dxgi.lib', 'ole32.lib', 'version.lib', '
 link_base = [llvm / 'lld-link', '/nologo', '/MACHINE:X64', '/OPT:REF', '/OPT:ICF', '/INCREMENTAL:NO']
 link_base += ['/LIBPATH:' + str(p) for p in [msvc / 'crt/lib/x86_64', msvc / 'sdk/lib/um/x86_64', msvc / 'sdk/lib/ucrt/x86_64']]
 dll = out / 'MochizukiNative.dll'
+probe = out / 'nr_present_probe.exe'
+version_plan = pe_version.prepare_resource(repo, obj, dll.name, 'Lemmylevni Mochizuki native runtime',
+                                           'dll', llvm / 'llvm-rc', system)
+probe_version_plan = pe_version.prepare_resource(repo, obj, probe.name, 'Lemmylevni native Present diagnostic',
+                                                 'exe', llvm / 'llvm-rc', system)
+for plan, label in ((version_plan, 'version-resource'), (probe_version_plan, 'probe-version-resource')):
+    if run(plan['command'], label).returncode: sys.exit(1)
 link = link_base + ['/DLL', '/OUT:' + str(dll), '/IMPLIB:' + str(out / 'MochizukiNative.lib')]
-link += [o for _, o in results] + [obj / 'vulkan_lazy_s.obj', obj / 'vulkan_lazy_c.obj', obj / 'nr_vk_front_thunk.obj'] + libraries
+link += [o for _, o in results] + [obj / 'vulkan_lazy_s.obj', obj / 'vulkan_lazy_c.obj', obj / 'nr_vk_front_thunk.obj', version_plan['resource']] + libraries
 if run(link, 'link').returncode: sys.exit(1)
 if compile_one(pe / 'nr_present_probe.cpp')[0]: sys.exit(1)
-if run(link_base + ['/SUBSYSTEM:CONSOLE', '/OUT:' + str(out / 'nr_present_probe.exe'), obj / 'nr_present_probe.obj'] + libraries, 'present-probe-link').returncode: sys.exit(1)
+if run(link_base + ['/SUBSYSTEM:CONSOLE', '/OUT:' + str(probe), obj / 'nr_present_probe.obj', probe_version_plan['resource']] + libraries, 'present-probe-link').returncode: sys.exit(1)
 inspection = run([llvm / 'llvm-readobj', '--coff-imports', '--coff-exports', dll], 'pe-inspection')
 if inspection.returncode: sys.exit(1)
 if 'Name: MochizukiNativeGetApi' not in inspection.stdout or 'Name: InitializeASI' in inspection.stdout or 'name: vulkan-1.dll' in inspection.stdout.lower():
     raise RuntimeError('Native explicit-load ABI or lazy Vulkan boundary failed')
 try:
+    version_record = pe_version.verify_pe(dll, version_plan['expected'])
+    probe_version_record = pe_version.verify_pe(probe, probe_version_plan['expected'])
     changed = [n for n, before in manifest.items() if not (repo / n).exists() or digest(repo / n) != before]
     if changed:
         raise RuntimeError('Inputs changed during build: ' + ', '.join(changed[:12]))
@@ -196,6 +211,7 @@ try:
         raise RuntimeError('Complete source snapshot changed during build; native DLL cannot be released')
 except Exception:
     dll.unlink(missing_ok=True)
+    probe.unlink(missing_ok=True)
     raise
 if source_before:
     (out / 'source-manifest.json').write_text(json.dumps(source_before, ensure_ascii=False, indent=2) + '\n')
@@ -216,7 +232,13 @@ result = {'passed': True, 'release_evidence': not args.development, 'source_revi
           'font': 'Retained licensed Lemmylevni Hack Regular', 'imgui': str(imgui.relative_to(repo)),
           'embedded_flags': ['NR_EMBEDDED_OWNER=1', 'NR_INT4=1'], 'product_defines': product_defines,
           'file': str(dll), 'bytes': dll.stat().st_size, 'sha256': digest(dll),
-          'present_probe_sha256': digest(out / 'nr_present_probe.exe'), 'physical_gpu_tested': False}
+          'present_probe_sha256': digest(probe), 'physical_gpu_tested': False,
+          'pe_version': version_record, 'version_source_sha256': version_plan['source_sha256'],
+          'version_resource_sha256': digest(version_plan['resource']),
+          'version_resource_tool_sha256': digest(llvm / 'llvm-rc'),
+          'present_probe': {'file': str(probe), 'bytes': probe.stat().st_size, 'sha256': digest(probe),
+                            'architecture': 'x64', 'pe_version': probe_version_record,
+                            'version_resource_sha256': digest(probe_version_plan['resource'])}}
 (out / 'commands.json').write_text(json.dumps(commands, indent=2) + '\n')
 (out / 'build-result.json').write_text(json.dumps(result, indent=2) + '\n')
 print(json.dumps(result, indent=2))

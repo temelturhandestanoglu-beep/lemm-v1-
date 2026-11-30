@@ -13,6 +13,10 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pe_version
 
 
 def require(ok, message):
@@ -39,6 +43,7 @@ def local_sources(repo):
         data=resolved.read_bytes();found[relative]=hashlib.sha256(data).hexdigest()
         for name in re.findall(rb'^\s*#\s*include\s*"([^"\r\n]+)"',data,re.M):
             pending.append(resolved.parent/name.decode('utf-8'))
+    found.update(pe_version.source_hashes(root, pe_version.TEMPLATE))
     return found
 
 
@@ -85,7 +90,8 @@ def main():
     revision,before=checked_sources(repo,args.revision)
     require(not out.exists() and repo not in out.parents and out!=repo, 'Derleme çıktısı kaynak dışında yeni bir klasör olmalıdır.')
     compiler=cross/'usr/lib/llvm-20/bin/clang';linker=compiler.with_name('lld-link');sdk=cross/'msvc'
-    for tool in (compiler,linker):
+    resource=compiler.with_name('llvm-rc')
+    for tool in (compiler,linker,resource):
         require(tool.is_file(), 'Çapraz derleme aracı bulunamadı: '+str(tool))
     includes=['crt/include','sdk/include/ucrt','sdk/include/um','sdk/include/shared','sdk/include/winrt']
     for directory in includes:
@@ -103,17 +109,23 @@ def main():
     link_command=[str(linker),'/MACHINE:X64','/SUBSYSTEM:CONSOLE','/Brepro','/OUT:'+str(binary),str(obj),
                   'd3d11.lib','dxgi.lib','user32.lib','kernel32.lib','psapi.lib']
     link_command+=['/LIBPATH:'+str(sdk/p/'x86_64') for p in ['crt/lib','sdk/lib/ucrt','sdk/lib/um']]
+    version_plan=pe_version.prepare_resource(copied,out/'version',binary.name,'Lemmylevni x86 bridge host',
+                                               'exe',resource,[sdk/p for p in includes])
+    link_command.append(str(version_plan['resource']))
     env=os.environ.copy();library=str(cross/'usr/lib/x86_64-linux-gnu')
     env['LD_LIBRARY_PATH']=library+(os.pathsep+env['LD_LIBRARY_PATH'] if env.get('LD_LIBRARY_PATH') else '')
-    report=dict(source_revision=revision,source_sha256=before,commands=[],tool_sha256={str(p):sha(p) for p in (compiler,linker)},
+    report=dict(source_revision=revision,source_sha256=before,commands=[],tool_sha256={str(p):sha(p) for p in (compiler,linker,resource)},
                 build_script_sha256=sha(Path(__file__)),windows_executed=False,gpu_executed=False,cross_compiled=True,
-                inherited_proxy_dlls_modified=False)
+                inherited_proxy_dlls_modified=False,full_clean_build=True,
+                version_source_sha256=version_plan['source_sha256'])
     try:
-        for label,command in [('compile',compile_command),('link',link_command)]:
+        for label,command in [('compile',compile_command),('resource',version_plan['command']),('link',link_command)]:
             result=subprocess.run(command,env=env,capture_output=True,text=True)
             (out/(label+'.log')).write_text(result.stdout+result.stderr)
             report['commands'].append(dict(kind=label,command=command,exit_code=result.returncode))
             require(result.returncode==0, 'Yardımcı host '+label+' adımı başarısız; günlük dosyasını inceleyin.')
+        report['pe_version']=pe_version.verify_pe(binary,version_plan['expected'])
+        report['version_resource_sha256']=sha(version_plan['resource'])
         after_revision,after=checked_sources(repo,revision)
         require(after_revision==revision and before==after, 'Kaynak derleme sırasında değişti; üretilen EXE yayımlanmadı.')
         require(sha(Path(__file__))==report['build_script_sha256'], 'Derleme tarifi işlem sırasında değişti; EXE yayımlanmadı.')

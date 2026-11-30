@@ -1,0 +1,19 @@
+{
+  "reviewer": "/root/build_preflight/fixture_review",
+  "mode": "read-only; no tests/builds/edits",
+  "patch_sha256": "9540c47f9341a250ee0baeb7be167584a3ee81111e1a1b982fd20776b31a46f4",
+  "important_findings": 0,
+  "critical_findings": 0,
+  "result": "no blocking findings",
+  "checked": [
+    "Render parameter order/types match production boundary",
+    "production GuideReadLease and MotionEstimate used",
+    "actual readerMatches stable/missing/changed queue cases",
+    "lease held through tag boundaries then released at fixture Present exit",
+    "unexpected cross-queue CanReuse throws instead of fabricating completion",
+    "native no-reader false/default declarations match current cases",
+    "48 baseline hashes and only three modified test files",
+    "no rejected B4 cap/flag fields"
+  ],
+  "limits": "CPU caller gate and actual lease class in extracted section only; no full product Present, SDK read execution or GPU queue lifetime proof"
+}

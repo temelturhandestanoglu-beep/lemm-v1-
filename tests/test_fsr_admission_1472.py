@@ -73,6 +73,7 @@ using GuideDetail = GuideProgress::CoreGuideDetail;
 #include "framegen/dlssg/OptionsProvider.h"
 #include "framegen/StreamlineInputGeneration.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
+#include "dlssnr/amd/GuideReadLease.h"
 #include "framegen/FinalImageHistory.h"
 #include "telemetry/FrameProvenance.h"
 #include "telemetry/FramePacing.h"
@@ -161,12 +162,15 @@ namespace Hudfix_Dx11 {void PresentEnd(){throw std::runtime_error("unexpected HU
 namespace Drop=Lemmylevni::Telemetry::FrameDrop;
 struct DXGI_SWAP_CHAIN_DESC {struct {UINT Width=1920,Height=1080;} BufferDesc;};
 struct Swapchain {void GetDesc(DXGI_SWAP_CHAIN_DESC* d){*d={};}};
+namespace Dx12SceneDepth {struct GuideLease;}
+// Export is a controlled GPU boundary; the lease itself is the production class.
+inline std::atomic_bool fixtureGuideLease{false};
 namespace FG_Flags {constexpr unsigned DisplayResolutionMVs=1,InvertedDepth=2;}
 struct FG_Constants{unsigned flags=0,displayWidth=0,displayHeight=0;};
 enum class FG_ResourceValidity{UntilPresent};enum class FG_ResourceType{Velocity,Depth};
 struct Dx12Resource{UINT width=0,height=0;unsigned state=0;FG_ResourceValidity validity{};FG_ResourceType type{};ID3D12Resource* resource=nullptr;};
 struct FG {
- bool active=false,paused=false;int starts=0,evaluations=0,tags=0;ID3D12CommandQueue q;
+ bool active=false,paused=false;int starts=0,evaluations=0,tags=0,tagsUnderLease=0;ID3D12CommandQueue q;
  StreamlineInputGeneration streamlineInputGeneration;
  std::shared_ptr<fg::FinalImageHistory> history=std::make_shared<fg::FinalImageHistory>();
  fg::FinalImageHistory& FinalImageHistory(){return *history;}
@@ -176,13 +180,25 @@ struct FG {
  bool IsActive(){return active;}void Deactivate(){active=false;}bool IsPaused(){return paused;}
  bool FrameGenerationContext(){return true;}void EvaluateState(ID3D12Device*,FG_Constants){++evaluations;active=Config::Instance()->FGEnabled.v;}
  void SetCameraValues(float,float,float,float){} void SetMVScale(float,float){}void SetJitter(float,float){}
- void SetReset(int){}void SetInterpolationRect(UINT,UINT){}bool SetResource(Dx12Resource*){++tags;return true;}
+ void SetReset(int){}void SetInterpolationRect(UINT,UINT){}bool SetResource(Dx12Resource*){++tags;tagsUnderLease+=fixtureGuideLease.load();return true;}
 };
-struct XeFG_Dx12:FG {OwnedMutex Mutex;unsigned skipped=0;bool RecoverableAdmission(){return false;}void SkipPresentAdmission(){++skipped;}};
+struct XeFG_Dx12:FG {
+ OwnedMutex Mutex;unsigned skipped=0;bool RecoverableAdmission(){return false;}void SkipPresentAdmission(){++skipped;}
+ Swapchain* readerChain=nullptr;ID3D12CommandQueue *readerQueue=nullptr,*changedReaderQueue=nullptr;
+ unsigned readerQueries=0;bool readerChanges=false;
+ // SDK queue discovery is a boundary double. A second result can model a provider
+ // changing its reader during EvaluateState; the production caller must recheck it.
+ ID3D12CommandQueue* GuideReadQueue(Swapchain* chain){
+  ++readerQueries;
+  if(chain!=readerChain)return nullptr;
+  return readerChanges && readerQueries>1 ? changedReaderQueue : readerQueue;
+ }
+};
 struct DLSSG_Dx12:FG {void PauseForMissingHostGuides(){paused=true;}};
 // Ordinary DX11 is the default; explicit caller-gate cases also select BridgeHost.
 struct Dx11DepthCrossing {inline static bool host=false;static bool BridgeHost(){return host;}};
 namespace AmdPresentExperimental {
+ struct NativeMotionPair;
  inline bool target=true;bool IsTarget(){return target;}std::string Status(){return {};}
  LegacyGuideSafety::Snapshot GuideSafetyStatus(){return {};}
  namespace LegacyFsr {
@@ -217,7 +233,8 @@ namespace AmdPresentExperimental {
   bool lowConfidence=false,reset=false,bridgeReset=true,depthReversed=false;
   bool f5QualityResume=false,f5LocalConfidence=false;
   // @GUIDE_RESET@
-  Lemmylevni::FrameProvenance::Token provenance;LegacyGuideSafety::FrameStamp submittedFrame{};};
+  Lemmylevni::FrameProvenance::Token provenance;LegacyGuideSafety::FrameStamp submittedFrame{};
+  FrameLifecycle::MotionEstimate estimate{};};
  struct ContextFixture {
  ID3D12Resource backResource,inputResource,motionResource,depthResource;
  Command command;ID3D12CommandQueue ownQueue;Fence ownedFence,ownedPostFence;
@@ -228,6 +245,7 @@ namespace AmdPresentExperimental {
  Ptr<Fence> postFence;bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false;
  bool stopped=false,previousReady=true,flow=true,lastDepthReal=false,legacyFsrApplied=false;
  bool mochizuki=true;int nrRecords=0,submissions=0,renderCalls=0;bool lastNeural=true,lastNativeGuides=false;
+ UINT64 guideSampleSerial=0;ID3D12CommandQueue* seenReaderQueue=nullptr;
  LegacyFsr::Stage legacyFsr;std::unique_ptr<GpuTime_Dx12> legacyFsrTimer;
  NC::Observation observation;std::string status;
  struct {bool estimatedFlow=true,capturedDepth=true;} fsrObservation;
@@ -265,7 +283,7 @@ namespace AmdPresentExperimental {
   struct Model {void InvalidateHistory(){}} model;
   // Existing backend pointer is present to catch accidental NR execution while disabled.
   Model* mochizuki=this->mochizuki?&model:nullptr;
-  Model* daniel=nullptr;bool danielQueueMatches=false;
+  Model* daniel=nullptr;[[maybe_unused]] bool danielQueueMatches=false;
 // @NEURAL_INIT@
 // @FSR@
 // @NEURAL@
@@ -285,11 +303,19 @@ namespace AmdPresentExperimental {
  struct LayerInput {};
  bool Render(Swapchain*, ID3D12CommandQueue*, const std::filesystem::path&,
   DlssNr::AmdBridge::Settings,Guides* guides,bool neural,bool,DlssNr::LegacyFrame::FrameUse,ID3D12Resource* realDepth,
-  const LayerInput* layer=nullptr,bool preferNativeGuides=false){
+  const LayerInput* layer=nullptr,bool preferNativeGuides=false,Dx12SceneDepth::GuideLease* sourceLease=nullptr,
+  FrameLifecycle::FrameIdentity callerFrame={},const NativeMotionPair* nativePair=nullptr,
+  ID3D12CommandQueue* fgReadQueue=nullptr,GuideReadLease* fgLease=nullptr){
   if(layer)throw std::runtime_error("unexpected layer in FSR caller fixture");
+  if(sourceLease || callerFrame!=FrameLifecycle::FrameIdentity{} || nativePair)
+   throw std::runtime_error("unexpected depth lease/native motion input in FSR caller fixture");
+  if(!fgLease || fgLease->Held())throw std::runtime_error("caller must supply its empty guide lease");
   context.lastNativeGuides=preferNativeGuides;
+  context.seenReaderQueue=fgReadQueue;
   *guides={};
   try {if(!context.Frame(realDepth,neural))return false;
+   guides->estimate.confidence.sampleSerial=context.guideSampleSerial;
+   if(context.guideSampleSerial && fgReadQueue)fgLease->Acquire(fixtureGuideLease);
    guides->motion=context.motion;guides->depth=context.depth;return true;
   }catch(const std::exception&){context.stopped=true;return false;}
  }
@@ -316,7 +342,8 @@ struct Presenter {
 };
 int failures=0,checks=0;
 void expect(bool okay,const std::string& name){++checks;std::printf("%s %s\n",okay?"PASS":"FAIL",name.c_str());failures+=!okay;}
-void reset(Presenter& p,FG& fg){
+template<class T>void reset(Presenter& p,T& fg){
+ if(fixtureGuideLease.load())throw std::runtime_error("prior Present retained a CPU guide lease");
  *Config::Instance()={};State::Instance()={};DlssNr::Backend::supported=true;
  AmdPresentExperimental::target=true;FGHooks::external=false;Dx11DepthCrossing::host=false;
  AmdPresentExperimental::context=AmdPresentExperimental::ContextFixture{};
@@ -402,6 +429,26 @@ int main(){
  reset(p,fg);Config::Instance()->LegacyFsrNative.v=true;ID3D12Resource canvas;Upscale up;up.canvas=&canvas;p._upscale=&up;p._upscaleActive=true;
  realDepth.desc.Width=960;realDepth.desc.Height=540;p.Present(&realDepth);
  expect(c.legacyFsr.dispatches==1 && !AmdPresentExperimental::LegacyFsr::PendingSource.canvas && c.backResource.value==99,"upscale source used and cleared after FSR-only frame");
+ // A delayed sample may be tagged only with the same proven reader returned at
+ // preparation. Current guides retain their existing no-delayed-proof path.
+ // Literal expectations catch bypassing readerMatches and releasing the lease
+ // before the actual caller's SDK resource-tag boundaries.
+ struct ReaderRow{bool sampled,queue,change;int tags;};
+ const ReaderRow readers[]={{true,true,false,2},{true,false,false,0},{true,true,true,0},{false,false,false,2}};
+ realDepth.desc.Width=1920;realDepth.desc.Height=1080;
+ for(unsigned i=0;i<4;++i){
+  XeFG_Dx12 xe;reset(p,xe);ID3D12CommandQueue originalReader,changedReader;
+  const auto& row=readers[i];Config::Instance()->LegacyFsrNative.v=true;Config::Instance()->FGEnabled.v=true;
+  xe.readerChain=p._fgSwapChain;xe.readerQueue=row.queue?&originalReader:nullptr;
+  xe.readerChanges=row.change;xe.changedReaderQueue=&changedReader;
+  c.guideSampleSerial=row.sampled?12:0;
+  const bool entered=p.Present(&realDepth);
+  expect(entered && c.legacyFsr.dispatches==1 && xe.tags==row.tags &&
+         c.seenReaderQueue==(row.queue?&originalReader:nullptr) &&
+         xe.tagsUnderLease==((row.sampled && row.queue && !row.change)?2:0),
+         "caller sampled-guide reader proof and tag lease "+std::to_string(i));
+  expect(!fixtureGuideLease.load(),"caller releases guide lease after Present "+std::to_string(i));
+ }
  std::printf("checks=%d failures=%d; CPU boundary fixtures; GPU not executed\n",checks,failures);return failures?1:0;
 }
 '''
@@ -431,7 +478,7 @@ class FsrAdmission1472Test(unittest.TestCase):
                 'production_sections_sha256': {name: hashlib.sha256(s.encode()).hexdigest() for name, s in sections.items()},
                 'gpu_executed': False, 'windows_executed': False, 'amd_dll_executed': False,
                 'scope': 'Unmodified extracted production caller, depth-validation, FSR, NR admission, copy and queue-admission control flow.',
-                'boundary_doubles': ['D3D resources/queues', 'AMD SDK dispatch result', 'NR model call', 'FG backend', 'OS last-error/thread', 'logger'],
+                'boundary_doubles': ['D3D resources/queues', 'AMD SDK dispatch result', 'NR model call', 'FG backend/reader queue lookup', 'guide export result', 'OS last-error/thread', 'logger'],
             }, indent=2) + '\n')
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 

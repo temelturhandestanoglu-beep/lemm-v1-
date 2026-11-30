@@ -26,23 +26,23 @@
 #define VER_DEV_RELEASE
 // #define VER_PRE_RELEASE
 
-// This fork's own version, which is what the menu title, the log and the DLL's product version
-// show. VER_MAJOR/MINOR/HOTFIX above stay the upstream base: the update check compares them with
-// upstream's latest release, and they are the DLL's file version.
-#define VER_FORK_VERSION "1.1"
-#define VER_FORK_RELEASE_BUILD "base-r5-hf7"
-#define VER_FORK_LABEL VER_FORK_VERSION " " VER_FORK_RELEASE_BUILD
+// Fork display and PE versions. VER_MAJOR/MINOR/HOTFIX remain the upstream
+// base used by the update check and NGX identification; they do not label our PE files.
+#define VER_FORK_VERSION "1.1.3"
+#define VER_FORK_RELEASE_BUILD "release-1.1.3"
+#define VER_FORK_FILE_VERSION 1, 1, 3, 0
+#define VER_FORK_LABEL VER_FORK_VERSION
 #ifndef VER_FORK_TAG
 #define VER_FORK_TAG "-lemmylevni"
 #endif
 
-#define VER_FILE_VERSION VER_MAJOR_VERSION, VER_MINOR_VERSION, VER_HOTFIX_VERSION, VER_BUILD_NUMBER
-#define VER_FILE_VERSION_STR                                                                                           \
-    STRINGIZE(VER_MAJOR_VERSION) "." STRINGIZE(VER_MINOR_VERSION) "." STRINGIZE(VER_HOTFIX_VERSION) "." STRINGIZE(VER_BUILD_NUMBER)
+#define VER_FILE_VERSION VER_FORK_FILE_VERSION
+#define VER_FILE_VERSION_STR VER_FORK_VERSION
 #define OPTI_VERSION STRINGIZE(VER_MAJOR_VERSION) "." STRINGIZE(VER_MINOR_VERSION) "." STRINGIZE(VER_HOTFIX_VERSION)
 
-// The fork product version is independent of the upstream file/update version.
-#define VER_PRODUCT_VERSION 1, 1, 0, 7
+// Windows fixed versions are 1.1.3.0; both visible PE version strings are 1.1.3.
+#define VER_PRODUCT_VERSION VER_FORK_FILE_VERSION
+#define VER_PRODUCT_VERSION_STR VER_FORK_VERSION
 
 #ifdef OPTISCALER_BUILD_METADATA
 #ifdef _DEBUG
@@ -54,13 +54,13 @@
 #endif // !_DEBUG
 
 #ifdef VER_DEV_RELEASE
-#define VER_PRODUCT_VERSION_STR VER_FORK_LABEL VER_FORK_TAG " (" VER_BUILD_COMMIT ") (" VER_BUILD_DATE ")"
+#define VER_DISPLAY_VERSION_STR VER_FORK_LABEL VER_FORK_TAG " (" VER_BUILD_COMMIT ") (" VER_BUILD_DATE ")"
 #elif VER_PRE_RELEASE
-#define VER_PRODUCT_VERSION_STR                                                                                        \
+#define VER_DISPLAY_VERSION_STR                                                                                        \
     VER_FORK_LABEL "-pre" STRINGIZE(VER_BUILD_NUMBER) VER_FORK_TAG " (" VER_BUILD_COMMIT ") (" VER_BUILD_DATE ")"
 #else
-#define VER_PRODUCT_VERSION_STR VER_FORK_LABEL VER_FORK_TAG " (" VER_BUILD_COMMIT ")"
+#define VER_DISPLAY_VERSION_STR VER_FORK_LABEL VER_FORK_TAG " (" VER_BUILD_COMMIT ")"
 #endif // VER_PRE_RELEASE
 
-#define VER_PRODUCT_NAME "OptiScaler v" VER_PRODUCT_VERSION_STR
+#define VER_PRODUCT_NAME "OptiScaler v" VER_DISPLAY_VERSION_STR
 #endif // OPTISCALER_BUILD_METADATA
