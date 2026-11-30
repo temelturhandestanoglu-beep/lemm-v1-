@@ -34,7 +34,7 @@
 #include "nr_path_win.hpp"
 #include "nr_embedded_owner.hpp"
 #if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
-#include "MochizukiNativeFfxScope.h"
+#include "nr_embedded_ffx_scope.h"
 #endif
 #include "MinHook.h"
 #include "nr_asi_wilsjo2.hpp"

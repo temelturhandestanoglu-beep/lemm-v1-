@@ -10026,16 +10026,16 @@
       "reason": "Strong rollback for failed buffer/image allocation, bind/map/view/sampler/transition and heap bookkeeping; Retain accepted setup/runner submits until their actual fence succeeds or device loss, including builders without OwnedBuildScope104; Keep lazy ACO source identity, alias layouts and record push metadata with the context/shared pipeline; compact arena pushes from explicit ABI evidence; Register actual driver identity with pipeline-binary support"
     },
     "windows/src/pe/nr_asi_hudcap.cpp": {
-      "sha256": "6b0ed5c7fc1f9c5249cc1ca830fc683f8009c01054be81f44f3d72b757f8d415",
-      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Native XeSS Frame Reuse resets are keyed by presentId and check exact mandatory depth/motion history even when constants arrive first. Keep the promised mandatory source through the selected proxy Present or cancellation, roll back rejected SDK constants, and discard superseded or cancelled delayed copies. R5 also reserves promised HUD/UI inputs and snapshots their source constants, retains the promised lag across repeated calls, and tracks bounded full-ID reset versions through SDK failures, reentrant callbacks, context recreation and lag-zero acknowledgement. Positive SDK warnings preserve accepted UI/HUD-less inputs. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved."
+      "sha256": "d12074b2b8d1dccfe0d9abf0d6a94692284a81fff93fc4ee360ed81942023428",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Native XeSS Frame Reuse resets are keyed by presentId and check exact mandatory depth/motion history even when constants arrive first. Keep the promised mandatory source through the selected proxy Present or cancellation, roll back rejected SDK constants, and discard superseded or cancelled delayed copies. R5 also reserves promised HUD/UI inputs and snapshots their source constants, retains the promised lag across repeated calls, and tracks bounded full-ID reset versions through SDK failures, reentrant callbacks, context recreation and lag-zero acknowledgement. Positive SDK warnings preserve accepted UI/HUD-less inputs. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved. B7: private-carrier guard include now resolves inside the MIT source tree; scanner behavior unchanged."
     },
     "windows/src/pe/nr_asi_hudcap.hpp": {
       "sha256": "8e338385c6cd3e5fad3dea2c821810b969689ae4c4f56f479852831a2b7e2f09",
       "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Standalone route remains separate."
     },
     "windows/src/pe/nr_asi_main.cpp": {
-      "sha256": "8e3e4662f81929ad1e41af288a9cf479903e2fa2ef808e2a4bedfa106402b0e2",
-      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Selected v0.1.0-hotfix adaptations: canonical NGX motion subrect keys, overflow-safe high-resolution motion bounds, per-kind non-system DXGI vtable hooks, and original-slot owner lookup. Local host geometry/output origin and provider ABI are preserved; see mochi110-hotfix.json. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved."
+      "sha256": "b8fcef308711eecf7ed4aa40a514816e7843abacb854c83fe67e816b82b0c201",
+      "reason": "Embedded resident entrypoint and one admission owner; callback leases, real GPU completion receipts, terminal command lifetime, exact FFX consumption and deferred XeSS ONLY_NOW copies. Selected v0.1.0-hotfix adaptations: canonical NGX motion subrect keys, overflow-safe high-resolution motion bounds, per-kind non-system DXGI vtable hooks, and original-slot owner lookup. Local host geometry/output origin and provider ABI are preserved; see mochi110-hotfix.json. Standalone route remains separate. Daniel carrier isolation: embedded native FFX discovery excludes the private carrier identified by its three public copy-adapter exports before hook installation; ordinary game FFX providers and standalone upstream behavior are preserved. B7: private-carrier guard include now resolves inside the MIT source tree; scanner behavior unchanged."
     },
     "windows/src/pe/nr_d3d12_direct_state.cpp": {
       "sha256": "19f6ff090711fa4d859ab413ffed1619aaf37681240b4355813251a4773ceda4",
@@ -10176,6 +10176,10 @@
     "windows/src/pe/nr_msvc_compat.h": {
       "sha256": "c5cd417de3a96598477b8bb7f43753989e0d500275c7a9b625dc6e7dc0688992",
       "reason": "Bind native ACO pipeline cache to actual driver identity and compile the official translation-unit set with the retained MSVC SDK/ImGui dependencies."
+    },
+    "windows/src/pe/nr_embedded_ffx_scope.h": {
+      "sha256": "4f6d0a1a52640d19191bab810617588113ce7282b005be52b75cd1f6a0f437a2",
+      "reason": "Lemmylevni-owned private FFX carrier identity guard moved from the application tree with an explicit MIT notice; function body unchanged."
     }
   },
   "retired_integration_helpers": {

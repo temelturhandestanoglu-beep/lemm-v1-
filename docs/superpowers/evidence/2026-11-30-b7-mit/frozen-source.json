@@ -1,0 +1,17 @@
+{
+  "item": "B7",
+  "parent": "2fb2a4c4888f5081c5b56a9800478a68f57e3661",
+  "sha256": {
+    "OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h": null,
+    "third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h": "4f6d0a1a52640d19191bab810617588113ce7282b005be52b75cd1f6a0f437a2",
+    "third_party/mochizuki/windows/src/pe/nr_asi_main.cpp": "b8fcef308711eecf7ed4aa40a514816e7843abacb854c83fe67e816b82b0c201",
+    "third_party/mochizuki/windows/src/pe/nr_asi_hudcap.cpp": "d12074b2b8d1dccfe0d9abf0d6a94692284a81fff93fc4ee360ed81942023428",
+    "provenance/mochi110-upstream.json": "6ec60616463e0b38d3fdbb4b32d78738bb28bb7b061a4e908d65f61a6f7051bb",
+    "tests/test_daniel_carrier_isolation.py": "4d36fe5c79f2c95a14e988f9ec8b75186c1e840d2d5e5b5f80ae320d132c94c4",
+    "tests/test_mochi110_source.py": "670381038f842fc5d0eae54aee4519293fe81f61043113b95a418bb66e9635ad",
+    "tests/test_mochi_ffx_license113.py": "79d5c497c03267f2632feb9bc7c04606ea4d95af999c289a65fa01c15a58b76d"
+  },
+  "full_old_header_body_preserved": true,
+  "upstream_file_count": 1991,
+  "upstream_pin": "a0b75c37f9cb78d59fee830301607f1a5f72c875"
+}

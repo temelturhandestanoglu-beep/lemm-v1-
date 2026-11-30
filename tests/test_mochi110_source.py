@@ -60,7 +60,8 @@ class UpstreamSource(unittest.TestCase):
     def test_new_integration_helpers_are_not_labeled_as_official_files(self):
         record = json.loads((ROOT / 'provenance/mochi110-upstream.json').read_text())
         helpers = record['integration_helpers']
-        self.assertEqual(len(helpers), 6)
+        self.assertEqual(len(helpers), 7)
+        self.assertIn("windows/src/pe/nr_embedded_ffx_scope.h", helpers)
         self.assertFalse(set(helpers) & (set(record['files']) | set(record['retained_baseline_only_files'])))
         for name, info in helpers.items():
             with self.subTest(file=name):

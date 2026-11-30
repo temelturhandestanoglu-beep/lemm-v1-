@@ -1,6 +1,6 @@
 #include "nr_embedded_owner.hpp"
 #if defined(NR_EMBEDDED_OWNER) && NR_EMBEDDED_OWNER
-#include "MochizukiNativeFfxScope.h"
+#include "nr_embedded_ffx_scope.h"
 #endif
 #include "MochizukiNativeDeferred.h"
 #include "MochizukiNativeCommandLifetime.h"

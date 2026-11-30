@@ -46,7 +46,7 @@ def main():
         'READY': function(bodies['runtime'], 'bool NrCarrierHooksReady()'),
         'PRIVATE_CARRIER': '',
     }
-    helper = 'OptiScaler/dlssnr/backend/MochizukiNativeFfxScope.h'
+    helper = 'third_party/mochizuki/windows/src/pe/nr_embedded_ffx_scope.h'
     if not args.baseline and (repo / helper).exists():
         paths['helper'] = helper
         bodies['helper'] = (repo / helper).read_text()
