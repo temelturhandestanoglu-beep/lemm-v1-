@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "passed": true,
+  "critical_findings": [],
+  "important_findings": [],
+  "source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "source_tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
+  "current_source_clean": true,
+  "archives": [
+    {
+      "kind": "full",
+      "receipt": "/mnt/data/lemmylevni-115/full-archive.json",
+      "receipt_bytes": 3237644,
+      "receipt_sha256": "247b1dfd0ceaa1ecf8a997cadd83cc1703f5581ffaa22a336acf164ffc78fd0d",
+      "archive": "/mnt/data/lemmylevni-115/Lemmylevni-1.1.5-Tam.zip",
+      "archive_bytes": 661029302,
+      "archive_sha256": "9c03026c5e1d12ca66af2606b6f3b449c10f72097a4b8247fab918624ed601cf",
+      "receipt_size_sha_match": true,
+      "archive_metadata_unchanged": true,
+      "member_count": 13124,
+      "all_members_read_back_by_builder": true
+    },
+    {
+      "kind": "source",
+      "receipt": "/mnt/data/lemmylevni-115/source-archive.json",
+      "receipt_bytes": 3186680,
+      "receipt_sha256": "605d33bd34e42cc533b157bb41c22ec0bc373fb7a1286017c6d90b6df77a4847",
+      "archive": "/mnt/data/lemmylevni-115/Lemmylevni-1.1.5-Kaynak.zip",
+      "archive_bytes": 495823968,
+      "archive_sha256": "b9e7f26b6013f5dab63f44916c9d2effd1e9e6c7ee7c2f1c605a1497c9947edf",
+      "receipt_size_sha_match": true,
+      "archive_metadata_unchanged": true,
+      "member_count": 13435,
+      "all_members_read_back_by_builder": true
+    }
+  ],
+  "acceptance": {
+    "cpu_attempt2_groups": 53,
+    "items_commands": 5,
+    "native_clean_recipes": 9,
+    "native_owned_pe_roles": 10,
+    "native_owned_pe_zip_paths": 11,
+    "defaults_cases": 32,
+    "installer_cases": 24,
+    "installer_complete_exit0_transactions": 102,
+    "rejected_cpu_attempt1_used": false,
+    "historical20_or84_used": false,
+    "all_gate_report_bindings_match": true,
+    "readme_table_exact_with_only_e5_removed": true,
+    "readme_m1_note_exact": true
+  },
+  "member_bindings": {
+    "cpu2": {
+      "member": "Dogrulama/cpu/results.json",
+      "sha256": "f95794db52830a570ab05a9bf7e5b06e2d72e7e11db8b762ba198e9bfa9c9d5a",
+      "bytes": 86493
+    },
+    "items": {
+      "member": "Dogrulama/items/results.json",
+      "sha256": "a57238c6c699db6ae115ccad9f227861e6ec30b34a752e5c9ce70ff3f88d5fb1",
+      "bytes": 140870
+    },
+    "matrix102": {
+      "member": "Dogrulama/kurulum/results.json",
+      "sha256": "91925021e7b3a60341e645e1b774ff055786f0322f573d47fff2a18158ef28bf",
+      "bytes": 196808
+    },
+    "defaults32": {
+      "member": "Dogrulama/profiller/results.json",
+      "sha256": "af48463a294457848c0b8acd1c6e5cfdec2574a20fa9b7f61e2aad62da3b68e6",
+      "bytes": 3259
+    },
+    "readme": {
+      "member": "Lemmylevni-1.1.5-Tam/1.1.5-OKU.md",
+      "sha256": "9f9287c356d2ea16f83b9e6897e1fcb697de410d426d444e665dd1ee80b26d54",
+      "bytes": 2916
+    }
+  },
+  "package_counts": {
+    "files": 4114,
+    "unchanged": 4083,
+    "changed": 29,
+    "added": 2,
+    "removed": 0
+  },
+  "zip_central_directory_review": {
+    "passed": true,
+    "total_entries": 26559,
+    "full_package_entries": 4114,
+    "full_evidence_entries": 9010,
+    "receipt_member_sets_sizes_modes_exact": true,
+    "unsafe_or_absolute_paths": 0,
+    "duplicate_or_casefold_duplicate_names": 0,
+    "symlink_entries": 0,
+    "unexpected_roots": 0,
+    "encrypted_entries": 0,
+    "overlapping_offsets": 0
+  },
+  "source_zip_review": {
+    "tracked_git_files": 13432,
+    "portable_metadata_files": 3,
+    "git_path_mode_set_equal": true,
+    "source_snapshot_sha_size_bindings_equal": true,
+    "selected_real_git_blob_checks": 5,
+    "new_git_bundle_created": false
+  },
+  "integrity_scope": {
+    "compressed_zip_sha256_independently_recomputed": true,
+    "complete_member_readback_in_existing_builder_receipts": true,
+    "selected_members_reopened": 29,
+    "selected_uncompressed_bytes": 8285376,
+    "selected_member_crc32_and_sha256_verified": true,
+    "local_file_bindings_checked": 22,
+    "full_second_decompression_performed": false,
+    "crc_note": "Receipts have no separate CRC field; selected reopened members passed CRC/SHA. Remaining member SHA integrity relies on the builder's complete readback receipts, now bound to independently recomputed complete ZIP hashes."
+  },
+  "changes": {
+    "source_package_evidence_or_archives_modified": false,
+    "tests_or_production_verifiers_executed": false,
+    "only_written_file": "/mnt/data/lemmylevni-115/final-archive-review.json"
+  },
+  "created_utc": "2026-11-30T22:48:08.505366+00:00"
+}

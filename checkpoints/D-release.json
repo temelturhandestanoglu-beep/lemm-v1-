@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "step": "D-release",
+  "status": "complete",
+  "source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "source_tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
+  "source_clean": true,
+  "m1_commit": "876c9802179a8484ade4d7b1cc77f501170519ee",
+  "m1_patch": "0012-M1-finish-measurement-in-default-overlay.patch",
+  "m1_red": {
+    "expected_failures": 2,
+    "other_behavior_passes": 2,
+    "contract_passes": 2
+  },
+  "m1_green": {
+    "behavior_passes": 4,
+    "contract_passes": 2
+  },
+  "accepted_gates": {
+    "cpu_groups": 53,
+    "cpu_attempt": 2,
+    "item_commands": 5,
+    "clean_native_recipes": 9,
+    "compiler_invocations": 349,
+    "reused_owned_objects": 0,
+    "owned_pe_roles": 10,
+    "defaults_cases": 32,
+    "installer_scenarios": 24,
+    "installer_transactions": 102,
+    "immutable_inputs": true,
+    "e5_included": false,
+    "old20_or84_counted": false
+  },
+  "package_vs114": {
+    "files": 4114,
+    "same": 4083,
+    "changed": 29,
+    "added": 2,
+    "removed": 0
+  },
+  "release": {
+    "release_id": 464042357,
+    "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.5",
+    "title": "Lemmylevni 1.1.5 (deneysel)",
+    "tag_name": "lemmylevni-1.1.5",
+    "prerelease": true,
+    "draft": false,
+    "published_at": "2026-11-30T22:51:53Z"
+  },
+  "actual_download_readback": {
+    "passed": true,
+    "verified_assets": 6,
+    "checksum_file_entries_match": true,
+    "all_first_attempt": true
+  },
+  "assets": [
+    {
+      "name": "1.1.5-OKU.md",
+      "bytes": 2916,
+      "sha256": "9f9287c356d2ea16f83b9e6897e1fcb697de410d426d444e665dd1ee80b26d54",
+      "state": "uploaded",
+      "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-1.1.5/1.1.5-OKU.md"
+    },
+    {
+      "name": "Lemmylevni-1.1.5-D-Kanitlar.tar.xz",
+      "bytes": 1524708,
+      "sha256": "8985ed35bff67bc858a0ecec95d7c20e29858c17e6a3468ac8ea4ab141c90a3b",
+      "state": "uploaded",
+      "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-1.1.5/Lemmylevni-1.1.5-D-Kanitlar.tar.xz"
+    },
+    {
+      "name": "Lemmylevni-1.1.5-Kaynak.zip",
+      "bytes": 495823968,
+      "sha256": "b9e7f26b6013f5dab63f44916c9d2effd1e9e6c7ee7c2f1c605a1497c9947edf",
+      "state": "uploaded",
+      "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-1.1.5/Lemmylevni-1.1.5-Kaynak.zip"
+    },
+    {
+      "name": "Lemmylevni-1.1.5-M1-Kanitlar.tar.xz",
+      "bytes": 1600444,
+      "sha256": "afd892fbe641ca7988746393361262d7c16cedaac42ba32ee35535aa13afcdf3",
+      "state": "uploaded",
+      "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-1.1.5/Lemmylevni-1.1.5-M1-Kanitlar.tar.xz"
+    },
+    {
+      "name": "Lemmylevni-1.1.5-Tam.zip",
+      "bytes": 661029302,
+      "sha256": "9c03026c5e1d12ca66af2606b6f3b449c10f72097a4b8247fab918624ed601cf",
+      "state": "uploaded",
+      "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-1.1.5/Lemmylevni-1.1.5-Tam.zip"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 467,
+      "sha256": "6c3f096544e8d4a833c4ee1cbd933f8e9097c323728895fcd01be32fe8f75138",
+      "state": "uploaded",
+      "url": "https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/download/lemmylevni-1.1.5/SHA256SUMS.txt"
+    }
+  ],
+  "archive_review": {
+    "path": "checkpoints/D-archive-review.json",
+    "bytes": 4502,
+    "sha256": "b565f182d8f277a11b21d429d1ab4d2099eda955c7bdea312b648dc42688090a",
+    "critical": 0,
+    "important": 0
+  },
+  "notion": {
+    "page_id": "428ce7dd-a3a8-8151-bdca-f575f78c4e08",
+    "url": "https://app.notion.com/p/428ce7dda3a88151bdcaf575f78c4e08?pvs=204",
+    "updated": true,
+    "warnings": [],
+    "command": "update_content",
+    "preserved_previous_release_history": true,
+    "date_istanbul": "2026-12-01"
+  },
+  "branch_guards": {
+    "ana": "70125681a9b86d001f14c189649eb813e3ab1c4e",
+    "ana_unchanged": true,
+    "kaynak115_created": false
+  },
+  "test_scope": {
+    "linux_cpu_and_powershell": true,
+    "windows_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false
+  },
+  "next": "Authorized release work complete. Claude may create kaynak/1.1.5 from the final source revision.",
+  "created_utc": "2026-11-30T22:55:21.268428+00:00"
+}
