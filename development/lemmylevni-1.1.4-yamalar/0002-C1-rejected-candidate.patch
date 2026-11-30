@@ -1,0 +1,630 @@
+From 8a9e52aa5d4f796d6654e44cce13178fd8c05a6c Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 11:53:04 +0300
+Subject: [PATCH] C1: preserve exact wait-cap candidate rejected by acceptance
+
+Literal requested implementation. Two acceptance runs fail the required cap4000 baseline Timeout equivalence; candidate is recorded only for review and must be reverted before packaging. No ready/runtime acceptance claim.
+---
+ OptiScaler/Config.cpp                       |   3 +
+ OptiScaler/Config.h                         |   2 +
+ OptiScaler/dlssnr/amd/PresentExperimental.h |  36 ++-
+ OptiScaler/menu/menu_common.cpp             |   6 +
+ OptiScaler/telemetry/LemmylevniMeasure.h    |  19 ++
+ tests/nr_present_cap114.cpp.in              | 246 ++++++++++++++++++++
+ tests/test_nr_present_cap114.py             | 187 +++++++++++++++
+ 7 files changed, 494 insertions(+), 5 deletions(-)
+ create mode 100644 OptiScaler/telemetry/LemmylevniMeasure.h
+ create mode 100644 tests/nr_present_cap114.cpp.in
+ create mode 100644 tests/test_nr_present_cap114.py
+
+diff --git a/OptiScaler/Config.cpp b/OptiScaler/Config.cpp
+index 3d016a3a..540a9a6f 100644
+--- a/OptiScaler/Config.cpp
++++ b/OptiScaler/Config.cpp
+@@ -543,6 +543,8 @@ bool Config::Reload(std::filesystem::path iniPath)
+             DlssNrPresent.set_from_config(readBool("DlssNr", "PresentWithoutUpscaler"));
+             if(auto value=readInt("DlssNr","NrQueueBudgetMs");value.has_value())
+                 NrQueueBudgetMs.set_from_config(*value>=0&&*value<=16?*value:-1);
++            if(auto value=readInt("DlssNr","NrPresentWaitCapMs");value.has_value())
++                NrPresentWaitCapMs.set_from_config(std::clamp(*value,16,4000));
+             if (auto profile = readInt("DlssNr", "Foveation"); profile.has_value())
+                 NrFoveation.set_from_config(*profile >= 0 && *profile <= 3 ? *profile : 0);
+             NrHudLayers.set_from_config(readBool("DlssNr", "NrHudLayers"));
+@@ -1881,6 +1883,7 @@ bool Config::SaveIni()
+         ini.SetValue("DlssNr", "NrHudLayers", GetBoolValue(Instance()->NrHudLayers.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "NrExposureGuard", GetBoolValue(Instance()->NrExposureGuard.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "NrQueueBudgetMs", GetIntValue(Instance()->NrQueueBudgetMs.value_for_config()).c_str());
++        ini.SetValue("DlssNr", "NrPresentWaitCapMs", GetIntValue(Instance()->NrPresentWaitCapMs.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "NrColourGuard", GetBoolValue(Instance()->NrColourGuard.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "NrColourGuardLimit", GetFloatValue(Instance()->NrColourGuardLimit.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "NrColourGuardManualLock", GetBoolValue(Instance()->NrColourGuardManualLock.value_for_config()).c_str());
+diff --git a/OptiScaler/Config.h b/OptiScaler/Config.h
+index c0b8f101..a95ce845 100644
+--- a/OptiScaler/Config.h
++++ b/OptiScaler/Config.h
+@@ -330,6 +330,8 @@ class Config
+     CustomOptional<bool> NrHudLayers { false };
+     CustomOptional<bool> NrExposureGuard { false };
+     CustomOptional<int> NrQueueBudgetMs { -1 }; // -1 keeps the established fence wait; 0..16 is opt-in.
++    // NR-only (no FG guides) Present wait cap when NrQueueBudgetMs<0. 16..4000 ms.
++    CustomOptional<int> NrPresentWaitCapMs { 100 };
+     CustomOptional<int> NrFoveation { 0 };
+     // Spatial source-detail composition; only the native D3D12 Present SDR path consumes it.
+     CustomOptional<bool> NrColourGuard { true }; // Automatic source-conditioned NR tone reference; SDR Present only.
+diff --git a/OptiScaler/dlssnr/amd/PresentExperimental.h b/OptiScaler/dlssnr/amd/PresentExperimental.h
+index 2389dcf3..994154ca 100644
+--- a/OptiScaler/dlssnr/amd/PresentExperimental.h
++++ b/OptiScaler/dlssnr/amd/PresentExperimental.h
+@@ -21,6 +21,7 @@
+ #include <telemetry/NrContinuity.h>
+ #include <telemetry/FrameProvenance.h>
+ #include <telemetry/FramePacing.h>
++#include <telemetry/LemmylevniMeasure.h>
+ #include <telemetry/GuideStage.h>
+ #include <diagnostics/HostProgress.h>
+ #include <Util.h>
+@@ -546,6 +547,7 @@ struct Context
+     // Stopped by a frame the GPU had not finished in time rather than by a failure: Resume picks NR up again once it
+     // has. A screen transition or a capture can hold the game's queue, and NR's frame behind it, for seconds.
+     bool timedOut = false;
++    ULONGLONG nrOnlyBusySince=0;
+     bool WaitForFrame(DWORD ms = 4000)
+     {
+         // The main fence precedes PostUpscale. It never proves completion of that later submission.
+@@ -1793,12 +1795,19 @@ struct Context
+         namespace Pacing=Lemmylevni::FramePacing;
+         const int chosenBudget=Config::Instance()->NrQueueBudgetMs.value_or_default();
+         const int waitBudget=guides ? (chosenBudget<0?16:std::clamp(chosenBudget,0,16)) : chosenBudget;
++        // 1.1.4 C1: NR-only + established (-1) budget → one shared Present deadline, never 4 s.
++        const bool capNrOnly=!guides && chosenBudget<0;
++        const unsigned nrOnlyCap=static_cast<unsigned>(std::clamp(
++            Config::Instance()->NrPresentWaitCapMs.value_or_default(),16,4000));
+         liveGuideBudget=guides?static_cast<unsigned>(waitBudget):0u;
+         liveGuideStart=guides?observation.cpuStartNs:0;
+         const auto frameGrant=[&] {
+-            return guides?MotionEvidence::RemainingMs(static_cast<unsigned>(waitBudget),observation.cpuStartNs,NC::CpuNowNs(),cutDeadline):
+-                          Pacing::WaitBudget(waitBudget);
++            if(guides)return MotionEvidence::RemainingMs(static_cast<unsigned>(waitBudget),observation.cpuStartNs,NC::CpuNowNs(),cutDeadline);
++            if(capNrOnly)return MotionEvidence::RemainingMs(nrOnlyCap,observation.cpuStartNs,NC::CpuNowNs(),true);
++            return Pacing::WaitBudget(waitBudget);
+         };
++        // Classification budget: capped NR-only frames are Busy (skip NR this frame), not Timeout.
++        const int classifyBudget=capNrOnly?0:waitBudget;
+         bool previousFrameReady=false;
+         {NC::CpuSpan wait(observation.waitUs);
+          previousFrameReady=Lemmylevni::Diagnostics::HostProgress::Call(
+@@ -1808,9 +1817,9 @@ struct Context
+         if (!previousFrameReady)
+         {
+             const auto postAdmission=postFence?Pacing::Classify(GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return postFence->GetCompletedValue(); }),postSerial,
+-                postSubmissionUnconfirmed,waitBudget):Pacing::State::Ready;
++                postSubmissionUnconfirmed,classifyBudget):Pacing::State::Ready;
+             admission=postAdmission!=Pacing::State::Ready?postAdmission:
+-                Pacing::Classify(GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }),serial,frameSubmissionUnconfirmed,waitBudget);
++                Pacing::Classify(GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }),serial,frameSubmissionUnconfirmed,classifyBudget);
+             // A fence can complete between the budgeted wait and the classification above.
+             // Finalize the same ownership checks without waiting again, including post resources.
+             if (admission==Pacing::State::Ready && !WaitForFrame(0))
+@@ -1820,14 +1829,31 @@ struct Context
+         if (admission!=Pacing::State::Ready)
+         {
+             if(admission==Pacing::State::Busy){
++                if(capNrOnly){
++                    const ULONGLONG nowTick=GetTickCount64();
++                    if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++                    else if(nowTick-nrOnlyBusySince>=4000){
++                        // Same outcome as the old 4 s wait: a real hang still stops NR.
++                        nrOnlyBusySince=0;
++                        Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++                        observation.outcome=NC::Outcome::Timeout;
++                        TimedOut("on the previous frame (NR-only cap held 4 s)");
++                        return false;
++                    }
++                    Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++                } else {
++                    Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++                }
+                 observation.outcome=NC::Outcome::QueueBusy;
+                 status="Önceki NR işi sürüyor; bu kare bekleme bütçesi nedeniyle atlandı";
+-                return false; // HistoryGuard invalidates history; no allocator/resource is reused.
++                return false;
+             }
+             observation.outcome = admission==Pacing::State::Unsafe ? NC::Outcome::Stopped : NC::Outcome::Timeout;
++            Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+             TimedOut("on the previous frame");
+             return false;
+         }
++        nrOnlyBusySince=0;
+         const bool useLayers=neural && layer && layer->texture && Lemmylevni::NrLayers::Matches(layer->stamp,layer->expected);
+         Lemmylevni::NrLayers::StatusAt=GetTickCount64();Lemmylevni::NrLayers::Status=Config::Instance()->NrHudLayers.value_or_default()?(useLayers?2:1):0;
+         layerHeld.Reset();
+diff --git a/OptiScaler/menu/menu_common.cpp b/OptiScaler/menu/menu_common.cpp
+index 513392fe..36d3aa26 100644
+--- a/OptiScaler/menu/menu_common.cpp
++++ b/OptiScaler/menu/menu_common.cpp
+@@ -11515,6 +11515,12 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
+                 ctx.config->NrQueueBudgetMs=waitBudget=bounded?0:-1;
+             if(bounded&&ImGui::SliderInt("Bekleme bütçesi (ms)##NrQueueBudget136",&waitBudget,0,16))
+                 ctx.config->NrQueueBudgetMs=waitBudget;
++            if(!bounded){
++                int cap=ctx.config->NrPresentWaitCapMs.value_or_default();
++                if(ImGui::SliderInt("Yalnız NR: en uzun bekleme (ms)##NrPresentCap114",&cap,16,4000,"%d ms",ImGuiSliderFlags_AlwaysClamp))
++                    ctx.config->NrPresentWaitCapMs=cap;
++                ImGui::TextWrapped("FG kapalıyken önceki NR işi bu süreyi aşarsa o kare NR'siz gösterilir, NR kapanmaz. 4 saniye boyunca hiç yetişmezse NR eskisi gibi durur. Varsayılan 100 ms.");
++            }
+             ImGui::TextWrapped("Varsayılan kapalıdır. Açıldığında önceki NR işi bütçede bitmezse yeni kareye NR uygulanmaz. Kalite ayarları değişmez; NR/FG sürekliliği etkilenebilir. Bu sınır bütün GPU beklemelerini veya toplam gecikmeyi sınırlamaz.");
+             bool enabled = ctx.config->MfgTelemetryEnabled.value_or_default();
+             MochizukiNrInfo runtimeInfo {};
+diff --git a/OptiScaler/telemetry/LemmylevniMeasure.h b/OptiScaler/telemetry/LemmylevniMeasure.h
+new file mode 100644
+index 00000000..fb9ceaf4
+--- /dev/null
++++ b/OptiScaler/telemetry/LemmylevniMeasure.h
+@@ -0,0 +1,19 @@
++#pragma once
++#include <array>
++#include <atomic>
++#include <cstdint>
++#include <mutex>
++#include <string>
++#include <vector>
++namespace Lemmylevni::Measure {
++enum class Counter : unsigned { NrQueueBusy, NrCapSkip, NrTimedOut, F5CutReady, F5CutLate,
++    F5Pending, F5Delayed, F5Withheld, Stall, Count };
++inline std::array<std::atomic<std::uint64_t>, static_cast<std::size_t>(Counter::Count)> Totals{};
++inline void Count(Counter c, std::uint64_t n = 1) {
++    Totals[static_cast<std::size_t>(c)].fetch_add(n, std::memory_order_relaxed); }
++inline std::atomic<bool> Active{false};
++// Start/Present/Finish are implemented in LemmylevniMeasure.cpp.
++void Start(double nowMs);          // menu thread; no-op if Active
++void Present(double nowMs);        // MenuCommon::Present; one atomic load when inactive
++std::string LastSummary();         // last finished summary text, empty if none
++}
+diff --git a/tests/nr_present_cap114.cpp.in b/tests/nr_present_cap114.cpp.in
+new file mode 100644
+index 00000000..933c7fa3
+--- /dev/null
++++ b/tests/nr_present_cap114.cpp.in
+@@ -0,0 +1,246 @@
++// CPU fixture for the exact production admission and fence-wait sections.
++// Only clocks, Win32 events, D3D fence completion and INI I/O are controlled.
++#include <algorithm>
++#include <atomic>
++#include <concepts>
++#include <cstdint>
++#include <iomanip>
++#include <iostream>
++#include <limits>
++#include <optional>
++#include <stdexcept>
++#include <string>
++#include <utility>
++#include <vector>
++#include "diagnostics/HostProgress.h"
++#include "telemetry/FramePacing.h"
++#include "telemetry/FrameProvenance.h"
++#include "dlssnr/amd/MotionEvidence.h"
++#define SI_NO_CONVERSION
++#include "SimpleIni.h"
++// @@MEASURE_INCLUDE@@
++
++using UINT64=std::uint64_t;
++using ULONGLONG=std::uint64_t;
++using DWORD=unsigned;
++using HANDLE=void*;
++constexpr bool FALSE=false;
++constexpr unsigned WAIT_OBJECT_0=0,WAIT_TIMEOUT=258;
++#define SUCCEEDED(value) ((value)>=0)
++#define LOG_WARN(...) ((void)0)
++namespace GuideProgress=Lemmylevni::Diagnostics::HostProgress;
++using GuideDetail=GuideProgress::CoreGuideDetail;
++namespace MotionEvidence=AmdPresentExperimental::MotionEvidence;
++
++static UINT64 clockNs=1000000,originNs=1000000;
++static std::vector<std::string> trace;
++static unsigned largestGrant=0,waitCalls=0;
++static UINT64 totalWaitNs=0;
++static UINT64 GetTickCount64(){return clockNs/1000000;}
++static DWORD GetLastError(){return 0;}
++static void record(const std::string& event){
++    trace.push_back(std::to_string(clockNs-originNs)+":"+event);
++}
++struct Fence;
++struct Event{Fence* fence=nullptr;UINT64 target=0;};
++static HANDLE CreateEventW(void*,bool,bool,void*){record("create-event");return new Event;}
++static void CloseHandle(HANDLE event){record("close-event");delete static_cast<Event*>(event);}
++struct Fence{
++    std::string label;
++    UINT64 readyNs=0,value=1;
++    bool removed=false;
++    UINT64 GetCompletedValue(){
++        const auto result=removed?UINT64_MAX:clockNs>=readyNs?value:UINT64(0);
++        record("read-"+label+"="+std::to_string(result));return result;
++    }
++    int SetEventOnCompletion(UINT64 target,HANDLE event){
++        auto* e=static_cast<Event*>(event);e->fence=this;e->target=target;
++        record("arm-"+label+"="+std::to_string(target));return 0;
++    }
++};
++static DWORD WaitForSingleObject(HANDLE event,DWORD ms){
++    auto& e=*static_cast<Event*>(event);
++    if(!e.fence)throw std::runtime_error("unarmed OS event");
++    record("wait-"+e.fence->label+"="+std::to_string(ms));
++    largestGrant=std::max(largestGrant,ms);++waitCalls;
++    const auto before=clockNs;
++    const auto deadline=clockNs+UINT64(ms)*1000000;
++    clockNs=std::max(clockNs,std::min(deadline,e.fence->readyNs));
++    totalWaitNs+=clockNs-before;
++    return !e.fence->removed && clockNs>=e.fence->readyNs && e.fence->value>=e.target
++        ?WAIT_OBJECT_0:WAIT_TIMEOUT;
++}
++template<class T>struct Ptr{
++    T* value=nullptr;T* Get()const{return value;}T* operator->()const{return value;}
++    explicit operator bool()const{return value!=nullptr;}
++    Ptr& operator=(T* pointer){value=pointer;return *this;}
++};
++struct Resource{
++    unsigned releases=0;bool held=true;
++    void Reset(){held=false;++releases;}
++};
++
++// @@OPTIONAL@@
++// @@GET_INT_VALUE@@
++struct Config{
++    // @@QUEUE_DECL@@
++    // @@CAP_DECL@@
++    // @@FLOW_DECL@@
++    CSimpleIniA ini;
++    static Config* Instance(){static Config config;return &config;}
++    // String retrieval is an INI boundary; integer parsing/clamping below is production code.
++    std::optional<std::string> readString(std::string section,std::string key){
++        const char* value=ini.GetValue(section.c_str(),key.c_str(),nullptr);
++        if(!value || std::string(value)=="auto")return std::nullopt;
++        return std::string(value);
++    }
++    std::optional<int> readInt(std::string section,std::string key);
++    void Load(const std::string& text){
++        ini.Reset();ini.LoadData(text.c_str());
++        // @@CONFIG_READ@@
++    }
++    std::string Save(){
++        // @@CONFIG_SAVE@@
++        std::string text;ini.Save(text);return text;
++    }
++};
++// @@READ_INT@@
++
++namespace NC{
++// @@OUTCOME@@
++inline UINT64 CpuNowNs(){return clockNs;}
++// @@ELAPSED@@
++// @@CPU_SPAN@@
++// @@OBSERVATION@@
++}
++
++std::string status;
++struct Context{
++    Fence main{"main"},post{"post"};
++    Ptr<Fence> fence{&main},postFence;
++    Resource postFrame,postTarget,postMotion,postDepth,heldBack;
++    UINT64 serial=1,postSerial=1,liveGuideStart=0;
++    unsigned liveGuideBudget=0;
++    bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false;
++    bool stopped=false,timedOut=false,cutDeadline=false,orderedFg=false;
++    // @@BUSY_SINCE@@
++    NC::Observation observation{};
++    std::vector<UINT64> presentTimes;
++    // @@WAIT_POST@@
++    // @@WAIT_FRAME@@
++    // @@TIMEOUT@@
++    bool Admit(bool guides=false,UINT64 elapsedBeforeNs=0){
++        struct Duration{
++            Context& owner;UINT64 begin;
++            ~Duration(){owner.presentTimes.push_back(clockNs-begin);}
++        } measured{*this,clockNs};
++        observation={};observation.context=1;observation.cpuStartNs=clockNs;
++        clockNs+=elapsedBeforeNs;
++        // @@ADMISSION@@
++        return true;
++    }
++    UINT64 BusySince()const{
++        // @@BUSY_GET@@
++    }
++};
++
++static const char* Outcome(NC::Outcome outcome){
++    if(outcome==NC::Outcome::QueueBusy)return "QueueBusy";
++    if(outcome==NC::Outcome::Timeout)return "Timeout";
++    if(outcome==NC::Outcome::Stopped)return "Stopped";
++    return "other";
++}
++static const char* AdmissionState(Lemmylevni::FramePacing::State state){
++    using S=Lemmylevni::FramePacing::State;
++    return state==S::Ready?"Ready":state==S::Busy?"Busy":state==S::Timeout?"Timeout":"Unsafe";
++}
++static void require(bool valid,const std::string& why){if(!valid)throw std::runtime_error(why);}
++static void Print(const Context& c,bool admitted,const std::string& failure={}){
++    const auto state=Lemmylevni::FramePacing::Published.Read();
++    std::cout<<"{\"admitted\":"<<(admitted?"true":"false")
++        <<",\"elapsed_ns\":"<<clockNs-originNs
++        <<",\"wait_ns\":"<<totalWaitNs<<",\"largest_grant_ms\":"<<largestGrant
++        <<",\"wait_calls\":"<<waitCalls<<",\"stopped\":"<<(c.stopped?"true":"false")
++        <<",\"timed_out\":"<<(c.timedOut?"true":"false")
++        <<",\"outcome\":"<<std::quoted(Outcome(c.observation.outcome))
++        <<",\"admission\":"<<std::quoted(AdmissionState(state.state))
++        <<",\"published_budget\":"<<state.budget
++        <<",\"post_releases\":"<<c.postFrame.releases
++        <<",\"failure\":"<<std::quoted(failure)<<",\"present_elapsed_ns\":[";
++    for(std::size_t i=0;i<c.presentTimes.size();++i){if(i)std::cout<<',';std::cout<<c.presentTimes[i];}
++    std::cout<<"],\"trace\":[";
++    for(std::size_t i=0;i<trace.size();++i){if(i)std::cout<<',';std::cout<<std::quoted(trace[i]);}
++    std::cout<<"]}\n";
++}
++
++int main(int argc,char** argv){
++    Context c;bool admitted=false;
++    try{
++        require(argc>=2,"case name required");const std::string name=argv[1];
++        auto& cfg=*Config::Instance();
++        if(name=="trace"){
++            require(argc==10,"trace: guides budget cap mainMs postMs elapsedMs flow ordered");
++            const bool guides=std::stoi(argv[2])!=0;
++            cfg.NrQueueBudgetMs=std::stoi(argv[3]);cfg.NrPresentWaitCapMs=std::stoi(argv[4]);
++            c.main.readyNs=originNs+UINT64(std::stoll(argv[5]))*1000000;
++            const auto postMs=std::stoll(argv[6]);
++            if(postMs>=0){c.postFence=&c.post;c.post.readyNs=originNs+UINT64(postMs)*1000000;}
++            cfg.LegacyFlowEngine=static_cast<uint32_t>(std::stoul(argv[8]));c.orderedFg=std::stoi(argv[9])!=0;
++            admitted=c.Admit(guides,UINT64(std::stoull(argv[7]))*1000000);
++        }else if(name=="nr-300ms" || name=="post-300ms"){
++            c.main.readyNs=originNs+300000000;
++            if(name=="post-300ms"){c.postFence=&c.post;c.post.readyNs=c.main.readyNs;}
++            admitted=c.Admit();
++            require(clockNs-originNs<=100000000,"Present wait exceeded 100 ms for a 300 ms job");
++            require(!admitted&&!c.stopped&&!c.timedOut,"pending short job disabled NR or was admitted");
++            require(c.observation.outcome==NC::Outcome::QueueBusy,"pending short job was not QueueBusy");
++            require(Lemmylevni::FramePacing::Published.Read().budget==-1,"published selected budget changed");
++            require(c.BusySince()!=0,"continuous pending period was not retained");
++            clockNs=c.main.readyNs;admitted=c.Admit();
++            require(admitted&&!c.stopped&&c.BusySince()==0,"completed work did not reset busy time and admit");
++        }else if(name=="shared-main-post"){
++            c.main.readyNs=originNs+80000000;c.postFence=&c.post;c.post.readyNs=originNs+150000000;
++            admitted=c.Admit();
++            require(clockNs-originNs<=100000000,"main and post waits exceeded one 100 ms deadline");
++            require(!admitted&&!c.stopped&&c.observation.outcome==NC::Outcome::QueueBusy,
++                    "post completion caused pending main work to stop NR");
++            require(waitCalls==1&&c.postFrame.releases==0,"pending post resources were released or one grant became two");
++        }else if(name=="shared-start-deadline"){
++            c.main.readyNs=originNs+150000000;c.postFence=&c.post;c.post.readyNs=originNs+300000000;
++            admitted=c.Admit(false,80000000);
++            require(clockNs-originNs<=100000000&&largestGrant<=20,"wait reopened a deadline after 80 ms of this frame");
++            require(!admitted&&!c.stopped&&c.observation.outcome==NC::Outcome::QueueBusy,"deadline exhaustion did not skip NR");
++        }else if(name=="long-4500ms"){
++            c.main.readyNs=originNs+4500000000;
++            for(unsigned call=0;call<100&&!c.stopped&&clockNs<c.main.readyNs;++call)admitted=c.Admit();
++            require(largestGrant<=100,"hung job restored an individual multi-second wait");
++            require(c.stopped&&c.timedOut&&c.observation.outcome==NC::Outcome::Timeout,"4500 ms pending job did not time out");
++            require(clockNs-originNs>=4000000000&&clockNs-originNs<=4500000000,"timeout was outside 4000..4500 ms");
++            require(c.BusySince()==0,"timeout left a stale pending timestamp");
++        }else if(name=="cap4000-timeout"){
++            cfg.NrPresentWaitCapMs=4000;c.main.readyNs=originNs+9000000000;
++            admitted=c.Admit();
++            require(clockNs-originNs==4000000000,"4000 ms cap did not retain the established wait");
++            require(!admitted&&c.stopped&&c.timedOut&&c.observation.outcome==NC::Outcome::Timeout,
++                    "4000 ms cap changed established first-call Timeout into Busy");
++        }else if(name=="runtime-low-clamp" || name=="runtime-high-clamp"){
++            cfg.NrPresentWaitCapMs=name=="runtime-low-clamp"?15:5000;c.main.readyNs=originNs+9000000000;
++            admitted=c.Admit();
++            require(largestGrant==(name=="runtime-low-clamp"?16u:4000u),"runtime cap clamping is incorrect");
++        }else if(name=="config-missing" || name=="config-low" || name=="config-high" || name=="config-roundtrip"){
++            require(HAS_CAP_CONFIG,"NrPresentWaitCapMs configuration field is absent");
++            const int requested=name=="config-low"?15:name=="config-high"?5000:name=="config-roundtrip"?147:100;
++            const int expected=std::clamp(requested,16,4000);
++            cfg.Load(name=="config-missing"?"[DlssNr]\n":
++                "[DlssNr]\nNrPresentWaitCapMs="+std::to_string(requested)+"\n");
++            require(cfg.NrPresentWaitCapMs.value_or_default()==expected,"INI value/default/clamp differs");
++            const auto saved=cfg.Save();CSimpleIniA reread;reread.LoadData(saved.c_str());
++            const char* stored=reread.GetValue("DlssNr","NrPresentWaitCapMs",nullptr);
++            require(stored!=nullptr,"INI save omitted the cap key");
++            require(std::string(stored)==(expected==100?"auto":std::to_string(expected)),"INI saved an incorrect chosen/default value");
++            cfg.NrPresentWaitCapMs.reset();cfg.Load(saved);
++            require(cfg.NrPresentWaitCapMs.value_or_default()==expected,"INI roundtrip changed effective value");
++        }else throw std::runtime_error("unknown case: "+name);
++        Print(c,admitted);return 0;
++    }catch(const std::exception& error){Print(c,admitted,error.what());return 1;}
++}
+diff --git a/tests/test_nr_present_cap114.py b/tests/test_nr_present_cap114.py
+new file mode 100644
+index 00000000..f46266db
+--- /dev/null
++++ b/tests/test_nr_present_cap114.py
+@@ -0,0 +1,187 @@
++#!/usr/bin/env python3
++"""C1 acceptance: execute unchanged production NR admission/wait bodies on CPU.
++
++The synthetic clock and OS/D3D completion boundaries make waits deterministic.
++FramePacing, MotionEvidence::RemainingMs, CustomOptional, integer parsing,
++configuration statements, WaitForFrame, WaitForPost and TimedOut are production
++code. No copy of the scheduling/classification algorithm exists in this fixture.
++Unaffected FG/opt-in event sequences and cap=4000 behavior are compared against
++the exact 1.1.3 source, including a pending job exceeding the old 4000 ms wait.
++This does not execute Windows, a GPU, an SDK, Present or a game.
++"""
++from __future__ import annotations
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import re
++import subprocess
++import sys
++
++BASE = "89d2bd934c325ad486161dc25aedabfd2e3c32d0"
++PRODUCTION = "OptiScaler/dlssnr/amd/PresentExperimental.h"
++SOURCE_PATHS = (PRODUCTION, "OptiScaler/Config.h", "OptiScaler/Config.cpp",
++                "OptiScaler/telemetry/NrContinuity.h")
++SHARED_HEADERS = ("OptiScaler/telemetry/FramePacing.h", "OptiScaler/telemetry/FrameProvenance.h",
++                  "OptiScaler/dlssnr/amd/MotionEvidence.h", "OptiScaler/diagnostics/HostProgress.h")
++CASES = ("nr-300ms", "post-300ms", "shared-main-post", "shared-start-deadline",
++         "long-4500ms", "cap4000-timeout", "runtime-low-clamp", "runtime-high-clamp",
++         "config-missing", "config-low", "config-high", "config-roundtrip")
++
++
++def block(text, marker):
++    start = text.index(marker)
++    opening = text.index("{", start)
++    end, depth = opening + 1, 1
++    while depth:
++        depth += (text[end] == "{") - (text[end] == "}")
++        end += 1
++    return text[start:end]
++
++
++def read_source(repo, ref=None):
++    def read(path):
++        if ref:
++            return subprocess.check_output(["git", "-C", str(repo), "show", f"{ref}:{path}"]).decode()
++        return (repo / path).read_text()
++    return {path: read(path) for path in SOURCE_PATHS + SHARED_HEADERS}
++
++
++def declaration(text, name):
++    found = re.search(r"CustomOptional<[^;\n]+>\s+" + re.escape(name) + r"\s*\{[^;]+;", text)
++    return found.group() if found else ""
++
++
++def sections(source):
++    present, config_h, config_cpp, continuity = (source[path] for path in SOURCE_PATHS)
++    first = present.index("        cutDeadline=orderedFg && Config::Instance()->LegacyFlowEngine.value_or_default()==1;")
++    last = present.index("        const bool useLayers=", first)
++    read_first = config_cpp.index('            if(auto value=readInt("DlssNr","NrQueueBudgetMs")')
++    read_last = config_cpp.index('            if (auto profile = readInt("DlssNr", "Foveation")', read_first)
++    cap = declaration(config_h, "NrPresentWaitCapMs")
++    busy = re.search(r"ULONGLONG\s+nrOnlyBusySince\s*=\s*0\s*;", present)
++    save = re.search(r'ini\.SetValue\("DlssNr",\s*"NrPresentWaitCapMs",[^;]+;', config_cpp)
++    return {
++        "OPTIONAL": block(config_h, "enum HasDefaultValue") + ";\n" +
++                    block(config_h, "template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptional") + ";",
++        "GET_INT_VALUE": block(config_cpp, "std::string GetIntValue(std::optional<int> value)"),
++        "QUEUE_DECL": declaration(config_h, "NrQueueBudgetMs"),
++        # The absent field is a baseline input boundary, with the established
++        # 4000 ms policy; baseline production code never reads this placeholder.
++        "CAP_DECL": cap or "CustomOptional<int> NrPresentWaitCapMs { 4000 };",
++        "FLOW_DECL": declaration(config_h, "LegacyFlowEngine"),
++        "CONFIG_READ": config_cpp[read_first:read_last],
++        "CONFIG_SAVE": save.group() if save else "// No cap save statement in this source.",
++        "READ_INT": block(config_cpp, "std::optional<int> Config::readInt("),
++        "OUTCOME": block(continuity, "enum class Outcome") + ";",
++        "ELAPSED": block(continuity, "inline std::uint64_t ElapsedUs("),
++        "CPU_SPAN": block(continuity, "struct CpuSpan") + ";",
++        "OBSERVATION": block(continuity, "struct Observation") + ";",
++        "BUSY_SINCE": busy.group() if busy else "// No persistent cap timer in the baseline.",
++        "BUSY_GET": "return nrOnlyBusySince;" if busy else "return 0;",
++        "WAIT_POST": block(present, "    bool WaitForPost("),
++        "WAIT_FRAME": block(present, "    bool WaitForFrame("),
++        "TIMEOUT": block(present, "    void TimedOut("),
++        "ADMISSION": present[first:last],
++    }, bool(cap)
++
++
++def build(repo, directory, source, compiler):
++    directory.mkdir(parents=True)
++    parts, has_cap = sections(source)
++    measure = repo / "OptiScaler/telemetry/LemmylevniMeasure.h"
++    parts["MEASURE_INCLUDE"] = '#include "telemetry/LemmylevniMeasure.h"' if measure.exists() else ""
++    fixture = Path(__file__).with_name("nr_present_cap114.cpp.in").read_text()
++    fixture = f"#define HAS_CAP_CONFIG {str(has_cap).lower()}\n" + fixture
++    for name, body in parts.items():
++        fixture = fixture.replace("// @@" + name + "@@", body)
++    if "@@" in fixture:
++        raise RuntimeError("Unexpanded fixture section")
++    unit, executable = directory / "replay.cpp", directory / "replay"
++    unit.write_text(fixture)
++    command = [compiler, "-std=c++20", "-O1", "-g", "-fsanitize=undefined",
++               "-fno-sanitize-recover=all", "-I" + str(repo / "OptiScaler"),
++               "-I" + str(repo / "external/simpleini"), str(unit), "-o", str(executable)]
++    compiled = subprocess.run(command, text=True, capture_output=True)
++    (directory / "compile.log").write_text(compiled.stdout + compiled.stderr)
++    (directory / "extracted-sections.json").write_text(json.dumps(parts, ensure_ascii=False, indent=2) + "\n")
++    return executable, {"command": command, "exit_code": compiled.returncode,
++                        "source_sha256": {p: hashlib.sha256(s.encode()).hexdigest() for p, s in source.items()},
++                        "has_cap_config": has_cap,
++                        "log": str(directory / "compile.log")}
++
++
++def execute(executable, arguments):
++    result = subprocess.run([str(executable), *map(str, arguments)], text=True, capture_output=True, timeout=10)
++    try:
++        observed = json.loads(result.stdout)
++    except json.JSONDecodeError:
++        observed = None
++    return {"exit_code": result.returncode, "observed": observed,
++            "stderr": result.stderr, "stdout": result.stdout if observed is None else ""}
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument("--out", type=Path, required=True)
++    parser.add_argument("--baseline-ref", default=BASE)
++    parser.add_argument("--compiler", default="c++")
++    args = parser.parse_args()
++    repo, out = args.repo.resolve(), args.out.resolve()
++    out.mkdir(parents=True, exist_ok=False)
++    current, baseline = read_source(repo), read_source(repo, args.baseline_ref)
++    # Both binaries include these exact real dependencies. Refuse a comparison
++    # if the supposedly unchanged production dependency itself has changed.
++    changed = [path for path in SHARED_HEADERS if current[path] != baseline[path]]
++    if changed:
++        raise RuntimeError("Shared production dependencies changed: " + ", ".join(changed))
++    current_exe, current_build = build(repo, out / "current", current, args.compiler)
++    baseline_exe, baseline_build = build(repo, out / "baseline", baseline, args.compiler)
++    builds_pass = current_build["exit_code"] == baseline_build["exit_code"] == 0
++    cases, comparisons = [], []
++    if builds_pass:
++        for name in CASES:
++            result = execute(current_exe, [name])
++            cases.append({"case": name, "passed": result["exit_code"] == 0, **result})
++            print(name, "PASS" if not result["exit_code"] else "FAIL", (result["observed"] or {}).get("failure", ""))
++        matrix = []
++        for budget in (-1, *range(17)):
++            for flow in (0, 1):
++                for main, post, elapsed in ((300, -1, 0), (80, 150, 5)):
++                    matrix.append(("fg-unchanged", ["trace", 1, budget, 100, main, post, elapsed, flow, 1]))
++        for budget in range(17):
++            for main, post, elapsed in ((300, -1, 0), (80, 150, 5), (0, 0, 0)):
++                matrix.append(("optin-unchanged", ["trace", 0, budget, 100, main, post, elapsed, 0, 0]))
++        # Independent old-policy behavioral parity, separate from the explicit
++        # cap4000 first-call Timeout assertion above. It must fail on Busy.
++        for main, post in ((300, -1), (9000, -1), (80, 150)):
++            matrix.append(("cap4000-parity", ["trace", 0, -1, 4000, main, post, 0, 0, 0]))
++        for group, arguments in matrix:
++            left, right = execute(current_exe, arguments), execute(baseline_exe, arguments)
++            same = left["exit_code"] == right["exit_code"] == 0 and left["observed"] == right["observed"]
++            comparisons.append({"group": group, "arguments": arguments, "passed": same,
++                                "current": left, "baseline": right})
++        for group in ("fg-unchanged", "optin-unchanged", "cap4000-parity"):
++            group_rows = [r for r in comparisons if r["group"] == group]
++            print(group, sum(r["passed"] for r in group_rows), "/", len(group_rows))
++    else:
++        for build_report in (current_build, baseline_build):
++            if build_report["exit_code"]:
++                print(Path(build_report["log"]).read_text(), file=sys.stderr)
++    unchanged = all((repo / p).read_text() == text for p, text in current.items())
++    passed = builds_pass and unchanged and all(r["passed"] for r in cases + comparisons)
++    report = {"passed": passed, "builds": {"current": current_build, "baseline": baseline_build},
++              "baseline_ref": args.baseline_ref, "cases": cases, "comparisons": comparisons,
++              "cases_passed": sum(r["passed"] for r in cases), "cases_failed": sum(not r["passed"] for r in cases),
++              "comparisons_passed": sum(r["passed"] for r in comparisons),
++              "comparisons_failed": sum(not r["passed"] for r in comparisons),
++              "source_unchanged": unchanged, "windows_executed": False, "gpu_executed": False,
++              "sdk_executed": False, "game_executed": False,
++              "scope": __doc__, "boundary_note": "INI string retrieval, clocks, Win32 events and D3D fences are controlled; no wait/classify algorithm replacement."}
++    (out / "results.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
++    return int(not passed)
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+-- 
+2.56.1
+
