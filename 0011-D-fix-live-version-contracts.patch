@@ -1,0 +1,3856 @@
+From ddf833d7b8026c82d683fbb6d6852174d90c1675 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Mon, 30 Nov 2026 21:10:25 +0300
+Subject: [PATCH] D: align live version test expectations with frozen 1.1.5
+
+---
+ .../evidence/2026-11-30-d-115/README.md       |    4 +
+ .../correction-historical-live-version.log    |    6 +
+ .../attempt1/correction-nr-build-contract.log |    5 +
+ .../attempt1/correction-results.json          |   27 +
+ .../2026-11-30-d-115/attempt1/cpu-37.log      |  726 ++++++
+ .../attempt1/cpu-37.receipt.json              |   38 +
+ .../2026-11-30-d-115/attempt1/cpu-44.log      |  674 ++++++
+ .../attempt1/cpu-44.receipt.json              |   38 +
+ .../attempt1/cpu-results.json                 | 2062 +++++++++++++++++
+ .../attempt1/raw-log-fidelity.json            |   16 +
+ .../2026-11-30-d-115/attempt1/result.json     |  106 +
+ packaging/v110/test_historical_contracts.py   |   18 +-
+ tests/test_nr_build_contract164.py            |    4 +-
+ 13 files changed, 3713 insertions(+), 11 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-historical-live-version.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-nr-build-contract.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-37.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-37.receipt.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-44.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-44.receipt.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/raw-log-fidelity.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-d-115/attempt1/result.json
+
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/README.md b/docs/superpowers/evidence/2026-11-30-d-115/README.md
+index 5de62de3..874a71fe 100644
+--- a/docs/superpowers/evidence/2026-11-30-d-115/README.md
++++ b/docs/superpowers/evidence/2026-11-30-d-115/README.md
+@@ -17,3 +17,7 @@
+ +Windows, physical GPU and game execution were not performed. CPU/software Vulkan, Linux PowerShell, PE parsing and Windows-target cross-compilation do not establish those runtime results.
+ +
+ Original RED unittest logs preserve their exact bytes, including progress-line trailing spaces. raw-log-fidelity.json identifies the three files; implementation/test/packaging whitespace checks remain clean.
++
++## First final acceptance and narrow version-test correction
++
++Frozen source `67f8a5d87e2260262af34ef16c68149c264495ef` passed all E1–E4 and D final item commands, but the full CPU run passed 51/53 groups. Groups 37 and 44 retained live-current 1.1.4 version expectations. Only those expectations in two existing test files were updated to 1.1.5; no product algorithm, historical pin, assertion scope or skip changed. Existing targeted tests then passed 1/1 and 12/12. `attempt1/result.json` records identities, actual counts and the compressed full evidence asset. Second final acceptance and native products remain pending on the corrected frozen source.
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-historical-live-version.log b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-historical-live-version.log
+new file mode 100644
+index 00000000..3ec0fb9f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-historical-live-version.log
+@@ -0,0 +1,6 @@
++test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate (test_historical_contracts.CurrentVersionContract.test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate) ... ok
++
++----------------------------------------------------------------------
++Ran 1 test in 0.091s
++
++OK
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-nr-build-contract.log b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-nr-build-contract.log
+new file mode 100644
+index 00000000..34a8de1c
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-nr-build-contract.log
+@@ -0,0 +1,5 @@
++............
++----------------------------------------------------------------------
++Ran 12 tests in 4.713s
++
++OK
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-results.json b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-results.json
+new file mode 100644
+index 00000000..9afc8edb
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/correction-results.json
+@@ -0,0 +1,27 @@
++[
++  {
++    "name": "historical-live-version",
++    "command": [
++      "python3",
++      "-B",
++      "-m",
++      "unittest",
++      "test_historical_contracts.CurrentVersionContract",
++      "-v"
++    ],
++    "cwd": "/workspace/lemmylevni-src/packaging/v110",
++    "exit_code": 0,
++    "log": "historical-live-version.log"
++  },
++  {
++    "name": "nr-build-contract",
++    "command": [
++      "python3",
++      "-B",
++      "tests/test_nr_build_contract164.py"
++    ],
++    "cwd": "/workspace/lemmylevni-src",
++    "exit_code": 0,
++    "log": "nr-build-contract.log"
++  }
++]
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-37.log b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-37.log
+new file mode 100644
+index 00000000..2066d81b
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-37.log
+@@ -0,0 +1,726 @@
++PASS streamline v1 PASS v1
++PASS streamline v2 PASS v2
++PASS streamline v3 PASS v3
++PASS streamline v4 PASS v4
++PASS streamline v5 PASS v5
++PASS streamline snapshot-before-override PASS snapshot-before-override
++PASS streamline setter-switch PASS setter-switch
++PASS streamline getter-switch PASS getter-switch
++PASS streamline missing-getter PASS missing-getter
++PASS streamline switch-missing-getter PASS switch-missing-getter
++PASS streamline switch-missing-setter PASS switch-missing-setter
++PASS streamline get-failure PASS get-failure
++PASS streamline set-failure PASS set-failure
++PASS streamline missing-setter PASS missing-setter
++PASS streamline steam-original PASS steam-original
++PASS streamline unknown-export PASS unknown-export
++PASS queue tearoff PASS tearoff
++PASS queue direct PASS direct
++PASS queue proxy PASS proxy
++PASS queue retirement-refused PASS retirement-refused
++PASS queue get-device-failed PASS get-device-failed
++PASS queue dx11 PASS dx11
++PASS games MassEffect1.exe PASS MassEffect1.exe
++PASS games MASSEFFECT2.EXE PASS MASSEFFECT2.EXE
++PASS games masseffect3.exe PASS masseffect3.exe
++PASS games masseffect4.exe PASS masseffect4.exe
++PASS games masseffect1.exe.bak PASS masseffect1.exe.bak
++PASS games efootball.exe PASS efootball.exe
++PASS games rottr.exe PASS rottr.exe
++PASS games graphadapterdesc.exe PASS graphadapterdesc.exe
++30/30 cases passed
++PASS fsr2-without-discovery
++PASS fsr3-without-discovery
++PASS fsr2-before-empty-fsr3
++PASS fsr3-before-empty-fsr2
++PASS fsr3-repeat-empty
++PASS fsr2-late-dispatch-failure
++PASS fsr3-late-dispatch-failure
++PASS vulkan-first-commit-fails
++PASS vulkan-success-after-commit
++PASS vulkan-preserves-dx12-discovery
++PASS vulkan-dispatch-only
++11/11 scenarios passed, compile exit 0
++PASS failed-commit-before-empty-fsr2
++PASS failed-commit-keeps-raw-export
++PASS success-publishes-after-commit
++PASS failure-preserves-fsr2-discovery
++PASS disabled-input-keeps-raw-export
++PASS no-module
++PASS missing-create-context
++PASS owned-daniel-carrier-is-not-a-game-provider
++8/8 scenarios passed, compile exit 0
++pal:
++PASS legacy_v1_plain_layout
++PASS extended_layout_push_pointer
++PASS extended_layout_inline_push
++PASS v2_gfx11_scratch_and_wait
++PASS reject_cross_generation_code
++PASS reject_missing_scratch_size
++PASS legacy_v1_rejects_scratch_without_size_contract
++PASS gfx11_system_sgpr_layout_all_masks_and_argument_overlaps
++PASS gfx12_tgid_with_tg_size_remains_supported
++PASS official_v010_catalog_all_records_parse_and_splice
++PASS reject_reserved_user_data_overlap
++PASS reject_bad_checksum_and_truncation
++RESULT 12 passed, 0 failed
++build-a:
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++CACHE 5fb4c6e931048641.nrb
++PASS ordinary_record_import_and_cache_hit
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++PASS global_key_separates_same_driver_logical_device_layouts
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++PASS global_key_uses_length_and_valid_bytes_not_poison_tail
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS unavailable_global_key_disables_disk_reads_and_writes
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS global_key_query_fatal_failures_keep_host_classification
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++PASS global_key_is_refreshed_when_logical_device_handle_is_reused
++[nr] ACO network: no template for temporal_post_fp32h16_grade_accel.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for temporal_post_fp32h16_grade_accel.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++CACHE 5fb4c6e931048641.nrb
++PASS no_template_import_is_cached_without_changing_the_record
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 996adcf14ed9282e: cache miss; compiling driver carrier
++[nr] ACO binary 996adcf14ed9282e: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 996adcf14ed9282e: cache hit, import 0.00 ms
++PASS no_template_cache_key_separates_shader_record_and_driver
++[nr] ACO network: carrier temporal_post_fp32h16_grade_accel.spv -> temporal_post_fp32_grade.spv
++[nr] ACO binary 0f0f701e21826a17: cache miss; compiling driver carrier
++[nr] ACO binary 0f0f701e21826a17: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: carrier temporal_post_fp32h16_grade_accel.spv -> temporal_post_fp32_grade.spv
++[nr] ACO binary 0f0f701e21826a17: cache hit, import 0.00 ms
++PASS accelerated_temporal_alias_keeps_accelerated_code_and_dispatch
++PASS temporal_acceleration_alias_is_exact_and_preserves_explicit_sources
++[nr] ACO binary 123456789abcdef0: cache miss; compiling driver carrier
++[nr] ACO binary 123456789abcdef0: fresh capture 0.00 ms, import 0.00 ms
++PASS record_reference_keeps_its_own_interface
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS temporal_template_in_subfolder
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++PASS owned_feature_chain_enables_aco_without_duplicates
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS cached_import_fatal_results_keep_host_classification
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS incompatible_cached_import_is_rebuilt
++PASS malformed_spirv_reference_is_rejected_before_driver
++PASS invalid_push_range_is_rejected_before_driver
++PASS selected_legacy_sources_do_not_alias_official_models
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS whole_build_retry_unwinds_and_pins_native_compiler
++PASS compiler_retry_rejects_model_downgrade_and_shared_builds
++PASS compiler_retry_preserves_fatal_errors_and_is_bounded
++PASS native_compiler_scope_is_thread_local_and_nested
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS full_fp8_record_overrides_rdna3_default
++[nr] ACO network: no template for g_gemm.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS compact_record_moves_gemm_remap
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS vit_tchain_trailing_fields_follow_record
++[nr] ACO network: no template for g_vitattnnobda.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS alternate_vit_path_compact_tchain_abi
++[nr] ACO network: no template for g_vitattnnobda.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS alternate_vit_path_full_tchain_abi
++PASS alternative_native_rdna3_vit_keeps_driver_layout
++PASS native_rdna3_and_shell_only_keep_native_layout
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS shared_pipeline_is_scoped_to_aco_record_directory
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS live_diagnostic_selection_isolated_from_import_cache
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++PASS live_device_cache_identity_and_retirement
++RESULT 32 passed, 0 failed
++ACO diagnostic native shell: g_gemm.spv
++ACO diagnostic native shell: g_gemm.spv
++build-b:
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++CACHE 4252a472c90a8d6f.nrb
++PASS ordinary_record_import_and_cache_hit
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++PASS global_key_separates_same_driver_logical_device_layouts
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++PASS global_key_uses_length_and_valid_bytes_not_poison_tail
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache disabled; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS unavailable_global_key_disables_disk_reads_and_writes
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS global_key_query_fatal_failures_keep_host_classification
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++PASS global_key_is_refreshed_when_logical_device_handle_is_reused
++[nr] ACO network: no template for temporal_post_fp32h16_grade_accel.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for temporal_post_fp32h16_grade_accel.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++CACHE 4252a472c90a8d6f.nrb
++PASS no_template_import_is_cached_without_changing_the_record
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 996adcf14ed9282e: cache miss; compiling driver carrier
++[nr] ACO binary 996adcf14ed9282e: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: no template for g_probe.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 996adcf14ed9282e: cache hit, import 0.00 ms
++PASS no_template_cache_key_separates_shader_record_and_driver
++[nr] ACO network: carrier temporal_post_fp32h16_grade_accel.spv -> temporal_post_fp32_grade.spv
++[nr] ACO binary 0f0f701e21826a17: cache miss; compiling driver carrier
++[nr] ACO binary 0f0f701e21826a17: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: carrier temporal_post_fp32h16_grade_accel.spv -> temporal_post_fp32_grade.spv
++[nr] ACO binary 0f0f701e21826a17: cache hit, import 0.00 ms
++PASS accelerated_temporal_alias_keeps_accelerated_code_and_dispatch
++PASS temporal_acceleration_alias_is_exact_and_preserves_explicit_sources
++[nr] ACO binary 123456789abcdef0: cache miss; compiling driver carrier
++[nr] ACO binary 123456789abcdef0: fresh capture 0.00 ms, import 0.00 ms
++PASS record_reference_keeps_its_own_interface
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS temporal_template_in_subfolder
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++PASS owned_feature_chain_enables_aco_without_duplicates
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS cached_import_fatal_results_keep_host_classification
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS incompatible_cached_import_is_rebuilt
++PASS malformed_spirv_reference_is_rejected_before_driver
++PASS invalid_push_range_is_rejected_before_driver
++PASS selected_legacy_sources_do_not_alias_official_models
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS whole_build_retry_unwinds_and_pins_native_compiler
++PASS compiler_retry_rejects_model_downgrade_and_shared_builds
++PASS compiler_retry_preserves_fatal_errors_and_is_bounded
++PASS native_compiler_scope_is_thread_local_and_nested
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS full_fp8_record_overrides_rdna3_default
++[nr] ACO network: no template for g_gemm.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS compact_record_moves_gemm_remap
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS vit_tchain_trailing_fields_follow_record
++[nr] ACO network: no template for g_vitattnnobda.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS alternate_vit_path_compact_tchain_abi
++[nr] ACO network: no template for g_vitattnnobda.spv; selected SPIR-V carrier on cache miss
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS alternate_vit_path_full_tchain_abi
++PASS alternative_native_rdna3_vit_keeps_driver_layout
++PASS native_rdna3_and_shell_only_keep_native_layout
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS shared_pipeline_is_scoped_to_aco_record_directory
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++PASS live_diagnostic_selection_isolated_from_import_cache
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache miss; compiling driver carrier
++[nr] ACO binary 669efc12c7bb53f7: fresh capture 0.00 ms, import 0.00 ms
++[nr] ACO binary 669efc12c7bb53f7: cache hit, import 0.00 ms
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++[nr] ACO network: pipeline binaries on controlled AMD driver boundary,  (driverVersion 0x00000000)
++PASS live_device_cache_identity_and_retirement
++RESULT 32 passed, 0 failed
++ACO diagnostic native shell: g_gemm.spv
++ACO diagnostic native shell: g_gemm.spv
++PASS build identity invalidates ACO import cache
++PASS concurrent cache publication and failure recovery
++host:
++PASS legacy original model is offered
++PASS legacy runtime settings keep requested original
++PASS legacy fast and interleaved choices survive
++PASS legacy profile prepares CC_SMALL_FP8: 
++PASS legacy profile prepares CC_SILVER_AARDWOLD: 
++PASS current original model is offered
++PASS current runtime settings keep requested original
++PASS current fast and interleaved choices survive
++PASS current profile prepares CC_SMALL_FP8: 
++PASS current profile prepares CC_SILVER_AARDWOLD: 
++PASS default
++PASS canonical alias
++PASS mixed-case short alias
++PASS false before alias
++PASS false after alias
++PASS true before alias
++PASS true after alias
++PASS invalid boolean only
++PASS last valid false
++PASS last valid true
++PASS alias then old
++PASS alias then small
++PASS alias then experimental
++PASS official Small optimized
++PASS alias then unknown
++PASS old then alias
++PASS small with explicit true
++PASS experimental with explicit true
++PASS ignore unrelated section
++PASS persist implied
++PASS persist explicit false
++PASS persist explicit true
++PASS retired saved host flag cannot emit INT4 frame selection
++PASS retired host flag is dormant with ACO off too
++PASS RDNA3 preserves the official optimized selection for architecture admission
++PASS host Original overrides Small
++PASS later SetControls cannot turn an explicit snapshot into inherited host policy
++PASS later SetControls cannot turn an explicit snapshot into inherited host policy
++PASS later SetControls cannot turn an explicit snapshot into inherited host policy
++PASS later SetControls cannot turn an explicit snapshot into inherited host policy
++PASS later SetControls cannot turn an explicit snapshot into inherited host policy
++PASS later SetControls cannot turn an explicit snapshot into inherited host policy
++PASS later explicit SetControls cannot change an inherited snapshot's host policy
++PASS omitted Model reaches actual host/core selection with implicit preference and stored level intact
++PASS omitted Model reaches actual host/core selection with implicit preference and stored level intact
++PASS omitted Model reaches actual host/core selection with implicit preference and stored level intact
++PASS omitted Model reaches actual host/core selection with implicit preference and stored level intact
++PASS omitted Model reaches actual host/core selection with implicit preference and stored level intact
++PASS omitted Model reaches actual host/core selection with implicit preference and stored level intact
++PASS omitted Model reaches actual host/core selection with implicit preference and stored level intact
++PASS omitted Model reaches actual host/core selection with implicit preference and stored level intact
++PASS modern official selection wins dormant flags
++PASS old ABI Experimental canonicalizes to Small
++PASS old ABI INT4 canonicalizes to Silver
++PASS modern official selection wins dormant flags
++PASS old ABI Experimental canonicalizes to Small
++PASS old ABI INT4 canonicalizes to Silver
++PASS modern official selection wins dormant flags
++PASS old ABI Experimental canonicalizes to Small
++PASS old ABI INT4 canonicalizes to Silver
++PASS modern official selection wins dormant flags
++PASS old ABI Experimental canonicalizes to Small
++PASS old ABI INT4 canonicalizes to Silver
++PASS dangling legacy link is not hidden by current alias
++PASS empty legacy selection is not hidden by current alias
++PASS alias reparse point is rejected by actual profile preflight
++PASS missing family is unavailable
++PASS missing Classic preserves requested optimized graph; availability blocks missing weights
++PASS missing original retains existing small fallback
++PASS missing Classic retains explicit model after unrelated menu edit: OPTIMIZED #1
++PASS missing Classic retains explicit model after unrelated menu edit: OPTIMIZED #2
++PASS missing Classic retains explicit model after unrelated menu edit: OPTIMIZED #3
++PASS missing Classic retains explicit model after unrelated menu edit: OPTIMIZED #4
++PASS missing Classic retains explicit model after unrelated menu edit: old #1
++PASS missing Classic retains explicit model after unrelated menu edit: old #2
++PASS missing Classic retains explicit model after unrelated menu edit: old #3
++PASS missing Classic retains explicit model after unrelated menu edit: old #4
++PASS clicking the displayed Classic family explicitly commits host Original
++PASS unrelated menu edit preserves independently set host INT4 and Original flags
++PASS failed model save preserves INI and host flags
++PASS successful final menu row selects official Silver, never retired INT4
++PASS first menu row selects official Small
++PASS idle result-preset observation queried the settings file
++PASS comparison applies without changing Network bytes: 
++PASS comparison restores host/LUT without publishing Network: 
++PASS comparison applies without changing Network bytes: Optimized=false
++
++PASS comparison restores host/LUT without publishing Network: Optimized=false
++
++PASS comparison applies without changing Network bytes: Optimized=1
++
++PASS comparison restores host/LUT without publishing Network: Optimized=1
++
++PASS restoring comparison preserves a newer user-selected model and exact INI
++PASS missing model blocks comparison before host/LUT commit
++PASS rejected LUT preparation blocks comparison before commit
++PASS comparison rejects a changed Network request without writing
++PASS comparison checks current INI against captured Network before commit
++PASS comparison rejects a stale target when only Optimized changed
++PASS failed full profile publication leaves host, LUT and INI intact
++PASS normal named profile still applies a changed Network option
++PASS named profile saves normalized Model and effective Optimized=0
++PASS loading saved profile overrides opposite current preference: 0
++PASS failed undo preserves retry target, INI, host and LUT (fault 1)
++PASS failed undo preserves retry target, INI, host and LUT (fault 2)
++PASS failed undo preserves retry target, INI, host and LUT (fault 3)
++PASS failed undo preserves retry target, INI, host and LUT (fault 4)
++PASS model preflight failure preserves undo and published state
++PASS LUT preflight failure preserves undo and published state
++PASS successful undo restores previous preference and host/LUT
++PASS named profile saves normalized Model and effective Optimized=1
++PASS loading saved profile overrides opposite current preference: 1
++PASS failed undo preserves retry target, INI, host and LUT (fault 1)
++PASS failed undo preserves retry target, INI, host and LUT (fault 2)
++PASS failed undo preserves retry target, INI, host and LUT (fault 3)
++PASS failed undo preserves retry target, INI, host and LUT (fault 4)
++PASS model preflight failure preserves undo and published state
++PASS LUT preflight failure preserves undo and published state
++PASS successful undo restores previous preference and host/LUT
++PASS old Schema 1 document parses without an Optimized field
++PASS legacy profile inherits current optimization: true
++PASS legacy profile inherits current optimization: false
++PASS invalid or repeated profile Optimized value rejected
++PASS invalid or repeated profile Optimized value rejected
++PASS invalid or repeated profile Optimized value rejected
++PASS invalid or repeated profile Optimized value rejected
++PASS partial Optimized profile migrates Experimental to Small and preserves warm-up: true
++PASS partial Optimized profile migrates Experimental to Small and preserves warm-up: false
++PASS partial Optimized profile migrates Experimental to Small and preserves warm-up: 1
++PASS partial Optimized profile migrates Experimental to Small and preserves warm-up: 0
++PASS model edit materializes unchanged implicit true on Small
++PASS preference-only edit changes Optimized without changing Small
++PASS failed page reset preserves preview, host and exact INI: implicit alias
++PASS page reset restores Classic and retains user's optimization: implicit alias
++PASS failed page reset preserves preview, host and exact INI: explicit on
++PASS page reset restores Classic and retains user's optimization: explicit on
++PASS failed page reset preserves preview, host and exact INI: explicit off
++PASS page reset restores Classic and retains user's optimization: explicit off
++PASS failed page reset preserves preview, host and exact INI: no preference
++PASS page reset restores Classic and retains user's optimization: no preference
++PASS actual profile adapter preserves modern official optimized model and level
++PASS actual profile adapter preserves modern official optimized model and level
++PASS actual profile adapter preserves modern official optimized model and level
++PASS actual profile adapter preserves modern official optimized model and level
++PASS actual profile adapter preserves modern official optimized model and level
++PASS actual profile adapter preserves modern official optimized model and level
++PASS actual profile adapter preserves modern official optimized model and level
++PASS actual profile adapter preserves modern official optimized model and level
++PASS old INT4 profile parses as an official base request
++PASS missing replacement Silver blocks migrated profile atomically
++PASS retired INT4 profile uses official Silver without legacy payload or ACO
++PASS new profiles never capture the retired host option
++PASS official optimized graph survives dormant legacy flag on both architectures
++PASS missing Classic retains requested optimized graph without silently substituting Small
++RESULT 150 passed, 0 failed
++assets:
++Mochi 1.1 assets: actual route DLL, canonical selected weights, all optimized levels, native Small independence, layers, retired model migration without legacy files, hash/corruption/symlink/split-root/watch contracts passed; controlled weight/shader fixtures, no GPU
++ubsan 0 id-environment-uses-ini {"ad":"Klasik FP8 modeli","kimlik_dogrulandi":true,"nesil":190,"ayar_nesli":1,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","model_bayt":3,"yardimci_bayt":0,"yardimci_sha256":null,"kare_genislik":1920,"kare_yukseklik":1080,"ag_genislik":1920,"ag_yukseklik":1080,"kaynak":"Yükleme boyunca yazmaya karşı kilitlenen gerçek model dosyası; bulunmayan kimlik tahmin edilmez."}
++PASS invalid-environment-uses-ini: producer family describes actual selected network
++PASS invalid-environment-uses-ini: GetInfo preserves selected family
++PASS invalid-environment-uses-ini: valid protected-pin fixture verifies through GetInfo
++PASS invalid-environment-uses-ini: report publishes selected family and verification
++PASS real base pin produces exact identity
++PASS FP8 verifies without auxiliary identity
++PASS production GetInfo accepts identity request
++PASS short ABI cannot verify identity
++PASS production GetInfo accepts identity request
++PASS short ABI cannot verify identity
++PASS production GetInfo accepts identity request
++PASS unknown family cannot verify
++PASS production GetInfo accepts identity request
++PASS unprotected pin cannot verify
++PASS production GetInfo accepts identity request
++PASS invalid hash cannot verify
++PASS production GetInfo accepts identity request
++PASS empty pin cannot verify
++PASS plan-only build cannot publish a loaded model identity
++
++fast 0 id-environment-uses-ini {"ad":"Klasik FP8 modeli","kimlik_dogrulandi":true,"nesil":190,"ayar_nesli":1,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","model_bayt":3,"yardimci_bayt":0,"yardimci_sha256":null,"kare_genislik":1920,"kare_yukseklik":1080,"ag_genislik":1920,"ag_yukseklik":1080,"kaynak":"Yükleme boyunca yazmaya karşı kilitlenen gerçek model dosyası; bulunmayan kimlik tahmin edilmez."}
++PASS invalid-environment-uses-ini: producer family describes actual selected network
++PASS invalid-environment-uses-ini: GetInfo preserves selected family
++PASS invalid-environment-uses-ini: valid protected-pin fixture verifies through GetInfo
++PASS invalid-environment-uses-ini: report publishes selected family and verification
++PASS real base pin produces exact identity
++PASS FP8 verifies without auxiliary identity
++PASS production GetInfo accepts identity request
++PASS short ABI cannot verify identity
++PASS production GetInfo accepts identity request
++PASS short ABI cannot verify identity
++PASS production GetInfo accepts identity request
++PASS unknown family cannot verify
++PASS production GetInfo accepts identity request
++PASS unprotected pin cannot verify
++PASS production GetInfo accepts identity request
++PASS invalid hash cannot verify
++PASS production GetInfo accepts identity request
++PASS empty pin cannot verify
++PASS plan-only build cannot publish a loaded model identity
++
++...F........
++======================================================================
++FAIL: test_full_snapshot_and_recipe_are_attributed_separately (__main__.NrBuildContract.test_full_snapshot_and_recipe_are_attributed_separately)
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/lemmylevni-src/tests/test_nr_build_contract164.py", line 121, in test_full_snapshot_and_recipe_are_attributed_separately
++    self.assertEqual(result['pe_version']['file_version'], [1, 1, 4, 0])
++AssertionError: Lists differ: [1, 1, 5, 0] != [1, 1, 4, 0]
++
++First differing element 2:
++5
++4
++
++- [1, 1, 5, 0]
++?        ^
++
+++ [1, 1, 4, 0]
++?        ^
++
++
++----------------------------------------------------------------------
++Ran 12 tests in 5.002s
++
++FAILED (failures=1)
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-37.receipt.json b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-37.receipt.json
+new file mode 100644
+index 00000000..77192d94
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-37.receipt.json
+@@ -0,0 +1,38 @@
++{
++  "index": 37,
++  "name": "2.0 resmi kaynak uyarlamaları (CPU)",
++  "exit": 1,
++  "seconds": 118.004,
++  "started_utc": "2026-11-30T18:02:56.983719+00:00",
++  "finished_utc": "2026-11-30T18:04:54.988028+00:00",
++  "script": "37.sh",
++  "script_sha256": "69d76ba5812b5d9b4d415518239d8303457e46b79dd3263f20f296b9d5ec401b",
++  "log": "37.log",
++  "log_sha256": "371aadec7cf3c3e409f89152fd83a91139f46ecc2030a78c5669bba6e611f09d",
++  "exclusive": false,
++  "command": [
++    "bash",
++    "/tmp/lemmylevni-115-current/final-cpu/37.sh"
++  ],
++  "cwd": "/workspace/lemmylevni-src",
++  "temporary_environment": {
++    "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/runner",
++    "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/tmp",
++    "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/tmp",
++    "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/tmp"
++  },
++  "retained_evidence": {
++    "schema": 1,
++    "storage_scope": "release-only",
++    "file_count": 2252,
++    "source_bytes": 215958,
++    "manifest": {
++      "path": "group-evidence/group-37/manifest.json.gz",
++      "sha256": "d3f8b034986876e1dee3d74164ea34977fd886e06c333f71ce37e1277742ab3a",
++      "bytes": 22353,
++      "encoding": "gzip",
++      "uncompressed_bytes": 1381490,
++      "uncompressed_sha256": "eb60cb85fe705c2577074b5c664ed288b095877353c61d51592196804a79c4b4"
++    }
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-44.log b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-44.log
+new file mode 100644
+index 00000000..6be6003c
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-44.log
+@@ -0,0 +1,674 @@
++PASS exact frame, queue/order/fence/state/descriptor, ledger, owner and retirement contracts
++PASS native fence timelines, COM retention, producer/consumer retirement, failure quarantine and bounded admission (CPU interface fixture)
++compile 0 
++unobserved 0 PASS unobserved
++
++exclusive 0 PASS exclusive
++
++gpu-write 0 PASS gpu-write
++
++all-or-none 0 PASS all-or-none
++
++canonical 0 PASS canonical
++
++replay 0 PASS replay
++
++reset-during-submit 0 PASS reset-during-submit
++
++large-batch 0 PASS large-batch
++
++failed-signal 0 PASS failed-signal
++
++removed 0 PASS removed
++
++vendor 0 PASS vendor
++
++vendor-cancel 0 PASS vendor-cancel
++
++capacity 0 PASS capacity
++
++reentrant-release 0 PASS reentrant-release
++
++generation 0 PASS generation
++
++many-replays 0 PASS many-replays
++
++executed-timestamp 0 PASS executed-timestamp
++
++unsubmitted-timestamp 0 PASS unsubmitted-timestamp
++
++vendor-recording 0 PASS vendor-recording
++
++vendor-exposed 0 PASS vendor-exposed
++
++signal-recovery 0 PASS signal-recovery
++
++signal-recovery-race 0 PASS signal-recovery-race
++
++escape-not-recovered 0 PASS escape-not-recovered
++
++wrong-queue 0 PASS wrong-queue
++
++signal-recovery-reentry 0 PASS signal-recovery-reentry
++
++old-recovery-marker 0 PASS old-recovery-marker
++
++foreign-recovery-marker 0 PASS foreign-recovery-marker
++
++caller-lock-order 0 PASS caller-lock-order
++
++owned-transfer 0 PASS owned-transfer
++
++producer-execution 0 PASS producer-execution
++
++owner-reservation 0 PASS owner-reservation
++
++owner-capacity 0 PASS owner-capacity
++
++owner-release-lock 0 PASS owner-release-lock
++
++empty-recording-pressure 0 PASS empty-recording-pressure
++
++compile 0 
++observation-and-reset 0 
++compile 0 
++large-compute 0 
++proxy-replay 0 
++reset-during-physical 0 
++split-failure 0 
++raw-exception 0 
++failed-signal 0 
++physical-forward 0 
++native-replay 0 
++PASS final copy Release runs outside caller locks and retains quota until returned
++
++PASS owned output records actual resource/list while original source fence stays separate
++
++PASS unsuccessful flip leaves SDK input unexposed
++
++PASS actual IFG CopyResource + DLSSG SetResource keep pending tagged copies distinct after ring wrap
++
++PASS pending vendor survives producer Reset
++
++PASS fence-completion exact native Present consumer attribution
++
++PASS vendor completion plus every actual replay queue and recording Reset required
++
++PASS query-reentry exact native Present consumer attribution
++
++PASS copy collector releases outside metadata locks
++
++PASS failed-present exact native Present consumer attribution
++
++PASS failed-query exact native Present consumer attribution
++
++PASS changed-generation exact native Present consumer attribution
++
++PASS changed-owner exact native Present consumer attribution
++
++PASS overlap-query exact native Present consumer attribution
++
++PASS overlap-present exact native Present consumer attribution
++
++PASS failed-dispatch exact native Present consumer attribution
++
++PASS failed exposed SDK tag remains unknown and retained
++
++PASS 96 real tag/Present/fence/Reset cycles with delayed vendor queue stay bounded and progress
++
++PASS 64 retired pressure preserves active copy then recovers on actual completion
++
++PASS failed-ui-transfer
++
++PASS failed-hudless-transfer
++
++PASS failed-hudless-producer-transfer
++
++PASS failed-fsr-required-ui
++
++PASS failed-reprojection-required-ui
++
++compile 0 
++only-now 0 
++until-present 0 
++wrong-frame 0 
++wrong-owner 0 
++failed-present 0 
++failed-signal 0 
++sdk-failure 0 
++unobserved-list 0 
++replay 0 
++application-queue 0 
++capacity 0 
++removed-device 0 
++copy-cycles 0 
++producer-unsubmitted 0 
++producer-same-queue 0 
++producer-other-pending 0 
++producer-other-complete 0 
++producer-replay 0 
++producer-removed 0 
++compile 0      ^~~
++/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/runner/release103/test_fsr_owned_slots103/fsr_owned.cpp:969:64: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
++  969 |         for(auto& token:hold)assert(Uses().CancelOwner(token));drain();
++      |                                                                ^~~~~
++/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/runner/release103/test_fsr_owned_slots103/fsr_owned.cpp:1051:13: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
++ 1051 |             for(auto& token:owner->_fgRetiredRecordings103[0])assert(Uses().CancelVendorUnexposed(token));drain();
++      |             ^~~
++/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/runner/release103/test_fsr_owned_slots103/fsr_owned.cpp:1051:107: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
++ 1051 |             for(auto& token:owner->_fgRetiredRecordings103[0])assert(Uses().CancelVendorUnexposed(token));drain();
++      |                                                                                                           ^~~~~
++
++pending-allocator 0 PASS pending-allocator
++
++submit-proof 0 PASS submit-proof
++
++progress 0 PASS progress
++
++cancel-unexposed 0 PASS cancel-unexposed
++
++cancel-sdk 0 PASS cancel-sdk
++
++failed-close 0 PASS failed-close
++
++failed-reset 0 PASS failed-reset
++
++failed-signal 0 PASS failed-signal
++
++signal-recovery 0 PASS signal-recovery
++
++teardown-pending 0 PASS teardown-pending
++
++removed 0 PASS removed
++
++missing-queue 0 PASS missing-queue
++
++create-pressure 0 PASS create-pressure
++
++create-failure 0 PASS create-failure
++
++retired-pressure 0 PASS retired-pressure
++
++release-worker 0 PASS release-worker
++
++queue-pin 0 PASS queue-pin
++
++compile 0 
++held-before-configure 0 
++callback-recording 0 
++callback-wrong-frame 0 
++callback-wrong-generation 0 
++callback-unobserved 0 
++callback-duplicate 0 
++configure-failure 0 
++no-callback-progress 0 
++callback-progress 0 
++context-closure 0 
++failed-context-closure 0 
++producer-unsubmitted 0 
++producer-other-queue 0 
++producer-complete 0 
++callback-operation-busy 0 
++context-reinit-progress 0 
++activate-overwrite 0 
++deactivate-overwrite 0 
++prepare-same-queue 0 
++prepare-other-queue 0 
++prepare-wait-failure 0 
++prepare-unknown 0 
++prepare-removed 0 
++closed-marker-retry 0 
++inputs-same-queue 0 
++inputs-other-queue 0 
++inputs-complete 0 
++inputs-unsubmitted 0 
++inputs-wait-failure 0 
++inputs-replay 0 
++inputs-removed 0 
++compile 0 
++success 0 PASS success
++
++owned-ui 0 PASS owned-ui
++
++unknown 0 PASS unknown
++
++pin-failure 0 PASS pin-failure
++
++compute-list 0 PASS compute-list
++
++predication 0 PASS predication
++
++dispatch-failure 0 PASS dispatch-failure
++
++admission-failure 0 PASS admission-failure
++
++allocation-failure 0 PASS allocation-failure
++
++rotated-output 0 PASS rotated-output
++
++state-failure 0 PASS state-failure
++
++descriptor_reuse 0 PASS: replayable descriptor slot cannot be overwritten
++
++recorded_retention 0 PASS: unsubmitted helper recording retains all objects
++
++immutable_constants 0 PASS: actual RF Dispatch preserves both recorded constant snapshots
++
++timer_unknown 0 PASS: optional GPU timing does not record into an unobserved list
++
++timer_pending_readback 0 PASS: unsubmitted/replayable timing readback is not published
++
++heap_move_owner 0 PASS: heap move transfers every native owner and descriptor range once, leaving a reusable empty source
++
++heap_vector_owner 0 PASS: vector relocation preserves native owners, pending execution, and future replay until exact retirement
++
++ae_recording_cycle 0 PASS: physical AE slots preserve three recordings and reuse only after completion and reset
++
++hcc_reader 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
++
++hcc_vendor 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
++
++hudcopy_reader 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
++
++hudcopy_vendor 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
++
++state_other_recording 0 PASS: actual helper transition cannot mutate another replayable recording's resource
++
++state_same_state_retention 0 PASS: unchanged-state native output admission still retains its recording
++
++stats_pending 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_discarded 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_closed 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_unknown 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_removed 0 PASS: actual camera stats read requires completed execution and ended replay
++
++stats_completed 0 PASS: actual camera stats read requires completed execution and ended replay
++
++nr_stage_device 0 PASS: pre-SR slots never cross canonical device ownership
++
++owner_active_footprint 0 PASS: 384 simultaneous heap/constant owners fit alongside live helper recordings
++
++nr_stage_outputs 0 PASS: actual pre-SR stage reserves current outputs and bounds unreadied recordings
++
++owner_admission 0 PASS: native allocation is refused before bounded owner capacity is exceeded
++
++owner_release_thread 0 PASS: original native owner ref is released outside caller locks
++
++output_pool 0 PASS: four independent current outputs, bounded rejection, and proof-backed reuse
++
++timer_discarded 0 PASS: timing requires actual completed execution with an unambiguous queue
++
++timer_completed 0 PASS: timing requires actual completed execution with an unambiguous queue
++
++timer_multiqueue 0 PASS: timing requires actual completed execution with an unambiguous queue
++
++menu_cleanup 0 PASS: actual menu cleanup respects recording and queue retirement
++
++menu_cleanup_pending 0 PASS: actual menu cleanup respects recording and queue retirement
++
++menu_reset_failure 0 PASS: actual menu cleanup respects recording and queue retirement
++
++menu_full_cleanup 0 PASS: actual menu cleanup respects recording and queue retirement
++
++menu_native_release 0 PASS: actual menu cleanup respects recording and queue retirement
++
++PASS unknown
++PASS pin_failure
++PASS compute_list
++PASS predication
++PASS dispatch_failure
++PASS tag_failure
++PASS admission_failure
++PASS producer_unknown
++PASS rotated_output
++PASS success
++PASS direct_success
++PASS direct_unknown
++PASS meter_failure
++PASS encode_failure
++PASS down_failure
++PASS resolve_failure
++PASS resolve_success
++os_same 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_resize 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_device 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_busy 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_unknown 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_state_refused 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_success 0 PASS: actual caller preserves settings and reports only complete current output
++
++os_output_state 0 PASS: actual caller preserves settings and reports only complete current output
++
++rcas_same 0 PASS: actual caller preserves settings and reports only complete current output
++
++rcas_resize 0 PASS: actual caller preserves settings and reports only complete current output
++
++forward_failed 0 PASS: actual caller preserves settings and reports only complete current output
++
++legacy_valid 0 PASS: public dormant legacy entry admits no historical SDK/age-retirement work
++
++legacy_missing 0 PASS: public dormant legacy entry admits no historical SDK/age-retirement work
++
++legacy_failed 0 PASS: public dormant legacy entry admits no historical SDK/age-retirement work
++
++ae_busy 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
++
++ae_fallback 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
++
++ae_ready 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
++
++ae_native 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
++
++setup_full 0 PASS: mandatory output geometry is admitted before native upscaling
++
++setup_missing 0 PASS: mandatory output geometry is admitted before native upscaling
++
++setup_busy 0 PASS: mandatory output geometry is admitted before native upscaling
++
++setup_ready 0 PASS: mandatory output geometry is admitted before native upscaling
++
++PASS exact native owner, explicit forwarding, cross-thread exclusion, atomic resize upgrade, generation renewal and address reuse
++PASS unregistered
++PASS present
++PASS present1
++PASS retired
++PASS public-recursion
++PASS delegated
++PASS maintenance-present
++PASS fullscreen-resize
++PASS recursive-native-callback
++PASS concurrent
++PASS resize-during-present
++PASS internal-resize
++PASS internal-resize1
++PASS format-only
++PASS failed-resize
++PASS provider-latched
++PASS only-now-submission-retains-source (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS only-now-reset-after-submit (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS only-now-reset-before-submit (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS only-now-wrong-queue (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS device-removed-cannot-complete (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS borrowed-consumer-fence (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS failed-native-present-retains (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS generation-change-rejects-input (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS upstream-correlation-and-qpc (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS missing-boundary-clears-diagnostics (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS only-now-320-recordings (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS borrowed-old-swapgen-retires (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS acknowledged-context-retire (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS present-release-outside-lock (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS context-release-outside-lock (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS bounded-pending-admission (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS failed-sdk-tag-retains-source (actual SL collector/native lifetime, CPU D3D12 interfaces)
++PASS native-color-receipt-and-owner (actual modern SL Color path, CPU API boundary)
++PASS transient-color-is-not-an-sdk-copy (actual modern SL Color path, CPU API boundary)
++PASS evaluate-color-is-not-an-sdk-copy (actual modern SL Color path, CPU API boundary)
++PASS rectangle-only-remains-optional (actual modern SL Color path, CPU API boundary)
++PASS absent-color-remains-optional (actual modern SL Color path, CPU API boundary)
++PASS last-present-completion-before-resize (actual modern SL Color path, CPU API boundary)
++PASS pending-color-stops-native-resize (actual modern SL Color path, CPU API boundary)
++PASS failed-present-retains-color (actual modern SL Color path, CPU API boundary)
++PASS failed-signal-retains-color (actual modern SL Color path, CPU API boundary)
++PASS never-consumed-color-retires (actual modern SL Color path, CPU API boundary)
++PASS alias-resize-same-owner (actual modern SL Color path, CPU API boundary)
++PASS unrelated-resize-does-not-release-color (actual modern SL Color path, CPU API boundary)
++PASS foreign-backbuffer-rejected (actual modern SL Color path, CPU API boundary)
++PASS changed-color-declaration-rejected (actual modern SL Color path, CPU API boundary)
++PASS same-color-declaration-is-idempotent (actual modern SL Color path, CPU API boundary)
++PASS native-color-full-extent (actual modern SL Color path, CPU API boundary)
++PASS invalid-color-is-rejected (actual modern SL Color path, CPU API boundary)
++PASS future-color-does-not-cross-present (actual modern SL Color path, CPU API boundary)
++PASS color-release-outside-locks (actual modern SL Color path, CPU API boundary)
++PASS bounded-color-admission (actual modern SL Color path, CPU API boundary)
++PASS removed-color-slots-do-not-exhaust-capacity (actual modern SL Color path, CPU API boundary)
++PASS owned-recording-blocks-native-resize (actual modern SL Color path, CPU API boundary)
++PASS foreign-provider-does-not-block-resize (actual modern SL Color path, CPU API boundary)
++PASS live bank drains every retained slot; conversion bytes counted
++PASS complete bank cache reuse, budget eviction and epoch retirement
++PASS actual RequiredBytes reserves conversion, staging and Fast for three workspaces
++PASS worker retained-job guard and saturated allocation accounting
++PASS workspace
++PASS partial-fit retained full selected quality and reused the completed first workspace
++PASS workspace partial-fit
++PASS partial-convert retained full selected quality and reused the completed first workspace
++PASS workspace partial-convert
++PASS workspace final-retire
++PASS workspace final-ready
++PASS workspace final-exception
++PASS workspace final-empty
++PASS cache
++PASS generation model
++PASS generation receipt
++single-source 0 PASS single-source actual_render_selection_and_update_nr=true windows=false gpu=false
++alternating-mochi 0 PASS alternating-mochi actual_render_selection_and_update_nr=true windows=false gpu=false
++daniel-owner 0 PASS daniel-owner actual_render_selection_and_update_nr=true windows=false gpu=false
++failed-daniel 0 PASS failed-daniel actual_render_selection_and_update_nr=true windows=false gpu=false
++async-rebind 0 PASS async-rebind actual_render_selection_and_update_nr=true windows=false gpu=false
++pending-retirement 0 PASS pending-retirement actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-owner 0 PASS bridge-owner actual_render_selection_and_update_nr=true windows=false gpu=false
++generation 0 PASS generation actual_render_selection_and_update_nr=true windows=false gpu=false
++capacity 0 PASS capacity actual_render_selection_and_update_nr=true windows=false gpu=false
++two-devices 0 PASS two-devices actual_render_selection_and_update_nr=true windows=false gpu=false
++request-change 0 PASS request-change actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-actual-ab 0 PASS bridge-actual-ab actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-actual-pending 0 PASS bridge-actual-pending actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-actual-generation 0 PASS bridge-actual-generation actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-device-handoff 0 PASS bridge-device-handoff actual_render_selection_and_update_nr=true windows=false gpu=false
++bridge-soft-real-then-retire 0 
++bridge-resize-while-pending 0 
++bridge-hard-stall 0 
++bridge-core-rejected 0 
++host-valid 0 
++host-old-session 0 
++host-unbuilt 0 
++host-stale-render 0 
++host-stale-present 0 
++host-stale-viewport 0 
++host-stale-stage 0 
++host-stale-frame 0 
++host-session 0 
++host-no-deadline 0 
++exact 0 
++partial-write 0 
++partial-read 0 
++hang 0 
++death 0 
++session 0 
++generation 0 
++viewport 0 
++present 0 
++render 0 
++duplicate 0 
++early 0 
++future 0 
++74 0 
++76 0 
++199 0 
++201 0 
++late-transport 0 
++startup-slow 0 
++ui 0 PASS optional UI: no waits; exact fence/removed/missing/failed Signal checks
++
++queue 0 PASS one deadline across prior marker, fresh marker, and independent queues
++
++collector 0 PASS actual completion predicates bypass age; legacy age-only behavior preserved
++
++PASS actual quarantine: indefinite pending ownership, dead-device release, 64-object/512MiB retired-only caps, active HDR footprint above512MiB, atomic reservations, allocation failure and failed vendor release retain old copies
++
++PASS only-now-copy-before-game-reuse (production SL collector and native copy, CPU D3D12 boundary)
++PASS only-now-destination-retained-to-fence (production SL collector and native copy, CPU D3D12 boundary)
++PASS reset-before-submit-hides-capture (production SL collector and native copy, CPU D3D12 boundary)
++PASS reset-after-submit-keeps-exact-capture (production SL collector and native copy, CPU D3D12 boundary)
++PASS wrong-queue-hides-capture (production SL collector and native copy, CPU D3D12 boundary)
++PASS debug-only-with-fg-disabled (production SL collector and native copy, CPU D3D12 boundary)
++PASS unknown-3d-is-not-2d-motion (production SL collector and native copy, CPU D3D12 boundary)
++PASS native-crop-scale-and-reset (production SL collector and native copy, CPU D3D12 boundary)
++PASS packed-depth-no-unproved-plane-copy (production SL collector and native copy, CPU D3D12 boundary)
++PASS new-boundary-never-reuses-old-frame (production SL collector and native copy, CPU D3D12 boundary)
++PASS sdk-transaction-owner-draws (production SL collector and native copy, CPU D3D12 boundary)
++PASS no-present-owner-no-draw (production SL collector and native copy, CPU D3D12 boundary)
++PASS capture-exact-recording-required (production SL collector and native copy, CPU D3D12 boundary)
++PASS slot-not-reused-before-consumer-fence (production SL collector and native copy, CPU D3D12 boundary)
++PASS only-now-nondirect-list-not-mutated (production SL collector and native copy, CPU D3D12 boundary)
++PASS failed-signal-quarantines-slot (production SL collector and native copy, CPU D3D12 boundary)
++completed-wrapper-resize 0 PASS completed-wrapper-resize (actual native renderer submission/resize, CPU D3D12 boundary)
++
++completed-wrapper-resize1 0 PASS completed-wrapper-resize1 (actual native renderer submission/resize, CPU D3D12 boundary)
++
++completed-hook-resize 0 PASS completed-hook-resize (actual native renderer submission/resize, CPU D3D12 boundary)
++
++completed-hook-resize1 0 PASS completed-hook-resize1 (actual native renderer submission/resize, CPU D3D12 boundary)
++
++pending-blocks-native-resize 0 PASS pending-blocks-native-resize (actual native renderer submission/resize, CPU D3D12 boundary)
++
++failed-signal-retains 0 PASS failed-signal-retains (actual native renderer submission/resize, CPU D3D12 boundary)
++
++alias-retires-native-owner 0 PASS alias-retires-native-owner (actual native renderer submission/resize, CPU D3D12 boundary)
++
++foreign-chain-unaffected 0 PASS foreign-chain-unaffected (actual native renderer submission/resize, CPU D3D12 boundary)
++
++debug-off-unaffected 0 PASS debug-off-unaffected (actual native renderer submission/resize, CPU D3D12 boundary)
++
++release-outside-renderer-lock 0 PASS release-outside-renderer-lock (actual native renderer submission/resize, CPU D3D12 boundary)
++
++pre-submit-failure-releases 0 PASS pre-submit-failure-releases (actual native renderer submission/resize, CPU D3D12 boundary)
++
++completed-render-reuse 0 PASS completed-render-reuse (actual native renderer submission/resize, CPU D3D12 boundary)
++
++sdk-transaction-owner-draws 0 PASS sdk-transaction-owner-draws (actual native renderer submission/resize, CPU D3D12 boundary)
++
++PASS stage journal: actual durations, running/returned failure/exception/not-returned, two events per span, concurrent latest identity and bounded snapshots
++PASS Windows adapter with injected OS/logger boundary: opt-in start/end JSON, escaped site, platform QPC/PID/thread and preserved last-error
++PASS actual Present observer: exact owner/time, unknown identity, probe/nesting, single finish, imported namespace, real duration and null scanout proof
++test_actual_identity_and_complete_groups (test_acceptance103.Acceptance.test_actual_identity_and_complete_groups) ... ok
++test_copy_high_water_and_churn_keep_their_observed_scope (test_acceptance103.Acceptance.test_copy_high_water_and_churn_keep_their_observed_scope) ... ok
++test_displayed_is_not_requested (test_acceptance103.Acceptance.test_displayed_is_not_requested) ... ok
++test_explicit_first_use_is_separate_from_unknown_capture_start (test_acceptance103.Acceptance.test_explicit_first_use_is_separate_from_unknown_capture_start) ... ok
++test_lifecycle_requires_fifty_observed_cycles (test_acceptance103.Acceptance.test_lifecycle_requires_fifty_observed_cycles) ... ok
++test_matrix (test_acceptance103.Acceptance.test_matrix) ... ok
++test_no_inferred_join_from_equal_ids_or_close_qpc (test_acceptance103.Acceptance.test_no_inferred_join_from_equal_ids_or_close_qpc) ... ok
++test_stage_rejects_fabricated_completion_and_conflicting_span (test_acceptance103.Acceptance.test_stage_rejects_fabricated_completion_and_conflicting_span) ... ok
++test_stage_scope_does_not_invent_frame_or_result (test_acceptance103.Acceptance.test_stage_scope_does_not_invent_frame_or_result) ... ok
++test_strict_denominator (test_acceptance103.Acceptance.test_strict_denominator) ... ok
++test_unknown_na_wrong_pid_and_seal (test_acceptance103.Acceptance.test_unknown_na_wrong_pid_and_seal) ... ok
++test_unmeasured_matrix_never_go (test_acceptance103.Acceptance.test_unmeasured_matrix_never_go) ... ok
++test_unobserved_runtime_identity_remains_unknown (test_acceptance103.Acceptance.test_unobserved_runtime_identity_remains_unknown) ... ok
++
++----------------------------------------------------------------------
++Ran 13 tests in 0.071s
++
++OK
++compile 0
++F01 0
++F02 0
++F03 0
++F04 0
++F05 0
++F06 0
++F12 0
++x86 0
++proxy-resize 0
++compile-held 0
++F11 0
++build-destroy 0
++native-progress-during-destroy 0
++test_frame_lifecycle103 0
++test_frame_lifecycle_dx12_103 0
++test_f5_confidence102 0
++test_daniel_stage102 0
++test_streamline_present_boundary102 0
++test_assemble_rejects_carrier_present_only_in_donor (test_aco_templates.AcoTemplates.test_assemble_rejects_carrier_present_only_in_donor) ... ok
++test_assemble_rejects_locked_int4_input_without_its_own_carrier (test_aco_templates.AcoTemplates.test_assemble_rejects_locked_int4_input_without_its_own_carrier) ... ok
++test_exact_carriers_and_record_standin_are_accepted (test_aco_templates.AcoTemplates.test_exact_carriers_and_record_standin_are_accepted) ... ok
++test_bundled_or_pending_feature_is_not_implemented (test_contracts.FeatureGate.test_bundled_or_pending_feature_is_not_implemented) ... ok
++test_complete_map_is_only_a_source_gate (test_contracts.FeatureGate.test_complete_map_is_only_a_source_gate) ... ok
++test_missing_execution_path_is_rejected (test_contracts.FeatureGate.test_missing_execution_path_is_rejected) ... ok
++test_missing_feature_is_a_release_blocker (test_contracts.FeatureGate.test_missing_feature_is_a_release_blocker) ... ok
++test_omitted_control_cannot_hide_behind_the_inventory (test_contracts.FeatureGate.test_omitted_control_cannot_hide_behind_the_inventory) ... ok
++test_binary_name_is_not_enough_to_authorize_replacement (test_contracts.ScopeGate.test_binary_name_is_not_enough_to_authorize_replacement) ... ok
++test_deletion_and_unlisted_addition_are_rejected (test_contracts.ScopeGate.test_deletion_and_unlisted_addition_are_rejected) ... ok
++test_explicit_mochi_adapters_can_change (test_contracts.ScopeGate.test_explicit_mochi_adapters_can_change) ... ok
++test_protected_engines_cannot_change (test_contracts.ScopeGate.test_protected_engines_cannot_change) ... ok
++test_reviewed_r2_retirement_does_not_open_neighboring_controls (test_contracts.ScopeGate.test_reviewed_r2_retirement_does_not_open_neighboring_controls) ... ok
++test_reviewed_r3_continuity_evidence_keeps_exact_scope (test_contracts.ScopeGate.test_reviewed_r3_continuity_evidence_keeps_exact_scope) ... ok
++test_reviewed_r4_plans_do_not_open_unrelated_documents (test_contracts.ScopeGate.test_reviewed_r4_plans_do_not_open_unrelated_documents) ... ok
++test_reviewed_r5_admission_scope_is_exact (test_contracts.ScopeGate.test_reviewed_r5_admission_scope_is_exact) ... ok
++test_reviewed_vulkan_hud_fix_does_not_open_other_provider_files (test_contracts.ScopeGate.test_reviewed_vulkan_hud_fix_does_not_open_other_provider_files) ... ok
++test_lifecycle_requires_every_real_phase_and_distinct_logs (test_final_evidence.ActualCommandEvidence.test_lifecycle_requires_every_real_phase_and_distinct_logs) ... ok
++test_matrix_receipt_cannot_omit_or_alias_logs (test_final_evidence.ActualCommandEvidence.test_matrix_receipt_cannot_omit_or_alias_logs) ... ok
++test_r2_requires_actual_retired_model_upgrade_and_both_rollbacks (test_final_evidence.ActualCommandEvidence.test_r2_requires_actual_retired_model_upgrade_and_both_rollbacks) ... ok
++test_adapter_does_not_hide_missing_moved_renamed_or_extra_hf1_exports (test_hf2_export_contract.Hf2ExportContractTests.test_adapter_does_not_hide_missing_moved_renamed_or_extra_hf1_exports) ... ok
++test_adapter_rejects_missing_moved_duplicate_or_aliased_attach (test_hf2_export_contract.Hf2ExportContractTests.test_adapter_rejects_missing_moved_duplicate_or_aliased_attach) ... ok
++test_frozen_defaults_keep_historical_pins_and_explicit_inputs_parse_verbatim (test_hf2_export_contract.Hf2ExportContractTests.test_frozen_defaults_keep_historical_pins_and_explicit_inputs_parse_verbatim) ... ok
++test_live_core_preserves_all_hf1_names_and_ordinals_and_adds_only_attach (test_hf2_export_contract.Hf2ExportContractTests.test_live_core_preserves_all_hf1_names_and_ordinals_and_adds_only_attach) ... ok
++test_core_adds_only_named_scope_exports_without_ordinal_changes (v110_historical_test_nr_export_contract.NrExportContractTests.test_core_adds_only_named_scope_exports_without_ordinal_changes) ... ok
++test_current_nr_abi_passes_both_entry_point_gates (v110_historical_test_nr_export_contract.NrExportContractTests.test_current_nr_abi_passes_both_entry_point_gates) ... ok
++test_explicit_export_duplicates_are_rejected_before_link (v110_historical_test_nr_export_contract.NrExportContractTests.test_explicit_export_duplicates_are_rejected_before_link) ... ok
++test_historical_recipe_instances_do_not_inherit_the_transition (v110_historical_test_nr_export_contract.NrExportContractTests.test_historical_recipe_instances_do_not_inherit_the_transition) ... ok
++test_last_delivered_candidate_and_new_era_profiles_share_one_process (v110_historical_test_nr_export_contract.NrExportContractTests.test_last_delivered_candidate_and_new_era_profiles_share_one_process) ... ok
++test_linker_definition_produces_the_pinned_name_and_ordinal_table (v110_historical_test_nr_export_contract.NrExportContractTests.test_linker_definition_produces_the_pinned_name_and_ordinal_table) ... ok
++test_new_process_reconstructs_the_abi_binding (v110_historical_test_nr_export_contract.NrExportContractTests.test_new_process_reconstructs_the_abi_binding) ... ok
++test_nr_transition_preserves_build_identity_and_source_guards (v110_historical_test_nr_export_contract.NrExportContractTests.test_nr_transition_preserves_build_identity_and_source_guards) ... ok
++test_old_missing_unknown_extra_or_moved_exports_fail_both_gates (v110_historical_test_nr_export_contract.NrExportContractTests.test_old_missing_unknown_extra_or_moved_exports_fail_both_gates) ... ok
++test_only_the_pinned_old_baseline_can_authorize_transition (v110_historical_test_nr_export_contract.NrExportContractTests.test_only_the_pinned_old_baseline_can_authorize_transition) ... ok
++test_other_roles_keep_the_original_export_contract (v110_historical_test_nr_export_contract.NrExportContractTests.test_other_roles_keep_the_original_export_contract) ... ok
++test_staging_copies_exact_new_abi_and_updates_current_catalog (v110_historical_test_nr_export_contract.NrExportContractTests.test_staging_copies_exact_new_abi_and_updates_current_catalog) ... ok
++test_staging_preserves_original_input_guards (v110_historical_test_nr_export_contract.NrExportContractTests.test_staging_preserves_original_input_guards) ... ok
++test_staging_rejects_old_missing_unknown_extra_or_moved_exports (v110_historical_test_nr_export_contract.NrExportContractTests.test_staging_rejects_old_missing_unknown_extra_or_moved_exports) ... ok
++test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate (test_historical_contracts.CurrentVersionContract.test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate) ... FAIL
++test_capture_tools_are_bound_to_source_and_packaged_beside_instructions (v110_historical_test_release.ReleaseContractTests.test_capture_tools_are_bound_to_source_and_packaged_beside_instructions) ... ok
++test_current_header_is_accepted_and_old_deliveries_are_rejected (v110_historical_test_release.ReleaseContractTests.test_current_header_is_accepted_and_old_deliveries_are_rejected) ... ok
++test_previous_rc1_header_is_rejected_at_the_same_product_version (v110_historical_test_release.ReleaseContractTests.test_previous_rc1_header_is_rejected_at_the_same_product_version) ... ok
++test_receipts_relabel_exact_product_field_only (v110_historical_test_release.ReleaseContractTests.test_receipts_relabel_exact_product_field_only) ... ok
++test_same_version_upgrade_and_rollback_use_last_delivered_seal (v110_historical_test_release.ReleaseContractTests.test_same_version_upgrade_and_rollback_use_last_delivered_seal) ... ok
++test_saved_f5_is_present_before_the_upgrade_and_checked_at_rollback (v110_historical_test_release.ReleaseContractTests.test_saved_f5_is_present_before_the_upgrade_and_checked_at_rollback) ... ok
++test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version (v110_historical_test_release.SettingsRetryCoreIdentityTests.test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version) ... ok
++test_actual_phase_guard_preserves_identity_source_version_and_status_checks (v110_historical_test_release.SettingsRetryCoreIdentityTests.test_actual_phase_guard_preserves_identity_source_version_and_status_checks) ... ok
++test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes (v110_historical_test_release.SettingsRetryCoreIdentityTests.test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes) ... ok
++test_budget_tracks_real_snapshot_sizes (test_mochi_lifecycle_helpers.LifecycleInputs.test_budget_tracks_real_snapshot_sizes) ... ok
++test_cross_filesystem_inputs_copy_only_on_exdev (test_mochi_lifecycle_helpers.LifecycleInputs.test_cross_filesystem_inputs_copy_only_on_exdev) ... ok
++test_first_normalization_preserves_all_unmanaged_bytes (test_mochi_lifecycle_helpers.LifecycleInputs.test_first_normalization_preserves_all_unmanaged_bytes) ... ok
++test_model_pools_keep_all_official_families_without_retired_models (test_mochi_lifecycle_helpers.LifecycleInputs.test_model_pools_keep_all_official_families_without_retired_models) ... ok
++test_case_collision_and_an_asset_trying_to_escape_are_rejected (test_payload.PayloadRoutes.test_case_collision_and_an_asset_trying_to_escape_are_rejected) ... ok
++test_installer_hook_is_exact_and_cannot_duplicate_a_wrapper (test_payload.PayloadRoutes.test_installer_hook_is_exact_and_cannot_duplicate_a_wrapper) ... ok
++test_legacy_data_is_relocated_and_owned_helpers_remain_available (test_payload.PayloadRoutes.test_legacy_data_is_relocated_and_owned_helpers_remain_available) ... ok
++test_native_module_must_preserve_the_rc2_runtime_root_footprint (test_payload.PayloadRoutes.test_native_module_must_preserve_the_rc2_runtime_root_footprint) ... ok
++test_source_recipe_and_complete_native_unit_set_are_bound (test_payload.PayloadRoutes.test_source_recipe_and_complete_native_unit_set_are_bound) ... ok
++test_repeat_cleanup_preserves_rollback_but_real_asset_changes_do_not (test_receipt_equivalence.ReceiptEquivalence.test_repeat_cleanup_preserves_rollback_but_real_asset_changes_do_not) ... ok
++test_removal_scope_keeps_other_providers_and_official_int4 (test_retired_payload.RetiredPayload.test_removal_scope_keeps_other_providers_and_official_int4) ... ok
++test_retired_graph_assets_do_not_become_install_routes (test_retired_payload.RetiredPayload.test_retired_graph_assets_do_not_become_install_routes) ... ok
++
++======================================================================
++FAIL: test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate (test_historical_contracts.CurrentVersionContract.test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate)
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/lemmylevni-src/packaging/v110/test_historical_contracts.py", line 21, in test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate
++    self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
++AssertionError: Lists differ: ['1.1.5'] != ['1.1.4']
++
++First differing element 0:
++'1.1.5'
++'1.1.4'
++
++- ['1.1.5']
++?       ^
++
+++ ['1.1.4']
++?       ^
++
++
++----------------------------------------------------------------------
++Ran 60 tests in 5.059s
++
++FAILED (failures=1)
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-44.receipt.json b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-44.receipt.json
+new file mode 100644
+index 00000000..63bdfdd3
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-44.receipt.json
+@@ -0,0 +1,38 @@
++{
++  "index": 44,
++  "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)",
++  "exit": 1,
++  "seconds": 186.818,
++  "started_utc": "2026-11-30T17:59:01.370533+00:00",
++  "finished_utc": "2026-11-30T18:02:08.188523+00:00",
++  "script": "44.sh",
++  "script_sha256": "9437820a212f2c29106b26c980053cdd7f7f479679f7fb0a1dff6c047524016b",
++  "log": "44.log",
++  "log_sha256": "7f3256ea7e0a19e4beed15850d02c76130333892b42dc17123cc62bdcd940cb7",
++  "exclusive": false,
++  "command": [
++    "bash",
++    "/tmp/lemmylevni-115-current/final-cpu/44.sh"
++  ],
++  "cwd": "/workspace/lemmylevni-src",
++  "temporary_environment": {
++    "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/runner",
++    "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/tmp",
++    "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/tmp",
++    "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/tmp"
++  },
++  "retained_evidence": {
++    "schema": 1,
++    "storage_scope": "release-only",
++    "file_count": 644,
++    "source_bytes": 179881,
++    "manifest": {
++      "path": "group-evidence/group-44/manifest.json.gz",
++      "sha256": "44c8ee8e3d05882cbc2a0ae121b95af1d68aa532e92460c6d4f55254edef9059",
++      "bytes": 34594,
++      "encoding": "gzip",
++      "uncompressed_bytes": 298590,
++      "uncompressed_sha256": "3ace40bf5009a859ba8a5a470ed21d24baedf67fb85384390e2c91738a3c2081"
++    }
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-results.json b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-results.json
+new file mode 100644
+index 00000000..1bb145c5
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-results.json
+@@ -0,0 +1,2062 @@
++{
++  "schema": 1,
++  "source_revision": "67f8a5d87e2260262af34ef16c68149c264495ef",
++  "source_commit": "67f8a5d87e2260262af34ef16c68149c264495ef",
++  "source_tree": "6438f6acb9a63ce7eb8a4a39a2906ce97ac822c7",
++  "execution_root": "/tmp/lemmylevni-115-current/final-cpu",
++  "source_root": "/workspace/lemmylevni-src",
++  "source_manifest_sha256": "537961a7584285cc5676b3a9b64a1fe776f9bcc091059c1cf9251337cbebb9e3",
++  "source_manifest_sha256_after": "537961a7584285cc5676b3a9b64a1fe776f9bcc091059c1cf9251337cbebb9e3",
++  "source_unchanged": true,
++  "source_clean_before": true,
++  "source_clean_after": true,
++  "workflow_sha256": "1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41",
++  "workflow_path": "workflow.yml",
++  "steps": [
++    {
++      "index": 1,
++      "name": "C++ birim testleri",
++      "exit": 0,
++      "seconds": 8.789,
++      "started_utc": "2026-11-30T18:00:24.626626+00:00",
++      "finished_utc": "2026-11-30T18:00:33.415803+00:00",
++      "script": "01.sh",
++      "script_sha256": "20fe007ccd819617a066cbd653b4db83af5657a7036636a992849261eb950bfe",
++      "log": "01.log",
++      "log_sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/01.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-01/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-01/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-01/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-01/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 5,
++        "source_bytes": 7022,
++        "manifest": {
++          "path": "group-evidence/group-01/manifest.json",
++          "sha256": "09a8241d826b5c8911792f2942e6e54b4b24ca5af9a60e4c4debe46dfc64eb7e",
++          "bytes": 2162,
++          "encoding": "identity",
++          "uncompressed_bytes": 2162,
++          "uncompressed_sha256": "09a8241d826b5c8911792f2942e6e54b4b24ca5af9a60e4c4debe46dfc64eb7e"
++        }
++      }
++    },
++    {
++      "index": 2,
++      "name": "Alpha11 FG sahipliği ve Vulkan görüntü listesi regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 9.898,
++      "started_utc": "2026-11-30T18:00:33.429126+00:00",
++      "finished_utc": "2026-11-30T18:00:43.327020+00:00",
++      "script": "02.sh",
++      "script_sha256": "3adc56748e1e604fa2600e634c90c8c997afceee13dc119586ed2625068041f7",
++      "log": "02.log",
++      "log_sha256": "10c1f31933edd501005296f844c8594bbe5fd7e29a20125d7cf98e186beddfbe",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/02.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-02/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-02/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-02/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-02/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 21,
++        "source_bytes": 9293,
++        "manifest": {
++          "path": "group-evidence/group-02/manifest.json",
++          "sha256": "dbfa121b95b82cd821bf7441e0998ae072edc0a96ea243e5fdc2030d9beb1ddc",
++          "bytes": 9312,
++          "encoding": "identity",
++          "uncompressed_bytes": 9312,
++          "uncompressed_sha256": "dbfa121b95b82cd821bf7441e0998ae072edc0a96ea243e5fdc2030d9beb1ddc"
++        }
++      }
++    },
++    {
++      "index": 3,
++      "name": "Python testleri",
++      "exit": 0,
++      "seconds": 14.409,
++      "started_utc": "2026-11-30T18:00:33.968393+00:00",
++      "finished_utc": "2026-11-30T18:00:48.377381+00:00",
++      "script": "03.sh",
++      "script_sha256": "6d05717b0f0454f8decd62f8e8845e97c6e2aa3c6e052815aa7eb563cbd44acf",
++      "log": "03.log",
++      "log_sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/03.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-03/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-03/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-03/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-03/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 4,
++        "source_bytes": 445,
++        "manifest": {
++          "path": "group-evidence/group-03/manifest.json",
++          "sha256": "1fb09171e36689d75f4e4fdfc00b3f9a6c551cc10ff5f8f95a0d89bbcf6ebd30",
++          "bytes": 1762,
++          "encoding": "identity",
++          "uncompressed_bytes": 1762,
++          "uncompressed_sha256": "1fb09171e36689d75f4e4fdfc00b3f9a6c551cc10ff5f8f95a0d89bbcf6ebd30"
++        }
++      }
++    },
++    {
++      "index": 4,
++      "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları",
++      "exit": 0,
++      "seconds": 37.715,
++      "started_utc": "2026-11-30T18:00:40.035093+00:00",
++      "finished_utc": "2026-11-30T18:01:17.749842+00:00",
++      "script": "04.sh",
++      "script_sha256": "708ef1f427c6dd936e6985a279cd5b462f282257b573d909c265f74046c2e544",
++      "log": "04.log",
++      "log_sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/04.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-04/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-04/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-04/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-04/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 0,
++        "source_bytes": 0,
++        "manifest": {
++          "path": "group-evidence/group-04/manifest.json",
++          "sha256": "b0fda4246b41d3c358b854a639004d7baedf2bea1d6c01793e12d04376c8faad",
++          "bytes": 102,
++          "encoding": "identity",
++          "uncompressed_bytes": 102,
++          "uncompressed_sha256": "b0fda4246b41d3c358b854a639004d7baedf2bea1d6c01793e12d04376c8faad"
++        }
++      }
++    },
++    {
++      "index": 5,
++      "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 113.717,
++      "started_utc": "2026-11-30T17:59:01.370177+00:00",
++      "finished_utc": "2026-11-30T18:00:55.087138+00:00",
++      "script": "05.sh",
++      "script_sha256": "de281700ffc74e57c04e1b683b0b70e2bfd7d2b94aeb4a9d20cb9c94f35ae07d",
++      "log": "05.log",
++      "log_sha256": "22d4de3d464da857fbc1939cfc3cd613a2d1a9427061c6a92bec6e829ea86607",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/05.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-05/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-05/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-05/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-05/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 542,
++        "source_bytes": 202513,
++        "manifest": {
++          "path": "group-evidence/group-05/manifest.json.gz",
++          "sha256": "85e8ca61b9f1a8baf5a8b24973df7eeb0f5fa4cde177409e775311c340537532",
++          "bytes": 25745,
++          "encoding": "gzip",
++          "uncompressed_bytes": 266344,
++          "uncompressed_sha256": "45f015f5b4874e7ce77f2f385d14f8c46cc61e124a803741d8756924b6bb8ad4"
++        }
++      }
++    },
++    {
++      "index": 6,
++      "name": "Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)",
++      "exit": 0,
++      "seconds": 38.612,
++      "started_utc": "2026-11-30T18:00:43.358289+00:00",
++      "finished_utc": "2026-11-30T18:01:21.970700+00:00",
++      "script": "06.sh",
++      "script_sha256": "04b6028f2a7225f24dabde4f492aa55909dd86a976ce0c8fd52fafd73416736e",
++      "log": "06.log",
++      "log_sha256": "19d89f7b7326b4219800988cbf0d6c8d763509910b88efd424c26ff2e10f3cda",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/06.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-06/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-06/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-06/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-06/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 4,
++        "source_bytes": 1682,
++        "manifest": {
++          "path": "group-evidence/group-06/manifest.json",
++          "sha256": "bce8c4e1ac5daf9f5dd89b87a46c1605b01b9c2082f12e71a7030313a57efb8f",
++          "bytes": 1902,
++          "encoding": "identity",
++          "uncompressed_bytes": 1902,
++          "uncompressed_sha256": "bce8c4e1ac5daf9f5dd89b87a46c1605b01b9c2082f12e71a7030313a57efb8f"
++        }
++      }
++    },
++    {
++      "index": 7,
++      "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 69.103,
++      "started_utc": "2026-11-30T18:00:48.396695+00:00",
++      "finished_utc": "2026-11-30T18:01:57.499804+00:00",
++      "script": "07.sh",
++      "script_sha256": "65c584226f34356658fb9504a22f3d78e421cd90a32602eff967b2b7034375b6",
++      "log": "07.log",
++      "log_sha256": "7cdb4ea3a037c0585dd9c728c2a258c47cc20cd4aa1b949b11d8df80354a8930",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/07.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-07/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-07/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-07/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-07/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 413,
++        "source_bytes": 458072,
++        "manifest": {
++          "path": "group-evidence/group-07/manifest.json.gz",
++          "sha256": "9cd215505a0d5c6b422ed4d45dee971d1bd29656f1b373f63c853172ac0d3a16",
++          "bytes": 26037,
++          "encoding": "gzip",
++          "uncompressed_bytes": 200484,
++          "uncompressed_sha256": "949dde653c544a3b85d291a5cb389033bca3a3f60f73790712cc44a3fb079358"
++        }
++      }
++    },
++    {
++      "index": 8,
++      "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)",
++      "exit": 0,
++      "seconds": 98.29,
++      "started_utc": "2026-11-30T17:59:01.372973+00:00",
++      "finished_utc": "2026-11-30T18:00:39.662958+00:00",
++      "script": "08.sh",
++      "script_sha256": "0a6dbb3502a07c7ede160d3dc6db46fe4ce8b198e5c502f06296b5cb031a0adc",
++      "log": "08.log",
++      "log_sha256": "ea0a3445309af10bc25f647481da1c246bc159eb17b05a1e2220b83b307e65f3",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/08.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-08/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-08/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-08/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-08/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 333,
++        "source_bytes": 96657,
++        "manifest": {
++          "path": "group-evidence/group-08/manifest.json",
++          "sha256": "7384456c404f3e7e014fef536b7f904557ce388abc6e7ecdd36590add4578bb9",
++          "bytes": 161532,
++          "encoding": "identity",
++          "uncompressed_bytes": 161532,
++          "uncompressed_sha256": "7384456c404f3e7e014fef536b7f904557ce388abc6e7ecdd36590add4578bb9"
++        }
++      }
++    },
++    {
++      "index": 9,
++      "name": "Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 83.112,
++      "started_utc": "2026-11-30T17:59:01.372120+00:00",
++      "finished_utc": "2026-11-30T18:00:24.485217+00:00",
++      "script": "09.sh",
++      "script_sha256": "d5e55fd380fb33a252196e02d0e53144a3d22b6abadf3f845a095e8ac2821b6b",
++      "log": "09.log",
++      "log_sha256": "56da22c5953f9f00f2ae7c43e91d03782ab4e1c39979324d83205ab88fb171b6",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/09.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-09/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-09/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-09/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-09/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 84,
++        "source_bytes": 57758,
++        "manifest": {
++          "path": "group-evidence/group-09/manifest.json",
++          "sha256": "c1dd99047ae8bc8ffe7e474bfc309b75c6df7c74f56d142e143875b904c48310",
++          "bytes": 41000,
++          "encoding": "identity",
++          "uncompressed_bytes": 41000,
++          "uncompressed_sha256": "c1dd99047ae8bc8ffe7e474bfc309b75c6df7c74f56d142e143875b904c48310"
++        }
++      }
++    },
++    {
++      "index": 10,
++      "name": "2.0 bloklamama ve NGX kapanış regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 55.155,
++      "started_utc": "2026-11-30T18:00:55.689795+00:00",
++      "finished_utc": "2026-11-30T18:01:50.844476+00:00",
++      "script": "10.sh",
++      "script_sha256": "f1d6bcd8257edadd11d699744fff06cd2917097ca25248ff147b6206c87127f1",
++      "log": "10.log",
++      "log_sha256": "7bece5aabb237c3375775113256d1ca73d67a41ead5c1146203eb787acb28d41",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/10.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-10/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-10/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-10/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-10/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 137,
++        "source_bytes": 72601,
++        "manifest": {
++          "path": "group-evidence/group-10/manifest.json",
++          "sha256": "2d3ba083bfc9a269be5f0a42b2b18a6773f2eb80d6b622001918b4fca24ac0de",
++          "bytes": 65360,
++          "encoding": "identity",
++          "uncompressed_bytes": 65360,
++          "uncompressed_sha256": "2d3ba083bfc9a269be5f0a42b2b18a6773f2eb80d6b622001918b4fca24ac0de"
++        }
++      }
++    },
++    {
++      "index": 11,
++      "name": "2.1 Present ve kaynak çıkarma regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 7.949,
++      "started_utc": "2026-11-30T18:01:17.763580+00:00",
++      "finished_utc": "2026-11-30T18:01:25.712806+00:00",
++      "script": "11.sh",
++      "script_sha256": "577580455bd118edc8ab63ea4d17e5cf418521aa20e688306c7d66f348dcded8",
++      "log": "11.log",
++      "log_sha256": "5b91badd067502f114a6e3d3e552bbd5e21d11f9b3c417e79075b1dc671037a2",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/11.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-11/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-11/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-11/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-11/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 92,
++        "source_bytes": 69471,
++        "manifest": {
++          "path": "group-evidence/group-11/manifest.json",
++          "sha256": "8917d9a3f6bfe9373ee4d5c7f98f63aca6962b26a482f1d66b2f27bad4b61cee",
++          "bytes": 43718,
++          "encoding": "identity",
++          "uncompressed_bytes": 43718,
++          "uncompressed_sha256": "8917d9a3f6bfe9373ee4d5c7f98f63aca6962b26a482f1d66b2f27bad4b61cee"
++        }
++      }
++    },
++    {
++      "index": 12,
++      "name": "FPS incelemesi hareket geçerliliği ve sunum bildirimleri (CPU)",
++      "exit": 0,
++      "seconds": 20.412,
++      "started_utc": "2026-11-30T18:01:21.981705+00:00",
++      "finished_utc": "2026-11-30T18:01:42.393839+00:00",
++      "script": "12.sh",
++      "script_sha256": "64c403b6a97a511a26aa336d942f44be59399d7fd2e1d68723d26bfc730e9ae9",
++      "log": "12.log",
++      "log_sha256": "eb921b3e3a6c7178a5d1d8ba76e3fc66840ea1e17e608c025c4b89dc97ef8b10",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/12.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-12/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-12/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-12/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-12/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 197,
++        "source_bytes": 88473,
++        "manifest": {
++          "path": "group-evidence/group-12/manifest.json",
++          "sha256": "6419faa7c2aebfa3a1727a10d5fa2a511f104b4fc79213f333536f213acee2e3",
++          "bytes": 94646,
++          "encoding": "identity",
++          "uncompressed_bytes": 94646,
++          "uncompressed_sha256": "6419faa7c2aebfa3a1727a10d5fa2a511f104b4fc79213f333536f213acee2e3"
++        }
++      }
++    },
++    {
++      "index": 13,
++      "name": "2.2 NR oturumu ve kuyruk sahipliği (CPU)",
++      "exit": 0,
++      "seconds": 78.958,
++      "started_utc": "2026-11-30T18:01:25.862431+00:00",
++      "finished_utc": "2026-11-30T18:02:44.820415+00:00",
++      "script": "13.sh",
++      "script_sha256": "bafb629c4dff64f71d12350fe0b2a5e9b51273614d67f1eb83d96a68a0145971",
++      "log": "13.log",
++      "log_sha256": "31eb90e1a894936146cc83b1d69c7363e1e89c12b6eaf1575c4b3843f4668c72",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/13.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-13/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-13/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-13/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-13/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 55,
++        "source_bytes": 18013,
++        "manifest": {
++          "path": "group-evidence/group-13/manifest.json",
++          "sha256": "667ce7642b8decc2030c6b2b2877be88febd65336b205b97a57ae9495c8ffb76",
++          "bytes": 25666,
++          "encoding": "identity",
++          "uncompressed_bytes": 25666,
++          "uncompressed_sha256": "667ce7642b8decc2030c6b2b2877be88febd65336b205b97a57ae9495c8ffb76"
++        }
++      }
++    },
++    {
++      "index": 14,
++      "name": "2.2 XeSS gerçek girdiler ve yaşam döngüsü (CPU)",
++      "exit": 0,
++      "seconds": 17.06,
++      "started_utc": "2026-11-30T18:01:42.567964+00:00",
++      "finished_utc": "2026-11-30T18:01:59.628104+00:00",
++      "script": "14.sh",
++      "script_sha256": "634a00ffd16aad22a0b9ff59a145af70a3c805b520a16dce2e4f55d8ffb8997d",
++      "log": "14.log",
++      "log_sha256": "e4dae7dbf5c1b3214f0a522673d70348a17560c82719540baf6e63994fc67bd2",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/14.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-14/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-14/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-14/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-14/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 48,
++        "source_bytes": 6847,
++        "manifest": {
++          "path": "group-evidence/group-14/manifest.json",
++          "sha256": "a7f561aa70dd87ad6c8e6ba88a28c93710b946395a1ed6b03d350c21599f3698",
++          "bytes": 20808,
++          "encoding": "identity",
++          "uncompressed_bytes": 20808,
++          "uncompressed_sha256": "a7f561aa70dd87ad6c8e6ba88a28c93710b946395a1ed6b03d350c21599f3698"
++        }
++      }
++    },
++    {
++      "index": 15,
++      "name": "2.2 Türkçe Durum sekmesi ve gözlem sahipliği (CPU)",
++      "exit": 0,
++      "seconds": 8.354,
++      "started_utc": "2026-11-30T18:01:51.054705+00:00",
++      "finished_utc": "2026-11-30T18:01:59.408538+00:00",
++      "script": "15.sh",
++      "script_sha256": "d1e2650a7740c77c9e1abfc08ab82d05f91e4a27208f7b5d9a110210d2dcf235",
++      "log": "15.log",
++      "log_sha256": "50132c9d7d007e4b5bf9ed4171f78d84c01a0762f59eb9e881c46563ca974ad9",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/15.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-15/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-15/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-15/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-15/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 1,
++        "source_bytes": 320,
++        "manifest": {
++          "path": "group-evidence/group-15/manifest.json",
++          "sha256": "5c6c8b6c0da7701236cd7e96ae812390d99f367089554c788a890395e5ec435d",
++          "bytes": 502,
++          "encoding": "identity",
++          "uncompressed_bytes": 502,
++          "uncompressed_sha256": "5c6c8b6c0da7701236cd7e96ae812390d99f367089554c788a890395e5ec435d"
++        }
++      }
++    },
++    {
++      "index": 16,
++      "name": "2.2 kare kimliği, SDK durumu ve beklemeyen menü (CPU)",
++      "exit": 0,
++      "seconds": 38.305,
++      "started_utc": "2026-11-30T18:01:57.920823+00:00",
++      "finished_utc": "2026-11-30T18:02:36.225876+00:00",
++      "script": "16.sh",
++      "script_sha256": "06003e2dbcf09dc944a7c067eb6c40423750dcf3d0a4bc6e3a61051a8c1c0c74",
++      "log": "16.log",
++      "log_sha256": "efd6096c0cffa6cfa3e1072cd184dee87d56cf1171b1c918c70d7473ee4aae3d",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/16.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-16/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-16/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-16/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-16/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 40,
++        "source_bytes": 51924,
++        "manifest": {
++          "path": "group-evidence/group-16/manifest.json",
++          "sha256": "b40181c5247ad3424ed8863ed95c08faf3c74475883725a6165945931d479837",
++          "bytes": 18662,
++          "encoding": "identity",
++          "uncompressed_bytes": 18662,
++          "uncompressed_sha256": "b40181c5247ad3424ed8863ed95c08faf3c74475883725a6165945931d479837"
++        }
++      }
++    },
++    {
++      "index": 17,
++      "name": "2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)",
++      "exit": 0,
++      "seconds": 15.946,
++      "started_utc": "2026-11-30T18:01:59.430237+00:00",
++      "finished_utc": "2026-11-30T18:02:15.376019+00:00",
++      "script": "17.sh",
++      "script_sha256": "71f861021f1e3dc4dfbdc6274938b3818fcac80c326b933fbe8ad9a966524d08",
++      "log": "17.log",
++      "log_sha256": "790471e3c5002b6752d75c95f8d4de56b7ea5678ffbeab68e4fb1b17b7219612",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/17.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-17/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-17/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-17/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-17/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 11,
++        "source_bytes": 31027,
++        "manifest": {
++          "path": "group-evidence/group-17/manifest.json",
++          "sha256": "2c113e7fa37277e609ea002c9d8d7132d33e1111b301862ebf3058462ec7d558",
++          "bytes": 5012,
++          "encoding": "identity",
++          "uncompressed_bytes": 5012,
++          "uncompressed_sha256": "2c113e7fa37277e609ea002c9d8d7132d33e1111b301862ebf3058462ec7d558"
++        }
++      }
++    },
++    {
++      "index": 18,
++      "name": "2.2 Vulkan çocuk sunumu ve ortak kaynak ömrü (CPU)",
++      "exit": 0,
++      "seconds": 22.252,
++      "started_utc": "2026-11-30T18:01:59.728358+00:00",
++      "finished_utc": "2026-11-30T18:02:21.979982+00:00",
++      "script": "18.sh",
++      "script_sha256": "b26478aea74a284c5309faa903a3309ec04835b00dafee93dd73fc7640d8c580",
++      "log": "18.log",
++      "log_sha256": "7a6a52f9f414987d70d7369bd394cebe67f22c90f952bb365c975773538b06dc",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/18.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-18/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-18/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-18/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-18/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 47,
++        "source_bytes": 66122,
++        "manifest": {
++          "path": "group-evidence/group-18/manifest.json",
++          "sha256": "e7ca6a37b89006ea80100c66cf7f3d9d87a46e0fcb5a1e495a569060e31d67e6",
++          "bytes": 22400,
++          "encoding": "identity",
++          "uncompressed_bytes": 22400,
++          "uncompressed_sha256": "e7ca6a37b89006ea80100c66cf7f3d9d87a46e0fcb5a1e495a569060e31d67e6"
++        }
++      }
++    },
++    {
++      "index": 19,
++      "name": "2.2 yerel ANR Vulkan ayar reddi ve sunum kabulü (CPU)",
++      "exit": 0,
++      "seconds": 19.369,
++      "started_utc": "2026-11-30T18:02:08.934164+00:00",
++      "finished_utc": "2026-11-30T18:02:28.302888+00:00",
++      "script": "19.sh",
++      "script_sha256": "0a4df9323d00f3fd131ded151c61ec948a562a16488166011fd4b69a74b0e317",
++      "log": "19.log",
++      "log_sha256": "ea81170fb06ee38a28ba3646805d5f4e37843eed70fbf4cc46b1179e8693adf5",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/19.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-19/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-19/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-19/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-19/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 41,
++        "source_bytes": 31814,
++        "manifest": {
++          "path": "group-evidence/group-19/manifest.json",
++          "sha256": "72b7b8a66123755ed27f91f0773a670c34529379f2934b0094308256f5642e99",
++          "bytes": 20212,
++          "encoding": "identity",
++          "uncompressed_bytes": 20212,
++          "uncompressed_sha256": "72b7b8a66123755ed27f91f0773a670c34529379f2934b0094308256f5642e99"
++        }
++      }
++    },
++    {
++      "index": 20,
++      "name": "2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)",
++      "exit": 0,
++      "seconds": 7.445,
++      "started_utc": "2026-11-30T18:02:15.401926+00:00",
++      "finished_utc": "2026-11-30T18:02:22.846586+00:00",
++      "script": "20.sh",
++      "script_sha256": "ad7ef54cfa68962eda38525e874a9591d85d06e784599ad0767f1df19a62377e",
++      "log": "20.log",
++      "log_sha256": "02cf8418e2625859741e5d1968e0e26b0e8715366ce1c38f2449d026b36d2ac5",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/20.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-20/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-20/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-20/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-20/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 44,
++        "source_bytes": 16425,
++        "manifest": {
++          "path": "group-evidence/group-20/manifest.json",
++          "sha256": "22451cfc3c6a4f085800b53c741d668cc3661fc2e888c7cb64d5c6e9227c9515",
++          "bytes": 20178,
++          "encoding": "identity",
++          "uncompressed_bytes": 20178,
++          "uncompressed_sha256": "22451cfc3c6a4f085800b53c741d668cc3661fc2e888c7cb64d5c6e9227c9515"
++        }
++      }
++    },
++    {
++      "index": 21,
++      "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)",
++      "exit": 0,
++      "seconds": 24.052,
++      "started_utc": "2026-11-30T18:02:22.077545+00:00",
++      "finished_utc": "2026-11-30T18:02:46.129670+00:00",
++      "script": "21.sh",
++      "script_sha256": "56384d9b81594a8e4eafff9f0572288531431f9354f803349b6003083d24219d",
++      "log": "21.log",
++      "log_sha256": "d404faed8df39399daa71856bd2cbf7b1aac6e2dd7dadf14a0072a1c70841481",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/21.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-21/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-21/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-21/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-21/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 14,
++        "source_bytes": 36225,
++        "manifest": {
++          "path": "group-evidence/group-21/manifest.json",
++          "sha256": "0a57aceef8ad96b53aef38e83eed4a52865e606d775060d737313f2625206050",
++          "bytes": 6294,
++          "encoding": "identity",
++          "uncompressed_bytes": 6294,
++          "uncompressed_sha256": "0a57aceef8ad96b53aef38e83eed4a52865e606d775060d737313f2625206050"
++        }
++      }
++    },
++    {
++      "index": 22,
++      "name": "2.2 Daniel boşta kapanış çağrıları (CPU)",
++      "exit": 0,
++      "seconds": 9.919,
++      "started_utc": "2026-11-30T18:02:22.899110+00:00",
++      "finished_utc": "2026-11-30T18:02:32.818444+00:00",
++      "script": "22.sh",
++      "script_sha256": "820c2362af69fd4b3deedae191d4c3400bce31ff31a2bb82f46a2ddc9ea21237",
++      "log": "22.log",
++      "log_sha256": "58fdf017ac3a1a84c016b212674ac244abe3e150cc934a47903acc6fc2d60267",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/22.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-22/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-22/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-22/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-22/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 74,
++        "source_bytes": 30016,
++        "manifest": {
++          "path": "group-evidence/group-22/manifest.json",
++          "sha256": "fa0f2679b7a47fb1ea109912d1da0e37ad24e4687f6f4b21b1f6a9a73c742b7c",
++          "bytes": 34048,
++          "encoding": "identity",
++          "uncompressed_bytes": 34048,
++          "uncompressed_sha256": "fa0f2679b7a47fb1ea109912d1da0e37ad24e4687f6f4b21b1f6a9a73c742b7c"
++        }
++      }
++    },
++    {
++      "index": 23,
++      "name": "2.2 FSR özel zamanlama kapatma ve yeniden deneme (CPU)",
++      "exit": 0,
++      "seconds": 3.701,
++      "started_utc": "2026-11-30T18:02:28.355680+00:00",
++      "finished_utc": "2026-11-30T18:02:32.056337+00:00",
++      "script": "23.sh",
++      "script_sha256": "eac4430f4ea5cdec9724613730387d7a3039de600048b27411d1b9f93ce7ea92",
++      "log": "23.log",
++      "log_sha256": "cbc905e5a369121910b629f87c953b825302feeb791fa19b8b238aaf316e8281",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/23.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-23/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-23/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-23/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-23/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 44,
++        "source_bytes": 25636,
++        "manifest": {
++          "path": "group-evidence/group-23/manifest.json",
++          "sha256": "947673e6104f35d95e3cfe8081d364b36574a970cc9ae019003c8245cc56f434",
++          "bytes": 21216,
++          "encoding": "identity",
++          "uncompressed_bytes": 21216,
++          "uncompressed_sha256": "947673e6104f35d95e3cfe8081d364b36574a970cc9ae019003c8245cc56f434"
++        }
++      }
++    },
++    {
++      "index": 24,
++      "name": "2.0 kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 92.46,
++      "started_utc": "2026-11-30T17:59:01.370628+00:00",
++      "finished_utc": "2026-11-30T18:00:33.830517+00:00",
++      "script": "24.sh",
++      "script_sha256": "869826e1c8f750ddd5e145f54f06ca6f7ec3838848253302d88694757bf7ba63",
++      "log": "24.log",
++      "log_sha256": "5860867646e083dfa4b6d1e0782033d9932aeeaa2e1cf4ab569e1bae96b9fa3f",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/24.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-24/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-24/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-24/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-24/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 99,
++        "source_bytes": 127853,
++        "manifest": {
++          "path": "group-evidence/group-24/manifest.json",
++          "sha256": "fb81e22e3aa1a8bc2e52c72f82d32d78fae1254ea063d7a33634c8389da18dfa",
++          "bytes": 43870,
++          "encoding": "identity",
++          "uncompressed_bytes": 43870,
++          "uncompressed_sha256": "fb81e22e3aa1a8bc2e52c72f82d32d78fae1254ea063d7a33634c8389da18dfa"
++        }
++      }
++    },
++    {
++      "index": 25,
++      "name": "2.3 native derinlik kayıt ve metadata sınırları (CPU)",
++      "exit": 0,
++      "seconds": 4.738,
++      "started_utc": "2026-11-30T18:02:32.114415+00:00",
++      "finished_utc": "2026-11-30T18:02:36.852781+00:00",
++      "script": "25.sh",
++      "script_sha256": "96ce890ce6c641cea70fd5e24fcb74ea91a95d4d9bdefd6acfc421ac042b681e",
++      "log": "25.log",
++      "log_sha256": "ab94af7cfc4c769214569e72b47c6fd7c30920d99b6c39656b6bc07f819fa825",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/25.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-25/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-25/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-25/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-25/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 33,
++        "source_bytes": 18864,
++        "manifest": {
++          "path": "group-evidence/group-25/manifest.json",
++          "sha256": "cc23025816a32e552883309256b60fcb0dc0c040a4286ddc15ddbd19e31870af",
++          "bytes": 14796,
++          "encoding": "identity",
++          "uncompressed_bytes": 14796,
++          "uncompressed_sha256": "cc23025816a32e552883309256b60fcb0dc0c040a4286ddc15ddbd19e31870af"
++        }
++      }
++    },
++    {
++      "index": 26,
++      "name": "2.3 aynı çözünürlükte F5, exposure ve OOM toparlanması (CPU)",
++      "exit": 0,
++      "seconds": 11.177,
++      "started_utc": "2026-11-30T18:02:32.911644+00:00",
++      "finished_utc": "2026-11-30T18:02:44.088419+00:00",
++      "script": "26.sh",
++      "script_sha256": "a6754f36548d6bf014089e212e469bdf49a6ab24005910880eae2a81a7d58dab",
++      "log": "26.log",
++      "log_sha256": "eeab07715b69877d5da7d6f07936f323f4e55bba87873ee3120b645d6ccffbb1",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/26.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-26/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-26/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-26/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-26/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 13,
++        "source_bytes": 61330,
++        "manifest": {
++          "path": "group-evidence/group-26/manifest.json",
++          "sha256": "1fa04872b1bdc6a3a28ece0564e0613f112bdbe7d5b2b6976fd4d62300fe46d2",
++          "bytes": 6060,
++          "encoding": "identity",
++          "uncompressed_bytes": 6060,
++          "uncompressed_sha256": "1fa04872b1bdc6a3a28ece0564e0613f112bdbe7d5b2b6976fd4d62300fe46d2"
++        }
++      }
++    },
++    {
++      "index": 27,
++      "name": "2.3 kuyruk, sunum ve upstream hata yolları (CPU)",
++      "exit": 0,
++      "seconds": 16.949,
++      "started_utc": "2026-11-30T18:02:36.285433+00:00",
++      "finished_utc": "2026-11-30T18:02:53.234827+00:00",
++      "script": "27.sh",
++      "script_sha256": "0979f09f736ba3ebcfaa49d03db0ab99bdcf13dbfc5f8d1fcdb0b39a48091c7f",
++      "log": "27.log",
++      "log_sha256": "b07264764b6e37e18ab0903c729b73f6bc68e17c8b3388edb6f0e2a4ac6811b7",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/27.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-27/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-27/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-27/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-27/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 91,
++        "source_bytes": 77345,
++        "manifest": {
++          "path": "group-evidence/group-27/manifest.json",
++          "sha256": "63b73ebbd851c1a4d4c792bf57dabee4ff414de3fee8ec1b8ece01796610770c",
++          "bytes": 42712,
++          "encoding": "identity",
++          "uncompressed_bytes": 42712,
++          "uncompressed_sha256": "63b73ebbd851c1a4d4c792bf57dabee4ff414de3fee8ec1b8ece01796610770c"
++        }
++      }
++    },
++    {
++      "index": 28,
++      "name": "2.1 kurtarma sürümü kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 2.141,
++      "started_utc": "2026-11-30T18:02:36.895645+00:00",
++      "finished_utc": "2026-11-30T18:02:39.037133+00:00",
++      "script": "28.sh",
++      "script_sha256": "b74cf1a2c575cc4cd40ae7f345c35bed43a672d64aa0f4cb01ab8256c6b56cc5",
++      "log": "28.log",
++      "log_sha256": "f72d0631cf5addcbc85940c0cb77925746c1f7e284aa011a33b32bc0fc766954",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/28.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-28/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-28/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-28/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-28/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 0,
++        "source_bytes": 0,
++        "manifest": {
++          "path": "group-evidence/group-28/manifest.json",
++          "sha256": "177e93852275281adbdc205add10f38d2992ba921291493b05126da47bb36cbd",
++          "bytes": 102,
++          "encoding": "identity",
++          "uncompressed_bytes": 102,
++          "uncompressed_sha256": "177e93852275281adbdc205add10f38d2992ba921291493b05126da47bb36cbd"
++        }
++      }
++    },
++    {
++      "index": 29,
++      "name": "2.2 kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 8.061,
++      "started_utc": "2026-11-30T18:02:39.049014+00:00",
++      "finished_utc": "2026-11-30T18:02:47.109837+00:00",
++      "script": "29.sh",
++      "script_sha256": "6ba2752955fca82071df46ef8883aab2223077947178bbdae8e0abd880b3950f",
++      "log": "29.log",
++      "log_sha256": "b56c70808d22cca93b804d9955d6ce716ec4838c9e129e7a0263bb9f9d94a205",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/29.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-29/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-29/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-29/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-29/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 0,
++        "source_bytes": 0,
++        "manifest": {
++          "path": "group-evidence/group-29/manifest.json",
++          "sha256": "bdb6a9b752c97498a5a81dada786d83059ae3822b94e0193f4ceb105233aee30",
++          "bytes": 102,
++          "encoding": "identity",
++          "uncompressed_bytes": 102,
++          "uncompressed_sha256": "bdb6a9b752c97498a5a81dada786d83059ae3822b94e0193f4ceb105233aee30"
++        }
++      }
++    },
++    {
++      "index": 30,
++      "name": "2.3 kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 12.956,
++      "started_utc": "2026-11-30T18:02:44.112201+00:00",
++      "finished_utc": "2026-11-30T18:02:57.068183+00:00",
++      "script": "30.sh",
++      "script_sha256": "4394d032fad247142a53ecd8a1c33b6af6ef88e9f8b5c5a0d3f7174ac8e93700",
++      "log": "30.log",
++      "log_sha256": "7525e8aac83379a9641703a2a34457a059baabf02f66377ba450b7e2128196ab",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/30.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-30/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-30/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-30/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-30/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 0,
++        "source_bytes": 0,
++        "manifest": {
++          "path": "group-evidence/group-30/manifest.json",
++          "sha256": "0a74c273427fc9c3e04138b8d14d2269bc769eb4ccbb4c6d6035630622873aa3",
++          "bytes": 102,
++          "encoding": "identity",
++          "uncompressed_bytes": 102,
++          "uncompressed_sha256": "0a74c273427fc9c3e04138b8d14d2269bc769eb4ccbb4c6d6035630622873aa3"
++        }
++      }
++    },
++    {
++      "index": 31,
++      "name": "2.3.1 kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 12.082,
++      "started_utc": "2026-11-30T18:02:44.887308+00:00",
++      "finished_utc": "2026-11-30T18:02:56.969594+00:00",
++      "script": "31.sh",
++      "script_sha256": "1238ee3d7418be35c1ae423ce49169cc5581394cd938aa946690eb538183f8e4",
++      "log": "31.log",
++      "log_sha256": "f0b43b1e8e1640787f539bd6e28c199defba79bbd7b90046474376fae86c932a",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/31.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-31/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-31/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-31/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-31/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 0,
++        "source_bytes": 0,
++        "manifest": {
++          "path": "group-evidence/group-31/manifest.json",
++          "sha256": "0c529d7ba8fc8e4078c00af587b9d935290f2e4ab12d46968fe40363d448c684",
++          "bytes": 102,
++          "encoding": "identity",
++          "uncompressed_bytes": 102,
++          "uncompressed_sha256": "0c529d7ba8fc8e4078c00af587b9d935290f2e4ab12d46968fe40363d448c684"
++        }
++      }
++    },
++    {
++      "index": 32,
++      "name": "2.3.1 yarım Vulkan kaynak kurulumunda temizlik (CPU)",
++      "exit": 0,
++      "seconds": 7.187,
++      "started_utc": "2026-11-30T18:02:46.165791+00:00",
++      "finished_utc": "2026-11-30T18:02:53.352628+00:00",
++      "script": "32.sh",
++      "script_sha256": "fb748f723366157024b801444035e2892e52132f32533b27ec26b8cfb469acbe",
++      "log": "32.log",
++      "log_sha256": "27c7e7cfa40708f05c3ccba1c1a008543d8998bb096c806e37bfa213fd244552",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/32.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-32/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-32/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-32/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-32/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 22,
++        "source_bytes": 177880,
++        "manifest": {
++          "path": "group-evidence/group-32/manifest.json",
++          "sha256": "b5b4093fe20663b775772b626e55ae83d398ff7d8c970a50af44fe75b1faf28e",
++          "bytes": 9830,
++          "encoding": "identity",
++          "uncompressed_bytes": 9830,
++          "uncompressed_sha256": "b5b4093fe20663b775772b626e55ae83d398ff7d8c970a50af44fe75b1faf28e"
++        }
++      }
++    },
++    {
++      "index": 33,
++      "name": "2.3.6 Daniel NR, F5 ve paket sözleşmesi (CPU)",
++      "exit": 0,
++      "seconds": 139.521,
++      "started_utc": "2026-11-30T18:02:47.121417+00:00",
++      "finished_utc": "2026-11-30T18:05:06.642221+00:00",
++      "script": "33.sh",
++      "script_sha256": "89a0955f1248da583fcd201734c4ad10c632fe5bba08786db4d4595cbcdb710e",
++      "log": "33.log",
++      "log_sha256": "b7f65403745d722a4ffbf89e7a5036839b4addd1522871978ea386f306cd1759",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/33.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-33/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-33/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-33/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-33/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 171,
++        "source_bytes": 122797,
++        "manifest": {
++          "path": "group-evidence/group-33/manifest.json",
++          "sha256": "e9279b7bbd25479ec5ffce806340afb9aff865b4ff7f91e360baae66e96a3643",
++          "bytes": 79384,
++          "encoding": "identity",
++          "uncompressed_bytes": 79384,
++          "uncompressed_sha256": "e9279b7bbd25479ec5ffce806340afb9aff865b4ff7f91e360baae66e96a3643"
++        }
++      }
++    },
++    {
++      "index": 34,
++      "name": "2.3.7 eski oyun FSR, DXVK ve tam paket regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 23.926,
++      "started_utc": "2026-11-30T18:02:53.435667+00:00",
++      "finished_utc": "2026-11-30T18:03:17.361353+00:00",
++      "script": "34.sh",
++      "script_sha256": "f023fdcf5dc9a6dac7cbcfb7f14f5a8e6a2c33e9798e6e9993a0b684f2993540",
++      "log": "34.log",
++      "log_sha256": "d16247e82c8136e772be441635c469b3e74257e395c8474b7f9e01ec2ef4f139",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/34.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-34/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-34/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-34/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-34/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 10,
++        "source_bytes": 13786,
++        "manifest": {
++          "path": "group-evidence/group-34/manifest.json",
++          "sha256": "4c0171ce661317cdba6bad016b432e9d4bc65542f21f76809e1159b4342c132c",
++          "bytes": 4458,
++          "encoding": "identity",
++          "uncompressed_bytes": 4458,
++          "uncompressed_sha256": "4c0171ce661317cdba6bad016b432e9d4bc65542f21f76809e1159b4342c132c"
++        }
++      }
++    },
++    {
++      "index": 35,
++      "name": "2.3.8 Daniel Fast Passes ve yükseltme sözleşmesi (CPU)",
++      "exit": 0,
++      "seconds": 18.319,
++      "started_utc": "2026-11-30T18:02:53.448162+00:00",
++      "finished_utc": "2026-11-30T18:03:11.766784+00:00",
++      "script": "35.sh",
++      "script_sha256": "05ecc0595ff82e34ecc12dba575fb5900e6c125c22af99a59c9556befd8c26cc",
++      "log": "35.log",
++      "log_sha256": "8fbb487c8595d0cbc78821d81e56e83af60d2b2fe85d64bfb5015291561a215c",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/35.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-35/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-35/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-35/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-35/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 21,
++        "source_bytes": 11053,
++        "manifest": {
++          "path": "group-evidence/group-35/manifest.json",
++          "sha256": "93ab90e100f7cf5533e146ebb3e26c1164d8b224a6007844a9cc4a7a4daac968",
++          "bytes": 9686,
++          "encoding": "identity",
++          "uncompressed_bytes": 9686,
++          "uncompressed_sha256": "93ab90e100f7cf5533e146ebb3e26c1164d8b224a6007844a9cc4a7a4daac968"
++        }
++      }
++    },
++    {
++      "index": 36,
++      "name": "2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)",
++      "exit": 0,
++      "seconds": 7.152,
++      "started_utc": "2026-11-30T18:05:30.774223+00:00",
++      "finished_utc": "2026-11-30T18:05:37.925931+00:00",
++      "script": "36.sh",
++      "script_sha256": "8b87a95e69092309814d5bab9f4a8f77751f289f1720637ce5e3c5fa1b8a765b",
++      "log": "36.log",
++      "log_sha256": "3aa89d14b59e010dc012763f4195dfb6ea2da3309bad76e7b7c232efc06429d3",
++      "exclusive": true,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/36.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-36/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-36/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-36/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-36/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 2,
++        "source_bytes": 10831,
++        "manifest": {
++          "path": "group-evidence/group-36/manifest.json",
++          "sha256": "452aae688cf6b292b1fd5ff5bfc836df7597fdb217d0f0b7c90ec139270fe934",
++          "bytes": 972,
++          "encoding": "identity",
++          "uncompressed_bytes": 972,
++          "uncompressed_sha256": "452aae688cf6b292b1fd5ff5bfc836df7597fdb217d0f0b7c90ec139270fe934"
++        }
++      }
++    },
++    {
++      "index": 37,
++      "name": "2.0 resmi kaynak uyarlamaları (CPU)",
++      "exit": 1,
++      "seconds": 118.004,
++      "started_utc": "2026-11-30T18:02:56.983719+00:00",
++      "finished_utc": "2026-11-30T18:04:54.988028+00:00",
++      "script": "37.sh",
++      "script_sha256": "69d76ba5812b5d9b4d415518239d8303457e46b79dd3263f20f296b9d5ec401b",
++      "log": "37.log",
++      "log_sha256": "371aadec7cf3c3e409f89152fd83a91139f46ecc2030a78c5669bba6e611f09d",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/37.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-37/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 2252,
++        "source_bytes": 215958,
++        "manifest": {
++          "path": "group-evidence/group-37/manifest.json.gz",
++          "sha256": "d3f8b034986876e1dee3d74164ea34977fd886e06c333f71ce37e1277742ab3a",
++          "bytes": 22353,
++          "encoding": "gzip",
++          "uncompressed_bytes": 1381490,
++          "uncompressed_sha256": "eb60cb85fe705c2577074b5c664ed288b095877353c61d51592196804a79c4b4"
++        }
++      }
++    },
++    {
++      "index": 38,
++      "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)",
++      "exit": 0,
++      "seconds": 35.492,
++      "started_utc": "2026-11-30T18:02:57.078485+00:00",
++      "finished_utc": "2026-11-30T18:03:32.570471+00:00",
++      "script": "38.sh",
++      "script_sha256": "8b25ece523218193fea003f3eebe93612251b269159fb828ccf4e01545fb0d49",
++      "log": "38.log",
++      "log_sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/38.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-38/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-38/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-38/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-38/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 35,
++        "source_bytes": 32266,
++        "manifest": {
++          "path": "group-evidence/group-38/manifest.json",
++          "sha256": "d00b5854125210b4197e1a79b38c55aa31d3339135f6485f4fa0878643d7b249",
++          "bytes": 15850,
++          "encoding": "identity",
++          "uncompressed_bytes": 15850,
++          "uncompressed_sha256": "d00b5854125210b4197e1a79b38c55aa31d3339135f6485f4fa0878643d7b249"
++        }
++      }
++    },
++    {
++      "index": 39,
++      "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)",
++      "exit": 0,
++      "seconds": 3.131,
++      "started_utc": "2026-11-30T18:03:11.795135+00:00",
++      "finished_utc": "2026-11-30T18:03:14.926611+00:00",
++      "script": "39.sh",
++      "script_sha256": "b1b35faef805b248072e8b0d835695dba26a80d8fd038fe76994ffb65bf71079",
++      "log": "39.log",
++      "log_sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/39.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-39/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-39/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-39/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-39/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 45,
++        "source_bytes": 10872,
++        "manifest": {
++          "path": "group-evidence/group-39/manifest.json",
++          "sha256": "030d8fe305b8ba772fd52b94f523321b4e4f4a1c3624668b2476d32328372945",
++          "bytes": 20656,
++          "encoding": "identity",
++          "uncompressed_bytes": 20656,
++          "uncompressed_sha256": "030d8fe305b8ba772fd52b94f523321b4e4f4a1c3624668b2476d32328372945"
++        }
++      }
++    },
++    {
++      "index": 40,
++      "name": "2.3.8.1 Daniel GPU sıralaması ve kaynak ömrü (CPU)",
++      "exit": 0,
++      "seconds": 5.735,
++      "started_utc": "2026-11-30T18:03:14.985909+00:00",
++      "finished_utc": "2026-11-30T18:03:20.720583+00:00",
++      "script": "40.sh",
++      "script_sha256": "74130264303fe559b672ee50d32961e64f2944610d99f12c070a9b51eba71dc5",
++      "log": "40.log",
++      "log_sha256": "406fa8ca39edec2ac4a5d5a7096316ff4b54c5dc5771e80f97ae983b24bddee2",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/40.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-40/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-40/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-40/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-40/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 2,
++        "source_bytes": 4341,
++        "manifest": {
++          "path": "group-evidence/group-40/manifest.json",
++          "sha256": "751977567a38a604cb984e1ae22ec9763e2c39984ffef14970b817f5fe23ec3d",
++          "bytes": 980,
++          "encoding": "identity",
++          "uncompressed_bytes": 980,
++          "uncompressed_sha256": "751977567a38a604cb984e1ae22ec9763e2c39984ffef14970b817f5fe23ec3d"
++        }
++      }
++    },
++    {
++      "index": 41,
++      "name": "2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU ve yazılımsal Vulkan)",
++      "exit": 0,
++      "seconds": 59.24,
++      "started_utc": "2026-11-30T18:05:37.956914+00:00",
++      "finished_utc": "2026-11-30T18:06:37.197070+00:00",
++      "script": "41.sh",
++      "script_sha256": "df1ed1bca92c039e51402fb91fb5c077ae0dee0529abee30136212f19af3ac78",
++      "log": "41.log",
++      "log_sha256": "50f0a4f2f80c18cd7842f143120f131d3b7d904391ec1b01b1b439537bbdf2e2",
++      "exclusive": true,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/41.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-41/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-41/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-41/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-41/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 127,
++        "source_bytes": 80236,
++        "manifest": {
++          "path": "group-evidence/group-41/manifest.json",
++          "sha256": "644f49b0750a284447a5df055dac5cbd3bc891880220faae77cc8a70768b681d",
++          "bytes": 58416,
++          "encoding": "identity",
++          "uncompressed_bytes": 58416,
++          "uncompressed_sha256": "644f49b0750a284447a5df055dac5cbd3bc891880220faae77cc8a70768b681d"
++        }
++      }
++    },
++    {
++      "index": 42,
++      "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)",
++      "exit": 0,
++      "seconds": 67.22,
++      "started_utc": "2026-11-30T18:03:17.382000+00:00",
++      "finished_utc": "2026-11-30T18:04:24.602402+00:00",
++      "script": "42.sh",
++      "script_sha256": "7dd761fd816a97e30eb955cfb296f4cd7097b5c8337ce172ea5020187607b777",
++      "log": "42.log",
++      "log_sha256": "b683d59dc47b557db4d678413e40edb2704ecb9704e39cd21a478a9f497f9bac",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/42.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-42/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-42/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-42/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-42/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 7,
++        "source_bytes": 4072,
++        "manifest": {
++          "path": "group-evidence/group-42/manifest.json",
++          "sha256": "10d7e9f2b22789ff0997e8d98ae8883f2ec9fb9f89ebf9b1c9a56a5ace768a6d",
++          "bytes": 3308,
++          "encoding": "identity",
++          "uncompressed_bytes": 3308,
++          "uncompressed_sha256": "10d7e9f2b22789ff0997e8d98ae8883f2ec9fb9f89ebf9b1c9a56a5ace768a6d"
++        }
++      }
++    },
++    {
++      "index": 43,
++      "name": "1.02 kare sözleşmesi, kayıt, x86 süre sınırı, F5 ve tanılama",
++      "exit": 0,
++      "seconds": 34.384,
++      "started_utc": "2026-11-30T18:03:20.745078+00:00",
++      "finished_utc": "2026-11-30T18:03:55.128862+00:00",
++      "script": "43.sh",
++      "script_sha256": "740b593bb9d3bb1a2d04ce93a4c539258af5113d2f146ec08b370ec5d92827b1",
++      "log": "43.log",
++      "log_sha256": "d5a936c209de4936832b2ac58cb07767ddaad79a45a611b5a9103fbdbda95f94",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/43.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-43/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-43/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-43/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-43/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 239,
++        "source_bytes": 257595,
++        "manifest": {
++          "path": "group-evidence/group-43/manifest.json",
++          "sha256": "e129f3a62b1fc7d27b3fc92dd615543146062ff567de9d0d1f95776026d8647f",
++          "bytes": 107158,
++          "encoding": "identity",
++          "uncompressed_bytes": 107158,
++          "uncompressed_sha256": "e129f3a62b1fc7d27b3fc92dd615543146062ff567de9d0d1f95776026d8647f"
++        }
++      }
++    },
++    {
++      "index": 44,
++      "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)",
++      "exit": 1,
++      "seconds": 186.818,
++      "started_utc": "2026-11-30T17:59:01.370533+00:00",
++      "finished_utc": "2026-11-30T18:02:08.188523+00:00",
++      "script": "44.sh",
++      "script_sha256": "9437820a212f2c29106b26c980053cdd7f7f479679f7fb0a1dff6c047524016b",
++      "log": "44.log",
++      "log_sha256": "7f3256ea7e0a19e4beed15850d02c76130333892b42dc17123cc62bdcd940cb7",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/44.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-44/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 644,
++        "source_bytes": 179881,
++        "manifest": {
++          "path": "group-evidence/group-44/manifest.json.gz",
++          "sha256": "44c8ee8e3d05882cbc2a0ae121b95af1d68aa532e92460c6d4f55254edef9059",
++          "bytes": 34594,
++          "encoding": "gzip",
++          "uncompressed_bytes": 298590,
++          "uncompressed_sha256": "3ace40bf5009a859ba8a5a470ed21d24baedf67fb85384390e2c91738a3c2081"
++        }
++      }
++    },
++    {
++      "index": 45,
++      "name": "1.04 rapor düzeltmeleri, AE replay, COM ve gönderim sınırları (CPU)",
++      "exit": 0,
++      "seconds": 117.678,
++      "started_utc": "2026-11-30T18:03:32.641382+00:00",
++      "finished_utc": "2026-11-30T18:05:30.319070+00:00",
++      "script": "45.sh",
++      "script_sha256": "7a97aadddb2fd9ec26f75dca31792d21f156f9095af8df0263b03821a0817fde",
++      "log": "45.log",
++      "log_sha256": "da503b41b61600bb0d4b25065b514a8ea2465c95d77b4fc060b2de2d69c62d53",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/45.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-45/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-45/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-45/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-45/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 382,
++        "source_bytes": 194284,
++        "manifest": {
++          "path": "group-evidence/group-45/manifest.json",
++          "sha256": "af42967843f8946d7c04eaa19fa0998df837b5e25ff730547551e4d0fe847a55",
++          "bytes": 183802,
++          "encoding": "identity",
++          "uncompressed_bytes": 183802,
++          "uncompressed_sha256": "af42967843f8946d7c04eaa19fa0998df837b5e25ff730547551e4d0fe847a55"
++        }
++      }
++    },
++    {
++      "index": 46,
++      "name": "1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)",
++      "exit": 0,
++      "seconds": 346.299,
++      "started_utc": "2026-11-30T17:59:01.369319+00:00",
++      "finished_utc": "2026-11-30T18:04:47.668181+00:00",
++      "script": "46.sh",
++      "script_sha256": "011bc94bb266464d3fe3ffc8a5b51be5849c0451d3177c34ef7baa99250fbd56",
++      "log": "46.log",
++      "log_sha256": "6742c431d8c51afea3a78aab4883d4bdb6278606d15c09f5faa5b52cbc9093e7",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/46.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-46/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-46/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-46/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-46/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 494,
++        "source_bytes": 546844,
++        "manifest": {
++          "path": "group-evidence/group-46/manifest.json.gz",
++          "sha256": "52c27cd4cbf06841d069f36d0438b39c0498440687e2478930f13d11f8305aa3",
++          "bytes": 27386,
++          "encoding": "gzip",
++          "uncompressed_bytes": 231538,
++          "uncompressed_sha256": "ceadc51dfe6370ece937b3b31994523d6f31b4363773f7bfc71557bc2029c2bc"
++        }
++      }
++    },
++    {
++      "index": 47,
++      "name": "1.1 mevcut kare üretimi HUD ve sağlayıcı hata yolları (CPU)",
++      "exit": 0,
++      "seconds": 11.678,
++      "started_utc": "2026-11-30T18:03:55.518095+00:00",
++      "finished_utc": "2026-11-30T18:04:07.196034+00:00",
++      "script": "47.sh",
++      "script_sha256": "0a5c9795cfb1d1c594983a250fca66bd85b6c57aae3544da90b52c51019ce7a1",
++      "log": "47.log",
++      "log_sha256": "69243161fd9491ea8ae102919388354c79caf47b0da026ea28a0ed71bf5b14fe",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/47.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-47/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-47/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-47/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-47/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 104,
++        "source_bytes": 19966,
++        "manifest": {
++          "path": "group-evidence/group-47/manifest.json",
++          "sha256": "110abf34461f2c20ce5aa04238a9eec33d96aaa134a591cf6d6d776900291b8d",
++          "bytes": 48498,
++          "encoding": "identity",
++          "uncompressed_bytes": 48498,
++          "uncompressed_sha256": "110abf34461f2c20ce5aa04238a9eec33d96aaa134a591cf6d6d776900291b8d"
++        }
++      }
++    },
++    {
++      "index": 48,
++      "name": "1.1 HF4 CoreGuides alt aşama ve durum okuyucu sürekliliği (CPU)",
++      "exit": 0,
++      "seconds": 41.69,
++      "started_utc": "2026-11-30T18:04:07.289588+00:00",
++      "finished_utc": "2026-11-30T18:04:48.980091+00:00",
++      "script": "48.sh",
++      "script_sha256": "279e6178eb8d6304ff0378678f0796a11c87c3df486240d7043f49532e98798d",
++      "log": "48.log",
++      "log_sha256": "399438d2e323236d2b7579dec97f8e26b92c42a3fca32584060116eff96da364",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/48.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-48/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-48/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-48/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-48/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 13,
++        "source_bytes": 37785,
++        "manifest": {
++          "path": "group-evidence/group-48/manifest.json",
++          "sha256": "32caa56a73bd76ddfe6c3e523d29816037f33947105671cd27024fa486464318",
++          "bytes": 6028,
++          "encoding": "identity",
++          "uncompressed_bytes": 6028,
++          "uncompressed_sha256": "32caa56a73bd76ddfe6c3e523d29816037f33947105671cd27024fa486464318"
++        }
++      }
++    },
++    {
++      "index": 49,
++      "name": "HF7 süreç başına Daniel ayar dosyaları (CPU)",
++      "exit": 0,
++      "seconds": 7.143,
++      "started_utc": "2026-11-30T18:04:24.622989+00:00",
++      "finished_utc": "2026-11-30T18:04:31.765978+00:00",
++      "script": "49.sh",
++      "script_sha256": "22e712a416ebec99c8076790871101d46ea414cf72e2e7e8cb38399e9000e705",
++      "log": "49.log",
++      "log_sha256": "bdb139bbfa0a7ae8000301926f51f6328ffb28c4aca70188800de0a324e7d78b",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/49.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-49/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-49/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-49/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-49/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 5,
++        "source_bytes": 494,
++        "manifest": {
++          "path": "group-evidence/group-49/manifest.json",
++          "sha256": "f23dcb0e0bbf5515d0fe1241c5a0fad5f29a6d296c6cfb870c10a1adb3a49366",
++          "bytes": 2484,
++          "encoding": "identity",
++          "uncompressed_bytes": 2484,
++          "uncompressed_sha256": "f23dcb0e0bbf5515d0fe1241c5a0fad5f29a6d296c6cfb870c10a1adb3a49366"
++        }
++      }
++    },
++    {
++      "index": 50,
++      "name": "HF7 Daniel hazırlık aşamaları (CPU)",
++      "exit": 0,
++      "seconds": 14.194,
++      "started_utc": "2026-11-30T18:04:31.879570+00:00",
++      "finished_utc": "2026-11-30T18:04:46.073918+00:00",
++      "script": "50.sh",
++      "script_sha256": "b9e3ddc65c4260f30f869e06756fb752e025b3606f9404ca5dae211d970b3794",
++      "log": "50.log",
++      "log_sha256": "b7c5d693714ff5184734ff3f334a9cce885e01ae3b27d11c59b1eaa76ede7a79",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/50.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-50/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-50/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-50/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-50/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 21,
++        "source_bytes": 2228,
++        "manifest": {
++          "path": "group-evidence/group-50/manifest.json",
++          "sha256": "c2e159c194620d0ff12555973292ef12127ca0074583c70391f704c0dfc794e4",
++          "bytes": 9290,
++          "encoding": "identity",
++          "uncompressed_bytes": 9290,
++          "uncompressed_sha256": "c2e159c194620d0ff12555973292ef12127ca0074583c70391f704c0dfc794e4"
++        }
++      }
++    },
++    {
++      "index": 51,
++      "name": "HF7 Present kilit sahipliği (CPU)",
++      "exit": 0,
++      "seconds": 12.958,
++      "started_utc": "2026-11-30T18:04:46.142634+00:00",
++      "finished_utc": "2026-11-30T18:04:59.101074+00:00",
++      "script": "51.sh",
++      "script_sha256": "199c4ccac061d4e87cd21647c15adf348a13399ade6e1d897f99cfcbb6c09991",
++      "log": "51.log",
++      "log_sha256": "6b9199229051c4982effd6838d6114e1335d6f9841cff37be180140105dea555",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/51.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-51/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-51/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-51/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-51/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 21,
++        "source_bytes": 13521,
++        "manifest": {
++          "path": "group-evidence/group-51/manifest.json",
++          "sha256": "48b82d59d15a4fbc4ec7937b645f53e9331207b1794b7f6564e598111ff99535",
++          "bytes": 9280,
++          "encoding": "identity",
++          "uncompressed_bytes": 9280,
++          "uncompressed_sha256": "48b82d59d15a4fbc4ec7937b645f53e9331207b1794b7f6564e598111ff99535"
++        }
++      }
++    },
++    {
++      "index": 52,
++      "name": "HF7 hazırlık ve doktor raporları (CPU)",
++      "exit": 0,
++      "seconds": 5.942,
++      "started_utc": "2026-11-30T18:04:48.063847+00:00",
++      "finished_utc": "2026-11-30T18:04:54.006283+00:00",
++      "script": "52.sh",
++      "script_sha256": "d117da4c598654c5ed2081f0ca8a5e8460bc2b14ded4dd7be8a4c45e36aceec4",
++      "log": "52.log",
++      "log_sha256": "460513cf6c75668289ede3045d78e5b9e96c77ca758874eb704729c1220d8a11",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/52.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-52/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-52/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-52/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-52/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 17,
++        "source_bytes": 246292,
++        "manifest": {
++          "path": "group-evidence/group-52/manifest.json",
++          "sha256": "51b31da3354105cea9d2e34f69df43890ea9a9005f2da2c3187dbfa7288ad9e5",
++          "bytes": 7568,
++          "encoding": "identity",
++          "uncompressed_bytes": 7568,
++          "uncompressed_sha256": "51b31da3354105cea9d2e34f69df43890ea9a9005f2da2c3187dbfa7288ad9e5"
++        }
++      }
++    },
++    {
++      "index": 53,
++      "name": "HF7 tam paket kimliği ve kurulum kanıtı yardımcıları (CPU)",
++      "exit": 0,
++      "seconds": 0.268,
++      "started_utc": "2026-11-30T18:04:49.015824+00:00",
++      "finished_utc": "2026-11-30T18:04:49.283764+00:00",
++      "script": "53.sh",
++      "script_sha256": "02a4a242259ce26a21f96cd33f54e3549f250bb4d19b0af73025ea331f74f838",
++      "log": "53.log",
++      "log_sha256": "db98870f301ec7f463706c1e4027716161656867ee356d32d04f5c7afe5d618a",
++      "exclusive": false,
++      "command": [
++        "bash",
++        "/tmp/lemmylevni-115-current/final-cpu/53.sh"
++      ],
++      "cwd": "/workspace/lemmylevni-src",
++      "temporary_environment": {
++        "RUNNER_TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-53/runner",
++        "TMPDIR": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-53/tmp",
++        "TMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-53/tmp",
++        "TEMP": "/tmp/lemmylevni-115-current/final-cpu/runner-temp/group-53/tmp"
++      },
++      "retained_evidence": {
++        "schema": 1,
++        "storage_scope": "release-only",
++        "file_count": 0,
++        "source_bytes": 0,
++        "manifest": {
++          "path": "group-evidence/group-53/manifest.json",
++          "sha256": "084c37803b0153a48fa6c9a1f6c622c9a1cbd5f122b1dc22088150fb865dab92",
++          "bytes": 102,
++          "encoding": "identity",
++          "uncompressed_bytes": 102,
++          "uncompressed_sha256": "084c37803b0153a48fa6c9a1f6c622c9a1cbd5f122b1dc22088150fb865dab92"
++        }
++      }
++    }
++  ],
++  "passed": false,
++  "passed_groups": 51,
++  "failed_groups": 2,
++  "skipped_groups": 0,
++  "seconds": 459.283,
++  "started_utc": "2026-11-30T17:59:01.368330+00:00",
++  "finished_utc": "2026-11-30T18:06:40.651339+00:00",
++  "execution_environment": {
++    "PYTHONDONTWRITEBYTECODE": "1",
++    "ASAN_OPTIONS": "detect_leaks=0",
++    "LSAN_OPTIONS": "detect_leaks=0",
++    "LEMMYLEVNI_DXC": "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
++    "LEMMYLEVNI_VULKAN_ICD": "/workspace/lemmylevni-tools/software-vulkan/lavapipe.json",
++    "LEMMYLEVNI_TEST_VK_ICD": "/workspace/lemmylevni-tools/software-vulkan/lavapipe.json",
++    "PWSH": "/workspace/lemmylevni-tools/pwsh-7.4.6/pwsh"
++  },
++  "orchestration": {
++    "kind": "final-pinned-workflow-runner",
++    "path": "/workspace/lemmylevni-src/packaging/v115/run_cpu.py",
++    "sha256": "9b23cda24d6eb8ebfbfce08e8fe17d9e1b1acf9131f34570a801cbb7c908d8fc",
++    "workers": 6,
++    "exclusive_groups": [
++      36,
++      41
++    ]
++  },
++  "fixture": false,
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false,
++  "scope": "All 53 committed workflow groups executed locally on the final 1.1.5 source using the rebuilt pinned support environment."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/raw-log-fidelity.json b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/raw-log-fidelity.json
+new file mode 100644
+index 00000000..93a0c09a
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/raw-log-fidelity.json
+@@ -0,0 +1,16 @@
++{
++  "reason": "Preserve original process log bytes and recorded digests; trailing whitespace is actual stdout, not source code.",
++  "code_whitespace_check_passed": true,
++  "files": [
++    {
++      "path": "docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-37.log",
++      "sha256": "371aadec7cf3c3e409f89152fd83a91139f46ecc2030a78c5669bba6e611f09d",
++      "raw_bytes_preserved": true
++    },
++    {
++      "path": "docs/superpowers/evidence/2026-11-30-d-115/attempt1/cpu-44.log",
++      "sha256": "7f3256ea7e0a19e4beed15850d02c76130333892b42dc17123cc62bdcd940cb7",
++      "raw_bytes_preserved": true
++    }
++  ]
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-d-115/attempt1/result.json b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/result.json
+new file mode 100644
+index 00000000..05eecfb7
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-d-115/attempt1/result.json
+@@ -0,0 +1,106 @@
++{
++  "status": "first_final_acceptance_rejected",
++  "acceptance_attempt": 1,
++  "source_revision": "67f8a5d87e2260262af34ef16c68149c264495ef",
++  "source_tree": "6438f6acb9a63ce7eb8a4a39a2906ce97ac822c7",
++  "cpu": {
++    "passed": 51,
++    "failed": 2,
++    "skipped": 0,
++    "seconds": 459.283,
++    "source_unchanged": true,
++    "failed_groups": [
++      37,
++      44
++    ]
++  },
++  "reason": "The D version bump exposed two stale live-current 1.1.4 test expectations. Product algorithms, historical release pins and assertions were not changed.",
++  "final_item_commands": [
++    {
++      "item": "E1",
++      "passed": true,
++      "exit_code": 0,
++      "counts": {
++        "cases": 5
++      }
++    },
++    {
++      "item": "E2",
++      "passed": true,
++      "exit_code": 0,
++      "counts": {
++        "contracts": 5,
++        "unit.executed_cases": 7,
++        "shared_source_checks": 10,
++        "baseline_safety.result.cases": 68,
++        "candidate_safety.result.cases": 69,
++        "closed_equality": 68
++      }
++    },
++    {
++      "item": "E3",
++      "passed": true,
++      "exit_code": 0,
++      "counts": {
++        "source_contracts": 4,
++        "shared_production": 5,
++        "baseline.cases": 10,
++        "current.cases": 24,
++        "closed_raw_byte_comparisons": 10
++      }
++    },
++    {
++      "item": "E4",
++      "passed": true,
++      "exit_code": 0,
++      "counts": {
++        "source_contracts": 3,
++        "shared_production": 8,
++        "compile": 8,
++        "baseline.cases": 15,
++        "current.cases": 15,
++        "experimental_cases": 6,
++        "closed_comparisons": 15
++      }
++    },
++    {
++      "item": "D",
++      "passed": true,
++      "exit_code": 0,
++      "counts": {
++        "unittest_log": 7
++      }
++    }
++  ],
++  "narrow_correction": {
++    "files": [
++      {
++        "path": "packaging/v110/test_historical_contracts.py",
++        "before_sha256": "f15b3cc594c23f1e3b5ec61f0da79d63fdae5642903a66228724d63185f899ae",
++        "after_sha256": "77bd8cbf80ad63fb44b1ce517ef45d2ca65096737a7cb4f5619b5994651df887"
++      },
++      {
++        "path": "tests/test_nr_build_contract164.py",
++        "before_sha256": "72bbd8545fef32e35170e14f618c2e28a13c42c5aa8654b5ecd28dc6d192c35c",
++        "after_sha256": "4192f4ab1ba3f2c8bb2eb25f04cedaea888629752c0f10631533614fa272eb2e"
++      }
++    ],
++    "targeted_existing_tests": {
++      "historical_live_version": 1,
++      "nr_build_contract": 12,
++      "failures": 0
++    },
++    "independent_read_only_review": "Only live-current expected versions changed; no assertion removed, weakened, skipped, or made conditional. Upstream 10.0.0 and historical fixtures preserved."
++  },
++  "remaining": "Commit and verify patch backup, then execute second full acceptance on the new frozen source. No native product build has run on the rejected first source.",
++  "external_evidence": {
++    "filename": "Lemmylevni-1.1.5-D-Ilk-Deneme-Kanitlar.tar.xz",
++    "bytes": 3066736,
++    "sha256": "af0edbb92aeafc20fdac9bdd9f719a5ff6c2352639dbc39fba9321de8aea698d",
++    "contents": [
++      "full first final CPU results, preserved inner results and logs",
++      "full first final item results and artifacts",
++      "targeted existing-test correction GREEN logs"
++    ]
++  }
++}
+diff --git a/packaging/v110/test_historical_contracts.py b/packaging/v110/test_historical_contracts.py
+index 6072b828..6759a407 100644
+--- a/packaging/v110/test_historical_contracts.py
++++ b/packaging/v110/test_historical_contracts.py
+@@ -17,7 +17,7 @@ class CurrentVersionContract(unittest.TestCase):
+     def test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate(self):
+         header = ROOT / 'OptiScaler/resource.h'
+         text = header.read_text(encoding='utf-8-sig')
+-        for name, expected in [('VER_FORK_VERSION', '1.1.4'), ('VER_FORK_RELEASE_BUILD', 'release-1.1.4')]:
++        for name, expected in [('VER_FORK_VERSION', '1.1.5'), ('VER_FORK_RELEASE_BUILD', 'release-1.1.5')]:
+             self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
+         compiler = shutil.which('c++')
+         self.assertIsNotNone(compiler)
+@@ -27,15 +27,15 @@ class CurrentVersionContract(unittest.TestCase):
+ #include <string_view>
+ constexpr unsigned file[] = {VER_FILE_VERSION};
+ constexpr unsigned product[] = {VER_PRODUCT_VERSION};
+-static_assert(file[0] == 1 && file[1] == 1 && file[2] == 4 && file[3] == 0);
+-static_assert(product[0] == 1 && product[1] == 1 && product[2] == 4 && product[3] == 0);
++static_assert(file[0] == 1 && file[1] == 1 && file[2] == 5 && file[3] == 0);
++static_assert(product[0] == 1 && product[1] == 1 && product[2] == 5 && product[3] == 0);
+ static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
+-static_assert(std::string_view(VER_FORK_VERSION) == "1.1.4");
+-static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "release-1.1.4");
+-static_assert(std::string_view(VER_FILE_VERSION_STR) == "1.1.4");
+-static_assert(std::string_view(VER_PRODUCT_VERSION_STR) == "1.1.4");
+-static_assert(std::string_view(VER_FORK_LABEL) == "1.1.4");
+-static_assert(std::string_view(VER_DISPLAY_VERSION_STR) == "1.1.4-lemmylevni (Debug) (Debug Build)");
++static_assert(std::string_view(VER_FORK_VERSION) == "1.1.5");
++static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "release-1.1.5");
++static_assert(std::string_view(VER_FILE_VERSION_STR) == "1.1.5");
++static_assert(std::string_view(VER_PRODUCT_VERSION_STR) == "1.1.5");
++static_assert(std::string_view(VER_FORK_LABEL) == "1.1.5");
++static_assert(std::string_view(VER_DISPLAY_VERSION_STR) == "1.1.5-lemmylevni (Debug) (Debug Build)");
+ '''
+         result = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
+                                  '-I', str(header.parent), '-'], input=source, text=True,
+diff --git a/tests/test_nr_build_contract164.py b/tests/test_nr_build_contract164.py
+index 068dd4ba..02dc5828 100644
+--- a/tests/test_nr_build_contract164.py
++++ b/tests/test_nr_build_contract164.py
+@@ -118,8 +118,8 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
+         focused_hashes = json.loads(focused.read_text())
+         self.assertTrue(set(VERSION_INPUTS).issubset(focused_hashes))
+         self.assertEqual(result['version_source_sha256'], {name: snapshot['files'][name] for name in VERSION_INPUTS})
+-        self.assertEqual(result['pe_version']['file_version'], [1, 1, 4, 0])
+-        self.assertEqual(result['pe_version']['product_version_string'], '1.1.4')
++        self.assertEqual(result['pe_version']['file_version'], [1, 1, 5, 0])
++        self.assertEqual(result['pe_version']['product_version_string'], '1.1.5')
+         self.assertEqual(result['version_resource_tool_sha256'], hashlib.sha256(
+             (self.tools / 'usr/lib/llvm-20/bin/llvm-rc').read_bytes()).hexdigest())
+         self.assertEqual(result['compiled_translation_units'], 7)
+-- 
+2.56.1
+

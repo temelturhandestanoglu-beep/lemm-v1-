@@ -8,3 +8,4 @@
 0008-Revert-E5-shared-fence-candidate.patch
 0009-E4-cleanup-after-E5-rollback.patch
 0010-D-freeze-1.1.5-experimental-package.patch
+0011-D-fix-live-version-contracts.patch
