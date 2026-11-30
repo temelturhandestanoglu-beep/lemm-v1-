@@ -1,0 +1,120 @@
+{
+  "passed": true,
+  "compile_exit_code": 0,
+  "command": [
+    "c++",
+    "-include",
+    "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/present_progress_fixture.h",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "-I/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/wait-cap/nr-cap.cpp",
+    "-o",
+    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/wait-cap/nr-cap"
+  ],
+  "cases": [
+    {
+      "case": "300ms",
+      "exit_code": 0,
+      "output": "present_wait_ms=100 admitted=0 stopped=0\nPASS 300ms\n"
+    },
+    {
+      "case": "completion-300ms",
+      "exit_code": 0,
+      "output": "present_wait_ms=100 held_back=1 stopped=0\nPASS completion-300ms\n"
+    },
+    {
+      "case": "shared-budget",
+      "exit_code": 0,
+      "output": "present_wait_ms=100 held_back=1 stopped=0\nPASS shared-budget\n"
+    },
+    {
+      "case": "post-300ms",
+      "exit_code": 0,
+      "output": "post_present_wait_ms=100\nPASS post-300ms\n"
+    },
+    {
+      "case": "5000ms",
+      "exit_code": 0,
+      "output": "largest_grant_ms=100 elapsed_ms=2000 StandDown=1\nPASS 5000ms\n"
+    },
+    {
+      "case": "limits",
+      "exit_code": 0,
+      "output": "PASS limits\n"
+    },
+    {
+      "case": "explicit-budget",
+      "exit_code": 0,
+      "output": "PASS explicit-budget\n"
+    },
+    {
+      "case": "device-removed",
+      "exit_code": 0,
+      "output": "PASS device-removed\n"
+    },
+    {
+      "case": "4000-policy",
+      "exit_code": 0,
+      "output": "PASS 4000-policy\n"
+    },
+    {
+      "case": "fg-default",
+      "exit_code": 0,
+      "output": "PASS fg-default\n"
+    },
+    {
+      "case": "fg-explicit",
+      "exit_code": 0,
+      "output": "PASS fg-explicit\n"
+    },
+    {
+      "case": "global-policy",
+      "exit_code": 0,
+      "output": "PASS global-policy\n"
+    },
+    {
+      "case": "fg-snapshot-completion",
+      "exit_code": 0,
+      "output": "fg_wait_ms=300 largest_grant_ms=4000 stopped=0\nPASS fg-snapshot-completion\n"
+    },
+    {
+      "case": "fg-ordered-completion",
+      "exit_code": 0,
+      "output": "fg_wait_ms=300 largest_grant_ms=4000 stopped=0\nPASS fg-ordered-completion\n"
+    }
+  ],
+  "source_sha256": {
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": "7e0e6771f858cebf0c5f1866ca0d8801088d218af9903353692c65035bdd1046",
+    "OptiScaler/dlssnr/amd/StallWatch.h": "99c59f3acbe5f0f10931ac5f517dcfe089a49ebe977a52ca69a22bf0d9f50b8d",
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "c43eac581c89d24c795cd65131ba8668b79e229ef63943c216975b36c35698dc"
+  },
+  "source_paths": {
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/PresentExperimental.h",
+    "OptiScaler/dlssnr/amd/StallWatch.h": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/StallWatch.h",
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/OptiScaler/dlssnr/amd/AmdBridge.cpp"
+  },
+  "requested_cases": [
+    "300ms",
+    "completion-300ms",
+    "shared-budget",
+    "post-300ms",
+    "5000ms",
+    "limits",
+    "explicit-budget",
+    "device-removed",
+    "4000-policy",
+    "fg-default",
+    "fg-explicit",
+    "global-policy",
+    "fg-snapshot-completion",
+    "fg-ordered-completion"
+  ],
+  "full_case_set": true,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "scope": "Run actual NR admission/wait and StallWatch bodies with controlled fence time."
+}

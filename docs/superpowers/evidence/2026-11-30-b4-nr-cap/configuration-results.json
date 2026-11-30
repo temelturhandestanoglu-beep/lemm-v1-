@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "compile_exit_code": 0,
+  "exit_code": 0,
+  "case_count": 9,
+  "command": [
+    "c++",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-fsanitize=undefined",
+    "-fno-sanitize-recover=all",
+    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/configuration/config.cpp",
+    "-o",
+    "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/configuration/config"
+  ],
+  "scope": "Compile actual NR cap declaration, INI read/write and CustomOptional bodies.",
+  "source_sha256": {
+    "OptiScaler/Config.h": "47cb6e350937803d4bd1ff848b91af35afe51a4f7533aba190ac5c55c94a845a",
+    "OptiScaler/Config.cpp": "bdd16d397a59389a7209effd170a411d227942a85d098afde9a0690a5535d2bc"
+  },
+  "production_sections_sha256": {
+    "OPTIONAL": "a99b394b18cae9debb45d8a7ac31d518529a1c7bf91f11f9067ceeebe18f3b9c",
+    "INTEGER": "5672d559894ecf45b0d7b87fb8352afac41a96d0c040d77b081ed5ac8e97a166",
+    "DECLARATION": "869d2d1d7acd67b03025047d6d3b1168dbc2736bd3b837e79f81e57b32ba89e3",
+    "LOAD": "9036b39161e3668de9e8513651bea2ea7fbba68b7e06d39053785b30186d939c",
+    "SAVE": "68e80ed4529b903e10cd16e88042cb1dbea10dcf63df6c2a11f7bb6498e9bf9f"
+  },
+  "windows_executed": false,
+  "gpu_executed": false
+}

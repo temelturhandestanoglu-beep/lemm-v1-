@@ -1,0 +1,180 @@
+{
+  "item": "B4",
+  "attempt": 2,
+  "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+  "working_source": true,
+  "source_unchanged": true,
+  "protected_sources_unchanged": {
+    "OptiScaler/telemetry/FramePacing.h": true,
+    "OptiScaler/dlssnr/amd/StallWatch.h": true,
+    "OptiScaler/dlssnr/amd/AmdBridge.cpp": true
+  },
+  "working_source_manifest_sha256": "7b82a1722d69853af5f309a903b42bb07eb91e1bcad9b0651b3845f51899fc0f",
+  "working_source_manifest_sha256_after": "7b82a1722d69853af5f309a903b42bb07eb91e1bcad9b0651b3845f51899fc0f",
+  "working_source_file_count": 11910,
+  "steps": [
+    {
+      "name": "wait-cap",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_nr_present_wait_cap113.py",
+        "--repo",
+        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+        "--out",
+        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/wait-cap"
+      ],
+      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+      "started_utc": "2026-11-30T01:23:42.339205+00:00",
+      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "log": "wait-cap.log",
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 2.659,
+      "finished_utc": "2026-11-30T01:23:44.998370+00:00",
+      "log_sha256": "9edcee12e0916d2a943024f8d38bba95455a05f3649f64786cd3c1a34531246c",
+      "cases": 14,
+      "report_sha256": "c7dcc1782fce937494fc3e0833bd0770d7be55c1acae710e40eccb6e44e3ce12"
+    },
+    {
+      "name": "interop",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_nr_present_interop_cap113.py",
+        "--repo",
+        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+        "--out",
+        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/interop"
+      ],
+      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+      "started_utc": "2026-11-30T01:23:44.999140+00:00",
+      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "log": "interop.log",
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 2.596,
+      "finished_utc": "2026-11-30T01:23:47.595344+00:00",
+      "log_sha256": "34c8aa611feafcffdf929025a632f6a4eefeb760dad6ac167464594eba346792",
+      "cases": 17,
+      "report_sha256": "523dd7343097be3d86ee974038ac4593c03c645d35cfe3b590c3c747bead57de"
+    },
+    {
+      "name": "configuration",
+      "command": [
+        "python3",
+        "-B",
+        "tests/test_nr_present_cap_config113.py",
+        "--repo",
+        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+        "--out",
+        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/configuration"
+      ],
+      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+      "started_utc": "2026-11-30T01:23:47.596168+00:00",
+      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "log": "configuration.log",
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 0.571,
+      "finished_utc": "2026-11-30T01:23:48.167061+00:00",
+      "log_sha256": "111196d0817a311d33512485b2d255566b50b759c257820e912b8191673fb1f8",
+      "cases": 9,
+      "report_sha256": "5deb947506a435e2c7ee64564149bd2f8514270d1256de175fd1bdb627e1dece"
+    },
+    {
+      "name": "group-07",
+      "command": [
+        "bash",
+        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/07.sh"
+      ],
+      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+      "started_utc": "2026-11-30T01:23:48.167738+00:00",
+      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "log": "group-07.log",
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 52.025,
+      "finished_utc": "2026-11-30T01:24:40.192954+00:00",
+      "log_sha256": "d05c0067d9150c4ffc9016864ae15c36e14a8e9bbe3790b544385b275abc7159"
+    },
+    {
+      "name": "group-17",
+      "command": [
+        "bash",
+        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/17.sh"
+      ],
+      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+      "started_utc": "2026-11-30T01:24:40.194463+00:00",
+      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "log": "group-17.log",
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 10.994,
+      "finished_utc": "2026-11-30T01:24:51.190651+00:00",
+      "log_sha256": "bde2ec8aec8d75afc6b37a05bf146e6897a2ac3038c1b33114c90d868d12094d"
+    },
+    {
+      "name": "group-18",
+      "command": [
+        "bash",
+        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/18.sh"
+      ],
+      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+      "started_utc": "2026-11-30T01:24:51.191718+00:00",
+      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "log": "group-18.log",
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 19.208,
+      "finished_utc": "2026-11-30T01:25:10.399951+00:00",
+      "log_sha256": "34adeb992735c04eadcdcdc2be079582c4575f3cc9fadf20ee2cdcb37e7c91fb"
+    },
+    {
+      "name": "group-21",
+      "command": [
+        "bash",
+        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/21.sh"
+      ],
+      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+      "started_utc": "2026-11-30T01:25:10.400803+00:00",
+      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "log": "group-21.log",
+      "exit_code": 0,
+      "passed": true,
+      "seconds": 16.835,
+      "finished_utc": "2026-11-30T01:25:27.235431+00:00",
+      "log_sha256": "e02f0f62036b9d54d1118e77f56f123355c945ca029fbeebdfa8af70ae752ebf"
+    },
+    {
+      "name": "group-34",
+      "command": [
+        "bash",
+        "/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/34.sh"
+      ],
+      "cwd": "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3",
+      "started_utc": "2026-11-30T01:25:27.236638+00:00",
+      "source_revision": "123c68f9631def414f46061cf3fd54cbc78b9c31",
+      "log": "group-34.log",
+      "exit_code": 1,
+      "passed": false,
+      "seconds": 11.102,
+      "finished_utc": "2026-11-30T01:25:38.338689+00:00",
+      "log_sha256": "0f899668e22a35221a003e7b912d98cfd33c085399980ef7f99771c02f0898c8"
+    }
+  ],
+  "passed": false,
+  "new_case_count": 40,
+  "canonical_groups": [
+    7,
+    17,
+    18,
+    21,
+    34
+  ],
+  "seconds": 117.494,
+  "windows_executed": false,
+  "gpu_executed": false,
+  "product_builds": 0,
+  "full_cpu_suite_run": false
+}

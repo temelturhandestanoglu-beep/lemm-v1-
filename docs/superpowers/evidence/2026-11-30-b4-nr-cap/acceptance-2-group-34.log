@@ -1,0 +1,87 @@
+query-only 0 
+partial-dispatch 0 
+stale-post 0 
+post-colour 0 
+inline-colour 0 
+inline-combined 0 
+incomplete-guides 0 
+format-retry 0 
+option-retry 0 
+same-failure-cached 0 
+partial-close-error 0 
+bypassed-off 0 
+unrelated-bypass 0 
+busy-off 0 
+busy-enabled 0 
+draw-format-flip 0 
+draw-partial-stretch 0 
+draw-restore-fail 0 
+draw-replace-outputs 0 
+system-chain 0 
+system-original 0 
+bare-name 0 
+local-copy 0 
+serve-original 0 
+nested-overlay 0 
+overlay-while-d3d 0 
+overlay-while-vk 0 
+failed-probe-retry 0 
+vk-success 0 
+vk-failed-nested 0 
+own-instance 0 
+foreign-pass-through 0 
+identify-factory 0 
+interop-factory 0 
+interop-system-factory 0 
+k32-w 0 
+k32-a 0 
+k32-exw-data 0 
+k32-exa-resource 0 
+kb-exw-file 0 
+k32-exw-search 0 
+luid 0 
+monitor 0 
+no-adapters 0 
+adapter-error 0 
+adapter-partial 0 
+adapter-empty-success 0 
+output-error 0 
+output-partial 0 
+output-empty-success 0 
+no-outputs 0 
+F
+======================================================================
+FAIL: test_production_admission_depth_fallback_and_lifecycle (__main__.FsrAdmission1472Test.test_production_admission_depth_fallback_and_lifecycle)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_fsr_admission_1472.py", line 426, in test_production_admission_depth_fallback_and_lifecycle
+    self.assertEqual(build.returncode, 0, 'HARNESS COMPILE ERROR:\n' + build.stderr)
+AssertionError: 1 != 0 : HARNESS COMPILE ERROR:
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp: In member function ‘bool AmdPresentExperimental::ContextFixture::Frame(ID3D12Resource*, bool)’:
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:384:30: warning: unused variable ‘danielQueueMatches’ [-Wunused-variable]
+  384 |   Model* daniel=nullptr;bool danielQueueMatches=false;
+      |                              ^~~~~~~~~~~~~~~~~~
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp: In member function ‘bool Presenter::Present(ID3D12Resource*)’:
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:574:29: error: ‘GuideReadLease’ is not a member of ‘AmdPresentExperimental’
+  574 |     AmdPresentExperimental::GuideReadLease fgReadLease;
+      |                             ^~~~~~~~~~~~~~
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:581:48: error: ‘struct XeFG_Dx12’ has no member named ‘GuideReadQueue’
+  581 |         auto* fgReadQueue=xeReader ? xeReader->GuideReadQueue(_fgSwapChain) : nullptr;
+      |                                                ^~~~~~~~~~~~~~
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp: In lambda function:
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:604:71: error: ‘fgReadLease’ was not declared in this scope
+  604 |                                                          fgReadQueue,&fgReadLease);
+      |                                                                       ^~~~~~~~~~~
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp: In member function ‘bool Presenter::Present(ID3D12Resource*)’:
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:771:46: error: ‘struct AmdPresentExperimental::Guides’ has no member named ‘estimate’
+  771 |             const bool readerMatches=!guides.estimate.confidence.sampleSerial ||
+      |                                              ^~~~~~~~
+/workspace/scratch/c18ac65890af/evidence/B4-acceptance-2/group-34-runner-temp/tmpnj5ome33/fsr-admission.cpp:772:85: error: ‘struct XeFG_Dx12’ has no member named ‘GuideReadQueue’
+  772 |                 (xeReader && xeReader==_fg && fgReadQueue && fgReadQueue==xeReader->GuideReadQueue(_fgSwapChain));
+      |                                                                                     ^~~~~~~~~~~~~~
+
+
+----------------------------------------------------------------------
+Ran 1 test in 2.042s
+
+FAILED (failures=1)

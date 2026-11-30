@@ -1,0 +1,20 @@
+{
+  "item": "B4",
+  "attempt": 1,
+  "accepted": false,
+  "decision": "rejected_by_review",
+  "reason": "NR-only cap was also applied to existing guides=true snapshot/ordered-F5 nonpipelined completion path; preserve its historical default release wait.",
+  "behavioral_tests_passed": 38,
+  "canonical_passed": [
+    7,
+    21
+  ],
+  "canonical_compile_failed": [
+    17,
+    18,
+    34
+  ],
+  "product_source_sha256": "d3fb9dfa9797e89eb64a08c7e1c6b2175c19ee653fbb2d9491f121b1368c24f7",
+  "next_full_acceptance_attempt": 2,
+  "maximum_full_acceptance_attempts": 2
+}
