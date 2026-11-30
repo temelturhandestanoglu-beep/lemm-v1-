@@ -1,0 +1,1721 @@
+From d5740df83369ef25a17d12f2b1f2d7d175b017d0 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 03:36:46 +0300
+Subject: [PATCH] fix(dx9): retain shared input through recoverable late
+ answers
+
+---
+ .../evidence/2026-11-30-b2-late/README.md     |  91 +++++
+ .../acceptance-1-results.json                 |  94 +++++
+ .../green-late-results.json                   | 115 ++++++
+ .../2026-11-30-b2-late/red-results.json       | 115 ++++++
+ .../test_bridge_deferred_162.py.log           |   1 +
+ .../test_bridge_not_issued_r5hf2.py.log       |   5 +
+ .../test_dx9_adapter_237.py.log               |  10 +
+ .../test_dx9_late_113.py.log                  |  18 +
+ .../test_exchange_hf2.py.log                  |  50 +++
+ .../test_host_deadline102.py.log              |  43 +++
+ .../test_host_deadline103.py.log              |  33 ++
+ tests/dx9_late_113.cpp.in                     | 342 ++++++++++++++++++
+ tests/host_deadline103/exchange.cpp           |   2 +-
+ tests/host_deadline103/exchange_hf2.cpp       |  12 +-
+ tests/host_deadline103/native.cpp.in          |   2 +
+ tests/host_deadline103/windows.h              |   8 +
+ tests/test_dx9_late_113.py                    | 106 ++++++
+ tests/test_dx9_late_113_acceptance.py         |  65 ++++
+ tests/test_host_deadline102.py                |  20 +-
+ tools/dx9-x86/bridge.h                        |  53 ++-
+ tools/dx9-x86/dx9_exchange.h                  |  55 ++-
+ tools/dx9-x86/dx9_wire.h                      |  22 +-
+ 22 files changed, 1226 insertions(+), 36 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/acceptance-1-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/green-late-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/red-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/test_bridge_deferred_162.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/test_bridge_not_issued_r5hf2.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/test_dx9_adapter_237.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/test_dx9_late_113.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/test_exchange_hf2.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/test_host_deadline102.py.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-b2-late/test_host_deadline103.py.log
+ create mode 100644 tests/dx9_late_113.cpp.in
+ create mode 100644 tests/test_dx9_late_113.py
+ create mode 100644 tests/test_dx9_late_113_acceptance.py
+
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/README.md b/docs/superpowers/evidence/2026-11-30-b2-late/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..3116fbeacc36fde2067e6ce1b38d405d65c4a0d8
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/README.md
+@@ -0,0 +1,91 @@
++# B2 — DX9 late answers retain shared-input ownership
++
++## Result
++
++Acceptance attempt **1 of at most 2 passed: 160/160 cases in seven groups**.
++Attempt 2 was not used. These are Linux CPU fixtures with Win32/D3D boundaries;
++no Windows product build, Windows execution, GPU execution or game benchmark was
++performed for this item.
++
++The production changes are confined to `tools/dx9-x86/bridge.h`,
++`tools/dx9-x86/dx9_exchange.h` and `tools/dx9-x86/dx9_wire.h`.
++
++## Behavior and ownership
++
++- An attempted request that misses its answer deadline enters `Late` only while
++  the duplicated helper process handle reports `WAIT_TIMEOUT` and a
++  non-consuming pipe health check succeeds. Real transport, process and ACK
++  identity failures remain faults.
++- The original request stays outstanding. Native game presentation continues,
++  and the bridge collects its ACK before another shared-stage capture or request.
++- A late ACK still validates session, render, present, generation, viewport,
++  stage generation, frame ID and completion timestamp. It retires the original
++  shared input; a result past the soft deadline is not substituted for the
++  current game presentation.
++- Retirement occurs at the original answer deadline plus 5000 ms. The worker
++  also enforces this when the game stops polling. No poll renews the deadline.
++- More than ten distinct late requests in the latest 600 actual game Presents
++  faults. Repeated polls of one request count once. Existing fault strikes and
++  process-exit requirements for releasing quarantined inputs remain in place.
++- The host exposes no warmup API. Frame requests in the first 120 actual game
++  Presents after host readiness use a 2000 ms answer deadline and 75 ms soft
++  deadline. The window is restarted when a replacement host becomes ready.
++  Initial Build/Depth controls retain the existing 30-second startup budget;
++  the fallback only extends lifecycle frame answers.
++- A worker that has not attempted its first `WriteFile` still cannot begin
++  posting after the original answer deadline. The additional retirement period
++  applies to ownership that may already have reached the helper, preserving the
++  existing `NotIssued` contract.
++
++## RED evidence
++
++The final 18-case fixture compiled with AddressSanitizer and UndefinedBehaviorSanitizer
++against the exact original base `13618158c033429e921c77a0c854d4480dc97499`.
++It produced **14 behavioral failures and four pre-existing safety passes**.
++There were no compiler or fixture-setup failures used as RED evidence.
++
++The four base passes are dead peer, broken pipe, failed peer wait, and a 6-second
++initial Build ACK preserving its 30-second control budget. The failing cases
++cover 250 ms recovery, the grace period before final retirement, immutable stage
++ownership, rolling late counts, startup/restart deadlines, and actual validation
++of a received late ACK. `red-results.json` records each result and the base
++source hashes.
++
++The fixture includes the real `Exchange` and transport code, extracts the full
++production `Bridge`, and calls actual `Present`, `Answer`, `Receipt`, `Fault`,
++`Started` and `DrainControl`. Replaced methods are limited to host launch,
++surface/setup external boundaries and diagnostic output; the full list is in
++the result JSON. It also invokes the actual DX9 `HookPresent` for native fallback.
++
++## Acceptance command and groups
++
++```sh
++python tests/test_dx9_late_113_acceptance.py --out <new-output-directory> --attempt 1
++```
++
++| Group | Cases | Result |
++| --- | ---: | --- |
++| New actual Exchange/Bridge late cases | 18 | Pass |
++| HF2 transport and identity safety | 50 | Pass |
++| Existing host deadline 102 | 43 | Pass |
++| Existing host deadline 103 | 33 | Pass |
++| Bridge zero-wire NotIssued | 5 | Pass |
++| Bridge deferred ACK contract | 1 | Pass |
++| DX9 adapter selection | 10 | Pass |
++| Total | 160 | Pass |
++
++`acceptance-1-results.json` records the commands, exit codes and hashes of all
++three production files. `green-late-results.json` records all new cases. The
++adjacent group logs retain the complete reported fixture output.
++
++The existing 201 ms ACK case now expects successful retirement, and existing
++hard-stall cases explicitly check `Late` at the old deadline and fault at final
++retirement. The invalid host completion-time case now uses a timestamp beyond
++final retirement. Existing security, identity, partial I/O, cancellation,
++quarantine and zero-wire tests were retained.
++
++## Remaining validation
++
++These fixtures verify control flow and ownership with deterministic API
++boundaries. They do not measure real named-pipe scheduling, driver behavior or
++GPU timing. The requested final all-role product build is deferred until B7.
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/acceptance-1-results.json b/docs/superpowers/evidence/2026-11-30-b2-late/acceptance-1-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..11bb23c1c484cd82528b194fd2c5c28da205edd3
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/acceptance-1-results.json
+@@ -0,0 +1,94 @@
++{
++  "item": "B2",
++  "attempt": 1,
++  "maximum_attempts": 2,
++  "passed": true,
++  "groups": [
++    {
++      "group": "test_dx9_late_113.py",
++      "exit_code": 0,
++      "cases": 18,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_dx9_late_113.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b2-acceptance-1/test_dx9_late_113"
++      ]
++    },
++    {
++      "group": "test_exchange_hf2.py",
++      "exit_code": 0,
++      "cases": 50,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_exchange_hf2.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b2-acceptance-1/test_exchange_hf2"
++      ]
++    },
++    {
++      "group": "test_host_deadline102.py",
++      "exit_code": 0,
++      "cases": 43,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_host_deadline102.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b2-acceptance-1/test_host_deadline102"
++      ]
++    },
++    {
++      "group": "test_host_deadline103.py",
++      "exit_code": 0,
++      "cases": 33,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_host_deadline103.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b2-acceptance-1/test_host_deadline103"
++      ]
++    },
++    {
++      "group": "test_bridge_not_issued_r5hf2.py",
++      "exit_code": 0,
++      "cases": 5,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_bridge_not_issued_r5hf2.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b2-acceptance-1/test_bridge_not_issued_r5hf2"
++      ]
++    },
++    {
++      "group": "test_bridge_deferred_162.py",
++      "exit_code": 0,
++      "cases": 1,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_bridge_deferred_162.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b2-acceptance-1/test_bridge_deferred_162"
++      ]
++    },
++    {
++      "group": "test_dx9_adapter_237.py",
++      "exit_code": 0,
++      "cases": 10,
++      "command": [
++        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
++        "/workspace/scratch/c18ac65890af/lemmylevni-1.1.3/tests/test_dx9_adapter_237.py",
++        "--out",
++        "/workspace/scratch/c18ac65890af/dx9-analysis/b2-acceptance-1/test_dx9_adapter_237"
++      ]
++    }
++  ],
++  "case_count": 160,
++  "source_sha256": {
++    "tools/dx9-x86/bridge.h": "e67f6a14fa660fbb6eb4364541b6e19fa075b74c4d98de90bbe91bcdd59e7f64",
++    "tools/dx9-x86/dx9_exchange.h": "f89c2642ddcf9f53e9545d00812848312bbba4166bf16e2cb11b0c6af71e2f8e",
++    "tools/dx9-x86/dx9_wire.h": "831b946da55458a6f8a214b5cfdaa333d73fd24687652be5c1fcd8c29520f21d"
++  },
++  "windows_executed": false,
++  "gpu_executed": false,
++  "scope": "Production Exchange/TransferUntil, Bridge ownership/late/native paths, existing protocol and adapter safety"
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/green-late-results.json b/docs/superpowers/evidence/2026-11-30-b2-late/green-late-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..cb2e2d4b1f4d3d287d99d3addace12a7a05ed359
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/green-late-results.json
+@@ -0,0 +1,115 @@
++{
++  "revision": "b13b1d820cb8577797ba8b3ae012a31d591aeb97",
++  "cases": [
++    {
++      "case": "T1-250ms-ack-retires-without-quarantine",
++      "exit_code": 0,
++      "output": "PASS T1-250ms-ack-retires-without-quarantine"
++    },
++    {
++      "case": "T1-250ms-pending-is-late",
++      "exit_code": 0,
++      "output": "PASS T1-250ms-pending-is-late"
++    },
++    {
++      "case": "T2-6000ms-stall-quarantines",
++      "exit_code": 0,
++      "output": "PASS T2-6000ms-stall-quarantines"
++    },
++    {
++      "case": "T2-dead-peer-is-fault",
++      "exit_code": 0,
++      "output": "PASS T2-dead-peer-is-fault"
++    },
++    {
++      "case": "T2-broken-pipe-is-fault",
++      "exit_code": 0,
++      "output": "PASS T2-broken-pipe-is-fault"
++    },
++    {
++      "case": "T2-peer-wait-failure-is-fault",
++      "exit_code": 0,
++      "output": "PASS T2-peer-wait-failure-is-fault"
++    },
++    {
++      "case": "T3-pending-stage-never-recaptured",
++      "exit_code": 0,
++      "output": "PASS T3-pending-stage-never-recaptured"
++    },
++    {
++      "case": "T4-eleventh-late-in-600-frames-faults",
++      "exit_code": 0,
++      "output": "PASS T4-eleventh-late-in-600-frames-faults"
++    },
++    {
++      "case": "T4-repeated-poll-is-one-late",
++      "exit_code": 0,
++      "output": "PASS T4-repeated-poll-is-one-late"
++    },
++    {
++      "case": "T4-expired-lates-do-not-accumulate",
++      "exit_code": 0,
++      "output": "PASS T4-expired-lates-do-not-accumulate"
++    },
++    {
++      "case": "T5-second-startup-frame-1500ms-ack",
++      "exit_code": 0,
++      "output": "PASS T5-second-startup-frame-1500ms-ack"
++    },
++    {
++      "case": "T5-game-present120-still-warmup",
++      "exit_code": 0,
++      "output": "PASS T5-game-present120-still-warmup"
++    },
++    {
++      "case": "T5-game-present121-marks-late",
++      "exit_code": 0,
++      "output": "PASS T5-game-present121-marks-late"
++    },
++    {
++      "case": "T5-restarted-host-warmup",
++      "exit_code": 0,
++      "output": "PASS T5-restarted-host-warmup"
++    },
++    {
++      "case": "T5-startup-control-keeps30s",
++      "exit_code": 0,
++      "output": "PASS T5-startup-control-keeps30s"
++    },
++    {
++      "case": "late-session-mismatch-faults",
++      "exit_code": 0,
++      "output": "PASS late-session-mismatch-faults"
++    },
++    {
++      "case": "late-generation-mismatch-faults",
++      "exit_code": 0,
++      "output": "PASS late-generation-mismatch-faults"
++    },
++    {
++      "case": "late-frame-mismatch-faults",
++      "exit_code": 0,
++      "output": "PASS late-frame-mismatch-faults"
++    }
++  ],
++  "windows_executed": false,
++  "gpu_executed": false,
++  "production_exchange_included": true,
++  "production_bridge_class_extracted": true,
++  "production_methods_replaced": [
++    "    bool Connect(",
++    "    static DWORD WINAPI StartHost(",
++    "    bool Surface(",
++    "    bool Ensure(",
++    "    void ReportExchange("
++  ],
++  "production_sha256": {
++    "tools/dx9-x86/bridge.h": "e67f6a14fa660fbb6eb4364541b6e19fa075b74c4d98de90bbe91bcdd59e7f64",
++    "tools/dx9-x86/dx9_exchange.h": "f89c2642ddcf9f53e9545d00812848312bbba4166bf16e2cb11b0c6af71e2f8e",
++    "tools/dx9-x86/dx9_wire.h": "831b946da55458a6f8a214b5cfdaa333d73fd24687652be5c1fcd8c29520f21d"
++  },
++  "sanitizers": [
++    "address",
++    "undefined"
++  ]
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/red-results.json b/docs/superpowers/evidence/2026-11-30-b2-late/red-results.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..3af5e02e11eb252b777f7259e923b325201f02e4
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/red-results.json
+@@ -0,0 +1,115 @@
++{
++  "revision": "13618158c033429e921c77a0c854d4480dc97499",
++  "cases": [
++    {
++      "case": "T1-250ms-ack-retires-without-quarantine",
++      "exit_code": 1,
++      "output": "FAIL valid 250 ms ACK must retire input without killing helper pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1250"
++    },
++    {
++      "case": "T1-250ms-pending-is-late",
++      "exit_code": 1,
++      "output": "FAIL healthy in-flight request at 225 ms must return Late pending=121 active=1 disabled=0 quarantine=0 hostKills=0 workerKills=1 captures=0 releases=0 tick=1225"
++    },
++    {
++      "case": "T2-6000ms-stall-quarantines",
++      "exit_code": 1,
++      "output": "FAIL stall must remain recoverable at 250 ms before 6000 ms fault pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=7000"
++    },
++    {
++      "case": "T2-dead-peer-is-fault",
++      "exit_code": 0,
++      "output": "PASS T2-dead-peer-is-fault"
++    },
++    {
++      "case": "T2-broken-pipe-is-fault",
++      "exit_code": 0,
++      "output": "PASS T2-broken-pipe-is-fault"
++    },
++    {
++      "case": "T2-peer-wait-failure-is-fault",
++      "exit_code": 0,
++      "output": "PASS T2-peer-wait-failure-is-fault"
++    },
++    {
++      "case": "T3-pending-stage-never-recaptured",
++      "exit_code": 1,
++      "output": "FAIL Late must keep native rendering and one immutable stage across repeated polls pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1225"
++    },
++    {
++      "case": "T4-eleventh-late-in-600-frames-faults",
++      "exit_code": 1,
++      "output": "FAIL up to ten distinct Lates must remain recoverable pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1225"
++    },
++    {
++      "case": "T4-repeated-poll-is-one-late",
++      "exit_code": 1,
++      "output": "FAIL Late must keep native rendering and one immutable stage across repeated polls pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1225"
++    },
++    {
++      "case": "T4-expired-lates-do-not-accumulate",
++      "exit_code": 1,
++      "output": "FAIL up to ten distinct Lates must remain recoverable pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1225"
++    },
++    {
++      "case": "T5-second-startup-frame-1500ms-ack",
++      "exit_code": 1,
++      "output": "FAIL already acknowledged startup frame must still tolerate 1500 ms initialization pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=2500"
++    },
++    {
++      "case": "T5-game-present120-still-warmup",
++      "exit_code": 1,
++      "output": "FAIL already acknowledged startup frame must still tolerate 1500 ms initialization pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=2500"
++    },
++    {
++      "case": "T5-game-present121-marks-late",
++      "exit_code": 1,
++      "output": "FAIL already acknowledged startup frame must still tolerate 1500 ms initialization pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=2500"
++    },
++    {
++      "case": "T5-restarted-host-warmup",
++      "exit_code": 1,
++      "output": "FAIL already acknowledged startup frame must still tolerate 1500 ms initialization pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=2500"
++    },
++    {
++      "case": "T5-startup-control-keeps30s",
++      "exit_code": 0,
++      "output": "PASS T5-startup-control-keeps30s"
++    },
++    {
++      "case": "late-session-mismatch-faults",
++      "exit_code": 1,
++      "output": "FAIL late ACK must be read and rejected for the actual identity mismatch pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1250"
++    },
++    {
++      "case": "late-generation-mismatch-faults",
++      "exit_code": 1,
++      "output": "FAIL late ACK must be read and rejected for the actual identity mismatch pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1250"
++    },
++    {
++      "case": "late-frame-mismatch-faults",
++      "exit_code": 1,
++      "output": "FAIL late ACK must be read and rejected for the actual identity mismatch pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1250"
++    }
++  ],
++  "windows_executed": false,
++  "gpu_executed": false,
++  "production_exchange_included": true,
++  "production_bridge_class_extracted": true,
++  "production_methods_replaced": [
++    "    bool Connect(",
++    "    static DWORD WINAPI StartHost(",
++    "    bool Surface(",
++    "    bool Ensure(",
++    "    void ReportExchange("
++  ],
++  "production_sha256": {
++    "tools/dx9-x86/bridge.h": "f3ef856382867993fecca1dc878853e7bf20624e4bcdb99d6e2c99854234fa85",
++    "tools/dx9-x86/dx9_exchange.h": "dd7f98fe164dcbfedb243b5a71ca37478c8a840c9e503b4c68e6d8b00304c42d",
++    "tools/dx9-x86/dx9_wire.h": "99944f04d37c35607f31ddb2b58a1ef24d112ad4f432cda3bd28f16f43a8a762"
++  },
++  "sanitizers": [
++    "address",
++    "undefined"
++  ]
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/test_bridge_deferred_162.py.log b/docs/superpowers/evidence/2026-11-30-b2-late/test_bridge_deferred_162.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..9e532f05c0ee5948921abb669de5a9f87282dcc1
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/test_bridge_deferred_162.py.log
+@@ -0,0 +1 @@
++PASS production deferred ACK and subsequent same-host recovery
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/test_bridge_not_issued_r5hf2.py.log b/docs/superpowers/evidence/2026-11-30-b2-late/test_bridge_not_issued_r5hf2.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..9938d40aee3bd64ccd83fcfd53965f833dc09f3c
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/test_bridge_not_issued_r5hf2.py.log
+@@ -0,0 +1,5 @@
++gameplay-unposted 0 PASS gameplay-unposted
++first-unposted 0 PASS first-unposted
++retry-valid 0 PASS retry-valid
++wrong-local-identity 0 PASS wrong-local-identity
++large-text-count 0 PASS large-text-count
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/test_dx9_adapter_237.py.log b/docs/superpowers/evidence/2026-11-30-b2-late/test_dx9_adapter_237.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b04533b5c1f2d402461934295dd860812125190
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/test_dx9_adapter_237.py.log
+@@ -0,0 +1,10 @@
++luid 0 
++monitor 0 
++no-adapters 0 
++adapter-error 0 
++adapter-partial 0 
++adapter-empty-success 0 
++output-error 0 
++output-partial 0 
++output-empty-success 0 
++no-outputs 0 
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/test_dx9_late_113.py.log b/docs/superpowers/evidence/2026-11-30-b2-late/test_dx9_late_113.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ed6999a0c358a57963db11ee94eac9eccc34e5f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/test_dx9_late_113.py.log
+@@ -0,0 +1,18 @@
++T1-250ms-ack-retires-without-quarantine 0 PASS T1-250ms-ack-retires-without-quarantine
++T1-250ms-pending-is-late 0 PASS T1-250ms-pending-is-late
++T2-6000ms-stall-quarantines 0 PASS T2-6000ms-stall-quarantines
++T2-dead-peer-is-fault 0 PASS T2-dead-peer-is-fault
++T2-broken-pipe-is-fault 0 PASS T2-broken-pipe-is-fault
++T2-peer-wait-failure-is-fault 0 PASS T2-peer-wait-failure-is-fault
++T3-pending-stage-never-recaptured 0 PASS T3-pending-stage-never-recaptured
++T4-eleventh-late-in-600-frames-faults 0 PASS T4-eleventh-late-in-600-frames-faults
++T4-repeated-poll-is-one-late 0 PASS T4-repeated-poll-is-one-late
++T4-expired-lates-do-not-accumulate 0 PASS T4-expired-lates-do-not-accumulate
++T5-second-startup-frame-1500ms-ack 0 PASS T5-second-startup-frame-1500ms-ack
++T5-game-present120-still-warmup 0 PASS T5-game-present120-still-warmup
++T5-game-present121-marks-late 0 PASS T5-game-present121-marks-late
++T5-restarted-host-warmup 0 PASS T5-restarted-host-warmup
++T5-startup-control-keeps30s 0 PASS T5-startup-control-keeps30s
++late-session-mismatch-faults 0 PASS late-session-mismatch-faults
++late-generation-mismatch-faults 0 PASS late-generation-mismatch-faults
++late-frame-mismatch-faults 0 PASS late-frame-mismatch-faults
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/test_exchange_hf2.py.log b/docs/superpowers/evidence/2026-11-30-b2-late/test_exchange_hf2.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..a6e674c245564427b0167b48c3901e5cd53c8c29
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/test_exchange_hf2.py.log
+@@ -0,0 +1,50 @@
++exchange exact 0 
++exchange partial-write 0 
++exchange partial-read 0 
++exchange hang 0 
++exchange death 0 
++exchange session 0 
++exchange generation 0 
++exchange viewport 0 
++exchange present 0 
++exchange render 0 
++exchange duplicate 0 
++exchange early 0 
++exchange future 0 
++exchange 74 0 
++exchange 76 0 
++exchange 199 0 
++exchange 201 0 
++exchange late-transport 0 
++exchange startup-slow 0 
++exchange no-wire-deadline 0 
++exchange_hf2 no-wire 0 
++exchange_hf2 no-wire-cleanup 0 
++exchange_hf2 queued-no-wire 0 
++exchange_hf2 prewrite-no-wire 0 
++exchange_hf2 attempted-zero-byte 0 
++exchange_hf2 control-no-wire 0 
++exchange_hf2 partial-write-timeout 0 
++exchange_hf2 pending-snapshot 0 
++exchange_hf2 death 0 
++exchange_hf2 post-error 0 
++exchange_hf2 read-error 0 
++exchange_hf2 wait-error 0 
++exchange_hf2 result-error 0 
++exchange_hf2 zero-count 0 
++exchange_hf2 terminate-fails 0 
++exchange_hf2 magic 0 
++exchange_hf2 version 0 
++exchange_hf2 kind 0 
++exchange_hf2 bytes 0 
++exchange_hf2 session 0 
++exchange_hf2 render 0 
++exchange_hf2 present 0 
++exchange_hf2 key-generation 0 
++exchange_hf2 viewport 0 
++exchange_hf2 generation 0 
++exchange_hf2 frame 0 
++exchange_hf2 zero-time 0 
++exchange_hf2 early-time 0 
++exchange_hf2 future-time 0 
++exchange_hf2 late-time 0 
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/test_host_deadline102.py.log b/docs/superpowers/evidence/2026-11-30-b2-late/test_host_deadline102.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..c22a4bc7d07155ec1d70195c50fceefdd882352b
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/test_host_deadline102.py.log
+@@ -0,0 +1,43 @@
++PASS partial-budget
++PASS request-total-budget
++PASS frame-total-budget
++PASS frame-within-budget
++PASS prepost-no-issue
++PASS prepost-partial-issued
++PASS cancel-no-block
++PASS identity-exact
++PASS identity-session
++PASS identity-generation
++PASS identity-frame
++PASS identity-kind
++PASS identity-late
++PASS identity-paused-ready
++PASS identity-paused-late
++PASS identity-paused-incomplete
++PASS identity-paused-session
++PASS identity-paused-before
++PASS identity-zero
++PASS identity-future
++PASS identity-after-read-park
++PASS gameplay-budget
++PASS unanswered-drop
++PASS quarantine-no-reuse
++PASS quarantine-exit-release
++PASS deferred-drop
++PASS resize-build-timeout
++PASS resize-depth-timeout
++PASS resize-old-frame-no-ack
++PASS resize-valid
++PASS resize-private-make-delay
++PASS resize-drop-not-issued
++PASS resize-depth-not-issued
++PASS resize-unissued-section
++PASS provider-restart-keeps-active
++PASS host-exact
++PASS host-session
++PASS host-generation
++PASS host-duplicate
++PASS host-unbuilt
++PASS quarantine-cpu-section
++PASS quarantine-shared-texture
++PASS quarantine-exposed-depth
+diff --git a/docs/superpowers/evidence/2026-11-30-b2-late/test_host_deadline103.py.log b/docs/superpowers/evidence/2026-11-30-b2-late/test_host_deadline103.py.log
+new file mode 100644
+index 0000000000000000000000000000000000000000..7485d0dbf442ea6500e3d1b362837b340b1471c0
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-b2-late/test_host_deadline103.py.log
+@@ -0,0 +1,33 @@
++bridge-soft-real-then-retire 0 
++bridge-resize-while-pending 0 
++bridge-hard-stall 0 
++bridge-core-rejected 0 
++host-valid 0 
++host-old-session 0 
++host-unbuilt 0 
++host-stale-render 0 
++host-stale-present 0 
++host-stale-viewport 0 
++host-stale-stage 0 
++host-stale-frame 0 
++host-session 0 
++host-no-deadline 0 
++exact 0 
++partial-write 0 
++partial-read 0 
++hang 0 
++death 0 
++session 0 
++generation 0 
++viewport 0 
++present 0 
++render 0 
++duplicate 0 
++early 0 
++future 0 
++74 0 
++76 0 
++199 0 
++201 0 
++late-transport 0 
++startup-slow 0 
+diff --git a/tests/dx9_late_113.cpp.in b/tests/dx9_late_113.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3c20d589cae9ce4cb714e3cc7d4e95efc0e81c8
+--- /dev/null
++++ b/tests/dx9_late_113.cpp.in
+@@ -0,0 +1,342 @@
++#include "dx9_exchange.h"
++#include "source_pacing.h"
++#include <array>
++#include <chrono>
++#include <concepts>
++#include <iostream>
++#include <string>
++#include <utility>
++
++using namespace dx9wire;
++using UINT = unsigned;
++using HWND = void*;
++using ULONGLONG = uint64_t;
++using LPARAM = intptr_t;
++using HRESULT = int;
++struct RECT {};
++struct RGNDATA {};
++struct LUID { unsigned LowPart = 0; int HighPart = 0; };
++using IDirect3DDevice9 = int;
++#define WINAPI
++#define STDMETHODCALLTYPE
++#define KANE_DIAG(...) do {} while (false)
++constexpr HRESULT S_OK = 0, D3DERR_WASSTILLDRAWING = -1;
++constexpr unsigned GA_PARENT = 1, surfaceRequest = 2, SW_HIDE = 0, SW_SHOWNOACTIVATE = 4;
++bool IsWindow(HWND value) { return value != nullptr; }
++bool IsWindowVisible(HWND value) { return value != nullptr; }
++HWND GetAncestor(HWND value, unsigned) { return value; }
++void PostMessageW(HWND, unsigned, unsigned, LPARAM) {}
++void ShowWindowAsync(HWND, unsigned) {}
++bool Setting(const wchar_t*, bool value) { return value; }
++template<class... Args> void Log(const char*, Args...) {}
++ProxyStatus status {};
++HWND takenSurface = nullptr;
++bool menuOpen = false;
++void MenuChanged(bool value) { menuOpen = value; }
++std::mutex typedLock;
++std::wstring typed;
++uint64_t captureLimit = 0;
++FrameKey nativePresentKey {};
++
++// Host process creation and GPU texture operations are external boundaries.
++// Exchange, all pending/retire decisions and the real proxy hook remain real.
++struct Host {
++    Handle pipe {&Fixture::pipe}, process {&Fixture::peer};
++    uint64_t session = 824;
++    uint32_t capabilities = HostLifecycleFrame | HostDeferred;
++    unsigned kills = 0;
++    bool exited = false;
++    void Stop() {}
++    void Quarantine() { ++kills; }
++    bool QuarantineExited() const { return exited; }
++    void Retire() {}
++};
++struct Api {
++    using Device = int;
++    using Back = int;
++    static constexpr const char* Name = "fixture";
++    static HWND Window(Device*, HWND&) { return reinterpret_cast<HWND>(0x10); }
++    static bool Describe(Back*, UINT& width, UINT& height, uint32_t& format) {
++        width = 640; height = 480; format = 28; return true;
++    }
++    static bool Lost(Device*) { return false; }
++    struct Stage {
++        unsigned width = 640, height = 480, format = 28;
++        unsigned captures = 0, releases = 0;
++        bool made = true, frozen = false;
++        bool Made() const { return made; }
++        void Quarantine() { frozen = true; }
++        void Release() { ++releases; made = false; }
++        bool Capture(Device*, Back*, const RECT*, const RECT*, HWND) {
++            ++captures;
++            // Stop at the actual capture boundary after proving admission;
++            // do not synthesize or model the next Exchange operation.
++            if (captureLimit) Fixture::now = captureLimit;
++            return false;
++        }
++    };
++};
++template<class Stage>
++concept DepthStage = requires(Stage& stage, dx9wire::Depth& depth) {
++    { stage.DepthBuild(depth) } -> std::same_as<bool>;
++    stage.DepthAnswered(true);
++    { stage.DepthFrame() } -> std::same_as<bool>;
++};
++
++// @BRIDGE@
++
++using Probe = Bridge<Api>;
++Probe* currentProbe = nullptr;
++unsigned nativeCalls = 0;
++bool inPresent = false, bridgeDeferred = false;
++int backBuffer = 0;
++bool Bridged(IDirect3DDevice9* device, void*, HWND, const RECT* source, const RECT* dest) {
++    const bool accepted = currentProbe->Present(device, &backBuffer, source, dest);
++    bridgeDeferred = currentProbe->deferred;
++    return accepted;
++}
++template<class Call> auto TimedNativePresent(Call&& call) { return call(); }
++HRESULT present9(IDirect3DDevice9*, const RECT*, const RECT*, HWND, const RGNDATA*) {
++    ++nativeCalls; return 41;
++}
++// @HOOK_PRESENT@
++
++void init(Probe& p, int& game) {
++    p.device = &game;
++    p.window = reinterpret_cast<HWND>(0x10);
++    p.surface = reinterpret_cast<HWND>(0x11);
++    p.link = Probe::Link::Up;
++    p.built = true;
++    p.frameAcknowledged = true;
++    p.sinceStart = 200;
++    p.presentAttempt = 200;
++    p.generation = 4;
++    p.frame = 120; // Request IDs remain monotonic; presentAttempt above ends startup.
++    p.sourcePacing.Observe(false);
++    currentProbe = &p;
++}
++
++void resetIo(uint64_t tick) {
++    using namespace Fixture;
++    if (worker.joinable()) worker.join();
++    now = workerStartTick = tick;
++    input.clear(); output.clear(); cursor = 0;
++    waitNumber = pauseAt = finalAt = killCount = cancelCount = perPart = ioCalls = 0;
++    pipeError = 0; peerWaitFailure = false;
++    resumeTick = 0;
++    parked = resume = death = hang = false;
++    pauseBeforeRun = pauseBeforeTransfer = pauseAtFirstWrite = false;
++    peer.set = false;
++}
++
++template<class T> uint64_t frameSoftLimit(T& p, uint64_t deadline) {
++    if constexpr (requires { p.FrameAnswerBudgetMs(); }) return deadline - (p.FrameAnswerBudgetMs() - GameplaySoftMs);
++    return p.SoftLimit(deadline);
++}
++template<class T> size_t observedLates(const T& p) {
++    if constexpr (requires { p.lateCount; }) return p.lateCount;
++    return 0;
++}
++bool begin(Probe& p, uint64_t tick, unsigned ackDelay, bool pause = false,
++           const std::string& mismatch = "", uint64_t deadline = 0) {
++    resetIo(tick);
++    p.pending = ++p.frame;
++    p.pendingStartedAt = tick;
++    p.pendingDeadline = deadline ? deadline : tick + 200;
++    p.activeIpcDeadline = 0; // The admission callback has returned; the next Present owns a fresh scope.
++    p.exchangeSoftReported = false;
++    const uint64_t soft = frameSoftLimit(p, p.pendingDeadline);
++    LifecycleFrame request {{4, p.pending}, {824, p.presentAttempt, p.presentAttempt, 4, 1}, soft};
++    LifecycleAck reply;
++    reply.key = request.key;
++    reply.ack.result = Result::Presented;
++    reply.ack.frame = request.frame.id;
++    reply.ack.generation = 4;
++    reply.ack.header.kind = Kind::LifecycleFrame;
++    reply.ack.header.bytes = sizeof(reply) - sizeof(Header);
++    reply.completedAt = tick + ackDelay;
++    if (mismatch == "session") ++reply.key.session;
++    if (mismatch == "generation") ++reply.ack.generation;
++    if (mismatch == "frame") ++reply.ack.frame;
++    Fixture::finalAt = unsigned(reply.completedAt);
++    Fixture::input.resize(sizeof(reply));
++    std::memcpy(Fixture::input.data(), &reply, sizeof(reply));
++    if (pause) Fixture::pauseAt = 9; // 1 header + 7 body writes; pause first ACK read.
++    if (!p.exchange.Begin(p.host.pipe.value, p.host.process.value, Kind::LifecycleFrame,
++                          &request, sizeof(request), tick, soft, p.pendingDeadline)) return false;
++    if (pause) Fixture::WaitPark();
++    else Fixture::worker.join();
++    return true;
++}
++
++bool healthy(const Probe& p) {
++    return !p.disabled && !p.quarantined && !p.host.kills && !Fixture::killCount && !status.faults;
++}
++bool failure(const char* message, const Probe& p) {
++    std::cerr << "FAIL " << message << " pending=" << p.pending << " active=" << p.exchange.active
++              << " disabled=" << p.disabled << " quarantine=" << p.quarantined
++              << " hostKills=" << p.host.kills << " workerKills=" << Fixture::killCount
++              << " captures=" << p.stage.captures << " releases=" << p.stage.releases
++              << " tick=" << Fixture::now << '\n';
++    return false;
++}
++template<class State> bool isLate(State state) {
++    if constexpr (requires { State::Late; }) return state == State::Late;
++    return false;
++}
++template<class T> uint64_t frameDeadline(T& p) {
++    if constexpr (requires { p.FrameDeadline(); }) return p.FrameDeadline();
++    return p.IpcDeadline();
++}
++
++bool run(const std::string& name, Probe& p, int& game) {
++    if (name == "T1-250ms-ack-retires-without-quarantine") {
++        if (!begin(p, 1000, 250)) return failure("request admission", p);
++        Fixture::now = 1250;
++        const bool presented = p.Answer();
++        if (presented || !healthy(p) || p.pending || p.exchange.active || !p.childHidden ||
++            Fixture::output.size() != sizeof(Header) + sizeof(LifecycleFrame) ||
++            Fixture::cursor != sizeof(LifecycleAck))
++            return failure("valid 250 ms ACK must retire input without killing helper", p);
++        Fixture::now = 1260;
++        const auto result = HookPresent(&game, nullptr, nullptr, nullptr, nullptr);
++        return (result == 41 && nativeCalls == 1 && p.stage.captures == 1 && healthy(p)) ||
++               failure("next native frame must be allowed to capture again", p);
++    }
++    if (name == "T1-250ms-pending-is-late") {
++        if (!begin(p, 1000, 250, true)) return failure("request admission", p);
++        Fixture::now = 1225;
++        const auto state = p.exchange.Poll(1225);
++        const bool good = isLate(state) && p.exchange.active && !Fixture::killCount && !Fixture::cancelCount;
++        Fixture::Wake();
++        return good || failure("healthy in-flight request at 225 ms must return Late", p);
++    }
++    if (name == "T2-6000ms-stall-quarantines") {
++        if (!begin(p, 1000, 250, true)) return failure("request admission", p);
++        Fixture::now = 1250;
++        p.Answer();
++        const bool wasLate = healthy(p) && p.pending;
++        Fixture::now = 7000;
++        p.Answer();
++        const bool quarantined = p.disabled && p.quarantined && p.stage.frozen && p.host.kills == 1;
++        p.Drop();
++        const bool retained = !p.stage.releases;
++        Fixture::hang = true;
++        Fixture::Wake();
++        if (!wasLate) return failure("stall must remain recoverable at 250 ms before 6000 ms fault", p);
++        return (quarantined && retained) || failure("6000 ms unacknowledged input must remain quarantined", p);
++    }
++    if (name == "T2-dead-peer-is-fault" || name == "T2-broken-pipe-is-fault" || name == "T2-peer-wait-failure-is-fault") {
++        if (!begin(p, 1000, 250, true)) return failure("request admission", p);
++        if (name == "T2-dead-peer-is-fault") Fixture::peer.set = true;
++        if (name == "T2-broken-pipe-is-fault") Fixture::pipeError = ERROR_BROKEN_PIPE;
++        if (name == "T2-peer-wait-failure-is-fault") Fixture::peerWaitFailure = true;
++        Fixture::now = 1225;
++        p.Answer();
++        const bool stopped = p.quarantined && p.disabled && p.stage.frozen && p.host.kills == 1 && !p.stage.captures;
++        Fixture::death = true;
++        Fixture::Wake();
++        return stopped || failure("a broken or unobservable peer must never be classified healthy Late", p);
++    }
++    if (name == "T3-pending-stage-never-recaptured" || name == "T4-repeated-poll-is-one-late") {
++        if (!begin(p, 1000, 250, true)) return failure("request admission", p);
++        const unsigned repeats = name.starts_with("T4") ? 25 : 3;
++        bool safe = true;
++        for (unsigned i = 0; i < repeats; ++i) {
++            Fixture::now = 1225;
++            const auto result = HookPresent(&game, nullptr, nullptr, nullptr, nullptr);
++            safe &= result == 41 && healthy(p) && p.pending && !p.stage.captures && !p.stage.releases;
++        }
++        Fixture::Wake();
++        if (!safe) return failure("Late must keep native rendering and one immutable stage across repeated polls", p);
++        Fixture::now = 1250;
++        p.Answer();
++        if (!healthy(p) || p.pending) return failure("late completion must retire original stage", p);
++        Fixture::now = 1260;
++        HookPresent(&game, nullptr, nullptr, nullptr, nullptr);
++        return (healthy(p) && p.stage.captures == 1 && nativeCalls == repeats + 1) ||
++               failure("capture remains forbidden only until matching ACK", p);
++    }
++    if (name == "T4-eleventh-late-in-600-frames-faults" || name == "T4-expired-lates-do-not-accumulate") {
++        const bool rolling = name == "T4-eleventh-late-in-600-frames-faults";
++        for (unsigned i = 0; i < 11; ++i) {
++            p.presentAttempt = 200 + i * (rolling ? 20 : 601);
++            const uint64_t start = 1000 + i * 500;
++            if (!begin(p, start, 250, true)) return failure("late sequence admission", p);
++            Fixture::now = start + 225;
++            p.Answer();
++            const bool expectFault = rolling && i == 10;
++            const bool observed = expectFault ? p.quarantined && p.disabled && p.host.kills == 1 : healthy(p) && p.pending;
++            Fixture::Wake();
++            if (!observed) return failure(expectFault ? "eleventh distinct Late in rolling window must fault" :
++                                                       "up to ten distinct Lates must remain recoverable", p);
++            if (expectFault) return true;
++            Fixture::now = start + 250;
++            p.Answer();
++            if (!healthy(p) || p.pending) return failure("each matching late ACK must retire exactly one request", p);
++        }
++        return true;
++    }
++    if (name == "T5-second-startup-frame-1500ms-ack" || name == "T5-game-present120-still-warmup" ||
++        name == "T5-game-present121-marks-late" || name == "T5-restarted-host-warmup") {
++        p.sinceStart = 1;
++        p.presentAttempt = 2;
++        p.frame = 1;
++        if (name == "T5-game-present120-still-warmup") p.presentAttempt = 120;
++        if (name == "T5-game-present121-marks-late") p.presentAttempt = 121;
++        if (name == "T5-restarted-host-warmup") {
++            p.presentAttempt = 5000; p.frame = 700;
++            p.link = Probe::Link::Starting;
++            p.starter.reset(CreateEventW(nullptr, TRUE, FALSE, nullptr));
++            SetEvent(p.starter.value);
++            if (!p.Started()) return failure("restart admission", p);
++        }
++        p.frameAcknowledged = true;
++        p.activeIpcDeadline = 0;
++        Fixture::now = 1000;
++        const uint64_t startupDeadline = frameDeadline(p);
++        if (!begin(p, 1000, 1500, false, "", startupDeadline)) return failure("startup admission", p);
++        Fixture::now = 2500;
++        p.Answer();
++        const bool expectedLate = name == "T5-game-present121-marks-late";
++        return (healthy(p) && !p.pending && !p.exchange.active && observedLates(p) == unsigned(expectedLate)) ||
++               failure("already acknowledged startup frame must still tolerate 1500 ms initialization", p);
++    }
++    if (name == "T5-startup-control-keeps30s") {
++        resetIo(1000); p.frameAcknowledged = false; p.activeIpcDeadline = 0; p.pending = 0; p.presentAttempt = 1;
++        const uint64_t deadline = p.IpcDeadline();
++        Build build; build.generation = 4;
++        Ack ack; ack.header.kind = Kind::Build; ack.header.bytes = sizeof(ack) - sizeof(Header);
++        ack.generation = 4; ack.result = Result::Ready;
++        Fixture::input.resize(sizeof(ack)); std::memcpy(Fixture::input.data(), &ack, sizeof(ack));
++        Fixture::finalAt = 7000; // A six-second initial stage build is separate from frame warmup.
++        if (!p.exchange.Begin(p.host.pipe.value, p.host.process.value, Kind::Build, &build, sizeof(build),
++                              1000, p.SoftLimit(deadline), deadline)) return failure("initial control admission", p);
++        Fixture::worker.join(); Fixture::now = 7000;
++        return (p.DrainControl(deadline) && healthy(p) && p.built && !p.exchange.active && !observedLates(p)) ||
++               failure("initial Build must retain its separate existing startup allowance", p);
++    }
++    if (name.starts_with("late-") && name.ends_with("-mismatch-faults")) {
++        const auto part = name.substr(5, name.find("-mismatch") - 5);
++        if (!begin(p, 1000, 250, false, part)) return failure("identity test admission", p);
++        Fixture::now = 1250;
++        p.Answer();
++        Exchange::Diagnostic report;
++        const uint32_t expected = part == "session" ? Exchange::AckSession :
++                                  part == "generation" ? Exchange::AckGeneration : Exchange::AckFrame;
++        return (p.quarantined && p.disabled && p.stage.frozen && !p.stage.releases &&
++                p.exchange.CompletedDiagnostic(report) && report.ackRead &&
++                report.stage == Exchange::Stage::Validation && (report.ackMismatch & expected)) ||
++               failure("late ACK must be read and rejected for the actual identity mismatch", p);
++    }
++    return failure("unknown test", p);
++}
++
++int main(int argc, char** argv) {
++    if (argc != 2) return 2;
++    Probe p; int game = 1; init(p, game);
++    const bool ok = run(argv[1], p, game);
++    if (Fixture::worker.joinable()) Fixture::Wake();
++    if (ok) std::cout << "PASS " << argv[1] << '\n';
++    return ok ? 0 : 1;
++}
+diff --git a/tests/host_deadline103/exchange.cpp b/tests/host_deadline103/exchange.cpp
+index bff1f98c1e85291a200b74d257cfc6736b86c733..e9d113826ecd1dcd00c0a9abf8009505bdf6bd33 100644
+--- a/tests/host_deadline103/exchange.cpp
++++ b/tests/host_deadline103/exchange.cpp
+@@ -65,7 +65,7 @@ int main(int argc, char** argv)
+         return 0;
+     }
+     bool valid=test=="exact" || test=="partial-read" || test=="partial-write" ||
+-               test=="74" || test=="76" || test=="199" || test=="startup-slow" || test=="late-transport";
++               test=="74" || test=="76" || test=="199" || test=="201" || test=="startup-slow" || test=="late-transport";
+     if((result==Exchange::State::Ready)!=valid) return 4;
+     if(valid && (exchange.active || !(reply.key.Identity()==identity) ||
+                  exchange.discarded!=(slow || reply.completedAt>soft || test=="late-transport"))) return 5;
+diff --git a/tests/host_deadline103/exchange_hf2.cpp b/tests/host_deadline103/exchange_hf2.cpp
+index a0a1c4a1cae37f216473cd11b575b1410aa37c12..cca7f6d9f2ba64a82da465b13aa0094cd6621337 100644
+--- a/tests/host_deadline103/exchange_hf2.cpp
++++ b/tests/host_deadline103/exchange_hf2.cpp
+@@ -118,7 +118,8 @@ int main(int argc, char** argv)
+     if (name == "zero-time") reply.completedAt = 0;
+     if (name == "early-time") reply.completedAt = 999;
+     if (name == "future-time") reply.completedAt = 1001;
+-    if (name == "late-time") reply.completedAt = 1201;
++    // The hard identity timestamp boundary is final retirement, not a recoverable late answer.
++    if (name == "late-time") reply.completedAt = 6201;
+     if (name == "no-wire" || name == "no-wire-cleanup" || name == "control-no-wire") workerStartTick = 1200;
+     if (name == "no-wire-cleanup") cleanupError = 123;
+     if (name == "post-error" || name == "terminate-fails") writeError = 5;
+@@ -133,7 +134,7 @@ int main(int argc, char** argv)
+     pauseBeforeTransfer = name == "prewrite-no-wire";
+     pauseAtFirstWrite = name == "attempted-zero-byte";
+     const bool pollWhilePaused = pauseBeforeRun || pauseBeforeTransfer || pauseAtFirstWrite;
+-    if (pollWhilePaused) resumeTick = 1200;
++    if (pollWhilePaused) resumeTick = name == "attempted-zero-byte" ? 6200 : 1200;
+     if (pauseAtFirstWrite) perPart = 1;
+     const bool pause = pauseTransfer || pollWhilePaused;
+     hang = name == "partial-write-timeout";
+@@ -154,12 +155,17 @@ int main(int argc, char** argv)
+         {
+             now = 1200;
+             const auto observed = exchange.Poll(1200);
+-            const auto expected = name == "attempted-zero-byte" ? Exchange::State::Fault : Exchange::State::Pending;
++            const auto expected = name == "attempted-zero-byte" ? Exchange::State::Late : Exchange::State::Pending;
+             if (observed != expected)
+                 std::cerr << "hard poll state=" << int(observed) << " expected=" << int(expected)
+                           << " ioCalls=" << ioCalls << "\n";
+             pendingOk &= observed == expected && now == 1200 && exchange.active && !killCount && !cancelCount &&
+                 !exchange.Begin(&Fixture::pipe, &Fixture::peer, Kind::LifecycleFrame, &request, sizeof(request), 1200, 1275, 1400);
++            if (name == "attempted-zero-byte")
++            {
++                now = 6200;
++                pendingOk &= exchange.Poll(6200) == Exchange::State::Fault && exchange.active && !killCount && !cancelCount;
++            }
+         }
+         if (name == "pending-snapshot") now = 1250;
+         Wake();
+diff --git a/tests/host_deadline103/native.cpp.in b/tests/host_deadline103/native.cpp.in
+index 1462cb0c2154752f48bef718b37f96d24210d258..2fb83469a055b5c7c04ecbd8833a0576b2095da8 100644
+--- a/tests/host_deadline103/native.cpp.in
++++ b/tests/host_deadline103/native.cpp.in
+@@ -32,6 +32,8 @@ int main(int argc,char** argv){
+     }
+     if(test=="bridge-hard-stall"){
+         tick=1200;
++        if(show()!=41 || p.disabled || p.quarantined || p.host.kills || releases || p.pending!=7)return 7;
++        tick=6200;
+         if(show()!=41 || !p.disabled || !p.quarantined || !p.stage.frozen || p.host.kills!=1 || releases)return 3;
+         p.Drop();if(releases)return 4;
+         p.host.exited=true;p.Drop();return releases!=1;
+diff --git a/tests/host_deadline103/windows.h b/tests/host_deadline103/windows.h
+index d258de7f8b52464490f0ba05b88d282f4c6704b6..940f23adb2ab58d14b00ae291643e6458ca7edfd 100644
+--- a/tests/host_deadline103/windows.h
++++ b/tests/host_deadline103/windows.h
+@@ -31,6 +31,8 @@ inline unsigned waitNumber=0, pauseAt=0, finalAt=0, killCount=0, cancelCount=0,
+ inline uint64_t workerStartTick=1000;
+ inline unsigned ioCalls=0;
+ inline DWORD writeError=0,readError=0,waitError=0,resultError=0,cleanupError=0,exitCode=7;
++inline DWORD pipeError=0;
++inline bool peerWaitFailure=false;
+ inline bool zeroCount=false,terminateFails=false;
+ inline bool pauseBeforeRun=false,pauseBeforeTransfer=false,pauseAtFirstWrite=false;
+ inline uint64_t resumeTick=0;
+@@ -60,9 +62,15 @@ inline BOOL CloseHandle(HANDLE h){if(h!=&Fixture::pipe && h!=&Fixture::peer)dele
+ inline BOOL ResetEvent(HANDLE h){static_cast<Fixture::Event*>(h)->set=false;return TRUE;}
+ inline BOOL SetEvent(HANDLE h){static_cast<Fixture::Event*>(h)->set=true;return TRUE;}
+ inline DWORD WaitForSingleObject(HANDLE h,DWORD timeout){
++ if(h==&Fixture::peer&&Fixture::peerWaitFailure){SetLastError(6);return WAIT_FAILED;}
+  if(static_cast<Fixture::Event*>(h)->set)return WAIT_OBJECT_0;
+  Fixture::now+=timeout;return WAIT_TIMEOUT;
+ }
++inline BOOL PeekNamedPipe(HANDLE,void*,DWORD,DWORD*,DWORD*,DWORD*){
++ if(Fixture::pipeError){SetLastError(Fixture::pipeError);return FALSE;}
++ return TRUE;
++}
++inline BOOL GetExitCodeThread(HANDLE,DWORD* code){*code=1;return TRUE;}
+ inline BOOL StartIo(void* data,DWORD n,bool write){
+  Fixture::target=static_cast<unsigned char*>(data);Fixture::count=std::min<DWORD>(n,16);
+  Fixture::writing=write;Fixture::cancelled=false;SetLastError(ERROR_IO_PENDING);return FALSE;
+diff --git a/tests/test_dx9_late_113.py b/tests/test_dx9_late_113.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..61f01e24dbd5b8aa80d32cb1f5040d9860300737
+--- /dev/null
++++ b/tests/test_dx9_late_113.py
+@@ -0,0 +1,106 @@
++#!/usr/bin/env python3
++"""Compile real Exchange and Bridge bodies around explicit OS/GPU boundaries.
++
++This is a CPU fixture, not a Windows driver or GPU performance measurement.
++No production body is copied into the template or reimplemented by the test.
++The full Bridge class is extracted; only host launch, UI, stage construction,
++and diagnostic output are replaced because they are outside these cases.
++"""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import subprocess
++
++
++def definition(text, marker):
++    start = text.index(marker)
++    end = text.index('{', start) + 1
++    depth = 1
++    while depth:
++        depth += (text[end] == '{') - (text[end] == '}')
++        end += 1
++    return text[start:end]
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument('--out', type=Path, required=True)
++    args = parser.parse_args()
++    args.out.mkdir(parents=True, exist_ok=True)
++    repo = args.repo.resolve()
++    bridge_text = (repo / 'tools/dx9-x86/bridge.h').read_text()
++    bridge = definition(bridge_text, 'template <class Api> struct Bridge') + ';'
++    substitutions = {
++        '    bool Connect(': '    bool Connect(Device*) { return true; }',
++        '    static DWORD WINAPI StartHost(': '    static DWORD WINAPI StartHost(void*) { return 1; }',
++        '    bool Surface(': '    bool Surface() { return true; }',
++        '    bool Ensure(': '    bool Ensure(Device*, UINT, UINT, uint32_t) { return true; }',
++        '    void ReportExchange(': '    void ReportExchange(const char*) {}',
++    }
++    for marker, stub in substitutions.items():
++        bridge = bridge.replace(definition(bridge, marker), stub)
++    proxy_text = (repo / 'tools/dx9-x86/proxy.cpp').read_text()
++    hook = definition(proxy_text, 'HRESULT STDMETHODCALLTYPE HookPresent(')
++    template = Path(__file__).with_name('dx9_late_113.cpp.in').read_text()
++    unit = template.replace('// @BRIDGE@', bridge).replace('// @HOOK_PRESENT@', hook)
++    cpp = args.out / 'bridge_red113.cpp'
++    cpp.write_text(unit)
++    binary = args.out / 'bridge_red113'
++    compile_result = subprocess.run([
++        'c++', '-std=c++20', '-fshort-wchar', '-pthread', '-g', '-O1',
++        '-fsanitize=address,undefined', '-fno-pie', '-no-pie',
++        '-I' + str(Path(__file__).resolve().parent / 'host_deadline103'),
++        '-I' + str(repo / 'tools/dx9-x86'), str(cpp), '-o', str(binary)
++    ], text=True, capture_output=True)
++    (args.out / 'compile.log').write_text(compile_result.stdout + compile_result.stderr)
++    if compile_result.returncode:
++        print(compile_result.stderr)
++        return compile_result.returncode
++    cases = (
++        'T1-250ms-ack-retires-without-quarantine',
++        'T1-250ms-pending-is-late',
++        'T2-6000ms-stall-quarantines',
++        'T2-dead-peer-is-fault',
++        'T2-broken-pipe-is-fault',
++        'T2-peer-wait-failure-is-fault',
++        'T3-pending-stage-never-recaptured',
++        'T4-eleventh-late-in-600-frames-faults',
++        'T4-repeated-poll-is-one-late',
++        'T4-expired-lates-do-not-accumulate',
++        'T5-second-startup-frame-1500ms-ack',
++        'T5-game-present120-still-warmup',
++        'T5-game-present121-marks-late',
++        'T5-restarted-host-warmup',
++        'T5-startup-control-keeps30s',
++        'late-session-mismatch-faults',
++        'late-generation-mismatch-faults',
++        'late-frame-mismatch-faults',
++    )
++    rows = []
++    for case in cases:
++        result = subprocess.run([str(binary), case], text=True, capture_output=True, timeout=10,
++                                env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
++        log = result.stdout + result.stderr
++        (args.out / (case + '.log')).write_text(log)
++        print(case, result.returncode, log.strip())
++        rows.append({'case': case, 'exit_code': result.returncode, 'output': log.strip()})
++    revision = subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD'], text=True,
++                              capture_output=True, check=True).stdout.strip()
++    report = {'revision': revision, 'cases': rows, 'windows_executed': False,
++              'gpu_executed': False, 'production_exchange_included': True,
++              'production_bridge_class_extracted': True,
++              'production_methods_replaced': list(substitutions),
++              'production_sha256': {path: hashlib.sha256((repo / path).read_bytes()).hexdigest()
++                                    for path in ('tools/dx9-x86/bridge.h',
++                                                 'tools/dx9-x86/dx9_exchange.h',
++                                                 'tools/dx9-x86/dx9_wire.h')},
++              'sanitizers': ['address', 'undefined']}
++    (args.out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
++    return int(any(row['exit_code'] for row in rows))
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/tests/test_dx9_late_113_acceptance.py b/tests/test_dx9_late_113_acceptance.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..644f3604cdd94265af36a4a64451cf6f6ce39dfb
+--- /dev/null
++++ b/tests/test_dx9_late_113_acceptance.py
+@@ -0,0 +1,65 @@
++#!/usr/bin/env python3
++"""Complete B2 CPU acceptance, including existing transport and ownership suites."""
++import argparse
++from concurrent.futures import ThreadPoolExecutor
++import hashlib
++import json
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parents[1]
++GROUPS = (
++    'test_dx9_late_113.py',
++    'test_exchange_hf2.py',
++    'test_host_deadline102.py',
++    'test_host_deadline103.py',
++    'test_bridge_not_issued_r5hf2.py',
++    'test_bridge_deferred_162.py',
++    'test_dx9_adapter_237.py',
++)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--attempt', type=int, choices=(1, 2), required=True)
++    args = parser.parse_args()
++    args.out.mkdir(parents=True, exist_ok=False)
++
++    def run(name):
++        output = args.out / name.removesuffix('.py')
++        command = [sys.executable, str(ROOT / 'tests' / name), '--out', str(output)]
++        result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, timeout=120,
++                                env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
++        (args.out / (name + '.log')).write_text(result.stdout + result.stderr)
++        cases = None
++        details = output / 'results.json'
++        if details.exists():
++            details = json.loads(details.read_text())
++            cases = len(details['cases']) if 'cases' in details else len(details.get('exit_codes', {}))
++        if name == 'test_bridge_deferred_162.py' and result.returncode == 0:
++            cases = 1 # One executable asserts all negotiated/deferred/identity branches.
++        row = {'group': name, 'exit_code': result.returncode, 'cases': cases, 'command': command}
++        print(json.dumps(row), flush=True)
++        return row
++
++    with ThreadPoolExecutor(max_workers=2) as executor:
++        rows = list(executor.map(run, GROUPS))
++    paths = ('tools/dx9-x86/bridge.h', 'tools/dx9-x86/dx9_exchange.h', 'tools/dx9-x86/dx9_wire.h')
++    report = {
++        'item': 'B2', 'attempt': args.attempt, 'maximum_attempts': 2,
++        'passed': all(row['exit_code'] == 0 for row in rows),
++        'groups': rows, 'case_count': sum(row['cases'] or 0 for row in rows),
++        'source_sha256': {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in paths},
++        'windows_executed': False, 'gpu_executed': False,
++        'scope': 'Production Exchange/TransferUntil, Bridge ownership/late/native paths, existing protocol and adapter safety',
++    }
++    (args.out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
++    print(json.dumps({key: report[key] for key in ('item', 'attempt', 'passed', 'case_count')}))
++    return 0 if report['passed'] else 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/tests/test_host_deadline102.py b/tests/test_host_deadline102.py
+index fb8780168683cc1da4eb552dcf920b1741f56cd7..d762733f78790e329e42a27a84f14449417dff27 100644
+--- a/tests/test_host_deadline102.py
++++ b/tests/test_host_deadline102.py
+@@ -162,6 +162,7 @@ int main(int argc,char** argv){
+ 
+ ACK = r'''
+ #include <algorithm>
++#include <array>
+ #include <chrono>
+ #include <concepts>
+ #include <cstdint>
+@@ -170,6 +171,8 @@ ACK = r'''
+ #include <string>
+ using DWORD=unsigned;using UINT=unsigned;using HANDLE=void*;using Clock=std::chrono::steady_clock;using ULONGLONG=uint64_t;using LPARAM=intptr_t;using HWND=void*;
+ constexpr unsigned AnswerTimeoutMs=30000,GameplayAnswerTimeoutMs=200,GameplaySoftMs=75,StateSourcePacing=8,StateMenu=1,HostDeferred=4,HostDepth=1,HostPackedDepth=2,DXGI_FORMAT_R32_FLOAT=41,DUPLICATE_SAME_ACCESS=2,DUPLICATE_CLOSE_SOURCE=1;
++constexpr unsigned StartupFrameAnswerTimeoutMs=2000,LateRetirementMs=5000,MaxLateRequests=10;
++constexpr uint64_t StartupFrameCount=120,LateWindowFrames=600;
+ constexpr bool FALSE=false;
+ #define KANE_DIAG(...)
+ enum class Result{Ready=1,Presented=2,Failed=3,DeviceLost=4,Unhooked=5,Deferred=6,NativeFallback=7};enum class Kind{Frame,Drop,Build,Depth,LifecycleFrame};
+@@ -211,23 +214,25 @@ bool DuplicateHandle(int,HANDLE,int,HANDLE*out,int,bool,unsigned flags){
+ template<class...T>void Log(const char*,T...){}
+ HWND takenSurface=nullptr;constexpr unsigned GA_PARENT=1,surfaceRequest=2;
+ bool IsWindow(HWND){return false;}HWND GetAncestor(HWND,unsigned){return nullptr;}void PostMessageW(HWND,unsigned,unsigned,LPARAM){}
+-// Hard-failure injection at the worker boundary. 103 exercises live soft-to-hard worker progress.
++// Terminal failure injection at the worker boundary. Healthy late deadlines and
++// actual partial I/O use the production Exchange in test_dx9_late_113/exchange_hf2.
+ struct Exchange {
+- enum class State {Pending,Ready,Fault,NotIssued};
+- bool active=false,discarded=false,softFixture=false;
++ enum class State {Pending,Ready,Fault,NotIssued,Late};
++ bool active=false,discarded=false,softFixture=false,late=false,lateReported=false;
++ bool TakeLateNotice(){if(!late||lateReported)return false;lateReported=true;return true;}
+  bool noWireFixture=false;LifecycleFrame unposted;
+  bool NotIssuedRequest(LifecycleFrame& out) const {if(!noWireFixture||active)return false;out=unposted;return true;}
+  uint64_t hard=1200,soft=1075;Kind kind=Kind::LifecycleFrame;Ack ack{};double sendMs=0,waitMs=0;
+  State state=State::Fault;
+  bool Begin(int p,int peer,Kind k,const void* body,unsigned bytes,uint64_t,uint64_t limit,uint64_t deadline){
+-  kind=k;hard=deadline;soft=limit;bool issued=false;
++  kind=k;hard=deadline;soft=limit;late=lateReported=false;bool issued=false;
+   state=RequestUntil(p,peer,k,body,bytes,ack,deadline,&issued)?State::Ready:State::Fault;
+   active=issued;return issued;
+  }
+  State Poll(uint64_t limit){
+   if(noWireFixture){active=false;state=State::NotIssued;return state;}
+   if(kind==Kind::LifecycleFrame){
+-   if(softFixture&&!collectOk&&tick<hard){if(!discarded)tick=std::min(limit,soft);discarded=true;return State::Pending;}
++   if(softFixture&&!collectOk&&tick<hard+LateRetirementMs){if(!discarded)tick=std::min(limit,soft);discarded=true;late=tick>=hard;return late?State::Late:State::Pending;}
+    state=CollectFrame(1,1,123,4,7,ack,hard,1000)?State::Ready:State::Fault;
+   }
+   active=false;return state;
+@@ -247,6 +252,8 @@ struct Probe {
+  unsigned ackSamples=0,currentWaitSamples=0;double ackWaitSumMs=0,ackWaitMaxMs=0,ackAgeSumMs=0,ackAgeMaxMs=0;
+  Clock::time_point pendingPosted=Clock::now();
+  Exchange exchange;bool dropRequested=false,childHidden=false,exchangeSoftReported=false;
++ uint64_t frame=120,presentAttempt=200,warmupLastPresent=120;
++ std::array<uint64_t,MaxLateRequests+1> lateFrames{};size_t lateCount=0;
+  void ReportExchange(const char*){}
+  void NativeSurface(bool v){childHidden=v;}
+  void MenuChanged(bool){}
+@@ -360,6 +367,9 @@ int main(int argc,char**argv){std::string test=argv[1];Stage s;
+ 
+ def bridge_helpers(bridge):
+     markers = ['uint64_t SoftLimit(', 'bool Receipt(', 'bool DrainControl(', 'bool Control(']
++    for marker in ('DWORD FrameAnswerBudgetMs(', 'uint64_t FrameDeadline(', 'bool NoteLate('):
++        if '    '+marker in bridge:
++            markers.append(marker)
+     if '    bool RetireNotIssued(' in bridge:
+         markers.append('bool RetireNotIssued(')
+     return '\n'.join(definition(bridge, '    '+marker) for marker in markers)
+diff --git a/tools/dx9-x86/bridge.h b/tools/dx9-x86/bridge.h
+index 58c0d8747c13858ed3609ad588b132c9885744e3..d37e962ae508dd951caf3fbacacd5b360b3f1459 100644
+--- a/tools/dx9-x86/bridge.h
++++ b/tools/dx9-x86/bridge.h
+@@ -765,6 +765,9 @@ template <class Api> struct Bridge
+     Exchange exchange;
+     bool exchangeSoftReported = false;
+     uint64_t presentAttempt = 0;
++    uint64_t warmupLastPresent = StartupFrameCount;
++    std::array<uint64_t, MaxLateRequests + 1> lateFrames {};
++    size_t lateCount = 0;
+     bool childHidden = false, dropRequested = false;
+     bool frameAcknowledged = false;
+     bool localIpcSkipped = false, stageSetupPending = false;
+@@ -878,6 +881,19 @@ template <class Api> struct Bridge
+         return known != intervals.end() ? known->second : 1;
+     }
+ 
++    DWORD FrameAnswerBudgetMs() const
++    {
++        return presentAttempt <= warmupLastPresent ? StartupFrameAnswerTimeoutMs : GameplayAnswerTimeoutMs;
++    }
++
++    uint64_t FrameDeadline() const
++    {
++        const auto budget = FrameAnswerBudgetMs();
++        // Warmup extends only the frame answer, from this Present's existing
++        // start. Build/Depth keep their original startup/control deadlines.
++        return activeIpcDeadline ? activeIpcDeadline + (budget - GameplayAnswerTimeoutMs) : Deadline(budget);
++    }
++
+     uint64_t IpcDeadline() const
+     {
+         return activeIpcDeadline ? activeIpcDeadline :
+@@ -936,13 +952,13 @@ template <class Api> struct Bridge
+         const auto now = GetTickCount64();
+         // Capture before any disk write: logging must not move the phase/time
+         // observation forward, or turn a later phase into an earlier timestamp.
+-        const bool localHard = !terminal && attempted && request.hardDeadline && now >= request.hardDeadline;
++        const bool localHard = !terminal && attempted && request.retirementDeadline && now >= request.retirementDeadline;
+         Log("HF2-IPC boundary=%s session=%llu generation=%llu frame=%llu kind=%u terminal=%u "
+-            "budgetStart=%llu requestStart=%llu workerStart=%llu soft=%llu hard=%llu observed=%llu "
++            "budgetStart=%llu requestStart=%llu workerStart=%llu soft=%llu hard=%llu retire=%llu observed=%llu "
+             "writeAttempted=%u localHardExpired=%u",
+             boundary, host.session, generation, pending, unsigned(request.kind), unsigned(terminal),
+             request.budgetStartedAt, request.requestStartedAt, terminal ? report.workerStartedAt : 0ull,
+-            request.softDeadline, request.hardDeadline, now, unsigned(attempted), unsigned(localHard));
++            request.softDeadline, request.hardDeadline, request.retirementDeadline, now, unsigned(attempted), unsigned(localHard));
+         if (terminal)
+         {
+             const char* stage = report.stage == Exchange::Stage::Post ? "post" :
+@@ -979,9 +995,30 @@ template <class Api> struct Bridge
+             phase.detail, HostProgress::Name(phase.failurePhase), phase.failureCode, phase.failureFrame);
+     }
+ 
++    bool NoteLate()
++    {
++        if (!exchange.TakeLateNotice()) return true;
++        size_t kept = 0;
++        for (size_t i = 0; i < lateCount; ++i)
++            if (presentAttempt >= lateFrames[i] && presentAttempt - lateFrames[i] < LateWindowFrames)
++                lateFrames[kept++] = lateFrames[i];
++        lateCount = kept;
++        lateFrames[lateCount++] = presentAttempt;
++        ReportExchange("late");
++        Log("host answer late: %zu distinct requests in the last %llu game frames; shared input remains owned",
++            lateCount, LateWindowFrames);
++        if (lateCount > MaxLateRequests)
++        {
++            Fault("more than ten late answers in six hundred game frames");
++            return false;
++        }
++        return true;
++    }
++
+     bool Receipt(uint64_t deadline)
+     {
+         const auto state = exchange.Poll(SoftLimit(deadline));
++        if ((state == Exchange::State::Late || state == Exchange::State::Ready) && !NoteLate()) return false;
+         if (state == Exchange::State::Ready)
+         {
+             if (exchange.discarded || !pending || pending == 1 || pending % 600 == 0)
+@@ -999,7 +1036,7 @@ template <class Api> struct Bridge
+         if (state == Exchange::State::Fault)
+         {
+             ReportExchange("fault");
+-            Fault("host request failed or reached its hard deadline; see HF2-IPC and HF2-PHASE");
++            Fault("host request failed or reached its retirement deadline; see HF2-IPC and HF2-PHASE");
+         }
+         else
+         {
+@@ -1120,8 +1157,12 @@ template <class Api> struct Bridge
+             link = Link::Up;
+             sinceStart = 0;
+             frameAcknowledged = false;
++            warmupLastPresent = presentAttempt + StartupFrameCount - 1;
++            lateCount = 0;
+             pipelined = Setting(L"Pipelined", true);
+             Log("host %u connected for window %p", status.hostStarts, window);
++            Log("host warmup API unavailable; frame requests in first %llu game Presents use %lu ms answer deadline (%lu ms soft)",
++                StartupFrameCount, StartupFrameAnswerTimeoutMs, GameplaySoftMs);
+         }
+         return link == Link::Up;
+     }
+@@ -1398,11 +1439,11 @@ template <class Api> struct Bridge
+         }
+         pendingPosted = Clock::now();
+         pendingStartedAt = GetTickCount64();
+-        pendingDeadline = IpcDeadline();
++        pendingDeadline = FrameDeadline();
+         pendingWaitCurrent = childHidden || sourcePacing.WaitForCurrentFrame(pipelined);
+         // Set ownership before posting: even a partial write may reach the host.
+         pending = request.id;
+-        const uint64_t soft = SoftLimit(pendingDeadline);
++        const uint64_t soft = pendingDeadline - (FrameAnswerBudgetMs() - GameplaySoftMs);
+         const FrameLifecycle::FrameIdentity identity {host.session, thisPresent, thisPresent, generation, 1};
+         const LifecycleFrame packet {request, FrameKey::From(identity), soft};
+         const bool issued = exchange.Begin(host.pipe.value, host.process.value, Kind::LifecycleFrame, &packet,
+diff --git a/tools/dx9-x86/dx9_exchange.h b/tools/dx9-x86/dx9_exchange.h
+index cf9c3662897657889e428164a7f36c8ed6c4fa7c..e5eb3bd223be676b66244e4a0321838ca0b7278a 100644
+--- a/tools/dx9-x86/dx9_exchange.h
++++ b/tools/dx9-x86/dx9_exchange.h
+@@ -26,6 +26,7 @@ class Exchange
+         // a timestamp supplied by the host. Startup requests leave this unknown.
+         bool gameplayBudget = false;
+         uint64_t budgetStartedAt = 0;
++        uint64_t retirementDeadline = 0;
+     };
+     struct Diagnostic : RequestDiagnostic
+     {
+@@ -45,8 +46,9 @@ class Exchange
+     Handle pipe, peer, finished, posted;
+     std::array<unsigned char, sizeof(LifecycleFrame)> body {};
+     uint32_t bytes = 0;
+-    uint64_t started = 0, hard = 0;
++    uint64_t started = 0, hard = 0, retirement = 0;
+     bool success = false, sent = false;
++    bool lateReported = false;
+     uint64_t receivedAt = 0;
+     RequestDiagnostic requestDiagnostic {};
+     Diagnostic diagnostic {};
+@@ -71,8 +73,8 @@ class Exchange
+         auto& report = op.diagnostic;
+         report.workerStartedAt = GetTickCount64();
+         const auto begin = Clock::now();
+-        op.sent = PostUntil(op.pipe.value, op.peer.value, op.kind, op.body.data(), op.bytes, op.hard,
+-                            &report.issued, &report.transfer, &op.writeAttempted);
++        op.sent = PostUntil(op.pipe.value, op.peer.value, op.kind, op.body.data(), op.bytes, op.retirement,
++                            &report.issued, &report.transfer, &op.writeAttempted, op.hard);
+         report.sent = op.sent;
+         if (!op.sent)
+         {
+@@ -92,7 +94,7 @@ class Exchange
+             std::memcpy(&request, op.body.data(), sizeof(request));
+             LifecycleAck response;
+             report.ackRead = TransferUntil(op.pipe.value, op.peer.value, &response, sizeof(response), false,
+-                                           op.hard, true, nullptr, &report.transfer);
++                                           op.retirement, true, nullptr, &report.transfer);
+             if (!report.ackRead)
+             {
+                 report.stage = Stage::Read;
+@@ -112,7 +114,7 @@ class Exchange
+                 if (response.ack.frame != request.frame.id) mismatch |= AckFrame;
+                 if (!response.completedAt) mismatch |= AckTimeZero;
+                 if (response.completedAt < op.started) mismatch |= AckTimeBeforeStart;
+-                if (response.completedAt > op.hard) mismatch |= AckTimeAfterHard;
++                if (response.completedAt > op.retirement) mismatch |= AckTimeAfterHard;
+                 if (response.completedAt > GetTickCount64()) mismatch |= AckTimeFuture;
+                 op.success = mismatch == 0;
+                 if (!op.success) { report.stage = Stage::Validation; report.win32Error = ERROR_INVALID_DATA; }
+@@ -126,7 +128,7 @@ class Exchange
+         else if (op.sent)
+         {
+             report.ackRead = TransferUntil(op.pipe.value, op.peer.value, &op.ack, sizeof(op.ack), false,
+-                                           op.hard, false, nullptr, &report.transfer);
++                                           op.retirement, false, nullptr, &report.transfer);
+             if (!report.ackRead)
+             {
+                 report.stage = Stage::Read;
+@@ -144,7 +146,8 @@ class Exchange
+         report.receivedAt = op.receivedAt;
+         report.success = op.success;
+         op.waitMs = std::chrono::duration<double, std::milli>(Clock::now() - wait).count();
+-        // Also enforce hard expiry when the game stops polling (occlusion, resize or pause).
++        // Also enforce final retirement when the game stops polling. A missed
++        // answer deadline alone never cancels I/O or terminates the helper.
+         if (!op.success)
+         {
+             report.peerObserved = true;
+@@ -162,8 +165,8 @@ class Exchange
+                 if (!report.terminateSucceeded) report.terminateError = GetLastError();
+             }
+         }
+-        op.pipe.reset();
+-        op.peer.reset();
++        // Poll owns handle retirement after this publication. Keeping these
++        // duplicates stable also permits a non-consuming health check in Late.
+         report.finishedAt = GetTickCount64();
+         SetEvent(op.finished.value); // final access; game may immediately dispatch the next request
+     }
+@@ -173,7 +176,7 @@ class Exchange
+     Ack ack {};
+     uint64_t completedAt = 0;
+     double sendMs = 0, waitMs = 0;
+-    bool active = false, discarded = false;
++    bool active = false, discarded = false, late = false;
+     uint64_t soft = 0;
+ 
+     bool Begin(HANDLE sourcePipe, HANDLE sourcePeer, Kind next, const void* input, uint32_t size,
+@@ -197,15 +200,17 @@ class Exchange
+         started = firstTick;
+         soft = softLimit;
+         hard = hardLimit;
++        retirement = hardLimit > UINT64_MAX - LateRetirementMs ? UINT64_MAX : hardLimit + LateRetirementMs;
+         requestDiagnostic = {next, firstTick, softLimit, hardLimit,
+             hardLimit >= GameplayAnswerTimeoutMs && softLimit <= hardLimit &&
+             hardLimit - softLimit == GameplayAnswerTimeoutMs - GameplaySoftMs, 0};
+         if (requestDiagnostic.gameplayBudget) requestDiagnostic.budgetStartedAt = hardLimit - GameplayAnswerTimeoutMs;
++        requestDiagnostic.retirementDeadline = retirement;
+         diagnostic = {};
+         static_cast<RequestDiagnostic&>(diagnostic) = requestDiagnostic;
+         hasRequest = true;
+         completedAt = 0;
+-        success = discarded = false;
++        success = discarded = late = lateReported = false;
+         writeAttempted.store(false, std::memory_order_relaxed);
+         ResetEvent(finished.value);
+         ResetEvent(posted.value);
+@@ -234,23 +239,41 @@ class Exchange
+         std::memcpy(&out, body.data(), sizeof(out));
+         return true;
+     }
+-    enum class State { Pending, Ready, Fault, NotIssued };
++    // Consumed on the game thread once per request, including an ACK that is
++    // already complete on the first poll. Repeated native Presents do not add strikes.
++    bool TakeLateNotice()
++    {
++        if (!late || lateReported) return false;
++        lateReported = true;
++        return true;
++    }
++    enum class State { Pending, Ready, Fault, NotIssued, Late };
+     State Poll(uint64_t callbackLimit)
+     {
+         const auto until = discarded ? GetTickCount64() : (std::min)(soft, callbackLimit);
+-        if (WaitForSingleObject(finished.value, Remaining(until)) != WAIT_OBJECT_0)
++        const auto completion = WaitForSingleObject(finished.value, Remaining(until));
++        if (completion != WAIT_OBJECT_0)
+         {
+             discarded = true;
++            if (completion == WAIT_FAILED) return State::Fault;
+             // A queued/descheduled lifecycle worker may not have touched the
+             // pipe yet. Keep ownership local until it retires; it still uses
+             // the original hard deadline and cannot renew or retry a post.
+-            // Any WriteFile attempt, including a zero-byte/pending one, restores
+-            // the ordinary hard-fault policy. Controls may own remote handles.
++            // Any WriteFile attempt, including a zero-byte/pending one, requires
++            // the full bounded retirement policy. Controls may own remote handles.
+             if (kind == Kind::LifecycleFrame && !WriteAttempted()) return State::Pending;
+-            return Remaining(hard) ? State::Pending : State::Fault;
++            if (!Remaining(retirement)) return State::Fault;
++            if (Remaining(hard)) return State::Pending;
++            if (WaitForSingleObject(peer.value, 0) != WAIT_TIMEOUT ||
++                !PeekNamedPipe(pipe.value, nullptr, 0, nullptr, nullptr, nullptr)) return State::Fault;
++            late = true;
++            return State::Late;
+         }
+         active = false;
+         discarded |= completedAt > soft || receivedAt > soft;
++        late |= completedAt > hard || receivedAt > hard;
++        pipe.reset();
++        peer.reset();
+         return success ? State::Ready : (diagnostic.notIssued ? State::NotIssued : State::Fault);
+     }
+ };
+diff --git a/tools/dx9-x86/dx9_wire.h b/tools/dx9-x86/dx9_wire.h
+index 484edb123c33073a2f83c5ceb78a65ea020bef87..ac9af4222b592e20a361866031ca8ee30d887420 100644
+--- a/tools/dx9-x86/dx9_wire.h
++++ b/tools/dx9-x86/dx9_wire.h
+@@ -25,6 +25,11 @@ constexpr DWORD AnswerTimeoutMs = 30000, GpuWaitMs = 20000;
+ // Initial model/presenter startup has its own budget. Once the first frame is
+ // acknowledged, the entire frame post + ACK uses one monotonic deadline.
+ constexpr DWORD GameplaySoftMs = 75, GameplayAnswerTimeoutMs = 200;
++// A late answer does not revoke ownership of shared inputs. Keep the original
++// request alive for this additional bounded interval; never renew it on a poll.
++constexpr DWORD LateRetirementMs = 5000, StartupFrameAnswerTimeoutMs = 2000;
++constexpr uint64_t StartupFrameCount = 120, LateWindowFrames = 600;
++constexpr unsigned MaxLateRequests = 10;
+ 
+ enum class Kind : uint32_t
+ {
+@@ -262,7 +267,7 @@ struct TransferFailure
+ };
+ inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, bool write, uint64_t deadline,
+                           bool allowReadyCompletion = false, bool* issued = nullptr, TransferFailure* failure = nullptr,
+-                          std::atomic_bool* writeAttempted = nullptr)
++                          std::atomic_bool* writeAttempted = nullptr, uint64_t admissionDeadline = UINT64_MAX)
+ {
+     if (failure) *failure = {};
+     const auto failed = [&](TransferFailure::Point point, DWORD error, uint32_t transferred = 0, DWORD waitResult = 0)
+@@ -297,7 +302,12 @@ inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, b
+     while (transferred < size)
+     {
+         const DWORD remaining = Remaining(deadline);
+-        if (!remaining && !allowReadyCompletion)
++        // A worker can be descheduled during allocation. Check admission at the
++        // actual first WriteFile boundary, while allowing an already-started
++        // header/body to finish without cancelling or duplicating bytes.
++        const bool admissionExpired = write && writeAttempted &&
++            !writeAttempted->load(std::memory_order_acquire) && !Remaining(admissionDeadline);
++        if (admissionExpired || (!remaining && !allowReadyCompletion))
+         {
+             SetLastError(ERROR_TIMEOUT);
+             return failed(TransferFailure::Point::BeforeIo, ERROR_TIMEOUT, transferred);
+@@ -370,7 +380,8 @@ inline bool Receive(HANDLE p, HANDLE peer, void* b, uint32_t n, DWORD t = IpcTim
+ // A request is a post and the collection of its answer. The game side may post a frame, let the game
+ // run, and collect the answer at its next Present; it collects before anything else uses the pipe.
+ inline bool PostUntil(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, uint64_t deadline,
+-                      bool* issued = nullptr, TransferFailure* failure = nullptr, std::atomic_bool* writeAttempted = nullptr)
++                      bool* issued = nullptr, TransferFailure* failure = nullptr, std::atomic_bool* writeAttempted = nullptr,
++                      uint64_t admissionDeadline = UINT64_MAX)
+ {
+     Header h;
+     h.kind = kind;
+@@ -380,8 +391,9 @@ inline bool PostUntil(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32
+         if (failure) *failure = {TransferFailure::Point::Header, ERROR_INVALID_DATA};
+         return false;
+     }
+-    return TransferUntil(p, peer, &h, sizeof(h), true, deadline, false, issued, failure, writeAttempted) &&
+-           (!bytes || TransferUntil(p, peer, const_cast<void*>(body), bytes, true, deadline, false, issued, failure, writeAttempted));
++    return TransferUntil(p, peer, &h, sizeof(h), true, deadline, false, issued, failure, writeAttempted, admissionDeadline) &&
++           (!bytes || TransferUntil(p, peer, const_cast<void*>(body), bytes, true, deadline, false,
++                                    issued, failure, writeAttempted, admissionDeadline));
+ }
+ inline bool Post(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, DWORD timeoutMs = IpcTimeoutMs)
+ {
