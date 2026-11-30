@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "checkpoint": "D-installer",
+  "status": "accepted",
+  "source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "test_source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "source_tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
+  "scenarios": 24,
+  "transactions": 102,
+  "all_commands_complete_exit0": true,
+  "input_immutable": true,
+  "protected_runtime_payloads_preserved": true,
+  "all_owned_runtime_payloads_match_candidate": true,
+  "defaults_cases": 32,
+  "defaults_adapter_applied": false,
+  "package_comparison": {
+    "same": 4083,
+    "changed": 29,
+    "added": 2,
+    "deleted": 0
+  },
+  "results_sha256": "91925021e7b3a60341e645e1b774ff055786f0322f573d47fff2a18158ef28bf",
+  "defaults_results_sha256": "af48463a294457848c0b8acd1c6e5cfdec2574a20fa9b7f61e2aad62da3b68e6",
+  "assembly_results_sha256": "471e595cfd9dc32e3c1e36eba2c0d32b5267ccd3d4c999b35d469e3d5512f4a3",
+  "independent_review_sha256": "c93b25444e012e6b0363c23d38ddebf18e1dff39992e52926dfd10b96436f662",
+  "independent_critical_findings": 0,
+  "independent_important_findings": 0,
+  "historical_20_and_84_counted": false,
+  "next_step": "Tam/Kaynak ZIP generation, four delivery checksums, authorized prerelease upload and actual-byte download verification, then Notion update.",
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}
