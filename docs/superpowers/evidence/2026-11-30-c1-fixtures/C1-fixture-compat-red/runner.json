@@ -1,0 +1,106 @@
+{
+  "phase": "RED-before-fixture-compatibility",
+  "head": "c67826189226e1ae2fea0f1ff6ad90181f73319d",
+  "source_before": {
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
+    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
+    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
+    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
+    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
+    "tests/present_guide_safety_fixture.cpp.in": "3f73cc09c6d5d257ff913e5d59fb68007f2fe2c33728895740f4790ce12aff59",
+    "tests/f5_history_reuse_s9_fixture.cpp.in": "776242c823c62f7e46d0ec68d82d7f1aca6f59160edee14b59a90a1a6396cd78",
+    "tests/native_guides162_fixture.cpp.in": "c1fad3177037b31a607521f5929f8d05ff36c5f228a6579d4137b01479262724",
+    "tests/test_fsr_admission_1472.py": "a868b67548cf9f9b34716df1876ec9c03e6d2da5b37beb86b4468ccdbfa44299",
+    "tests/legacy_fsr/stage237.cpp.in": "0cf09ede4f9f5dac3eec6af97a23afe3077c9041d7821515c0f9a3f48deb195c",
+    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
+    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
+    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
+    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
+  },
+  "source_after": {
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
+    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
+    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
+    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
+    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
+    "tests/present_guide_safety_fixture.cpp.in": "3f73cc09c6d5d257ff913e5d59fb68007f2fe2c33728895740f4790ce12aff59",
+    "tests/f5_history_reuse_s9_fixture.cpp.in": "776242c823c62f7e46d0ec68d82d7f1aca6f59160edee14b59a90a1a6396cd78",
+    "tests/native_guides162_fixture.cpp.in": "c1fad3177037b31a607521f5929f8d05ff36c5f228a6579d4137b01479262724",
+    "tests/test_fsr_admission_1472.py": "a868b67548cf9f9b34716df1876ec9c03e6d2da5b37beb86b4468ccdbfa44299",
+    "tests/legacy_fsr/stage237.cpp.in": "0cf09ede4f9f5dac3eec6af97a23afe3077c9041d7821515c0f9a3f48deb195c",
+    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
+    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
+    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
+    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
+  },
+  "source_unchanged": true,
+  "records": [
+    {
+      "test": "test_native_guides162",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_native_guides162.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162"
+      ],
+      "environment_override": {},
+      "exit_code": 1,
+      "elapsed_seconds": 2.08
+    },
+    {
+      "test": "test_f5_history_reuse_s9",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_f5_history_reuse_s9.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9"
+      ],
+      "environment_override": {},
+      "exit_code": 1,
+      "elapsed_seconds": 3.269
+    },
+    {
+      "test": "test_present_guide_safety",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_present_guide_safety.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_present_guide_safety"
+      ],
+      "environment_override": {},
+      "exit_code": 1,
+      "elapsed_seconds": 3.274
+    },
+    {
+      "test": "test_fsr_admission_1472",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_fsr_admission_1472.py"
+      ],
+      "environment_override": {
+        "FSR_ADMISSION_1472_OUT": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472"
+      },
+      "exit_code": 1,
+      "elapsed_seconds": 2.003
+    },
+    {
+      "test": "test_legacy_fsr237",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_legacy_fsr237.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237"
+      ],
+      "environment_override": {},
+      "exit_code": 1,
+      "elapsed_seconds": 2.925
+    }
+  ],
+  "all_five_failed": true,
+  "production_edited": false
+}

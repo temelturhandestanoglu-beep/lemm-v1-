@@ -9,7 +9,9 @@ using Lemmylevni::Telemetry::GuideStage;
 #include <memory>
 #include <vector>
 #include <telemetry/FramePacing.h>
+#include <telemetry/LemmylevniMeasure.h>
 using UINT=unsigned;using UINT64=std::uint64_t;using DWORD=unsigned;using HRESULT=int;using HANDLE=void*;
+using ULONGLONG=unsigned long long;
 #define FALSE false
 #define SUCCEEDED(x) ((x)>=0)
 #define FAILED(x) ((x)<0)
@@ -83,6 +85,7 @@ struct StageReplay {
 
 std::string status;
 struct Context{
+    ULONGLONG nrOnlyBusySince=0;
     std::atomic_bool guidesLeased=false;bool guideResizePending=false;
     bool guideResetPending=false;unsigned liveGuideStart=0;unsigned RemainingGuideBudget(){return 0;}
     Device d;Queue q;Fence f;Allocator a;Command c;ID3D12Resource m,z,frame,target;
@@ -118,6 +121,7 @@ struct Context{
         namespace Pacing=Lemmylevni::FramePacing;
         namespace NC=Lemmylevni::NrContinuity;
         auto frameGrant=[&]{return Pacing::WaitBudget(waitBudget);};
+        const bool capNrOnly=false;const int classifyBudget=waitBudget;
         observation={};
         observation.context=reinterpret_cast<std::uintptr_t>(this);
 // @@ADMISSION@@

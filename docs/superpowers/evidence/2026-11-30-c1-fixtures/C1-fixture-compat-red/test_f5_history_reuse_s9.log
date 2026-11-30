@@ -1,0 +1,87 @@
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp: In member function ‘bool AmdPresentExperimental::Context::Attempt(DlssNr::LegacyFrame::SourceStamp)’:
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:1967:33: error: ‘struct Config’ has no member named ‘NrPresentWaitCapMs’
+ 1967 |             Config::Instance()->NrPresentWaitCapMs.value_or_default(),16,4000));
+      |                                 ^~~~~~~~~~~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2000:27: error: ‘ULONGLONG’ does not name a type
+ 2000 |                     const ULONGLONG nowTick=GetTickCount64();
+      |                           ^~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2001:25: error: ‘nrOnlyBusySince’ was not declared in this scope
+ 2001 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
+      |                         ^~~~~~~~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2001:57: error: ‘nowTick’ was not declared in this scope
+ 2001 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
+      |                                                         ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2002:29: error: ‘nowTick’ was not declared in this scope
+ 2002 |                     else if(nowTick-nrOnlyBusySince>=4000){
+      |                             ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2005:37: error: ‘Lemmylevni::Measure’ has not been declared
+ 2005 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                                     ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2005:64: error: ‘Lemmylevni::Measure’ has not been declared
+ 2005 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                                                                ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2010:33: error: ‘Lemmylevni::Measure’ has not been declared
+ 2010 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
+      |                                 ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2010:60: error: ‘Lemmylevni::Measure’ has not been declared
+ 2010 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
+      |                                                            ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2012:33: error: ‘Lemmylevni::Measure’ has not been declared
+ 2012 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
+      |                                 ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2012:60: error: ‘Lemmylevni::Measure’ has not been declared
+ 2012 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
+      |                                                            ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2019:25: error: ‘Lemmylevni::Measure’ has not been declared
+ 2019 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                         ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2019:52: error: ‘Lemmylevni::Measure’ has not been declared
+ 2019 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                                                    ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2023:9: error: ‘nrOnlyBusySince’ was not declared in this scope
+ 2023 |         nrOnlyBusySince=0;
+      |         ^~~~~~~~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp: In member function ‘bool AmdPresentExperimental::Context::AttemptSubmission(DlssNr::LegacyFrame::SourceStamp)’:
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2047:33: error: ‘struct Config’ has no member named ‘NrPresentWaitCapMs’
+ 2047 |             Config::Instance()->NrPresentWaitCapMs.value_or_default(),16,4000));
+      |                                 ^~~~~~~~~~~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2080:27: error: ‘ULONGLONG’ does not name a type
+ 2080 |                     const ULONGLONG nowTick=GetTickCount64();
+      |                           ^~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2081:25: error: ‘nrOnlyBusySince’ was not declared in this scope
+ 2081 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
+      |                         ^~~~~~~~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2081:57: error: ‘nowTick’ was not declared in this scope
+ 2081 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
+      |                                                         ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2082:29: error: ‘nowTick’ was not declared in this scope
+ 2082 |                     else if(nowTick-nrOnlyBusySince>=4000){
+      |                             ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2085:37: error: ‘Lemmylevni::Measure’ has not been declared
+ 2085 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                                     ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2085:64: error: ‘Lemmylevni::Measure’ has not been declared
+ 2085 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                                                                ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2090:33: error: ‘Lemmylevni::Measure’ has not been declared
+ 2090 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
+      |                                 ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2090:60: error: ‘Lemmylevni::Measure’ has not been declared
+ 2090 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
+      |                                                            ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2092:33: error: ‘Lemmylevni::Measure’ has not been declared
+ 2092 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
+      |                                 ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2092:60: error: ‘Lemmylevni::Measure’ has not been declared
+ 2092 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
+      |                                                            ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2099:25: error: ‘Lemmylevni::Measure’ has not been declared
+ 2099 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                         ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2099:52: error: ‘Lemmylevni::Measure’ has not been declared
+ 2099 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                                                    ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2103:9: error: ‘nrOnlyBusySince’ was not declared in this scope
+ 2103 |         nrOnlyBusySince=0;
+      |         ^~~~~~~~~~~~~~~
+

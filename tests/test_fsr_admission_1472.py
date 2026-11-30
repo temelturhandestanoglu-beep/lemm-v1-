@@ -77,9 +77,11 @@ using GuideDetail = GuideProgress::CoreGuideDetail;
 #include "framegen/FinalImageHistory.h"
 #include "telemetry/FrameProvenance.h"
 #include "telemetry/FramePacing.h"
+#include "telemetry/LemmylevniMeasure.h"
 #include "telemetry/NrContinuity.h"
 #include "telemetry/FrameDropTrace.h"
 using UINT = unsigned; using UINT64 = std::uint64_t;
+using ULONGLONG = unsigned long long;
 using D3D12_RESOURCE_STATES = unsigned;
 constexpr int D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=1,
  D3D12_RESOURCE_STATE_COPY_SOURCE=2, D3D12_RESOURCE_STATE_COPY_DEST=3;
@@ -242,6 +244,7 @@ namespace AmdPresentExperimental {
  Ptr<ID3D12CommandQueue> queue{&ownQueue};
  Ptr<ID3D12Resource> input{&inputResource},motion{&motionResource},depth{&depthResource};
  UINT width=1920,height=1080,format=1;UINT64 serial=1,postSerial=0;
+ ULONGLONG nrOnlyBusySince=0;
  Ptr<Fence> postFence;bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false;
  bool stopped=false,previousReady=true,flow=true,lastDepthReal=false,legacyFsrApplied=false;
  bool mochizuki=true;int nrRecords=0,submissions=0,renderCalls=0;bool lastNeural=true,lastNativeGuides=false;
@@ -269,6 +272,7 @@ namespace AmdPresentExperimental {
   ++renderCalls;lastNeural=neural;
 // @STOPPED@
   namespace Pacing=Lemmylevni::FramePacing;const int waitBudget=0;auto frameGrant=[&]{return Pacing::WaitBudget(waitBudget);};
+  const bool capNrOnly=false;const int classifyBudget=waitBudget;
 // @WAIT@
   const auto upscaleSource=LegacyFsr::PendingSource;
   const bool upscaleLayout=upscaleSource.canvas && !upscaleSource.nrFirst;

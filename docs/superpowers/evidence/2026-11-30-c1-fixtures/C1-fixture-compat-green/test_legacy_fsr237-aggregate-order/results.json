@@ -1,0 +1,145 @@
+{
+  "cases": [
+    {
+      "case": "query-only",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "partial-dispatch",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "stale-post",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "post-colour",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "inline-colour",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "inline-combined",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "incomplete-guides",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "format-retry",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "option-retry",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "same-failure-cached",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "partial-close-error",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "bypassed-off",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "unrelated-bypass",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "busy-off",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "busy-enabled",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "draw-format-flip",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "draw-partial-stretch",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "draw-restore-fail",
+      "exit": 0,
+      "output": ""
+    },
+    {
+      "case": "draw-replace-outputs",
+      "exit": 0,
+      "output": ""
+    }
+  ],
+  "build": [
+    "g++",
+    "-include",
+    "/workspace/scratch/a61e04918716/src/tests/present_progress_fixture.h",
+    "-std=c++20",
+    "-O1",
+    "-g",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-no-pie",
+    "-D__declspec(x)=",
+    "-I/workspace/scratch/a61e04918716/src",
+    "-I/workspace/scratch/a61e04918716/src/OptiScaler",
+    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/stage237.cpp",
+    "/workspace/scratch/a61e04918716/src/OptiScaler/upscalers/legacy_fsr/sdk_dispatch141.cpp",
+    "/workspace/scratch/a61e04918716/src/OptiScaler/upscalers/legacy_fsr/native_guard.cpp",
+    "/workspace/scratch/a61e04918716/src/OptiScaler/upscalers/legacy_fsr/policy.cpp",
+    "-o",
+    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/stage237"
+  ],
+  "sections": {
+    "frame_entry": "eb031e58da043e676d6a86e734ff00d27621010988d8d2f6aa791c4e4d361d5f",
+    "frame_wait": "feef9cc98807295a8799f9a29a64c477e5c8c1f10324422988c6250e8af54009",
+    "bypass": "289612eced3d55a61763e06deec16d0c60e7936847e3d97c7058c57e26654e76",
+    "disabled": "d6084b2e5c36f07642ed238c5a93825debf5e5cbbd34dfa5683ec06a2cd54f1a",
+    "inputs": "671ee01251bb8fc0245d315c236b8454d383bf0c9b114565c7c122dfce488e5a",
+    "resources_prefix": "1a97ff27080ab6af0f992162c6b320545a65cb4eaeb118e8b5c554a3638b1429",
+    "resources_tail": "b1cd778e5e6c6393547af023dbb192ce1b2cfaec19a014fbc850accd25320bb9",
+    "ensure_prefix": "75e43f7dc17d8fd61a8dbf4815ed30e408878b6a626e1240fdaf12473770cbc5",
+    "ensure_tail": "9854e11455cd2fbe3d6c33b0787b33d418623950fd8488dd30dc332e68a5557a",
+    "output_views": "52ad896e1b6f7b814a82f913c98286c05b291ea8616431e1d6d915360126969e",
+    "stretch": "19e384d45fa22c96826b51bdeebca772ef96bb7464576407e0c2e93212b903d0",
+    "record": "6bfe85b983f6907b7c514172517be624b34a20cc6f7e50b154e767978534b4a3",
+    "finish": "7ccb67c2bed50b5967ba4bdee1b8146a47fa346dab9c8110a0875312901c00e5",
+    "guides_cache": "e4718d600f824e412f636e383f4e73d4648d5f73d7130fd1c933503e9747ca85",
+    "guides_heap": "f65d2e64abe7d2fd6c63b86771b3fcb202f837bdcbed208b9c5353f7327179e3",
+    "post_read": "c26cc979b8dd6807f3d47be9362f194c18fd184c9e23b30ec2ad61f090839101",
+    "main_discard": "8c67b02c610f72fd98f65350a5ec9bb169bdb3e4588d48915c847e832411eb28"
+  },
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "leak_detection": false,
+  "boundaries": "CPU-only. SDK callbacks and D3D allocation, transitions and queue submission are doubles. No driver or GPU."
+}

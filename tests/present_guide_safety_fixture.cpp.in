@@ -175,7 +175,7 @@ void OptiFfxOpticalflowContextDestroy(int*){}
 #define LOG_WARN(...) do{}while(false)
 template<class T> struct Option {T value;T value_or_default()const{return value;}};
 struct Config {
-    Option<int> LegacyFlowEngine{1};
+    Option<int> LegacyFlowEngine{1},NrPresentWaitCapMs{100};
     Option<bool> LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true};
     Option<bool> FGXeFGDepthInverted{false},NrExposureGuard{false};
     static Config* Instance(){static Config config;return &config;}

@@ -1,0 +1,110 @@
+{
+  "utc": "2026-11-30T09:32:50.281689+00:00",
+  "base_revision": "c67826189226e1ae2fea0f1ff6ad90181f73319d",
+  "all_five_entrypoints_passed": true,
+  "baseline_all_five_compile_red": true,
+  "results": [
+    {
+      "test": "test_present_guide_safety",
+      "passed": true,
+      "count": 50,
+      "count_kind": "cases",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_present_guide_safety.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_present_guide_safety"
+      ],
+      "environment_override": {},
+      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_present_guide_safety/results.json",
+      "results_sha256": "1a7634462ea6631fb8e31fd3f926ceb6ccec6d968db3ce11ec2513d99386f121"
+    },
+    {
+      "test": "test_f5_history_reuse_s9",
+      "passed": true,
+      "count": 24,
+      "count_kind": "cases",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_f5_history_reuse_s9.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_f5_history_reuse_s9"
+      ],
+      "environment_override": {},
+      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_f5_history_reuse_s9/results.json",
+      "results_sha256": "0046ee1a761d14236b02cda0e40e1ebe51aba134d47631ff7b029d2434d9ba86"
+    },
+    {
+      "test": "test_native_guides162",
+      "passed": true,
+      "count": 36,
+      "count_kind": "cases",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_native_guides162.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_native_guides162"
+      ],
+      "environment_override": {},
+      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_native_guides162/results.json",
+      "results_sha256": "7ee1075fc3d2da93f059982897f17c89d06a7d4c494d176fe5c2f1e9e2e90a9d"
+    },
+    {
+      "test": "test_fsr_admission_1472",
+      "passed": true,
+      "count": 76,
+      "count_kind": "checks",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_fsr_admission_1472.py"
+      ],
+      "environment_override": {
+        "FSR_ADMISSION_1472_OUT": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_fsr_admission_1472"
+      },
+      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_fsr_admission_1472/results.json",
+      "results_sha256": "4ce399d9adbf4e108336df3a1e9a8d48b56f371a73921d742d5b4fa0daa79cc9"
+    },
+    {
+      "test": "test_legacy_fsr237",
+      "passed": true,
+      "count": 19,
+      "count_kind": "cases",
+      "command": [
+        "python",
+        "-B",
+        "tests/test_legacy_fsr237.py",
+        "--out",
+        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order"
+      ],
+      "environment_override": {},
+      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/results.json",
+      "results_sha256": "23d9dfd528be5b0bbb64ba9e87b467ac901806caa392aadaec824c464dfe9de3"
+    }
+  ],
+  "production_source_hashes_during_tests": {
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
+    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
+    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
+    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
+    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977"
+  },
+  "fixture_sha256": {
+    "tests/present_guide_safety_fixture.cpp.in": "92c287a13eaeb101a83e6ad88bf1e0e8b222a0abfeb45693606af7faa08bcc0f",
+    "tests/f5_history_reuse_s9_fixture.cpp.in": "ea4c58e2f069c53dd39a2b2226723c3dc310bde53ff222eb2a8016dc8f744cfc",
+    "tests/native_guides162_fixture.cpp.in": "be0204cd1114a366c2117b3a5fbbed2a7218aad828854c2862b77cbe18d661b7",
+    "tests/test_fsr_admission_1472.py": "b9022c7a8bfdba508cb6fc58ec6c988773c77e98aa1ce4280a1298054d2fa472",
+    "tests/legacy_fsr/stage237.cpp.in": "d0102db4bcc00e7d0708c4a4db6eb6c6a8ed9a4418daa7cef3fa4f5b9be7f86a"
+  },
+  "patch_sha256": "85295a327eaeb8499193e4e44676f50ef43e392be06c0bbcfd12332cf289bfff",
+  "changes": "Only Config defaults, counter header includes, integer alias, missing Context field and omitted admission-prefix bindings; no extracted production body or assertion was changed.",
+  "first_green_attempt": "runner.json retains four PASS entrypoints and a legacy fixture aggregate-initialization compile error; new field moved after Stage& and only that entrypoint rerun.",
+  "verification_scope": "Five affected CPU entrypoints. Full 53 canonical groups remain the parent D-stage verification.",
+  "committed": false,
+  "production_code_modified_by_this_task": false,
+  "assertions_modified": false,
+  "tracked_production_sources_unchanged_during_red_green": true
+}

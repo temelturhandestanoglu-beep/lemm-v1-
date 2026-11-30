@@ -27,11 +27,13 @@ inline unsigned GetLastError(){return 5;}
 #include "dlssnr/amd/FlowContinuity.h"
 #include "dlssnr/amd/PresentContinuity.h"
 #include "telemetry/FramePacing.h"
+#include "telemetry/LemmylevniMeasure.h"
 #include "telemetry/GuideStage.h"
 using Lemmylevni::Telemetry::GuideStage;
 #include "telemetry/FrameProvenance.h"
 
 using UINT=unsigned; using UINT64=std::uint64_t; using DWORD=unsigned;
+using ULONGLONG=unsigned long long;
 using HRESULT=int; using DXGI_FORMAT=int; using D3D12_RESOURCE_STATES=int;
 using HANDLE=void*; using SIZE_T=std::size_t;
 constexpr int D3D12_RESOURCE_STATE_COMMON=0,D3D12_RESOURCE_DIMENSION_TEXTURE2D=2,D3D12_TEXTURE_LAYOUT_UNKNOWN=0;
@@ -286,7 +288,7 @@ struct TrustMaskDx12 {
 };
 template<class T>struct Option{T value;T value_or_default()const{return value;}};
 struct Config {
-    Option<int> LegacyFlowEngine{1},NrQueueBudgetMs{0};
+    Option<int> LegacyFlowEngine{1},NrQueueBudgetMs{0},NrPresentWaitCapMs{100};
     Option<bool> LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true};
     Option<bool> FGXeFGDepthInverted{false},NrExposureGuard{false};
     static Config* Instance(){static Config c;return &c;}
@@ -438,6 +440,7 @@ struct Context {
 #endif
     struct {bool depthReversed=false;} heldNative;
     bool cutDeadline=false;
+    ULONGLONG nrOnlyBusySince=0;
     unsigned liveGuideBudget=0;uint64_t liveGuideStart=0;
     bool guides=false,usingNative=false;
     void ResetMotionData(){}

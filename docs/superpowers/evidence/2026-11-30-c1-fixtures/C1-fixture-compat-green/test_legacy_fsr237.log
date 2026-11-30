@@ -1,0 +1,12 @@
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237/stage237.cpp: In function ‘int main(int, char**)’:
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237/stage237.cpp:680:29: error: cannot convert ‘Stage’ to ‘ULONGLONG’ {aka ‘long long unsigned int’} in initialization
+  680 |             Context context{s};
+      |                             ^
+      |                             |
+      |                             Stage
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237/stage237.cpp:695:29: error: cannot convert ‘Stage’ to ‘ULONGLONG’ {aka ‘long long unsigned int’} in initialization
+  695 |             Context context{s};
+      |                             ^
+      |                             |
+      |                             Stage
+

@@ -1,0 +1,5 @@
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_present_guide_safety/present-guide-safety.cpp: In member function ‘void AmdPresentExperimental::Context::BeginGuideBudget(int, UINT64)’:
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_present_guide_safety/present-guide-safety.cpp:735:33: error: ‘struct Config’ has no member named ‘NrPresentWaitCapMs’
+  735 |             Config::Instance()->NrPresentWaitCapMs.value_or_default(),16,4000));
+      |                                 ^~~~~~~~~~~~~~~~~~
+

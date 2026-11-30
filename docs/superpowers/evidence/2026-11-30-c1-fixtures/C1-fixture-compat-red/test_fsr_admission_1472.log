@@ -1,0 +1,60 @@
+F
+======================================================================
+FAIL: test_production_admission_depth_fallback_and_lifecycle (__main__.FsrAdmission1472Test.test_production_admission_depth_fallback_and_lifecycle)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/a61e04918716/src/tests/test_fsr_admission_1472.py", line 472, in test_production_admission_depth_fallback_and_lifecycle
+    self.assertEqual(build.returncode, 0, 'HARNESS COMPILE ERROR:\n' + build.stderr)
+AssertionError: 1 != 0 : HARNESS COMPILE ERROR:
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp: In member function ‘bool AmdPresentExperimental::ContextFixture::Frame(ID3D12Resource*, bool)’:
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:337:43: error: ‘classifyBudget’ was not declared in this scope
+  337 |                 postSubmissionUnconfirmed,classifyBudget):Pacing::State::Ready;
+      |                                           ^~~~~~~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:349:20: error: ‘capNrOnly’ was not declared in this scope
+  349 |                 if(capNrOnly){
+      |                    ^~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:350:27: error: ‘ULONGLONG’ does not name a type
+  350 |                     const ULONGLONG nowTick=GetTickCount64();
+      |                           ^~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:351:25: error: ‘nrOnlyBusySince’ was not declared in this scope
+  351 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
+      |                         ^~~~~~~~~~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:351:57: error: ‘nowTick’ was not declared in this scope
+  351 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
+      |                                                         ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:352:29: error: ‘nowTick’ was not declared in this scope
+  352 |                     else if(nowTick-nrOnlyBusySince>=4000){
+      |                             ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:355:37: error: ‘Lemmylevni::Measure’ has not been declared
+  355 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                                     ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:355:64: error: ‘Lemmylevni::Measure’ has not been declared
+  355 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                                                                ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:360:33: error: ‘Lemmylevni::Measure’ has not been declared
+  360 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
+      |                                 ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:360:60: error: ‘Lemmylevni::Measure’ has not been declared
+  360 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
+      |                                                            ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:362:33: error: ‘Lemmylevni::Measure’ has not been declared
+  362 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
+      |                                 ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:362:60: error: ‘Lemmylevni::Measure’ has not been declared
+  362 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
+      |                                                            ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:369:25: error: ‘Lemmylevni::Measure’ has not been declared
+  369 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                         ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:369:52: error: ‘Lemmylevni::Measure’ has not been declared
+  369 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
+      |                                                    ^~~~~~~
+/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:373:9: error: ‘nrOnlyBusySince’ was not declared in this scope
+  373 |         nrOnlyBusySince=0;
+      |         ^~~~~~~~~~~~~~~
+
+
+----------------------------------------------------------------------
+Ran 1 test in 1.929s
+
+FAILED (failures=1)
