@@ -1,0 +1,2437 @@
+From 9338e4a097a25a82a8e76ab868e8e60af3d0775d Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 12:35:33 +0300
+Subject: [PATCH] C1: align retained CPU fixtures with capped admission fields
+
+---
+ .../final-results.json                        | 110 ++++++
+ .../legacy-fsr237-aggregate-order.json        |  47 +++
+ .../C1-fixture-compat-green/runner.json       | 113 ++++++
+ .../source-before.json                        |  20 +
+ .../test_f5_history_reuse_s9.log              |  24 ++
+ .../test_f5_history_reuse_s9/results.json     | 266 +++++++++++++
+ .../test_fsr_admission_1472.log               |   5 +
+ .../test_fsr_admission_1472/results.json      |  46 +++
+ .../test_legacy_fsr237-aggregate-order.log    |  19 +
+ .../results.json                              | 145 +++++++
+ .../test_legacy_fsr237.log                    |  12 +
+ .../test_native_guides162.log                 |  36 ++
+ .../test_native_guides162/results.json        | 210 +++++++++++
+ .../test_present_guide_safety.log             |  50 +++
+ .../test_present_guide_safety/results.json    | 356 ++++++++++++++++++
+ .../C1-fixture-compat-red/runner.json         | 106 ++++++
+ .../C1-fixture-compat-red/source-before.json  |  20 +
+ .../test_f5_history_reuse_s9.log              |  87 +++++
+ .../test_f5_history_reuse_s9/results.json     |  97 +++++
+ .../test_fsr_admission_1472.log               |  60 +++
+ .../test_legacy_fsr237.log                    |  51 +++
+ .../test_native_guides162.log                 |  47 +++
+ .../test_present_guide_safety.log             |   5 +
+ .../test_present_guide_safety/results.json    | 105 ++++++
+ .../evidence/2026-11-30-c1-fixtures/README.md |   7 +
+ .../2026-11-30-c1-fixtures/SHA256SUMS         |  25 ++
+ tests/f5_history_reuse_s9_fixture.cpp.in      |   5 +-
+ tests/legacy_fsr/stage237.cpp.in              |   4 +
+ tests/native_guides162_fixture.cpp.in         |   4 +
+ tests/present_guide_safety_fixture.cpp.in     |   2 +-
+ tests/test_fsr_admission_1472.py              |   4 +
+ 31 files changed, 2086 insertions(+), 2 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/final-results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/legacy-fsr237-aggregate-order.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/runner.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/source-before.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_f5_history_reuse_s9.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_f5_history_reuse_s9/results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_fsr_admission_1472.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_fsr_admission_1472/results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_native_guides162.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_native_guides162/results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_present_guide_safety.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_present_guide_safety/results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/runner.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/source-before.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_f5_history_reuse_s9.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_f5_history_reuse_s9/results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_fsr_admission_1472.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_legacy_fsr237.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_native_guides162.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_present_guide_safety.log
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_present_guide_safety/results.json
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/README.md
+ create mode 100644 docs/superpowers/evidence/2026-11-30-c1-fixtures/SHA256SUMS
+
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/final-results.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/final-results.json
+new file mode 100644
+index 00000000..d2e2fb86
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/final-results.json
+@@ -0,0 +1,110 @@
++{
++  "utc": "2026-11-30T09:32:50.281689+00:00",
++  "base_revision": "c67826189226e1ae2fea0f1ff6ad90181f73319d",
++  "all_five_entrypoints_passed": true,
++  "baseline_all_five_compile_red": true,
++  "results": [
++    {
++      "test": "test_present_guide_safety",
++      "passed": true,
++      "count": 50,
++      "count_kind": "cases",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_present_guide_safety.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_present_guide_safety"
++      ],
++      "environment_override": {},
++      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_present_guide_safety/results.json",
++      "results_sha256": "1a7634462ea6631fb8e31fd3f926ceb6ccec6d968db3ce11ec2513d99386f121"
++    },
++    {
++      "test": "test_f5_history_reuse_s9",
++      "passed": true,
++      "count": 24,
++      "count_kind": "cases",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_f5_history_reuse_s9.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_f5_history_reuse_s9"
++      ],
++      "environment_override": {},
++      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_f5_history_reuse_s9/results.json",
++      "results_sha256": "0046ee1a761d14236b02cda0e40e1ebe51aba134d47631ff7b029d2434d9ba86"
++    },
++    {
++      "test": "test_native_guides162",
++      "passed": true,
++      "count": 36,
++      "count_kind": "cases",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_native_guides162.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_native_guides162"
++      ],
++      "environment_override": {},
++      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_native_guides162/results.json",
++      "results_sha256": "7ee1075fc3d2da93f059982897f17c89d06a7d4c494d176fe5c2f1e9e2e90a9d"
++    },
++    {
++      "test": "test_fsr_admission_1472",
++      "passed": true,
++      "count": 76,
++      "count_kind": "checks",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_fsr_admission_1472.py"
++      ],
++      "environment_override": {
++        "FSR_ADMISSION_1472_OUT": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_fsr_admission_1472"
++      },
++      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_fsr_admission_1472/results.json",
++      "results_sha256": "4ce399d9adbf4e108336df3a1e9a8d48b56f371a73921d742d5b4fa0daa79cc9"
++    },
++    {
++      "test": "test_legacy_fsr237",
++      "passed": true,
++      "count": 19,
++      "count_kind": "cases",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_legacy_fsr237.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order"
++      ],
++      "environment_override": {},
++      "results_file": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/results.json",
++      "results_sha256": "23d9dfd528be5b0bbb64ba9e87b467ac901806caa392aadaec824c464dfe9de3"
++    }
++  ],
++  "production_source_hashes_during_tests": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
++    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977"
++  },
++  "fixture_sha256": {
++    "tests/present_guide_safety_fixture.cpp.in": "92c287a13eaeb101a83e6ad88bf1e0e8b222a0abfeb45693606af7faa08bcc0f",
++    "tests/f5_history_reuse_s9_fixture.cpp.in": "ea4c58e2f069c53dd39a2b2226723c3dc310bde53ff222eb2a8016dc8f744cfc",
++    "tests/native_guides162_fixture.cpp.in": "be0204cd1114a366c2117b3a5fbbed2a7218aad828854c2862b77cbe18d661b7",
++    "tests/test_fsr_admission_1472.py": "b9022c7a8bfdba508cb6fc58ec6c988773c77e98aa1ce4280a1298054d2fa472",
++    "tests/legacy_fsr/stage237.cpp.in": "d0102db4bcc00e7d0708c4a4db6eb6c6a8ed9a4418daa7cef3fa4f5b9be7f86a"
++  },
++  "patch_sha256": "85295a327eaeb8499193e4e44676f50ef43e392be06c0bbcfd12332cf289bfff",
++  "changes": "Only Config defaults, counter header includes, integer alias, missing Context field and omitted admission-prefix bindings; no extracted production body or assertion was changed.",
++  "first_green_attempt": "runner.json retains four PASS entrypoints and a legacy fixture aggregate-initialization compile error; new field moved after Stage& and only that entrypoint rerun.",
++  "verification_scope": "Five affected CPU entrypoints. Full 53 canonical groups remain the parent D-stage verification.",
++  "committed": false,
++  "production_code_modified_by_this_task": false,
++  "assertions_modified": false,
++  "tracked_production_sources_unchanged_during_red_green": true
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/legacy-fsr237-aggregate-order.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/legacy-fsr237-aggregate-order.json
+new file mode 100644
+index 00000000..4b6598e7
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/legacy-fsr237-aggregate-order.json
+@@ -0,0 +1,47 @@
++{
++  "test": "test_legacy_fsr237",
++  "command": [
++    "python",
++    "-B",
++    "tests/test_legacy_fsr237.py",
++    "--out",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order"
++  ],
++  "exit_code": 0,
++  "elapsed_seconds": 6.97,
++  "source_before": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
++    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
++    "tests/present_guide_safety_fixture.cpp.in": "92c287a13eaeb101a83e6ad88bf1e0e8b222a0abfeb45693606af7faa08bcc0f",
++    "tests/f5_history_reuse_s9_fixture.cpp.in": "ea4c58e2f069c53dd39a2b2226723c3dc310bde53ff222eb2a8016dc8f744cfc",
++    "tests/native_guides162_fixture.cpp.in": "be0204cd1114a366c2117b3a5fbbed2a7218aad828854c2862b77cbe18d661b7",
++    "tests/test_fsr_admission_1472.py": "b9022c7a8bfdba508cb6fc58ec6c988773c77e98aa1ce4280a1298054d2fa472",
++    "tests/legacy_fsr/stage237.cpp.in": "d0102db4bcc00e7d0708c4a4db6eb6c6a8ed9a4418daa7cef3fa4f5b9be7f86a",
++    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
++    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
++    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
++    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
++  },
++  "source_after": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
++    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
++    "tests/present_guide_safety_fixture.cpp.in": "92c287a13eaeb101a83e6ad88bf1e0e8b222a0abfeb45693606af7faa08bcc0f",
++    "tests/f5_history_reuse_s9_fixture.cpp.in": "ea4c58e2f069c53dd39a2b2226723c3dc310bde53ff222eb2a8016dc8f744cfc",
++    "tests/native_guides162_fixture.cpp.in": "be0204cd1114a366c2117b3a5fbbed2a7218aad828854c2862b77cbe18d661b7",
++    "tests/test_fsr_admission_1472.py": "b9022c7a8bfdba508cb6fc58ec6c988773c77e98aa1ce4280a1298054d2fa472",
++    "tests/legacy_fsr/stage237.cpp.in": "d0102db4bcc00e7d0708c4a4db6eb6c6a8ed9a4418daa7cef3fa4f5b9be7f86a",
++    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
++    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
++    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
++    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
++  },
++  "source_unchanged": true,
++  "change": "Moved new field after existing first Stage& member to preserve Context{stage} aggregate initialization",
++  "previous_attempt_preserved": "runner.json"
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/runner.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/runner.json
+new file mode 100644
+index 00000000..aec7f3d4
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/runner.json
+@@ -0,0 +1,113 @@
++{
++  "phase": "GREEN-after-fixture-compatibility",
++  "head": "c67826189226e1ae2fea0f1ff6ad90181f73319d",
++  "source_before": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
++    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
++    "tests/present_guide_safety_fixture.cpp.in": "92c287a13eaeb101a83e6ad88bf1e0e8b222a0abfeb45693606af7faa08bcc0f",
++    "tests/f5_history_reuse_s9_fixture.cpp.in": "ea4c58e2f069c53dd39a2b2226723c3dc310bde53ff222eb2a8016dc8f744cfc",
++    "tests/native_guides162_fixture.cpp.in": "be0204cd1114a366c2117b3a5fbbed2a7218aad828854c2862b77cbe18d661b7",
++    "tests/test_fsr_admission_1472.py": "b9022c7a8bfdba508cb6fc58ec6c988773c77e98aa1ce4280a1298054d2fa472",
++    "tests/legacy_fsr/stage237.cpp.in": "9490e8767c0cbbbbb402827801b1e73d0b4e09168d742e8e3a453f627373e9c7",
++    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
++    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
++    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
++    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
++  },
++  "source_after": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
++    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
++    "tests/present_guide_safety_fixture.cpp.in": "92c287a13eaeb101a83e6ad88bf1e0e8b222a0abfeb45693606af7faa08bcc0f",
++    "tests/f5_history_reuse_s9_fixture.cpp.in": "ea4c58e2f069c53dd39a2b2226723c3dc310bde53ff222eb2a8016dc8f744cfc",
++    "tests/native_guides162_fixture.cpp.in": "be0204cd1114a366c2117b3a5fbbed2a7218aad828854c2862b77cbe18d661b7",
++    "tests/test_fsr_admission_1472.py": "b9022c7a8bfdba508cb6fc58ec6c988773c77e98aa1ce4280a1298054d2fa472",
++    "tests/legacy_fsr/stage237.cpp.in": "9490e8767c0cbbbbb402827801b1e73d0b4e09168d742e8e3a453f627373e9c7",
++    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
++    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
++    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
++    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
++  },
++  "source_unchanged": true,
++  "changed_since_red": [
++    "tests/present_guide_safety_fixture.cpp.in",
++    "tests/f5_history_reuse_s9_fixture.cpp.in",
++    "tests/native_guides162_fixture.cpp.in",
++    "tests/test_fsr_admission_1472.py",
++    "tests/legacy_fsr/stage237.cpp.in"
++  ],
++  "records": [
++    {
++      "test": "test_native_guides162",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_native_guides162.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_native_guides162"
++      ],
++      "environment_override": {},
++      "exit_code": 0,
++      "elapsed_seconds": 3.19
++    },
++    {
++      "test": "test_present_guide_safety",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_present_guide_safety.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_present_guide_safety"
++      ],
++      "environment_override": {},
++      "exit_code": 0,
++      "elapsed_seconds": 6.844
++    },
++    {
++      "test": "test_fsr_admission_1472",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_fsr_admission_1472.py"
++      ],
++      "environment_override": {
++        "FSR_ADMISSION_1472_OUT": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_fsr_admission_1472"
++      },
++      "exit_code": 0,
++      "elapsed_seconds": 4.542
++    },
++    {
++      "test": "test_f5_history_reuse_s9",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_f5_history_reuse_s9.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_f5_history_reuse_s9"
++      ],
++      "environment_override": {},
++      "exit_code": 0,
++      "elapsed_seconds": 9.624
++    },
++    {
++      "test": "test_legacy_fsr237",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_legacy_fsr237.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237"
++      ],
++      "environment_override": {},
++      "exit_code": 1,
++      "elapsed_seconds": 4.167
++    }
++  ],
++  "all_five_passed": false,
++  "admission_unchanged": true
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/source-before.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/source-before.json
+new file mode 100644
+index 00000000..e2c53472
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/source-before.json
+@@ -0,0 +1,20 @@
++{
++  "head": "c67826189226e1ae2fea0f1ff6ad90181f73319d",
++  "utc": "2026-11-30T09:30:53.435749+00:00",
++  "sha256": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
++    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
++    "tests/present_guide_safety_fixture.cpp.in": "92c287a13eaeb101a83e6ad88bf1e0e8b222a0abfeb45693606af7faa08bcc0f",
++    "tests/f5_history_reuse_s9_fixture.cpp.in": "ea4c58e2f069c53dd39a2b2226723c3dc310bde53ff222eb2a8016dc8f744cfc",
++    "tests/native_guides162_fixture.cpp.in": "be0204cd1114a366c2117b3a5fbbed2a7218aad828854c2862b77cbe18d661b7",
++    "tests/test_fsr_admission_1472.py": "b9022c7a8bfdba508cb6fc58ec6c988773c77e98aa1ce4280a1298054d2fa472",
++    "tests/legacy_fsr/stage237.cpp.in": "9490e8767c0cbbbbb402827801b1e73d0b4e09168d742e8e3a453f627373e9c7",
++    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
++    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
++    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
++    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_f5_history_reuse_s9.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_f5_history_reuse_s9.log
+new file mode 100644
+index 00000000..7d9e0c1f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_f5_history_reuse_s9.log
+@@ -0,0 +1,24 @@
++optical-cut-prefix exit=0 expected=0 first_luma_only_motion_invalid=1 actual_optical_dispatch prefix_luma=1 actual_detect_hist_diverge_transient=4 cut_uav_barriers=12 flag_copy=1 flag_srv_restored=1 pyramid_motion_tail=15 gpu_state_mismatches=0
++steady exit=0 expected=0 kind=steady created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=12 warmups=1 event_waits=0
++direct-reset-retains-ready exit=0 expected=0 kind=direct-reset-retains-ready created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=4 warmups=2 event_waits=0
++pending-no-recreation exit=0 expected=0 kind=pending-no-recreation created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=2 warmups=1 event_waits=0
++source-change-control exit=0 expected=0 kind=source-change-control created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=2 roots=2 heaps=4 buffers=6 producer_calls=3 warmups=2 event_waits=0
++post-pending-no-recreation exit=0 expected=0 kind=post-pending-no-recreation created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=3 warmups=2 event_waits=0
++generation-change-control exit=0 expected=0 kind=generation-change-control created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=2 roots=2 heaps=4 buffers=6 producer_calls=3 warmups=2 event_waits=0
++missing-source-identity-control exit=0 expected=0 kind=missing-source-identity-control created=3 destroyed=2 flow_init=3 trust_init=3 compile=3 copy_pso=3 roots=3 heaps=6 buffers=9 producer_calls=4 warmups=3 event_waits=0
++missing-source-generation-control exit=0 expected=0 kind=missing-source-generation-control created=3 destroyed=2 flow_init=3 trust_init=3 compile=3 copy_pso=3 roots=3 heaps=6 buffers=9 producer_calls=4 warmups=3 event_waits=0
++dimension-reset-control exit=0 expected=0 kind=dimension-reset-control created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=2 roots=2 heaps=4 buffers=6 producer_calls=3 warmups=2 event_waits=0
++dimension-reset-pending exit=0 expected=0 kind=dimension-reset-pending created=1 destroyed=1 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=2 warmups=1 event_waits=0
++signature-depth-reset-control exit=0 expected=0 kind=signature-depth-reset-control created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=6 warmups=4 event_waits=0
++unsubmitted-recording-destroys exit=0 expected=0 kind=unsubmitted-recording-destroys created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=2 roots=2 heaps=4 buffers=6 producer_calls=3 warmups=2 event_waits=0
++failed-init-recreated-after-bypass exit=0 expected=0 kind=failed-init-recreated created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=1 roots=2 heaps=3 buffers=3 producer_calls=1 warmups=1 event_waits=0
++failed-init-reset-cannot-retry exit=0 expected=0 kind=failed-init-latched created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=0 roots=1 heaps=1 buffers=0 producer_calls=0 warmups=0 event_waits=0
++queue-busy-reuses-pipeline exit=0 expected=0 kind=five-same-source-discontinuities created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=12 warmups=6 event_waits=0
++bridge-bypass-reuses-pipeline exit=0 expected=0 kind=five-same-source-discontinuities created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=12 warmups=6 event_waits=0
++submission-initial-refusal-rebuild exit=0 expected=0 PASS refusal rebuilt; actual optical barriers matched
++submission-initial-refusal-barriers exit=0 expected=0 PASS refusal rebuilt; actual optical barriers matched
++submission-warmed-refusal-rebuild exit=0 expected=0 PASS refusal rebuilt; actual optical barriers matched
++submission-refusal-awaits-fence exit=0 expected=0 PASS refusal owner retained before real fence
++submission-enqueue-refused-both-lists-retain exit=0 expected=0 PASS rejected neural enqueue retains executed guide pipeline
++submission-partial-quarantine exit=0 expected=0 PASS partial/unconfirmed submission quarantined
++submission-final-signal-quarantine exit=0 expected=0 PASS partial/unconfirmed submission quarantined
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_f5_history_reuse_s9/results.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_f5_history_reuse_s9/results.json
+new file mode 100644
+index 00000000..b816bab8
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_f5_history_reuse_s9/results.json
+@@ -0,0 +1,266 @@
++{
++  "compile_command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/a61e04918716/src/tests/host_progress_boundary_stub.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-Wall",
++    "-Wextra",
++    "-Werror",
++    "-fsanitize=address,undefined",
++    "-fno-sanitize-recover=all",
++    "-pthread",
++    "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_f5_history_reuse_s9/reproduction.cpp",
++    "-o",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_f5_history_reuse_s9/reproduction"
++  ],
++  "compile_exit_code": 0,
++  "cases": [
++    {
++      "case": "optical-cut-prefix",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "first_luma_only_motion_invalid=1 actual_optical_dispatch prefix_luma=1 actual_detect_hist_diverge_transient=4 cut_uav_barriers=12 flag_copy=1 flag_srv_restored=1 pyramid_motion_tail=15 gpu_state_mismatches=0\n"
++    },
++    {
++      "case": "steady",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=steady created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=12 warmups=1 event_waits=0\n"
++    },
++    {
++      "case": "direct-reset-retains-ready",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=direct-reset-retains-ready created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=4 warmups=2 event_waits=0\n"
++    },
++    {
++      "case": "pending-no-recreation",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=pending-no-recreation created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=2 warmups=1 event_waits=0\n"
++    },
++    {
++      "case": "source-change-control",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=source-change-control created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=2 roots=2 heaps=4 buffers=6 producer_calls=3 warmups=2 event_waits=0\n"
++    },
++    {
++      "case": "post-pending-no-recreation",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=post-pending-no-recreation created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=3 warmups=2 event_waits=0\n"
++    },
++    {
++      "case": "generation-change-control",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=generation-change-control created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=2 roots=2 heaps=4 buffers=6 producer_calls=3 warmups=2 event_waits=0\n"
++    },
++    {
++      "case": "missing-source-identity-control",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=missing-source-identity-control created=3 destroyed=2 flow_init=3 trust_init=3 compile=3 copy_pso=3 roots=3 heaps=6 buffers=9 producer_calls=4 warmups=3 event_waits=0\n"
++    },
++    {
++      "case": "missing-source-generation-control",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=missing-source-generation-control created=3 destroyed=2 flow_init=3 trust_init=3 compile=3 copy_pso=3 roots=3 heaps=6 buffers=9 producer_calls=4 warmups=3 event_waits=0\n"
++    },
++    {
++      "case": "dimension-reset-control",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=dimension-reset-control created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=2 roots=2 heaps=4 buffers=6 producer_calls=3 warmups=2 event_waits=0\n"
++    },
++    {
++      "case": "dimension-reset-pending",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=dimension-reset-pending created=1 destroyed=1 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=2 warmups=1 event_waits=0\n"
++    },
++    {
++      "case": "signature-depth-reset-control",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=signature-depth-reset-control created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=6 warmups=4 event_waits=0\n"
++    },
++    {
++      "case": "unsubmitted-recording-destroys",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=unsubmitted-recording-destroys created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=2 roots=2 heaps=4 buffers=6 producer_calls=3 warmups=2 event_waits=0\n"
++    },
++    {
++      "case": "failed-init-recreated-after-bypass",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=failed-init-recreated created=2 destroyed=1 flow_init=2 trust_init=2 compile=2 copy_pso=1 roots=2 heaps=3 buffers=3 producer_calls=1 warmups=1 event_waits=0\n"
++    },
++    {
++      "case": "failed-init-reset-cannot-retry",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=failed-init-latched created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=0 roots=1 heaps=1 buffers=0 producer_calls=0 warmups=0 event_waits=0\n"
++    },
++    {
++      "case": "queue-busy-reuses-pipeline",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=five-same-source-discontinuities created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=12 warmups=6 event_waits=0\n"
++    },
++    {
++      "case": "bridge-bypass-reuses-pipeline",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "kind=five-same-source-discontinuities created=1 destroyed=0 flow_init=1 trust_init=1 compile=1 copy_pso=1 roots=1 heaps=2 buffers=3 producer_calls=12 warmups=6 event_waits=0\n"
++    },
++    {
++      "case": "submission-initial-refusal-rebuild",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "PASS refusal rebuilt; actual optical barriers matched\n"
++    },
++    {
++      "case": "submission-initial-refusal-barriers",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "PASS refusal rebuilt; actual optical barriers matched\n"
++    },
++    {
++      "case": "submission-warmed-refusal-rebuild",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "PASS refusal rebuilt; actual optical barriers matched\n"
++    },
++    {
++      "case": "submission-refusal-awaits-fence",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "PASS refusal owner retained before real fence\n"
++    },
++    {
++      "case": "submission-enqueue-refused-both-lists-retain",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "PASS rejected neural enqueue retains executed guide pipeline\n"
++    },
++    {
++      "case": "submission-partial-quarantine",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "PASS partial/unconfirmed submission quarantined\n"
++    },
++    {
++      "case": "submission-final-signal-quarantine",
++      "exit_code": 0,
++      "expected_exit_code": 0,
++      "matched_expected": true,
++      "output": "PASS partial/unconfirmed submission quarantined\n"
++    }
++  ],
++  "passed": true,
++  "source_hashes": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp": "8f55fba3a08dc369ac8bc18548fccec4781b3902f2b521cb5ad71347cfc9b3fc",
++    "OptiScaler/dlssnr/amd/F5LegacyFlow.h": "858db9071a24563a17e6e130772a02d5e04aebad116e50a812b7617a4b0f1150",
++    "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.h": "c83a1d14647ae0ae310cd423009818b0967c01e5e457373e657d4c83c308523f",
++    "OptiScaler/legacy_motion/motion/TrustMask_Dx12.h": "c4c9e43a769199ba94f742df35a3ecbeb29d09f59ac81948ed5d105b537d5fd2",
++    "OptiScaler/dlssnr/amd/F5GuideCopy.h": "2fcb3ecd08c63a6dfd6f83b01948d5bda4985bd82f987cbcee46a2f588bdbd57",
++    "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp": "7fb3775744b7eab6ee6611dc2cf0e23761452351c368699d128a3536991168eb",
++    "OptiScaler/legacy_motion/motion/SceneCut_Dx12.h": "988af358161346d58d1e8d077585a5629b904b80d6a65c3241a9e19b2629e4b1",
++    "OptiScaler/legacy_motion/motion/SceneCut_Dx12.cpp": "d0dfd934455b7e022876379c64dc358dcd0f38f87216af6f8de9eaf526a333ad",
++    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "d635bd6ed5933ff6cd4f0e9e38c742742b47dcc15e557a75b254a0fca0747f43",
++    "OptiScaler/dlssnr/backend/LmxxfBackend.h": "5ddcbab8a8316ea2e59bced1a91d308ed8e4469a237c2699c0191092cfc2970a"
++  },
++  "extracted_section_hashes": {
++    "WAIT_POST": "ce221ace17f5c10fe157cb17a43b3f4c155ec00ccbc9172cd64e26a0d21a6570",
++    "WAIT": "23e6fc82c97e462f38a166b31e1635d49fafe687a5782a44bd53a30c78685b08",
++    "ADVANCE": "88373a96456253edb57feddb72d04eae8a3975e7f2034b616710cf8e8fde5737",
++    "RESIDUAL": "e43764dc2263b9fe3de11eeb1794411c5ca2153a37b1f36966eb97615dfed262",
++    "RESET": "8518f701b01d2660dcec5b35f1bfa69431d6ca54b050319399490a7e9d23ad19",
++    "FOLLOW": "af6b9d85301da9f5e57251ce61bbf6b84f069fe13f5f24d5e156b4fa5379636a",
++    "BYPASS": "ae084712980e744a1e90f4dcdc44596eec788db191bda7118375dbfb10629725",
++    "SIZE": "3bd938d72edf143dcdf5c154da64d4518ef79458a9b7b535e9107142cd428ff0",
++    "NEURAL_RESET": "8e1f6827cda8b66d04ce37f678d5db67695850fa66c231badb0ed16d66d50798",
++    "GUIDE_GUARD": "1b6d55bb091d8388875e04afc407bf7edeae0cfb84b9e76eae5c89827b988d25",
++    "PREPARE_SELECTION": "d04f8836a20dc66dca26a1635d5a922b3f3a519ccdf15a5ba466900feaa1921c",
++    "HISTORY_GUARD": "b51c593c0c2ab8bbd1f594bdd35b8ad34ddb27cfa3d01eebc3e9b88c3adacf1b",
++    "ADMISSION": "4f18840f7ea2c19e3f1efee0f543931b53478263228608d9d3a3032e952218e5",
++    "F5_CLASS": "5d8bc2c73127898980cbb75c3c696c1b84434bac2ed469c7f3291f4abe4e5dfa",
++    "COUNTER_VIEW": "757f271a1fc6ab3d8a48989bd5e943f5f0fa8415438b4b4f0c5de63a367605d2",
++    "F5_INIT_SAFETY": "766cd427d94f25e69d7c9f035fb8208e6561d95f82ebce4d50d828b15e7466ce",
++    "F5_INIT": "ce947573db0722176ded35a6398ea97e4d2c39de06d1474a816860c02ddec674",
++    "F5_SUBMITTED": "246c07e62e962c3b55d2b8213a62920df9897e66a190322ecf9af3152a1be156",
++    "F5_POLL": "3199dd922ec0fe421c8d91dfbaf188affa18cb1b3e69be832c628ab4a25a0a64",
++    "F5_READ_CUT": "355e2709c1f27a087851a97463b1b71f6344aa7c0da5cdfb52fef985cfc8e8db",
++    "F5_RESET": "b8169a6315a7f6c9dc33730ea0047989367346e3f8277b59b1b27d8b4ec419e9",
++    "FLOW_RESET": "47e94f3f875e6f9dd8ef265d28082919729fa5a9a565a1c27016a94724f139a4",
++    "TRUST_RESET": "d0d01c1dd07e3edfc0d2caf88635a8f62394bd4a0ee3677b647638c6ad305dff",
++    "FLOW_TEX": "f73c23da8fac94fa582a5f2ef3eedbbb3d830749da30de101d9ecb1218171981",
++    "FLOW_CONSTANTS": "eff4b94483457404d13400b0f88d5251e447c8507abf8a58022c265be2444d23",
++    "FLOW_SETTINGS": "2bad7127dfcb0e78508cf749e4a710d7e22118e5406185fb679a43edceb7cf76",
++    "FLOW_CREATE": "e27507a4a345f1695794761597a1bf619f4fa1495439696f54d525aef47c8f7f",
++    "FLOW_RELEASE": "0392a5480108640d06354a85b99eadfc859774edbd62e2a1c3feae10b25e8f9f",
++    "FLOW_SIZE": "9fa36b99ae404af7dba7c7ada1633d501c09f4e2703b4fff723f7f241f5ee965",
++    "FLOW_TRANSITION": "74d952f9e8a8f84cb1280b8bc557b98d355b9233650d4484760eb4d7d1b4d879",
++    "FLOW_PASS": "8981ba8bfe28db828b260cf1b57115e879100688cc449f1081747851609fb07a",
++    "FLOW_DISPATCH": "e4e66757557f8db1ac90c11a442c7ba8ee275b388391f9d362cd6f70961e2b91",
++    "SCENE_TEX": "f73c23da8fac94fa582a5f2ef3eedbbb3d830749da30de101d9ecb1218171981",
++    "SCENE_CONSTANTS": "ad3353d14cce243960fb62f38d74b7e5fe703e47a41eeb2637ce24534149c07d",
++    "SCENE_TRANSITION": "ed83c2b8558cc62a157d893e71142d798688f8935ae0084177afd01366af69c2",
++    "SCENE_PASS": "81657420d48ce998eade0361a5400649cbe85276d27d04657777d997c8d85fa3",
++    "SCENE_DETECT": "0cfe50f7895bbc30c86dbafdf20b60f51a1b1f7f1731422ddd04b7c1d458e554",
++    "FLAG_BARRIER": "952257fa776c890d87f94e0355d95971bba3f366137c4e51f8d506b0ae0dff6a",
++    "FLAG_COPY": "058cc03f24dce0b740fe87bb063205a93bf199550ddade5ebdaba0265cbc92ce",
++    "FLOW_NAMESPACE_CONSTANTS": "ded123a039ae82346bc1fbf23ec2fbd44d023b13bcd49f1104807bcf84bcdd59",
++    "BACKEND_SUBMIT": "2ea601e938dfd2fc553eb1c307a63b98f7349036fdcef0783282eb52f3c948da",
++    "IDLE_TRACKING": "2b733dfaad903a5adc1a17561cf686f6e54ed032f6988e8537a97cd567c176e7",
++    "BACKEND_TYPES": "d997c31ca6ab47678c57e94cff48b5805cd004a2c6469a61ceb517a6f7ac0b68",
++    "BACKEND_DECL": "8b03dbc6a93430c1735e8733027da7f3690467d17e7ad9e33b11c6e1f46ce11d",
++    "SUBMIT_BEGIN": "d3d5fb5505bcd5d742432947c78eacd5f64d770574e64af2b41eab511e0f8d4b",
++    "SUBMIT_FAILURE": "d9dcd65b7cd3ae02633c238adf9c51556966236dc91ef57b00ce795213bb0c0f",
++    "SUBMIT_SIGNAL": "ff63c44e394faa85b309e08a6eb202b928920b5358937363d81de9244930d8be",
++    "SUBMIT_GUIDE_ASSOCIATION": "ce4970760bba692a8f3a837108593857e6372af5a651f6d0998ae09740c336f5"
++  },
++  "source_unchanged": true,
++  "sanitizers": {
++    "compiled": "address,undefined",
++    "ASAN_OPTIONS": "detect_leaks=0",
++    "LSAN_OPTIONS": "detect_leaks=0"
++  },
++  "windows_executed": false,
++  "gpu_executed": false,
++  "game_frequency_proven": false,
++  "scope": "Actual Context reset/follow/bypass/size/fence/admission and submission boundaries; actual backend SubmitOwnLists; actual F5 Init/Reset/readback/submission; actual OpticalFlow CreateTexture/ReleaseTextures/EnsureSize/Transition/Pass/Dispatch/Reset. Driver command execution and shader computation are boundary doubles; actual queued barriers are checked against creation/execution state. F5 remaining Record/trust/scene detector and Init internals remain modeled.",
++  "measured_counts": "Real F5 copy D3DCompile/CreateComputePipelineState/CreateRootSignature/CreateDescriptorHeap/CreateCommittedResource calls hit deterministic spies; no GPU latency is measured. Optical/trust Init counts are separate boundary calls, not their internal PSO counts."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_fsr_admission_1472.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_fsr_admission_1472.log
+new file mode 100644
+index 00000000..18da28f4
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_fsr_admission_1472.log
+@@ -0,0 +1,5 @@
++.
++----------------------------------------------------------------------
++Ran 1 test in 4.432s
++
++OK
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_fsr_admission_1472/results.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_fsr_admission_1472/results.json
+new file mode 100644
+index 00000000..267b02f8
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_fsr_admission_1472/results.json
+@@ -0,0 +1,46 @@
++{
++  "passed": true,
++  "compile_command": [
++    "g++",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-Wall",
++    "-Wextra",
++    "-pthread",
++    "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_fsr_admission_1472/fsr-admission.cpp",
++    "-o",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_fsr_admission_1472/fsr-admission"
++  ],
++  "compile_exit_code": 0,
++  "run_exit_code": 0,
++  "production_sections_sha256": {
++    "OWNED_MUTEX": "bfe26ef50ee8afb2453925e3275364bd868e4af4c9bd50fb521341fbbb099273",
++    "GUIDE_RESET": "26b212c3f5a2d40c081d7cd997bd97939fc0d7901075fd28e01259e770fbc817",
++    "CALLER": "934d2e349446f8bbc51dd4e4f6b4c5f10338aad6ad22e64200cd5a5e79ba1ccb",
++    "DEPTH": "f831a047673dbedaaac74163e3256a17eb2d66829632981099d38b991ec968f7",
++    "FSR": "e22f67a17578d408c4369427c0d2f3e0a3f80695070dfbc82111d861deef9aed",
++    "COPY": "c4f778c75be132b0c6293769e243cacf1f7cae3ec9a0034033a3e9b7f854eb92",
++    "NEURAL_INIT": "c55c7ae06f7aaa9aa68733aefac55acedbc171118c250a40717055ace3457bd0",
++    "NEURAL": "8fe834ab20d3c08cbc824808c1b6c0d728ebebc92d78769e17c304945e669064",
++    "STAGE": "6f4240b3419d6cd12ca285052904d73d62f608a503ab5c61d64a7c1723078778",
++    "STOPPED": "69efddfd5ec9c39ef27609ca784331d6ab7207098c18a072951ad7d74c36d705",
++    "WAIT": "031a0a4c8e38f1d891d8c2b562829b9eb69aaf72257dfcdb233f09f5140e64a4"
++  },
++  "gpu_executed": false,
++  "windows_executed": false,
++  "amd_dll_executed": false,
++  "scope": "Unmodified extracted production caller, depth-validation, FSR, NR admission, copy and queue-admission control flow.",
++  "boundary_doubles": [
++    "D3D resources/queues",
++    "AMD SDK dispatch result",
++    "NR model call",
++    "FG backend/reader queue lookup",
++    "guide export result",
++    "OS last-error/thread",
++    "logger"
++  ]
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order.log
+new file mode 100644
+index 00000000..6edb61bf
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order.log
+@@ -0,0 +1,19 @@
++query-only 0 
++partial-dispatch 0 
++stale-post 0 
++post-colour 0 
++inline-colour 0 
++inline-combined 0 
++incomplete-guides 0 
++format-retry 0 
++option-retry 0 
++same-failure-cached 0 
++partial-close-error 0 
++bypassed-off 0 
++unrelated-bypass 0 
++busy-off 0 
++busy-enabled 0 
++draw-format-flip 0 
++draw-partial-stretch 0 
++draw-restore-fail 0 
++draw-replace-outputs 0 
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/results.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/results.json
+new file mode 100644
+index 00000000..778b51f5
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/results.json
+@@ -0,0 +1,145 @@
++{
++  "cases": [
++    {
++      "case": "query-only",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "partial-dispatch",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "stale-post",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "post-colour",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "inline-colour",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "inline-combined",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "incomplete-guides",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "format-retry",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "option-retry",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "same-failure-cached",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "partial-close-error",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "bypassed-off",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "unrelated-bypass",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "busy-off",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "busy-enabled",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "draw-format-flip",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "draw-partial-stretch",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "draw-restore-fail",
++      "exit": 0,
++      "output": ""
++    },
++    {
++      "case": "draw-replace-outputs",
++      "exit": 0,
++      "output": ""
++    }
++  ],
++  "build": [
++    "g++",
++    "-include",
++    "/workspace/scratch/a61e04918716/src/tests/present_progress_fixture.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=address,undefined",
++    "-fno-sanitize-recover=all",
++    "-fno-omit-frame-pointer",
++    "-no-pie",
++    "-D__declspec(x)=",
++    "-I/workspace/scratch/a61e04918716/src",
++    "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/stage237.cpp",
++    "/workspace/scratch/a61e04918716/src/OptiScaler/upscalers/legacy_fsr/sdk_dispatch141.cpp",
++    "/workspace/scratch/a61e04918716/src/OptiScaler/upscalers/legacy_fsr/native_guard.cpp",
++    "/workspace/scratch/a61e04918716/src/OptiScaler/upscalers/legacy_fsr/policy.cpp",
++    "-o",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/stage237"
++  ],
++  "sections": {
++    "frame_entry": "eb031e58da043e676d6a86e734ff00d27621010988d8d2f6aa791c4e4d361d5f",
++    "frame_wait": "feef9cc98807295a8799f9a29a64c477e5c8c1f10324422988c6250e8af54009",
++    "bypass": "289612eced3d55a61763e06deec16d0c60e7936847e3d97c7058c57e26654e76",
++    "disabled": "d6084b2e5c36f07642ed238c5a93825debf5e5cbbd34dfa5683ec06a2cd54f1a",
++    "inputs": "671ee01251bb8fc0245d315c236b8454d383bf0c9b114565c7c122dfce488e5a",
++    "resources_prefix": "1a97ff27080ab6af0f992162c6b320545a65cb4eaeb118e8b5c554a3638b1429",
++    "resources_tail": "b1cd778e5e6c6393547af023dbb192ce1b2cfaec19a014fbc850accd25320bb9",
++    "ensure_prefix": "75e43f7dc17d8fd61a8dbf4815ed30e408878b6a626e1240fdaf12473770cbc5",
++    "ensure_tail": "9854e11455cd2fbe3d6c33b0787b33d418623950fd8488dd30dc332e68a5557a",
++    "output_views": "52ad896e1b6f7b814a82f913c98286c05b291ea8616431e1d6d915360126969e",
++    "stretch": "19e384d45fa22c96826b51bdeebca772ef96bb7464576407e0c2e93212b903d0",
++    "record": "6bfe85b983f6907b7c514172517be624b34a20cc6f7e50b154e767978534b4a3",
++    "finish": "7ccb67c2bed50b5967ba4bdee1b8146a47fa346dab9c8110a0875312901c00e5",
++    "guides_cache": "e4718d600f824e412f636e383f4e73d4648d5f73d7130fd1c933503e9747ca85",
++    "guides_heap": "f65d2e64abe7d2fd6c63b86771b3fcb202f837bdcbed208b9c5353f7327179e3",
++    "post_read": "c26cc979b8dd6807f3d47be9362f194c18fd184c9e23b30ec2ad61f090839101",
++    "main_discard": "8c67b02c610f72fd98f65350a5ec9bb169bdb3e4588d48915c847e832411eb28"
++  },
++  "sanitizers": [
++    "address",
++    "undefined"
++  ],
++  "leak_detection": false,
++  "boundaries": "CPU-only. SDK callbacks and D3D allocation, transitions and queue submission are doubles. No driver or GPU."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237.log
+new file mode 100644
+index 00000000..a38b2bfa
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_legacy_fsr237.log
+@@ -0,0 +1,12 @@
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237/stage237.cpp: In function ‘int main(int, char**)’:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237/stage237.cpp:680:29: error: cannot convert ‘Stage’ to ‘ULONGLONG’ {aka ‘long long unsigned int’} in initialization
++  680 |             Context context{s};
++      |                             ^
++      |                             |
++      |                             Stage
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_legacy_fsr237/stage237.cpp:695:29: error: cannot convert ‘Stage’ to ‘ULONGLONG’ {aka ‘long long unsigned int’} in initialization
++  695 |             Context context{s};
++      |                             ^
++      |                             |
++      |                             Stage
++
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_native_guides162.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_native_guides162.log
+new file mode 100644
+index 00000000..99fa6426
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_native_guides162.log
+@@ -0,0 +1,36 @@
++retire-export-pair 0 PASS retire-export-pair
++record-native 0 PASS record-native
++record-scaled 0 PASS record-scaled
++leased-resize 0 PASS leased-resize
++busy 0 PASS busy
++removed 0 PASS removed
++false-wake 0 PASS false-wake
++completed 0 PASS completed
++failed-signal 0 PASS failed-signal
++execute-throw 0 PASS execute-throw
++main-does-not-cover-post 0 PASS main-does-not-cover-post
++resume-post-busy 0 PASS resume-post-busy
++native-off 0 PASS native-off
++native-on 0 PASS native-on
++native-odd 0 PASS native-odd
++native-anisotropic 0 PASS native-anisotropic
++native-one 0 PASS native-one
++native-stale 0 PASS native-stale
++native-foreign 0 PASS native-foreign
++native-epoch 0 PASS native-epoch
++native-serial 0 PASS native-serial
++native-token 0 PASS native-token
++native-skipped 0 PASS native-skipped
++native-mismatch 0 PASS native-mismatch
++native-missing 0 PASS native-missing
++native-stretch 0 PASS native-stretch
++post-busy-budget 0 PASS post-busy-budget
++admission-interleavings 0 48 main/post admission interleavings PASS admission-interleavings
++render-skipped-no-stale 0 PASS render-skipped-no-stale
++queue-change 0 PASS queue-change
++resize 0 PASS resize
++direct-reset 0 PASS direct-reset
++stage-native 0 PASS stage-native
++stage-full 0 PASS stage-full
++stage-nontarget 0 PASS stage-nontarget
++stage-nontarget-native-request 0 PASS stage-nontarget-native-request
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_native_guides162/results.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_native_guides162/results.json
+new file mode 100644
+index 00000000..d55907da
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_native_guides162/results.json
+@@ -0,0 +1,210 @@
++{
++  "cases": [
++    {
++      "case": "retire-export-pair",
++      "exit": 0,
++      "output": "PASS retire-export-pair\n"
++    },
++    {
++      "case": "record-native",
++      "exit": 0,
++      "output": "PASS record-native\n"
++    },
++    {
++      "case": "record-scaled",
++      "exit": 0,
++      "output": "PASS record-scaled\n"
++    },
++    {
++      "case": "leased-resize",
++      "exit": 0,
++      "output": "PASS leased-resize\n"
++    },
++    {
++      "case": "busy",
++      "exit": 0,
++      "output": "PASS busy\n"
++    },
++    {
++      "case": "removed",
++      "exit": 0,
++      "output": "PASS removed\n"
++    },
++    {
++      "case": "false-wake",
++      "exit": 0,
++      "output": "PASS false-wake\n"
++    },
++    {
++      "case": "completed",
++      "exit": 0,
++      "output": "PASS completed\n"
++    },
++    {
++      "case": "failed-signal",
++      "exit": 0,
++      "output": "PASS failed-signal\n"
++    },
++    {
++      "case": "execute-throw",
++      "exit": 0,
++      "output": "PASS execute-throw\n"
++    },
++    {
++      "case": "main-does-not-cover-post",
++      "exit": 0,
++      "output": "PASS main-does-not-cover-post\n"
++    },
++    {
++      "case": "resume-post-busy",
++      "exit": 0,
++      "output": "PASS resume-post-busy\n"
++    },
++    {
++      "case": "native-off",
++      "exit": 0,
++      "output": "PASS native-off\n"
++    },
++    {
++      "case": "native-on",
++      "exit": 0,
++      "output": "PASS native-on\n"
++    },
++    {
++      "case": "native-odd",
++      "exit": 0,
++      "output": "PASS native-odd\n"
++    },
++    {
++      "case": "native-anisotropic",
++      "exit": 0,
++      "output": "PASS native-anisotropic\n"
++    },
++    {
++      "case": "native-one",
++      "exit": 0,
++      "output": "PASS native-one\n"
++    },
++    {
++      "case": "native-stale",
++      "exit": 0,
++      "output": "PASS native-stale\n"
++    },
++    {
++      "case": "native-foreign",
++      "exit": 0,
++      "output": "PASS native-foreign\n"
++    },
++    {
++      "case": "native-epoch",
++      "exit": 0,
++      "output": "PASS native-epoch\n"
++    },
++    {
++      "case": "native-serial",
++      "exit": 0,
++      "output": "PASS native-serial\n"
++    },
++    {
++      "case": "native-token",
++      "exit": 0,
++      "output": "PASS native-token\n"
++    },
++    {
++      "case": "native-skipped",
++      "exit": 0,
++      "output": "PASS native-skipped\n"
++    },
++    {
++      "case": "native-mismatch",
++      "exit": 0,
++      "output": "PASS native-mismatch\n"
++    },
++    {
++      "case": "native-missing",
++      "exit": 0,
++      "output": "PASS native-missing\n"
++    },
++    {
++      "case": "native-stretch",
++      "exit": 0,
++      "output": "PASS native-stretch\n"
++    },
++    {
++      "case": "post-busy-budget",
++      "exit": 0,
++      "output": "PASS post-busy-budget\n"
++    },
++    {
++      "case": "admission-interleavings",
++      "exit": 0,
++      "output": "48 main/post admission interleavings PASS admission-interleavings\n"
++    },
++    {
++      "case": "render-skipped-no-stale",
++      "exit": 0,
++      "output": "PASS render-skipped-no-stale\n"
++    },
++    {
++      "case": "queue-change",
++      "exit": 0,
++      "output": "PASS queue-change\n"
++    },
++    {
++      "case": "resize",
++      "exit": 0,
++      "output": "PASS resize\n"
++    },
++    {
++      "case": "direct-reset",
++      "exit": 0,
++      "output": "PASS direct-reset\n"
++    },
++    {
++      "case": "stage-native",
++      "exit": 0,
++      "output": "PASS stage-native\n"
++    },
++    {
++      "case": "stage-full",
++      "exit": 0,
++      "output": "PASS stage-full\n"
++    },
++    {
++      "case": "stage-nontarget",
++      "exit": 0,
++      "output": "PASS stage-nontarget\n"
++    },
++    {
++      "case": "stage-nontarget-native-request",
++      "exit": 0,
++      "output": "PASS stage-nontarget-native-request\n"
++    }
++  ],
++  "source_sha256": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++  "stage_sha256": "da9c8c54ac51a9afeaf3a72655b7bd58d69a77c9b66178ba52eb27fa910d7423",
++  "submission_tls_sha256": "a982cb660cb9b4cd741c313ea7189de3670d88c5f2b4a6acbd703da191990d89",
++  "submission_tls_unchanged": true,
++  "production_sections": {
++    "SUBMISSION_TLS": "namespace DlssNr::Submission {\ninline thread_local int g_suppressProxyWrap = 0;\n\nstruct SuppressProxyWrap\n{\n    SuppressProxyWrap() { ++g_suppressProxyWrap; }\n    ~SuppressProxyWrap() { --g_suppressProxyWrap; }\n    SuppressProxyWrap(const SuppressProxyWrap&) = delete;\n    SuppressProxyWrap& operator=(const SuppressProxyWrap&) = delete;\n};\n}",
++    "POST_PROOF": "struct PostGuideSubmission {\n    LegacyGuideSafety::FrameStamp frame{};\n    std::uintptr_t queue=0,list=0,fence=0,motion=0,depth=0;\n    std::uint64_t serial=0;\n    bool native=false;\n};",
++    "POST": "    bool PostUpscale(ID3D12Resource* frame,ID3D12Resource* target,DlssNr::LegacyFrame::SourceStamp source,bool frameRan,\n                     bool preferNativeXeFgGuides=false)\n    {\n        GuideProgress::Scope progress(GuideDetail::PostUpscale);\n        postGuides=false;postNativeGuides=false;postGuideSubmission={};\n        if(!frame || !target || !motion || !depth || postSerial>=UINT64_MAX-1)return false;\n        const auto td=target->GetDesc();\n        if(!postFence){\n            DlssNr::Submission::SuppressProxyWrap privateList;\n            Check(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&postFence)));\n            Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&postAllocator)));\n            Check(device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,postAllocator.Get(),nullptr,IID_PPV_ARGS(&postCmd)));\n            Check(GuideProgress::Call(GuideDetail::PostListClose, [&] { return postCmd->Close(); }));\n        }\n        if(!WaitForPost(liveGuideStart?RemainingGuideBudget():250u))return false;\n        Check(GuideProgress::Call(GuideDetail::PostAllocatorReset, [&] { return postAllocator->Reset(); }));\n        Check(GuideProgress::Call(GuideDetail::PostListReset, [&] { return postCmd->Reset(postAllocator.Get(),nullptr); }));\n        LegacyFsr::Inputs fi{};\n        fi.cmd=postCmd.Get();fi.device=device.Get();fi.queue=queue.Get();fi.fence=postFence.Get();\n        fi.colour=frame;fi.depth=depth.Get();fi.motion=motion.Get();\n        fi.format=td.Format;fi.width=static_cast<UINT>(td.Width);fi.height=td.Height;\n        fi.renderWidth=width;fi.renderHeight=height;\n        fi.target=target;fi.targetState=D3D12_RESOURCE_STATE_PRESENT;\n        // Capture once before recording: fallback must produce full guides before submission, never after it.\n        fi.keepNativeGuides=CanUseNativeGuides(frame,target,source,frameRan,preferNativeXeFgGuides);\n        fi.requested=Config::Instance()->LegacyFsrNative.value_or_default();\n        fi.legacyOrigin=State::Instance().swapchainInteropApi==SwapchainInteropApi::Dx11wDx12;\n        // A frame this context did not process has no motion or depth of its own: it is only stretched.\n        fi.realDepth=frameRan && lastDepthReal;fi.flowValid=frameRan && lastFlowValid;\n        fi.depthReversed=lastGuideDepthReversed;\n        fi.cut=false;fi.stream=source.identity;fi.generation=source.generation;fi.nowMs=Util::MillisecondsNow();\n        const auto read=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;\n        fi.colourState=read;\n        Transition(postCmd.Get(),frame,D3D12_RESOURCE_STATE_PRESENT,read);\n        Transition(postCmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);\n        Transition(postCmd.Get(),depth.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);\n        const bool applied=GuideProgress::Call(GuideDetail::FsrRecord, [&] { return legacyFsr.Record(fi); });\n        bool guidesReady=applied,drawn=applied;\n        if(!legacyFsr.DiscardList() && !applied){\n            drawn=GuideProgress::Call(GuideDetail::FsrStretch, [&] { return legacyFsr.Stretch(fi); });\n            guidesReady=drawn && fi.flowValid && (fi.keepNativeGuides || GuideProgress::Call(GuideDetail::GuideRescale, [&] { return legacyFsr.RescaleGuides(fi); }));\n        }\n        if(const auto line=legacyFsr.TakeLog();!line.empty())LOG_INFO(\"{}\",line);\n        if(legacyFsr.DiscardList() || !drawn){\n            // Nothing usable was recorded: the list is dropped, never executed.\n            const auto closed=GuideProgress::Call(GuideDetail::PostListClose, [&] { return postCmd->Close(); });\n            legacyFsr.Finish(false);\n            Check(closed);\n            return false;\n        }\n        Transition(postCmd.Get(),depth.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COMMON);\n        Transition(postCmd.Get(),motion.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COMMON);\n        Transition(postCmd.Get(),frame,read,D3D12_RESOURCE_STATE_PRESENT);\n        Check(GuideProgress::Call(GuideDetail::PostListClose, [&] { return postCmd->Close(); }));\n        ID3D12CommandList* lists[]={postCmd.Get()};\n        PostGuideSubmission recorded{};\n        if(guidesReady && frameRan && LegacyGuideSafety::Valid(submittedGuideFrame) &&\n           submittedGuideFrame.source==source && guideSource==source &&\n           submittedGuideFrame.epoch==guideEpoch && submittedGuideFrame.serial==serial) {\n            auto* recordedMotion=fi.keepNativeGuides?fi.motion:legacyFsr.FullMotion();\n            auto* recordedDepth=fi.keepNativeGuides?fi.depth:legacyFsr.FullDepth();\n            recorded={submittedGuideFrame,reinterpret_cast<std::uintptr_t>(fi.queue),\n                reinterpret_cast<std::uintptr_t>(fi.cmd),reinterpret_cast<std::uintptr_t>(fi.fence),\n                reinterpret_cast<std::uintptr_t>(recordedMotion),reinterpret_cast<std::uintptr_t>(recordedDepth),\n                postSerial+1,fi.keepNativeGuides};\n        }\n        postFrame=frame;postTarget=target;postMotion=motion;postDepth=depth;\n        postSubmissionUnconfirmed=true;\n        GuideProgress::Call(GuideDetail::QueueExecute, [&] { return queue->ExecuteCommandLists(1,lists); });\n        Check(GuideProgress::Call(GuideDetail::PostSignal, [&] { return LmvEvidence::Signal(LmvEvidence::Site::QueueSignal, queue.Get(), postFence.Get(),++postSerial); }));\n        postSubmissionUnconfirmed=false;\n        postGuideSubmission=recorded;\n        legacyFsr.Finish(true);\n        postGuides=guidesReady;postNativeGuides=guidesReady && fi.keepNativeGuides;\n        postWidth=fi.width;postHeight=fi.height;\n        return true;\n    }",
++    "RENDER_POST": "        if(nrFirst){\n            const bool ran=!context->stopped && context->serial!=serialBefore &&\n                context->width==pending.renderWidth && context->height==pending.renderHeight;\n            if(ran) stage=GuideStage::PostUpscale;\n            const bool shown=ran && context->PostUpscale(frame,b.Get(),attempt.source,true,preferNativeXeFgGuides);\n            LegacyFsr::PublishedLayout.store(true);\n            if(!shown || !context->postGuides)return false; // the plainly stretched frame stays; no guides for it\n            if(guides && !(fgReader.queue && context->lastGuideSafety.delayedUsable) &&\n               !(context->postNativeGuides && context->snapshotRecorded) &&\n               !context->WaitForPost(context->RemainingGuideBudget()))return false;\n        }",
++    "STAGE_ALLOCATION": "        const bool wantsUpscale = in.renderWidth && in.renderHeight &&\n                                  (in.renderWidth < in.width || in.renderHeight < in.height);\n        if (wantsUpscale && !(in.target && in.keepNativeGuides) && !GuideResources(in)) return Publish(Phase::ContextFailed);\n",
++    "STAGE_TARGET": "        if (in.target)\n        {\n            // Separate layout (NR ran first, at the game's size): FSR's image goes straight to the output target and\n            // the guides to this stage's own full-size textures; the inputs stay as they are.\n            Barrier(in.cmd, in.target, in.targetState, D3D12_RESOURCE_STATE_RENDER_TARGET);\n            Draw(in.cmd, in.device, in.target);\n            Barrier(in.cmd, in.target, D3D12_RESOURCE_STATE_RENDER_TARGET, in.targetState);\n            Barrier(in.cmd, output.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);\n            if (!in.keepNativeGuides) Guides(in);\n            PublishedRenderWidth.store(f.render.width);\n            PublishedRenderHeight.store(f.render.height);\n            PublishedDisplayWidth.store(in.width);\n            PublishedDisplayHeight.store(in.height);\n            Publish(Phase::Active);\n            return true;\n        }",
++    "STAGE_NONTARGET": "        if (upscale) Guides(in);",
++    "WAIT": "    bool WaitForFrame(DWORD ms = 4000)\n    {\n        // The main fence precedes PostUpscale. It never proves completion of that later submission.\n        if(!WaitForPost(0)){\n            if(!ms || !WaitForPost(ms))return false;\n            ms=0; // The single grant belongs to post; only poll the earlier main submission.\n        }\n        if (frameSubmissionUnconfirmed)\n            return false;\n        const auto completed = GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return LmvEvidence::FenceRead(LmvEvidence::Site::FrameFence, LmvEvidence::Target(fence.Get(),serial), [&] { return fence->GetCompletedValue(); }); });\n        Lemmylevni::FrameProvenance::Published.Completed(reinterpret_cast<std::uintptr_t>(this), completed, GetTickCount64());\n        if (completed == UINT64_MAX)\n            return false;\n        if (completed >= serial)\n            return true;\n        if(ms==0)return false;\n        HANDLE done = CreateEventW(nullptr, FALSE, FALSE, nullptr);\n        if (!done)\n            return false;\n        const bool signaled =\n            SUCCEEDED(GuideProgress::Call(GuideDetail::FrameFenceArm, [&] { return LmvEvidence::HResult(LmvEvidence::Site::FenceArm, [&] { return fence->SetEventOnCompletion(serial, done); }, LmvEvidence::Target(fence.Get(),serial), LmvEvidence::EvidenceClass::GpuFence); })) && GuideProgress::Call(GuideDetail::FrameFenceWait, [&] { return LmvEvidence::Wait(LmvEvidence::Site::FrameWait, LmvEvidence::Target(fence.Get(),serial), [&] { return WaitForSingleObject(done, ms); }, [] { return GetLastError(); }); }) == WAIT_OBJECT_0;\n        CloseHandle(done);\n        // An event wake alone is not proof that this frame finished on a live device.\n        const auto finished = GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return LmvEvidence::FenceRead(LmvEvidence::Site::FrameFence, LmvEvidence::Target(fence.Get(),serial), [&] { return fence->GetCompletedValue(); }); });\n        Lemmylevni::FrameProvenance::Published.Completed(reinterpret_cast<std::uintptr_t>(this), finished, GetTickCount64());\n        return signaled && finished != UINT64_MAX && finished >= serial;\n    }",
++    "RELEASE": "    void ReleaseBackBuffer(DWORD ms = 4000)\n    {\n        GuideProgress::Scope progress(GuideDetail::ReleaseBackBuffer);\n        const bool done = WaitForFrame(ms);\n        if (!done)\n            TimedOut(\"on NR's frame; the backbuffer is kept until it finishes\");\n        // A permanent live-queue failure is not completion. On device removal\n        // release only the game's buffer; pass/runtime leases stay retained.\n        if (done || GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }) == UINT64_MAX)\n            heldBack.Reset();\n    }",
++    "TIMEOUT": "    void TimedOut(const char* what)\n    {\n        if (frameSubmissionUnconfirmed || postSubmissionUnconfirmed)\n        {\n            stopped = true;\n            timedOut = false;\n            status = \"NR without upscaling: queue submission was not confirmed; NR is off and resources are retained\";\n            return;\n        }\n        // A context a failure stopped stays stopped: a timeout after it must not make it resumable.\n        if (stopped && !timedOut)\n            return;\n        stopped = true;\n        timedOut = GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }) != UINT64_MAX &&\n                   (!postFence || GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return postFence->GetCompletedValue(); }) != UINT64_MAX);\n        status = timedOut ? std::string(\"NR without upscaling: GPU timeout \") + what +\n                                \"; NR goes on once that frame finishes\"\n                          : std::string(\"NR without upscaling: the D3D12 device was removed; NR is off\");\n        LOG_WARN(\"{}\", status);\n    }",
++    "BEFORE_RESIZE": "    void BeforeResize()\n    {\n        GuideProgress::Scope progress(GuideDetail::BeforeResize);\n        // A completed GL resource-frame has no game swapchain buffer to release.\n        // Its child can still own motion/depth on a private SDK queue.\n        if (guidesLeased.load())\n        {\n            guideResizePending = true;\n            return;\n        }\n        // The game's ResizeBuffers fails while NR holds one of its buffers.\n        if (heldBack && GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }) < serial)\n            LOG_WARN(\n                \"NR without upscaling: a resize waits up to 4 s for NR's frame, which holds the game's backbuffer\");\n        ReleaseBackBuffer();\n        if (stopped && !Resume())\n        {\n            resizeMissed = true;\n            return;\n        }\n        ResetSize();\n    }",
++    "RESET_PREFIX": "    void ResetSize()\n    {\n        GuideProgress::Scope progress(GuideDetail::ResetSize);\n        // Direct reset callers must not retire resources referenced by a later post list.\n        if (guidesLeased.load())\n        {\n            guideResizePending = true;\n            return;\n        }\n        guideResizePending = false;\n        if(!WaitForFrame(0)){resizeMissed=true;return;}\n        lastExportedMotion.Reset();lastExportedDepth.Reset();postGuideSubmission={};\n",
++    "FOLLOW": "inline bool Follow(ID3D12Device* device, ID3D12CommandQueue* queue)\n{\n    for(auto* owner:contexts)owner->PollNrRetirement();\n    static UINT moves = 0;\n    if (context && context->device.Get() != device)\n    {\n        if(context->guidesLeased.load() || !context->WaitForFrame(0))return false;\n        context->BeforeResize();\n        context = nullptr;\n        for (auto c : contexts)\n            if (c->device.Get() == device)\n                context = c;\n        if (++moves <= 3 || moves % 300 == 0)\n            LOG_INFO(\"NR without upscaling: the game presents from another D3D12 device ({})\", moves);\n    }\n    if (!context)\n        context = contexts.emplace_back(new Context(device, queue));\n    if (context->guidesLeased.load())\n        return false; // Includes the current queue and other queues on the same device.\n    if (context->guideResizePending){\n        if(!context->WaitForFrame(0))return false;\n        context->BeforeResize();\n    }\n    if (context->queue.Get() == queue)\n        return true;\n    if (!context->Resume())\n        return false;\n    if (!context->WaitForFrame(0))return false; // Old queue can be waiting behind this Present.\n    if (context->daniel && !context->daniel->Rebind(queue)) return false;\n    context->danielQueue=queue;\n    context->danielCookie=0;\n    context->InvalidateNeuralHistory();context->InvalidateResidualHistory();\n    context->AdvanceSourceEpoch();context->sourceHistory.Invalidate();\n    context->guideResetPending=true;\n    context->queue = queue;\n    if (++moves <= 3 || moves % 300 == 0)\n        LOG_INFO(\"NR without upscaling: the game presents from another D3D12 queue ({})\", moves);\n    return true;\n}",
++    "ADMISSION": "        bool previousFrameReady=false;\n        {NC::CpuSpan wait(observation.waitUs);\n         previousFrameReady=Lemmylevni::Diagnostics::HostProgress::Call(\n             Lemmylevni::Diagnostics::HostProgress::Phase::NrFrameWait, GuideDetail::FramePriorWait,\n             [&] { return WaitForFrame(frameGrant()); });}\n        auto admission=Pacing::State::Ready;\n        if (!previousFrameReady)\n        {\n            const auto postAdmission=postFence?Pacing::Classify(GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return postFence->GetCompletedValue(); }),postSerial,\n                postSubmissionUnconfirmed,classifyBudget):Pacing::State::Ready;\n            admission=postAdmission!=Pacing::State::Ready?postAdmission:\n                Pacing::Classify(GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); }),serial,frameSubmissionUnconfirmed,classifyBudget);\n            // A fence can complete between the budgeted wait and the classification above.\n            // Finalize the same ownership checks without waiting again, including post resources.\n            if (admission==Pacing::State::Ready && !WaitForFrame(0))\n                admission=Pacing::State::Unsafe;\n        }\n        Pacing::Published.Observe(observation.context,GetTickCount64(),admission,waitBudget);\n        if (admission!=Pacing::State::Ready)\n        {\n            if(admission==Pacing::State::Busy){\n                if(capNrOnly){\n                    const ULONGLONG nowTick=GetTickCount64();\n                    if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;\n                    else if(nowTick-nrOnlyBusySince>=4000){\n                        // Same outcome as the old 4 s wait: a real hang still stops NR.\n                        nrOnlyBusySince=0;\n                        Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);\n                        observation.outcome=NC::Outcome::Timeout;\n                        TimedOut(\"on the previous frame (NR-only cap held 4 s)\");\n                        return false;\n                    }\n                    Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);\n                } else {\n                    Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);\n                }\n                observation.outcome=NC::Outcome::QueueBusy;\n                status=\"\u00d6nceki NR i\u015fi s\u00fcr\u00fcyor; bu kare bekleme b\u00fct\u00e7esi nedeniyle atland\u0131\";\n                return false;\n            }\n            observation.outcome = admission==Pacing::State::Unsafe ? NC::Outcome::Stopped : NC::Outcome::Timeout;\n            Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);\n            TimedOut(\"on the previous frame\");\n            return false;\n        }\n        nrOnlyBusySince=0;\n",
++    "SELECT": "    bool CanUseNativeGuides(ID3D12Resource* frame,ID3D12Resource* target,\n                           DlssNr::LegacyFrame::SourceStamp source,bool frameRan,bool requested)\n    {\n        if(!requested || !frameRan || !lastFlowValid || !frame || !target || !motion || !depth ||\n           !LegacyGuideSafety::Valid(submittedGuideFrame) || submittedGuideFrame.source!=source ||\n           guideSource!=source || submittedGuideFrame.epoch!=guideEpoch || submittedGuideFrame.serial!=serial ||\n           submittedGuideFrame.width!=width || submittedGuideFrame.height!=height ||\n           frameToken.source!=source.identity || frameToken.generation!=source.generation)return false;\n        const auto td=target->GetDesc();\n        if(!width || !height || width>td.Width || height>td.Height || (width==td.Width && height==td.Height))return false;\n        for(auto* r:{frame,motion.Get(),depth.Get()}){\n            const auto rd=r->GetDesc();ComPtr<ID3D12Device> owner;\n            if(FAILED(r->GetDevice(IID_PPV_ARGS(&owner))) || owner.Get()!=device.Get() ||\n               rd.Dimension!=D3D12_RESOURCE_DIMENSION_TEXTURE2D || rd.Width!=width || rd.Height!=height ||\n               rd.SampleDesc.Count!=1 || rd.DepthOrArraySize!=1 || rd.MipLevels!=1)return false;\n        }\n        return motion->GetDesc().Format==DXGI_FORMAT_R16G16_FLOAT && depth->GetDesc().Format==DXGI_FORMAT_R32_FLOAT;\n    }",
++    "RESUME": "    bool Resume()\n    {\n        if (!WaitForPost(0))return false;\n        if (frameSubmissionUnconfirmed)\n            return false;\n        if (!stopped)\n            return true;\n        const auto completed = GuideProgress::Call(GuideDetail::FrameFenceRead, [&] { return fence->GetCompletedValue(); });\n        if (!timedOut || completed == UINT64_MAX || completed < serial)\n            return false;\n        heldBack.Reset();\n        stopped = timedOut = false;\n        // A resize that came while the frame was out still has to drop the old size, or every frame after it waits\n        // for a swapchain reset that already happened.\n        if (resizeMissed)\n            ResetSize();\n        status = \"NR without upscaling: the frame that timed out finished; NR goes on\";\n        LOG_WARN(\"{}\", status);\n        return true;\n    }",
++    "WAIT_POST": "    bool WaitForPost(DWORD ms = 4000)\n    {\n        GuideProgress::Scope progress(GuideDetail::PostWait);\n        if(postSubmissionUnconfirmed)return false;\n        if(!postFence)return true;\n        auto completed=GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return LmvEvidence::FenceRead(LmvEvidence::Site::PostFence, LmvEvidence::Target(postFence.Get(),postSerial), [&] { return postFence->GetCompletedValue(); }); });\n        if(completed==UINT64_MAX)return false;\n        if(completed<postSerial){\n            if(!ms)return false;\n            HANDLE done=CreateEventW(nullptr,FALSE,FALSE,nullptr);\n            if(!done)return false;\n            const bool signaled=SUCCEEDED(GuideProgress::Call(GuideDetail::PostFenceArm, [&] { return LmvEvidence::HResult(LmvEvidence::Site::FenceArm, [&] { return postFence->SetEventOnCompletion(postSerial,done); }, LmvEvidence::Target(postFence.Get(),postSerial), LmvEvidence::EvidenceClass::GpuFence); })) &&\n                                GuideProgress::Call(GuideDetail::PostFenceWait, [&] { return LmvEvidence::Wait(LmvEvidence::Site::PostWait, LmvEvidence::Target(postFence.Get(),postSerial), [&] { return WaitForSingleObject(done,ms); }, [] { return GetLastError(); }); })==WAIT_OBJECT_0;\n            CloseHandle(done);\n            completed=GuideProgress::Call(GuideDetail::PostFenceRead, [&] { return LmvEvidence::FenceRead(LmvEvidence::Site::PostFence, LmvEvidence::Target(postFence.Get(),postSerial), [&] { return postFence->GetCompletedValue(); }); });\n            if(!signaled || completed==UINT64_MAX || completed<postSerial)return false;\n        }\n        postFrame.Reset();postTarget.Reset();postMotion.Reset();postDepth.Reset();\n        return true;\n    }"
++  },
++  "scope": "CPU execution of extracted production methods and submission wrapping guard; D3D and SDK boundaries modeled",
++  "gpu": false,
++  "sdk": false
++}
+\ No newline at end of file
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_present_guide_safety.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_present_guide_safety.log
+new file mode 100644
+index 00000000..66d28c96
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_present_guide_safety.log
+@@ -0,0 +1,50 @@
++split-ready exit=0 split-ready: passed (actual Context sections, modeled GPU boundaries)
++split-f5 exit=0 split-f5: passed (actual Context sections, modeled GPU boundaries)
++split-pending exit=0 split-pending: passed (actual Context sections, modeled GPU boundaries)
++split-signal-failure exit=0 split-signal-failure: passed (actual Context sections, modeled GPU boundaries)
++split-current-cut exit=0 split-current-cut: passed (actual Context sections, modeled GPU boundaries)
++split-other-queue exit=0 split-other-queue: passed (actual Context sections, modeled GPU boundaries)
++split-other-fence exit=0 split-other-fence: passed (actual Context sections, modeled GPU boundaries)
++split-other-epoch exit=0 split-other-epoch: passed (actual Context sections, modeled GPU boundaries)
++split-other-list exit=0 split-other-list: passed (actual Context sections, modeled GPU boundaries)
++split-other-frame exit=0 split-other-frame: passed (actual Context sections, modeled GPU boundaries)
++split-other-depth exit=0 split-other-depth: passed (actual Context sections, modeled GPU boundaries)
++split-no-snapshot-fallback exit=0 split-no-snapshot-fallback: passed (actual Context sections, modeled GPU boundaries)
++foreign-gl-guide-reader exit=0 foreign-gl-guide-reader: passed (actual Context sections, modeled GPU boundaries)
++record-stamp exit=0 record-stamp: passed (actual Context sections, modeled GPU boundaries)
++signal-before-registration exit=0 signal-before-registration: passed (actual Context sections, modeled GPU boundaries)
++completed-recovery exit=0 completed-recovery: passed (actual Context sections, modeled GPU boundaries)
++unsafe-keeps-nr exit=0 unsafe-keeps-nr: passed (actual Context sections, modeled GPU boundaries)
++unknown-keeps-nr exit=0 unknown-keeps-nr: passed (actual Context sections, modeled GPU boundaries)
++current-cut exit=0 current-cut: passed (actual Context sections, modeled GPU boundaries)
++pipelined-delayed exit=0 pipelined-delayed: passed (actual Context sections, modeled GPU boundaries)
++pipelined-completed exit=0 pipelined-completed: passed (actual Context sections, modeled GPU boundaries)
++native-pair-skips-f5 exit=0 native-pair-skips-f5: passed (actual Context sections, modeled GPU boundaries)
++cross-queue-present-cycle exit=0 cross-queue-present-cycle: passed (actual Context sections, modeled GPU boundaries)
++source-reset exit=0 source-reset: passed (actual Context sections, modeled GPU boundaries)
++generation-reset exit=0 generation-reset: passed (actual Context sections, modeled GPU boundaries)
++configuration-reset exit=0 configuration-reset: passed (actual Context sections, modeled GPU boundaries)
++owned-bypass-deferred exit=0 owned-bypass-deferred: passed (actual Context sections, modeled GPU boundaries)
++foreign-bypass exit=0 foreign-bypass: passed (actual Context sections, modeled GPU boundaries)
++refused-nr-keeps-guides exit=0 refused-nr-keeps-guides: passed (actual Context sections, modeled GPU boundaries)
++unsubmitted-discard exit=0 unsubmitted-discard: passed (actual Context sections, modeled GPU boundaries)
++possibly-submitted-retained exit=0 possibly-submitted-retained: passed (actual Context sections, modeled GPU boundaries)
++submit-exception-retained exit=0 submit-exception-retained: passed (actual Context sections, modeled GPU boundaries)
++signal-failure exit=0 signal-failure: passed (actual Context sections, modeled GPU boundaries)
++ffx-compatibility exit=0 ffx-compatibility: passed (actual Context sections, modeled GPU boundaries)
++ffx-depth-transition exit=0 ffx-depth-transition: passed (actual Context sections, modeled GPU boundaries)
++both-export-gates exit=0 both-export-gates: passed (actual Context sections, modeled GPU boundaries)
++enqueue-rejected-guides-covered exit=0 enqueue-rejected-guides-covered: passed (actual Context sections, modeled GPU boundaries)
++observed-clock exit=0 observed-clock: passed (actual Context sections, modeled GPU boundaries)
++export-source-identity exit=0 export-source-identity: passed (actual Context sections, modeled GPU boundaries)
++upscaled-guide-resources exit=0 upscaled-guide-resources: passed (actual Context sections, modeled GPU boundaries)
++signal-fence-identity exit=0 signal-fence-identity: passed (actual Context sections, modeled GPU boundaries)
++native-guide-export exit=0 native-guide-export: passed (actual Context sections, modeled GPU boundaries)
++guide-layout-reset exit=0 guide-layout-reset: passed (actual Context sections, modeled GPU boundaries)
++daniel-guides-only exit=0 daniel-guides-only: passed (actual Context sections, modeled GPU boundaries)
++daniel-declined-no-forward exit=0 daniel-declined-no-forward: passed (actual Context sections, modeled GPU boundaries)
++daniel-consumer-failed-before-submit exit=0 daniel-consumer-failed-before-submit: passed (actual Context sections, modeled GPU boundaries)
++wrong-guide-identity-recovery exit=0 wrong-guide-identity-recovery: passed (actual Context sections, modeled GPU boundaries)
++scene-cut-and-missing-resources exit=0 scene-cut-and-missing-resources: passed (actual Context sections, modeled GPU boundaries)
++frame-guide-stage exit=0 frame-guide-stage: passed (actual Context sections, modeled GPU boundaries)
++daniel-present-transfer exit=0 daniel-present-transfer: passed (actual Context sections, modeled GPU boundaries)
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_present_guide_safety/results.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_present_guide_safety/results.json
+new file mode 100644
+index 00000000..b471a6fd
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-green/test_present_guide_safety/results.json
+@@ -0,0 +1,356 @@
++{
++  "passed": true,
++  "compile_command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/a61e04918716/src/tests/host_progress_boundary_stub.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_present_guide_safety/present-guide-safety.cpp",
++    "-o",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-green/test_present_guide_safety/present-guide-safety"
++  ],
++  "compile_exit_code": 0,
++  "source_sha256": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++  "source_unchanged": true,
++  "production_sections": [
++    "guides",
++    "source_sdr",
++    "fast_sdr",
++    "snapshot",
++    "export_observation_field",
++    "begin_guide_budget",
++    "remaining_budget",
++    "snapshot_wait",
++    "select_owner",
++    "reset",
++    "copy_snapshots",
++    "last_export",
++    "estimate",
++    "layout",
++    "advance",
++    "neural_reset",
++    "residual_reset",
++    "follow",
++    "bypass",
++    "update",
++    "recording_guard",
++    "prepare",
++    "flow_validity",
++    "submission",
++    "inline_finish",
++    "submission_attempt",
++    "history_guard",
++    "fsr_guard",
++    "swap_export",
++    "resource_export",
++    "fg_test_reader",
++    "cross_queue_reuse",
++    "cut_methods",
++    "f5_safety",
++    "backend",
++    "idle_tracking",
++    "backend_types",
++    "backend_decl"
++  ],
++  "section_sha256": {
++    "guides": "31a5c5c67ddcf7df7bdc93255884b7641258d400f70b5bd4f744e4fa8c119291",
++    "source_sdr": "44e669bdfd600565f1e8bece9390f30000282ffa838f77c430f3d3fb35d34573",
++    "fast_sdr": "24280cbec0ffad057f5ff96115c5e511eeea22fac56d3dce64cbc511d58b51b0",
++    "snapshot": "8425f5da49a77fe77049b3d771a5031bc697ccaac4249d2824c84eac623f8639",
++    "export_observation_field": "f9966f6f84030a6c41968f0234d43d68dfeef6cc628f2334579741c7a9084697",
++    "begin_guide_budget": "7915d79c09e3b0e0ab10ea52d1193f29e9a68ce70aeb49ac38f18784618a0939",
++    "remaining_budget": "93108b4aac400c3f609e7cd400505231ffcc9c269bdaf53e76714e3b61f7625f",
++    "snapshot_wait": "3259d094ce73495a0f68279e2c7c80b308b8a0eaf608038429cb54984a23d3f7",
++    "select_owner": "824f5473bd72608c02dcce939f85c5d87f0f778a91ec98e1a5adef7746ee8b25",
++    "reset": "8518f701b01d2660dcec5b35f1bfa69431d6ca54b050319399490a7e9d23ad19",
++    "copy_snapshots": "9b1c0d400097fc6ba5b55f21dbffaff1240dd28360c029025710cb77fb89f5ba",
++    "last_export": "51a17f7d397b08e281af0ffe1bec021f86766c504616ce9a89119c8c6ac00c50",
++    "estimate": "c02c8e798fde0af4524decae15496d3fa6b7c138c39e5424f0691484f8521afc",
++    "layout": "8da9d51c695e8cc7ded615c6692e9d90c3d8f5bab55403a5bcccd1cc8ebb2e3c",
++    "advance": "88373a96456253edb57feddb72d04eae8a3975e7f2034b616710cf8e8fde5737",
++    "neural_reset": "8e1f6827cda8b66d04ce37f678d5db67695850fa66c231badb0ed16d66d50798",
++    "residual_reset": "e43764dc2263b9fe3de11eeb1794411c5ca2153a37b1f36966eb97615dfed262",
++    "follow": "af6b9d85301da9f5e57251ce61bbf6b84f069fe13f5f24d5e156b4fa5379636a",
++    "bypass": "ae084712980e744a1e90f4dcdc44596eec788db191bda7118375dbfb10629725",
++    "update": "f0c8c6022dfedadad4d3a05ece40c1a754bd223eb9ece95c16112bd417404e4a",
++    "recording_guard": "1b6d55bb091d8388875e04afc407bf7edeae0cfb84b9e76eae5c89827b988d25",
++    "prepare": "d04f8836a20dc66dca26a1635d5a922b3f3a519ccdf15a5ba466900feaa1921c",
++    "flow_validity": "c6e863431324bf42ae9bbe3595795ae1c343b43b78883630808fdd1f61136a0b",
++    "submission": "c14f2aed245cc4a1c1447e65bf49aea0280fb57d346ff6e0bd6f85e42fd4aeb6",
++    "inline_finish": "eacaa30dda9de32a1c43131cbbcb497d24bcf269c21d62b956e8049974dc7375",
++    "submission_attempt": "958ed2b3f6187e83998a2abef3de3c4e1311bc7fc367c4f14d5ca057ec1d118a",
++    "history_guard": "b51c593c0c2ab8bbd1f594bdd35b8ad34ddb27cfa3d01eebc3e9b88c3adacf1b",
++    "fsr_guard": "c5e013a21ea9191b7ab5440ddce6f585020f6f83de1f057fc861c67301784e43",
++    "swap_export": "2fa48f875cbb130eea5d1bb6695c450ac7475591a1eb07308c61675b3e4557d5",
++    "resource_export": "c952c151c82057c5cf5978cf23c5bcc80d512e996c85a0215e9b9a3bd4c1513e",
++    "fg_test_reader": "5ee747809bc4490cbdd0a4b0fd648238da24b49fe39146da94fa2be7fecf34ca",
++    "cross_queue_reuse": "53d1d17427cefb2e3617aab343035b21bd4feb8eb256a04f93c1eaa866b57d6d",
++    "cut_methods": "c43df63f64a3569b58726f052157a4e16ab42324563032848134e7d11ddf91b2",
++    "f5_safety": "d10d9387d98a3a71da95f011f051793d12cdaaad9d75f646322d51c00a32e6d0",
++    "backend": "0d2ec2fe17982a57528dccd08f72478892cf1bb5d006cc494e65f716c908738b",
++    "idle_tracking": "2b733dfaad903a5adc1a17561cf686f6e54ed032f6988e8537a97cd567c176e7",
++    "backend_types": "d997c31ca6ab47678c57e94cff48b5805cd004a2c6469a61ceb517a6f7ac0b68",
++    "backend_decl": "8b03dbc6a93430c1735e8733027da7f3690467d17e7ad9e33b11c6e1f46ce11d"
++  },
++  "cases": [
++    {
++      "case": "split-ready",
++      "exit_code": 0,
++      "output": "split-ready: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-f5",
++      "exit_code": 0,
++      "output": "split-f5: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-pending",
++      "exit_code": 0,
++      "output": "split-pending: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-signal-failure",
++      "exit_code": 0,
++      "output": "split-signal-failure: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-current-cut",
++      "exit_code": 0,
++      "output": "split-current-cut: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-other-queue",
++      "exit_code": 0,
++      "output": "split-other-queue: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-other-fence",
++      "exit_code": 0,
++      "output": "split-other-fence: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-other-epoch",
++      "exit_code": 0,
++      "output": "split-other-epoch: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-other-list",
++      "exit_code": 0,
++      "output": "split-other-list: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-other-frame",
++      "exit_code": 0,
++      "output": "split-other-frame: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-other-depth",
++      "exit_code": 0,
++      "output": "split-other-depth: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "split-no-snapshot-fallback",
++      "exit_code": 0,
++      "output": "split-no-snapshot-fallback: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "foreign-gl-guide-reader",
++      "exit_code": 0,
++      "output": "foreign-gl-guide-reader: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "record-stamp",
++      "exit_code": 0,
++      "output": "record-stamp: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "signal-before-registration",
++      "exit_code": 0,
++      "output": "signal-before-registration: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "completed-recovery",
++      "exit_code": 0,
++      "output": "completed-recovery: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "unsafe-keeps-nr",
++      "exit_code": 0,
++      "output": "unsafe-keeps-nr: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "unknown-keeps-nr",
++      "exit_code": 0,
++      "output": "unknown-keeps-nr: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "current-cut",
++      "exit_code": 0,
++      "output": "current-cut: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "pipelined-delayed",
++      "exit_code": 0,
++      "output": "pipelined-delayed: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "pipelined-completed",
++      "exit_code": 0,
++      "output": "pipelined-completed: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "native-pair-skips-f5",
++      "exit_code": 0,
++      "output": "native-pair-skips-f5: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "cross-queue-present-cycle",
++      "exit_code": 0,
++      "output": "cross-queue-present-cycle: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "source-reset",
++      "exit_code": 0,
++      "output": "source-reset: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "generation-reset",
++      "exit_code": 0,
++      "output": "generation-reset: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "configuration-reset",
++      "exit_code": 0,
++      "output": "configuration-reset: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "owned-bypass-deferred",
++      "exit_code": 0,
++      "output": "owned-bypass-deferred: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "foreign-bypass",
++      "exit_code": 0,
++      "output": "foreign-bypass: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "refused-nr-keeps-guides",
++      "exit_code": 0,
++      "output": "refused-nr-keeps-guides: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "unsubmitted-discard",
++      "exit_code": 0,
++      "output": "unsubmitted-discard: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "possibly-submitted-retained",
++      "exit_code": 0,
++      "output": "possibly-submitted-retained: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "submit-exception-retained",
++      "exit_code": 0,
++      "output": "submit-exception-retained: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "signal-failure",
++      "exit_code": 0,
++      "output": "signal-failure: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "ffx-compatibility",
++      "exit_code": 0,
++      "output": "ffx-compatibility: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "ffx-depth-transition",
++      "exit_code": 0,
++      "output": "ffx-depth-transition: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "both-export-gates",
++      "exit_code": 0,
++      "output": "both-export-gates: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "enqueue-rejected-guides-covered",
++      "exit_code": 0,
++      "output": "enqueue-rejected-guides-covered: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "observed-clock",
++      "exit_code": 0,
++      "output": "observed-clock: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "export-source-identity",
++      "exit_code": 0,
++      "output": "export-source-identity: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "upscaled-guide-resources",
++      "exit_code": 0,
++      "output": "upscaled-guide-resources: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "signal-fence-identity",
++      "exit_code": 0,
++      "output": "signal-fence-identity: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "native-guide-export",
++      "exit_code": 0,
++      "output": "native-guide-export: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "guide-layout-reset",
++      "exit_code": 0,
++      "output": "guide-layout-reset: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "daniel-guides-only",
++      "exit_code": 0,
++      "output": "daniel-guides-only: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "daniel-declined-no-forward",
++      "exit_code": 0,
++      "output": "daniel-declined-no-forward: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "daniel-consumer-failed-before-submit",
++      "exit_code": 0,
++      "output": "daniel-consumer-failed-before-submit: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "wrong-guide-identity-recovery",
++      "exit_code": 0,
++      "output": "wrong-guide-identity-recovery: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "scene-cut-and-missing-resources",
++      "exit_code": 0,
++      "output": "scene-cut-and-missing-resources: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "frame-guide-stage",
++      "exit_code": 0,
++      "output": "frame-guide-stage: passed (actual Context sections, modeled GPU boundaries)\n"
++    },
++    {
++      "case": "daniel-present-transfer",
++      "exit_code": 0,
++      "output": "daniel-present-transfer: passed (actual Context sections, modeled GPU boundaries)\n"
++    }
++  ],
++  "windows_executed": false,
++  "gpu_executed": false,
++  "provider_executed": false,
++  "scope": "Actual Context guide sections and both public export branches; GPU/provider boundaries modeled."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/runner.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/runner.json
+new file mode 100644
+index 00000000..9451908e
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/runner.json
+@@ -0,0 +1,106 @@
++{
++  "phase": "RED-before-fixture-compatibility",
++  "head": "c67826189226e1ae2fea0f1ff6ad90181f73319d",
++  "source_before": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
++    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
++    "tests/present_guide_safety_fixture.cpp.in": "3f73cc09c6d5d257ff913e5d59fb68007f2fe2c33728895740f4790ce12aff59",
++    "tests/f5_history_reuse_s9_fixture.cpp.in": "776242c823c62f7e46d0ec68d82d7f1aca6f59160edee14b59a90a1a6396cd78",
++    "tests/native_guides162_fixture.cpp.in": "c1fad3177037b31a607521f5929f8d05ff36c5f228a6579d4137b01479262724",
++    "tests/test_fsr_admission_1472.py": "a868b67548cf9f9b34716df1876ec9c03e6d2da5b37beb86b4468ccdbfa44299",
++    "tests/legacy_fsr/stage237.cpp.in": "0cf09ede4f9f5dac3eec6af97a23afe3077c9041d7821515c0f9a3f48deb195c",
++    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
++    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
++    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
++    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
++  },
++  "source_after": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
++    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
++    "tests/present_guide_safety_fixture.cpp.in": "3f73cc09c6d5d257ff913e5d59fb68007f2fe2c33728895740f4790ce12aff59",
++    "tests/f5_history_reuse_s9_fixture.cpp.in": "776242c823c62f7e46d0ec68d82d7f1aca6f59160edee14b59a90a1a6396cd78",
++    "tests/native_guides162_fixture.cpp.in": "c1fad3177037b31a607521f5929f8d05ff36c5f228a6579d4137b01479262724",
++    "tests/test_fsr_admission_1472.py": "a868b67548cf9f9b34716df1876ec9c03e6d2da5b37beb86b4468ccdbfa44299",
++    "tests/legacy_fsr/stage237.cpp.in": "0cf09ede4f9f5dac3eec6af97a23afe3077c9041d7821515c0f9a3f48deb195c",
++    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
++    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
++    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
++    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
++  },
++  "source_unchanged": true,
++  "records": [
++    {
++      "test": "test_native_guides162",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_native_guides162.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162"
++      ],
++      "environment_override": {},
++      "exit_code": 1,
++      "elapsed_seconds": 2.08
++    },
++    {
++      "test": "test_f5_history_reuse_s9",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_f5_history_reuse_s9.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9"
++      ],
++      "environment_override": {},
++      "exit_code": 1,
++      "elapsed_seconds": 3.269
++    },
++    {
++      "test": "test_present_guide_safety",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_present_guide_safety.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_present_guide_safety"
++      ],
++      "environment_override": {},
++      "exit_code": 1,
++      "elapsed_seconds": 3.274
++    },
++    {
++      "test": "test_fsr_admission_1472",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_fsr_admission_1472.py"
++      ],
++      "environment_override": {
++        "FSR_ADMISSION_1472_OUT": "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472"
++      },
++      "exit_code": 1,
++      "elapsed_seconds": 2.003
++    },
++    {
++      "test": "test_legacy_fsr237",
++      "command": [
++        "python",
++        "-B",
++        "tests/test_legacy_fsr237.py",
++        "--out",
++        "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237"
++      ],
++      "environment_override": {},
++      "exit_code": 1,
++      "elapsed_seconds": 2.925
++    }
++  ],
++  "all_five_failed": true,
++  "production_edited": false
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/source-before.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/source-before.json
+new file mode 100644
+index 00000000..22035f0f
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/source-before.json
+@@ -0,0 +1,20 @@
++{
++  "head": "c67826189226e1ae2fea0f1ff6ad90181f73319d",
++  "utc": "2026-11-30T09:29:40.812667+00:00",
++  "sha256": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "8d362483d390cc5d9ba011fb54a805b73536d20f7fa1b86a8d623e185465d377",
++    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "35447142a68bccdbbfa816c08809a17c8bf49fc6dafd04f9394474e934b38957",
++    "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
++    "OptiScaler/telemetry/FramePacing.h": "e6dfee3ba22a385b4e727064c82c55f77363ad2a10f1722b18b055c4e41f0977",
++    "tests/present_guide_safety_fixture.cpp.in": "3f73cc09c6d5d257ff913e5d59fb68007f2fe2c33728895740f4790ce12aff59",
++    "tests/f5_history_reuse_s9_fixture.cpp.in": "776242c823c62f7e46d0ec68d82d7f1aca6f59160edee14b59a90a1a6396cd78",
++    "tests/native_guides162_fixture.cpp.in": "c1fad3177037b31a607521f5929f8d05ff36c5f228a6579d4137b01479262724",
++    "tests/test_fsr_admission_1472.py": "a868b67548cf9f9b34716df1876ec9c03e6d2da5b37beb86b4468ccdbfa44299",
++    "tests/legacy_fsr/stage237.cpp.in": "0cf09ede4f9f5dac3eec6af97a23afe3077c9041d7821515c0f9a3f48deb195c",
++    "tests/test_present_guide_safety.py": "b68421965ae07f4767a7df560a9ff942ebcd5b783302ce54bb42befd0cb67c73",
++    "tests/test_f5_history_reuse_s9.py": "cc30ff7a689c152256fdbade2beb7e84a262c78335309fe440c8491bd9ea8d4c",
++    "tests/test_native_guides162.py": "72bd68ede1c0df544aa3b37ab84939f6ffe70506efe3334ec75fd56b8dc0b64a",
++    "tests/test_legacy_fsr237.py": "46f5d3c359397bd80ecd3537c224d372a93570a41796b212faff15b09a171fff"
++  }
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_f5_history_reuse_s9.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_f5_history_reuse_s9.log
+new file mode 100644
+index 00000000..a6739bf7
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_f5_history_reuse_s9.log
+@@ -0,0 +1,87 @@
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp: In member function ‘bool AmdPresentExperimental::Context::Attempt(DlssNr::LegacyFrame::SourceStamp)’:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:1967:33: error: ‘struct Config’ has no member named ‘NrPresentWaitCapMs’
++ 1967 |             Config::Instance()->NrPresentWaitCapMs.value_or_default(),16,4000));
++      |                                 ^~~~~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2000:27: error: ‘ULONGLONG’ does not name a type
++ 2000 |                     const ULONGLONG nowTick=GetTickCount64();
++      |                           ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2001:25: error: ‘nrOnlyBusySince’ was not declared in this scope
++ 2001 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                         ^~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2001:57: error: ‘nowTick’ was not declared in this scope
++ 2001 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                                                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2002:29: error: ‘nowTick’ was not declared in this scope
++ 2002 |                     else if(nowTick-nrOnlyBusySince>=4000){
++      |                             ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2005:37: error: ‘Lemmylevni::Measure’ has not been declared
++ 2005 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                     ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2005:64: error: ‘Lemmylevni::Measure’ has not been declared
++ 2005 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                                ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2010:33: error: ‘Lemmylevni::Measure’ has not been declared
++ 2010 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2010:60: error: ‘Lemmylevni::Measure’ has not been declared
++ 2010 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2012:33: error: ‘Lemmylevni::Measure’ has not been declared
++ 2012 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2012:60: error: ‘Lemmylevni::Measure’ has not been declared
++ 2012 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2019:25: error: ‘Lemmylevni::Measure’ has not been declared
++ 2019 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2019:52: error: ‘Lemmylevni::Measure’ has not been declared
++ 2019 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                    ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2023:9: error: ‘nrOnlyBusySince’ was not declared in this scope
++ 2023 |         nrOnlyBusySince=0;
++      |         ^~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp: In member function ‘bool AmdPresentExperimental::Context::AttemptSubmission(DlssNr::LegacyFrame::SourceStamp)’:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2047:33: error: ‘struct Config’ has no member named ‘NrPresentWaitCapMs’
++ 2047 |             Config::Instance()->NrPresentWaitCapMs.value_or_default(),16,4000));
++      |                                 ^~~~~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2080:27: error: ‘ULONGLONG’ does not name a type
++ 2080 |                     const ULONGLONG nowTick=GetTickCount64();
++      |                           ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2081:25: error: ‘nrOnlyBusySince’ was not declared in this scope
++ 2081 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                         ^~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2081:57: error: ‘nowTick’ was not declared in this scope
++ 2081 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                                                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2082:29: error: ‘nowTick’ was not declared in this scope
++ 2082 |                     else if(nowTick-nrOnlyBusySince>=4000){
++      |                             ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2085:37: error: ‘Lemmylevni::Measure’ has not been declared
++ 2085 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                     ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2085:64: error: ‘Lemmylevni::Measure’ has not been declared
++ 2085 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                                ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2090:33: error: ‘Lemmylevni::Measure’ has not been declared
++ 2090 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2090:60: error: ‘Lemmylevni::Measure’ has not been declared
++ 2090 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2092:33: error: ‘Lemmylevni::Measure’ has not been declared
++ 2092 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2092:60: error: ‘Lemmylevni::Measure’ has not been declared
++ 2092 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2099:25: error: ‘Lemmylevni::Measure’ has not been declared
++ 2099 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2099:52: error: ‘Lemmylevni::Measure’ has not been declared
++ 2099 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                    ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp:2103:9: error: ‘nrOnlyBusySince’ was not declared in this scope
++ 2103 |         nrOnlyBusySince=0;
++      |         ^~~~~~~~~~~~~~~
++
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_f5_history_reuse_s9/results.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_f5_history_reuse_s9/results.json
+new file mode 100644
+index 00000000..2a4d9c77
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_f5_history_reuse_s9/results.json
+@@ -0,0 +1,97 @@
++{
++  "compile_command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/a61e04918716/src/tests/host_progress_boundary_stub.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-Wall",
++    "-Wextra",
++    "-Werror",
++    "-fsanitize=address,undefined",
++    "-fno-sanitize-recover=all",
++    "-pthread",
++    "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction.cpp",
++    "-o",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_f5_history_reuse_s9/reproduction"
++  ],
++  "compile_exit_code": 1,
++  "cases": [],
++  "passed": false,
++  "source_hashes": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++    "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp": "8f55fba3a08dc369ac8bc18548fccec4781b3902f2b521cb5ad71347cfc9b3fc",
++    "OptiScaler/dlssnr/amd/F5LegacyFlow.h": "858db9071a24563a17e6e130772a02d5e04aebad116e50a812b7617a4b0f1150",
++    "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.h": "c83a1d14647ae0ae310cd423009818b0967c01e5e457373e657d4c83c308523f",
++    "OptiScaler/legacy_motion/motion/TrustMask_Dx12.h": "c4c9e43a769199ba94f742df35a3ecbeb29d09f59ac81948ed5d105b537d5fd2",
++    "OptiScaler/dlssnr/amd/F5GuideCopy.h": "2fcb3ecd08c63a6dfd6f83b01948d5bda4985bd82f987cbcee46a2f588bdbd57",
++    "OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp": "7fb3775744b7eab6ee6611dc2cf0e23761452351c368699d128a3536991168eb",
++    "OptiScaler/legacy_motion/motion/SceneCut_Dx12.h": "988af358161346d58d1e8d077585a5629b904b80d6a65c3241a9e19b2629e4b1",
++    "OptiScaler/legacy_motion/motion/SceneCut_Dx12.cpp": "d0dfd934455b7e022876379c64dc358dcd0f38f87216af6f8de9eaf526a333ad",
++    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "d635bd6ed5933ff6cd4f0e9e38c742742b47dcc15e557a75b254a0fca0747f43",
++    "OptiScaler/dlssnr/backend/LmxxfBackend.h": "5ddcbab8a8316ea2e59bced1a91d308ed8e4469a237c2699c0191092cfc2970a"
++  },
++  "extracted_section_hashes": {
++    "WAIT_POST": "ce221ace17f5c10fe157cb17a43b3f4c155ec00ccbc9172cd64e26a0d21a6570",
++    "WAIT": "23e6fc82c97e462f38a166b31e1635d49fafe687a5782a44bd53a30c78685b08",
++    "ADVANCE": "88373a96456253edb57feddb72d04eae8a3975e7f2034b616710cf8e8fde5737",
++    "RESIDUAL": "e43764dc2263b9fe3de11eeb1794411c5ca2153a37b1f36966eb97615dfed262",
++    "RESET": "8518f701b01d2660dcec5b35f1bfa69431d6ca54b050319399490a7e9d23ad19",
++    "FOLLOW": "af6b9d85301da9f5e57251ce61bbf6b84f069fe13f5f24d5e156b4fa5379636a",
++    "BYPASS": "ae084712980e744a1e90f4dcdc44596eec788db191bda7118375dbfb10629725",
++    "SIZE": "3bd938d72edf143dcdf5c154da64d4518ef79458a9b7b535e9107142cd428ff0",
++    "NEURAL_RESET": "8e1f6827cda8b66d04ce37f678d5db67695850fa66c231badb0ed16d66d50798",
++    "GUIDE_GUARD": "1b6d55bb091d8388875e04afc407bf7edeae0cfb84b9e76eae5c89827b988d25",
++    "PREPARE_SELECTION": "d04f8836a20dc66dca26a1635d5a922b3f3a519ccdf15a5ba466900feaa1921c",
++    "HISTORY_GUARD": "b51c593c0c2ab8bbd1f594bdd35b8ad34ddb27cfa3d01eebc3e9b88c3adacf1b",
++    "ADMISSION": "4f18840f7ea2c19e3f1efee0f543931b53478263228608d9d3a3032e952218e5",
++    "F5_CLASS": "5d8bc2c73127898980cbb75c3c696c1b84434bac2ed469c7f3291f4abe4e5dfa",
++    "COUNTER_VIEW": "757f271a1fc6ab3d8a48989bd5e943f5f0fa8415438b4b4f0c5de63a367605d2",
++    "F5_INIT_SAFETY": "766cd427d94f25e69d7c9f035fb8208e6561d95f82ebce4d50d828b15e7466ce",
++    "F5_INIT": "ce947573db0722176ded35a6398ea97e4d2c39de06d1474a816860c02ddec674",
++    "F5_SUBMITTED": "246c07e62e962c3b55d2b8213a62920df9897e66a190322ecf9af3152a1be156",
++    "F5_POLL": "3199dd922ec0fe421c8d91dfbaf188affa18cb1b3e69be832c628ab4a25a0a64",
++    "F5_READ_CUT": "355e2709c1f27a087851a97463b1b71f6344aa7c0da5cdfb52fef985cfc8e8db",
++    "F5_RESET": "b8169a6315a7f6c9dc33730ea0047989367346e3f8277b59b1b27d8b4ec419e9",
++    "FLOW_RESET": "47e94f3f875e6f9dd8ef265d28082919729fa5a9a565a1c27016a94724f139a4",
++    "TRUST_RESET": "d0d01c1dd07e3edfc0d2caf88635a8f62394bd4a0ee3677b647638c6ad305dff",
++    "FLOW_TEX": "f73c23da8fac94fa582a5f2ef3eedbbb3d830749da30de101d9ecb1218171981",
++    "FLOW_CONSTANTS": "eff4b94483457404d13400b0f88d5251e447c8507abf8a58022c265be2444d23",
++    "FLOW_SETTINGS": "2bad7127dfcb0e78508cf749e4a710d7e22118e5406185fb679a43edceb7cf76",
++    "FLOW_CREATE": "e27507a4a345f1695794761597a1bf619f4fa1495439696f54d525aef47c8f7f",
++    "FLOW_RELEASE": "0392a5480108640d06354a85b99eadfc859774edbd62e2a1c3feae10b25e8f9f",
++    "FLOW_SIZE": "9fa36b99ae404af7dba7c7ada1633d501c09f4e2703b4fff723f7f241f5ee965",
++    "FLOW_TRANSITION": "74d952f9e8a8f84cb1280b8bc557b98d355b9233650d4484760eb4d7d1b4d879",
++    "FLOW_PASS": "8981ba8bfe28db828b260cf1b57115e879100688cc449f1081747851609fb07a",
++    "FLOW_DISPATCH": "e4e66757557f8db1ac90c11a442c7ba8ee275b388391f9d362cd6f70961e2b91",
++    "SCENE_TEX": "f73c23da8fac94fa582a5f2ef3eedbbb3d830749da30de101d9ecb1218171981",
++    "SCENE_CONSTANTS": "ad3353d14cce243960fb62f38d74b7e5fe703e47a41eeb2637ce24534149c07d",
++    "SCENE_TRANSITION": "ed83c2b8558cc62a157d893e71142d798688f8935ae0084177afd01366af69c2",
++    "SCENE_PASS": "81657420d48ce998eade0361a5400649cbe85276d27d04657777d997c8d85fa3",
++    "SCENE_DETECT": "0cfe50f7895bbc30c86dbafdf20b60f51a1b1f7f1731422ddd04b7c1d458e554",
++    "FLAG_BARRIER": "952257fa776c890d87f94e0355d95971bba3f366137c4e51f8d506b0ae0dff6a",
++    "FLAG_COPY": "058cc03f24dce0b740fe87bb063205a93bf199550ddade5ebdaba0265cbc92ce",
++    "FLOW_NAMESPACE_CONSTANTS": "ded123a039ae82346bc1fbf23ec2fbd44d023b13bcd49f1104807bcf84bcdd59",
++    "BACKEND_SUBMIT": "2ea601e938dfd2fc553eb1c307a63b98f7349036fdcef0783282eb52f3c948da",
++    "IDLE_TRACKING": "2b733dfaad903a5adc1a17561cf686f6e54ed032f6988e8537a97cd567c176e7",
++    "BACKEND_TYPES": "d997c31ca6ab47678c57e94cff48b5805cd004a2c6469a61ceb517a6f7ac0b68",
++    "BACKEND_DECL": "8b03dbc6a93430c1735e8733027da7f3690467d17e7ad9e33b11c6e1f46ce11d",
++    "SUBMIT_BEGIN": "d3d5fb5505bcd5d742432947c78eacd5f64d770574e64af2b41eab511e0f8d4b",
++    "SUBMIT_FAILURE": "d9dcd65b7cd3ae02633c238adf9c51556966236dc91ef57b00ce795213bb0c0f",
++    "SUBMIT_SIGNAL": "ff63c44e394faa85b309e08a6eb202b928920b5358937363d81de9244930d8be",
++    "SUBMIT_GUIDE_ASSOCIATION": "ce4970760bba692a8f3a837108593857e6372af5a651f6d0998ae09740c336f5"
++  },
++  "source_unchanged": true,
++  "sanitizers": {
++    "compiled": "address,undefined",
++    "ASAN_OPTIONS": "detect_leaks=0",
++    "LSAN_OPTIONS": "detect_leaks=0"
++  },
++  "windows_executed": false,
++  "gpu_executed": false,
++  "game_frequency_proven": false,
++  "scope": "Actual Context reset/follow/bypass/size/fence/admission and submission boundaries; actual backend SubmitOwnLists; actual F5 Init/Reset/readback/submission; actual OpticalFlow CreateTexture/ReleaseTextures/EnsureSize/Transition/Pass/Dispatch/Reset. Driver command execution and shader computation are boundary doubles; actual queued barriers are checked against creation/execution state. F5 remaining Record/trust/scene detector and Init internals remain modeled.",
++  "measured_counts": "Real F5 copy D3DCompile/CreateComputePipelineState/CreateRootSignature/CreateDescriptorHeap/CreateCommittedResource calls hit deterministic spies; no GPU latency is measured. Optical/trust Init counts are separate boundary calls, not their internal PSO counts."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_fsr_admission_1472.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_fsr_admission_1472.log
+new file mode 100644
+index 00000000..764c3178
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_fsr_admission_1472.log
+@@ -0,0 +1,60 @@
++F
++======================================================================
++FAIL: test_production_admission_depth_fallback_and_lifecycle (__main__.FsrAdmission1472Test.test_production_admission_depth_fallback_and_lifecycle)
++----------------------------------------------------------------------
++Traceback (most recent call last):
++  File "/workspace/scratch/a61e04918716/src/tests/test_fsr_admission_1472.py", line 472, in test_production_admission_depth_fallback_and_lifecycle
++    self.assertEqual(build.returncode, 0, 'HARNESS COMPILE ERROR:\n' + build.stderr)
++AssertionError: 1 != 0 : HARNESS COMPILE ERROR:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp: In member function ‘bool AmdPresentExperimental::ContextFixture::Frame(ID3D12Resource*, bool)’:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:337:43: error: ‘classifyBudget’ was not declared in this scope
++  337 |                 postSubmissionUnconfirmed,classifyBudget):Pacing::State::Ready;
++      |                                           ^~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:349:20: error: ‘capNrOnly’ was not declared in this scope
++  349 |                 if(capNrOnly){
++      |                    ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:350:27: error: ‘ULONGLONG’ does not name a type
++  350 |                     const ULONGLONG nowTick=GetTickCount64();
++      |                           ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:351:25: error: ‘nrOnlyBusySince’ was not declared in this scope
++  351 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                         ^~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:351:57: error: ‘nowTick’ was not declared in this scope
++  351 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                                                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:352:29: error: ‘nowTick’ was not declared in this scope
++  352 |                     else if(nowTick-nrOnlyBusySince>=4000){
++      |                             ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:355:37: error: ‘Lemmylevni::Measure’ has not been declared
++  355 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                     ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:355:64: error: ‘Lemmylevni::Measure’ has not been declared
++  355 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                                ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:360:33: error: ‘Lemmylevni::Measure’ has not been declared
++  360 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:360:60: error: ‘Lemmylevni::Measure’ has not been declared
++  360 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:362:33: error: ‘Lemmylevni::Measure’ has not been declared
++  362 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:362:60: error: ‘Lemmylevni::Measure’ has not been declared
++  362 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:369:25: error: ‘Lemmylevni::Measure’ has not been declared
++  369 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:369:52: error: ‘Lemmylevni::Measure’ has not been declared
++  369 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                    ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_fsr_admission_1472/fsr-admission.cpp:373:9: error: ‘nrOnlyBusySince’ was not declared in this scope
++  373 |         nrOnlyBusySince=0;
++      |         ^~~~~~~~~~~~~~~
++
++
++----------------------------------------------------------------------
++Ran 1 test in 1.929s
++
++FAILED (failures=1)
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_legacy_fsr237.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_legacy_fsr237.log
+new file mode 100644
+index 00000000..8fe94a8d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_legacy_fsr237.log
+@@ -0,0 +1,51 @@
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp: In lambda function:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:550:16: error: ‘capNrOnly’ was not declared in this scope
++  550 |             if(capNrOnly)return MotionEvidence::RemainingMs(nrOnlyCap,observation.cpuStartNs,NC::CpuNowNs(),true);
++      |                ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:550:61: error: ‘nrOnlyCap’ was not declared in this scope
++  550 |             if(capNrOnly)return MotionEvidence::RemainingMs(nrOnlyCap,observation.cpuStartNs,NC::CpuNowNs(),true);
++      |                                                             ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp: In member function ‘bool Context::EnterFrame(const Inputs&)’:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:554:34: error: ‘capNrOnly’ was not declared in this scope
++  554 |         const int classifyBudget=capNrOnly?0:waitBudget;
++      |                                  ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:577:27: error: ‘ULONGLONG’ does not name a type
++  577 |                     const ULONGLONG nowTick=GetTickCount64();
++      |                           ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:578:25: error: ‘nrOnlyBusySince’ was not declared in this scope
++  578 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                         ^~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:578:57: error: ‘nowTick’ was not declared in this scope
++  578 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                                                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:579:29: error: ‘nowTick’ was not declared in this scope
++  579 |                     else if(nowTick-nrOnlyBusySince>=4000){
++      |                             ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:582:37: error: ‘Lemmylevni::Measure’ has not been declared
++  582 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                     ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:582:64: error: ‘Lemmylevni::Measure’ has not been declared
++  582 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                                ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:587:33: error: ‘Lemmylevni::Measure’ has not been declared
++  587 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:587:60: error: ‘Lemmylevni::Measure’ has not been declared
++  587 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:589:33: error: ‘Lemmylevni::Measure’ has not been declared
++  589 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:589:60: error: ‘Lemmylevni::Measure’ has not been declared
++  589 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:596:25: error: ‘Lemmylevni::Measure’ has not been declared
++  596 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:596:52: error: ‘Lemmylevni::Measure’ has not been declared
++  596 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                    ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_legacy_fsr237/stage237.cpp:600:9: error: ‘nrOnlyBusySince’ was not declared in this scope
++  600 |         nrOnlyBusySince=0;
++      |         ^~~~~~~~~~~~~~~
++
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_native_guides162.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_native_guides162.log
+new file mode 100644
+index 00000000..3935c1c1
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_native_guides162.log
+@@ -0,0 +1,47 @@
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp: In member function ‘bool Context::Admission(int)’:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:231:43: error: ‘classifyBudget’ was not declared in this scope
++  231 |                 postSubmissionUnconfirmed,classifyBudget):Pacing::State::Ready;
++      |                                           ^~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:243:20: error: ‘capNrOnly’ was not declared in this scope
++  243 |                 if(capNrOnly){
++      |                    ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:244:27: error: ‘ULONGLONG’ does not name a type
++  244 |                     const ULONGLONG nowTick=GetTickCount64();
++      |                           ^~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:245:25: error: ‘nrOnlyBusySince’ was not declared in this scope
++  245 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                         ^~~~~~~~~~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:245:57: error: ‘nowTick’ was not declared in this scope
++  245 |                     if(!nrOnlyBusySince)nrOnlyBusySince=nowTick;
++      |                                                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:246:29: error: ‘nowTick’ was not declared in this scope
++  246 |                     else if(nowTick-nrOnlyBusySince>=4000){
++      |                             ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:249:37: error: ‘Lemmylevni::Measure’ has not been declared
++  249 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                     ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:249:64: error: ‘Lemmylevni::Measure’ has not been declared
++  249 |                         Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                                ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:254:33: error: ‘Lemmylevni::Measure’ has not been declared
++  254 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:254:60: error: ‘Lemmylevni::Measure’ has not been declared
++  254 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrCapSkip);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:256:33: error: ‘Lemmylevni::Measure’ has not been declared
++  256 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                 ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:256:60: error: ‘Lemmylevni::Measure’ has not been declared
++  256 |                     Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrQueueBusy);
++      |                                                            ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:263:25: error: ‘Lemmylevni::Measure’ has not been declared
++  263 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                         ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:263:52: error: ‘Lemmylevni::Measure’ has not been declared
++  263 |             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::NrTimedOut);
++      |                                                    ^~~~~~~
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_native_guides162/replay.cpp:267:9: error: ‘nrOnlyBusySince’ was not declared in this scope
++  267 |         nrOnlyBusySince=0;
++      |         ^~~~~~~~~~~~~~~
++
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_present_guide_safety.log b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_present_guide_safety.log
+new file mode 100644
+index 00000000..8ee1280c
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_present_guide_safety.log
+@@ -0,0 +1,5 @@
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_present_guide_safety/present-guide-safety.cpp: In member function ‘void AmdPresentExperimental::Context::BeginGuideBudget(int, UINT64)’:
++/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_present_guide_safety/present-guide-safety.cpp:735:33: error: ‘struct Config’ has no member named ‘NrPresentWaitCapMs’
++  735 |             Config::Instance()->NrPresentWaitCapMs.value_or_default(),16,4000));
++      |                                 ^~~~~~~~~~~~~~~~~~
++
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_present_guide_safety/results.json b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_present_guide_safety/results.json
+new file mode 100644
+index 00000000..ad67dbaa
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/C1-fixture-compat-red/test_present_guide_safety/results.json
+@@ -0,0 +1,105 @@
++{
++  "passed": false,
++  "compile_command": [
++    "c++",
++    "-include",
++    "/workspace/scratch/a61e04918716/src/tests/host_progress_boundary_stub.h",
++    "-std=c++20",
++    "-O1",
++    "-g",
++    "-fsanitize=undefined",
++    "-fno-sanitize-recover=all",
++    "-I/workspace/scratch/a61e04918716/src/OptiScaler",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_present_guide_safety/present-guide-safety.cpp",
++    "-o",
++    "/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C1-fixture-compat-red/test_present_guide_safety/present-guide-safety"
++  ],
++  "compile_exit_code": 1,
++  "source_sha256": "48ce65e059e56b26bdd8874e0fb929283cd3372eb649a183891ddc7302332c85",
++  "source_unchanged": true,
++  "production_sections": [
++    "guides",
++    "source_sdr",
++    "fast_sdr",
++    "snapshot",
++    "export_observation_field",
++    "begin_guide_budget",
++    "remaining_budget",
++    "snapshot_wait",
++    "select_owner",
++    "reset",
++    "copy_snapshots",
++    "last_export",
++    "estimate",
++    "layout",
++    "advance",
++    "neural_reset",
++    "residual_reset",
++    "follow",
++    "bypass",
++    "update",
++    "recording_guard",
++    "prepare",
++    "flow_validity",
++    "submission",
++    "inline_finish",
++    "submission_attempt",
++    "history_guard",
++    "fsr_guard",
++    "swap_export",
++    "resource_export",
++    "fg_test_reader",
++    "cross_queue_reuse",
++    "cut_methods",
++    "f5_safety",
++    "backend",
++    "idle_tracking",
++    "backend_types",
++    "backend_decl"
++  ],
++  "section_sha256": {
++    "guides": "31a5c5c67ddcf7df7bdc93255884b7641258d400f70b5bd4f744e4fa8c119291",
++    "source_sdr": "44e669bdfd600565f1e8bece9390f30000282ffa838f77c430f3d3fb35d34573",
++    "fast_sdr": "24280cbec0ffad057f5ff96115c5e511eeea22fac56d3dce64cbc511d58b51b0",
++    "snapshot": "8425f5da49a77fe77049b3d771a5031bc697ccaac4249d2824c84eac623f8639",
++    "export_observation_field": "f9966f6f84030a6c41968f0234d43d68dfeef6cc628f2334579741c7a9084697",
++    "begin_guide_budget": "7915d79c09e3b0e0ab10ea52d1193f29e9a68ce70aeb49ac38f18784618a0939",
++    "remaining_budget": "93108b4aac400c3f609e7cd400505231ffcc9c269bdaf53e76714e3b61f7625f",
++    "snapshot_wait": "3259d094ce73495a0f68279e2c7c80b308b8a0eaf608038429cb54984a23d3f7",
++    "select_owner": "824f5473bd72608c02dcce939f85c5d87f0f778a91ec98e1a5adef7746ee8b25",
++    "reset": "8518f701b01d2660dcec5b35f1bfa69431d6ca54b050319399490a7e9d23ad19",
++    "copy_snapshots": "9b1c0d400097fc6ba5b55f21dbffaff1240dd28360c029025710cb77fb89f5ba",
++    "last_export": "51a17f7d397b08e281af0ffe1bec021f86766c504616ce9a89119c8c6ac00c50",
++    "estimate": "c02c8e798fde0af4524decae15496d3fa6b7c138c39e5424f0691484f8521afc",
++    "layout": "8da9d51c695e8cc7ded615c6692e9d90c3d8f5bab55403a5bcccd1cc8ebb2e3c",
++    "advance": "88373a96456253edb57feddb72d04eae8a3975e7f2034b616710cf8e8fde5737",
++    "neural_reset": "8e1f6827cda8b66d04ce37f678d5db67695850fa66c231badb0ed16d66d50798",
++    "residual_reset": "e43764dc2263b9fe3de11eeb1794411c5ca2153a37b1f36966eb97615dfed262",
++    "follow": "af6b9d85301da9f5e57251ce61bbf6b84f069fe13f5f24d5e156b4fa5379636a",
++    "bypass": "ae084712980e744a1e90f4dcdc44596eec788db191bda7118375dbfb10629725",
++    "update": "f0c8c6022dfedadad4d3a05ece40c1a754bd223eb9ece95c16112bd417404e4a",
++    "recording_guard": "1b6d55bb091d8388875e04afc407bf7edeae0cfb84b9e76eae5c89827b988d25",
++    "prepare": "d04f8836a20dc66dca26a1635d5a922b3f3a519ccdf15a5ba466900feaa1921c",
++    "flow_validity": "c6e863431324bf42ae9bbe3595795ae1c343b43b78883630808fdd1f61136a0b",
++    "submission": "c14f2aed245cc4a1c1447e65bf49aea0280fb57d346ff6e0bd6f85e42fd4aeb6",
++    "inline_finish": "eacaa30dda9de32a1c43131cbbcb497d24bcf269c21d62b956e8049974dc7375",
++    "submission_attempt": "958ed2b3f6187e83998a2abef3de3c4e1311bc7fc367c4f14d5ca057ec1d118a",
++    "history_guard": "b51c593c0c2ab8bbd1f594bdd35b8ad34ddb27cfa3d01eebc3e9b88c3adacf1b",
++    "fsr_guard": "c5e013a21ea9191b7ab5440ddce6f585020f6f83de1f057fc861c67301784e43",
++    "swap_export": "2fa48f875cbb130eea5d1bb6695c450ac7475591a1eb07308c61675b3e4557d5",
++    "resource_export": "c952c151c82057c5cf5978cf23c5bcc80d512e996c85a0215e9b9a3bd4c1513e",
++    "fg_test_reader": "5ee747809bc4490cbdd0a4b0fd648238da24b49fe39146da94fa2be7fecf34ca",
++    "cross_queue_reuse": "53d1d17427cefb2e3617aab343035b21bd4feb8eb256a04f93c1eaa866b57d6d",
++    "cut_methods": "c43df63f64a3569b58726f052157a4e16ab42324563032848134e7d11ddf91b2",
++    "f5_safety": "d10d9387d98a3a71da95f011f051793d12cdaaad9d75f646322d51c00a32e6d0",
++    "backend": "0d2ec2fe17982a57528dccd08f72478892cf1bb5d006cc494e65f716c908738b",
++    "idle_tracking": "2b733dfaad903a5adc1a17561cf686f6e54ed032f6988e8537a97cd567c176e7",
++    "backend_types": "d997c31ca6ab47678c57e94cff48b5805cd004a2c6469a61ceb517a6f7ac0b68",
++    "backend_decl": "8b03dbc6a93430c1735e8733027da7f3690467d17e7ad9e33b11c6e1f46ce11d"
++  },
++  "cases": [],
++  "windows_executed": false,
++  "gpu_executed": false,
++  "provider_executed": false,
++  "scope": "Actual Context guide sections and both public export branches; GPU/provider boundaries modeled."
++}
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/README.md b/docs/superpowers/evidence/2026-11-30-c1-fixtures/README.md
+new file mode 100644
+index 00000000..1fc30a85
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/README.md
+@@ -0,0 +1,7 @@
++# C1 — mevcut CPU fixture bağlarının güncellenmesi
++
++Düzeltilmiş C1'in kabul edilmiş üretim kodu değişmeden, bu kodun parçalarını alan beş eski fixture yeni Config/Context alanları ve inline Measure header ile eşlendi. Eksik önsözü zaten sabit budget=0 ile temsil eden fixture'larda capNrOnly=false; üretimden zaten alınan classifyBudget ifadesi kopyalanmadı. Üretim kabul algoritması ve mevcut beklentiler değiştirilmedi.
++
++RED: beş entrypoint eksik isimler yüzünden derlenemedi. Son GREEN: guide_safety50/50; history_reuse24/24; native_guides36/36; fsr_admission76/76 kontrol; legacy_fsr19/19. Legacy fixture'ın ilk uyum denemesinde eklenen alan aggregate sıra hatasına yol açtı; yalnız Stage& alanının sonrasına taşındı, ilk başarısız kayıt korundu.
++
++Bu uyum çalışması C1 davranış kabulünün yeniden tasarlanması değildir. Üretim PresentExperimental.h, bu koşular boyunca c67826189226e1ae2fea0f1ff6ad90181f73319d ile aynıydı. Tüm53kanonik grup D aşamasında son kaynakla yeniden çalışacaktır.
+diff --git a/docs/superpowers/evidence/2026-11-30-c1-fixtures/SHA256SUMS b/docs/superpowers/evidence/2026-11-30-c1-fixtures/SHA256SUMS
+new file mode 100644
+index 00000000..6e6ee0e1
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-11-30-c1-fixtures/SHA256SUMS
+@@ -0,0 +1,25 @@
++84f129363dbb73c27023158d8428c29035546254e97171a4e0774a6398ec33f1  C1-fixture-compat-green/final-results.json
++6e827e3f97f3526f7f80af4e234db895d7b559fe4e179ec93308568a0efeb6ac  C1-fixture-compat-green/legacy-fsr237-aggregate-order.json
++6e042344234064497e83429a52a7a67bb975dd29daadcd3891f81b28f24029c3  C1-fixture-compat-green/runner.json
++6ac6fa66d94e5adb440d8f87f6e7662b9eeb2c8d945afee5f2ee7c85b2816b6e  C1-fixture-compat-green/source-before.json
++0046ee1a761d14236b02cda0e40e1ebe51aba134d47631ff7b029d2434d9ba86  C1-fixture-compat-green/test_f5_history_reuse_s9/results.json
++768fd0f1a65cc8585feee35273de5c1bedb2d1c5fae4cc5d3de2efe367038699  C1-fixture-compat-green/test_f5_history_reuse_s9.log
++4ce399d9adbf4e108336df3a1e9a8d48b56f371a73921d742d5b4fa0daa79cc9  C1-fixture-compat-green/test_fsr_admission_1472/results.json
++ee788e549e3d0292aa692d8fc19131681b8174f110448996f105aa0d64d4ab21  C1-fixture-compat-green/test_fsr_admission_1472.log
++23d9dfd528be5b0bbb64ba9e87b467ac901806caa392aadaec824c464dfe9de3  C1-fixture-compat-green/test_legacy_fsr237-aggregate-order/results.json
++5f870fc63f781d6f6c07580dcb0683ecc23d76a1349ba980b69678b64053f6ed  C1-fixture-compat-green/test_legacy_fsr237-aggregate-order.log
++3fade256f17b60a0d97fc7787d09b675f441a803b6c85639042bde1f497ac369  C1-fixture-compat-green/test_legacy_fsr237.log
++7ee1075fc3d2da93f059982897f17c89d06a7d4c494d176fe5c2f1e9e2e90a9d  C1-fixture-compat-green/test_native_guides162/results.json
++a895b4fb143f4cf45f2774691577da5680a87190cf5e254e3b7f8cf9726ceeb5  C1-fixture-compat-green/test_native_guides162.log
++1a7634462ea6631fb8e31fd3f926ceb6ccec6d968db3ce11ec2513d99386f121  C1-fixture-compat-green/test_present_guide_safety/results.json
++a5ee6acdb4243fc0c7f7747936e98a750faa88f42ef8f617d24270da9e30ef13  C1-fixture-compat-green/test_present_guide_safety.log
++018814668c4186d5c164142dd2eefd1de193566e5247dfd8e42f4be451ea320c  C1-fixture-compat-red/runner.json
++b5dd5038c4dfd631e439dc7a24f5ce88e6238888202ae8e915be704804ef649b  C1-fixture-compat-red/source-before.json
++7e6eb36e70dd0c8a5473406c545a8341dcc912817878ff58beb57b24e2a15d8b  C1-fixture-compat-red/test_f5_history_reuse_s9/results.json
++8b90d5a47a0857b1bd13166638ece1375d58baa3f6678f7e59b1acf12322e18a  C1-fixture-compat-red/test_f5_history_reuse_s9.log
++d2cbbcc10ea0749deb7c467b7137c3391ac6d8610287d986689138c768807162  C1-fixture-compat-red/test_fsr_admission_1472.log
++461b07c93ea17c54adecaadd9534936e9215d0a9adfe0f4db8910a6c6ec66fae  C1-fixture-compat-red/test_legacy_fsr237.log
++c6bf8d1d2a78f00d3cb43f3fd604aec7a0af90bb2704c5fa9296d6488665ad7f  C1-fixture-compat-red/test_native_guides162.log
++1b08975c061868e5d209c3cdff24b5d2a539fe277f0679ab0aaf6bbd2d96a26f  C1-fixture-compat-red/test_present_guide_safety/results.json
++cb7cd5d696e30b4c15c861294bb8f1fd11d133d59bf534a2a828cf29fadad99d  C1-fixture-compat-red/test_present_guide_safety.log
++520c9c76d177d1f4f29145895001a18aec2ddaef01f24bbaded54eaba7823667  README.md
+diff --git a/tests/f5_history_reuse_s9_fixture.cpp.in b/tests/f5_history_reuse_s9_fixture.cpp.in
+index ad112706..c71fc66a 100644
+--- a/tests/f5_history_reuse_s9_fixture.cpp.in
++++ b/tests/f5_history_reuse_s9_fixture.cpp.in
+@@ -27,11 +27,13 @@ inline unsigned GetLastError(){return 5;}
+ #include "dlssnr/amd/FlowContinuity.h"
+ #include "dlssnr/amd/PresentContinuity.h"
+ #include "telemetry/FramePacing.h"
++#include "telemetry/LemmylevniMeasure.h"
+ #include "telemetry/GuideStage.h"
+ using Lemmylevni::Telemetry::GuideStage;
+ #include "telemetry/FrameProvenance.h"
+ 
+ using UINT=unsigned; using UINT64=std::uint64_t; using DWORD=unsigned;
++using ULONGLONG=unsigned long long;
+ using HRESULT=int; using DXGI_FORMAT=int; using D3D12_RESOURCE_STATES=int;
+ using HANDLE=void*; using SIZE_T=std::size_t;
+ constexpr int D3D12_RESOURCE_STATE_COMMON=0,D3D12_RESOURCE_DIMENSION_TEXTURE2D=2,D3D12_TEXTURE_LAYOUT_UNKNOWN=0;
+@@ -286,7 +288,7 @@ struct TrustMaskDx12 {
+ };
+ template<class T>struct Option{T value;T value_or_default()const{return value;}};
+ struct Config {
+-    Option<int> LegacyFlowEngine{1},NrQueueBudgetMs{0};
++    Option<int> LegacyFlowEngine{1},NrQueueBudgetMs{0},NrPresentWaitCapMs{100};
+     Option<bool> LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true};
+     Option<bool> FGXeFGDepthInverted{false},NrExposureGuard{false};
+     static Config* Instance(){static Config c;return &c;}
+@@ -438,6 +440,7 @@ struct Context {
+ #endif
+     struct {bool depthReversed=false;} heldNative;
+     bool cutDeadline=false;
++    ULONGLONG nrOnlyBusySince=0;
+     unsigned liveGuideBudget=0;uint64_t liveGuideStart=0;
+     bool guides=false,usingNative=false;
+     void ResetMotionData(){}
+diff --git a/tests/legacy_fsr/stage237.cpp.in b/tests/legacy_fsr/stage237.cpp.in
+index d51f00b0..262bb24c 100644
+--- a/tests/legacy_fsr/stage237.cpp.in
++++ b/tests/legacy_fsr/stage237.cpp.in
+@@ -8,10 +8,12 @@
+ #include <utility>
+ #include "diagnostics/HostProgress.h"
+ #include "telemetry/FramePacing.h"
++#include "telemetry/LemmylevniMeasure.h"
+ #include "dlssnr/amd/MotionEvidence.h"
+ namespace MotionEvidence=AmdPresentExperimental::MotionEvidence;
+ namespace L = lemmylevni::legacy;
+ using UINT = unsigned;
++using ULONGLONG = unsigned long long;
+ using D3D12_RESOURCE_STATES = unsigned;
+ using DXGI_FORMAT = unsigned;
+ constexpr unsigned DXGI_FORMAT_UNKNOWN=0, DXGI_FORMAT_R8G8B8A8_UNORM=1, DXGI_FORMAT_B8G8R8A8_UNORM=2,
+@@ -204,6 +206,7 @@ struct Config {
+ unsigned long long GetTickCount64(){return 1;}
+ struct Context {
+     Stage& legacyFsr;
++    ULONGLONG nrOnlyBusySince=0;
+     Ref<ID3D12Resource> crossQueueMotion,crossQueueDepth;
+     std::atomic_bool guidesLeased{false};bool cutDeadline=false;
+     struct SampleFence {
+@@ -226,6 +229,7 @@ struct Context {
+         // @frame_entry@
+         namespace Pacing=Lemmylevni::FramePacing;
+         const int waitBudget=0;
++        const bool capNrOnly=false;const unsigned nrOnlyCap=100u;
+         const void* guides=nullptr; // This FSR-stage replay has no optical-flow reader.
+         // @frame_wait@
+         return legacyFsr.Record(in);
+diff --git a/tests/native_guides162_fixture.cpp.in b/tests/native_guides162_fixture.cpp.in
+index 0d810c1c..74836b2b 100644
+--- a/tests/native_guides162_fixture.cpp.in
++++ b/tests/native_guides162_fixture.cpp.in
+@@ -9,7 +9,9 @@ using Lemmylevni::Telemetry::GuideStage;
+ #include <memory>
+ #include <vector>
+ #include <telemetry/FramePacing.h>
++#include <telemetry/LemmylevniMeasure.h>
+ using UINT=unsigned;using UINT64=std::uint64_t;using DWORD=unsigned;using HRESULT=int;using HANDLE=void*;
++using ULONGLONG=unsigned long long;
+ #define FALSE false
+ #define SUCCEEDED(x) ((x)>=0)
+ #define FAILED(x) ((x)<0)
+@@ -83,6 +85,7 @@ struct StageReplay {
+ 
+ std::string status;
+ struct Context{
++    ULONGLONG nrOnlyBusySince=0;
+     std::atomic_bool guidesLeased=false;bool guideResizePending=false;
+     bool guideResetPending=false;unsigned liveGuideStart=0;unsigned RemainingGuideBudget(){return 0;}
+     Device d;Queue q;Fence f;Allocator a;Command c;ID3D12Resource m,z,frame,target;
+@@ -118,6 +121,7 @@ struct Context{
+         namespace Pacing=Lemmylevni::FramePacing;
+         namespace NC=Lemmylevni::NrContinuity;
+         auto frameGrant=[&]{return Pacing::WaitBudget(waitBudget);};
++        const bool capNrOnly=false;const int classifyBudget=waitBudget;
+         observation={};
+         observation.context=reinterpret_cast<std::uintptr_t>(this);
+ // @@ADMISSION@@
+diff --git a/tests/present_guide_safety_fixture.cpp.in b/tests/present_guide_safety_fixture.cpp.in
+index 50f66e78..391c252c 100644
+--- a/tests/present_guide_safety_fixture.cpp.in
++++ b/tests/present_guide_safety_fixture.cpp.in
+@@ -175,7 +175,7 @@ void OptiFfxOpticalflowContextDestroy(int*){}
+ #define LOG_WARN(...) do{}while(false)
+ template<class T> struct Option {T value;T value_or_default()const{return value;}};
+ struct Config {
+-    Option<int> LegacyFlowEngine{1};
++    Option<int> LegacyFlowEngine{1},NrPresentWaitCapMs{100};
+     Option<bool> LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true};
+     Option<bool> FGXeFGDepthInverted{false},NrExposureGuard{false};
+     static Config* Instance(){static Config config;return &config;}
+diff --git a/tests/test_fsr_admission_1472.py b/tests/test_fsr_admission_1472.py
+index 15e9eef2..85206315 100644
+--- a/tests/test_fsr_admission_1472.py
++++ b/tests/test_fsr_admission_1472.py
+@@ -77,9 +77,11 @@ using GuideDetail = GuideProgress::CoreGuideDetail;
+ #include "framegen/FinalImageHistory.h"
+ #include "telemetry/FrameProvenance.h"
+ #include "telemetry/FramePacing.h"
++#include "telemetry/LemmylevniMeasure.h"
+ #include "telemetry/NrContinuity.h"
+ #include "telemetry/FrameDropTrace.h"
+ using UINT = unsigned; using UINT64 = std::uint64_t;
++using ULONGLONG = unsigned long long;
+ using D3D12_RESOURCE_STATES = unsigned;
+ constexpr int D3D12_RESOURCE_STATE_COMMON=0, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE=1,
+  D3D12_RESOURCE_STATE_COPY_SOURCE=2, D3D12_RESOURCE_STATE_COPY_DEST=3;
+@@ -242,6 +244,7 @@ namespace AmdPresentExperimental {
+  Ptr<ID3D12CommandQueue> queue{&ownQueue};
+  Ptr<ID3D12Resource> input{&inputResource},motion{&motionResource},depth{&depthResource};
+  UINT width=1920,height=1080,format=1;UINT64 serial=1,postSerial=0;
++ ULONGLONG nrOnlyBusySince=0;
+  Ptr<Fence> postFence;bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false;
+  bool stopped=false,previousReady=true,flow=true,lastDepthReal=false,legacyFsrApplied=false;
+  bool mochizuki=true;int nrRecords=0,submissions=0,renderCalls=0;bool lastNeural=true,lastNativeGuides=false;
+@@ -269,6 +272,7 @@ namespace AmdPresentExperimental {
+   ++renderCalls;lastNeural=neural;
+ // @STOPPED@
+   namespace Pacing=Lemmylevni::FramePacing;const int waitBudget=0;auto frameGrant=[&]{return Pacing::WaitBudget(waitBudget);};
++  const bool capNrOnly=false;const int classifyBudget=waitBudget;
+ // @WAIT@
+   const auto upscaleSource=LegacyFsr::PendingSource;
+   const bool upscaleLayout=upscaleSource.canvas && !upscaleSource.nrFirst;
+-- 
+2.56.1
+
