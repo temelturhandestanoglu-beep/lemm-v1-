@@ -1,0 +1,17 @@
+{
+  "clang": {
+    "path": "/workspace/lemmylevni-tools/windows-cross/usr/lib/llvm-20/bin/clang",
+    "sha256": "b15e7640bf3082f36ef14321711706b265df3058721e3c2caef3a4b83895d07d",
+    "version": "Ubuntu clang version 20.1.2 (0ubuntu1~24.04.3)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /workspace/lemmylevni-tools/windows-cross/usr/lib/llvm-20/bin"
+  },
+  "lld-link": {
+    "path": "/workspace/lemmylevni-tools/windows-cross/usr/lib/llvm-20/bin/lld-link",
+    "sha256": "5c8dc44318df21528d0456cae914061cdc30221e40445b8cef84ba57f352445b",
+    "version": "Ubuntu LLD 20.1.2"
+  },
+  "glslang": {
+    "path": "/workspace/lemmylevni-tools/glslang-16.5.0/bin/glslang",
+    "sha256": "6f7b6b2a89822998094393c3561f3f60add01311885cd72b53b500a625de9f24",
+    "version": "Glslang Version: 11:16.5.0\nESSL Version: OpenGL ES GLSL 3.20 glslang Khronos. 16.5.0\nGLSL Version: 4.60 glslang Khronos. 16.5.0\nSPIR-V Version 0x00010600, Revision 1\nGLSL.std.450 Version 100, Revision 1\nKhronos Tool ID 8\nSPIR-V Generator Version 11\nGL_KHR_vulkan_glsl version 100\nARB_GL_gl_spirv version 100"
+  }
+}

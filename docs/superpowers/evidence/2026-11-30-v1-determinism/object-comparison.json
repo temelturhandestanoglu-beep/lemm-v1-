@@ -1,0 +1,1052 @@
+{
+  "schema": 1,
+  "old_root": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native",
+  "new_root": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native",
+  "roles": {
+    "native": {
+      "objects": 46,
+      "whole_objects_equal": 2,
+      "objects_with_equal_sections": 33,
+      "changed_objects": [
+        "nr_asi_hudcap.obj",
+        "nr_asi_main.obj",
+        "nr_asi_wilsjo2.obj",
+        "nr_asi_wilsjo2_vk.obj",
+        "nr_d3d12_direct_state.obj",
+        "nr_d3d12_passthrough_backend.obj",
+        "nr_d3d12_passthrough_net.obj",
+        "nr_frame_reuse.obj",
+        "nr_pe_d3d12split.obj",
+        "nr_pe_menu.obj",
+        "nr_pe_session.obj",
+        "nr_runtime.obj",
+        "nr_vram_ledger.obj"
+      ],
+      "records": [
+        {
+          "object": "MochizukiNative.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/MochizukiNative.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/MochizukiNative.obj",
+          "old_sha256": "3cafd1c4997124cad947b79259925e591546f3c76a50b02923a05c6ef28b3c6a",
+          "new_sha256": "7f6cebc7436b9b7c805c702f0f0ef3ce1cdacb65f1ceb1751ad89714e88c7383",
+          "whole_object_equal": false,
+          "old_sections": 1196,
+          "new_sections": 1196,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "buffer.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/buffer.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/buffer.obj",
+          "old_sha256": "4328998fbf776fa6643e00e37be65ae219241ac78be3c789c2afe59a728bd6d0",
+          "new_sha256": "de5ae92fdb30073e208620d8e40af2630c0df6329fadc61a1b2a41758a0ba1b0",
+          "whole_object_equal": false,
+          "old_sections": 16,
+          "new_sections": 16,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "hde64.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/hde64.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/hde64.obj",
+          "old_sha256": "624a97832fcaa27b9591f5f6d8cab53610ec86d7375724ebfad5e829644277b0",
+          "new_sha256": "006b77132dbd18d8f1fa31b1f4bacea8480a4a8d73bbfadf995fd2b313c6dc81",
+          "whole_object_equal": false,
+          "old_sections": 9,
+          "new_sections": 9,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "hook.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/hook.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/hook.obj",
+          "old_sha256": "47e0df6fa21b2edc0f95c30678912cb1972d593062cf9786ec0ee95cbd5084df",
+          "new_sha256": "e1ea944bd29a5d76b67f6451668afd6e5b345682ba8eede6f63bdded767578d4",
+          "whole_object_equal": false,
+          "old_sections": 63,
+          "new_sections": 63,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "imgui.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/imgui.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/imgui.obj",
+          "old_sha256": "8f278cdd42934eb6e0f8761e26342c50d9fac45dc53fd247df1ee9db1fa637ac",
+          "new_sha256": "74715df6c19411531a50a19980aacf450c24e2fcbc429af58863d01e4455d6e3",
+          "whole_object_equal": false,
+          "old_sections": 2969,
+          "new_sections": 2969,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "imgui_draw.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/imgui_draw.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/imgui_draw.obj",
+          "old_sha256": "12a988ba02d9ce41ef51180f0f2925811b1a37d7f833c16d4f62a75c0b57511d",
+          "new_sha256": "c5b515d2c42cb3c17a91553b562a036ff9ed628f2c59dbde8b00a2e4f01c341b",
+          "whole_object_equal": false,
+          "old_sections": 1032,
+          "new_sections": 1032,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "imgui_impl_dx11.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/imgui_impl_dx11.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/imgui_impl_dx11.obj",
+          "old_sha256": "fe98b37a112184b76e99852fa4ff25a368c6a6b26364aa36acff9a3201ea0ff3",
+          "new_sha256": "4170d6f44920bade8f739eb4c0d37734ebd06ff19e10f53e8c5dae65910d3042",
+          "whole_object_equal": false,
+          "old_sections": 78,
+          "new_sections": 78,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "imgui_impl_dx12.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/imgui_impl_dx12.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/imgui_impl_dx12.obj",
+          "old_sha256": "83f58affacd35f467d1c54d98606c47b6009808235c1e615aea12d5dbbabf7f0",
+          "new_sha256": "08c78d88c5c252381f14da1141fe1cc3d5cf3ee22d451c7451068a7c8cdd26d7",
+          "whole_object_equal": false,
+          "old_sections": 86,
+          "new_sections": 86,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "imgui_impl_vulkan.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/imgui_impl_vulkan.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/imgui_impl_vulkan.obj",
+          "old_sha256": "d566eaba96a9660623f455fe3d9ce2d65aaf04f92b4f08440cc1145b41797d3a",
+          "new_sha256": "e8fa5c6eb322f4349db17f4ce1e212c84eb8b89edd184eb308b391273efcb4e2",
+          "whole_object_equal": false,
+          "old_sections": 156,
+          "new_sections": 156,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "imgui_tables.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/imgui_tables.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/imgui_tables.obj",
+          "old_sha256": "ca11fee46a7267569e4a0d510c38d5694d02e2ab731414e496364573c5f56722",
+          "new_sha256": "64cc99851ad4b65696aefcf7c499244efdc45ace94f8d61610dc4c2e2ba946ab",
+          "whole_object_equal": false,
+          "old_sections": 326,
+          "new_sections": 326,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "imgui_widgets.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/imgui_widgets.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/imgui_widgets.obj",
+          "old_sha256": "97e2282e9371b7ba872f0d06635a0de833f0794e2b7f59861f298d14488c0ea2",
+          "new_sha256": "b3d6aa0ad58570a8557fd42e953c3a87d7ceb016a0bf25afb62b17a8f4befa0c",
+          "whole_object_equal": false,
+          "old_sections": 1130,
+          "new_sections": 1130,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_asi_hudcap.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_asi_hudcap.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_asi_hudcap.obj",
+          "old_sha256": "ce83e5bd34560766c94e70888e94df1cf784723a0e6e965e1387bbb46b2111a9",
+          "new_sha256": "b0b9602ed6877e102f7620a7387c9b4426175c99b827b1534e0f0068c1865f65",
+          "whole_object_equal": false,
+          "old_sections": 8537,
+          "new_sections": 8537,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 6152,
+                "raw_sha256": "1656e42bae5818a567da67e9784c09e1caa5dd03abe7d0c33c620eb14a9acf1b",
+                "relocation_count": 7,
+                "relocations_sha256": "4b2b408378c8c73206c784674d93c9f5035219e3889f1b59f37f8b4d5d4b7f00"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 6152,
+                "raw_sha256": "debe7301e1f39acfa6840e2335a1142f23223654f5ab067c36fd14a203d16845",
+                "relocation_count": 7,
+                "relocations_sha256": "4b2b408378c8c73206c784674d93c9f5035219e3889f1b59f37f8b4d5d4b7f00"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_asi_main.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_asi_main.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_asi_main.obj",
+          "old_sha256": "ef03e41a085bdb28c7202df7327cbbad10db50a08f5b28d82f5b4ec2c42c076a",
+          "new_sha256": "81717457f9c145c8e3e30274577f7b903050513942c6feae2456dad7709ebdf3",
+          "whole_object_equal": false,
+          "old_sections": 3369,
+          "new_sections": 3369,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 11768,
+                "raw_sha256": "e500413768d1aed190fab331c692b3d228c45d281a8003248385b23558e3e3e1",
+                "relocation_count": 42,
+                "relocations_sha256": "302fc7cace334d1887c33ad6924e3af1b4ebbf264b00a72e2ed83b4592dee4f9"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 11768,
+                "raw_sha256": "0d70222346de0f12de68da4762c07afc7bcae3b91dd6710c8ea5148fa53ff9e2",
+                "relocation_count": 42,
+                "relocations_sha256": "302fc7cace334d1887c33ad6924e3af1b4ebbf264b00a72e2ed83b4592dee4f9"
+              }
+            },
+            {
+              "index": 1292,
+              "old": {
+                "index": 1292,
+                "name": ".rdata",
+                "raw_size": 36,
+                "raw_sha256": "862dfa3eabaa76d87d2b5c43dccb6223b112979f83d429ca9b8aa0cc0a19dd91",
+                "relocation_count": 0,
+                "relocations_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              "new": {
+                "index": 1292,
+                "name": ".rdata",
+                "raw_size": 36,
+                "raw_sha256": "ce9b757dc067f81b1903229c08ae9026bf3a2bdf84194984661edc83205ea82b",
+                "relocation_count": 0,
+                "relocations_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_asi_wilsjo2.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_asi_wilsjo2.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_asi_wilsjo2.obj",
+          "old_sha256": "d1119258459836b5a6d3a0b30ffd836662a4c2bc1e546bad6742729b8f738ec2",
+          "new_sha256": "24eafbab4d67f32029fac7fedec72b3dbeecbc2be478fbb9ade212f98943ada1",
+          "whole_object_equal": false,
+          "old_sections": 2506,
+          "new_sections": 2506,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 22392,
+                "raw_sha256": "c5d27ad6b82153a8c9841d0c6bed77639af69f8fa6c433b16bff3144ee422817",
+                "relocation_count": 75,
+                "relocations_sha256": "8f86c382b69492e714a3d9fa5b4e40fd3de1ebe521b2ab2d7fdcfdcb4c485b51"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 22392,
+                "raw_sha256": "5e4bfbebea8a023be71377fc699f278053c2dde225a7a87f5e94c2c554589b5d",
+                "relocation_count": 75,
+                "relocations_sha256": "8f86c382b69492e714a3d9fa5b4e40fd3de1ebe521b2ab2d7fdcfdcb4c485b51"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_asi_wilsjo2_vk.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_asi_wilsjo2_vk.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_asi_wilsjo2_vk.obj",
+          "old_sha256": "bfd2c5af55b09b0b24334b02e2ff724b9d81d358f2100b468351ae737196b141",
+          "new_sha256": "19fd29202ba460a6d208f683ec2275f65dc5a51a860d6db77e7960c587392ef5",
+          "whole_object_equal": false,
+          "old_sections": 990,
+          "new_sections": 990,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 4496,
+                "raw_sha256": "ec8b9dfa78e02012282411e4b2370e845a474a5e5434f80caf3ac6e0a823007f",
+                "relocation_count": 25,
+                "relocations_sha256": "766771038725419e1cb9345682208cc53f165a34e5c121d552501623f0a33f95"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 4496,
+                "raw_sha256": "51c091b64f6aa854fa1b73a545072c53de949f2b4122c9b838a8dae41c9cff22",
+                "relocation_count": 25,
+                "relocations_sha256": "766771038725419e1cb9345682208cc53f165a34e5c121d552501623f0a33f95"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_d3d12_direct_state.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_d3d12_direct_state.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_d3d12_direct_state.obj",
+          "old_sha256": "8bae741e9e4e7f332ca0516d608f3726112b78f90bc5582f46b49175e656f7eb",
+          "new_sha256": "8e4132470b78e4205851f9a846d1632478dd65ae86c03d6e41e71ad7253b0814",
+          "whole_object_equal": false,
+          "old_sections": 3582,
+          "new_sections": 3582,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 16160,
+                "raw_sha256": "19d9d22db594b840f93685594d110992f88185794b893b1d77a97648029832ef",
+                "relocation_count": 40,
+                "relocations_sha256": "392e8fc577b173b5aedc5ae625e39091fa72b33efcb61f18157d7e20c36b31b2"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 16160,
+                "raw_sha256": "61485242a71aeca619e0c13727e4a4a709577568f5e6e981f51d5ffec2cc8d95",
+                "relocation_count": 40,
+                "relocations_sha256": "392e8fc577b173b5aedc5ae625e39091fa72b33efcb61f18157d7e20c36b31b2"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_d3d12_passthrough.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_d3d12_passthrough.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_d3d12_passthrough.obj",
+          "old_sha256": "9da93ebeb9f377d0a150a74d334f1d3bdadc27db5c67628bd44c8b77a0ae0921",
+          "new_sha256": "b4830606e75fddcc377693af2fdec48f2204971dae79bbf4eb8a9fc21b0beffc",
+          "whole_object_equal": false,
+          "old_sections": 1919,
+          "new_sections": 1919,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_d3d12_passthrough_backend.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_d3d12_passthrough_backend.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_d3d12_passthrough_backend.obj",
+          "old_sha256": "4e631edf3f18218dd7cd9d910d9c81a0da12f8ba836f63465b22faf5bdee747d",
+          "new_sha256": "786f1e70412d4859eba4589107e91b7527d725e44ab366d20311365abf4ea011",
+          "whole_object_equal": false,
+          "old_sections": 1554,
+          "new_sections": 1554,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 7948,
+                "raw_sha256": "01daaa5983c158dd8d84a0f9428d9114356865cf837f0c3c34270b02edfdb89b",
+                "relocation_count": 34,
+                "relocations_sha256": "a97aa1ea0714f626a8ea7cb2eb8cfe947f8396e9330e22fa29083a8210f778e1"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 7948,
+                "raw_sha256": "a31b45d1d6d7c484e6d6d9259f2521cb212662715a2ec55460ac70b004562772",
+                "relocation_count": 34,
+                "relocations_sha256": "a97aa1ea0714f626a8ea7cb2eb8cfe947f8396e9330e22fa29083a8210f778e1"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_d3d12_passthrough_net.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_d3d12_passthrough_net.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_d3d12_passthrough_net.obj",
+          "old_sha256": "17ecdcc4b350541dd3b71441838bd8198d90a97026f01994d65ba50c34af9fb4",
+          "new_sha256": "7af236fa0c95fdd4c416e03b1d1b2754c7157c9d08bfba5314378ddeec53f426",
+          "whole_object_equal": false,
+          "old_sections": 1207,
+          "new_sections": 1207,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 1352,
+                "raw_sha256": "0c126707344818290a512df74f305fd42cc5502a9055a95c99ccf25e29a2033a",
+                "relocation_count": 8,
+                "relocations_sha256": "2d005f24412658cc679ab36845f88097fbb860957c8972a27fbfd07df8ee4042"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 1352,
+                "raw_sha256": "acc4aafbf152d3049979673e3df564ba8e3dd8633d0448b31d0a8c1342ccc6f6",
+                "relocation_count": 8,
+                "relocations_sha256": "2d005f24412658cc679ab36845f88097fbb860957c8972a27fbfd07df8ee4042"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_d3d12_passthrough_panel.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_d3d12_passthrough_panel.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_d3d12_passthrough_panel.obj",
+          "old_sha256": "c8393aaeee84c83b20cda82d715e3d0e69ef362bce9d4d04c274a9995c3e5299",
+          "new_sha256": "dc46613f1685e19d045e8b8bc221833b3070b47e3793d0162d95ab107e7e8f31",
+          "whole_object_equal": false,
+          "old_sections": 181,
+          "new_sections": 181,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_dlssnr_model.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_dlssnr_model.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_dlssnr_model.obj",
+          "old_sha256": "dc4dfb767c57efe3455b037d11e171366b9537642e6df5ae1efbb45d9976edc2",
+          "new_sha256": "1b30ce76aee79c1a2b20a577b6e3e26f62b5cc63a7d221e332030fe72b5d58bb",
+          "whole_object_equal": false,
+          "old_sections": 802,
+          "new_sections": 802,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_frame_reuse.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_frame_reuse.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_frame_reuse.obj",
+          "old_sha256": "7c072aee22e3008455fa813e6c5aa087853fc39c87e916ebdee9466917a15313",
+          "new_sha256": "e48cae7791280e49c3a2b7e555f219b3d612dff62691ff57fff2f6961eae4946",
+          "whole_object_equal": false,
+          "old_sections": 1895,
+          "new_sections": 1895,
+          "changed_sections": [
+            {
+              "index": 368,
+              "old": {
+                "index": 368,
+                "name": ".text",
+                "raw_size": 1514,
+                "raw_sha256": "3f70217d8dbf5a0e34c524c2ed527b888da6267a293bb93113b7bc555836214a",
+                "relocation_count": 20,
+                "relocations_sha256": "952ba457bb6b68ce2452883ffef737c0cfa2178a19a67fb55b81b883d4cd3f67"
+              },
+              "new": {
+                "index": 368,
+                "name": ".text",
+                "raw_size": 1514,
+                "raw_sha256": "588915dc127678e621dfddb85fec65c45d3d6953cf22ac565442dc328ba2d6f9",
+                "relocation_count": 20,
+                "relocations_sha256": "952ba457bb6b68ce2452883ffef737c0cfa2178a19a67fb55b81b883d4cd3f67"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_frame_reuse_d3d12.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_frame_reuse_d3d12.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_frame_reuse_d3d12.obj",
+          "old_sha256": "c7aa68c6f322239b0244cb26bf2d12c2bef65b569260ac102ccc11050890e4c9",
+          "new_sha256": "230168bb4eb3e92b84d94736cfa51397cd1b904e63d95ec2138717df35338d53",
+          "whole_object_equal": false,
+          "old_sections": 1036,
+          "new_sections": 1036,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_native_plan.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_native_plan.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_native_plan.obj",
+          "old_sha256": "fd8a8af0ef56f634ab41dd2031b6231a06edd1545004105b30132a991632a281",
+          "new_sha256": "68ac6c64dfd0890c3e1dcf2161fdc7e0ae251869f561d9632cd57abe72115d4b",
+          "whole_object_equal": false,
+          "old_sections": 848,
+          "new_sections": 848,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_pe_bridge.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_bridge.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_bridge.obj",
+          "old_sha256": "0d60c2465e32aa3400717782d30348413426fdb01d8b39fcaf8b001556473af7",
+          "new_sha256": "0f956d07539501dc09faef0ffcf81dd7135f5bfdeb7e6180b614e7301f23ad29",
+          "whole_object_equal": false,
+          "old_sections": 1374,
+          "new_sections": 1374,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_pe_config.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_config.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_config.obj",
+          "old_sha256": "79111f5ff95119218d76040fb4cd573d94e6718c886edb806306ce3b15ae716c",
+          "new_sha256": "f852dbdf7399e1c73d10d2fb63e1db091c8a80235b159c27edf147c785d7ba38",
+          "whole_object_equal": false,
+          "old_sections": 1694,
+          "new_sections": 1694,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_pe_control.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_control.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_control.obj",
+          "old_sha256": "d6b8ed4f909933938905f1286480524689956f6c0f2216a03ee2bde1035e7848",
+          "new_sha256": "02bdd512c6cbc337071d4647588fab6a8cccabbfaf94a6b37cfecea5de7d178a",
+          "whole_object_equal": false,
+          "old_sections": 271,
+          "new_sections": 271,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_pe_crash.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_crash.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_crash.obj",
+          "old_sha256": "6d8b1974d4cbfb47f7fab42a330301680d3a96b3c13911a184734980ff35978c",
+          "new_sha256": "ae9b1b03ca6c44992137003f0b40c81abeec4341666485d5bd11d2a0d228a411",
+          "whole_object_equal": false,
+          "old_sections": 84,
+          "new_sections": 84,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_pe_d3d12split.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_d3d12split.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_d3d12split.obj",
+          "old_sha256": "07558bf70ca0fa1525a51f528b6df2bf4d96d1b7bb7896bf073102029f29c64f",
+          "new_sha256": "ed3671180319fc7b733112343b9ce615e00b725b596bfc56286b8b266704cafa",
+          "whole_object_equal": false,
+          "old_sections": 650,
+          "new_sections": 650,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 832,
+                "raw_sha256": "caa5b452a91dbca6d8c56fe01d911649c75100db7ec9e8dcbc6be05d937ad5c0",
+                "relocation_count": 4,
+                "relocations_sha256": "cac382a72868693d5ce64b56318d614b6ad8ece904d611cb58eb984681eff96e"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 832,
+                "raw_sha256": "1f8e40432260d1295e390847361024348cd453374be668ac6f6a49e504e933b3",
+                "relocation_count": 4,
+                "relocations_sha256": "cac382a72868693d5ce64b56318d614b6ad8ece904d611cb58eb984681eff96e"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_pe_interop.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_interop.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_interop.obj",
+          "old_sha256": "83a25ff3f39bfd12fb7f78cd5a97cf1e5970dd6183b50cc41a3e11b02776db9b",
+          "new_sha256": "d66221af87a425939f86378b37d5755a9f00f7e3201db3f1a3dc24a172f665df",
+          "whole_object_equal": false,
+          "old_sections": 231,
+          "new_sections": 231,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_pe_log.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_log.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_log.obj",
+          "old_sha256": "49efc507ecbc1d8421986889f6c950f17d6b112d1da57bf6d5233923abffd2c1",
+          "new_sha256": "ff7b2477ee566214a48d32aeb40ad9c12aa8d16d01ae84700499a2be849166c3",
+          "whole_object_equal": false,
+          "old_sections": 387,
+          "new_sections": 387,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_pe_menu.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_menu.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_menu.obj",
+          "old_sha256": "269c80d022eab77694c875bb71d670a17929232ef69bc198abd59bc5b4705290",
+          "new_sha256": "f0b2b0d56cd6e8b1d25e36497b9986a2d3b4c5f9009e0f084b178811f1f47f44",
+          "whole_object_equal": false,
+          "old_sections": 5012,
+          "new_sections": 5012,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 2808,
+                "raw_sha256": "b3f738037cc50aa322b5a4a2fc125765b8d099f8b318c398ab723c3509d484e1",
+                "relocation_count": 18,
+                "relocations_sha256": "817c2a203c7e1e92de1cf992545939059e95544b2f13c9f3906e22b677584797"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 2792,
+                "raw_sha256": "74103f2ede45045c8100ed54517d752e06dfcf7187f2173925e3185da66c3b15",
+                "relocation_count": 18,
+                "relocations_sha256": "ec9fc372853c245920c194aca35a280765f5cd35a72149f5d3a202b260c7ac59"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_pe_renodx_route.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_renodx_route.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_renodx_route.obj",
+          "old_sha256": "9c1c72b9bc508e627d1835b55fc7e355a0d63a889ff1731af12c33dad4035eaf",
+          "new_sha256": "ae749e0f5e60366b1b2c044f7510cc05a9eb125ac5aa8ac69636e461807bed7a",
+          "whole_object_equal": false,
+          "old_sections": 43,
+          "new_sections": 43,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_pe_session.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_session.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_session.obj",
+          "old_sha256": "4bbd3663ffed79182a25fd5bf90325cbaa47abe0e2de25a6755a6745eb1ffd2c",
+          "new_sha256": "2a583456e21de92becf541acc76ff5c8e0fe97f0ab52971b0c60907cb2d57722",
+          "whole_object_equal": false,
+          "old_sections": 4172,
+          "new_sections": 4172,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 11136,
+                "raw_sha256": "d4b013e0e495492a28ca45cf40b21701445b40640444f1387cf930921e3cd768",
+                "relocation_count": 52,
+                "relocations_sha256": "7c1f8698ec778c45272b88755a1030836e88ed080ab3ae0092b19566d7fc3388"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 11136,
+                "raw_sha256": "10e3c12c856ac86243ccb90dc80ec8a556a53b59ab8c1cbab537891a3e90f9d1",
+                "relocation_count": 52,
+                "relocations_sha256": "7c1f8698ec778c45272b88755a1030836e88ed080ab3ae0092b19566d7fc3388"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_pe_vkdevice.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_pe_vkdevice.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_pe_vkdevice.obj",
+          "old_sha256": "73c36320cc6a6285eb58562bcce52f87c2bb3c7f2b87dac150beab5428ea0806",
+          "new_sha256": "63e354af8178b655bcbde47a19442bdf4481b721e47f966a8a0bea071817d5f3",
+          "whole_object_equal": false,
+          "old_sections": 1245,
+          "new_sections": 1245,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_present_probe.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_present_probe.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_present_probe.obj",
+          "old_sha256": "7343cf21273e8b1a7727aca796ee0765ab0974b41645cd485b24ed14807bc3cc",
+          "new_sha256": "c80ae2109154499be7b25fda42cf09b515d3dc6ebf1ec69e598a361122c73a2d",
+          "whole_object_equal": false,
+          "old_sections": 39,
+          "new_sections": 39,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_renodx.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_renodx.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_renodx.obj",
+          "old_sha256": "70326e5127bfc3f00de1b096043c9c8fe2d1f2e58fea0343413cecd34dcd0dc4",
+          "new_sha256": "0233955ca33f4cb51f872eab84b3f8fe5b4be9adeac4e96c0a0692fadff77a2d",
+          "whole_object_equal": false,
+          "old_sections": 1395,
+          "new_sections": 1395,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_renodx_d3d12.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_renodx_d3d12.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_renodx_d3d12.obj",
+          "old_sha256": "b10a6854ab2cf7327ae25ab71d3c5a48a6419d973bc6775c0448aa082ad6b409",
+          "new_sha256": "272609e65f9dec45c09cda488004f6cec2dc748f25f99cb3f98f04a1d0e25ebd",
+          "whole_object_equal": false,
+          "old_sections": 1216,
+          "new_sections": 1216,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_runtime.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_runtime.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_runtime.obj",
+          "old_sha256": "a894a89142e926489a935dd038c4364c9f8027d88147a572d518ce1ac80cf6e3",
+          "new_sha256": "6ee267b121ddd8c724a94c681367413eff0048ba7004527db58d49fe435960d7",
+          "whole_object_equal": false,
+          "old_sections": 5870,
+          "new_sections": 5870,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 1928,
+                "raw_sha256": "3e708826782be545621f82d1c5944593e08c79444c6ed7dcfcedabf2fcb6eb79",
+                "relocation_count": 11,
+                "relocations_sha256": "4ae28e0adc85d00e9018761b537f333e6f01903df59f4b7829f5d1c4ba48843f"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 1928,
+                "raw_sha256": "3cf6252fc1e81730f1b268359f7c5acc78c45a35dd793628f1b1b0cc917abdc7",
+                "relocation_count": 11,
+                "relocations_sha256": "4ae28e0adc85d00e9018761b537f333e6f01903df59f4b7829f5d1c4ba48843f"
+              }
+            },
+            {
+              "index": 577,
+              "old": {
+                "index": 577,
+                "name": ".text",
+                "raw_size": 1514,
+                "raw_sha256": "3f70217d8dbf5a0e34c524c2ed527b888da6267a293bb93113b7bc555836214a",
+                "relocation_count": 20,
+                "relocations_sha256": "4768e7df1e0d353a10f108edf5c44f4410631312af4f2324b8dfffc0e3fe5ec1"
+              },
+              "new": {
+                "index": 577,
+                "name": ".text",
+                "raw_size": 1514,
+                "raw_sha256": "588915dc127678e621dfddb85fec65c45d3d6953cf22ac565442dc328ba2d6f9",
+                "relocation_count": 20,
+                "relocations_sha256": "4768e7df1e0d353a10f108edf5c44f4410631312af4f2324b8dfffc0e3fe5ec1"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_screenshot.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_screenshot.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_screenshot.obj",
+          "old_sha256": "495187518d2e690d03b10ff0eff9e37529eeecf33bba762fe6af9ce7c6e2ae71",
+          "new_sha256": "00d4bdabc361d21c21baa44bf21d33894bd48adb06d28d9bad51030f3e10aabd",
+          "whole_object_equal": false,
+          "old_sections": 913,
+          "new_sections": 913,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_vk_front_thunk.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_vk_front_thunk.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_vk_front_thunk.obj",
+          "old_sha256": "a6edeabaf920c5fede66f3e348f751c1353e630e7542cb0f9be59934aee96485",
+          "new_sha256": "a6edeabaf920c5fede66f3e348f751c1353e630e7542cb0f9be59934aee96485",
+          "whole_object_equal": true,
+          "old_sections": 5,
+          "new_sections": 5,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_vram_ledger.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_vram_ledger.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_vram_ledger.obj",
+          "old_sha256": "2cffd9feed11cbbbae01f1867a2006fd30353a011dc24ac5ef402ce674aebc6b",
+          "new_sha256": "8afde8a1cd3bd36376b8bf7688eda71f70742811c57fe9161e3e85dab6a77ccf",
+          "whole_object_equal": false,
+          "old_sections": 149,
+          "new_sections": 149,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 152,
+                "raw_sha256": "0f5a759e9084cd91186681b9c6bac69667087e391fb1b9f3f79d0b0887140a6b",
+                "relocation_count": 1,
+                "relocations_sha256": "e31c411f2684530c1035a7548bdfa050f6eb5d0bc0a6999d39b30303d237cb82"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 152,
+                "raw_sha256": "538dfa1c82a26c38d74845ae5eb56a6a91d5bb26fdb8830fa597b615514d1e1d",
+                "relocation_count": 1,
+                "relocations_sha256": "e31c411f2684530c1035a7548bdfa050f6eb5d0bc0a6999d39b30303d237cb82"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_wilsjo2.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/nr_wilsjo2.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/nr_wilsjo2.obj",
+          "old_sha256": "a9e30f94b98950760d916a62d668fd339e6e758218e876cfd0cad27c152dbb30",
+          "new_sha256": "1f415dbc013c89b59b4015c3c924bae19cb79259bd842134bf2b10aad6e1b0eb",
+          "whole_object_equal": false,
+          "old_sections": 1262,
+          "new_sections": 1262,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "trampoline.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/trampoline.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/trampoline.obj",
+          "old_sha256": "54aa52ab02bfc86d9b0e6cd75379355c6d1919f32e032c53745aef58be5fd949",
+          "new_sha256": "9b16b77a1308f671bab3f07625eacbf0b12a1b36266906cf0f31fa79a50677d8",
+          "whole_object_equal": false,
+          "old_sections": 9,
+          "new_sections": 9,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "vulkan_lazy_c.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/vulkan_lazy_c.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/vulkan_lazy_c.obj",
+          "old_sha256": "378183de187ebc599e2c2dbd8340efbb08127ed7c0fbe6c1b668a0ffb79e8cc9",
+          "new_sha256": "5a611573bfd50d4656e53e5f58cb04e7693095f57f672c512015d05ea4410e93",
+          "whole_object_equal": false,
+          "old_sections": 143,
+          "new_sections": 143,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "vulkan_lazy_s.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/native/obj/vulkan_lazy_s.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/native/obj/vulkan_lazy_s.obj",
+          "old_sha256": "51f365916b83d56a0f46044db73f0eab380fb38f78ae7ce86e430a3ee10ec020",
+          "new_sha256": "51f365916b83d56a0f46044db73f0eab380fb38f78ae7ce86e430a3ee10ec020",
+          "whole_object_equal": true,
+          "old_sections": 3,
+          "new_sections": 3,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        }
+      ]
+    },
+    "nr": {
+      "objects": 7,
+      "whole_objects_equal": 0,
+      "objects_with_equal_sections": 5,
+      "changed_objects": [
+        "MochizukiNrRuntime.obj",
+        "nr_runtime.obj"
+      ],
+      "records": [
+        {
+          "object": "MochizukiNrRuntime.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/nr/obj/MochizukiNrRuntime.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/nr/obj/MochizukiNrRuntime.obj",
+          "old_sha256": "eaa697d617070441d65f8c09d1fb18dbc80bf905372a3c6e1ecb4340005f59d4",
+          "new_sha256": "8310476dab000783cb0a2539fdff728b1a5955e600265c96b7cff27fe05acad8",
+          "whole_object_equal": false,
+          "old_sections": 4265,
+          "new_sections": 4265,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 1112,
+                "raw_sha256": "6b723f4932ad78f4a29da42e174965d51222a0d1b4c3d0a7e20c65e992d5e102",
+                "relocation_count": 6,
+                "relocations_sha256": "682e6555397352b8ac481de018c28a81712752d55a0ebaf798c7707a5b9ba13f"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 1136,
+                "raw_sha256": "eee3c0773f338d1545672371ee556029495da073e92a21da669e829ed9e9a9f1",
+                "relocation_count": 6,
+                "relocations_sha256": "bf3ff1d7064e6b8d31a3f7081b9660d6f6e7765060feaa487b64ffc022d8dd68"
+              }
+            },
+            {
+              "index": 1136,
+              "old": {
+                "index": 1136,
+                "name": ".text",
+                "raw_size": 1514,
+                "raw_sha256": "7cea3a91a93e35dd1ea83a285f511eb72671c6615d32462d4b2d7b3176f1bfa0",
+                "relocation_count": 20,
+                "relocations_sha256": "e72f30b542d4c03876bea2e9b76ceab38f209901653b5581b335dc564b079a5c"
+              },
+              "new": {
+                "index": 1136,
+                "name": ".text",
+                "raw_size": 1514,
+                "raw_sha256": "82f09c489615aaa8f80ca717d4a091c5ef7cb13cbf59fc996bfa8c1a1bf34dba",
+                "relocation_count": 20,
+                "relocations_sha256": "e72f30b542d4c03876bea2e9b76ceab38f209901653b5581b335dc564b079a5c"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "mz_interpose.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/nr/obj/mz_interpose.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/nr/obj/mz_interpose.obj",
+          "old_sha256": "1e70d39eab59a4f68263720bb5f111a0b91c467e20df894491b80691c3164577",
+          "new_sha256": "fe1582dce53c346da88e5fdd87cc6e9b7214a17533ec88cc6699aa582f02d65b",
+          "whole_object_equal": false,
+          "old_sections": 743,
+          "new_sections": 743,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "mz_rdna3.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/nr/obj/mz_rdna3.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/nr/obj/mz_rdna3.obj",
+          "old_sha256": "653c3f12e38df4473dbb84a1d4be4d5abace48cb03541eed0dbd1ca9106980b0",
+          "new_sha256": "ea7d701501e56338f888fd985ad6bd8820b4441da464398d90bd8d742c657a1e",
+          "whole_object_equal": false,
+          "old_sections": 1046,
+          "new_sections": 1046,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_native_plan.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/nr/obj/nr_native_plan.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/nr/obj/nr_native_plan.obj",
+          "old_sha256": "dda9761b203552e0746e400d36f49171a7e7c964907809031288d680632e3749",
+          "new_sha256": "5ff01c5c3b8fe8bad287787b28d7232cae2e0f49d289f58d003088cb27d04331",
+          "whole_object_equal": false,
+          "old_sections": 848,
+          "new_sections": 848,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_renodx.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/nr/obj/nr_renodx.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/nr/obj/nr_renodx.obj",
+          "old_sha256": "e074ff4ecbd3cee8e95f34fd0c7434c9f746c766870dbd611d0689d1380b52ba",
+          "new_sha256": "510ae895d2cb0525b2f216e2d6773debb51acfd2774ac2eec70aba9b95a94368",
+          "whole_object_equal": false,
+          "old_sections": 1395,
+          "new_sections": 1395,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        },
+        {
+          "object": "nr_runtime.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/nr/obj/nr_runtime.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/nr/obj/nr_runtime.obj",
+          "old_sha256": "7500f8d60dc5a1fb2fc797b0792f20bcf53584225e68e152a6be79a3f6de5a0c",
+          "new_sha256": "9c407304bb33c77823b035c897fdff892c35862d3cd67cb394c14edcb1dbb9c2",
+          "whole_object_equal": false,
+          "old_sections": 5870,
+          "new_sections": 5870,
+          "changed_sections": [
+            {
+              "index": 2,
+              "old": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 1928,
+                "raw_sha256": "3e708826782be545621f82d1c5944593e08c79444c6ed7dcfcedabf2fcb6eb79",
+                "relocation_count": 11,
+                "relocations_sha256": "4ae28e0adc85d00e9018761b537f333e6f01903df59f4b7829f5d1c4ba48843f"
+              },
+              "new": {
+                "index": 2,
+                "name": ".data",
+                "raw_size": 1928,
+                "raw_sha256": "3cf6252fc1e81730f1b268359f7c5acc78c45a35dd793628f1b1b0cc917abdc7",
+                "relocation_count": 11,
+                "relocations_sha256": "4ae28e0adc85d00e9018761b537f333e6f01903df59f4b7829f5d1c4ba48843f"
+              }
+            },
+            {
+              "index": 577,
+              "old": {
+                "index": 577,
+                "name": ".text",
+                "raw_size": 1514,
+                "raw_sha256": "7cea3a91a93e35dd1ea83a285f511eb72671c6615d32462d4b2d7b3176f1bfa0",
+                "relocation_count": 20,
+                "relocations_sha256": "4768e7df1e0d353a10f108edf5c44f4410631312af4f2324b8dfffc0e3fe5ec1"
+              },
+              "new": {
+                "index": 577,
+                "name": ".text",
+                "raw_size": 1514,
+                "raw_sha256": "82f09c489615aaa8f80ca717d4a091c5ef7cb13cbf59fc996bfa8c1a1bf34dba",
+                "relocation_count": 20,
+                "relocations_sha256": "4768e7df1e0d353a10f108edf5c44f4410631312af4f2324b8dfffc0e3fe5ec1"
+              }
+            }
+          ],
+          "all_section_data_and_relocations_equal": false
+        },
+        {
+          "object": "nr_wilsjo2.obj",
+          "old_path": "/workspace/library-files/lemmylevni-1.1.3-final2-validation-20261130/native/nr/obj/nr_wilsjo2.obj",
+          "new_path": "/workspace/library-files/lemmylevni-1.1.4-20261130/final-native/nr/obj/nr_wilsjo2.obj",
+          "old_sha256": "a61bfa8ea2a21cb9436b6562e82b09f6684f9723617553951d58f769c117f583",
+          "new_sha256": "6763c201ec0ba35c8ae58d3fc4ac6e8c43b1506f5f2d3238e2c8f382e103565c",
+          "whole_object_equal": false,
+          "old_sections": 1262,
+          "new_sections": 1262,
+          "changed_sections": [],
+          "all_section_data_and_relocations_equal": true
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,320 @@
+[
+  {
+    "index": 1,
+    "name": "C++ birim testleri",
+    "script": "01.sh",
+    "script_sha256": "20fe007ccd819617a066cbd653b4db83af5657a7036636a992849261eb950bfe"
+  },
+  {
+    "index": 2,
+    "name": "Alpha11 FG sahipliği ve Vulkan görüntü listesi regresyonları (CPU)",
+    "script": "02.sh",
+    "script_sha256": "3adc56748e1e604fa2600e634c90c8c997afceee13dc119586ed2625068041f7"
+  },
+  {
+    "index": 3,
+    "name": "Python testleri",
+    "script": "03.sh",
+    "script_sha256": "6d05717b0f0454f8decd62f8e8845e97c6e2aa3c6e052815aa7eb563cbd44acf"
+  },
+  {
+    "index": 4,
+    "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları",
+    "script": "04.sh",
+    "script_sha256": "708ef1f427c6dd936e6985a279cd5b462f282257b573d909c265f74046c2e544"
+  },
+  {
+    "index": 5,
+    "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)",
+    "script": "05.sh",
+    "script_sha256": "de281700ffc74e57c04e1b683b0b70e2bfd7d2b94aeb4a9d20cb9c94f35ae07d"
+  },
+  {
+    "index": 6,
+    "name": "Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)",
+    "script": "06.sh",
+    "script_sha256": "04b6028f2a7225f24dabde4f492aa55909dd86a976ce0c8fd52fafd73416736e"
+  },
+  {
+    "index": 7,
+    "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)",
+    "script": "07.sh",
+    "script_sha256": "65c584226f34356658fb9504a22f3d78e421cd90a32602eff967b2b7034375b6"
+  },
+  {
+    "index": 8,
+    "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)",
+    "script": "08.sh",
+    "script_sha256": "0a6dbb3502a07c7ede160d3dc6db46fe4ce8b198e5c502f06296b5cb031a0adc"
+  },
+  {
+    "index": 9,
+    "name": "Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)",
+    "script": "09.sh",
+    "script_sha256": "d5e55fd380fb33a252196e02d0e53144a3d22b6abadf3f845a095e8ac2821b6b"
+  },
+  {
+    "index": 10,
+    "name": "2.0 bloklamama ve NGX kapanış regresyonları (CPU)",
+    "script": "10.sh",
+    "script_sha256": "f1d6bcd8257edadd11d699744fff06cd2917097ca25248ff147b6206c87127f1"
+  },
+  {
+    "index": 11,
+    "name": "2.1 Present ve kaynak çıkarma regresyonları (CPU)",
+    "script": "11.sh",
+    "script_sha256": "577580455bd118edc8ab63ea4d17e5cf418521aa20e688306c7d66f348dcded8"
+  },
+  {
+    "index": 12,
+    "name": "FPS incelemesi hareket geçerliliği ve sunum bildirimleri (CPU)",
+    "script": "12.sh",
+    "script_sha256": "64c403b6a97a511a26aa336d942f44be59399d7fd2e1d68723d26bfc730e9ae9"
+  },
+  {
+    "index": 13,
+    "name": "2.2 NR oturumu ve kuyruk sahipliği (CPU)",
+    "script": "13.sh",
+    "script_sha256": "bafb629c4dff64f71d12350fe0b2a5e9b51273614d67f1eb83d96a68a0145971"
+  },
+  {
+    "index": 14,
+    "name": "2.2 XeSS gerçek girdiler ve yaşam döngüsü (CPU)",
+    "script": "14.sh",
+    "script_sha256": "634a00ffd16aad22a0b9ff59a145af70a3c805b520a16dce2e4f55d8ffb8997d"
+  },
+  {
+    "index": 15,
+    "name": "2.2 Türkçe Durum sekmesi ve gözlem sahipliği (CPU)",
+    "script": "15.sh",
+    "script_sha256": "d1e2650a7740c77c9e1abfc08ab82d05f91e4a27208f7b5d9a110210d2dcf235"
+  },
+  {
+    "index": 16,
+    "name": "2.2 kare kimliği, SDK durumu ve beklemeyen menü (CPU)",
+    "script": "16.sh",
+    "script_sha256": "06003e2dbcf09dc944a7c067eb6c40423750dcf3d0a4bc6e3a61051a8c1c0c74"
+  },
+  {
+    "index": 17,
+    "name": "2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)",
+    "script": "17.sh",
+    "script_sha256": "71f861021f1e3dc4dfbdc6274938b3818fcac80c326b933fbe8ad9a966524d08"
+  },
+  {
+    "index": 18,
+    "name": "2.2 Vulkan çocuk sunumu ve ortak kaynak ömrü (CPU)",
+    "script": "18.sh",
+    "script_sha256": "b26478aea74a284c5309faa903a3309ec04835b00dafee93dd73fc7640d8c580"
+  },
+  {
+    "index": 19,
+    "name": "2.2 yerel ANR Vulkan ayar reddi ve sunum kabulü (CPU)",
+    "script": "19.sh",
+    "script_sha256": "0a4df9323d00f3fd131ded151c61ec948a562a16488166011fd4b69a74b0e317"
+  },
+  {
+    "index": 20,
+    "name": "2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)",
+    "script": "20.sh",
+    "script_sha256": "ad7ef54cfa68962eda38525e874a9591d85d06e784599ad0767f1df19a62377e"
+  },
+  {
+    "index": 21,
+    "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)",
+    "script": "21.sh",
+    "script_sha256": "56384d9b81594a8e4eafff9f0572288531431f9354f803349b6003083d24219d"
+  },
+  {
+    "index": 22,
+    "name": "2.2 Daniel boşta kapanış çağrıları (CPU)",
+    "script": "22.sh",
+    "script_sha256": "820c2362af69fd4b3deedae191d4c3400bce31ff31a2bb82f46a2ddc9ea21237"
+  },
+  {
+    "index": 23,
+    "name": "2.2 FSR özel zamanlama kapatma ve yeniden deneme (CPU)",
+    "script": "23.sh",
+    "script_sha256": "eac4430f4ea5cdec9724613730387d7a3039de600048b27411d1b9f93ce7ea92"
+  },
+  {
+    "index": 24,
+    "name": "2.0 kaynak ve paket sözleşmesi",
+    "script": "24.sh",
+    "script_sha256": "869826e1c8f750ddd5e145f54f06ca6f7ec3838848253302d88694757bf7ba63"
+  },
+  {
+    "index": 25,
+    "name": "2.3 native derinlik kayıt ve metadata sınırları (CPU)",
+    "script": "25.sh",
+    "script_sha256": "96ce890ce6c641cea70fd5e24fcb74ea91a95d4d9bdefd6acfc421ac042b681e"
+  },
+  {
+    "index": 26,
+    "name": "2.3 aynı çözünürlükte F5, exposure ve OOM toparlanması (CPU)",
+    "script": "26.sh",
+    "script_sha256": "a6754f36548d6bf014089e212e469bdf49a6ab24005910880eae2a81a7d58dab"
+  },
+  {
+    "index": 27,
+    "name": "2.3 kuyruk, sunum ve upstream hata yolları (CPU)",
+    "script": "27.sh",
+    "script_sha256": "0979f09f736ba3ebcfaa49d03db0ab99bdcf13dbfc5f8d1fcdb0b39a48091c7f"
+  },
+  {
+    "index": 28,
+    "name": "2.1 kurtarma sürümü kaynak ve paket sözleşmesi",
+    "script": "28.sh",
+    "script_sha256": "b74cf1a2c575cc4cd40ae7f345c35bed43a672d64aa0f4cb01ab8256c6b56cc5"
+  },
+  {
+    "index": 29,
+    "name": "2.2 kaynak ve paket sözleşmesi",
+    "script": "29.sh",
+    "script_sha256": "6ba2752955fca82071df46ef8883aab2223077947178bbdae8e0abd880b3950f"
+  },
+  {
+    "index": 30,
+    "name": "2.3 kaynak ve paket sözleşmesi",
+    "script": "30.sh",
+    "script_sha256": "4394d032fad247142a53ecd8a1c33b6af6ef88e9f8b5c5a0d3f7174ac8e93700"
+  },
+  {
+    "index": 31,
+    "name": "2.3.1 kaynak ve paket sözleşmesi",
+    "script": "31.sh",
+    "script_sha256": "1238ee3d7418be35c1ae423ce49169cc5581394cd938aa946690eb538183f8e4"
+  },
+  {
+    "index": 32,
+    "name": "2.3.1 yarım Vulkan kaynak kurulumunda temizlik (CPU)",
+    "script": "32.sh",
+    "script_sha256": "fb748f723366157024b801444035e2892e52132f32533b27ec26b8cfb469acbe"
+  },
+  {
+    "index": 33,
+    "name": "2.3.6 Daniel NR, F5 ve paket sözleşmesi (CPU)",
+    "script": "33.sh",
+    "script_sha256": "89a0955f1248da583fcd201734c4ad10c632fe5bba08786db4d4595cbcdb710e"
+  },
+  {
+    "index": 34,
+    "name": "2.3.7 eski oyun FSR, DXVK ve tam paket regresyonları (CPU)",
+    "script": "34.sh",
+    "script_sha256": "f023fdcf5dc9a6dac7cbcfb7f14f5a8e6a2c33e9798e6e9993a0b684f2993540"
+  },
+  {
+    "index": 35,
+    "name": "2.3.8 Daniel Fast Passes ve yükseltme sözleşmesi (CPU)",
+    "script": "35.sh",
+    "script_sha256": "05ecc0595ff82e34ecc12dba575fb5900e6c125c22af99a59c9556befd8c26cc"
+  },
+  {
+    "index": 36,
+    "name": "2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)",
+    "script": "36.sh",
+    "script_sha256": "8b87a95e69092309814d5bab9f4a8f77751f289f1720637ce5e3c5fa1b8a765b"
+  },
+  {
+    "index": 37,
+    "name": "2.0 resmi kaynak uyarlamaları (CPU)",
+    "script": "37.sh",
+    "script_sha256": "69d76ba5812b5d9b4d415518239d8303457e46b79dd3263f20f296b9d5ec401b"
+  },
+  {
+    "index": 38,
+    "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)",
+    "script": "38.sh",
+    "script_sha256": "8b25ece523218193fea003f3eebe93612251b269159fb828ccf4e01545fb0d49"
+  },
+  {
+    "index": 39,
+    "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)",
+    "script": "39.sh",
+    "script_sha256": "b1b35faef805b248072e8b0d835695dba26a80d8fd038fe76994ffb65bf71079"
+  },
+  {
+    "index": 40,
+    "name": "2.3.8.1 Daniel GPU sıralaması ve kaynak ömrü (CPU)",
+    "script": "40.sh",
+    "script_sha256": "74130264303fe559b672ee50d32961e64f2944610d99f12c070a9b51eba71dc5"
+  },
+  {
+    "index": 41,
+    "name": "2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU ve yazılımsal Vulkan)",
+    "script": "41.sh",
+    "script_sha256": "df1ed1bca92c039e51402fb91fb5c077ae0dee0529abee30136212f19af3ac78"
+  },
+  {
+    "index": 42,
+    "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)",
+    "script": "42.sh",
+    "script_sha256": "7dd761fd816a97e30eb955cfb296f4cd7097b5c8337ce172ea5020187607b777"
+  },
+  {
+    "index": 43,
+    "name": "1.02 kare sözleşmesi, kayıt, x86 süre sınırı, F5 ve tanılama",
+    "script": "43.sh",
+    "script_sha256": "740b593bb9d3bb1a2d04ce93a4c539258af5113d2f146ec08b370ec5d92827b1"
+  },
+  {
+    "index": 44,
+    "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)",
+    "script": "44.sh",
+    "script_sha256": "9437820a212f2c29106b26c980053cdd7f7f479679f7fb0a1dff6c047524016b"
+  },
+  {
+    "index": 45,
+    "name": "1.04 rapor düzeltmeleri, AE replay, COM ve gönderim sınırları (CPU)",
+    "script": "45.sh",
+    "script_sha256": "7a97aadddb2fd9ec26f75dca31792d21f156f9095af8df0263b03821a0817fde"
+  },
+  {
+    "index": 46,
+    "name": "1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)",
+    "script": "46.sh",
+    "script_sha256": "011bc94bb266464d3fe3ffc8a5b51be5849c0451d3177c34ef7baa99250fbd56"
+  },
+  {
+    "index": 47,
+    "name": "1.1 mevcut kare üretimi HUD ve sağlayıcı hata yolları (CPU)",
+    "script": "47.sh",
+    "script_sha256": "0a5c9795cfb1d1c594983a250fca66bd85b6c57aae3544da90b52c51019ce7a1"
+  },
+  {
+    "index": 48,
+    "name": "1.1 HF4 CoreGuides alt aşama ve durum okuyucu sürekliliği (CPU)",
+    "script": "48.sh",
+    "script_sha256": "279e6178eb8d6304ff0378678f0796a11c87c3df486240d7043f49532e98798d"
+  },
+  {
+    "index": 49,
+    "name": "HF7 süreç başına Daniel ayar dosyaları (CPU)",
+    "script": "49.sh",
+    "script_sha256": "22e712a416ebec99c8076790871101d46ea414cf72e2e7e8cb38399e9000e705"
+  },
+  {
+    "index": 50,
+    "name": "HF7 Daniel hazırlık aşamaları (CPU)",
+    "script": "50.sh",
+    "script_sha256": "b9e3ddc65c4260f30f869e06756fb752e025b3606f9404ca5dae211d970b3794"
+  },
+  {
+    "index": 51,
+    "name": "HF7 Present kilit sahipliği (CPU)",
+    "script": "51.sh",
+    "script_sha256": "199c4ccac061d4e87cd21647c15adf348a13399ade6e1d897f99cfcbb6c09991"
+  },
+  {
+    "index": 52,
+    "name": "HF7 hazırlık ve doktor raporları (CPU)",
+    "script": "52.sh",
+    "script_sha256": "d117da4c598654c5ed2081f0ca8a5e8460bc2b14ded4dd7be8a4c45e36aceec4"
+  },
+  {
+    "index": 53,
+    "name": "HF7 tam paket kimliği ve kurulum kanıtı yardımcıları (CPU)",
+    "script": "53.sh",
+    "script_sha256": "02a4a242259ce26a21f96cd33f54e3549f250bb4d19b0af73025ea331f74f838"
+  }
+]

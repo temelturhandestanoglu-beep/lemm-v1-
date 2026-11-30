@@ -1,0 +1,29 @@
+{
+  "recorded_utc": "2026-11-30T12:29:33.525545+00:00",
+  "execution_environment": {
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "ASAN_OPTIONS": "detect_leaks=0",
+    "LSAN_OPTIONS": "detect_leaks=0",
+    "LEMMYLEVNI_DXC": "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+    "LEMMYLEVNI_VULKAN_ICD": "/workspace/lemmylevni-tools/software-vulkan/lavapipe.json",
+    "LEMMYLEVNI_TEST_VK_ICD": "/workspace/lemmylevni-tools/software-vulkan/lavapipe.json",
+    "PWSH": "/workspace/lemmylevni-tools/pwsh-7.4.6/pwsh"
+  },
+  "dependencies": {
+    "LEMMYLEVNI_DXC": {
+      "path": "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+      "exists": true
+    },
+    "LEMMYLEVNI_VULKAN_ICD": {
+      "path": "/workspace/lemmylevni-tools/software-vulkan/lavapipe.json",
+      "exists": true
+    },
+    "PWSH": {
+      "path": "/workspace/lemmylevni-tools/pwsh-7.4.6/pwsh",
+      "exists": true
+    }
+  },
+  "dependency_installation": false,
+  "software_vulkan_available": true,
+  "note": "Pinned LLVM/DXC/SDK/PowerShell/Vulkan environment restored and verified before this full run."
+}
