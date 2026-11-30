@@ -24,7 +24,7 @@ GitHub API bu ürün commit'i için “No commit found” döndürüyor. Bu nede
    ```
 3. İki kimlik yukarıdaki commit/tree ile eşleşmeden ilerleme.
 4. Bu dizindeki yama dosyalarını ve `SHA256SUMS` listesini indir; `sha256sum -c SHA256SUMS` çalıştır.
-5. `series` dosyasındaki sırayla `git am` uygula. Her yamaya ait JSON kaydı beklenen sonuç tree'sini ve test durumunu içerir. `git am` yeni committer zamanı nedeniyle farklı commit SHA üretebilir; içerik tree'si eşleşmelidir.
+5. Orijinal commit kimliklerini de korumak için `RECOVERY-README.md` içindeki exact kurtarma yordamını kullan. `recover-exact.py`, doğrulanmış `RECOVERY-COMMITS.json` metadata'sıyla yalnız normal `git am` çalıştırır. Üstteki adım geliştirme dalını zaten açtığı için helper'a `--resume` ver; yeni receipt yolu seç. Sıradan `git am` yalnız aynı tree'yi üretir, fakat son teslim kapısının doğruladığı madde karar commit kimliklerini değiştirebilir. Dokuz commit'in tamamı exact kurtarmada 9/9 aynı commit/tree/ham metin üretmiştir.
 6. Son doğrulanmış maddeden devam et. Başarısız/geri alınmış maddeyi tamamlanmış düzeltme sayma.
 
 Yeni bundle veya ikili taşıyıcı oluşturulmaz; bu dizine yalnız metin yamaları, hashler ve kurtarma/test kayıtları eklenir. Windows hedef derleme, CPU testleri, Windows çalıştırma ve fiziksel GPU/oyun testi ayrı raporlanır.
