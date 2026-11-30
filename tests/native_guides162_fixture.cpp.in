@@ -94,6 +94,7 @@ struct Context{
     UINT width=640,height=360,postWidth=0,postHeight=0;UINT64 serial=1,postSerial=0,guideEpoch=1;
     bool frameSubmissionUnconfirmed=false,postSubmissionUnconfirmed=false,postGuides=false,postNativeGuides=false,postDepthReversed=false;
     bool stopped=false,timedOut=false,resizeMissed=false,lastDepthReal=true,lastFlowValid=true,lastGuideDepthReversed=false;
+    struct {bool delayedUsable=false;} lastGuideSafety;
     LegacyGuideSafety::FrameStamp submittedGuideFrame{};Lemmylevni::FrameProvenance::Token frameToken{};
     DlssNr::LegacyFrame::SourceStamp guideSource{};LegacyFsr::Stage legacyFsr;unsigned sizeResets=0;
     std::unique_ptr<DlssNr::Backend::DanielNrBackend> danielSession;
@@ -139,6 +140,8 @@ Context* context=nullptr;std::vector<Context*> contexts;
 // @@FOLLOW@@
 bool RenderPost(Context& c,UINT64 serialBefore){
     bool guides=false;GuideStage stage{};
+    // This post-upscale replay does not bind an SDK reader for delayed guides.
+    struct {Queue* queue=nullptr;} fgReader;
     context=&c;const bool nrFirst=true,preferNativeXeFgGuides=true;
     struct{UINT renderWidth,renderHeight;}pending{c.width,c.height};
     struct{DlssNr::LegacyFrame::SourceStamp source;}attempt{{71,3}};

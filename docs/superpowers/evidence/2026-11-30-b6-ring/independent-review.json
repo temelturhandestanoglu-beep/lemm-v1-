@@ -1,0 +1,71 @@
+{
+  "reviewer": "/root/item_runner",
+  "scope": "Read-only independent test/source-extraction review before B6 acceptance attempt 1; no code edits or test command execution.",
+  "frozen_hashes_match": true,
+  "red_production_sources_exact_base": {
+    "OptiScaler/dlssnr/amd/ChildFgSettings.h": true,
+    "OptiScaler/dlssnr/amd/FgChildPresenter.h": true,
+    "OptiScaler/dlssnr/amd/VulkanPresentExperimental.cpp": true,
+    "OptiScaler/low_latency/input/input_xell.cpp": true
+  },
+  "red_compile_exit": 0,
+  "red_behavior_failures": 9,
+  "green_compile_exit": 0,
+  "green_case_count": 9,
+  "green_case_passes": 9,
+  "production_methods": {
+    "bool Create": {
+      "exact_production_body_in_fixture": true,
+      "sha256": "789481f366e0ef253ed0d803cb468b2ac72078dd58954997031bf87cde7e0b5a"
+    },
+    "bool Present": {
+      "exact_production_body_in_fixture": true,
+      "sha256": "513ede73fd68adc168439d45e3742f3b72aea7ff8bceeba82e261510d2442763"
+    },
+    "void Pause": {
+      "exact_production_body_in_fixture": true,
+      "sha256": "2022f7c05feee19dd4053e75c55a233371c282910ef88a61a12be4367b64e452"
+    },
+    "bool CanWrite": {
+      "exact_production_body_in_fixture": true,
+      "sha256": "585062aea615cc3ed6e02e173c617b4fab1202252ff834d4cba3f35d323d477b"
+    },
+    "void Step": {
+      "exact_production_body_in_fixture": true,
+      "sha256": "ee34d9d1d154835747f1e7175bd8dc670da5e2d05c191c8d0487ab0d4a781c84"
+    },
+    "bool Release": {
+      "exact_production_body_in_fixture": true,
+      "sha256": "643e24c2e39ac4b34bbb7ea4cc747d7eeea9715b5a597914996008fb2750f50c"
+    }
+  },
+  "critical_findings": [],
+  "important_findings": [],
+  "nonblocking_notes": [
+    {
+      "path": "tests/test_gl_child_ring113.py",
+      "lines": "23–53, 98–134",
+      "note": "Two distinct input resources produce distinct targets, allocators and lists with zero wait; next reuse receives exactly100ms; API trace checks registered queue identity, barrier/copy/Execute/Signal/tag/Present order and rejects foreign queue."
+    },
+    {
+      "path": "tests/test_gl_child_ring113.py",
+      "lines": "58–78",
+      "note": "Event-lifetime and spurious-wake cases hold a registered event after timeout, forbid duplicate registration and new submission before proof, then verify close after covering retirement. Native-resume verifies temporary hide/off and later enable without permanent failure."
+    },
+    {
+      "path": "tests/gl_child_lifetime_fixture.cpp.in",
+      "lines": "182–247, 250–302, 332–491",
+      "note": "Five pending-copy modes remain; event errors move from end-of-copy to reused-slot admission. Transient timeout cases no longer demand permanent retirement. Existing real parent Process/Wanted/PresentGenerated blocks still verify no shared-input writes, and separate resize/generation/partial-tag/Off/Destroy/stop/canvas safety scenarios remain. Transient-case resize is not duplicated within the timeout loop; no demonstrated production defect."
+    },
+    {
+      "path": "tests/native_guides162_fixture.cpp.in",
+      "lines": "97, 143–144",
+      "note": "Only missing B1 state fields are supplied: delayedUsable=false and unbound reader queue=null; production body and old assertions unchanged."
+    }
+  ],
+  "limitations": [
+    "The ring fixture uses independent input textures. The real GL bridge retains a single shared input and CanWrite can withhold later FG frames until input reads retire; fixture success does not show physical GPU overlap or FPS gain.",
+    "API test doubles measure state/order/ownership and a100ms grant, not real Windows scheduling duration or GPU execution."
+  ],
+  "recommendation": "No blocking findings from this scope. Proceed to the planned first full B6 acceptance run; do not report acceptance until all selected groups actually pass."
+}

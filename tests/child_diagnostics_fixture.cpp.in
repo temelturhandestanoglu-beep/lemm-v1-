@@ -1,6 +1,7 @@
 // CPU fixtures for extracted production Create/Present/Pause/Release bodies.
 // The SDK, Windows and D3D12 interfaces below are controlled test doubles.
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cassert>
 #include <chrono>
@@ -34,7 +35,7 @@ constexpr int GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4,GET_MODULE_HANDLE_EX_FLAG
 int GetModuleHandleExW(int,LPCWSTR,HMODULE*){return 1;}
 using HWND=void*;using HANDLE=void*;using DWORD=unsigned;using UINT=unsigned;using BOOL=int;
 using DXGI_FORMAT=int;using xefg_swapchain_handle_t=void*;using xell_context_handle_t=void*;
-constexpr int FALSE=0,TRUE=1,WM_CLOSE=0,WAIT_OBJECT_0=0,DXGI_USAGE_RENDER_TARGET_OUTPUT=0,
+constexpr int FALSE=0,TRUE=1,WM_CLOSE=0,WAIT_OBJECT_0=0,WAIT_TIMEOUT=258,DXGI_USAGE_RENDER_TARGET_OUTPUT=0,
  DXGI_SWAP_EFFECT_FLIP_DISCARD=0,DXGI_SCALING_STRETCH=0,D3D12_HEAP_TYPE_DEFAULT=0,
  D3D12_RESOURCE_DIMENSION_TEXTURE2D=0,D3D12_HEAP_FLAG_NONE=0,D3D12_RESOURCE_STATE_COMMON=0,
  D3D12_RESOURCE_STATE_PRESENT=1,D3D12_RESOURCE_STATE_COPY_DEST=2,D3D12_COMMAND_LIST_TYPE_DIRECT=0,
@@ -104,6 +105,7 @@ DWORD GetLastError(){return 0;}DWORD GetWindowThreadProcessId(HWND,void*){return
 DWORD GetCurrentProcessId(){return 7;}
 BOOL DestroyWindow(HWND){return TRUE;}void PostMessageW(HWND,int,int,int){}BOOL IsWindowVisible(HWND){return TRUE;}
 HANDLE CreateEventW(void*,BOOL,BOOL,void*){return Gpu::failEvent?nullptr:reinterpret_cast<void*>(1);}int WaitForSingleObject(HANDLE,int){return Gpu::failWait?258:WAIT_OBJECT_0;}void CloseHandle(HANDLE){}
+BOOL ResetEvent(HANDLE h){return h!=nullptr;}
 int CreateDXGIFactory1(int,ComPtr<IDXGIFactory2>*p){static IDXGIFactory2 v;p->ptr=&v;return fault==Fault::Factory?-1:0;}
 struct MONITORINFOEXW {unsigned cbSize=0;wchar_t szDevice[32]{};};struct DEVMODEW {unsigned dmSize=0,dmDisplayFrequency=0;};
 void*MonitorFromWindow(HWND,int){return nullptr;}BOOL GetMonitorInfoW(void*,MONITORINFOEXW*){return FALSE;}BOOL EnumDisplaySettingsW(wchar_t*,int,DEVMODEW*){return FALSE;}

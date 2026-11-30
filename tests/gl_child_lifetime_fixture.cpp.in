@@ -175,8 +175,9 @@ void prepare(Route& r){
     r.fgPending=true;
 }
 
-// These four paths all submit first. A signaled but incomplete marker and an
-// unsuccessful Signal are tested separately, including repeated parent admissions.
+// Signal failure follows the production parent/Step path. Event failures now
+// occur only when Present reuses a pending ring slot, so that boundary is invoked
+// directly; the subsequent parent admissions still execute the real GL methods.
 enum class Failure {Signal, Event, Arm, Timeout, WakeWithoutCompletion};
 void pendingCopy(Failure failure){
     ++scenarios;
@@ -184,28 +185,41 @@ void pendingCopy(Failure failure){
     auto& p=r.fg;
     CHECK(p.Create(parent,&device,&queue,1280,720,0));
     Gpu::automatic=false;
-    fault=failure==Failure::Signal?Fault::Signal:Fault::None;
-    Gpu::failEvent=failure==Failure::Event;
-    Gpu::failArm=failure==Failure::Arm;
-    Gpu::failWait=failure==Failure::Timeout;
     const auto submissions=Gpu::executes, presentations=Gpu::presents, destroys=Gpu::destroys;
-    PresentGenerated(parent);
-    CHECK(r.fgFailed && Gpu::executes==submissions+1 && Gpu::presents==presentations);
-    CHECK(p.retiring && p.copyBack && p.copyColour.Get()==&shared && p.copyOverlay.Get()==&overlay);
-    CHECK(p.workQueue.Get()==&queue && p.allocator && p.command && p.fence && p.swap && p.hudless && p.context && p.xell);
+    const bool transient=failure==Failure::Timeout || failure==Failure::WakeWithoutCompletion;
+    if(failure==Failure::Signal){
+        fault=Fault::Signal;
+        PresentGenerated(parent);
+        CHECK(r.fgFailed && Gpu::executes==submissions+1 && Gpu::presents==presentations);
+    }else{
+        CHECK(p.Present(&overlay,&shared,r.guides,&queue));
+        CHECK(p.Present(&overlay,&shared,r.guides,&queue));
+        CHECK(Gpu::executes==submissions+2 && Gpu::presents==presentations+2);
+        Gpu::failEvent=failure==Failure::Event;
+        Gpu::failArm=failure==Failure::Arm;
+        Gpu::failWait=failure==Failure::Timeout;
+        CHECK(!p.Present(&overlay,&shared,r.guides,&queue));
+        CHECK(Gpu::executes==submissions+2 && Gpu::presents==presentations+2);
+        CHECK(p.copyBusy==transient && !p.retiring && !r.fgFailed);
+        if(!transient)CHECK(!p.Release());
+        else CHECK(!p.CanWrite());
+    }
+    CHECK(p.retiring==!transient && p.copies[0].back && p.copies[0].colour.Get()==&shared && p.copies[0].overlay.Get()==&overlay);
+    CHECK(p.workQueue.Get()==&queue && p.copies[0].allocator && p.copies[0].command && p.fence && p.swap && p.copies[0].hudless && p.context && p.xell);
     CHECK(!p.visible && Gpu::destroys==destroys);
+    const auto queued=Gpu::executes;
     const auto priorWrites=writes,priorGL=glReleases,priorBuild=resizes,priorRender=renders,priorCreate=Gpu::creates;
     for(int i=0;i<3;++i){
         CHECK(!Wanted());
         Process(parent,1280,720,1);
-        Process(parent,1920,1080,2);
+        if(!transient)Process(parent,1920,1080,2);
         r.fgPending=true;
         PresentGenerated(parent);
-        CHECK(!r.Build(1920,1080));
+        if(!transient)CHECK(!r.Build(1920,1080));
         CHECK(!p.Create(parent,&device,&queue,1280,720,0));
         CHECK(r.generation==1 && r.shared.Get()==&shared && r.overlay.Get()==&overlay);
         CHECK(glReleases==priorGL && resizes==priorBuild && writes==priorWrites && renders==priorRender);
-        CHECK(Gpu::creates==priorCreate && Gpu::executes==submissions+1);
+        CHECK(Gpu::creates==priorCreate && Gpu::executes==queued);
     }
     fault=Fault::None;
     CHECK(!p.CanWrite());
@@ -213,12 +227,23 @@ void pendingCopy(Failure failure){
     CHECK(tail>0);
     Gpu::completed=tail-1;
     CHECK(!p.CanWrite());
-    Gpu::atDestroy=[&]{CHECK(!p.copyBack && !p.swap && p.xell && p.hudless && p.workQueue);};
+    Gpu::atDestroy=[&]{CHECK(!p.copies[0].back && !p.copies[1].back && !p.swap && p.xell && p.copies[0].hudless && p.workQueue);};
     Gpu::completed=tail;
     CHECK(p.CanWrite());
-    CHECK(!p.context && !p.xell && !p.workQueue && !p.copyColour && !p.copyOverlay && !p.allocator && !p.fence);
+    if(!transient){
+        CHECK(!p.context && !p.xell && !p.workQueue && !p.copies[0].colour && !p.copies[0].overlay && !p.copies[0].allocator && !p.fence);
+    }else{
+        CHECK(p.context && p.xell && p.workQueue && !p.copies[0].colour && !p.copies[1].colour && !p.retiring && !r.fgFailed);
+    }
     Process(parent,1280,720,1);
-    CHECK(writes==priorWrites+1 && renders==priorRender+1 && r.fgFailed);
+    CHECK(writes==priorWrites+1 && renders==priorRender+1);
+    CHECK(r.fgFailed==(failure==Failure::Signal));
+    if(transient){
+        Gpu::automatic=true;Gpu::failWait=false;
+        PresentGenerated(parent);
+        CHECK(!r.fgFailed && p.enabled && p.visible && Gpu::creates==priorCreate);
+        CHECK(p.Release());
+    }
     resetControls();
 }
 
@@ -375,7 +400,7 @@ void rejectedRegisteredXeLL(){
     const auto oldNative=Gpu::xellDestroys, oldCreate=Gpu::localCreates;
     Gpu::rejectXeLLDestroy=true;
     CHECK(!p.Release() && p.destroyRejected && !p.context && p.xell==wrapper);
-    CHECK(wrapper->real && !IsForeign(wrapper) && p.workQueue && p.hudless);
+    CHECK(wrapper->real && !IsForeign(wrapper) && p.workQueue && p.copies[0].hudless);
     Gpu::rejectXeLLDestroy=false;
     for(int i=0;i<3;++i){
         CHECK(!Wanted() && !p.Release() && !p.Create(parent,&device,&queue,1280,720,0));
@@ -397,7 +422,7 @@ void refusedDestroyAndDetach(){
     context->BeforeResize();CHECK(context->resets==oldResets);
     fault=Fault::TagDepth;
     Gpu::rejectDestroy=true;
-    Gpu::atDestroy=[&]{CHECK(!p.copyBack && !p.swap && p.xell && p.hudless);
+    Gpu::atDestroy=[&]{CHECK(!p.copies[0].back && !p.copies[1].back && !p.swap && p.xell && p.copies[0].hudless);
                         CHECK(p.taggedMotion.Get()==&motion && p.taggedDepth.Get()==&depth);};
     const auto oldXeLL=Gpu::xellDestroys, oldDestroy=Gpu::destroys;
     PresentGenerated(parent);
@@ -432,11 +457,11 @@ void pendingStopAndDetach(){
     auto* r=new Route;prepare(*r);
     fault=Fault::Signal;
     PresentGenerated(parent);
-    CHECK(r->fg.copyBack && r->fg.context);
+    CHECK(r->fg.copies[0].back && r->fg.context);
     r->Stop("fixture");
     const int oldDtors=routeDestructions,oldDestroy=Gpu::destroys;
     RouteDeleter{}(r);
-    CHECK(routeDestructions==oldDtors && r->fg.copyBack && r->fg.workQueue && Gpu::destroys==oldDestroy);
+    CHECK(routeDestructions==oldDtors && r->fg.copies[0].back && r->fg.workQueue && Gpu::destroys==oldDestroy);
     Gpu::removed=true;
     CHECK(r->fg.Release() && !r->fg.context && !r->fg.workQueue);
     RouteDeleter{}(r);

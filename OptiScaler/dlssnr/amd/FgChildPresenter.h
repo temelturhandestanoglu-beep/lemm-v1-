@@ -15,6 +15,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <condition_variable>
 #include <memory>
@@ -50,14 +51,21 @@ struct FgPresenter
     xefg_swapchain_handle_t context = nullptr;
     xell_context_handle_t xell = nullptr;
     ComPtr<IDXGISwapChain3> swap;
-    ComPtr<ID3D12CommandAllocator> allocator;
-    ComPtr<ID3D12GraphicsCommandList> command;
     ComPtr<ID3D12Fence> fence;
-    ComPtr<ID3D12Resource> hudless;
     // The application queue and both sides of the copy must survive an ambiguous
     // submission. The SDK may also keep UNTIL_NEXT_PRESENT tags on a partial frame.
     ComPtr<ID3D12CommandQueue> workQueue;
-    ComPtr<ID3D12Resource> copyBack, copyOverlay, copyColour;
+    struct CopySlot
+    {
+        ComPtr<ID3D12CommandAllocator> allocator;
+        ComPtr<ID3D12GraphicsCommandList> command;
+        ComPtr<ID3D12Resource> hudless, back, overlay, colour;
+        uint64_t value = 0, registered = 0;
+        HANDLE completed = nullptr;
+    };
+    std::array<CopySlot, 2> copies;
+    unsigned nextCopy = 0;
+    bool copyBusy = false;
     ComPtr<ID3D12Resource> taggedMotion, taggedDepth;
     bool retiring = false, offRejected = false, destroyRejected = false;
     uint64_t retirementMarker = 0;
@@ -107,8 +115,33 @@ struct FgPresenter
 
     bool CanWrite()
     {
-        // Retirement may poll a single queue marker once per call, without waiting.
-        return (!retiring && !copyBack && !taggedMotion) || Release();
+        if (retiring || taggedMotion)
+            return Release();
+        if (!fence)
+            return true;
+        const uint64_t completed = fence->GetCompletedValue();
+        if (completed == UINT64_MAX)
+            return Release();
+        bool pending = false;
+        for (auto& copy : copies)
+        {
+            if (copy.value > completed)
+                pending = true;
+            else
+            {
+                copy.back.Reset();
+                copy.overlay.Reset();
+                copy.colour.Reset();
+            }
+        }
+        // GL owns one shared colour/overlay pair. A free output slot cannot
+        // authorize the CPU/GL producer to overwrite an input still being read.
+        if (pending)
+        {
+            Pause();
+            return false;
+        }
+        return true;
     }
 
     bool Release()
@@ -131,9 +164,12 @@ struct FgPresenter
                 return false;
         }
 
-        copyBack.Reset();
-        copyOverlay.Reset();
-        copyColour.Reset();
+        for (auto& copy : copies)
+        {
+            copy.back.Reset();
+            copy.overlay.Reset();
+            copy.colour.Reset();
+        }
         swap.Reset(); // release all application proxy/backbuffer refs before XeFG Destroy
         const auto oldContext = context;
         if (context && XeFGProxy::Destroy()(context) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
@@ -153,10 +189,17 @@ struct FgPresenter
         }
         diagnostics.Released(this, oldContext, api);
         xell = nullptr;
-        command.Reset();
-        allocator.Reset();
+        for (auto& copy : copies)
+        {
+            // The covering marker (or device removal) above also covers every
+            // event registration, including one whose 100 ms wait timed out.
+            if (copy.completed)
+                CloseHandle(copy.completed);
+            copy = {};
+        }
+        nextCopy = 0;
+        copyBusy = false;
         fence.Reset();
-        hudless.Reset();
         workQueue.Reset();
         if (window && !DestroyWindow(window))
             PostMessageW(window, WM_CLOSE, 0, 0);
@@ -370,13 +413,18 @@ struct FgPresenter
         hudlessDesc.DepthOrArraySize = hudlessDesc.MipLevels = 1;
         hudlessDesc.Format = format;
         hudlessDesc.SampleDesc.Count = 1;
-        if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &hudlessDesc,
-                                                   D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(&hudless))) ||
-            FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator))) ||
-            FAILED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, allocator.Get(), nullptr,
-                                             IID_PPV_ARGS(&command))) ||
-            FAILED(command->Close()))
-            return diagnostics.Fail(this, nullptr, api, Issue::XeFgInitialization);
+        for (auto& copy : copies)
+        {
+            if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &hudlessDesc,
+                                                       D3D12_RESOURCE_STATE_COMMON, nullptr,
+                                                       IID_PPV_ARGS(&copy.hudless))) ||
+                FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                                     IID_PPV_ARGS(&copy.allocator))) ||
+                FAILED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, copy.allocator.Get(), nullptr,
+                                                 IID_PPV_ARGS(&copy.command))) ||
+                FAILED(copy.command->Close()))
+                return diagnostics.Fail(this, nullptr, api, Issue::XeFgInitialization);
+        }
         const DWORD parentThread = GetWindowThreadProcessId(parent, nullptr);
         LOG_INFO(
             "{} XeFG presenter created at {}x{}, maximum {} interpolations; parent thread {}, presenter thread {}, "
@@ -392,12 +440,56 @@ struct FgPresenter
     {
         using Lemmylevni::Telemetry::Issue;
         using Lemmylevni::Telemetry::Motion;
-        if (retiring || copyBack || taggedMotion || !swap || queue != workQueue.Get())
+        copyBusy = false;
+        if (retiring || taggedMotion || !swap || queue != workQueue.Get())
             return diagnostics.Fail(this, context, api, Issue::XeFgInitialization);
         if (!guides.motion || !guides.depth || !guides.width || !guides.height)
             return diagnostics.Fail(this, context, api, Issue::MotionInvalid, Motion::Invalid);
         if (!settings.Apply(context, maximum, api))
             return diagnostics.Fail(this, context, api, Issue::SdkRejected);
+        uint64_t completedCopy = fence->GetCompletedValue();
+        if (completedCopy == UINT64_MAX)
+            return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+        // Poll the previous frame, but wait only when this output slot is reused.
+        for (auto& previousCopy : copies)
+        {
+            if (previousCopy.value <= completedCopy)
+            {
+                previousCopy.back.Reset();
+                previousCopy.overlay.Reset();
+                previousCopy.colour.Reset();
+            }
+        }
+        auto& copy = copies[nextCopy];
+        if (copy.value > completedCopy)
+        {
+            if (!copy.completed)
+                copy.completed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            if (!copy.completed)
+                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+            if (copy.registered != copy.value)
+            {
+                if (!ResetEvent(copy.completed) || FAILED(fence->SetEventOnCompletion(copy.value, copy.completed)))
+                    return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+                copy.registered = copy.value;
+            }
+            const DWORD waited = WaitForSingleObject(copy.completed, 100);
+            if (waited != WAIT_OBJECT_0 && waited != WAIT_TIMEOUT)
+                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+            completedCopy = fence->GetCompletedValue();
+            if (completedCopy == UINT64_MAX)
+                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
+            if (completedCopy < copy.value)
+            {
+                // Keep the registered event and all inputs alive. This frame is
+                // native; a later frame may reuse the slot after completion.
+                copyBusy = true;
+                return false;
+            }
+        }
+        auto& allocator = copy.allocator;
+        auto& command = copy.command;
+        auto& hudless = copy.hudless;
         auto& telemetry = ChildFgSettings::Telemetry(api);
         const auto telemetryKey = reinterpret_cast<std::uintptr_t>(context);
         telemetry.SetDisplayTarget(telemetryKey, GetCurrentProcessId(), reinterpret_cast<std::uintptr_t>(window));
@@ -419,30 +511,20 @@ struct FgPresenter
         if (FAILED(command->Close()))
             return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
         ID3D12CommandList* lists[] { command.Get() };
-        copyBack = back;
-        copyOverlay = overlaid;
-        copyColour = colour;
+        copy.back = back;
+        copy.overlay = overlaid;
+        copy.colour = colour;
+        copy.value = ++serial;
         queue->ExecuteCommandLists(1, lists);
-        if (FAILED(queue->Signal(fence.Get(), ++serial)))
-            return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
-        uint64_t completedCopy = fence->GetCompletedValue();
-        if (completedCopy < serial)
+        if (FAILED(queue->Signal(fence.Get(), copy.value)))
         {
-            HANDLE completed = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-            if (!completed)
-                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
-            const bool done = SUCCEEDED(fence->SetEventOnCompletion(serial, completed)) &&
-                              WaitForSingleObject(completed, 4000) == WAIT_OBJECT_0;
-            CloseHandle(completed);
-            if (!done)
-                return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
-            completedCopy = fence->GetCompletedValue();
-        }
-        if (completedCopy < serial || completedCopy == UINT64_MAX)
+            retiring = true;
             return diagnostics.Fail(this, context, api, Issue::PresentationFailed);
-        copyBack.Reset();
-        copyOverlay.Reset();
-        copyColour.Reset();
+        }
+        // XeFG was initialized with workQueue and the identity check above
+        // keeps these copies and the matching Present on that same queue.
+        // UNTIL_NEXT_PRESENT permits subsequent queued writes after Present;
+        // only allocator/list reuse and CPU/GL input writes require completion.
         const uint32_t id = ++frameId;
         taggedMotion = guides.motion;
         taggedDepth = guides.depth;
@@ -497,6 +579,7 @@ struct FgPresenter
         Lemmylevni::FrameProvenance::Published.Present(guides.provenance,GetTickCount64(),true);
         taggedMotion.Reset();
         taggedDepth.Reset();
+        nextCopy = (nextCopy + 1) % copies.size();
         resetOnResume = false;
         if (telemetry.Enabled() || id == 2 || id % 30 == 0)
         {
@@ -570,9 +653,14 @@ struct FgPresenter
             }
             if (!failed && window && !Present(overlaid, colour, guides, queue))
             {
-                Release();
-                failed = true;
-                LOG_ERROR("{} XeFG: presentation failed; NR can resume after child retirement", api);
+                if (copyBusy)
+                    Pause();
+                else
+                {
+                    Release();
+                    failed = true;
+                    LOG_ERROR("{} XeFG: presentation failed; NR can resume after child retirement", api);
+                }
             }
         }
         else if (window && !guides.motion)

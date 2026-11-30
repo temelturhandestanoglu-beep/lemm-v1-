@@ -1,0 +1,25 @@
+{
+  "revision": "0e416d875d4246eebc2d86819cac0d168e5d0e91",
+  "acceptance_attempts_used": 0,
+  "frozen": true,
+  "sha256": {
+    "OptiScaler/dlssnr/amd/FgChildPresenter.h": "92a5a635f9a3182d31ececd72c7a4220020310aabed78fda9dfb4d23c476a7b3",
+    "tests/child_diagnostics_fixture.cpp.in": "63ce954fe55ac86b17cbfc51fa55239b55cd02422730f8940e422f54c67c8e57",
+    "tests/gl_child_lifetime_fixture.cpp.in": "3824288153dcc9432621ddb1c3ccc3ddcb0e6bb33832f4c253f1f1bc10055d61",
+    "tests/native_guides162_fixture.cpp.in": "c1fad3177037b31a607521f5929f8d05ff36c5f228a6579d4137b01479262724",
+    "tests/test_gl_child_ring113.py": "aff05d3b3b0c0c1828682fe255e9b51e5468f8574a2efd39a787cfba6f103463"
+  },
+  "new_test_cases": 9,
+  "baseline_red": "b6-analysis/red-final/results.json",
+  "candidate_development_green": "b6-analysis/green-final-dev/results.json",
+  "old_gl_development_green": "b6-analysis/lifetime-dev-1/results.json",
+  "planned_groups": [
+    "test_gl_child_ring113",
+    "test_gl_child_lifetime22",
+    "test_child_diagnostics",
+    "test_child_mfg_evidence",
+    "test_native_guides162",
+    "test_vk_child_lifetime23",
+    "test_vk_parent_nr_lifetime23"
+  ]
+}

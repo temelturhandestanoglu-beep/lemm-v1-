@@ -1,0 +1,23 @@
+first-two 0 first=1 waits=0 max_ms=0
+second=1 waits=0
+PASS first-two
+reuse-timeout 0 first=1 waits=0 max_ms=0
+reuse_grant_ms=100 submissions_during_timeout=0
+PASS reuse-timeout
+reuse-completion 0 first=1 waits=0 max_ms=0
+PASS reuse-completion
+queue-barriers 0 first=1 waits=0 max_ms=0
+registered_queue_matches=1 barrier_copy_order=1 foreign_queue_rejected=1
+PASS queue-barriers
+cpu-read-ownership 0 first=1 waits=0 max_ms=0
+PASS cpu-read-ownership
+removed 0 first=1 waits=0 max_ms=0
+PASS removed
+event-lifetime 0 first=1 waits=0 max_ms=0
+arms=1 closed_pending=0 open=1
+PASS event-lifetime
+spurious-wake 0 first=1 waits=0 max_ms=0
+arms=1 closed_pending=0 open=1
+PASS spurious-wake
+native-resume 0 first=1 waits=0 max_ms=0
+PASS native-resume
