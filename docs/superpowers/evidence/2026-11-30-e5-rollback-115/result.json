@@ -1,0 +1,53 @@
+{
+  "item": "E5",
+  "status": "reverted",
+  "candidate_commit": "2c0f3bcf97ff03763f65b6d6f23a6b64855c8596",
+  "revert_commit": "352bdbeb45d2d97b4d0713a4aed2c7ffef1659f5",
+  "revert_tree_equals_e4": "d8fab99289192a010777de9cad01fba1030da5f0",
+  "e5_acceptance_attempts": 2,
+  "e5_attempt_results": [
+    {
+      "passed": 32,
+      "total": 46,
+      "host_sanitizer_rejections": 14,
+      "closed_equal": 9,
+      "closed_total": 9
+    },
+    {
+      "passed": 32,
+      "total": 46,
+      "host_sanitizer_rejections": 14,
+      "closed_equal": 9,
+      "closed_total": 9
+    }
+  ],
+  "cleanup_acceptance_attempts": 1,
+  "cleanup_scope": [
+    "Config field",
+    "INI read",
+    "INI save",
+    "measurement DX11-32 suffix"
+  ],
+  "cleanup_red": {
+    "legacy": 15,
+    "experimental": 0,
+    "experimental_total": 6,
+    "closed_equal": 15
+  },
+  "cleanup_green": {
+    "source_contracts": 3,
+    "legacy": 15,
+    "experimental": 6,
+    "experimental_total": 6,
+    "closed_equal": 15
+  },
+  "cleanup_cpu": {
+    "passed": 53,
+    "total": 53,
+    "source_unchanged": true
+  },
+  "e5_included_in_package": false,
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

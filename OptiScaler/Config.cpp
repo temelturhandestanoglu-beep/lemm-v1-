@@ -549,7 +549,6 @@ bool Config::Reload(std::filesystem::path iniPath)
             if(auto value=readInt("DlssNr","F5AutoFfxPercent");value.has_value())
                 F5AutoFfxPercent.set_from_config(*value<=0?0:std::clamp(*value,10,90));
             if(auto value=readInt("DlssNr","GlFgInputWaitMs");value.has_value()) GlFgInputWaitMs.set_from_config(std::clamp(*value,0,33));
-            DxgiX86SharedFence.set_from_config(readBool("DxgiX86", "SharedFence"));
             if (auto profile = readInt("DlssNr", "Foveation"); profile.has_value())
                 NrFoveation.set_from_config(*profile >= 0 && *profile <= 3 ? *profile : 0);
             NrHudLayers.set_from_config(readBool("DlssNr", "NrHudLayers"));
@@ -1894,7 +1893,6 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "NrPresentWaitCapMs", GetIntValue(Instance()->NrPresentWaitCapMs.value_for_config()).c_str());
         ini.SetValue("DlssNr", "F5AutoFfxPercent", GetIntValue(Instance()->F5AutoFfxPercent.value_for_config()).c_str());
         ini.SetValue("DlssNr", "GlFgInputWaitMs", GetIntValue(Instance()->GlFgInputWaitMs.value_for_config()).c_str());
-        ini.SetValue("DxgiX86", "SharedFence", GetBoolValue(Instance()->DxgiX86SharedFence.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuard", GetBoolValue(Instance()->NrColourGuard.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrColourGuardLimit", GetFloatValue(Instance()->NrColourGuardLimit.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrChromaFidelity", GetFloatValue(Instance()->NrChromaFidelity.value_for_config()).c_str());

@@ -140,7 +140,7 @@ void Finish(double nowMs)
          << " | renk sadakati " << std::setprecision(2) << config->NrChromaFidelity.value_or_default() << std::setprecision(1)
          << " | GL bekleme " << config->GlFgInputWaitMs.value_or_default() << " ms (bekledi " << count(Counter::GlInputWait)
          << ", yetişmedi " << count(Counter::GlInputLate) << ")"
-         << " | DX11-32 fence " << (config->DxgiX86SharedFence.value_or_default() ? "açık" : "kapalı") << '\n';
+         << '\n';
     lastSummary = text.str();
     // Preserve the mandated seven-line summary; supplementary engine and unknown
     // SDK metrics remain explicitly labelled in the normal log.

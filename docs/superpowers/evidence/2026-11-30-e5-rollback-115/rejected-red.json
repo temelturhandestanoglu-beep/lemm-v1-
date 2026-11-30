@@ -1,0 +1,1091 @@
+{
+  "item": "E5",
+  "revision": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+  "baseline_revision": "e5013a88ee12281b31d363ab5cf0125ae170d9ec",
+  "passed": false,
+  "passed_cases": 16,
+  "case_count": 46,
+  "cases": [
+    {
+      "case": "closed-dxgi-build",
+      "e5_6_item": 1,
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+          "dump",
+          "dxgi",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-dxgi-build-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+          "dump",
+          "dxgi",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-dxgi-build-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-dxgi-depth",
+      "e5_6_item": 1,
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI depth requests=2 bytes=104 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+          "dump",
+          "dxgi",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-dxgi-depth-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI depth requests=2 bytes=104 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+          "dump",
+          "dxgi",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-dxgi-depth-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 104,
+        "sha256": "df0a9c297a2cc1e390ef9039a8db5461727834af55376282cefe4a0ca42da6c8",
+        "requests": 2,
+        "kind_counts": {
+          "2": 1,
+          "6": 1
+        },
+        "first_kinds": [
+          2,
+          6
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-dxgi-600-frames",
+      "e5_6_item": 1,
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI 600-frames requests=602 bytes=69704 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+          "dump",
+          "dxgi",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-dxgi-600-frames-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS DXGI 600-frames requests=602 bytes=69704 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+          "dump",
+          "dxgi",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-dxgi-600-frames-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 69704,
+        "sha256": "c4a90e6c34fd59411aa606615ac729a299f29ecd86efc7f294439af4d5c44ae5",
+        "requests": 602,
+        "kind_counts": {
+          "2": 1,
+          "6": 1,
+          "9": 600
+        },
+        "first_kinds": [
+          2,
+          6,
+          9
+        ],
+        "typed_frames": 86
+      }
+    },
+    {
+      "case": "closed-d3d9-build",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+          "dump",
+          "d3d9",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-d3d9-build-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+          "dump",
+          "d3d9",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-d3d9-build-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-d3d9-depth",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 depth requests=2 bytes=104 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+          "dump",
+          "d3d9",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-d3d9-depth-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 depth requests=2 bytes=104 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+          "dump",
+          "d3d9",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-d3d9-depth-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 104,
+        "sha256": "df0a9c297a2cc1e390ef9039a8db5461727834af55376282cefe4a0ca42da6c8",
+        "requests": 2,
+        "kind_counts": {
+          "2": 1,
+          "6": 1
+        },
+        "first_kinds": [
+          2,
+          6
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-d3d9-600-frames",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 600-frames requests=602 bytes=69704 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+          "dump",
+          "d3d9",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-d3d9-600-frames-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS D3D9 600-frames requests=602 bytes=69704 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+          "dump",
+          "d3d9",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-d3d9-600-frames-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 69704,
+        "sha256": "c4a90e6c34fd59411aa606615ac729a299f29ecd86efc7f294439af4d5c44ae5",
+        "requests": 602,
+        "kind_counts": {
+          "2": 1,
+          "6": 1,
+          "9": 600
+        },
+        "first_kinds": [
+          2,
+          6,
+          9
+        ],
+        "typed_frames": 86
+      }
+    },
+    {
+      "case": "closed-gl-build",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+          "dump",
+          "gl",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-gl-build-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL build requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+          "dump",
+          "gl",
+          "build",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-gl-build-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-gl-depth",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL depth requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+          "dump",
+          "gl",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-gl-depth-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL depth requests=1 bytes=56 frames=0",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+          "dump",
+          "gl",
+          "depth",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-gl-depth-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "closed-gl-600-frames",
+      "e5_6_item": "D.4",
+      "exit_code": 0,
+      "baseline_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL 600-frames requests=601 bytes=69656 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+          "dump",
+          "gl",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-gl-600-frames-baseline.bin",
+          "capability"
+        ]
+      },
+      "current_run": {
+        "exit_code": 0,
+        "process_exit_code": 0,
+        "sanitizer_diagnostics": false,
+        "output": "PASS GL 600-frames requests=601 bytes=69656 frames=600",
+        "command": [
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+          "dump",
+          "gl",
+          "600-frames",
+          "/tmp/lemmylevni-115-current/e5-prep/red-baseline/closed-gl-600-frames-current.bin",
+          "capability"
+        ]
+      },
+      "byte_equal": true,
+      "trace": {
+        "bytes": 69656,
+        "sha256": "722d38f09e216256cb5baaba73652470e2201cbaaec94432863ca027f9512f11",
+        "requests": 601,
+        "kind_counts": {
+          "2": 1,
+          "9": 600
+        },
+        "first_kinds": [
+          2,
+          9,
+          9
+        ],
+        "typed_frames": 86
+      }
+    },
+    {
+      "case": "host-capability-absent-build",
+      "e5_6_item": 3,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS DXGI build requests=1 bytes=56 frames=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+        "dump",
+        "dxgi",
+        "build",
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/host-capability-absent-build.bin",
+        "no-capability"
+      ],
+      "byte_equal": true,
+      "trace": {
+        "bytes": 56,
+        "sha256": "80c123cfa544b3e807e5f3a56105993255b2d9d6e6963e0952d0ec4d6e5c374a",
+        "requests": 1,
+        "kind_counts": {
+          "2": 1
+        },
+        "first_kinds": [
+          2
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "host-capability-absent-depth",
+      "e5_6_item": 3,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS DXGI depth requests=2 bytes=104 frames=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+        "dump",
+        "dxgi",
+        "depth",
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/host-capability-absent-depth.bin",
+        "no-capability"
+      ],
+      "byte_equal": true,
+      "trace": {
+        "bytes": 104,
+        "sha256": "df0a9c297a2cc1e390ef9039a8db5461727834af55376282cefe4a0ca42da6c8",
+        "requests": 2,
+        "kind_counts": {
+          "2": 1,
+          "6": 1
+        },
+        "first_kinds": [
+          2,
+          6
+        ],
+        "typed_frames": 0
+      }
+    },
+    {
+      "case": "host-capability-absent-600-frames",
+      "e5_6_item": 3,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS DXGI 600-frames requests=602 bytes=69704 frames=600",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+        "dump",
+        "dxgi",
+        "600-frames",
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/host-capability-absent-600-frames.bin",
+        "no-capability"
+      ],
+      "byte_equal": true,
+      "trace": {
+        "bytes": 69704,
+        "sha256": "c4a90e6c34fd59411aa606615ac729a299f29ecd86efc7f294439af4d5c44ae5",
+        "requests": 602,
+        "kind_counts": {
+          "2": 1,
+          "6": 1,
+          "9": 600
+        },
+        "first_kinds": [
+          2,
+          6,
+          9
+        ],
+        "typed_frames": 86
+      }
+    },
+    {
+      "case": "enabled-order-text64",
+      "e5_6_item": 2,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL Build -> GameFence -> Depth order requests=2 tick=1000 kills=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+        "enabled-order-text64"
+      ]
+    },
+    {
+      "case": "missing-lifecycle-no-offer",
+      "e5_6_item": 2,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS missing-lifecycle-no-offer",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+        "missing-lifecycle-no-offer"
+      ]
+    },
+    {
+      "case": "issued-false-reclaim-once",
+      "e5_6_item": 4,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL unissued fence reclaimed once and Ensure returns false requests=2 tick=1000 kills=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+        "issued-false-reclaim-once"
+      ]
+    },
+    {
+      "case": "deferred-answer-drained-once",
+      "e5_6_item": 5,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL deferred fence Ensure returns false requests=2 tick=1000 kills=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+        "deferred-answer-drained-once"
+      ]
+    },
+    {
+      "case": "refused-drop-reoffer",
+      "e5_6_item": 6,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL refusal receipt reaches Stage once requests=2 tick=1000 kills=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+        "refused-drop-reoffer"
+      ]
+    },
+    {
+      "case": "refused-rebuild-reoffer",
+      "e5_6_item": 6,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL refusal receipt reaches Stage once requests=2 tick=1000 kills=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+        "refused-rebuild-reoffer"
+      ]
+    },
+    {
+      "case": "ready-2ms-copy-after-fence",
+      "e5_6_item": 7,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL actual Host must finish 2 ms game fence wait before copying and presenting tick=1000 copies=1 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "ready-2ms-copy-after-fence"
+      ]
+    },
+    {
+      "case": "timeout-soft50-shared",
+      "e5_6_item": 8,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL timeout min(soft,150) rejects every GPU/CPU input read and logs first miss tick=1000 copies=1 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "timeout-soft50-shared"
+      ]
+    },
+    {
+      "case": "timeout-cap150-shared",
+      "e5_6_item": 8,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL timeout min(soft,150) rejects every GPU/CPU input read and logs first miss tick=1000 copies=1 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "timeout-cap150-shared"
+      ]
+    },
+    {
+      "case": "timeout-soft50-memory",
+      "e5_6_item": 8,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL timeout min(soft,150) rejects every GPU/CPU input read and logs first miss tick=1000 copies=0 cpuCopies=1 decodes=0 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "timeout-soft50-memory"
+      ]
+    },
+    {
+      "case": "timeout-cap150-memory",
+      "e5_6_item": 8,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL timeout min(soft,150) rejects every GPU/CPU input read and logs first miss tick=1000 copies=0 cpuCopies=1 decodes=0 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "timeout-cap150-memory"
+      ]
+    },
+    {
+      "case": "timeout-soft50-depth",
+      "e5_6_item": 8,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL timeout min(soft,150) rejects every GPU/CPU input read and logs first miss tick=1000 copies=2 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "timeout-soft50-depth"
+      ]
+    },
+    {
+      "case": "timeout-cap150-depth",
+      "e5_6_item": 8,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL timeout min(soft,150) rejects every GPU/CPU input read and logs first miss tick=1000 copies=2 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "timeout-cap150-depth"
+      ]
+    },
+    {
+      "case": "timeout-soft50-packed",
+      "e5_6_item": 8,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL timeout min(soft,150) rejects every GPU/CPU input read and logs first miss tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "timeout-soft50-packed"
+      ]
+    },
+    {
+      "case": "timeout-cap150-packed",
+      "e5_6_item": 8,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL timeout min(soft,150) rejects every GPU/CPU input read and logs first miss tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "timeout-cap150-packed"
+      ]
+    },
+    {
+      "case": "malformed-text13",
+      "e5_6_item": 9,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL malformed/missing fence prerequisites fail before every input read tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "malformed-text13"
+      ]
+    },
+    {
+      "case": "missing-lifecycle",
+      "e5_6_item": 9,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL malformed/missing fence prerequisites fail before every input read tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "missing-lifecycle"
+      ]
+    },
+    {
+      "case": "missing-game-fence",
+      "e5_6_item": 9,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL malformed/missing fence prerequisites fail before every input read tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "missing-game-fence"
+      ]
+    },
+    {
+      "case": "completed-value-max",
+      "e5_6_item": 10,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL invalid/failed fence completion has native fallback and no input access tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "completed-value-max"
+      ]
+    },
+    {
+      "case": "hello-00",
+      "e5_6_item": 11,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS hello-00",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "hello-00"
+      ]
+    },
+    {
+      "case": "hello-01",
+      "e5_6_item": 11,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS hello-01",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "hello-01"
+      ]
+    },
+    {
+      "case": "hello-10",
+      "e5_6_item": 11,
+      "exit_code": 0,
+      "process_exit_code": 0,
+      "sanitizer_diagnostics": false,
+      "output": "PASS hello-10",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "hello-10"
+      ]
+    },
+    {
+      "case": "hello-11",
+      "e5_6_item": 11,
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL Hello computes capability only after actual device setup and requires copyFence && gameFenceEvent tick=1000 copies=0 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=2",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "hello-11"
+      ]
+    },
+    {
+      "case": "zero-target",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL invalid/failed fence completion has native fallback and no input access tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "zero-target"
+      ]
+    },
+    {
+      "case": "reset-failure",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL invalid/failed fence completion has native fallback and no input access tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "reset-failure"
+      ]
+    },
+    {
+      "case": "registration-failure",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL invalid/failed fence completion has native fallback and no input access tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "registration-failure"
+      ]
+    },
+    {
+      "case": "wait-failure",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL invalid/failed fence completion has native fallback and no input access tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "wait-failure"
+      ]
+    },
+    {
+      "case": "dead-peer",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL invalid/failed fence completion has native fallback and no input access tick=1000 copies=1 cpuCopies=0 decodes=1 gameReads=0 waits=0 replies=1",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "dead-peer"
+      ]
+    },
+    {
+      "case": "take-success",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL MISSING production Host::TakeGameFence tick=1000 copies=0 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "take-success"
+      ]
+    },
+    {
+      "case": "take-wrong-generation",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL MISSING production Host::TakeGameFence tick=1000 copies=0 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "take-wrong-generation"
+      ]
+    },
+    {
+      "case": "take-unbuilt",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL MISSING production Host::TakeGameFence tick=1000 copies=0 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "take-unbuilt"
+      ]
+    },
+    {
+      "case": "take-no-event",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL MISSING production Host::TakeGameFence tick=1000 copies=0 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "take-no-event"
+      ]
+    },
+    {
+      "case": "take-open-failure",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL MISSING production Host::TakeGameFence tick=1000 copies=0 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "take-open-failure"
+      ]
+    },
+    {
+      "case": "release-keeps-event",
+      "e5_6_item": "additional",
+      "exit_code": 1,
+      "process_exit_code": 1,
+      "sanitizer_diagnostics": false,
+      "output": "FAIL MISSING production game fence/event tick=1000 copies=0 cpuCopies=0 decodes=0 gameReads=0 waits=0 replies=0",
+      "command": [
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+        "release-keeps-event"
+      ]
+    }
+  ],
+  "compilations": [
+    {
+      "binary": "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge",
+      "exit_code": 0,
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-fshort-wchar",
+        "-pthread",
+        "-g",
+        "-O1",
+        "-fsanitize=address,undefined",
+        "-fno-pie",
+        "-no-pie",
+        "-I/tmp/lemmylevni-115-current/e5-prep/tests/game_fence115",
+        "-I/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/source/tools/dx9-x86",
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge.cpp",
+        "-o",
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-bridge/bridge"
+      ]
+    },
+    {
+      "binary": "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge",
+      "exit_code": 0,
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-fshort-wchar",
+        "-pthread",
+        "-g",
+        "-O1",
+        "-fsanitize=address,undefined",
+        "-fno-pie",
+        "-no-pie",
+        "-I/tmp/lemmylevni-115-current/e5-prep/tests/game_fence115",
+        "-I/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/source/tools/dx9-x86",
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge.cpp",
+        "-o",
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/baseline-bridge/bridge"
+      ]
+    },
+    {
+      "binary": "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host",
+      "exit_code": 0,
+      "command": [
+        "c++",
+        "-std=c++20",
+        "-fshort-wchar",
+        "-pthread",
+        "-g",
+        "-O1",
+        "-fsanitize=address,undefined",
+        "-fno-pie",
+        "-no-pie",
+        "-I/workspace/lemmylevni-src/OptiScaler",
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host.cpp",
+        "-o",
+        "/tmp/lemmylevni-115-current/e5-prep/red-baseline/current-host/host"
+      ]
+    }
+  ],
+  "replaced_boundary_methods": {
+    "bridge": {
+      "    bool Connect(": "    bool Connect(Device*) { return true; }",
+      "    static DWORD WINAPI StartHost(": "    static DWORD WINAPI StartHost(void*) { return 1; }",
+      "    bool Surface(": "    bool Surface() { return true; }",
+      "    void ReportExchange(": "    void ReportExchange(const char*) {}"
+    },
+    "host": {
+      "    bool DepthShaders(": "    bool DepthShaders() { return true; }",
+      "    Result Build(": "    Result Build(const dx9wire::Build& request) { Release(); build = request; built = true; return Result::Ready; }",
+      "    Result TakeDepth(": "    Result TakeDepth(const dx9wire::Depth&) { return Result::Ready; }"
+    }
+  },
+  "production_sha256": {
+    "tools/dx9-x86/bridge.h": "e67f6a14fa660fbb6eb4364541b6e19fa075b74c4d98de90bbe91bcdd59e7f64",
+    "tools/dx9-x86/host.cpp": "a17c6e4b29a20f716aeb97eb3b3b41662c619e70583c8f6458bdce68d5f2c19f",
+    "tools/dx9-x86/dx9_wire.h": "831b946da55458a6f8a214b5cfdaa333d73fd24687652be5c1fcd8c29520f21d",
+    "tools/dx9-x86/dx9_exchange.h": "f89c2642ddcf9f53e9545d00812848312bbba4166bf16e2cb11b0c6af71e2f8e",
+    "tools/dx9-x86/source_pacing.h": "bd0e736bb958f85f26f2476de308680127b486e247807ef7559ad0aebb66f0fe",
+    "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8"
+  },
+  "preserved_bridge_body_sha256": {
+    "    bool Ensure(": "3a27dd3b3f9eb61af264eadc40f67aa34c1099deed08852662f79223a5ff25a5",
+    "    bool DrainControl(": "ac37c0893ef03c18e056d85a15ae95cafe5682bbe8a70b3b3fd9bb4c944688f5",
+    "    bool Control(": "84ed64b3c56028a6a8638e9d93243d99609390b91f8340f37114ff1edbbcdc75",
+    "    bool Present(": "74c8ac84230f96b9fc8bff87ab0975386d7ef998eb4e1ba7edaf8d7754f501e7",
+    "    bool Answer(": "1b24a657f357a76929d62552b11bb5ecb5815176a3afc039bbcd355820214eae",
+    "    void Drop(": "3cce4505482cd0cd359d71f385058c037d442f9d78dcadda721eaab6c9b66f69"
+  },
+  "preserved_host_body_sha256": {
+    "    bool Frame(": "8ccc9dc717ab2f8c4cf608dd38fdaee098d487a19d3536a029cfc5d293d0c7d1",
+    "    bool WaitGameFence(": null,
+    "    Result TakeGameFence(": null,
+    "    bool Hello(": "0dfd4e408c3aa6220edfbf4d447c753fa691a053beb102f0e925fc4bb324f616",
+    "    int Run(": "0a87eb17b52a3990fae06a562b367942956fb904a1ab474ef31398dfb3b50445",
+    "    bool Reply(": "bb5b4da7837c7d1710f306218ac21276f571841cf3b4ffe9bffc69ae4e267f66",
+    "    bool CompleteFrame(": "0e92ecaf79683ceb4ef8b60a3e76438ee090d79084f258ac17800cbca8838d61",
+    "    bool ResumeFrame(": "a1018af52d7646926ef78faba3702ac978eed244ca9ab03c5b4bc9761edd75d3",
+    "    void DecodeDepth(": "44609be1286cf12fd258af49afefd7230f4013f35253cc466aecaeeed8db1542",
+    "    void Release(": "e5cd403c50bcf08a2007ca111ebe00032458243c0d986af8c7e070eafbdbed52"
+  },
+  "production_exchange_included": true,
+  "production_hostprogress_included": true,
+  "new_progress_wrapper": false,
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "host_layout": {
+    "sizeof_host": 552,
+    "alignof_host": 8,
+    "sizeof_handle": 8,
+    "sizeof_comptr": 8,
+    "sizeof_lifecycle_frame": 100,
+    "alignof_lifecycle_frame": 1,
+    "sizeof_optional_lifecycle": 101,
+    "host_lifecycle_offset": 362,
+    "lifecycle_soft_deadline_offset": 92,
+    "soft_deadline_address_modulo8": 6,
+    "fixture_frame_address_modulo8": 0
+  },
+  "source_locations": [
+    {
+      "path": "tools/dx9-x86/host.cpp",
+      "line": 136,
+      "marker": "    std::optional<LifecycleFrame> lifecycle;",
+      "present": true
+    },
+    {
+      "path": "tools/dx9-x86/host.cpp",
+      "line": null,
+      "marker": "    bool WaitGameFence(",
+      "present": false
+    },
+    {
+      "path": "tools/dx9-x86/dx9_wire.h",
+      "line": 169,
+      "marker": "struct LifecycleFrame\n",
+      "present": true
+    },
+    {
+      "path": "tools/dx9-x86/dx9_wire.h",
+      "line": 91,
+      "marker": "#pragma pack(push, 1)",
+      "present": true
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "clock": "deterministic Win32 boundary ticks, no wall-clock GPU measurement"
+}

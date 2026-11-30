@@ -1,0 +1,578 @@
+{
+  "schema": 1,
+  "passed": true,
+  "baseline_commit": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+  "working_head": "352bdbeb45d2d97b4d0713a4aed2c7ffef1659f5",
+  "dxgi_fence_policy": "removed",
+  "source_contracts": [
+    {
+      "case": "title_label_and_summary_position",
+      "passed": true,
+      "details": {
+        "title": "1.1.5",
+        "summary_lines": 7,
+        "duration_label": "süre sınırı"
+      }
+    },
+    {
+      "case": "dxgi_config_and_suffix_policy",
+      "passed": true,
+      "details": {
+        "policy": "removed",
+        "field_read_save_and_suffix_absent": true
+      }
+    },
+    {
+      "case": "existing_algorithms_unchanged",
+      "passed": true,
+      "details": {
+        "verbatim_methods": [
+          "Statistics Analyze(",
+          "std::string MetricText(",
+          "void Start(",
+          "void Present(",
+          "std::string LastSummary("
+        ],
+        "runtime_equality_covers": "actual six-line data, raw metrics, interval hash, first nine counters, log/file/Recorder restoration"
+      }
+    }
+  ],
+  "shared_production": [
+    {
+      "path": "OptiScaler/telemetry/MfgTelemetry.h",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/LogFilePath.h",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/menu/MfgTelemetryMenu.h",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/LegacyGuideSafety.h",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/include/imgui/imgui.cpp",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/include/imgui/imgui_draw.cpp",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/include/imgui/imgui_tables.cpp",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/include/imgui/imgui_widgets.cpp",
+      "matches": true
+    }
+  ],
+  "compile": [
+    {
+      "exit_code": 0,
+      "log": "imgui-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "imgui"
+    },
+    {
+      "exit_code": 0,
+      "log": "imgui_draw-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "imgui_draw"
+    },
+    {
+      "exit_code": 0,
+      "log": "imgui_tables-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "imgui_tables"
+    },
+    {
+      "exit_code": 0,
+      "log": "imgui_widgets-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "imgui_widgets"
+    },
+    {
+      "exit_code": 0,
+      "log": "baseline-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "baseline-measure"
+    },
+    {
+      "exit_code": 0,
+      "log": "baseline-link.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "baseline-link"
+    },
+    {
+      "exit_code": 0,
+      "log": "current-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "current-measure"
+    },
+    {
+      "exit_code": 0,
+      "log": "current-link.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "current-link"
+    }
+  ],
+  "baseline": {
+    "cases": [
+      {
+        "exit_code": 0,
+        "log": "baseline-statistics_600.log",
+        "sha256": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+        "case": "statistics_600",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-collect_600.log",
+        "sha256": "d583968e0a9882d3573c0e8a8a425c139c2db252916183d07a69fcd756ec975a",
+        "case": "collect_600",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-inactive_no_lock_write.log",
+        "sha256": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+        "case": "inactive_no_lock_write",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-deadline_false.log",
+        "sha256": "ec20a829d1f39e6e7d6a796f03760357922831be2bad51491e8f60c343cb9af9",
+        "case": "deadline_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-deadline_true.log",
+        "sha256": "b360313924ed9746a4eaa202aa481a6ca1620cfbccb4711208a4bc6f54ade06d",
+        "case": "deadline_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-counter_deltas.log",
+        "sha256": "f94c3329e7b7ff6b3ae2bcde59ff82f172b86e99a21beca634b0476d41547d5d",
+        "case": "counter_deltas",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-interval_limit_20000.log",
+        "sha256": "3c9f25b51c799b83112bc77ddc5318f82298209339838c72166c822f519b2424",
+        "case": "interval_limit_20000",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-menu_start_false.log",
+        "sha256": "10f5a83abc724eefde77d750e53c86f2d1b7c8510529a7ab33b1e8419cd06921",
+        "case": "menu_start_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-menu_start_true.log",
+        "sha256": "b2736e2323e3fd0ee5e47a2a02781d9f5d2e78b107610f28b0cc65add25b48e1",
+        "case": "menu_start_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-menu_off_false.log",
+        "sha256": "722c5f57c043f035c227fc1393c7c231ea215a6ddb0be019828188a2c1971908",
+        "case": "menu_off_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-menu_off_true.log",
+        "sha256": "1b052332a5b6319e5d4c7659fb2eb984093102cf71466a2be4273883eb35a69a",
+        "case": "menu_off_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-dx9host_fallback.log",
+        "sha256": "4a8fb5096bb9c87d62c469d7d3f2926eaa6d5f14a9f6ac07a01639b8f3b7f2ff",
+        "case": "dx9host_fallback",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-start_active_noop.log",
+        "sha256": "862e70499eace44234bb747a299a08fb5851867935ef5bb087affbb402a74db5",
+        "case": "start_active_noop",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-file_failure_logs_only.log",
+        "sha256": "44f05c6f04d22d3106287fc8715b133d3c8e942a3ea23183eb508795ec2ec3cc",
+        "case": "file_failure_logs_only",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-file_path_resolution.log",
+        "sha256": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+        "case": "file_path_resolution",
+        "passed": true
+      }
+    ],
+    "actual_config_presence": {
+      "E4_HAVE_GL_FIELD": 1,
+      "E4_HAVE_DXGI_FIELD": 0,
+      "E4_HAVE_GL_COUNTERS": 1,
+      "E4_WITHOUT_DXGI_FENCE": 1
+    },
+    "production_cpp_sha256": "d1ae23ef08ac81015515854f6a310b0ecfa90550d0ffd8c8d22fbb51318bb14c"
+  },
+  "current": {
+    "cases": [
+      {
+        "exit_code": 0,
+        "log": "current-statistics_600.log",
+        "sha256": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+        "case": "statistics_600",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-collect_600.log",
+        "sha256": "a4275eea2dc5a1d54923737a946155c7b4ae24f17e0b94c57ff916e29cfd9ddc",
+        "case": "collect_600",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-inactive_no_lock_write.log",
+        "sha256": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+        "case": "inactive_no_lock_write",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-deadline_false.log",
+        "sha256": "d1299ef070c59b0f6a4705863f06a32714a3fa83ae87943729a4476e315caa2c",
+        "case": "deadline_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-deadline_true.log",
+        "sha256": "68277c250470a950d613a59c073bb3471cd8f2b64b359fa072ff9135f99eb461",
+        "case": "deadline_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-counter_deltas.log",
+        "sha256": "73b614083555f7a13edfa4f8c843055eca37749ef1c75a87459336fa8ed191ec",
+        "case": "counter_deltas",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-interval_limit_20000.log",
+        "sha256": "63c25aa9260744efef3ad42a9414ebea7db7d674009ae2455f90d1c1833e481e",
+        "case": "interval_limit_20000",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-menu_start_false.log",
+        "sha256": "3228a364b4c230d92cc820aba5710b1f7f646f85c9339b5e39d781a06d72d8e3",
+        "case": "menu_start_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-menu_start_true.log",
+        "sha256": "6ef86a0ca552473bd288cefe436e03dcd6dd796b50c54392dddd1ec3d93b952d",
+        "case": "menu_start_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-menu_off_false.log",
+        "sha256": "3bb5ab3b8adce2432914de8716ca12adbd6eb4e5849a58ce65ed6ded54a8745f",
+        "case": "menu_off_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-menu_off_true.log",
+        "sha256": "02a21d4aa615235dc8de796036c0b0e663ba86f6cf9ad4e5b01dc88e59cd49d1",
+        "case": "menu_off_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-dx9host_fallback.log",
+        "sha256": "88721db1df324982058176b38d69bd2f4b09601c98e43520da41de989557b4b1",
+        "case": "dx9host_fallback",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-start_active_noop.log",
+        "sha256": "2de0f3429d852fc8b17176f6e8197ebac313a8b4592a0973b0baa92f5d710625",
+        "case": "start_active_noop",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-file_failure_logs_only.log",
+        "sha256": "178fd2ef30ea6eb2638f671ede00da2a48275313178594c26738f21528af452b",
+        "case": "file_failure_logs_only",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-file_path_resolution.log",
+        "sha256": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+        "case": "file_path_resolution",
+        "passed": true
+      }
+    ],
+    "actual_config_presence": {
+      "E4_HAVE_GL_FIELD": 1,
+      "E4_HAVE_DXGI_FIELD": 0,
+      "E4_HAVE_GL_COUNTERS": 1,
+      "E4_WITHOUT_DXGI_FENCE": 1
+    },
+    "production_cpp_sha256": "8875a1d478d17da8b9451d65b4c54850f63b574abff57a692d9aed05642b5b48"
+  },
+  "experimental_cases": [
+    {
+      "exit_code": 0,
+      "log": "current-experimental-default.log",
+      "sha256": "3d1a03e6d0264dec7dbdfeacf6af257efbc519bb7c59072a825198e2c3b5482d",
+      "case": "experimental-default",
+      "passed": true
+    },
+    {
+      "exit_code": 0,
+      "log": "current-experimental-configured-deltas.log",
+      "sha256": "6e97c07c8783720c6140c18eab9b7df6e039e0f73176da36a77c540de6bd9094",
+      "case": "experimental-configured-deltas",
+      "passed": true
+    },
+    {
+      "exit_code": 0,
+      "log": "current-experimental-disabled-ffx-count.log",
+      "sha256": "8ff3fd0e75e3abab02207fadef1bd862cd822f2986d3878e2feeedb398c18789",
+      "case": "experimental-disabled-ffx-count",
+      "passed": true
+    },
+    {
+      "exit_code": 0,
+      "log": "current-experimental-upper-limits.log",
+      "sha256": "ba9c6eea6ab9232b1bd5046bcfb44de140540aabad71bf38f63d0812b5f1f1c9",
+      "case": "experimental-upper-limits",
+      "passed": true
+    },
+    {
+      "exit_code": 0,
+      "log": "current-experimental-rounding-low.log",
+      "sha256": "84943dbb273509629cc8038a956cad351134db29cd0b94a98c317a5854f23883",
+      "case": "experimental-rounding-low",
+      "passed": true
+    },
+    {
+      "exit_code": 0,
+      "log": "current-experimental-finish-time-settings.log",
+      "sha256": "eb04044f553823f6a35dc440b63bf21844ef08980a660e9ca53ebe5a9aae67cd",
+      "case": "experimental-finish-time-settings",
+      "passed": true
+    }
+  ],
+  "closed_comparisons": [
+    {
+      "case": "statistics_600",
+      "equal": true,
+      "raw_sha256_before": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+      "raw_sha256_after": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+      "normalized_sha256_before": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+      "normalized_sha256_after": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5"
+    },
+    {
+      "case": "collect_600",
+      "equal": true,
+      "raw_sha256_before": "d583968e0a9882d3573c0e8a8a425c139c2db252916183d07a69fcd756ec975a",
+      "raw_sha256_after": "a4275eea2dc5a1d54923737a946155c7b4ae24f17e0b94c57ff916e29cfd9ddc",
+      "normalized_sha256_before": "bd17594a484fcbc4690719395777950026f64e623443e2ad18945c803db88d36",
+      "normalized_sha256_after": "bd17594a484fcbc4690719395777950026f64e623443e2ad18945c803db88d36"
+    },
+    {
+      "case": "inactive_no_lock_write",
+      "equal": true,
+      "raw_sha256_before": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+      "raw_sha256_after": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+      "normalized_sha256_before": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+      "normalized_sha256_after": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586"
+    },
+    {
+      "case": "deadline_false",
+      "equal": true,
+      "raw_sha256_before": "ec20a829d1f39e6e7d6a796f03760357922831be2bad51491e8f60c343cb9af9",
+      "raw_sha256_after": "d1299ef070c59b0f6a4705863f06a32714a3fa83ae87943729a4476e315caa2c",
+      "normalized_sha256_before": "ed993f47d0e60ff2fd69c97dd3083d2d8ed30f6b74c4de2146d53f8b9e6ddeac",
+      "normalized_sha256_after": "ed993f47d0e60ff2fd69c97dd3083d2d8ed30f6b74c4de2146d53f8b9e6ddeac"
+    },
+    {
+      "case": "deadline_true",
+      "equal": true,
+      "raw_sha256_before": "b360313924ed9746a4eaa202aa481a6ca1620cfbccb4711208a4bc6f54ade06d",
+      "raw_sha256_after": "68277c250470a950d613a59c073bb3471cd8f2b64b359fa072ff9135f99eb461",
+      "normalized_sha256_before": "391467761141985170ee0382d42a1bc3d5373c3ba45d4b19c1b628becda44fb5",
+      "normalized_sha256_after": "391467761141985170ee0382d42a1bc3d5373c3ba45d4b19c1b628becda44fb5"
+    },
+    {
+      "case": "counter_deltas",
+      "equal": true,
+      "raw_sha256_before": "f94c3329e7b7ff6b3ae2bcde59ff82f172b86e99a21beca634b0476d41547d5d",
+      "raw_sha256_after": "73b614083555f7a13edfa4f8c843055eca37749ef1c75a87459336fa8ed191ec",
+      "normalized_sha256_before": "669fcaf0d78a97be1e72ff14e012b14c174e0d8d43534ac5a2d27b02a48321d9",
+      "normalized_sha256_after": "669fcaf0d78a97be1e72ff14e012b14c174e0d8d43534ac5a2d27b02a48321d9"
+    },
+    {
+      "case": "interval_limit_20000",
+      "equal": true,
+      "raw_sha256_before": "3c9f25b51c799b83112bc77ddc5318f82298209339838c72166c822f519b2424",
+      "raw_sha256_after": "63c25aa9260744efef3ad42a9414ebea7db7d674009ae2455f90d1c1833e481e",
+      "normalized_sha256_before": "c376bf5e4aae56e5f4bc558c4d70e8aef759ca1ea476f96a10e5eaba4ad66ab5",
+      "normalized_sha256_after": "c376bf5e4aae56e5f4bc558c4d70e8aef759ca1ea476f96a10e5eaba4ad66ab5"
+    },
+    {
+      "case": "menu_start_false",
+      "equal": true,
+      "raw_sha256_before": "10f5a83abc724eefde77d750e53c86f2d1b7c8510529a7ab33b1e8419cd06921",
+      "raw_sha256_after": "3228a364b4c230d92cc820aba5710b1f7f646f85c9339b5e39d781a06d72d8e3",
+      "normalized_sha256_before": "845b39ffd7d93767563a8cad355417d7e6e789b7972d988dfcb5ac10c728cf7f",
+      "normalized_sha256_after": "845b39ffd7d93767563a8cad355417d7e6e789b7972d988dfcb5ac10c728cf7f"
+    },
+    {
+      "case": "menu_start_true",
+      "equal": true,
+      "raw_sha256_before": "b2736e2323e3fd0ee5e47a2a02781d9f5d2e78b107610f28b0cc65add25b48e1",
+      "raw_sha256_after": "6ef86a0ca552473bd288cefe436e03dcd6dd796b50c54392dddd1ec3d93b952d",
+      "normalized_sha256_before": "f061263b3898736c494c2d9bbcf59f737216d2da76b78584aa1a40c70bf6173b",
+      "normalized_sha256_after": "f061263b3898736c494c2d9bbcf59f737216d2da76b78584aa1a40c70bf6173b"
+    },
+    {
+      "case": "menu_off_false",
+      "equal": true,
+      "raw_sha256_before": "722c5f57c043f035c227fc1393c7c231ea215a6ddb0be019828188a2c1971908",
+      "raw_sha256_after": "3bb5ab3b8adce2432914de8716ca12adbd6eb4e5849a58ce65ed6ded54a8745f",
+      "normalized_sha256_before": "229ca9642abbd3f6a0297ff9dd30fd9f1a4d6638d176a927fb54da649e3da4ab",
+      "normalized_sha256_after": "229ca9642abbd3f6a0297ff9dd30fd9f1a4d6638d176a927fb54da649e3da4ab"
+    },
+    {
+      "case": "menu_off_true",
+      "equal": true,
+      "raw_sha256_before": "1b052332a5b6319e5d4c7659fb2eb984093102cf71466a2be4273883eb35a69a",
+      "raw_sha256_after": "02a21d4aa615235dc8de796036c0b0e663ba86f6cf9ad4e5b01dc88e59cd49d1",
+      "normalized_sha256_before": "daacdd38e84230f87fda52f866800687358d07a7a0aa1102d4ec286ec4ffe256",
+      "normalized_sha256_after": "daacdd38e84230f87fda52f866800687358d07a7a0aa1102d4ec286ec4ffe256"
+    },
+    {
+      "case": "dx9host_fallback",
+      "equal": true,
+      "raw_sha256_before": "4a8fb5096bb9c87d62c469d7d3f2926eaa6d5f14a9f6ac07a01639b8f3b7f2ff",
+      "raw_sha256_after": "88721db1df324982058176b38d69bd2f4b09601c98e43520da41de989557b4b1",
+      "normalized_sha256_before": "0d8eb4803b959fca92fd435c1bd6051715a5387fac2065b038e82a8383bc566e",
+      "normalized_sha256_after": "0d8eb4803b959fca92fd435c1bd6051715a5387fac2065b038e82a8383bc566e"
+    },
+    {
+      "case": "start_active_noop",
+      "equal": true,
+      "raw_sha256_before": "862e70499eace44234bb747a299a08fb5851867935ef5bb087affbb402a74db5",
+      "raw_sha256_after": "2de0f3429d852fc8b17176f6e8197ebac313a8b4592a0973b0baa92f5d710625",
+      "normalized_sha256_before": "d969d990339be198559d8848f39673ba8c3ec91de4cffedcdd6811054334ee78",
+      "normalized_sha256_after": "d969d990339be198559d8848f39673ba8c3ec91de4cffedcdd6811054334ee78"
+    },
+    {
+      "case": "file_failure_logs_only",
+      "equal": true,
+      "raw_sha256_before": "44f05c6f04d22d3106287fc8715b133d3c8e942a3ea23183eb508795ec2ec3cc",
+      "raw_sha256_after": "178fd2ef30ea6eb2638f671ede00da2a48275313178594c26738f21528af452b",
+      "normalized_sha256_before": "dc7f5069f669ac990cb9041e4f9424295e35e48f1ac3b50d3e4b4d39b728026b",
+      "normalized_sha256_after": "dc7f5069f669ac990cb9041e4f9424295e35e48f1ac3b50d3e4b4d39b728026b"
+    },
+    {
+      "case": "file_path_resolution",
+      "equal": true,
+      "raw_sha256_before": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+      "raw_sha256_after": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+      "normalized_sha256_before": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+      "normalized_sha256_after": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d"
+    }
+  ],
+  "source_sha256": {
+    "OptiScaler/telemetry/LemmylevniMeasure.cpp": "8875a1d478d17da8b9451d65b4c54850f63b574abff57a692d9aed05642b5b48",
+    "OptiScaler/telemetry/LemmylevniMeasure.h": "4de149819e2ff1aba340d9fbe1b97ebe398f0bb9d353181ded40c9d648a9894f",
+    "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
+    "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+    "OptiScaler/telemetry/MfgTelemetry.h": "79f28a0417ec8a4e8b17ea32d1babfcde92e87727abc7e80d1cfb8f9d065a2f9",
+    "OptiScaler/LogFilePath.h": "754ccdc402924b76c1dec5cafd84bbb131077b4163738b4dd7b7fdac15332091",
+    "OptiScaler/menu/MfgTelemetryMenu.h": "cd097fd5012203454f40e55dde74872698f1d13479aaf1ca2da8338b802b57d0",
+    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
+    "OptiScaler/include/imgui/imgui.cpp": "50e0de8ea62cb3fde45b7c33d23f71d3bc664535c02a95fe18c3dda8658b3336",
+    "OptiScaler/include/imgui/imgui_draw.cpp": "775a8b011b2a6dc9f86c15571d683fad8b8111f4dc1e15c6d71e277deb0c05df",
+    "OptiScaler/include/imgui/imgui_tables.cpp": "5c8c575481cc5352510ed55d4dbddfd458268857c1d3be55d8d0ae8c86ad13fe",
+    "OptiScaler/include/imgui/imgui_widgets.cpp": "146a7abd93ba117be35ed908d4277fac30f824d1b5ab694993fce8020a1da867"
+  },
+  "expected_legacy_cases": [
+    "statistics_600",
+    "collect_600",
+    "inactive_no_lock_write",
+    "deadline_false",
+    "deadline_true",
+    "counter_deltas",
+    "interval_limit_20000",
+    "menu_start_false",
+    "menu_start_true",
+    "menu_off_false",
+    "menu_off_true",
+    "dx9host_fallback",
+    "start_active_noop",
+    "file_failure_logs_only",
+    "file_path_resolution"
+  ],
+  "expected_experimental_cases": [
+    "experimental-default",
+    "experimental-configured-deltas",
+    "experimental-disabled-ffx-count",
+    "experimental-upper-limits",
+    "experimental-rounding-low",
+    "experimental-finish-time-settings"
+  ],
+  "normalization": [
+    "header version 1.1.4 to 1.1.5",
+    "header wall-clock date only",
+    "NR label 100 ms sınırı to süre sınırı",
+    "one experimental summary/log line"
+  ],
+  "raw_measurement_values_normalized": false,
+  "actual_measure_cpp_bytes_unchanged": true,
+  "shared_headers": "Both binaries use actual working-tree headers; only Measure.cpp and version-specific C2 output contracts differ",
+  "boundary_algorithms_reimplemented": false,
+  "windows_executed": false,
+  "hardware_gpu_executed": false,
+  "game_executed": false,
+  "source_unchanged": true,
+  "legacy_cases_passed": 15,
+  "experimental_cases_passed": 6,
+  "closed_equal": 15
+}
