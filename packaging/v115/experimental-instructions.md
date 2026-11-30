@@ -11,3 +11,5 @@ Her testte "FPS katmanında Lemmylevni durum satırı" açık olsun. Çevrimiçi
 | F5 güven eşikleri | NR → Motion engine = F5 | %15 / %10 | F5 + MFG takılıyorsa | reddetme %25, geri dönme %15; durum satırında "MFG uygun: hayır" azalmalı |
 | F5 çok reddederse FidelityFX'e geç | NR → Motion engine = F5 | kapalı | eşik değişikliği yetmezse | log'da F5-AUTO-FFX; durum satırında "Hareket: Legacy" |
 | OpenGL XeFG giriş beklemesi | MFG telemetri ve gecikme | 0 ms (kapalı) | yalnız OpenGL oyun + XeFG | 8 ms; ölçümde "yetişmedi" sayısı |
+
+60 saniyelik ölçüm artık varsayılan menü modunda da biter (1.1.4'te bitmiyordu).
