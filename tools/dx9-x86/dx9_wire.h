@@ -25,6 +25,11 @@ constexpr DWORD AnswerTimeoutMs = 30000, GpuWaitMs = 20000;
 // Initial model/presenter startup has its own budget. Once the first frame is
 // acknowledged, the entire frame post + ACK uses one monotonic deadline.
 constexpr DWORD GameplaySoftMs = 75, GameplayAnswerTimeoutMs = 200;
+// A late answer does not revoke ownership of shared inputs. Keep the original
+// request alive for this additional bounded interval; never renew it on a poll.
+constexpr DWORD LateRetirementMs = 5000, StartupFrameAnswerTimeoutMs = 2000;
+constexpr uint64_t StartupFrameCount = 120, LateWindowFrames = 600;
+constexpr unsigned MaxLateRequests = 10;
 
 enum class Kind : uint32_t
 {
@@ -262,7 +267,7 @@ struct TransferFailure
 };
 inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, bool write, uint64_t deadline,
                           bool allowReadyCompletion = false, bool* issued = nullptr, TransferFailure* failure = nullptr,
-                          std::atomic_bool* writeAttempted = nullptr)
+                          std::atomic_bool* writeAttempted = nullptr, uint64_t admissionDeadline = UINT64_MAX)
 {
     if (failure) *failure = {};
     const auto failed = [&](TransferFailure::Point point, DWORD error, uint32_t transferred = 0, DWORD waitResult = 0)
@@ -297,7 +302,12 @@ inline bool TransferUntil(HANDLE pipe, HANDLE peer, void* data, uint32_t size, b
     while (transferred < size)
     {
         const DWORD remaining = Remaining(deadline);
-        if (!remaining && !allowReadyCompletion)
+        // A worker can be descheduled during allocation. Check admission at the
+        // actual first WriteFile boundary, while allowing an already-started
+        // header/body to finish without cancelling or duplicating bytes.
+        const bool admissionExpired = write && writeAttempted &&
+            !writeAttempted->load(std::memory_order_acquire) && !Remaining(admissionDeadline);
+        if (admissionExpired || (!remaining && !allowReadyCompletion))
         {
             SetLastError(ERROR_TIMEOUT);
             return failed(TransferFailure::Point::BeforeIo, ERROR_TIMEOUT, transferred);
@@ -370,7 +380,8 @@ inline bool Receive(HANDLE p, HANDLE peer, void* b, uint32_t n, DWORD t = IpcTim
 // A request is a post and the collection of its answer. The game side may post a frame, let the game
 // run, and collect the answer at its next Present; it collects before anything else uses the pipe.
 inline bool PostUntil(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, uint64_t deadline,
-                      bool* issued = nullptr, TransferFailure* failure = nullptr, std::atomic_bool* writeAttempted = nullptr)
+                      bool* issued = nullptr, TransferFailure* failure = nullptr, std::atomic_bool* writeAttempted = nullptr,
+                      uint64_t admissionDeadline = UINT64_MAX)
 {
     Header h;
     h.kind = kind;
@@ -380,8 +391,9 @@ inline bool PostUntil(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32
         if (failure) *failure = {TransferFailure::Point::Header, ERROR_INVALID_DATA};
         return false;
     }
-    return TransferUntil(p, peer, &h, sizeof(h), true, deadline, false, issued, failure, writeAttempted) &&
-           (!bytes || TransferUntil(p, peer, const_cast<void*>(body), bytes, true, deadline, false, issued, failure, writeAttempted));
+    return TransferUntil(p, peer, &h, sizeof(h), true, deadline, false, issued, failure, writeAttempted, admissionDeadline) &&
+           (!bytes || TransferUntil(p, peer, const_cast<void*>(body), bytes, true, deadline, false,
+                                    issued, failure, writeAttempted, admissionDeadline));
 }
 inline bool Post(HANDLE p, HANDLE peer, Kind kind, const void* body, uint32_t bytes, DWORD timeoutMs = IpcTimeoutMs)
 {

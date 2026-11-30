@@ -65,7 +65,7 @@ int main(int argc, char** argv)
         return 0;
     }
     bool valid=test=="exact" || test=="partial-read" || test=="partial-write" ||
-               test=="74" || test=="76" || test=="199" || test=="startup-slow" || test=="late-transport";
+               test=="74" || test=="76" || test=="199" || test=="201" || test=="startup-slow" || test=="late-transport";
     if((result==Exchange::State::Ready)!=valid) return 4;
     if(valid && (exchange.active || !(reply.key.Identity()==identity) ||
                  exchange.discarded!=(slow || reply.completedAt>soft || test=="late-transport"))) return 5;

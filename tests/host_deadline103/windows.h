@@ -31,6 +31,8 @@ inline unsigned waitNumber=0, pauseAt=0, finalAt=0, killCount=0, cancelCount=0, 
 inline uint64_t workerStartTick=1000;
 inline unsigned ioCalls=0;
 inline DWORD writeError=0,readError=0,waitError=0,resultError=0,cleanupError=0,exitCode=7;
+inline DWORD pipeError=0;
+inline bool peerWaitFailure=false;
 inline bool zeroCount=false,terminateFails=false;
 inline bool pauseBeforeRun=false,pauseBeforeTransfer=false,pauseAtFirstWrite=false;
 inline uint64_t resumeTick=0;
@@ -60,9 +62,15 @@ inline BOOL CloseHandle(HANDLE h){if(h!=&Fixture::pipe && h!=&Fixture::peer)dele
 inline BOOL ResetEvent(HANDLE h){static_cast<Fixture::Event*>(h)->set=false;return TRUE;}
 inline BOOL SetEvent(HANDLE h){static_cast<Fixture::Event*>(h)->set=true;return TRUE;}
 inline DWORD WaitForSingleObject(HANDLE h,DWORD timeout){
+ if(h==&Fixture::peer&&Fixture::peerWaitFailure){SetLastError(6);return WAIT_FAILED;}
  if(static_cast<Fixture::Event*>(h)->set)return WAIT_OBJECT_0;
  Fixture::now+=timeout;return WAIT_TIMEOUT;
 }
+inline BOOL PeekNamedPipe(HANDLE,void*,DWORD,DWORD*,DWORD*,DWORD*){
+ if(Fixture::pipeError){SetLastError(Fixture::pipeError);return FALSE;}
+ return TRUE;
+}
+inline BOOL GetExitCodeThread(HANDLE,DWORD* code){*code=1;return TRUE;}
 inline BOOL StartIo(void* data,DWORD n,bool write){
  Fixture::target=static_cast<unsigned char*>(data);Fixture::count=std::min<DWORD>(n,16);
  Fixture::writing=write;Fixture::cancelled=false;SetLastError(ERROR_IO_PENDING);return FALSE;

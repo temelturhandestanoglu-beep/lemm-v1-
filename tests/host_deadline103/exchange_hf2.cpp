@@ -118,7 +118,8 @@ int main(int argc, char** argv)
     if (name == "zero-time") reply.completedAt = 0;
     if (name == "early-time") reply.completedAt = 999;
     if (name == "future-time") reply.completedAt = 1001;
-    if (name == "late-time") reply.completedAt = 1201;
+    // The hard identity timestamp boundary is final retirement, not a recoverable late answer.
+    if (name == "late-time") reply.completedAt = 6201;
     if (name == "no-wire" || name == "no-wire-cleanup" || name == "control-no-wire") workerStartTick = 1200;
     if (name == "no-wire-cleanup") cleanupError = 123;
     if (name == "post-error" || name == "terminate-fails") writeError = 5;
@@ -133,7 +134,7 @@ int main(int argc, char** argv)
     pauseBeforeTransfer = name == "prewrite-no-wire";
     pauseAtFirstWrite = name == "attempted-zero-byte";
     const bool pollWhilePaused = pauseBeforeRun || pauseBeforeTransfer || pauseAtFirstWrite;
-    if (pollWhilePaused) resumeTick = 1200;
+    if (pollWhilePaused) resumeTick = name == "attempted-zero-byte" ? 6200 : 1200;
     if (pauseAtFirstWrite) perPart = 1;
     const bool pause = pauseTransfer || pollWhilePaused;
     hang = name == "partial-write-timeout";
@@ -154,12 +155,17 @@ int main(int argc, char** argv)
         {
             now = 1200;
             const auto observed = exchange.Poll(1200);
-            const auto expected = name == "attempted-zero-byte" ? Exchange::State::Fault : Exchange::State::Pending;
+            const auto expected = name == "attempted-zero-byte" ? Exchange::State::Late : Exchange::State::Pending;
             if (observed != expected)
                 std::cerr << "hard poll state=" << int(observed) << " expected=" << int(expected)
                           << " ioCalls=" << ioCalls << "\n";
             pendingOk &= observed == expected && now == 1200 && exchange.active && !killCount && !cancelCount &&
                 !exchange.Begin(&Fixture::pipe, &Fixture::peer, Kind::LifecycleFrame, &request, sizeof(request), 1200, 1275, 1400);
+            if (name == "attempted-zero-byte")
+            {
+                now = 6200;
+                pendingOk &= exchange.Poll(6200) == Exchange::State::Fault && exchange.active && !killCount && !cancelCount;
+            }
         }
         if (name == "pending-snapshot") now = 1250;
         Wake();

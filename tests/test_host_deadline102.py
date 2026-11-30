@@ -162,6 +162,7 @@ int main(int argc,char** argv){
 
 ACK = r'''
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <concepts>
 #include <cstdint>
@@ -170,6 +171,8 @@ ACK = r'''
 #include <string>
 using DWORD=unsigned;using UINT=unsigned;using HANDLE=void*;using Clock=std::chrono::steady_clock;using ULONGLONG=uint64_t;using LPARAM=intptr_t;using HWND=void*;
 constexpr unsigned AnswerTimeoutMs=30000,GameplayAnswerTimeoutMs=200,GameplaySoftMs=75,StateSourcePacing=8,StateMenu=1,HostDeferred=4,HostDepth=1,HostPackedDepth=2,DXGI_FORMAT_R32_FLOAT=41,DUPLICATE_SAME_ACCESS=2,DUPLICATE_CLOSE_SOURCE=1;
+constexpr unsigned StartupFrameAnswerTimeoutMs=2000,LateRetirementMs=5000,MaxLateRequests=10;
+constexpr uint64_t StartupFrameCount=120,LateWindowFrames=600;
 constexpr bool FALSE=false;
 #define KANE_DIAG(...)
 enum class Result{Ready=1,Presented=2,Failed=3,DeviceLost=4,Unhooked=5,Deferred=6,NativeFallback=7};enum class Kind{Frame,Drop,Build,Depth,LifecycleFrame};
@@ -211,23 +214,25 @@ bool DuplicateHandle(int,HANDLE,int,HANDLE*out,int,bool,unsigned flags){
 template<class...T>void Log(const char*,T...){}
 HWND takenSurface=nullptr;constexpr unsigned GA_PARENT=1,surfaceRequest=2;
 bool IsWindow(HWND){return false;}HWND GetAncestor(HWND,unsigned){return nullptr;}void PostMessageW(HWND,unsigned,unsigned,LPARAM){}
-// Hard-failure injection at the worker boundary. 103 exercises live soft-to-hard worker progress.
+// Terminal failure injection at the worker boundary. Healthy late deadlines and
+// actual partial I/O use the production Exchange in test_dx9_late_113/exchange_hf2.
 struct Exchange {
- enum class State {Pending,Ready,Fault,NotIssued};
- bool active=false,discarded=false,softFixture=false;
+ enum class State {Pending,Ready,Fault,NotIssued,Late};
+ bool active=false,discarded=false,softFixture=false,late=false,lateReported=false;
+ bool TakeLateNotice(){if(!late||lateReported)return false;lateReported=true;return true;}
  bool noWireFixture=false;LifecycleFrame unposted;
  bool NotIssuedRequest(LifecycleFrame& out) const {if(!noWireFixture||active)return false;out=unposted;return true;}
  uint64_t hard=1200,soft=1075;Kind kind=Kind::LifecycleFrame;Ack ack{};double sendMs=0,waitMs=0;
  State state=State::Fault;
  bool Begin(int p,int peer,Kind k,const void* body,unsigned bytes,uint64_t,uint64_t limit,uint64_t deadline){
-  kind=k;hard=deadline;soft=limit;bool issued=false;
+  kind=k;hard=deadline;soft=limit;late=lateReported=false;bool issued=false;
   state=RequestUntil(p,peer,k,body,bytes,ack,deadline,&issued)?State::Ready:State::Fault;
   active=issued;return issued;
  }
  State Poll(uint64_t limit){
   if(noWireFixture){active=false;state=State::NotIssued;return state;}
   if(kind==Kind::LifecycleFrame){
-   if(softFixture&&!collectOk&&tick<hard){if(!discarded)tick=std::min(limit,soft);discarded=true;return State::Pending;}
+   if(softFixture&&!collectOk&&tick<hard+LateRetirementMs){if(!discarded)tick=std::min(limit,soft);discarded=true;late=tick>=hard;return late?State::Late:State::Pending;}
    state=CollectFrame(1,1,123,4,7,ack,hard,1000)?State::Ready:State::Fault;
   }
   active=false;return state;
@@ -247,6 +252,8 @@ struct Probe {
  unsigned ackSamples=0,currentWaitSamples=0;double ackWaitSumMs=0,ackWaitMaxMs=0,ackAgeSumMs=0,ackAgeMaxMs=0;
  Clock::time_point pendingPosted=Clock::now();
  Exchange exchange;bool dropRequested=false,childHidden=false,exchangeSoftReported=false;
+ uint64_t frame=120,presentAttempt=200,warmupLastPresent=120;
+ std::array<uint64_t,MaxLateRequests+1> lateFrames{};size_t lateCount=0;
  void ReportExchange(const char*){}
  void NativeSurface(bool v){childHidden=v;}
  void MenuChanged(bool){}
@@ -360,6 +367,9 @@ int main(int argc,char**argv){std::string test=argv[1];Stage s;
 
 def bridge_helpers(bridge):
     markers = ['uint64_t SoftLimit(', 'bool Receipt(', 'bool DrainControl(', 'bool Control(']
+    for marker in ('DWORD FrameAnswerBudgetMs(', 'uint64_t FrameDeadline(', 'bool NoteLate('):
+        if '    '+marker in bridge:
+            markers.append(marker)
     if '    bool RetireNotIssued(' in bridge:
         markers.append('bool RetireNotIssued(')
     return '\n'.join(definition(bridge, '    '+marker) for marker in markers)

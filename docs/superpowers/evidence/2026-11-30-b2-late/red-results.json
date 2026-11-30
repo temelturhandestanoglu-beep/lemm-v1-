@@ -1,0 +1,115 @@
+{
+  "revision": "13618158c033429e921c77a0c854d4480dc97499",
+  "cases": [
+    {
+      "case": "T1-250ms-ack-retires-without-quarantine",
+      "exit_code": 1,
+      "output": "FAIL valid 250 ms ACK must retire input without killing helper pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1250"
+    },
+    {
+      "case": "T1-250ms-pending-is-late",
+      "exit_code": 1,
+      "output": "FAIL healthy in-flight request at 225 ms must return Late pending=121 active=1 disabled=0 quarantine=0 hostKills=0 workerKills=1 captures=0 releases=0 tick=1225"
+    },
+    {
+      "case": "T2-6000ms-stall-quarantines",
+      "exit_code": 1,
+      "output": "FAIL stall must remain recoverable at 250 ms before 6000 ms fault pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=7000"
+    },
+    {
+      "case": "T2-dead-peer-is-fault",
+      "exit_code": 0,
+      "output": "PASS T2-dead-peer-is-fault"
+    },
+    {
+      "case": "T2-broken-pipe-is-fault",
+      "exit_code": 0,
+      "output": "PASS T2-broken-pipe-is-fault"
+    },
+    {
+      "case": "T2-peer-wait-failure-is-fault",
+      "exit_code": 0,
+      "output": "PASS T2-peer-wait-failure-is-fault"
+    },
+    {
+      "case": "T3-pending-stage-never-recaptured",
+      "exit_code": 1,
+      "output": "FAIL Late must keep native rendering and one immutable stage across repeated polls pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1225"
+    },
+    {
+      "case": "T4-eleventh-late-in-600-frames-faults",
+      "exit_code": 1,
+      "output": "FAIL up to ten distinct Lates must remain recoverable pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1225"
+    },
+    {
+      "case": "T4-repeated-poll-is-one-late",
+      "exit_code": 1,
+      "output": "FAIL Late must keep native rendering and one immutable stage across repeated polls pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1225"
+    },
+    {
+      "case": "T4-expired-lates-do-not-accumulate",
+      "exit_code": 1,
+      "output": "FAIL up to ten distinct Lates must remain recoverable pending=0 active=1 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1225"
+    },
+    {
+      "case": "T5-second-startup-frame-1500ms-ack",
+      "exit_code": 1,
+      "output": "FAIL already acknowledged startup frame must still tolerate 1500 ms initialization pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=2500"
+    },
+    {
+      "case": "T5-game-present120-still-warmup",
+      "exit_code": 1,
+      "output": "FAIL already acknowledged startup frame must still tolerate 1500 ms initialization pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=2500"
+    },
+    {
+      "case": "T5-game-present121-marks-late",
+      "exit_code": 1,
+      "output": "FAIL already acknowledged startup frame must still tolerate 1500 ms initialization pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=2500"
+    },
+    {
+      "case": "T5-restarted-host-warmup",
+      "exit_code": 1,
+      "output": "FAIL already acknowledged startup frame must still tolerate 1500 ms initialization pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=2500"
+    },
+    {
+      "case": "T5-startup-control-keeps30s",
+      "exit_code": 0,
+      "output": "PASS T5-startup-control-keeps30s"
+    },
+    {
+      "case": "late-session-mismatch-faults",
+      "exit_code": 1,
+      "output": "FAIL late ACK must be read and rejected for the actual identity mismatch pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1250"
+    },
+    {
+      "case": "late-generation-mismatch-faults",
+      "exit_code": 1,
+      "output": "FAIL late ACK must be read and rejected for the actual identity mismatch pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1250"
+    },
+    {
+      "case": "late-frame-mismatch-faults",
+      "exit_code": 1,
+      "output": "FAIL late ACK must be read and rejected for the actual identity mismatch pending=0 active=0 disabled=1 quarantine=1 hostKills=1 workerKills=1 captures=0 releases=0 tick=1250"
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "production_exchange_included": true,
+  "production_bridge_class_extracted": true,
+  "production_methods_replaced": [
+    "    bool Connect(",
+    "    static DWORD WINAPI StartHost(",
+    "    bool Surface(",
+    "    bool Ensure(",
+    "    void ReportExchange("
+  ],
+  "production_sha256": {
+    "tools/dx9-x86/bridge.h": "f3ef856382867993fecca1dc878853e7bf20624e4bcdb99d6e2c99854234fa85",
+    "tools/dx9-x86/dx9_exchange.h": "dd7f98fe164dcbfedb243b5a71ca37478c8a840c9e503b4c68e6d8b00304c42d",
+    "tools/dx9-x86/dx9_wire.h": "99944f04d37c35607f31ddb2b58a1ef24d112ad4f432cda3bd28f16f43a8a762"
+  },
+  "sanitizers": [
+    "address",
+    "undefined"
+  ]
+}

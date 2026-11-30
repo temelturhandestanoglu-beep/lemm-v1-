@@ -765,6 +765,9 @@ template <class Api> struct Bridge
     Exchange exchange;
     bool exchangeSoftReported = false;
     uint64_t presentAttempt = 0;
+    uint64_t warmupLastPresent = StartupFrameCount;
+    std::array<uint64_t, MaxLateRequests + 1> lateFrames {};
+    size_t lateCount = 0;
     bool childHidden = false, dropRequested = false;
     bool frameAcknowledged = false;
     bool localIpcSkipped = false, stageSetupPending = false;
@@ -878,6 +881,19 @@ template <class Api> struct Bridge
         return known != intervals.end() ? known->second : 1;
     }
 
+    DWORD FrameAnswerBudgetMs() const
+    {
+        return presentAttempt <= warmupLastPresent ? StartupFrameAnswerTimeoutMs : GameplayAnswerTimeoutMs;
+    }
+
+    uint64_t FrameDeadline() const
+    {
+        const auto budget = FrameAnswerBudgetMs();
+        // Warmup extends only the frame answer, from this Present's existing
+        // start. Build/Depth keep their original startup/control deadlines.
+        return activeIpcDeadline ? activeIpcDeadline + (budget - GameplayAnswerTimeoutMs) : Deadline(budget);
+    }
+
     uint64_t IpcDeadline() const
     {
         return activeIpcDeadline ? activeIpcDeadline :
@@ -936,13 +952,13 @@ template <class Api> struct Bridge
         const auto now = GetTickCount64();
         // Capture before any disk write: logging must not move the phase/time
         // observation forward, or turn a later phase into an earlier timestamp.
-        const bool localHard = !terminal && attempted && request.hardDeadline && now >= request.hardDeadline;
+        const bool localHard = !terminal && attempted && request.retirementDeadline && now >= request.retirementDeadline;
         Log("HF2-IPC boundary=%s session=%llu generation=%llu frame=%llu kind=%u terminal=%u "
-            "budgetStart=%llu requestStart=%llu workerStart=%llu soft=%llu hard=%llu observed=%llu "
+            "budgetStart=%llu requestStart=%llu workerStart=%llu soft=%llu hard=%llu retire=%llu observed=%llu "
             "writeAttempted=%u localHardExpired=%u",
             boundary, host.session, generation, pending, unsigned(request.kind), unsigned(terminal),
             request.budgetStartedAt, request.requestStartedAt, terminal ? report.workerStartedAt : 0ull,
-            request.softDeadline, request.hardDeadline, now, unsigned(attempted), unsigned(localHard));
+            request.softDeadline, request.hardDeadline, request.retirementDeadline, now, unsigned(attempted), unsigned(localHard));
         if (terminal)
         {
             const char* stage = report.stage == Exchange::Stage::Post ? "post" :
@@ -979,9 +995,30 @@ template <class Api> struct Bridge
             phase.detail, HostProgress::Name(phase.failurePhase), phase.failureCode, phase.failureFrame);
     }
 
+    bool NoteLate()
+    {
+        if (!exchange.TakeLateNotice()) return true;
+        size_t kept = 0;
+        for (size_t i = 0; i < lateCount; ++i)
+            if (presentAttempt >= lateFrames[i] && presentAttempt - lateFrames[i] < LateWindowFrames)
+                lateFrames[kept++] = lateFrames[i];
+        lateCount = kept;
+        lateFrames[lateCount++] = presentAttempt;
+        ReportExchange("late");
+        Log("host answer late: %zu distinct requests in the last %llu game frames; shared input remains owned",
+            lateCount, LateWindowFrames);
+        if (lateCount > MaxLateRequests)
+        {
+            Fault("more than ten late answers in six hundred game frames");
+            return false;
+        }
+        return true;
+    }
+
     bool Receipt(uint64_t deadline)
     {
         const auto state = exchange.Poll(SoftLimit(deadline));
+        if ((state == Exchange::State::Late || state == Exchange::State::Ready) && !NoteLate()) return false;
         if (state == Exchange::State::Ready)
         {
             if (exchange.discarded || !pending || pending == 1 || pending % 600 == 0)
@@ -999,7 +1036,7 @@ template <class Api> struct Bridge
         if (state == Exchange::State::Fault)
         {
             ReportExchange("fault");
-            Fault("host request failed or reached its hard deadline; see HF2-IPC and HF2-PHASE");
+            Fault("host request failed or reached its retirement deadline; see HF2-IPC and HF2-PHASE");
         }
         else
         {
@@ -1120,8 +1157,12 @@ template <class Api> struct Bridge
             link = Link::Up;
             sinceStart = 0;
             frameAcknowledged = false;
+            warmupLastPresent = presentAttempt + StartupFrameCount - 1;
+            lateCount = 0;
             pipelined = Setting(L"Pipelined", true);
             Log("host %u connected for window %p", status.hostStarts, window);
+            Log("host warmup API unavailable; frame requests in first %llu game Presents use %lu ms answer deadline (%lu ms soft)",
+                StartupFrameCount, StartupFrameAnswerTimeoutMs, GameplaySoftMs);
         }
         return link == Link::Up;
     }
@@ -1398,11 +1439,11 @@ template <class Api> struct Bridge
         }
         pendingPosted = Clock::now();
         pendingStartedAt = GetTickCount64();
-        pendingDeadline = IpcDeadline();
+        pendingDeadline = FrameDeadline();
         pendingWaitCurrent = childHidden || sourcePacing.WaitForCurrentFrame(pipelined);
         // Set ownership before posting: even a partial write may reach the host.
         pending = request.id;
-        const uint64_t soft = SoftLimit(pendingDeadline);
+        const uint64_t soft = pendingDeadline - (FrameAnswerBudgetMs() - GameplaySoftMs);
         const FrameLifecycle::FrameIdentity identity {host.session, thisPresent, thisPresent, generation, 1};
         const LifecycleFrame packet {request, FrameKey::From(identity), soft};
         const bool issued = exchange.Begin(host.pipe.value, host.process.value, Kind::LifecycleFrame, &packet,

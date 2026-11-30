@@ -32,6 +32,8 @@ int main(int argc,char** argv){
     }
     if(test=="bridge-hard-stall"){
         tick=1200;
+        if(show()!=41 || p.disabled || p.quarantined || p.host.kills || releases || p.pending!=7)return 7;
+        tick=6200;
         if(show()!=41 || !p.disabled || !p.quarantined || !p.stage.frozen || p.host.kills!=1 || releases)return 3;
         p.Drop();if(releases)return 4;
         p.host.exited=true;p.Drop();return releases!=1;

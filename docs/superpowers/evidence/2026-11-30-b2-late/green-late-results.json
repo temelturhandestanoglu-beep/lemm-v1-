@@ -1,0 +1,115 @@
+{
+  "revision": "b13b1d820cb8577797ba8b3ae012a31d591aeb97",
+  "cases": [
+    {
+      "case": "T1-250ms-ack-retires-without-quarantine",
+      "exit_code": 0,
+      "output": "PASS T1-250ms-ack-retires-without-quarantine"
+    },
+    {
+      "case": "T1-250ms-pending-is-late",
+      "exit_code": 0,
+      "output": "PASS T1-250ms-pending-is-late"
+    },
+    {
+      "case": "T2-6000ms-stall-quarantines",
+      "exit_code": 0,
+      "output": "PASS T2-6000ms-stall-quarantines"
+    },
+    {
+      "case": "T2-dead-peer-is-fault",
+      "exit_code": 0,
+      "output": "PASS T2-dead-peer-is-fault"
+    },
+    {
+      "case": "T2-broken-pipe-is-fault",
+      "exit_code": 0,
+      "output": "PASS T2-broken-pipe-is-fault"
+    },
+    {
+      "case": "T2-peer-wait-failure-is-fault",
+      "exit_code": 0,
+      "output": "PASS T2-peer-wait-failure-is-fault"
+    },
+    {
+      "case": "T3-pending-stage-never-recaptured",
+      "exit_code": 0,
+      "output": "PASS T3-pending-stage-never-recaptured"
+    },
+    {
+      "case": "T4-eleventh-late-in-600-frames-faults",
+      "exit_code": 0,
+      "output": "PASS T4-eleventh-late-in-600-frames-faults"
+    },
+    {
+      "case": "T4-repeated-poll-is-one-late",
+      "exit_code": 0,
+      "output": "PASS T4-repeated-poll-is-one-late"
+    },
+    {
+      "case": "T4-expired-lates-do-not-accumulate",
+      "exit_code": 0,
+      "output": "PASS T4-expired-lates-do-not-accumulate"
+    },
+    {
+      "case": "T5-second-startup-frame-1500ms-ack",
+      "exit_code": 0,
+      "output": "PASS T5-second-startup-frame-1500ms-ack"
+    },
+    {
+      "case": "T5-game-present120-still-warmup",
+      "exit_code": 0,
+      "output": "PASS T5-game-present120-still-warmup"
+    },
+    {
+      "case": "T5-game-present121-marks-late",
+      "exit_code": 0,
+      "output": "PASS T5-game-present121-marks-late"
+    },
+    {
+      "case": "T5-restarted-host-warmup",
+      "exit_code": 0,
+      "output": "PASS T5-restarted-host-warmup"
+    },
+    {
+      "case": "T5-startup-control-keeps30s",
+      "exit_code": 0,
+      "output": "PASS T5-startup-control-keeps30s"
+    },
+    {
+      "case": "late-session-mismatch-faults",
+      "exit_code": 0,
+      "output": "PASS late-session-mismatch-faults"
+    },
+    {
+      "case": "late-generation-mismatch-faults",
+      "exit_code": 0,
+      "output": "PASS late-generation-mismatch-faults"
+    },
+    {
+      "case": "late-frame-mismatch-faults",
+      "exit_code": 0,
+      "output": "PASS late-frame-mismatch-faults"
+    }
+  ],
+  "windows_executed": false,
+  "gpu_executed": false,
+  "production_exchange_included": true,
+  "production_bridge_class_extracted": true,
+  "production_methods_replaced": [
+    "    bool Connect(",
+    "    static DWORD WINAPI StartHost(",
+    "    bool Surface(",
+    "    bool Ensure(",
+    "    void ReportExchange("
+  ],
+  "production_sha256": {
+    "tools/dx9-x86/bridge.h": "e67f6a14fa660fbb6eb4364541b6e19fa075b74c4d98de90bbe91bcdd59e7f64",
+    "tools/dx9-x86/dx9_exchange.h": "f89c2642ddcf9f53e9545d00812848312bbba4166bf16e2cb11b0c6af71e2f8e",
+    "tools/dx9-x86/dx9_wire.h": "831b946da55458a6f8a214b5cfdaa333d73fd24687652be5c1fcd8c29520f21d"
+  },
+  "sanitizers": [
+    "address",
+    "undefined"
+  ]
+}

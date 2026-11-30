@@ -26,6 +26,7 @@ class Exchange
         // a timestamp supplied by the host. Startup requests leave this unknown.
         bool gameplayBudget = false;
         uint64_t budgetStartedAt = 0;
+        uint64_t retirementDeadline = 0;
     };
     struct Diagnostic : RequestDiagnostic
     {
@@ -45,8 +46,9 @@ class Exchange
     Handle pipe, peer, finished, posted;
     std::array<unsigned char, sizeof(LifecycleFrame)> body {};
     uint32_t bytes = 0;
-    uint64_t started = 0, hard = 0;
+    uint64_t started = 0, hard = 0, retirement = 0;
     bool success = false, sent = false;
+    bool lateReported = false;
     uint64_t receivedAt = 0;
     RequestDiagnostic requestDiagnostic {};
     Diagnostic diagnostic {};
@@ -71,8 +73,8 @@ class Exchange
         auto& report = op.diagnostic;
         report.workerStartedAt = GetTickCount64();
         const auto begin = Clock::now();
-        op.sent = PostUntil(op.pipe.value, op.peer.value, op.kind, op.body.data(), op.bytes, op.hard,
-                            &report.issued, &report.transfer, &op.writeAttempted);
+        op.sent = PostUntil(op.pipe.value, op.peer.value, op.kind, op.body.data(), op.bytes, op.retirement,
+                            &report.issued, &report.transfer, &op.writeAttempted, op.hard);
         report.sent = op.sent;
         if (!op.sent)
         {
@@ -92,7 +94,7 @@ class Exchange
             std::memcpy(&request, op.body.data(), sizeof(request));
             LifecycleAck response;
             report.ackRead = TransferUntil(op.pipe.value, op.peer.value, &response, sizeof(response), false,
-                                           op.hard, true, nullptr, &report.transfer);
+                                           op.retirement, true, nullptr, &report.transfer);
             if (!report.ackRead)
             {
                 report.stage = Stage::Read;
@@ -112,7 +114,7 @@ class Exchange
                 if (response.ack.frame != request.frame.id) mismatch |= AckFrame;
                 if (!response.completedAt) mismatch |= AckTimeZero;
                 if (response.completedAt < op.started) mismatch |= AckTimeBeforeStart;
-                if (response.completedAt > op.hard) mismatch |= AckTimeAfterHard;
+                if (response.completedAt > op.retirement) mismatch |= AckTimeAfterHard;
                 if (response.completedAt > GetTickCount64()) mismatch |= AckTimeFuture;
                 op.success = mismatch == 0;
                 if (!op.success) { report.stage = Stage::Validation; report.win32Error = ERROR_INVALID_DATA; }
@@ -126,7 +128,7 @@ class Exchange
         else if (op.sent)
         {
             report.ackRead = TransferUntil(op.pipe.value, op.peer.value, &op.ack, sizeof(op.ack), false,
-                                           op.hard, false, nullptr, &report.transfer);
+                                           op.retirement, false, nullptr, &report.transfer);
             if (!report.ackRead)
             {
                 report.stage = Stage::Read;
@@ -144,7 +146,8 @@ class Exchange
         report.receivedAt = op.receivedAt;
         report.success = op.success;
         op.waitMs = std::chrono::duration<double, std::milli>(Clock::now() - wait).count();
-        // Also enforce hard expiry when the game stops polling (occlusion, resize or pause).
+        // Also enforce final retirement when the game stops polling. A missed
+        // answer deadline alone never cancels I/O or terminates the helper.
         if (!op.success)
         {
             report.peerObserved = true;
@@ -162,8 +165,8 @@ class Exchange
                 if (!report.terminateSucceeded) report.terminateError = GetLastError();
             }
         }
-        op.pipe.reset();
-        op.peer.reset();
+        // Poll owns handle retirement after this publication. Keeping these
+        // duplicates stable also permits a non-consuming health check in Late.
         report.finishedAt = GetTickCount64();
         SetEvent(op.finished.value); // final access; game may immediately dispatch the next request
     }
@@ -173,7 +176,7 @@ class Exchange
     Ack ack {};
     uint64_t completedAt = 0;
     double sendMs = 0, waitMs = 0;
-    bool active = false, discarded = false;
+    bool active = false, discarded = false, late = false;
     uint64_t soft = 0;
 
     bool Begin(HANDLE sourcePipe, HANDLE sourcePeer, Kind next, const void* input, uint32_t size,
@@ -197,15 +200,17 @@ class Exchange
         started = firstTick;
         soft = softLimit;
         hard = hardLimit;
+        retirement = hardLimit > UINT64_MAX - LateRetirementMs ? UINT64_MAX : hardLimit + LateRetirementMs;
         requestDiagnostic = {next, firstTick, softLimit, hardLimit,
             hardLimit >= GameplayAnswerTimeoutMs && softLimit <= hardLimit &&
             hardLimit - softLimit == GameplayAnswerTimeoutMs - GameplaySoftMs, 0};
         if (requestDiagnostic.gameplayBudget) requestDiagnostic.budgetStartedAt = hardLimit - GameplayAnswerTimeoutMs;
+        requestDiagnostic.retirementDeadline = retirement;
         diagnostic = {};
         static_cast<RequestDiagnostic&>(diagnostic) = requestDiagnostic;
         hasRequest = true;
         completedAt = 0;
-        success = discarded = false;
+        success = discarded = late = lateReported = false;
         writeAttempted.store(false, std::memory_order_relaxed);
         ResetEvent(finished.value);
         ResetEvent(posted.value);
@@ -234,23 +239,41 @@ class Exchange
         std::memcpy(&out, body.data(), sizeof(out));
         return true;
     }
-    enum class State { Pending, Ready, Fault, NotIssued };
+    // Consumed on the game thread once per request, including an ACK that is
+    // already complete on the first poll. Repeated native Presents do not add strikes.
+    bool TakeLateNotice()
+    {
+        if (!late || lateReported) return false;
+        lateReported = true;
+        return true;
+    }
+    enum class State { Pending, Ready, Fault, NotIssued, Late };
     State Poll(uint64_t callbackLimit)
     {
         const auto until = discarded ? GetTickCount64() : (std::min)(soft, callbackLimit);
-        if (WaitForSingleObject(finished.value, Remaining(until)) != WAIT_OBJECT_0)
+        const auto completion = WaitForSingleObject(finished.value, Remaining(until));
+        if (completion != WAIT_OBJECT_0)
         {
             discarded = true;
+            if (completion == WAIT_FAILED) return State::Fault;
             // A queued/descheduled lifecycle worker may not have touched the
             // pipe yet. Keep ownership local until it retires; it still uses
             // the original hard deadline and cannot renew or retry a post.
-            // Any WriteFile attempt, including a zero-byte/pending one, restores
-            // the ordinary hard-fault policy. Controls may own remote handles.
+            // Any WriteFile attempt, including a zero-byte/pending one, requires
+            // the full bounded retirement policy. Controls may own remote handles.
             if (kind == Kind::LifecycleFrame && !WriteAttempted()) return State::Pending;
-            return Remaining(hard) ? State::Pending : State::Fault;
+            if (!Remaining(retirement)) return State::Fault;
+            if (Remaining(hard)) return State::Pending;
+            if (WaitForSingleObject(peer.value, 0) != WAIT_TIMEOUT ||
+                !PeekNamedPipe(pipe.value, nullptr, 0, nullptr, nullptr, nullptr)) return State::Fault;
+            late = true;
+            return State::Late;
         }
         active = false;
         discarded |= completedAt > soft || receivedAt > soft;
+        late |= completedAt > hard || receivedAt > hard;
+        pipe.reset();
+        peer.reset();
         return success ? State::Ready : (diagnostic.notIssued ? State::NotIssued : State::Fault);
     }
 };
