@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "checkpoint": "D-source",
+  "status": "source_frozen_pending_final_gates",
+  "source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "source_tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
+  "parent_revision": "876c9802179a8484ade4d7b1cc77f501170519ee",
+  "source_branch": "work/lemmylevni-1.1.5",
+  "source_clean": true,
+  "change_scope": "Only packaging/v115/experimental-instructions.md changed: 2 added lines, 0 removed; no production code change.",
+  "changed_file": {
+    "path": "packaging/v115/experimental-instructions.md",
+    "sha256": "9c7562a24c9f0663f0f4c4319f4d843004f2c519a2b5d956f7c88f9ffd35d613"
+  },
+  "mandatory_note": "60 saniyelik ölçüm artık varsayılan menü modunda da biter (1.1.4'te bitmiyordu).",
+  "e5_included": false,
+  "accepted_items": [
+    "E1",
+    "E2",
+    "E3",
+    "E4"
+  ],
+  "previous_verified_patch_head": "46a7b544e782d1b05cce7c837273ce3ebe2afcd0",
+  "previous_verified_patch_tree": "104cd0fffe121fc03d031b33bbc3b34a10d8147d",
+  "patch": {
+    "name": "0013-D-document-default-menu-measurement-fix.patch",
+    "bytes": 1328,
+    "sha256": "bae812ced1b47a57b983b12a482986ff2b9096ebbb27bda201313d5d784c16ae"
+  },
+  "series": {
+    "count": 13,
+    "bytes": 655,
+    "sha256": "e7e36361c6bcb1915543cae6eeb7cc62e6874f0616f96e34a52401d4da8a320d",
+    "prior_12_order_and_hashes_preserved": true
+  },
+  "checksum_manifest": {
+    "name": "SHA256SUMS",
+    "bytes": 1586,
+    "sha256": "beac393c18785f7939f86cdc9f49f94d4151864a86105a42adcf9b057ef60d65"
+  },
+  "next_step": "Complete fresh final CPU and item gates on this exact source; then 9 clean native recipes with zero reused objects, package comparison to 1.1.4, 32 installer-default cases, full 102 installer transactions, final archives and prerelease only after all gates pass.",
+  "final_gate_results_claimed": false,
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

@@ -1,0 +1,22 @@
+From b885f390ef6a8266ad364555c2e809855eb46ef7 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Mon, 30 Nov 2026 23:41:30 +0300
+Subject: [PATCH] D: document the default-menu 60-second measurement fix
+
+---
+ packaging/v115/experimental-instructions.md | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/packaging/v115/experimental-instructions.md b/packaging/v115/experimental-instructions.md
+index a2c997fa8a388315e401657275089f60caec1d2a..82bd9d4af3596951a37f614b27d262fcfc903df9 100644
+--- a/packaging/v115/experimental-instructions.md
++++ b/packaging/v115/experimental-instructions.md
+@@ -11,3 +11,5 @@ Her testte "FPS katmanında Lemmylevni durum satırı" açık olsun. Çevrimiçi
+ | F5 güven eşikleri | NR → Motion engine = F5 | %15 / %10 | F5 + MFG takılıyorsa | reddetme %25, geri dönme %15; durum satırında "MFG uygun: hayır" azalmalı |
+ | F5 çok reddederse FidelityFX'e geç | NR → Motion engine = F5 | kapalı | eşik değişikliği yetmezse | log'da F5-AUTO-FFX; durum satırında "Hareket: Legacy" |
+ | OpenGL XeFG giriş beklemesi | MFG telemetri ve gecikme | 0 ms (kapalı) | yalnız OpenGL oyun + XeFG | 8 ms; ölçümde "yetişmedi" sayısı |
++
++60 saniyelik ölçüm artık varsayılan menü modunda da biter (1.1.4'te bitmiyordu).
+-- 
+2.56.1
+
