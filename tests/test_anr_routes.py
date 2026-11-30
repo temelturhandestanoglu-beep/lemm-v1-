@@ -23,6 +23,10 @@ def compose(root):
     boot_identity='\n'.join(line.strip() for line in boot.splitlines() if line.strip().startswith(('State::Instance().activeFgInput = Config::Instance()->FGInput.value_or_default();','State::Instance().activeFgOutput = Config::Instance()->FGOutput.value_or_default();','State::Instance().activeFgNvngx = Config::Instance()->FGNvngxReplacement.value_or_default();','State::Instance().activeFgNvngxCustom = State::Instance().fgNvngxCustom;')))
     selection_save=block(menu,'auto saveFgSelection =')+';'
     save=config[config.index('        std::string FGInputString ='):config.index('        std::optional<int> ftInput;',config.index('        std::string FGInputString ='))]
+    # The pacing key is saved in the later XeFG section. Retain that exact
+    # statement as well so the added option roundtrip exercises real persistence.
+    pacing_save=config.index('        ini.SetValue("FrameGen", "LemmylevniXeFgPacing",')
+    save+='\n'+config[pacing_save:config.index(';',pacing_save)+1]
     load=config[config.index('            FGInput.set_from_config'):config.index('\n\n            if',config.index('                    State::Instance().fgNvngxCustom ='))]
     status=block(hooks,'static bool CheckForFGStatus()')
     router=block(hooks,'    if (State::Instance().currentFG == nullptr)')
@@ -54,9 +58,11 @@ struct FSRFG_Dx12:FakeFG{};struct XeFG_Dx12:FakeFG{};struct DLSSG_Dx12:FakeFG{};
 struct State {::FGInput activeFgInput=FGInput::NoFG; ::FGOutput activeFgOutput=FGOutput::NoFG; ::FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None; bool gameDlssgNative=false; FakeFG*currentFG=nullptr; std::string fgNvngxCustom,activeFgNvngxCustom; struct {struct{int Width=1,Height=1;}BufferDesc;}currentSwapchainDesc; static State&Instance(){static State s;return s;} };
 std::map<std::string,std::string>saved;
 struct Ini {void SetValue(const char*,const char*k,const char*v){saved[k]=v;}}ini;
-struct Config {Setting<::FGInput>FGInput;Setting<::FGOutput>FGOutput;Setting<::FGNvngxReplacement>FGNvngxReplacement;Setting<std::filesystem::path>DanielMfgRuntimePath,DanielMfgDataPath;struct DanielPaths{std::filesystem::path runtime,data;};DanielPaths DanielMfgPaths()const{return {DanielMfgRuntimePath.value_or_default(),DanielMfgDataPath.value_or_default()};}Setting<bool>FSRFGSkipDispatchForHudless;static Config*Instance(){static Config c;return &c;}bool SaveIni();void Load();};
+struct Config {Setting<::FGInput>FGInput;Setting<::FGOutput>FGOutput;Setting<::FGNvngxReplacement>FGNvngxReplacement;Setting<std::string>LemmylevniXeFgPacing{"auto"};Setting<std::filesystem::path>DanielMfgRuntimePath,DanielMfgDataPath;struct DanielPaths{std::filesystem::path runtime,data;};DanielPaths DanielMfgPaths()const{return {DanielMfgRuntimePath.value_or_default(),DanielMfgDataPath.value_or_default()};}Setting<bool>FSRFGSkipDispatchForHudless;static Config*Instance(){static Config c;return &c;}bool SaveIni();void Load();};
 Config*Instance(){return Config::Instance();}
-std::optional<std::string>readString(const char*,const char*k){auto f=saved.find(k);return f==saved.end()?std::nullopt:std::optional(f->second);}
+// Modeled INI boundary matches Config::readString's optional lowercase argument
+// and case-insensitive "auto" sentinel; the Load/Save bodies below are production code.
+std::optional<std::string>readString(const char*,const char*k,bool lowercase=false){auto f=saved.find(k);if(f==saved.end())return std::nullopt;auto lower=f->second;std::ranges::transform(lower,lower.begin(),ToLower);if(lower=="auto")return std::nullopt;return lowercase?lower:f->second;}
 std::optional<std::wstring>readWString(const char*section,const char*key){return readString(section,key).transform([](const std::string&v){return std::wstring(v.begin(),v.end());});}
 std::string wstring_to_string(const std::wstring&v){return {v.begin(),v.end()};}
 int lstrcmpiA(const char*a,const char*b){std::string x=a,y=b;std::ranges::transform(x,x.begin(),ToLower);std::ranges::transform(y,y.begin(),ToLower);return x.compare(y);}
@@ -100,6 +106,17 @@ int dispatchNative(ffxContext*context,ffxDispatchDescHeader*desc){const auto typ
 return -88;}
 void check(bool b,const char*s){if(!b){std::cerr<<s<<'\n';std::exit(1);}}
 int main(int argc,char**argv){std::string mode=argv[1];auto*config=Config::Instance();auto&state=State::Instance();
+ if(mode=="pacing-option-load"){
+  config->Load();check(config->LemmylevniXeFgPacing.value_or_default()=="auto","missing pacing key changed the production default");
+  for(const auto&raw:{"on","off","AUTO","ON","OFF","invalid"}){
+   saved.clear();saved["LemmylevniXeFgPacing"]=raw;*config=Config{};config->Load();
+   const std::string expected=std::string(raw)=="ON"||std::string(raw)=="on"?"on":std::string(raw)=="OFF"||std::string(raw)=="off"?"off":"auto";
+   check(config->LemmylevniXeFgPacing.value_or_default()==expected,"actual pacing Load lost lowercase/default/invalid handling");
+   check(config->FGInput.value_or_default()==FGInput::NoFG&&config->FGOutput.value_or_default()==FGOutput::NoFG&&config->FGNvngxReplacement.value_or_default()==FGNvngxReplacement::None,"pacing-only Load changed FG route");
+   config->SaveIni();check(saved["LemmylevniXeFgPacing"]==expected,"actual pacing Save changed the value");
+  }
+  return 0;
+ }
  if(mode=="daniel-opti"||mode=="daniel-fsr31"||mode=="daniel-fsr30"){
   state.activeFgInput=FGInput::Upscaler;state.activeFgOutput=FGOutput::XeFG;state.activeFgNvngx=FGNvngxReplacement::None;
   const auto expected=mode=="daniel-opti"?FGInput::Upscaler:mode=="daniel-fsr31"?FGInput::FSRFG:FGInput::FSRFG30;
@@ -153,7 +170,7 @@ def main():
     r=subprocess.run(cmd,capture_output=True,text=True);(out/'compile.log').write_text(r.stdout+r.stderr)
     if r.returncode:print(r.stderr);return r.returncode
     records=[]
-    for case in ['daniel-opti','daniel-fsr31','daniel-fsr30','opti','native-dlss','native-fsr31','native-fsr30','missing-streamline','xefg-anr-xefg-roundtrip']:
+    for case in ['daniel-opti','daniel-fsr31','daniel-fsr30','opti','native-dlss','native-fsr31','native-fsr30','missing-streamline','xefg-anr-xefg-roundtrip','pacing-option-load']:
         r=subprocess.run([str(binary),case],capture_output=True,text=True);records.append({'case':case,'exit_code':r.returncode,'output':r.stdout+r.stderr});print(case,r.returncode,(r.stdout+r.stderr).strip())
     (out/'results.json').write_text(json.dumps({'cases':records,'production_sha256':{k:hashlib.sha256(v.encode()).hexdigest()for k,v in replacements.items()},'gpu_executed':False,'windows_executed':False,'modeled_boundaries':['INI storage','non-host selection save (host lifecycle covered by test_host_fg_switch.py)','Streamline load status','native graphics types','FG resource setters']},indent=2)+'\n')
     return int(any(x['exit_code']for x in records))

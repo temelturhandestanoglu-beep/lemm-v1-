@@ -252,6 +252,15 @@ struct Context {
     // exercise the first-frame geometry boundary before admission completes.
     bool nrFirstFramePending=false;
     AmdPresentExperimental::LegacyGuideSafety::Decision lastGuideSafety{};
+    AmdPresentExperimental::LegacyGuideSafety::FrameStamp lastGuideFrame{};
+    // These NR/foveation cases do not prepare FG guides or a cut prefix.
+    // Keep the real submission branch; fail if it unexpectedly reaches this boundary.
+    static constexpr bool submitCut=false;
+    struct {
+        int Submit(Queue*,const AmdPresentExperimental::LegacyGuideSafety::FrameStamp&){
+            throw std::logic_error("NR-only foveation unexpectedly submitted a cut prefix");
+        }
+    } cutPrefix;
     struct GuideGuard {bool mayBeSubmitted=false;};
     void InvalidateResidualHistory(){if(stabilizer)stabilizer->Invalidate();}
     void AdvanceSourceEpoch(){if(sourceDetailGeneration)++sourceDetailGeneration;}

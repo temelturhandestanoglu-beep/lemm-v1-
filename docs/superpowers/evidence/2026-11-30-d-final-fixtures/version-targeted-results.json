@@ -1,0 +1,29 @@
+{
+  "source_current_header_red": {
+    "source": "evidence/final-cpu/44.log",
+    "sha256": "1afd83301fe5473961f302ff852cee145c9b05f92b7d119331b85cf5f6a1ac52",
+    "test_group_cases": 60,
+    "passed_cases": 59,
+    "failed_cases": 1,
+    "compile_or_setup_errors": 0,
+    "failure": "CurrentVersionContract expects 1.1 although actual required D header is 1.1.3; assertion before compiler invocation"
+  },
+  "scratch_green": {
+    "source": "prepared/D-final-contract/green/results.json",
+    "sha256": "a3ca4ff5484077f35980d8a41ce3450e22410608558d0a343fbfec8accb3f7bd",
+    "test_group_cases": 60,
+    "passed_cases": 60,
+    "failed_cases": 0,
+    "original_source_unchanged": true,
+    "product_builds_executed": false
+  },
+  "patch": {
+    "path": "prepared/D-final-contract.patch",
+    "sha256": "bd3ceec2385356c61a55bc0fdffe18105f612985ecfc9ff0c917a0921d0ee062",
+    "bytes": 3283,
+    "changed_files": [
+      "packaging/v110/test_historical_contracts.py"
+    ]
+  },
+  "source_modified": false
+}

@@ -1,0 +1,3 @@
+kind=9 checks=425 failures=0
+kind=32 checks=360 failures=0
+kind=64 checks=253 failures=0

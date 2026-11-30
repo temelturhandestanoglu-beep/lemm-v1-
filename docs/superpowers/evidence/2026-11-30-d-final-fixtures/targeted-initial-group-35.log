@@ -1,0 +1,63 @@
+PASS exact original passthrough
+PASS same source through another interface
+PASS distinct neural source
+PASS bound output through another interface
+PASS different output rejected
+PASS same output pointer as source
+PASS same output identity as source
+PASS dispatch source identity unavailable
+PASS dispatch target identity unavailable
+PASS bind source-target same pointer disarms old request
+PASS bind source-target same identity disarms old request
+PASS bind source identity unavailable
+PASS bind target identity unavailable
+PASS healthy frame after all failed bindings
+PASS source retention preserves observation ABI 2
+PASS null context clears retained output
+PASS empty context clears retained output
+PASS foreign context clears retained output
+PASS stale context generation cannot retain source
+PASS zero context generation cannot retain source
+PASS stale cookie cannot retain source
+PASS zero cookie cannot retain source
+PASS wrong list cannot retain source
+PASS null list cannot retain source
+PASS null retained output is rejected without AddRef
+PASS failed last dispatch cannot retain an older successful copy
+PASS bound but unrecorded copy cannot retain source
+PASS successful passthrough retains the concrete source resource
+PASS retained neural source is concrete and AddRef owned
+PASS repeated retrieval grants a separate owned reference
+PASS caller-owned neural source survives the next Bind
+PASS new Bind invalidates the previous cookie and list
+PASS second dispatch retains its own source
+PASS caller references survive carrier context destruction
+PASS destroyed context cannot acquire another source
+PASS last caller release destroys each retained resource exactly once
+PASS all COM references balanced after destroy
+fresh 0
+x86 0
+custom-main-library 0
+complete-local 0
+complete-registry 0
+augment-fg 0
+augment-nr 0
+changed-fg 0
+changed-nr 0
+fg-only-keeps-store 0
+managed-missing-requested 0
+explicit-partial 0
+explicit-empty 0
+managed-link-escape 0
+PASS queue family and wait ownership, protected create and present, old child visibility, physical-device surface capabilities and recycled adapter LUID
+/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp: In member function ‘void Config::Load()’:
+/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp:155:13: error: ‘LemmylevniXeFgPacing’ was not declared in this scope
+  155 |             LemmylevniXeFgPacing.set_from_config(
+      |             ^~~~~~~~~~~~~~~~~~~~
+/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp:156:27: error: too many arguments to function ‘std::optional<std::__cxx11::basic_string<char> > readString(const char*, const char*)’
+  156 |                 readString("FrameGen", "LemmylevniXeFgPacing", true).transform([](const std::string& value) {
+      |                 ~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/workspace/scratch/c18ac65890af/evidence/final-cpu/runner-temp/group-35/runner/release238/fg-nr-combinations/combinations.cpp:110:27: note: declared here
+  110 | std::optional<std::string>readString(const char*,const char*k){auto f=saved.find(k);return f==saved.end()?std::nullopt:std::optional(f->second);}
+      |                           ^~~~~~~~~~
+

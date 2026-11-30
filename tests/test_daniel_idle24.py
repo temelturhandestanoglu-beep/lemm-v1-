@@ -25,7 +25,7 @@ CASES = [
 ROUTES = {
     "bridge": ("OptiScaler/with_dx12/dx11_with_dx12_sc.cpp",
                "_fg->SetFrameTimeDelta(std::clamp", "if (usable || !_fg->FrameGenerationContext()",
-               "if (usable && _fg->IsActive()", 12),
+               "const bool readerMatches=", 12),
     "native": ("OptiScaler/menu/menu_overlay_dx.cpp",
                "fg->SetFrameTimeDelta(_nativeFrameReturn.IntervalFor", "if (usable || fg->FrameGenerationContext()",
                "// Frame generation on", 4),
@@ -49,6 +49,9 @@ def outer_paths(repo, driver, functions):
         start = source.index(end_brace, source.index(timing)) + len(end_brace)
         pre = source[start:source.index("FG_Constants constants {};", start)]
         start = source.index(evaluate, start)
+        # Stop at the post-evaluation admission boundary. The bridge now checks
+        # XeFG reader identity there; this Daniel lifecycle probe still executes
+        # the complete, unchanged EvaluateState condition and call immediately before it.
         evaluate_body = source[start:source.index(after_evaluate, start)]
         functions.extend((pre, evaluate_body))
         driver = driver.replace(f"// @{route}_pre@", pre).replace(f"// @{route}_evaluate@", evaluate_body)

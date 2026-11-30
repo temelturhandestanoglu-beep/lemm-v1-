@@ -227,7 +227,7 @@ Kurucu, yalnız anahtar yoksa {defaults} yazar. Kayıtlı değerler değiştiril
 
 Tam CPU koşusu 53 grubun tümünü ve gerçek çıkış günlüklerini kapsar. Temiz derleme raporları, PE sürüm/ABI ve kaynak kimlikleri doğrulanır. Son mühürlü paketle x86/x64 temiz kurulum, 1.1.2 yükseltme, aynı paketle yeniden kurulum, geri alma ve kaldırma kanıtları `Dogrulama/` altındadır.
 
-**Bu ortamda gerçek Windows oyunu veya fiziksel GPU çalıştırılmadı. FPS, oyun kararlılığı veya bütün oyunlarla uyumluluk sonucu üretilmedi.**
+**Oyunda test edilmedi.** Kurucu kanıtları Linux üzerindeki PowerShell çalışmasına aittir; Windows üzerinde kurulum çalıştırıldığı anlamına gelmez. **Gerçek Windows oyunu veya fiziksel GPU çalıştırılmadı. FPS, oyun kararlılığı veya bütün oyunlarla uyumluluk sonucu üretilmedi.**
 
 `Dogrulama/FILES-SHA256.txt` tüm paket dosyalarının; `Dogrulama/UNCHANGED-SHA256.txt` 1.1.2 ile aynı kalan bütün dosyaların kimliğini listeler. Kaynaklar ayrı `Lemmylevni-1.1.3-Kaynak.zip` içindedir. Tarihsel belgeler ve eski kanıtlar kendi sürümlerine aittir.
 '''

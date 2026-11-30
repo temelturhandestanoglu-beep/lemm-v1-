@@ -14,10 +14,10 @@ ROOT = HERE.parents[1]
 
 
 class CurrentVersionContract(unittest.TestCase):
-    def test_actual_resource_keeps_upstream_file_and_new_product_versions_separate(self):
+    def test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate(self):
         header = ROOT / 'OptiScaler/resource.h'
         text = header.read_text(encoding='utf-8-sig')
-        for name, expected in [('VER_FORK_VERSION', '1.1'), ('VER_FORK_RELEASE_BUILD', 'base-r5-hf7')]:
+        for name, expected in [('VER_FORK_VERSION', '1.1.3'), ('VER_FORK_RELEASE_BUILD', 'release-1.1.3')]:
             self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
         compiler = shutil.which('c++')
         self.assertIsNotNone(compiler)
@@ -27,12 +27,15 @@ class CurrentVersionContract(unittest.TestCase):
 #include <string_view>
 constexpr unsigned file[] = {VER_FILE_VERSION};
 constexpr unsigned product[] = {VER_PRODUCT_VERSION};
-static_assert(file[0] == 10 && file[1] == 0 && file[2] == 0 && file[3] == 1);
-static_assert(product[0] == 1 && product[1] == 1 && product[2] == 0 && product[3] == 7);
+static_assert(file[0] == 1 && file[1] == 1 && file[2] == 3 && file[3] == 0);
+static_assert(product[0] == 1 && product[1] == 1 && product[2] == 3 && product[3] == 0);
 static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
-static_assert(std::string_view(VER_FORK_VERSION) == "1.1");
-static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "base-r5-hf7");
-static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 base-r5-hf7");
+static_assert(std::string_view(VER_FORK_VERSION) == "1.1.3");
+static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "release-1.1.3");
+static_assert(std::string_view(VER_FILE_VERSION_STR) == "1.1.3");
+static_assert(std::string_view(VER_PRODUCT_VERSION_STR) == "1.1.3");
+static_assert(std::string_view(VER_FORK_LABEL) == "1.1.3");
+static_assert(std::string_view(VER_DISPLAY_VERSION_STR) == "1.1.3-lemmylevni (Debug) (Debug Build)");
 '''
         result = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
                                  '-I', str(header.parent), '-'], input=source, text=True,
@@ -42,6 +45,7 @@ static_assert(std::string_view(VER_PRODUCT_VERSION_STR).substr(0, 15) == "1.1 ba
         resource = data.decode('utf-16') if data.startswith((b'\xff\xfe', b'\xfe\xff')) else data.decode('utf-8')
         self.assertRegex(resource, r'\bFILEVERSION\s+VER_FILE_VERSION\b')
         self.assertRegex(resource, r'\bPRODUCTVERSION\s+VER_PRODUCT_VERSION\b')
+        self.assertRegex(resource, r'"FileVersion",\s+VER_FILE_VERSION_STR\b')
         self.assertRegex(resource, r'"ProductVersion",\s+VER_PRODUCT_VERSION_STR\b')
 
 
@@ -56,7 +60,7 @@ def flatten(suite):
 def load_tests(loader, tests, pattern):
     # Every historical test is retained verbatim except its assertion that the
     # *current* header still says 1.04 rc2. The replacement checks all the same
-    # file/product boundaries with the current 1.1 base-r5-hf7 identity.
+    # current fork PE/display identity while preserving the upstream API version.
     suite, replaced, adapted = unittest.TestSuite(), 0, 0
     sys.path.insert(0, str(HERE.parent / 'v104'))
     for path in sorted((HERE.parent / 'v104').glob('test_*.py')):

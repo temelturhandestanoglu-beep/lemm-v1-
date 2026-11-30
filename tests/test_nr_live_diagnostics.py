@@ -64,10 +64,10 @@ int main(){Context c;auto f=c.Build(true);
 #include <cstdio>
 std::uint64_t clockNs=1000000;
 namespace NC {std::uint64_t CpuNowNs(){return clockNs;}std::uint64_t ElapsedUs(std::uint64_t start){return (clockNs-start)/1000;}}
-struct Context {bool pipelined=false,guides=false,snapshotRecorded=false;unsigned waits=0;
+struct Context {bool pipelined=false,guides=false,snapshotRecorded=false,orderedFg=false,useF5=false;unsigned waits=0;
  struct {std::uint64_t completionWaitUs=0;bool completionWaited=false;}observation;
- // This telemetry probe supplies no FG guide consumer. Its separately tested
- // bounded completion branch stays in the extracted production expression.
+ // Keep the actual current-frame completion branch for both NR-only and
+ // ordered/unordered FG consumers; the resource and clock boundaries are modeled.
  struct {void Reset(){}}heldBack;
  unsigned frameGrant(){return 0;}bool WaitForFrame(unsigned){++waits;return true;}
  void ReleaseBackBuffer(){++waits;clockNs+=18000000;}
@@ -78,7 +78,15 @@ int main(){Context c;c.Run();
  if(c.waits!=1 || c.observation.completionWaitUs!=18000 || !c.observation.completionWaited){std::puts("FAIL existing current-frame wait is hidden from telemetry");return 1;}
  Context piped;piped.pipelined=true;piped.Run();
  if(piped.waits || piped.observation.completionWaitUs || piped.observation.completionWaited){std::puts("FAIL pipelined frame gained a wait");return 1;}
- std::puts("PASS one existing current wait measured; pipeline does not wait");}
+ Context unordered;unordered.pipelined=true;unordered.guides=true;unordered.useF5=true;unordered.Run();
+ if(unordered.waits!=1 || !unordered.observation.completionWaited){std::puts("FAIL unordered FG lost its completion wait");return 1;}
+ Context ordered;ordered.pipelined=true;ordered.guides=true;ordered.orderedFg=true;ordered.useF5=true;ordered.Run();
+ if(ordered.waits || ordered.observation.completionWaitUs || ordered.observation.completionWaited){std::puts("FAIL ordered F5 gained an extra completion wait");return 1;}
+ Context legacy;legacy.pipelined=true;legacy.guides=true;legacy.orderedFg=true;legacy.Run();
+ if(legacy.waits!=1 || !legacy.observation.completionWaited){std::puts("FAIL Legacy FG completion wait changed");return 1;}
+ Context snapshot;snapshot.pipelined=true;snapshot.guides=true;snapshot.snapshotRecorded=true;snapshot.Run();
+ if(snapshot.waits || snapshot.observation.completionWaitUs || snapshot.observation.completionWaited){std::puts("FAIL recorded snapshot gained a completion wait");return 1;}
+ std::puts("PASS one existing current wait measured; pipeline, ordered F5 and snapshots add no wait; unordered and Legacy FG retain their wait");}
 ''')
 
     def test_bridge_depth_capture_uses_the_present_queue_without_an_fg_provider(self):
