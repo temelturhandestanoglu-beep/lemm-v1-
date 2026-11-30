@@ -109,7 +109,7 @@ void Finish(double nowMs)
     text.imbue(std::locale::classic());
     stamp << std::put_time(&local, "%Y%m%d-%H%M%S");
     date << std::put_time(&local, "%Y-%m-%d %H:%M:%S");
-    text << "Lemmylevni 1.1.4 ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
+    text << "Lemmylevni 1.1.5 ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
     text << std::fixed << std::setprecision(1)
          << "FPS: ort " << stats.averageFps << " | %1 düşük " << stats.low1Fps
          << " | %0,1 düşük " << stats.low01Fps << " | takılma " << stats.stalls << " | en uzun: ";
@@ -124,7 +124,7 @@ void Finish(double nowMs)
          << " | sorun: " << (lastTelemetry.sampleCount ? Telemetry::IssueText(lastTelemetry.issue) : "bilinmiyor")
          << "\nNR: " << nrEngine << " | NR ms " << MetricText(lastTelemetry.neuralMs)
          << " | atlanan (kuyruk) " << count(Counter::NrQueueBusy)
-         << " | atlanan (100 ms sınırı) " << count(Counter::NrCapSkip)
+         << " | atlanan (süre sınırı) " << count(Counter::NrCapSkip)
          << " | durdurulan " << count(Counter::NrTimedOut)
          << "\nF5: " << (usingF5 ? "F5" : "Legacy")
          << " | kesme hazır " << count(Counter::F5CutReady) << " / geç " << count(Counter::F5CutLate)
@@ -132,8 +132,17 @@ void Finish(double nowMs)
          << " | gecikmeli kabul " << count(Counter::F5Delayed)
          << " | kılavuz verilmeyen " << count(Counter::F5Withheld)
          << "\nSTALL: " << count(Counter::Stall) << '\n';
+    text << "Deneysel: F5 eşik %" << config->F5ConfidenceEnterPercent.value_or_default()
+         << "/%" << config->F5ConfidenceExitPercent.value_or_default()
+         << " | F5->FFX " << (config->F5AutoFfxPercent.value_or_default() ? "%" + std::to_string(config->F5AutoFfxPercent.value_or_default()) : std::string("kapalı"))
+         << " (geçiş " << count(Counter::F5AutoFfx) << ")"
+         << " | NR sınırı " << config->NrPresentWaitCapMs.value_or_default() << " ms"
+         << " | renk sadakati " << std::setprecision(2) << config->NrChromaFidelity.value_or_default() << std::setprecision(1)
+         << " | GL bekleme " << config->GlFgInputWaitMs.value_or_default() << " ms (bekledi " << count(Counter::GlInputWait)
+         << ", yetişmedi " << count(Counter::GlInputLate) << ")"
+         << " | DX11-32 fence " << (config->DxgiX86SharedFence.value_or_default() ? "açık" : "kapalı") << '\n';
     lastSummary = text.str();
-    // Preserve the mandated six-line summary; supplementary engine and unknown
+    // Preserve the mandated seven-line summary; supplementary engine and unknown
     // SDK metrics remain explicitly labelled in the normal log.
     LOG_INFO("Ölçüm bağlamı: üretilen kare {} | akış ms {} | XeFG pacing {} | F5 kullanım {} | MFG uygun {}",
              MetricText(lastTelemetry.generatedFrames), MetricText(lastTelemetry.flowMs), pacing,

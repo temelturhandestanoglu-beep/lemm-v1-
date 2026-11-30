@@ -1,0 +1,36 @@
+{
+  "item": "E4",
+  "status": "accepted",
+  "acceptance_attempts": 1,
+  "parent_commit": "e0ba3b38073de24c14d8be21e80f9623a3d79da5",
+  "parent_tree": "4eb954cf13b6f2c1831a74bcf5ff67bbdde7ff84",
+  "source_directory": "/workspace/lemmylevni-src",
+  "comparison_baseline": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+  "red": {
+    "compile_link_passed": 8,
+    "compile_link_total": 8,
+    "legacy_passed": 15,
+    "new_passed": 0,
+    "new_total": 7,
+    "closed_equal": 15,
+    "closed_total": 15
+  },
+  "green": {
+    "source_contracts": 3,
+    "compile_link_passed": 8,
+    "legacy_passed": 15,
+    "new_passed": 7,
+    "new_total": 7,
+    "closed_equal": 15,
+    "closed_total": 15
+  },
+  "cpu": {
+    "passed": 53,
+    "total": 53,
+    "source_unchanged": true
+  },
+  "dxgi_field": "default false; storage/read/write and reporting only; E5 behavior not yet implemented",
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

@@ -1,0 +1,153 @@
+// Added to the existing C2 fixture. Measurement, statistics, Recorder, ImGui,
+// telemetry restoration and summary formatting are all production code.
+#include <bit>
+
+namespace Fixture {
+bool evidenceEmitted = false;
+void EmitEvidence() {
+    if (evidenceEmitted) return;
+    evidenceEmitted = true;
+    using namespace Lemmylevni;
+    const auto& snapshot = Measure::Detail::lastTelemetry;
+    std::cout << "SUMMARY-BEGIN\n" << Measure::LastSummary() << "\nSUMMARY-END\n";
+    std::cout << "LOG-BEGIN\n";
+    for (const auto& log : logs) std::cout << log << '\n';
+    std::cout << "LOG-END\n";
+    std::cout << std::setprecision(17)
+              << "STATE active=" << Measure::Active.load()
+              << " telemetry=" << Config::Instance()->MfgTelemetryEnabled.value_or_default()
+              << " start=" << Measure::Detail::startMs << " last=" << Measure::Detail::lastMs
+              << " samples=" << snapshot.sampleCount << " context=" << snapshot.context
+              << " requested=" << snapshot.requested << " accepted=" << snapshot.accepted
+              << " capacity=" << snapshot.capacity << " issue=" << static_cast<int>(snapshot.issue)
+              << " summaryWhileEnabled=" << summaryLoggedWhileEnabled
+              << " summarySamples=" << summaryLogSamples << " restores=" << restoreCalls
+              << " restoredAfterFile=" << restoredAfterFile << " recorders=";
+    for (const auto& recorder : Telemetry::Recorders) std::cout << recorder.Enabled();
+    std::cout << '\n';
+    auto metric = [](const char* name, Telemetry::Metric value) {
+        std::cout << "METRIC " << name << " known=" << value.known << " value=" << value.value << '\n';
+    };
+    metric("gameFps", snapshot.gameFps); metric("sdkQueuedFps", snapshot.sdkQueuedFps);
+    metric("sdkQueuedRatio", snapshot.sdkQueuedRatio); metric("generatedFrames", snapshot.generatedFrames);
+    metric("appliedMultiplier", snapshot.appliedMultiplier); metric("neuralMs", snapshot.neuralMs);
+    metric("flowMs", snapshot.flowMs);
+    const auto stats = Measure::Detail::Analyze(Measure::Detail::intervalsMs);
+    std::uint64_t intervalHash = 1469598103934665603ULL;
+    for (float value : Measure::Detail::intervalsMs) {
+        intervalHash ^= std::bit_cast<std::uint32_t>(value); intervalHash *= 1099511628211ULL;
+    }
+    std::cout << "STAT samples=" << stats.samples << " mean=" << stats.averageFps
+              << " low1=" << stats.low1Fps << " low01=" << stats.low01Fps
+              << " stalls=" << stats.stalls << " intervalHash=" << intervalHash << " longest=";
+    for (const auto value : stats.longest) std::cout << value << ',';
+    std::cout << "\nCOUNTERS";
+    for (std::size_t i = 0; i < 9; ++i) std::cout << ' ' << Measure::Totals[i].load();
+    std::cout << '\n';
+}
+
+void ExperimentalSettings(unsigned enter, unsigned exit, int autoFfx, int nrCap,
+                          float chroma, int glWait, bool dxgi) {
+    auto* config = Config::Instance();
+    config->F5ConfidenceEnterPercent = enter;
+    config->F5ConfidenceExitPercent = exit;
+    config->F5AutoFfxPercent = autoFfx;
+    config->NrPresentWaitCapMs = nrCap;
+    config->NrChromaFidelity = chroma;
+#if E4_HAVE_GL_FIELD
+    config->GlFgInputWaitMs = glWait;
+#else
+    (void)glWait; // Missing baseline field is not invented by the fixture.
+#endif
+#if E4_HAVE_DXGI_FIELD
+    config->DxgiX86SharedFence = dxgi;
+#else
+    (void)dxgi; // Explicit cleanup mode has no such production field.
+#endif
+}
+
+void ExperimentalCounters(unsigned ffx, unsigned wait, unsigned late) {
+    using namespace Lemmylevni::Measure;
+    Count(Counter::F5AutoFfx, ffx);
+#if E4_HAVE_GL_COUNTERS
+    Count(Counter::GlInputWait, wait);
+    Count(Counter::GlInputLate, late);
+#else
+    (void)wait; (void)late;
+#endif
+}
+
+std::string ExpectedExperimental(const char* beforeFence, bool enabled) {
+    std::string line = beforeFence;
+#if !E4_WITHOUT_DXGI_FENCE
+    line += enabled ? " | DX11-32 fence açık" : " | DX11-32 fence kapalı";
+#else
+    (void)enabled;
+#endif
+    return line;
+}
+
+void Experimental(const std::string& name) {
+    using namespace Lemmylevni::Measure;
+    const char* expected = "Deneysel: F5 eşik %15/%10 | F5->FFX kapalı (geçiş 0) | NR sınırı 100 ms | renk sadakati 0.00 | GL bekleme 0 ms (bekledi 0, yetişmedi 0)";
+    bool dxgi = false;
+    unsigned ffx = 0, waits = 0, late = 0;
+    if (name == "experimental-configured-deltas") {
+        ExperimentalSettings(37, 19, 30, 250, .375f, 8, true);
+        expected = "Deneysel: F5 eşik %37/%19 | F5->FFX %30 (geçiş 7) | NR sınırı 250 ms | renk sadakati 0.38 | GL bekleme 8 ms (bekledi 11, yetişmedi 13)";
+        dxgi = true; ffx = 7; waits = 11; late = 13;
+    } else if (name == "experimental-disabled-ffx-count") {
+        ExperimentalSettings(15, 10, 0, 100, 0.f, 0, false);
+        expected = "Deneysel: F5 eşik %15/%10 | F5->FFX kapalı (geçiş 5) | NR sınırı 100 ms | renk sadakati 0.00 | GL bekleme 0 ms (bekledi 0, yetişmedi 0)";
+        ffx = 5;
+    } else if (name == "experimental-upper-limits") {
+        ExperimentalSettings(100, 99, 90, 4000, 1.f, 33, false);
+        expected = "Deneysel: F5 eşik %100/%99 | F5->FFX %90 (geçiş 9) | NR sınırı 4000 ms | renk sadakati 1.00 | GL bekleme 33 ms (bekledi 17, yetişmedi 19)";
+        ffx = 9; waits = 17; late = 19;
+    } else if (name == "experimental-rounding-low") {
+        ExperimentalSettings(0, 0, 10, 16, .004f, 1, false);
+        expected = "Deneysel: F5 eşik %0/%0 | F5->FFX %10 (geçiş 0) | NR sınırı 16 ms | renk sadakati 0.00 | GL bekleme 1 ms (bekledi 1, yetişmedi 2)";
+        waits = 1; late = 2;
+    } else if (name == "experimental-dxgi-on") {
+#if E4_HAVE_DXGI_FIELD
+        Config::Instance()->DxgiX86SharedFence = true;
+#endif
+        dxgi = true;
+    } else if (name != "experimental-default" && name != "experimental-finish-time-settings") {
+        throw std::runtime_error("unknown experimental case");
+    }
+    // Nonzero lifetime totals make a missing subtraction observable. Summary
+    // expectations are independent literal strings, never generated from Config.
+    for (std::size_t i = 0; i < Totals.size(); ++i) Count(static_cast<Counter>(i), 100 + i);
+    Start(1000);
+    if (name == "experimental-finish-time-settings") {
+        ExperimentalSettings(28, 14, 45, 175, .876f, 12, true);
+        expected = "Deneysel: F5 eşik %28/%14 | F5->FFX %45 (geçiş 2) | NR sınırı 175 ms | renk sadakati 0.88 | GL bekleme 12 ms (bekledi 3, yetişmedi 5)";
+        dxgi = true; ffx = 2; waits = 3; late = 5;
+    }
+    ExperimentalCounters(ffx, waits, late);
+    Present(1016.67); Present(1033.34);
+    Finish(1033.34);
+    EmitEvidence();
+    const auto wanted = ExpectedExperimental(expected, dxgi);
+    std::istringstream lines(LastSummary()); std::string line, actual;
+    unsigned count = 0;
+    while (std::getline(lines, line)) {
+        if (line.starts_with("Deneysel: ")) { actual = line; ++count; }
+    }
+    Require(count == 1, "new expected experimental line absent or duplicated in actual Measure::LastSummary");
+    Require(actual == wanted, "actual experimental line differs from the literal expected settings/counter format");
+    CheckFinished(false);
+    Require(Totals[static_cast<std::size_t>(Counter::F5AutoFfx)].load() ==
+            100 + static_cast<std::size_t>(Counter::F5AutoFfx) + ffx,
+            "summary reset or consumed lifetime F5AutoFfx counter");
+#if E4_HAVE_GL_COUNTERS
+    Require(Totals[static_cast<std::size_t>(Counter::GlInputWait)].load() ==
+            100 + static_cast<std::size_t>(Counter::GlInputWait) + waits,
+            "summary reset or consumed lifetime GlInputWait counter");
+    Require(Totals[static_cast<std::size_t>(Counter::GlInputLate)].load() ==
+            100 + static_cast<std::size_t>(Counter::GlInputLate) + late,
+            "summary reset or consumed lifetime GlInputLate counter");
+#endif
+}
+}

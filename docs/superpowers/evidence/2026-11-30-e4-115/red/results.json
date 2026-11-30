@@ -1,0 +1,579 @@
+{
+  "schema": 1,
+  "passed": false,
+  "baseline_commit": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+  "working_head": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
+  "dxgi_fence_policy": "required",
+  "source_contracts": [
+    {
+      "case": "title_label_and_summary_position",
+      "passed": false,
+      "error": "Required 1.1.5 title is absent"
+    },
+    {
+      "case": "dxgi_config_and_suffix_policy",
+      "passed": false,
+      "error": "E4 default-false Config field is absent"
+    },
+    {
+      "case": "existing_algorithms_unchanged",
+      "passed": true,
+      "details": {
+        "verbatim_methods": [
+          "Statistics Analyze(",
+          "std::string MetricText(",
+          "void Start(",
+          "void Present(",
+          "std::string LastSummary("
+        ],
+        "runtime_equality_covers": "actual six-line data, raw metrics, interval hash, first nine counters, log/file/Recorder restoration"
+      }
+    }
+  ],
+  "shared_production": [
+    {
+      "path": "OptiScaler/telemetry/MfgTelemetry.h",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/LogFilePath.h",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/menu/MfgTelemetryMenu.h",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/LegacyGuideSafety.h",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/include/imgui/imgui.cpp",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/include/imgui/imgui_draw.cpp",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/include/imgui/imgui_tables.cpp",
+      "matches": true
+    },
+    {
+      "path": "OptiScaler/include/imgui/imgui_widgets.cpp",
+      "matches": true
+    }
+  ],
+  "compile": [
+    {
+      "exit_code": 0,
+      "log": "imgui-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "imgui"
+    },
+    {
+      "exit_code": 0,
+      "log": "imgui_draw-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "imgui_draw"
+    },
+    {
+      "exit_code": 0,
+      "log": "imgui_tables-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "imgui_tables"
+    },
+    {
+      "exit_code": 0,
+      "log": "imgui_widgets-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "imgui_widgets"
+    },
+    {
+      "exit_code": 0,
+      "log": "baseline-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "baseline-measure"
+    },
+    {
+      "exit_code": 0,
+      "log": "baseline-link.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "baseline-link"
+    },
+    {
+      "exit_code": 0,
+      "log": "current-compile.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "current-measure"
+    },
+    {
+      "exit_code": 0,
+      "log": "current-link.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "current-link"
+    }
+  ],
+  "baseline": {
+    "cases": [
+      {
+        "exit_code": 0,
+        "log": "baseline-statistics_600.log",
+        "sha256": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+        "case": "statistics_600",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-collect_600.log",
+        "sha256": "b3af838382ed8bebcdd573cfa407cd10793ffff0931b484792c01d2b2f0a5dfd",
+        "case": "collect_600",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-inactive_no_lock_write.log",
+        "sha256": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+        "case": "inactive_no_lock_write",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-deadline_false.log",
+        "sha256": "4ae92e89c09c965e514435726e46794ecfa3acd7ac3051decdeee5fa711e139c",
+        "case": "deadline_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-deadline_true.log",
+        "sha256": "5d01d3bd581e6b09b4782b14ab3e619ff53c76dfba749c13e9b34d246548e0ef",
+        "case": "deadline_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-counter_deltas.log",
+        "sha256": "6c2af9eddcc3bf4608287e5bdc821172ea1acdc969b8a17c000941234edd7a39",
+        "case": "counter_deltas",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-interval_limit_20000.log",
+        "sha256": "18d8942b45c0b11e43c84b361ecf4132a64f415f36f0dda49669cb72c7716b54",
+        "case": "interval_limit_20000",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-menu_start_false.log",
+        "sha256": "4b9bffd3a18388ead469fd3417c58dfa58a4ee90a169d59ed3740d6b303f9842",
+        "case": "menu_start_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-menu_start_true.log",
+        "sha256": "6a2d78f21e1a5cd1dfd3db9599d3ac736949786179b9bff78a572fd7fa3f79c4",
+        "case": "menu_start_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-menu_off_false.log",
+        "sha256": "69e949c14a300fca8f97166c99240ac42bba1d32b1b8266ed12a96ae3dd54076",
+        "case": "menu_off_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-menu_off_true.log",
+        "sha256": "fb64c7bd9f224cc50f2f10c13460c2e456ab3f72cbe9e3038f5b03a3c3232855",
+        "case": "menu_off_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-dx9host_fallback.log",
+        "sha256": "56ff821a948b1c0ef8e5fb289853c02901c8affd6a5793db0cd0373dbc3bf08f",
+        "case": "dx9host_fallback",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-start_active_noop.log",
+        "sha256": "600e1be0edecbc21e41cb5b57dc4f9c121dec6e07226abcf4c0f1bf8fc3ab309",
+        "case": "start_active_noop",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-file_failure_logs_only.log",
+        "sha256": "1cad7783b6482f2ecd863c55e2129df9c48e8fde67de3c3bac81ecbd236ab2f7",
+        "case": "file_failure_logs_only",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "baseline-file_path_resolution.log",
+        "sha256": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+        "case": "file_path_resolution",
+        "passed": true
+      }
+    ],
+    "actual_config_presence": {
+      "E4_HAVE_GL_FIELD": 1,
+      "E4_HAVE_DXGI_FIELD": 0,
+      "E4_HAVE_GL_COUNTERS": 1,
+      "E4_WITHOUT_DXGI_FENCE": 0
+    },
+    "production_cpp_sha256": "d1ae23ef08ac81015515854f6a310b0ecfa90550d0ffd8c8d22fbb51318bb14c"
+  },
+  "current": {
+    "cases": [
+      {
+        "exit_code": 0,
+        "log": "current-statistics_600.log",
+        "sha256": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+        "case": "statistics_600",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-collect_600.log",
+        "sha256": "829d7a4bb5914f09ec6dd88b438f4a637edb45b35805f79c4caa531adfada2bc",
+        "case": "collect_600",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-inactive_no_lock_write.log",
+        "sha256": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+        "case": "inactive_no_lock_write",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-deadline_false.log",
+        "sha256": "ac29fa49dcd8e0fbfc781275804daf8fe91ecf972f4484e5062193e8e34ab9d3",
+        "case": "deadline_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-deadline_true.log",
+        "sha256": "332a22589117b114777e9404f7f6997973338d113224d7d3a3aecbb68bdffee9",
+        "case": "deadline_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-counter_deltas.log",
+        "sha256": "1227fc4a542a0cf716fb10ad680b4a38aa97f9d6cd476f543a0a5e43ac2ea1d8",
+        "case": "counter_deltas",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-interval_limit_20000.log",
+        "sha256": "2dd1f4ae567744be633212ef1d244995803e8b713efda1dcf5beb9cb0de1407d",
+        "case": "interval_limit_20000",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-menu_start_false.log",
+        "sha256": "0d24c60d70ba0e5d80f97f2c38ffbd18c591a4b2d21a63bb9c658d4638d44843",
+        "case": "menu_start_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-menu_start_true.log",
+        "sha256": "9b98870a4ffe1d4555e94d2392991520b4fad85d1b5f0d1e93d3f2fd2ba0c592",
+        "case": "menu_start_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-menu_off_false.log",
+        "sha256": "2929900edec2473f24db062c5ed51c86c52e16d906e5f1dd95d5ccc5eb774977",
+        "case": "menu_off_false",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-menu_off_true.log",
+        "sha256": "4960087c21e32b6ce95dacf5b0da2f99c4619a76e76b681cbf9678b2fb0498b0",
+        "case": "menu_off_true",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-dx9host_fallback.log",
+        "sha256": "66006f861f442e85e1967c1aa33d38c70080efedf74c8bc1911d4c5127bd73ae",
+        "case": "dx9host_fallback",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-start_active_noop.log",
+        "sha256": "1de16eb0bd112ea8c12b9b8d8fae4a39d74edb73d16e06c1cb632b4f2442af9c",
+        "case": "start_active_noop",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-file_failure_logs_only.log",
+        "sha256": "61961a8b679393b42dd8a9e160fa2939602d8a6c5d46dcd27a959cb76b734d52",
+        "case": "file_failure_logs_only",
+        "passed": true
+      },
+      {
+        "exit_code": 0,
+        "log": "current-file_path_resolution.log",
+        "sha256": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+        "case": "file_path_resolution",
+        "passed": true
+      }
+    ],
+    "actual_config_presence": {
+      "E4_HAVE_GL_FIELD": 1,
+      "E4_HAVE_DXGI_FIELD": 0,
+      "E4_HAVE_GL_COUNTERS": 1,
+      "E4_WITHOUT_DXGI_FENCE": 0
+    },
+    "production_cpp_sha256": "d1ae23ef08ac81015515854f6a310b0ecfa90550d0ffd8c8d22fbb51318bb14c"
+  },
+  "experimental_cases": [
+    {
+      "exit_code": 1,
+      "log": "current-experimental-default.log",
+      "sha256": "1f2be20c15ca502a6067377538d8ec2b06cdfd08b3e34b62ddcdfef9bfbfd6f3",
+      "case": "experimental-default",
+      "passed": false
+    },
+    {
+      "exit_code": 1,
+      "log": "current-experimental-configured-deltas.log",
+      "sha256": "3f2f589cf76bdb17c854ac9aed76eaa50f27621d0b5c9025ce31c91dbf0cf1e5",
+      "case": "experimental-configured-deltas",
+      "passed": false
+    },
+    {
+      "exit_code": 1,
+      "log": "current-experimental-disabled-ffx-count.log",
+      "sha256": "7478c3114f535dbca11bbe8ea646d635b18a9dadd3d90f737940a6be00c2948b",
+      "case": "experimental-disabled-ffx-count",
+      "passed": false
+    },
+    {
+      "exit_code": 1,
+      "log": "current-experimental-upper-limits.log",
+      "sha256": "c741aa837d491f59fd561d038176636429ed5c089c8fef0c139f2049488863b3",
+      "case": "experimental-upper-limits",
+      "passed": false
+    },
+    {
+      "exit_code": 1,
+      "log": "current-experimental-rounding-low.log",
+      "sha256": "763ed3071f75f6aedffd17f53123093b2d87c58c86d7ed35483e93b228f62abb",
+      "case": "experimental-rounding-low",
+      "passed": false
+    },
+    {
+      "exit_code": 1,
+      "log": "current-experimental-finish-time-settings.log",
+      "sha256": "bb526c16b32864153685b5d0203a071ab7b18db9fbfd8e25defd26c56bcdc373",
+      "case": "experimental-finish-time-settings",
+      "passed": false
+    },
+    {
+      "exit_code": 1,
+      "log": "current-experimental-dxgi-on.log",
+      "sha256": "615799d0f7758c61e2c0ab10a4f65dc5ee51268fc4af46f0ffc4bfd7607fa525",
+      "case": "experimental-dxgi-on",
+      "passed": false
+    }
+  ],
+  "closed_comparisons": [
+    {
+      "case": "statistics_600",
+      "equal": true,
+      "raw_sha256_before": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+      "raw_sha256_after": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+      "normalized_sha256_before": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
+      "normalized_sha256_after": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5"
+    },
+    {
+      "case": "collect_600",
+      "equal": true,
+      "raw_sha256_before": "b3af838382ed8bebcdd573cfa407cd10793ffff0931b484792c01d2b2f0a5dfd",
+      "raw_sha256_after": "829d7a4bb5914f09ec6dd88b438f4a637edb45b35805f79c4caa531adfada2bc",
+      "normalized_sha256_before": "bd17594a484fcbc4690719395777950026f64e623443e2ad18945c803db88d36",
+      "normalized_sha256_after": "bd17594a484fcbc4690719395777950026f64e623443e2ad18945c803db88d36"
+    },
+    {
+      "case": "inactive_no_lock_write",
+      "equal": true,
+      "raw_sha256_before": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+      "raw_sha256_after": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+      "normalized_sha256_before": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
+      "normalized_sha256_after": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586"
+    },
+    {
+      "case": "deadline_false",
+      "equal": true,
+      "raw_sha256_before": "4ae92e89c09c965e514435726e46794ecfa3acd7ac3051decdeee5fa711e139c",
+      "raw_sha256_after": "ac29fa49dcd8e0fbfc781275804daf8fe91ecf972f4484e5062193e8e34ab9d3",
+      "normalized_sha256_before": "ed993f47d0e60ff2fd69c97dd3083d2d8ed30f6b74c4de2146d53f8b9e6ddeac",
+      "normalized_sha256_after": "ed993f47d0e60ff2fd69c97dd3083d2d8ed30f6b74c4de2146d53f8b9e6ddeac"
+    },
+    {
+      "case": "deadline_true",
+      "equal": true,
+      "raw_sha256_before": "5d01d3bd581e6b09b4782b14ab3e619ff53c76dfba749c13e9b34d246548e0ef",
+      "raw_sha256_after": "332a22589117b114777e9404f7f6997973338d113224d7d3a3aecbb68bdffee9",
+      "normalized_sha256_before": "391467761141985170ee0382d42a1bc3d5373c3ba45d4b19c1b628becda44fb5",
+      "normalized_sha256_after": "391467761141985170ee0382d42a1bc3d5373c3ba45d4b19c1b628becda44fb5"
+    },
+    {
+      "case": "counter_deltas",
+      "equal": true,
+      "raw_sha256_before": "6c2af9eddcc3bf4608287e5bdc821172ea1acdc969b8a17c000941234edd7a39",
+      "raw_sha256_after": "1227fc4a542a0cf716fb10ad680b4a38aa97f9d6cd476f543a0a5e43ac2ea1d8",
+      "normalized_sha256_before": "669fcaf0d78a97be1e72ff14e012b14c174e0d8d43534ac5a2d27b02a48321d9",
+      "normalized_sha256_after": "669fcaf0d78a97be1e72ff14e012b14c174e0d8d43534ac5a2d27b02a48321d9"
+    },
+    {
+      "case": "interval_limit_20000",
+      "equal": true,
+      "raw_sha256_before": "18d8942b45c0b11e43c84b361ecf4132a64f415f36f0dda49669cb72c7716b54",
+      "raw_sha256_after": "2dd1f4ae567744be633212ef1d244995803e8b713efda1dcf5beb9cb0de1407d",
+      "normalized_sha256_before": "c376bf5e4aae56e5f4bc558c4d70e8aef759ca1ea476f96a10e5eaba4ad66ab5",
+      "normalized_sha256_after": "c376bf5e4aae56e5f4bc558c4d70e8aef759ca1ea476f96a10e5eaba4ad66ab5"
+    },
+    {
+      "case": "menu_start_false",
+      "equal": true,
+      "raw_sha256_before": "4b9bffd3a18388ead469fd3417c58dfa58a4ee90a169d59ed3740d6b303f9842",
+      "raw_sha256_after": "0d24c60d70ba0e5d80f97f2c38ffbd18c591a4b2d21a63bb9c658d4638d44843",
+      "normalized_sha256_before": "845b39ffd7d93767563a8cad355417d7e6e789b7972d988dfcb5ac10c728cf7f",
+      "normalized_sha256_after": "845b39ffd7d93767563a8cad355417d7e6e789b7972d988dfcb5ac10c728cf7f"
+    },
+    {
+      "case": "menu_start_true",
+      "equal": true,
+      "raw_sha256_before": "6a2d78f21e1a5cd1dfd3db9599d3ac736949786179b9bff78a572fd7fa3f79c4",
+      "raw_sha256_after": "9b98870a4ffe1d4555e94d2392991520b4fad85d1b5f0d1e93d3f2fd2ba0c592",
+      "normalized_sha256_before": "f061263b3898736c494c2d9bbcf59f737216d2da76b78584aa1a40c70bf6173b",
+      "normalized_sha256_after": "f061263b3898736c494c2d9bbcf59f737216d2da76b78584aa1a40c70bf6173b"
+    },
+    {
+      "case": "menu_off_false",
+      "equal": true,
+      "raw_sha256_before": "69e949c14a300fca8f97166c99240ac42bba1d32b1b8266ed12a96ae3dd54076",
+      "raw_sha256_after": "2929900edec2473f24db062c5ed51c86c52e16d906e5f1dd95d5ccc5eb774977",
+      "normalized_sha256_before": "229ca9642abbd3f6a0297ff9dd30fd9f1a4d6638d176a927fb54da649e3da4ab",
+      "normalized_sha256_after": "229ca9642abbd3f6a0297ff9dd30fd9f1a4d6638d176a927fb54da649e3da4ab"
+    },
+    {
+      "case": "menu_off_true",
+      "equal": true,
+      "raw_sha256_before": "fb64c7bd9f224cc50f2f10c13460c2e456ab3f72cbe9e3038f5b03a3c3232855",
+      "raw_sha256_after": "4960087c21e32b6ce95dacf5b0da2f99c4619a76e76b681cbf9678b2fb0498b0",
+      "normalized_sha256_before": "daacdd38e84230f87fda52f866800687358d07a7a0aa1102d4ec286ec4ffe256",
+      "normalized_sha256_after": "daacdd38e84230f87fda52f866800687358d07a7a0aa1102d4ec286ec4ffe256"
+    },
+    {
+      "case": "dx9host_fallback",
+      "equal": true,
+      "raw_sha256_before": "56ff821a948b1c0ef8e5fb289853c02901c8affd6a5793db0cd0373dbc3bf08f",
+      "raw_sha256_after": "66006f861f442e85e1967c1aa33d38c70080efedf74c8bc1911d4c5127bd73ae",
+      "normalized_sha256_before": "0d8eb4803b959fca92fd435c1bd6051715a5387fac2065b038e82a8383bc566e",
+      "normalized_sha256_after": "0d8eb4803b959fca92fd435c1bd6051715a5387fac2065b038e82a8383bc566e"
+    },
+    {
+      "case": "start_active_noop",
+      "equal": true,
+      "raw_sha256_before": "600e1be0edecbc21e41cb5b57dc4f9c121dec6e07226abcf4c0f1bf8fc3ab309",
+      "raw_sha256_after": "1de16eb0bd112ea8c12b9b8d8fae4a39d74edb73d16e06c1cb632b4f2442af9c",
+      "normalized_sha256_before": "d969d990339be198559d8848f39673ba8c3ec91de4cffedcdd6811054334ee78",
+      "normalized_sha256_after": "d969d990339be198559d8848f39673ba8c3ec91de4cffedcdd6811054334ee78"
+    },
+    {
+      "case": "file_failure_logs_only",
+      "equal": true,
+      "raw_sha256_before": "1cad7783b6482f2ecd863c55e2129df9c48e8fde67de3c3bac81ecbd236ab2f7",
+      "raw_sha256_after": "61961a8b679393b42dd8a9e160fa2939602d8a6c5d46dcd27a959cb76b734d52",
+      "normalized_sha256_before": "dc7f5069f669ac990cb9041e4f9424295e35e48f1ac3b50d3e4b4d39b728026b",
+      "normalized_sha256_after": "dc7f5069f669ac990cb9041e4f9424295e35e48f1ac3b50d3e4b4d39b728026b"
+    },
+    {
+      "case": "file_path_resolution",
+      "equal": true,
+      "raw_sha256_before": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+      "raw_sha256_after": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+      "normalized_sha256_before": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
+      "normalized_sha256_after": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d"
+    }
+  ],
+  "source_sha256": {
+    "OptiScaler/telemetry/LemmylevniMeasure.cpp": "d1ae23ef08ac81015515854f6a310b0ecfa90550d0ffd8c8d22fbb51318bb14c",
+    "OptiScaler/telemetry/LemmylevniMeasure.h": "4de149819e2ff1aba340d9fbe1b97ebe398f0bb9d353181ded40c9d648a9894f",
+    "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
+    "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+    "OptiScaler/telemetry/MfgTelemetry.h": "79f28a0417ec8a4e8b17ea32d1babfcde92e87727abc7e80d1cfb8f9d065a2f9",
+    "OptiScaler/LogFilePath.h": "754ccdc402924b76c1dec5cafd84bbb131077b4163738b4dd7b7fdac15332091",
+    "OptiScaler/menu/MfgTelemetryMenu.h": "cd097fd5012203454f40e55dde74872698f1d13479aaf1ca2da8338b802b57d0",
+    "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
+    "OptiScaler/include/imgui/imgui.cpp": "50e0de8ea62cb3fde45b7c33d23f71d3bc664535c02a95fe18c3dda8658b3336",
+    "OptiScaler/include/imgui/imgui_draw.cpp": "775a8b011b2a6dc9f86c15571d683fad8b8111f4dc1e15c6d71e277deb0c05df",
+    "OptiScaler/include/imgui/imgui_tables.cpp": "5c8c575481cc5352510ed55d4dbddfd458268857c1d3be55d8d0ae8c86ad13fe",
+    "OptiScaler/include/imgui/imgui_widgets.cpp": "146a7abd93ba117be35ed908d4277fac30f824d1b5ab694993fce8020a1da867"
+  },
+  "expected_legacy_cases": [
+    "statistics_600",
+    "collect_600",
+    "inactive_no_lock_write",
+    "deadline_false",
+    "deadline_true",
+    "counter_deltas",
+    "interval_limit_20000",
+    "menu_start_false",
+    "menu_start_true",
+    "menu_off_false",
+    "menu_off_true",
+    "dx9host_fallback",
+    "start_active_noop",
+    "file_failure_logs_only",
+    "file_path_resolution"
+  ],
+  "expected_experimental_cases": [
+    "experimental-default",
+    "experimental-configured-deltas",
+    "experimental-disabled-ffx-count",
+    "experimental-upper-limits",
+    "experimental-rounding-low",
+    "experimental-finish-time-settings",
+    "experimental-dxgi-on"
+  ],
+  "normalization": [
+    "header version 1.1.4 to 1.1.5",
+    "header wall-clock date only",
+    "NR label 100 ms sınırı to süre sınırı",
+    "one experimental summary/log line"
+  ],
+  "raw_measurement_values_normalized": false,
+  "actual_measure_cpp_bytes_unchanged": true,
+  "shared_headers": "Both binaries use actual working-tree headers; only Measure.cpp and version-specific C2 output contracts differ",
+  "boundary_algorithms_reimplemented": false,
+  "windows_executed": false,
+  "hardware_gpu_executed": false,
+  "game_executed": false,
+  "source_unchanged": true,
+  "legacy_cases_passed": 15,
+  "experimental_cases_passed": 0,
+  "closed_equal": 15
+}

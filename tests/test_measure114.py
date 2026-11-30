@@ -38,10 +38,16 @@ def stubs(repo, out):
     optional = block(header, 'enum HasDefaultValue') + ';\n' + block(header, 'template <class T, HasDefaultValue defaultState = WithDefault> class CustomOptional') + ';\n'
     enums = '\n'.join(block(state, 'enum class ' + name + ' :') + ';' for name in ('FGOutput', 'FGNvngxReplacement'))
     names = ('MfgTelemetryEnabled', 'NrBackend', 'FGOutput', 'FGNvngxReplacement', 'LegacyFlowEngine', 'LemmylevniXeFgPacing', 'LogFileName')
+    experimental = ('F5ConfidenceEnterPercent', 'F5ConfidenceExitPercent', 'F5AutoFfxPercent',
+                    'NrPresentWaitCapMs', 'NrChromaFidelity', 'GlFgInputWaitMs', 'DxgiX86SharedFence')
     fields = []
-    for name in names:
+    for name in names + experimental:
         found = re.search(r'CustomOptional<[^>]+>\s+' + name + r'\s*\{[^;]+;', header)
         if found is None:
+            # Absent fields stay absent: baseline/explicit E5 cleanup never gets
+            # invented storage or behavior. Production references must compile.
+            if name in experimental:
+                continue
             raise RuntimeError('Actual Config declaration missing: ' + name)
         field = found.group()
         if name in ('FGOutput', 'FGNvngxReplacement'):

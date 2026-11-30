@@ -28,7 +28,7 @@ std::vector<std::filesystem::path> Files(){
 }
 std::string Read(const std::filesystem::path& path){std::ifstream stream(path,std::ios::binary);return {std::istreambuf_iterator<char>(stream),{}};}
 void Log(std::string text){
-    if(text.starts_with("Lemmylevni 1.1.4 ölçüm")){
+    if(text.starts_with("Lemmylevni 1.1.5 ölçüm")){
         summaryLoggedWhileEnabled=Config::Instance()->MfgTelemetryEnabled.value_or_default()&&Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).Enabled();
         summaryLogSamples=Lemmylevni::Measure::Detail::lastTelemetry.sampleCount;
     }
@@ -66,8 +66,8 @@ void CheckFinished(bool previous,bool file=true){
     Require(!Measure::LastSummary().empty(),"last summary is empty");
     std::istringstream lines(Measure::LastSummary());std::string line;std::vector<std::string> all;
     while(std::getline(lines,line))if(!line.empty())all.push_back(line);
-    Require(all.size()==6,"summary does not have exactly six lines");
-    const std::array<std::string,6> prefixes={"Lemmylevni 1.1.4 ölçüm — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: "};
+    Require(all.size()==7,"summary does not have exactly seven lines");
+    const std::array<std::string,7> prefixes={"Lemmylevni 1.1.5 ölçüm — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: ","Deneysel: "};
     for(std::size_t i=0;i<all.size();++i)Require(all[i].starts_with(prefixes[i]),"summary line order or prefix differs");
     const auto files=Files();Require(files.size()==(file?1u:0u),"unexpected summary file count");
     if(file){
@@ -132,7 +132,7 @@ void CounterDeltas(){
     Start(1000);const std::array<std::uint64_t,9> deltas={3,5,7,11,13,17,19,23,29};
     for(std::size_t i=0;i<deltas.size();++i)Count(static_cast<Counter>(i),deltas[i]);
     Finish(1000);CheckFinished(false);const auto text=LastSummary();
-    for(const char* expected:{"atlanan (kuyruk) 3 |","atlanan (100 ms sınırı) 5 |","durdurulan 7","kesme hazır 11 / geç 13 |","bekleyen 17 |","gecikmeli kabul 19 |","kılavuz verilmeyen 23","STALL: 29"})Require(text.find(expected)!=std::string::npos,"counter delta differs from finish minus start");
+    for(const char* expected:{"atlanan (kuyruk) 3 |","atlanan (süre sınırı) 5 |","durdurulan 7","kesme hazır 11 / geç 13 |","bekleyen 17 |","gecikmeli kabul 19 |","kılavuz verilmeyen 23","STALL: 29"})Require(text.find(expected)!=std::string::npos,"counter delta differs from finish minus start");
     for(std::size_t i=0;i<deltas.size();++i)Require(Totals[i].load()==100+i+deltas[i],"measurement reset process-lifetime counters");
 }
 void IntervalLimit(){
@@ -172,7 +172,7 @@ void StartNoop(){
 void FileFailure(){
     Config::Instance()->LogFileName=(directory/"missing-log-parent/custom.log").wstring();executable=directory/"missing-exe-parent/ExampleGame.exe";
     Lemmylevni::Measure::Start(1000);Finish(1000);CheckFinished(false,false);
-    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with("Lemmylevni 1.1.4 ölçüm");}),"file failure lost log summary");
+    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with("Lemmylevni 1.1.5 ölçüm");}),"file failure lost log summary");
 }
 void FilePaths(){
     using Lemmylevni::Logging::FilePath;const auto exe=directory/"game/ExampleGame.exe";
