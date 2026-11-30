@@ -70,7 +70,7 @@ class OpticalFlowDx12
     // values mean (see Settings::perceptualLuma).
     bool Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* color, DXGI_FORMAT colorFormat,
                   ID3D12Resource* depth = nullptr, DXGI_FORMAT depthFormat = DXGI_FORMAT_UNKNOWN,
-                  bool depthReversed = true, Encoding encoding = Encoding::Srgb);
+                  bool depthReversed = true, Encoding encoding = Encoding::Srgb, ID3D12GraphicsCommandList* cutList = nullptr);
 
     // Forget the previous frame (a scene cut, a resolution change): the next Dispatch only stores its picture.
     void Reset()

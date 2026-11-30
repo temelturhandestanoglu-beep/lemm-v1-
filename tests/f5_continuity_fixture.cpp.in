@@ -33,8 +33,8 @@ LG::Snapshot guideSafetyReport{};
 struct F5LegacyFlow {
  LG::Gate safety_;LG::FrameStamp currentFrame_{};
  bool valid_=true,failed_=false,safetyReady_=true,currentMeasurement_=true;
- void PollSafety(){}
- LG::Decision Safety(const LG::FrameStamp& current);
+ void PollSafety(const LG::Completion* =nullptr){}
+ LG::Decision Safety(const LG::FrameStamp& current,const LG::Completion* =nullptr);
 };
 // @SAFETY@
 struct Context {

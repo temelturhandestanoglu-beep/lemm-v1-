@@ -350,6 +350,8 @@ class Config
     CustomOptional<bool> Dx12CrashDiagnostics { false };
     CustomOptional<float> NrSourceDetailStrength { 0.75f }; // 0..1; invalid values bypass in the consumer.
     CustomOptional<uint32_t> LegacyFlowEngine { 0 };
+    CustomOptional<uint32_t> F5ConfidenceEnterPercent { 15 };
+    CustomOptional<uint32_t> F5ConfidenceExitPercent { 10 };
     CustomOptional<bool> LegacyLowLatency { false };
     CustomOptional<bool> LegacyFlowCamera { true };
     CustomOptional<bool> LegacyFlowEdges { true };

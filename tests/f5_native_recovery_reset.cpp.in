@@ -17,7 +17,7 @@ namespace LG=LegacyGuideSafety;
 LG::Snapshot guideSafetyReport;
 struct Flow{
     LG::Gate gate;
-    LG::Decision Safety(const LG::FrameStamp& current){return gate.Evaluate(current);}
+    LG::Decision Safety(const LG::FrameStamp& current,const LG::Completion* =nullptr){return gate.Evaluate(current);}
 };
 struct Guides{
     struct Token {std::uint64_t source=7,generation=1;std::uintptr_t owner=0;} provenance;

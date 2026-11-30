@@ -68,6 +68,9 @@ struct ConfidenceMetadata
     std::uint64_t completedFenceValue=0;
     float rejectedFraction=0;
     bool finite=false, available=false;
+    // A nonzero sampleSerial identifies explicitly delayed evidence. Never relabel its frame or fence value.
+    std::uint64_t sampleSerial=0;
+    std::uintptr_t producerQueue=0,completionFence=0,commandList=0;
 };
 struct MotionEstimate
 {

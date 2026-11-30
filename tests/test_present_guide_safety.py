@@ -47,7 +47,7 @@ def sections(text):
     submission_end = text.index('        if (!stopped)', submission_start)
     history = text.index('        struct HistoryGuard {', frame)
     history_end = text.index('historyGuard{*this,source};', history) + len('historyGuard{*this,source};')
-    attempt_start = text.index('        if (!pipelined)\n            heldBack = back;', frame)
+    attempt_start = text.index('        if (!pipelined', text.index('// Held only once GPU work reads it:', frame))
     attempt_end = text.index('        if (postLut', attempt_start)
     render = text.index('inline bool Render(')
     resource = text.index('inline bool RenderResource(')
@@ -105,6 +105,21 @@ def main(cases=CASES):
     source = args.present or root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
     before = source.read_bytes(); text = before.decode()
     body = sections(text)
+    if 'MotionEvidence::FgConsumer' in text:
+        body['fg_test_reader'] = ('const auto fgReader=MotionEvidence::FgConsumer::On<Fence>(reader);'
+                                  'GuideReadLease scope;auto* fgLease=externalLease?externalLease:&scope;')
+        body['cross_queue_reuse'] = block(text, '        if(crossQueueMotion) {')
+        prefix = root / 'OptiScaler/dlssnr/amd/F5CutPrefix.h'
+        if prefix.exists():
+            value=prefix.read_text()
+            body['cut_methods']='\n'.join(block(value,x) for x in
+                ('    HRESULT Submit(', '    template<class Remaining> LegacyGuideSafety::Completion Observe(', '    bool Count(',
+                 '    std::uint64_t ReadyCount()', '    std::uint64_t LateCount()'))
+
+    flow = root / 'OptiScaler/dlssnr/amd/F5LegacyFlow.cpp'
+    body['f5_safety'] = block(flow.read_text(), 'LegacyGuideSafety::Decision F5LegacyFlow::Safety(').replace(
+        'F5LegacyFlow::Safety(', 'Safety(')
+
     # The real elapsed-time arithmetic uses the same controllable monotonic clock at both calls.
     for name in ('remaining_budget', 'snapshot_wait'):
         body[name] = body[name].replace('Lemmylevni::NrContinuity::CpuNowNs()', 'NC::CpuNowNs()')
@@ -120,6 +135,8 @@ def main(cases=CASES):
     for name, section in body.items():
         fixture = fixture.replace('// @@PRODUCTION_' + name.upper() + '@@', section)
         (out / (name + '.cpp.txt')).write_text(section + '\n')
+    if 'fg_test_reader' in body:
+        fixture = '#define B1_ADMISSION_COUNTERS\n' + fixture
     if 'guideSubmitted' in body['history_guard']:
         fixture = '#define HAS_GUIDE_SUBMISSION_FLAG\n' + fixture
     if 'observedTick' in body['snapshot'] or 'LegacyGuideSafety::Snapshot' in body['snapshot']:

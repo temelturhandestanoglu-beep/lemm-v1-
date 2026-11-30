@@ -38,7 +38,8 @@ struct Context {
         const bool pipelined=true,upscaleLayout=false;
         struct {ID3D12Resource* canvas=nullptr;bool nrFirst=false;} upscaleSource;
         @CAPTURE_STATEMENT@
-        @RETAIN_STATEMENT@
+        const bool submitCut=false; // this is the CPU-copy/Vulkan route
+@RETAIN_STATEMENT@
         ID3D12CommandList list;ID3D12CommandList* lists[]{&list};
         queue->ExecuteCommandLists(1,lists);
     }

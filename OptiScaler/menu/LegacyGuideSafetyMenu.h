@@ -26,6 +26,7 @@ inline const char* GuideReasonText(AmdPresentExperimental::LegacyGuideSafety::Re
     case Reason::FutureSample:return "Örnek kare sırası tutarsız";
     case Reason::Stale:return "Güven örneği eski";
     case Reason::Recovering:return "Art arda iki temiz örnek bekleniyor";
+    case Reason::Pending:return "Bu karenin güven ölçümü bekleniyor";
     case Reason::Ready:return "Tamamlanan örnek güven kurallarını geçti";
     default:return "Doğrulanamadı";
     }
@@ -47,7 +48,7 @@ inline void DrawLegacyGuideSafety(const LegacyGuidePanelState& view,std::uint64_
     ImGui::TextWrapped("Art arda düşük güven: %u / %u; iyileşme: %u / %u",
         s.confidenceBadFrames,Gate::ConfidenceEnterFrames,s.confidenceGoodFrames,Gate::ConfidenceExitFrames);
     ImGui::TextWrapped("Düşük güven alanı en az %u%% olduğunda %u örnek sonra FG bekler; en çok %u%% olduğunda %u örnek sonra yeniden aday olur.",
-        Gate::ConfidenceEnterPercent,Gate::ConfidenceEnterFrames,Gate::ConfidenceExitPercent,Gate::ConfidenceExitFrames);
+        s.thresholds.enter,Gate::ConfidenceEnterFrames,s.thresholds.exit,Gate::ConfidenceExitFrames);
     if(s.confidenceDegraded)
         ImGui::TextWrapped("Süregelen düşük güven: hareket geçmişi her karede sıfırlanmaz; güven toparlanana kadar gerçek kare korunur.");
     else if(s.fgUsable && s.reason==Reason::LowConfidence)

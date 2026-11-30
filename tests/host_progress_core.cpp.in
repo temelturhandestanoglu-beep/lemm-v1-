@@ -71,9 +71,10 @@ struct XeFG_Dx12 {
 // @LOCK@
 struct Dx12Resource {int type=0;void* resource=nullptr;};
 namespace FG_ResourceType {constexpr int Velocity=1,Depth=2;}
-struct Guides {struct Ptr{void* Get(){return reinterpret_cast<void*>(2);}}depth;};
+struct Guides {struct {struct {unsigned sampleSerial=0;} confidence;} estimate;struct Ptr{void* Get(){return reinterpret_cast<void*>(2);}}depth;};
 struct FakeFg {
     unsigned calls=0;bool context=false;
+    int GuideReadQueue(void*){return 5;}
     int GetCommandQueue(){return 5;}bool FrameGenerationContext(){return context;}
     void EvaluateState(ID3D12Device*,FG_Constants&){
         check(HP::current==HP::Phase::CoreEvaluate,"EvaluateState entered before its phase");++calls;}
@@ -87,6 +88,7 @@ struct Chain {
         ++calls;sync=s;flags=f;return result;}
 };
 namespace Util {struct Path{int parent_path(){return 9;}};Path DllPath(){return {};}}
+namespace FrameLifecycle {struct FrameIdentity{};}
 namespace DlssNr::LegacyFrame {enum class FrameUse{Automatic};}
 namespace AmdPresentExperimental {
 inline unsigned calls=0;
@@ -118,7 +120,8 @@ namespace FrameLifecycle::Dx12 {struct NativeForwardScope {template<class... A>N
 
 int main(int argc,char** argv){try{
     check(argc==2,"case required");const std::string name=argv[1];
-    FakeFg fg;auto* _fg=&fg;Chain chain;auto* _fgSwapChain=&chain;auto* _real=&chain;
+    FakeFg fg;auto* xeReader=&fg;auto* _fg=&fg;Chain chain;auto* _fgSwapChain=&chain;auto* _real=&chain;
+    int fgReadQueue=0,fgReadLease=0;
     int settings=3;Guides guides;bool neural=true,ready=true,preferNativeGuides=false;void* realDepth=nullptr;
     ID3D12Device* _dx12Device=nullptr;int _dx12CommandQueue=4,_handle=6;FG_Constants constants;
     bool usable=true,fgEnabled=true,fgHookedPresenter=false;

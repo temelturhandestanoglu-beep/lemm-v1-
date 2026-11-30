@@ -118,18 +118,33 @@ struct ID3D12DescriptorHeap:ComBase {
     D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandleForHeapStart(){return {1};}
 };
 struct ID3D12Resource;
+constexpr int D3D12_RESOURCE_BARRIER_TYPE_UAV=1, traceCopy=2, D3D12_RESOURCE_STATE_COPY_SOURCE=16;
+constexpr int D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX=0,D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT=1;
+struct D3D12_TEXTURE_COPY_LOCATION {
+    ID3D12Resource* pResource=nullptr;int Type=0;
+    struct {struct {int format,width,height,depth,pitch;} Footprint;} PlacedFootprint;
+};
 struct D3D12_RESOURCE_BARRIER {
-    int Type=0;struct{ID3D12Resource* pResource=nullptr;int Subresource=0,StateBefore=0,StateAfter=0;}Transition;
+    int Type=0;struct{ID3D12Resource* pResource=nullptr;}UAV;struct{ID3D12Resource* pResource=nullptr;int Subresource=0,StateBefore=0,StateAfter=0;}Transition;
 };
 struct ID3D12CommandList:ComBase{std::vector<D3D12_RESOURCE_BARRIER> recorded;};
 struct ID3D12GraphicsCommandList:ID3D12CommandList {
     void ResourceBarrier(UINT n,const D3D12_RESOURCE_BARRIER* b){recorded.insert(recorded.end(),b,b+n);}
+    void CopyTextureRegion(D3D12_TEXTURE_COPY_LOCATION* dst,UINT,UINT,UINT,D3D12_TEXTURE_COPY_LOCATION* src,void*){
+        auto& shape=dst->PlacedFootprint.Footprint;
+        if(src->Type!=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX || dst->Type!=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT ||
+           shape.format!=DXGI_FORMAT_R32_UINT || shape.width!=2 || shape.height!=1 || shape.depth!=1 || shape.pitch!=256)
+            throw std::logic_error("cut readback layout");
+        D3D12_RESOURCE_BARRIER copy{};copy.Type=traceCopy;copy.Transition.pResource=src->pResource;copy.UAV.pResource=dst->pResource;
+        recorded.push_back(copy);
+    }
     void SetDescriptorHeaps(UINT,ID3D12DescriptorHeap**){}
     void SetComputeRootSignature(ID3D12RootSignature*){}
     void SetPipelineState(ID3D12PipelineState*){}
     void SetComputeRootDescriptorTable(UINT,D3D12_GPU_DESCRIPTOR_HANDLE){}
     void SetComputeRoot32BitConstants(UINT,UINT,const void*,UINT){}
-    void Dispatch(UINT,UINT,UINT){}
+    unsigned dispatches=0;
+    void Dispatch(UINT,UINT,UINT){++dispatches;}
 };
 struct ID3D12Resource:ComBase {
     D3D12_RESOURCE_DESC description{};int actualState=0;std::string label;
@@ -204,17 +219,33 @@ struct OpticalFlowDx12 {
     Tex _flowMedian,_globalFlow,_cameraFlow,_flow,_preview,_depthPreview;Tex* _previewShown=nullptr;
     int _current=0;
     bool _havePrevious=false,_flowValid=false,_usedDepth=false,_sceneCutRan=false,_globalReady=false,_ageValid=false,_cameraModelRan=false;
-    struct SceneBoundary{
-        unsigned resets=0;void Reset(){++resets;}
-        bool Detect(ID3D12GraphicsCommandList*,ID3D12Resource*,float,bool){return false;}
-        ID3D12Resource* Flag(){return nullptr;}
+    struct SceneBoundary {
+        // @SCENE_TEX@
+        // @SCENE_CONSTANTS@
+        static constexpr UINT kHeapSize=320,kDescriptorsPerPass=4;
+        static constexpr DXGI_FORMAT kLumaFormat=DXGI_FORMAT_R32_FLOAT,kStateFormat=DXGI_FORMAT_R32_UINT,kDistrustFormat=61;
+        ID3D12Device* _device=nullptr;
+        ID3D12RootSignature root;ID3D12RootSignature* _root=&root;
+        ID3D12DescriptorHeap heap;ID3D12DescriptorHeap* _heap=&heap;
+        ID3D12PipelineState pipelines[4];
+        ID3D12PipelineState *_hist=pipelines,*_diverge=pipelines+1,*_transientSample=pipelines+2,*_transientApply=pipelines+3;
+        UINT _heapCursor=0,_descriptorSize=1,_historyWidth=0,_historyHeight=0;
+        bool _prevValid=false,_transientPrevValid=false;
+        ID3D12Resource state,flag,distrust;
+        Tex _state{&state},_flag{&flag},_distrust{&distrust};
+        void Reset(){_prevValid=_transientPrevValid=false;_historyWidth=_historyHeight=0;}
+        bool TransientGuardAvailable()const{return true;}
+        ID3D12Resource* Flag()const{return _flag.resource;}
+        // @SCENE_TRANSITION@
+        // @SCENE_PASS@
+        // @SCENE_DETECT@
     }_sceneCut;
     unsigned pipelineIdentity=0;std::string _error;
     ~OpticalFlowDx12(){ReleaseTextures();}
     bool Init(ID3D12Device* d){++counts.flowInit;_device=d;pipelineIdentity=d->identity;_cachedViews.resize(8192);return true;}
     const std::string& Error()const{return _error;}
     ID3D12Resource* Flow()const{return _flow.resource;}
-    ID3D12Resource* SceneCutFlag()const{return nullptr;}
+    ID3D12Resource* SceneCutFlag()const{return _sceneCutRan?_sceneCut.Flag():nullptr;}
     bool TransientCutGuardAvailable()const{return true;}
     auto& Tuning(){return _settings;}
     UINT FlowWidth()const{return _flow.width;}UINT FlowHeight()const{return _flow.height;}
@@ -229,7 +260,7 @@ struct OpticalFlowDx12 {
         ID3D12Resource* =nullptr,DXGI_FORMAT =0,ID3D12Resource* =nullptr,DXGI_FORMAT =0,
         ID3D12Resource* =nullptr,DXGI_FORMAT =0,ID3D12Resource* =nullptr,DXGI_FORMAT =0);
     bool Dispatch(ID3D12GraphicsCommandList*,ID3D12Resource*,DXGI_FORMAT,ID3D12Resource* =nullptr,
-        DXGI_FORMAT =0,bool =true,Encoding =Encoding::Srgb);
+        DXGI_FORMAT =0,bool =true,Encoding =Encoding::Srgb,ID3D12GraphicsCommandList* =nullptr);
     // @FLOW_RESET@
 };
 // @FLOW_NAMESPACE_CONSTANTS@
@@ -270,6 +301,14 @@ struct ID3D12CommandQueue:ComBase {
             ++executed;
             for(const auto& b:lists[i]->recorded){
                 auto* r=b.Transition.pResource;
+                if(b.Type==traceCopy){
+                    if(r->actualState!=D3D12_RESOURCE_STATE_COPY_SOURCE || b.UAV.pResource->actualState!=D3D12_RESOURCE_STATE_COPY_DEST)++mismatches;
+                    continue;
+                }
+                if(b.Type==D3D12_RESOURCE_BARRIER_TYPE_UAV){
+                    if(b.UAV.pResource->actualState!=D3D12_RESOURCE_STATE_UNORDERED_ACCESS)++mismatches;
+                    continue;
+                }
                 if(r->actualState!=b.Transition.StateBefore){
                     ++mismatches;
                     if(firstMismatch.empty())firstMismatch=r->label+" tracked-before="+std::to_string(b.Transition.StateBefore)+" actual="+std::to_string(r->actualState);
@@ -360,7 +399,7 @@ namespace AmdPresentExperimental {
 // of the HLSL or full Record method. Setup counts precede this boundary.
 bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list,ID3D12Resource* input,DXGI_FORMAT format,
                          ID3D12Resource* depth,bool reversed,ID3D12Resource*,UINT,UINT,
-                         const Settings&,const LegacyGuideSafety::FrameStamp& frame){
+                         const Settings&,const LegacyGuideSafety::FrameStamp& frame,ID3D12GraphicsCommandList* cutList){
     ++counts.producerCalls;
     PollSafety();
     if(!ready_||failed_||pending_)return false;
@@ -369,7 +408,7 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list,ID3D12Resource* input,
     // The producer contract: first pair after a reset is warming, subsequent
     // contiguous pairs produce flow. No motion quality/SDK success is asserted.
     if(trackOpticalResources){
-        if(!flow_.Dispatch(list,input,format,depth,DXGI_FORMAT_R32_FLOAT,reversed))return false;
+        if(!flow_.Dispatch(list,input,format,depth,DXGI_FORMAT_R32_FLOAT,reversed,OpticalFlowDx12::Encoding::Srgb,cutList))return false;
         valid_=flow_._flowValid;
     }else{valid_=flow_._havePrevious;flow_._flowValid=valid_;flow_._havePrevious=true;}
     if(!valid_)++counts.warmup;
@@ -398,6 +437,7 @@ struct Context {
     ComPtr<ID3D12Resource> heldBack;
 #endif
     struct {bool depthReversed=false;} heldNative;
+    bool cutDeadline=false;
     unsigned liveGuideBudget=0;uint64_t liveGuideStart=0;
     bool guides=false,usingNative=false;
     void ResetMotionData(){}
@@ -431,6 +471,9 @@ struct Context {
     DlssNr::LegacyFrame::SourceHistory sourceHistory;
     DlssNr::LegacyFrame::SourceStamp guideSource{},telemetrySource{},timingSource{};
     LegacyGuideSafety::FrameStamp lastGuideFrame{};
+    ID3D12GraphicsCommandList* cutList=nullptr;
+    static constexpr bool submitCut=false;
+    struct {int Submit(ID3D12CommandQueue*,const LegacyGuideSafety::FrameStamp&){throw std::logic_error("unexpected cut recording");}}cutPrefix;
     LegacyGuideSafety::Decision lastGuideSafety{};
     std::string status;
     unsigned lastPreparedWarm=0,preparedCalls=0;
@@ -532,12 +575,48 @@ void frame(AmdPresentExperimental::Context& c,DlssNr::LegacyFrame::SourceStamp s
     c.Complete();require(c.Attempt(source),"expected accepted frame");
 }
 void warm(AmdPresentExperimental::Context& c){frame(c);require(c.lastPreparedWarm,"first frame must warm up");frame(c);require(!c.lastPreparedWarm,"second contiguous frame should have a pair");}
+// @FLAG_BARRIER@
 int main(int argc,char** argv){
     if(argc!=2)return 2;
     std::string name=argv[1];
     try{
         using namespace AmdPresentExperimental;
         Context c;
+        if(name=="optical-cut-prefix"){
+            ID3D12Device dev(42);OpticalFlowDx12 optical;
+            ID3D12GraphicsCommandList prefix,tail;
+            ID3D12Resource colour;colour.description.Width=128;colour.description.Height=128;
+            require(optical.Init(&dev),"optical init");
+            optical._settings.sceneCutDetector=true;optical._settings.transientCutGuard=true;
+            optical._sceneCut._device=&dev;
+            ComPtr<ID3D12Resource> cutReadback_;cutReadback_.Attach(new ID3D12Resource);
+            cutReadback_->actualState=D3D12_RESOURCE_STATE_COPY_DEST;
+            auto recordCut=[&] {
+                auto& flow_=optical;auto* list=&tail;auto* cutList=&prefix;bool cutRecorded_=false;
+                // @FLAG_COPY@
+                require(cutRecorded_,"actual flag never copied");
+            };
+            require(optical.Dispatch(&tail,&colour,28,nullptr,DXGI_FORMAT_UNKNOWN,false,
+                OpticalFlowDx12::Encoding::Srgb,&prefix),"warm optflow dispatch");
+            require(!optical._flowValid && optical.SceneCutFlag(),"first luma/cut must exist before valid motion");
+            ID3D12CommandList* early[]={&prefix};ID3D12CommandList* rest[]={&tail};
+            ID3D12CommandQueue execution;ID3D12Fence cut,full;
+            recordCut();execution.ExecuteCommandLists(1,early);execution.Signal(&cut,1);
+            execution.ExecuteCommandLists(1,rest);execution.Signal(&full,1);
+            prefix.recorded.clear();tail.recorded.clear();prefix.dispatches=tail.dispatches=0;
+            require(optical.Dispatch(&tail,&colour,28,nullptr,DXGI_FORMAT_UNKNOWN,false,
+                OpticalFlowDx12::Encoding::Srgb,&prefix),"steady optflow dispatch");
+            recordCut();execution.ExecuteCommandLists(1,early);execution.Signal(&cut,2);
+            execution.ExecuteCommandLists(1,rest);execution.Signal(&full,2);
+            const auto barrierCount=[&](int kind){return std::count_if(prefix.recorded.begin(),prefix.recorded.end(),
+                [kind](const auto& b){return b.Type==kind;});};
+            require(prefix.dispatches==5 && tail.dispatches>1 && barrierCount(D3D12_RESOURCE_BARRIER_TYPE_UAV)==12 &&
+                barrierCount(traceCopy)==1 && optical._sceneCut.flag.actualState==D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE &&
+                !execution.mismatches,"cut/flow recording split or barrier state incorrect");
+            std::cout<<"first_luma_only_motion_invalid=1 actual_optical_dispatch prefix_luma=1 actual_detect_hist_diverge_transient=4 cut_uav_barriers=12 "
+                     <<"flag_copy=1 flag_srv_restored=1 pyramid_motion_tail="<<tail.dispatches
+                     <<" gpu_state_mismatches="<<execution.mismatches<<"\n";return 0;
+        }
         if(name=="failed-init-recreated-after-bypass"){
             failCompile=true;frame(c);
 #ifdef HAS_F5_PREPARATION

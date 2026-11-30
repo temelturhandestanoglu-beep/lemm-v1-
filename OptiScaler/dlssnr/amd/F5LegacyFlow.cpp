@@ -1,5 +1,6 @@
 #include "F5LegacyFlow.h"
 #include "F5GuideCopy.h"
+#include "../../Config.h"
 #include <d3dcompiler.h>
 #include <cstring>
 #include <cmath>
@@ -90,11 +91,14 @@ bool F5LegacyFlow::Submitted(ID3D12CommandQueue* queue,ID3D12GraphicsCommandList
     }
     submittedQueue_=queue;submittedFence_=fence;submittedValue_=fenceValue;submitted_=true;return true;
 }
-bool F5LegacyFlow::PollSafety() {
+bool F5LegacyFlow::PollSafety(const LegacyGuideSafety::Completion* observed) {
     if(!pending_ || !submitted_ || !submittedFence_)return false;
-    const auto completed=submittedFence_->GetCompletedValue();
+    const auto owner=reinterpret_cast<std::uintptr_t>(submittedFence_.Get());
+    if(observed && observed->fence!=owner)return false;
+    // Recording/retirement can poll freely. A frame decision supplies its frozen producer observation.
+    const auto completed=observed ? observed->value : submittedFence_->GetCompletedValue();
     if(completed==UINT64_MAX){
-        safety_.Reset();completedCutFrame_={};pending_=submitted_=cutUnread_=publishedCut_=false;
+        safety_.Reset();completedCutFrame_={};completedCutFence_=0;pending_=submitted_=cutUnread_=publishedCut_=false;
         failed_=true;valid_=false;error_="F5 producer device removed";return false;
     }
     if(completed<submittedValue_)return false;
@@ -125,21 +129,25 @@ bool F5LegacyFlow::PollSafety() {
         LegacyGuideSafety::FirstInvalid.Publish(recordedCapture_,recordedCapture_.sessionEpoch);
     }
     completedCutFrame_=cutOk?recordedSample_.frame:LegacyGuideSafety::FrameStamp{};
+    completedCutFence_=cutOk?owner:0;
     publishedCut_=cutOk && cut[0]!=0;cutUnread_=cutOk;recordedSample_.sceneCut=publishedCut_;
     if(cutOk && statisticsOk){
-        const auto owner=reinterpret_cast<std::uintptr_t>(submittedFence_.Get());
-        safety_.Publish(recordedSample_,{owner,submittedValue_},{owner,completed});
+        safety_.Publish(recordedSample_,{owner,submittedValue_,reinterpret_cast<std::uintptr_t>(submittedQueue_.Get()),
+            reinterpret_cast<std::uintptr_t>(recordedList_.Get())},{owner,completed});
     }else safety_.Reset();
     // A failed optional Map is unknown evidence, not a failure of NR's valid guide texture.
     pending_=submitted_=false;submittedFence_.Reset();recordedList_.Reset();submittedValue_=0;return true;
 }
-LegacyGuideSafety::Decision F5LegacyFlow::Safety(const LegacyGuideSafety::FrameStamp& current) {
-    PollSafety();
+LegacyGuideSafety::Decision F5LegacyFlow::Safety(const LegacyGuideSafety::FrameStamp& current,const LegacyGuideSafety::Completion* observed) {
+    PollSafety(observed);
     auto result=safety_.Evaluate(current,valid_ && !failed_);
     if(!LegacyGuideSafety::SameFrame(current,currentFrame_)){
         result.eligible=result.fgUsable=false;result.resetHistory=result.continuityReset=true;result.reason=LegacyGuideSafety::Reason::SourceChanged;
-    }else if(!safetyReady_ || !currentMeasurement_){
-        result.eligible=result.fgUsable=false;result.resetHistory=result.continuityReset=true;result.reason=LegacyGuideSafety::Reason::Unknown;
+    }else if(!safetyReady_ || !currentMeasurement_ ||
+             (observed && (!observed->fence || (result.sampleSubmission.fence &&
+                           (result.sampleSubmission.fence!=observed->fence || !observed->Reached(result.sampleSubmission.value))) ||
+                           (result.reason==LegacyGuideSafety::Reason::Unknown && !observed->Reached(current.serial))))) {
+        result.eligible=result.fgUsable=false;result.resetHistory=result.continuityReset=false;result.reason=LegacyGuideSafety::Reason::Pending;
     }
     return result;
 }
@@ -149,14 +157,27 @@ bool F5LegacyFlow::ReadSceneCut(bool consume) {
     if(consume)cutUnread_=false;
     return cut;
 }
-bool F5LegacyFlow::CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame) {
-    PollSafety();
-    return publishedCut_ && LegacyGuideSafety::Valid(frame) &&
+// The caller has observed completion of the exact cut copy (prefix or full producer).
+// This does not consume the statistics, advance confidence, or clear the NR cut event.
+bool F5LegacyFlow::ReadCurrentCut(const LegacyGuideSafety::FrameStamp& frame,bool& cut) const {
+    if(!cutRecorded_ || !cutReadback_ || !LegacyGuideSafety::Valid(frame) ||
+       !LegacyGuideSafety::SameFrame(frame,currentFrame_) ||
+       !LegacyGuideSafety::SameFrame(frame,recordedSample_.frame))return false;
+    void* data=nullptr;const D3D12_RANGE read{0,sizeof(UINT)};
+    if(FAILED(cutReadback_->Map(0,&read,&data)) || !data)return false;
+    UINT value=0;std::memcpy(&value,data,sizeof(value));
+    const D3D12_RANGE written{0,0};cutReadback_->Unmap(0,&written);
+    cut=value!=0;return true;
+}
+bool F5LegacyFlow::CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame,const LegacyGuideSafety::Completion* observed) {
+    PollSafety(observed);
+    return (!observed || (observed->fence==completedCutFence_ && observed->Reached(frame.serial))) &&
+        publishedCut_ && LegacyGuideSafety::Valid(frame) &&
         LegacyGuideSafety::SameFrame(frame,completedCutFrame_);
 }
 void F5LegacyFlow::Reset() {
     PollSafety();
-    completedCutFrame_={};
+    completedCutFrame_={};completedCutFence_=0;
     flow_.Reset();trust_.Reset();safety_.Reset();recordedSample_={};recordedCapture_={};currentFrame_={};
     pending_=submitted_=valid_=cutRecorded_=statisticsRecorded_=currentMeasurement_=false;
     cutUnread_=publishedCut_=false;submittedFence_.Reset();recordedList_.Reset();submittedQueue_.Reset();submittedValue_=0;
@@ -164,7 +185,7 @@ void F5LegacyFlow::Reset() {
 bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colour, DXGI_FORMAT format,
                          ID3D12Resource* depth, bool reversed, ID3D12Resource* motion,
                          UINT width, UINT height, const Settings& settings,
-                         const LegacyGuideSafety::FrameStamp& frame) {
+                         const LegacyGuideSafety::FrameStamp& frame, ID3D12GraphicsCommandList* cutList) {
     PollSafety();
     if (!ready_ || failed_) return false;
     // The Context waits its previous submission before reusing flow histories/descriptors.
@@ -172,6 +193,9 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colou
     if(pending_)return false;
     valid_=false;currentFrame_=frame;currentMeasurement_=false;recordedList_=list;
     recordedSample_={};recordedSample_.frame=frame;
+    const auto* config=Config::Instance();
+    recordedSample_.thresholds=LegacyGuideSafety::ConfidenceThresholds::Bounded(
+        config->F5ConfidenceEnterPercent.value_or_default(),config->F5ConfidenceExitPercent.value_or_default());
     recordedCapture_={};recordedCapture_.frame=frame;
     recordedCapture_.sessionEpoch=LegacyGuideSafety::FirstInvalid.Epoch();
     pending_=currentMeasurement_=true;submitted_=cutRecorded_=statisticsRecorded_=false;
@@ -180,16 +204,17 @@ bool F5LegacyFlow::Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colou
     tuning.lookWeights=settings.edges;tuning.depthMatching=settings.edges;
     tuning.stillFrames=settings.stillHud?8:0;
     auto& mask=trust_.Tuning();mask.nrLocalConfidence=settings.transientGuard;mask.nrExposureGuard=settings.transientGuard&&settings.exposureGuard;mask.guideSurface=settings.edges;mask.uncoverBackground=settings.background;
-    if (!flow_.Dispatch(list,colour,format,depth,DXGI_FORMAT_R32_FLOAT,reversed)) {
+    if (!flow_.Dispatch(list,colour,format,depth,DXGI_FORMAT_R32_FLOAT,reversed,OpticalFlowDx12::Encoding::Srgb,cutList)) {
         error_=flow_.Error();failed_=true;return false;
     }
     if (auto flag=flow_.SceneCutFlag()) {
-        Barrier(list,flag,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_SOURCE);
+        auto* copyList=cutList ? cutList : list;
+        Barrier(copyList,flag,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COPY_SOURCE);
         D3D12_TEXTURE_COPY_LOCATION src{},dst{};src.pResource=flag;src.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
         dst.pResource=cutReadback_.Get();dst.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
         dst.PlacedFootprint.Footprint={DXGI_FORMAT_R32_UINT,2,1,1,256};
-        list->CopyTextureRegion(&dst,0,0,0,&src,nullptr);
-        Barrier(list,flag,D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        copyList->CopyTextureRegion(&dst,0,0,0,&src,nullptr);
+        Barrier(copyList,flag,D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         cutRecorded_=true;
     }
     if (!flow_.FlowValid()) return false;

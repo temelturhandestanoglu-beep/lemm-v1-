@@ -554,6 +554,10 @@ bool Config::Reload(std::filesystem::path iniPath)
             LegacyFsrRenderScale.set_from_config(readFloat("DxgiX86", "RenderScale"));
             Dx12CrashDiagnostics.set_from_config(readBool("DlssNr", "Dx12CrashDiagnostics"));
             NrSourceDetailStrength.set_from_config(readFloat("DlssNr", "NrSourceDetailStrength"));
+            F5ConfidenceEnterPercent.set_from_config(readUInt("DlssNr", "F5ConfidenceEnterPercent")
+                .transform([](uint32_t value) { return std::clamp(value, 1u, 100u); }));
+            F5ConfidenceExitPercent.set_from_config(readUInt("DlssNr", "F5ConfidenceExitPercent")
+                .transform([this](uint32_t value) { return (std::min)(value, F5ConfidenceEnterPercent.value_or_default()-1); }));
             LegacyFlowEngine.set_from_config(readUInt("DlssNr", "LegacyFlowEngine"));
             LegacyLowLatency.set_from_config(readBool("DlssNr", "LegacyLowLatency"));
             LegacyFlowCamera.set_from_config(readBool("DlssNr", "LegacyFlowCamera"));
@@ -1883,6 +1887,8 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "Dx12CrashDiagnostics", GetBoolValue(Instance()->Dx12CrashDiagnostics.value_for_config()).c_str());
         ini.SetValue("DlssNr", "NrSourceDetailStrength",
                      GetFloatValue(Instance()->NrSourceDetailStrength.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "F5ConfidenceEnterPercent", GetIntValue(Instance()->F5ConfidenceEnterPercent.value_for_config()).c_str());
+        ini.SetValue("DlssNr", "F5ConfidenceExitPercent", GetIntValue(Instance()->F5ConfidenceExitPercent.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowEngine", GetIntValue(Instance()->LegacyFlowEngine.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyLowLatency", GetBoolValue(Instance()->LegacyLowLatency.value_for_config()).c_str());
         ini.SetValue("DlssNr", "LegacyFlowCamera", GetBoolValue(Instance()->LegacyFlowCamera.value_for_config()).c_str());

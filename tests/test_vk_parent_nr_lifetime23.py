@@ -95,7 +95,7 @@ def main():
     presenter = vk[vk.index('struct FgPresenter'):vk.index('struct Bridge')]
     canvas_start = header.index('        CaptureBorrowedCanvas(upscaleLayout?')
     canvas = header[canvas_start:header.index(';', canvas_start) + 1]
-    retain_start = header.index('        if (!pipelined)\n            heldBack = back;')
+    retain_start = header.index('        if (!pipelined', header.index('// Held only once GPU work reads it:'))
     retain = header[retain_start:header.index(';', retain_start) + 1]
     signal_start = vk.index('        const uint64_t processed = linkValue + 1;', vk.index('    bool ProcessShared('))
     signal = vk[signal_start:vk.index('        static bool loggedGuides', signal_start)]

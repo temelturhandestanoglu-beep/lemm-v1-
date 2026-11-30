@@ -5,10 +5,15 @@
 namespace AmdPresentExperimental::MotionEvidence {
 using namespace FrameLifecycle;
 
-inline unsigned RemainingMs(unsigned budget,std::uint64_t beginNs,std::uint64_t nowNs) {
+inline unsigned RemainingMs(unsigned budget,std::uint64_t beginNs,std::uint64_t nowNs,bool roundRemainingDown=false) {
     if(nowNs<beginNs)return 0;
-    const auto elapsed=(nowNs-beginNs)/1000000u;
-    return elapsed>=budget?0u:budget-static_cast<unsigned>(elapsed);
+    const auto elapsed=nowNs-beginNs;
+    if(!roundRemainingDown) {
+        const auto used=elapsed/1000000u;
+        return used>=budget?0u:budget-static_cast<unsigned>(used);
+    }
+    const auto budgetNs=std::uint64_t(budget)*1000000u;
+    return elapsed>=budgetNs?0u:static_cast<unsigned>((budgetNs-elapsed)/1000000u);
 }
 
 // The producer records both identities where it actually advances the optical pair.
@@ -16,22 +21,50 @@ inline unsigned RemainingMs(unsigned budget,std::uint64_t beginNs,std::uint64_t 
 // submissions and source/epoch are independently checked by the producer.
 inline Rejection Validate(const MotionEstimate& estimate,const FrameIdentity& current,
                           std::uintptr_t queue,std::uint64_t completed,
-                          std::uint64_t resourceGeneration,std::uint64_t descriptorGeneration) {
+                          std::uint64_t resourceGeneration,std::uint64_t descriptorGeneration,bool orderedFg=false) {
     if(!estimate.previous.Valid() || estimate.current!=current || estimate.previous.renderFrameId>=current.renderFrameId ||
        estimate.previous.sessionGeneration!=current.sessionGeneration ||
        estimate.previous.swapchainGeneration!=current.swapchainGeneration ||
        estimate.previous.viewportId!=current.viewportId)return Rejection::FrameMismatch;
     if(!estimate.motion.commandList || !estimate.motion.recordingGeneration)return Rejection::ProducerUnsubmitted;
-    const auto reason=FrameLifecycle::Validate(current,estimate.motion,{queue,completed,resourceGeneration,descriptorGeneration,true});
+    const auto& c=estimate.confidence;
+    const auto& motion=estimate.motion;
+    const bool delayed=estimate.source==MotionSource::F5 && c.sampleSerial!=0;
+    const bool ordered=orderedFg && delayed && motion.lifetime==ResourceLifetime::Owned && queue==motion.producerQueue;
+    const auto reason=FrameLifecycle::Validate(current,motion,{queue,completed,resourceGeneration,descriptorGeneration,!ordered});
     if(reason!=Rejection::None)return reason;
     if(estimate.source==MotionSource::F5) {
-        const auto& c=estimate.confidence;
-        if(!c.available || !c.finite || c.identity!=current || (std::bit_cast<std::uint32_t>(c.rejectedFraction)&0x7f800000u)==0x7f800000u ||
-           c.rejectedFraction<0.f || c.rejectedFraction>1.f || c.completedFenceValue==UINT64_MAX ||
-           c.completedFenceValue<estimate.motion.completionValue)return Rejection::FrameMismatch;
+        if(!c.available || !c.finite || (std::bit_cast<std::uint32_t>(c.rejectedFraction)&0x7f800000u)==0x7f800000u ||
+           c.rejectedFraction<0.f || c.rejectedFraction>1.f || c.completedFenceValue==UINT64_MAX)return Rejection::FrameMismatch;
+        if(delayed) {
+            if(c.identity!=estimate.previous || !c.commandList ||
+               c.producerQueue!=motion.producerQueue || c.completionFence!=motion.completionFence ||
+               c.sampleSerial!=motion.completionValue-1 || c.completedFenceValue<c.sampleSerial ||
+               completed<c.sampleSerial)return Rejection::FrameMismatch;
+        }else if(c.identity!=current || c.completedFenceValue<motion.completionValue)return Rejection::FrameMismatch;
     }
     return estimate.source==MotionSource::None?Rejection::ResourceMissing:Rejection::None;
 }
+
+// Only the D3D12 FG presenter that owns the SDK application queue supplies this capability.
+// A wait orders GPU work; the CPU observation in the receipt remains unchanged.
+struct FgConsumer {
+    std::uintptr_t queue=0;
+    bool (*wait)(std::uintptr_t,std::uintptr_t,std::uint64_t)=nullptr;
+
+    template<class Fence,class Queue> static FgConsumer On(Queue* consumer) {
+        if(!consumer)return {};
+        return {reinterpret_cast<std::uintptr_t>(consumer),
+            [](std::uintptr_t q,std::uintptr_t f,std::uint64_t value) {
+                return reinterpret_cast<Queue*>(q)->Wait(reinterpret_cast<Fence*>(f),value)>=0;
+            }};
+    }
+    bool Order(const ResourceReceipt& r,std::uint64_t completed) const {
+        if(!queue || !wait || completed==UINT64_MAX)return false;
+        if(completed>=r.completionValue || queue==r.producerQueue)return true;
+        return wait(queue,r.completionFence,r.completionValue);
+    }
+};
 
 // A fence value only describes its own timeline. Keep the producing list and input
 // identity with the observation used to admit this frame's readback and export.
@@ -42,8 +75,8 @@ struct Completion {
     std::uintptr_t depthResource=0;
 
     Rejection ValidateExport(const MotionEstimate& estimate,const FrameIdentity& current,
-                             std::uintptr_t consumer,std::uint64_t generation,std::uint64_t frameSerial) const {
-        const auto status=Validate(estimate,current,consumer,value,generation,frameSerial);
+                             std::uintptr_t consumer,std::uint64_t generation,std::uint64_t frameSerial,bool orderedFg=false) const {
+        const auto status=Validate(estimate,current,consumer,value,generation,frameSerial,orderedFg);
         if(status!=Rejection::None)return status;
         const auto& r=estimate.motion;
         if(identity!=current || serial!=frameSerial || epoch!=generation)return Rejection::FrameMismatch;

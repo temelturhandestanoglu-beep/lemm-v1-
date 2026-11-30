@@ -28,6 +28,7 @@ class F5LegacyFlow {
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> submittedQueue_;
     Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> recordedList_;
     std::uint64_t submittedValue_=0;
+    std::uintptr_t completedCutFence_=0;
     LegacyGuideSafety::Gate safety_;
     LegacyGuideSafety::Sample recordedSample_{};
     LegacyGuideSafety::FirstInvalidCapture recordedCapture_{};
@@ -38,7 +39,7 @@ class F5LegacyFlow {
     std::uint64_t transientSuppressed_=0;
     std::string error_;
     bool InitSafety(ID3D12Device* device);
-    bool PollSafety();
+    bool PollSafety(const LegacyGuideSafety::Completion* observed=nullptr);
 public:
     struct Settings { bool camera = true, edges = true, stillHud = true, background = true, transientGuard = false, exposureGuard = false; };
     struct RejectionView {
@@ -52,15 +53,16 @@ public:
     bool Record(ID3D12GraphicsCommandList* list, ID3D12Resource* colour, DXGI_FORMAT format,
                 ID3D12Resource* depth, bool reversed, ID3D12Resource* motion,
                 UINT width, UINT height, const Settings& settings,
-                const LegacyGuideSafety::FrameStamp& frame = {});
+                const LegacyGuideSafety::FrameStamp& frame = {}, ID3D12GraphicsCommandList* cutList = nullptr);
     // Call only after successfully signaling this Context's real submission fence.
     // FrameStamp::serial must equal fenceValue. No waiting or publication happens here.
     bool Submitted(ID3D12CommandQueue* queue,ID3D12GraphicsCommandList* producer,ID3D12Fence* fence,std::uint64_t fenceValue);
     // Nonblocking: only this fence's completed, live-device samples are mapped.
-    LegacyGuideSafety::Decision Safety(const LegacyGuideSafety::FrameStamp& current);
+    LegacyGuideSafety::Decision Safety(const LegacyGuideSafety::FrameStamp& current,const LegacyGuideSafety::Completion* observed=nullptr);
     // A peek keeps the completed cut for next NR; incomplete/unsubmitted data is never mapped.
     bool ReadSceneCut(bool consume = true);
-    bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame);
+    bool ReadCurrentCut(const LegacyGuideSafety::FrameStamp& frame,bool& cut) const;
+    bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp& frame,const LegacyGuideSafety::Completion* observed=nullptr);
     bool LocalConfidenceAvailable() const { return trust_.NrLocalConfidenceAvailable(); }
     bool TransientGuardAvailable() const { return flow_.TransientCutGuardAvailable(); }
     std::uint64_t TransientSuppressed() const { return transientSuppressed_; }

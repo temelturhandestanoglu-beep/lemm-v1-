@@ -830,11 +830,14 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     Lemmylevni::FrameProvenance::Token deliveredFrame{};
     UINT64 deliveryId=0;
     bool attemptedOwnedRender = false;
+    AmdPresentExperimental::GuideReadLease fgReadLease;
     if (fgHookedPresenter && _fg && (State::Instance().activeFgOutput == FGOutput::XeFG || dlssg) &&
         !State::Instance().currentFeature &&
         AmdPresentExperimental::IsTarget() && (fsr || DlssNr::Backend::PresentRuntimeSupported()))
     {
         bool ready = false;
+        auto* xeReader=dlssg ? nullptr : dynamic_cast<XeFG_Dx12*>(_fg);
+        auto* fgReadQueue=xeReader ? xeReader->GuideReadQueue(_fgSwapChain) : nullptr;
         AmdPresentExperimental::Guides guides;
         if (neural || fsr ||
             (Config::Instance()->FGEnabled.value_or_default() && State::Instance().activeFgInput == FGInput::Upscaler))
@@ -856,7 +859,8 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                     return AmdPresentExperimental::Render(_fgSwapChain, _fg->GetCommandQueue(), Util::DllPath().parent_path(),
                                                          settings, &guides, neural, true,
                                                          DlssNr::LegacyFrame::FrameUse::Automatic, realDepth, nullptr,
-                                                         preferNativeGuides);
+                                                         preferNativeGuides,nullptr,FrameLifecycle::FrameIdentity{},nullptr,
+                                                         fgReadQueue,&fgReadLease);
                 });
             AmdPresentExperimental::LegacyFsr::PendingSource = {};
             if (traceEnabled)
@@ -1023,7 +1027,9 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 Lemmylevni::Diagnostics::HostProgress::Call(
                     Lemmylevni::Diagnostics::HostProgress::Phase::CoreEvaluate,
                     [&] { _fg->EvaluateState(_dx12Device, constants); });
-            if (usable && _fg->IsActive() && !_fg->IsPaused())
+            const bool readerMatches=!guides.estimate.confidence.sampleSerial ||
+                (xeReader && xeReader==_fg && fgReadQueue && fgReadQueue==xeReader->GuideReadQueue(_fgSwapChain));
+            if (usable && readerMatches && _fg->IsActive() && !_fg->IsPaused())
             {
                 // As on D3D12: OptiScaler spaces XeFG's presents and the pacing hooks only forward. Their period, fed
                 // back as XeFG's frame time, held the game at it above 2X (Cities: Skylines, 68 fps to 18). Streamline

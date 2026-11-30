@@ -15,7 +15,7 @@ POLICY_CASES = ('capture-store', 'repaired-all-rejected', 'repaired-incomplete',
                 'recovery', 'invalid-motion', 'scene-cut', 'warmup', 'statistics-invalid', 'flat-stable',
                 'weak-rejected', 'all-rejected', 'delayed', 'stale', 'future', 'source-change', 'gap',
                 'out-of-order', 'fence-change', 'current-invalid', 'reset')
-READBACK_CASES = ('wrong-list-or-queue','delayed-producer','capture-before-reset', 'capture-old-session', 'fence-before-map', 'peek-consume', 'unsubmitted', 'wrong-submission', 'removed-device',
+READBACK_CASES = ('frozen-decision','early-cut-only','wrong-list-or-queue','delayed-producer','capture-before-reset', 'capture-old-session', 'fence-before-map', 'peek-consume', 'unsubmitted', 'wrong-submission', 'removed-device',
                   'map-failure-keeps-nr', 'statistics-disabled-keeps-nr', 'completed-and-delayed',
                   'wrong-current-frame', 'current-cut-stamp', 'transient-suppressed', 'reset')
 
@@ -33,11 +33,13 @@ def method(text, marker):
 def readback_unit(root):
     source = root / 'OptiScaler/dlssnr/amd/F5LegacyFlow.cpp'
     text = source.read_text()
-    implemented = 'bool F5LegacyFlow::PollSafety()' in text
+    implemented = 'bool F5LegacyFlow::PollSafety(' in text
     sections = [method(text, 'bool F5LegacyFlow::ReadSceneCut(')]
     if implemented:
+        if 'bool F5LegacyFlow::ReadCurrentCut(' in text:
+            sections += [method(text, 'bool F5LegacyFlow::ReadCurrentCut(')]
         sections += [method(text, marker) for marker in (
-            'bool F5LegacyFlow::PollSafety()', 'bool F5LegacyFlow::Submitted(',
+            'bool F5LegacyFlow::PollSafety(', 'bool F5LegacyFlow::Submitted(',
             'LegacyGuideSafety::Decision F5LegacyFlow::Safety(', 'bool F5LegacyFlow::CurrentSceneCut(', 'void F5LegacyFlow::Reset()')]
     fixture = Path(__file__).with_name('f5_readback_fixture.cpp.in').read_text()
     unit = fixture.replace('// @@PRODUCTION_METHODS@@', '\n'.join(sections))

@@ -14,7 +14,7 @@ class NativeGuideDiagnostics
     using Safety = AmdPresentExperimental::LegacyGuideSafety::Snapshot;
     using Frame = AmdPresentExperimental::LegacyGuideSafety::FrameStamp;
     using Reason = AmdPresentExperimental::LegacyGuideSafety::Reason;
-    static constexpr auto ReasonCount = static_cast<unsigned>(Reason::Ready) + 1;
+    static constexpr auto ReasonCount = static_cast<unsigned>(Reason::Pending) + 1;
 
 public:
     struct Report

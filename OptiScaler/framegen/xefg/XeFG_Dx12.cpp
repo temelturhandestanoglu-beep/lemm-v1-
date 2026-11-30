@@ -2461,6 +2461,22 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
     return true;
 }
 
+ID3D12CommandQueue* XeFG_Dx12::GuideReadQueue(IDXGISwapChain* chain)
+{
+    if (!chain || chain != _swapChain || !CanRestoreRetainedSwapchain())
+        return nullptr;
+    // Flip and the old SDK depth correction can submit an additional UI list.
+    // On the common queue that list and the SDK tag share the producer's order.
+    if (_gameCommandQueue != _applicationCommandQueue103)
+    {
+        static const auto version = Version();
+        if (Config::Instance()->FGResourceFlip.value_or_default() ||
+            (version < feature_version { 1, 2, 2 } && !Config::Instance()->FGXeFGDepthInverted.value_or_default()))
+            return nullptr;
+    }
+    return _applicationCommandQueue103;
+}
+
 void XeFG_Dx12::SetCommandQueue(FG_ResourceType type, ID3D12CommandQueue* queue) { _gameCommandQueue = queue; }
 
 bool XeFG_Dx12::ReleaseSwapchain(HWND hwnd)

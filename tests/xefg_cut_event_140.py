@@ -108,9 +108,9 @@ int main(){XeFG_Dx12 f;unsigned originals=0;bool expected=false;
 #include <cassert>
 using namespace AmdPresentExperimental;
 struct F5LegacyFlow{
- bool publishedCut_=true,cutUnread_=true;LegacyGuideSafety::FrameStamp completedCutFrame_{{22,33},44,5,1920,1080};
- void PollSafety(){} // no new completion; production PollSafety owns fence/map proof
- bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&);bool ReadSceneCut(bool=true);
+ std::uintptr_t completedCutFence_=0;bool publishedCut_=true,cutUnread_=true;LegacyGuideSafety::FrameStamp completedCutFrame_{{22,33},44,5,1920,1080};
+ void PollSafety(const LegacyGuideSafety::Completion* =nullptr){} // no new completion; production PollSafety owns fence/map proof
+ bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&,const LegacyGuideSafety::Completion* =nullptr);bool ReadSceneCut(bool=true);
 };
 '''+body+r'''int main(){F5LegacyFlow f;auto frame=f.completedCutFrame_;assert(f.CurrentSceneCut(frame));assert(f.ReadSceneCut(false));assert(f.ReadSceneCut());assert(!f.ReadSceneCut());assert(f.CurrentSceneCut(frame));++frame.serial;assert(!f.CurrentSceneCut(frame));frame=f.completedCutFrame_;++frame.epoch;assert(!f.CurrentSceneCut(frame));frame=f.completedCutFrame_;++frame.source.identity;assert(!f.CurrentSceneCut(frame));}''')
  print('PASS actual F5 current exact stamp and unchanged NR peek/consume')
@@ -146,13 +146,13 @@ struct F5LegacyFlow {
  LegacyGuideSafety::Gate safety_;LegacyGuideSafety::Sample recordedSample_{};
  LegacyGuideSafety::FrameStamp currentFrame_{},completedCutFrame_{};
  bool pending_=true,submitted_=false,cutUnread_=false,publishedCut_=false,cutRecorded_=true,statisticsRecorded_=false;
- uint64_t submittedValue_=0,transientSuppressed_=0;Ptr<ID3D12Fence> submittedFence_;
+ std::uintptr_t completedCutFence_=0;uint64_t submittedValue_=0,transientSuppressed_=0;Ptr<ID3D12Fence> submittedFence_;
  Ptr<ID3D12Resource> cutReadback_,statisticsReadback_;
  bool failed_=false,valid_=true;std::string error_;ID3D12CommandQueue queue;
  ID3D12GraphicsCommandList list;Ptr<ID3D12CommandQueue> submittedQueue_;Ptr<ID3D12GraphicsCommandList> recordedList_{&list};
  struct{struct TuningType{float sceneCutThreshold=.5f;}tuning;TuningType& Tuning(){return tuning;}}flow_;
  bool TransientGuardAvailable(){return false;}
- bool Submitted(ID3D12CommandQueue*,ID3D12GraphicsCommandList*,ID3D12Fence*,uint64_t);bool PollSafety();bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&);bool ReadSceneCut(bool=true);
+ bool Submitted(ID3D12CommandQueue*,ID3D12GraphicsCommandList*,ID3D12Fence*,uint64_t);bool PollSafety(const LegacyGuideSafety::Completion* =nullptr);bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&,const LegacyGuideSafety::Completion* =nullptr);bool ReadSceneCut(bool=true);
 };
 '''+bodies+r'''
 int main(){F5LegacyFlow f;ID3D12Fence fence;ID3D12Resource cut;
@@ -288,12 +288,12 @@ struct Context{
  struct {uint64_t completionWaitUs=0;bool completionWaited=false;}observation;
  bool snapshotRecorded=false;MotionEvidence::Completion guideCompletion{};struct{void* Get(){return this;}}queue,snapshotDepth,depth;
  bool guides=false,usingNative=false;unsigned frameGrant(){return 0;}bool WaitForFrame(unsigned){return true;}struct{void Reset(){}}heldBack;
- bool pipelined=false,guideSubmissionProven=true,stopped=false,useF5=false,lastReset=false;
+ bool orderedFg=false,pipelined=false,guideSubmissionProven=true,stopped=false,useF5=false,lastReset=false;
  uint64_t serial=5;unsigned reads=0,existingWaits=0;
  struct Fence{uint64_t value=5;uint64_t GetCompletedValue(){return value;}} fenceObject;Fence* fence=&fenceObject;
  LegacyGuideSafety::FrameStamp lastGuideFrame{{22,33},44,5,1920,1080},submittedGuideFrame=lastGuideFrame;
  xefg::SceneCutEvidence currentCut{};
- struct F5{bool ReadSceneCut(bool){return true;}bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&){return true;}}f5Object;F5* f5Flow=&f5Object;
+ struct F5{bool ReadSceneCut(bool){return true;}bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&,const LegacyGuideSafety::Completion* =nullptr){return true;}}f5Object;F5* f5Flow=&f5Object;
  uint64_t ObserveSnapshotCompletion(uint64_t,bool&){throw "unexpected snapshot wait on no-snapshot route";}
  void ReleaseBackBuffer(){++existingWaits;}bool ReadSceneCut(bool,bool=false){++reads;return true;}
  void Run(){auto* guideFence=fence;auto* guideList=this;const auto guideEpoch=lastGuideFrame.epoch;const bool motionSubmissionProven=guideSubmissionProven;

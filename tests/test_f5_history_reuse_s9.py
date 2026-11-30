@@ -52,6 +52,8 @@ def main():
         'trust_header': 'OptiScaler/legacy_motion/motion/TrustMask_Dx12.h',
         'guide_shader': 'OptiScaler/dlssnr/amd/F5GuideCopy.h',
         'flow_cpp': 'OptiScaler/legacy_motion/motion/OpticalFlow_Dx12.cpp',
+        'scene_header': 'OptiScaler/legacy_motion/motion/SceneCut_Dx12.h',
+        'scene_cpp': 'OptiScaler/legacy_motion/motion/SceneCut_Dx12.cpp',
         'backend_cpp': 'OptiScaler/dlssnr/backend/LmxxfBackend.cpp',
         'backend_header': 'OptiScaler/dlssnr/backend/LmxxfBackend.h',
     }
@@ -108,6 +110,14 @@ def main():
         'FLOW_PASS':'void OpticalFlowDx12::Pass(',
         'FLOW_DISPATCH':'bool OpticalFlowDx12::Dispatch(',
     }.items():sections[key]=block(src['flow_cpp'],marker)
+    for key, marker in [('SCENE_TEX', '    struct Tex'), ('SCENE_CONSTANTS', '    struct Constants')]:
+        sections[key] = block(src['scene_header'], marker) + ';'
+    for key, marker in [('SCENE_TRANSITION', 'void SceneCutDx12::Transition('),
+                        ('SCENE_PASS', 'void SceneCutDx12::Pass('),
+                        ('SCENE_DETECT', 'bool SceneCutDx12::Detect(')]:
+        sections[key] = block(src['scene_cpp'], marker).replace('SceneCutDx12::', '', 1)
+    sections['FLAG_BARRIER'] = block(src['f5'], 'void Barrier(')
+    sections['FLAG_COPY'] = block(src['f5'], 'if (auto flag=flow_.SceneCutFlag())')
     fc=src['flow_cpp'];start=fc.index('constexpr uint32_t kDescriptorsPerPass');end=fc.index('// The shaders are compiled',start)
     sections['FLOW_NAMESPACE_CONSTANTS']=fc[start:end]
     sections['BACKEND_SUBMIT']=block(src['backend_cpp'],'bool LmxxfBackend::SubmitOwnLists(')
@@ -137,7 +147,7 @@ def main():
         '-I'+str(root/'OptiScaler'), str(unit), '-o', str(binary)]
     c = subprocess.run(command, capture_output=True, text=True)
     (out/'compile.log').write_text(c.stdout+c.stderr)
-    cases = [
+    cases = [('optical-cut-prefix', 0),
         ('steady', 0), ('direct-reset-retains-ready', 0),
         ('pending-no-recreation', 0), ('source-change-control', 0),
         ('post-pending-no-recreation', 0), ('generation-change-control', 0),

@@ -51,7 +51,7 @@ enum class GuideStage {NotRequested};
 namespace LG=LegacyGuideSafety;
 LG::Snapshot guideSafetyReport;
 // @GUIDES@
-struct Flow {LG::Gate gate;LG::Decision Safety(const LG::FrameStamp& current){return gate.Evaluate(current);}};
+struct Flow {LG::Gate gate;LG::Decision Safety(const LG::FrameStamp& current,const LG::Completion* =nullptr){return gate.Evaluate(current);}};
 struct Context {
     Flow flow;Flow* f5Flow=&flow;
     bool lastFlowValid=true,stopped=false,lastUsesF5=true,lastMfgEligible=false,pipelined=false;

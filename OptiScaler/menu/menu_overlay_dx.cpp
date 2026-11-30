@@ -1655,7 +1655,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
                  "pixels={} invalid={} target={} raw={} confidence={} mask={} lowStructure={} weak={} rejected={} "
                  "unreliable={} repaired={} repairFailed={} guideReset={} bridgeReset={} "
                  "windowReasons unknown={} invalidSource={} completion={} warmup={} invalidStats={} invalidMotion={} "
-                 "sceneCut={} lowConfidence={} sourceChanged={} future={} stale={} recovering={} ready={}",
+                 "sceneCut={} lowConfidence={} sourceChanged={} future={} stale={} recovering={} ready={} pending={}",
                  providerName, report->inputs, report->ready, report->unavailable,
                  Lemmylevni::Telemetry::GuideStageName(guides.stage), report->matched, magic_enum::enum_name(safety.reason),
                  report->usingF5, frame.source.identity, frame.source.generation, frame.epoch, frame.serial,
@@ -1668,7 +1668,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
                  report->Count(Reason::WarmingUp), report->Count(Reason::InvalidStatistics), report->Count(Reason::InvalidMotion),
                  report->Count(Reason::SceneCut), report->Count(Reason::LowConfidence), report->Count(Reason::SourceChanged),
                  report->Count(Reason::FutureSample), report->Count(Reason::Stale), report->Count(Reason::Recovering),
-                 report->Count(Reason::Ready));
+                 report->Count(Reason::Ready), report->Count(Reason::Pending));
     }
 
     Microsoft::WRL::ComPtr<ID3D12Device> device;

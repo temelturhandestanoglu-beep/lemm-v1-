@@ -156,6 +156,7 @@ struct Context{
     DlssNr::LegacyFrame::SourceStamp guideSource{71,3};
     struct{std::uintptr_t context=0;}guideSafetyReport;
     LegacyGuideSafety::Decision lastGuideSafety{};
+    LegacyGuideSafety::AdmissionCounters f5AdmissionCounts{};
     unsigned flowReadyCalls=0;
     bool FlowReady(){++flowReadyCalls;flowCreated=true;return !flowFailed;}
     bool RecordFlow(bool){if(!FlowReady())return false;return flowFrames++>=6;}

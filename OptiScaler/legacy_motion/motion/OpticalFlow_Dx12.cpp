@@ -445,7 +445,7 @@ void OpticalFlowDx12::StampEnd(ID3D12GraphicsCommandList* list, ID3D12PipelineSt
 }
 
 bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* color, DXGI_FORMAT colorFormat,
-                               ID3D12Resource* depth, DXGI_FORMAT depthFormat, bool depthReversed, Encoding encoding)
+                               ID3D12Resource* depth, DXGI_FORMAT depthFormat, bool depthReversed, Encoding encoding, ID3D12GraphicsCommandList* cutList)
 {
     _previewShown = nullptr;
     if (_device == nullptr || _match == nullptr || list == nullptr || color == nullptr)
@@ -469,13 +469,14 @@ bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* 
     auto& current = _pyramid[_current];
     auto& previous = _pyramid[1 - _current];
 
+    auto* const prefix = cutList ? cutList : list;
     Constants constants {};
     constants.sizeX = current[0].width;
     constants.sizeY = current[0].height;
     constants.auxX = (uint32_t) colorDesc.Width;
     constants.auxY = colorDesc.Height;
     constants.whiteNits = (std::max)(_settings.hdrWhiteNits, 1.0f);
-    Pass(list,
+    Pass(prefix,
          !_settings.perceptualLuma     ? _luma
          : encoding == Encoding::ScRgb ? _lumaScRgb
          : encoding == Encoding::Pq    ? _lumaPq
@@ -489,10 +490,10 @@ bool OpticalFlowDx12::Dispatch(ID3D12GraphicsCommandList* list, ID3D12Resource* 
 
     if (_settings.sceneCutDetector)
     {
-        StampBegin(list);
-        _sceneCutRan = _sceneCut.Detect(list, current[0].resource, _settings.sceneCutThreshold,
+        StampBegin(prefix);
+        _sceneCutRan = _sceneCut.Detect(prefix, current[0].resource, _settings.sceneCutThreshold,
                                       _settings.transientCutGuard);
-        StampEnd(list, nullptr, "scenecut");
+        StampEnd(prefix, nullptr, "scenecut");
     }
     else
         _sceneCut.Reset();

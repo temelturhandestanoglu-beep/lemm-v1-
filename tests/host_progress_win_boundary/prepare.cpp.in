@@ -118,6 +118,7 @@ struct Config{
         LegacyFlowBackground,NrExposureGuard,FGXeFGDepthInverted;
     static Config* Instance(){static Config c;return &c;}
 };
+using ID3D12GraphicsCommandList=Command;
 struct F5LegacyFlow{
     static inline unsigned initialized=0;
     struct Settings{bool camera,edges,stillHud,background,neural,exposureGuard;};

@@ -157,6 +157,7 @@ public:
     void PauseForMissingHostGuides(){}
 };
 class XeFG_Dx12:public IFGFeature {
+public: int GuideReadQueue(void*){return 1;}
 public:
     std::uint64_t _admissionEpoch=1,_frameCount=1,_suppressedThrough=0,_probeCompleteSerial=0;
     bool _swapchainDestroyUncertain=false,_admissionFailed=false,_admissionSuppressed=false,
@@ -212,6 +213,7 @@ int BridgeFrame(IFGFeature* _fg,AmdPresentExperimental::Guides& guides,bool read
     const auto firstAnrCall=[](unsigned,const char*,bool,auto&& call){return call();};
     UINT64 deliveryId=0;Lemmylevni::FrameProvenance::Token deliveredFrame;
     double _presentReturnedMs=0;ID3D12Device device=1;auto* _dx12Device=&device;
+    auto* xeReader=dynamic_cast<XeFG_Dx12*>(_fg);const int fgReadQueue=1;
     Swapchain swap;auto* _fgSwapChain=&swap;
     const auto finishTrace=[](int result,Drop::Failure failure=Drop::Failure::None){lastFailure=failure;return result;};
 // @@PRODUCTION_BRIDGE@@

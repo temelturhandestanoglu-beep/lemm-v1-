@@ -20,7 +20,7 @@ struct ID3D12CommandQueue {};
 struct ID3D12GraphicsCommandList {};
 struct ID3D12Fence {
     std::uint64_t completed=0;
-    std::uint64_t GetCompletedValue(){return completed;}
+    unsigned reads=0;std::uint64_t GetCompletedValue(){++reads;return completed;}
 };
 struct Resource {
     std::array<unsigned char,384> bytes{};unsigned maps=0,unmaps=0;bool failMap=false;
@@ -48,7 +48,7 @@ public:
     Ptr<ID3D12CommandQueue> submittedQueue_;
     Ptr<ID3D12GraphicsCommandList> recordedList_{&list_};
     Ptr<ID3D12Fence> submittedFence_;
-    std::uint64_t submittedValue_=0;
+    std::uint64_t submittedValue_=0;std::uintptr_t completedCutFence_=0;
     LegacyGuideSafety::Gate safety_;
     LegacyGuideSafety::Sample recordedSample_{};
     LegacyGuideSafety::FirstInvalidCapture recordedCapture_{};
@@ -59,12 +59,13 @@ public:
     bool safetyReady_=true,cutRecorded_=false,statisticsRecorded_=false,currentMeasurement_=false;
     bool cutUnread_=false,publishedCut_=false;
     std::string error_;
-    bool PollSafety();
+    bool PollSafety(const LegacyGuideSafety::Completion* =nullptr);
+    bool ReadCurrentCut(const LegacyGuideSafety::FrameStamp&,bool&)const;
     bool ReadSceneCut(bool consume=true);
-    bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&);
+    bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&,const LegacyGuideSafety::Completion* =nullptr);
     bool Submitted(ID3D12CommandQueue*,ID3D12GraphicsCommandList*,ID3D12Fence*,std::uint64_t);
     bool SubmitTest(ID3D12Fence* f,std::uint64_t v){return Submitted(&queue_,&list_,f,v);}
-    LegacyGuideSafety::Decision Safety(const LegacyGuideSafety::FrameStamp&);
+    LegacyGuideSafety::Decision Safety(const LegacyGuideSafety::FrameStamp&,const LegacyGuideSafety::Completion* =nullptr);
     void Reset();
 
     void InvalidCapture(){
@@ -100,7 +101,36 @@ int main(int argc,char** argv){
 #else
         flow.submitted_=true;flow.submittedFence_=&flow.fenceStorage;flow.submittedValue_=1;
 #endif
-        if(test=="wrong-list-or-queue"){
+        if(test=="frozen-decision"){
+            using AmdPresentExperimental::LegacyGuideSafety::Completion;
+            const Completion early{reinterpret_cast<std::uintptr_t>(&flow.fenceStorage),flow.fenceStorage.GetCompletedValue()};
+            flow.fenceStorage.completed=1;
+            ID3D12Fence other;const Completion wrong{reinterpret_cast<std::uintptr_t>(&other),1},missing{};
+            for(const auto& observed:{early,wrong,missing}) {
+                Require(!flow.PollSafety(&observed) && !flow.CurrentSceneCut(flow.currentFrame_,&observed) &&
+                    !flow.Safety(flow.currentFrame_,&observed).fgUsable && flow.pending_,"wrong or stale snapshot authorized current map");
+            }
+            Require(flow.fenceStorage.reads==1 && !flow.cutStorage.maps && !flow.statisticsStorage.maps,"decision reread a live fence");
+            const Completion exact{early.fence,flow.fenceStorage.GetCompletedValue()};
+            Require(flow.PollSafety(&exact) && flow.CurrentSceneCut(flow.currentFrame_,&exact) &&
+                flow.Safety(flow.currentFrame_,&exact).currentFrame && flow.fenceStorage.reads==2 &&
+                flow.cutStorage.maps==1 && flow.statisticsStorage.maps==1,"exact observation did not publish once");
+            for(const auto& observed:{early,wrong,missing}) {
+                Require(!flow.CurrentSceneCut(flow.currentFrame_,&observed) &&
+                    !flow.Safety(flow.currentFrame_,&observed).fgUsable && flow.fenceStorage.reads==2,
+                    "cached current evidence escaped another/older fence observation");
+            }
+            std::cout<<"first_observed=0 live=1 stale/foreign/missing maps=0 decision_fence_rereads=0 exact_maps=1\n";
+        }else if(test=="early-cut-only"){
+            bool cut=false;
+            Require(flow.ReadCurrentCut(flow.currentFrame_,cut) && cut,"current cut word missing");
+            Require(flow.statisticsStorage.maps==0 && flow.pending_ && flow.submitted_,
+                    "prefix completion certified or released unfinished statistics");
+            auto old=flow.currentFrame_;--old.serial;
+            Require(!flow.ReadCurrentCut(old,cut) && flow.cutStorage.maps==1,"stale cut mapped");
+            flow.cutStorage.failMap=true;
+            Require(!flow.ReadCurrentCut(flow.currentFrame_,cut),"failed map certified a clean cut");
+        }else if(test=="wrong-list-or-queue"){
             ID3D12GraphicsCommandList foreignList;
             ID3D12CommandQueue foreignQueue;
             Require(!flow.Submitted(&flow.queue_,&foreignList,&flow.fenceStorage,1),"foreign recording accepted");
@@ -157,7 +187,8 @@ int main(int argc,char** argv){
         } else if(test=="statistics-disabled-keeps-nr"){
             flow.Queue(2,false,false);flow.safetyReady_=false;flow.SubmitTest(&flow.fenceStorage,2);flow.fenceStorage.completed=2;
             const auto result=flow.Safety(flow.currentFrame_);
-            Require(!result.eligible&&result.reason==AmdPresentExperimental::LegacyGuideSafety::Reason::Unknown,
+            Require(!result.eligible&&!result.fgUsable&&!result.resetHistory&&!result.continuityReset&&
+                    result.reason==AmdPresentExperimental::LegacyGuideSafety::Reason::Pending,
                     "Missing measurement was presented as a clean frame");
             Require(flow.valid_&&!flow.failed_&&flow.statisticsStorage.maps==0,
                     "Optional measurement failure consumed stale counters or disabled NR");
