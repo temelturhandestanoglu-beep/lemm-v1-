@@ -939,6 +939,17 @@ void RenderMenu(Config* config, float menuResScale)
                            " o karenin hareket kılavuzunu MFG'ye vermez; oran geri dönme eşiğinin altına inince yeniden verir."
                            "\nEşiği yükseltmek MFG'ye daha çok kare verir (daha az takılma), ama hatalı hareketli karelerde ara karede"
                            " bozulma artabilir. Düşürmek tersini yapar. Hemen etkilidir; geçmiş sıfırlanmaz.");
+                bool autoFfx=config->F5AutoFfxPercent.value_or_default()>0;
+                if(ImGui::Checkbox("F5 çok reddederse FidelityFX'e geç (deneysel)##F5AutoFfx115",&autoFfx))
+                    config->F5AutoFfxPercent=autoFfx?30:0;
+                if(autoFfx){
+                    int autoPercent=config->F5AutoFfxPercent.value_or_default();
+                    if(ImGui::SliderInt("Geçiş eşiği##F5AutoFfxPercent115",&autoPercent,10,90,"%%%d",ImGuiSliderFlags_AlwaysClamp))
+                        config->F5AutoFfxPercent=autoPercent;
+                }
+                HelpMarker("Varsayılan kapalı. Açıkken son 240 F5 kararının bu oranı veya fazlası MFG kılavuzu alamazsa (sahne kesmeleri"
+                           " sayılmaz) hareket motoru bu oyun oturumu için FidelityFX'e geçer. Geçişte FG geçmişi bir kez sıfırlanır."
+                           "\nSeçeneği kapatıp açmak veya hareket motorunu değiştirmek F5'e döndürür. Geçiş OptiScaler.log'da F5-AUTO-FFX satırıyla görünür.");
             }
         }
         bool hudLayers=config->NrHudLayers.value_or_default();

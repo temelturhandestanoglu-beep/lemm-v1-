@@ -1,0 +1,36 @@
+PASS retire
+PASS retire-error
+PASS in-flight
+PASS carrier
+PASS previous-busy
+PASS previous-device
+PASS exports
+PASS create
+PASS empty-context
+PASS observe
+PASS identity
+PASS output
+PASS staging
+PASS conversion
+PASS fast-throw
+PASS fast-false
+PASS partial-output
+PASS partial-conversion
+PASS outer-throw
+PASS ready
+/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-50/runner/release110-hf7/preparation/session.cpp:1:9: warning: #pragma once in main file
+    1 | #pragma once
+      |         ^~~~
+/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-50/runner/release110-hf7/preparation/session.cpp: In function ‘void* FixtureLoadLibraryCheckW(std::wstring)’:
+/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-50/runner/release110-hf7/preparation/session.cpp:298:104: warning: passing NULL to non-pointer argument 3 of ‘static void* NtdllProxy::LoadLibraryExW_Ldr(const wchar_t*, void*, DWORD)’ [-Wconversion-null]
+  298 |             auto module = NtdllProxy::LoadLibraryExW_Ldr(FfxApiProxy::Dx12Module_Path().c_str(), NULL, NULL);
+      |                                                                                                        ^~~~
+/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-50/runner/release110-hf7/preparation/session.cpp:230:67: note:   declared here
+  230 |     static HMODULE LoadLibraryExW_Ldr(const wchar_t* path, void*, DWORD) {
+      |                                                                   ^~~~~
+/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-50/runner/release110-hf7/preparation/session.cpp:302:77: warning: passing NULL to non-pointer argument 3 of ‘static void* NtdllProxy::LoadLibraryExW_Ldr(const wchar_t*, void*, DWORD)’ [-Wconversion-null]
+  302 |         auto module = NtdllProxy::LoadLibraryExW_Ldr(libName.c_str(), NULL, NULL);
+      |                                                                             ^~~~
+/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-50/runner/release110-hf7/preparation/session.cpp:230:67: note:   declared here
+  230 |     static HMODULE LoadLibraryExW_Ldr(const wchar_t* path, void*, DWORD) {
+      |                                                                   ^~~~~

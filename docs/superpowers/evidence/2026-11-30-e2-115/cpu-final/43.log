@@ -1,0 +1,169 @@
+PASS interleaved exact tokens
+PASS unmarked present expires resources
+PASS foreign marker expires resources
+PASS source generation and duplicate present
+PASS backwards present rejected
+PASS bounded ring eviction
+PASS reopen known exact token without a new serial
+PASS future UNTIL_PRESENT needs fresh tags
+PASS discard revokes snapshots and preserves monotonic watermark
+PASS actual SL collector interleaving
+PASS production exact and legacy frame clocks
+PASS inactive-present0
+PASS inactive-present1
+PASS shutdown-present0
+PASS shutdown-present1
+PASS nonblocking-present0
+PASS nonblocking-present1
+PASS nested-independent-present0
+PASS nested-independent-present1
+PASS probe-present0
+PASS probe-present1
+PASS foreign-present0
+PASS foreign-present1
+PASS blocked-main-present0
+PASS blocked-main-present1
+PASS blocked-shutdown-present0
+PASS blocked-shutdown-present1
+PASS blocked-nonblocking-present0
+PASS blocked-nonblocking-present1
+PASS busy-nonblocking-present0
+PASS busy-nonblocking-present1
+PASS nested-continuation-present0
+PASS nested-continuation-present1
+PASS prepared-main-present0
+PASS prepared-main-present1
+PASS nested-probe-present0
+PASS nested-probe-present1
+PASS nested-foreign-present0
+PASS nested-foreign-present1
+PASS nested-blocked-present0
+PASS nested-blocked-present1
+PASS unattributed-present0
+PASS unattributed-present1
+PASS blocked-generation-present0
+PASS blocked-generation-present1
+obs-context aşama=Observe dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7ffe14b27f80 kuyruk=0x7ffe14b2a038 renk=0x7ffe14b28470 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=Kaynak, bağlam, çağıran, boyut veya kopya doğrulanamadı
+obs-width aşama=Observe dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7ffe3ace1470 kuyruk=0x7ffe3ace3528 renk=0x7ffe3ace1960 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=Kaynak, bağlam, çağıran, boyut veya kopya doğrulanamadı
+obs-copy aşama=Observe dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7fffd14c5a40 kuyruk=0x7fffd14c7af8 renk=0x7fffd14c5f30 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=Kaynak, bağlam, çağıran, boyut veya kopya doğrulanamadı
+convert aşama=PrepareColour dispatch=çağrılmadı kabul=0 kayıt=1 bağlam=37 liste=0x7fff8a654ef0 kuyruk=0x7fff8a656fa8 renk=0x7fff8a6553e0 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=St13runtime_error ayrıntı=CreateCommittedResource(RGBA16F) HRESULT=0x8007000E
+bind aşama=Bind dispatch=çağrılmadı kabul=0 kayıt=1 bağlam=37 liste=0x7fff6cd63a10 kuyruk=0x7fff6cd65ac8 renk=0x7fff6cd63f00 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=LemmylevniFfxCopyBind FFX=0x00000006
+dispatch-throw aşama=Dispatch dispatch=girildi kabul=0 kayıt=1 bağlam=37 liste=0x7fff50461050 kuyruk=0x7fff50463108 renk=0x7fff50461540 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=St13runtime_error ayrıntı=carrier-dispatch-fault
+dispatch-reject aşama=Dispatch dispatch=döndü API=0x00000003 kabul=0 kayıt=1 bağlam=37 liste=0x7ffdd09697a0 kuyruk=0x7ffdd096b858 renk=0x7ffdd0969c90 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=Daniel NR: taşıyıcı dispatch çağrısını reddetti
+observe aşama=Observe dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7ffcde97c460 kuyruk=0x7ffcde97e518 renk=0x7ffcde97c950 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=LemmylevniFfxCopyObserve FFX=0x00000005
+foreign-exception aşama=Dispatch dispatch=girildi kabul=0 kayıt=1 bağlam=37 liste=0x7ffe624605e0 kuyruk=0x7ffe62462698 renk=0x7ffe62460ad0 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=bilinmeyen ayrıntı=bilinmeyen C++ istisnası
+restore aşama=RestoreColour dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7ffd5059e320 kuyruk=0x7ffd505a03d8 renk=0x7ffd5059e810 doku=1920x1080 format=10 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=St13runtime_error ayrıntı=source-restore-error
+invalid aşama=ValidateResources dispatch=çağrılmadı kabul=0 kayıt=0 bağlam=0 liste=0x7fff426a50b0 kuyruk=0x7fff426a7168 renk=0x7fff426a55a0 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x3000 bekleme=none canlıİş=0 tür=- ayrıntı=Daniel NR: renk dokusu/boyut/cihaz desteklenmiyor
+success aşama=Complete dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7ffe2ddd98a0 kuyruk=0x7ffe2dddb958 renk=0x7ffe2ddd9d90 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=-
+unsubstituted aşama=Complete dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7fffe924d2c0 kuyruk=0x7fffe924f378 renk=0x7fffe924d7b0 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=-
+output-oom aşama=PrepareOutput dispatch=çağrılmadı kabul=0 kayıt=0 bağlam=37 liste=0x7ffeee649d60 kuyruk=0x7ffeee64be18 renk=0x7ffeee64a250 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=CreateCommittedResource HRESULT=0x8007000E
+context-throw aşama=PrepareContext dispatch=çağrılmadı kabul=0 kayıt=0 bağlam=0 liste=0x7ffe049e7000 kuyruk=0x7ffe049e90b8 renk=0x7ffe049e74f0 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=St13runtime_error ayrıntı=context-fault
+long-message aşama=Dispatch dispatch=girildi kabul=0 kayıt=1 bağlam=37 liste=0x7fff48d8f0e0 kuyruk=0x7fff48d91198 renk=0x7fff48d8f5d0 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=St13runtime_error ayrıntı=err line zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+busy aşama=WaitPriorSubmission dispatch=çağrılmadı kabul=0 kayıt=0 bağlam=0 liste=0x7fff921e3e20 kuyruk=0x7fff921e5ed8 renk=0x7fff921e4310 doku=0x0 format=0 flags=0x0 örnek=0 girişDurumu=0x80 render=1920x1080 bekleme=unsubmitted canlıİş=1 tür=- ayrıntı=-
+queue-deferred PASS queue-deferred dispatch=0 tracked=1 hooks=1 deferred=1 failures=0 aşama=ResolveQueue dispatch=çağrılmadı kabul=0 kayıt=0 bağlam=0 liste=0x7ffeccad9dc0 kuyruk=0x7ffeccadbe78 renk=0x7ffeccada2b0 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=queue_order canlıİş=0 tür=- ayrıntı=-
+api-busy PASS api-busy dispatch=0 tracked=0 hooks=0 deferred=1 failures=0 aşama=AcquireCarrier dispatch=çağrılmadı kabul=0 kayıt=0 bağlam=0 liste=0x7ffe1dd8a6f0 kuyruk=0x7ffe1dd8c7a8 renk=0x7ffe1dd8abe0 doku=0x0 format=0 flags=0x0 örnek=0 girişDurumu=0x80 render=1920x1080 bekleme=api_busy canlıİş=0 tür=- ayrıntı=-
+hooks-unavailable PASS hooks-unavailable dispatch=0 tracked=0 hooks=1 deferred=0 failures=1 aşama=AcquireCarrier dispatch=çağrılmadı kabul=0 kayıt=0 bağlam=0 liste=0x7ffe7fd33700 kuyruk=0x7ffe7fd357b8 renk=0x7ffe7fd33bf0 doku=0x0 format=0 flags=0x0 örnek=0 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=-
+escaped-list aşama=Complete dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7ffc6e580850 kuyruk=0x7ffc6e582908 renk=0x7ffc6e580d40 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=-
+receipt-submit aşama=Complete dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7ffe7fb4b5f0 kuyruk=0x7ffe7fb4d6a8 renk=0x7ffe7fb4bae0 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=-
+queued-frames PASS three current frames queued with zero CPU fence waits; fourth bounded
+retain-failure aşama=RetainSource dispatch=döndü API=0x00000000 kabul=1 kayıt=1 bağlam=37 liste=0x7ffeafd9e060 kuyruk=0x7ffeafda0118 renk=0x7ffeafd9e550 doku=2560x1440 format=28 flags=0x0 örnek=1 girişDurumu=0x80 render=1920x1080 bekleme=none canlıİş=0 tür=- ayrıntı=LemmylevniFfxCopyRetainSource FFX=0x00000005
+queued-retention PASS exact per-job resource retention, recycling and receipt completion
+queued-completion PASS exact per-job resource retention, recycling and receipt completion
+queued-unsubmitted PASS one active unsubmitted job
+fg-busy PASS Daniel FG retains one-flight admission
+queued-signal-failure PASS failed timeline retains every uncertain job
+queued-device-removed PASS failed timeline retains every uncertain job
+queued-discard PASS partial discard preserves earlier GPU work
+queued-generation PASS eight generation/layout changes drain all jobs
+queued-list-reuse PASS live list cannot be recorded twice
+queued-capacity PASS capacity-one keeps exact-quality reuse without partial slot allocation
+PASS partial-budget
+PASS request-total-budget
+PASS frame-total-budget
+PASS frame-within-budget
+PASS prepost-no-issue
+PASS prepost-partial-issued
+PASS cancel-no-block
+PASS identity-exact
+PASS identity-session
+PASS identity-generation
+PASS identity-frame
+PASS identity-kind
+PASS identity-late
+PASS identity-paused-ready
+PASS identity-paused-late
+PASS identity-paused-incomplete
+PASS identity-paused-session
+PASS identity-paused-before
+PASS identity-zero
+PASS identity-future
+PASS identity-after-read-park
+PASS gameplay-budget
+PASS unanswered-drop
+PASS quarantine-no-reuse
+PASS quarantine-exit-release
+PASS deferred-drop
+PASS resize-build-timeout
+PASS resize-depth-timeout
+PASS resize-old-frame-no-ack
+PASS resize-valid
+PASS resize-private-make-delay
+PASS resize-drop-not-issued
+PASS resize-depth-not-issued
+PASS resize-unissued-section
+PASS provider-restart-keeps-active
+PASS host-exact
+PASS host-session
+PASS host-generation
+PASS host-duplicate
+PASS host-unbuilt
+PASS quarantine-cpu-section
+PASS quarantine-shared-texture
+PASS quarantine-exposed-depth
+single_warning exit=0 PASS single_warning checks=10
+threshold_oscillation exit=0 PASS threshold_oscillation checks=326
+degraded_entry exit=0 PASS degraded_entry checks=11
+degraded_recovery exit=0 PASS degraded_recovery checks=15
+recovery_deadband exit=0 PASS recovery_deadband checks=24
+duplicate_not_progress exit=0 PASS duplicate_not_progress checks=15
+scene_cut exit=0 PASS scene_cut checks=8
+invalid_motion exit=0 PASS invalid_motion checks=8
+near_total_rejection exit=0 PASS near_total_rejection checks=8
+stale exit=0 PASS stale checks=6
+unknown exit=0 PASS unknown checks=6
+missing_current_flow exit=0 PASS missing_current_flow checks=6
+source_epoch_reset exit=0 PASS source_epoch_reset checks=11
+source_identity_reset exit=0 PASS source_identity_reset checks=11
+dimension_reset exit=0 PASS dimension_reset checks=11
+frame_gap_reset exit=0 PASS frame_gap_reset checks=11
+fence_reset exit=0 PASS fence_reset checks=11
+independent_contexts exit=0 PASS independent_contexts checks=17
+recovery_interrupted exit=0 PASS recovery_interrupted checks=20
+native_requires_current exit=0 PASS native_requires_current checks=6
+pipelined_one_frame exit=0 PASS pipelined_one_frame checks=6
+layout_reset exit=0 PASS layout_reset checks=7
+ffx_unchanged exit=0 PASS ffx_unchanged checks=9
+provider_resume_after_drop exit=0 PASS provider_resume_after_drop checks=29
+all_presenter_resets exit=0 PASS all_presenter_resets checks=15
+PASS 65536 ring and UINT_MAX counter bounds
+PASS static HRESULT hkD3D12CreateDevice(
+PASS static HRESULT hkCreateDevice(
+PASS valid-external-data
+PASS wrong-process
+PASS stale-qpc
+PASS nonmonotonic
+PASS nan-metric
+PASS negative-duration
+PASS hash-mismatch
+PASS incomplete
+PASS too-few-samples
+PASS no-displayed-frames
+PASS multiple-swapchains
+PASS timeout
+PASS production-daniel-failures
+PASS requested-log-copy-failed
+PASS partial-log-copy-failed
+PASS truncated-log
+PASS rotated-log
+PASS empty-log
+PASS actual-powershell-plan

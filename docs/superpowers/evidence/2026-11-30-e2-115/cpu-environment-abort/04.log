@@ -1,0 +1,43 @@
+projection_cases=360 failed=0 finite_failures=0
+tag_tail_cases=48 failures=0 invalid_barriers=0
+even-spacing failures 0 / 55
+new-frame failures 0 / 55
+new-frame-and-anchor failures 0 / 55
+tv failures 0 / 55
+game-thread failures 0 / 55
+pause failures 0 / 55
+test-present failures 0 / 55
+isolated-hitch failures 0 / 25
+source-arrives-during-timer failures 0 / 20
+event-create-failure failures 0 / 20
+multiwait-failure failures 0 / 20
+nonblocking-present failures 0 / 25
+regular-after-nonblocking failures 0 / 25
+regular-after-test failures 0 / 25
+example (fps,multiplier,test,wait_ms,expected_ms,pass) ['5', '2', '0', '100.0100', '100.0000', '1']
+example (fps,multiplier,test,wait_ms,expected_ms,pass) ['8', '4', '0', '31.2600', '31.2500', '1']
+example (fps,multiplier,test,wait_ms,expected_ms,pass) ['20', '3', '2', '2.0000', '2.0000', '1']
+example (fps,multiplier,test,wait_ms,expected_ms,pass) ['5', '2', '11', '0.0000', '0.0000', '1']
+example (fps,multiplier,test,wait_ms,expected_ms,pass) ['10', '2', '12', '50.0100', '50.0000', '1']
+constant: 28 cases; peak estimation error 0.000000 ms
+intermittent: 28 cases; peak estimation error 0.000000 ms
+wall: 28 cases; peak estimation error 0.000000 ms
+mixed: 28 cases; peak estimation error 0.000000 ms
+step-and-hitch: 28 cases; peak estimation error 0.000000 ms
+140 scenarios, 13860 interval checks
+resume_failures=0
+HUD alpha: 10 selector paths, 450 channel checks, 0 failures
+temporal_camera_cases=66 failures=0
+scale cases=98 failures=0
+PASS exact SL identity, zero/absent, viewports, DRS, rectangles, poison, immediate sink and recording/queue proof
+g++: fatal error: Killed signal terminated program cc1plus
+compilation terminated.
+Traceback (most recent call last):
+  File "/workspace/lemmylevni-src/tests/xefg_streamline_input_140.py", line 42, in <module>
+    rc=run(code)
+       ^^^^^^^^^
+  File "/workspace/lemmylevni-src/tests/xefg_streamline_input_140.py", line 13, in run
+    subprocess.run(['g++','-std=c++20','-O2','-ffast-math','-Wall','-Wextra','-Werror','-pthread','-I',str(ROOT/'tests/sl_native103_shims'),'-I',str(ROOT),'-I',str(ROOT/'OptiScaler'),str(source),'-o',str(exe)],check=True)
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['g++', '-std=c++20', '-O2', '-ffast-math', '-Wall', '-Wextra', '-Werror', '-pthread', '-I', '/workspace/lemmylevni-src/tests/sl_native103_shims', '-I', '/workspace/lemmylevni-src', '-I', '/workspace/lemmylevni-src/OptiScaler', '/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-04/tmp/tmpw_being1/test.cpp', '-o', '/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-04/tmp/tmpw_being1/test']' returned non-zero exit status 1.

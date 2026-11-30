@@ -1,0 +1,2 @@
+age1_export=1 age2_export=0 ageFrames=2
+b1-stale: passed (actual Context sections, modeled GPU boundaries)

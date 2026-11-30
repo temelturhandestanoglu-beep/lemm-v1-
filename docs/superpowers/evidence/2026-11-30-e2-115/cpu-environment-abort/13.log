@@ -1,0 +1,18 @@
+g++: fatal error: Killed signal terminated program cc1plus
+compilation terminated.
+idle-export passed
+idle-owner passed
+publish-nonblocking passed
+scoped-policy passed
+oom-released passed
+oom-retained passed
+oom-shutdown passed
+oom-shutdown-released passed
+oom-destructor passed
+idle-release passed
+Traceback (most recent call last):
+  File "/workspace/lemmylevni-src/tests/test_mochizuki_idle_owner.py", line 47, in <module>
+    subprocess.run(["g++", "-std=c++20", "-pthread", "-O1", "-g", "-fsanitize=address,undefined",
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['g++', '-std=c++20', '-pthread', '-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer', '-DTEST_IDLE_RESUME', '-I/workspace/lemmylevni-src', '-I/workspace/lemmylevni-src/OptiScaler', '-I/workspace/lemmylevni-src/OptiScaler/dlssnr/backend', '-I/workspace/lemmylevni-src/external/nlohmann', '/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-13/runner/release22/test_mochizuki_idle_owner/idle-resume.cpp', '-o', '/tmp/lemmylevni-115-new/e2-cpu-2/runner-temp/group-13/runner/release22/test_mochizuki_idle_owner/idle-resume']' returned non-zero exit status 1.

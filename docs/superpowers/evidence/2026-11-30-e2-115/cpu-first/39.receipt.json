@@ -1,0 +1,16 @@
+{
+  "index": 39,
+  "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)",
+  "exit": 0,
+  "seconds": 3.174,
+  "script": "39.sh",
+  "script_sha256": "b1b35faef805b248072e8b0d835695dba26a80d8fd038fe76994ffb65bf71079",
+  "log": "39.log",
+  "log_sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu/39.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

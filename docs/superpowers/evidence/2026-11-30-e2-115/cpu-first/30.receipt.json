@@ -1,0 +1,16 @@
+{
+  "index": 30,
+  "name": "2.3 kaynak ve paket sözleşmesi",
+  "exit": 0,
+  "seconds": 10.814,
+  "script": "30.sh",
+  "script_sha256": "4394d032fad247142a53ecd8a1c33b6af6ef88e9f8b5c5a0d3f7174ac8e93700",
+  "log": "30.log",
+  "log_sha256": "03f273a88141030917c944818f04cdb340f999f89e41545e704bea5cd0ed704b",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu/30.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

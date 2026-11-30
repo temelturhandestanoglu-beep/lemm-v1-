@@ -1,0 +1,16 @@
+{
+  "index": 47,
+  "name": "1.1 mevcut kare üretimi HUD ve sağlayıcı hata yolları (CPU)",
+  "exit": 0,
+  "seconds": 10.901,
+  "script": "47.sh",
+  "script_sha256": "0a5c9795cfb1d1c594983a250fca66bd85b6c57aae3544da90b52c51019ce7a1",
+  "log": "47.log",
+  "log_sha256": "69243161fd9491ea8ae102919388354c79caf47b0da026ea28a0ed71bf5b14fe",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/47.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

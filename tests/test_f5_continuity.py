@@ -53,7 +53,8 @@ def main():
     for key, tag, field in [('xe', 'XE_RESET', 'resetHistory'), ('anr', 'ANR_RESET', 'reset')]:
         sections[tag] = re.search(r'if \(!Config::Instance\(\)->FGSkipReset.value_or_default\(\)\)\s*constData\.'+
                                   field+r' = [^;]+;\s*else\s*constData\.'+field+r' = [^;]+;', source[key]).group()
-    unit = Path(__file__).with_name('f5_continuity_fixture.cpp.in').read_text()
+    from f5_auto_ffx_fixture import render
+    unit = render(Path(__file__).with_name('f5_continuity_fixture.cpp.in').read_text(), source['context'], requested=False)
     for name, text in sections.items():
         unit = unit.replace('// @'+name+'@', text)
     cpp, binary = out/'continuity.cpp', out/'continuity'

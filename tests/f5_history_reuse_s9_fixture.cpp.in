@@ -1,3 +1,4 @@
+// @AUTO_INCLUDE@
 inline unsigned GetLastError(){return 5;}
 #include <algorithm>
 #include <array>
@@ -288,7 +289,7 @@ struct TrustMaskDx12 {
 };
 template<class T>struct Option{T value;T value_or_default()const{return value;}};
 struct Config {
-    Option<int> LegacyFlowEngine{1},NrQueueBudgetMs{0},NrPresentWaitCapMs{100};
+    Option<int> LegacyFlowEngine{1},NrQueueBudgetMs{0},NrPresentWaitCapMs{100},F5AutoFfxPercent{0};
     Option<bool> LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true};
     Option<bool> FGXeFGDepthInverted{false},NrExposureGuard{false};
     static Config* Instance(){static Config c;return &c;}
@@ -426,6 +427,7 @@ inline Snapshot guideSafetyReport;
 
 // @IMMEDIATE_PREPARATION@
 struct Context {
+    // @AUTO_MEMBERS@
     struct { GuideStage submitStage=GuideStage::Submission; } continuityGuard;
     std::atomic_bool guidesLeased=false;bool guideResizePending=false;
     ComPtr<ID3D12Device> device;

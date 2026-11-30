@@ -1,0 +1,2 @@
+F5 cut fence: ready=590 late=10 (late → kılavuz ihraç edilmedi)
+b1-cut-late: passed (actual Context sections, modeled GPU boundaries)

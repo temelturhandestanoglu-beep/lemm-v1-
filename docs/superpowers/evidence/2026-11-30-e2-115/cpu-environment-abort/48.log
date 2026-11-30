@@ -1,0 +1,10 @@
+PASS motion-clear actual PrepareGuides journal, return, call order and LastError
+PASS depth-copy actual PrepareGuides journal, return, call order and LastError
+PASS depth-region actual PrepareGuides journal, return, call order and LastError
+PASS native-copy actual PrepareGuides journal, return, call order and LastError
+PASS init-failure actual PrepareGuides journal, return, call order and LastError
+PASS throw actual PrepareGuides journal, return, call order and LastError
+PASS provider actual PrepareGuides journal, return, call order and LastError
+PASS real SubmitOwnLists consumer call exposes blocked Close through nested legacy phase
+PASS status reader inside locked string copy does not stall graphics lock release
+PASS blocked operation, legacy reader word, thread/identity guards, nested time/detail, failure and LastError

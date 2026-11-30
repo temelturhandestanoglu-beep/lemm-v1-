@@ -1,0 +1,155 @@
+PASS missing-explicit-true
+PASS present-explicit-true
+PASS present-explicit-true-win11
+PASS present-explicit-true-wine
+PASS present-explicit-true-newer-sdk
+PASS directory-explicit-true
+PASS lookup-error-explicit-true
+PASS present-explicit-false
+PASS missing-explicit-false
+PASS missing-auto-win10
+PASS present-auto-win10
+PASS directory-auto-win10
+PASS lookup-error-auto-win10
+PASS present-auto-win11
+PASS missing-auto-win11
+PASS present-auto-wine
+PASS present-auto-current-sdk
+PASS present-auto-newer-sdk
+18/18 Agility cases passed
+capture=0 nested=1 cached=interop restored=interop fg_alive=0
+PASS queue-0-nested
+capture=0 nested=0 cached=fg restored=fg fg_alive=1
+PASS queue-0-outer
+capture=1 nested=1 cached=interop restored=interop fg_alive=0
+PASS queue-1-nested
+capture=1 nested=0 cached=fg restored=fg fg_alive=1
+PASS queue-1-outer
+capture=2 nested=1 cached=interop restored=interop fg_alive=0
+PASS queue-2-nested
+capture=2 nested=0 cached=fg restored=fg fg_alive=1
+PASS queue-2-outer
+capture=3 nested=1 cached=interop restored=interop fg_alive=0
+PASS queue-3-nested
+capture=3 nested=0 cached=fg restored=fg fg_alive=1
+PASS queue-3-outer
+capture=4 nested=1 cached=interop restored=interop fg_alive=0
+PASS queue-4-nested
+capture=4 nested=0 cached=fg restored=fg fg_alive=1
+PASS queue-4-outer
+capture=5 nested=1 cached=interop restored=interop fg_alive=0
+PASS queue-5-nested
+capture=5 nested=0 cached=fg restored=fg fg_alive=1
+PASS queue-5-outer
+capture=6 nested=1 cached=interop restored=interop fg_alive=0
+PASS queue-6-nested
+capture=6 nested=0 cached=fg restored=fg fg_alive=1
+PASS queue-6-outer
+capture=7 nested=1 cached=interop restored=interop fg_alive=0
+PASS queue-7-nested
+capture=7 nested=0 cached=fg restored=fg fg_alive=1
+PASS queue-7-outer
+time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=0 detailed_entries=0
+PASS timing-interop-native12
+time_calls=1 detail_calls=1 wrong_api_object=0 immediate_context_calls=1 context_refs=1 fg_calls=0 detailed_entries=0
+PASS timing-interop-dx11
+time_calls=1 detail_calls=1 wrong_api_object=0 immediate_context_calls=1 context_refs=1 fg_calls=0 detailed_entries=0
+PASS timing-interop-wrapper
+time_calls=1 detail_calls=1 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=1 detailed_entries=1
+PASS timing-native12
+time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=1 detailed_entries=1
+PASS timing-native-vulkan
+time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=1 detailed_entries=1
+PASS timing-native-wrapper
+time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=0 detailed_entries=0
+PASS timing-inactive
+time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=0 detailed_entries=0
+PASS timing-test-present
+time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=0 context_refs=1 fg_calls=4096 detailed_entries=1
+PASS timing-native-wrapper-repeated
+time_calls=0 detail_calls=0 wrong_api_object=0 immediate_context_calls=1 context_refs=1 fg_calls=0 detailed_entries=0
+PASS timing-interop-null-context
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=2 native_present=2
+PASS vk-normal
+events=present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-disabled
+events=present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-foreign-swapchain
+events=screenshot,render-menu,wait,present, orphan_waits=0 wait_failures=1 successful_submits=0 native_present=1
+PASS vk-wait-error
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-end-error
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,present,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=2
+PASS vk-end-retry
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence,create-fence,present,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=2
+PASS vk-submit-retry
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,destroy-fence,create-fence,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-reset-error
+events=screenshot,render-menu,wait,destroy-fence, orphan_waits=0 wait_failures=1 successful_submits=0 native_present=0
+PASS vk-wait-lost
+events=screenshot,render-menu,wait,pool,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-pool-lost
+events=screenshot,render-menu,wait,pool,begin,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-begin-lost
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-end-lost
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-reset-lost
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-submit-lost
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present,screenshot,render-menu,wait,present, orphan_waits=0 wait_failures=1 successful_submits=1 native_present=2
+PASS vk-wait-pending-error
+events=present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-null-fence
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence,create-fence,present,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=2
+PASS vk-submit-fence-oom
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence,create-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-submit-fence-lost
+events=screenshot,render-menu,idle,destroy-fence,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-reentrant-rebuild
+events=present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-many-waits
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present,idle, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=1
+PASS vk-cleanup-unconfirmed
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,idle,destroy-fence, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-submit-unknown
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,destroy-fence,create-fence,present,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=2
+PASS vk-reset-partial-error
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,destroy-fence,screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,screenshot-menu,present, orphan_waits=0 wait_failures=0 successful_submits=1 native_present=1
+PASS vk-device-recreated
+events= orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-create-rejected-publication
+events= orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-create-accepted-publication
+events= orphan_waits=0 wait_failures=0 successful_submits=0 native_present=0
+PASS vk-create-stale-publication
+events=screenshot,render-menu,wait,pool,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-pool-error
+events=screenshot,render-menu,wait,pool,begin,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-begin-error
+events=screenshot,render-menu,wait,pool,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-chain-pool
+events=screenshot,render-menu,wait,pool,begin,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-chain-begin
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-chain-end
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,destroy-fence,create-fence,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-chain-reset
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,reset,submit,destroy-fence,create-fence,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-chain-submit
+events=screenshot,render-menu,wait,pool,begin,render-begin,render-end,end,present, orphan_waits=0 wait_failures=0 successful_submits=0 native_present=1
+PASS vk-recoverable-native-out-of-date
+61/61 passed; CPU exact-source extraction, no native GPU execution
+input timing matched checks=140 warm=20 boundary=28 policy_controls=4 peak_error_ms=0.000 failures=0
+OS thread stress: calls=20000 workers=4 matched_pairs=13061 fallback_pairs=6939 errors=0
+PASS composed production lease -> final-image evaluation -> original Present/Present1 -> exact release: normal, fgChanged/recreate, disabled, explicit-off, standalone and TaskB owner556
+consumer-throws-after-recording 0 PASS consumer-throws-after-recording
+provider-throws-after-producer 0 PASS provider-throws-after-producer
+rejected-model-still-covers-consumer 0 PASS rejected-model-still-covers-consumer
+final-signal-failure 0 PASS final-signal-failure
+success-awaits-actual-fence-and-reset 0 PASS success-awaits-actual-fence-and-reset
+lease-rejection-keeps-context-pinned 0 PASS lease-rejection-keeps-context-pinned
+no-detail-provider-failure 0 PASS no-detail-provider-failure
+direct-execute-failure 0 PASS direct-execute-failure
+serial-exhaustion-before-submit 0 PASS serial-exhaustion-before-submit
+previous-unconfirmed-blocks-submit 0 PASS previous-unconfirmed-blocks-submit

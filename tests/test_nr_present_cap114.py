@@ -54,7 +54,7 @@ def declaration(text, name):
 
 def sections(source):
     present, config_h, config_cpp, continuity = (source[path] for path in SOURCE_PATHS)
-    first = present.index("        cutDeadline=orderedFg && Config::Instance()->LegacyFlowEngine.value_or_default()==1;")
+    first = present.index("        cutDeadline=orderedFg && ")
     last = present.index("        const bool useLayers=", first)
     read_first = config_cpp.index('            if(auto value=readInt("DlssNr","NrQueueBudgetMs")')
     read_last = config_cpp.index('            if (auto profile = readInt("DlssNr", "Foveation")', read_first)
@@ -70,6 +70,7 @@ def sections(source):
         # 4000 ms policy; baseline production code never reads this placeholder.
         "CAP_DECL": cap or "CustomOptional<int> NrPresentWaitCapMs { 4000 };",
         "FLOW_DECL": declaration(config_h, "LegacyFlowEngine"),
+        "AUTO_DECL": declaration(config_h, "F5AutoFfxPercent"),
         "CONFIG_READ": config_cpp[read_first:read_last],
         "CONFIG_SAVE": save.group() if save else "// No cap save statement in this source.",
         "READ_INT": block(config_cpp, "std::optional<int> Config::readInt("),
@@ -91,7 +92,8 @@ def build(repo, directory, source, compiler):
     parts, has_cap = sections(source)
     measure = repo / "OptiScaler/telemetry/LemmylevniMeasure.h"
     parts["MEASURE_INCLUDE"] = '#include "telemetry/LemmylevniMeasure.h"' if measure.exists() else ""
-    fixture = Path(__file__).with_name("nr_present_cap114.cpp.in").read_text()
+    from f5_auto_ffx_fixture import render
+    fixture = render(Path(__file__).with_name("nr_present_cap114.cpp.in").read_text(), source[PRODUCTION])
     fixture = f"#define HAS_CAP_CONFIG {str(has_cap).lower()}\n" + fixture
     for name, body in parts.items():
         fixture = fixture.replace("// @@" + name + "@@", body)

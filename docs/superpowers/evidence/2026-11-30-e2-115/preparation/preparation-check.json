@@ -1,0 +1,135 @@
+{
+  "source_files_unchanged": true,
+  "source_checks": {
+    "tests/test_present_guide_safety.py": true,
+    "tests/present_guide_safety_fixture.cpp.in": true,
+    "tests/test_f5_pipelined_guides.py": true,
+    "tests/test_status_line114.py": true,
+    "OptiScaler/Config.h": true,
+    "OptiScaler/Config.cpp": true,
+    "OptiScaler/dlssnr/amd/PresentExperimental.h": true,
+    "OptiScaler/dlssnr/DlssNr_Menu.cpp": true,
+    "OptiScaler/menu/menu_common.cpp": true,
+    "OptiScaler/telemetry/LemmylevniMeasure.h": true,
+    "OptiScaler/OptiScaler.vcxproj": true,
+    "OptiScaler/OptiScaler.vcxproj.filters": true
+  },
+  "markers": [
+    {
+      "path": "OptiScaler/Config.h",
+      "marker": "CustomOptional<int> NrPresentWaitCapMs { 100 };",
+      "lines": [
+        334
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/Config.cpp",
+      "marker": "if(auto value=readInt(\"DlssNr\",\"NrPresentWaitCapMs\");value.has_value())",
+      "lines": [
+        547
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/Config.cpp",
+      "marker": "ini.SetValue(\"DlssNr\", \"NrPresentWaitCapMs\", GetIntValue(Instance()->NrPresentWaitCapMs.value_for_config()).c_str());",
+      "lines": [
+        1890
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "marker": "#include \"F5CutPrefix.h\"",
+      "lines": [
+        6
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "marker": "bool guideResetPending=false,lastMfgEligible=false,lastUsesF5=false;",
+      "lines": [
+        352
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "marker": "void UpdateGuideSafety(",
+      "lines": [
+        1475
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "marker": "const bool requestF5 = !usingNative && config->LegacyFlowEngine.value_or_default() == 1;",
+      "lines": [
+        1364
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "marker": "cutDeadline=orderedFg && Config::Instance()->LegacyFlowEngine.value_or_default()==1;",
+      "lines": [
+        1794
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "marker": "if(orderedFg && !usingNative && Config::Instance()->LegacyFlowEngine.value_or_default()==1) {",
+      "lines": [
+        2018
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/dlssnr/DlssNr_Menu.cpp",
+      "marker": "##F5Exit115",
+      "lines": [
+        936
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/menu/menu_common.cpp",
+      "marker": "snapshot.usingF5,config->LegacyFlowEngine.value_or_default()==0,snapshot.mfgEligible)});",
+      "lines": [
+        2927
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/telemetry/LemmylevniMeasure.h",
+      "marker": "F5Pending, F5Delayed, F5Withheld, Stall, Count",
+      "lines": [
+        10
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/OptiScaler.vcxproj",
+      "marker": "<ClInclude Include=\"menu\\LemmylevniStatusLine.h\" />",
+      "lines": [
+        621
+      ],
+      "unique": true
+    },
+    {
+      "path": "OptiScaler/OptiScaler.vcxproj.filters",
+      "marker": "<ClInclude Include=\"menu\\LemmylevniStatusLine.h\">",
+      "lines": [
+        92
+      ],
+      "unique": true
+    }
+  ],
+  "all_markers_unique": true,
+  "python_syntax_parsed": true,
+  "compiled": false,
+  "tests_run": false
+}

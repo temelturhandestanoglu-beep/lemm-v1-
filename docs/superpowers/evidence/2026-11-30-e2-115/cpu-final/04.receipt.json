@@ -1,0 +1,16 @@
+{
+  "index": 4,
+  "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları",
+  "exit": 0,
+  "seconds": 32.259,
+  "script": "04.sh",
+  "script_sha256": "708ef1f427c6dd936e6985a279cd5b462f282257b573d909c265f74046c2e544",
+  "log": "04.log",
+  "log_sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/04.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

@@ -1,0 +1,16 @@
+{
+  "index": 40,
+  "name": "2.3.8.1 Daniel GPU sıralaması ve kaynak ömrü (CPU)",
+  "exit": 0,
+  "seconds": 5.087,
+  "script": "40.sh",
+  "script_sha256": "74130264303fe559b672ee50d32961e64f2944610d99f12c070a9b51eba71dc5",
+  "log": "40.log",
+  "log_sha256": "406fa8ca39edec2ac4a5d5a7096316ff4b54c5dc5771e80f97ae983b24bddee2",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/40.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

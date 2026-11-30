@@ -1,0 +1,16 @@
+{
+  "index": 7,
+  "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)",
+  "exit": 0,
+  "seconds": 64.173,
+  "script": "07.sh",
+  "script_sha256": "65c584226f34356658fb9504a22f3d78e421cd90a32602eff967b2b7034375b6",
+  "log": "07.log",
+  "log_sha256": "336698a4e203890dd834146547a2b71268558f0f1e6a0338b2e2257a1207b165",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/07.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

@@ -4,6 +4,7 @@
 #include "AmdBridge.h"
 #include "F5LegacyFlow.h"
 #include "F5CutPrefix.h"
+#include "F5AutoFfx.h"
 #include <new>
 #include "NativeMotionPair.h"
 #include "../../legacy_motion/native/diagnostics/MotionViewPass.h"
@@ -350,6 +351,7 @@ struct Context
     LegacyGuideSafety::AdmissionCounters f5AdmissionCounts{};
     F5CutPrefix cutPrefix;
     bool guideResetPending=false,lastMfgEligible=false,lastUsesF5=false;
+    Lemmylevni::F5Auto::State f5Auto{};
     DlssNr::LegacyFrame::SourceHistory sourceHistory;
     // mochizuki (NrBackend=mochizuki): its network runs on a Vulkan device between two lists of ours, the producer
     // with the inputs and the consumer with the result (LmxxfBackend's own lists). The second list is made on first
@@ -1361,7 +1363,7 @@ struct Context
         }
         const auto config = Config::Instance();
         using Preparation = F5Preparation::State;
-        const bool requestF5 = !usingNative && config->LegacyFlowEngine.value_or_default() == 1;
+        const bool requestF5 = !usingNative && F5Requested();
         {
             [[maybe_unused]] GuideProgress::PreserveLastError preserve;
             const auto previous = lastF5Preparation;
@@ -1472,6 +1474,12 @@ struct Context
             text.append(", F5 preparation failed: ").append(f5Preparation.Error());
         return text;
     }
+    bool F5Requested() {
+        const auto* config=Config::Instance();
+        const auto engine=config->LegacyFlowEngine.value_or_default();
+        return engine==1 && !Lemmylevni::F5Auto::UseFfx(f5Auto,
+            static_cast<std::uint32_t>(config->F5AutoFfxPercent.value_or_default()),engine);
+    }
     void UpdateGuideSafety(bool useF5,bool sceneCut,bool submissionProven=true,bool currentReadbackReady=true,
                            const LegacyGuideSafety::FrameStamp* previous=nullptr,
                            LegacyGuideSafety::Submission submitted=LegacyGuideSafety::Submission(),std::uint64_t completed=0,
@@ -1500,6 +1508,17 @@ struct Context
             lastMfgEligible=false;lastGuideSafety.eligible=lastGuideSafety.fgUsable=false;
             lastGuideSafety.resetHistory=lastGuideSafety.continuityReset=true;
             lastGuideSafety.reason=LegacyGuideSafety::Reason::SceneCut;
+        }
+        if(Lemmylevni::F5Auto::Observe(f5Auto,
+               static_cast<std::uint32_t>(Config::Instance()->F5AutoFfxPercent.value_or_default()),
+               Config::Instance()->LegacyFlowEngine.value_or_default(),
+               useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut &&
+                   lastGuideFrame.boundaryReason==FrameLifecycle::ResetReason::None,
+               lastMfgEligible)) {
+            Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5AutoFfx);
+            [[maybe_unused]] GuideProgress::PreserveLastError preserve;
+            LOG_WARN("F5-AUTO-FFX: >= {}% of the last {} F5 decisions gave no MFG guides; FidelityFX optical flow is used until the option or the motion engine changes",
+                     Config::Instance()->F5AutoFfxPercent.value_or_default(),Lemmylevni::F5Auto::Window);
         }
         using R=FrameLifecycle::ResetReason;
         using S=LegacyGuideSafety::Reason;
@@ -1791,7 +1810,7 @@ struct Context
             neural = false;
         }
         // The previous frame ran on the GPU while the game prepared this one; its list and descriptors are reused now.
-        cutDeadline=orderedFg && Config::Instance()->LegacyFlowEngine.value_or_default()==1;
+        cutDeadline=orderedFg && F5Requested();
         namespace Pacing=Lemmylevni::FramePacing;
         const int chosenBudget=Config::Instance()->NrQueueBudgetMs.value_or_default();
         const int waitBudget=guides ? (chosenBudget<0?16:std::clamp(chosenBudget,0,16)) : chosenBudget;
@@ -2015,7 +2034,7 @@ struct Context
         // Copy the very same image selected above. This prefix restores its source and input
         // to their entry states, and executes before the ordinary frame recording.
         ID3D12GraphicsCommandList* cutList=nullptr;
-        if(orderedFg && !usingNative && Config::Instance()->LegacyFlowEngine.value_or_default()==1) {
+        if(orderedFg && !usingNative && F5Requested()) {
             auto* colour=upscaleLayout?upscaleSource.canvas:nrInput;
             const auto state=colour==nrInput?nrInputState:D3D12_RESOURCE_STATE_COPY_SOURCE;
             cutList=cutPrefix.Begin(device.Get());

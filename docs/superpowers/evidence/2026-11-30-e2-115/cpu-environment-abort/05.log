@@ -1,0 +1,29 @@
+owned-present 0 PASS owned-present
+owned-present1 0 PASS owned-present1
+alias-owner 0 PASS alias-owner
+late-native-error 0 PASS late-native-error
+blocked-queue-cleanup 0 PASS blocked-queue-cleanup
+safe-present 0 PASS safe-present
+safe-present1 0 PASS safe-present1
+native-error 0 PASS native-error
+foreign-chain 0 PASS foreign-chain
+unknown-alias 0 PASS unknown-alias
+foreign-probe 0 PASS foreign-probe
+stale-generation 0 PASS stale-generation
+different-transfer 0 PASS different-transfer
+probe-present 0 PASS probe-present
+probe-present1 0 PASS probe-present1
+missing-owner 0 PASS missing-owner
+missing-provider 0 PASS missing-provider
+other-provider 0 PASS other-provider
+other-output 0 PASS other-output
+replaced-provider 0 PASS replaced-provider
+replaced-chain 0 PASS replaced-chain
+queue-native-error 0 PASS queue-native-error
+scoped-dlssg 0 PASS scoped-dlssg
+scoped-xefg 0 PASS scoped-xefg
+blocked-scoped-dlssg 0 PASS blocked-scoped-dlssg
+guide-deferred 0 PASS guide-deferred
+c++: fatal error: Killed signal terminated program cc1plus
+compilation terminated.
+

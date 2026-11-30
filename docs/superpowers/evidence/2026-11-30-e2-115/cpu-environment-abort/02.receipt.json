@@ -1,0 +1,16 @@
+{
+  "index": 2,
+  "name": "Alpha11 FG sahipliği ve Vulkan görüntü listesi regresyonları (CPU)",
+  "exit": 0,
+  "seconds": 20.01,
+  "script": "02.sh",
+  "script_sha256": "3adc56748e1e604fa2600e634c90c8c997afceee13dc119586ed2625068041f7",
+  "log": "02.log",
+  "log_sha256": "10c1f31933edd501005296f844c8594bbe5fd7e29a20125d7cf98e186beddfbe",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-2/02.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "scope": "Baseline environment gate; 52 groups from batch plus unchanged isolated group46 retry",
+  "source_commit": "cb755caca94290c42fbb71cdf4caa08331b8bd82",
+  "source_tree": "b2bd5f2c3a3e8488e3605c35ef635be3af98049d",
+  "passed": true,
+  "passing_canonical_groups": 53,
+  "failed_canonical_groups_after_environment_retry": 0,
+  "batch_passed_groups": 52,
+  "batch_failed_groups": 1,
+  "batch_report_sha256": "e8874df8cff187435a3753b97bd0b2f4dc8fc6669f831700d5422dc95c388175",
+  "retry_report_sha256": "4273544ef839195c496463a9592a13b83a358d920d6f38995f22b81c9ecab6f4",
+  "retry": {
+    "group": 46,
+    "exit": 0,
+    "isolated": true,
+    "source_commit": "cb755caca94290c42fbb71cdf4caa08331b8bd82",
+    "source_clean": true,
+    "script_sha256": "011bc94bb266464d3fe3ffc8a5b51be5849c0451d3177c34ef7baa99250fbd56",
+    "log_sha256": "11678540256d1b51a6fde9069078f9c9f25e5e0354137f4a5cf376cf4596bbce"
+  },
+  "failed_attempt_preserved": true,
+  "assertions_skipped_or_weakened": false,
+  "source_unchanged": true,
+  "workflow_sha256": "1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41",
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

@@ -96,7 +96,8 @@ def source():
                 "FOLLOW": block(context, "    void FollowGuideSource(")}
     for name, body in sections.items():
         fixture = fixture.replace("// @" + name + "@", body)
-    return fixture
+    from f5_auto_ffx_fixture import render
+    return render(fixture, context)
 
 
 def main():

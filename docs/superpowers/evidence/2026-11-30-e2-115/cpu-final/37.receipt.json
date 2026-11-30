@@ -1,0 +1,16 @@
+{
+  "index": 37,
+  "name": "2.0 resmi kaynak uyarlamaları (CPU)",
+  "exit": 0,
+  "seconds": 97.921,
+  "script": "37.sh",
+  "script_sha256": "69d76ba5812b5d9b4d415518239d8303457e46b79dd3263f20f296b9d5ec401b",
+  "log": "37.log",
+  "log_sha256": "50a717fee0e9ccf9463eb7d4263e859df3ae5caa9c5f9855cc1a4965ec6b6f70",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/37.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

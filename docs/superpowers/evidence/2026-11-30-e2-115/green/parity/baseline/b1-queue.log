@@ -1,0 +1,2 @@
+strict=producer-pending same_export=1 same_receipt=ready foreign_export=1 gpu_wait_calls=2 failed_wait_export=0 unknown_consumer_export=0 cpu_waits=0
+b1-queue: passed (actual Context sections, modeled GPU boundaries)

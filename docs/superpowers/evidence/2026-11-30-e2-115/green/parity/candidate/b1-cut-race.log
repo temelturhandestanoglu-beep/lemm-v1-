@@ -1,0 +1,2 @@
+producer_observed=4 live=5 cut_late=1 export=0 reset=0 unsafe_cut_exports=0 producer_reads=1 cut_reads=1
+b1-cut-race: passed (actual Context sections, modeled GPU boundaries)

@@ -132,7 +132,8 @@ def main():
     sections['SUBMIT_SIGNAL']=t[start:end]
     end2=t.index('        if(guideSubmissionProven && lastGuideFrame.serial',end)
     sections['SUBMIT_GUIDE_ASSOCIATION']=t[end:end2]
-    template = Path(__file__).with_name('f5_history_reuse_s9_fixture.cpp.in').read_text()
+    from f5_auto_ffx_fixture import render
+    template = render(Path(__file__).with_name('f5_history_reuse_s9_fixture.cpp.in').read_text(), src['context'])
     from test_f5_preparation_hf6 import immediate_preparation
     template = template.replace("// @IMMEDIATE_PREPARATION@", immediate_preparation(root, "::ID3D12Device"))
     for k, v in sections.items():

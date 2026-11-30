@@ -1,0 +1,16 @@
+{
+  "index": 21,
+  "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)",
+  "exit": 0,
+  "seconds": 20.017,
+  "script": "21.sh",
+  "script_sha256": "56384d9b81594a8e4eafff9f0572288531431f9354f803349b6003083d24219d",
+  "log": "21.log",
+  "log_sha256": "7240e4bcf60911c17ba6783cd504fa523bb471bb69f098f13838b223471f4400",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/21.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

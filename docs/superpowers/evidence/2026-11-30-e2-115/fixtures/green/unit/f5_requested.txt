@@ -1,0 +1,6 @@
+    bool F5Requested() {
+        const auto* config=Config::Instance();
+        const auto engine=config->LegacyFlowEngine.value_or_default();
+        return engine==1 && !Lemmylevni::F5Auto::UseFfx(f5Auto,
+            static_cast<std::uint32_t>(config->F5AutoFfxPercent.value_or_default()),engine);
+    }

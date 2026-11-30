@@ -1,0 +1,27 @@
+copied: RESULT 8 passed, 0 failed
+normal: RESULT 7 passed, 0 failed
+x86: RESULT 7 passed, 0 failed
+both: RESULT 7 passed, 0 failed
+no-data: RESULT 6 passed, 0 failed
+invalid-local-file: RESULT 2 passed, 0 failed
+invalid-local-link: RESULT 2 passed, 0 failed
+publish-failure: RESULT 10 passed, 0 failed
+features: RESULT 1 passed, 0 failed
+frozen-executable: RESULT 3 passed, 0 failed
+bind-twice: RESULT 4 passed, 0 failed
+invalid-create: RESULT 7 passed, 0 failed
+early-access: RESULT 3 passed, 0 failed
+legacy-create: RESULT 2 passed, 0 failed
+host-request: RESULT 7 passed, 0 failed
+library-junction: RESULT 8 passed, 0 failed
+path-equality: RESULT 3 passed, 0 failed
+module-path-boundaries: RESULT 7 passed, 0 failed
+long-path: RESULT 3 passed, 0 failed
+repair-invalid: RESULT 6 passed, 0 failed
+replaced-data: RESULT 5 passed, 0 failed
+backend-retry: RESULT 6 passed, 0 failed
+menu-invalid: RESULT 5 passed, 0 failed
+mismatch return=0 loads=0 lookups=0 GetApi=0 GetFeatures=0 GetControlDefaults=0 unloads=0 retry_policy=1 result=PASS
+relative return=0 loads=0 lookups=0 GetApi=0 GetFeatures=0 GetControlDefaults=0 unloads=0 retry_policy=1 result=PASS
+valid return=1 loads=1 lookups=6 GetApi=1 GetFeatures=1 GetControlDefaults=1 unloads=0 retry_policy=1 result=PASS
+unexpected-return return=0 loads=1 lookups=0 GetApi=0 GetFeatures=0 GetControlDefaults=0 unloads=1 retry_policy=1 result=PASS

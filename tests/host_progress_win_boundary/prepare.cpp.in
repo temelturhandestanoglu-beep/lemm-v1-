@@ -1,3 +1,4 @@
+// @AUTO_INCLUDE@
 #include "diagnostics/FaultEvidenceOperations.h"
 // Real PrepareGuides and CopyNativeMotion; replace only D3D/provider calls and the log sink.
 #include "windows.h"
@@ -112,9 +113,9 @@ void Transition(Command*,ID3D12Resource* r,int before,int after){
     else boundary(r->kind==Motion?0x55:0x56);
 }
 namespace Dx12SceneDepth { struct GuideLease{void Recorded(ID3D12Resource*){}}; }
-template<class T> struct Option{T value{};T value_or_default(){return value;}};
+template<class T> struct Option{T value{};T value_or_default()const{return value;}};
 struct Config{
-    Option<int> LegacyFlowEngine{1};Option<bool> LegacyFlowCamera,LegacyFlowEdges,LegacyFlowStillHud,
+    Option<int> LegacyFlowEngine{1},F5AutoFfxPercent{0};Option<bool> LegacyFlowCamera,LegacyFlowEdges,LegacyFlowStillHud,
         LegacyFlowBackground,NrExposureGuard,FGXeFGDepthInverted;
     static Config* Instance(){static Config c;return &c;}
 };
@@ -130,6 +131,7 @@ struct F5LegacyFlow{
 };
 // @IMMEDIATE_PREPARATION@
 struct Context{
+    // @AUTO_MEMBERS@
     Device d;Command command;ID3D12DescriptorHeap visible{true},cpu{false};
     ID3D12Resource mv{Motion,&d},z{Depth,&d},nativeMv{NativeMotion,&d};
     ComPtr<Device> device{&d};ComPtr<Command> cmd{&command};ComPtr<ID3D12DescriptorHeap> heap{&visible},clearCpu{&cpu};

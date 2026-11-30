@@ -1,0 +1,99 @@
+PASS initial session admitted
+PASS unchanged controls sent once to warm owner
+PASS new session creation barred during lease
+PASS fresh session admitted
+PASS fresh session received identical control bytes exactly once
+PASS same configured asset root and create flags passed to both sessions
+idle-export passed
+idle-owner passed
+publish-nonblocking passed
+scoped-policy passed
+oom-released passed
+oom-retained passed
+oom-shutdown passed
+oom-shutdown-released passed
+oom-destructor passed
+idle-release passed
+ubsan snapshot-signal-success 0
+ubsan snapshot-signal-failure 0
+ubsan game-guide-success 0
+ubsan game-guide-refusal 0
+ubsan game-guide-invalid 0
+ubsan guide-submission-order 0
+ubsan guide-enqueue-refusal 0
+ubsan consumer-throw 0
+ubsan missing-capability 0
+ubsan planned-only 0
+ubsan pre-timing-info 0
+ubsan timing-info 0
+ubsan short-info 0
+ubsan success 0
+ubsan no-pending 0
+ubsan enqueue-failure 0
+ubsan enqueue-failure-no-error-export 0
+ubsan null-queue 0
+ubsan null-producer 0
+ubsan null-consumer 0
+ubsan missing-session 0
+ubsan missing-enqueue 0
+ubsan missing-retire 0
+fast snapshot-signal-success 0
+fast snapshot-signal-failure 0
+fast game-guide-success 0
+fast game-guide-refusal 0
+fast game-guide-invalid 0
+fast guide-submission-order 0
+fast guide-enqueue-refusal 0
+fast consumer-throw 0
+fast missing-capability 0
+fast planned-only 0
+fast pre-timing-info 0
+fast timing-info 0
+fast short-info 0
+fast success 0
+fast no-pending 0
+fast enqueue-failure 0
+fast enqueue-failure-no-error-export 0
+fast null-queue 0
+fast null-producer 0
+fast null-consumer 0
+fast missing-session 0
+fast missing-enqueue 0
+fast missing-retire 0
+PASS first-engine-frame (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS first-engine-frame-public (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS daniel-public-reduced (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS daniel-no-substitution (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS off (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS unsupported (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS owned-legacy-transports (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS always-drs (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS reduced (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS nr-off (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS record-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS consumer-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS warp-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS unwarp-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS invalid-flow (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS provider-throws (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS same-profile (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS profile-change (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS resize (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS toggle (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS telemetry-source-toggle (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS telemetry-same-source (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS telemetry-old-epoch (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS telemetry-failed-neural-keeps-flow (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS telemetry-gpu-log-rate (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-after-submit (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-read-failed (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-measure-off (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-consumer-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-enqueue-rejected (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-zero-real-passes (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-legacy-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-partial-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-submit-throws (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-failed-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+PASS model-short-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)
+pre_sr_admission_140: actual runtime publication -> game submit -> deferred effects/SR, fallback/replay and FIFO fence cases passed

@@ -1,0 +1,16 @@
+{
+  "index": 38,
+  "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)",
+  "exit": 0,
+  "seconds": 31.576,
+  "script": "38.sh",
+  "script_sha256": "8b25ece523218193fea003f3eebe93612251b269159fb828ccf4e01545fb0d49",
+  "log": "38.log",
+  "log_sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-2/38.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

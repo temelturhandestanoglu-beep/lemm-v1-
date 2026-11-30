@@ -1,4 +1,5 @@
 #include <vector>
+// @@PRODUCTION_AUTO_FFX_INCLUDE@@
 #include "telemetry/GuideStage.h"
 using Lemmylevni::Telemetry::GuideStage;
 #include "dlssnr/amd/GuideReadLease.h"
@@ -114,11 +115,19 @@ struct Queue {
         if(cutFence==fence){order.push_back('S');++prefixSignals;if(completeCut)fence->completed=value;}
         else if(cutFence && fence!=early)order.push_back('F');return 0;}
     void ExecuteCommandLists(UINT,Command** work){
+#ifndef FIXTURE_DETERMINISTIC_HOST_TIMING
         const auto begin=std::chrono::steady_clock::now();
+#endif
         if(cutFence)order.push_back(*work==prefixList?'P':'T');
         ++executes;if(throwExecute)throw std::runtime_error("Execute may have submitted before failing");
-        if(cutFence && *work==prefixList)prefixCpuNs+=std::chrono::duration_cast<std::chrono::nanoseconds>(
-            std::chrono::steady_clock::now()-begin).count();
+        if(cutFence && *work==prefixList){
+#ifdef FIXTURE_DETERMINISTIC_HOST_TIMING
+            // Test-only boundary clock: each modeled prefix takes one ns in both builds.
+            ++prefixCpuNs;
+#else
+            prefixCpuNs+=std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-begin).count();
+#endif
+        }
     }
 };
 // Observe the optional native-depth lease boundary, not its resource/fence policy.
@@ -175,7 +184,7 @@ void OptiFfxOpticalflowContextDestroy(int*){}
 #define LOG_WARN(...) do{}while(false)
 template<class T> struct Option {T value;T value_or_default()const{return value;}};
 struct Config {
-    Option<int> LegacyFlowEngine{1},NrPresentWaitCapMs{100};
+    Option<int> LegacyFlowEngine{1},NrPresentWaitCapMs{100},F5AutoFfxPercent{0};
     Option<bool> LegacyFlowCamera{true},LegacyFlowEdges{true},LegacyFlowStillHud{true},LegacyFlowBackground{true};
     Option<bool> FGXeFGDepthInverted{false},NrExposureGuard{false};
     static Config* Instance(){static Config config;return &config;}
@@ -326,6 +335,7 @@ struct Context {
     LegacyGuideSafety::FrameStamp lastGuideFrame{};
     LegacyGuideSafety::Decision lastGuideSafety{};
     bool guideResetPending=false,lastMfgEligible=false,lastUsesF5=false;
+// @@PRODUCTION_AUTO_FFX_MEMBERS@@
     bool lastFlowValid=false,lastReset=false,stopped=false,pipelined=false,ffiCut=false,flowAvailable=true;
     struct {bool depthReversed=false;} heldNative;
     CutProbe cutPrefix;
@@ -342,7 +352,8 @@ struct Context {
     UINT64 liveGuideStart=1;
     bool completionWaited=false;UINT64 completionWaitUs=0;
     void BeginGuideBudget(int chosenBudget,UINT64 frameStart){
-        const bool guides=true;cutDeadline=orderedFg && Config::Instance()->LegacyFlowEngine.value_or_default()==1;
+        const bool guides=true;
+        // @@PRODUCTION_CUT_DEADLINE@@
         struct {UINT64 cpuStartNs;} observation{frameStart};
         // @@PRODUCTION_BEGIN_GUIDE_BUDGET@@
     }
@@ -389,7 +400,11 @@ struct Context {
 // @@PRODUCTION_UPDATE@@
 // @@PRODUCTION_RECORDING_GUARD@@
     GuideFrame PrepareCore(ID3D12Resource* realDepth,DlssNr::LegacyFrame::SourceStamp source){
-        const bool neural=true;Command* cutList=orderedFg?&cutPrefix.copy:nullptr;
+        const bool neural=true;
+        const bool cutRequested=
+            // @@PRODUCTION_CUT_PREFIX_CONDITION@@
+            ;
+        Command* cutList=cutRequested?&cutPrefix.copy:nullptr;
 // @@PRODUCTION_PREPARE@@
     }
     bool Step(DlssNr::LegacyFrame::SourceStamp source={71,3},bool pipe=false,bool provider=false){
@@ -529,11 +544,14 @@ static void DanielPresentTransfer()
         check(transport, dxgi.source, true, false, false, "explicit DXGI HDR overrides SDR hint");
 }
 
+// @@E2_ADDITIVE_CASES@@
+
 int main(int argc,char** argv){
     using namespace AmdPresentExperimental;
     try {
         Require(argc==2,"A case is required");const std::string test=argv[1];Context c;context=&c;
-        if(test.starts_with("b1-")){
+        if(test.starts_with("e2-")){F5AutoFfxCase(c,test);}
+        else if(test.starts_with("b1-")){
             if(test=="b1-legacy")Config::Instance()->LegacyFlowEngine.value=0;
             // Initialize the optical pair and export layout before counting a steady stream.
             for(unsigned i=0;i<4;++i){c.Step();Guides g;ExportSwap(&g);}

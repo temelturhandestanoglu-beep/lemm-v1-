@@ -1,0 +1,73 @@
+bridge off-existing-fg-host 0 {"case":"off-existing-fg-host","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+bridge off-existing-fg-native11 0 {"case":"off-existing-fg-native11","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+bridge off-no-fg 0 {"case":"off-no-fg","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+bridge fg-cold 0 {"case":"fg-cold","frames":30,"expected_depth_draws":30,"actual_depth_draws":30,"returned_images":30,"texture_creations":3,"shader_view_creations":30,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+bridge nr-only 0 {"case":"nr-only","frames":30,"expected_depth_draws":30,"actual_depth_draws":30,"returned_images":30,"texture_creations":3,"shader_view_creations":30,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+bridge fsr-only 0 {"case":"fsr-only","frames":30,"expected_depth_draws":30,"actual_depth_draws":30,"returned_images":30,"texture_creations":3,"shader_view_creations":30,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+bridge size-mismatch 0 {"case":"size-mismatch","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+bridge not-target 0 {"case":"not-target","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+bridge native-depth-disabled 0 {"case":"native-depth-disabled","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+bridge native-off-on 0 {"case":"native-off-on","frames":30,"expected_depth_draws":20,"actual_depth_draws":20,"returned_images":20,"texture_creations":3,"shader_view_creations":0,"scene_follow_calls":20,"reached_following_wait":30,"passed":true} 
+bridge other-fg-input 0 {"case":"other-fg-input","frames":30,"expected_depth_draws":0,"actual_depth_draws":0,"returned_images":0,"texture_creations":0,"shader_view_creations":0,"scene_follow_calls":0,"reached_following_wait":30,"passed":true} 
+native continuous 0 PASS continuous setups=1 captures=64 snapshots=64 conversions=64 clears=30 atomics=30 readbacks=30 maps=30 resets=128 signals=128 waits=0 fresh=30 counted=30 reversed=1 
+native off-on 0 PASS off-on setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
+native null-queue 0 PASS null-queue setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
+native new-queue 0 PASS new-queue setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
+native new-size 0 PASS new-size setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
+native signal-recovery 0 PASS signal-recovery setups=2 captures=35 snapshots=35 conversions=35 clears=30 atomics=30 readbacks=30 maps=30 resets=70 signals=71 waits=0 fresh=2 counted=30 reversed=1 
+native still-disabled 0 PASS still-disabled setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
+native stale-list 0 PASS stale-list setups=0 captures=0 snapshots=0 conversions=0 clears=0 atomics=0 readbacks=0 maps=0 resets=0 signals=0 waits=0 fresh=0 counted=0 reversed=-1 
+native dirty-frame-rearm 0 PASS dirty-frame-rearm setups=0 captures=0 snapshots=0 conversions=0 clears=0 atomics=0 readbacks=0 maps=0 resets=0 signals=0 waits=0 fresh=0 counted=0 reversed=-1 
+native paused-barrier 0 PASS paused-barrier setups=0 captures=0 snapshots=0 conversions=0 clears=0 atomics=0 readbacks=0 maps=0 resets=0 signals=0 waits=0 fresh=0 counted=0 reversed=-1 
+native late-sample 0 PASS late-sample setups=1 captures=1 snapshots=1 conversions=1 clears=1 atomics=1 readbacks=1 maps=0 resets=2 signals=2 waits=0 fresh=0 counted=0 reversed=-1 
+native drop-sample 0 PASS drop-sample setups=1 captures=1 snapshots=1 conversions=1 clears=1 atomics=1 readbacks=1 maps=0 resets=2 signals=2 waits=0 fresh=0 counted=0 reversed=-1 
+native capture-sidecar-format 0 PASS capture-sidecar-format setups=1 captures=3 snapshots=3 conversions=2 clears=2 atomics=2 readbacks=2 maps=0 resets=5 signals=5 waits=0 fresh=1 counted=0 reversed=-1 
+native capture-sidecar-same-format 0 PASS capture-sidecar-same-format setups=1 captures=3 snapshots=3 conversions=2 clears=2 atomics=2 readbacks=2 maps=0 resets=5 signals=5 waits=0 fresh=1 counted=0 reversed=-1 
+native threshold 0 PASS threshold setups=1 captures=31 snapshots=31 conversions=31 clears=30 atomics=30 readbacks=30 maps=30 resets=62 signals=62 waits=0 fresh=30 counted=30 reversed=1 
+native ambiguous 0 PASS ambiguous setups=1 captures=60 snapshots=60 conversions=60 clears=60 atomics=60 readbacks=60 maps=59 resets=120 signals=120 waits=0 fresh=30 counted=59 reversed=-1 
+native warm-standard 0 PASS warm-standard setups=1 captures=30 snapshots=30 conversions=30 clears=0 atomics=0 readbacks=0 maps=0 resets=60 signals=60 waits=0 fresh=30 counted=0 reversed=0 
+native warm-reversed 0 PASS warm-reversed setups=1 captures=30 snapshots=30 conversions=30 clears=0 atomics=0 readbacks=0 maps=0 resets=60 signals=60 waits=0 fresh=30 counted=0 reversed=1 
+native busy-slots-nonblocking 0 PASS busy-slots-nonblocking setups=3 captures=22 snapshots=3 conversions=3 clears=3 atomics=3 readbacks=3 maps=0 resets=6 signals=6 waits=0 fresh=0 counted=0 reversed=-1 
+native after-discovery 0 PASS after-discovery setups=1 captures=61 snapshots=61 conversions=61 clears=30 atomics=30 readbacks=30 maps=30 resets=122 signals=122 waits=0 fresh=30 counted=30 reversed=1 
+native descriptor-rearm 0 PASS descriptor-rearm setups=3 captures=9 snapshots=4 conversions=4 clears=4 atomics=4 readbacks=4 maps=2 resets=8 signals=8 waits=0 fresh=1 counted=2 reversed=-1 
+native unrelated-fence-no-reuse 0 PASS unrelated-fence-no-reuse setups=3 captures=4 snapshots=4 conversions=4 clears=4 atomics=4 readbacks=4 maps=1 resets=8 signals=8 waits=0 fresh=1 counted=1 reversed=-1 
+native caller-off 0 PASS caller-off setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
+native caller-null 0 PASS caller-null setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
+native caller-target 0 PASS caller-target setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
+native caller-feature 0 PASS caller-feature setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
+native caller-runtime 0 PASS caller-runtime setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
+native caller-no-provider 0 PASS caller-no-provider setups=2 captures=63 snapshots=63 conversions=63 clears=60 atomics=60 readbacks=60 maps=60 resets=126 signals=126 waits=0 fresh=30 counted=30 reversed=1 
+native caller-foreign 0 PASS caller-foreign setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
+native caller-interop 0 PASS caller-interop setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
+native caller-no-owner 0 PASS caller-no-owner setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
+native caller-alias 0 PASS caller-alias setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
+native caller-dlssg 0 PASS caller-dlssg setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
+native caller-anr 0 PASS caller-anr setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
+native caller-daniel 0 PASS caller-daniel setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=30 reversed=1 
+native unsubmitted-list 0 PASS unsubmitted-list setups=1 captures=1 snapshots=1 conversions=1 clears=1 atomics=1 readbacks=1 maps=0 resets=2 signals=2 waits=0 fresh=1 counted=0 reversed=-1 
+native unforwarded-guide-discard 0 PASS unforwarded-guide-discard setups=1 captures=40 snapshots=40 conversions=40 clears=30 atomics=30 readbacks=30 maps=30 resets=80 signals=80 waits=0 fresh=8 counted=30 reversed=1 
+native held-guide-no-overwrite 0 PASS held-guide-no-overwrite setups=2 captures=46 snapshots=46 conversions=46 clears=30 atomics=30 readbacks=30 maps=30 resets=92 signals=92 waits=0 fresh=14 counted=30 reversed=1 
+native idle-cleanup 0 PASS idle-cleanup setups=1 captures=32 snapshots=32 conversions=32 clears=30 atomics=30 readbacks=30 maps=30 resets=64 signals=64 waits=0 fresh=0 counted=0 reversed=-1 
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 3.591s
+
+OK
+transient retry recovered at 250ms
+PASS transient
+PASS backoff
+PASS epoch
+PASS missing
+PASS signal
+PASS missing-queue
+PASS writes
+PASS ring
+PASS write-failure
+PASS teardown
+PASS invalid-epoch
+PASS host-input
+PASS queue-switch
+PASS queue-wait-failure
+kind=9 checks=425 failures=0
+kind=32 checks=360 failures=0
+kind=64 checks=253 failures=0

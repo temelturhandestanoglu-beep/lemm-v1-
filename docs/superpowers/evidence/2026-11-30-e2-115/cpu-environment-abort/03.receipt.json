@@ -1,0 +1,16 @@
+{
+  "index": 3,
+  "name": "Python testleri",
+  "exit": 0,
+  "seconds": 19.106,
+  "script": "03.sh",
+  "script_sha256": "6d05717b0f0454f8decd62f8e8845e97c6e2aa3c6e052815aa7eb563cbd44acf",
+  "log": "03.log",
+  "log_sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-2/03.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

@@ -1,0 +1,30 @@
+{
+  "candidate": "70a12e6dacd066bac0ab513c12480ed9a316cafe",
+  "tree": "f8ef79534674bd021a60606a9420f2c048b61016",
+  "canonical_cpu_passed": 53,
+  "unchanged_source_files": 12489,
+  "all_three_cpu_input_file_maps_equal": true,
+  "final_before_after_equal": true,
+  "code_and_test_blobs_equal_to_snapshot": 28,
+  "raw_parity_pairs_rehashed_and_byte_equal": 68,
+  "canonical_script_checks": [
+    {
+      "run": "e2-cpu",
+      "canonical_scripts": 53,
+      "all_exact": true
+    },
+    {
+      "run": "e2-cpu-2",
+      "canonical_scripts": 47,
+      "all_exact": true
+    },
+    {
+      "run": "e2-cpu-3",
+      "canonical_scripts": 53,
+      "all_exact": true
+    }
+  ],
+  "independent_review_sha256": "17d3b344172c6d2a01b66d5bbd9635c43eb6997c941519170e85eda8d467516f",
+  "compiled_during_assembly": false,
+  "source_or_test_mutated_during_assembly": false
+}

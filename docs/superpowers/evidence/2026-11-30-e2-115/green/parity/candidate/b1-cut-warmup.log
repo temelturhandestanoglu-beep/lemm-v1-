@@ -1,0 +1,2 @@
+first_optical_pair=0 prefix_signaled=1 cut_ready=1 guide_export=0
+b1-cut-warmup: passed (actual Context sections, modeled GPU boundaries)

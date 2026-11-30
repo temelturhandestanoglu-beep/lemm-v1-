@@ -1,0 +1,16 @@
+{
+  "index": 20,
+  "name": "2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)",
+  "exit": 0,
+  "seconds": 6.584,
+  "script": "20.sh",
+  "script_sha256": "ad7ef54cfa68962eda38525e874a9591d85d06e784599ad0767f1df19a62377e",
+  "log": "20.log",
+  "log_sha256": "02cf8418e2625859741e5d1968e0e26b0e8715366ce1c38f2449d026b36d2ac5",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/20.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

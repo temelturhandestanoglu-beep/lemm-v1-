@@ -1,0 +1,1001 @@
+mochi110_settings-ubsan-compile 0
+mochi110_settings-ubsan-run 0
+mochi110_removed_models-ubsan-compile 0
+mochi110_removed_models-ubsan-run 0
+mochi110_native_ini-ubsan-compile 0
+mochi110_native_ini-ubsan-run 0
+lemmylevni_settings_store-ubsan-compile 0
+lemmylevni_settings_store-ubsan-run 0
+lemmylevni_page_reset-ubsan-compile 0
+lemmylevni_page_reset-ubsan-run 0
+lemmylevni_profile_roundtrip-ubsan-compile 0
+lemmylevni_profile_roundtrip-ubsan-run 0
+mochizuki_named_profiles-ubsan-compile 0
+mochizuki_named_profiles-ubsan-run 0
+mochizuki_profile_transaction-ubsan-compile 0
+mochizuki_profile_transaction-ubsan-run 0
+mochizuki_result_preset-ubsan-compile 0
+mochizuki_result_preset-ubsan-run 0
+mochi110_settings-fast-compile 0
+mochi110_settings-fast-run 0
+mochi110_removed_models-fast-compile 0
+mochi110_removed_models-fast-run 0
+mochi110_native_ini-fast-compile 0
+mochi110_native_ini-fast-run 0
+lemmylevni_settings_store-fast-compile 0
+lemmylevni_settings_store-fast-run 0
+lemmylevni_page_reset-fast-compile 0
+lemmylevni_page_reset-fast-run 0
+lemmylevni_profile_roundtrip-fast-compile 0
+lemmylevni_profile_roundtrip-fast-run 0
+mochizuki_named_profiles-fast-compile 0
+mochizuki_named_profiles-fast-run 0
+mochizuki_profile_transaction-fast-compile 0
+mochizuki_profile_transaction-fast-run 0
+mochizuki_result_preset-fast-compile 0
+mochizuki_result_preset-fast-run 0
+ubsan 0 PASS 56 production model-writer/publication checks; failures=0
+fast 0 PASS 56 production model-writer/publication checks; failures=0
+mochi_live_settings-ubsan-compile 0
+mochi_live_settings-ubsan-run 0
+mochi_live_identity-ubsan-compile 0
+mochi_live_identity-ubsan-run 0
+mochi_live_settings-fast-compile 0
+mochi_live_settings-fast-run 0
+mochi_live_identity-fast-compile 0
+mochi_live_identity-fast-run 0
+ubsan cases=382 failures=0 exit=0
+fast cases=382 failures=0 exit=0
+compile 0
+visible-native 0 PASS native requested control is an editable real widget
+PASS native requested control is an editable real widget
+PASS native requested control is an editable real widget
+PASS native requested control is an editable real widget
+PASS native requested control is an editable real widget
+PASS merely viewing the menu does not publish settings
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+disabled-compatibility 0 PASS native control stays visible but disabled on compatibility
+PASS native control stays visible but disabled on compatibility
+PASS native control stays visible but disabled on compatibility
+PASS clicking disabled native controls cannot alter compatibility settings
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+memory-publication 0 PASS checkbox edit stays buffered until Apply
+PASS Apply publishes Memory Guard to the real native key
+PASS one Apply is one committed transaction and owner notification
+PASS unchanged menu redraws do not republish settings
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+history-precision 0 PASS precision selection is buffered
+PASS 32-bit selection persists 32, not combo index 1
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+layer-frame-reuse 0 PASS Frame Reuse change is buffered
+PASS Frame Reuse reaches the selected actual processing section and key
+PASS layer edit does not overwrite the dormant global setting
+PASS layer edit preserves the other processing layer
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+global-frame-reuse 0 PASS Frame Reuse change is buffered
+PASS Frame Reuse reaches the selected actual processing section and key
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+missing-global-processing 0 PASS Frame Reuse change is buffered
+PASS Frame Reuse reaches the selected actual processing section and key
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-layer-frame-reuse 0 PASS Frame Reuse change is buffered
+PASS Frame Reuse reaches the selected actual processing section and key
+PASS layer edit does not overwrite the dormant global setting
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-global-frame-reuse 0 PASS global wilsjo2 before/after processing cannot enable Present-only Frame Reuse
+PASS unavailable Frame Reuse cannot rewrite placement or unrelated global RenoDX setting
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-global-auto-present 0 PASS global wilsjo2 Present edit remains buffered
+PASS auto or missing RunBeforeSR means global wilsjo2 Present
+PASS global wilsjo2 edit preserves dormant RenoDX reuse setting
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-global-missing-present 0 PASS global wilsjo2 Present edit remains buffered
+PASS auto or missing RunBeforeSR means global wilsjo2 Present
+PASS global wilsjo2 edit preserves dormant RenoDX reuse setting
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+fast-hybrid 0 PASS Fast method selection remains a draft until Apply
+PASS Fast selection publishes the real official method number to the correct processing section
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-fast-feedback 0 PASS Fast method selection remains a draft until Apply
+PASS Fast selection publishes the real official method number to the correct processing section
+PASS wilsjo2 Fast edit preserves dormant RenoDX method
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+interleaved-conflict 0 PASS Frame Reuse is not enabled alongside Interleaved
+PASS conflict handling preserves the user's Interleaved method
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+interleaved-selection-conflict 0 PASS Interleaved cannot be selected while Frame Reuse is active
+PASS method conflict does not silently turn Frame Reuse off
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+clear-existing-reuse-conflict 0 PASS a preexisting Frame Reuse conflict can be repaired by turning it off
+PASS repair preserves the selected Interleaved method
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+publication-failure 0 PASS failed atomic publication keeps the previous document and editable draft
+PASS failed publication does not notify the route owner
+PASS explicit retry publishes the original draft
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+concurrent-edit 0 PASS stale Apply cannot overwrite another editor's document
+PASS Reload discards stale draft and keeps the external edit
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+materialize-renodx 0 PASS explicit layer creation is buffered until Apply
+PASS materialized Layer1 preserves the existing processing instance
+PASS materialization preserves active processing
+PASS materialization preserves effective placement
+PASS existing effect strength and passes move with the original layer
+PASS new materialized layer keeps global model inheritance
+PASS materialization does not activate multilayer processing
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+materialize-wilsjo2 0 PASS explicit layer creation is buffered until Apply
+PASS materialized Layer1 preserves the existing processing instance
+PASS materialization preserves active processing
+PASS materialization preserves effective placement
+PASS existing effect strength and passes move with the original layer
+PASS new materialized layer keeps global model inheritance
+PASS materialization does not activate multilayer processing
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS chain-global settings are not copied into the processing layer
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+clone-layer-disabled 0 PASS cloning is an explicit buffered action
+PASS cloned layer starts disabled
+PASS clone preserves selected layer processing and placement
+PASS clone retains selected layer settings including unknown extensions
+PASS disabled clone cannot be enabled by the original layer shortcut
+PASS cloning leaves existing layers and their shortcut unchanged
+PASS cloning does not activate the multilayer chain
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-named-feedback 0 PASS official named Feedback is not mistaken for Interleaved
+PASS Frame Reuse saves without rewriting the valid named Fast method
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+small-balanced-display 0 PASS Small's historical Balanced alias displays the Quality level it actually runs
+PASS displaying a canonical quality label never rewrites the saved preference
+ 
+inspect-layer-debug 0 PASS network debug is visibly unavailable for the final-picture target
+PASS selecting a real processing layer enables its debug views
+PASS inspection target and mode remain one buffered edit
+PASS Apply saves both the actual inspection layer and network-output debug mode
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-duplicate-auto-state 0 PASS later auto preserves the active Frame Reuse value and Present placement
+PASS later auto preserves the displayed native Feedback method
+PASS reading duplicate auto values never rewrites them
+PASS actual Interleaved selection is blocked by the effective earlier Frame Reuse value
+PASS an unrelated explicit edit still commits once
+PASS unrelated Apply preserves the ordered native duplicate no-op settings
+PASS actual Reload keeps the inherited effective Frame Reuse value
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-layer-duplicate-auto-state 0 PASS later auto preserves the active Frame Reuse value and Present placement
+PASS later auto preserves the displayed native Feedback method
+PASS reading duplicate auto values never rewrites them
+PASS actual Interleaved selection is blocked by the effective earlier Frame Reuse value
+PASS an unrelated explicit edit still commits once
+PASS unrelated Apply preserves the ordered native duplicate no-op settings
+PASS actual Reload keeps the inherited effective Frame Reuse value
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-duplicate-auto-materialization 0 PASS duplicate no-op materialization remains buffered until Apply
+PASS materialized layer preserves the ordered explicit strength and pass values before native no-ops
+PASS materialized layer preserves ordered Frame Reuse and Feedback inheritance
+PASS materialization retains the current single wilsjo2 Present stage
+PASS newly materialized layer displays its effective inherited Frame Reuse value
+PASS newly materialized layer displays its effective Feedback method
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-duplicate-empty-materialization 0 PASS duplicate no-op materialization remains buffered until Apply
+PASS materialized layer preserves the ordered explicit strength and pass values before native no-ops
+PASS materialized layer preserves ordered Frame Reuse and Feedback inheritance
+PASS materialization retains the current single wilsjo2 Present stage
+PASS newly materialized layer displays its effective inherited Frame Reuse value
+PASS newly materialized layer displays its effective Feedback method
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wilsjo2-duplicate-auto-placement 0 PASS RunBeforeSR false followed by auto remains after-SR, so Present-only reuse is disabled
+PASS disabled reuse cannot rewrite the retained after-SR placement
+PASS materialization preserves placement from the earlier valid RunBeforeSR value
+PASS global placement aliases are not copied into Layer1
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+duplicate-layer-edit 0 PASS the last whole Layer1 section wins over the earlier reuse key
+PASS edited key survives re-reading the effective final duplicate layer section
+PASS a missing key is inserted into the effective section and committed once
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+duplicate-global-materialization 0 PASS materialization copies the first official global section, preserving the active picture
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wrapper-typed-draft 0 PASS typed draft disables the real wrapper route button
+PASS typed draft disables the other real route button
+PASS typed draft cannot open another editing window
+PASS typed draft disables the actual raw INI input
+PASS wrapper navigation cannot publish or discard a typed draft
+PASS wrapper Apply commits the exact typed draft
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wrapper-raw-draft 0 PASS raw edit disables the actual typed control
+PASS raw edit disables processing-route changes
+PASS raw edit disables the other processing-route button
+PASS raw keyboard editing does not publish without Apply
+PASS actual raw Apply publishes the edited document once
+PASS typed editor resumes after raw Apply
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+wrapper-blocked-compatibility 0 PASS real route parser rejects compatibility with active native-only Frame Reuse
+PASS blocked wrapper keeps real native widgets visible and disabled across tabs
+PASS blocked wrapper keeps real native widgets visible and disabled across tabs
+PASS blocked wrapper keeps real native widgets visible and disabled across tabs
+PASS blocked native controls and window clicks cannot publish or change processing route
+PASS editing does not change the selected adapter
+PASS editing does not change the selected model
+PASS editing does not change optimized model quality
+PASS editing preserves unrelated key and comment bytes
+PASS ordinary edits do not request the native window
+PASS settings handles and locks are released
+ 
+open-keeps-adapter 0 PASS opening native controls is unavailable while compatibility is selected
+PASS opening controls cannot elect a different processing adapter
+PASS unavailable native window does not enqueue an open request
+ 
+native-open-keeps-settings 0 PASS native request may enqueue its real controls window
+PASS opening the selected native window does not publish settings
+ 
+compile 0
+{"case":"duplicate-renodx-intensity-placement","processing_before":0,"processing_after":0,"placement_before":1,"placement_after":1,"intensity_before":0.2,"intensity_after":0.2,"passes_before":1,"passes_after":1,"wils_passes_before":1,"wils_passes_after":1,"wils_intensity_before":1,"wils_intensity_after":1,"wils_reuse_before":0,"wils_reuse_after":0,"wils_method_before":0,"wils_method_after":0,"menu_reuse_before":0,"menu_method_before":0,"pass":1}
+{"case":"duplicate-renodx-processing","processing_before":1,"processing_after":1,"placement_before":0,"placement_after":0,"intensity_before":1,"intensity_after":1,"passes_before":1,"passes_after":1,"wils_passes_before":1,"wils_passes_after":1,"wils_intensity_before":0.2,"wils_intensity_after":0.2,"wils_reuse_before":0,"wils_reuse_after":0,"wils_method_before":0,"wils_method_after":0,"menu_reuse_before":0,"menu_method_before":0,"pass":1}
+{"case":"wils-valid-auto-after-number","processing_before":1,"processing_after":1,"placement_before":0,"placement_after":0,"intensity_before":1,"intensity_after":1,"passes_before":1,"passes_after":1,"wils_passes_before":3,"wils_passes_after":3,"wils_intensity_before":0.2,"wils_intensity_after":0.2,"wils_reuse_before":0,"wils_reuse_after":0,"wils_method_before":0,"wils_method_after":0,"menu_reuse_before":0,"menu_method_before":0,"pass":1}
+{"case":"wils-valid-empty-after-number","processing_before":1,"processing_after":1,"placement_before":0,"placement_after":0,"intensity_before":1,"intensity_after":1,"passes_before":1,"passes_after":1,"wils_passes_before":3,"wils_passes_after":3,"wils_intensity_before":0.2,"wils_intensity_after":0.2,"wils_reuse_before":0,"wils_reuse_after":0,"wils_method_before":0,"wils_method_after":0,"menu_reuse_before":0,"menu_method_before":0,"pass":1}
+{"case":"wils-valid-auto-after-frame-method","processing_before":1,"processing_after":1,"placement_before":2,"placement_after":2,"intensity_before":1,"intensity_after":1,"passes_before":1,"passes_after":1,"wils_passes_before":1,"wils_passes_after":1,"wils_intensity_before":1,"wils_intensity_after":1,"wils_reuse_before":1,"wils_reuse_after":1,"wils_method_before":2,"wils_method_after":2,"menu_reuse_before":1,"menu_method_before":2,"pass":1}
+test_every_pinned_default_and_extended_control_has_a_real_binding (test_mochi110_feature_controls.FeatureControls.test_every_pinned_default_and_extended_control_has_a_real_binding) ... ok
+test_installer_adapter_election_uses_the_same_compatibility_controls (test_mochi110_feature_controls.FeatureControls.test_installer_adapter_election_uses_the_same_compatibility_controls) ... ok
+test_native_controls_cannot_bypass_the_shared_production_owner (test_mochi110_feature_controls.FeatureControls.test_native_controls_cannot_bypass_the_shared_production_owner) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.120s
+
+OK
+PASS 0 file PASS file embedded=0
+PASS 0 snapshot PASS snapshot embedded=0
+PASS 0 unavailable PASS unavailable embedded=0
+PASS 0 chunks PASS chunks embedded=0
+PASS 0 profile PASS profile embedded=0
+PASS 0 profile-unavailable PASS profile-unavailable embedded=0
+PASS 0 profile-empty PASS profile-empty embedded=0
+PASS 0 profile-utf16 PASS profile-utf16 embedded=0
+PASS 0 profile-utf8 PASS profile-utf8 embedded=0
+PASS 1 file PASS file embedded=1
+PASS 1 snapshot PASS snapshot embedded=1
+PASS 1 unavailable PASS unavailable embedded=1
+PASS 1 chunks PASS chunks embedded=1
+PASS 1 lifetime PASS lifetime embedded=1
+PASS 1 concurrent PASS concurrent embedded=1
+PASS 1 bom PASS bom embedded=1
+PASS 1 profile PASS profile embedded=1
+PASS 1 profile-unavailable PASS profile-unavailable embedded=1
+PASS 1 profile-empty PASS profile-empty embedded=1
+PASS 1 profile-utf16 PASS profile-utf16 embedded=1
+PASS 1 profile-utf8 PASS profile-utf8 embedded=1
+ubsan-compile 0
+ubsan-run 0
+fast-compile 0
+fast-run 0
+test_actual_wilsjo2_flow (__main__.RuntimeSafety.test_actual_wilsjo2_flow) ... ok
+test_legacy_model_selection (__main__.RuntimeSafety.test_legacy_model_selection) ... ok
+test_optional_fast_cannot_hide_fatal_build_errors (__main__.RuntimeSafety.test_optional_fast_cannot_hide_fatal_build_errors) ... ok
+test_owned_completion (__main__.RuntimeSafety.test_owned_completion) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 19.990s
+
+OK
+PASS image-faults failure_sites=5
+PASS image-faults
+PASS shared-heap-faults failure_sites=4
+PASS shared-heap-faults
+PASS shared-overflow-faults failure_sites=5
+PASS shared-overflow-faults
+PASS transition-faults failure_sites=11
+PASS transition-faults
+PASS no-memory-type PASS no-memory-type
+PASS deferred-bad-alloc PASS deferred-bad-alloc
+PASS owned-timeout [mochizuki] async build submission returned VkResult=2; retaining its owner until this fence completes or reports device loss (no resubmit)
+[mochizuki] retained async build fence settled with VkResult=0; original VkResult=2 still fails this build
+PASS owned-timeout
+PASS owned-device-lost [mochizuki] async build submission returned VkResult=2; retaining its owner until this fence completes or reports device loss (no resubmit)
+[mochizuki] retained async build fence settled with VkResult=-4; original VkResult=2 still fails this build
+PASS owned-device-lost
+PASS native-timeout [mochizuki] async build submission returned VkResult=2; retaining its owner until this fence completes or reports device loss (no resubmit)
+[mochizuki] retained async build fence settled with VkResult=0; original VkResult=2 still fails this build
+PASS native-timeout
+PASS native-device-lost [mochizuki] async build submission returned VkResult=2; retaining its owner until this fence completes or reports device loss (no resubmit)
+[mochizuki] retained async build fence settled with VkResult=-4; original VkResult=2 still fails this build
+PASS native-device-lost
+PASS sdr-success [nr] RenoDX stage: 1920x1080 (network 1280x720), SDR (legacy codec), frame format 97
+[nr] RenoDX stage: 1920x1080 (network 1280x720), SDR (legacy codec), frame format 97
+PASS sdr-success api_sites=60 cpu_sites=102
+PASS hdr-success [nr] RenoDX stage: 1920x1080 (network 1280x720), absolute HDR (v6 codec), frame format 97
+[nr] RenoDX stage: 1920x1080 (network 1280x720), absolute HDR (v6 codec), frame format 97
+PASS hdr-success api_sites=84 cpu_sites=145
+PASS sdr-gpu-faults [nr] RenoDX stage: 1920x1080 (network 1280x720), SDR (legacy codec), frame format 97
+[nr] RenoDX stage: 1920x1080 (network 1280x720), SDR (legacy codec), frame format 97
+PASS sdr-gpu-faults api_sites=60 cpu_sites=102
+PASS hdr-gpu-faults [nr] RenoDX stage: 1920x1080 (network 1280x720), absolute HDR (v6 codec), frame format 97
+[nr] RenoDX stage: 1920x1080 (network 1280x720), absolute HDR (v6 codec), frame format 97
+PASS hdr-gpu-faults api_sites=84 cpu_sites=145
+PASS sdr-cpu-faults [nr] RenoDX stage: 1920x1080 (network 1280x720), SDR (legacy codec), frame format 97
+[nr] RenoDX stage: 1920x1080 (network 1280x720), SDR (legacy codec), frame format 97
+PASS sdr-cpu-faults api_sites=60 cpu_sites=102
+PASS hdr-cpu-faults [nr] RenoDX stage: 1920x1080 (network 1280x720), absolute HDR (v6 codec), frame format 97
+[nr] RenoDX stage: 1920x1080 (network 1280x720), absolute HDR (v6 codec), frame format 97
+PASS hdr-cpu-faults api_sites=84 cpu_sites=145
+16/16 cases passed
+ PASS trust-both-1-3 commands=384
+ PASS trust-fill-only-1-3 commands=384
+ PASS trust-debug-only-1-3 commands=234
+ PASS trust-disabled-1-3 commands=225
+ PASS trust-both-2-3 commands=421
+ PASS trust-fill-only-2-3 commands=421
+ PASS trust-debug-only-2-3 commands=271
+ PASS trust-disabled-2-3 commands=262
+ PASS prepared-1-2 commands=274
+ PASS prepared-1-3 commands=345
+ PASS prepared-1-4 commands=416
+ PASS prepared-1-5 commands=487
+ PASS prepared-1-6 commands=558
+ PASS prepared-1-7 commands=629
+ PASS prepared-1-8 commands=700
+ PASS prepared-2-2 commands=281
+ PASS prepared-2-3 commands=352
+ PASS prepared-2-4 commands=423
+ PASS prepared-2-5 commands=494
+ PASS prepared-2-6 commands=565
+ PASS prepared-2-7 commands=636
+ PASS prepared-2-8 commands=707
+ PASS grade-1-3 commands=345
+ PASS grade-2-3 commands=352
+ PASS ring-gap-1-3 commands=624
+ PASS ring-gap-2-3 commands=631
+ PASS gap-1-3 commands=569
+ PASS gap-2-3 commands=576
+ PASS cold-gap-1-3 commands=584
+ PASS cold-gap-2-3 commands=591
+ PASS mismatch-off-on commands=0
+ PASS capacity-1-3 commands=853
+ PASS capacity-2-3 commands=875
+ PASS mismatch-count commands=0
+ PASS mismatch-preset commands=0
+ PASS after-record commands=74
+ PASS depth-borrow-cleanup commands=74
+ PASS legacy-1-3 commands=235
+ PASS legacy-2-3 commands=252
+ fault_sites=142 PASS fault-gpu-1-3 commands=0
+ fault_sites=152 PASS fault-gpu-2-3 commands=0
+ fault_sites=39 PASS fault-cpu-1-3 commands=0
+ fault_sites=39 PASS fault-cpu-2-3 commands=0
+ PASS preset-default commands=298
+ PASS preset-env-1 commands=296
+ PASS preset-env-2 commands=304
+ PASS preset-invalid-env commands=298
+47/47 cases passed
+PASS request-key PASS request-key
+PASS off-canonical PASS off-canonical
+PASS startup PASS startup
+PASS off-to-on PASS off-to-on
+PASS on-to-off PASS on-to-off
+PASS slot-change PASS slot-change
+PASS capacity-contract PASS capacity-contract
+PASS preset-change PASS preset-change
+PASS rapid-reverse PASS rapid-reverse
+PASS equal-request PASS equal-request
+PASS failed-build [mochizuki] the network at 1920x1080 is not built again until the frame's extent, format or settings change
+PASS failed-build
+PASS busy-admission PASS busy-admission
+PASS budget-refusal PASS budget-refusal
+PASS budget-reclaim PASS budget-reclaim
+PASS stale-budget-refusal PASS stale-budget-refusal
+PASS old-key-compatible PASS old-key-compatible
+PASS no-motion PASS no-motion
+PASS preset-override PASS preset-override
+PASS memory-estimate PASS memory-estimate
+PASS stage-host-oom PASS stage-host-oom
+PASS stage-device-oom PASS stage-device-oom
+PASS stage-device-lost PASS stage-device-lost
+PASS stage-timeout PASS stage-timeout
+PASS stage-other-error PASS stage-other-error
+PASS stage-success PASS stage-success
+make 0 0 op=make fail_alloc=0 caught=0 first_active=1 first_null_slots=0 first_retired=0 orphaned_images=0 retried=1 cleaned=1 passed=1 windows=false gpu=false real_Uses=true
+make 1 0 op=make fail_alloc=1 caught=1 first_active=0 first_null_slots=0 first_retired=0 orphaned_images=0 retried=1 cleaned=1 passed=1 windows=false gpu=false real_Uses=true
+make 2 0 op=make fail_alloc=2 caught=1 first_active=0 first_null_slots=0 first_retired=0 orphaned_images=0 retried=1 cleaned=1 passed=1 windows=false gpu=false real_Uses=true
+retire 0 0 op=retire fail_alloc=0 caught=0 first_active=0 first_null_slots=0 first_retired=1 orphaned_images=0 retried=1 cleaned=1 passed=1 windows=false gpu=false real_Uses=true
+retire 1 0 op=retire fail_alloc=1 caught=1 first_active=1 first_null_slots=0 first_retired=0 orphaned_images=0 retried=1 cleaned=1 passed=1 windows=false gpu=false real_Uses=true
+retire 2 0 op=retire fail_alloc=2 caught=1 first_active=1 first_null_slots=0 first_retired=0 orphaned_images=0 retried=1 cleaned=1 passed=1 windows=false gpu=false real_Uses=true
+cold-resources-first-1 0 case=cold order=resources-first lag=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+cold-resources-first-2 0 case=cold order=resources-first lag=2 frame100=1 passed=1 windows=false gpu=false vendor=false
+cold-constants-first-1 0 case=cold order=constants-first lag=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+cold-constants-first-2 0 case=cold order=constants-first lag=2 frame100=1 passed=1 windows=false gpu=false vendor=false
+warm-resources-first-1 0 case=warm order=resources-first lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+warm-resources-first-2 0 case=warm order=resources-first lag=2 frame98=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+warm-constants-first-1 0 case=warm order=constants-first lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+warm-constants-first-2 0 case=warm order=constants-first lag=2 frame98=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+missing-depth-resources-first-1 0 case=missing-depth order=resources-first lag=1 frame99=0 frame100=1 frame101=0 passed=1 windows=false gpu=false vendor=false
+missing-depth-resources-first-2 0 case=missing-depth order=resources-first lag=2 frame98=0 frame99=0 frame100=1 frame101=0 frame102=0 passed=1 windows=false gpu=false vendor=false
+missing-depth-constants-first-1 0 case=missing-depth order=constants-first lag=1 frame99=0 frame100=1 frame101=0 passed=1 windows=false gpu=false vendor=false
+missing-depth-constants-first-2 0 case=missing-depth order=constants-first lag=2 frame98=0 frame99=0 frame100=1 frame101=0 frame102=0 passed=1 windows=false gpu=false vendor=false
+missing-motion-resources-first-1 0 case=missing-motion order=resources-first lag=1 frame99=0 frame100=1 frame101=0 passed=1 windows=false gpu=false vendor=false
+missing-motion-resources-first-2 0 case=missing-motion order=resources-first lag=2 frame98=0 frame99=0 frame100=1 frame101=0 frame102=0 passed=1 windows=false gpu=false vendor=false
+missing-motion-constants-first-1 0 case=missing-motion order=constants-first lag=1 frame99=0 frame100=1 frame101=0 passed=1 windows=false gpu=false vendor=false
+missing-motion-constants-first-2 0 case=missing-motion order=constants-first lag=2 frame98=0 frame99=0 frame100=1 frame101=0 frame102=0 passed=1 windows=false gpu=false vendor=false
+allocate-current-fails-resources-first-1 0 case=allocate-current-fails order=resources-first lag=1 frame99=0 frame100=0 frame101=1 passed=1 windows=false gpu=false vendor=false
+allocate-current-fails-resources-first-2 0 case=allocate-current-fails order=resources-first lag=2 frame98=0 frame99=0 frame100=0 frame101=0 frame102=1 passed=1 windows=false gpu=false vendor=false
+allocate-current-fails-constants-first-1 0 case=allocate-current-fails order=constants-first lag=1 frame99=0 frame100=0 frame101=1 passed=1 windows=false gpu=false vendor=false
+allocate-current-fails-constants-first-2 0 case=allocate-current-fails order=constants-first lag=2 frame98=0 frame99=0 frame100=0 frame101=0 frame102=1 passed=1 windows=false gpu=false vendor=false
+isolation-resources-first-1 0 case=isolation order=resources-first lag=1 frame99=0 frame100=0 frame101=1 passed=1 windows=false gpu=false vendor=false
+isolation-resources-first-2 0 case=isolation order=resources-first lag=2 frame98=0 frame100=0 frame101=1 passed=1 windows=false gpu=false vendor=false
+isolation-constants-first-1 0 case=isolation order=constants-first lag=1 frame99=0 frame100=0 frame101=1 passed=1 windows=false gpu=false vendor=false
+isolation-constants-first-2 0 case=isolation order=constants-first lag=2 frame98=0 frame100=0 frame101=1 passed=1 windows=false gpu=false vendor=false
+game-reset-resources-first-1 0 case=game-reset order=resources-first lag=1 frame99=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+game-reset-resources-first-2 0 case=game-reset order=resources-first lag=2 frame98=1 frame99=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+game-reset-constants-first-1 0 case=game-reset order=constants-first lag=1 frame99=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+game-reset-constants-first-2 0 case=game-reset order=constants-first lag=2 frame98=1 frame99=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+wrap-resources-first-1 0 depth=4294967295 original=0 motion=4294967295 original=0 case=wrap order=resources-first lag=1 frame4294967295=0 frame0=0 passed=1 windows=false gpu=false vendor=false
+wrap-resources-first-2 0 depth=4294967294 original=0 motion=4294967294 original=0 case=wrap order=resources-first lag=2 frame4294967294=0 frame0=0 passed=1 windows=false gpu=false vendor=false
+wrap-constants-first-1 0 depth=4294967295 original=0 motion=4294967295 original=0 case=wrap order=constants-first lag=1 frame4294967295=0 frame0=0 passed=1 windows=false gpu=false vendor=false
+wrap-constants-first-2 0 depth=4294967294 original=0 motion=4294967294 original=0 case=wrap order=constants-first lag=2 frame4294967294=0 frame0=0 passed=1 windows=false gpu=false vendor=false
+source-collision-constants-first-1 0 depth=99 original=0 motion=99 original=0 case=source-collision order=constants-first lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+source-collision-constants-first-2 0 depth=98 original=0 motion=98 original=0 case=source-collision order=constants-first lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+other-selection-constants-first-1 0 case=other-selection order=constants-first lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+other-selection-constants-first-2 0 case=other-selection order=constants-first lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+other-context-constants-first-1 0 case=other-context order=constants-first lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+other-context-constants-first-2 0 case=other-context order=constants-first lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+failed-selection-constants-first-1 0 case=failed-selection order=constants-first lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+failed-selection-constants-first-2 0 case=failed-selection order=constants-first lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+present-release-constants-first-1 0 wake=1 cleared=1 case=present-release order=constants-first lag=1 frame99=0 frame100=0 frame103=0 frame104=0 passed=1 windows=false gpu=false vendor=false
+present-release-constants-first-2 0 wake=1 cleared=1 case=present-release order=constants-first lag=2 frame98=0 frame100=0 frame102=0 frame104=0 passed=1 windows=false gpu=false vendor=false
+cancel-release-constants-first-1 0 wake=1 cleared=1 case=cancel-release order=constants-first lag=1 frame99=0 frame100=0 frame103=0 frame104=0 passed=1 windows=false gpu=false vendor=false
+cancel-release-constants-first-2 0 wake=1 cleared=1 case=cancel-release order=constants-first lag=2 frame98=0 frame100=0 frame102=0 frame104=0 passed=1 windows=false gpu=false vendor=false
+forget-release-constants-first-1 0 wake=1 cleared=1 case=forget-release order=constants-first lag=1 frame99=0 frame100=0 frame103=0 frame104=0 passed=1 windows=false gpu=false vendor=false
+forget-release-constants-first-2 0 wake=1 cleared=1 case=forget-release order=constants-first lag=2 frame98=0 frame100=0 frame102=0 frame104=0 passed=1 windows=false gpu=false vendor=false
+stale-copy-constants-first-2 0 depth=98 sourceRefs=1 case=stale-copy order=constants-first lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+stale-retag-constants-first-2 0 depth=98 sourceRefs=1 case=stale-retag order=constants-first lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+shared-source-constants-first-2 0 case=shared-source order=constants-first lag=2 frame98=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+skipped-source-constants-first-2 0 case=skipped-source order=constants-first lag=2 frame98=0 frame100=0 frame102=1 frame104=1 passed=1 windows=false gpu=false vendor=false
+handoff-constants-first-2 0 read100=98 read100=98 case=handoff order=constants-first lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+cancel-missing-constants-first-2 0 case=cancel-missing order=constants-first lag=2 frame98=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+lag-transition-constants-first-2 0 depth=98 motion=98 case=lag-transition order=constants-first lag=2 frame98=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+sdk-failure-constants-first-2 0 case=sdk-failure order=constants-first lag=2 frame98=0 frame100=0 frame102=1 passed=1 windows=false gpu=false vendor=false
+both-fail-constants-first-2 0 case=both-fail order=constants-first lag=2 frame98=0 frame100=0 frame100=0 frame102=1 passed=1 windows=false gpu=false vendor=false
+retry-succeeds-constants-first-2 0 case=retry-succeeds order=constants-first lag=2 frame98=0 frame100=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+selected=99 original=0 wanted=99 case=source-overwrite type=0 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+selected=98 original=0 wanted=98 case=source-overwrite type=0 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+selected=99 original=0 wanted=99 case=source-overwrite type=3 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+selected=98 original=0 wanted=98 case=source-overwrite type=3 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+selected=4294967295 original=0 wanted=4294967295 case=wrap-source-overwrite type=0 lag=1 frame4294967295=0 frame0=0 passed=1 windows=false gpu=false vendor=false
+selected=4294967294 original=0 wanted=4294967294 case=wrap-source-overwrite type=0 lag=2 frame4294967294=0 frame0=0 passed=1 windows=false gpu=false vendor=false
+selected=4294967295 original=0 wanted=4294967295 case=wrap-source-overwrite type=3 lag=1 frame4294967295=0 frame0=0 passed=1 windows=false gpu=false vendor=false
+selected=4294967294 original=0 wanted=4294967294 case=wrap-source-overwrite type=3 lag=2 frame4294967294=0 frame0=0 passed=1 windows=false gpu=false vendor=false
+depth=99 motion=99 optional=99 case=lag-transition type=0 lag=1 frame98=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+depth=98 motion=98 optional=98 case=lag-transition type=0 lag=2 frame98=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+depth=99 motion=99 optional=99 case=lag-transition type=3 lag=1 frame98=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+depth=98 motion=98 optional=98 case=lag-transition type=3 lag=2 frame98=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=reset-alias type=0 lag=1 frame99=0 frame100=1 frame104=1 passed=1 windows=false gpu=false vendor=false
+case=reset-alias type=0 lag=2 frame98=0 frame100=1 frame104=1 passed=1 windows=false gpu=false vendor=false
+case=reset-alias type=3 lag=1 frame99=0 frame100=1 frame104=1 passed=1 windows=false gpu=false vendor=false
+case=reset-alias type=3 lag=2 frame98=0 frame100=1 frame104=1 passed=1 windows=false gpu=false vendor=false
+case=wrap-reset-alias type=0 lag=1 frame4294967295=0 frame0=1 frame4=1 passed=1 windows=false gpu=false vendor=false
+case=wrap-reset-alias type=0 lag=2 frame4294967294=0 frame0=1 frame4=1 passed=1 windows=false gpu=false vendor=false
+case=wrap-reset-alias type=3 lag=1 frame4294967295=0 frame0=1 frame4=1 passed=1 windows=false gpu=false vendor=false
+case=wrap-reset-alias type=3 lag=2 frame4294967294=0 frame0=1 frame4=1 passed=1 windows=false gpu=false vendor=false
+case=accepted-reset-consumed type=0 lag=1 frame99=0 frame100=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=accepted-reset-consumed type=0 lag=2 frame98=0 frame100=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=accepted-reset-consumed type=3 lag=1 frame99=0 frame100=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=accepted-reset-consumed type=3 lag=2 frame98=0 frame100=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=failed-constants-retry type=0 lag=1 frame99=0 frame100=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=failed-constants-retry type=0 lag=2 frame98=0 frame100=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=failed-constants-retry type=3 lag=1 frame99=0 frame100=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=failed-constants-retry type=3 lag=2 frame98=0 frame100=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=reentrant-fallback type=0 lag=1 frame99=0 frame100=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=reentrant-fallback type=0 lag=2 frame98=0 frame100=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=reentrant-fallback type=3 lag=1 frame99=0 frame100=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=reentrant-fallback type=3 lag=2 frame98=0 frame100=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=recreated-context-fallback type=0 lag=1 frame99=0 frame100=1 frame99=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=recreated-context-fallback type=0 lag=2 frame98=0 frame100=1 frame98=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=recreated-context-fallback type=3 lag=1 frame99=0 frame100=1 frame99=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=recreated-context-fallback type=3 lag=2 frame98=0 frame100=1 frame98=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+first=99 optional=99 next=99 constants98=98 constants99=99 constants100=99 constants100=99 constants101=99 case=repeated-constants-lag type=0 lag=1 frame98=0 frame99=0 frame100=0 frame100=0 frame101=0 passed=1 windows=false gpu=false vendor=false
+first=98 optional=98 next=100 constants98=98 constants99=99 constants100=98 constants100=98 constants101=100 case=repeated-constants-lag type=0 lag=2 frame98=0 frame99=0 frame100=0 frame100=0 frame101=0 passed=1 windows=false gpu=false vendor=false
+first=99 optional=99 next=99 constants98=98 constants99=99 constants100=99 constants100=99 constants101=99 case=repeated-constants-lag type=3 lag=1 frame98=0 frame99=0 frame100=0 frame100=0 frame101=0 passed=1 windows=false gpu=false vendor=false
+first=98 optional=98 next=100 constants98=98 constants99=99 constants100=98 constants100=98 constants101=100 case=repeated-constants-lag type=3 lag=2 frame98=0 frame99=0 frame100=0 frame100=0 frame101=0 passed=1 windows=false gpu=false vendor=false
+constants98=98 constants99=99 constants100=99 constants103=103 constants100=99 case=promised-constants-overwrite type=0 lag=1 frame98=0 frame99=0 frame100=0 frame103=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+constants98=98 constants99=99 constants100=98 constants102=100 constants100=98 case=promised-constants-overwrite type=0 lag=2 frame98=0 frame99=0 frame100=0 frame102=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+constants98=98 constants99=99 constants100=99 constants103=103 constants100=99 case=promised-constants-overwrite type=3 lag=1 frame98=0 frame99=0 frame100=0 frame103=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+constants98=98 constants99=99 constants100=98 constants102=100 constants100=98 case=promised-constants-overwrite type=3 lag=2 frame98=0 frame99=0 frame100=0 frame102=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=zero-lag-reset-ack type=0 lag=1 frame99=0 frame100=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=zero-lag-reset-ack type=0 lag=2 frame98=0 frame100=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=zero-lag-reset-ack type=3 lag=1 frame99=0 frame100=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=zero-lag-reset-ack type=3 lag=2 frame98=0 frame100=1 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=context-isolation type=0 lag=1 frame99=0 frame99=0 frame100=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=context-isolation type=0 lag=2 frame98=0 frame98=0 frame100=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=context-isolation type=3 lag=1 frame99=0 frame99=0 frame100=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=context-isolation type=3 lag=2 frame98=0 frame98=0 frame100=0 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=cancel-reset type=0 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=cancel-reset type=0 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=cancel-reset type=3 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=cancel-reset type=3 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=forget-reset type=0 lag=1 frame99=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=forget-reset type=0 lag=2 frame98=0 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=forget-reset type=3 lag=1 frame99=0 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=forget-reset type=3 lag=2 frame98=0 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=reset-capacity type=0 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=reset-capacity type=0 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=reset-capacity type=3 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=reset-capacity type=3 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=reset-overflow type=0 lag=1 frame99=0 frame100=1 frame1000=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=reset-overflow type=0 lag=2 frame98=0 frame100=1 frame1000=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=reset-overflow type=3 lag=1 frame99=0 frame100=1 frame1000=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=reset-overflow type=3 lag=2 frame98=0 frame100=1 frame1000=1 frame100=1 passed=1 windows=false gpu=false vendor=false
+case=overflow-cancel type=0 lag=1 frame99=0 frame100=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=overflow-cancel type=0 lag=2 frame98=0 frame100=1 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=overflow-cancel type=3 lag=1 frame99=0 frame100=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=overflow-cancel type=3 lag=2 frame98=0 frame100=1 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=overflow-forget type=0 lag=1 frame99=0 frame100=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=overflow-forget type=0 lag=2 frame98=0 frame100=1 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=overflow-forget type=3 lag=1 frame99=0 frame100=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=overflow-forget type=3 lag=2 frame98=0 frame100=1 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=no-optional type=0 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=no-optional type=0 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=no-optional type=3 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=no-optional type=3 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=warm-optional type=0 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=warm-optional type=0 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=warm-optional type=3 lag=1 frame99=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+case=warm-optional type=3 lag=2 frame98=0 frame100=0 passed=1 windows=false gpu=false vendor=false
+known_limit=late_first_ui_after_constants reproduced=1 UI=100 reset=0 gating=false
+type=ui result=0 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=ui result=2 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=ui result=3 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=ui result=4 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=ui result=5 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=ui result=6 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=ui result=-4 retained=0 expected=0 sdkCalls=1 frameReuse=off passed=1
+type=ui result=-6 retained=0 expected=0 sdkCalls=1 frameReuse=off passed=1
+type=hudless result=0 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=hudless result=2 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=hudless result=3 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=hudless result=4 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=hudless result=5 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=hudless result=6 retained=1 expected=1 sdkCalls=1 frameReuse=off passed=1
+type=hudless result=-4 retained=0 expected=0 sdkCalls=1 frameReuse=off passed=1
+type=hudless result=-6 retained=0 expected=0 sdkCalls=1 frameReuse=off passed=1
+depth-result-0 0 stage=depth sdk_result=0 accepted=1 calls=7 passed=1
+depth-result-2 0 stage=depth sdk_result=2 accepted=1 calls=7 passed=1
+depth-result-3 0 stage=depth sdk_result=3 accepted=1 calls=7 passed=1
+depth-result-4 0 stage=depth sdk_result=4 accepted=1 calls=7 passed=1
+depth-result-5 0 stage=depth sdk_result=5 accepted=1 calls=7 passed=1
+depth-result-6 0 stage=depth sdk_result=6 accepted=1 calls=7 passed=1
+depth-result--4 0 stage=depth sdk_result=-4 accepted=0 calls=1 passed=1
+depth-result--6 0 stage=depth sdk_result=-6 accepted=0 calls=1 passed=1
+motion-result-0 0 stage=motion sdk_result=0 accepted=1 calls=7 passed=1
+motion-result-2 0 stage=motion sdk_result=2 accepted=1 calls=7 passed=1
+motion-result-3 0 stage=motion sdk_result=3 accepted=1 calls=7 passed=1
+motion-result-4 0 stage=motion sdk_result=4 accepted=1 calls=7 passed=1
+motion-result-5 0 stage=motion sdk_result=5 accepted=1 calls=7 passed=1
+motion-result-6 0 stage=motion sdk_result=6 accepted=1 calls=7 passed=1
+motion-result--4 0 stage=motion sdk_result=-4 accepted=0 calls=2 passed=1
+motion-result--6 0 stage=motion sdk_result=-6 accepted=0 calls=2 passed=1
+hudless-result-0 0 stage=hudless sdk_result=0 accepted=1 calls=7 passed=1
+hudless-result-2 0 stage=hudless sdk_result=2 accepted=1 calls=7 passed=1
+hudless-result-3 0 stage=hudless sdk_result=3 accepted=1 calls=7 passed=1
+hudless-result-4 0 stage=hudless sdk_result=4 accepted=1 calls=7 passed=1
+hudless-result-5 0 stage=hudless sdk_result=5 accepted=1 calls=7 passed=1
+hudless-result-6 0 stage=hudless sdk_result=6 accepted=1 calls=7 passed=1
+hudless-result--4 0 stage=hudless sdk_result=-4 accepted=0 calls=3 passed=1
+hudless-result--6 0 stage=hudless sdk_result=-6 accepted=0 calls=3 passed=1
+ui-result-0 0 stage=ui sdk_result=0 accepted=1 calls=7 passed=1
+ui-result-2 0 stage=ui sdk_result=2 accepted=1 calls=7 passed=1
+ui-result-3 0 stage=ui sdk_result=3 accepted=1 calls=7 passed=1
+ui-result-4 0 stage=ui sdk_result=4 accepted=1 calls=7 passed=1
+ui-result-5 0 stage=ui sdk_result=5 accepted=1 calls=7 passed=1
+ui-result-6 0 stage=ui sdk_result=6 accepted=1 calls=7 passed=1
+ui-result--4 0 stage=ui sdk_result=-4 accepted=0 calls=4 passed=1
+ui-result--6 0 stage=ui sdk_result=-6 accepted=0 calls=4 passed=1
+backbuffer-result-0 0 stage=backbuffer sdk_result=0 accepted=1 calls=7 passed=1
+backbuffer-result-2 0 stage=backbuffer sdk_result=2 accepted=1 calls=7 passed=1
+backbuffer-result-3 0 stage=backbuffer sdk_result=3 accepted=1 calls=7 passed=1
+backbuffer-result-4 0 stage=backbuffer sdk_result=4 accepted=1 calls=7 passed=1
+backbuffer-result-5 0 stage=backbuffer sdk_result=5 accepted=1 calls=7 passed=1
+backbuffer-result-6 0 stage=backbuffer sdk_result=6 accepted=1 calls=7 passed=1
+backbuffer-result--4 0 stage=backbuffer sdk_result=-4 accepted=0 calls=5 passed=1
+backbuffer-result--6 0 stage=backbuffer sdk_result=-6 accepted=0 calls=5 passed=1
+constants-result-0 0 stage=constants sdk_result=0 accepted=1 calls=7 passed=1
+constants-result-2 0 stage=constants sdk_result=2 accepted=1 calls=7 passed=1
+constants-result-3 0 stage=constants sdk_result=3 accepted=1 calls=7 passed=1
+constants-result-4 0 stage=constants sdk_result=4 accepted=1 calls=7 passed=1
+constants-result-5 0 stage=constants sdk_result=5 accepted=1 calls=7 passed=1
+constants-result-6 0 stage=constants sdk_result=6 accepted=1 calls=7 passed=1
+constants-result--4 0 stage=constants sdk_result=-4 accepted=0 calls=6 passed=1
+constants-result--6 0 stage=constants sdk_result=-6 accepted=0 calls=6 passed=1
+present-id-result-0 0 stage=present-id sdk_result=0 accepted=1 calls=7 passed=1
+present-id-result-2 0 stage=present-id sdk_result=2 accepted=1 calls=7 passed=1
+present-id-result-3 0 stage=present-id sdk_result=3 accepted=1 calls=7 passed=1
+present-id-result-4 0 stage=present-id sdk_result=4 accepted=1 calls=7 passed=1
+present-id-result-5 0 stage=present-id sdk_result=5 accepted=1 calls=7 passed=1
+present-id-result-6 0 stage=present-id sdk_result=6 accepted=1 calls=7 passed=1
+present-id-result--4 0 stage=present-id sdk_result=-4 accepted=0 calls=7 passed=1
+present-id-result--6 0 stage=present-id sdk_result=-6 accepted=0 calls=7 passed=1
+PASS create_supersampling_sizes_preserved/d3d12/render actual=1920,1080, expected=1920,1080,
+PASS create_supersampling_sizes_preserved/d3d12/output actual=0,0,1280,720, expected=0,0,1280,720,
+PASS create_supersampling_sizes_preserved/vulkan/render actual=1920,1080, expected=1920,1080,
+PASS create_supersampling_sizes_preserved/vulkan/output actual=0,0,1280,720, expected=0,0,1280,720,
+PASS declared_eval_sizes_preserved/d3d12/render actual=1920,1080, expected=1920,1080,
+PASS declared_eval_sizes_preserved/d3d12/output actual=0,0,1280,720, expected=0,0,1280,720,
+PASS declared_eval_sizes_preserved/vulkan/render actual=1920,1080, expected=1920,1080,
+PASS declared_eval_sizes_preserved/vulkan/output actual=0,0,1280,720, expected=0,0,1280,720,
+PASS dynamic_with_eval_output/d3d12/render actual=960,540, expected=960,540,
+PASS dynamic_with_eval_output/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS dynamic_with_eval_output/vulkan/render actual=960,540, expected=960,540,
+PASS dynamic_with_eval_output/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS dynamic_without_eval_output/d3d12/render actual=960,540, expected=960,540,
+PASS dynamic_without_eval_output/d3d12/output actual=0,0,2048,1152, expected=0,0,2048,1152,
+PASS dynamic_without_eval_output/vulkan/render actual=960,540, expected=960,540,
+PASS dynamic_without_eval_output/vulkan/output actual=0,0,2048,1152, expected=0,0,2048,1152,
+PASS incomplete_eval_render/d3d12/render actual=960,720, expected=960,720,
+PASS incomplete_eval_render/d3d12/output actual=0,0,2048,1152, expected=0,0,2048,1152,
+PASS incomplete_eval_render/vulkan/render actual=960,720, expected=960,720,
+PASS incomplete_eval_render/vulkan/output actual=0,0,2048,1152, expected=0,0,2048,1152,
+PASS incomplete_eval_without_create/d3d12/render actual=960,940, expected=960,940,
+PASS incomplete_eval_without_create/d3d12/output actual=0,0,2048,1000, expected=0,0,2048,1000,
+PASS incomplete_eval_without_create/vulkan/render actual=960,940, expected=960,940,
+PASS incomplete_eval_without_create/vulkan/output actual=0,0,2048,1000, expected=0,0,2048,1000,
+PASS explicit_render_subrect/d3d12/render actual=1111,666, expected=1111,666,
+PASS explicit_render_subrect/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS explicit_render_subrect/vulkan/render actual=1111,666, expected=1111,666,
+PASS explicit_render_subrect/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS incomplete_render_subrect/d3d12/render actual=960,540, expected=960,540,
+PASS incomplete_render_subrect/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS incomplete_render_subrect/vulkan/render actual=960,540, expected=960,540,
+PASS incomplete_render_subrect/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS auto_known_create/d3d12/render actual=960,540, expected=960,540,
+PASS auto_known_create/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS auto_known_create/vulkan/render actual=960,540, expected=960,540,
+PASS auto_known_create/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS auto_unknown_create/d3d12/render actual=960,540, expected=960,540,
+PASS auto_unknown_create/d3d12/output actual=0,0,1600,900, expected=0,0,1600,900,
+PASS auto_unknown_create/vulkan/render actual=960,540, expected=960,540,
+PASS auto_unknown_create/vulkan/output actual=0,0,1600,900, expected=0,0,1600,900,
+PASS resource_output/d3d12/render actual=1280,720, expected=1280,720,
+PASS resource_output/d3d12/output actual=0,0,2048,1152, expected=0,0,2048,1152,
+PASS resource_output/vulkan/render actual=1280,720, expected=1280,720,
+PASS resource_output/vulkan/output actual=0,0,2048,1152, expected=0,0,2048,1152,
+PASS partial_create_output_auto_fallback/d3d12/render actual=1280,720, expected=1280,720,
+PASS partial_create_output_auto_fallback/d3d12/output actual=0,0,2048,1152, expected=0,0,2048,1152,
+PASS partial_create_output_auto_fallback/vulkan/render actual=1280,720, expected=1280,720,
+PASS partial_create_output_auto_fallback/vulkan/output actual=0,0,2048,1152, expected=0,0,2048,1152,
+PASS output_origin_flag_zero/d3d12/render actual=1280,720, expected=1280,720,
+PASS output_origin_flag_zero/d3d12/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_flag_zero/vulkan/render actual=1280,720, expected=1280,720,
+PASS output_origin_flag_zero/vulkan/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_flag_absent/d3d12/render actual=1280,720, expected=1280,720,
+PASS output_origin_flag_absent/d3d12/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_flag_absent/vulkan/render actual=1280,720, expected=1280,720,
+PASS output_origin_flag_absent/vulkan/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_flag_one/d3d12/render actual=1280,720, expected=1280,720,
+PASS output_origin_flag_one/d3d12/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_flag_one/vulkan/render actual=1280,720, expected=1280,720,
+PASS output_origin_flag_one/vulkan/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_resource_mode/d3d12/render actual=1280,720, expected=1280,720,
+PASS output_origin_resource_mode/d3d12/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_resource_mode/vulkan/render actual=1280,720, expected=1280,720,
+PASS output_origin_resource_mode/vulkan/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_unknown_create/d3d12/render actual=1280,720, expected=1280,720,
+PASS output_origin_unknown_create/d3d12/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_unknown_create/vulkan/render actual=1280,720, expected=1280,720,
+PASS output_origin_unknown_create/vulkan/output actual=200,100,1848,1052, expected=200,100,1848,1052,
+PASS output_origin_out_of_bounds/d3d12/render actual=1280,720, expected=1280,720,
+PASS output_origin_out_of_bounds/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS output_origin_out_of_bounds/vulkan/render actual=1280,720, expected=1280,720,
+PASS output_origin_out_of_bounds/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS correct_motion_key_wins/d3d12/render actual=1280,720, expected=1280,720,
+PASS correct_motion_key_wins/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS correct_motion_key_wins/d3d12/motion actual=11,7,1280,720, expected=11,7,1280,720,
+PASS correct_motion_key_wins/vulkan/render actual=1280,720, expected=1280,720,
+PASS correct_motion_key_wins/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS correct_motion_key_wins/vulkan/motion actual=11,7,1280,720, expected=11,7,1280,720,
+PASS correct_motion_key_wins/d3d12/wilsjo_motion actual=11,7,1280,720, expected=11,7,1280,720,
+PASS correct_motion_key_wins/vulkan/wilsjo_motion actual=11,7,1280,720, expected=11,7,1280,720,
+PASS old_motion_key_ignored/d3d12/render actual=1280,720, expected=1280,720,
+PASS old_motion_key_ignored/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS old_motion_key_ignored/d3d12/motion actual=0,0,1280,720, expected=0,0,1280,720,
+PASS old_motion_key_ignored/vulkan/render actual=1280,720, expected=1280,720,
+PASS old_motion_key_ignored/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS old_motion_key_ignored/vulkan/motion actual=0,0,1280,720, expected=0,0,1280,720,
+PASS old_motion_key_ignored/d3d12/wilsjo_motion actual=0,0,1280,720, expected=0,0,1280,720,
+PASS old_motion_key_ignored/vulkan/wilsjo_motion actual=0,0,1280,720, expected=0,0,1280,720,
+PASS canonical_zero_overrides_old_motion_key/d3d12/render actual=1280,720, expected=1280,720,
+PASS canonical_zero_overrides_old_motion_key/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS canonical_zero_overrides_old_motion_key/d3d12/motion actual=0,0,1280,720, expected=0,0,1280,720,
+PASS canonical_zero_overrides_old_motion_key/vulkan/render actual=1280,720, expected=1280,720,
+PASS canonical_zero_overrides_old_motion_key/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS canonical_zero_overrides_old_motion_key/vulkan/motion actual=0,0,1280,720, expected=0,0,1280,720,
+PASS canonical_zero_overrides_old_motion_key/d3d12/wilsjo_motion actual=0,0,1280,720, expected=0,0,1280,720,
+PASS canonical_zero_overrides_old_motion_key/vulkan/wilsjo_motion actual=0,0,1280,720, expected=0,0,1280,720,
+PASS display_motion_subrect_clips/d3d12/render actual=1280,720, expected=1280,720,
+PASS display_motion_subrect_clips/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS display_motion_subrect_clips/d3d12/motion actual=2000,1100,100,100, expected=2000,1100,100,100,
+PASS display_motion_subrect_clips/vulkan/render actual=1280,720, expected=1280,720,
+PASS display_motion_subrect_clips/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS display_motion_subrect_clips/vulkan/motion actual=2000,1100,100,100, expected=2000,1100,100,100,
+PASS display_motion_subrect_clips/d3d12/wilsjo_motion actual=2000,1100,100,100, expected=2000,1100,100,100,
+PASS display_motion_subrect_clips/vulkan/wilsjo_motion actual=2000,1100,100,100, expected=2000,1100,100,100,
+PASS display_motion_subrect_sum_cannot_wrap/d3d12/render actual=1280,720, expected=1280,720,
+PASS display_motion_subrect_sum_cannot_wrap/d3d12/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS display_motion_subrect_sum_cannot_wrap/d3d12/motion actual=2100,1200,0,0, expected=2100,1200,0,0,
+PASS display_motion_subrect_sum_cannot_wrap/vulkan/render actual=1280,720, expected=1280,720,
+PASS display_motion_subrect_sum_cannot_wrap/vulkan/output actual=0,0,1920,1080, expected=0,0,1920,1080,
+PASS display_motion_subrect_sum_cannot_wrap/vulkan/motion actual=2100,1200,0,0, expected=2100,1200,0,0,
+PASS display_motion_subrect_sum_cannot_wrap/d3d12/wilsjo_motion actual=2100,1200,0,0, expected=2100,1200,0,0,
+PASS display_motion_subrect_sum_cannot_wrap/vulkan/wilsjo_motion actual=2100,1200,0,0, expected=2100,1200,0,0,
+112 passed, 0 failed
+folded-present 0 folded-present PASS
+folded-method-kinds 0 folded-method-kinds PASS
+factory-return 0 factory-return PASS
+two-vtables 0 two-vtables PASS
+protected-entry 0 protected-entry PASS
+competing-writer 0 competing-writer PASS
+system-path 0 system-path PASS
+system-path-extended 0 system-path-extended PASS
+system-path-short 0 system-path-short PASS
+local-dxgi 0 local-dxgi PASS
+local-dxgi-extended 0 local-dxgi-extended PASS
+present-lease 0 present-lease PASS
+test-present 0 test-present PASS
+admitted-pending 0 admitted-pending PASS
+system-failure 0 system-failure PASS
+foreign-system-hook 0 foreign-system-hook PASS
+normal-0-0 game_ffx_hook_attempts=5
+PASS normal-0-0
+normal-0-1 game_ffx_hook_attempts=5
+PASS normal-0-1
+normal-0-2 game_ffx_hook_attempts=5
+PASS normal-0-2
+normal-0-3 game_ffx_hook_attempts=5
+PASS normal-0-3
+normal-0-4 game_ffx_hook_attempts=5
+PASS normal-0-4
+normal-0-5 game_ffx_hook_attempts=5
+PASS normal-0-5
+normal-0-6 game_ffx_hook_attempts=5
+PASS normal-0-6
+normal-1-0 game_ffx_hook_attempts=5
+PASS normal-1-0
+normal-1-1 game_ffx_hook_attempts=5
+PASS normal-1-1
+normal-1-2 game_ffx_hook_attempts=5
+PASS normal-1-2
+normal-1-3 game_ffx_hook_attempts=5
+PASS normal-1-3
+normal-1-4 game_ffx_hook_attempts=5
+PASS normal-1-4
+normal-1-5 game_ffx_hook_attempts=5
+PASS normal-1-5
+normal-1-6 game_ffx_hook_attempts=5
+PASS normal-1-6
+normal-2-0 game_ffx_hook_attempts=5
+PASS normal-2-0
+normal-2-1 game_ffx_hook_attempts=5
+PASS normal-2-1
+normal-2-2 game_ffx_hook_attempts=5
+PASS normal-2-2
+normal-2-3 game_ffx_hook_attempts=5
+PASS normal-2-3
+normal-2-4 game_ffx_hook_attempts=5
+PASS normal-2-4
+normal-2-5 game_ffx_hook_attempts=5
+PASS normal-2-5
+normal-2-6 game_ffx_hook_attempts=5
+PASS normal-2-6
+preloaded-carrier private_hook_attempts=0 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=0 host_hooks=0
+PASS preloaded-carrier
+late-carrier private_hook_attempts=0 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=0 host_hooks=0
+PASS late-carrier
+host-first private_hook_attempts=0 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=1 host_hooks=1
+PASS host-first
+preloaded-carrier private_hook_attempts=5 game_ffx_hook_attempts=5 ScopeIntact=1 NrCarrierHooksReady=1 host_hooks=0
+PASS preloaded-carrier
+PASS 151 removed-model migration, profile, hotkey and publication checks; failures=0
+test_complete_official_snapshot_and_explicit_adaptations (test_mochi110_source.UpstreamSource.test_complete_official_snapshot_and_explicit_adaptations) ... ok
+test_new_integration_helpers_are_not_labeled_as_official_files (test_mochi110_source.UpstreamSource.test_new_integration_helpers_are_not_labeled_as_official_files) ... ok
+test_retained_extensions_keep_separate_baseline_identity (test_mochi110_source.UpstreamSource.test_retained_extensions_keep_separate_baseline_identity) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.973s
+
+OK

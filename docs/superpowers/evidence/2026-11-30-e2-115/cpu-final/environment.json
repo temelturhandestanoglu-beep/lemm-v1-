@@ -1,0 +1,8 @@
+{
+  "ASAN_OPTIONS": "detect_leaks=0",
+  "LSAN_OPTIONS": "detect_leaks=0",
+  "LEMMYLEVNI_DXC": "/workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc",
+  "LEMMYLEVNI_VULKAN_ICD": "/workspace/lemmylevni-tools/software-vulkan/lavapipe.json",
+  "LEMMYLEVNI_TEST_VK_ICD": "/workspace/lemmylevni-tools/software-vulkan/lavapipe.json",
+  "PWSH": "/workspace/lemmylevni-tools/pwsh-7.4.6/pwsh"
+}

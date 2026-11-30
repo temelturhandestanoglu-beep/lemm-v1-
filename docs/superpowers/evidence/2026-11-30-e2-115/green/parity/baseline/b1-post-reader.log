@@ -1,0 +1,2 @@
+post_waits=1 waited_final_writer=1 post_completed=0 lease_blocks=1 motion_depth_read_blocks=2
+b1-post-reader: passed (actual Context sections, modeled GPU boundaries)

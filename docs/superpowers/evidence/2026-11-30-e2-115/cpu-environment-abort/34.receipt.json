@@ -1,0 +1,16 @@
+{
+  "index": 34,
+  "name": "2.3.7 eski oyun FSR, DXVK ve tam paket regresyonları (CPU)",
+  "exit": 0,
+  "seconds": 25.179,
+  "script": "34.sh",
+  "script_sha256": "f023fdcf5dc9a6dac7cbcfb7f14f5a8e6a2c33e9798e6e9993a0b684f2993540",
+  "log": "34.log",
+  "log_sha256": "89957880488e6984c9905d0165e22a07941ccd7159dbb499d309a4c8d7566645",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-2/34.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

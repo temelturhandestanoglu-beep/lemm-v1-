@@ -1,0 +1,16 @@
+{
+  "index": 49,
+  "name": "HF7 süreç başına Daniel ayar dosyaları (CPU)",
+  "exit": 0,
+  "seconds": 7.847,
+  "script": "49.sh",
+  "script_sha256": "22e712a416ebec99c8076790871101d46ea414cf72e2e7e8cb38399e9000e705",
+  "log": "49.log",
+  "log_sha256": "cf4bbe0aebb467afcc5940d47e7d2ebf4081a4036ce3373be30d55a4f28bc959",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu/49.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

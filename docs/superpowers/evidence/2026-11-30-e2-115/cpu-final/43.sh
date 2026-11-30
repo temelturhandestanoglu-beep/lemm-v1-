@@ -1,0 +1,10 @@
+set -euo pipefail
+EVIDENCE="$RUNNER_TEMP/release102"
+mkdir -p "$EVIDENCE"
+python3 -B tests/test_frame_contract102.py --out "$EVIDENCE/frame-contract"
+python3 -B tests/test_streamline_present_boundary102.py --out "$EVIDENCE/streamline-present-boundary"
+python3 -B tests/test_daniel_stage102.py --out "$EVIDENCE/daniel"
+python3 -B tests/test_host_deadline102.py --out "$EVIDENCE/host-deadline"
+python3 -B tests/test_f5_confidence102.py --out "$EVIDENCE/f5"
+python3 -B tests/test_dred_diagnostics102.py --out "$EVIDENCE/dred"
+python3 -B tests/test_capture_stability102.py --out "$EVIDENCE/capture"

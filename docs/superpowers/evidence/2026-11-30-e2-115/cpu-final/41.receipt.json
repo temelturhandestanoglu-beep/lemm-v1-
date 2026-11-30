@@ -1,0 +1,16 @@
+{
+  "index": 41,
+  "name": "2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU ve yazılımsal Vulkan)",
+  "exit": 0,
+  "seconds": 57.94,
+  "script": "41.sh",
+  "script_sha256": "df1ed1bca92c039e51402fb91fb5c077ae0dee0529abee30136212f19af3ac78",
+  "log": "41.log",
+  "log_sha256": "673c32012fc7042980965613d53c1cd0f0bd9021bfe0c603fd5605592cee94d2",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/41.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": true
+}

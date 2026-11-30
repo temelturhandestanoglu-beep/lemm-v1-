@@ -1,3 +1,4 @@
+// @AUTO_INCLUDE@
 #include "diagnostics/FaultEvidenceOperations.h"
 #include "diagnostics/CoreGuideDetails.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
@@ -136,6 +137,7 @@ struct F5LegacyFlow{
 
 void OptiFfxOpticalflowContextDestroy(int*){}
 struct Context{
+    // @AUTO_MEMBERS@
     ComPtr<Device> device{&firstDevice};Command command;ID3D12DescriptorHeap visible{true},cpu{false};
     ID3D12Resource mv{Motion,&firstDevice},z{Depth,&firstDevice},nativeMv{NativeMotion,&firstDevice};
     ComPtr<Command> cmd{&command};ComPtr<ID3D12DescriptorHeap> heap{&visible},clearCpu{&cpu};

@@ -1,5 +1,6 @@
 // CPU fixture for the exact production admission and fence-wait sections.
 // Only clocks, Win32 events, D3D fence completion and INI I/O are controlled.
+// @AUTO_INCLUDE@
 #include <algorithm>
 #include <atomic>
 #include <concepts>
@@ -86,6 +87,7 @@ struct Config{
     // @@QUEUE_DECL@@
     // @@CAP_DECL@@
     // @@FLOW_DECL@@
+    // @@AUTO_DECL@@
     CSimpleIniA ini;
     static Config* Instance(){static Config config;return &config;}
     // String retrieval is an INI boundary; integer parsing/clamping below is production code.
@@ -116,6 +118,7 @@ inline UINT64 CpuNowNs(){return clockNs;}
 
 std::string status;
 struct Context{
+    // @AUTO_MEMBERS@
     Fence main{"main"},post{"post"};
     Ptr<Fence> fence{&main},postFence;
     Resource postFrame,postTarget,postMotion,postDepth,heldBack;

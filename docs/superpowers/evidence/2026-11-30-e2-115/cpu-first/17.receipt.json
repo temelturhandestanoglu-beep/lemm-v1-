@@ -1,0 +1,16 @@
+{
+  "index": 17,
+  "name": "2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)",
+  "exit": 0,
+  "seconds": 13.48,
+  "script": "17.sh",
+  "script_sha256": "71f861021f1e3dc4dfbdc6274938b3818fcac80c326b933fbe8ad9a966524d08",
+  "log": "17.log",
+  "log_sha256": "790471e3c5002b6752d75c95f8d4de56b7ea5678ffbeab68e4fb1b17b7219612",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu/17.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

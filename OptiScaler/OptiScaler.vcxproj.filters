@@ -92,6 +92,9 @@
     <ClInclude Include="menu\LemmylevniStatusLine.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="dlssnr\amd\F5AutoFfx.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="diagnostics\FaultEvidence.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="diagnostics\FaultEvidenceState.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="diagnostics\FaultEvidenceRetention.h"><Filter>Header Files</Filter></ClInclude>

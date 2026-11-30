@@ -1,3 +1,5 @@
+#define LOG_WARN(...) ((void)0)
+// @AUTO_INCLUDE@
 #include <array>
 #include <cstdio>
 #include <string>
@@ -9,6 +11,8 @@ unsigned GetTickCount64(){return 1;}
 struct Resource {bool valid=false;operator bool()const{return valid;}void Reset(){valid=false;}};
 namespace sl {enum class Boolean {eFalse,eTrue};}
 struct Config {
+ struct IntOption{int value;int value_or_default()const{return value;}};
+ IntOption LegacyFlowEngine{1},F5AutoFfxPercent{0};
     struct Option{bool value_or_default() const {return false;}} FGSkipReset;
     static Config* Instance(){static Config c;return &c;}
 };
@@ -31,6 +35,7 @@ struct Guides{
     // @CONFIDENCE@
 };
 struct Context{
+    // @AUTO_MEMBERS@
     Flow flow;Flow* f5Flow=&flow;
     bool lastFlowValid=true,stopped=false,lastUsesF5=false,lastMfgEligible=false;
     bool lastReset=false,lastBridgeReset=false,lastGuideDepthReversed=false,layoutChanged=false;

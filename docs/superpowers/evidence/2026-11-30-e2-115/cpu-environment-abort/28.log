@@ -1,0 +1,28 @@
+test_exact_bytes (release21_source_identity_cases.Identity.test_exact_bytes) ... ok
+test_missing_file (release21_source_identity_cases.Identity.test_missing_file) ... ok
+test_modified_file (release21_source_identity_cases.Identity.test_modified_file) ... ok
+test_portable_archive (release21_source_identity_cases.Identity.test_portable_archive) ... ok
+test_shadow_include_even_if_ignored (release21_source_identity_cases.Identity.test_shadow_include_even_if_ignored) ... ok
+test_symlinked_input (release21_source_identity_cases.Identity.test_symlinked_input) ... ok
+test_cpu_gate_rejects_old_release_evidence_and_changed_logs (__main__.Release21.test_cpu_gate_rejects_old_release_evidence_and_changed_logs) ... ok
+test_current_version_and_historical_builder_are_independent (__main__.Release21.test_current_version_and_historical_builder_are_independent) ... ok
+test_selected_models_have_pinned_21_installer_bytes (__main__.Release21.test_selected_models_have_pinned_21_installer_bytes) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.197s
+
+OK
+test_complete_b20_pair_is_preserved (__main__.UpgradePreflight.test_complete_b20_pair_is_preserved) ... ok
+test_identical_but_tampered_b20_notice_is_rejected (__main__.UpgradePreflight.test_identical_but_tampered_b20_notice_is_rejected) ... ok
+test_missing_b20_baseline_asset_is_rejected (__main__.UpgradePreflight.test_missing_b20_baseline_asset_is_rejected) ... ok
+test_relabelled_20_baseline_is_rejected (__main__.UpgradePreflight.test_relabelled_20_baseline_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.012s
+
+OK
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 1.308s
+
+OK

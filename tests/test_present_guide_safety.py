@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 import subprocess
+import sys
 from test_lmxxf_own_submit import idle_queue_tracking
 
 HF4_CASES = ('split-ready', 'split-f5', 'split-pending', 'split-signal-failure', 'split-current-cut',
@@ -80,6 +81,11 @@ def sections(text):
         'recording_guard': block(text, '    struct GuideRecordingGuard') + ';'
                            if '    struct GuideRecordingGuard' in text else
                            '    struct GuideRecordingGuard {Context& owner;bool mayBeSubmitted=false;};',
+        'auto_ffx_include': '#include \"dlssnr/amd/F5AutoFfx.h\"\n#define HAS_F5_AUTO_FFX115' if '#include \"F5AutoFfx.h\"' in text else '',
+        'auto_ffx_members': (re.search(r'^[ \t]*Lemmylevni::F5Auto::State f5Auto\{\};', text, re.M).group() + '\n' +
+                             block(text, '    bool F5Requested()')) if '    bool F5Requested()' in text else '',
+        'cut_deadline': re.search(r'cutDeadline=orderedFg[^;]+;', text).group(),
+        'cut_prefix_condition': re.search(r'if\((orderedFg && !usingNative && (?:Config::Instance\(\)->LegacyFlowEngine\.value_or_default\(\)==1|F5Requested\(\)))\) \{', text).group(1),
         'prepare': prepare,
         'flow_validity': re.search(r'const bool valid = flowFrames\+\+ >= \d+;',
                                    block(text, '    bool RecordFlow(')).group(),
@@ -97,10 +103,13 @@ def main(cases=CASES):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--hf4', action='store_true')
+    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument('--case', action='append', dest='selected_cases')
+    parser.add_argument('--deterministic-host-timing', action='store_true')
     parser.add_argument('--present', type=Path, help='Compare the same assertions with a prior production header')
     args = parser.parse_args()
-    selected=HF4_CASES if args.hf4 else cases
-    root = Path(__file__).resolve().parents[1]
+    selected=args.selected_cases or (HF4_CASES if args.hf4 else cases)
+    root = args.repo.resolve()
     out = args.out.resolve(); out.mkdir(parents=True, exist_ok=False)
     source = args.present or root / 'OptiScaler/dlssnr/amd/PresentExperimental.h'
     before = source.read_bytes(); text = before.decode()
@@ -130,6 +139,10 @@ def main(cases=CASES):
     body['backend_types']='\n'.join(re.search(pattern,header).group() for pattern in [r'using BeforeOwnConsumer = [^;]+;',r'struct OwnSubmission \{[^}]+\};',r'using FinishOwnConsumer = [^;]+;'])
     body['backend_decl']=re.search(r'bool SubmitOwnLists\([^;]+;',header).group()
     fixture = Path(__file__).with_name('present_guide_safety_fixture.cpp.in').read_text()
+    addon = Path(__file__).with_name('f5_auto_ffx115_present.cpp.in')
+    fixture = fixture.replace('// @@E2_ADDITIVE_CASES@@', addon.read_text())
+    if args.deterministic_host_timing:
+        fixture = '#define FIXTURE_DETERMINISTIC_HOST_TIMING\n' + fixture
     from test_f5_preparation_hf6 import immediate_preparation
     fixture = fixture.replace("// @IMMEDIATE_PREPARATION@", immediate_preparation(root, "Device"))
     for name, section in body.items():
@@ -159,6 +172,7 @@ def main(cases=CASES):
     report = {'passed': build.returncode == 0 and len(records) == len(selected) and all(r['exit_code'] == 0 for r in records),
               'compile_command': command, 'compile_exit_code': build.returncode,
               'source_sha256': hashlib.sha256(before).hexdigest(), 'source_unchanged': source.read_bytes() == before,
+              'deterministic_host_timing': args.deterministic_host_timing,
               'production_sections': list(body),
               'section_sha256': {name: hashlib.sha256(value.encode()).hexdigest() for name, value in body.items()},
               'cases': records, 'windows_executed': False, 'gpu_executed': False, 'provider_executed': False,

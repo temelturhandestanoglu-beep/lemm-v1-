@@ -27,6 +27,8 @@ def main():
         unit = unit.replace("// @IMMEDIATE_PREPARATION@", immediate_preparation(ROOT, "Device"))
         unit = unit.replace('// @PRODUCTION_NATIVE@', block(present, '    void CopyNativeMotion('))
         unit = unit.replace('// @PRODUCTION_PREPARE@', block(present, '    GuideFrame PrepareGuides('))
+        from f5_auto_ffx_fixture import render
+        unit = render(unit, present)
         source, binary = out / 'prepare.cpp', out / 'prepare-boundary'
         source.write_text(unit)
         subprocess.run(['c++', '-std=c++20', '-O1', '-g', '-pthread', '-Wall', '-Wextra', '-Werror',

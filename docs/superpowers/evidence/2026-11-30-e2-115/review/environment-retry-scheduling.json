@@ -1,0 +1,16 @@
+{
+  "candidate": "70a12e6dacd066bac0ab513c12480ed9a316cafe",
+  "tree": "f8ef79534674bd021a60606a9420f2c048b61016",
+  "workers": 2,
+  "exclusive": [
+    36,
+    41,
+    46
+  ],
+  "same_canonical_53_scripts": true,
+  "individual_timeout_changes": false,
+  "other_concurrent_compile_or_extraction": false,
+  "reason": "Abort after compiler Killed/timeouts coincident with another agent x86 SDK extraction; retry after reclaim and isolation.",
+  "prior_aborted_run": "e2-cpu-2",
+  "out": "e2-cpu-3"
+}

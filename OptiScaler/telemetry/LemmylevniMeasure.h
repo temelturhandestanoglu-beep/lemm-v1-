@@ -7,7 +7,7 @@
 #include <vector>
 namespace Lemmylevni::Measure {
 enum class Counter : unsigned { NrQueueBusy, NrCapSkip, NrTimedOut, F5CutReady, F5CutLate,
-    F5Pending, F5Delayed, F5Withheld, Stall, Count };
+    F5Pending, F5Delayed, F5Withheld, Stall, F5AutoFfx, Count };
 inline std::array<std::atomic<std::uint64_t>, static_cast<std::size_t>(Counter::Count)> Totals{};
 inline void Count(Counter c, std::uint64_t n = 1) {
     Totals[static_cast<std::size_t>(c)].fetch_add(n, std::memory_order_relaxed); }

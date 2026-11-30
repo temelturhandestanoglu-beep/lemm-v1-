@@ -1,0 +1,16 @@
+{
+  "index": 5,
+  "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)",
+  "exit": 0,
+  "seconds": 108.295,
+  "script": "05.sh",
+  "script_sha256": "de281700ffc74e57c04e1b683b0b70e2bfd7d2b94aeb4a9d20cb9c94f35ae07d",
+  "log": "05.log",
+  "log_sha256": "22d4de3d464da857fbc1939cfc3cd613a2d1a9427061c6a92bec6e829ea86607",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu/05.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

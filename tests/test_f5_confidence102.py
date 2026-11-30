@@ -27,6 +27,8 @@ CASES = (
 
 
 SOURCE = r'''
+// @AUTO_INCLUDE@
+#define LOG_WARN(...) ((void)0)
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -35,6 +37,11 @@ SOURCE = r'''
 #include "dlssnr/amd/MotionEvidence.h"
 #include "framegen/xefg/XeFGCutContinuity.h"
 #include "telemetry/FrameProvenance.h"
+struct Config {
+    struct Option{int value;int value_or_default()const{return value;}};
+    Option LegacyFlowEngine{1},F5AutoFfxPercent{0};
+    static Config* Instance(){static Config config;return &config;}
+};
 using UINT=unsigned;
 std::uint64_t GetTickCount64(){return 10;}
 struct ID3D12Resource{};
@@ -53,6 +60,7 @@ LG::Snapshot guideSafetyReport;
 // @GUIDES@
 struct Flow {LG::Gate gate;LG::Decision Safety(const LG::FrameStamp& current,const LG::Completion* =nullptr){return gate.Evaluate(current);}};
 struct Context {
+    // @AUTO_MEMBERS@
     Flow flow;Flow* f5Flow=&flow;
     bool lastFlowValid=true,stopped=false,lastUsesF5=true,lastMfgEligible=false,pipelined=false;
     bool lastReset=false,lastBridgeReset=false,lastGuideDepthReversed=false,layoutChanged=false;
@@ -247,7 +255,8 @@ def main():
         'CHILD_RESET': re.search(r'constants.resetHistory = ([^;]+;)',before[paths[6]].decode()).group(1),
         'VULKAN_RESET': re.search(r'constants.resetHistory = ([^;]+;)',before[paths[7]].decode()).group(1),
     }
-    unit = SOURCE
+    from f5_auto_ffx_fixture import render
+    unit = render(SOURCE, present, requested=False)
     for name, section in sections.items():
         unit = unit.replace('// @'+name+'@', section)
     cpp, exe = out/'confidence.cpp', out/'confidence'

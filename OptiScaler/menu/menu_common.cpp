@@ -2923,8 +2923,11 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
             static Lemmylevni::StatusLine::State statusLineState;
             if(config->LemmylevniStatusLine.value_or_default()){
                 const auto snapshot=DlssNr::AmdBridge::LegacyGuideStatus();
+                const auto motionSource=snapshot.estimate.source;
+                const bool legacyMotion=motionSource==FrameLifecycle::MotionSource::Ffx ||
+                    (motionSource==FrameLifecycle::MotionSource::None && config->LegacyFlowEngine.value_or_default()==0);
                 lines.push_back({Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
-                    snapshot.usingF5,config->LegacyFlowEngine.value_or_default()==0,snapshot.mfgEligible)});
+                    snapshot.usingF5,legacyMotion,snapshot.mfgEligible)});
             } else statusLineState={};
             if (!dlssgRatePart.empty())
                 lines.push_back({dlssgRatePart});

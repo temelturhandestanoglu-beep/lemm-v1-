@@ -1,0 +1,16 @@
+{
+  "index": 44,
+  "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)",
+  "exit": 1,
+  "seconds": 19.281,
+  "script": "44.sh",
+  "script_sha256": "9437820a212f2c29106b26c980053cdd7f7f479679f7fb0a1dff6c047524016b",
+  "log": "44.log",
+  "log_sha256": "b863c977dbe6df380a710f6b3adb6c7962b8fc5ca8a41ebdf2cd75e8e384e00b",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-2/44.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

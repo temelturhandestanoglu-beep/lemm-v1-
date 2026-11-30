@@ -1,0 +1,240 @@
+PASS invalid-normal
+PASS invalid-foveated
+PASS invalid-warp-refused
+PASS invalid-unsupported-transport
+PASS invalid-unsupported-drs
+PASS consecutive-invalid-normal
+PASS consecutive-invalid-warp-refused
+PASS valid-fg-ineligible-normal
+PASS valid-fg-ineligible-foveated
+PASS valid-fg-ineligible-warp-refused
+PASS valid-fg-ineligible-unsupported
+PASS captured-depth-preserved
+PASS synthetic-depth-not-forwarded
+PASS source-reset-preserved
+PASS flow-recovered-reset
+PASS temporal-switch-off-preserves-motion
+compile_exit=0 cases=16 failed=0 production_unchanged=True
+PASS full_groups
+PASS marker_inside_present
+PASS marker_before_capture
+PASS warning_short_group
+PASS provider_error_count
+PASS empty_group
+PASS older_exact_batch
+PASS out_of_order_counts
+PASS stale_epoch_reused_id
+PASS invalid_ticket
+PASS missing_batch
+PASS unmarked_zero_id
+PASS zero_sdk_id
+PASS query_failure
+PASS missing_query
+PASS outer_failure
+PASS foreign_receipt
+PASS stale_admission
+PASS stale_context
+PASS unprepared_receipt
+PASS overlap
+PASS malformed_count
+PASS negative_accepted_count
+PASS captured_bound_accept
+PASS captured_bound_reject
+PASS reset_seed_success
+PASS reset_seed_short_warning
+PASS reset_seed_disabled
+PASS reset_seed_disabled_continuity
+PASS reset_seed_id_mismatch
+PASS reset_seed_runtime_error
+PASS reset_seed_missing_status
+PASS reset_seed_query_failure
+PASS reset_seed_missing_query
+PASS reset_seed_missing_context
+PASS reset_seed_overlap
+PASS reset_seed_stale_status
+PASS reset_seed_foreign_receipt
+PASS reset_seed_foreign_observation
+PASS reset_seed_zero_count
+PASS reset_seed_multiple_frames
+PASS generated
+PASS original
+PASS high_bits
+PASS invalid_role
+PASS missing_source
+PASS foreign
+PASS resize
+PASS nested
+PASS threads
+PASS deferred
+PASS retry
+PASS not_admitted
+PASS lookup_reentry
+roles 0 PASS roles
+invalid 0 PASS invalid
+non-dxgi 0 PASS non-dxgi
+retry 0 PASS retry
+generation 0 PASS generation
+nested 0 PASS nested
+lookup-reentry 0 PASS lookup-reentry
+thread 0 PASS thread
+install 0 PASS install
+deferred 0 0 events=Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS deferred entry=0 GPU_test=false
+deferred 1 0 events=Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS deferred entry=1 GPU_test=false
+repeated-deferred 0 0 events=Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS repeated-deferred entry=0 GPU_test=false
+repeated-deferred 1 0 events=Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS repeated-deferred entry=1 GPU_test=false
+guide-deferred 0 0 events=Overlay,Submit,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS guide-deferred entry=0 GPU_test=false
+guide-deferred 1 0 events=Overlay,Submit,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS guide-deferred entry=1 GPU_test=false
+accepted 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS accepted entry=0 GPU_test=false
+accepted 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS accepted entry=1 GPU_test=false
+native-busy 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0,0 forward_sequence=2
+PASS native-busy entry=0 GPU_test=false
+native-busy 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0,0 forward_sequence=2
+PASS native-busy entry=1 GPU_test=false
+native-error 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup,Removed,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0,0 forward_sequence=2
+PASS native-error entry=0 GPU_test=false
+native-error 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup,Removed,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0,0 forward_sequence=2
+PASS native-error entry=1 GPU_test=false
+probe 0 0 events=Submit,Present,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS probe entry=0 GPU_test=false
+probe 1 0 events=Submit,Present1,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS probe entry=1 GPU_test=false
+resize-rejected 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS resize-rejected entry=0 GPU_test=false
+resize-rejected 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS resize-rejected entry=1 GPU_test=false
+nonblocking 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS nonblocking entry=0 GPU_test=false
+nonblocking 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS nonblocking entry=1 GPU_test=false
+foreign-chain 0 0 events=Overlay,Submit,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS foreign-chain entry=0 GPU_test=false
+foreign-chain 1 0 events=Overlay,Submit,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS foreign-chain entry=1 GPU_test=false
+force-vsync-off 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS force-vsync-off entry=0 GPU_test=false
+force-vsync-off 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS force-vsync-off entry=1 GPU_test=false
+force-vsync-on 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS force-vsync-on entry=0 GPU_test=false
+force-vsync-on 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS force-vsync-on entry=1 GPU_test=false
+shutdown 0 0 events=Present driver_types= forward_sequence=0
+PASS shutdown entry=0 GPU_test=false
+shutdown 1 0 events=Present1 driver_types= forward_sequence=0
+PASS shutdown entry=1 GPU_test=false
+xefg 0 0 events=Overlay,Submit,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS xefg entry=0 GPU_test=false
+xefg 1 0 events=Overlay,Submit,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS xefg entry=1 GPU_test=false
+fsrfg 0 0 events=Overlay,Submit,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS fsrfg entry=0 GPU_test=false
+fsrfg 1 0 events=Overlay,Submit,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS fsrfg entry=1 GPU_test=false
+xefg-to-dlssg 0 0 events=Overlay,Submit,Safety,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS xefg-to-dlssg entry=0 GPU_test=false
+xefg-to-dlssg 1 0 events=Overlay,Submit,Safety,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS xefg-to-dlssg entry=1 GPU_test=false
+fsrfg-to-dlssg 0 0 events=Overlay,Submit,Safety,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS fsrfg-to-dlssg entry=0 GPU_test=false
+fsrfg-to-dlssg 1 0 events=Overlay,Submit,Safety,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS fsrfg-to-dlssg entry=1 GPU_test=false
+dlssg-to-fsrfg 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup,Overlay,Submit,Present,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0,0 forward_sequence=3
+PASS dlssg-to-fsrfg entry=0 GPU_test=false
+dlssg-to-fsrfg 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup,Overlay,Submit,Present1,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0,0 forward_sequence=3
+PASS dlssg-to-fsrfg entry=1 GPU_test=false
+deferred-exception 0 0 events=Overlay,Submit,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS deferred-exception entry=0 GPU_test=false
+deferred-exception 1 0 events=Overlay,Submit,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS deferred-exception entry=1 GPU_test=false
+blocked-timeline 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup,Overlay,Submit,Safety,Present,Cleanup,Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0,0 forward_sequence=3
+PASS blocked-timeline entry=0 GPU_test=false
+blocked-timeline 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup,Overlay,Submit,Safety,Present1,Cleanup,Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0,0 forward_sequence=3
+PASS blocked-timeline entry=1 GPU_test=false
+unknown-role 0 0 events=Overlay,Submit,Safety,Present,Cleanup driver_types= forward_sequence=1
+PASS unknown-role entry=0 GPU_test=false
+unknown-role 1 0 events=Overlay,Submit,Safety,Present1,Cleanup driver_types= forward_sequence=1
+PASS unknown-role entry=1 GPU_test=false
+producer-generated 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=1 forward_sequence=1
+PASS producer-generated entry=0 GPU_test=false
+producer-generated 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=1 forward_sequence=1
+PASS producer-generated entry=1 GPU_test=false
+zero-requested-count 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS zero-requested-count entry=0 GPU_test=false
+zero-requested-count 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS zero-requested-count entry=1 GPU_test=false
+xefg-paused 0 0 events=Overlay,Submit,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS xefg-paused entry=0 GPU_test=false
+xefg-paused 1 0 events=Overlay,Submit,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS xefg-paused entry=1 GPU_test=false
+xefg-inactive 0 0 events=Overlay,Submit,FgBegin,Present,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS xefg-inactive entry=0 GPU_test=false
+xefg-inactive 1 0 events=Overlay,Submit,FgBegin,Present1,Cleanup,FgEnd driver_types= forward_sequence=1
+PASS xefg-inactive entry=1 GPU_test=false
+xefg-inactive-reflex 0 0 events=Overlay,Submit,Present,Cleanup driver_types= forward_sequence=1
+PASS xefg-inactive-reflex entry=0 GPU_test=false
+xefg-inactive-reflex 1 0 events=Overlay,Submit,Present1,Cleanup driver_types= forward_sequence=1
+PASS xefg-inactive-reflex entry=1 GPU_test=false
+consumer-reentry 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS consumer-reentry entry=0 GPU_test=false
+consumer-reentry 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS consumer-reentry entry=1 GPU_test=false
+early-owner-reentry 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS early-owner-reentry entry=0 GPU_test=false
+early-owner-reentry 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS early-owner-reentry entry=1 GPU_test=false
+later-owner-reentry 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS later-owner-reentry entry=0 GPU_test=false
+later-owner-reentry 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS later-owner-reentry entry=1 GPU_test=false
+query-reentry 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS query-reentry entry=0 GPU_test=false
+query-reentry 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS query-reentry entry=1 GPU_test=false
+overlay-reentry 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS overlay-reentry entry=0 GPU_test=false
+overlay-reentry 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS overlay-reentry entry=1 GPU_test=false
+deferred-reentry 0 0 events=Overlay,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=1
+PASS deferred-reentry entry=0 GPU_test=false
+deferred-reentry 1 0 events=Overlay,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=1
+PASS deferred-reentry entry=1 GPU_test=false
+nested-without-producer 0 0 events=Overlay,Overlay,Submit,Safety,Present,Cleanup,Submit,Safety,Marker,Present,Cleanup driver_types=0 forward_sequence=2
+PASS nested-without-producer entry=0 GPU_test=false
+nested-without-producer 1 0 events=Overlay,Overlay,Submit,Safety,Present1,Cleanup,Submit,Safety,Marker,Present1,Cleanup driver_types=0 forward_sequence=2
+PASS nested-without-producer entry=1 GPU_test=false
+nested-new-producer 0 0 events=Overlay,Overlay,Submit,Safety,Marker,Present,Cleanup,Submit,Safety,Marker,Present,Cleanup driver_types=1,0 forward_sequence=2
+PASS nested-new-producer entry=0 GPU_test=false
+nested-new-producer 1 0 events=Overlay,Overlay,Submit,Safety,Marker,Present1,Cleanup,Submit,Safety,Marker,Present1,Cleanup driver_types=1,0 forward_sequence=2
+PASS nested-new-producer entry=1 GPU_test=false
+PASS fresh_implicit
+PASS fresh_zero
+PASS fresh_max
+PASS new_context_reuses_id
+PASS interleaved_contexts
+PASS same_context
+PASS explicit_types
+PASS stall
+PASS non_present_does_not_seed
+PASS same_object_lifecycle
+PASS failed_init_history
+PASS lifecycle_stall_reset
+PASS duplicate_live_init
+PASS concurrent_same_context
+PASS driver_reentry
+PASS producer_full_early
+PASS producer_short_early
+PASS producer_original_early
+PASS producer_debug_generated_early
+PASS producer_full_late
+PASS producer_original_late
+PASS producer_unknown
+PASS producer_no_batch
+PASS producer_no_xell

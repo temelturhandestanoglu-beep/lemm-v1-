@@ -1,0 +1,16 @@
+{
+  "index": 50,
+  "name": "HF7 Daniel hazırlık aşamaları (CPU)",
+  "exit": 0,
+  "seconds": 11.949,
+  "script": "50.sh",
+  "script_sha256": "b9e3ddc65c4260f30f869e06756fb752e025b3606f9404ca5dae211d970b3794",
+  "log": "50.log",
+  "log_sha256": "52910709aacb1cc2c9da1033c600937b3b23a5575657e2113746fa98ec0191b7",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/50.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

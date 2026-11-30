@@ -1,0 +1,16 @@
+{
+  "index": 53,
+  "name": "HF7 tam paket kimliği ve kurulum kanıtı yardımcıları (CPU)",
+  "exit": 0,
+  "seconds": 0.215,
+  "script": "53.sh",
+  "script_sha256": "02a4a242259ce26a21f96cd33f54e3549f250bb4d19b0af73025ea331f74f838",
+  "log": "53.log",
+  "log_sha256": "021883d3977109107ffa3db944ccf68d99c795d12ccb454310af9829c7f6e202",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/53.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

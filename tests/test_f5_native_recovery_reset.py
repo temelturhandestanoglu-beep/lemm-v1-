@@ -44,7 +44,8 @@ def main():
         # assignment before its real SetReset call; keep every reset expectation.
         sections['RESET'] = statement(native, r'bool providerResetRequested = false;') + '\n' + \
             statement(post_cut, r'providerResetRequested = guides\.[^;]+;') + '\n' + sections['RESET']
-    unit = Path(__file__).with_name('f5_native_recovery_reset.cpp.in').read_text()
+    from f5_auto_ffx_fixture import render
+    unit = render(Path(__file__).with_name('f5_native_recovery_reset.cpp.in').read_text(), present, requested=False)
     for marker, value in sections.items():
         unit = unit.replace('// @' + marker + '@', value)
     cpp, exe = out/'native.cpp', out/'native'

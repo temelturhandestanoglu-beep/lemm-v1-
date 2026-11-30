@@ -1,0 +1,16 @@
+{
+  "index": 25,
+  "name": "2.3 native derinlik kayıt ve metadata sınırları (CPU)",
+  "exit": 0,
+  "seconds": 4.652,
+  "script": "25.sh",
+  "script_sha256": "96ce890ce6c641cea70fd5e24fcb74ea91a95d4d9bdefd6acfc421ac042b681e",
+  "log": "25.log",
+  "log_sha256": "2f8905fc652d343aff8a298be797cf46dff519d794e7ee2941e76fac88829210",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-3/25.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

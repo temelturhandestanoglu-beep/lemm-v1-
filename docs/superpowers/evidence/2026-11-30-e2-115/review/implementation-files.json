@@ -1,0 +1,205 @@
+{
+  "baseline": "cb755caca94290c42fbb71cdf4caa08331b8bd82",
+  "candidate": "70a12e6dacd066bac0ab513c12480ed9a316cafe",
+  "tree": "f8ef79534674bd021a60606a9420f2c048b61016",
+  "production_files": 9,
+  "test_files": 19,
+  "files": [
+    {
+      "path": "OptiScaler/Config.cpp",
+      "role": "production",
+      "bytes": 174937,
+      "sha256": "4980ddf404b004aafe7b072d18b9dae27ee61e9e253c43a1f2c2396e3c458636",
+      "git_blob": "a12cabca9022b4860353609d9cc67e2ab0e9fd2a"
+    },
+    {
+      "path": "OptiScaler/Config.h",
+      "role": "production",
+      "bytes": 85769,
+      "sha256": "df09c11fd45e2ae72697212e2f87ebc7be6c702090dfed75f4fb30ed5c3fc83e",
+      "git_blob": "d58c0c6c5e36368f092c2e2f510ab7b0b19dc38e"
+    },
+    {
+      "path": "OptiScaler/OptiScaler.vcxproj",
+      "role": "production",
+      "bytes": 71549,
+      "sha256": "f1290fab157225a30071fdb413f76c946715a7d698a31f7a157421b0d49fd421",
+      "git_blob": "3ab1044bed12c1c476beddb88de26c6cbab4d934"
+    },
+    {
+      "path": "OptiScaler/OptiScaler.vcxproj.filters",
+      "role": "production",
+      "bytes": 71527,
+      "sha256": "c73857cdd75e8ddcde808767268cd659b65ae076729c66d52be78abc39b537c7",
+      "git_blob": "aa1262dc99f2ea26d102d1e0dad46fcde3988136"
+    },
+    {
+      "path": "OptiScaler/dlssnr/DlssNr_Menu.cpp",
+      "role": "production",
+      "bytes": 98249,
+      "sha256": "8192d10f768cf69819b03d186b6e5ea565347a0c62959b0afc0d7be6e3fbe3dc",
+      "git_blob": "04da2e803182c490343a01883d81928283b4ef9a"
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/F5AutoFfx.h",
+      "role": "production",
+      "bytes": 1248,
+      "sha256": "66a7bb8189e086a74c378431cf7dde82be545180afbd734c9357296668d4be99",
+      "git_blob": "6f014b9bcc328360bf503c91fab39f007c74669d"
+    },
+    {
+      "path": "OptiScaler/dlssnr/amd/PresentExperimental.h",
+      "role": "production",
+      "bytes": 247575,
+      "sha256": "ae28662a8f16642e49745f58c80d5913c91818ea898354107d2dfdc1ed95e221",
+      "git_blob": "51837ac22ae4c574ca47beb36c4be6567c844348"
+    },
+    {
+      "path": "OptiScaler/menu/menu_common.cpp",
+      "role": "production",
+      "bytes": 545905,
+      "sha256": "9b4f5e886e4af8c7a01885ef29729ba0008cc94d4c3180c0f70d65f79299ec70",
+      "git_blob": "f644d19456ba1bd2f4217baf95c3dc854d65e446"
+    },
+    {
+      "path": "OptiScaler/telemetry/LemmylevniMeasure.h",
+      "role": "production",
+      "bytes": 885,
+      "sha256": "17825299a88ef5b34ffdd3aa8e916a5e0f38340e7e94e1b7d4f9e96e437f4c1e",
+      "git_blob": "1a972b57df4e4853b31d11ba07bf008200cc09e9"
+    },
+    {
+      "path": "tests/f5_auto_ffx115.cpp.in",
+      "role": "test",
+      "bytes": 5406,
+      "sha256": "f8ec840b620ce6f6a95e6bf0562c9d11eedbad55a6d5b3b1fff49f4040c571fb",
+      "git_blob": "0ad92cc8442d2cd382744ae3be5f39c753bf15f5"
+    },
+    {
+      "path": "tests/f5_auto_ffx115_present.cpp.in",
+      "role": "test",
+      "bytes": 4596,
+      "sha256": "616823482a7dbb792561a5f3e9175d6b6bd5080e868b4d1852c9faaaa5b22084",
+      "git_blob": "67373f07285d619cb4c6b8039a91c6a1cd804d84"
+    },
+    {
+      "path": "tests/f5_auto_ffx_fixture.py",
+      "role": "test",
+      "bytes": 875,
+      "sha256": "0997ba10ce36b2dd89e19e9d08e80877632ea3ce64e96378abb7fc5f6869abcc",
+      "git_blob": "03409c4a46daa6fce1c2aa0e5ec959c447becd6d"
+    },
+    {
+      "path": "tests/f5_continuity_fixture.cpp.in",
+      "role": "test",
+      "bytes": 9662,
+      "sha256": "fc0b1c06385f0b0e58c9c2b713da50633732cdf6f04f3919fab421b3c9f34794",
+      "git_blob": "a6adf2593137c975446438fcd9a05691be925ec0"
+    },
+    {
+      "path": "tests/f5_history_reuse_s9_fixture.cpp.in",
+      "role": "test",
+      "bytes": 47615,
+      "sha256": "98c383f366736479ee864f6217272f8cdff2db11c8c1f8e9a388a84bfc9bcc93",
+      "git_blob": "62efe0cb417205d21d5f2e32792d04a439694f9f"
+    },
+    {
+      "path": "tests/f5_native_recovery_reset.cpp.in",
+      "role": "test",
+      "bytes": 7214,
+      "sha256": "63f18aed254098aa9206d4753b35947e191dc958fe18b22a9878b5ff8be457f2",
+      "git_blob": "90880a042a4488ef2ef42ea5ae76110d19d8fe49"
+    },
+    {
+      "path": "tests/f5_preparation_hf6_fixture.cpp.in",
+      "role": "test",
+      "bytes": 21601,
+      "sha256": "2e1e04808a8e23cc0ea61ec379931ca1a6da65aa2500af2cee0fabd69964dc0c",
+      "git_blob": "40629748bfeddbcd9820e3eafec8e3f41b496468"
+    },
+    {
+      "path": "tests/host_progress_win_boundary/prepare.cpp.in",
+      "role": "test",
+      "bytes": 11742,
+      "sha256": "d6311af96f272a72559e9354c34309c6974c8c1285fe0c926c9bae6bd85eb9ff",
+      "git_blob": "b340d5d308b852dbb7b23fa85cbcce40ab8f57b8"
+    },
+    {
+      "path": "tests/nr_present_cap114.cpp.in",
+      "role": "test",
+      "bytes": 12275,
+      "sha256": "0e144665b4f5eb06f2bb31dc57b68625fa431ebf4e8b7419006d12f2e3b802e2",
+      "git_blob": "abb93f22413ff07a5eacbf99b706be5971140658"
+    },
+    {
+      "path": "tests/present_guide_safety_fixture.cpp.in",
+      "role": "test",
+      "bytes": 83408,
+      "sha256": "c923c86dd01a31491a79adf02f9940a11cde20c6af24882a81c91e1050e3476d",
+      "git_blob": "766d59c1cd47f979adcb7a11ac3478783bb1d70f"
+    },
+    {
+      "path": "tests/test_f5_auto_ffx115.py",
+      "role": "test",
+      "bytes": 15392,
+      "sha256": "6d48700513bd11901e0c99a39ee3e4c5d6657ba2706bba254157b70dda9e6ca1",
+      "git_blob": "3bf81392adb654c308747279c0e1fd1b7546b8a2"
+    },
+    {
+      "path": "tests/test_f5_confidence102.py",
+      "role": "test",
+      "bytes": 15855,
+      "sha256": "182cbee0f7c9887803f8ce9e86daa3112eb9062167c771e56ba0fa4cb1f17db9",
+      "git_blob": "2db4258ba662a5506afa4d5f035d15cd6a7f93da"
+    },
+    {
+      "path": "tests/test_f5_continuity.py",
+      "role": "test",
+      "bytes": 8944,
+      "sha256": "c3d943a33f8f2d274b95e2d883659a9b5fe068d7519bf8872062301674a96c64",
+      "git_blob": "1e46b7d40d1bba82cfca4ad8e469224da76b10ed"
+    },
+    {
+      "path": "tests/test_f5_history_reuse_s9.py",
+      "role": "test",
+      "bytes": 11682,
+      "sha256": "36eba51f61af871b7ff425360baaa30f281986dc6d080ba4b4306b3e1bd8577e",
+      "git_blob": "70fd71ed5b1e2cd2b84b9b359968db20074362cc"
+    },
+    {
+      "path": "tests/test_f5_native_recovery_reset.py",
+      "role": "test",
+      "bytes": 3569,
+      "sha256": "846147c107461acec796c81511c9597f07244de160692eaffb540e1520d650d9",
+      "git_blob": "e90587d2b3bf6b36d1708b1f833de97144ca1c3b"
+    },
+    {
+      "path": "tests/test_f5_preparation_hf6.py",
+      "role": "test",
+      "bytes": 7579,
+      "sha256": "4680982045d1975b0cfd40d119aa0ee83e1eb019ae505bcd92fc70f2c0765055",
+      "git_blob": "c10dd67d53518985b296a09c5883687fdfb04595"
+    },
+    {
+      "path": "tests/test_host_progress_hf4.py",
+      "role": "test",
+      "bytes": 4569,
+      "sha256": "7ab044440e0b36b298a8f431729bd9dbef4b393f721903b6ab406b084d1630ff",
+      "git_blob": "039118feb9a3a1453e52eabbae60fbacd950c774"
+    },
+    {
+      "path": "tests/test_nr_present_cap114.py",
+      "role": "test",
+      "bytes": 10739,
+      "sha256": "a66ed2c2e8c35ef738e62db8dcc29382d62264d8c39efe322d3de7f8a5e81d2c",
+      "git_blob": "4d6330d0809f6ffd9d25bfd368df2afeaa66e750"
+    },
+    {
+      "path": "tests/test_present_guide_safety.py",
+      "role": "test",
+      "bytes": 12613,
+      "sha256": "8173f7aee083baa1af928c5ac2eeeec3991e38310239bb2ecff5ab3449baf872",
+      "git_blob": "738966c622639d6d3ff77294a557fee4b522e33e"
+    }
+  ]
+}

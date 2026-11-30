@@ -1,0 +1,16 @@
+{
+  "index": 28,
+  "name": "2.1 kurtarma sürümü kaynak ve paket sözleşmesi",
+  "exit": 0,
+  "seconds": 1.789,
+  "script": "28.sh",
+  "script_sha256": "b74cf1a2c575cc4cd40ae7f345c35bed43a672d64aa0f4cb01ab8256c6b56cc5",
+  "log": "28.log",
+  "log_sha256": "06acf58f40213734bdb7f18f4ff1977951741c20ca46553bf3cb856b45e28998",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-2/28.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

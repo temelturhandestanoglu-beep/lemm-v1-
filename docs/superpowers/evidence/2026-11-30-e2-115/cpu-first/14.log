@@ -1,0 +1,44 @@
+fg-required-hud: 0
+capability: 0
+nulls: 0
+uninitialized: 0
+release: 0
+closing: 0
+recreate: 0
+supplied: 0
+fallbacks: 0
+two-contexts: 0
+contention: 0
+owners: 0
+nvfree: 0
+mixed-api: 0
+resource-flags: 0
+producer-lifetime: 0
+collision-fg-first: 0
+collision-local-first: 0
+borrowed-create-reentry: 0
+owned-create-publication: 0
+failures: []
+dx12 missing 0 
+dx12 zero 0 
+dx12 five 0 
+dx12 negative 0 
+dx12 failed 0 
+dx12 success-then-failure 0 
+dx12 null-params 0 
+dx12 null-command 0 
+dx12 null-handle 0 
+dx12 idle-after-six 0 
+dx12 native-nr-preserved 0 
+vulkan missing 0 
+vulkan zero 0 
+vulkan five 0 
+vulkan negative 0 
+vulkan failed 0 
+vulkan success-then-failure 0 
+vulkan null-params 0 
+vulkan null-command 0 
+vulkan null-handle 0 
+vulkan idle-after-six 0 
+vulkan native-nr-preserved 0 
+stage source/state/extent, stable continuation, duplicate/replay/reset, current fallback, validation, setup/placement and FSR-RR restore passed

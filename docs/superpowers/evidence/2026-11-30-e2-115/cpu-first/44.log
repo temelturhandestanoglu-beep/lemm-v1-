@@ -1,0 +1,656 @@
+PASS exact frame, queue/order/fence/state/descriptor, ledger, owner and retirement contracts
+PASS native fence timelines, COM retention, producer/consumer retirement, failure quarantine and bounded admission (CPU interface fixture)
+compile 0 
+unobserved 0 PASS unobserved
+
+exclusive 0 PASS exclusive
+
+gpu-write 0 PASS gpu-write
+
+all-or-none 0 PASS all-or-none
+
+canonical 0 PASS canonical
+
+replay 0 PASS replay
+
+reset-during-submit 0 PASS reset-during-submit
+
+large-batch 0 PASS large-batch
+
+failed-signal 0 PASS failed-signal
+
+removed 0 PASS removed
+
+vendor 0 PASS vendor
+
+vendor-cancel 0 PASS vendor-cancel
+
+capacity 0 PASS capacity
+
+reentrant-release 0 PASS reentrant-release
+
+generation 0 PASS generation
+
+many-replays 0 PASS many-replays
+
+executed-timestamp 0 PASS executed-timestamp
+
+unsubmitted-timestamp 0 PASS unsubmitted-timestamp
+
+vendor-recording 0 PASS vendor-recording
+
+vendor-exposed 0 PASS vendor-exposed
+
+signal-recovery 0 PASS signal-recovery
+
+signal-recovery-race 0 PASS signal-recovery-race
+
+escape-not-recovered 0 PASS escape-not-recovered
+
+wrong-queue 0 PASS wrong-queue
+
+signal-recovery-reentry 0 PASS signal-recovery-reentry
+
+old-recovery-marker 0 PASS old-recovery-marker
+
+foreign-recovery-marker 0 PASS foreign-recovery-marker
+
+caller-lock-order 0 PASS caller-lock-order
+
+owned-transfer 0 PASS owned-transfer
+
+producer-execution 0 PASS producer-execution
+
+owner-reservation 0 PASS owner-reservation
+
+owner-capacity 0 PASS owner-capacity
+
+owner-release-lock 0 PASS owner-release-lock
+
+empty-recording-pressure 0 PASS empty-recording-pressure
+
+compile 0 
+observation-and-reset 0 
+compile 0 
+large-compute 0 
+proxy-replay 0 
+reset-during-physical 0 
+split-failure 0 
+raw-exception 0 
+failed-signal 0 
+physical-forward 0 
+native-replay 0 
+PASS final copy Release runs outside caller locks and retains quota until returned
+
+PASS owned output records actual resource/list while original source fence stays separate
+
+PASS unsuccessful flip leaves SDK input unexposed
+
+PASS actual IFG CopyResource + DLSSG SetResource keep pending tagged copies distinct after ring wrap
+
+PASS pending vendor survives producer Reset
+
+PASS fence-completion exact native Present consumer attribution
+
+PASS vendor completion plus every actual replay queue and recording Reset required
+
+PASS query-reentry exact native Present consumer attribution
+
+PASS copy collector releases outside metadata locks
+
+PASS failed-present exact native Present consumer attribution
+
+PASS failed-query exact native Present consumer attribution
+
+PASS changed-generation exact native Present consumer attribution
+
+PASS changed-owner exact native Present consumer attribution
+
+PASS overlap-query exact native Present consumer attribution
+
+PASS overlap-present exact native Present consumer attribution
+
+PASS failed-dispatch exact native Present consumer attribution
+
+PASS failed exposed SDK tag remains unknown and retained
+
+PASS 96 real tag/Present/fence/Reset cycles with delayed vendor queue stay bounded and progress
+
+PASS 64 retired pressure preserves active copy then recovers on actual completion
+
+PASS failed-ui-transfer
+
+PASS failed-hudless-transfer
+
+PASS failed-hudless-producer-transfer
+
+PASS failed-fsr-required-ui
+
+PASS failed-reprojection-required-ui
+
+compile 0 
+only-now 0 
+until-present 0 
+wrong-frame 0 
+wrong-owner 0 
+failed-present 0 
+failed-signal 0 
+sdk-failure 0 
+unobserved-list 0 
+replay 0 
+application-queue 0 
+capacity 0 
+removed-device 0 
+copy-cycles 0 
+producer-unsubmitted 0 
+producer-same-queue 0 
+producer-other-pending 0 
+producer-other-complete 0 
+producer-replay 0 
+producer-removed 0 
+compile 0 ;drain();
+      |         ^~~
+/tmp/lemmylevni-115-new/e2-cpu/runner-temp/group-44/runner/release103/test_fsr_owned_slots103/fsr_owned.cpp:969:64: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
+  969 |         for(auto& token:hold)assert(Uses().CancelOwner(token));drain();
+      |                                                                ^~~~~
+/tmp/lemmylevni-115-new/e2-cpu/runner-temp/group-44/runner/release103/test_fsr_owned_slots103/fsr_owned.cpp:1051:13: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
+ 1051 |             for(auto& token:owner->_fgRetiredRecordings103[0])assert(Uses().CancelVendorUnexposed(token));drain();
+      |             ^~~
+/tmp/lemmylevni-115-new/e2-cpu/runner-temp/group-44/runner/release103/test_fsr_owned_slots103/fsr_owned.cpp:1051:107: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
+ 1051 |             for(auto& token:owner->_fgRetiredRecordings103[0])assert(Uses().CancelVendorUnexposed(token));drain();
+      |                                                                                                           ^~~~~
+
+pending-allocator 0 PASS pending-allocator
+
+submit-proof 0 PASS submit-proof
+
+progress 0 PASS progress
+
+cancel-unexposed 0 PASS cancel-unexposed
+
+cancel-sdk 0 PASS cancel-sdk
+
+failed-close 0 PASS failed-close
+
+failed-reset 0 PASS failed-reset
+
+failed-signal 0 PASS failed-signal
+
+signal-recovery 0 PASS signal-recovery
+
+teardown-pending 0 PASS teardown-pending
+
+removed 0 PASS removed
+
+missing-queue 0 PASS missing-queue
+
+create-pressure 0 PASS create-pressure
+
+create-failure 0 PASS create-failure
+
+retired-pressure 0 PASS retired-pressure
+
+release-worker 0 PASS release-worker
+
+queue-pin 0 PASS queue-pin
+
+compile 0 
+held-before-configure 0 
+callback-recording 0 
+callback-wrong-frame 0 
+callback-wrong-generation 0 
+callback-unobserved 0 
+callback-duplicate 0 
+configure-failure 0 
+no-callback-progress 0 
+callback-progress 0 
+context-closure 0 
+failed-context-closure 0 
+producer-unsubmitted 0 
+producer-other-queue 0 
+producer-complete 0 
+callback-operation-busy 0 
+context-reinit-progress 0 
+activate-overwrite 0 
+deactivate-overwrite 0 
+prepare-same-queue 0 
+prepare-other-queue 0 
+prepare-wait-failure 0 
+prepare-unknown 0 
+prepare-removed 0 
+closed-marker-retry 0 
+inputs-same-queue 0 
+inputs-other-queue 0 
+inputs-complete 0 
+inputs-unsubmitted 0 
+inputs-wait-failure 0 
+inputs-replay 0 
+inputs-removed 0 
+compile 0 
+success 0 PASS success
+
+owned-ui 0 PASS owned-ui
+
+unknown 0 PASS unknown
+
+pin-failure 0 PASS pin-failure
+
+compute-list 0 PASS compute-list
+
+predication 0 PASS predication
+
+dispatch-failure 0 PASS dispatch-failure
+
+admission-failure 0 PASS admission-failure
+
+allocation-failure 0 PASS allocation-failure
+
+rotated-output 0 PASS rotated-output
+
+state-failure 0 PASS state-failure
+
+descriptor_reuse 0 PASS: replayable descriptor slot cannot be overwritten
+
+recorded_retention 0 PASS: unsubmitted helper recording retains all objects
+
+immutable_constants 0 PASS: actual RF Dispatch preserves both recorded constant snapshots
+
+timer_unknown 0 PASS: optional GPU timing does not record into an unobserved list
+
+timer_pending_readback 0 PASS: unsubmitted/replayable timing readback is not published
+
+heap_move_owner 0 PASS: heap move transfers every native owner and descriptor range once, leaving a reusable empty source
+
+heap_vector_owner 0 PASS: vector relocation preserves native owners, pending execution, and future replay until exact retirement
+
+ae_recording_cycle 0 PASS: physical AE slots preserve three recordings and reuse only after completion and reset
+
+hcc_reader 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
+
+hcc_vendor 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
+
+hudcopy_reader 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
+
+hudcopy_vendor 0 PASS: actual compare/copy refuses pending present readers before any descriptor or GPU write
+
+state_other_recording 0 PASS: actual helper transition cannot mutate another replayable recording's resource
+
+state_same_state_retention 0 PASS: unchanged-state native output admission still retains its recording
+
+stats_pending 0 PASS: actual camera stats read requires completed execution and ended replay
+
+stats_discarded 0 PASS: actual camera stats read requires completed execution and ended replay
+
+stats_closed 0 PASS: actual camera stats read requires completed execution and ended replay
+
+stats_unknown 0 PASS: actual camera stats read requires completed execution and ended replay
+
+stats_removed 0 PASS: actual camera stats read requires completed execution and ended replay
+
+stats_completed 0 PASS: actual camera stats read requires completed execution and ended replay
+
+nr_stage_device 0 PASS: pre-SR slots never cross canonical device ownership
+
+owner_active_footprint 0 PASS: 384 simultaneous heap/constant owners fit alongside live helper recordings
+
+nr_stage_outputs 0 PASS: actual pre-SR stage reserves current outputs and bounds unreadied recordings
+
+owner_admission 0 PASS: native allocation is refused before bounded owner capacity is exceeded
+
+owner_release_thread 0 PASS: original native owner ref is released outside caller locks
+
+output_pool 0 PASS: four independent current outputs, bounded rejection, and proof-backed reuse
+
+timer_discarded 0 PASS: timing requires actual completed execution with an unambiguous queue
+
+timer_completed 0 PASS: timing requires actual completed execution with an unambiguous queue
+
+timer_multiqueue 0 PASS: timing requires actual completed execution with an unambiguous queue
+
+menu_cleanup 0 PASS: actual menu cleanup respects recording and queue retirement
+
+menu_cleanup_pending 0 PASS: actual menu cleanup respects recording and queue retirement
+
+menu_reset_failure 0 PASS: actual menu cleanup respects recording and queue retirement
+
+menu_full_cleanup 0 PASS: actual menu cleanup respects recording and queue retirement
+
+menu_native_release 0 PASS: actual menu cleanup respects recording and queue retirement
+
+PASS unknown
+PASS pin_failure
+PASS compute_list
+PASS predication
+PASS dispatch_failure
+PASS tag_failure
+PASS admission_failure
+PASS producer_unknown
+PASS rotated_output
+PASS success
+PASS direct_success
+PASS direct_unknown
+PASS meter_failure
+PASS encode_failure
+PASS down_failure
+PASS resolve_failure
+PASS resolve_success
+os_same 0 PASS: actual caller preserves settings and reports only complete current output
+
+os_resize 0 PASS: actual caller preserves settings and reports only complete current output
+
+os_device 0 PASS: actual caller preserves settings and reports only complete current output
+
+os_busy 0 PASS: actual caller preserves settings and reports only complete current output
+
+os_unknown 0 PASS: actual caller preserves settings and reports only complete current output
+
+os_state_refused 0 PASS: actual caller preserves settings and reports only complete current output
+
+os_success 0 PASS: actual caller preserves settings and reports only complete current output
+
+os_output_state 0 PASS: actual caller preserves settings and reports only complete current output
+
+rcas_same 0 PASS: actual caller preserves settings and reports only complete current output
+
+rcas_resize 0 PASS: actual caller preserves settings and reports only complete current output
+
+forward_failed 0 PASS: actual caller preserves settings and reports only complete current output
+
+legacy_valid 0 PASS: public dormant legacy entry admits no historical SDK/age-retirement work
+
+legacy_missing 0 PASS: public dormant legacy entry admits no historical SDK/age-retirement work
+
+legacy_failed 0 PASS: public dormant legacy entry admits no historical SDK/age-retirement work
+
+ae_busy 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
+
+ae_fallback 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
+
+ae_ready 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
+
+ae_native 0 PASS: actual AE caller restores states and reports success only for current-frame fallback or the SDK path
+
+setup_full 0 PASS: mandatory output geometry is admitted before native upscaling
+
+setup_missing 0 PASS: mandatory output geometry is admitted before native upscaling
+
+setup_busy 0 PASS: mandatory output geometry is admitted before native upscaling
+
+setup_ready 0 PASS: mandatory output geometry is admitted before native upscaling
+
+PASS exact native owner, explicit forwarding, cross-thread exclusion, atomic resize upgrade, generation renewal and address reuse
+PASS unregistered
+PASS present
+PASS present1
+PASS retired
+PASS public-recursion
+PASS delegated
+PASS maintenance-present
+PASS fullscreen-resize
+PASS recursive-native-callback
+PASS concurrent
+PASS resize-during-present
+PASS internal-resize
+PASS internal-resize1
+PASS format-only
+PASS failed-resize
+PASS provider-latched
+PASS only-now-submission-retains-source (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS only-now-reset-after-submit (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS only-now-reset-before-submit (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS only-now-wrong-queue (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS device-removed-cannot-complete (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS borrowed-consumer-fence (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS failed-native-present-retains (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS generation-change-rejects-input (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS upstream-correlation-and-qpc (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS missing-boundary-clears-diagnostics (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS only-now-320-recordings (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS borrowed-old-swapgen-retires (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS acknowledged-context-retire (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS present-release-outside-lock (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS context-release-outside-lock (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS bounded-pending-admission (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS failed-sdk-tag-retains-source (actual SL collector/native lifetime, CPU D3D12 interfaces)
+PASS native-color-receipt-and-owner (actual modern SL Color path, CPU API boundary)
+PASS transient-color-is-not-an-sdk-copy (actual modern SL Color path, CPU API boundary)
+PASS evaluate-color-is-not-an-sdk-copy (actual modern SL Color path, CPU API boundary)
+PASS rectangle-only-remains-optional (actual modern SL Color path, CPU API boundary)
+PASS absent-color-remains-optional (actual modern SL Color path, CPU API boundary)
+PASS last-present-completion-before-resize (actual modern SL Color path, CPU API boundary)
+PASS pending-color-stops-native-resize (actual modern SL Color path, CPU API boundary)
+PASS failed-present-retains-color (actual modern SL Color path, CPU API boundary)
+PASS failed-signal-retains-color (actual modern SL Color path, CPU API boundary)
+PASS never-consumed-color-retires (actual modern SL Color path, CPU API boundary)
+PASS alias-resize-same-owner (actual modern SL Color path, CPU API boundary)
+PASS unrelated-resize-does-not-release-color (actual modern SL Color path, CPU API boundary)
+PASS foreign-backbuffer-rejected (actual modern SL Color path, CPU API boundary)
+PASS changed-color-declaration-rejected (actual modern SL Color path, CPU API boundary)
+PASS same-color-declaration-is-idempotent (actual modern SL Color path, CPU API boundary)
+PASS native-color-full-extent (actual modern SL Color path, CPU API boundary)
+PASS invalid-color-is-rejected (actual modern SL Color path, CPU API boundary)
+PASS future-color-does-not-cross-present (actual modern SL Color path, CPU API boundary)
+PASS color-release-outside-locks (actual modern SL Color path, CPU API boundary)
+PASS bounded-color-admission (actual modern SL Color path, CPU API boundary)
+PASS removed-color-slots-do-not-exhaust-capacity (actual modern SL Color path, CPU API boundary)
+PASS owned-recording-blocks-native-resize (actual modern SL Color path, CPU API boundary)
+PASS foreign-provider-does-not-block-resize (actual modern SL Color path, CPU API boundary)
+PASS live bank drains every retained slot; conversion bytes counted
+PASS complete bank cache reuse, budget eviction and epoch retirement
+PASS actual RequiredBytes reserves conversion, staging and Fast for three workspaces
+PASS worker retained-job guard and saturated allocation accounting
+PASS workspace
+PASS partial-fit retained full selected quality and reused the completed first workspace
+PASS workspace partial-fit
+PASS partial-convert retained full selected quality and reused the completed first workspace
+PASS workspace partial-convert
+PASS workspace final-retire
+PASS workspace final-ready
+PASS workspace final-exception
+PASS workspace final-empty
+PASS cache
+PASS generation model
+PASS generation receipt
+single-source 0 PASS single-source actual_render_selection_and_update_nr=true windows=false gpu=false
+alternating-mochi 0 PASS alternating-mochi actual_render_selection_and_update_nr=true windows=false gpu=false
+daniel-owner 0 PASS daniel-owner actual_render_selection_and_update_nr=true windows=false gpu=false
+failed-daniel 0 PASS failed-daniel actual_render_selection_and_update_nr=true windows=false gpu=false
+async-rebind 0 PASS async-rebind actual_render_selection_and_update_nr=true windows=false gpu=false
+pending-retirement 0 PASS pending-retirement actual_render_selection_and_update_nr=true windows=false gpu=false
+bridge-owner 0 PASS bridge-owner actual_render_selection_and_update_nr=true windows=false gpu=false
+generation 0 PASS generation actual_render_selection_and_update_nr=true windows=false gpu=false
+capacity 0 PASS capacity actual_render_selection_and_update_nr=true windows=false gpu=false
+two-devices 0 PASS two-devices actual_render_selection_and_update_nr=true windows=false gpu=false
+request-change 0 PASS request-change actual_render_selection_and_update_nr=true windows=false gpu=false
+bridge-actual-ab 0 PASS bridge-actual-ab actual_render_selection_and_update_nr=true windows=false gpu=false
+bridge-actual-pending 0 PASS bridge-actual-pending actual_render_selection_and_update_nr=true windows=false gpu=false
+bridge-actual-generation 0 PASS bridge-actual-generation actual_render_selection_and_update_nr=true windows=false gpu=false
+bridge-device-handoff 0 PASS bridge-device-handoff actual_render_selection_and_update_nr=true windows=false gpu=false
+bridge-soft-real-then-retire 0 
+bridge-resize-while-pending 0 
+bridge-hard-stall 0 
+bridge-core-rejected 0 
+host-valid 0 
+host-old-session 0 
+host-unbuilt 0 
+host-stale-render 0 
+host-stale-present 0 
+host-stale-viewport 0 
+host-stale-stage 0 
+host-stale-frame 0 
+host-session 0 
+host-no-deadline 0 
+exact 0 
+partial-write 0 
+partial-read 0 
+hang 0 
+death 0 
+session 0 
+generation 0 
+viewport 0 
+present 0 
+render 0 
+duplicate 0 
+early 0 
+future 0 
+74 0 
+76 0 
+199 0 
+201 0 
+late-transport 0 
+startup-slow 0 
+ui 0 PASS optional UI: no waits; exact fence/removed/missing/failed Signal checks
+
+queue 0 PASS one deadline across prior marker, fresh marker, and independent queues
+
+collector 0 PASS actual completion predicates bypass age; legacy age-only behavior preserved
+
+PASS actual quarantine: indefinite pending ownership, dead-device release, 64-object/512MiB retired-only caps, active HDR footprint above512MiB, atomic reservations, allocation failure and failed vendor release retain old copies
+
+PASS only-now-copy-before-game-reuse (production SL collector and native copy, CPU D3D12 boundary)
+PASS only-now-destination-retained-to-fence (production SL collector and native copy, CPU D3D12 boundary)
+PASS reset-before-submit-hides-capture (production SL collector and native copy, CPU D3D12 boundary)
+PASS reset-after-submit-keeps-exact-capture (production SL collector and native copy, CPU D3D12 boundary)
+PASS wrong-queue-hides-capture (production SL collector and native copy, CPU D3D12 boundary)
+PASS debug-only-with-fg-disabled (production SL collector and native copy, CPU D3D12 boundary)
+PASS unknown-3d-is-not-2d-motion (production SL collector and native copy, CPU D3D12 boundary)
+PASS native-crop-scale-and-reset (production SL collector and native copy, CPU D3D12 boundary)
+PASS packed-depth-no-unproved-plane-copy (production SL collector and native copy, CPU D3D12 boundary)
+PASS new-boundary-never-reuses-old-frame (production SL collector and native copy, CPU D3D12 boundary)
+PASS sdk-transaction-owner-draws (production SL collector and native copy, CPU D3D12 boundary)
+PASS no-present-owner-no-draw (production SL collector and native copy, CPU D3D12 boundary)
+PASS capture-exact-recording-required (production SL collector and native copy, CPU D3D12 boundary)
+PASS slot-not-reused-before-consumer-fence (production SL collector and native copy, CPU D3D12 boundary)
+PASS only-now-nondirect-list-not-mutated (production SL collector and native copy, CPU D3D12 boundary)
+PASS failed-signal-quarantines-slot (production SL collector and native copy, CPU D3D12 boundary)
+completed-wrapper-resize 0 PASS completed-wrapper-resize (actual native renderer submission/resize, CPU D3D12 boundary)
+
+completed-wrapper-resize1 0 PASS completed-wrapper-resize1 (actual native renderer submission/resize, CPU D3D12 boundary)
+
+completed-hook-resize 0 PASS completed-hook-resize (actual native renderer submission/resize, CPU D3D12 boundary)
+
+completed-hook-resize1 0 PASS completed-hook-resize1 (actual native renderer submission/resize, CPU D3D12 boundary)
+
+pending-blocks-native-resize 0 PASS pending-blocks-native-resize (actual native renderer submission/resize, CPU D3D12 boundary)
+
+failed-signal-retains 0 PASS failed-signal-retains (actual native renderer submission/resize, CPU D3D12 boundary)
+
+alias-retires-native-owner 0 PASS alias-retires-native-owner (actual native renderer submission/resize, CPU D3D12 boundary)
+
+foreign-chain-unaffected 0 PASS foreign-chain-unaffected (actual native renderer submission/resize, CPU D3D12 boundary)
+
+debug-off-unaffected 0 PASS debug-off-unaffected (actual native renderer submission/resize, CPU D3D12 boundary)
+
+release-outside-renderer-lock 0 PASS release-outside-renderer-lock (actual native renderer submission/resize, CPU D3D12 boundary)
+
+pre-submit-failure-releases 0 PASS pre-submit-failure-releases (actual native renderer submission/resize, CPU D3D12 boundary)
+
+completed-render-reuse 0 PASS completed-render-reuse (actual native renderer submission/resize, CPU D3D12 boundary)
+
+sdk-transaction-owner-draws 0 PASS sdk-transaction-owner-draws (actual native renderer submission/resize, CPU D3D12 boundary)
+
+PASS stage journal: actual durations, running/returned failure/exception/not-returned, two events per span, concurrent latest identity and bounded snapshots
+PASS Windows adapter with injected OS/logger boundary: opt-in start/end JSON, escaped site, platform QPC/PID/thread and preserved last-error
+PASS actual Present observer: exact owner/time, unknown identity, probe/nesting, single finish, imported namespace, real duration and null scanout proof
+test_actual_identity_and_complete_groups (test_acceptance103.Acceptance.test_actual_identity_and_complete_groups) ... ok
+test_copy_high_water_and_churn_keep_their_observed_scope (test_acceptance103.Acceptance.test_copy_high_water_and_churn_keep_their_observed_scope) ... ok
+test_displayed_is_not_requested (test_acceptance103.Acceptance.test_displayed_is_not_requested) ... ok
+test_explicit_first_use_is_separate_from_unknown_capture_start (test_acceptance103.Acceptance.test_explicit_first_use_is_separate_from_unknown_capture_start) ... ok
+test_lifecycle_requires_fifty_observed_cycles (test_acceptance103.Acceptance.test_lifecycle_requires_fifty_observed_cycles) ... ok
+test_matrix (test_acceptance103.Acceptance.test_matrix) ... ok
+test_no_inferred_join_from_equal_ids_or_close_qpc (test_acceptance103.Acceptance.test_no_inferred_join_from_equal_ids_or_close_qpc) ... ok
+test_stage_rejects_fabricated_completion_and_conflicting_span (test_acceptance103.Acceptance.test_stage_rejects_fabricated_completion_and_conflicting_span) ... ok
+test_stage_scope_does_not_invent_frame_or_result (test_acceptance103.Acceptance.test_stage_scope_does_not_invent_frame_or_result) ... ok
+test_strict_denominator (test_acceptance103.Acceptance.test_strict_denominator) ... ok
+test_unknown_na_wrong_pid_and_seal (test_acceptance103.Acceptance.test_unknown_na_wrong_pid_and_seal) ... ok
+test_unmeasured_matrix_never_go (test_acceptance103.Acceptance.test_unmeasured_matrix_never_go) ... ok
+test_unobserved_runtime_identity_remains_unknown (test_acceptance103.Acceptance.test_unobserved_runtime_identity_remains_unknown) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.052s
+
+OK
+compile 0
+F01 0
+F02 0
+F03 0
+F04 0
+F05 0
+F06 0
+F12 0
+x86 0
+proxy-resize 0
+compile-held 0
+F11 0
+build-destroy 0
+native-progress-during-destroy 0
+test_frame_lifecycle103 0
+test_frame_lifecycle_dx12_103 0
+test_f5_confidence102 0
+test_daniel_stage102 0
+test_streamline_present_boundary102 0
+test_assemble_rejects_carrier_present_only_in_donor (test_aco_templates.AcoTemplates.test_assemble_rejects_carrier_present_only_in_donor) ... ok
+test_assemble_rejects_locked_int4_input_without_its_own_carrier (test_aco_templates.AcoTemplates.test_assemble_rejects_locked_int4_input_without_its_own_carrier) ... ok
+test_exact_carriers_and_record_standin_are_accepted (test_aco_templates.AcoTemplates.test_exact_carriers_and_record_standin_are_accepted) ... ok
+test_bundled_or_pending_feature_is_not_implemented (test_contracts.FeatureGate.test_bundled_or_pending_feature_is_not_implemented) ... ok
+test_complete_map_is_only_a_source_gate (test_contracts.FeatureGate.test_complete_map_is_only_a_source_gate) ... ok
+test_missing_execution_path_is_rejected (test_contracts.FeatureGate.test_missing_execution_path_is_rejected) ... ok
+test_missing_feature_is_a_release_blocker (test_contracts.FeatureGate.test_missing_feature_is_a_release_blocker) ... ok
+test_omitted_control_cannot_hide_behind_the_inventory (test_contracts.FeatureGate.test_omitted_control_cannot_hide_behind_the_inventory) ... ok
+test_binary_name_is_not_enough_to_authorize_replacement (test_contracts.ScopeGate.test_binary_name_is_not_enough_to_authorize_replacement) ... ok
+test_deletion_and_unlisted_addition_are_rejected (test_contracts.ScopeGate.test_deletion_and_unlisted_addition_are_rejected) ... ok
+test_explicit_mochi_adapters_can_change (test_contracts.ScopeGate.test_explicit_mochi_adapters_can_change) ... ok
+test_protected_engines_cannot_change (test_contracts.ScopeGate.test_protected_engines_cannot_change) ... ok
+test_reviewed_r2_retirement_does_not_open_neighboring_controls (test_contracts.ScopeGate.test_reviewed_r2_retirement_does_not_open_neighboring_controls) ... ok
+test_reviewed_r3_continuity_evidence_keeps_exact_scope (test_contracts.ScopeGate.test_reviewed_r3_continuity_evidence_keeps_exact_scope) ... ok
+test_reviewed_r4_plans_do_not_open_unrelated_documents (test_contracts.ScopeGate.test_reviewed_r4_plans_do_not_open_unrelated_documents) ... ok
+test_reviewed_r5_admission_scope_is_exact (test_contracts.ScopeGate.test_reviewed_r5_admission_scope_is_exact) ... ok
+test_reviewed_vulkan_hud_fix_does_not_open_other_provider_files (test_contracts.ScopeGate.test_reviewed_vulkan_hud_fix_does_not_open_other_provider_files) ... ok
+test_lifecycle_requires_every_real_phase_and_distinct_logs (test_final_evidence.ActualCommandEvidence.test_lifecycle_requires_every_real_phase_and_distinct_logs) ... ok
+test_matrix_receipt_cannot_omit_or_alias_logs (test_final_evidence.ActualCommandEvidence.test_matrix_receipt_cannot_omit_or_alias_logs) ... ok
+test_r2_requires_actual_retired_model_upgrade_and_both_rollbacks (test_final_evidence.ActualCommandEvidence.test_r2_requires_actual_retired_model_upgrade_and_both_rollbacks) ... ok
+test_adapter_does_not_hide_missing_moved_renamed_or_extra_hf1_exports (test_hf2_export_contract.Hf2ExportContractTests.test_adapter_does_not_hide_missing_moved_renamed_or_extra_hf1_exports) ... ok
+test_adapter_rejects_missing_moved_duplicate_or_aliased_attach (test_hf2_export_contract.Hf2ExportContractTests.test_adapter_rejects_missing_moved_duplicate_or_aliased_attach) ... ok
+test_frozen_defaults_keep_historical_pins_and_explicit_inputs_parse_verbatim (test_hf2_export_contract.Hf2ExportContractTests.test_frozen_defaults_keep_historical_pins_and_explicit_inputs_parse_verbatim) ... ok
+test_live_core_preserves_all_hf1_names_and_ordinals_and_adds_only_attach (test_hf2_export_contract.Hf2ExportContractTests.test_live_core_preserves_all_hf1_names_and_ordinals_and_adds_only_attach) ... ok
+test_core_adds_only_named_scope_exports_without_ordinal_changes (v110_historical_test_nr_export_contract.NrExportContractTests.test_core_adds_only_named_scope_exports_without_ordinal_changes) ... ok
+test_current_nr_abi_passes_both_entry_point_gates (v110_historical_test_nr_export_contract.NrExportContractTests.test_current_nr_abi_passes_both_entry_point_gates) ... ok
+test_explicit_export_duplicates_are_rejected_before_link (v110_historical_test_nr_export_contract.NrExportContractTests.test_explicit_export_duplicates_are_rejected_before_link) ... ok
+test_historical_recipe_instances_do_not_inherit_the_transition (v110_historical_test_nr_export_contract.NrExportContractTests.test_historical_recipe_instances_do_not_inherit_the_transition) ... ok
+test_last_delivered_candidate_and_new_era_profiles_share_one_process (v110_historical_test_nr_export_contract.NrExportContractTests.test_last_delivered_candidate_and_new_era_profiles_share_one_process) ... ok
+test_linker_definition_produces_the_pinned_name_and_ordinal_table (v110_historical_test_nr_export_contract.NrExportContractTests.test_linker_definition_produces_the_pinned_name_and_ordinal_table) ... ok
+test_new_process_reconstructs_the_abi_binding (v110_historical_test_nr_export_contract.NrExportContractTests.test_new_process_reconstructs_the_abi_binding) ... ok
+test_nr_transition_preserves_build_identity_and_source_guards (v110_historical_test_nr_export_contract.NrExportContractTests.test_nr_transition_preserves_build_identity_and_source_guards) ... ok
+test_old_missing_unknown_extra_or_moved_exports_fail_both_gates (v110_historical_test_nr_export_contract.NrExportContractTests.test_old_missing_unknown_extra_or_moved_exports_fail_both_gates) ... ok
+test_only_the_pinned_old_baseline_can_authorize_transition (v110_historical_test_nr_export_contract.NrExportContractTests.test_only_the_pinned_old_baseline_can_authorize_transition) ... ok
+test_other_roles_keep_the_original_export_contract (v110_historical_test_nr_export_contract.NrExportContractTests.test_other_roles_keep_the_original_export_contract) ... ok
+test_staging_copies_exact_new_abi_and_updates_current_catalog (v110_historical_test_nr_export_contract.NrExportContractTests.test_staging_copies_exact_new_abi_and_updates_current_catalog) ... ok
+test_staging_preserves_original_input_guards (v110_historical_test_nr_export_contract.NrExportContractTests.test_staging_preserves_original_input_guards) ... ok
+test_staging_rejects_old_missing_unknown_extra_or_moved_exports (v110_historical_test_nr_export_contract.NrExportContractTests.test_staging_rejects_old_missing_unknown_extra_or_moved_exports) ... ok
+test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate (test_historical_contracts.CurrentVersionContract.test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate) ... ok
+test_capture_tools_are_bound_to_source_and_packaged_beside_instructions (v110_historical_test_release.ReleaseContractTests.test_capture_tools_are_bound_to_source_and_packaged_beside_instructions) ... ok
+test_current_header_is_accepted_and_old_deliveries_are_rejected (v110_historical_test_release.ReleaseContractTests.test_current_header_is_accepted_and_old_deliveries_are_rejected) ... ok
+test_previous_rc1_header_is_rejected_at_the_same_product_version (v110_historical_test_release.ReleaseContractTests.test_previous_rc1_header_is_rejected_at_the_same_product_version) ... ok
+test_receipts_relabel_exact_product_field_only (v110_historical_test_release.ReleaseContractTests.test_receipts_relabel_exact_product_field_only) ... ok
+test_same_version_upgrade_and_rollback_use_last_delivered_seal (v110_historical_test_release.ReleaseContractTests.test_same_version_upgrade_and_rollback_use_last_delivered_seal) ... ok
+test_saved_f5_is_present_before_the_upgrade_and_checked_at_rollback (v110_historical_test_release.ReleaseContractTests.test_saved_f5_is_present_before_the_upgrade_and_checked_at_rollback) ... ok
+test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version (v110_historical_test_release.SettingsRetryCoreIdentityTests.test_actual_phase_guard_accepts_the_correct_core_at_the_same_product_version) ... ok
+test_actual_phase_guard_preserves_identity_source_version_and_status_checks (v110_historical_test_release.SettingsRetryCoreIdentityTests.test_actual_phase_guard_preserves_identity_source_version_and_status_checks) ... ok
+test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes (v110_historical_test_release.SettingsRetryCoreIdentityTests.test_actual_phase_guard_rejects_the_other_release_core_and_corrupt_bytes) ... ok
+test_budget_tracks_real_snapshot_sizes (test_mochi_lifecycle_helpers.LifecycleInputs.test_budget_tracks_real_snapshot_sizes) ... ok
+test_cross_filesystem_inputs_copy_only_on_exdev (test_mochi_lifecycle_helpers.LifecycleInputs.test_cross_filesystem_inputs_copy_only_on_exdev) ... ok
+test_first_normalization_preserves_all_unmanaged_bytes (test_mochi_lifecycle_helpers.LifecycleInputs.test_first_normalization_preserves_all_unmanaged_bytes) ... ok
+test_model_pools_keep_all_official_families_without_retired_models (test_mochi_lifecycle_helpers.LifecycleInputs.test_model_pools_keep_all_official_families_without_retired_models) ... ok
+test_case_collision_and_an_asset_trying_to_escape_are_rejected (test_payload.PayloadRoutes.test_case_collision_and_an_asset_trying_to_escape_are_rejected) ... ok
+test_installer_hook_is_exact_and_cannot_duplicate_a_wrapper (test_payload.PayloadRoutes.test_installer_hook_is_exact_and_cannot_duplicate_a_wrapper) ... ok
+test_legacy_data_is_relocated_and_owned_helpers_remain_available (test_payload.PayloadRoutes.test_legacy_data_is_relocated_and_owned_helpers_remain_available) ... ok
+test_native_module_must_preserve_the_rc2_runtime_root_footprint (test_payload.PayloadRoutes.test_native_module_must_preserve_the_rc2_runtime_root_footprint) ... ok
+test_source_recipe_and_complete_native_unit_set_are_bound (test_payload.PayloadRoutes.test_source_recipe_and_complete_native_unit_set_are_bound) ... ok
+test_repeat_cleanup_preserves_rollback_but_real_asset_changes_do_not (test_receipt_equivalence.ReceiptEquivalence.test_repeat_cleanup_preserves_rollback_but_real_asset_changes_do_not) ... ok
+test_removal_scope_keeps_other_providers_and_official_int4 (test_retired_payload.RetiredPayload.test_removal_scope_keeps_other_providers_and_official_int4) ... ok
+test_retired_graph_assets_do_not_become_install_routes (test_retired_payload.RetiredPayload.test_retired_graph_assets_do_not_become_install_routes) ... ok
+
+----------------------------------------------------------------------
+Ran 60 tests in 5.536s
+
+OK

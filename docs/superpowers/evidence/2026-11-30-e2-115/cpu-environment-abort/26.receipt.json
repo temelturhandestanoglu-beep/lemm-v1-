@@ -1,0 +1,16 @@
+{
+  "index": 26,
+  "name": "2.3 aynı çözünürlükte F5, exposure ve OOM toparlanması (CPU)",
+  "exit": 0,
+  "seconds": 9.34,
+  "script": "26.sh",
+  "script_sha256": "a6754f36548d6bf014089e212e469bdf49a6ab24005910880eae2a81a7d58dab",
+  "log": "26.log",
+  "log_sha256": "eeab07715b69877d5da7d6f07936f323f4e55bba87873ee3120b645d6ccffbb1",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu-2/26.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}

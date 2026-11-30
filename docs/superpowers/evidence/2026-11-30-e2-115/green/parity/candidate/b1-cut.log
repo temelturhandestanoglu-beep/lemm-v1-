@@ -1,0 +1,3 @@
+cut_frame=300 exported=0 reset=1 unsafe_cut_exports=0 current_cut=1
+frames=600 exports=597 withheld=3 resets=4 reset_frames=300,301,302,303, local=0 prefix_execute_calls=600 tail_execute_calls=600 queue_order=prefix_execute,cut_signal,tail_execute,frame_signal mocked_prefix_execute_total_ns=600 gpu_executed=0
+b1-cut: passed (actual Context sections, modeled GPU boundaries)

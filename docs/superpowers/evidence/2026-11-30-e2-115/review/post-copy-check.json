@@ -1,0 +1,16 @@
+{
+  "candidate": "70a12e6dacd066bac0ab513c12480ed9a316cafe",
+  "production_and_test_files": 28,
+  "all_28_sha256_and_git_blobs_equal": true,
+  "tracked_worktree_matches_candidate": true,
+  "only_new_evidence_paths_in_status": true,
+  "git_diff_check_exit": {
+    "worktree": 0,
+    "e2_code_delta": 0
+  },
+  "copy_byte_exact": true,
+  "text_utf8_files_before_receipt_and_manifests": 682,
+  "no_elf_pe_or_vendor_binary_copies": true,
+  "compilation_started": false,
+  "git_commit_or_ref_changes": false
+}

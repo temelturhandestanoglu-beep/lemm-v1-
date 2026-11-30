@@ -1,0 +1,16 @@
+{
+  "index": 51,
+  "name": "HF7 Present kilit sahipliği (CPU)",
+  "exit": 0,
+  "seconds": 10.699,
+  "script": "51.sh",
+  "script_sha256": "199c4ccac061d4e87cd21647c15adf348a13399ade6e1d897f99cfcbb6c09991",
+  "log": "51.log",
+  "log_sha256": "6b9199229051c4982effd6838d6114e1335d6f9841cff37be180140105dea555",
+  "command": [
+    "bash",
+    "/tmp/lemmylevni-115-new/e2-cpu/51.sh"
+  ],
+  "cwd": "/workspace/lemmylevni-src",
+  "exclusive": false
+}
