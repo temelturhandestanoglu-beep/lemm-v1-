@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "checkpoint": "D-cpu",
+  "status": "accepted",
+  "source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "source_tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
+  "cpu": {
+    "attempt": 2,
+    "passed_groups": 53,
+    "failed_groups": 0,
+    "skipped_groups": 0,
+    "source_unchanged": true,
+    "results_sha256": "f95794db52830a570ab05a9bf7e5b06e2d72e7e11db8b762ba198e9bfa9c9d5a",
+    "log_sha256": "c98a6f207f58fe9a3f82b3c70af9fccb3ed423f92d882fc46bf06b6011ced587"
+  },
+  "items": {
+    "passed": true,
+    "commands": 5,
+    "failed_commands": 0,
+    "results_sha256": "a57238c6c699db6ae115ccad9f227861e6ec30b34a752e5c9ce70ff3f88d5fb1"
+  },
+  "previous_cpu_attempt": {
+    "passed_groups": 52,
+    "failed_groups": 1,
+    "accepted": false,
+    "checkpoint": "checkpoints/D-cpu-attempt1.json"
+  },
+  "next_step": "Nine fresh native recipes; zero reused owned objects. Then package comparison, defaults32 and full installer102.",
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}
