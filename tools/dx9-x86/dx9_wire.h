@@ -45,8 +45,7 @@ enum class Kind : uint32_t
     Session = 7,
     IdentifiedFrame = 8,
     LifecycleFrame = 9,
-    LifecycleSession = 10,
-    GameFence = 11
+    LifecycleSession = 10
 };
 enum class Result : uint32_t
 {
@@ -85,13 +84,9 @@ constexpr uint32_t HostDepth = 1;
 constexpr uint32_t HostPackedDepth = 2;
 constexpr uint32_t HostDeferred = 4;
 constexpr uint32_t HostIdentity = 8, HostLifecycleFrame = 16;
-// 1.1.5 E5: the host waits for a game-side D3D11 shared fence before it reads a frame marked FrameGameFence.
-constexpr uint32_t HostGameFence = 32;
 // Frame::syncInterval carries the interval in its low byte; FrameDepth marks a frame whose depth (Kind::Depth)
 // holds this frame's scene depth. Set only for a host that answered HostDepth and took the Depth of the stage.
-constexpr uint32_t FrameIntervalMask = 0xFF, FrameDepth = 0x100, FrameDeferredAck = 0x200, FrameGameFence = 0x400;
-// FrameGameFence taşıyan karede textCount <= 12 olur ve text[12..15] (8 bayt)
-// oyunun sinyal verdiği 64 bit fence değeridir.
+constexpr uint32_t FrameIntervalMask = 0xFF, FrameDepth = 0x100, FrameDeferredAck = 0x200;
 
 #pragma pack(push, 1)
 struct Header
@@ -124,11 +119,6 @@ struct Depth
 {
     uint64_t generation = 0, handle = 0;
     uint32_t width = 0, height = 0, format = 0, flags = 0;
-};
-// handle: an NT handle of a D3D11 shared fence, duplicated into the host process; the host closes it.
-struct GameFence
-{
-    uint64_t generation = 0, handle = 0;
 };
 // text: characters typed into the game's window while the menu is open, for OptiScaler's text fields.
 struct Frame
@@ -191,8 +181,6 @@ struct LifecycleAck
 #pragma pack(pop)
 static_assert(sizeof(Header) == 16 && sizeof(Hello) == 16 && sizeof(Build) == 40 && sizeof(Frame) == 56);
 static_assert(sizeof(Depth) == 32 && std::is_trivially_copyable_v<Depth>);
-static_assert(sizeof(GameFence) == 16 && std::is_trivially_copyable_v<GameFence>);
-static_assert(sizeof(wchar_t) == 2 && sizeof(Frame::text) == 32);
 static_assert(sizeof(Ack) == 48 && offsetof(Ack, state) == 40);
 static_assert(std::is_trivially_copyable_v<Build> && std::is_trivially_copyable_v<Ack>);
 static_assert(sizeof(FrameKey) == 36 && sizeof(LifecycleFrame) == 100 && sizeof(LifecycleAck) == 92);
@@ -220,7 +208,6 @@ inline uint32_t BodyBytes(Kind kind)
         return sizeof(Frame);
     case Kind::Depth:
         return sizeof(Depth);
-    case Kind::GameFence: return sizeof(GameFence);
     case Kind::LifecycleSession:
     case Kind::Session:
         return sizeof(Session);
