@@ -1,0 +1,15 @@
+nr-300ms FAIL Present wait exceeded 100 ms for a 300 ms job
+post-300ms FAIL Present wait exceeded 100 ms for a 300 ms job
+shared-main-post FAIL main and post waits exceeded one 100 ms deadline
+shared-start-deadline FAIL wait reopened a deadline after 80 ms of this frame
+long-4500ms FAIL hung job restored an individual multi-second wait
+cap4000-timeout PASS 
+runtime-low-clamp FAIL runtime cap clamping is incorrect
+runtime-high-clamp PASS 
+config-missing FAIL NrPresentWaitCapMs configuration field is absent
+config-low FAIL NrPresentWaitCapMs configuration field is absent
+config-high FAIL NrPresentWaitCapMs configuration field is absent
+config-roundtrip FAIL NrPresentWaitCapMs configuration field is absent
+fg-unchanged 72 / 72
+optin-unchanged 51 / 51
+cap4000-parity 3 / 3
