@@ -10,6 +10,7 @@
 #include <cctype>
 #include <misc/IdentifyGpu.h>
 #include <framegen/nvngx/DanielRuntime.h>
+#include "FfxRealAmdCaller.h"
 
 typedef HRESULT (*PFN_GetDesc)(IDXGIAdapter* This, DXGI_ADAPTER_DESC* pDesc);
 typedef HRESULT (*PFN_GetDesc1)(IDXGIAdapter1* This, DXGI_ADAPTER_DESC1* pDesc);
@@ -175,7 +176,8 @@ HRESULT DxgiSpoofing::hkGetDesc1(IDXGIAdapter1* This, DXGI_ADAPTER_DESC1* pDesc)
 
         // amdxcffx64 needs to see AMD vendor id
         auto isFfxDriver = caller.starts_with("amdxcffx64");
-        auto keepRealAmd = isFfxDriver && pDesc->VendorId == VendorId::AMD;
+        // 1.1.6 H5: so do the FidelityFX upscaler and frame-generation modules on a real AMD adapter.
+        auto keepRealAmd = Lemmylevni::Spoofing::KeepsRealAmdIdentity(caller) && pDesc->VendorId == VendorId::AMD;
 
         if (pDesc->VendorId != VendorId::Microsoft && targetVendorIdMatches && targetDeviceIdMatches && !keepRealAmd &&
             Config::Instance()->DxgiSpoofing.value_or_default() && !SkipSpoofing())

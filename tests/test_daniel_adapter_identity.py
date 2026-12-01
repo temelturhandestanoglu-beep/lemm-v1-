@@ -28,6 +28,7 @@ CASES = (
     "game-and-streamline-after-host",
     "existing-runtime-exemptions",
     "existing-amd-driver-policy",
+    "ffx-modules-real-amd",
     "existing-spoof-options",
     "native-failure",
 )
@@ -237,6 +238,16 @@ void Run(std::string_view name){
     }else if(name=="existing-amd-driver-policy"){
         Caller("amdxcffx64.dll",verifiedImage+sizeof(verifiedImage));
         Observe(1,&DxgiSpoofing::hkGetDesc1,true,false);
+    }else if(name=="ffx-modules-real-amd"){
+        // 1.1.6 H5: the AMD driver's FFX module and the FidelityFX upscaler / FG modules see the real AMD adapter.
+        for(const char* module:{"amdxcffx64.dll","amd_fidelityfx_upscaler_dx12.dll","amd_fidelityfx_framegeneration_dx12.dll"}){
+            Caller(module,verifiedImage+sizeof(verifiedImage));Observe(1,&DxgiSpoofing::hkGetDesc1,true,false);
+        }
+        Caller("game.exe",verifiedImage+sizeof(verifiedImage));Observe(1,&DxgiSpoofing::hkGetDesc1,false);
+        physical={0x8086,0xe20b,L"Intel Arc B580",12ull<<30};
+        for(const char* module:{"amd_fidelityfx_upscaler_dx12.dll","amd_fidelityfx_framegeneration_dx12.dll"}){
+            Caller(module,verifiedImage+sizeof(verifiedImage));Observe(1,&DxgiSpoofing::hkGetDesc1,false);
+        }
     }else if(name=="existing-spoof-options"){
         Caller("game.exe",verifiedImage+sizeof(verifiedImage));
         scopedSkip=true;AllDescriptors(true,false);scopedSkip=false;
@@ -275,7 +286,9 @@ def main():
     hooks = re.sub(r"^\s*#pragma.*$", "", hooks, flags=re.MULTILINE)
     identity = block(runtime, "bool IsHostCaller(")
     source = out / "daniel_adapter_identity.cpp"
-    source.write_text(HARNESS.replace("// @PRODUCTION_HOST_IDENTITY@", identity)
+    # 1.1.6 H5: the descriptor hooks name the FFX caller helper.
+    helper = '#include "' + str(repo / "OptiScaler/spoofing/FfxRealAmdCaller.h") + '"\n'
+    source.write_text(helper + HARNESS.replace("// @PRODUCTION_HOST_IDENTITY@", identity)
                       .replace("// @PRODUCTION_DESCRIPTOR_HOOKS@", hooks))
     binary = out / "daniel_adapter_identity"
     command = [args.compiler, "-std=c++20", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
