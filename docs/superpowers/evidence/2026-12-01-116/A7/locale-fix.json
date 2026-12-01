@@ -1,0 +1,856 @@
+{
+  "schema": 1,
+  "reviewed_candidate": "0773bdd1697b1a32ed86c5214ffcea5dd899efa8",
+  "reviewed_candidate_tree": "0f28697832cc3af08031d9cb677a0f0b1a0ee890",
+  "production_attempts": 2,
+  "attempt_1": {
+    "compile_exit_code": 0,
+    "runner_exit_code": 1,
+    "compile_command": [
+      "c++",
+      "-std=c++23",
+      "-fsanitize=undefined",
+      "-fno-sanitize-recover=all",
+      "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap.cpp",
+      "-o",
+      "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap"
+    ],
+    "unit_sha256": "d5c23d32ed762af4ca8c000ad1662d1e8c8108539e6c0523b2511e14de348023",
+    "production_sha256": {
+      "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
+      "DISCOVERY": "4fe85345b92437999b10c89732f8a266129ace698f315762cba5d2be5fd0d298",
+      "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
+      "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
+      "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
+      "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
+      "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
+      "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
+      "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
+    },
+    "discovery_replacement": {
+      "original": "std::filesystem::directory_iterator(",
+      "observer": "ObserveDirectoryOpen(",
+      "count": 1
+    },
+    "locale_setup": {
+      "list_exit_code": 0,
+      "installed": true,
+      "list_stderr": ""
+    },
+    "legacy_ngx_cases_equal": 4,
+    "existing_history_cases_equal": 38,
+    "existing_history_assertions_passed": 190,
+    "locale_cases_passed": 1,
+    "locale_assertions_passed": 18,
+    "locale_cases_total": 6,
+    "locale_assertions_total": 36,
+    "forbidden_opens": 7
+  },
+  "attempt_2": {
+    "compile_exit_code": 0,
+    "runner_exit_code": 0,
+    "compile_command": [
+      "c++",
+      "-std=c++23",
+      "-fsanitize=undefined",
+      "-fno-sanitize-recover=all",
+      "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap.cpp",
+      "-o",
+      "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap"
+    ],
+    "unit_sha256": "1c14ccc158ba01b066864e21101aad65743b93ae1bf23a12440cbe5484b971f1",
+    "production_sha256": {
+      "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
+      "DISCOVERY": "87861156fc09d4b244278a8e7683c46ba8de04b509bf2102c5fb825fe582d68b",
+      "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
+      "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
+      "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
+      "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
+      "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
+      "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
+      "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
+    },
+    "discovery_replacement": {
+      "original": "std::filesystem::directory_iterator(",
+      "observer": "ObserveDirectoryOpen(",
+      "count": 1
+    },
+    "locale_setup": {
+      "list_exit_code": 0,
+      "installed": true,
+      "list_stderr": ""
+    },
+    "legacy_ngx_cases_equal": 4,
+    "existing_history_cases_equal": 38,
+    "existing_history_assertions_passed": 190,
+    "locale_cases_passed": 6,
+    "locale_assertions_passed": 36,
+    "locale_cases_total": 6,
+    "locale_assertions_total": 36,
+    "forbidden_opens": 0
+  },
+  "locale_cases": [
+    {
+      "case": "c-bfs",
+      "expected": {
+        "path": null,
+        "content": "",
+        "forbidden": [
+          "LEMMYLEVNI-H024-HISTORY"
+        ],
+        "opens_starting_with": [
+          "."
+        ],
+        "opens_required": [],
+        "opens_once": [],
+        "no_opens": false
+      },
+      "attempt_1": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
+          "/tmp/ngx-history-312lcwr1/outer/fixture",
+          "history-search",
+          ".",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "C"
+        ],
+        "ctype_requested": "C",
+        "ctype_active": [
+          "C"
+        ],
+        "lowercase_I": [
+          "105"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": true,
+          "file_identity": true,
+          "history_never_opened": true,
+          "ordinary_traversal": true,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "<none>"
+          ],
+          "content": [
+            ""
+          ],
+          "opened": [
+            "."
+          ],
+          "forbidden_opens": []
+        },
+        "stdout": "locale=C\nlowercase_I=105\nopened=.\nselected=<none>\ncontent=\n",
+        "stderr": ""
+      },
+      "attempt_2": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
+          "/tmp/ngx-history-xin03djq/outer/fixture",
+          "history-search",
+          ".",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "C"
+        ],
+        "ctype_requested": "C",
+        "ctype_active": [
+          "C"
+        ],
+        "lowercase_I": [
+          "105"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": true,
+          "file_identity": true,
+          "history_never_opened": true,
+          "ordinary_traversal": true,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "<none>"
+          ],
+          "content": [
+            ""
+          ],
+          "opened": [
+            "."
+          ],
+          "forbidden_opens": []
+        },
+        "stdout": "locale=C\nlowercase_I=105\nopened=.\nselected=<none>\ncontent=\n",
+        "stderr": ""
+      }
+    },
+    {
+      "case": "turkish-bfs",
+      "expected": {
+        "path": null,
+        "content": "",
+        "forbidden": [
+          "LEMMYLEVNI-H024-HISTORY"
+        ],
+        "opens_starting_with": [
+          "."
+        ],
+        "opens_required": [],
+        "opens_once": [],
+        "no_opens": false
+      },
+      "attempt_1": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
+          "/tmp/ngx-history-tqor1kil/outer/fixture",
+          "history-search",
+          ".",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": false,
+          "file_identity": false,
+          "history_never_opened": false,
+          "ordinary_traversal": true,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll"
+          ],
+          "content": [
+            "backup"
+          ],
+          "opened": [
+            ".",
+            "LEMMYLEVNI-H024-HISTORY"
+          ],
+          "forbidden_opens": [
+            "LEMMYLEVNI-H024-HISTORY"
+          ]
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=.\nopened=LEMMYLEVNI-H024-HISTORY\nselected=LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll\ncontent=backup\n",
+        "stderr": ""
+      },
+      "attempt_2": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
+          "/tmp/ngx-history-2d3xo04q/outer/fixture",
+          "history-search",
+          ".",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": true,
+          "file_identity": true,
+          "history_never_opened": true,
+          "ordinary_traversal": true,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "<none>"
+          ],
+          "content": [
+            ""
+          ],
+          "opened": [
+            "."
+          ],
+          "forbidden_opens": []
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=.\nselected=<none>\ncontent=\n",
+        "stderr": ""
+      }
+    },
+    {
+      "case": "turkish-direct",
+      "expected": {
+        "path": null,
+        "content": "",
+        "forbidden": [
+          "LEMMYLEVNI-H024-HISTORY"
+        ],
+        "opens_starting_with": [
+          "."
+        ],
+        "opens_required": [],
+        "opens_once": [],
+        "no_opens": false
+      },
+      "attempt_1": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
+          "/tmp/ngx-history-sic2cgov/outer/fixture",
+          "history-search",
+          ".",
+          "LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": false,
+          "file_identity": false,
+          "history_never_opened": true,
+          "ordinary_traversal": false,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll"
+          ],
+          "content": [
+            "backup"
+          ],
+          "opened": [],
+          "forbidden_opens": []
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nselected=LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll\ncontent=backup\n",
+        "stderr": ""
+      },
+      "attempt_2": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
+          "/tmp/ngx-history-vidq6phs/outer/fixture",
+          "history-search",
+          ".",
+          "LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": true,
+          "file_identity": true,
+          "history_never_opened": true,
+          "ordinary_traversal": true,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "<none>"
+          ],
+          "content": [
+            ""
+          ],
+          "opened": [
+            "."
+          ],
+          "forbidden_opens": []
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=.\nselected=<none>\ncontent=\n",
+        "stderr": ""
+      }
+    },
+    {
+      "case": "turkish-history-start-root",
+      "expected": {
+        "path": null,
+        "content": "",
+        "forbidden": [
+          "LEMMYLEVNI-H024-HISTORY"
+        ],
+        "opens_starting_with": [],
+        "opens_required": [],
+        "opens_once": [],
+        "no_opens": true
+      },
+      "attempt_1": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
+          "/tmp/ngx-history-e2pluzel/outer/fixture",
+          "history-search",
+          "LEMMYLEVNI-H024-HISTORY",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": false,
+          "file_identity": false,
+          "history_never_opened": false,
+          "ordinary_traversal": false,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "LEMMYLEVNI-H024-HISTORY/deep/nvngx_dlss.dll"
+          ],
+          "content": [
+            "backup"
+          ],
+          "opened": [
+            "LEMMYLEVNI-H024-HISTORY",
+            "LEMMYLEVNI-H024-HISTORY/deep"
+          ],
+          "forbidden_opens": [
+            "LEMMYLEVNI-H024-HISTORY",
+            "LEMMYLEVNI-H024-HISTORY/deep"
+          ]
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=LEMMYLEVNI-H024-HISTORY\nopened=LEMMYLEVNI-H024-HISTORY/deep\nselected=LEMMYLEVNI-H024-HISTORY/deep/nvngx_dlss.dll\ncontent=backup\n",
+        "stderr": ""
+      },
+      "attempt_2": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
+          "/tmp/ngx-history-gpp9hkvx/outer/fixture",
+          "history-search",
+          "LEMMYLEVNI-H024-HISTORY",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": true,
+          "file_identity": true,
+          "history_never_opened": true,
+          "ordinary_traversal": true,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "<none>"
+          ],
+          "content": [
+            ""
+          ],
+          "opened": [],
+          "forbidden_opens": []
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nselected=<none>\ncontent=\n",
+        "stderr": ""
+      }
+    },
+    {
+      "case": "turkish-fallback",
+      "expected": {
+        "path": "outer/game/plugins/ngx/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "forbidden": [
+          "outer/game/LEMMYLEVNI-H024-HISTORY"
+        ],
+        "opens_starting_with": [
+          "outer/game/project/start/leaf",
+          "outer/game"
+        ],
+        "opens_required": [
+          "outer/game/plugins/ngx"
+        ],
+        "opens_once": [],
+        "no_opens": false
+      },
+      "attempt_1": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
+          "/tmp/ngx-history-8unt4qab/outer/fixture",
+          "history-search",
+          "outer/game/project/start/leaf",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": false,
+          "file_identity": false,
+          "history_never_opened": false,
+          "ordinary_traversal": false,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "outer/game/LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll"
+          ],
+          "content": [
+            "backup"
+          ],
+          "opened": [
+            "outer/game/project/start/leaf",
+            "outer/game",
+            "outer/game/plugins",
+            "outer/game/LEMMYLEVNI-H024-HISTORY"
+          ],
+          "forbidden_opens": [
+            "outer/game/LEMMYLEVNI-H024-HISTORY"
+          ]
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=outer/game/project/start/leaf\nopened=outer/game\nopened=outer/game/plugins\nopened=outer/game/LEMMYLEVNI-H024-HISTORY\nselected=outer/game/LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll\ncontent=backup\n",
+        "stderr": ""
+      },
+      "attempt_2": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
+          "/tmp/ngx-history-oqmhagcv/outer/fixture",
+          "history-search",
+          "outer/game/project/start/leaf",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": true,
+          "file_identity": true,
+          "history_never_opened": true,
+          "ordinary_traversal": true,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "outer/game/plugins/ngx/nvngx_dlss.dll"
+          ],
+          "content": [
+            "ordinary SDK"
+          ],
+          "opened": [
+            "outer/game/project/start/leaf",
+            "outer/game",
+            "outer/game/plugins",
+            "outer/game/project",
+            "outer/game/plugins/ngx"
+          ],
+          "forbidden_opens": []
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=outer/game/project/start/leaf\nopened=outer/game\nopened=outer/game/plugins\nopened=outer/game/project\nopened=outer/game/plugins/ngx\nselected=outer/game/plugins/ngx/nvngx_dlss.dll\ncontent=ordinary SDK\n",
+        "stderr": ""
+      }
+    },
+    {
+      "case": "turkish-history-fallback-root",
+      "expected": {
+        "path": null,
+        "content": "",
+        "forbidden": [
+          "LEMMYLEVNI-H024-HISTORY"
+        ],
+        "opens_starting_with": [],
+        "opens_required": [],
+        "opens_once": [],
+        "no_opens": true
+      },
+      "attempt_1": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
+          "/tmp/ngx-history-r9i5iuc2/outer/fixture",
+          "history-search",
+          "LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": false,
+          "file_identity": false,
+          "history_never_opened": false,
+          "ordinary_traversal": false,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "LEMMYLEVNI-H024-HISTORY/outer/game/plugins/nvngx_dlss.dll"
+          ],
+          "content": [
+            "backup"
+          ],
+          "opened": [
+            "LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf",
+            "LEMMYLEVNI-H024-HISTORY/outer/game",
+            "LEMMYLEVNI-H024-HISTORY/outer/game/plugins"
+          ],
+          "forbidden_opens": [
+            "LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf",
+            "LEMMYLEVNI-H024-HISTORY/outer/game",
+            "LEMMYLEVNI-H024-HISTORY/outer/game/plugins"
+          ]
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf\nopened=LEMMYLEVNI-H024-HISTORY/outer/game\nopened=LEMMYLEVNI-H024-HISTORY/outer/game/plugins\nselected=LEMMYLEVNI-H024-HISTORY/outer/game/plugins/nvngx_dlss.dll\ncontent=backup\n",
+        "stderr": ""
+      },
+      "attempt_2": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
+          "/tmp/ngx-history-yq94jwqe/outer/fixture",
+          "history-search",
+          "LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf",
+          "nvngx_dlss.dll",
+          "default",
+          "XeFG",
+          "tr_TR.utf8"
+        ],
+        "ctype_requested": "tr_TR.utf8",
+        "ctype_active": [
+          "tr_TR.utf8"
+        ],
+        "lowercase_I": [
+          "305"
+        ],
+        "probe_exit_code": 0,
+        "checks": {
+          "probe_exited": true,
+          "selected_path": true,
+          "file_identity": true,
+          "history_never_opened": true,
+          "ordinary_traversal": true,
+          "ctype_active": true
+        },
+        "observed": {
+          "path": [
+            "<none>"
+          ],
+          "content": [
+            ""
+          ],
+          "opened": [],
+          "forbidden_opens": []
+        },
+        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nselected=<none>\ncontent=\n",
+        "stderr": ""
+      }
+    }
+  ],
+  "changed_sha256": {
+    "OptiScaler/Util.cpp": {
+      "attempt_1_sha256": "2d7a9bdb73b1b0ed11f6d3690360a845e3d85060cafc16c0b3513057d3b1261e",
+      "attempt_2_sha256": "5b784d4c222631efa16e2aedef5f1f8360dbe508571bd89b50c783aa3f42be6f"
+    },
+    "tests/test_ngx_bootstrap_payload.py": {
+      "attempt_1_sha256": "3aff9b34651874f4b9f8ee41f8abec30fcf5cb26733fa801f343773f79f97655",
+      "attempt_2_sha256": "bcbb6e016483c16633ce8ff19c7b1f7d1bb09f3c485ec16c65fcac7a2bf65453"
+    },
+    "tests/ngx_history_discovery_cases.py": {
+      "attempt_1_sha256": "454bc7c9574a83c1530e2e2907ed5ef1a68cb1d9977f4f6e48d77da131e80445",
+      "attempt_2_sha256": "54379468d190e69d1f7daa309b40e69a222720972fec97e27580bc6470254256"
+    }
+  },
+  "reviewer_initial_reproduction": {
+    "compile_command": [
+      "c++",
+      "-std=c++23",
+      "-fsanitize=undefined",
+      "-fno-sanitize-recover=all",
+      "/tmp/lemmylevni116-evidence/A7/review-locale/fixture.cpp",
+      "-o",
+      "/tmp/lemmylevni116-evidence/A7/review-locale/fixture"
+    ],
+    "compile_exit": 0,
+    "saved_green_unit_sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c",
+    "derived_fixture_sha256": "41caf92954c932333ac912fc6f26fc37d7c94710ca2956f26fc4a089255636c5",
+    "records": {
+      "C": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/review-locale/fixture",
+          "/tmp/ngx-review-locale-ybtrvh5n/outer/fixture",
+          "history-search",
+          ".",
+          "nvngx_dlss.dll",
+          "include",
+          "XeFG"
+        ],
+        "LC_ALL": "C",
+        "exit": 0,
+        "stdout": "locale=C\nopened=.\nselected=<none>\ncontent=\n",
+        "stderr": ""
+      },
+      "tr_TR.utf8": {
+        "command": [
+          "/tmp/lemmylevni116-evidence/A7/review-locale/fixture",
+          "/tmp/ngx-review-locale-ybtrvh5n/outer/fixture",
+          "history-search",
+          ".",
+          "nvngx_dlss.dll",
+          "include",
+          "XeFG"
+        ],
+        "LC_ALL": "tr_TR.utf8",
+        "exit": 0,
+        "stdout": "locale=tr_TR.utf8\nopened=.\nopened=LEMMYLEVNI-H024-HISTORY\nselected=LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll\ncontent=rollback\n",
+        "stderr": ""
+      }
+    }
+  },
+  "helper_sha256": {
+    "attempt_1": "a85e3c939702f8266c81b4facc9742f6e94cd7517c55201e047a4ac61dcc8edb",
+    "attempt_2": "fa693b6e7778fd43f3dab97898e5f848d3f747c6ca15b58241251aec536cb3ab"
+  },
+  "test_fragments_sha256": {
+    "history_probe": "63d33a8170daf1245b2ed90c0ad5a66613cfa6151548125c84728e30156ec2ea",
+    "iterator_observer": "87e264196832e112f1cf76a38e7eab2dfd5958e9e84cbfe74f14b69d52a98a1f"
+  },
+  "exact_remaining_util_cpp_equal": true,
+  "other_production_fragments_equal": 8,
+  "previous_raw_receipt_verified": true,
+  "raw_evidence": {
+    "root": "/tmp/lemmylevni116-evidence/A7",
+    "files": [
+      {
+        "path": "review-locale/C.log",
+        "bytes": 43,
+        "sha256": "44ebf799a347766f9276002245a574dd6dfa2797969c3bf41e7fa1379c6cf24d"
+      },
+      {
+        "path": "review-locale/tr_TR.utf8.log",
+        "bytes": 123,
+        "sha256": "c781ac11a5cc5b8bedeab98b5c49cd55c39b95614a52669f62e86ef0fb45bf56"
+      },
+      {
+        "path": "review-locale/fixture.cpp",
+        "bytes": 19199,
+        "sha256": "41caf92954c932333ac912fc6f26fc37d7c94710ca2956f26fc4a089255636c5"
+      },
+      {
+        "path": "review-locale/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "review-locale/results.json",
+        "bytes": 1366,
+        "sha256": "8835b1eefee4d3349ca7e912a07222928b34adf585fd58ef9aa0c2ce62661d2e"
+      },
+      {
+        "path": "locale-attempt-1-red/ngx-bootstrap.cpp",
+        "bytes": 19412,
+        "sha256": "d5c23d32ed762af4ca8c000ad1662d1e8c8108539e6c0523b2511e14de348023"
+      },
+      {
+        "path": "locale-attempt-1-red/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "locale-attempt-1-red/runner.log",
+        "bytes": 865,
+        "sha256": "80a1834ea9c6762f1d2af2e7f80b0a85cf52487f8f56b670f7367bcaded181e0"
+      },
+      {
+        "path": "locale-attempt-1-red/results.json",
+        "bytes": 64918,
+        "sha256": "b614ecf033bb9b727b9e67f0191574b37d4a7f7af3d9e8517c2aa0d0ccb9624f"
+      },
+      {
+        "path": "locale-attempt-2-green/ngx-bootstrap.cpp",
+        "bytes": 19645,
+        "sha256": "1c14ccc158ba01b066864e21101aad65743b93ae1bf23a12440cbe5484b971f1"
+      },
+      {
+        "path": "locale-attempt-2-green/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "locale-attempt-2-green/runner.log",
+        "bytes": 431,
+        "sha256": "24db9ed9227e15d4d4a74474cab3cb236eed2156f6f1fb850276e195538a2ad8"
+      },
+      {
+        "path": "locale-attempt-2-green/results.json",
+        "bytes": 63769,
+        "sha256": "065e29a1b26a8dce870cd95ec6b47a99f253878372e79a0901e6b0a786d63c18"
+      }
+    ],
+    "file_count": 13,
+    "bytes": 189771,
+    "largest_file": 64918
+  },
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false
+}

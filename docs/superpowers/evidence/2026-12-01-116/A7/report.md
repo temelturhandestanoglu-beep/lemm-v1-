@@ -77,3 +77,41 @@ Sabit Daniel kaynakları `pinned=$(mktemp -d /tmp/lemmylevni-a7-daniel-pinned.XX
 | `tests/ngx_history_discovery_cases.py` | `454bc7c9574a83c1530e2e2907ed5ef1a68cb1d9977f4f6e48d77da131e80445` |
 
 Kabul edilen taban ve 1.1.5 `Util.cpp` SHA-256 değeri `b5bafd4e2155cac66d85e7568d1908b43c9fb2de076cd790b298c1ba9510e936`. Ham kanıt 40 dosyada 596.592 bayt, en büyük dosya 138.144 bayt. Altı üretilen test ikilisi kaldırıldı. Tüm ham günlükler, JSON ve derlenen kaynak türetimleri duruyor. İzlenecek `docs/superpowers/evidence/2026-12-01-116/A7/targeted.json` 44.928 bayt ve SHA-256 `be3a6f1edd3719371ea43828427794cbf8f2e7e6c2a94658e094d4e9667c36da`. Ham dosyaların her biri için boyut ve SHA-256 bu kayıtta yer alır.
+
+## I1 — Türkçe karakter yereli ve ikinci üretim denemesi
+
+İlk aday `0773bdd1697b1a32ed86c5214ffcea5dd899efa8` Türkçe karakter yerelinde A7 kuralını ihlal etti. `::towlower(L'I')` etkin `tr_TR.utf8` yerelinde U+0131 (`ı`) döndürdüğü için büyük harfli yedek dizini tanınmadı. İncelemecinin gerçek dosya sistemi izi `review-locale/` altında korunuyor. Aynı dizin C yerelinde elendi, Türkçe yerelde açıldı ve yedek DLL seçildi.
+
+`OptiScaler/Util.cpp:601–615`, sabit history bileşenini karşılaştırırken yalnızca ASCII `A–Z` karakterlerini `a–z` aralığına dönüştürüyor. Tam bileşen eşleşmesi ve bütün arama noktaları aynı. İki adayın yardımcı fonksiyon dışındaki `Util.cpp` baytları eşit. `SysUtils.h` ve Daniel/Streamline casefold gövdeleri aynı, derlenen diğer sekiz üretim parçasının SHA-256 değerleri eşit.
+
+Yeni probe isteğe bağlı karakter yerelini doğrudan `std::setlocale(LC_CTYPE, …)` çağrısıyla etkinleştirdi. Gerçek `std::towlower(L'I')` sonucu C için 105 (U+0069), beş Türkçe senaryonun her biri için 305 (U+0131) olarak kaydedildi. İki koşu sistemde kurulu `tr_TR.utf8` kullandı. Fixture, sistemde bulunmazsa geçici ve özel bir dizinde `localedef` ile kurmayı dener. Bu dal bu makinede çalışmadı. Yerel etkinleşmeden veya beklenen libc eşlemesi görülmeden Türkçe vaka geçemez. Yasak açma ölçümü, aynı dosya sistemi iterator gözlemcisinden geliyor.
+
+| Kontrol | İlk adayın RED sonucu | İkinci adayın GREEN sonucu |
+| --- | --- | --- |
+| Derleme / test betiği çıkışı | 0 / 1 | 0 / 0 |
+| Yeni yerel senaryoları | 1/6 | 6/6 |
+| Yeni yerel assertion'ları | 18/36 | 36/36 |
+| Yeni yerel senaryolarında yasak açma girişimi | 7 | 0 |
+| Mevcut dosya sistemi senaryoları / assertion'ları | 38/38 ve 190/190 | 38/38 ve 190/190 |
+| Mevcut NGX vakaları | 4/4 | 4/4 |
+
+C yerelindeki kontrol iki adayda da `nullopt` döndürdü. İkinci aday Türkçe yerelde büyük harfli path içeren doğrudan adayı eliyor, history altındaki başlangıç ve fallback köklerini açmıyor, normal BFS içinde history çocuğuna inmiyor ve meşru fallback SDK'sını seçiyor. İlk aday bu beş senaryoda da yedeği seçti. Derleme günlükleri ve probe stderr çıktıları boştu.
+
+Komutlar `/workspace/lemmylevni-src` altında çalıştı. `$proof` değeri `/tmp/lemmylevni116-evidence/A7`.
+
+| Komut | Çıkış |
+| --- | --- |
+| `git diff --exit-code -- OptiScaler` ilk adayın yerel RED koşusundan önce | 0 |
+| `PYTHONDONTWRITEBYTECODE=1 python3 tests/test_ngx_bootstrap_payload.py --out "$proof/locale-attempt-1-red"` | 1, işlevsel RED. Ürün düzeltmesi henüz uygulanmamıştı |
+| `PYTHONDONTWRITEBYTECODE=1 python3 tests/test_ngx_bootstrap_payload.py --out "$proof/locale-attempt-2-green"` | 0 |
+| `git diff --check` ve hedefli ham dosya bayt/SHA denetimi | 0 |
+
+| İkinci adayda değişen kaynak veya fixture | SHA-256 |
+| --- | --- |
+| `OptiScaler/Util.cpp` | `5b784d4c222631efa16e2aedef5f1f8360dbe508571bd89b50c783aa3f42be6f` |
+| `tests/test_ngx_bootstrap_payload.py` | `bcbb6e016483c16633ce8ff19c7b1f7d1bb09f3c485ec16c65fcac7a2bf65453` |
+| `tests/ngx_history_discovery_cases.py` | `54379468d190e69d1f7daa309b40e69a222720972fec97e27580bc6470254256` |
+
+`locale-fix.json` 26.275 bayt, SHA-256 `291db062cf87f7e69d0aff891ea2e0cea1455529c5af16708394978ef0973516`. Kayıt eski ve yeni aday kaynaklarının, türetilmiş derleme birimlerinin, locale probe ve iterator gözlemci gövdelerinin SHA-256 değerlerini içeriyor. İki alt koşunun komutları, çıkışları ve izleri ile 13 hedefli ham dosyanın boyut ve SHA-256 değerleri de kayıtlı. Yeni ham kapsam 189.771 bayt, en büyük dosya 64.918 bayt. Önceki 40 hedefli ham dosyanın bayt ve SHA-256 değerleri tekrar eşleşti. Yalnız iki yeni derleme ikilisi kaldırıldı. İncelemecinin kayıtları ve ilk denemenin rapor metni duruyor.
+
+Yeni locale senaryoları mevcut 42. CPU grubu NGX yaprağında. İlk denemenin tam CPU koşusu inceleme ardından durduruldu. İkinci adayın tam CPU kabulü ve yayın denetleyiciye ait. Önceki üç Daniel fixture uyarısı ayrıca kaydedilmişti ve bu düzeltmede kapsam dışı kaldı. Windows, fiziksel GPU ve oyun yürütülmedi.

@@ -1,7 +1,9 @@
 """Real-filesystem cases for the NGX discovery fixture."""
 
 from dataclasses import dataclass
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -9,6 +11,7 @@ import tempfile
 HISTORY = 'lemmylevni-h024-history'
 DLL = 'nvngx_dlss.dll'
 STREAMLINE = 'OptiScaler/streamline'
+TURKISH_CTYPE = 'tr_TR.utf8'
 
 
 @dataclass
@@ -29,7 +32,7 @@ class Case:
     no_opens: bool = False
 
 
-def run_case(binary, case):
+def run_case(binary, case, *, ctype=None, env=None):
     # Nest the root so walking two parents from a direct case cannot pick up a
     # marker above the temporary fixture.
     with tempfile.TemporaryDirectory(prefix='ngx-history-') as temporary:
@@ -43,7 +46,9 @@ def run_case(binary, case):
             path.write_text(content)
         command = [str(binary), str(root), 'history-search', case.start, case.filename,
                    'include' if case.include_streamline else 'default', case.output]
-        run = subprocess.run(command, capture_output=True, text=True)
+        if ctype is not None:
+            command.append(ctype)
+        run = subprocess.run(command, capture_output=True, text=True, env=env)
 
     selected = [line.removeprefix('selected=') for line in run.stdout.splitlines() if line.startswith('selected=')]
     contents = [line.removeprefix('content=') for line in run.stdout.splitlines() if line.startswith('content=')]
@@ -61,13 +66,64 @@ def run_case(binary, case):
                                and all(opened.count(path) == 1 for path in case.opens_once)
                                and (not case.no_opens or not opened)),
     }
+    locale = {}
+    if ctype is not None:
+        active = [line.removeprefix('locale=') for line in run.stdout.splitlines() if line.startswith('locale=')]
+        folded_i = [line.removeprefix('lowercase_I=') for line in run.stdout.splitlines() if line.startswith('lowercase_I=')]
+        expected_i = str(ord('ı' if ctype == TURKISH_CTYPE else 'i'))
+        checks['ctype_active'] = active == [ctype] and folded_i == [expected_i]
+        locale = dict(ctype_requested=ctype, ctype_active=active, lowercase_I=folded_i,
+                      lowercase_I_expected=expected_i)
     return dict(case=case.name, command=command, probe_exit_code=run.returncode,
-                exit_code=int(not all(checks.values())), checks=checks,
+                exit_code=int(not all(checks.values())), checks=checks, **locale,
                 expect=dict(path=case.expected_path, content=case.expected_content,
                             forbidden=case.forbidden, opens_starting_with=case.opens_starting_with,
                             opens_required=case.opens_required, opens_once=case.opens_once, no_opens=case.no_opens),
                 observed=dict(path=selected, content=contents, opened=opened, forbidden_opens=forbidden_opens),
                 stdout=run.stdout, stderr=run.stderr)
+
+
+def locale_cases():
+    upper = HISTORY.upper()
+    for name, ctype in (('c-bfs', 'C'), ('turkish-bfs', TURKISH_CTYPE)):
+        yield Case(name, {f'{upper}/{DLL}': 'backup'}, (upper,), include_streamline=False), ctype
+    yield Case('turkish-direct', {f'{upper}/{DLL}': 'backup'}, (upper,),
+               filename=f'{upper}/{DLL}', include_streamline=False), TURKISH_CTYPE
+    yield Case('turkish-history-start-root', {f'{upper}/deep/{DLL}': 'backup'}, (upper,), start=upper,
+               include_streamline=False, opens_starting_with=(), no_opens=True), TURKISH_CTYPE
+
+    project = 'outer/game/project'
+    start = f'{project}/start/leaf'
+    history = f'outer/game/{upper}'
+    ordinary = 'outer/game/plugins/ngx'
+    yield Case('turkish-fallback', {f'{history}/{DLL}': 'backup', f'{ordinary}/{DLL}': 'ordinary SDK'},
+               (history,), (f'{project}/Win64MasterMasterSteamPGO',), start=start,
+               include_streamline=False, expected_path=f'{ordinary}/{DLL}', expected_content='ordinary SDK',
+               opens_starting_with=(start, 'outer/game'), opens_required=(ordinary,)), TURKISH_CTYPE
+
+    forbidden_project = f'{upper}/{project}'
+    yield Case('turkish-history-fallback-root', {f'{upper}/outer/game/plugins/{DLL}': 'backup'},
+               (upper,), (f'{forbidden_project}/Win64MasterMasterSteamPGO',),
+               start=f'{forbidden_project}/start/leaf', include_streamline=False,
+               opens_starting_with=(), no_opens=True), TURKISH_CTYPE
+
+
+def run_locale_cases(binary):
+    env = os.environ.copy()
+    env.pop('LOCPATH', None)
+    listed = subprocess.run(['locale', '-a'], capture_output=True, text=True, env=env)
+    setup = dict(list_exit_code=listed.returncode, installed=TURKISH_CTYPE in listed.stdout.splitlines(),
+                 list_stderr=listed.stderr)
+    with tempfile.TemporaryDirectory(prefix='ngx-ctype-') as temporary:
+        if not setup['installed'] and (localedef := shutil.which('localedef')):
+            command = [localedef, '-i', 'tr_TR', '-f', 'UTF-8', str(Path(temporary) / TURKISH_CTYPE)]
+            built = subprocess.run(command, capture_output=True, text=True, env=env)
+            setup['localedef'] = dict(command=command, exit_code=built.returncode,
+                                      stdout=built.stdout, stderr=built.stderr)
+            if built.returncode == 0:
+                env['LOCPATH'] = temporary
+        # The child verifies both setlocale and the Turkish lowercase-I mapping.
+        return setup, [run_case(binary, case, ctype=ctype, env=env) for case, ctype in locale_cases()]
 
 
 def fallback_cases():

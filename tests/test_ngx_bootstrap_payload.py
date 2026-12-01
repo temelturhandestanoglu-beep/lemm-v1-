@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from ngx_history_discovery_cases import cases as history_cases, run_case as run_history_case
+from ngx_history_discovery_cases import cases as history_cases, run_case as run_history_case, run_locale_cases
 from test_custom_fg_runtime import block
 
 
@@ -55,6 +55,7 @@ def main():
     unit = r'''
 #include <algorithm>
 #include <cctype>
+#include <clocale>
 #include <cwctype>
 #include <filesystem>
 #include <fstream>
@@ -127,7 +128,13 @@ void TryExtraNrBuild(){
 }
 int main(int argc,char**argv){fixture=argv[1];Config::Instance()->MainDllPath.v=(fixture/"OptiScaler").wstring();
 if (std::string(argv[2]) == "history-search") {
-    check(argc == 7, "invalid history fixture arguments");
+    check(argc == 7 || argc == 8, "invalid history fixture arguments");
+    if (argc == 8) {
+        const auto* active = std::setlocale(LC_CTYPE, argv[7]);
+        check(active != nullptr, "could not activate the requested character locale");
+        std::cout << "locale=" << active << '\n'
+                  << "lowercase_I=" << static_cast<unsigned>(std::towlower(L'I')) << '\n';
+    }
     const auto start = std::string(argv[3]) == "." ? fixture : fixture / argv[3];
     State::Instance().activeFgOutput = std::string(argv[6]) == "DLSSG" ? FGOutput::DLSSG : FGOutput::XeFG;
     recordDirectoryOpens = true;
@@ -253,14 +260,18 @@ check(KernelHooks::hk_K32_GetFileAttributesW(forwarder.c_str())==0xffffffffu,"NR
         records.append(record)
         print(record)
     a7_cases = [run_history_case(binary, case) for case in history_cases()]
-    for record in a7_cases:
+    locale_setup, a7_locale_cases = run_locale_cases(binary)
+    for record in a7_cases + a7_locale_cases:
         if record['exit_code']:
             failed = [check for check, passed in record['checks'].items() if not passed]
             print(f"A7 {record['case']}: {', '.join(failed)}")
     passed = sum(not record['exit_code'] for record in a7_cases)
     print(f'A7: {passed}/{len(a7_cases)} real-filesystem cases passed')
-    (out / 'results.json').write_text(json.dumps(dict(receipt, cases=records, a7_cases=a7_cases), indent=2) + '\n')
-    return int(any(r['exit_code'] for r in records + a7_cases))
+    locale_passed = sum(not record['exit_code'] for record in a7_locale_cases)
+    print(f'A7: {locale_passed}/{len(a7_locale_cases)} character-locale cases passed')
+    result = dict(receipt, cases=records, a7_cases=a7_cases, locale_setup=locale_setup, a7_locale_cases=a7_locale_cases)
+    (out / 'results.json').write_text(json.dumps(result, indent=2) + '\n')
+    return int(any(r['exit_code'] for r in records + a7_cases + a7_locale_cases))
 
 
 if __name__ == '__main__':

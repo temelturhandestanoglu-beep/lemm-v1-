@@ -602,7 +602,12 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
         for (const auto& component : path)
         {
             auto name = component.wstring();
-            to_lower_in_place(name);
+            // The installer uses the same ASCII identifier in every locale.
+            for (auto& letter : name)
+            {
+                if (letter >= L'A' && letter <= L'Z')
+                    letter = static_cast<wchar_t>(letter - L'A' + L'a');
+            }
             if (name == L"lemmylevni-h024-history")
                 return true;
         }
