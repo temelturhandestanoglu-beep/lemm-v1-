@@ -40,6 +40,7 @@ PRODUCTION = (
     "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
     "OptiScaler/dlssnr/amd/AmdPreSr.h",
     "OptiScaler/dlssnr/amd/FlowContinuity.h",
+    "OptiScaler/dlssnr/amd/NrFlowContinuity.h",
     "OptiScaler/dlssnr/backend/LegacyFrameHistory.h",
     "OptiScaler/dlssnr/amd/FoveationStatus.h",
     "OptiScaler/dlssnr/amd/FoveationMath.h",

@@ -1,4 +1,5 @@
 #include "dlssnr/amd/FlowContinuity.h"
+#include "dlssnr/amd/NrFlowContinuity.h"
 #include "dlssnr/amd/FoveationStatus.h"
 #include "dlssnr/amd/FoveationLifetime.h"
 #include "framegen/lifecycle/FrameBundle.h"
@@ -82,12 +83,16 @@ struct Context {
     FrameLifecycle::FrameIdentity CurrentFrameIdentity() const {return suppliedIdentity;}
     UINT width = 2560, height = 1440;
     bool lastDepthReal = true, lastFlowValid = false, lastReset = false, lastBridgeReset = false;
+    AmdPresentExperimental::NrFlowContinuity nrFlowContinuity;
+    std::uint64_t nowMs = 1000;
     // FG rejection is deliberately present and false in valid-flow controls:
     // substituting this for flowValid must break those tests.
     bool lastMfgEligible = false, lowConfidence = true;
 
     Result Step(bool flowValid, DlssNr::LegacyFrame::Transport transport, bool temporalOn = true) {
         const bool guideReset = flowContinuity.Update(17, flowValid, false);
+        // 1.1.6 F1: production Frame() computes this from the same signature and a 16 ms present clock.
+        const bool nrFlowReset = nrFlowContinuity.Update(17, flowValid, nowMs += 16);
         const bool depthReversed = true;
         const bool sceneCut = false; // Scene-cut detection is outside this motion-validity probe.
         const bool record = true;
@@ -199,7 +204,8 @@ int main(int argc, char** argv) {
     } else if (name == "flow-recovered-reset") {
         const auto second = context.Step(true, route);
         Require(second.guideReset, "flow recovery did not reset real FlowContinuity");
-        CheckInput(second, &motionStorage, true, true, true, false, "recovered");
+        // 1.1.6 F1: frame generation restarts, NR keeps its history across one present without a flow.
+        CheckInput(second, &motionStorage, true, false, true, false, "recovered");
     }
 
     if (!errors.empty()) {

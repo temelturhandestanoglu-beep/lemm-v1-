@@ -11,6 +11,7 @@
 #include "../../legacy_motion/native/FlowDebugViews.h"
 #include <framegen/xefg/XeFGCutContinuity.h>
 #include "FlowContinuity.h"
+#include "NrFlowContinuity.h"
 #include "GuideReadLease.h"
 #include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include "LegacyFsrStage.h"
@@ -341,6 +342,7 @@ struct Context
     F5Preparation f5Preparation;
     F5Preparation::State lastF5Preparation = F5Preparation::State::Idle;
     FlowContinuity flowContinuity;
+    NrFlowContinuity nrFlowContinuity; // 1.1.6 F1
     UINT flowSignature = UINT_MAX;
     std::string_view loggedFlowProvider="none";
     DlssNr::LegacyFrame::SourceStamp guideSource{};
@@ -2072,6 +2074,8 @@ struct Context
         observation.guideUs=NC::ElapsedUs(guideStart);
         if (measure && preparedGuides.valid) stageTimer.End(1,cmd.Get());
         bool flowValid=preparedGuides.valid;const bool guideReset=preparedGuides.reset;
+        // 1.1.6 F1: a single present without a flow keeps NR's history; FG still follows guideReset.
+        const bool nrFlowReset=nrFlowContinuity.Update(flowSignature,flowValid,GetTickCount64());
         const bool sceneCut=preparedGuides.sceneCut, useF5=preparedGuides.useF5;
         const bool depthReversed=preparedGuides.depthReversed;
         lastGuideDepthReversed = preparedGuides.depthReversed;
@@ -2185,7 +2189,7 @@ struct Context
         f.depthInverted = lastDepthReal && depthReversed;
         f.width = width;
         f.height = height;
-        f.reset = guideReset || sceneCut || (source.identity && sourceHistory.ResetRequired(source));
+        f.reset = nrFlowReset || sceneCut || (source.identity && sourceHistory.ResetRequired(source));
         lastFlowValid = flowValid;
         // Runtime readiness alone must not cause a perpetual FG reset.
         lastReset = guideReset;
