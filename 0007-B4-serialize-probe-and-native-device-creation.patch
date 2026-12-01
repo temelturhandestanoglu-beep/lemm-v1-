@@ -1,0 +1,1884 @@
+From feba4a66a7925f72db4db51706102f0e9ca4d22f Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 06:39:19 +0300
+Subject: [PATCH] B4: serialize GPU probes with native D3D12 device creation
+
+Taken: shared public recursive mutex, probe ownership through the final localDevice Release, narrow native-call locking in both create hooks, and local Daniel/OpenGL/recursive early paths. Null-output native calls stay unlocked and post-creation behavior remains byte-identical.
+Skipped: upstream reference-draining rationale and earlier amdxc repair machinery, unrelated detection/capture layout, and replacement of local spoofing scopes.
+
+Targeted: pinned 1.1.5 RED11 failures and6 controls; first GREEN17/17; existing ownership7/7 and DRED3/3. Full53 CPU and independent review follow this exact candidate before publication. No Windows, physical GPU or game execution.
+
+Ported-from: janblade/OptiScaler-F5-DLSSNR-Multipass@fdab85b46187a2a741c4c9c14093b9d2f345c289 (adapted)
+---
+ OptiScaler/hooks/D3D12_Hooks.cpp              |  60 +-
+ OptiScaler/misc/IdentifyGpu.cpp               |   1 +
+ OptiScaler/misc/IdentifyGpu.h                 |   4 +
+ .../evidence/2026-12-01-116/B4/report.md      |  62 ++
+ .../evidence/2026-12-01-116/B4/targeted.json  | 895 ++++++++++++++++++
+ tests/d3d12_probe_serialization.cpp.in        | 594 ++++++++++++
+ tests/test_d3d12_probe_serialization.py       | 143 +++
+ 7 files changed, 1740 insertions(+), 19 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/B4/report.md
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/B4/targeted.json
+ create mode 100644 tests/d3d12_probe_serialization.cpp.in
+ create mode 100644 tests/test_d3d12_probe_serialization.py
+
+diff --git a/OptiScaler/hooks/D3D12_Hooks.cpp b/OptiScaler/hooks/D3D12_Hooks.cpp
+index b4555f97eb2536ab08f4976d2fbfb1e5663303a1..46daf9a29a58cc863291c98d07d6d7796aa159da 100644
+--- a/OptiScaler/hooks/D3D12_Hooks.cpp
++++ b/OptiScaler/hooks/D3D12_Hooks.cpp
+@@ -2240,13 +2240,21 @@ static HRESULT hkD3D12CreateDevice(IUnknown* pAdapter, D3D_FEATURE_LEVEL Minimum
+ {
+     Util::EnableDredBeforeDeviceCreation();
+     if (DanielRuntime::IsHostCaller(_ReturnAddress()))
++    {
++        std::unique_lock probeLock(IdentifyGpu::probeDeviceMutex, std::defer_lock);
++        if (ppDevice != nullptr)
++            probeLock.lock();
+         return o_D3D12CreateDevice(pAdapter, MinimumFeatureLevel, riid, ppDevice);
++    }
+     LOG_DEBUG("Adapter: {:X}, Level: {:X}, Caller: {}", (size_t) pAdapter, (UINT) MinimumFeatureLevel,
+               Util::WhoIsTheCaller(_ReturnAddress()));
+ 
+     if (GLHooks::CalledFromDriver())
+     {
+         LOG_INFO("The OpenGL driver creates a D3D12 device of its own to present; left unhooked");
++        std::unique_lock probeLock(IdentifyGpu::probeDeviceMutex, std::defer_lock);
++        if (ppDevice != nullptr)
++            probeLock.lock();
+         return o_D3D12CreateDevice(pAdapter, MinimumFeatureLevel, riid, ppDevice);
+     }
+ 
+@@ -2309,18 +2317,21 @@ static HRESULT hkD3D12CreateDevice(IUnknown* pAdapter, D3D_FEATURE_LEVEL Minimum
+     }
+ 
+     HRESULT result;
+-    _creatingD3D12Device = true;
+-    if (desc.VendorId == VendorId::Intel)
+     {
+-        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+-        result = o_D3D12CreateDevice(pAdapter, minLevel, riid, ppDevice);
+-    }
+-    else
+-    {
+-        ScopedCreatingD3DDevice skipCreatingD3DDevice {};
+-        result = o_D3D12CreateDevice(pAdapter, minLevel, riid, ppDevice);
++        std::scoped_lock probeLock(IdentifyGpu::probeDeviceMutex);
++        _creatingD3D12Device = true;
++        if (desc.VendorId == VendorId::Intel)
++        {
++            ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
++            result = o_D3D12CreateDevice(pAdapter, minLevel, riid, ppDevice);
++        }
++        else
++        {
++            ScopedCreatingD3DDevice skipCreatingD3DDevice {};
++            result = o_D3D12CreateDevice(pAdapter, minLevel, riid, ppDevice);
++        }
++        _creatingD3D12Device = false;
+     }
+-    _creatingD3D12Device = false;
+ 
+     LOG_DEBUG("o_D3D12CreateDevice result: {:X}", (UINT) result);
+ 
+@@ -2407,13 +2418,21 @@ static HRESULT hkCreateDevice(ID3D12DeviceFactory* pFactory, IUnknown* pAdapter,
+ {
+     Util::EnableDredBeforeDeviceCreation();
+     if (DanielRuntime::IsHostCaller(_ReturnAddress()))
++    {
++        std::unique_lock probeLock(IdentifyGpu::probeDeviceMutex, std::defer_lock);
++        if (ppDevice != nullptr)
++            probeLock.lock();
+         return o_CreateDevice(pFactory, pAdapter, MinimumFeatureLevel, riid, ppDevice);
++    }
+     LOG_DEBUG("Adapter: {:X}, Level: {:X}, Caller: {}", (size_t) pAdapter, (UINT) MinimumFeatureLevel,
+               Util::WhoIsTheCaller(_ReturnAddress()));
+ 
+     if (_creatingD3D12Device)
+     {
+         LOG_DEBUG("Calling from hkD3D12CreateDevice, calling original CreateDevice");
++        std::unique_lock probeLock(IdentifyGpu::probeDeviceMutex, std::defer_lock);
++        if (ppDevice != nullptr)
++            probeLock.lock();
+         return o_CreateDevice(pFactory, pAdapter, MinimumFeatureLevel, riid, ppDevice);
+     }
+ 
+@@ -2466,16 +2485,19 @@ DlssNr::Submission::Hooks::NoteDeviceCaller(_ReturnAddress());
+     }
+ 
+     HRESULT result;
+-    if (desc.VendorId == VendorId::Intel)
+-    {
+-        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+-        ScopedCreatingD3DDevice skipCreatingD3DDevice {};
+-        result = o_CreateDevice(pFactory, pAdapter, minLevel, riid, ppDevice);
+-    }
+-    else
+     {
+-        ScopedCreatingD3DDevice skipCreatingD3DDevice {};
+-        result = o_CreateDevice(pFactory, pAdapter, minLevel, riid, ppDevice);
++        std::scoped_lock probeLock(IdentifyGpu::probeDeviceMutex);
++        if (desc.VendorId == VendorId::Intel)
++        {
++            ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
++            ScopedCreatingD3DDevice skipCreatingD3DDevice {};
++            result = o_CreateDevice(pFactory, pAdapter, minLevel, riid, ppDevice);
++        }
++        else
++        {
++            ScopedCreatingD3DDevice skipCreatingD3DDevice {};
++            result = o_CreateDevice(pFactory, pAdapter, minLevel, riid, ppDevice);
++        }
+     }
+ 
+     LOG_DEBUG("o_D3D12CreateDevice result: {:X}", (UINT) result);
+diff --git a/OptiScaler/misc/IdentifyGpu.cpp b/OptiScaler/misc/IdentifyGpu.cpp
+index da36928489625bc07050fc7411abbfcc156c050e..48dac9f5233f598100477bf6351de27d89c672da 100644
+--- a/OptiScaler/misc/IdentifyGpu.cpp
++++ b/OptiScaler/misc/IdentifyGpu.cpp
+@@ -428,6 +428,7 @@ void IdentifyGpu::updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3
+             // D3D12 device is needed to be able to query amdxc and check for vkd3d-proton
+             ScopedCreatingD3DDevice scopedCreating {};
+             ScopedSkipVulkanHooks skipVulkanHooks {};
++            std::scoped_lock probeLock(probeDeviceMutex); // Held through localDevice's final Release.
+             ComPtr<ID3D12Device> localDevice;
+             auto createResult = pD3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&localDevice));
+ 
+diff --git a/OptiScaler/misc/IdentifyGpu.h b/OptiScaler/misc/IdentifyGpu.h
+index 8912ad23daccaccfd15ee2312409bc445dd61040..b9a057058cc72f9722899298a5f13771182fa7b9 100644
+--- a/OptiScaler/misc/IdentifyGpu.h
++++ b/OptiScaler/misc/IdentifyGpu.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <mutex>
+ #include <nvapi.h>
+ #include <optional>
+ #include <proxies/D3D12_Proxy.h>
+@@ -93,6 +94,9 @@ class IdentifyGpu
+     static void queryNvapi(GpuInformation& gpuInfo);
+ 
+   public:
++    // D3D12 can return the same device for the probe and a game creation on one adapter.
++    inline static std::recursive_mutex probeDeviceMutex {};
++
+     static void getHardwareAdapter(IDXGIFactory* InFactory, IDXGIAdapter** InAdapter,
+                                    D3D_FEATURE_LEVEL requiredFeatureLevel);
+ 
+diff --git a/docs/superpowers/evidence/2026-12-01-116/B4/report.md b/docs/superpowers/evidence/2026-12-01-116/B4/report.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..12f52b20065e751fa5c441214fd80535c04dc18e
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/B4/report.md
+@@ -0,0 +1,62 @@
++# B4 — D3D12 probu ve cihaz oluşturma
++
++**Durum** DONE. Pinned 1.1.5 RED 11 beklenen hata ve 6 geçen kontrol. İlk GREEN 17/17. Mevcut AMD COM sahipliği 7/7 ve DRED 3/3.
++
++## Üretim değişikliği
++
++- `OptiScaler/misc/IdentifyGpu.h:98` public `inline static std::recursive_mutex probeDeviceMutex` ve doğrudan `<mutex>` bağımlılığı.
++- `OptiScaler/misc/IdentifyGpu.cpp:431` prob, özgün cihaz oluşturma çağrısından önce kilidi alır. Kilit `localDevice` ComPtr'sinden önce ilan edildiği için ComPtr yıkımındaki son prob `Release` çağrısının dönüşüne kadar tutulur. AMD factory/intrinsics sahipliği, GPU cache güncellemesi ve diğer kod aynı.
++- `OptiScaler/hooks/D3D12_Hooks.cpp:2238` ve `:2416` her iki hook'ta normal Intel/diğer vendor oluşturması kilitli. Daniel host yolları, OpenGL driver erken yolu ve global `_creatingD3D12Device` factory erken yolu da yalnız dolu çıktı işaretçisi için kilitli. DRED çağrısı, yerel spoofing/creating kapsamları ve özgün çağrı argümanları korundu. Normal API yolunda mevcut `_creatingD3D12Device` bayrağı mevcut çağrı süresini işaretlemeye devam eder, kilit beklerken işaretlenmez.
++- Her iki hook'ta `ppDevice == nullptr` için özgün çağrı kilitsiz. Normal oluşturma çağrılarının kilidi sonuç logu, capture, Intel uzantısı, Streamline, `HookToDevice` ve cihaz listesi güncellemesinden önce biter. Yabancı COM referansı boşaltma veya yeni HostProgress/GuideProgress sarmalayıcısı eklenmedi. MIT Mochizuki runtime, Daniel ikilisi ve B3 kapsamı dışında kaldı.
++
++## Çalıştırılan komutlar ve kanıt
++
++Çalışma dizini `/workspace/lemmylevni-src`. Kabul edilmiş HEAD `13bd5b5e533f5710b3be05d6bdaff1a4c04a1ac7`. RED sürümü `b885f390ef6a8266ad364555c2e809855eb46ef7`, ağaç `b937e4c86efee330409c3d29990e09e9afa860a1`. RED'de Git nesnelerinden okunan üretim ve fixture bağımlılıkları kabul edilen HEAD ile bayt bazında eşit.
++
++```sh
++PYTHONDONTWRITEBYTECODE=1 python3 -B tests/test_d3d12_probe_serialization.py --out /tmp/lemmylevni116-evidence/B4/red --ref b885f390ef6a8266ad364555c2e809855eb46ef7
++PYTHONDONTWRITEBYTECODE=1 python3 -B tests/test_d3d12_probe_serialization.py --out /tmp/lemmylevni116-evidence/B4/green
++PYTHONDONTWRITEBYTECODE=1 python3 -B tests/test_gpu_capability_lifetime.py --out /tmp/lemmylevni116-evidence/B4/control-lifetime
++PYTHONDONTWRITEBYTECODE=1 python3 -B tests/test_dred_diagnostics102.py --out /tmp/lemmylevni116-evidence/B4/control-dred
++git diff --check
++```
++
++| Koşu | Çıkış | Sonuç |
++|---|---:|---|
++| Sabit 1.1.5 RED, üretim değişikliğinden önce | 1 | Derleme 0. On bir normal/erken/dolu çıktı yolu özgün çağrı sırasını ihlal etti. Altı boş çıktı yolu ve tüm test içi sahiplik, dönüş kodu, native çağrı sayısı ve capture kontrolleri geçti. |
++| İlk üretim adayı GREEN | 0 | Derleme 0. 17/17. On bir seri yol `probe_boundary_done=1 game_native_enter=2`, altı boş çıktı yolu prob kilitliyken `game_native_enter=1 probe_boundary_done=2`. İç içe API → factory senaryosu süre sınırı içinde bir API ve bir factory native çağrısıyla tamamlandı. |
++| Geçerli bağımsız sahiplik kontrolü | 0 | 7/7. Diğer thread'e ait sıfır, bir ve iki referans ile AMD factory/intrinsics başarısızlıkları ve destek sonuçları. |
++| DRED kontrolü | 0 | 3/3. Breadcrumb sınırı ve her iki hook'un özgün oluşturmadan önce DRED'i açması. |
++| `git diff --check` | 0 | Çıktı boş. |
++
++- RED ve GREEN aynı fixture baytlarıyla GCC 14.2 C++20, gerçek `std::recursive_mutex`, `-pthread`, AddressSanitizer ve UndefinedBehaviorSanitizer ile ayrı süreçlerde koştu. Vaka düzeyi üst sınır 10 saniye. Derleme komutu, çıkışlar, çıkarılan gövdelerin ve kaynakların SHA-256 değerleri `red/results.json` ve `green/results.json` içinde. Bu iki koşunun derleme günlükleri boş, vaka günlüklerinin tamamı tek sonuç satırı içeriyor.
++- Üretim düzenlenmeden önceki ilk fixture derleme denemesi aynı komutun `--out /tmp/lemmylevni116-evidence/B4/red-dev` varyantıydı. GCC, dokunulmamış Streamline dalındaki iki kullanılmayan yerel değişkeni `-Werror` nedeniyle reddetti. Sadece verbatim hook alıntısının çevresinde fixture düzeyinde `-Wunused-variable` bastırıldı. Pinned RED yukarıdaki başarılı derleme ve işlevsel başarısızlıklardır.
++- Kanıt kökü `/tmp/lemmylevni116-evidence/B4`. Derleme günlükleri, sonuç JSON dosyaları, vaka günlükleri, üretilen C++ kaynakları ve `self-review.log` korundu. Üretilen test ikilileri kaldırıldı. En büyük dosya yaklaşık 57 KB, toplam yaklaşık 205 KB.
++
++## Fixture sınırları
++
++- `tests/test_d3d12_probe_serialization.py` mevcut `block` çıkarıcısını kullanır. Tam `updateD3d12Capabilities`, `hkD3D12CreateDevice`, `hkCreateDevice`, `getAllGpus`, `getPrimaryGpu` ve `GetAmdCardInfo` gövdelerini derler. `IdentifyGpu.h` yalnız include ve pragma satırları çıkarılarak alınır. Gerçek kilit üyesi, cache mutex'i, GPU türleri, gerekli RAII kapsamları ve `_creatingD3D12Device` global bildirimi çalışır.
++- Win32 modül/simge araması, adapter/factory enumeration ve description, COM QI/AddRef/Release/ComPtr, AMD uzantıları, native giriş noktaları, host ve driver tanıma, yapılandırma/State'ın bağımlı alanları, spoof registry, Streamline, Intel uzantısı, DRED ve post-create hook bağlantısı CPU sınırlarında temsil edildi. Üretim çağrıları yönlendirir ve sonuçları işler. Native denetimler adapter, IID, feature level, özgün çağrı sayısı ve HRESULT'u ölçer. COM sahipliği gerçek artış/azalış sayaçlarıyla ölçülür. AMD probunun factory ve intrinsics arayüzleri aynı cihazı referanslar. Intel senaryolarında ayrı adapter LUID ve cihaz kullanılır.
++- Gerçek iki iş parçacığından biri probun COM `Release` sınırında, diğer vaka probun native oluşturma sınırında durdurulur. Ana thread, oyun hook'una giriş ve ilgili çağrı dalının ön sınırını bekler. Oyun thread'i gerçek public mutex'i `try_lock` ile gözlemler ve özgün native çağrının giriş sırası ölçülür. Başarılı capture akışında `HookToDevice` sırasında ayrı thread kilidin tekrar alınabildiğini doğrular. Aynı thread'de gerçek API hook'tan gerçek factory hook'a bir kez tekrar girilir.
++- Foreign-early vakası, var olan global bayrağı thread başlamadan önce `true` yapar. Doğal probun `hasD3d12Capabilities` yazımı, oyun thread'i açılmadan önce koşul değişkeniyle görünür hâle gelir. Fixture bu preexisting global alanlara yeni eşzamanlı yazma eklemez. Bu iki alanın genel eşzamanlılık semantiği B4 dışında.
++- CPU/Linux + SDK sınırları. Windows derlemesi/çalışması, fiziksel GPU ve oyun denemesi çalıştırılmadı. Tüm 53 CPU grubu, aday commit ve uzak geri okuma kontrolcü aşamasına ait. Aday kaynak bir kez değiştirildi. İşlevsel GREEN başarısızlığı yaşanmadı. Commit, stage, push veya ref değişikliği yapılmadı.
++
++## Değişen dosyaların SHA-256 değerleri
++
++| Dosya | Sabit RED/önce | GREEN |
++|---|---|---|
++| `OptiScaler/misc/IdentifyGpu.h` | `252541e7474bd1d3eff864c469cbf582068109a92cd8638b82dc90f15bdd4143` | `4f5bb38aae091d21678e4b70ca82f659bc9bfe4de7b52aa23cb864f3f280cf94` |
++| `OptiScaler/misc/IdentifyGpu.cpp` | `03929c4821f86c31dcc3b5be6180a100802cd089537aa42df210086c955183a5` | `e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1` |
++| `OptiScaler/hooks/D3D12_Hooks.cpp` | `dacd605f407621741c7cd629d408ae3161a9a1715c9f855e459725229fd701bf` | `799e0494e25f5af8358299b0899fb3d4d8444926cfc2e7da45c5777fd093f20e` |
++| `tests/d3d12_probe_serialization.cpp.in` | Yeni, RED ile aynı | `7c8cee14ac92fa2c47f9fadd9012f195e4e61c88eee614e7cce3b2f6fdd2cf36` |
++| `tests/test_d3d12_probe_serialization.py` | Yeni, RED ile aynı | `65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12` |
++
++## Upstream ve özdenetim
++
++Ported-from: janblade/OptiScaler-F5-DLSSNR-Multipass@fdab85b46187a2a741c4c9c14093b9d2f345c289 (adapted)
++
++Janblade commitinin kaynağı `optiscaler/OptiScaler@e5898939b309ade80244a6665def7cd2aaf2a962`. Her iki SHA ve uzak depo yerel salt okunur klonlardan doğrulandı.
++
++- **Alınan** public recursive mutex, device ComPtr'nin ömrünü kapsayan prob kilidi ve iki özgün create çağrısına dar kilit kapsamı. Daniel host, OpenGL ve global-bayraklı factory erken dönüşleri yerel koda uyarlanarak örtüldü.
++- **Atlanan** upstream'in refcount boşaltma gerekçesi ve ona bağlı önceki amdxc64 onarım kodu, upstream algılama/capture düzeni ve yerel `ScopedSkipSpoofingGlobal` yerini değiştirecek thread-scope farkı. Upstream create argümanları ya da yerel vendor/feature-level seçimi değiştirilmedi.
++- `self-review.log` iki hook'ta sonuç logundan sonraki her baytın, mevcut null-output bloklarının ve özgün erken dönüş sayılarının korunduğunu gösterir. Prod prob dosyasında tek kilit satırı, header'da yalnız include ve public üye eklendi. Yeni kaynak veya imza eksikliği yok. Açık kapsam kısıtları native Windows/driver ve oyun doğrulamasıdır.
+diff --git a/docs/superpowers/evidence/2026-12-01-116/B4/targeted.json b/docs/superpowers/evidence/2026-12-01-116/B4/targeted.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..bdf11de196b7524c54f3c15679a49554d6810356
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/B4/targeted.json
+@@ -0,0 +1,895 @@
++{
++  "item": "B4",
++  "parent_revision": "13bd5b5e533f5710b3be05d6bdaff1a4c04a1ac7",
++  "base_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++  "acceptance_attempt": 1,
++  "runs": {
++    "control-dred/results.json": {
++      "passed": true,
++      "cases": [
++        {
++          "name": "65536 ring and UINT_MAX counter bounds",
++          "passed": true,
++          "exit": 0
++        },
++        {
++          "name": "static HRESULT hkD3D12CreateDevice(",
++          "passed": true
++        },
++        {
++          "name": "static HRESULT hkCreateDevice(",
++          "passed": true
++        }
++      ],
++      "hardware_executed": false,
++      "scope": "production breadcrumb loop and before-create hook ordering"
++    },
++    "control-lifetime/results.json": {
++      "passed": true,
++      "compile_exit_code": 0,
++      "compile_command": [
++        "c++",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-Wall",
++        "-Wextra",
++        "-Werror",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-omit-frame-pointer",
++        "-fno-pie",
++        "-no-pie",
++        "-pthread",
++        "/tmp/lemmylevni116-evidence/B4/control-lifetime/gpu_capability_lifetime.cpp",
++        "-o",
++        "/tmp/lemmylevni116-evidence/B4/control-lifetime/gpu_capability_lifetime"
++      ],
++      "cases": [
++        {
++          "case": "supported-no-overlap",
++          "exit_code": 0,
++          "output": "supported-no-overlap external_owners=0 refs_after_probe=0 destroyed_with_owner=0 release_after_death=0 fp8=1 factory_live=0 intrinsics_live=0 result=PASS\n"
++        },
++        {
++          "case": "unsupported-no-overlap",
++          "exit_code": 0,
++          "output": "unsupported-no-overlap external_owners=0 refs_after_probe=0 destroyed_with_owner=0 release_after_death=0 fp8=0 factory_live=0 intrinsics_live=0 result=PASS\n"
++        },
++        {
++          "case": "parallel-one-owner",
++          "exit_code": 0,
++          "output": "parallel-one-owner external_owners=1 refs_after_probe=1 destroyed_with_owner=0 release_after_death=0 fp8=1 factory_live=0 intrinsics_live=0 result=PASS\n"
++        },
++        {
++          "case": "parallel-device-and-queue",
++          "exit_code": 0,
++          "output": "parallel-device-and-queue external_owners=2 refs_after_probe=2 destroyed_with_owner=0 release_after_death=0 fp8=1 factory_live=0 intrinsics_live=0 result=PASS\n"
++        },
++        {
++          "case": "factory-failure-owner",
++          "exit_code": 0,
++          "output": "factory-failure-owner external_owners=1 refs_after_probe=1 destroyed_with_owner=0 release_after_death=0 fp8=0 factory_live=0 intrinsics_live=0 result=PASS\n"
++        },
++        {
++          "case": "intrinsics-failure-owner",
++          "exit_code": 0,
++          "output": "intrinsics-failure-owner external_owners=1 refs_after_probe=1 destroyed_with_owner=0 release_after_death=0 fp8=0 factory_live=0 intrinsics_live=0 result=PASS\n"
++        },
++        {
++          "case": "unsupported-owner",
++          "exit_code": 0,
++          "output": "unsupported-owner external_owners=1 refs_after_probe=1 destroyed_with_owner=0 release_after_death=0 fp8=0 factory_live=0 intrinsics_live=0 result=PASS\n"
++        }
++      ],
++      "production_sha256": {
++        "OptiScaler/misc/IdentifyGpu.cpp": "e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1"
++      },
++      "extracted_probe_sha256": "f7cf5d8904552459c9967749784ea6c25b91c189173b24dd3708fe78ec806ede",
++      "fixture_sha256": "56f07a2d38d453762a260d8eec86ff14623930fcb1a404b718b7d6e40e96f021",
++      "windows_executed": false,
++      "gpu_executed": false,
++      "real_driver_executed": false,
++      "scope": "Exact production AMD capability probe; real CPU thread acquires independent device refs; counted COM/AMD boundaries, not native Windows or crash causality proof"
++    },
++    "green/results.json": {
++      "head": "13bd5b5e533f5710b3be05d6bdaff1a4c04a1ac7",
++      "revision": "working tree",
++      "source_sha256": {
++        "OptiScaler/misc/IdentifyGpu.h": "4f5bb38aae091d21678e4b70ca82f659bc9bfe4de7b52aa23cb864f3f280cf94",
++        "OptiScaler/misc/IdentifyGpu.cpp": "e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1",
++        "OptiScaler/hooks/D3D12_Hooks.cpp": "799e0494e25f5af8358299b0899fb3d4d8444926cfc2e7da45c5777fd093f20e",
++        "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++        "OptiScaler/OptiTypes.h": "818d4dda3b3b9edb47c923af47e640425758a8b7f5b40ece6fc3ed9b9521064b"
++      },
++      "extracted_sha256": {
++        "TYPES": "4329d26537fb1b6a83a129a35154149cad3be1a5791edd400554c123ae120944",
++        "IDENTIFY": "e6682838ee6d7e5f9533aac779f9f226aa031114b3c9016e71668928e8a6cd48",
++        "SCOPES": "4bc7c95b36fd5080c37a2350cd44c7efaf8d08eae3b9228c7bfd86211d55fec2",
++        "PROBE": "f9fe7ffdd2c8db66d2706c04a537ba0401cd1d35c488c5d204bb87530eec809c",
++        "HOOK_GLOBALS": "fe6f47899b1b6812d595610b78bc336d4a2670d689073a1b9bc8639f8707ff34",
++        "HOOKS": "80ef6b7ed292eab0293a792378e7b9ead48a7625c75a18732b7f8f6d482ad99c"
++      },
++      "fixture_sha256": {
++        "d3d12_probe_serialization.cpp.in": "7c8cee14ac92fa2c47f9fadd9012f195e4e61c88eee614e7cce3b2f6fdd2cf36",
++        "test_d3d12_probe_serialization.py": "65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12"
++      },
++      "generated_sha256": "a7697dbbd947555252a356c2647abb597fa0fe0352fce10c30e3984136dbcc0b",
++      "compile_command": [
++        "c++",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-Wall",
++        "-Wextra",
++        "-Werror",
++        "-pthread",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-omit-frame-pointer",
++        "-fno-pie",
++        "-no-pie",
++        "-I",
++        "/workspace/lemmylevni-src/OptiScaler/include",
++        "-I",
++        "/workspace/lemmylevni-src/external/magic_enum/include",
++        "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization.cpp",
++        "-o",
++        "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization"
++      ],
++      "compile_exit": 0,
++      "run_env": {
++        "ASAN_OPTIONS": "detect_leaks=0",
++        "DXIL_SPIRV_CONFIG": ""
++      },
++      "passed": 17,
++      "failed": 0,
++      "cases": [
++        {
++          "case": "api-amd",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "api-amd",
++            "api"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "api-intel",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "api-intel",
++            "api",
++            "intel"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-amd",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "factory-amd",
++            "factory"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-intel",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "factory-intel",
++            "factory",
++            "intel"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "api-daniel",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "api-daniel",
++            "api-host"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-daniel",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "factory-daniel",
++            "factory-host"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "api-opengl",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "api-opengl",
++            "opengl"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-foreign-early",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "factory-foreign-early",
++            "foreign"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "probe-native-create",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "probe-native-create",
++            "api",
++            "probe-create"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-native-failure",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "factory-native-failure",
++            "factory",
++            "failure"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "nested-factory",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "nested-factory",
++            "api",
++            "nested"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "api-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "api-null",
++            "api",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "factory-null",
++            "factory",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "api-daniel-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "api-daniel-null",
++            "api-host",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-daniel-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "factory-daniel-null",
++            "factory-host",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "api-opengl-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "api-opengl-null",
++            "opengl",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-foreign-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/green/d3d12_probe_serialization",
++            "factory-foreign-null",
++            "foreign",
++            "null"
++          ],
++          "exit": 0
++        }
++      ],
++      "windows_executed": false,
++      "gpu_executed": false
++    },
++    "red/results.json": {
++      "head": "13bd5b5e533f5710b3be05d6bdaff1a4c04a1ac7",
++      "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++      "source_sha256": {
++        "OptiScaler/misc/IdentifyGpu.h": "252541e7474bd1d3eff864c469cbf582068109a92cd8638b82dc90f15bdd4143",
++        "OptiScaler/misc/IdentifyGpu.cpp": "03929c4821f86c31dcc3b5be6180a100802cd089537aa42df210086c955183a5",
++        "OptiScaler/hooks/D3D12_Hooks.cpp": "dacd605f407621741c7cd629d408ae3161a9a1715c9f855e459725229fd701bf",
++        "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++        "OptiScaler/OptiTypes.h": "818d4dda3b3b9edb47c923af47e640425758a8b7f5b40ece6fc3ed9b9521064b"
++      },
++      "extracted_sha256": {
++        "TYPES": "4329d26537fb1b6a83a129a35154149cad3be1a5791edd400554c123ae120944",
++        "IDENTIFY": "34e223b55baed1533cc703de92dff7d9059fa678f32fdacc667e56b694bfce0f",
++        "SCOPES": "4bc7c95b36fd5080c37a2350cd44c7efaf8d08eae3b9228c7bfd86211d55fec2",
++        "PROBE": "18a202e643d70b4b355acee8b24e8a316d95ed3c7144c97813b2dd6ed93c2aff",
++        "HOOK_GLOBALS": "fe6f47899b1b6812d595610b78bc336d4a2670d689073a1b9bc8639f8707ff34",
++        "HOOKS": "dd7bfa55e64ccaf49ca79fcef3791f368b81368aa1db0fa4f121e5980d977d66"
++      },
++      "fixture_sha256": {
++        "d3d12_probe_serialization.cpp.in": "7c8cee14ac92fa2c47f9fadd9012f195e4e61c88eee614e7cce3b2f6fdd2cf36",
++        "test_d3d12_probe_serialization.py": "65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12"
++      },
++      "generated_sha256": "3c47fa55d74200e9b44b655c5c6e828427176fc7adeba252ab3bdc0be69e85cf",
++      "compile_command": [
++        "c++",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-Wall",
++        "-Wextra",
++        "-Werror",
++        "-pthread",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-omit-frame-pointer",
++        "-fno-pie",
++        "-no-pie",
++        "-I",
++        "/workspace/lemmylevni-src/OptiScaler/include",
++        "-I",
++        "/workspace/lemmylevni-src/external/magic_enum/include",
++        "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization.cpp",
++        "-o",
++        "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization"
++      ],
++      "compile_exit": 0,
++      "run_env": {
++        "ASAN_OPTIONS": "detect_leaks=0",
++        "DXIL_SPIRV_CONFIG": ""
++      },
++      "passed": 6,
++      "failed": 11,
++      "cases": [
++        {
++          "case": "api-amd",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "api-amd",
++            "api"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "api-intel",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "api-intel",
++            "api",
++            "intel"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "factory-amd",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "factory-amd",
++            "factory"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "factory-intel",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "factory-intel",
++            "factory",
++            "intel"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "api-daniel",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "api-daniel",
++            "api-host"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "factory-daniel",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "factory-daniel",
++            "factory-host"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "api-opengl",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "api-opengl",
++            "opengl"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "factory-foreign-early",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "factory-foreign-early",
++            "foreign"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "probe-native-create",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "probe-native-create",
++            "api",
++            "probe-create"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "factory-native-failure",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "factory-native-failure",
++            "factory",
++            "failure"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "nested-factory",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "nested-factory",
++            "api",
++            "nested"
++          ],
++          "exit": 1
++        },
++        {
++          "case": "api-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "api-null",
++            "api",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "factory-null",
++            "factory",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "api-daniel-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "api-daniel-null",
++            "api-host",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-daniel-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "factory-daniel-null",
++            "factory-host",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "api-opengl-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "api-opengl-null",
++            "opengl",
++            "null"
++          ],
++          "exit": 0
++        },
++        {
++          "case": "factory-foreign-null",
++          "command": [
++            "/tmp/lemmylevni116-evidence/B4/red/d3d12_probe_serialization",
++            "factory-foreign-null",
++            "foreign",
++            "null"
++          ],
++          "exit": 0
++        }
++      ],
++      "windows_executed": false,
++      "gpu_executed": false
++    },
++    "red-dev/results.json": {
++      "head": "13bd5b5e533f5710b3be05d6bdaff1a4c04a1ac7",
++      "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++      "source_sha256": {
++        "OptiScaler/misc/IdentifyGpu.h": "252541e7474bd1d3eff864c469cbf582068109a92cd8638b82dc90f15bdd4143",
++        "OptiScaler/misc/IdentifyGpu.cpp": "03929c4821f86c31dcc3b5be6180a100802cd089537aa42df210086c955183a5",
++        "OptiScaler/hooks/D3D12_Hooks.cpp": "dacd605f407621741c7cd629d408ae3161a9a1715c9f855e459725229fd701bf",
++        "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++        "OptiScaler/OptiTypes.h": "818d4dda3b3b9edb47c923af47e640425758a8b7f5b40ece6fc3ed9b9521064b"
++      },
++      "extracted_sha256": {
++        "TYPES": "4329d26537fb1b6a83a129a35154149cad3be1a5791edd400554c123ae120944",
++        "IDENTIFY": "34e223b55baed1533cc703de92dff7d9059fa678f32fdacc667e56b694bfce0f",
++        "SCOPES": "4bc7c95b36fd5080c37a2350cd44c7efaf8d08eae3b9228c7bfd86211d55fec2",
++        "PROBE": "18a202e643d70b4b355acee8b24e8a316d95ed3c7144c97813b2dd6ed93c2aff",
++        "HOOK_GLOBALS": "fe6f47899b1b6812d595610b78bc336d4a2670d689073a1b9bc8639f8707ff34",
++        "HOOKS": "dd7bfa55e64ccaf49ca79fcef3791f368b81368aa1db0fa4f121e5980d977d66"
++      },
++      "fixture_sha256": {
++        "d3d12_probe_serialization.cpp.in": "4a119263c22ed0342775f123418fca67ea39bc9d32ceb35607f6fbb897ebc57e",
++        "test_d3d12_probe_serialization.py": "65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12"
++      },
++      "generated_sha256": "31c444630a16472cd9d1af805dd980b34b3e14a7470bb178eec4fa10920bfe97",
++      "compile_command": [
++        "c++",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-Wall",
++        "-Wextra",
++        "-Werror",
++        "-pthread",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-omit-frame-pointer",
++        "-fno-pie",
++        "-no-pie",
++        "-I",
++        "/workspace/lemmylevni-src/OptiScaler/include",
++        "-I",
++        "/workspace/lemmylevni-src/external/magic_enum/include",
++        "/tmp/lemmylevni116-evidence/B4/red-dev/d3d12_probe_serialization.cpp",
++        "-o",
++        "/tmp/lemmylevni116-evidence/B4/red-dev/d3d12_probe_serialization"
++      ],
++      "compile_exit": 1,
++      "run_env": {
++        "ASAN_OPTIONS": "detect_leaks=0",
++        "DXIL_SPIRV_CONFIG": ""
++      },
++      "passed": 0,
++      "failed": 0,
++      "cases": [],
++      "windows_executed": false,
++      "gpu_executed": false
++    }
++  },
++  "source_sha256": {
++    "OptiScaler/misc/IdentifyGpu.h": "4f5bb38aae091d21678e4b70ca82f659bc9bfe4de7b52aa23cb864f3f280cf94",
++    "OptiScaler/misc/IdentifyGpu.cpp": "e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1",
++    "OptiScaler/hooks/D3D12_Hooks.cpp": "799e0494e25f5af8358299b0899fb3d4d8444926cfc2e7da45c5777fd093f20e",
++    "tests/d3d12_probe_serialization.cpp.in": "7c8cee14ac92fa2c47f9fadd9012f195e4e61c88eee614e7cce3b2f6fdd2cf36",
++    "tests/test_d3d12_probe_serialization.py": "65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12"
++  },
++  "evidence_root": "/tmp/lemmylevni116-evidence/B4",
++  "raw_evidence": [
++    {
++      "path": "control-dred/bounds.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "control-dred/dred-bounds.cpp",
++      "bytes": 1827,
++      "sha256": "cf77b290fa3921629a031e6f94d869698912b850d5053939dd45358f7b2e0ce2"
++    },
++    {
++      "path": "control-dred/results.json",
++      "bytes": 417,
++      "sha256": "3172eeb3b1eee72444aa23284c1d19e36439ee431a79778fe24eb5bd5cf803b1"
++    },
++    {
++      "path": "control-lifetime/compile.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "control-lifetime/factory-failure-owner.log",
++      "bytes": 155,
++      "sha256": "0092592d5d276e444a132ff79beb33e37c47149f357e2171c2fab950d62c01c6"
++    },
++    {
++      "path": "control-lifetime/gpu_capability_lifetime.cpp",
++      "bytes": 7049,
++      "sha256": "7ec1baff4c0d029a8793c56708ef9bcfe8b50f9cd22e62e136d738b7bccee709"
++    },
++    {
++      "path": "control-lifetime/intrinsics-failure-owner.log",
++      "bytes": 158,
++      "sha256": "0acaf2ba17841cda139f6cb4870ead750076f41c0f3bc77df334f48e80fc3b40"
++    },
++    {
++      "path": "control-lifetime/parallel-device-and-queue.log",
++      "bytes": 159,
++      "sha256": "1007379fb7ba7b7ad657fc801c0c0e5f8978fe6058b5773457abe6f12aa7fbc6"
++    },
++    {
++      "path": "control-lifetime/parallel-one-owner.log",
++      "bytes": 152,
++      "sha256": "b85601e62d9fd21815f975b65854d0a4c804fb83a475df6b33c0f6c7ee3be23b"
++    },
++    {
++      "path": "control-lifetime/results.json",
++      "bytes": 2828,
++      "sha256": "730d6ece6b35e099f71e817dfa58e4498a1262aa7b01ee8303479cfcb6f9d799"
++    },
++    {
++      "path": "control-lifetime/supported-no-overlap.log",
++      "bytes": 154,
++      "sha256": "9943e532a9cf04d3fee95301df11924a0d417b364e948b7eab59e4b966b9fe70"
++    },
++    {
++      "path": "control-lifetime/unsupported-no-overlap.log",
++      "bytes": 156,
++      "sha256": "748d1aeb2a9a9677068de9e41ed37fe9403260d297e0bd751e2bf2ec685ca15f"
++    },
++    {
++      "path": "control-lifetime/unsupported-owner.log",
++      "bytes": 151,
++      "sha256": "326bde92d58e75463b436a0f8359a7cd42528fd37997318718357b582a5ef018"
++    },
++    {
++      "path": "green/api-amd.log",
++      "bytes": 189,
++      "sha256": "49859bc94b31e8c1acdc2a1347ff0fb8e94f7ee3db8e2e92683760824e827589"
++    },
++    {
++      "path": "green/api-daniel-null.log",
++      "bytes": 197,
++      "sha256": "aef231447cad6e94c5e39606df40c24590e4a5117e76a4ddc357a6d78049cf6c"
++    },
++    {
++      "path": "green/api-daniel.log",
++      "bytes": 192,
++      "sha256": "2f46d5f586cbf89c22584d2a346c0c30341199e90a2f4a861b011401be35e170"
++    },
++    {
++      "path": "green/api-intel.log",
++      "bytes": 191,
++      "sha256": "aeb886392859b172aa024c09ed5853740f9b794669b22e8aec0f8801a50ea962"
++    },
++    {
++      "path": "green/api-null.log",
++      "bytes": 190,
++      "sha256": "cfc025a96fe32ededc2087cf883f1a665e2c2ef494bf320380564aba7de7336c"
++    },
++    {
++      "path": "green/api-opengl-null.log",
++      "bytes": 197,
++      "sha256": "f5bcaf0a5bb6924000d67387dc4078bb5e08bccfde2517ed1198af9e4ef529ff"
++    },
++    {
++      "path": "green/api-opengl.log",
++      "bytes": 192,
++      "sha256": "a28df7e7f06e5ecfe267fd9b8b9b3e71f982f76c1cc76f5e0129a0c660862b47"
++    },
++    {
++      "path": "green/compile.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "green/d3d12_probe_serialization.cpp",
++      "bytes": 56815,
++      "sha256": "a7697dbbd947555252a356c2647abb597fa0fe0352fce10c30e3984136dbcc0b"
++    },
++    {
++      "path": "green/factory-amd.log",
++      "bytes": 193,
++      "sha256": "4523e2bd5b6d40db7652129bcf2b4cf59678a51af5a453d07bcd713ea8c6a791"
++    },
++    {
++      "path": "green/factory-daniel-null.log",
++      "bytes": 201,
++      "sha256": "ce4c3fbddbd2800105716b2cef5cbc73304370dcc44ef51e4ecbf4c052a17971"
++    },
++    {
++      "path": "green/factory-daniel.log",
++      "bytes": 196,
++      "sha256": "26b1b46d2d1addd2c29769f40c418b2a5693afbffe6a3ce0ba524fc69e99d955"
++    },
++    {
++      "path": "green/factory-foreign-early.log",
++      "bytes": 203,
++      "sha256": "8dc96c88b405b3da96a97c9593fb35c5f7eff8a6dcb6dd8b5702d07fe2ed9186"
++    },
++    {
++      "path": "green/factory-foreign-null.log",
++      "bytes": 202,
++      "sha256": "82c022a1c278515975d314fb12fea0f9066ca03626d10cd424f20c1aa054c4de"
++    },
++    {
++      "path": "green/factory-intel.log",
++      "bytes": 195,
++      "sha256": "c8aa393982ba5229a6bce6497a64c61aa8ca84eed3d51dcf7fd782690e3e9bfc"
++    },
++    {
++      "path": "green/factory-native-failure.log",
++      "bytes": 204,
++      "sha256": "9e2b862e7b66dd9212759e6137b498b67b48b9f37005b1d85d3df8d54b31e388"
++    },
++    {
++      "path": "green/factory-null.log",
++      "bytes": 194,
++      "sha256": "4dad42faebfe969583ca821ff15903fceda22436899522405470293907e317f7"
++    },
++    {
++      "path": "green/nested-factory.log",
++      "bytes": 196,
++      "sha256": "86cd2aa89f91d1c64a261c3f8f982c58abdff650e65e456ff6019e04ea93def6"
++    },
++    {
++      "path": "green/probe-native-create.log",
++      "bytes": 201,
++      "sha256": "09174025160fdca299b22799ddcdc7e3b050a69c5a2aea61c575eb970bbd34aa"
++    },
++    {
++      "path": "green/results.json",
++      "bytes": 5947,
++      "sha256": "aac59f5f63c4c46f16de6a8451a219f66c81b2e832c2716f8d5cb45860ab5848"
++    },
++    {
++      "path": "red/api-amd.log",
++      "bytes": 189,
++      "sha256": "f406aa14bb12f7d3dedb3adf0f203b03e9caebcbc0d9f06c3697bf1b1d6ca318"
++    },
++    {
++      "path": "red/api-daniel-null.log",
++      "bytes": 197,
++      "sha256": "10e65582e0978a79168201cb2d402583ce40e6f0d22096adf5fe6cd0c9413c07"
++    },
++    {
++      "path": "red/api-daniel.log",
++      "bytes": 192,
++      "sha256": "540a7e484c92fb5a32970c911d720be5629703f0739e3bdd7b0e573d9db46859"
++    },
++    {
++      "path": "red/api-intel.log",
++      "bytes": 191,
++      "sha256": "81fb9b999f19c9fe662b3f598d4013715a2ed5bcec751e77a14edd4acad0365f"
++    },
++    {
++      "path": "red/api-null.log",
++      "bytes": 190,
++      "sha256": "715a16ef8cfe27f844c39b8b6b6541f93941cf73a26ebc3514c24dfad68090a6"
++    },
++    {
++      "path": "red/api-opengl-null.log",
++      "bytes": 197,
++      "sha256": "e84524ed1a48a38dc3221d170f653f40eb50d4a692d62de1d8394eb8c39ed252"
++    },
++    {
++      "path": "red/api-opengl.log",
++      "bytes": 192,
++      "sha256": "958b45ce213d1793921c21ea17d6f0e76e01ac0009e463ad2c3cb6b23ed84896"
++    },
++    {
++      "path": "red/compile.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "red/d3d12_probe_serialization.cpp",
++      "bytes": 55698,
++      "sha256": "3c47fa55d74200e9b44b655c5c6e828427176fc7adeba252ab3bdc0be69e85cf"
++    },
++    {
++      "path": "red/factory-amd.log",
++      "bytes": 193,
++      "sha256": "e03ab1d00e7930d9699bbb5a6a49c65eadeb559c23a1fadc40ef48806a6c9673"
++    },
++    {
++      "path": "red/factory-daniel-null.log",
++      "bytes": 201,
++      "sha256": "4d67151cb39c5c6c314b14c6013f532a4230f3d6807d34b8b134c5d8161c6455"
++    },
++    {
++      "path": "red/factory-daniel.log",
++      "bytes": 196,
++      "sha256": "92f9d8907f3b6dc0a7eab2bd1635d87fab42415ed8afb45f46baf9b3936be881"
++    },
++    {
++      "path": "red/factory-foreign-early.log",
++      "bytes": 203,
++      "sha256": "ed0fdf2a31ea96aa4984414db5975168f1a080bafbd295b529d560c8e86fd80a"
++    },
++    {
++      "path": "red/factory-foreign-null.log",
++      "bytes": 202,
++      "sha256": "3b76214f3b6dc1f0327e537ee8bf2f5c06293b12bebdb4759033d530d05adceb"
++    },
++    {
++      "path": "red/factory-intel.log",
++      "bytes": 195,
++      "sha256": "c0dd29325f3e10d5f34e2558a2a2c181115ba13f97ee9c8bc52abf4201cff268"
++    },
++    {
++      "path": "red/factory-native-failure.log",
++      "bytes": 204,
++      "sha256": "0f3e8d83fe21ea08297a2450ca5af3a8fb71e61eaf27a4eb4ad9c72f0062c4aa"
++    },
++    {
++      "path": "red/factory-null.log",
++      "bytes": 194,
++      "sha256": "661708eae155b3a7efbb238cf7077d6b241a6390484cf2d7faf30817638b62dc"
++    },
++    {
++      "path": "red/nested-factory.log",
++      "bytes": 196,
++      "sha256": "615b01a75c577a28978f9b1815591bad0156593f223e953220edd2b9310d2bca"
++    },
++    {
++      "path": "red/probe-native-create.log",
++      "bytes": 201,
++      "sha256": "46234a21798c1ed793c3a143adc53e22df9f497f6882dc4068ca99bcf37f8b45"
++    },
++    {
++      "path": "red/results.json",
++      "bytes": 5937,
++      "sha256": "390df551896b5925afca68d0d0760e4c7dc640ec3402c0278dfb8d1bcf2f9284"
++    },
++    {
++      "path": "red-dev/compile.log",
++      "bytes": 749,
++      "sha256": "662bc9c7268e09b38a1fde70db93082bcf81d2781599b9e8c805aa270864877f"
++    },
++    {
++      "path": "red-dev/d3d12_probe_serialization.cpp",
++      "bytes": 54878,
++      "sha256": "31c444630a16472cd9d1af805dd980b34b3e14a7470bb178eec4fa10920bfe97"
++    },
++    {
++      "path": "red-dev/results.json",
++      "bytes": 2274,
++      "sha256": "5d37a5dcfe12efb82abe34066618516fc25dc0d224b36ff0833d8c9e93e2f626"
++    },
++    {
++      "path": "self-review.log",
++      "bytes": 1966,
++      "sha256": "a2f3f22342b5457c78de384e93fd05de33642624f8beb5a4eb29d594ee61c333"
++    }
++  ],
++  "self_review": "OptiScaler/hooks/D3D12_Hooks.cpp dacd605f407621741c7cd629d408ae3161a9a1715c9f855e459725229fd701bf 799e0494e25f5af8358299b0899fb3d4d8444926cfc2e7da45c5777fd093f20e\nOptiScaler/misc/IdentifyGpu.cpp 03929c4821f86c31dcc3b5be6180a100802cd089537aa42df210086c955183a5 e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1\nOptiScaler/misc/IdentifyGpu.h 252541e7474bd1d3eff864c469cbf582068109a92cd8638b82dc90f15bdd4143 4f5bb38aae091d21678e4b70ca82f659bc9bfe4de7b52aa23cb864f3f280cf94\nOptiScaler/State.h ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a\nOptiScaler/OptiTypes.h 818d4dda3b3b9edb47c923af47e640425758a8b7f5b40ece6fc3ed9b9521064b 818d4dda3b3b9edb47c923af47e640425758a8b7f5b40ece6fc3ed9b9521064b\nOptiScaler/include/device_info/device_info.hpp 3694b243667cb9251f7f46c0989c8f066472ee87b7afc46e93e65f38c7322344 3694b243667cb9251f7f46c0989c8f066472ee87b7afc46e93e65f38c7322344\nexternal/magic_enum/include/magic_enum/magic_enum.hpp b500dd3d02e86de745aa3c63e758ea368a54597d50f0d895c1f471774f1e67ed b500dd3d02e86de745aa3c63e758ea368a54597d50f0d895c1f471774f1e67ed\ntests/test_custom_fg_runtime.py 6582ff17c687af5aa66fed7a29a7ffdf99840f7ac004a3a9ecbf9c8b0639f32f 6582ff17c687af5aa66fed7a29a7ffdf99840f7ac004a3a9ecbf9c8b0639f32f\ntests/d3d12_probe_serialization.cpp.in - 7c8cee14ac92fa2c47f9fadd9012f195e4e61c88eee614e7cce3b2f6fdd2cf36\ntests/test_d3d12_probe_serialization.py - 65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12\nstatic HRESULT hkD3D12CreateDevice( unchanged post-create and original null path a68deead82f2e3a7b27184a941fb1a733e71e7675623cfcfec866c0160072820\nstatic HRESULT hkCreateDevice( unchanged post-create and original null path 5b577de5e7e4ec071433f6ddec226930962a830cfc23687534afe804be656fda\nProbe entire file unchanged apart from one lock declaration before localDevice.\nHeader only adds the direct mutex include and requested public declaration.\n",
++  "canonical_cpu_pending": true,
++  "independent_review_pending": true,
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false
++}
+diff --git a/tests/d3d12_probe_serialization.cpp.in b/tests/d3d12_probe_serialization.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..86fdd79f35b40de4f85aaf29d319c2b557dfa30f
+--- /dev/null
++++ b/tests/d3d12_probe_serialization.cpp.in
+@@ -0,0 +1,594 @@
++#include <atomic>
++#include <cassert>
++#include <chrono>
++#include <condition_variable>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <cwchar>
++#include <filesystem>
++#include <format>
++#include <mutex>
++#include <string>
++#include <string_view>
++#include <thread>
++#include <vector>
++#include <device_info/device_info.hpp>
++#include <magic_enum/magic_enum.hpp>
++
++using namespace std::chrono_literals;
++using HRESULT = int32_t;
++using ULONG = uint32_t;
++using UINT = uint32_t;
++using UINT32 = uint32_t;
++using UINT64 = uint64_t;
++using HMODULE = const void*;
++constexpr HRESULT S_OK = 0, S_FALSE = 1, E_FAIL = -1;
++#define SUCCEEDED(value) ((value) >= 0)
++#define FAILED(value) ((value) < 0)
++#define MIDL_INTERFACE(uuid) struct
++#define STDMETHODCALLTYPE
++#define __uuidof(object) Interface::DxgiFactory
++#define IID_PPV_ARGS(address) InterfaceOf(address), reinterpret_cast<void**>(address)
++#define _ReturnAddress() nullptr
++// Retain format checks and consumption of log arguments outside the sync test.
++#define LOG_TRACE(...) (void)std::format(__VA_ARGS__)
++#define LOG_DEBUG(...) (void)std::format(__VA_ARGS__)
++#define LOG_INFO(...) (void)std::format(__VA_ARGS__)
++#define LOG_WARN(...) (void)std::format(__VA_ARGS__)
++#define LOG_ERROR(...) (void)std::format(__VA_ARGS__)
++
++namespace spdlog { void info(const std::string&) {} }
++
++struct LUID { uint32_t LowPart; int32_t HighPart; };
++struct NV_GPU_ARCH_INFO {};
++struct ID3D12CommandQueue;
++struct ID3D12Resource;
++struct VkPhysicalDeviceFeatures2;
++using VkInstance = void*;
++using VkPhysicalDevice = void*;
++using VkDevice = void*;
++using VkQueue = void*;
++using PFN_vkGetInstanceProcAddr = void*;
++using VkImageLayout = unsigned;
++using D3D12_RESOURCE_STATES = unsigned;
++enum D3D_FEATURE_LEVEL {
++    D3D_FEATURE_LEVEL_1_0_CORE = 0x1000,
++    D3D_FEATURE_LEVEL_11_0 = 0xb000,
++    D3D_FEATURE_LEVEL_12_0 = 0xc000,
++};
++enum class Interface { Device, DxgiFactory, Adapter, Interop, AmdFactory, AmdIntrinsics };
++using REFIID = Interface;
++
++struct IUnknown {
++    // One standing reference belongs to the fixture until both threads complete.
++    std::atomic<ULONG> refs{1};
++    virtual HRESULT QueryInterface(REFIID, void** output) { *output = nullptr; return E_FAIL; }
++    virtual ULONG AddRef() { return ++refs; }
++    virtual ULONG Release() { assert(refs > 0); return --refs; }
++    virtual ~IUnknown() = default;
++};
++
++template<class T> class ComPtr {
++    T* value = nullptr;
++
++  public:
++    ComPtr() = default;
++    ComPtr(const ComPtr&) = delete;
++    ComPtr& operator=(const ComPtr&) = delete;
++    ~ComPtr() { if (value) value->Release(); }
++    T* Get() const { return value; }
++    T* operator->() const { return value; }
++    explicit operator bool() const { return value != nullptr; }
++    T** GetAddressOf() { assert(!value); return &value; }
++    T** operator&() { return GetAddressOf(); }
++};
++
++// @TYPES@
++
++struct ID3D12Device : IUnknown {
++    ULONG Release() override;
++};
++struct DXGI_ADAPTER_DESC {
++    wchar_t Description[128] = L"Test adapter";
++    UINT VendorId = VendorId::AMD;
++    LUID AdapterLuid{31, 7};
++};
++struct IDXGIAdapter : IUnknown {
++    DXGI_ADAPTER_DESC desc;
++    HRESULT GetDesc(DXGI_ADAPTER_DESC* output);
++};
++struct IDXGIFactory : IUnknown {};
++struct IDXGIFactory4 : IDXGIFactory {
++    HRESULT EnumAdapterByLuid(LUID luid, REFIID iid, void** output);
++};
++struct ID3D12DeviceFactory {};
++
++HRESULT NativeApi(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID iid, void** output);
++using PFN_CreateDevice = HRESULT (*)(ID3D12DeviceFactory*, IUnknown*, D3D_FEATURE_LEVEL, REFIID, void**);
++using PFN_Release = ULONG (*)(ID3D12Device*);
++
++struct D3d12Proxy {
++    using PFN_D3D12CreateDevice = decltype(&NativeApi);
++    static void Init(HMODULE module) { assert(module); }
++    static PFN_D3D12CreateDevice D3D12CreateDevice_() { return &NativeApi; }
++};
++
++// @IDENTIFY@
++
++constexpr Interface InterfaceOf(ID3D12Device**) { return Interface::Device; }
++constexpr Interface InterfaceOf(IDXGIAdapter**) { return Interface::Adapter; }
++constexpr Interface InterfaceOf(ID3D12DXVKInteropDevice**) { return Interface::Interop; }
++
++enum class Route { Api, Factory, ApiHost, FactoryHost, OpenGl, ForeignEarly };
++enum class PauseAt { NativeProbeCreate, LocalDeviceRelease };
++struct Case {
++    Route route;
++    PauseAt phase = PauseAt::LocalDeviceRelease;
++    bool intel = false;
++    bool nullOutput = false;
++    bool failure = false;
++    bool nested = false;
++
++    bool wraps() const { return route == Route::Api || route == Route::Factory; }
++    bool api() const { return route == Route::Api || route == Route::ApiHost || route == Route::OpenGl; }
++    bool captures() const { return wraps() && !nullOutput && !failure; }
++};
++const Case* scenario;
++thread_local bool inProbe = false;
++ID3D12Device device;
++ID3D12Device intelDevice;
++IDXGIAdapter probeAdapter;
++IDXGIAdapter gameAdapter;
++IDXGIFactory4 dxgi;
++ID3D12DeviceFactory d3d12Factory;
++
++ID3D12Device& GameDevice() { return scenario->intel ? intelDevice : device; }
++
++enum class LockState { Absent, Free, Held };
++
++template<class Gpu> LockState ProbeLockState()
++{
++    if constexpr (requires { Gpu::probeDeviceMutex; })
++    {
++        std::unique_lock lock(Gpu::probeDeviceMutex, std::try_to_lock);
++        return lock.owns_lock() ? LockState::Free : LockState::Held;
++    }
++    return LockState::Absent;
++}
++
++struct Timeline {
++    std::mutex mutex;
++    std::condition_variable changed;
++    bool probePaused = false;
++    bool hookEntered = false;
++    bool hookAtCallPath = false;
++    bool postEntered = false;
++    bool openProbe = false;
++    bool openPost = false;
++    unsigned order = 0;
++    unsigned probeBoundaryDone = 0;
++    unsigned gameNativeEnter = 0;
++    unsigned probeNativeCalls = 0;
++    unsigned apiCalls = 0;
++    unsigned factoryCalls = 0;
++    unsigned gameDredCalls = 0;
++    unsigned gameSubmissionCalls = 0;
++    unsigned hookToDeviceCalls = 0;
++    LockState duringProbe = LockState::Absent;
++
++    void Signal(bool Timeline::*event)
++    {
++        std::scoped_lock lock(mutex);
++        this->*event = true;
++        changed.notify_all();
++    }
++
++    bool Wait(bool Timeline::*event)
++    {
++        std::unique_lock lock(mutex);
++        return changed.wait_for(lock, 2s, [&]{ return this->*event; });
++    }
++
++    bool WaitForNative()
++    {
++        std::unique_lock lock(mutex);
++        const auto limit = scenario->nullOutput ? 2s : 350ms;
++        return changed.wait_for(lock, limit, [&]{ return gameNativeEnter != 0; });
++    }
++
++    void PauseProbe()
++    {
++        std::unique_lock lock(mutex);
++        probePaused = true;
++        changed.notify_all();
++        changed.wait(lock, [&]{ return openProbe; });
++    }
++
++    void MarkProbeBoundaryDone()
++    {
++        std::scoped_lock lock(mutex);
++        probeBoundaryDone = ++order;
++    }
++
++    void MarkGameNativeEnter()
++    {
++        std::scoped_lock lock(mutex);
++        if (!gameNativeEnter)
++            gameNativeEnter = ++order;
++        changed.notify_all();
++    }
++} timeline;
++
++enum class GameQuirk { CreateSLOnThe2ndDevice };
++enum class PostCode : unsigned { TryingFsr4Fp8OnUnsupported = 1 };
++struct State {
++    bool isRunningOnLinux = false;
++    inline static thread_local bool creatingD3DDevice = false;
++    bool vulkanSkipHooks = false;
++    ID3D12Device* currentD3D12Device = nullptr;
++    std::vector<ID3D12Device*> d3d12Devices;
++    unsigned postCodes = 0;
++    unsigned gameQuirks = 0;
++    static State& Instance() { static State state; return state; }
++};
++bool operator&(unsigned value, GameQuirk) { return value != 0; }
++unsigned& operator|=(unsigned& value, PostCode code) { return value |= static_cast<unsigned>(code); }
++
++enum class SkipSpoofType { Global, Thread };
++struct SkipSpoof {
++    inline static thread_local unsigned depth = 0;
++    static uint64_t AddEntry(SkipSpoofType) { return ++depth; }
++    static void RemoveEntry(uint64_t id) { assert(depth == id); --depth; }
++};
++
++// @SCOPES@
++
++template<class T> struct Setting {
++    T value{};
++    T value_or_default() const { return value; }
++    Setting& operator=(T v) { value = v; return *this; }
++};
++struct Config {
++    Setting<FSR4Support> Fsr4GpuSupport;
++    Setting<bool> Fsr4DoNotLoadAmdxc64;
++    std::optional<bool> _DONTUSE_Fsr4ForceEnableInt8;
++    Setting<bool> SpoofFeatureLevel;
++    Setting<bool> UESpoofIntelAtomics64;
++    static Config* Instance() { static Config config; return &config; }
++};
++
++unsigned amdFactories = 0, amdIntrinsics = 0, amdChecks = 0;
++constexpr int AmdExtD3DShaderIntrinsicsSupport_Float8Conversion = 1;
++struct IAmdExtD3DShaderIntrinsics {
++    IAmdExtD3DShaderIntrinsics() { device.AddRef(); ++amdIntrinsics; }
++    ULONG Release() { device.Release(); --amdIntrinsics; delete this; return 0; }
++    HRESULT CheckSupport(int capability)
++    {
++        assert(capability == AmdExtD3DShaderIntrinsicsSupport_Float8Conversion);
++        ++amdChecks;
++        return S_OK;
++    }
++};
++constexpr Interface InterfaceOf(IAmdExtD3DShaderIntrinsics**) { return Interface::AmdIntrinsics; }
++struct IAmdExtD3DFactory {
++    IAmdExtD3DFactory() { device.AddRef(); ++amdFactories; }
++    ULONG Release() { device.Release(); --amdFactories; delete this; return 0; }
++    HRESULT CreateInterface(ID3D12Device* input, REFIID iid, void** output)
++    {
++        assert(input == &device && iid == Interface::AmdIntrinsics);
++        *output = new IAmdExtD3DShaderIntrinsics;
++        return S_OK;
++    }
++};
++constexpr Interface InterfaceOf(IAmdExtD3DFactory**) { return Interface::AmdFactory; }
++using PFN_AmdExtD3DCreateInterface = HRESULT (*)(ID3D12Device*, REFIID, void**);
++HRESULT CreateAmdFactory(ID3D12Device* input, REFIID iid, void** output)
++{
++    assert(input == &device && iid == Interface::AmdFactory);
++    *output = new IAmdExtD3DFactory;
++    return S_OK;
++}
++
++struct KernelBaseProxy {
++    static auto GetModuleHandleW_()
++    {
++        return [](const wchar_t* name) -> HMODULE {
++            assert(std::wcscmp(name, L"d3d12.dll") == 0 || std::wcscmp(name, L"amdxc64.dll") == 0);
++            return &dxgi;
++        };
++    }
++    static auto GetProcAddress_()
++    {
++        return [](HMODULE module, const char* name) -> PFN_AmdExtD3DCreateInterface {
++            assert(module == &dxgi && std::string_view(name) == "AmdExtD3DCreateInterface");
++            return &CreateAmdFactory;
++        };
++    }
++};
++struct NtdllProxy { static HMODULE LoadLibraryExW_Ldr(const wchar_t*, HMODULE, unsigned) { return nullptr; } };
++struct Amdxc64Hooks { static void Init() {} };
++struct DxgiProxy {
++    static auto CreateDxgiFactory_()
++    {
++        return [](REFIID iid, IDXGIFactory** output) {
++            assert(iid == Interface::DxgiFactory && State::creatingD3DDevice);
++            dxgi.AddRef();
++            *output = &dxgi;
++            return S_OK;
++        };
++    }
++};
++
++std::optional<device_info::CardInfo> device_info::GetCardInfo(const AdapterId&) noexcept { return std::nullopt; }
++
++std::vector<GpuInformation> IdentifyGpu::checkGpuInfo()
++{
++    GpuInformation gpu;
++    gpu.luid = probeAdapter.desc.AdapterLuid;
++    gpu.name = "Test AMD";
++    gpu.vendorId = VendorId::AMD;
++    gpu.deviceId = 0x7550;
++    if (scenario->intel)
++    {
++        GpuInformation primary;
++        primary.luid = gameAdapter.desc.AdapterLuid;
++        primary.name = "Test Intel";
++        primary.vendorId = VendorId::Intel;
++        primary.deviceId = 0x56a0;
++        return {primary, gpu};
++    }
++    return {gpu};
++}
++
++HRESULT IDXGIFactory4::EnumAdapterByLuid(LUID luid, REFIID iid, void** output)
++{
++    assert(IsEqualLUID(probeAdapter.desc.AdapterLuid, luid) && iid == Interface::Adapter);
++    probeAdapter.AddRef();
++    *output = &probeAdapter;
++    return S_OK;
++}
++
++ULONG ID3D12Device::Release()
++{
++    // Both AMD interfaces own real references to this same sentinel. Only the
++    // final localDevice release occurs after both interface lifetimes end.
++    const bool localRelease = inProbe && !amdFactories && !amdIntrinsics;
++    if (localRelease && scenario->phase == PauseAt::LocalDeviceRelease)
++        timeline.PauseProbe();
++    const ULONG remaining = IUnknown::Release();
++    if (localRelease && scenario->phase == PauseAt::LocalDeviceRelease)
++        timeline.MarkProbeBoundaryDone();
++    return remaining;
++}
++
++HRESULT IDXGIAdapter::GetDesc(DXGI_ADAPTER_DESC* output)
++{
++    assert(this == &gameAdapter);
++    *output = desc;
++    timeline.Signal(&Timeline::hookAtCallPath);
++    return S_OK;
++}
++
++// @PROBE@
++
++// @HOOK_GLOBALS@
++
++namespace Util {
++void EnableDredBeforeDeviceCreation()
++{
++    assert(!inProbe);
++    ++timeline.gameDredCalls;
++    timeline.Signal(&Timeline::hookEntered);
++}
++std::string WhoIsTheCaller(const void*) { return "test caller"; }
++}
++namespace DanielRuntime {
++bool IsHostCaller(const void*)
++{
++    const bool host = scenario->route == Route::ApiHost || scenario->route == Route::FactoryHost;
++    if (host || scenario->route == Route::ForeignEarly)
++        timeline.Signal(&Timeline::hookAtCallPath);
++    return host;
++}
++}
++namespace GLHooks {
++bool CalledFromDriver()
++{
++    if (scenario->route != Route::OpenGl)
++        return false;
++    timeline.Signal(&Timeline::hookAtCallPath);
++    return true;
++}
++}
++namespace DlssNr::Submission::Hooks {
++void NoteDeviceCaller(const void*) { ++timeline.gameSubmissionCalls; }
++}
++std::string wstring_to_string(const std::wstring& name) { return {name.begin(), name.end()}; }
++
++unsigned intelExtensions = 0;
++struct IGDExtProxy {
++    static void EnableAtomicSupport(ID3D12Device* input) { assert(input == &intelDevice); ++intelExtensions; }
++};
++namespace sl {
++enum class Result { eOk };
++enum class ReflexMode { eLowLatency };
++struct ReflexOptions { ReflexMode mode; bool useMarkersToOptimize; };
++}
++struct StreamlineProxy {
++    static bool IsD3D12Inited() { return false; }
++    static auto SetD3DDevice() { return [](void*) { return sl::Result::eOk; }; }
++    static auto ReflexSetOptions() { return [](sl::ReflexOptions) { return sl::Result::eOk; }; }
++};
++struct ScopedOptiScalerReflex {};
++
++void HookToDevice(ID3D12Device* input)
++{
++    assert(input == &GameDevice() && State::Instance().currentD3D12Device == input);
++    ++timeline.hookToDeviceCalls;
++    std::unique_lock lock(timeline.mutex);
++    timeline.postEntered = true;
++    timeline.changed.notify_all();
++    timeline.changed.wait(lock, [&]{ return timeline.openPost; });
++}
++
++// Streamline's production branch ignores its Reflex result and the CPU
++// stand-in for its scope. Keep the complete hook bodies verbatim.
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wunused-variable"
++// @HOOKS@
++#pragma GCC diagnostic pop
++
++HRESULT NativeGameResult(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID iid, void** output)
++{
++    timeline.MarkGameNativeEnter();
++    assert(adapter == &gameAdapter && iid == Interface::Device);
++    assert(level == (scenario->wraps() ? D3D_FEATURE_LEVEL_11_0 : D3D_FEATURE_LEVEL_12_0));
++    if (scenario->wraps())
++    {
++        assert(SkipSpoof::depth == unsigned(scenario->intel && !scenario->nullOutput));
++        assert(State::creatingD3DDevice == (!scenario->intel || !scenario->api() || scenario->nullOutput));
++    }
++    if (!output)
++    {
++        assert(scenario->nullOutput);
++        return S_FALSE;
++    }
++    if (scenario->failure)
++        return E_FAIL;
++    GameDevice().AddRef();
++    *output = &GameDevice();
++    return S_OK;
++}
++
++HRESULT NativeFactory(ID3D12DeviceFactory* factory, IUnknown* adapter, D3D_FEATURE_LEVEL level,
++                      REFIID iid, void** output)
++{
++    assert(factory == &d3d12Factory);
++    ++timeline.factoryCalls;
++    return NativeGameResult(adapter, level, iid, output);
++}
++
++HRESULT NativeApi(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID iid, void** output)
++{
++    if (inProbe)
++    {
++        assert(adapter == &probeAdapter && level == D3D_FEATURE_LEVEL_12_0 && iid == Interface::Device && output);
++        assert(State::creatingD3DDevice && State::Instance().vulkanSkipHooks && SkipSpoof::depth == 1);
++        ++timeline.probeNativeCalls;
++        if (scenario->phase == PauseAt::NativeProbeCreate)
++            timeline.PauseProbe();
++        device.AddRef();
++        *output = &device;
++        if (scenario->phase == PauseAt::NativeProbeCreate)
++            timeline.MarkProbeBoundaryDone();
++        return S_OK;
++    }
++    ++timeline.apiCalls;
++    if (scenario->nested)
++    {
++        timeline.MarkGameNativeEnter();
++        return hkCreateDevice(&d3d12Factory, adapter, level, iid, output);
++    }
++    return NativeGameResult(adapter, level, iid, output);
++}
++
++int main(int argc, char** argv)
++{
++    if (argc < 3)
++        return 2;
++    const std::string_view route = argv[2];
++    Case input{};
++    if (route == "api") input.route = Route::Api;
++    else if (route == "factory") input.route = Route::Factory;
++    else if (route == "api-host") input.route = Route::ApiHost;
++    else if (route == "factory-host") input.route = Route::FactoryHost;
++    else if (route == "opengl") input.route = Route::OpenGl;
++    else if (route == "foreign") input.route = Route::ForeignEarly;
++    else return 2;
++    for (int index = 3; index < argc; ++index)
++    {
++        const std::string_view flag = argv[index];
++        if (flag == "intel") input.intel = true;
++        else if (flag == "null") input.nullOutput = true;
++        else if (flag == "failure") input.failure = true;
++        else if (flag == "nested") input.nested = true;
++        else if (flag == "probe-create") input.phase = PauseAt::NativeProbeCreate;
++        else return 2;
++    }
++    scenario = &input;
++    if (input.intel)
++    {
++        gameAdapter.desc.VendorId = VendorId::Intel;
++        gameAdapter.desc.AdapterLuid = {41, 13};
++    }
++    Config::Instance()->SpoofFeatureLevel = true;
++    Config::Instance()->UESpoofIntelAtomics64 = true;
++    o_D3D12CreateDevice = &NativeApi;
++    o_CreateDevice = &NativeFactory;
++    // Only the game thread will read this preset in the foreign-early case.
++    // It models a different thread already in the API path without adding a
++    // simultaneous write to the production global bool.
++    _creatingD3D12Device = input.route == Route::ForeignEarly;
++
++    std::thread probe([]{
++        inProbe = true;
++        IdentifyGpu::updateD3d12Capabilities();
++    });
++    const bool probePaused = timeline.Wait(&Timeline::probePaused);
++    HRESULT result = E_FAIL;
++    void* captured = nullptr;
++    std::thread game([&]{
++        timeline.duringProbe = ProbeLockState<IdentifyGpu>();
++        void** output = input.nullOutput ? nullptr : &captured;
++        if (input.api())
++            result = hkD3D12CreateDevice(&gameAdapter, D3D_FEATURE_LEVEL_12_0, Interface::Device, output);
++        else
++            result = hkCreateDevice(&d3d12Factory, &gameAdapter, D3D_FEATURE_LEVEL_12_0, Interface::Device, output);
++    });
++    const bool entered = timeline.Wait(&Timeline::hookEntered) && timeline.Wait(&Timeline::hookAtCallPath);
++    const bool nativeWhilePaused = timeline.WaitForNative();
++    timeline.Signal(&Timeline::openProbe);
++    probe.join();
++
++    bool postUnlocked = true;
++    if (input.captures())
++        postUnlocked = timeline.Wait(&Timeline::postEntered) && ProbeLockState<IdentifyGpu>() != LockState::Held;
++    timeline.Signal(&Timeline::openPost);
++    game.join();
++
++    const bool ordered = input.nullOutput
++        ? nativeWhilePaused && timeline.gameNativeEnter < timeline.probeBoundaryDone
++        : !nativeWhilePaused && timeline.probeBoundaryDone < timeline.gameNativeEnter;
++    auto& state = State::Instance();
++    const bool ownsGameRef = !input.nullOutput && !input.failure;
++    const bool stateOk = _d3d12Captured == input.captures() &&
++        state.currentD3D12Device == (input.captures() ? &GameDevice() : nullptr) &&
++        state.d3d12Devices == (input.captures() ? std::vector{&GameDevice()} : std::vector<ID3D12Device*>{}) &&
++        timeline.hookToDeviceCalls == unsigned(input.captures()) &&
++        intelExtensions == unsigned(input.captures() && input.intel) &&
++        _creatingD3D12Device == (input.route == Route::ForeignEarly);
++    const bool callsOk = timeline.apiCalls == unsigned(input.api()) &&
++        timeline.factoryCalls == unsigned(!input.api() || input.nested) &&
++        timeline.gameDredCalls == (input.nested ? 2u : 1u) &&
++        timeline.gameSubmissionCalls == unsigned(input.wraps()) && timeline.probeNativeCalls == 1;
++    const bool probeOk = amdFactories == 0 && amdIntrinsics == 0 && amdChecks == 1 &&
++        dxgi.refs == 1 && probeAdapter.refs == 1 && !state.vulkanSkipHooks &&
++        IdentifyGpu::getAllGpus().back().realFsr4Support == FSR4Support::FP8;
++    const bool returned = result == (input.nullOutput ? S_FALSE : input.failure ? E_FAIL : S_OK) &&
++        captured == (ownsGameRef ? &GameDevice() : nullptr) && GameDevice().refs == (ownsGameRef ? 2u : 1u);
++    if (captured)
++        static_cast<ID3D12Device*>(captured)->Release();
++    const bool ownershipOk = device.refs == 1 && intelDevice.refs == 1 &&
++        device.Release() == 0 && intelDevice.Release() == 0;
++    const bool held = timeline.duringProbe == LockState::Held;
++    const bool passed = probePaused && entered && ordered && (input.nullOutput || held) &&
++        postUnlocked && stateOk && callsOk && probeOk && returned && ownershipOk;
++    std::printf("%s %s probe_paused=%d hook_entered=%d mutex_held=%d native_while_paused=%d "
++                "probe_boundary_done=%u game_native_enter=%u order=%d post_unlocked=%d "
++                "calls=%d state=%d probe=%d return=%d ownership=%d\n",
++                passed ? "PASS" : "FAIL", argv[1], probePaused, entered, held, nativeWhilePaused,
++                timeline.probeBoundaryDone, timeline.gameNativeEnter, ordered, postUnlocked,
++                callsOk, stateOk, probeOk, returned, ownershipOk);
++    return passed ? 0 : 1;
++}
+diff --git a/tests/test_d3d12_probe_serialization.py b/tests/test_d3d12_probe_serialization.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a678e14896c2746210d8afb331ef3439f50a1200
+--- /dev/null
++++ b/tests/test_d3d12_probe_serialization.py
+@@ -0,0 +1,143 @@
++#!/usr/bin/env python3
++"""Exercise the complete D3D12 probe and both device creation hooks on CPU."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++
++from test_custom_fg_runtime import block
++
++
++IDENTIFY_HEADER = "OptiScaler/misc/IdentifyGpu.h"
++IDENTIFY_SOURCE = "OptiScaler/misc/IdentifyGpu.cpp"
++HOOKS_SOURCE = "OptiScaler/hooks/D3D12_Hooks.cpp"
++STATE_HEADER = "OptiScaler/State.h"
++TYPES_HEADER = "OptiScaler/OptiTypes.h"
++SOURCES = (IDENTIFY_HEADER, IDENTIFY_SOURCE, HOOKS_SOURCE, STATE_HEADER, TYPES_HEADER)
++CASES = (
++    ("api-amd", "api"),
++    ("api-intel", "api", "intel"),
++    ("factory-amd", "factory"),
++    ("factory-intel", "factory", "intel"),
++    ("api-daniel", "api-host"),
++    ("factory-daniel", "factory-host"),
++    ("api-opengl", "opengl"),
++    ("factory-foreign-early", "foreign"),
++    ("probe-native-create", "api", "probe-create"),
++    ("factory-native-failure", "factory", "failure"),
++    ("nested-factory", "api", "nested"),
++    ("api-null", "api", "null"),
++    ("factory-null", "factory", "null"),
++    ("api-daniel-null", "api-host", "null"),
++    ("factory-daniel-null", "factory-host", "null"),
++    ("api-opengl-null", "opengl", "null"),
++    ("factory-foreign-null", "foreign", "null"),
++)
++
++
++def sha(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def generate(sources):
++    identify, probe, hooks, state, types = (sources[name].decode() for name in SOURCES)
++    extracts = {
++        "TYPES": "\n".join(block(types, name) + ";" for name in (
++            "enum class FSR4Support :", "namespace VendorId")) + "\n" +
++        block(types, "inline bool IsFsr4Int8("),
++        "IDENTIFY": re.sub(r"^#(?:include|pragma once).*$", "", identify, flags=re.M),
++        "SCOPES": "\n".join(block(state, name) + ";" for name in (
++            "class ScopedSkipSpoofingBase", "class ScopedSkipSpoofingGlobal",
++            "class ScopedSkipSpoofingThread", "class ScopedSkipVulkanHooks", "class ScopedCreatingD3DDevice")),
++        "PROBE": "\n\n".join(block(probe, name) for name in (
++            "static std::optional<device_info::CardInfo> GetAmdCardInfo(",
++            "std::vector<GpuInformation> IdentifyGpu::getAllGpus(",
++            "GpuInformation IdentifyGpu::getPrimaryGpu(",
++            "void IdentifyGpu::updateD3d12Capabilities(")),
++        "HOOK_GLOBALS": "\n".join(re.search(r"^static [^;\n]*\b" + name + r" = [^;\n]+;",
++                                            hooks, re.M)[0] for name in (
++            "o_CreateDevice", "o_D3D12CreateDevice", "o_D3D12DeviceRelease",
++            "_creatingD3D12Device", "_d3d12Captured", "_intelD3D12Device", "_intelD3D12DeviceRefTarget")),
++        "HOOKS": "\n\n".join(block(hooks, name) for name in (
++            "static HRESULT hkD3D12CreateDevice(", "static HRESULT hkCreateDevice(")),
++    }
++    return extracts
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument("--out", type=Path, required=True)
++    parser.add_argument("--ref", help="Read production sources from this pinned Git revision.")
++    args = parser.parse_args()
++    repo, out = args.repo.resolve(), args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    sources = {
++        name: subprocess.check_output(["git", "show", f"{args.ref}:{name}"], cwd=repo)
++        if args.ref else (repo / name).read_bytes()
++        for name in SOURCES
++    }
++    fixture_path = Path(__file__).with_name("d3d12_probe_serialization.cpp.in")
++    fixture = fixture_path.read_bytes()
++    contents, extracts = fixture.decode(), generate(sources)
++    for marker, snippet in extracts.items():
++        token = f"// @{marker}@"
++        assert contents.count(token) == 1, token
++        contents = contents.replace(token, snippet)
++    unit = out / "d3d12_probe_serialization.cpp"
++    unit.write_text(contents)
++    binary = out / "d3d12_probe_serialization"
++    compile_cmd = [
++        "c++", "-std=c++20", "-g", "-O1", "-Wall", "-Wextra", "-Werror", "-pthread",
++        "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
++        "-fno-omit-frame-pointer", "-fno-pie", "-no-pie",
++        "-I", str(repo / "OptiScaler/include"),
++        "-I", str(repo / "external/magic_enum/include"),
++        str(unit), "-o", str(binary),
++    ]
++    build = subprocess.run(compile_cmd, capture_output=True, text=True, timeout=90)
++    (out / "compile.log").write_text(build.stdout + build.stderr)
++    rows = []
++    run_env = {"ASAN_OPTIONS": "detect_leaks=0", "DXIL_SPIRV_CONFIG": ""}
++    if build.returncode:
++        print(build.stderr, end="")
++    else:
++        for name, *flags in CASES:
++            command = [str(binary), name, *flags]
++            try:
++                result = subprocess.run(command, capture_output=True, text=True, timeout=10,
++                                        env={**os.environ, **run_env})
++                output, code = result.stdout + result.stderr, result.returncode
++            except subprocess.TimeoutExpired:
++                output, code = f"FAIL {name} exceeded 10 seconds (possible deadlock)\n", 124
++            (out / f"{name}.log").write_text(output)
++            rows.append({"case": name, "command": command, "exit": code})
++            print(output.strip(), flush=True)
++    passed = sum(row["exit"] == 0 for row in rows)
++    report = {
++        "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip(),
++        "revision": args.ref or "working tree",
++        "source_sha256": {name: sha(data) for name, data in sources.items()},
++        "extracted_sha256": {name: sha(data.encode()) for name, data in extracts.items()},
++        "fixture_sha256": {fixture_path.name: sha(fixture), Path(__file__).name: sha(Path(__file__).read_bytes())},
++        "generated_sha256": sha(unit.read_bytes()),
++        "compile_command": compile_cmd,
++        "compile_exit": build.returncode,
++        "run_env": run_env,
++        "passed": passed,
++        "failed": len(rows) - passed,
++        "cases": rows,
++        "windows_executed": False,
++        "gpu_executed": False,
++    }
++    (out / "results.json").write_text(json.dumps(report, indent=2) + "\n")
++    binary.unlink(missing_ok=True)
++    print(f"B4 {report['revision']}: compile exit={build.returncode}, PASS={passed}, FAIL={report['failed']}")
++    return int(passed != len(CASES))
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())

@@ -4,3 +4,5 @@
 0004-B2-retry-original-swapchain-descriptor.patch
 0005-B3-attempt2-retained-swapchains.patch
 0006-B3-revert-retained-swapchains.patch
+0007-B4-serialize-probe-and-native-device-creation.patch
+0008-B4-lock-before-probe-vulkan-flags.patch
