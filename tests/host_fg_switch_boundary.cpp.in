@@ -56,6 +56,7 @@ HRESULT IDXGISwapChain4::GetParent(IDXGIFactory2** p){*p=&factoryValue;return 0;
 enum class FGInput{NoFG,Upscaler,NvngxFG,DLSSG};enum class FGOutput{NoFG,FSRFG,DLSSG,XeFG};enum class FGNvngxReplacement{None,Nukems,Arturs,FFX,Combo,Custom,Daniel};enum class SwapchainInteropApi{None,Dx11wDx12};
 template<class T>struct Option{T value{};T value_or_default()const{return value;}Option& operator=(T v){value=v;return *this;}};
 struct Config{
+ Option<bool> FGPreserveSwapChain{true};
  Option<::FGInput>FGInput;Option<::FGOutput>FGOutput;Option<::FGNvngxReplacement>FGNvngxReplacement;
  void CheckUpscalerFiles(){}
  static Config* Instance(){static Config c;return &c;}bool SaveIni(){++Fake::saves;Fake::savedReplacement=int(FGNvngxReplacement.value_or_default());return Fake::mode!="save-failed";}
@@ -66,8 +67,10 @@ struct IFGFeature_Dx12{
  bool active=true;int id=0;virtual ~IFGFeature_Dx12()=default;virtual bool IsActive(){return active;}
  void Activate(){++Fake::activations;active=Fake::mode!="failed-reactivation"&&Fake::mode!="preflight-reactivation"&&Fake::mode!="detach-reactivation";}
  void Deactivate(){++Fake::deactivations;active=false;}
+ virtual void* SwapchainContext(){return nullptr;}
  virtual bool ReleaseSwapchain(HWND){++Fake::retired;return Fake::mode!="unsafe-retire";}virtual bool Shutdown(){return Fake::mode!="unsafe-cleanup";}HWND Hwnd(){return 3;}ID3D12CommandQueue* GetCommandQueue(){return &queueValue;}
 };
+struct FSRFG_Dx12:IFGFeature_Dx12{};
 struct DLSSG_Dx12:IFGFeature_Dx12{bool SuspendForHostSwitch(){active=false;return Fake::mode!="suspend";}bool FreeForHostSwitch(){return Fake::mode!="free";}};
 struct XeFG_Dx12:IFGFeature_Dx12{
  IDXGISwapChain4* sdkProxy=nullptr;IDXGISwapChain4* boundProxy=nullptr;bool uncertain=false;
@@ -97,6 +100,7 @@ struct XeFG_Dx12:IFGFeature_Dx12{
 using xefg_swapchain_handle_t=void*;
 struct State{
  IFGFeature_Dx12* currentFG=nullptr;void* currentWrappedSwapchain=nullptr;void* currentSwapchain=nullptr;IDXGISwapChain4* currentRealSwapchain=nullptr;IDXGISwapChain4* currentFGSwapchain=nullptr;
+ bool isShuttingDown=false;
  bool externalFrameGeneration=false;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
  FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
  std::optional<std::wstring> nvngxReplacement;
@@ -143,6 +147,8 @@ LONG DetourDetach(PVOID*,PVOID){return Fake::mode=="detach"||Fake::mode=="detach
 static std::shared_ptr<QueueIdleSet> fgIdleQueues;
 static IUnknown* fgQueueOwner=nullptr;
 static uintptr_t fgQueueOwnerIdentity=0;
+using ULONG=unsigned long;
+namespace FGRetention {struct Record;}
 // @QUEUE_WAIT@
 struct FGHooks{
  static void hook(){}
@@ -161,6 +167,7 @@ struct FGHooks{
  static HRESULT hkResizeBuffers(IDXGISwapChain*,UINT,UINT,UINT,DXGI_FORMAT,UINT);
  static HRESULT hkResizeBuffers1(IDXGISwapChain3*,UINT,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown* const*);
  // @HOOK_DECLARATIONS@
+ static bool IsSecondWindow(HWND){return false;}
  static bool HasFGHooks(){return o_FGSCPresent!=nullptr;}static void ClearDx12InteropPresentSC(IDXGISwapChain4*){}
  static void SetDx12InteropPresentSC(IDXGISwapChain4*,HWND){}
  static void SetFGSwapchain(IDXGISwapChain*,HWND);

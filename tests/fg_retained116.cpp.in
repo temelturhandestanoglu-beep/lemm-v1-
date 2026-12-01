@@ -1,0 +1,219 @@
+// The hooked public entries, lower reuse, native release and both resize bodies are injected verbatim.
+#include "framegen/lifecycle/FrameBundle.h"
+#include "framegen/StreamlineInputGeneration.h"
+#include <atomic>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <shared_mutex>
+#include <string>
+#include <thread>
+#define LOG_ERROR(...)
+#define LOG_WARN(...)
+#define LOG_INFO(...)
+#define LOG_DEBUG(...)
+#define IID_PPV_ARGS(x) (x)
+#define FAILED(x) ((x)<0)
+#define SUCCEEDED(x) ((x)>=0)
+using HRESULT=int; using UINT=unsigned; using ULONG=unsigned long; using DXGI_FORMAT=int; using HWND=void*;
+constexpr int S_OK=0,E_FAIL=-1,E_NOINTERFACE=-2,E_INVALIDARG=-3,DXGI_ERROR_WAS_STILL_DRAWING=-4;
+constexpr int DXGI_SWAP_EFFECT_SEQUENTIAL=1,DXGI_SWAP_EFFECT_DISCARD=2,DXGI_SWAP_EFFECT_FLIP_DISCARD=3,
+ DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL=4,DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH=1,DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING=2;
+struct DXGI_SWAP_CHAIN_DESC { HWND OutputWindow{};struct{UINT Width=100,Height=100;int Format=1;}BufferDesc;
+ UINT BufferCount=2,Flags=0;int SwapEffect=3;bool Windowed=true; };
+struct DXGI_SWAP_CHAIN_DESC1 { UINT Width=100,Height=100,BufferCount=2,Flags=0;int Format=1,SwapEffect=3; };
+struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC { bool Windowed=true; };
+struct IDXGIFactory{};struct IDXGIOutput{};
+void expect(bool ok,const char* reason){if(!ok){std::cerr<<reason<<'\n';std::exit(1);}}
+struct IUnknown {
+ ULONG refs=1; IUnknown* identity=this;
+ ULONG AddRef(){expect(refs>0,"AddRef after final release");return ++refs;}
+ virtual ULONG Release(){expect(refs>0,"release after destruction");return --refs;}
+ template<class T> HRESULT QueryInterface(T** result){*result=static_cast<T*>(this);AddRef();return S_OK;}
+};
+struct ID3D12CommandQueue:IUnknown{};
+namespace Microsoft::WRL {
+template<class T>struct ComPtr { T* p=nullptr; T* Get()const{return p;}T** operator&(){return &p;}
+ ~ComPtr(){if(p)p->Release();} };
+}
+struct ID3D12Resource:IUnknown{};
+struct CD3DX12_RESOURCE_BARRIER { static int Transition(ID3D12Resource*,int,int){return 0;} };
+constexpr int D3D12_RESOURCE_STATE_RENDER_TARGET=1,D3D12_RESOURCE_STATE_COMMON=0;
+struct IDXGISwapChain:IUnknown {
+ int resizes=0,resizeHr=S_OK; bool hooked=false;
+ ULONG Release() override;
+ HRESULT ResizeBuffers(UINT,UINT,UINT,int,UINT){++resizes;return resizeHr;}
+ HRESULT ResizeBuffers1(UINT,UINT,UINT,int,UINT,const UINT*,IUnknown* const*){return S_OK;}
+ HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC*){return E_FAIL;} unsigned GetCurrentBackBufferIndex(){return 0;}
+ HRESULT GetBuffer(UINT,ID3D12Resource**){return E_FAIL;} void Present(int,int){}
+};
+using IDXGISwapChain1=IDXGISwapChain;using IDXGISwapChain3=IDXGISwapChain;
+namespace FrameLifecycle::Dx12 {
+inline auto OwnerOf(IUnknown* p){return Owners().Snapshot(reinterpret_cast<std::uintptr_t>(p));}
+// @SCOPES@
+// @MUTEX@
+enum class FGOutput{XeFG,FSRFG,DLSSG,Reprojection};enum class FGNvngxReplacement{None};
+enum class SwapchainInteropApi{None,Dx11wDx12};
+struct Option{bool value=false;bool value_or_default(){return value;}};
+struct Config{
+ Option FGPreserveSwapChain{true},FGDontUseSwapchainBuffers,FGXeFGForceBorderless,FGSkipResizeBuffers,
+ FGModifyBufferState,FGModifySCIndex,OverlayMenu,FGUseMutexForSwapchain{true};
+ static Config* Instance(){static Config c;return &c;}
+};
+struct IFGFeature_Dx12;
+struct State{
+ IDXGISwapChain *currentFGSwapchain=nullptr,*currentSwapchain=nullptr,*currentRealSwapchain=nullptr,*currentWrappedSwapchain=nullptr;
+ IFGFeature_Dx12* currentFG=nullptr; FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx{};
+ SwapchainInteropApi swapchainInteropApi{};bool isShuttingDown=false,skipHeapCapture=false,fgChanged=false,SCExclusiveFullscreen=false,SCAllowTearing=false;
+ UINT SCLastFlags=0;static State& Instance(){static State s;return s;}
+};
+static bool createOk=true,retireOk=true,clearContext=true;
+static unsigned creates=0,retires=0,sdkRefs=2;
+static IDXGISwapChain chains[4];
+struct IFGFeature_Dx12 {
+ virtual ~IFGFeature_Dx12()=default;
+ HWND _hwnd{};void* context=nullptr;OwnedMutex Mutex;StreamlineInputGeneration streamlineInputGeneration;
+ HWND Hwnd(){return _hwnd;}bool CanEnterSwapchainFactory(bool){return true;}
+ void* SwapchainContext(){return context;}
+ bool make(HWND wnd,IDXGISwapChain** out){++creates;if(!createOk)return false;
+     auto* sc=&chains[creates-1];sc->refs=1+sdkRefs;*out=sc;context=sc;_hwnd=wnd;return true;}
+ bool ReleaseSwapchain(HWND wnd){
+     expect(wnd==_hwnd && context,"retired wrong window/context");++retires;
+     if(!retireOk)return false;
+     if(clearContext){auto* sc=static_cast<IDXGISwapChain*>(context);context=nullptr;
+         State::Instance().currentFGSwapchain=nullptr;for(unsigned i=0;i<sdkRefs;++i)sc->Release();}
+     return true;
+ }
+ bool CreateSwapchainInternal(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC* d,IDXGISwapChain** o){return make(d->OutputWindow,o);}
+ bool CreateSwapchain1Internal(IDXGIFactory*,ID3D12CommandQueue*,HWND w,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1** o){return make(w,o);}
+ bool CreateSwapchain(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**,bool);
+ bool CreateSwapchain1(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**,bool);
+ bool IsActive(){return false;}void UpdateTarget(){}void Deactivate(){}
+ struct CommandList{void ResourceBarrier(int,int*){};};CommandList* GetUICommandList(){return nullptr;}
+};
+using IFGFeature=IFGFeature_Dx12;
+struct XeFG_Dx12:IFGFeature_Dx12{};struct FSRFG_Dx12:IFGFeature_Dx12{};
+struct DLSSG_Dx12:IFGFeature_Dx12{};struct Reprojection_Dx12:IFGFeature_Dx12{};
+// @LOWER@
+struct QueueIdleSet{ID3D12CommandQueue* queue=nullptr;void Add(ID3D12CommandQueue* q){queue=q;}
+ HRESULT Capture(UINT,IUnknown* const*){return S_OK;}};
+static std::shared_ptr<QueueIdleSet> fgIdleQueues;static IUnknown* fgQueueOwner=nullptr;
+static std::uintptr_t fgQueueOwnerIdentity=0;
+std::uintptr_t FGSwapchainIdentity(IUnknown* p){return p?reinterpret_cast<std::uintptr_t>(p->identity):0;}
+bool IsActiveFGSwapchain(IUnknown* p){return p==State::Instance().currentFGSwapchain;}
+bool IsWindow(HWND w){return w!=nullptr;}bool IsWindowVisible(HWND w){return w!=nullptr;}
+bool sentMessage=false;bool InSendMessage(){return sentMessage;}
+bool RegisterFGLifecycleOwner(IDXGISwapChain* sc){return FrameLifecycle::Owners().Claim(reinterpret_cast<std::uintptr_t>(sc),1,1).has_value();}
+namespace DlssNr::LegacyFrame {void ResizeColor(IUnknown*){}void CreatedColor(IUnknown*){}}
+namespace native::motion_debug {bool BeforeNativeResize103(IUnknown*){return true;}}
+namespace InputCommon{void reset_tv_cadence(){}}
+namespace Util{void InvalidateDisplayCadence(){}struct MonitorInfo{int x,y,width,height;};MonitorInfo GetMonitorInfoForWindow(HWND){return {};}}
+namespace MenuOverlayDx {HRESULT PrepareRenderTargetCleanup(bool){return S_OK;}HRESULT CleanupRenderTarget(bool,void*){return S_OK;}}
+constexpr int GWL_STYLE=0,WS_POPUP=0,WS_VISIBLE=0,GWL_EXSTYLE=0,WS_EX_APPWINDOW=0,HWND_TOP=0,SWP_FRAMECHANGED=0,SWP_SHOWWINDOW=0;
+void SetWindowLongPtr(HWND,int,int){}void SetWindowPos(HWND,int,int,int,int,int,int){}
+struct BridgeFGCreationScope{bool acquired=true;};struct ScopedSkipDxgiLoadChecks{};struct ScopedSkipSpoofingGlobal{};
+bool CheckForFGStatus(){return true;}
+int waitHr=0,waits=0;bool failSecondWait=false;ID3D12CommandQueue* lastWait=nullptr;
+HRESULT WaitForFGOwner(IUnknown* sc){expect(sc==fgQueueOwner && fgIdleQueues,"wrong wait owner");lastWait=fgIdleQueues->queue;return (++waits==2 && failSecondWait)?-72:waitHr;}
+ULONG o_FGRelease(IUnknown* p){return p->IUnknown::Release();}
+struct FGHooks {
+ static inline HWND _hwnd=nullptr,_dx12InteropPresentHwnd=nullptr;static inline IDXGISwapChain* _dx12InteropPresentSC=nullptr;
+ // @FLAGS@
+ static bool IsSecondWindow(HWND);static ULONG hkFGRelease(IUnknown*);
+ static void SetFGSwapchain(IDXGISwapChain*,HWND);
+ static void HookFGSwapchain(IDXGISwapChain* p){p->hooked=true;}static void ClearDx12InteropPresentSC(IUnknown*){}
+ static HRESULT CreateSwapChain(IDXGIFactory*,IUnknown*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**);
+ static HRESULT CreateSwapChainForHwnd(IDXGIFactory*,IUnknown*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGIOutput*,IDXGISwapChain1**);
+ static HRESULT hkResizeBuffers(IDXGISwapChain*,UINT,UINT,UINT,int,UINT);
+ static HRESULT hkResizeBuffers1(IDXGISwapChain3*,UINT,UINT,UINT,int,UINT,const UINT*,IUnknown* const*);
+};
+ULONG IDXGISwapChain::Release(){return hooked?FGHooks::hkFGRelease(this):IUnknown::Release();}
+static bool hwndApi=false;static int calls=0;static unsigned expectedOwner;
+HRESULT resize(IDXGISwapChain* p){return hwndApi?FGHooks::hkResizeBuffers1(p,2,128,128,1,0,nullptr,nullptr):FGHooks::hkResizeBuffers(p,2,128,128,1,0);}
+HRESULT nativeResize(IDXGISwapChain* p){++calls;
+ expect(State::Instance().currentFG->Mutex.getOwner()==expectedOwner,"wrong FG mutex owner at native forward");
+ if(calls==1)return resize(p);
+ expect(calls==2,"unbounded resize recursion");return -73;
+}
+HRESULT o_FGSCResizeBuffers(IDXGISwapChain* p,UINT,UINT,UINT,int,UINT){return nativeResize(p);}
+HRESULT o_FGSCResizeBuffers1(IDXGISwapChain* p,UINT,UINT,UINT,int,UINT,const UINT*,IUnknown* const*){return nativeResize(p);}
+// @RETENTION@
+// @RESIZE@
+// @HOOKS@
+int main(int argc,char** argv){
+ expect(argc==3,"arguments");hwndApi=std::string(argv[1])=="hwnd";std::string mode=argv[2];
+ XeFG_Dx12 xe;FSRFG_Dx12 fsr;DLSSG_Dx12 dlss;
+ IFGFeature_Dx12& fg=(mode=="other-provider" || mode=="wrong-provider")?static_cast<IFGFeature_Dx12&>(dlss):
+     hwndApi?static_cast<IFGFeature_Dx12&>(fsr):static_cast<IFGFeature_Dx12&>(xe);
+ auto& state=State::Instance();state.currentFG=&fg;
+ if(mode=="other-provider")state.activeFgOutput=FGOutput::DLSSG;
+ else if(hwndApi)state.activeFgOutput=FGOutput::FSRFG;
+ if(mode=="preserve-off")Config::Instance()->FGPreserveSwapChain.value=false;
+ if(mode=="zero-base")sdkRefs=0;
+ ID3D12CommandQueue q1,q2;IDXGIFactory factory;int w1,w2;
+ IDXGISwapChain* sc=nullptr;
+ auto create=[&](HWND w,ID3D12CommandQueue* q){DXGI_SWAP_CHAIN_DESC d;d.OutputWindow=w;DXGI_SWAP_CHAIN_DESC1 d1;sc=nullptr;
+   return hwndApi?FGHooks::CreateSwapChainForHwnd(&factory,q,w,&d1,nullptr,nullptr,&sc):FGHooks::CreateSwapChain(&factory,q,&d,&sc);};
+ expect(create(&w1,&q1)==S_OK && sc==&chains[0] && fgIdleQueues->queue==&q1,"initial creation failed");
+ auto* old=sc;
+ if(mode=="nested" || mode=="wrapper-lock" || mode=="mutex-off" || mode=="mode-switch"){
+    std::atomic<bool> ready=false,done=false;
+    std::thread modeSetter;
+    if(mode=="mode-switch"){
+        sentMessage=true;
+        modeSetter=std::thread([&]{fg.Mutex.lock(7);ready=true;while(!done.load())std::this_thread::yield();fg.Mutex.unlockThis(7);});
+        while(!ready.load())std::this_thread::yield();
+    }
+    if(mode=="wrapper-lock")fg.Mutex.lock(3);
+    if(mode=="mutex-off")Config::Instance()->FGUseMutexForSwapchain.value=false;
+    expectedOwner=mode=="mode-switch"?7:mode=="wrapper-lock"?3:(mode=="mutex-off"?0:(hwndApi?6678:6677));
+    expect(resize(old)==-73 && calls==2,"nested native result/count");
+    if(mode=="mode-switch"){expect(fg.Mutex.getOwner()==7,"mode owner unlocked");done=true;modeSetter.join();}
+    expect(fg.Mutex.getOwner()==(mode=="wrapper-lock"?3u:0u),"borrowed owner lost or guard leaked");
+    if(mode=="wrapper-lock")fg.Mutex.unlockThis(3);
+    return 0;
+ }
+ if(mode=="foreign-ref")old->AddRef();
+ if(mode!="live-window" && mode!="live-resize-fails")old->Release();
+ if(mode=="late-foreign-ref"){
+    old->AddRef();
+    expect(create(&w2,&q2)==S_OK && retires==1 && creates==2 && old->refs==1,
+           "retained context must retire while preserving a later external reference");
+    expect(old->Release()==0 && state.currentFGSwapchain==sc,"late external release cleared the new chain");
+    return 0;
+ }
+ if(mode=="reuse" || mode=="queue-alias"){
+    q2.identity=q1.identity;auto queues=fgIdleQueues;
+    for(int cycle=0;cycle<3;++cycle){expect(create(&w1,mode=="reuse"?&q1:&q2)==S_OK && sc==old,"reuse failed");
+        expect(sc->refs==sdkRefs+1 && fgIdleQueues==queues && creates==1 && !retires,"one caller ref; original queues");
+        expect(sc->Release()==sdkRefs,"caller release should restore provider ownership");}
+    return 0;
+ }
+ if(mode=="live-window" || mode=="other-provider" || mode=="wrong-provider" || mode=="foreign-ref" || mode=="preserve-off"){
+    expect(create(&w2,&q1)==E_NOINTERFACE && !sc && !retires && creates==1,"visible window must keep live/ineligible chain");return 0;
+ }
+ bool different=mode=="window" || mode=="queue" || mode=="zero-base" || mode=="wait-fails";
+ if(!different)old->resizeHr=E_FAIL;
+ if(mode=="retry-fails")createOk=false;
+ if(mode=="retire-fails" || mode=="next-after-refusal")retireOk=false;
+ if(mode=="second-wait-fails")failSecondWait=true;
+ if(mode=="context-live")clearContext=false;
+ if(mode=="wait-fails")waitHr=-72;
+ auto result=create((mode=="window"||mode=="zero-base")?&w2:&w1,different?&q2:&q1);
+ if(mode=="next-after-refusal"){
+    expect(FAILED(result)&&retires==1&&creates==1&&!sc&&fg.context==old,"refused teardown lost ownership");
+    retireOk=true;
+    expect(create(&w2,&q2)==S_OK && retires==2 && creates==2 && old->refs==0,"later request could not retire retained context");
+ }
+ else if(mode=="second-wait-fails")expect(FAILED(result)&&waits==2&&!retires&&creates==1&&!sc,"retry after failed post-resize queue wait");
+ else if(mode=="wait-fails")expect(result==waitHr && !retires && !sc && old->refs==sdkRefs,"failed captured wait must block retirement");
+ else if(mode=="retire-fails" || mode=="context-live")expect(FAILED(result)&&retires==1&&creates==1&&!sc&&fg.context==old&&old->refs==sdkRefs,"failed context release must block retry");
+ else if(mode=="live-resize-fails")expect(FAILED(result)&&!retires&&creates==1&&!sc,"live resize must not trigger retirement");
+ else{
+    expect(retires==1&&creates==2&&old->refs==0&&lastWait==&q1,"one retirement and one fresh attempt using old owner queues");
+    expect(old->resizes==(different?0:1),"wrong number of retained resize attempts");
+    if(mode=="retry-fails")expect(FAILED(result)&&!sc&&!state.currentFGSwapchain,"failed retry was published or retried again");
+    else expect(result==S_OK&&sc==&chains[1]&&fgIdleQueues->queue==(different?&q2:&q1),"fresh chain/queue ownership");
+ }
+}

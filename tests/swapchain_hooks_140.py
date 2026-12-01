@@ -6,43 +6,14 @@ def run(source,name,sanitize=False):
 import re
 
 def preserve_reuse():
- source=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
- start=0
- for index in range(2):
-  start=source.index('    if (scResult)',start)
-  end=source.index('\n    return E_INVALIDARG;',start)
-  block=source[start:end];start=end
-  # The overload casts the same pointer to its base, so aliases suffice here.
-  code=r'''
-#include <cassert>
-#include <cstdint>
-#include <memory>
-using HRESULT=int;constexpr int S_OK=0;
-struct IUnknown{int refs=1;void AddRef(){++refs;}int Release(){return --refs;}};
-using IDXGISwapChain=IUnknown;
-struct Desc{int OutputWindow=1;};
-std::shared_ptr<int> fgIdleQueues;IUnknown* fgQueueOwner;
-std::uintptr_t fgQueueOwnerIdentity=0;
-std::uintptr_t FGSwapchainIdentity(IUnknown* owner){return reinterpret_cast<std::uintptr_t>(owner);}
-void SetFGSwapchain(IUnknown*,int){}
-bool reuse=true;
-int create(IUnknown** ppSwapChain){
- bool scResult=true;bool reuseSwapchain=reuse; auto nextQueues=std::make_unique<int>(9);auto previousSwapchain=*ppSwapChain;
- Desc desc;auto* pDesc=&desc;int hWnd=1;
-'''+block+r'''
- return -1;
-}
-int main(){
- IUnknown provider;auto* returned=&provider;
- fgIdleQueues=std::make_shared<int>(7);fgQueueOwner=&provider;fgQueueOwnerIdentity=FGSwapchainIdentity(&provider);
- for(int i=0;i<3;++i){assert(create(&returned)==0);assert(provider.refs==2);assert(*fgIdleQueues==7);assert(fgQueueOwnerIdentity==FGSwapchainIdentity(&provider));assert(returned->Release()==1);}
- reuse=false;IUnknown replacement;returned=&replacement;
- assert(create(&returned)==0);assert(replacement.refs==1);assert(*fgIdleQueues==9);assert(fgQueueOwner==&replacement);
- assert(fgQueueOwnerIdentity==FGSwapchainIdentity(&replacement));
- assert(replacement.Release()==0);assert(provider.Release()==0);fgIdleQueues.reset();
-}
-'''
-  run(code,'preserved factory reference and unchanged owner overload '+str(index),True)
+ # The real IFGFeature_Dx12 methods supply the caller reference on reuse.
+ # Run through the full upper and lower methods and the actual release hook.
+ from pathlib import Path
+ from tempfile import TemporaryDirectory
+ from test_fg_retained116 import run as run_connected
+ with TemporaryDirectory() as out:
+  assert run_connected(Path(out))
+ print('PASS connected provider and factory ownership, queue lifetime and nested resize')
 
 def release_once():
  body=function('OptiScaler/hooks/FG_Hooks.cpp','ULONG FGHooks::hkFGRelease(')
@@ -56,6 +27,12 @@ struct State{IUnknown* currentFGSwapchain=nullptr;IUnknown* currentSwapchain=nul
 static std::shared_ptr<int> fgIdleQueues;static IUnknown* fgQueueOwner=nullptr;static std::uintptr_t fgQueueOwnerIdentity=0;
 static unsigned released=0;
 ULONG o_FGRelease(IUnknown* p){++released;auto result=--p->refs;if(!result)delete p;return result;}
+// Unpublished chains have no preservation record. The connected fixture above exercises tracked chains.
+namespace FGRetention {
+ struct Record{std::atomic<bool> released{false},pinned{false};unsigned sdkRefs=0;};
+ struct {std::atomic<std::shared_ptr<Record>> active;} registry;
+ auto ForRelease(IUnknown*){return registry.active.load();}
+}
 struct FGHooks { static ULONG hkFGRelease(IUnknown*);static void ClearDx12InteropPresentSC(IUnknown*){} };
 '''+body+r'''
 int main(){

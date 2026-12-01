@@ -232,6 +232,116 @@ static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain)
         ? reinterpret_cast<std::uintptr_t>(identity.Get()) : 0;
 }
 
+// The factory publishes one caller reference. Only XeFG and FSR can retire their
+// retained swapchain by releasing their context. Never drain SDK or overlay refs.
+namespace FGRetention
+{
+struct Record
+{
+    IDXGISwapChain* chain;
+    IFGFeature_Dx12* provider;
+    std::uintptr_t queueIdentity;
+    std::shared_ptr<QueueIdleSet> creationQueues; // keeps the creation queue identity valid across ResizeBuffers1
+    ULONG sdkRefs;
+    std::atomic<bool> released { false };
+    std::atomic<bool> pinned { false };
+
+    Record(IDXGISwapChain* sc, IFGFeature_Dx12* fg, std::uintptr_t queue,
+           std::shared_ptr<QueueIdleSet> queues, ULONG refs)
+        : chain(sc), provider(fg), queueIdentity(queue), creationQueues(std::move(queues)), sdkRefs(refs) {}
+    ~Record() { if (pinned.load()) chain->Release(); }
+};
+
+// Clear the published pointer before the last pin's COM Release re-enters this hook.
+struct Registry
+{
+    std::atomic<std::shared_ptr<Record>> active;
+    ~Registry() { active.store(nullptr); }
+};
+static Registry registry;
+
+static void Publish(IDXGISwapChain* chain, ID3D12CommandQueue* queue)
+{
+    auto& state = State::Instance();
+    registry.active.store(nullptr);
+    const bool eligible = (state.activeFgOutput == FGOutput::FSRFG && dynamic_cast<FSRFG_Dx12*>(state.currentFG)) ||
+                          (state.activeFgOutput == FGOutput::XeFG && dynamic_cast<XeFG_Dx12*>(state.currentFG));
+    if (state.currentFGSwapchain != chain || !eligible) return;
+    chain->AddRef();
+    const auto refs = chain->Release();
+    if (refs)
+        registry.active.store(std::make_shared<Record>(chain, state.currentFG, FGSwapchainIdentity(queue), fgIdleQueues, refs - 1));
+}
+
+static std::shared_ptr<Record> ForRelease(IUnknown* chain)
+{
+    auto record = registry.active.load();
+    if (!record || record->chain != chain) return {};
+    auto& state = State::Instance();
+    if (state.currentFGSwapchain != chain || state.currentFG != record->provider ||
+        !Config::Instance()->FGPreserveSwapChain.value_or_default() || state.isShuttingDown)
+    {
+        registry.active.compare_exchange_strong(record, nullptr);
+        return {};
+    }
+    // A provider with no native reference needs exactly one of ours. Acquire it
+    // while the caller is still alive and release it with this record.
+    if (!record->sdkRefs && !record->pinned.exchange(true)) chain->AddRef();
+    return record;
+}
+
+// A later AddRef by an overlay does not undo the game's last Release.
+static std::shared_ptr<Record> Released()
+{
+    auto record = registry.active.load();
+    auto& state = State::Instance();
+    if (record && record->chain == state.currentFGSwapchain && record->provider == state.currentFG &&
+        record->released.load()) return record;
+    return {};
+}
+
+// Call only after waiting the captured owner queues and entering factory admission.
+static bool Retire(IDXGISwapChain* chain)
+{
+    auto record = Released();
+    if (!record || record->chain != chain) return false;
+    auto& state = State::Instance();
+    auto* fg = record->provider;
+    if (!fg->ReleaseSwapchain(fg->Hwnd()) || fg->SwapchainContext() != nullptr) return false;
+    if (state.currentFGSwapchain == chain) state.currentFGSwapchain = nullptr;
+    if (state.currentSwapchain == chain) state.currentSwapchain = nullptr;
+    if (fgQueueOwner == chain)
+    {
+        fgQueueOwner = nullptr;
+        fgQueueOwnerIdentity = 0;
+        fgIdleQueues.reset();
+    }
+    registry.active.compare_exchange_strong(record, nullptr);
+    return true;
+}
+
+static HRESULT Prepare(HWND hwnd, ID3D12CommandQueue* queue, IDXGISwapChain*& previous, bool& retained)
+{
+    auto record = Released();
+    retained = record && record->chain == previous;
+    if (!retained) return FGHooks::IsSecondWindow(hwnd) ? E_NOINTERFACE : S_OK;
+    if (record->provider->Hwnd() == hwnd && record->queueIdentity &&
+        record->queueIdentity == FGSwapchainIdentity(queue) && Config::Instance()->FGPreserveSwapChain.value_or_default())
+        return S_OK;
+    if (!Retire(previous)) return E_FAIL;
+    previous = nullptr;
+    retained = false;
+    return S_OK;
+}
+
+static void Acquired(IDXGISwapChain* chain, ID3D12CommandQueue* queue, bool reused)
+{
+    if (!reused) Publish(chain, queue);
+    else if (auto record = registry.active.load(); record && record->chain == chain)
+        record->released.store(false);
+}
+}
+
 static bool IsFGQueueOwner(IUnknown* swapchain)
 {
     return swapchain && (swapchain == fgQueueOwner ||
@@ -348,7 +458,7 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
 {
     BridgeFGCreationScope bridgeRetirement;
     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
-    if (IsSecondWindow(pDesc->OutputWindow))
+    if (IsSecondWindow(pDesc->OutputWindow) && !FGRetention::Released())
     {
         LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
                  (size_t) pDesc->OutputWindow);
@@ -402,8 +512,11 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
         }
     }
 
-    const bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == pDesc->OutputWindow &&
-                                Config::Instance()->FGPreserveSwapChain.value_or_default();
+    bool retained = false;
+    const auto prepared = FGRetention::Prepare(pDesc->OutputWindow, cq.Get(), previousSwapchain, retained);
+    if (FAILED(prepared)) return prepared;
+    bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == pDesc->OutputWindow &&
+                          Config::Instance()->FGPreserveSwapChain.value_or_default();
     if (previousSwapchain && !reuseSwapchain)
     {
         // The provider's convenience Create method discards this boolean. Gate
@@ -440,7 +553,13 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
             pDesc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         }
 
-        scResult = fg->CreateSwapchain(pFactory, cq.Get(), pDesc, ppSwapChain, true);
+        const auto create = [&] { return fg->CreateSwapchain(pFactory, cq.Get(), pDesc, ppSwapChain, true); };
+        scResult = create();
+        if (!scResult && retained && SUCCEEDED(WaitForFGOwner(previousSwapchain)) && FGRetention::Retire(previousSwapchain))
+        {
+            reuseSwapchain = false;
+            scResult = create();
+        }
 
         if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
             State::Instance().skipHeapCapture = false;
@@ -448,19 +567,15 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
 
     if (scResult)
     {
-        if (reuseSwapchain)
-        {
-            // Provider preserve-reuse returns a borrowed pointer. The factory result
-            // transfers a new caller reference, while ResizeBuffers kept the old queue.
-            (*ppSwapChain)->AddRef();
-        }
-        else
+        // The lower CreateSwapchain method already transferred one caller reference.
+        if (!reuseSwapchain)
         {
             fgIdleQueues = std::move(nextQueues);
             fgQueueOwner = *ppSwapChain;
             fgQueueOwnerIdentity = FGSwapchainIdentity(fgQueueOwner);
         }
         SetFGSwapchain(*ppSwapChain, pDesc->OutputWindow);
+        FGRetention::Acquired(*ppSwapChain, cq.Get(), reuseSwapchain);
 
         return S_OK;
     }
@@ -474,7 +589,7 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
 {
     BridgeFGCreationScope bridgeRetirement;
     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
-    if (IsSecondWindow(hWnd))
+    if (IsSecondWindow(hWnd) && !FGRetention::Released())
     {
         LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
                  (size_t) hWnd);
@@ -528,8 +643,11 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
         }
     }
 
-    const bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == hWnd &&
-                                Config::Instance()->FGPreserveSwapChain.value_or_default();
+    bool retained = false;
+    const auto prepared = FGRetention::Prepare(hWnd, cq.Get(), previousSwapchain, retained);
+    if (FAILED(prepared)) return prepared;
+    bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == hWnd &&
+                          Config::Instance()->FGPreserveSwapChain.value_or_default();
     if (previousSwapchain && !reuseSwapchain)
     {
         // The provider's convenience Create method discards this boolean. Gate
@@ -567,7 +685,13 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
             pDesc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         }
 
-        scResult = fg->CreateSwapchain1(pFactory, cq.Get(), hWnd, pDesc, pFullscreenDesc, ppSwapChain, true);
+        const auto create = [&] { return fg->CreateSwapchain1(pFactory, cq.Get(), hWnd, pDesc, pFullscreenDesc, ppSwapChain, true); };
+        scResult = create();
+        if (!scResult && retained && SUCCEEDED(WaitForFGOwner(previousSwapchain)) && FGRetention::Retire(previousSwapchain))
+        {
+            reuseSwapchain = false;
+            scResult = create();
+        }
 
         if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
             State::Instance().skipHeapCapture = false;
@@ -575,19 +699,15 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
 
     if (scResult)
     {
-        if (reuseSwapchain)
-        {
-            // Provider preserve-reuse returns a borrowed pointer. The factory result
-            // transfers a new caller reference, while ResizeBuffers kept the old queue.
-            (*ppSwapChain)->AddRef();
-        }
-        else
+        // The lower CreateSwapchain method already transferred one caller reference.
+        if (!reuseSwapchain)
         {
             fgIdleQueues = std::move(nextQueues);
             fgQueueOwner = *ppSwapChain;
             fgQueueOwnerIdentity = FGSwapchainIdentity(fgQueueOwner);
         }
         SetFGSwapchain((IDXGISwapChain*) *ppSwapChain, hWnd);
+        FGRetention::Acquired(*ppSwapChain, cq.Get(), reuseSwapchain);
 
         return S_OK;
     }
@@ -788,6 +908,9 @@ bool FGHooks::ResetHostFGHooks(IDXGISwapChain* retiring, HostQueueOwnership& det
     _skipResize = _skipResize1 = false; _lastFGFrameTime = -1.0;
     detached.swapchainIdentity = IsFGQueueOwner(retiring) ? fgQueueOwnerIdentity : 0;
     detached.queues = std::move(fgIdleQueues);
+    detached.retention = FGRetention::registry.active.exchange(nullptr);
+    if (detached.retention && detached.retention->pinned.exchange(false))
+        detached.retention->chain->Release();
     fgQueueOwner = nullptr;
     fgQueueOwnerIdentity = 0;
     return true;
@@ -808,6 +931,9 @@ bool FGHooks::RestoreHostFGSwapchain(IDXGISwapChain* swapchain, HWND hwnd, HostQ
     fgIdleQueues = detached.queues;
     detached.swapchainIdentity = 0;
     SetFGSwapchain(swapchain, hwnd);
+    if (auto saved = std::move(detached.retention))
+        FGRetention::registry.active.store(std::make_shared<FGRetention::Record>(
+            swapchain, saved->provider, saved->queueIdentity, saved->creationQueues, saved->sdkRefs));
     return true;
 }
 
@@ -956,6 +1082,20 @@ HRESULT FGHooks::hkGetFullscreenState(IDXGISwapChain* This, BOOL* pFullscreen, I
 
     return result;
 }
+
+struct ResizeScope
+{
+    inline static thread_local unsigned depth = 0;
+    std::optional<OwnedLockGuard> lock;
+
+    ResizeScope(IFGFeature_Dx12* fg, uint32_t owner)
+    {
+        if (depth++ == 0 && fg && Config::Instance()->FGUseMutexForSwapchain.value_or_default() &&
+            !fg->Mutex.isOwnedByCurrentThread() && !(fg->Mutex.getOwner() == 7 && InSendMessage()))
+            lock.emplace(fg->Mutex, owner);
+    }
+    ~ResizeScope() { lock.reset(); --depth; }
+};
 
 HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat,
                                  UINT SwapChainFlags)
@@ -1110,19 +1250,12 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
 
     State::Instance().SCLastFlags = SwapChainFlags;
 
+    ResizeScope resizeScope(fgDx12, 6677);
     if (fg != nullptr && fg->IsActive())
     {
         State::Instance().fgChanged = true;
         fg->UpdateTarget();
         fg->Deactivate();
-
-        // Let's try Dx11 like approach on Dx12
-        std::shared_lock<std::shared_mutex> resizeLock(_resizeMutex, std::defer_lock);
-        if (State::Instance().activeFgOutput == FGOutput::XeFG &&
-            State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
-        {
-            resizeLock.lock();
-        }
     }
 
     _skipResize1 = true;
@@ -1359,19 +1492,12 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT 
 
     State::Instance().SCLastFlags = SwapChainFlags;
 
+    ResizeScope resizeScope(fgDx12, 6678);
     if (fg != nullptr && fg->IsActive())
     {
         State::Instance().fgChanged = true;
         fg->UpdateTarget();
         fg->Deactivate();
-
-        // Let's try Dx11 like approach on Dx12
-        std::shared_lock<std::shared_mutex> resizeLock(_resizeMutex, std::defer_lock);
-        if (State::Instance().activeFgOutput == FGOutput::XeFG &&
-            State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
-        {
-            resizeLock.lock();
-        }
     }
 
     // Release menu render targets
@@ -1611,14 +1737,6 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
 
     if (willPresent)
     {
-        // Let's try Dx11 like approach on Dx12
-        std::shared_lock<std::shared_mutex> resizeLock(_resizeMutex, std::defer_lock);
-        if (State::Instance().activeFgOutput == FGOutput::XeFG &&
-            State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
-        {
-            resizeLock.lock();
-        }
-
         state.fgLastFrame++;
 
         double ftDelta = 0.0f;
@@ -2199,11 +2317,17 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
 
 ULONG FGHooks::hkFGRelease(IUnknown* This)
 {
-    // A native refcount cannot distinguish caller refs from SDK/provider refs.
-    // The provider owns context teardown at replacement/explicit shutdown; this
-    // hook consumes exactly the caller's reference, even for old swapchains.
+    // Consume one caller reference. Context retirement belongs to the provider;
+    // the observed publication count only tells us when to consider reuse.
     const auto lifecycleOwner = FrameLifecycle::Owners().Snapshot(reinterpret_cast<std::uintptr_t>(This));
+    auto record = FGRetention::ForRelease(This);
     const auto remaining = o_FGRelease(This);
+    if (record)
+    {
+        if (remaining && remaining == record->sdkRefs + unsigned(record->pinned.load()))
+            record->released.store(true);
+        if (!remaining) FGRetention::registry.active.compare_exchange_strong(record, nullptr);
+    }
     if (remaining == 0)
     {
         if (lifecycleOwner)

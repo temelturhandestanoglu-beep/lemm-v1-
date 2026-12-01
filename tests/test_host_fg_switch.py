@@ -86,6 +86,8 @@ hook_header=(root/'OptiScaler/hooks/FG_Hooks.h').read_text()
 ownership=hook_header[hook_header.index('    struct HostQueueOwnership'):hook_header.index('    static bool HasFGHooks()')]
 wait='\n'.join(definition(hooks,signature) for signature in ['static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain)\n{', 'static bool IsFGQueueOwner(', 'static bool IsActiveFGSwapchain('])
 hook_bodies='\n'.join(definition(hooks,signature) for signature in ['HRESULT FGHooks::WaitForFGOwner(', 'FGHooks::HostQueueOwnership FGHooks::CaptureHostFGQueueOwnership(', 'bool FGHooks::ResetHostFGHooks(', 'bool FGHooks::RestoreHostFGSwapchain(', 'void FGHooks::SetFGSwapchain('])
+if 'namespace FGRetention' in hooks:
+    hook_bodies=definition(hooks,'namespace FGRetention')+'\n'+hook_bodies
 fixture=fixture.replace('// @HOOK_DECLARATIONS@',ownership).replace('// @QUEUE_WAIT@',wait).replace('// @HOOK_BODIES@',hook_bodies+'\n'+resize+'\n'+resize1)
 queue_headers=a.out/'queue_headers';queue_headers.mkdir(exist_ok=True)
 for filename in ['QueueIdle.h','GpuFence.h','GpuRetirement.h','StageTiming103.h']:

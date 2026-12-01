@@ -1,0 +1,2911 @@
+{
+  "item": "B3",
+  "base_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "parent_revision": "381ff1142141771ad115b4a708df674f6c9e4960",
+  "attempt": 2,
+  "canonical_cpu_pending": true,
+  "independent_review_pending": true,
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false,
+  "runs": {
+    "red": {
+      "passed": false,
+      "source_ref": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+      "source_sha256": {
+        "OptiScaler/hooks/FG_Hooks.cpp": "575bcaecdd7d5f1d2b38f873a7370759e124794727f14766070abffbbb4087ae",
+        "OptiScaler/framegen/IFGFeature_Dx12.cpp": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
+        "OptiScaler/hooks/FG_Hooks.h": "505442ec6587baa26eaa221fdbce2477c40b5daefe57921f3673b95b5ad0d8dc",
+        "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
+        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+      },
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-no-pie",
+        "-I",
+        "/workspace/lemmylevni-src/OptiScaler",
+        "/tmp/tmpch6qvb7p/probe.cpp",
+        "-o",
+        "/tmp/tmpch6qvb7p/probe"
+      ],
+      "cases": [
+        {
+          "api": "legacy",
+          "case": "reuse",
+          "status": 1,
+          "output": "one caller ref; original queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "window",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "queue",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "retry",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "retry-fails",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "retire-fails",
+          "status": 1,
+          "output": "failed context release must block retry\n"
+        },
+        {
+          "api": "legacy",
+          "case": "context-live",
+          "status": 1,
+          "output": "failed context release must block retry\n"
+        },
+        {
+          "api": "legacy",
+          "case": "wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "live-window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "live-resize-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "other-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "preserve-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "zero-base",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "queue-alias",
+          "status": 1,
+          "output": "one caller ref; original queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "nested",
+          "status": 1,
+          "output": "wrong FG mutex owner at native forward\n"
+        },
+        {
+          "api": "legacy",
+          "case": "wrapper-lock",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "mutex-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "reuse",
+          "status": 1,
+          "output": "one caller ref; original queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "window",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "queue",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "retry",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "retry-fails",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "retire-fails",
+          "status": 1,
+          "output": "failed context release must block retry\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "context-live",
+          "status": 1,
+          "output": "failed context release must block retry\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "live-window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "live-resize-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "other-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "preserve-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "zero-base",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "queue-alias",
+          "status": 1,
+          "output": "one caller ref; original queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "nested",
+          "status": 1,
+          "output": "wrong FG mutex owner at native forward\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "wrapper-lock",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "mutex-off",
+          "status": 0,
+          "output": ""
+        }
+      ],
+      "total": 36,
+      "passed_cases": 16,
+      "failed_cases": 20
+    },
+    "late-external-red": {
+      "passed": false,
+      "source_ref": null,
+      "source_sha256": {
+        "OptiScaler/hooks/FG_Hooks.cpp": "660746c104a835a7f3a4c82b5565bc4666913f148cf49e5d47129a2bd109a0da",
+        "OptiScaler/framegen/IFGFeature_Dx12.cpp": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
+        "OptiScaler/hooks/FG_Hooks.h": "7c1ba996baa4d551a0ba7ba92f6138b8cf52da63e04ad9f55a9816e6c5b3fdd6",
+        "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
+        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+      },
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-no-pie",
+        "-I",
+        "/workspace/lemmylevni-src/OptiScaler",
+        "/tmp/tmp4gkija05/probe.cpp",
+        "-o",
+        "/tmp/tmp4gkija05/probe"
+      ],
+      "cases": [
+        {
+          "api": "legacy",
+          "case": "reuse",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "queue",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "retry",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "retry-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "retire-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "context-live",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "live-window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "live-resize-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "other-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "wrong-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "preserve-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "zero-base",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "queue-alias",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "late-foreign-ref",
+          "status": 1,
+          "output": "retained context must retire while preserving a later external reference\n"
+        },
+        {
+          "api": "legacy",
+          "case": "next-after-refusal",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "second-wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "mode-switch",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "nested",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "wrapper-lock",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "mutex-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "reuse",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "queue",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "retry",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "retry-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "retire-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "context-live",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "live-window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "live-resize-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "other-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "wrong-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "preserve-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "zero-base",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "queue-alias",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "late-foreign-ref",
+          "status": 1,
+          "output": "retained context must retire while preserving a later external reference\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "next-after-refusal",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "second-wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "mode-switch",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "nested",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "wrapper-lock",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "mutex-off",
+          "status": 0,
+          "output": ""
+        }
+      ],
+      "total": 46,
+      "passed_cases": 44,
+      "failed_cases": 2
+    },
+    "accepted-focused": {
+      "passed": true,
+      "source_ref": null,
+      "source_sha256": {
+        "OptiScaler/hooks/FG_Hooks.cpp": "1b96d93bc547dc0155d1519f82accf11ee0e2843c5470884ea081cd80a5bd5ce",
+        "OptiScaler/framegen/IFGFeature_Dx12.cpp": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
+        "OptiScaler/hooks/FG_Hooks.h": "7c1ba996baa4d551a0ba7ba92f6138b8cf52da63e04ad9f55a9816e6c5b3fdd6",
+        "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
+        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+      },
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-no-pie",
+        "-I",
+        "/workspace/lemmylevni-src/OptiScaler",
+        "/tmp/tmp034509nf/probe.cpp",
+        "-o",
+        "/tmp/tmp034509nf/probe"
+      ],
+      "cases": [
+        {
+          "api": "legacy",
+          "case": "reuse",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "queue",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "retry",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "retry-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "retire-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "context-live",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "live-window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "live-resize-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "other-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "wrong-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "preserve-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "zero-base",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "queue-alias",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "late-foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "next-after-refusal",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "second-wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "mode-switch",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "nested",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "wrapper-lock",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "mutex-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "reuse",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "queue",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "retry",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "retry-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "retire-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "context-live",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "live-window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "live-resize-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "other-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "wrong-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "preserve-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "zero-base",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "queue-alias",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "late-foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "next-after-refusal",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "second-wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "mode-switch",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "nested",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "wrapper-lock",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "mutex-off",
+          "status": 0,
+          "output": ""
+        }
+      ],
+      "total": 46,
+      "passed_cases": 46,
+      "failed_cases": 0
+    },
+    "expanded-pinned": {
+      "passed": false,
+      "source_ref": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+      "source_sha256": {
+        "OptiScaler/hooks/FG_Hooks.cpp": "575bcaecdd7d5f1d2b38f873a7370759e124794727f14766070abffbbb4087ae",
+        "OptiScaler/framegen/IFGFeature_Dx12.cpp": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
+        "OptiScaler/hooks/FG_Hooks.h": "505442ec6587baa26eaa221fdbce2477c40b5daefe57921f3673b95b5ad0d8dc",
+        "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
+        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
+      },
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-no-pie",
+        "-I",
+        "/workspace/lemmylevni-src/OptiScaler",
+        "/tmp/tmpwgjaab4z/probe.cpp",
+        "-o",
+        "/tmp/tmpwgjaab4z/probe"
+      ],
+      "cases": [
+        {
+          "api": "legacy",
+          "case": "reuse",
+          "status": 1,
+          "output": "one caller ref; original queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "window",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "queue",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "retry",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "retry-fails",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "retire-fails",
+          "status": 1,
+          "output": "failed context release must block retry\n"
+        },
+        {
+          "api": "legacy",
+          "case": "context-live",
+          "status": 1,
+          "output": "failed context release must block retry\n"
+        },
+        {
+          "api": "legacy",
+          "case": "wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "live-window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "live-resize-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "other-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "wrong-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "preserve-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "zero-base",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "queue-alias",
+          "status": 1,
+          "output": "one caller ref; original queues\n"
+        },
+        {
+          "api": "legacy",
+          "case": "foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "late-foreign-ref",
+          "status": 1,
+          "output": "retained context must retire while preserving a later external reference\n"
+        },
+        {
+          "api": "legacy",
+          "case": "next-after-refusal",
+          "status": 1,
+          "output": "refused teardown lost ownership\n"
+        },
+        {
+          "api": "legacy",
+          "case": "second-wait-fails",
+          "status": 1,
+          "output": "retry after failed post-resize queue wait\n"
+        },
+        {
+          "api": "legacy",
+          "case": "mode-switch",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "nested",
+          "status": 1,
+          "output": "wrong FG mutex owner at native forward\n"
+        },
+        {
+          "api": "legacy",
+          "case": "wrapper-lock",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "legacy",
+          "case": "mutex-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "reuse",
+          "status": 1,
+          "output": "one caller ref; original queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "window",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "queue",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "retry",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "retry-fails",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "retire-fails",
+          "status": 1,
+          "output": "failed context release must block retry\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "context-live",
+          "status": 1,
+          "output": "failed context release must block retry\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "wait-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "live-window",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "live-resize-fails",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "other-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "wrong-provider",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "preserve-off",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "zero-base",
+          "status": 1,
+          "output": "one retirement and one fresh attempt using old owner queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "queue-alias",
+          "status": 1,
+          "output": "one caller ref; original queues\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "foreign-ref",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "late-foreign-ref",
+          "status": 1,
+          "output": "retained context must retire while preserving a later external reference\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "next-after-refusal",
+          "status": 1,
+          "output": "refused teardown lost ownership\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "second-wait-fails",
+          "status": 1,
+          "output": "retry after failed post-resize queue wait\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "mode-switch",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "nested",
+          "status": 1,
+          "output": "wrong FG mutex owner at native forward\n"
+        },
+        {
+          "api": "hwnd",
+          "case": "wrapper-lock",
+          "status": 0,
+          "output": ""
+        },
+        {
+          "api": "hwnd",
+          "case": "mutex-off",
+          "status": 0,
+          "output": ""
+        }
+      ],
+      "total": 46,
+      "passed_cases": 20,
+      "failed_cases": 26
+    }
+  },
+  "regressions": {
+    "verified-b2": {
+      "revision": "working tree",
+      "source_sha256": {
+        "OptiScaler/hooks/DxgiFactory_Hooks.cpp": "95f34043221b2da2acfa7ff71c3033bb4b418087bb0dc353664fd442f5bc264f",
+        "OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp": "735144367021728a707e20d4c5f7e46a820c07b9a48f6852f356436f2f6d5e66",
+        "OptiScaler/wrapped/wrapped_factory.cpp": "fd8bbc9aa0ac442cf1ae754bb96501e70bcd386ea31fca3b9e35979c23e6cefc"
+      },
+      "compile": [
+        "c++",
+        "-std=c++20",
+        "-g",
+        "-O1",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie",
+        "/tmp/b3verified-b2/swapchain_retry116.cpp",
+        "-o",
+        "/tmp/b3verified-b2/swapchain_retry116"
+      ],
+      "compile_exit": 0,
+      "run": [
+        "/tmp/b3verified-b2/swapchain_retry116"
+      ],
+      "run_env": {
+        "ASAN_OPTIONS": "detect_leaks=0",
+        "LSAN_OPTIONS": "detect_leaks=0"
+      },
+      "run_exit": 0,
+      "cases": {
+        "PASS": 68,
+        "FAIL": 0
+      }
+    },
+    "verified-host": {
+      "cases": [
+        {
+          "case": "menu-save-once",
+          "exit_code": 0
+        },
+        {
+          "case": "menu-after-prior-save",
+          "exit_code": 0
+        },
+        {
+          "case": "xefg-to-anr",
+          "exit_code": 0
+        },
+        {
+          "case": "anr-to-xefg",
+          "exit_code": 0
+        },
+        {
+          "case": "queued",
+          "exit_code": 0
+        },
+        {
+          "case": "stale",
+          "exit_code": 0
+        },
+        {
+          "case": "save-failed",
+          "exit_code": 0
+        },
+        {
+          "case": "blocked-teardown",
+          "exit_code": 0
+        },
+        {
+          "case": "busy-queue",
+          "exit_code": 0
+        }
+      ],
+      "production_sha256": "187e6e4100716e2e9583af193dbf6475bec50be74fa0b0ebc4a0333456aa07e8",
+      "windows_executed": false,
+      "gpu_executed": false,
+      "boundaries": "Production host transition, hook detach/publication, resize queue admission, and QueueIdle; fake COM/SDK/fence/OS boundaries"
+    },
+    "verified-lifecycle": {
+      "commands": [
+        {
+          "name": "compile",
+          "exit_code": 0
+        },
+        {
+          "name": "create-failed",
+          "exit_code": 0
+        },
+        {
+          "name": "create-null",
+          "exit_code": 0
+        },
+        {
+          "name": "acquire-cleanup-failed",
+          "exit_code": 0
+        },
+        {
+          "name": "public-window-quarantined",
+          "exit_code": 0
+        },
+        {
+          "name": "public-window-inflight",
+          "exit_code": 0
+        },
+        {
+          "name": "public-preserve",
+          "exit_code": 0
+        },
+        {
+          "name": "public-native0",
+          "exit_code": 0
+        },
+        {
+          "name": "public-native1",
+          "exit_code": 0
+        },
+        {
+          "name": "public-inflight",
+          "exit_code": 0
+        },
+        {
+          "name": "restore-alias",
+          "exit_code": 0
+        },
+        {
+          "name": "destroy-during-startup",
+          "exit_code": 0
+        },
+        {
+          "name": "uncertain-direct",
+          "exit_code": 0
+        },
+        {
+          "name": "uncertain-factory0",
+          "exit_code": 0
+        },
+        {
+          "name": "uncertain-factory1",
+          "exit_code": 0
+        },
+        {
+          "name": "uncertain-binding",
+          "exit_code": 0
+        },
+        {
+          "name": "pre-destroy-rejected",
+          "exit_code": 0
+        },
+        {
+          "name": "pre-destroy-skipped",
+          "exit_code": 0
+        },
+        {
+          "name": "pre-destroy-menu",
+          "exit_code": 0
+        },
+        {
+          "name": "destroy-warning",
+          "exit_code": 0
+        },
+        {
+          "name": "destroy-error-sticky",
+          "exit_code": 0
+        },
+        {
+          "name": "status-generation-reset",
+          "exit_code": 0
+        },
+        {
+          "name": "status-generation-create",
+          "exit_code": 0
+        },
+        {
+          "name": "success0",
+          "exit_code": 0
+        },
+        {
+          "name": "success1",
+          "exit_code": 0
+        },
+        {
+          "name": "acquire0",
+          "exit_code": 0
+        },
+        {
+          "name": "acquire1",
+          "exit_code": 0
+        },
+        {
+          "name": "attach0",
+          "exit_code": 0
+        },
+        {
+          "name": "attach1",
+          "exit_code": 0
+        },
+        {
+          "name": "cleanup-fail0",
+          "exit_code": 0
+        },
+        {
+          "name": "cleanup-fail1",
+          "exit_code": 0
+        },
+        {
+          "name": "cleanup-shutdown0",
+          "exit_code": 0
+        },
+        {
+          "name": "cleanup-shutdown1",
+          "exit_code": 0
+        },
+        {
+          "name": "shutdown",
+          "exit_code": 0
+        },
+        {
+          "name": "shutdown-menu-timeout",
+          "exit_code": 0
+        },
+        {
+          "name": "shutdown-menu-device-removed",
+          "exit_code": 0
+        },
+        {
+          "name": "provider-failed",
+          "exit_code": 0
+        },
+        {
+          "name": "init-failed0",
+          "exit_code": 0
+        },
+        {
+          "name": "init-failed1",
+          "exit_code": 0
+        },
+        {
+          "name": "pointer-failed0",
+          "exit_code": 0
+        },
+        {
+          "name": "pointer-failed1",
+          "exit_code": 0
+        },
+        {
+          "name": "failure-survives-cleanup",
+          "exit_code": 0
+        }
+      ],
+      "production_bodies_sha256": "7bd829170c40397445089c5e4e6ce3a2f4fabb7d65839336636059fbc8747b14",
+      "gpu_tested": false
+    },
+    "verified-lower": {
+      "passed": true,
+      "source_sha256": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
+      "command": [
+        "c++",
+        "-I",
+        "/workspace/lemmylevni-src/OptiScaler",
+        "-std=c++20",
+        "-g",
+        "-O1",
+        "-fsanitize=undefined",
+        "-fno-sanitize-recover=all",
+        "/tmp/b3verified-lower/reuse.cpp",
+        "-o",
+        "/tmp/b3verified-lower/reuse"
+      ],
+      "gpu_executed": false
+    },
+    "verified-owner": {
+      "passed": true,
+      "production_sha256": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
+      "results": [
+        {
+          "command": [
+            "g++",
+            "-std=c++20",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pthread",
+            "-I/workspace/lemmylevni-src",
+            "-I/workspace/lemmylevni-src/OptiScaler",
+            "/tmp/b3verified-owner/native-owner.cpp",
+            "-o",
+            "/tmp/b3verified-owner/native-owner"
+          ],
+          "exit_code": 0
+        },
+        {
+          "command": [
+            "/tmp/b3verified-owner/native-owner"
+          ],
+          "exit_code": 0
+        }
+      ],
+      "scope": "Production C++ owner scopes; COM and Win32 identity doubles. No Windows or GPU execution."
+    },
+    "verified-pacing": {
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wno-unused-parameter",
+        "-Wno-unused-variable",
+        "-Wno-missing-field-initializers",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-pie",
+        "-no-pie",
+        "-pthread",
+        "/tmp/b3verified-pacing/nonblocking_present21.cpp",
+        "-o",
+        "/tmp/b3verified-pacing/nonblocking_present21"
+      ],
+      "compile_exit_code": 0,
+      "cases": [
+        {
+          "argv": [
+            "local",
+            "resize-busy-nonblocking",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-nonblocking entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-nonblocking",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-nonblocking entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-nonblocking",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-nonblocking entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-nonblocking",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-nonblocking entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-nonblocking",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-nonblocking entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-nonblocking",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-nonblocking entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-nonblocking",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-nonblocking entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-nonblocking",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-nonblocking entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-blocking",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-blocking entry=0 provider=XeFG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-blocking",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-blocking entry=0 provider=DLSSG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-blocking",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-blocking entry=1 provider=XeFG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-blocking",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-blocking entry=1 provider=DLSSG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-blocking",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-blocking entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-blocking",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-blocking entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-blocking",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-blocking entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-blocking",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-blocking entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-probe",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-probe entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-probe",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-probe entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-probe",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-probe entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-busy-probe",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-busy-probe entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-probe",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-probe entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-probe",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-probe entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-probe",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-probe entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "resize-free-probe",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local resize-free-probe entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "native-error",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local native-error entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
+        },
+        {
+          "argv": [
+            "local",
+            "native-error",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local native-error entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
+        },
+        {
+          "argv": [
+            "local",
+            "native-error",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local native-error entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
+        },
+        {
+          "argv": [
+            "local",
+            "native-error",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local native-error entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
+        },
+        {
+          "argv": [
+            "local",
+            "native-busy",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local native-busy entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
+        },
+        {
+          "argv": [
+            "local",
+            "native-busy",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local native-busy entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
+        },
+        {
+          "argv": [
+            "local",
+            "native-busy",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local native-busy entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
+        },
+        {
+          "argv": [
+            "local",
+            "native-busy",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local native-busy entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-same",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-same entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-same",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-same entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-same",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-same entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-same",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-same entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-foreign",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-foreign entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-foreign",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-foreign entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-foreign",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-foreign entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-foreign",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-foreign entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-probe",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-probe entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-probe",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-probe entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-probe",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-probe entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "outer-probe",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local outer-probe entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
+        },
+        {
+          "argv": [
+            "local",
+            "no-host",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local no-host entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local no-host\n"
+        },
+        {
+          "argv": [
+            "local",
+            "no-host",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local no-host entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-host\n"
+        },
+        {
+          "argv": [
+            "local",
+            "no-host",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local no-host entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local no-host\n"
+        },
+        {
+          "argv": [
+            "local",
+            "no-host",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local no-host entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-host\n"
+        },
+        {
+          "argv": [
+            "local",
+            "no-bridge",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local no-bridge entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
+        },
+        {
+          "argv": [
+            "local",
+            "no-bridge",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local no-bridge entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
+        },
+        {
+          "argv": [
+            "local",
+            "no-bridge",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local no-bridge entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
+        },
+        {
+          "argv": [
+            "local",
+            "no-bridge",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local no-bridge entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
+        },
+        {
+          "argv": [
+            "local",
+            "shutdown",
+            "0",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local shutdown entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
+        },
+        {
+          "argv": [
+            "local",
+            "shutdown",
+            "0",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local shutdown entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
+        },
+        {
+          "argv": [
+            "local",
+            "shutdown",
+            "1",
+            "xefg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local shutdown entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
+        },
+        {
+          "argv": [
+            "local",
+            "shutdown",
+            "1",
+            "dlssg"
+          ],
+          "exit_code": 0,
+          "output": "OBS local shutdown entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "nonblocking-token",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail nonblocking-token entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-token\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "nonblocking-token",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail nonblocking-token entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-token\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "nonblocking-no-token",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail nonblocking-no-token entry=0 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-no-token\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "nonblocking-no-token",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail nonblocking-no-token entry=1 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-no-token\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "nonblocking-error",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail nonblocking-error entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a0005\nPASS tail nonblocking-error\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "nonblocking-error",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail nonblocking-error entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a0005\nPASS tail nonblocking-error\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "nonblocking-native-busy",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail nonblocking-native-busy entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a000a\nPASS tail nonblocking-native-busy\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "nonblocking-native-busy",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail nonblocking-native-busy entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a000a\nPASS tail nonblocking-native-busy\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "blocking-token",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail blocking-token entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-token\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "blocking-token",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail blocking-token entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-token\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "blocking-no-token",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail blocking-no-token entry=0 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-no-token\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "blocking-no-token",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail blocking-no-token entry=1 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-no-token\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "blocking-error",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail blocking-error entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a0005\nPASS tail blocking-error\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "blocking-error",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail blocking-error entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a0005\nPASS tail blocking-error\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "blocking-native-busy",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail blocking-native-busy entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a000a\nPASS tail blocking-native-busy\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "blocking-native-busy",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail blocking-native-busy entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a000a\nPASS tail blocking-native-busy\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "probe",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail probe entry=0 native=1 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=0\nPASS tail probe\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "probe",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail probe entry=1 native=1 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=0\nPASS tail probe\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "busy-555",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail busy-555 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail busy-555\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "busy-555",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail busy-555 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail busy-555\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "busy-2",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail busy-2 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail busy-2\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "busy-2",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail busy-2 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail busy-2\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "same-555",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail same-555 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail same-555\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "same-555",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail same-555 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail same-555\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "same-2",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail same-2 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail same-2\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "same-2",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail same-2 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail same-2\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "no-optional-mutex",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail no-optional-mutex entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail no-optional-mutex\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "no-optional-mutex",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail no-optional-mutex entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail no-optional-mutex\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "foreign-blocking",
+            "0"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail foreign-blocking entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail foreign-blocking\n"
+        },
+        {
+          "argv": [
+            "tail",
+            "foreign-blocking",
+            "1"
+          ],
+          "exit_code": 0,
+          "output": "OBS tail foreign-blocking entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail foreign-blocking\n"
+        }
+      ],
+      "scope": "Execute production Present admission and pacing sections on CPU.\n\nThe complete wrapper entrypoints, LocalPresent's prefix (including its real\nresize gate and frame-time bookkeeping), native forwarding statements, FGPresent\nadmission/marker/lock/tail sections, OwnedMutex and FrameLimit::sleep are copied\nverbatim. Graphics preparation, SDK calls and OS sleep are controlled boundaries.\nThis is not a full LocalPresent/FGPresent, GPU or vendor-host integration test.\n\nBreaks caught: waiting for a held resize gate under DO_NOT_WAIT; preparing or\nforwarding a rejected frame; releasing a borrowed mutex; losing Present1 args or\nHRESULTs; retaining Reflex/FPS sleep under DO_NOT_WAIT; dropping normal pacing or\nthe paired PresentEnd marker. A holder release event, not an elapsed-time target,\ndefines success. The two-second watchdog only makes broken admission terminable.\n\ncompose(repo) returns standalone C++ and exact extracted sections for MSVC reuse.\n--emit-only exports the same source, case list and SHA manifest without building.\n",
+      "production_sha256": {
+        "OptiScaler/wrapped/wrapped_swapchain.cpp": "32821bf8e59800329424d3b3b7671f75c9b115533180beab9f32478710a2811e",
+        "OptiScaler/hooks/FG_Hooks.cpp": "1b96d93bc547dc0155d1519f82accf11ee0e2843c5470884ea081cd80a5bd5ce",
+        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8",
+        "OptiScaler/misc/FrameLimit.cpp": "c5ff4d8b278c04f499f7dea6f4ea52ae709250e3f0741025e4809e8137520f42",
+        "OptiScaler/low_latency/ProducerFrameRole.h": "2b92ffedceaef4de76bd73da50efcb132e4eb3114679e6998e6e917e83ff030f"
+      },
+      "extracted_sha256": {
+        "observation": "50d5be67795d4136433af7c7dc2222539233c811ff2f09f610a6925757dc02cd",
+        "producer_role": "a47a062a8a20dde49f2695e3a6c2a3b504f1e026d9d99a53ef9ba48390a42e84",
+        "mutex": "bfe26ef50ee8afb2453925e3275364bd868e4af4c9bd50fb521341fbbb099273",
+        "wrapper_present": "687139971bf5750267ecb81333a73f839befe8dda7e572c074218b95c1219964",
+        "wrapper_present1": "35955b56f16ec1aa4da689f61f2c782263fbb40094314181f4f09a86c9f74db3",
+        "local_prefix": "45a0955e43b72b3eb1a6b386b67b352b628babc1cbf0a83cd2b3757a618fba41",
+        "local_forward": "8b9249e130c0462df95b8cea343d3141b6dbfb4365896369c183cc63055ce297",
+        "fg_prefix": "5063bcad07fd35fbbe8a0eeb716b17f5cfe980451529273d5c8756d818596a35",
+        "fg_bookkeeping": "b4e948886d4da20bcc74ce74b5124f88b8f8543db28db134a162d8de7790896d",
+        "fg_lock": "f18b50fa0b14d80ced4821e7c1461317a1a879be2c049ce1978963ea28704ffb",
+        "fg_markers": "296b7647847fc044a7756525db1d413bba93f83efc7207269e07a212cfd87a0f",
+        "fg_forward": "bc062c2133f686f28721dda05fcf9dc28a7e63b813a6811eacae15020a7601c9",
+        "fg_tail": "9a43f68a64445a3c7bea798c9bd5e7cd2f54e4590c4eac0befb6850b6333a453",
+        "limiter_target": "d37a0daca8d45c7f3b32328f253df899d3fd5e4f1ec82f5143f69096513e0d3e",
+        "limiter_sleep": "a4b87d48c2b160f8f4b7bd3199fcba6d28d43c18bd542d533950816256e15c20"
+      },
+      "generated_source_sha256": "3499bb02d9c7474750734ab372feb24b4c21627af71ba2c0526932183cdc4fd5",
+      "native_windows_executed": false,
+      "physical_gpu_executed": false,
+      "vendor_host_executed": false
+    },
+    "verified-wrapper": {
+      "compile_exit_code": 0,
+      "command": [
+        "g++",
+        "-std=c++20",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-no-pie",
+        "-pthread",
+        "/tmp/b3verified-wrapper/probe.cpp",
+        "-o",
+        "/tmp/b3verified-wrapper/probe"
+      ],
+      "compile_output": "/tmp/b3verified-wrapper/probe.cpp: In member function ‘HRESULT WrappedIDXGISwapChain4::ResizeBuffers(UINT, UINT, UINT, DXGI_FORMAT, UINT)’:\n/tmp/b3verified-wrapper/probe.cpp:317:31: warning: unused variable ‘skipHeapCapture’ [-Wunused-variable]\n  317 |         ScopedSkipHeapCapture skipHeapCapture {};\n      |                               ^~~~~~~~~~~~~~~\n/tmp/b3verified-wrapper/probe.cpp: In member function ‘HRESULT WrappedIDXGISwapChain4::ResizeBuffers1(UINT, UINT, UINT, DXGI_FORMAT, UINT, const UINT*, IUnknown* const*)’:\n/tmp/b3verified-wrapper/probe.cpp:547:31: warning: unused variable ‘skipHeapCapture’ [-Wunused-variable]\n  547 |         ScopedSkipHeapCapture skipHeapCapture {};\n      |                               ^~~~~~~~~~~~~~~\n/tmp/b3verified-wrapper/probe.cpp:557:14: warning: variable ‘retiredQueues’ set but not used [-Wunused-but-set-variable]\n  557 |         auto retiredQueues = std::move(_idleQueues);\n      |              ^~~~~~~~~~~~~\n",
+      "production_sha256": "717a867344fd2b1d2ab58f56a7b7c312d100d8531170728481ea1f9a58fbc99d",
+      "cases": [
+        {
+          "case": "free",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS free fullscreen\n"
+        },
+        {
+          "case": "native-error",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS native-error fullscreen\n"
+        },
+        {
+          "case": "no-provider",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS no-provider fullscreen\n"
+        },
+        {
+          "case": "mutex-disabled",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS mutex-disabled fullscreen\n"
+        },
+        {
+          "case": "same-local4",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS same-local4 fullscreen\n"
+        },
+        {
+          "case": "same-local5",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS same-local5 fullscreen\n"
+        },
+        {
+          "case": "foreign-local4",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS foreign-local4 fullscreen\n"
+        },
+        {
+          "case": "foreign-local5",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS foreign-local5 fullscreen\n"
+        },
+        {
+          "case": "same-provider",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS same-provider fullscreen\n"
+        },
+        {
+          "case": "foreign-provider",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS foreign-provider fullscreen\n"
+        },
+        {
+          "case": "via-present",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS via-present fullscreen\n"
+        },
+        {
+          "case": "via-present1",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS via-present1 fullscreen\n"
+        },
+        {
+          "case": "replace-provider",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS replace-provider fullscreen\n"
+        },
+        {
+          "case": "nested-resize",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS nested-resize fullscreen\n"
+        },
+        {
+          "case": "nested-resize1",
+          "entry": "fullscreen",
+          "exit_code": 0,
+          "output": "PASS nested-resize1 fullscreen\n"
+        },
+        {
+          "case": "free",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS free resize\n"
+        },
+        {
+          "case": "native-error",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS native-error resize\n"
+        },
+        {
+          "case": "no-provider",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS no-provider resize\n"
+        },
+        {
+          "case": "mutex-disabled",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS mutex-disabled resize\n"
+        },
+        {
+          "case": "same-local4",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS same-local4 resize\n"
+        },
+        {
+          "case": "same-local5",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS same-local5 resize\n"
+        },
+        {
+          "case": "foreign-local4",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS foreign-local4 resize\n"
+        },
+        {
+          "case": "foreign-local5",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS foreign-local5 resize\n"
+        },
+        {
+          "case": "same-provider",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS same-provider resize\n"
+        },
+        {
+          "case": "foreign-provider",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS foreign-provider resize\n"
+        },
+        {
+          "case": "via-present",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS via-present resize\n"
+        },
+        {
+          "case": "via-present1",
+          "entry": "resize",
+          "exit_code": 0,
+          "output": "PASS via-present1 resize\n"
+        },
+        {
+          "case": "free",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS free resize1\n"
+        },
+        {
+          "case": "native-error",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS native-error resize1\n"
+        },
+        {
+          "case": "no-provider",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS no-provider resize1\n"
+        },
+        {
+          "case": "mutex-disabled",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS mutex-disabled resize1\n"
+        },
+        {
+          "case": "same-local4",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS same-local4 resize1\n"
+        },
+        {
+          "case": "same-local5",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS same-local5 resize1\n"
+        },
+        {
+          "case": "foreign-local4",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS foreign-local4 resize1\n"
+        },
+        {
+          "case": "foreign-local5",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS foreign-local5 resize1\n"
+        },
+        {
+          "case": "same-provider",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS same-provider resize1\n"
+        },
+        {
+          "case": "foreign-provider",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS foreign-provider resize1\n"
+        },
+        {
+          "case": "via-present",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS via-present resize1\n"
+        },
+        {
+          "case": "via-present1",
+          "entry": "resize1",
+          "exit_code": 0,
+          "output": "PASS via-present1 resize1\n"
+        }
+      ]
+    }
+  },
+  "source_sha256": {
+    "OptiScaler/hooks/FG_Hooks.cpp": "1b96d93bc547dc0155d1519f82accf11ee0e2843c5470884ea081cd80a5bd5ce",
+    "OptiScaler/hooks/FG_Hooks.h": "7c1ba996baa4d551a0ba7ba92f6138b8cf52da63e04ad9f55a9816e6c5b3fdd6",
+    "tests/host_fg_switch_boundary.cpp.in": "9f7302e063e057f637895d98080eff4534a8bc028e625323b68ed7b826a0abab",
+    "tests/swapchain_hooks_140.py": "684916c5858f37b307f29260e016956639277e908c2ceae07dd20d421eb5d0e1",
+    "tests/test_host_fg_switch.py": "283e9b1acfcf6efb79fa55167cb95b08d4ff7f3e38964333d4c6fae110bd98ce",
+    "tests/test_nonblocking_present21.py": "a222c1c3571d1ed16908a95566c8833bb3a17e7638ca09ea4a78c10c696c90f2",
+    "tests/test_xefg_lifecycle_failures.py": "054f52e74d99af4c39f5785c9719edc2eaeb15ac18dbbad15c9b3fc834ca71ac",
+    "tests/fg_retained116.cpp.in": "13346da7ec922829e2109d6011aec1f416e9a33911eff3144d5334784e047e09",
+    "tests/test_fg_retained116.py": "67c174f4e0e9ef2ae6b4d7519a43c8114f92841143013309619dab264ae43606"
+  },
+  "raw_evidence": {
+    "root": "/tmp/lemmylevni116-evidence/B3",
+    "bytes": 216334,
+    "files": [
+      {
+        "path": "accepted-focused/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "accepted-focused/results.json",
+        "bytes": 5570,
+        "sha256": "9ef920ce94741afffd2626fe4d2c5717daa065b47ff1e7495910bee4507c7831"
+      },
+      {
+        "path": "accepted-focused.log",
+        "bytes": 15,
+        "sha256": "84337d4d5c051c0bcf5513ca24ecc605a1fe8d3c93e2ee0e772735a74dc85cf6"
+      },
+      {
+        "path": "b2.log",
+        "bytes": 49,
+        "sha256": "4ba02736208ef6e651bb2151b838de442c2ee74b2cdf927fa672e005a7d64fe9"
+      },
+      {
+        "path": "candidate-files.json",
+        "bytes": 944,
+        "sha256": "c241cdba0b0f75d680b74db4b56ee1b5d219774a0906ea579bbca64c39ed0cab"
+      },
+      {
+        "path": "cleanup.json",
+        "bytes": 2508,
+        "sha256": "7b56facbd844472ffec5dc72c1ada2082bdf2e2de667175dbf5497d592d61fa9"
+      },
+      {
+        "path": "expanded-pinned/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "expanded-pinned/results.json",
+        "bytes": 6895,
+        "sha256": "346b6f21451c46bd61d322e7bb207a90567bef1ce17a2b001f88868f88a83159"
+      },
+      {
+        "path": "expanded-pinned.log",
+        "bytes": 1723,
+        "sha256": "bcd1c8d485c423616d19662257d96a9e32a0e2ce4ae52e743ca65b6454169922"
+      },
+      {
+        "path": "final/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "final/results.json",
+        "bytes": 5570,
+        "sha256": "b9db2f88dde3069923e2d5024e05c70bc598faf3a45642b0386d18fdda1bff6d"
+      },
+      {
+        "path": "final-b2.log",
+        "bytes": 49,
+        "sha256": "4ba02736208ef6e651bb2151b838de442c2ee74b2cdf927fa672e005a7d64fe9"
+      },
+      {
+        "path": "final-host.log",
+        "bytes": 1206,
+        "sha256": "6cdac02aa629462e1032ce156ef3ec721d810c90ca5cd754d7a80c1337c0f4ae"
+      },
+      {
+        "path": "final-lifecycle.log",
+        "bytes": 781,
+        "sha256": "d4a73018f696cec9d168e6c159b7fc545d95e398b14f89bf8e670bdaee58c711"
+      },
+      {
+        "path": "final-lower.log",
+        "bytes": 57,
+        "sha256": "7019515d4f8459f2cfce925272f5abf7979c67af5fe67aced7f4f0bc8cad9658"
+      },
+      {
+        "path": "final-owner.log",
+        "bytes": 130,
+        "sha256": "10a856806c641d10bec49da71e713663ff487f8771b324a1e85436294e3d07ce"
+      },
+      {
+        "path": "final-ownership.log",
+        "bytes": 753,
+        "sha256": "68496979408126d6ee2aaacd6ca9521ca0a9bd90c4b7c773ae5cedac64b646ee"
+      },
+      {
+        "path": "final-pacing.log",
+        "bytes": 15942,
+        "sha256": "6e49ab7013b38be85f808db72ccc04f147fdf0f005946606d97a8ee214f5f87a"
+      },
+      {
+        "path": "final-wrapper.log",
+        "bytes": 1985,
+        "sha256": "3ccc450485af9d85edfd036a72555143193225ff3cd216970b52f9709b7a56c7"
+      },
+      {
+        "path": "final.log",
+        "bytes": 15,
+        "sha256": "84337d4d5c051c0bcf5513ca24ecc605a1fe8d3c93e2ee0e772735a74dc85cf6"
+      },
+      {
+        "path": "green/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "green/results.json",
+        "bytes": 4508,
+        "sha256": "1ca479ef6538662cf6e7baab8147c143245faad39ba0ccfd9975c9f112ffa22a"
+      },
+      {
+        "path": "green-expanded/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "green-expanded/results.json",
+        "bytes": 5360,
+        "sha256": "46e493e9162c5bb10b5b93847796aa1e90a6b7099ca09ffa2411f1f08f37eea4"
+      },
+      {
+        "path": "green-expanded.log",
+        "bytes": 15,
+        "sha256": "f41ba96a58148efdb82d3a9961c9241e902afefa4adde480d873c8bf4a108eff"
+      },
+      {
+        "path": "green.log",
+        "bytes": 15,
+        "sha256": "9baef34e35aecfa727258236b29a08f98cb11b2f6357e46f7efab377b143e072"
+      },
+      {
+        "path": "host.log",
+        "bytes": 1206,
+        "sha256": "6cdac02aa629462e1032ce156ef3ec721d810c90ca5cd754d7a80c1337c0f4ae"
+      },
+      {
+        "path": "late-external-red/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "late-external-red/generated-probe.cpp",
+        "bytes": 61513,
+        "sha256": "1a3c2d1ef6c534250656fbd8d9a45250409d4ad5314d63fea4b9412e5df00b4a"
+      },
+      {
+        "path": "late-external-red/generated.sha256",
+        "bytes": 86,
+        "sha256": "c849f1e55ab62d92d4d9a8e1c7f2ebe4faa278421b3754317891bf6a0707d41f"
+      },
+      {
+        "path": "late-external-red/replay/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "late-external-red/replay/results.json",
+        "bytes": 5719,
+        "sha256": "91c6c3621be0994a5d96d9b6c0abf99de026f19e15c92964aa2ed18e5bb366a0"
+      },
+      {
+        "path": "late-external-red/results.json",
+        "bytes": 5719,
+        "sha256": "0352eee07fc1d741161a48bd8e903afb2a758a5d75e53bcfa91f7288c3388970"
+      },
+      {
+        "path": "late-external-red.log",
+        "bytes": 207,
+        "sha256": "ac8a24272f20eff4ef74c3db5a4fd640d40c5e70382f680c37810be82d6f9bb9"
+      },
+      {
+        "path": "lifecycle.log",
+        "bytes": 781,
+        "sha256": "d4a73018f696cec9d168e6c159b7fc545d95e398b14f89bf8e670bdaee58c711"
+      },
+      {
+        "path": "lower.log",
+        "bytes": 57,
+        "sha256": "7019515d4f8459f2cfce925272f5abf7979c67af5fe67aced7f4f0bc8cad9658"
+      },
+      {
+        "path": "ownership.log",
+        "bytes": 753,
+        "sha256": "12111c282490ebd153ccc7885615ca11b4eca05327f8b6935d5c048155e54283"
+      },
+      {
+        "path": "pacing.log",
+        "bytes": 15942,
+        "sha256": "6e49ab7013b38be85f808db72ccc04f147fdf0f005946606d97a8ee214f5f87a"
+      },
+      {
+        "path": "red/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "red/results.json",
+        "bytes": 5533,
+        "sha256": "b95aeb230fed1d4b6930a78c5b47f2486f803dbdfc0f3a1bd62589d4499d0e7d"
+      },
+      {
+        "path": "red.log",
+        "bytes": 1285,
+        "sha256": "c5ef535b5280b3208b1a84bd73d69548e44d5deddab406a0e75bf0ad5dc135f9"
+      },
+      {
+        "path": "verified-b2.json",
+        "bytes": 921,
+        "sha256": "6a7b0d058dc616d0f892b0e705c78f06b3faae0d11714b2e60c1b869efd031c7"
+      },
+      {
+        "path": "verified-b2.log",
+        "bytes": 49,
+        "sha256": "4ba02736208ef6e651bb2151b838de442c2ee74b2cdf927fa672e005a7d64fe9"
+      },
+      {
+        "path": "verified-host.json",
+        "bytes": 882,
+        "sha256": "64d89ce71d952d7028eba38dec55c5b95f925e7b270ac4eff26a240a6ba55db9"
+      },
+      {
+        "path": "verified-host.log",
+        "bytes": 1206,
+        "sha256": "6cdac02aa629462e1032ce156ef3ec721d810c90ca5cd754d7a80c1337c0f4ae"
+      },
+      {
+        "path": "verified-lifecycle.json",
+        "bytes": 2982,
+        "sha256": "3445787c2cefb39209992f76b9b7aca027ab51c253b9dc5c5ac66695f4ab0397"
+      },
+      {
+        "path": "verified-lifecycle.log",
+        "bytes": 781,
+        "sha256": "d4a73018f696cec9d168e6c159b7fc545d95e398b14f89bf8e670bdaee58c711"
+      },
+      {
+        "path": "verified-lower.json",
+        "bytes": 401,
+        "sha256": "98a28794ce7304e0b6fc9739ea1d7d126b67e9e5cccfb3529c7c9f95551ac0fa"
+      },
+      {
+        "path": "verified-lower.log",
+        "bytes": 57,
+        "sha256": "7019515d4f8459f2cfce925272f5abf7979c67af5fe67aced7f4f0bc8cad9658"
+      },
+      {
+        "path": "verified-owner.json",
+        "bytes": 714,
+        "sha256": "6ad1de7a73badd8a2bb7586d6d3af041683abb7a94fd3f635bc96fe328edfdf4"
+      },
+      {
+        "path": "verified-owner.log",
+        "bytes": 130,
+        "sha256": "10a856806c641d10bec49da71e713663ff487f8771b324a1e85436294e3d07ce"
+      },
+      {
+        "path": "verified-ownership.log",
+        "bytes": 753,
+        "sha256": "68496979408126d6ee2aaacd6ca9521ca0a9bd90c4b7c773ae5cedac64b646ee"
+      },
+      {
+        "path": "verified-pacing.json",
+        "bytes": 29754,
+        "sha256": "7b0b9fd44c4afe68e06a87acf77793af05341d632b39e1fd00a6e5cfedcdf770"
+      },
+      {
+        "path": "verified-pacing.log",
+        "bytes": 15942,
+        "sha256": "6e49ab7013b38be85f808db72ccc04f147fdf0f005946606d97a8ee214f5f87a"
+      },
+      {
+        "path": "verified-wrapper.json",
+        "bytes": 6886,
+        "sha256": "315a947a211c288c5393a46d637f1b40dc9dc73d475acbcb848c49d4156de175"
+      },
+      {
+        "path": "verified-wrapper.log",
+        "bytes": 1985,
+        "sha256": "3ccc450485af9d85edfd036a72555143193225ff3cd216970b52f9709b7a56c7"
+      }
+    ]
+  },
+  "boundaries": [
+    "FSR SDK destruction HRESULT is discarded by existing FSRFG_Dx12::ReleaseSwapchain; this hook respects existing bool/context contract. No live SDK success claim.",
+    "Registry final COM Release/static lifetime has been raised for independent review; this is an unconfirmed concern, not a proven failure.",
+    "First failed late-external translation unit was reproduced after automatic temporary cleanup; exact five input hashes and 46 statuses/messages match, not an original preserved TU."
+  ]
+}
