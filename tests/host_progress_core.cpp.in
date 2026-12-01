@@ -108,6 +108,7 @@ struct Prepare {
     }
 };
 struct IDXGISwapChain {unsigned calls=0;UINT sync=0,flags=0;const void* params=nullptr;int result=-31;};
+struct Dx11DepthCrossing {static bool BridgeHost(){return false;}};
 using IDXGISwapChain1=IDXGISwapChain;struct DXGI_PRESENT_PARAMETERS {int id=91;};
 HRESULT o_FGSCPresent(IDXGISwapChain* sc,UINT sync,UINT flags){
     check(HP::current==HP::Phase::SdkPresent,"native Present entered before its phase");

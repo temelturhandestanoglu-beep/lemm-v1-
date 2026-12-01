@@ -309,7 +309,8 @@ namespace AmdPresentExperimental {
   DlssNr::AmdBridge::Settings,Guides* guides,bool neural,bool,DlssNr::LegacyFrame::FrameUse,ID3D12Resource* realDepth,
   const LayerInput* layer=nullptr,bool preferNativeGuides=false,Dx12SceneDepth::GuideLease* sourceLease=nullptr,
   FrameLifecycle::FrameIdentity callerFrame={},const NativeMotionPair* nativePair=nullptr,
-  ID3D12CommandQueue* fgReadQueue=nullptr,GuideReadLease* fgLease=nullptr){
+  ID3D12CommandQueue* fgReadQueue=nullptr,GuideReadLease* fgLease=nullptr,bool dx9HostFg=false){
+  if(dx9HostFg!=Dx11DepthCrossing::host)throw std::runtime_error("caller dropped the bridge-host telemetry route");
   if(layer)throw std::runtime_error("unexpected layer in FSR caller fixture");
   if(sourceLease || callerFrame!=FrameLifecycle::FrameIdentity{} || nativePair)
    throw std::runtime_error("unexpected depth lease/native motion input in FSR caller fixture");

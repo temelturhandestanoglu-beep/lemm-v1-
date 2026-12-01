@@ -1,19 +1,32 @@
-// Production Measure.cpp and PresentExperimental's telemetry block are included
-// verbatim. The completed query payload and clock are controlled GPU/OS boundaries.
+// Compile the actual caller/Render handoff, host name decision and Frame
+// telemetry block; supply device objects and the completed query at the boundary.
 #include "pch.h"
 #include "@@MEASURE_CPP@@"
 #include <dlssnr/backend/LegacyFrameHistory.h>
+#include <cwchar>
 
 namespace Fixture {
 std::filesystem::path directory;
+std::string executableName = "ExampleGame.exe";
 std::vector<std::string> logs;
 double clockMs = 0;
 void Log(std::string text) { logs.push_back(std::move(text)); }
 }
 namespace Util {
-std::filesystem::path ExePath() { return Fixture::directory / "ExampleGame.exe"; }
+std::filesystem::path ExePath() { return Fixture::directory / Fixture::executableName; }
+std::filesystem::path DllPath() { return Fixture::directory / "OptiScaler.dll"; }
 double MillisecondsNow() { return Fixture::clockMs; }
+bool IsDx9BridgeHost();
 }
+// Linux path::c_str() is narrow. Keep the production executable name decision.
+int _wcsicmp(const char* left, const wchar_t* right) {
+    return wcscasecmp(std::filesystem::path(left).wstring().c_str(), right);
+}
+// @@IS_DX9_HOST@@
+class Dx11DepthCrossing {
+  public:
+    // @@BRIDGE_HOST@@
+};
 namespace DlssNr::AmdBridge {
 AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus() { return {}; }
 }
@@ -22,10 +35,31 @@ namespace Fixture {
 using namespace Lemmylevni;
 using DlssNr::LegacyFrame::SourceStamp;
 using DlssNr::LegacyFrame::Transport;
+struct IDXGISwapChain {};
+struct ID3D12CommandQueue {};
+struct ID3D12Resource {};
+enum D3D12_RESOURCE_STATES { D3D12_RESOURCE_STATE_PRESENT };
+namespace AmdPreSr { struct Settings {}; }
+namespace Dx12SceneDepth { struct GuideLease {}; }
+struct NativeMotionPair {};
+struct LayerInput {};
+enum class GuideStage {};
+struct GuideReadLease {};
+struct Guides { GuideStage stage{}; };
+}
+namespace DlssNr::LegacyFrame {
+bool SwapchainSrgb(Fixture::IDXGISwapChain*) { return true; }
+}
+// The faux swapchain only supplies the existing platform SRGB query boundary.
+namespace Fixture {
 struct Device {};
 struct DeviceHandle { Device* Get() { return nullptr; } };
-enum class GuideDetail { Telemetry };
-namespace GuideProgress { struct Scope { explicit Scope(GuideDetail) {} }; }
+enum class GuideDetail { Telemetry, FrameSetup };
+namespace GuideProgress {
+struct Scope { explicit Scope(GuideDetail) {} };
+template<class Fn> auto Call(GuideDetail, Fn&& fn) { return fn(); }
+}
+enum class PresentCaller { Dx11Fg, NativeDx12, DirectDx9 };
 
 struct CompletedQueries {
     unsigned polls = 0;
@@ -43,22 +77,89 @@ struct FrameTelemetry {
     Telemetry::ModelIdentity timingModel;
     bool timingNeuralSubmitted = true, timingUsesF5 = false;
     double timingLogAt = -1;
+    Transport observedTransport = Transport::Unknown;
 
-    void Step(SourceStamp source, Transport transport) {
+// @@FRAME_SIGNATURE@@
+    {
+        observedTransport = transport;
 // @@FRAME_TELEMETRY@@
+        return true;
     }
 
     void Query(double now, double at, std::optional<double> nr, std::optional<double> flow = {},
-               Transport transport = Transport::Dx9Host) {
-        clockMs = now;
-        stageTimer.sampleAt = at;
-        stageTimer.samples = {nr, flow};
-        Step({1, 1}, transport);
-    }
+               PresentCaller caller = PresentCaller::Dx11Fg);
 };
+
+FrameTelemetry* context = nullptr;
+namespace AmdPresentExperimental {
+using ::Fixture::Guides;
+
+// Only the COM/context setup is modeled. The production Frame call, its
+// arguments and both production signatures (including defaults) are compiled.
+// @@RENDER_SIGNATURE@@
+{
+    ID3D12Resource frameResource;
+    auto* frame = &frameResource;
+    const struct { SourceStamp source; } attempt{{1, 1}};
+    const auto* acceptedLayer = layer;
+    GuideStage unusedStage{};
+    auto& stage = guides ? guides->stage : unusedStage;
+    const struct { unsigned queue; } fgReader{0};
+// @@RENDER_TO_FRAME@@
+    return true;
+}
+}
+
+bool SubmitDx11Fg(IDXGISwapChain* _fgSwapChain, ID3D12CommandQueue* queue) {
+    const struct { ID3D12CommandQueue* queue; auto GetCommandQueue() const { return queue; } } fg{queue};
+    const auto* _fg = &fg;
+    AmdPreSr::Settings settings;
+    Guides guides;
+    bool neural = true, preferNativeGuides = false;
+    ID3D12Resource* realDepth = nullptr;
+    auto* fgReadQueue = queue;
+    GuideReadLease fgReadLease;
+    // @@DX11_CALL@@
+}
+bool SubmitNativeDx12(IDXGISwapChain* fgSwapChain, ID3D12CommandQueue* queue) {
+    AmdPreSr::Settings settings;
+    Guides guides;
+    bool wantGuides = true, neural = true, ready = false;
+    LayerInput layer;
+    Dx12SceneDepth::GuideLease sceneDepth;
+    // @@NATIVE_CALL@@
+    return ready;
+}
+bool SubmitDirectDx9(IDXGISwapChain* swapchain, ID3D12CommandQueue* queue12) {
+    const struct { IDXGISwapChain* sc; auto Get() const { return sc; } } swap{swapchain};
+    const auto NrSettings = [] { return AmdPreSr::Settings{}; };
+    Guides guides;
+    bool neural = true, wantGuides = true;
+    ID3D12Resource* realDepth = nullptr;
+    // @@DX9_CALL@@
+    return ready;
+}
 
 void Require(bool ok, const std::string& reason) {
     if (!ok) throw std::runtime_error(reason);
+}
+void FrameTelemetry::Query(double now, double at, std::optional<double> nr,
+                           std::optional<double> flow, PresentCaller caller) {
+    clockMs = now;
+    stageTimer.sampleAt = at;
+    stageTimer.samples = {nr, flow};
+    context = this;
+    IDXGISwapChain swapchain;
+    ID3D12CommandQueue queue;
+    bool submitted = false;
+    switch (caller) {
+    case PresentCaller::Dx11Fg: submitted = SubmitDx11Fg(&swapchain, &queue); break;
+    case PresentCaller::NativeDx12: submitted = SubmitNativeDx12(&swapchain, &queue); break;
+    case PresentCaller::DirectDx9: submitted = SubmitDirectDx9(&swapchain, &queue); break;
+    }
+    context = nullptr;
+    Require(submitted, "present caller did not reach Render handoff");
+    Require(observedTransport == Transport::Dx12, "Render changed the rendering transport policy");
 }
 std::string Finish(double at = 61000) {
     Measure::Present(at);
@@ -144,8 +245,8 @@ void Run(std::string_view name) {
     } else if (name == "fg_gpu_rejections") {
         FrameTelemetry frame;
         frame.Query(1100, 999, 99.); // Submitted before the measurement began.
-        frame.Query(1200, 1150, 99., {}, Transport::Dx9);
-        frame.Query(1300, 1250, 99., {}, Transport::Dx12);
+        frame.Query(1200, 1150, 99., {}, PresentCaller::DirectDx9);
+        frame.Query(1300, 1250, 99., {}, PresentCaller::NativeDx12);
         frame.timingSource = {2, 1};
         frame.Query(1400, 1350, 99.);
         frame.timingSource = {1, 1};
@@ -178,6 +279,17 @@ void Run(std::string_view name) {
         Measure::Start(140000);
         frame.Query(140200, 140100, 10.);
         Has(Finish(200000), "NR ms 10.0 (FG-GPU) |");
+    } else if (name == "native_dx12_no_fg_gpu" || name == "non_host_dx11_fg" || name == "direct_dx9_no_fg_gpu") {
+        FrameTelemetry frame;
+        auto caller = PresentCaller::Dx11Fg;
+        if (name == "native_dx12_no_fg_gpu") caller = PresentCaller::NativeDx12;
+        if (name == "direct_dx9_no_fg_gpu") caller = PresentCaller::DirectDx9;
+        frame.Query(1500, 1400, 7., {}, caller);
+        Require(frame.stageTimer.polls == 1, "non-host FG caller skipped the completed query");
+        Require(std::any_of(logs.begin(), logs.end(), [](const auto& line) {
+            return line.starts_with("FG-GPU-20261115 ") && line.find("nrMs=7.000") != std::string::npos;
+        }), "non-host FG caller did not log the controlled NR sample");
+        Has(Finish(), "NR ms bilinmiyor |");
     } else {
         throw std::runtime_error("unrecognized case");
     }
@@ -186,13 +298,16 @@ void Run(std::string_view name) {
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
+    const std::string_view name = argv[1];
     Fixture::directory = argv[2];
+    if (name.starts_with("fg_gpu_") || name == "native_nr" || name == "native_nr_zero")
+        Fixture::executableName = "OptiScalerDx9Host.exe";
     std::filesystem::create_directories(Fixture::directory);
     Config::Instance()->FGOutput = FGOutput::XeFG;
     Config::Instance()->NrBackend = std::string("mochizuki");
     Config::Instance()->LogFileName = (Fixture::directory / "game.log").wstring();
     try {
-        Fixture::Run(argv[1]);
+        Fixture::Run(name);
         std::cout << "PASS " << argv[1] << '\n';
         return 0;
     } catch (const std::exception& error) {

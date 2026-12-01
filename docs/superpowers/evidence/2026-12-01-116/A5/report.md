@@ -68,3 +68,55 @@ A5 fixture'ı gerçek Measure/Recorder ve Frame telemetri gövdesini derliyor. G
 Upstream uyarlaması ve alınan kod yok, `Ported-from` uygulanmıyor. MIT runtime veya Daniel değişmedi. Yeni HostProgress/GuideProgress sarmalayıcısı, NVIDIA/ANR/Daniel ikilisi, A3/A4 değişikliği, ref değişikliği ve yayın yok. Tam 53 CPU grubu, commit/yama, uzak bayt doğrulaması ve paketleme controller aşaması. Windows çalıştırılmadı, fiziksel GPU veya oyun testi yürütülmedi. Etkin ölçüm başına yeni Recorder okumasının oyun içi süre maliyeti bu fixture'ın ölçtüğü kapsam dışında.
 
 Ham kanıt 318 dosya, 331.149 bayt, en büyük dosya `hooks/results.json` 24.060 bayt. Çalıştırılabilir ve derleme dizini kalmadı. A5/E4/M1 geçici derlemeleri kendi temizliğini yaptı; C2, Foveation ve hook ikililerinin boyut ve hash kayıtları ilgili `removed-artifacts.json` dosyasında.
+
+## İkinci ve son üretim denemesi — gerçek host FG rotası
+
+Bu bölüm ilk adayın DX9-host üretim bağlantısı hakkındaki değerlendirmesinin yerine geçiyor. İlk aday `29b74c1350d7185b5971d9c05a7f63358d16cf8a`, ağaç `71fc5923f7285b728baacec8117c82fa44731ee7`. Bağımsız inceleme, ilk adayın yalnız `Transport::Dx9Host` kabul eden toplayıcısına gerçek host sunumunun ulaşmadığını saptadı. İlk adayın tam CPU koşusu kesildi ve kabul tamamlanmadı. Önceki RED/GREEN ve ham kanıtlar tarihsel sonuç olarak aynen saklandı.
+
+`tools/dx9-x86/host.cpp:286,379,548` D3D11 aygıtı ve sarılı swapchain ile sunum yapıyor. `Dx11wDx12SC::Present`, `dx11_with_dx12_sc.cpp:859–863`, mevcut FG Render çağrısında `Dx11DepthCrossing::BridgeHost()` sonucunu iletiyor. Bu karar mevcut `Util::IsDx9BridgeHost()` ile `OptiScalerDx9Host.exe` sürecini saptıyor. Yalnız A5 telemetrisine ait bu bayrak gerçek `Render` → `Frame` yolundan mevcut NR örneği kapısına ulaşıyor. Render'ın `Transport::Dx12` argümanı aynı kaldı. Bu transport Foveation dahil görüntü politikalarında kullanılıyor. Bayrağın varsayılanı false olduğundan native DX12, sıradan DX11 FG ve oyun içi doğrudan DX9→DX12 FG sunumu kaynak olarak dışarıda. `RenderResource` ve diğer varsayılan çağrılar da aynı varsayılanı kullanıyor.
+
+`OptiScalerDx9Host.exe` D3D9, DXGI ve OpenGL x86 köprülerinin ortak yardımcı süreci. `dx9_wire.h:99` içindeki `Hello` özgün oyun API'sini taşımıyor. Bu nedenle kapsam mevcut yardımcı sürecin DX11 FG Render çağrısı. Bir oyunun özgün API'si hakkında sınıflama yapılmıyor. Bağımsız kaynak/epoch, tazelik, tamamlanmış sorgu, tek Poll, günlük sınırlaması, zaman penceresi ve normal NR önceliği kuralları önceki adayla aynı.
+
+### Rota RED ve son GREEN
+
+GCC 14.2.0/UBSan ile `29b74c` git nesnelerindeki gerçek üretim kaynakları, düzeltmeden önce iki kez başarıyla derlendi ve bağlandı. 14 çalışma zamanı vakası yürütüldü. 11 kontrol geçti. Üç host vakası beklenen çıkış 1 ile başarısız oldu:
+
+| Vaka | İlk aday | İkinci aday |
+| --- | --- | --- |
+| `fg_gpu_only` | Gerçek çağrıda dört Poll ve tek FG-GPU günlüğü, özette `NR ms bilinmiyor` | `NR ms 4.7 (FG-GPU)` |
+| `fg_gpu_rejections` | `NR ms bilinmiyor` | Yalnız kabul edilen `6.0 (FG-GPU)` |
+| `fg_gpu_window_reset` | İlk pencere `NR ms bilinmiyor` | Sırasıyla `3.0 (FG-GPU)`, `bilinmiyor`, `10.0 (FG-GPU)` |
+| `native_dx12_no_fg_gpu`, `non_host_dx11_fg`, `direct_dx9_no_fg_gpu` | Her biri geçti | Her biri geçerli `nrMs=7.000` günlüğünü ve özette `NR ms bilinmiyor` değerini doğruladı |
+
+Fixture üç gerçek çağrı deyimini, üretim Render ve Frame imzalarını ve varsayılan argümanlarını, Render→Frame deyimini, Frame telemetri bloğunu, `BridgeHost` ve `Util::IsDx9BridgeHost` gövdelerini derliyor. Tüm yolların gerçek Render transport'u hâlâ `Dx12`. Kernel/Windows/COM girişleri, gerçek sorgunun tamamlanmış payload ve submit zamanı, guide journal scope, swapchain SDR sorgusu, Render'ın Frame öncesi cihaz ve kaynak hazırlığı ile süreç exe yolu CPU sınırları. Çalıştırılan host adı kararı gerçek gövde, platformun büyük/küçük harf kıyaslaması Linux uyarlaması. İlk fixture'daki sentetik `Dx9Host` transport girişi kaldırıldı. Foveation, Host Progress ve FSR admission fixture'larında yeni argüman için yalnız sınır uyarlaması var. FSR fixture'ı gerçek çağrının host işaretini aktardığını da kontrol ediyor. Mevcut assertion'lar korunuyor.
+
+### İkinci deneme komutları
+
+Çalışma dizini `/workspace/lemmylevni-src`, `PYTHONDONTWRITEBYTECODE=1`, `$proof=/tmp/lemmylevni116-evidence/A5`.
+
+| Komut | Çıkış ve gözlem |
+| --- | --- |
+| `python3 tests/test_measure_summary116.py --route-baseline --out "$proof/route-red"` | 1. İki UBSan derleme/bağlantı 0, 3 beklenen fonksiyonel hata, 11 geçen kontrol. |
+| `python3 tests/test_measure_summary116.py --out "$proof/route-green"` | 0. İki UBSan derleme/bağlantı 0, 14/14 geçti. |
+| `python3 tests/test_measure114.py --repo /workspace/lemmylevni-src --out "$proof/route-c2"` | 0. 15/15, hata ve atlanan 0. |
+| `python3 tests/test_measure_experimental115.py --repo /workspace/lemmylevni-src --out "$proof/route-e4" --baseline 9ae86940869b3f30f6a79b954d5558e576a3ef60 --without-dxgi-fence` | 0. 15/15 eski ve güncel C2, 15/15 karşılaştırma, 6/6 fence'siz E4, 3/3 kaynak sözleşmesi, 8/8 aynı ortak kaynak, 8/8 derleme/bağlantı, bağlı A5 14/14. |
+| `python3 tests/test_foveation_present.py --out "$proof/route-foveation"` | 0. Derleme 0, 36/36. |
+| `python3 tests/test_host_progress_core.py --repo /workspace/lemmylevni-src --out "$proof/route-host-progress"` | 0. ASan/UBSan derleme 0, 12/12. |
+| `FSR_ADMISSION_1472_OUT="$proof/route-fsr-admission" python3 tests/test_fsr_admission_1472.py` | 0. UBSan derleme ve çalışma 0, `checks=76 failures=0`. CPU fixture derleyicisinin `anrTagsAcceptedThisFrame` kullanılmıyor uyarısı günlükte. |
+| `git diff --check` | 0. |
+
+### Son aday kimlikleri ve kanıt
+
+| İlk adaydan farklı kaynak veya fixture | SHA-256 |
+| --- | --- |
+| `OptiScaler/dlssnr/amd/PresentExperimental.h` | `b459358ed1c23d31b592a9f66b0fb37beb1f9937d537b224c0458e8159eff283` |
+| `OptiScaler/with_dx12/dx11_with_dx12_sc.cpp` | `e7bc37f0b867adbc782d36448bcc9486f278e79cee5b0d448842df2524e29c07` |
+| `tests/foveation_present_fixture.cpp.in` | `05413431d1467d56f1f5ae6a577d80c0a3b883efdc1f79257c0cbacd1133d2b8` |
+| `tests/host_progress_core.cpp.in` | `cf1b6aa76802ca201c502eefbd5f432af1da5145e03a5cf1f7dee2f77b48ba91` |
+| `tests/measure_summary116.cpp.in` | `637b5103fdc7c551d8ef52f717f162e480e3d7c6186f39f784b8e6045f9d40da` |
+| `tests/test_fsr_admission_1472.py` | `7dd541b7c763465d8e7063d416390cd49322819c6f3b0bf04717d032514bc3ab` |
+| `tests/test_measure_summary116.py` | `d46238b214ef603a2482e360ab7d793cd91dae9fe4bd725efe78df445063204d` |
+
+`targeted-route-fix.json` 128.287 bayt, SHA-256 `796b46465647ae64fa85358069a01ed338a6407d031be265f7e77e739576a90f`. İçindeki ek sonuç dosyaları ve test çıktıları özgün UTF-8 baytları, uzunlukları ve hash'leriyle saklı. RED için 19 kaynak girdisinin hash'i aday git nesneleriyle, GREEN için 19'u son çalışma ağacıyla doğrulandı. Önceki izlenen `targeted.json` bayt eşit, SHA-256 `73e64d4f1b503bbb2a804491edf5694414c000a5be3b3c41584cf4b3b9080cf3`. Hedefli ham kanıt ve ilk inceleme karşı örneği 559 dosya, 638.815 bayt. En büyük dosya 24.060 bayt. Test ikilileri çıkarıldı. Denetleyicinin ayrı ilk CPU geçici çıktısı bu sayımlara dahil edilmedi.
+
+Üretim kapsamı yalnız çağrı zincirinin host işareti ve mevcut FG-GPU toplayıcı kapısı. Sayaç, FPS, pencere, sürüm, kaynak görüntü ve GPU iş akışında başka A5 revizyonu yapılmadı. Tam CPU, commit, yayın, Windows, fiziksel GPU, oyun ve oyun içi süre ölçümü bu fix raporunda doğrulanmış sayılmıyor.

@@ -304,8 +304,7 @@ struct Context {
         output=result;
         return modified;
     }
-    void TelemetryStep(DlssNr::LegacyFrame::SourceStamp source,
-                       DlssNr::LegacyFrame::Transport transport = DlssNr::LegacyFrame::Transport::Dx12){
+    void TelemetryStep(DlssNr::LegacyFrame::SourceStamp source, bool dx9HostFg = false){
 // @@PRODUCTION_TELEMETRY@@
     }
 };

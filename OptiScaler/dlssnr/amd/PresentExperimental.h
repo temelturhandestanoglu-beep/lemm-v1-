@@ -1656,7 +1656,7 @@ struct Context
                DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic, const LayerInput* layer = nullptr,
                Dx12SceneDepth::GuideLease* lease=nullptr, GuideStage* stage=nullptr,
                std::uintptr_t nativeChain=0,FrameLifecycle::FrameIdentity callerFrame={},const NativeMotionPair* nativePair=nullptr,
-               bool orderedFg=false)
+               bool orderedFg=false, bool dx9HostFg=false)
     {
         GuideProgress::Scope progress(GuideDetail::FrameBody);
         if(crossQueueMotion) {
@@ -1908,7 +1908,7 @@ struct Context
                 const auto now = Util::MillisecondsNow();
                 const bool nrKnown = samples[0].has_value() && timingNeuralSubmitted;
                 const bool fresh = now >= stageTimer.SampleTime() && now - stageTimer.SampleTime() <= 2000.0;
-                if (transport == DlssNr::LegacyFrame::Transport::Dx9Host && fresh && nrKnown)
+                if (dx9HostFg && fresh && nrKnown)
                     Lemmylevni::Measure::RecordFgGpuNeural(stageTimer.SampleTime(), *samples[0]);
                 if (fresh && (nrKnown || samples[1]) && (timingLogAt < 0 || now - timingLogAt >= 2000.0))
                 {
@@ -3207,13 +3207,14 @@ struct SourceAttempt {
 };
 // realDepth: the frame's depth on the queue's device (COMMON, ready for the queue), the D3D11 frame generation route's
 // in the bridge host (with_dx12/dx11_depth_crossing.h); null for the estimated depth.
+// dx9HostFg identifies the bridge host's FG timing route independently of the rendering transport.
 inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::filesystem::path& directory,
                    AmdPreSr::Settings s, Guides* guides = nullptr, bool neural = true, bool pipelined = false,
                    DlssNr::LegacyFrame::FrameUse frameUse = DlssNr::LegacyFrame::FrameUse::Automatic,
                    ID3D12Resource* realDepth = nullptr, const LayerInput* layer = nullptr,
                    bool preferNativeXeFgGuides = false,Dx12SceneDepth::GuideLease* lease=nullptr,
                    FrameLifecycle::FrameIdentity callerFrame={},const NativeMotionPair* nativePair=nullptr,
-                   ID3D12CommandQueue* fgReadQueue=nullptr,GuideReadLease* fgLease=nullptr)
+                   ID3D12CommandQueue* fgReadQueue=nullptr,GuideReadLease* fgLease=nullptr, bool dx9HostFg=false)
 {
     GuideProgress::Scope progress(GuideDetail::RenderBody);
     const auto g=Lemmylevni::Diagnostics::HostProgress::Call(
@@ -3279,7 +3280,7 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
         context->Frame(frame, D3D12_RESOURCE_STATE_PRESENT, directory, s, realDepth, neural, guides != nullptr,
                        DlssNr::LegacyFrame::Transport::Dx12, GuideProgress::Call(GuideDetail::FrameSetup, [&] { return DlssNr::LegacyFrame::SwapchainSrgb(sc); }),
                        attempt.source, frameUse, acceptedLayer,lease,guides ? &stage : nullptr,
-                       reinterpret_cast<std::uintptr_t>(sc),callerFrame,nativePair,fgReader.queue!=0);
+                       reinterpret_cast<std::uintptr_t>(sc),callerFrame,nativePair,fgReader.queue!=0,dx9HostFg);
         if(nrFirst){
             const bool ran=!context->stopped && context->serial!=serialBefore &&
                 context->width==pending.renderWidth && context->height==pending.renderHeight;

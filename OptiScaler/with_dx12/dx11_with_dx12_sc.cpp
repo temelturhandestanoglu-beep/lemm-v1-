@@ -860,7 +860,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                                                          settings, &guides, neural, true,
                                                          DlssNr::LegacyFrame::FrameUse::Automatic, realDepth, nullptr,
                                                          preferNativeGuides,nullptr,FrameLifecycle::FrameIdentity{},nullptr,
-                                                         fgReadQueue,&fgReadLease);
+                                                         fgReadQueue,&fgReadLease,Dx11DepthCrossing::BridgeHost());
                 });
             AmdPresentExperimental::LegacyFsr::PendingSource = {};
             if (traceEnabled)
