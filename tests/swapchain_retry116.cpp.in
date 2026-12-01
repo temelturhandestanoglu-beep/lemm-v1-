@@ -1,0 +1,403 @@
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#define STDMETHODCALLTYPE
+#define __stdcall
+#define LOG_DEBUG(...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+#define LOG_WARN(...) ((void)0)
+#define SUCCEEDED(hr) ((hr) >= 0)
+#define FAILED(hr) ((hr) < 0)
+#define IID_PPV_ARGS(out) (out)
+
+using HRESULT = std::int32_t;
+using UINT = std::uint32_t;
+using BOOL = std::int32_t;
+using HWND = void*;
+constexpr HRESULT S_OK = 0;
+constexpr HRESULT S_FALSE = 1;
+constexpr HRESULT E_NOTIMPL = static_cast<HRESULT>(0x80004001u);
+constexpr HRESULT E_NOINTERFACE = static_cast<HRESULT>(0x80004002u);
+constexpr HRESULT E_FAIL = static_cast<HRESULT>(0x80004005u);
+constexpr HRESULT DXGI_ERROR_UNSUPPORTED = static_cast<HRESULT>(0x887a0004u);
+constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING = static_cast<HRESULT>(0x887a000au);
+constexpr UINT DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH = 2;
+constexpr UINT DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING = 2048;
+constexpr UINT DXGI_MODE_SCALING_STRETCHED = 2;
+constexpr UINT DXGI_SCALING_STRETCH = 0;
+constexpr UINT DXGI_SWAP_EFFECT_FLIP_DISCARD = 4;
+
+struct Rational { UINT Numerator, Denominator; };
+struct ModeDesc { UINT Width, Height; Rational RefreshRate; UINT Format, ScanlineOrdering, Scaling; };
+struct SampleDescriptor { UINT Count, Quality; };
+struct DXGI_SWAP_CHAIN_DESC {
+    ModeDesc BufferDesc;
+    SampleDescriptor SampleDesc;
+    UINT BufferUsage, BufferCount;
+    HWND OutputWindow;
+    BOOL Windowed;
+    UINT SwapEffect, Flags;
+};
+struct DXGI_SWAP_CHAIN_DESC1 {
+    UINT Width, Height, Format;
+    BOOL Stereo;
+    SampleDescriptor SampleDesc;
+    UINT BufferUsage, BufferCount, Scaling, SwapEffect, AlphaMode, Flags;
+};
+struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC {
+    Rational RefreshRate;
+    UINT ScanlineOrdering, Scaling;
+    BOOL Windowed;
+};
+
+struct IUnknown {};
+struct IDXGIOutput : IUnknown {};
+struct WrappedIDXGISwapChain4;
+struct WrappedIDXGIFactory7;
+struct IDXGISwapChain : IUnknown {
+    DXGI_SWAP_CHAIN_DESC desc{};
+    HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC* out) {*out = desc; return S_OK;}
+    HRESULT QueryInterface(WrappedIDXGISwapChain4**) {return E_NOINTERFACE;}
+};
+using IDXGISwapChain1 = IDXGISwapChain;
+
+enum class FGOutput { NoFG, XeFG };
+enum class SwapchainInteropApi { None };
+struct State {
+    FGOutput activeFgOutput;
+    bool SCExclusiveFullscreen, SCAllowTearing;
+    UINT SCLastFlags;
+    bool realExclusiveFullscreen, skipDxgiLoadChecks, skipHeapCapture;
+    SwapchainInteropApi swapchainInteropApi;
+    IDXGISwapChain* currentRealSwapchain;
+    IDXGISwapChain* currentSwapchain;
+    IDXGISwapChain* currentWrappedSwapchain;
+    DXGI_SWAP_CHAIN_DESC currentSwapchainDesc;
+    float screenWidth, screenHeight;
+
+    static State& Instance() {static State value{}; return value;}
+};
+struct BoolSetting {
+    bool value;
+    bool value_or_default() const {return value;}
+    void set_volatile_value(bool next) {value = next;}
+};
+struct Config {
+    BoolSetting FGXeFGForceBorderless, OverrideVsync, FGDontUseSwapchainBuffers;
+    static Config* Instance() {static Config value{}; return &value;}
+};
+struct ScopedSkipDxgiLoadChecks {
+    bool previous = State::Instance().skipDxgiLoadChecks;
+    ScopedSkipDxgiLoadChecks() {State::Instance().skipDxgiLoadChecks = true;}
+    ~ScopedSkipDxgiLoadChecks() {State::Instance().skipDxgiLoadChecks = previous;}
+};
+unsigned parentWrapDepth = 0;
+struct ScopedSkipParentWrapping {
+    ScopedSkipParentWrapping() {++parentWrapDepth;}
+    ~ScopedSkipParentWrapping() {--parentWrapDepth;}
+};
+bool _skipFGSwapChainCreation = false;
+
+IUnknown device, window;
+IDXGIOutput restriction;
+enum class Kind { Legacy, Hwnd, Core };
+struct Call {
+    Kind kind;
+    IUnknown* device;
+    void* window;
+    IDXGIOutput* restriction;
+    IDXGISwapChain** output;
+    UINT flags, scaling, bufferCount, swapEffect;
+    bool hasFullscreen, windowed, guarded, skipLoadChecks, skipHeapCapture;
+};
+struct Simulation {
+    IDXGISwapChain native;
+    std::vector<Call> calls;
+    std::vector<std::string> events;
+    HRESULT originalStatus = S_OK;
+    HRESULT modifiedStatus = E_FAIL;
+    Call original{};
+    unsigned wraps = 0;
+    UINT wrapperFlags = 0;
+    HWND wrapperWindow = nullptr;
+    IDXGISwapChain* bound = nullptr;
+    IUnknown* boundDevice = nullptr;
+} sim;
+
+struct WrappedIDXGISwapChain4 {
+    void Release() {}
+    static IDXGISwapChain* WrapCreationReference(IDXGISwapChain* created, IDXGISwapChain*, IUnknown*,
+                                                HWND window, UINT flags, bool)
+    {
+        sim.events.push_back("wrap");
+        ++sim.wraps;
+        sim.wrapperFlags = flags;
+        sim.wrapperWindow = window;
+        return created;
+    }
+};
+
+HRESULT Native(Call call)
+{
+    sim.events.push_back("native");
+    sim.calls.push_back(call);
+    const Call& original = sim.original;
+    const bool matchesOriginal = call.kind == original.kind && call.device == original.device &&
+        call.window == original.window && call.restriction == original.restriction && call.output == original.output &&
+        call.flags == original.flags && call.scaling == original.scaling && call.bufferCount == original.bufferCount &&
+        call.swapEffect == original.swapEffect && call.hasFullscreen == original.hasFullscreen &&
+        call.windowed == original.windowed;
+    const HRESULT result = matchesOriginal ? sim.originalStatus : sim.modifiedStatus;
+    if (SUCCEEDED(result))
+    {
+        sim.native.desc.Windowed = call.windowed;
+        sim.native.desc.Flags = call.flags;
+        *call.output = &sim.native;
+    }
+    return result;
+}
+
+struct IDXGIFactory {
+    HRESULT CreateSwapChain(IUnknown* device, DXGI_SWAP_CHAIN_DESC* desc, IDXGISwapChain** out)
+    {
+        return Native({Kind::Legacy, device, desc->OutputWindow, nullptr, out, desc->Flags,
+                       desc->BufferDesc.Scaling, desc->BufferCount, desc->SwapEffect, true, desc->Windowed != 0,
+                       parentWrapDepth != 0, State::Instance().skipDxgiLoadChecks, State::Instance().skipHeapCapture});
+    }
+};
+struct IDXGIFactory2 : IDXGIFactory {
+    HRESULT CreateSwapChainForHwnd(IUnknown* device, HWND window, const DXGI_SWAP_CHAIN_DESC1* desc,
+                                   const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen, IDXGIOutput* restrict,
+                                   IDXGISwapChain1** out)
+    {
+        return Native({Kind::Hwnd, device, window, restrict, out, desc->Flags, desc->Scaling, desc->BufferCount,
+                       desc->SwapEffect, fullscreen != nullptr, fullscreen == nullptr || fullscreen->Windowed != 0,
+                       parentWrapDepth != 0, State::Instance().skipDxgiLoadChecks, State::Instance().skipHeapCapture});
+    }
+    HRESULT CreateSwapChainForCoreWindow(IUnknown* device, IUnknown* window, const DXGI_SWAP_CHAIN_DESC1* desc,
+                                         IDXGIOutput* restrict, IDXGISwapChain1** out)
+    {
+        return Native({Kind::Core, device, window, restrict, out, desc->Flags, desc->Scaling, desc->BufferCount,
+                       desc->SwapEffect, false, true, parentWrapDepth != 0,
+                       State::Instance().skipDxgiLoadChecks, State::Instance().skipHeapCapture});
+    }
+};
+
+HRESULT o_CreateSwapChain(IDXGIFactory* f, IUnknown* p, DXGI_SWAP_CHAIN_DESC* d, IDXGISwapChain** o)
+{
+    return f->CreateSwapChain(p, d, o);
+}
+HRESULT o_CreateSwapChainForHwnd(IDXGIFactory2* f, IUnknown* p, HWND w, const DXGI_SWAP_CHAIN_DESC1* d,
+                                const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fs, IDXGIOutput* r, IDXGISwapChain1** o)
+{
+    return f->CreateSwapChainForHwnd(p, w, d, fs, r, o);
+}
+HRESULT o_CreateSwapChainForCoreWindow(IDXGIFactory2* f, IUnknown* p, IUnknown* w, const DXGI_SWAP_CHAIN_DESC1* d,
+                                      IDXGIOutput* r, IDXGISwapChain1** o)
+{
+    return f->CreateSwapChainForCoreWindow(p, w, d, r, o);
+}
+constexpr auto o_DLSSGCreateSwapChain = o_CreateSwapChain;
+constexpr auto o_DLSSGCreateSwapChainForHwnd = o_CreateSwapChainForHwnd;
+constexpr auto o_DLSSGCreateSwapChainForCoreWindow = o_CreateSwapChainForCoreWindow;
+
+namespace Util
+{
+bool CheckForRealObject(const char*, IUnknown*, IUnknown**) {return false;}
+HWND GetProcessWindow() {return &window;}
+}
+
+void BindDanielNativeResult(IDXGISwapChain* result, IUnknown* creationDevice)
+{
+    sim.events.push_back("bind");
+    sim.bound = result;
+    sim.boundDevice = creationDevice;
+}
+
+// @PRODUCTION@
+
+enum class Entry { Hook, DLSSG, WrappedCalls, Outer };
+enum class Mode { RetrySuccess, RetryFailure, SameFailure, ModifiedSuccess, PositiveStatus, FullscreenOnly, NullFullscreen };
+struct Case {const char* name; Mode mode;};
+
+bool Run(Entry entry, const char* entryName, Kind kind, const char* kindName, Case test)
+{
+    sim = {};
+    State::Instance() = {};
+    const bool same = test.mode == Mode::SameFailure;
+    const bool fullscreenOnly = test.mode == Mode::FullscreenOnly;
+    const bool fullscreen = kind != Kind::Core && test.mode != Mode::NullFullscreen;
+    const bool change = !same;
+    const UINT flags = fullscreenOnly ? 0 : DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+    *Config::Instance() = {{change}, {change && !fullscreenOnly}, {true}};
+    State::Instance().activeFgOutput = FGOutput::XeFG;
+    IDXGIFactory2 factory;
+    WrappedIDXGIFactory7 outer{&factory, &factory};
+    IDXGISwapChain* result = nullptr;
+    DXGI_SWAP_CHAIN_DESC legacy{
+        {640, 480, {60, 1}, 28, 0, 0}, {1, 0}, 32, 1, &window, 0, 0, flags};
+    DXGI_SWAP_CHAIN_DESC1 desc{
+        640, 480, 28, 0, {1, 0}, 32, 1, fullscreenOnly ? DXGI_SCALING_STRETCH : 1, 0, 0, flags};
+    DXGI_SWAP_CHAIN_FULLSCREEN_DESC fs{{60, 1}, 0, 0, 0};
+    const auto* fullscreenDesc = fullscreen ? &fs : nullptr;
+    sim.original = {kind, &device, &window, kind == Kind::Legacy ? nullptr : &restriction, &result, flags,
+                    kind == Kind::Legacy ? legacy.BufferDesc.Scaling : desc.Scaling, 1, 0, fullscreen, !fullscreen};
+    sim.originalStatus = same || test.mode == Mode::RetryFailure ? DXGI_ERROR_UNSUPPORTED : S_OK;
+    const bool firstSucceeds = test.mode == Mode::ModifiedSuccess;
+    const bool positiveStatus = test.mode == Mode::PositiveStatus;
+    sim.modifiedStatus = firstSucceeds ? S_OK : positiveStatus ? S_FALSE : E_FAIL;
+
+    HRESULT actual;
+    if (kind == Kind::Legacy)
+    {
+        switch (entry)
+        {
+        case Entry::Hook: actual = DxgiFactoryHooks::CreateSwapChain(&factory, &device, &legacy, &result); break;
+        case Entry::DLSSG: actual = DxgiFactoryHooks::DLSSGCreateSwapChain(&factory, &device, &legacy, &result); break;
+        case Entry::WrappedCalls:
+            actual = DxgiFactoryWrappedCalls::CreateSwapChain(&factory, &outer, &device, &legacy, &result);
+            break;
+        case Entry::Outer: actual = outer.CreateSwapChain(&device, &legacy, &result); break;
+        }
+    }
+    else if (kind == Kind::Hwnd)
+    {
+        switch (entry)
+        {
+        case Entry::Hook:
+            actual = DxgiFactoryHooks::CreateSwapChainForHwnd(&factory, &device, &window, &desc, fullscreenDesc,
+                                                             &restriction, &result);
+            break;
+        case Entry::DLSSG:
+            actual = DxgiFactoryHooks::DLSSGCreateSwapChainForHwnd(&factory, &device, &window, &desc, fullscreenDesc,
+                                                                  &restriction, &result);
+            break;
+        case Entry::WrappedCalls:
+            actual = DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(&factory, &outer, &device, &window, &desc,
+                                                                    fullscreenDesc, &restriction, &result);
+            break;
+        case Entry::Outer:
+            actual = outer.CreateSwapChainForHwnd(&device, &window, &desc, fullscreenDesc, &restriction, &result);
+            break;
+        }
+    }
+    else
+    {
+        switch (entry)
+        {
+        case Entry::Hook:
+            actual = DxgiFactoryHooks::CreateSwapChainForCoreWindow(&factory, &device, &window, &desc, &restriction,
+                                                                   &result);
+            break;
+        case Entry::DLSSG:
+            actual = DxgiFactoryHooks::DLSSGCreateSwapChainForCoreWindow(&factory, &device, &window, &desc, &restriction,
+                                                                        &result);
+            break;
+        case Entry::WrappedCalls:
+            actual = DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(&factory, &device, &window, &desc,
+                                                                          &restriction, &result);
+            break;
+        case Entry::Outer:
+            actual = outer.CreateSwapChainForCoreWindow(&device, &window, &desc, &restriction, &result);
+            break;
+        }
+    }
+
+    const bool retry = change && !firstSucceeds && !positiveStatus;
+    const HRESULT expected = firstSucceeds ? S_OK : positiveStatus ? S_FALSE : sim.originalStatus;
+    const UINT modifiedFlags = fullscreenOnly ? 0 : DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING |
+        (kind == Kind::Core ? flags : 0);
+    const unsigned expectedCalls = retry ? 2 : 1;
+    std::string errors;
+    auto check = [&](bool condition, const char* message) {
+        if (!condition)
+        {
+            if (!errors.empty())
+                errors += ", ";
+            errors += message;
+        }
+    };
+
+    check(actual == expected, "HRESULT");
+    check(sim.calls.size() == expectedCalls, "native call count");
+    for (const auto& call : sim.calls)
+    {
+        check(call.kind == kind && call.device == &device && call.window == &window &&
+              call.restriction == sim.original.restriction && call.output == &result, "native identities");
+        check(call.guarded == (kind != Kind::Core) && call.skipLoadChecks &&
+              call.skipHeapCapture == (kind != Kind::Core), "native guards");
+    }
+    if (!sim.calls.empty())
+    {
+        const Call& first = sim.calls.front();
+        check(first.flags == (change ? modifiedFlags : flags) &&
+              first.windowed == (change || !fullscreen) && first.hasFullscreen == fullscreen &&
+              first.bufferCount == (change && !fullscreenOnly ? 2u : 1u) &&
+              first.swapEffect == (change && !fullscreenOnly ? DXGI_SWAP_EFFECT_FLIP_DISCARD : 0u), "first descriptor");
+    }
+    if (retry && sim.calls.size() >= 2)
+    {
+        const Call& final = sim.calls[1];
+        check(final.flags == flags && final.scaling == sim.original.scaling &&
+              final.hasFullscreen == fullscreen && final.windowed == !fullscreen &&
+              final.bufferCount == 1 && final.swapEffect == 0, "original descriptor");
+    }
+    if (expected == S_OK)
+    {
+        const UINT finalFlags = firstSucceeds ? modifiedFlags : flags;
+        check(State::Instance().SCAllowTearing == firstSucceeds && State::Instance().SCLastFlags == finalFlags &&
+              State::Instance().realExclusiveFullscreen == (!firstSucceeds && fullscreen), "recorded state");
+        check(result == &sim.native && State::Instance().currentRealSwapchain == &sim.native &&
+              sim.wraps == 1 && sim.wrapperFlags == finalFlags && sim.wrapperWindow == &window, "wrapped result");
+    }
+    else
+        check(sim.wraps == 0, "failure/status published a wrapper");
+    if (entry == Entry::Hook && SUCCEEDED(expected))
+    {
+        std::vector<std::string> events(expectedCalls, "native");
+        events.push_back("bind");
+        if (expected == S_OK)
+            events.push_back("wrap");
+        check(sim.events == events && sim.bound == &sim.native && sim.boundDevice == &device, "Daniel bind after native");
+    }
+    else
+        check(sim.bound == nullptr, "unexpected Daniel bind");
+    check(parentWrapDepth == 0 && !State::Instance().skipDxgiLoadChecks && !State::Instance().skipHeapCapture,
+          "guards restored");
+    const bool passed = errors.empty();
+    std::printf("%s %s/%s/%s calls=%zu hr=%08x%s%s\n", passed ? "PASS" : "FAIL", entryName, kindName, test.name,
+                sim.calls.size(), static_cast<unsigned>(actual), passed ? "" : " ", errors.c_str());
+    return passed;
+}
+
+int main()
+{
+    const Case cases[]{
+        {"accept-original", Mode::RetrySuccess}, {"reject-both", Mode::RetryFailure},
+        {"same-descriptor", Mode::SameFailure}, {"accept-modified", Mode::ModifiedSuccess},
+        {"positive-status", Mode::PositiveStatus},
+    };
+    const char* entryNames[]{"hook", "dlssg", "wrapped-calls", "outer"};
+    const char* kindNames[]{"legacy", "hwnd", "core-window"};
+    bool passed = true;
+    for (unsigned entry = 0; entry < 4; ++entry)
+    {
+        for (unsigned kind = 0; kind < 3; ++kind)
+        {
+            for (Case test : cases)
+                passed &= Run(static_cast<Entry>(entry), entryNames[entry], static_cast<Kind>(kind), kindNames[kind], test);
+            if (kind == 1)
+            {
+                passed &= Run(static_cast<Entry>(entry), entryNames[entry], Kind::Hwnd, kindNames[kind],
+                              {"fullscreen-only", Mode::FullscreenOnly});
+                passed &= Run(static_cast<Entry>(entry), entryNames[entry], Kind::Hwnd, kindNames[kind],
+                              {"null-fullscreen", Mode::NullFullscreen});
+            }
+        }
+    }
+    return passed ? 0 : 1;
+}

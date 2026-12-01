@@ -14,6 +14,7 @@
 #include <wrapped/wrapped_swapchain.h>
 #include <with_dx12/dx11_with_dx12_sc.h>
 
+#include <cstring>
 #include <d3d11.h>
 #include <magic_enum.hpp>
 
@@ -359,6 +360,20 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
         {
             ScopedSkipParentWrapping skipParentWrapping {};
             result = realFactory->CreateSwapChain(pDevice, &localDesc, ppSwapChain);
+
+            if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
+            {
+                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
+                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+
+                result = realFactory->CreateSwapChain(pDevice, &localDesc, ppSwapChain);
+                if (SUCCEEDED(result))
+                {
+                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+                    State::Instance().SCLastFlags = localDesc.Flags;
+                    State::Instance().realExclusiveFullscreen = !localDesc.Windowed;
+                }
+            }
         }
 
         if (!_skipFGSwapChainCreation)
@@ -762,6 +777,28 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
             result = realFactory->CreateSwapChainForHwnd(pDevice, hWnd, &localDesc,
                                                          pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
                                                          pRestrictToOutput, ppSwapChain);
+
+            if (FAILED(result) &&
+                (std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0 ||
+                 (pFullscreenDesc != nullptr &&
+                  std::memcmp(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc)) != 0)))
+            {
+                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
+                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+                if (pFullscreenDesc != nullptr)
+                    std::memcpy(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc));
+
+                result = realFactory->CreateSwapChainForHwnd(pDevice, hWnd, &localDesc,
+                                                             pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
+                                                             pRestrictToOutput, ppSwapChain);
+                if (SUCCEEDED(result))
+                {
+                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+                    State::Instance().SCLastFlags = localDesc.Flags;
+                    State::Instance().realExclusiveFullscreen =
+                        pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
+                }
+            }
         }
 
         if (!_skipFGSwapChainCreation)
@@ -893,6 +930,21 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(IDXGIFactory2* rea
     State::Instance().skipDxgiLoadChecks = true;
     auto result =
         realFactory->CreateSwapChainForCoreWindow(pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
+
+    if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
+    {
+        LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
+        std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+
+        result =
+            realFactory->CreateSwapChainForCoreWindow(pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
+        if (SUCCEEDED(result))
+        {
+            State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+            State::Instance().SCLastFlags = localDesc.Flags;
+            State::Instance().realExclusiveFullscreen = false;
+        }
+    }
     State::Instance().skipDxgiLoadChecks = false;
 
     if (result == S_OK)

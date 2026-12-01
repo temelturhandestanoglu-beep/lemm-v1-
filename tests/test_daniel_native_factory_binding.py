@@ -44,36 +44,48 @@ def main():
     blocks = {}
     for name, pattern in patterns.items():
         matches = list(re.finditer(pattern, source))
-        assert len(matches) == 1, (name, len(matches))
+        fallback = name.endswith('fallback')
+        assert len(matches) in ((1,) if fallback else (1, 2)), (name, len(matches))
         pos = matches[0].start()
         start, end = min((pair for pair in pairs if pair[0] < pos < pair[1]), key=lambda pair: pair[1] - pair[0])
-        if name.endswith('fallback'):
+        if fallback:
             # Include the real QI/association tail after native fallback. The
             # bridge retains that queried interface, which can be a tearoff.
             _, parent_end = min((pair for pair in pairs if pair[0] < start and end < pair[1]),
                                 key=lambda pair: pair[1] - pair[0])
             end = parent_end - 1
+        elif len(matches) == 2:
+            retry_pos = matches[1].start()
+            retry_start, retry_end = min(
+                (pair for pair in pairs if pair[0] < retry_pos < pair[1]), key=lambda pair: pair[1] - pair[0])
+            assert start < retry_start < retry_end < end, name
+            assert 'if (FAILED(result)' in source[matches[0].end():retry_start], name
+            assert 'BindDanielNativeResult(' in source[retry_end:end], name
         blocks[name] = source[start:end]
     code = r'''
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 using HRESULT=std::int32_t;
 using UINT=unsigned;
 constexpr HRESULT S_OK=0,E_FAIL=static_cast<HRESULT>(0x80004005u);
 #define SUCCEEDED(hr) ((hr)>=0)
+#define FAILED(hr) ((hr)<0)
 #define LOG_WARN(...) ((void)0)
 struct IUnknown {int id;};
 enum class FGNvngxReplacement{Daniel};
 struct State{FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;
+ bool SCAllowTearing=false,realExclusiveFullscreen=false;UINT SCLastFlags=0;
  static State& Instance(){static State value;return value;}};
 namespace Util{bool CheckForRealObject(const char*,IUnknown*,IUnknown**){return false;}}
 struct Chain:IUnknown {HRESULT QueryInterface(int,void**);};
 using IDXGISwapChain=Chain;using IDXGISwapChain1=Chain;
 #define IID_PPV_ARGS(out) 0,reinterpret_cast<void**>(out)
-struct Desc{};
+struct Desc{UINT Flags;std::int32_t Windowed;};
+constexpr UINT DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING=2048;
 struct ScopedSkipParentWrapping{};
 struct ScopedSkipDxgiLoadChecks{};
 namespace sim {
@@ -103,7 +115,10 @@ void Require(bool b,const char* text){if(!b){std::fprintf(stderr,"FAIL %s\n",tex
 void Run(const std::string& path){
  void* realFactory=nullptr;void* hWnd=nullptr;void* pWindow=nullptr;void* pRestrictToOutput=nullptr;
  IUnknown* pDevice=&sim::queue;IUnknown* dx12Queue=&sim::other;
- Desc localDesc{},fgDesc{},localFullscreenDesc{};Desc* pFullscreenDesc=&localFullscreenDesc;
+ Desc originalDesc{},originalFullscreenDesc{},localDesc{},fgDesc{},localFullscreenDesc{};
+ Desc* pDesc=&originalDesc;Desc* pFullscreenDesc=&originalFullscreenDesc;
+ std::memcpy(&localDesc,pDesc,sizeof(localDesc));
+ std::memcpy(&localFullscreenDesc,pFullscreenDesc,sizeof(localFullscreenDesc));
  Chain* created=nullptr;Chain** ppSwapChain=&created;Chain* fgSwapChain=nullptr;Chain* fgSwapChain1=nullptr;
  Chain* fgSwapChain4=nullptr;
  HRESULT result=E_FAIL,fgScResult=E_FAIL;

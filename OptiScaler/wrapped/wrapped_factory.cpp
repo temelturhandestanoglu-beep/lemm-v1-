@@ -225,12 +225,7 @@ HRESULT __stdcall WrappedIDXGIFactory7::GetWindowAssociation(HWND* pWindowHandle
 HRESULT STDMETHODCALLTYPE WrappedIDXGIFactory7::CreateSwapChain(IUnknown* pDevice, DXGI_SWAP_CHAIN_DESC* pDesc,
                                                                 IDXGISwapChain** ppSwapChain)
 {
-    auto result = DxgiFactoryWrappedCalls::CreateSwapChain(_real, this, pDevice, pDesc, ppSwapChain);
-
-    if (result == S_OK)
-        return result;
-
-    return _real->CreateSwapChain(pDevice, pDesc, ppSwapChain);
+    return DxgiFactoryWrappedCalls::CreateSwapChain(_real, this, pDevice, pDesc, ppSwapChain);
 }
 
 HRESULT __stdcall WrappedIDXGIFactory7::CreateSoftwareAdapter(HMODULE Module, IDXGIAdapter** ppAdapter)
@@ -275,27 +270,8 @@ WrappedIDXGIFactory7::CreateSwapChainForHwnd(IUnknown* pDevice, HWND hWnd, const
     if (_real2 == nullptr)
         return E_NOTIMPL;
 
-    HRESULT result;
-    DXGI_SWAP_CHAIN_DESC1 localDesc = *pDesc;
-
-    if (pFullscreenDesc != nullptr)
-    {
-        DXGI_SWAP_CHAIN_FULLSCREEN_DESC localFSDesc = *pFullscreenDesc;
-
-        result = DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(_real2, this, pDevice, hWnd, &localDesc, &localFSDesc,
-                                                                 pRestrictToOutput, ppSwapChain);
-    }
-    else
-    {
-        result = DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(_real2, this, pDevice, hWnd, &localDesc, nullptr,
-                                                                 pRestrictToOutput, ppSwapChain);
-    }
-
-    if (result == S_OK)
-        return result;
-
-    result = _real2->CreateSwapChainForHwnd(pDevice, hWnd, pDesc, pFullscreenDesc, pRestrictToOutput, ppSwapChain);
-    return result;
+    return DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(_real2, this, pDevice, hWnd, pDesc, pFullscreenDesc,
+                                                           pRestrictToOutput, ppSwapChain);
 }
 
 HRESULT __stdcall WrappedIDXGIFactory7::CreateSwapChainForCoreWindow(IUnknown* pDevice, IUnknown* pWindow,
@@ -306,15 +282,8 @@ HRESULT __stdcall WrappedIDXGIFactory7::CreateSwapChainForCoreWindow(IUnknown* p
     if (_real2 == nullptr)
         return E_NOTIMPL;
 
-    DXGI_SWAP_CHAIN_DESC1 localDesc = *pDesc;
-
-    auto result = DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(_real2, pDevice, pWindow, &localDesc,
-                                                                        pRestrictToOutput, ppSwapChain);
-
-    if (result == S_OK)
-        return result;
-
-    return _real2->CreateSwapChainForCoreWindow(pDevice, pWindow, pDesc, pRestrictToOutput, ppSwapChain);
+    return DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(_real2, pDevice, pWindow, pDesc, pRestrictToOutput,
+                                                                 ppSwapChain);
 }
 
 HRESULT __stdcall WrappedIDXGIFactory7::GetSharedResourceAdapterLuid(HANDLE hResource, LUID* pLuid)

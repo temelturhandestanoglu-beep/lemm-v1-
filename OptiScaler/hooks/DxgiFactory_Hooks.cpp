@@ -6,6 +6,7 @@
 
 #include "D3D11_Hooks.h"
 #include "D3D12_Hooks.h"
+#include <cstring>
 #include <d3d10.h>
 
 #include <Config.h>
@@ -466,7 +467,8 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
         return res;
     }
 
-    DXGI_SWAP_CHAIN_DESC localDesc = *pDesc;
+    DXGI_SWAP_CHAIN_DESC localDesc {};
+    std::memcpy(&localDesc, pDesc, sizeof(localDesc));
     const bool sizeToWindow = ResolveWindowSizedSwapchain(localDesc);
 
     if (localDesc.BufferDesc.Height < 100 || localDesc.BufferDesc.Width < 100)
@@ -734,6 +736,20 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
         {
             ScopedSkipParentWrapping skipParentWrapping {};
             result = o_CreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
+
+            if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
+            {
+                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
+                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+
+                result = o_CreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
+                if (SUCCEEDED(result))
+                {
+                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+                    State::Instance().SCLastFlags = localDesc.Flags;
+                    State::Instance().realExclusiveFullscreen = !localDesc.Windowed;
+                }
+            }
             if (SUCCEEDED(result) && *ppSwapChain != nullptr)
                 BindDanielNativeResult(*ppSwapChain, pDevice);
         }
@@ -1163,6 +1179,28 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForHwnd(IDXGIFactory2* realFactory, IUn
             result = o_CreateSwapChainForHwnd(realFactory, pDevice, hWnd, &localDesc,
                                               pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
                                               pRestrictToOutput, ppSwapChain);
+
+            if (FAILED(result) &&
+                (std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0 ||
+                 (pFullscreenDesc != nullptr &&
+                  std::memcmp(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc)) != 0)))
+            {
+                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
+                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+                if (pFullscreenDesc != nullptr)
+                    std::memcpy(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc));
+
+                result = o_CreateSwapChainForHwnd(realFactory, pDevice, hWnd, &localDesc,
+                                                  pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
+                                                  pRestrictToOutput, ppSwapChain);
+                if (SUCCEEDED(result))
+                {
+                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+                    State::Instance().SCLastFlags = localDesc.Flags;
+                    State::Instance().realExclusiveFullscreen =
+                        pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
+                }
+            }
             if (SUCCEEDED(result) && *ppSwapChain != nullptr)
                 BindDanielNativeResult(*ppSwapChain, pDevice);
         }
@@ -1306,6 +1344,21 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForCoreWindow(IDXGIFactory2* realFactor
         ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
         result =
             o_CreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
+
+        if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
+        {
+            LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
+            std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+
+            result =
+                o_CreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
+            if (SUCCEEDED(result))
+            {
+                State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+                State::Instance().SCLastFlags = localDesc.Flags;
+                State::Instance().realExclusiveFullscreen = false;
+            }
+        }
         if (SUCCEEDED(result) && *ppSwapChain != nullptr)
             BindDanielNativeResult(*ppSwapChain, pDevice);
     }
@@ -1465,7 +1518,8 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChain(IDXGIFactory* realFactory, IUnkno
         return res;
     }
 
-    DXGI_SWAP_CHAIN_DESC localDesc = *pDesc;
+    DXGI_SWAP_CHAIN_DESC localDesc {};
+    std::memcpy(&localDesc, pDesc, sizeof(localDesc));
     ResolveWindowSizedSwapchain(localDesc);
 
     if (localDesc.BufferDesc.Height < 100 || localDesc.BufferDesc.Width < 100)
@@ -1646,6 +1700,20 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChain(IDXGIFactory* realFactory, IUnkno
         {
             ScopedSkipParentWrapping skipParentWrapping {};
             result = o_DLSSGCreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
+
+            if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
+            {
+                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
+                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+
+                result = o_DLSSGCreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
+                if (SUCCEEDED(result))
+                {
+                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+                    State::Instance().SCLastFlags = localDesc.Flags;
+                    State::Instance().realExclusiveFullscreen = !localDesc.Windowed;
+                }
+            }
         }
 
         if (!_skipFGSwapChainCreation)
@@ -1968,6 +2036,28 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChainForHwnd(IDXGIFactory2* realFactory
             result = o_DLSSGCreateSwapChainForHwnd(realFactory, pDevice, hWnd, &localDesc,
                                                    pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
                                                    pRestrictToOutput, ppSwapChain);
+
+            if (FAILED(result) &&
+                (std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0 ||
+                 (pFullscreenDesc != nullptr &&
+                  std::memcmp(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc)) != 0)))
+            {
+                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
+                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+                if (pFullscreenDesc != nullptr)
+                    std::memcpy(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc));
+
+                result = o_DLSSGCreateSwapChainForHwnd(realFactory, pDevice, hWnd, &localDesc,
+                                                       pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
+                                                       pRestrictToOutput, ppSwapChain);
+                if (SUCCEEDED(result))
+                {
+                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+                    State::Instance().SCLastFlags = localDesc.Flags;
+                    State::Instance().realExclusiveFullscreen =
+                        pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
+                }
+            }
         }
 
         if (!_skipFGSwapChainCreation)
@@ -2105,8 +2195,23 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChainForCoreWindow(IDXGIFactory2* realF
     HRESULT result = E_FAIL;
     {
         ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
-        auto result = o_DLSSGCreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc, pRestrictToOutput,
-                                                          ppSwapChain);
+        result = o_DLSSGCreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc,
+                                                     pRestrictToOutput, ppSwapChain);
+
+        if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
+        {
+            LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
+            std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+
+            result = o_DLSSGCreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc,
+                                                         pRestrictToOutput, ppSwapChain);
+            if (SUCCEEDED(result))
+            {
+                State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
+                State::Instance().SCLastFlags = localDesc.Flags;
+                State::Instance().realExclusiveFullscreen = false;
+            }
+        }
     }
 
     if (result == S_OK)

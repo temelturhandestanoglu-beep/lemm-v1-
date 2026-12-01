@@ -37,6 +37,7 @@ def enclosing(text, needle):
 
 
 FIXTURE = r'''
+#include <cstring>
 #include <optional>
 #include <shared_mutex>
 #include <stdexcept>
@@ -168,7 +169,8 @@ HRESULT PresentBridge(IDXGISwapChain* _fgSwapChain,UINT Flags)
 
 struct ScopedSkipParentWrapping { ~ScopedSkipParentWrapping(){} };
 struct ScopedSkipDxgiLoadChecks { ~ScopedSkipDxgiLoadChecks(){} };
-struct Descriptor {HWND OutputWindow=nullptr;UINT Flags=0;};
+struct Descriptor {HWND OutputWindow=nullptr;UINT Flags=0;BOOL Windowed=1;};
+constexpr UINT DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING=2048;
 struct Factory { IDXGISwapChain* chain; };
 // @FACTORY_BIND_HELPER@
 HRESULT o_CreateSwapChain(Factory* factory,IUnknown*,Descriptor*,IDXGISwapChain** output)
@@ -179,7 +181,9 @@ HRESULT o_CreateSwapChainForCoreWindow(Factory* factory,IUnknown*,IUnknown*,Desc
 {*output=factory->chain;return S_OK;}
 HRESULT Create(Factory* realFactory,IUnknown* pDevice,IDXGISwapChain** ppSwapChain)
 {
-    Descriptor localDesc;
+    Descriptor originalDesc{},localDesc{};
+    auto* pDesc=&originalDesc;
+    std::memcpy(&localDesc,pDesc,sizeof(localDesc));
     HRESULT result=E_FAIL;
     // @FACTORY@
     return result;
@@ -187,7 +191,9 @@ HRESULT Create(Factory* realFactory,IUnknown* pDevice,IDXGISwapChain** ppSwapCha
 
 WrappedIDXGISwapChain4* CreateRetained(const std::string& name,Factory* realFactory,IUnknown* pDevice)
 {
-    Descriptor localDesc,localFullscreenDesc;
+    Descriptor originalDesc{},localDesc{},localFullscreenDesc{};
+    auto* pDesc=&originalDesc;
+    std::memcpy(&localDesc,pDesc,sizeof(localDesc));
     Descriptor* pFullscreenDesc=nullptr;
     HWND hWnd=nullptr;
     IUnknown* pWindow=nullptr;
@@ -618,7 +624,14 @@ struct IDXGISwapChain: IUnknown {
     HRESULT Present1(UINT interval,UINT flags,const DXGI_PRESENT_PARAMETERS* parameters){return NativePresent(this,interval,flags,parameters);}
 ''')
     boundary=boundary.replace('using IDXGISwapChain3=IDXGISwapChain;','using IDXGISwapChain1=IDXGISwapChain;\nusing IDXGISwapChain3=IDXGISwapChain;')
-    boundary=boundary.replace('struct State {','enum class FGOutput {NoFG,DLSSG};\nstruct State { IUnknown* currentRealSwapchain=nullptr;bool reflexLimitsFps=false;FGOutput activeFgOutput=FGOutput::DLSSG;')
+    boundary=boundary.replace('struct State {','''enum class FGOutput {NoFG,DLSSG};
+struct State {
+    IUnknown* currentRealSwapchain=nullptr;
+    bool reflexLimitsFps=false;
+    FGOutput activeFgOutput=FGOutput::DLSSG;
+    bool SCAllowTearing=false,realExclusiveFullscreen=false;
+    UINT SCLastFlags=0;
+''')
     boundary=boundary.replace('inline bool hostCaller=true;','inline bool hostCaller=true;\ninline std::optional<HRESULT> resizeResultOverride;')
     boundary=boundary.replace('const auto result=resizeResult;','const auto result=Fake::resizeResultOverride.value_or(resizeResult);')
     boundary=boundary.replace('++resizeCalls;return resizeResult;','++resizeCalls;return Fake::resizeResultOverride.value_or(resizeResult);')
