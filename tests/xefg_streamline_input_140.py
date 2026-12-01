@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Native production SL table tests and extracted legacy defect reproduction."""
 import pathlib, subprocess, tempfile, sys
+from test_sl_tag_inventory116 import run_inventory
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 def function(text, signature):
     start=text.index(signature); brace=text.index('{',start); depth=1; end=brace+1
@@ -88,4 +89,4 @@ print('PASS actual existing execute seams: unsplit forwarding once, split succes
 hook=function(hooks,'sl::Result StreamlineHooks::hkslSetTag(').replace('State::Instance().slFGInputs','(*activeInput)')
 fixture=(ROOT/'tests/xefg_streamline_input_140_fix1.inc').read_text().replace('PRODUCTION_GLOBAL_HOOK',hook)
 rc=run('#include "tests/xefg_streamline_input_140_runtime.h"\n'+body+'\n'+fixture,['0'])
-sys.exit(rc)
+sys.exit(rc or run_inventory())

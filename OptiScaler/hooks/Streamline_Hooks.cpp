@@ -1,5 +1,7 @@
 #include <pch.h>
 #include <psapi.h>
+#include <map>
+#include <optional>
 
 #include "Streamline_Hooks.h"
 
@@ -494,6 +496,32 @@ static RRTaggedResourceDiagnostic CaptureSLResourceTag(const sl::ResourceTag& ta
     return result;
 }
 
+namespace
+{
+constexpr uint64_t kSLTagInventoryLogIntervalMs = 10000;
+
+struct SLTagInventoryGeometry
+{
+    DXGI_FORMAT format;
+    uint64_t nativeWidth;
+    uint32_t nativeHeight;
+    uint32_t effectiveWidth;
+    uint32_t effectiveHeight;
+
+    bool operator==(const SLTagInventoryGeometry&) const = default;
+};
+
+struct SLTagInventoryLogState
+{
+    SLTagInventoryGeometry geometry;
+    uint64_t lastLogMs;
+};
+
+// Protected by rrSignalTagMutex alongside the latest observation for each inventory type.
+std::map<std::pair<RRTagSource, sl::BufferType>, SLTagInventoryLogState> g_slTagInventoryLogs;
+std::optional<uint64_t> g_slTagInventoryLastSnapshotMs;
+}
+
 SLTagInventoryDiagnostics StreamlineHooks::getSLTagInventoryDiagnostics()
 {
     std::scoped_lock lock(rrSignalTagMutex);
@@ -516,12 +544,10 @@ void StreamlineHooks::probeSLResourceTag(const sl::ResourceTag& tag, uint32_t fr
         {
             slTagInventoryDiagnostics.resources.push_back({ tag.type, next });
             entry = std::prev(slTagInventoryDiagnostics.resources.end());
-            shouldLog = true;
         }
         else
         {
             next.updateCount = entry->resource.updateCount + 1;
-            shouldLog = HasResourceMetadataChanged(entry->resource, next);
             entry->resource = next;
         }
 
@@ -532,6 +558,18 @@ void StreamlineHooks::probeSLResourceTag(const sl::ResourceTag& tag, uint32_t fr
                   [](const SLTaggedResourceInventoryEntry& left, const SLTaggedResourceInventoryEntry& right)
                   { return left.type < right.type; });
         ++slTagInventoryDiagnostics.generation;
+
+        const SLTagInventoryGeometry geometry {
+            next.format, next.nativeWidth, next.nativeHeight, next.effectiveWidth, next.effectiveHeight
+        };
+        const auto now = GetTickCount64();
+        auto [logEntry, firstObservation] =
+            g_slTagInventoryLogs.try_emplace({ source, tag.type }, SLTagInventoryLogState { geometry, now });
+        auto& lastLog = logEntry->second;
+        shouldLog = firstObservation || geometry != lastLog.geometry ||
+                    now - lastLog.lastLogMs >= kSLTagInventoryLogIntervalMs;
+        if (shouldLog)
+            lastLog = { geometry, now };
     }
 
     if (!shouldLog)
@@ -557,7 +595,17 @@ void StreamlineHooks::probeSLResourceTag(const sl::ResourceTag& tag, uint32_t fr
 
 void StreamlineHooks::logSLTagInventoryDiagnostics(uint32_t renderWidth, uint32_t renderHeight)
 {
-    const auto diagnostics = getSLTagInventoryDiagnostics();
+    SLTagInventoryDiagnostics diagnostics;
+    {
+        std::scoped_lock lock(rrSignalTagMutex);
+        const auto now = GetTickCount64();
+        if (g_slTagInventoryLastSnapshotMs && now - *g_slTagInventoryLastSnapshotMs < kSLTagInventoryLogIntervalMs)
+            return;
+
+        diagnostics = slTagInventoryDiagnostics;
+        g_slTagInventoryLastSnapshotMs = now;
+    }
+
     LOG_INFO("[SL_TAG_INVENTORY] snapshot: generation={}, observedTypes={}, render={}x{}", diagnostics.generation,
              diagnostics.resources.size(), renderWidth, renderHeight);
 
@@ -758,6 +806,8 @@ void StreamlineHooks::resetRRInputInventoryDiagnostics()
 {
     std::scoped_lock lock(rrSignalTagMutex);
     slTagInventoryDiagnostics = {};
+    g_slTagInventoryLogs.clear();
+    // Resetting observations preserves the global snapshot cooldown.
     rrNGXPointerDiagnostics = {};
 }
 

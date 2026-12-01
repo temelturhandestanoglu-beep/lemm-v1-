@@ -1,0 +1,459 @@
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+#include <iterator>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <magic_enum/magic_enum.hpp>
+#include <sl_core_types.h>
+#include <spdlog/fmt/fmt.h>
+
+// D3D declarations needed by the real capture and SDK debug-name calls.
+using UINT = uint32_t;
+bool SUCCEEDED(HRESULT result) { return result >= 0; }
+enum DXGI_FORMAT
+{
+    DXGI_FORMAT_UNKNOWN = 0,
+    DXGI_FORMAT_R32_FLOAT = 41,
+    DXGI_FORMAT_R16_FLOAT = 54
+};
+enum D3D12_RESOURCE_DIMENSION
+{
+    D3D12_RESOURCE_DIMENSION_UNKNOWN = 0,
+    D3D12_RESOURCE_DIMENSION_TEXTURE2D = 3
+};
+enum D3D12_RESOURCE_FLAGS
+{
+    D3D12_RESOURCE_FLAG_NONE = 0,
+    D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS = 4
+};
+struct D3D12_RESOURCE_DESC
+{
+    D3D12_RESOURCE_DIMENSION Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+    uint64_t Alignment = 0;
+    uint64_t Width = 1920;
+    UINT Height = 1080;
+    uint16_t DepthOrArraySize = 1;
+    uint16_t MipLevels = 1;
+    DXGI_FORMAT Format = DXGI_FORMAT_R32_FLOAT;
+    struct
+    {
+        UINT Count = 1;
+        UINT Quality = 0;
+    } SampleDesc;
+    UINT Layout = 0;
+    D3D12_RESOURCE_FLAGS Flags = D3D12_RESOURCE_FLAG_NONE;
+};
+enum DebugNameKey
+{
+    WKPDID_D3DDebugObjectName,
+    WKPDID_D3DDebugObjectNameW
+};
+struct ID3D12Object
+{
+    std::string name;
+
+    HRESULT GetPrivateData(DebugNameKey key, UINT* size, void* data) const
+    {
+        if (key != WKPDID_D3DDebugObjectName || name.empty())
+        {
+            *size = 0;
+            return -1;
+        }
+        const UINT needed = static_cast<UINT>(name.size() + 1);
+        const UINT capacity = *size;
+        *size = needed;
+        if (!data)
+            return 0;
+        if (capacity < needed)
+            return -1;
+        std::memcpy(data, name.c_str(), needed);
+        return 0;
+    }
+};
+struct ID3D12Resource : ID3D12Object
+{
+    D3D12_RESOURCE_DESC desc;
+    unsigned descriptorReads = 0;
+
+    explicit ID3D12Resource(std::string debugName) : ID3D12Object { std::move(debugName) } {}
+    D3D12_RESOURCE_DESC GetDesc()
+    {
+        ++descriptorReads;
+        return desc;
+    }
+};
+
+// The exercised debug names are ANSI. Any unexpected wide-name conversion fails the run.
+std::string wstring_to_string(const wchar_t*)
+{
+    std::abort();
+}
+
+static uint64_t tickMs = 0;
+[[maybe_unused]] static uint64_t GetTickCount64() { return tickMs; }
+
+static void RecordLog(std::string line);
+#define LOG_INFO(...) RecordLog(fmt::format(__VA_ARGS__))
+
+// PRODUCTION_TYPES
+
+// Only the Streamline class shell is adapted to let the fixture call the actual private probe.
+struct StreamlineHooks
+{
+    static std::mutex rrSignalTagMutex;
+    static SLTagInventoryDiagnostics slTagInventoryDiagnostics;
+    static RRNGXPointerDiagnostics rrNGXPointerDiagnostics;
+    static const char* getSLBufferTypeName(sl::BufferType);
+    static SLTagInventoryDiagnostics getSLTagInventoryDiagnostics();
+    static RRNGXPointerDiagnostics getRRNGXPointerDiagnostics();
+    static void probeSLResourceTag(const sl::ResourceTag&, uint32_t, uint32_t, RRTagSource);
+    static void logSLTagInventoryDiagnostics(uint32_t, uint32_t);
+    static void resetRRInputInventoryDiagnostics();
+};
+
+// PRODUCTION_BODIES
+
+static std::vector<std::string> logs;
+static unsigned checksFailed = 0;
+static uint64_t caseStart = 0;
+static constexpr std::string_view depthLog = "[SL_TAG_INVENTORY] slSetTag type=0 ";
+static constexpr std::string_view snapshotHeader = "[SL_TAG_INVENTORY] snapshot:";
+static constexpr std::string_view snapshotEntry = "[SL_TAG_INVENTORY] snapshot type=";
+
+static void RecordLog(std::string line)
+{
+    // A sink can reenter the real getter. The test times out if a logging lock is still held.
+    const auto diagnostics = StreamlineHooks::getSLTagInventoryDiagnostics();
+    std::cout << "LOG t=" << tickMs - caseStart << " generation=" << diagnostics.generation << ' ' << line << '\n';
+    logs.push_back(std::move(line));
+}
+
+static void Check(std::string_view label, bool passed)
+{
+    std::cout << (passed ? "PASS " : "FAIL ") << label << '\n';
+    checksFailed += !passed;
+}
+
+static void Count(std::string_view label, std::string_view prefix, int expected)
+{
+    const auto actual = std::count_if(logs.begin(), logs.end(), [prefix](const auto& line) {
+        return line.starts_with(prefix);
+    });
+    Check(fmt::format("{} actual={} expected={}", label, actual, expected), actual == expected);
+}
+
+static bool Contains(std::string_view prefix, std::string_view text)
+{
+    return std::any_of(logs.begin(), logs.end(), [=](const auto& line) {
+        return line.starts_with(prefix) && line.find(text) != std::string::npos;
+    });
+}
+
+static void Begin(std::string_view label)
+{
+    StreamlineHooks::resetRRInputInventoryDiagnostics();
+    logs.clear();
+    caseStart = tickMs;
+    std::cout << "CASE " << label << '\n';
+}
+
+static void At(uint64_t offset)
+{
+    // The single fake clock stays monotonic across cases, including real resets.
+    if (caseStart + offset < tickMs)
+        std::abort();
+    tickMs = caseStart + offset;
+}
+
+static void Probe(const sl::ResourceTag& tag, uint32_t frame = 0, uint32_t viewport = 0,
+                  RRTagSource source = RRTagSource::SetTag)
+{
+    StreamlineHooks::probeSLResourceTag(tag, frame, viewport, source);
+}
+
+static void TestSnapshots()
+{
+    Begin("snapshot_batches_and_reset");
+    ID3D12Resource full("full"), half("half"), other("other");
+    half.desc.Width = 960;
+    other.desc.Height = 12;
+    sl::Resource fullSl(sl::ResourceType::eTex2d, &full, 0x20),
+        halfSl(sl::ResourceType::eTex2d, &half, 0x40), otherSl(sl::ResourceType::eTex2d, &other, 0x80);
+    sl::ResourceTag fullTag(&fullSl, sl::kBufferTypeDepth, sl::eValidUntilPresent);
+    Probe({ &otherSl, 500, sl::eValidUntilPresent });
+    Probe({ nullptr, sl::kBufferTypeNormals, sl::eOnlyValidNow });
+    Probe({ &halfSl, sl::kBufferTypeMotionVectors, sl::eValidUntilPresent });
+    Probe(fullTag);
+    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
+    Count("first snapshot header at clock zero", snapshotHeader, 1);
+    Count("first snapshot rows", snapshotEntry, 4);
+    Check("first snapshot retains render classes and cleared custom/named types",
+          Contains("[SL_TAG_INVENTORY] snapshot type=0 (Depth)", "resolutionClass=full-resolution") &&
+              Contains("[SL_TAG_INVENTORY] snapshot type=1 (MotionVectors)", "resolutionClass=half-width-candidate") &&
+              Contains("[SL_TAG_INVENTORY] snapshot type=5 (Normals)", "cleared, updates=1") &&
+              Contains("[SL_TAG_INVENTORY] snapshot type=500 (Unknown/custom)", "resolutionClass=other"));
+
+    At(1);
+    full.name = "full-latest";
+    fullSl.state = 0x21;
+    Probe(fullTag, 1);
+    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
+    At(9999);
+    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
+    Count("snapshot header at 9999 ms", snapshotHeader, 1);
+    Count("all snapshot rows at 9999 ms", snapshotEntry, 4);
+    Count("latest unchanged geometry at clock zero plus 1 ms", depthLog, 1);
+
+    At(10000);
+    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
+    Count("snapshot header at 10000 ms", snapshotHeader, 2);
+    Count("whole second snapshot batch", snapshotEntry, 8);
+    Check("second snapshot contains latest captured name, state, updates and generation",
+          Contains(snapshotHeader, "generation=5, observedTypes=4, render=1920x1080") &&
+              Contains("[SL_TAG_INVENTORY] snapshot type=0 (Depth)", "debugName='full-latest'") &&
+              Contains("[SL_TAG_INVENTORY] snapshot type=0 (Depth)", "state=0x21, updates=2"));
+    Check("snapshots never query retained native addresses",
+          full.descriptorReads == 2 && half.descriptorReads == 1 && other.descriptorReads == 1);
+
+    StreamlineHooks::rrNGXPointerDiagnostics.tableInspectable = true;
+    StreamlineHooks::rrNGXPointerDiagnostics.parameters.push_back({ .name = "fixture-key" });
+    StreamlineHooks::rrNGXPointerDiagnostics.generation = 1;
+    StreamlineHooks::resetRRInputInventoryDiagnostics();
+    const auto resetSl = StreamlineHooks::getSLTagInventoryDiagnostics();
+    const auto resetNgx = StreamlineHooks::getRRNGXPointerDiagnostics();
+    Check("actual reset clears SL and RRNGX inventory", resetSl.resources.empty() && resetSl.generation == 0 &&
+          resetNgx.parameters.empty() && resetNgx.generation == 0 && !resetNgx.tableInspectable);
+    StreamlineHooks::logSLTagInventoryDiagnostics(0, 0);
+    Probe(fullTag, 2);
+    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
+    Count("same-tick reset and rebuilt inventory cannot bypass snapshot header cap", snapshotHeader, 2);
+    Count("same-tick reset and rebuilt inventory cannot bypass snapshot row cap", snapshotEntry, 8);
+    Count("reset reopens first-observation log window", depthLog, 2);
+    At(10001);
+    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
+    At(19999);
+    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
+    Count("snapshot after reset still bounded at 19999 ms", snapshotHeader, 2);
+    Count("snapshot rows after reset still bounded at 19999 ms", snapshotEntry, 8);
+    At(20000);
+    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
+    Count("snapshot resumes at the original deadline", snapshotHeader, 3);
+    Count("snapshot resumes with only the rebuilt inventory", snapshotEntry, 9);
+    Check("snapshot after reset uses new generation and count",
+          Contains(snapshotHeader, "generation=1, observedTypes=1, render=1920x1080") &&
+              Contains("[SL_TAG_INVENTORY] snapshot type=0 (Depth)", "state=0x21, updates=1"));
+}
+
+static void TestPointerOnly()
+{
+    Begin("pointer_only");
+    ID3D12Resource a("same"), b("same");
+    sl::Resource resources[] {
+        { sl::ResourceType::eTex2d, &a, 0x11 }, { sl::ResourceType::eTex2d, &b, 0x11 }
+    };
+    sl::ResourceTag tag(&resources[0], sl::kBufferTypeMotionVectors, sl::eValidUntilPresent);
+    for (uint32_t frame = 0; frame < 600; ++frame)
+    {
+        At(9999ull * frame / 599);
+        tag.resource = &resources[frame % 2];
+        Probe(tag, frame, 9);
+    }
+    Count("600 pointer-only frames before 10 seconds", "[SL_TAG_INVENTORY] slSetTag type=1 ", 1);
+    const auto inventory = StreamlineHooks::getSLTagInventoryDiagnostics();
+    const auto& last = inventory.resources.at(0).resource;
+    Check("pointer-only frames still update the last address, frame, count and generation",
+          inventory.resources.size() == 1 && inventory.generation == 600 && last.updateCount == 600 &&
+              last.resourceAddress == &b && last.frameIndex == 599 && last.viewport == 9 &&
+              last.debugName == "same" && last.state == 0x11);
+}
+
+static void TestAlternatingBuffers()
+{
+    Begin("same_geometry_alternating_buffers");
+    ID3D12Resource a("buffer-A"), b("buffer-B");
+    sl::Resource resources[] {
+        { sl::ResourceType::eTex2d, &a, 0x20 }, { sl::ResourceType::eTex2d, &b, 0x40 }
+    };
+    sl::ResourceTag tag(&resources[0], sl::kBufferTypeDepth, sl::eValidUntilPresent);
+    for (uint32_t frame = 0; frame < 600; ++frame)
+    {
+        At(10000ull * frame / 599);
+        tag.resource = &resources[frame % 2];
+        Probe(tag, frame);
+    }
+    Count("600 same-geometry frames spanning exactly 10 seconds", depthLog, 2);
+    const auto inventory = StreamlineHooks::getSLTagInventoryDiagnostics();
+    const auto& last = inventory.resources.at(0).resource;
+    Check("same-geometry frames keep the actual last buffer and all observations",
+          inventory.resources.size() == 1 && inventory.generation == 600 && last.updateCount == 600 &&
+              last.observed && last.present && last.frameIndex == 599 && last.resourceAddress == &b &&
+              last.debugName == "buffer-B" && last.state == 0x40 && last.format == DXGI_FORMAT_R32_FLOAT &&
+              last.nativeWidth == 1920 && last.nativeHeight == 1080 &&
+              last.effectiveWidth == 1920 && last.effectiveHeight == 1080);
+    const auto previous = CaptureSLResourceTag({ &resources[0], tag.type, tag.lifecycle }, 598, 0, RRTagSource::SetTag);
+    Check("shared RR comparator still reports the captured name or state change", HasResourceMetadataChanged(previous, last));
+    At(10001);
+    b.desc.Width = 1936;
+    Probe(tag, 600);
+    Count("one immediate extra row for the resize after the periodic row", depthLog, 3);
+    Check("resize row includes the new native and effective sizes",
+          Contains(depthLog, "frame=600") && Contains(depthLog, "native=1936x1080, effective=1936x1080"));
+}
+
+static void TestGeometryAndDeadline()
+{
+    Begin("geometry_and_periodic_deadline");
+    ID3D12Resource texture("geometry");
+    sl::Resource resource(sl::ResourceType::eTex2d, &texture, 0x10);
+    const sl::Extent extent { 10, 20, 800, 600 };
+    sl::ResourceTag tag(&resource, sl::kBufferTypeDepth, sl::eOnlyValidNow, &extent);
+    Probe(tag);
+
+    At(1);
+    texture.desc.Width = 0x100000001ull;
+    Probe(tag, 1);
+    Count("native width alone, including its upper 32 bits", depthLog, 2);
+    Check("native width changed while effective size stayed fixed",
+          Contains(depthLog, "native=4294967297x1080, effective=800x600"));
+    At(2);
+    texture.desc.Height = 1200;
+    Probe(tag, 2);
+    Count("native height alone", depthLog, 3);
+    At(3);
+    tag.extent.width = 801;
+    Probe(tag, 3);
+    Count("effective width alone", depthLog, 4);
+    At(4);
+    tag.extent.height = 601;
+    Probe(tag, 4);
+    Count("effective height alone", depthLog, 5);
+    At(5);
+    texture.desc.Format = DXGI_FORMAT_R16_FLOAT;
+    Probe(tag, 5);
+    Count("format alone", depthLog, 6);
+    Check("format change keeps the last geometry",
+          Contains(depthLog, "native=4294967297x1200, effective=801x601, extent=[20,10], format=DXGI_FORMAT_R16_FLOAT(54)"));
+
+    At(10004);
+    texture.name = "metadata still captured";
+    texture.desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+    texture.desc.MipLevels = 4;
+    texture.desc.DepthOrArraySize = 2;
+    texture.desc.SampleDesc.Count = 8;
+    resource.state = 0x80;
+    tag.extent.left = 21;
+    tag.extent.top = 11;
+    tag.lifecycle = sl::eValidUntilEvaluate;
+    Probe(tag, 6, 17);
+    Count("non-geometry metadata at 9999 ms since last row", depthLog, 6);
+    const auto inventory = StreamlineHooks::getSLTagInventoryDiagnostics();
+    const auto& last = inventory.resources.at(0).resource;
+    Check("quiet observation preserves full captured metadata",
+          inventory.generation == 7 && last.observed && last.present && last.updateCount == 7 &&
+              last.resourceAddress == &texture && last.debugName == "metadata still captured" &&
+              last.format == DXGI_FORMAT_R16_FLOAT && last.nativeWidth == 0x100000001ull &&
+              last.nativeHeight == 1200 && last.effectiveWidth == 801 && last.effectiveHeight == 601 &&
+              last.usesExtent && last.extentLeft == 21 && last.extentTop == 11 &&
+              last.dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D &&
+              last.resourceFlags == D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS &&
+              last.mipLevels == 4 && last.arraySize == 2 && last.sampleCount == 8 && last.state == 0x80 &&
+              last.frameIndex == 6 && last.viewport == 17 && last.lifecycle == sl::eValidUntilEvaluate);
+    At(10005);
+    Probe(tag, 7, 17);
+    Count("unchanged at 10000 ms since last emitted geometry row", depthLog, 7);
+    At(10006);
+    Probe(tag, 8, 17);
+    Count("unchanged again at 10001 ms since geometry row", depthLog, 7);
+
+    At(10007);
+    tag.resource = nullptr;
+    Probe(tag, 9, 18);
+    Count("clear changes captured geometry to unavailable", depthLog, 8);
+    Check("clear row retains original representation", Contains(depthLog, "frame=9 cleared"));
+    sl::Resource nativeNull(sl::ResourceType::eTex2d, nullptr, 0x40);
+    tag.resource = &nativeNull;
+    Probe(tag, 10, 19);
+    const auto cleared = StreamlineHooks::getSLTagInventoryDiagnostics();
+    const auto& lastClear = cleared.resources.at(0).resource;
+    Count("native-null wrapper does not change cleared geometry", depthLog, 8);
+    Check("cleared observation and native-null still update metadata",
+          cleared.generation == 11 && lastClear.updateCount == 11 && lastClear.observed && !lastClear.present &&
+              lastClear.resourceAddress == nullptr && lastClear.nativeWidth == 0 && lastClear.effectiveWidth == 0 &&
+              lastClear.frameIndex == 10 && lastClear.viewport == 19 && lastClear.format == DXGI_FORMAT_UNKNOWN);
+    tag.resource = &resource;
+    Probe(tag, 11, 20);
+    Count("restored concrete resource reports its geometry", depthLog, 9);
+}
+
+static void TestKeyIndependence()
+{
+    Begin("source_and_type_independence");
+    ID3D12Resource texture("keyed");
+    sl::Resource resource(sl::ResourceType::eTex2d, &texture, 0x10);
+    sl::ResourceTag depth(&resource, sl::kBufferTypeDepth, sl::eValidUntilPresent);
+    sl::ResourceTag motion(&resource, sl::kBufferTypeMotionVectors, sl::eValidUntilPresent);
+    constexpr std::string_view frameLog = "[SL_TAG_INVENTORY] slSetTagForFrame type=0 ";
+    constexpr std::string_view evaluateLog = "[SL_TAG_INVENTORY] slEvaluateFeature type=0 ";
+    constexpr std::string_view motionLog = "[SL_TAG_INVENTORY] slSetTag type=1 ";
+    Probe(depth);
+    At(50);
+    Probe(depth, 1, 0, RRTagSource::SetTagForFrame);
+    At(100);
+    Probe(depth, 2, 0, RRTagSource::EvaluateFeature);
+    Probe(motion, 2);
+    Count("source SetTag first observation", depthLog, 1);
+    Count("same type and geometry SetTagForFrame first observation", frameLog, 1);
+    Count("same type and geometry EvaluateFeature first observation", evaluateLog, 1);
+    Count("same source and geometry second type first observation", motionLog, 1);
+
+    At(150);
+    texture.desc.Width = 1930;
+    Probe(depth, 3, 0, RRTagSource::SetTagForFrame);
+    texture.desc.Width = 1920;
+    Probe(depth, 4, 0, RRTagSource::SetTag);
+    Count("another source's resize does not look like a resize to SetTag", depthLog, 1);
+    Count("SetTagForFrame gets its own resize", frameLog, 2);
+
+    At(10000);
+    Probe(depth, 5, 0, RRTagSource::SetTag);
+    Probe(depth, 5, 0, RRTagSource::EvaluateFeature);
+    Probe(motion, 5);
+    Count("SetTag gets its own 10-second deadline", depthLog, 2);
+    Count("EvaluateFeature is still below its own deadline", evaluateLog, 1);
+    Count("second type is still below its own deadline", motionLog, 1);
+    At(10100);
+    Probe(depth, 6, 0, RRTagSource::EvaluateFeature);
+    Probe(motion, 6);
+    Count("EvaluateFeature reaches its own deadline", evaluateLog, 2);
+    Count("second type reaches its own deadline", motionLog, 2);
+    const auto inventory = StreamlineHooks::getSLTagInventoryDiagnostics();
+    Check("public inventory still has sorted types, total generation, last sources and aggregate type counts",
+          inventory.resources.size() == 2 && inventory.generation == 11 &&
+              inventory.resources.at(0).type == sl::kBufferTypeDepth &&
+              inventory.resources.at(0).resource.source == RRTagSource::EvaluateFeature &&
+              inventory.resources.at(0).resource.updateCount == 8 &&
+              inventory.resources.at(1).type == sl::kBufferTypeMotionVectors &&
+              inventory.resources.at(1).resource.source == RRTagSource::SetTag &&
+              inventory.resources.at(1).resource.updateCount == 3);
+}
+
+int main()
+{
+    TestSnapshots();
+    TestPointerOnly();
+    TestAlternatingBuffers();
+    TestGeometryAndDeadline();
+    TestKeyIndependence();
+    return checksFailed == 0 ? 0 : 1;
+}
