@@ -10,6 +10,7 @@
 #include <menu/LemmylevniStatusLine.h>
 #include <diagnostics/XeFgFallback116.h>
 #include <framegen/xefg/XeFGFinalImageRetire.h>
+#include "NoUpscalerHint116.h"
 #include "DiagnosticReportMenu.h"
 #include "PresentationObserverHost.h"
 #include "XeFgOverlayText.h"
@@ -2285,6 +2286,15 @@ void MenuCommon::UpdateVersionAndStartupNotifications(RenderMenuContext& ctx)
     {
         ImGui::InsertNotification({ ImGuiToastType::Warning, 20000,
             Lemmylevni::FinalImageRetire::NotificationText });
+    }
+
+    // G5: FG waits for an upscaler the game never created and NR without upscaling is off. Says so; changes nothing.
+    if (Lemmylevni::NoUpscalerHint::Instance().Update(Lemmylevni::Stall::presents.load(std::memory_order_relaxed),
+            state.currentFeature != nullptr,
+            config->FGEnabled.value_or_default() && state.activeFgOutput != FGOutput::NoFG,
+            state.activeFgInput == FGInput::Upscaler, config->DlssNrPresent.value_or_default()))
+    {
+        ImGui::InsertNotification({ ImGuiToastType::Warning, 20000, Lemmylevni::NoUpscalerHint::Text });
     }
 
     // One-shot startup warning notifications.
@@ -6348,6 +6358,12 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
     {
         SectionTitle("Frame Generation");
         ShowTooltip("Which copium do you choose?");
+        if (Lemmylevni::NoUpscalerHint::Active()) // G5
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, StatusWarn());
+            ImGui::TextWrapped("%s", Lemmylevni::NoUpscalerHint::Text);
+            ImGui::PopStyleColor();
+        }
 
         if (ImGui::BeginTable("fgSelection", 1, ImGuiTableFlags_SizingStretchSame))
         {

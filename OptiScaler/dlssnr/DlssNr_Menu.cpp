@@ -19,6 +19,7 @@
 #include "backend/MochizukiNativeSettingsMenu.h"
 #include <telemetry/GpuTimingDisplay.h>
 #include <diagnostics/FrameLifecycle103.h>
+#include <menu/NoUpscalerHint116.h>
 #include <misc/GpuCopyRetirement103.h>
 #include <misc/GpuOwnedObject103.h>
 #include <misc/StageTiming103.h>
@@ -723,6 +724,12 @@ void RenderMenu(Config* config, float menuResScale)
     {
         ScopedIndent indent {};
         ImGui::Spacing();
+        if (Lemmylevni::NoUpscalerHint::Active()) // 1.1.6 G5
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.f, 0.8f, 0.f, 1.f));
+            ImGui::TextWrapped("%s", Lemmylevni::NoUpscalerHint::Text);
+            ImGui::PopStyleColor();
+        }
 
         DrawFrameLifecycle103();
         LemmylevniControls::ObserveStorageRoots observedRoots;
