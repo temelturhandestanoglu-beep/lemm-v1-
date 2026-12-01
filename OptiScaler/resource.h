@@ -28,9 +28,9 @@
 
 // Fork display and PE versions. VER_MAJOR/MINOR/HOTFIX remain the upstream
 // base used by the update check and NGX identification; they do not label our PE files.
-#define VER_FORK_VERSION "1.1.5"
-#define VER_FORK_RELEASE_BUILD "release-1.1.5"
-#define VER_FORK_FILE_VERSION 1, 1, 5, 0
+#define VER_FORK_VERSION "1.1.6"
+#define VER_FORK_RELEASE_BUILD "release-1.1.6"
+#define VER_FORK_FILE_VERSION 1, 1, 6, 0
 #define VER_FORK_LABEL VER_FORK_VERSION
 #ifndef VER_FORK_TAG
 #define VER_FORK_TAG "-lemmylevni"

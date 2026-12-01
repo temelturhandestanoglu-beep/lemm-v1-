@@ -109,7 +109,7 @@ void Finish(double nowMs)
     text.imbue(std::locale::classic());
     stamp << std::put_time(&local, "%Y%m%d-%H%M%S");
     date << std::put_time(&local, "%Y-%m-%d %H:%M:%S");
-    text << "Lemmylevni 1.1.5 ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
+    text << "Lemmylevni 1.1.6 ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
     text << std::fixed << std::setprecision(1)
          << "FPS: ort " << stats.averageFps << " | %1 düşük " << stats.low1Fps
          << " | %0,1 düşük " << stats.low01Fps << " | takılma " << stats.stalls << " | en uzun: ";

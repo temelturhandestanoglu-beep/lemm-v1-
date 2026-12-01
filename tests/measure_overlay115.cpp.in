@@ -63,7 +63,7 @@ struct M1Evidence {
 void OverlayEvidence() {
     const auto summary = Lemmylevni::Measure::LastSummary();
     const auto headers = std::count_if(logs.begin(), logs.end(), [](const auto& line) {
-        return line.starts_with("Lemmylevni 1.1.5 ölçüm");
+        return line.starts_with("Lemmylevni 1.1.6 ölçüm");
     });
     std::cout << "M1_EVIDENCE {\"frames\":" << m1.frames
               << ",\"requested_duration_ms\":60000,\"frame_interval_ms\":16.7"

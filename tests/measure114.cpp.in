@@ -28,7 +28,7 @@ std::vector<std::filesystem::path> Files(){
 }
 std::string Read(const std::filesystem::path& path){std::ifstream stream(path,std::ios::binary);return {std::istreambuf_iterator<char>(stream),{}};}
 void Log(std::string text){
-    if(text.starts_with("Lemmylevni 1.1.5 ölçüm")){
+    if(text.starts_with("Lemmylevni 1.1.6 ölçüm")){
         summaryLoggedWhileEnabled=Config::Instance()->MfgTelemetryEnabled.value_or_default()&&Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).Enabled();
         summaryLogSamples=Lemmylevni::Measure::Detail::lastTelemetry.sampleCount;
     }
@@ -67,7 +67,7 @@ void CheckFinished(bool previous,bool file=true){
     std::istringstream lines(Measure::LastSummary());std::string line;std::vector<std::string> all;
     while(std::getline(lines,line))if(!line.empty())all.push_back(line);
     Require(all.size()==7,"summary does not have exactly seven lines");
-    const std::array<std::string,7> prefixes={"Lemmylevni 1.1.5 ölçüm — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: ","Deneysel: "};
+    const std::array<std::string,7> prefixes={"Lemmylevni 1.1.6 ölçüm — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: ","Deneysel: "};
     for(std::size_t i=0;i<all.size();++i)Require(all[i].starts_with(prefixes[i]),"summary line order or prefix differs");
     const auto files=Files();Require(files.size()==(file?1u:0u),"unexpected summary file count");
     if(file){
@@ -172,7 +172,7 @@ void StartNoop(){
 void FileFailure(){
     Config::Instance()->LogFileName=(directory/"missing-log-parent/custom.log").wstring();executable=directory/"missing-exe-parent/ExampleGame.exe";
     Lemmylevni::Measure::Start(1000);Finish(1000);CheckFinished(false,false);
-    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with("Lemmylevni 1.1.5 ölçüm");}),"file failure lost log summary");
+    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with("Lemmylevni 1.1.6 ölçüm");}),"file failure lost log summary");
 }
 void FilePaths(){
     using Lemmylevni::Logging::FilePath;const auto exe=directory/"game/ExampleGame.exe";

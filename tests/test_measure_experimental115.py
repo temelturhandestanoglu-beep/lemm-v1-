@@ -66,13 +66,13 @@ def contracts(repo, baseline, without_dxgi, block):
             records.append({'case': name, 'passed': False, 'error': str(error)})
 
     def format_contract():
-        assert '"Lemmylevni 1.1.5 ölçüm — "' in current, 'Required 1.1.5 title is absent'
+        assert '"Lemmylevni 1.1.6 ölçüm — "' in current, 'Required 1.1.6 title is absent'
         assert '"atlanan (100 ms sınırı) "' not in current, 'Fixed 100 ms label is still present'
         assert '" | atlanan (süre sınırı) "' in current, 'Configurable-duration label is absent'
         start = current.index('text << "Deneysel: F5 eşik %"')
         assert current.index('<< "\\nSTALL: "') < start < current.index('lastSummary = text.str();'), 'Experimental line must follow STALL and precede publishing'
         assert current.count('text << "Deneysel: F5 eşik %"') == 1, 'Experimental line duplicated'
-        return {'title': '1.1.5', 'summary_lines': 7, 'duration_label': 'süre sınırı'}
+        return {'title': '1.1.6', 'summary_lines': 7, 'duration_label': 'süre sınırı'}
 
     def dxgi_contract():
         if without_dxgi:
@@ -106,8 +106,8 @@ def normalize(output):
     for line in output.decode('utf-8', errors='strict').splitlines(keepends=True):
         if line.startswith('Deneysel: '):
             continue
-        if line.startswith('Lemmylevni 1.1.4 ölçüm — ') or line.startswith('Lemmylevni 1.1.5 ölçüm — '):
-            line = line.replace('Lemmylevni 1.1.4 ölçüm — ', 'Lemmylevni 1.1.5 ölçüm — ', 1)
+        if line.startswith('Lemmylevni 1.1.4 ölçüm — ') or line.startswith('Lemmylevni 1.1.6 ölçüm — '):
+            line = line.replace('Lemmylevni 1.1.4 ölçüm — ', 'Lemmylevni 1.1.6 ölçüm — ', 1)
             line, count = re.subn(r' — \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} — 60 sn', ' — <wall-clock> — 60 sn', line)
             if count != 1:
                 raise RuntimeError('Unrecognized actual measurement date header')
@@ -204,7 +204,7 @@ def main():
         'compile': [], 'baseline': {'cases': []}, 'current': {'cases': []},
         'experimental_cases': [], 'closed_comparisons': [], 'source_sha256': before,
         'expected_legacy_cases': list(c2.CASES), 'expected_experimental_cases': list(experimental_cases),
-        'normalization': ['header version 1.1.4 to 1.1.5', 'header wall-clock date only',
+        'normalization': ['header version 1.1.4 to 1.1.6', 'header wall-clock date only',
                           'NR label 100 ms sınırı to süre sınırı', 'one experimental summary/log line'],
         'raw_measurement_values_normalized': False,
         'actual_measure_cpp_bytes_unchanged': True,
