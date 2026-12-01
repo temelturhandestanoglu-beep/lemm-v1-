@@ -82,6 +82,15 @@ concept DepthStage = requires(Stage& stage, dx9wire::Depth& depth) {
     stage.DepthAnswered(true);
     { stage.DepthFrame() } -> std::same_as<bool>;
 };
+// 1.1.6 A4: the production Bridge names the E5 shared-fence stage; these fixtures never offer one.
+template <class Stage>
+concept GameFenceStage = requires(Stage& stage, dx9wire::GameFence& fence, HANDLE process, uint64_t handle) {
+    { stage.FenceBuild(fence, process) } -> std::same_as<bool>;
+    stage.FenceReclaim(process, handle);
+    stage.FenceAnswered(true);
+    { stage.FenceFrame() } -> std::same_as<bool>;
+    { stage.FenceValue() } -> std::same_as<uint64_t>;
+};
 
 // @BRIDGE@
 

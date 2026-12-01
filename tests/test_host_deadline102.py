@@ -175,13 +175,16 @@ constexpr unsigned StartupFrameAnswerTimeoutMs=2000,LateRetirementMs=5000,MaxLat
 constexpr uint64_t StartupFrameCount=120,LateWindowFrames=600;
 constexpr bool FALSE=false;
 #define KANE_DIAG(...)
-enum class Result{Ready=1,Presented=2,Failed=3,DeviceLost=4,Unhooked=5,Deferred=6,NativeFallback=7};enum class Kind{Frame,Drop,Build,Depth,LifecycleFrame};
+enum class Result{Ready=1,Presented=2,Failed=3,DeviceLost=4,Unhooked=5,Deferred=6,NativeFallback=7};enum class Kind{Frame,Drop,Build,Depth,LifecycleFrame,GameFence};
 enum class Transport{SharedTexture,SharedMemory};
-namespace dx9wire {struct Build{uint64_t generation=0,handle=0;unsigned window=0,width=0,height=0,format=0,pitch=0;Transport transport=Transport::SharedTexture;};struct Depth{uint64_t generation=0;unsigned width=640,height=480,format=41;};}
+namespace dx9wire {struct Build{uint64_t generation=0,handle=0;unsigned window=0,width=0,height=0,format=0,pitch=0;Transport transport=Transport::SharedTexture;};struct Depth{uint64_t generation=0;unsigned width=640,height=480,format=41;};struct GameFence{uint64_t generation=0,handle=0;};}
+// 1.1.6 A4: production Ensure()/Answer() name the E5 shared-fence wire; no fixture host advertises it.
+constexpr unsigned HostLifecycleFrame=16,HostGameFence=32;
 struct Frame {uint64_t generation=4,id=7;unsigned syncInterval=0,textCount=3;wchar_t text[16]{L'a',L'b',L'c'};};
 struct LifecycleFrame {Frame frame;struct{uint64_t session=123,render=8,present=9,generation=4;unsigned viewport=1;}key;uint64_t softDeadline=1075;};
 std::mutex typedLock;std::wstring typed=L"de";
 template<class Stage>concept DepthStage=requires(Stage&s,dx9wire::Depth&d){{s.DepthBuild(d)}->std::same_as<bool>;s.DepthAnswered(true);{s.DepthFrame()}->std::same_as<bool>;};
+template<class Stage>concept GameFenceStage=requires(Stage&s,dx9wire::GameFence&f,HANDLE p,uint64_t h){{s.FenceBuild(f,p)}->std::same_as<bool>;s.FenceReclaim(p,h);s.FenceAnswered(true);{s.FenceFrame()}->std::same_as<bool>;{s.FenceValue()}->std::same_as<uint64_t>;};
 struct Api{static constexpr const char* Name="fixture";};
 struct Ack{Result result=Result::Presented;uint64_t frame=7,generation=4;uint32_t error=0,state=0;};
 inline uint64_t tick=1000;inline unsigned budget=0,releases=0;inline bool collectOk=false;
@@ -243,11 +246,11 @@ struct Probe {
  struct{struct{int value=1;}pipe,process;unsigned capabilities=HostDeferred|HostDepth;uint64_t session=123;bool exited=false;unsigned kills=0;void Quarantine(){++kills;}void Stop(){}bool QuarantineExited()const{return exited;}void Retire(){}}host;
  struct{void Reset(){}void Observe(bool){}bool Running(){return false;}}sourcePacing;
  struct{uint64_t bridged=0,menuFrames=0,typed=3;unsigned state=0,disabled=0,faults=0,transport=0,width=0,height=0,unhooked=0;}status;
- struct Stage{unsigned width=640,height=480,format=7,wire=28;HANDLE shared=reinterpret_cast<void*>(45);struct{HANDLE value=reinterpret_cast<void*>(1);}section;bool frozen=false,made=true;void Release(){if(made)++releases;made=false;}bool Made()const{return made;}void Quarantine(){frozen=true;}bool Make(int*,unsigned,unsigned,unsigned,bool){tick+=makeDelay;made=true;return true;}bool DepthBuild(dx9wire::Depth&){return true;}void DepthAnswered(bool){}bool DepthFrame(){return true;}}stage;
+ struct Stage{unsigned width=640,height=480,format=7,wire=28;HANDLE shared=reinterpret_cast<void*>(45);struct{HANDLE value=reinterpret_cast<void*>(1);}section;bool frozen=false,made=true;void Release(){if(made)++releases;made=false;}bool Made()const{return made;}void Quarantine(){frozen=true;}bool Make(int*,unsigned,unsigned,unsigned,bool){tick+=makeDelay;made=true;return true;}bool DepthBuild(dx9wire::Depth&){return true;}void DepthAnswered(bool){}bool DepthFrame(){return true;}template<class P>bool FenceBuild(dx9wire::GameFence&,P){return false;}template<class P>void FenceReclaim(P,uint64_t){}void FenceAnswered(bool){}bool FenceFrame(){return false;}uint64_t FenceValue(){return 0;}}stage;
  struct Api{using Stage=Probe::Stage;static constexpr const char* Name="fixture";};
  Device game=0;Device* device=&game;
  bool pipelined=true,deferred=false,pendingWaitCurrent=false,pacingReported=false,pacingReportedRunning=false,menuOpen=false;
- bool built=true,quarantined=false,disabled=false,frameAcknowledged=true,surfaceAsked=false,localIpcSkipped=false,stageSetupPending=false;uint64_t pending=7,generation=4,sinceStart=2,pacingReportedAt=0,pendingDeadline=1200,pendingStartedAt=1000,retryAt=0,activeIpcDeadline=1200;
+ bool built=true,quarantined=false,disabled=false,frameAcknowledged=true,surfaceAsked=false,localIpcSkipped=false,stageSetupPending=false,fenceSetupPending=false;uint64_t pending=7,generation=4,sinceStart=2,pacingReportedAt=0,pendingDeadline=1200,pendingStartedAt=1000,retryAt=0,activeIpcDeadline=1200;
  HWND surface=nullptr;enum class Link{Down,Up};Link link=Link::Up;unsigned strikes=0;
  unsigned ackSamples=0,currentWaitSamples=0;double ackWaitSumMs=0,ackWaitMaxMs=0,ackAgeSumMs=0,ackAgeMaxMs=0;
  Clock::time_point pendingPosted=Clock::now();
