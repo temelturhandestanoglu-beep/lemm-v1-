@@ -62,7 +62,7 @@ struct Flow {LG::Gate gate;LG::Decision Safety(const LG::FrameStamp& current,con
 struct Context {
     // @AUTO_MEMBERS@
     Flow flow;Flow* f5Flow=&flow;
-    bool lastFlowValid=true,stopped=false,lastUsesF5=true,lastMfgEligible=false,pipelined=false;
+    bool lastFlowValid=true,lastDepthReal=true,stopped=false,lastUsesF5=true,lastMfgEligible=false,pipelined=false;
     bool lastReset=false,lastBridgeReset=false,lastGuideDepthReversed=false,layoutChanged=false;
     LG::FrameStamp lastGuideFrame{},submittedGuideFrame{};
     LG::Decision lastGuideSafety{};

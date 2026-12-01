@@ -37,7 +37,7 @@ struct Guides{
 struct Context{
     // @AUTO_MEMBERS@
     Flow flow;Flow* f5Flow=&flow;
-    bool lastFlowValid=true,stopped=false,lastUsesF5=false,lastMfgEligible=false;
+    bool lastFlowValid=true,lastDepthReal=true,stopped=false,lastUsesF5=false,lastMfgEligible=false;
     bool lastReset=false,lastBridgeReset=false,lastGuideDepthReversed=false,layoutChanged=false;
     bool pipelined=false;
     int currentCut=0;
