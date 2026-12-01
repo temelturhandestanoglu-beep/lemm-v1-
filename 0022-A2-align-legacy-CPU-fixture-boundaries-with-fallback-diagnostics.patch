@@ -1,0 +1,79 @@
+From 0055e414d08fb8a69772792750336d5297c8f856 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 15:25:33 +0300
+Subject: [PATCH] A2: align legacy CPU fixture boundaries with fallback
+ diagnostics
+
+Extract only the successful ownership branch in the reuse fixture. Include the real fallback diagnostic header when an extracted overlay caller references it, preserving historical source-ref support.
+
+Production behavior, assertions and case inventories are unchanged. Targeted checks: group 6 passes, A8 134/134, status line 20/20, overlay 11/11. The initial full run reached 51/53 with two fixture compilation failures; the full 53-group rerun follows this commit.
+---
+ tests/swapchain_hooks_140.py    | 6 +++++-
+ tests/test_nr_oom_recovery25.py | 3 +++
+ tests/test_overlay_1471.py      | 2 ++
+ tests/test_status_line114.py    | 5 ++++-
+ 4 files changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/tests/swapchain_hooks_140.py b/tests/swapchain_hooks_140.py
+index 9323c52..ec1ed73 100644
+--- a/tests/swapchain_hooks_140.py
++++ b/tests/swapchain_hooks_140.py
+@@ -10,7 +10,11 @@ def preserve_reuse():
+  start=0
+  for index in range(2):
+   start=source.index('    if (scResult)',start)
+-  end=source.index('\n    return E_INVALIDARG;',start)
++  # This fixture executes the successful ownership branch only. Its prior
++  # return-E_INVALIDARG delimiter also captured unrelated failure cleanup.
++  end=source.index('{',start)+1;depth=1
++  while depth:
++   depth+=(source[end]=='{')-(source[end]=='}');end+=1
+   block=source[start:end];start=end
+   # The overload casts the same pointer to its base, so aliases suffice here.
+   code=r'''
+diff --git a/tests/test_nr_oom_recovery25.py b/tests/test_nr_oom_recovery25.py
+index bb90834..bdd4f28 100644
+--- a/tests/test_nr_oom_recovery25.py
++++ b/tests/test_nr_oom_recovery25.py
+@@ -139,6 +139,9 @@ else:
+ 
+ ui_fixture = here / "nr_oom_recovery25_ui.cpp.in"
+ code = fixture.read_text().replace("@UI_FIXTURE@", ui_fixture.read_text())
++# The real status-line caller now also reads the independent A2 failure flag.
++if "XeFgFallback116::" in parts["@FPS_OVERLAY@"]:
++    code = '#include "OptiScaler/diagnostics/XeFgFallback116.h"\n' + code
+ for key, data in parts.items():
+     assert code.count(key) == 1
+     code = code.replace(key, data)
+diff --git a/tests/test_overlay_1471.py b/tests/test_overlay_1471.py
+index bf1bedd..24731a0 100644
+--- a/tests/test_overlay_1471.py
++++ b/tests/test_overlay_1471.py
+@@ -160,6 +160,8 @@ int main(int argc,char**argv) {
+     std::cout<<"PASS "<<c<<"\n";
+ }
+ '''
++    if 'XeFgFallback116::' in lines:
++        fixture = '#include "diagnostics/XeFgFallback116.h"\n' + fixture
+     unit = out / 'overlay.cpp'
+     unit.write_text(fixture.replace('// @HELPER@', helper).replace('// @TAGS@', tags).replace('// @FPS@', text).replace('// @LINES@',lines))
+     imgui = repo / 'OptiScaler/include/imgui'
+diff --git a/tests/test_status_line114.py b/tests/test_status_line114.py
+index 516e170..d3cd1fc 100644
+--- a/tests/test_status_line114.py
++++ b/tests/test_status_line114.py
+@@ -326,7 +326,10 @@ def main():
+                 target = out / ('actual-'+group+'-'+name.lower()+'.txt');target.write_text(source)
+                 report['fragments'][group+'.'+name] = {'path': str(target), 'sha256': sha(target)}
+         config_source = out / 'config.cpp';config_source.write_text(render(CONFIG, config_parts))
+-        menu_source = out / 'menu.cpp';menu_source.write_text(render(MENU, menu_parts))
++        menu_code = render(MENU, menu_parts)
++        if 'XeFgFallback116::' in menu_parts['OVERLAY']:
++            menu_code = '#include "diagnostics/XeFgFallback116.h"\n' + menu_code
++        menu_source = out / 'menu.cpp';menu_source.write_text(menu_code)
+         units += [('config', config_source, CONFIG_CASES), ('menu', menu_source, MENU_CASES)]
+     except (ValueError, IndexError) as error:
+         report['errors'].append(str(error))
+-- 
+2.56.1
+
