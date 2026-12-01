@@ -1,8 +1,0 @@
-[
-  "c++",
-  "-std=c++20",
-  "-I/workspace/lemmylevni-src/OptiScaler",
-  "/tmp/lemmylevni-115-current/d-version-green/display.cpp",
-  "-o",
-  "/tmp/lemmylevni-115-current/d-version-green/display"
-]

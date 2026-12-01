@@ -1,9 +1,0 @@
-{
-  "first_head": "cb755caca94290c42fbb71cdf4caa08331b8bd82",
-  "second_head": "70a12e6dacd066bac0ab513c12480ed9a316cafe",
-  "second_tree": "f8ef79534674bd021a60606a9420f2c048b61016",
-  "source_and_test_file_hashes_identical": true,
-  "files_compared": 12489,
-  "second_worktree_clean": true,
-  "only_binding_changed": true
-}

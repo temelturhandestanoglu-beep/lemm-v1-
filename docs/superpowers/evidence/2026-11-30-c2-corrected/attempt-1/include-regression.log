@@ -1,6 +1,0 @@
-compile 1  In file included from /workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-include-red/legacy-mode-isolation.cpp:4:
-/workspace/scratch/a61e04918716/src/OptiScaler/dlssnr/amd/LegacyGuideSafety.h:7:10: fatal error: telemetry/LemmylevniMeasure.h: No such file or directory
-    7 | #include <telemetry/LemmylevniMeasure.h>
-      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-compilation terminated.
-

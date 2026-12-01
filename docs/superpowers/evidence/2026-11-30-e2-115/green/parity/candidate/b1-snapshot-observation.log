@@ -1,2 +1,0 @@
-mochizuki_producer=snapshot snapshot_reads=1 main_used=0 cut_used_as_producer=0 export=1 reset=0
-b1-snapshot-observation: passed (actual Context sections, modeled GPU boundaries)

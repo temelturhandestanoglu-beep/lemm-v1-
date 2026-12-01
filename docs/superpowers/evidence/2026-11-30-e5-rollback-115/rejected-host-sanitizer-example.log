@@ -1,9 +1,0 @@
-PASS ready-2ms-copy-after-fence
-/tmp/lemmylevni-115-current/e5-attempt-2/current-host/host.cpp:689:54: runtime error: reference binding to misaligned address 0x7f08e540067e for type 'const long unsigned int', which requires 8 byte alignment
-0x7f08e540067e: note: pointer points here
- 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00
-             ^ 
-/usr/include/c++/14/bits/stl_algobase.h:238:15: runtime error: load of misaligned address 0x7f08e540067e for type 'const long unsigned int', which requires 8 byte alignment
-0x7f08e540067e: note: pointer points here
- 01 00 00 00 78 05  00 00 00 00 00 00 01 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  00 00
-             ^ 

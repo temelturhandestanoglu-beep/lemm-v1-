@@ -1,3 +1,0 @@
-# Imported byte-pinned installer and INI fixtures, including mixed line endings.
-base164-*.ps1 -text
-opennr/*.ini -text

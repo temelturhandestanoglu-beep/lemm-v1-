@@ -1,2 +1,0 @@
-counted_decisions=240 rejected=120 counter_239=0 counter_240=0 provider_241=F5 provider_reinit_241=0
-actual production did not emit its single F5-AUTO-FFX count on decision 240

@@ -1,3 +1,0 @@
-earlier_present_wait=13 cut_wait=3 post_remaining=0 total=16
-earlier_present_wait=16 cut_wait=0 post_remaining=0 total=16
-b1-cut-budget: passed (actual Context sections, modeled GPU boundaries)

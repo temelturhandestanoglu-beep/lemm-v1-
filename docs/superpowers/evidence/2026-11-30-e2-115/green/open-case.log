@@ -1,3 +1,0 @@
-counted_decisions=240 rejected=120 counter_239=0 counter_240=1 provider_241=FFX provider_reinit_241=1
-following_frames=600 provider=FFX auto_switches=1 provider_reinit=1 provider_history_resets=1 all_history_resets=7 other_warmup_resets=6 oscillations=0
-e2-auto-240: passed (actual Context sections, modeled GPU boundaries)

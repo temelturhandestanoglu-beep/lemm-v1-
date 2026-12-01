@@ -1,1 +1,0 @@
-case=healthy-2x-6x constants=5 tags=10 sdk_on=1 accepted_generated=5 sdk_calls=5 pending_off=0 busy=0 native_presents=5 acquired=0 semaphore_signalled=0 tokens=5 markers=10 sleeps=5 per_result=0

@@ -1,4 +1,0 @@
-/workspace/library-files/lemmylevni-1.1.4-20261130/evidence/C2-corrected-red/measure114.cpp:4:10: fatal error: /workspace/scratch/a61e04918716/src/OptiScaler/telemetry/LemmylevniMeasure.cpp: No such file or directory
-    4 | #include "/workspace/scratch/a61e04918716/src/OptiScaler/telemetry/LemmylevniMeasure.cpp"
-      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-compilation terminated.

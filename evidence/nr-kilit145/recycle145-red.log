@@ -1,8 +1,0 @@
-terminate called after throwing an instance of 'std::system_error'
-  what():  Resource deadlock avoided
-Traceback (most recent call last):
-  File "/tmp/lemmylevni-fsr-1bcdef/source/Lemmylevni-1.4.1-Kaynak/tests/pre_sr_recycle_reentry_145.py", line 86, in <module>
-    subprocess.run([str(p/'test')],check=True,timeout=20,env=dict(os.environ,ASAN_OPTIONS='detect_leaks=0'))
-  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
-    raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['/tmp/lmv-reentry145-f5m_3ga6/test']' died with <Signals.SIGABRT: 6>.

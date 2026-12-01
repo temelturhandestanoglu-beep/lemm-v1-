@@ -1,2 +1,0 @@
-M1_EVIDENCE {"frames":3600,"requested_duration_ms":60000,"frame_interval_ms":16.7,"elapsed_ms":60120,"active":false,"summary_empty":false,"summary_lines":7,"summary_headers_logged":1,"summary_files":1,"measure_entries":3600,"finish_entries":1,"common_present_entries":3600,"stall_presents":3600,"recorded_intervals":3593,"minimum_calls_per_frame":1,"maximum_calls_per_frame":1,"active_before_deadline":true,"finished_output_stable":true}
-{"case":"overlay-off-no-fg-fallback","passed":true}

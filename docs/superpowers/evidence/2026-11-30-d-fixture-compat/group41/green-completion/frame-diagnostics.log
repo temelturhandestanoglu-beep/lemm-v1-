@@ -1,6 +1,0 @@
-nr_frame_diagnostics compile 0 
-nr_frame_diagnostics run 0 PASS queue lifetime, bounded frame events/logs, unknown age and coherent snapshots
-
-stall_snapshot compile 0 
-stall_snapshot run 0 PASS real STALL Present/Watch body: coherent snapshot, no watcher globals, bounded labels
-

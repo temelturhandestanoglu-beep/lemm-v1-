@@ -1,9 +1,0 @@
-==46==LeakSanitizer has encountered a fatal error.
-==46==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1
-==46==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)
-Traceback (most recent call last):
-  File "/workspace/scratch/c18ac65890af/prepared/D-final-fixtures-overlay/tests/pre_sr_admission_140.py", line 90, in <module>
-    subprocess.run([exe],check=True)
-  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
-    raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '[PosixPath('/tmp/tmpbgfadqm0/pre-sr')]' returned non-zero exit status 1.

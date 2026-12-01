@@ -1,1 +1,0 @@
-device=llvmpipe (LLVM 19.1.7, 256 bits) bits=64 period_ns=1 completed_unique=4 stage_median_ms=0.099434 bridge_median_ms=0.10842 stale_ready_before_submit=confirmed

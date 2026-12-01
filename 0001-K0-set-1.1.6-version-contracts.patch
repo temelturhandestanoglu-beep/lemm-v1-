@@ -1,0 +1,1761 @@
+From ee6999ba560b05f60aaa13dfd0fcb9a0aef76014 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 03:53:11 +0300
+Subject: [PATCH] K0: set 1.1.6 versions and isolate the canonical CPU source
+ guard
+
+---
+ OptiScaler/resource.h                         |   6 +-
+ OptiScaler/telemetry/LemmylevniMeasure.cpp    |   2 +-
+ .../2026-12-01-116/K0/cpu-attempt1.json       | 398 +++++++++++++++++
+ .../evidence/2026-12-01-116/K0/targeted.json  |  53 +++
+ .../plans/2026-12-01-lemmylevni-1.1.6.md      | 419 ++++++++++++++++++
+ packaging/v110/test_historical_contracts.py   |  18 +-
+ packaging/v116/1.1.6-OKU.md                   |   9 +
+ packaging/v116/cpu_group_ids.json             | 214 +++++++++
+ packaging/v116/installer.py                   |  82 ++++
+ packaging/v116/run_cpu.py                     | 242 ++++++++++
+ packaging/v116/source_guard.py                |  43 ++
+ tests/measure114.cpp.in                       |   6 +-
+ tests/measure_overlay115.cpp.in               |   2 +-
+ tests/test_measure_experimental115.py         |  10 +-
+ tests/test_nr_build_contract164.py            |   4 +-
+ tests/test_release_version115.py              |  16 +-
+ 16 files changed, 1492 insertions(+), 32 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/K0/cpu-attempt1.json
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/K0/targeted.json
+ create mode 100644 docs/superpowers/plans/2026-12-01-lemmylevni-1.1.6.md
+ create mode 100644 packaging/v116/1.1.6-OKU.md
+ create mode 100644 packaging/v116/cpu_group_ids.json
+ create mode 100644 packaging/v116/installer.py
+ create mode 100644 packaging/v116/run_cpu.py
+ create mode 100644 packaging/v116/source_guard.py
+
+diff --git a/OptiScaler/resource.h b/OptiScaler/resource.h
+index 88c53682..36a3a0f3 100644
+--- a/OptiScaler/resource.h
++++ b/OptiScaler/resource.h
+@@ -28,9 +28,9 @@
+ 
+ // Fork display and PE versions. VER_MAJOR/MINOR/HOTFIX remain the upstream
+ // base used by the update check and NGX identification; they do not label our PE files.
+-#define VER_FORK_VERSION "1.1.5"
+-#define VER_FORK_RELEASE_BUILD "release-1.1.5"
+-#define VER_FORK_FILE_VERSION 1, 1, 5, 0
++#define VER_FORK_VERSION "1.1.6"
++#define VER_FORK_RELEASE_BUILD "release-1.1.6"
++#define VER_FORK_FILE_VERSION 1, 1, 6, 0
+ #define VER_FORK_LABEL VER_FORK_VERSION
+ #ifndef VER_FORK_TAG
+ #define VER_FORK_TAG "-lemmylevni"
+diff --git a/OptiScaler/telemetry/LemmylevniMeasure.cpp b/OptiScaler/telemetry/LemmylevniMeasure.cpp
+index 667db265..36324691 100644
+--- a/OptiScaler/telemetry/LemmylevniMeasure.cpp
++++ b/OptiScaler/telemetry/LemmylevniMeasure.cpp
+@@ -109,7 +109,7 @@ void Finish(double nowMs)
+     text.imbue(std::locale::classic());
+     stamp << std::put_time(&local, "%Y%m%d-%H%M%S");
+     date << std::put_time(&local, "%Y-%m-%d %H:%M:%S");
+-    text << "Lemmylevni 1.1.5 ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
++    text << "Lemmylevni 1.1.6 ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
+     text << std::fixed << std::setprecision(1)
+          << "FPS: ort " << stats.averageFps << " | %1 düşük " << stats.low1Fps
+          << " | %0,1 düşük " << stats.low01Fps << " | takılma " << stats.stalls << " | en uzun: ";
+diff --git a/docs/superpowers/evidence/2026-12-01-116/K0/cpu-attempt1.json b/docs/superpowers/evidence/2026-12-01-116/K0/cpu-attempt1.json
+new file mode 100644
+index 00000000..682c424b
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/K0/cpu-attempt1.json
+@@ -0,0 +1,398 @@
++{
++  "source_revision": "a4cae582e45781278cbd86274652ebe6f4421a74",
++  "source_tree": "7aea3ea4e039bb4f68b17f6f6844d5b060784020",
++  "passed": false,
++  "passed_groups": 51,
++  "failed_groups": 2,
++  "skipped_groups": 0,
++  "source_unchanged": true,
++  "seconds": 933.278,
++  "attempt": 1,
++  "accepted": false,
++  "result_sha256": "fb0b54df09159dcf0dd10e07a029fcbb9fc231619f2186bba334ea49882746e8",
++  "failures": [
++    {
++      "group": 37,
++      "test": "NrBuildContract.test_full_snapshot_and_recipe_are_attributed_separately",
++      "cause": "live numeric PE expectation was [1,1,5,0]"
++    },
++    {
++      "group": 44,
++      "test": "CurrentVersionContract.test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate",
++      "cause": "live fork/display expectation was 1.1.5"
++    }
++  ],
++  "groups": [
++    {
++      "index": 1,
++      "name": "C++ birim testleri",
++      "exit": 0,
++      "seconds": 7.6,
++      "log_sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f"
++    },
++    {
++      "index": 2,
++      "name": "Alpha11 FG sahipliği ve Vulkan görüntü listesi regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 8.756,
++      "log_sha256": "10c1f31933edd501005296f844c8594bbe5fd7e29a20125d7cf98e186beddfbe"
++    },
++    {
++      "index": 3,
++      "name": "Python testleri",
++      "exit": 0,
++      "seconds": 10.497,
++      "log_sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da"
++    },
++    {
++      "index": 4,
++      "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları",
++      "exit": 0,
++      "seconds": 29.118,
++      "log_sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87"
++    },
++    {
++      "index": 5,
++      "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 94.13,
++      "log_sha256": "22d4de3d464da857fbc1939cfc3cd613a2d1a9427061c6a92bec6e829ea86607"
++    },
++    {
++      "index": 6,
++      "name": "Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)",
++      "exit": 0,
++      "seconds": 28.494,
++      "log_sha256": "19d89f7b7326b4219800988cbf0d6c8d763509910b88efd424c26ff2e10f3cda"
++    },
++    {
++      "index": 7,
++      "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 53.578,
++      "log_sha256": "34a95a9007c9fea9b8d8f4218cdec420f4a30701eb2baa7df7902bba284185a7"
++    },
++    {
++      "index": 8,
++      "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)",
++      "exit": 0,
++      "seconds": 77.124,
++      "log_sha256": "ea0a3445309af10bc25f647481da1c246bc159eb17b05a1e2220b83b307e65f3"
++    },
++    {
++      "index": 9,
++      "name": "Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 66.944,
++      "log_sha256": "56da22c5953f9f00f2ae7c43e91d03782ab4e1c39979324d83205ab88fb171b6"
++    },
++    {
++      "index": 10,
++      "name": "2.0 bloklamama ve NGX kapanış regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 40.742,
++      "log_sha256": "7bece5aabb237c3375775113256d1ca73d67a41ead5c1146203eb787acb28d41"
++    },
++    {
++      "index": 11,
++      "name": "2.1 Present ve kaynak çıkarma regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 5.836,
++      "log_sha256": "8d6eacfb6b69105640396321c0e5298962782b13de3a7ca30421790940320af2"
++    },
++    {
++      "index": 12,
++      "name": "FPS incelemesi hareket geçerliliği ve sunum bildirimleri (CPU)",
++      "exit": 0,
++      "seconds": 17.997,
++      "log_sha256": "eb921b3e3a6c7178a5d1d8ba76e3fc66840ea1e17e608c025c4b89dc97ef8b10"
++    },
++    {
++      "index": 13,
++      "name": "2.2 NR oturumu ve kuyruk sahipliği (CPU)",
++      "exit": 0,
++      "seconds": 68.69,
++      "log_sha256": "31eb90e1a894936146cc83b1d69c7363e1e89c12b6eaf1575c4b3843f4668c72"
++    },
++    {
++      "index": 14,
++      "name": "2.2 XeSS gerçek girdiler ve yaşam döngüsü (CPU)",
++      "exit": 0,
++      "seconds": 15.163,
++      "log_sha256": "e4dae7dbf5c1b3214f0a522673d70348a17560c82719540baf6e63994fc67bd2"
++    },
++    {
++      "index": 15,
++      "name": "2.2 Türkçe Durum sekmesi ve gözlem sahipliği (CPU)",
++      "exit": 0,
++      "seconds": 6.582,
++      "log_sha256": "50132c9d7d007e4b5bf9ed4171f78d84c01a0762f59eb9e881c46563ca974ad9"
++    },
++    {
++      "index": 16,
++      "name": "2.2 kare kimliği, SDK durumu ve beklemeyen menü (CPU)",
++      "exit": 0,
++      "seconds": 30.901,
++      "log_sha256": "efd6096c0cffa6cfa3e1072cd184dee87d56cf1171b1c918c70d7473ee4aae3d"
++    },
++    {
++      "index": 17,
++      "name": "2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)",
++      "exit": 0,
++      "seconds": 11.557,
++      "log_sha256": "790471e3c5002b6752d75c95f8d4de56b7ea5678ffbeab68e4fb1b17b7219612"
++    },
++    {
++      "index": 18,
++      "name": "2.2 Vulkan çocuk sunumu ve ortak kaynak ömrü (CPU)",
++      "exit": 0,
++      "seconds": 19.473,
++      "log_sha256": "34adeb992735c04eadcdcdc2be079582c4575f3cc9fadf20ee2cdcb37e7c91fb"
++    },
++    {
++      "index": 19,
++      "name": "2.2 yerel ANR Vulkan ayar reddi ve sunum kabulü (CPU)",
++      "exit": 0,
++      "seconds": 13.714,
++      "log_sha256": "ea81170fb06ee38a28ba3646805d5f4e37843eed70fbf4cc46b1179e8693adf5"
++    },
++    {
++      "index": 20,
++      "name": "2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)",
++      "exit": 0,
++      "seconds": 5.79,
++      "log_sha256": "02cf8418e2625859741e5d1968e0e26b0e8715366ce1c38f2449d026b36d2ac5"
++    },
++    {
++      "index": 21,
++      "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)",
++      "exit": 0,
++      "seconds": 17.259,
++      "log_sha256": "618c1375a2b0bf2b9060881391139c0a40de454f415610111bfb3cbf1a059856"
++    },
++    {
++      "index": 22,
++      "name": "2.2 Daniel boşta kapanış çağrıları (CPU)",
++      "exit": 0,
++      "seconds": 9.388,
++      "log_sha256": "58fdf017ac3a1a84c016b212674ac244abe3e150cc934a47903acc6fc2d60267"
++    },
++    {
++      "index": 23,
++      "name": "2.2 FSR özel zamanlama kapatma ve yeniden deneme (CPU)",
++      "exit": 0,
++      "seconds": 2.425,
++      "log_sha256": "cbc905e5a369121910b629f87c953b825302feeb791fa19b8b238aaf316e8281"
++    },
++    {
++      "index": 24,
++      "name": "2.0 kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 83.741,
++      "log_sha256": "dea71ee8959433ad8121bd8619508723e4decbfd7b3236e877801a51c35b5bc0"
++    },
++    {
++      "index": 25,
++      "name": "2.3 native derinlik kayıt ve metadata sınırları (CPU)",
++      "exit": 0,
++      "seconds": 3.783,
++      "log_sha256": "17d73540d74b2c2dcf101806739a0f6acde6f6cb3ec306faceadfa242e0f9c98"
++    },
++    {
++      "index": 26,
++      "name": "2.3 aynı çözünürlükte F5, exposure ve OOM toparlanması (CPU)",
++      "exit": 0,
++      "seconds": 7.695,
++      "log_sha256": "eeab07715b69877d5da7d6f07936f323f4e55bba87873ee3120b645d6ccffbb1"
++    },
++    {
++      "index": 27,
++      "name": "2.3 kuyruk, sunum ve upstream hata yolları (CPU)",
++      "exit": 0,
++      "seconds": 11.854,
++      "log_sha256": "b07264764b6e37e18ab0903c729b73f6bc68e17c8b3388edb6f0e2a4ac6811b7"
++    },
++    {
++      "index": 28,
++      "name": "2.1 kurtarma sürümü kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 1.519,
++      "log_sha256": "61ff0e384f26f092d0afa64ee3d2198cfad8293d0db354c565ae78ffe0a4764c"
++    },
++    {
++      "index": 29,
++      "name": "2.2 kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 5.531,
++      "log_sha256": "a5b68742f8d323fadf5416013bc25dede4efd345c10d6cc1ed16035a89a884ae"
++    },
++    {
++      "index": 30,
++      "name": "2.3 kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 10.489,
++      "log_sha256": "9f7ff8124e2b8a89b8b79c05eafe08e730439277bb58d5f306e64f8474816204"
++    },
++    {
++      "index": 31,
++      "name": "2.3.1 kaynak ve paket sözleşmesi",
++      "exit": 0,
++      "seconds": 10.389,
++      "log_sha256": "576d411361f25e2e7f03281e073305a11cf6e3a3ee74c235aac00d2a78156fa7"
++    },
++    {
++      "index": 32,
++      "name": "2.3.1 yarım Vulkan kaynak kurulumunda temizlik (CPU)",
++      "exit": 0,
++      "seconds": 5.835,
++      "log_sha256": "27c7e7cfa40708f05c3ccba1c1a008543d8998bb096c806e37bfa213fd244552"
++    },
++    {
++      "index": 33,
++      "name": "2.3.6 Daniel NR, F5 ve paket sözleşmesi (CPU)",
++      "exit": 0,
++      "seconds": 109.011,
++      "log_sha256": "c51307c869ccbbb43ce94b0135fbd1352c55f90df17cc938bc3536c690660bbc"
++    },
++    {
++      "index": 34,
++      "name": "2.3.7 eski oyun FSR, DXVK ve tam paket regresyonları (CPU)",
++      "exit": 0,
++      "seconds": 18.824,
++      "log_sha256": "f8454d14e70895d17bbe06c53ed63488b97736eccb2c0afc7a1c77dccd967829"
++    },
++    {
++      "index": 35,
++      "name": "2.3.8 Daniel Fast Passes ve yükseltme sözleşmesi (CPU)",
++      "exit": 0,
++      "seconds": 14.113,
++      "log_sha256": "47a88fb38c6b34c2cb545d28c0e93998d47cd965207a53ca0bf3a6849dc8801b"
++    },
++    {
++      "index": 36,
++      "name": "2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)",
++      "exit": 0,
++      "seconds": 7.703,
++      "log_sha256": "3aa89d14b59e010dc012763f4195dfb6ea2da3309bad76e7b7c232efc06429d3"
++    },
++    {
++      "index": 37,
++      "name": "2.0 resmi kaynak uyarlamaları (CPU)",
++      "exit": 1,
++      "seconds": 92.113,
++      "log_sha256": "87bcb01d625c124322df9a54ba9af533a15c5a53aca58179c454bbc8b3824e71"
++    },
++    {
++      "index": 38,
++      "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)",
++      "exit": 0,
++      "seconds": 29.703,
++      "log_sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0"
++    },
++    {
++      "index": 39,
++      "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)",
++      "exit": 0,
++      "seconds": 2.675,
++      "log_sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d"
++    },
++    {
++      "index": 40,
++      "name": "2.3.8.1 Daniel GPU sıralaması ve kaynak ömrü (CPU)",
++      "exit": 0,
++      "seconds": 4.395,
++      "log_sha256": "406fa8ca39edec2ac4a5d5a7096316ff4b54c5dc5771e80f97ae983b24bddee2"
++    },
++    {
++      "index": 41,
++      "name": "2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU ve yazılımsal Vulkan)",
++      "exit": 0,
++      "seconds": 53.669,
++      "log_sha256": "a7e888e83f6568df2a799d50f58e1ca62faaecbb178348b7a2e31c6383c9129c"
++    },
++    {
++      "index": 42,
++      "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)",
++      "exit": 0,
++      "seconds": 51.218,
++      "log_sha256": "8b571bc653a885872139fceed997249acd27fd2a0417c8bfe018928ea76f69d9"
++    },
++    {
++      "index": 43,
++      "name": "1.02 kare sözleşmesi, kayıt, x86 süre sınırı, F5 ve tanılama",
++      "exit": 0,
++      "seconds": 27.811,
++      "log_sha256": "d54dcd0c289e897ebeca753a7776566d73a0a344d1dd641b34efb8b07d3f91f8"
++    },
++    {
++      "index": 44,
++      "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)",
++      "exit": 1,
++      "seconds": 146.115,
++      "log_sha256": "1b2d2fb9f5ab00fe80896afe412b576f7454b6a00a9256eb9115ad13b9470666"
++    },
++    {
++      "index": 45,
++      "name": "1.04 rapor düzeltmeleri, AE replay, COM ve gönderim sınırları (CPU)",
++      "exit": 0,
++      "seconds": 93.508,
++      "log_sha256": "da503b41b61600bb0d4b25065b514a8ea2465c95d77b4fc060b2de2d69c62d53"
++    },
++    {
++      "index": 46,
++      "name": "1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)",
++      "exit": 0,
++      "seconds": 275.056,
++      "log_sha256": "9375a66836ed03a2072804a46ca7bbaa99927de559baa76a09e11bf18a261a7c"
++    },
++    {
++      "index": 47,
++      "name": "1.1 mevcut kare üretimi HUD ve sağlayıcı hata yolları (CPU)",
++      "exit": 0,
++      "seconds": 8.646,
++      "log_sha256": "69243161fd9491ea8ae102919388354c79caf47b0da026ea28a0ed71bf5b14fe"
++    },
++    {
++      "index": 48,
++      "name": "1.1 HF4 CoreGuides alt aşama ve durum okuyucu sürekliliği (CPU)",
++      "exit": 0,
++      "seconds": 33.576,
++      "log_sha256": "399438d2e323236d2b7579dec97f8e26b92c42a3fca32584060116eff96da364"
++    },
++    {
++      "index": 49,
++      "name": "HF7 süreç başına Daniel ayar dosyaları (CPU)",
++      "exit": 0,
++      "seconds": 7.636,
++      "log_sha256": "7337f486c3f5222f3e7e268105a8bb28c2810ff3d87d9c8f223e90398b2731ed"
++    },
++    {
++      "index": 50,
++      "name": "HF7 Daniel hazırlık aşamaları (CPU)",
++      "exit": 0,
++      "seconds": 10.944,
++      "log_sha256": "77d71d03cad1a4ae546a446d16dc63d85e5459c28122461927b765cf649d1ac0"
++    },
++    {
++      "index": 51,
++      "name": "HF7 Present kilit sahipliği (CPU)",
++      "exit": 0,
++      "seconds": 8.936,
++      "log_sha256": "6b9199229051c4982effd6838d6114e1335d6f9841cff37be180140105dea555"
++    },
++    {
++      "index": 52,
++      "name": "HF7 hazırlık ve doktor raporları (CPU)",
++      "exit": 0,
++      "seconds": 4.731,
++      "log_sha256": "460513cf6c75668289ede3045d78e5b9e96c77ca758874eb704729c1220d8a11"
++    },
++    {
++      "index": 53,
++      "name": "HF7 tam paket kimliği ve kurulum kanıtı yardımcıları (CPU)",
++      "exit": 0,
++      "seconds": 0.214,
++      "log_sha256": "7d09fd2f1b3fd44bbd9045701fdeea507312dc91a45c00741052d3b1106df915"
++    }
++  ]
++}
+\ No newline at end of file
+diff --git a/docs/superpowers/evidence/2026-12-01-116/K0/targeted.json b/docs/superpowers/evidence/2026-12-01-116/K0/targeted.json
+new file mode 100644
+index 00000000..33a00974
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/K0/targeted.json
+@@ -0,0 +1,53 @@
++{
++  "item": "K0",
++  "status": "candidate",
++  "base": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++  "version": "1.1.6",
++  "red": {
++    "schema": 1,
++    "passed": false,
++    "tests": 7,
++    "failures": 2,
++    "errors": 1,
++    "skipped": 0,
++    "source_sha256": {
++      "OptiScaler/resource.h": "e92e615b5225f446b339f0ab2f7e9a40782a5158811a2a2c178d72415b787de4",
++      "tools/pe_version.py": "7923d2e2cea4ec19c28c5e8b6f451bd517d082b34115355f8ecb9889d90ad247",
++      "tools/pe-version-resource.rc.in": "159af7b1aed04576034240a1775bbdd8eefac8ece1fa0c7fc6e7765307021ad8"
++    },
++    "product_roles_built": false,
++    "windows_executed": false,
++    "gpu_executed": false,
++    "scope": "CPU parser fixtures and actual display/header compilation; final product PE files are checked by each clean builder."
++  },
++  "green": {
++    "schema": 1,
++    "passed": true,
++    "tests": 7,
++    "failures": 0,
++    "errors": 0,
++    "skipped": 0,
++    "source_sha256": {
++      "OptiScaler/resource.h": "ed1397f69e8adbc9244b1289107eec3702ca2fb598126faac246375694b9bed2",
++      "tools/pe_version.py": "7923d2e2cea4ec19c28c5e8b6f451bd517d082b34115355f8ecb9889d90ad247",
++      "tools/pe-version-resource.rc.in": "159af7b1aed04576034240a1775bbdd8eefac8ece1fa0c7fc6e7765307021ad8"
++    },
++    "product_roles_built": false,
++    "windows_executed": false,
++    "gpu_executed": false,
++    "scope": "CPU parser fixtures and actual display/header compilation; final product PE files are checked by each clean builder."
++  },
++  "installer_contracts": 3,
++  "cpu": "pending; recorded in verified patch checkpoint after exact-commit run",
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false,
++  "second_candidate_targeted": {
++    "live_release_version": 7,
++    "nr_build_contract": 12,
++    "historical_v115_version": 9,
++    "historical_v115_release": 6,
++    "live_v110_header": 1
++  },
++  "runner_decision": "Historical v115 validator remains unchanged; v116 runner preserves all 53 canonical groups and lossless result retention with the exact b885 base/branch/version guard."
++}
+\ No newline at end of file
+diff --git a/docs/superpowers/plans/2026-12-01-lemmylevni-1.1.6.md b/docs/superpowers/plans/2026-12-01-lemmylevni-1.1.6.md
+new file mode 100644
+index 00000000..6df352b4
+--- /dev/null
++++ b/docs/superpowers/plans/2026-12-01-lemmylevni-1.1.6.md
+@@ -0,0 +1,419 @@
++# Lemmylevni 1.1.6: iş emri (1.1.5 üstüne, stabilite + seçilmiş yenilikler)
++
++Bu belge kendi başına yeterlidir. Tasarım kararları verilmiştir. Senin işin **uygulamak, test etmek, derlemek,
++paketlemek**. Alternatif önerme, kapsam genişletme. Bir adım burada yazıldığı gibi uygulanamıyorsa (metin
++bulunamıyor, imza farklı, derlenmiyor, kaynak commit'teki yapı bizde yok) en yakın eşdeğerini uydurma. O maddeyi
++durdur, dosya ve satırla raporla, sonraki maddeye geç.
++
++Kurallar:
++- **Hata düzeltmeleri (A, B, F1, F2, F4) varsayılan olarak etkindir**; davranış değiştirmeleri amaçlıdır. Her biri
++  için önce 1.1.5 tabanında **RED** veren test, sonra değişiklik, sonra **GREEN**.
++- **Yeni özellikler (C2, F3) varsayılan KAPALI** gelir ve her birinin bir **kapalı-eşitlik testi** vardır: kapalıyken
++  davranış 1.1.5 ile aynı.
++- Görüntüyü varsayılan olarak değiştiren hiçbir şey yapılmaz. Çözünürlük düşüren hiçbir yöntem eklenmez.
++
++---
++
++## 0. Başlangıç durumu ve genel kurallar
++
++- Taban: `kaynak/1.1.5`, commit `b885f390ef6a8266ad364555c2e809855eb46ef7` (ağaç `b937e4c86efee330409c3d29990e09e9afa860a1`).
++- Çalışma dalı `work/lemmylevni-1.1.6`, bu commit'ten açılır. Yama yedeği `work/lemmylevni-1.1.6-yamalar`
++  (`0001-K0-...patch` …, `series`, `SHA256SUMS`; uzak baytlar geri okunup doğrulanır). `kaynak/*` dalı açma, `ana`'ya
++  dokunma; sürüm sonunda bunları Claude yapar.
++- Sıra: **K0 → A1 → A2 → B2 → B3 → B4 → B5 → B1 → A3 → A4 → A5 → A6 → A7 → A8 → A9 → C1 → C2 → F1 → F2 → F3 → F4 → D → Rapor.**
++  Her madde ayrı commit (`A1: ...`). Her madde bitince commit'i ve yamayı GitHub'a gönder, geri okuyup doğrula,
++  sonra sonraki maddeye geç.
++- Bir madde 2 denemede kabul edilmezse `git revert` ile geri al, rapora yaz, sonrakine geç. Saat sınırı yok.
++- Her madde sonunda bütün CPU grupları yeniden koşar (`packaging/v115/run_cpu.py` düzeninde; 1.1.6 için betiğin dal
++  adı denetimini `work/lemmylevni-1.1.6` olarak güncelle). `--workers 2`. Kaynak sabit yolda derlenir
++  (`/workspace/lemmylevni-src`).
++- Yasaklar:
++  - NVIDIA, ANR ve Daniel ikililerini depoya koyma. Daniel'e yama yapma.
++  - MIT lisanslı Mochizuki çalışma zamanına (`OptiScaler/dlssnr/backend/mochizuki_runtime/`) GPL kod girmez. B ve F
++    maddelerindeki janblade F5 / OptiScaler kodu ve C maddelerindeki wilsjo2 kodu GPL-3.0'dır; yalnız
++    `OptiScaler.dll` tarafına girer.
++  - TheAutomatic depolarından (PolyForm Noncommercial) hiçbir kod alınmaz.
++  - force-push yok. Yeni `HostProgress::Call` veya `GuideProgress::Call` sarmalayıcısı ekleme.
++  - Test edilmeyeni "doğrulandı" diye yazma. Windows, GPU ve oyun testi senin ortamında yok; rapora öyle yaz.
++- Sohbet ve kanıt boyutu (önceki iki sohbet bu yüzden kilitlendi):
++  - Uzun çıktıyı sohbete basma; dosyaya yaz, sohbette yalnız özet satırı.
++  - Tek kanıt dosyası en çok 200 KB, bir maddenin bütün kanıtları en çok 2 MB. Bütün ağacın hash listesini
++    commit'leme; yalnız değişen dosyalar ve ağaç kimliği.
++  - Disk dolmasın: her CPU grubu bitince o grubun derleme çıktısını sil, sonuç JSON ve günlükleri tut.
++- Upstream kaynaklar (yalnız okumak için klonla):
++  - `https://github.com/janblade/OptiScaler-F5-DLSSNR-Multipass` (etiket `v0.1.40`)
++  - `https://github.com/optiscaler/OptiScaler` (`master`)
++  - `https://github.com/wilsjo2/OptiScaler-DLSSNR-PreSR-Multipass` (etiket `v0.10.1`)
++  Upstream kodu **kopyalanmaz, uyarlanır**: bizim kod farklı yerlerden değişti. Her uyarlama commit mesajına
++  `Ported-from: <depo>@<commit> (adapted)` satırı ve "alınan / atlanan parçalar" listesi yazılır.
++
++## K0. Sürüm
++
++- Ürün sürümü `1.1.6` (DLL FileVersion, kurucu, OKU, ölçüm başlığı). `1.1.5` sabit yazılmış bütün sürüm testlerini
++  güncelle. Ölçüm başlığı (A5) sabit metin değil, derleme sürümünden gelir.
++
++---
++
++## A. Stabilite
++
++### A1. Mochizuki dosya denetimi kurulu sürüm numarasını reddediyor (öncelikli)
++
++Kök neden (Claude doğruladı): `OptiScaler/dlssnr/backend/NrEngineAssets.h` satır ~165–171 `product_version`
++değerinin tam olarak `"1.1"` olmasını istiyor; kurucu 1.1.2'den beri gerçek sürümü yazıyor
++(`installer/h024/components.ps1:213`, `installer/h024/v156-metadata.ps1:25`, `installer/h024/transaction.ps1:965`;
++paket ağacında `packaging/h024/overlay/installer/h024/...`). Sonuç: menüde Mochizuki'ye geçiş kapalı
++("Mochizuki kullanılamıyor…"), native Mochi yolu başlangıçta reddediliyor.
++
++1. `NrEngineAssets.h` içine, `Read` yardımcılarının yanına:
++   ```cpp
++   // "1.1" (H024 schema owner) or a 1.1.x product release written by the installer.
++   inline bool ProductVersionAccepted(const std::string& v)
++   {
++       if (v == "1.1") return true;
++       if (v.size() < 5 || v.size() > 8 || v.compare(0, 4, "1.1.") != 0) return false;
++       return std::all_of(v.begin() + 4, v.end(), [](unsigned char c) { return c >= '0' && c <= '9'; });
++   }
++   ```
++   (`<algorithm>` gerekirse ekle.)
++2. Satır 170'teki birleşik koşulu ayrı denetimlere böl. Her biri başarısız olduğunda **süreç başına bir kez**
++   `LOG_WARN("Mochizuki bildirimi reddedildi: {} (bulunan: {})", <koşul adı>, <değer>)` yazar ve `false` döner.
++   Koşul adları: `schema`, `release`, `product_version`. Sürüm koşulu
++   `!ProductVersionAccepted(manifest.value("product_version", std::string{}))` olur.
++3. `VerifyMochi` içindeki diğer başarısızlık dönüşlerine (çalışma DLL'i, model özeti, shader maskesi) de aynı
++   biçimde tek seferlik neden satırı ekle. Mantığa dokunma.
++4. Testler (`tests/test_mochi_manifest116.py` + C++ birim testi):
++   - `ProductVersionAccepted`: kabul `1.1`, `1.1.2`, `1.1.5`, `1.1.6`, `1.1.10`; red `""`, `1.6.4`, `1.10`, `1.1.`,
++     `1.1.x`, `1.1.5a`, `1.1.123456`.
++   - **Sözleşme testi:** üç kurucu betiğinin bu sürümde yazdığı `product_version` değerleri (betikten okunarak,
++     sabit kopyalanmadan) C++ denetiminden geçer. Kurucu ile C++ yeniden ayrışırsa test kırılmalı.
++   - RED: 1.1.5 tabanında `"1.1.5"` içeren bildirimle `VerifyMochi` false. GREEN: true.
++
++### A2. XeFG kurulamayınca oyun çöküyor (Company of Heroes 3)
++
++Kanıt (1.1.4, 4 açılışın 4'ü): `XeFG Log: XeFG: Invalid internal state` →
++`CreateSwapchain1Internal D3D12InitFromSwapChainDesc error: (4294966296)` →
++`CreateSwapChainForHwnd failed: 80070005` → oyun `RelicCoH3.exe+0x5D8680`'de boş işaretçiyle çöküyor. XeFG kurulum
++sırasında aynı pencereye kendi iç swapchain'ini açıyor (günlükte `WrappedIDXGISwapChain4 1 created`); hata dalında
++bağlam yok edilmediği için pencere dolu kalıyor ve yedek düz swapchain E_ACCESSDENIED alıyor. Upstream OptiScaler da
++bu noktada bağlamı yok etmiyor; düzeltme bizim.
++
++1. `OptiScaler/framegen/xefg/XeFG_Dx12.cpp`:
++   - `CreateSwapchain1Internal` içinde `D3D12InitFromSwapChainDesc` ve `D3D12GetSwapChainPtr` hata dallarında,
++     `ResetPublishedState(); PublishTelemetryFailure(...); return false;` satırlarından **önce**:
++     ```cpp
++     // A failed init may already own an internal swapchain on hwnd; destroy it so the window is free.
++     if (_swapChainContext != nullptr && (!DestroySwapchainContext() || _swapChainContext != nullptr))
++         LOG_ERROR("XeFG: half-initialised context could not be destroyed; the fallback swapchain may fail");
++     ```
++   - Aynısını eski tanımlayıcı yolu `CreateSwapchainInternal` (DXGI_SWAP_CHAIN_DESC, ≈557) için de yap.
++   - `_interpolationFailed = true` kalır; aynı oturumda aynı pencere için XeFG yeniden denenmez.
++2. Hata sonrası `State::Instance().currentWrappedSwapchain`, `currentSwapchain`, `currentRealSwapchain` ve
++   `currentFGSwapchain` yok edilen iç swapchain'i (ya da onun sarmalayıcısını) gösteriyorsa `nullptr` yapılır. Bunu
++   `FGHooks::CreateSwapChainForHwnd` (ve `CreateSwapChain`, `CreateSwapChainForCoreWindow`) başarısız dönüş
++   yolunda, `scResult == false` iken yap.
++3. Kullanıcıya bildir: `ImGui::InsertNotification({ ImGuiToastType::Warning, 20000, "XeFG bu oyunda kurulamadı.\nOyun ara karesiz açıldı. Ayrıntı: OptiScaler.log" })`
++   ve günlükte tek satır `XeFG-FALLBACK: ...`. Durum satırı (`LemmylevniStatusLine`) bu durumda "FG: kurulamadı" der.
++4. Testler (`tests/test_xefg_fallback116.py`, sahte XeFG proxy + sahte DXGI fabrikası, pencere başına "dolu"
++   kaydı tutan):
++   - Sahte `D3D12InitFromSwapChainDesc` pencereye iç swapchain açar, sonra −1000 döner. Beklenen: `Destroy` tam bir
++     kez çağrılır; pencere kaydı boşalır; `DxgiFactoryHooks` yedek düz swapchain'i **S_OK** ile açar; oyuna geçerli
++     bir swapchain döner; `State` işaretçilerinden hiçbiri yok edilen nesneyi göstermez.
++   - RED: 1.1.5 tabanında yedek oluşturma 0x80070005 döner.
++   - `Destroy` de başarısızsa: hata günlüğü yazılır, çökme yok, yedek yol denenir ve sonucu oyuna aynen döner.
++   - Başarılı XeFG kurulumu fixture'larında davranış 1.1.5 ile bayt bayt aynı.
++
++### A3. F5 → FidelityFX otomatik geçişi (E2) geçici olaylarda yanlış tetikleniyor
++
++Kanıt (1.1.5 BO2, 02:13): menüden NR açılınca XeFG ~4 sn hazır değildi ve oyun ~2 sn derinlik vermedi; bu kararlar
++"ret" sayıldı ve %30 eşiği oturum boyu FFX'e geçirdi. F5 o ana kadar sağlıklıydı.
++
++1. `OptiScaler/dlssnr/amd/F5AutoFfx.h`:
++   - `State`'e ekle: `std::uint32_t settle = 0, windowsOver = 0;`
++   - Sabitler: `constexpr std::uint32_t SettleDecisions = 120; constexpr std::uint32_t WindowsRequired = 3;`
++   - Yeni: `inline void NoteReset(State& s) { s.settle = SettleDecisions; s.frames = s.rejected = 0; s.windowsOver = 0; }`
++     (`ffx`'e dokunmaz.)
++   - `Observe` imzası: `Observe(State& s, std::uint32_t percent, std::uint32_t engine, bool counted, bool rejectedNow)`.
++     Gövde: `Follow` ve kapalı/sayılmayan kontrollerinden sonra `if (s.settle) { --s.settle; return false; }`;
++     `++s.frames; if (rejectedNow) ++s.rejected;` Pencere sonunda:
++     ```cpp
++     const bool over = std::uint64_t(s.rejected) * 100u >= std::uint64_t(s.frames) * percent;
++     s.frames = s.rejected = 0;
++     s.windowsOver = over ? s.windowsOver + 1 : 0;
++     s.ffx = s.windowsOver >= WindowsRequired;
++     return s.ffx;
++     ```
++2. `PresentExperimental.h` ≈1512 çağrısı:
++   ```cpp
++   using GS = LegacyGuideSafety::Reason;
++   const bool f5Decision = lastGuideSafety.reason == GS::Ready || lastGuideSafety.reason == GS::LowConfidence;
++   if(Lemmylevni::F5Auto::Observe(f5Auto, percent, engine,
++          useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut && lastDepthReal &&
++              lastGuideFrame.boundaryReason==FrameLifecycle::ResetReason::None && f5Decision,
++          lastGuideSafety.reason == GS::LowConfidence || lastGuideSafety.confidenceDegraded)) { ...değişmez... }
++   ```
++   `lastMfgEligible` artık sayaç girdisi değildir (ProducerPending, MissingTextures, ResourceMissing, derinlik yokluğu
++   ret sayılmaz).
++3. Aynı fonksiyonda `lastReset=lastBridgeReset=FrameLifecycle::TemporalController::ResetHistory(temporalReason);`
++   satırının hemen altına: `if (lastReset) Lemmylevni::F5Auto::NoteReset(f5Auto);` NR'nin menüden açılması
++   (`NrEnabledReset`) ve sağlayıcı değişimi (`ProviderReinit`) yolları da `NoteReset` çağırır.
++4. Menü yardım metni (`##F5AutoFfx114`): "son 240 F5 kararı" yerine "art arda üç 240 kararlık pencerede; sıfırlamadan
++   sonraki 120 karar, derinliğin olmadığı ve kılavuzun hazırlanamadığı kararlar sayılmaz".
++5. Testler (`tests/test_f5_auto_ffx115.py`'yi güncelle, yeni `..._116.py`):
++   - Yalnız `ProducerPending`/`MissingTextures`/derinliksiz kararlarla 10.000 karar → geçiş yok.
++   - Gerçek düşük güvenle %50 ret: 1. ve 2. pencere sonunda geçiş yok, 3. pencerenin son kararında `true`.
++   - Aradaki bir pencere eşiğin altındaysa sayaç sıfırlanır.
++   - Sıfırlamadan sonraki 120 karar sayılmaz.
++   - BO2 senaryosu (NR açılışı + 4 sn XeFG hazır değil + 2 sn derinliksiz + sonra sağlıklı F5) → geçiş yok.
++   - Kapalı (`percent=0`) eşitlik 1.1.5 ile aynı.
++
++### A4. E5 yeniden: 32-bit DX11 paylaşılan fence
++
++1.1.5'te E5 uygulanıp UBSan "misaligned" bulgusuyla geri alındı. `work/lemmylevni-1.1.5` geçmişindeki E5 commit'ini
++bul (mesajı `E5:` ile başlayan, revert'ten önceki) ve `cherry-pick` et. Tek değişiklik `tools/dx9-x86/host.cpp`
++`WaitGameFence` içinde:
++```cpp
++const uint64_t softDeadline = lifecycle->softDeadline; // packed field: copy, never bind a reference
++const uint64_t limit = (std::min)(softDeadline, GetTickCount64() + CopyWaitMs);
++```
++Aynı dosyada packed bir alana `std::min/std::max/std::clamp` ile referans bağlayan başka yer varsa aynı biçimde yerel
++kopyaya çevir ve listele. E5'in 1.1.5 testleri (11 madde) UBSan ve ASan ile koşar; menü varsayılanı kapalı kalır.
++
++### A5. 60 saniyelik ölçüm özeti düzeltmeleri (`OptiScaler/telemetry/LemmylevniMeasure.cpp`)
++
++1. ≈121: `MetricText(lastTelemetry.appliedMultiplier)` bilinmiyorsa sonuna `x` eklenmez ("bilinmiyorx" hatası).
++2. Oyun FPS: son değer yerine 60 sn penceresinin ortalaması. Ölçüm penceresi boyunca her telemetri örneğinde geçerli
++   `gameFps` toplanır; özet "oyun FPS ort X" yazar. Örnek yoksa "bilinmiyor".
++3. NR ms: `lastTelemetry.neuralMs` bilinmiyorsa ve pencere içinde DX9 host yolunda `FG-GPU` ölçümü (`PresentExperimental.h`
++   ≈1913, `nrMs`) varsa onların ortalaması yazılır ve sonuna "(FG-GPU)" eklenir. Bunun için o satırın ürettiği `nrMs`
++   değeri ölçüm modülüne bir toplayıcıyla verilir (günlük metni ayrıştırılmaz).
++4. Başlık `"Lemmylevni " + <derleme sürümü> + " ölçüm — "`.
++5. C2/E4 ölçüm testlerini güncelle; yeni durumlar: çarpan bilinmiyor, oyun FPS ortalaması (sabit örnek dizisi),
++   yalnız FG-GPU kaynağı.
++
++### A6. `[SL_TAG_INVENTORY]` günlük şişmesi (`OptiScaler/hooks/Streamline_Hooks.cpp` ≈505–590)
++
++Black Flag'de 3 dakikada 49 bin satır: `HasResourceMetadataChanged` çift tamponlu kaynaklarda her karede "değişti"
++diyor. Kural: (kaynak, tip) başına ilk görülüşte, **biçim veya native/effective boyut** değişince ve en çok 10 sn'de
++bir yaz; yalnız işaretçi değişimi yazılmaz. `snapshot` satırları en çok 10 sn'de bir. Test: aynı boyutta iki kaynak
++arasında 600 kare gidip gelen fixture → tip başına en çok 2 satır; boyut değişince 1 ek satır.
++
++### A7. DLL aramasının kurucu yedeğine girmesi (`OptiScaler/Util.cpp` `FindFilePath` ≈577)
++
++CoH3 günlüğü: `nvngx_dlss.dll found at …\lemmylevni-h024-history\transaction-…\rollback\OptiScaler\streamline\…`.
++`isDanielData` yanına bir dışlama yardımcı fonksiyonu ekle: yolun herhangi bir bileşeni (büyük/küçük harf duyarsız)
++`lemmylevni-h024-history` ise aday reddedilir; BFS bu klasöre hiç inmez. Test: geçici klasör ağacında dosya yalnız
++yedek klasörde → `nullopt`; hem yedekte hem `OptiScaler\streamline`'da → streamline yolu.
++
++### A8. Mochizuki bellek yetmezliği sessiz kalıyor
++
++`MochizukiNrRuntime.cpp` ≈3140–3160 kabul edilmeyen bellek kararında `why` metnini üretiyor ama NR sessizce duruyor
++(CoH3: "insufficient VRAM for 2560x1440 (need 2440 MB, free 0 MB …)"). Bu metin NR menüsündeki durum satırına ve FPS
++katmanındaki Lemmylevni durum satırına ulaşmalı: "Mochizuki: ekran kartı belleği yetmedi (gereken X MB, boş Y MB).
++NR şu an çalışmıyor; bellek boşalınca yeniden denenir." Yeniden deneme mantığı değişmez. Bu metnin hangi yoldan
++(`mochizuki->Status()` → `observationDetail` → menü) aktığını bul; kopuksa bağla. Test: sahte bellek kararı
++`Reject` → menü durum sağlayıcısı bu metni döner; `Admit` sonrası metin temizlenir.
++
++### A9. NR derleme önbelleği güncellemeden sonra kayboluyor
++
++Kanıt: BO2 1.1.4 → 1.1.5 güncellemesinden sonra ilk açılışta NR ~50 sn, Black Flag'de 73 sn, CoH3 ilk kurulumda 58 sn
++derlendi (`ACO binary …: cache miss`); sonraki açılışlar ~2 sn.
++1. Önbellek anahtarının neyden oluştuğunu ve dosyaların nerede tutulduğunu bul (`dlssnr-amd\aco`, pipeline önbelleği,
++   `%LOCALAPPDATA%`). Raporla.
++2. Anahtar, kernel girdisi (SPIR-V/şablon) ve sürücü kimliği aynı kaldığı hâlde yalnız çalışma DLL'inin özeti
++   yüzünden değişiyorsa: anahtardan DLL özetini çıkar, kernel girdisinin özeti ve sürücü sürümü kalsın.
++3. Kurucu güncellemede önbellek klasörünü siliyor ya da yedeğe taşıyorsa korusun (kaldırmada silinir).
++4. Test: aynı kernel + aynı sürücü, farklı DLL özeti → hit; farklı sürücü → miss; kurucu güncelleme senaryosunda
++   önbellek dosyaları yerinde. Kök neden bunlardan hiçbiri değilse kod değiştirme, bulguyu raporla.
++
++---
++
++## B. Upstream'den uyarlanan stabilite düzeltmeleri
++
++### B1. ANR (nvngx FG değiştiricisi) ile oyundan çıkarken çökme
++
++Kaynak: `optiscaler/OptiScaler@5e01ef48` ("Prevent a crash on exit when using Nvngx FG replacements"). Bizde yok.
++`OptiScaler/framegen/nvngx/Nvngx_FG.cpp`:
++1. Dosya başına (gerekirse `proxies/KernelBase_Proxy.h` include):
++   ```cpp
++   // During process exit Streamline's DLL_PROCESS_DETACH releases its features and shuts NGX down. Replacement DLLs
++   // (ANR) are loaded after sl.dlss_g, so the loader has already detached them and their globals are freed.
++   static bool IsProcessExiting()
++   {
++       using PFN_RtlDllShutdownInProgress = BOOLEAN(NTAPI*)();
++       static auto rtlDllShutdownInProgress = (PFN_RtlDllShutdownInProgress) KernelBaseProxy::GetProcAddress_()(
++           KernelBaseProxy::GetModuleHandleW_()(L"ntdll.dll"), "RtlDllShutdownInProgress");
++       return State::Instance().isShuttingDown ||
++              (rtlDllShutdownInProgress != nullptr && rtlDllShutdownInProgress() != FALSE);
++   }
++   ```
++2. `if (!provider) return NVSDK_NGX_Result_Fail;` kontrolünden sonra, sağlayıcıya çağrı yapılmadan önce
++   `if (IsProcessExiting()) return NVSDK_NGX_Result_Success;` ekle: `D3D12_Shutdown`, `D3D12_Shutdown1`,
++   `VULKAN_Shutdown`, `VULKAN_Shutdown1`.
++3. `D3D12_ReleaseFeature` ve `VULKAN_ReleaseFeature` başında, kilit alınmadan ve tanıtıcı silinmeden önce aynı erken
++   dönüş (tanıtıcı süreç kapanışına bırakılır).
++4. `D3D12_ValidateDanielShutdown` ve diğer fonksiyonlara dokunma.
++5. Test: `IsProcessExiting` sahte olarak true iken altı fonksiyonda sağlayıcıya çağrı yok ve sonuç Success; false
++   iken çağrılar 1.1.5 ile aynı.
++
++### B2. Swapchain değiştirilmiş ayarla kurulamazsa oyunun kendi ayarıyla bir kez daha dene
++
++Kaynak: janblade F5 `2be5119d` (commit gövdesindeki "Hunks adapted" listesi), F5'in uyarladığı upstream mantığı.
++Bizim dosyalar: `OptiScaler/hooks/DxgiFactory_Hooks.cpp`, `DxgiFactory_WrappedCalls.cpp`.
++- Bütün düz yedek oluşturma noktalarında (CreateSwapChain, ForHwnd, ForCoreWindow, DLSSG ikizleri, WrappedCalls
++  karşılıkları): `localDesc`/`localFullscreenDesc` ile oluşturma başarısız olursa **ve** oyunun tanımlayıcısından
++  farklıysa (`memcmp`), aynı pencere için oyunun kendi `*pDesc`/`*pFullscreenDesc`'i ile **bir kez** daha dene.
++  Başarılı olursa `SCAllowTearing`, `SCLastFlags`, `realExclusiveFullscreen` oyunun tanımlayıcısından kaydedilir.
++- XeFG'nin zorladığı pencereli mod bu "değiştirilmiş" tanımlayıcının parçasıdır; yeniden deneme onu düşürür.
++- F5'teki `SdrToHdr` / HDR planı ve "tearing-aware Prepare…" yardımcıları bizde yoksa o parçaları atla ve listele.
++- Sıra A2 ile: önce A2 (XeFG bağlamı yok edildi), sonra düz oluşturma, o da olmazsa bu yeniden deneme.
++- Test: sahte fabrika değiştirilmiş tanımlayıcıyı reddeder, oyununkini kabul eder → S_OK, tek yeniden deneme;
++  ikisi de reddedilir → oyunun hatası aynen döner; tanımlayıcılar aynıysa yeniden deneme yok.
++
++### B3. Tutulan FG swapchain'i: başarısız kurulumda bırak ve yeniden dene
++
++Kaynak: janblade F5 `69db48b4` (gövdedeki liste). Bizim dosyalar: `hooks/FG_Hooks.cpp/.h`, `DxgiFactory_Hooks.cpp`,
++`DxgiFactory_WrappedCalls.cpp`.
++- `FGPreserveSwapChain` ile oyunun son `Release`'inde tutulan FG swapchain'i hatırlanır (FG kütüphanesinin kendi
++  referans sayısıyla). Yalnız XeFG ve FSR FG için.
++- Her DXGI CreateSwapChain* kancası FG swapchain'i oluşturmadan önce: tutulan swapchain başka pencere ya da kuyruk
++  içinse bırakılır.
++- Tutulan swapchain'in yeniden kullanımıyla FG oluşturma başarısız olursa tutulan bırakılır ve **bir kez** daha
++  denenir.
++- İç içe FG resize'larının kilitlenmesi (ResizeScope, tek seferlik mutex) parçası da uyarlanır.
++- Bizde korunacaklar: REFramework uyumu (yalnız kendi referanslarımız), pencereli/HDR tutma kuralı, Daniel
++  swapchain bağlaması (`DanielSwapchainInterop`).
++- Test: başka pencere için oluşturma → tutulan bırakılır; tutulanla başarısız oluşturma → bırak + tek yeniden deneme;
++  iç içe resize fixture'ında kilitlenme yok (zaman aşımlı test).
++
++### B4. D3D12 cihaz oluşturma ile GPU algılama yarışı
++
++Kaynak: janblade F5 `fdab85b4` = `optiscaler/OptiScaler@e5898939`. Bizde `probeDeviceMutex` yok. CoH3 ve Black Flag
++açılışında art arda 9070 XT → dahili grafik → 9070 XT cihazları oluşturuluyor.
++- `misc/IdentifyGpu.h`: `std::recursive_mutex probeDeviceMutex` (public).
++- `IdentifyGpu.cpp` `updateD3d12Capabilities`: algılama sondası kilidi yerel cihaz oluşturulmadan önce alır, son
++  `Release`'e kadar tutar.
++- `hooks/D3D12_Hooks.cpp` `hkD3D12CreateDevice` ve `hkCreateDevice`: özgün oluşturma çağrısının çevresinde kilit.
++  Daniel host çağıran yolu (`DanielRuntime::IsHostCaller`) da kilitlenir. `ppDevice == nullptr` erken dönüşü kilitsiz.
++  Oluşturmadan sonraki kodumuz değişmez.
++- Test: iki iş parçacığı (sonda + oyun oluşturması) → sonda kilit tutarken oyun oluşturması bekler; özyinelemeli
++  çağrıda kilitlenme yok.
++
++### B5. NGX yazılım cihazı / özelliğin komut listesinin cihazında oluşturulması
++
++Kaynak: janblade F5 `2b9f7b7c` = `optiscaler/OptiScaler@c3b6009f`. Bizde `IsSoftwareDevice` yok.
++- `NVSDK_NGX_D3D12_Init_Ext`: oyunun gerçek cihazı başlatıldıktan sonra gelen yazılım cihazı (WARP, adaptör satıcısı
++  Microsoft; LUID `IdentifyGpu`'dan) yok sayılır, Success döner, mevcut cihaz korunur.
++- `EnsureD3D12Device`: komut listesinin cihazını sorar; Init cihazından farklıysa onu kullanır (sahiplenmeden),
++  uyarı yazar.
++- NR yolunun cihaz seçimine dokunma (F5 de dokunmadı); commit gövdesindeki "Which device Neural Rendering uses"
++  notunu bizim için de doğrula ve raporla.
++- Test: WARP Init sonrası cihaz değişmez; farklı cihazlı komut listesi → özellik o cihazda.
++
++---
++
++## C. wilsjo2 v0.10.0'dan
++
++### C1. NR yükselticiden sonra çalışırken hareket vektörü ölçeği (denetim + gerekirse düzeltme)
++
++Kaynak: wilsjo2 `256b5551` ("Own pass host after the upscaler: motion vectors scaled to the model's picture";
++`NrHost_Vk.cpp`'de `pass.mvScaleX = frame.mvScaleX * float(frame.size.width) / float(region.width)`). Onların ana
++makinesi bizde yok; kural bizim yollarımızda denetlenir.
++- NR'nin yükseltici sonrasında çalıştığı her yol: Mochizuki "Çalışma yeri = Yükseltici sonrası" (`NRHookPoint=0`),
++  `[DlssNr] RunBeforeSR=false`, Daniel'in yükseltici sonrası yolu. Modele giden hareket, modelin gördüğü görüntünün
++  pikseli cinsinden olmalı: oyunun vektörleri işleme boyutundaysa (MVLowRes / DisplayResolutionMVs kapalı) ölçek
++  `çıkış / işleme` ile çarpılır; çıkış boyutundaysa çarpılmaz; çift ölçekleme olmaz.
++- Test fixture'ı: işleme 1536x864, çıkış 2560x1440, işleme boyutunda +12 px yatay vektör → model +20 px görür;
++  çıkış boyutunda +20 px vektör → +20 px. Her yol için ayrı.
++- Test 1.1.5'te geçiyorsa kod değiştirme; rapora "zaten doğru" yaz. Kırılıyorsa düzelt.
++
++### C2. Kalibratör (varsayılan kapalı, yalnız elle başlatılır)
++
++Kaynak: wilsjo2 `v0.10.1` `OptiScaler/dlssnr/DlssNr_Calibrate.cpp`, `NrCalibrate.h`, `tests/nr_calibrate/`.
++Kalibratör tutulan bir karede ten maskesini okur ve ten, ortam ve parlak bölge korumalarını
++(`DlssNrSkinDetail`, `SkinColour`, `EnvironmentDetail`, `EnvironmentColour`, `MaxRatio`, `TransferStrength`,
++`ColourStrength`) seçilen hedefe göre ayarlar. Bu ayarlar bizde `Config` ve `shaders/dlssnr/DlssNr_Dx12.cpp`
++resolve parametrelerinde var.
++1. **Önce kapı testi:** bu yedi ayarın kullanıcının yollarında (AMD köprüsü üzerinden Mochizuki ve Daniel,
++   `dlssnr/amd/PresentExperimental.h`) çıktıyı gerçekten etkileyip etkilemediğini bir fixture ile göster. Etkilemiyorsa
++   C2'yi **YAPILMADI — kullanıcı yolunda etkisiz** diye raporla ve kod yazma.
++2. Etkiliyorsa: uyarla (kopyalama), menüde NR sayfasına "Ten ve ortam ayarlarını kalibre et (deneysel)" düğmesi.
++   Asla kendiliğinden çalışmaz. Sonuç önce gösterilir ("Uygula" / "Vazgeç"); "Vazgeç" bütün değerleri geri koyar.
++   Uygulanınca yalnız o oyunun INI'sine yazılır.
++3. wilsjo2'nin INT8/NVFP4/FP8 "2xPass-in-one / Alternate training" modelleri, kendi Vulkan ana makinesi
++   (`NrHost_Vk`, `NrFp8_Vk`) ve menü yeniden tasarımı **alınmaz**.
++4. Testler: onların `CalibrateTests` mantığı bizim fixture'la; kapalı eşitlik (düğmeye basılmazsa hiçbir değer
++   değişmez); "Vazgeç" sonrası değerler bayt bayt aynı.
++
++---
++
++## F. F5 hareket hesabı iyileştirmeleri (janblade F5 v0.1.40)
++
++Bizim F5 entegrasyonu `legacy_motion/` (F5 revizyonu `4d72d53e`, OpticalFlow/SceneCut/TrustMask) ve
++`dlssnr/amd/F5LegacyFlow.*`, `F5GuideCopy.h`, `PresentExperimental.h`. F5'in çekirdek GPU dosyaları
++(`OptiScaler/motion/*`) o revizyondan beri değişmedi; değişen, akışın NR ve FG'ye nasıl verildiği. Aşağıdaki kurallar
++bizim kodda uygulanır.
++
++### F1. Akış olmayan tek bir sunum NR geçmişini sıfırlamaz
++
++Kaynak: F5 `07add0ed`. Bizde `flowValid=false` iken `f.motion=nullptr` (≈2162). Kural: NR geçmişi yalnız şunlarla
++sıfırlanır: ayar/motor değişimi, kaynak değişimi, üreticinin kendi sıfırlaması (sahne kesimi, kuyruk değişimi),
++boyut/model değişimi. Tek tek akışsız sunumlar sıfırlamaz. Test: akış, akışsız, akış, akışsız… 600 kare →
++`InvalidateNeuralHistory` 0 kez (ilk kurulum hariç); 2 sn'den uzun akışsız aralık → üretici sıfırlaması bir kez.
++RED/GREEN gerekmez; 1.1.5'te zaten geçiyorsa "zaten doğru" yaz.
++
++### F2. Üreticinin sıfırlaması bekleyen olarak kalır
++
++Kaynak: F5 `db617fe0` (S2). F5'in sahne kesimi ya da kuyruk değişimi sıfırlaması, o sunum NR'ye ulaşmadıysa (NR
++meşgul, yedek yol, foveation reddi) kaybolmaz; akışı alan ilk sunumda uygulanır ve sonra temizlenir. Test: kesim
++karesinde NR reddi → sonraki kabul edilen karede `reset=true` bir kez.
++
++### F3. Oyunun kendi yükselticisi varken F5'e oyunun derinliği (varsayılan kapalı)
++
++Kaynak: F5 `49aeaf5a`. Oyun bir yükseltici çağırırken bizim sahne derinliği bulucusu bekliyor; F5 akışı derinliksiz
++çalışıyor ve karakter kenarlarında hareket karışıyor.
++- Yeni ayar `[DlssNr] F5UpscalerDepth = false` (`Config.h/.cpp` okuma/yazma), menüde F5 bloğunda
++  "F5: oyunun yükseltici derinliğini kullan (deneysel)".
++- Açıkken: aynı sunum için yükseltici girdisinden gelen derinlik (sunum kuyruğunda gönderilmiş, görüntü boyutunda ya
++  da işleme alt dikdörtgeniyle) F5'e verilir. Derinlik-şablon biçimleri (D32S8, D24S8, D32, D16) yakalamada kendi
++  typeless kopyasını alır. İşleme alt dikdörtgeni görüntüye yerleştirilir (F5 `DepthTransformForRect`); dinamik
++  çözünürlükte güven maskesi sıfırlanmaz. Referans F5 listesi çalışana kadar tutulur. `COPY_DEST`'teki kopya liste
++  için shader-resource durumuna alınıp geri döndürülür.
++- Günlük: derinlik alınınca / kaybolunca tek satır, 600 kaçırmada bir neden satırı.
++- Testler: kapalı eşitlik (F5 girdileri ve imzası 1.1.5 ile aynı); alt dikdörtgen dönüşümü; D24S8 kopyası; durum
++  geçişleri D3D12 hata katmanında 0 hata (WARP varsa).
++
++### F4. Akışın doğru sunumla eşlenmesi (denetim)
++
++Kaynak: F5 `2f57ed97`, `db617fe0` (S1). F5'te akış `State::frameCount` ile eşlendiği için yarış vardı; tek seferlik
++belirteç + kuyruk + görüntü + boyut ile değiştirildi. Bizde `frameCount` kullanılmıyor, `CurrentFrameIdentity()` /
++kaynak kimliği var. Denetle: bir akış yalnız aynı kuyruk, aynı renk kaynağı ve aynı boyuttaki sunuma verilir ve bir
++kez tüketilir. Test geçiyorsa "zaten doğru"; geçmiyorsa bu kurala göre düzelt.
++
++Alınmaz: F5'in NVIDIA FG çıkışı, `MotionSource=optical` ile oyunun kendi FG'sine akış verme, F5Low DLSS-G yolu,
++FPS katmanı satırları, F5LUT resim ayarları, OptiSharpen, OpenRR (sonraki sürümlere).
++
++---
++
++## D. Derleme ve paket
++
++- 1.1.5'teki D bölümü aynen: temiz derleme, sahipli ikililerin SHA-256'ları, kurucu matrisi, paket karşılaştırması
++  (1.1.5'e göre aynı / değişen / eklenen / silinen), `Ekler/` değişmez.
++- Yeni INI anahtarları ve varsayılanları: `[DlssNr] F5UpscalerDepth=false`. Kullanıcının var olan değerleri korunur.
++- Kurucu `product_version` olarak `1.1.6` yazar; A1 sözleşme testi pakette de koşar.
++- Release `lemmylevni-1.1.6`, prerelease, başlık `Lemmylevni 1.1.6`. Ek dosyalar 1.1.5 ile aynı düzende.
++- `1.1.6-OKU.md`:
++  - Kaynak dalı: `kaynak/1.1.6` (Claude açacak; sen yazma ama OKU'da bu adı kullan).
++  - "Paket NVIDIA'nın `nvngx_dlssnr.dll` dosyasını ve Daniel'in kurucusunu içerir; herkese açık paylaşılmaz."
++  - Madde tablosu (TAMAM / YAPILMADI / GERİ ALINDI), yeni ayarın menü yeri.
++  - Test sırası: (1) CoH3 varsayılan ayarlarla açılıyor mu (XeFG kurulamazsa ara karesiz açılmalı ve uyarı çıkmalı);
++    (2) herhangi bir oyunda menüden Daniel → Mochizuki → Daniel geçişi, oyunu kapatıp açınca yine geçilebiliyor mu;
++    (3) ANR açıkken oyundan çıkış; (4) BO2'de F5 + "F5 çok reddederse FidelityFX'e geç" açık, NR'yi menüden kapatıp
++    aç: geçiş olmamalı; (5) güncelleme sonrası ilk açılışta NR'nin ne kadar sürede geldiği.
++    Çevrimiçi ve hile korumalı modlarda deneme.
++
++## Rapor
++
++- Her madde: TAMAM / YAPILMADI / GERİ ALINDI / ZATEN DOĞRUYDU + bir cümle + RED/GREEN/eşitlik test sayıları.
++- B ve F maddeleri için alınan / atlanan parçalar listesi ve `Ported-from` satırları.
++- A9 ve C2 kapı testinin bulgusu.
++- Windows, GPU ve oyun testi yapılmadı. Hiçbir madde için "oyunda çalışıyor" deme.
+diff --git a/packaging/v110/test_historical_contracts.py b/packaging/v110/test_historical_contracts.py
+index 6759a407..8dcdd646 100644
+--- a/packaging/v110/test_historical_contracts.py
++++ b/packaging/v110/test_historical_contracts.py
+@@ -17,7 +17,7 @@ class CurrentVersionContract(unittest.TestCase):
+     def test_actual_resource_keeps_upstream_api_and_fork_pe_versions_separate(self):
+         header = ROOT / 'OptiScaler/resource.h'
+         text = header.read_text(encoding='utf-8-sig')
+-        for name, expected in [('VER_FORK_VERSION', '1.1.5'), ('VER_FORK_RELEASE_BUILD', 'release-1.1.5')]:
++        for name, expected in [('VER_FORK_VERSION', '1.1.6'), ('VER_FORK_RELEASE_BUILD', 'release-1.1.6')]:
+             self.assertEqual(re.findall(r'^\s*#\s*define\s+' + name + r'\s+"([^"\r\n]+)"\s*$', text, re.M), [expected])
+         compiler = shutil.which('c++')
+         self.assertIsNotNone(compiler)
+@@ -27,15 +27,15 @@ class CurrentVersionContract(unittest.TestCase):
+ #include <string_view>
+ constexpr unsigned file[] = {VER_FILE_VERSION};
+ constexpr unsigned product[] = {VER_PRODUCT_VERSION};
+-static_assert(file[0] == 1 && file[1] == 1 && file[2] == 5 && file[3] == 0);
+-static_assert(product[0] == 1 && product[1] == 1 && product[2] == 5 && product[3] == 0);
++static_assert(file[0] == 1 && file[1] == 1 && file[2] == 6 && file[3] == 0);
++static_assert(product[0] == 1 && product[1] == 1 && product[2] == 6 && product[3] == 0);
+ static_assert(std::string_view(OPTI_VERSION) == "10.0.0");
+-static_assert(std::string_view(VER_FORK_VERSION) == "1.1.5");
+-static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "release-1.1.5");
+-static_assert(std::string_view(VER_FILE_VERSION_STR) == "1.1.5");
+-static_assert(std::string_view(VER_PRODUCT_VERSION_STR) == "1.1.5");
+-static_assert(std::string_view(VER_FORK_LABEL) == "1.1.5");
+-static_assert(std::string_view(VER_DISPLAY_VERSION_STR) == "1.1.5-lemmylevni (Debug) (Debug Build)");
++static_assert(std::string_view(VER_FORK_VERSION) == "1.1.6");
++static_assert(std::string_view(VER_FORK_RELEASE_BUILD) == "release-1.1.6");
++static_assert(std::string_view(VER_FILE_VERSION_STR) == "1.1.6");
++static_assert(std::string_view(VER_PRODUCT_VERSION_STR) == "1.1.6");
++static_assert(std::string_view(VER_FORK_LABEL) == "1.1.6");
++static_assert(std::string_view(VER_DISPLAY_VERSION_STR) == "1.1.6-lemmylevni (Debug) (Debug Build)");
+ '''
+         result = subprocess.run([compiler, '-std=c++17', '-fsyntax-only', '-x', 'c++',
+                                  '-I', str(header.parent), '-'], input=source, text=True,
+diff --git a/packaging/v116/1.1.6-OKU.md b/packaging/v116/1.1.6-OKU.md
+new file mode 100644
+index 00000000..b9fbe401
+--- /dev/null
++++ b/packaging/v116/1.1.6-OKU.md
+@@ -0,0 +1,9 @@
++# Lemmylevni 1.1.6
++
++Deneysel sürüm; kabul işlemleri sürüyor.
++
++Kaynak dalı: `kaynak/1.1.6` (sürüm sonunda Claude açacak).
++
++Paket NVIDIA'nın `nvngx_dlssnr.dll` dosyasını ve Daniel'in kurucusunu içerir; herkese açık paylaşılmaz.
++
++Windows, fiziksel GPU ve oyun testi yapılmadı.
+diff --git a/packaging/v116/cpu_group_ids.json b/packaging/v116/cpu_group_ids.json
+new file mode 100644
+index 00000000..ac7688ad
+--- /dev/null
++++ b/packaging/v116/cpu_group_ids.json
+@@ -0,0 +1,214 @@
++[
++  {
++    "index": 1,
++    "name": "C++ birim testleri"
++  },
++  {
++    "index": 2,
++    "name": "Alpha11 FG sahipliği ve Vulkan görüntü listesi regresyonları (CPU)"
++  },
++  {
++    "index": 3,
++    "name": "Python testleri"
++  },
++  {
++    "index": 4,
++    "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları"
++  },
++  {
++    "index": 5,
++    "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)"
++  },
++  {
++    "index": 6,
++    "name": "Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)"
++  },
++  {
++    "index": 7,
++    "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)"
++  },
++  {
++    "index": 8,
++    "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)"
++  },
++  {
++    "index": 9,
++    "name": "Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)"
++  },
++  {
++    "index": 10,
++    "name": "2.0 bloklamama ve NGX kapanış regresyonları (CPU)"
++  },
++  {
++    "index": 11,
++    "name": "2.1 Present ve kaynak çıkarma regresyonları (CPU)"
++  },
++  {
++    "index": 12,
++    "name": "FPS incelemesi hareket geçerliliği ve sunum bildirimleri (CPU)"
++  },
++  {
++    "index": 13,
++    "name": "2.2 NR oturumu ve kuyruk sahipliği (CPU)"
++  },
++  {
++    "index": 14,
++    "name": "2.2 XeSS gerçek girdiler ve yaşam döngüsü (CPU)"
++  },
++  {
++    "index": 15,
++    "name": "2.2 Türkçe Durum sekmesi ve gözlem sahipliği (CPU)"
++  },
++  {
++    "index": 16,
++    "name": "2.2 kare kimliği, SDK durumu ve beklemeyen menü (CPU)"
++  },
++  {
++    "index": 17,
++    "name": "2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)"
++  },
++  {
++    "index": 18,
++    "name": "2.2 Vulkan çocuk sunumu ve ortak kaynak ömrü (CPU)"
++  },
++  {
++    "index": 19,
++    "name": "2.2 yerel ANR Vulkan ayar reddi ve sunum kabulü (CPU)"
++  },
++  {
++    "index": 20,
++    "name": "2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)"
++  },
++  {
++    "index": 21,
++    "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)"
++  },
++  {
++    "index": 22,
++    "name": "2.2 Daniel boşta kapanış çağrıları (CPU)"
++  },
++  {
++    "index": 23,
++    "name": "2.2 FSR özel zamanlama kapatma ve yeniden deneme (CPU)"
++  },
++  {
++    "index": 24,
++    "name": "2.0 kaynak ve paket sözleşmesi"
++  },
++  {
++    "index": 25,
++    "name": "2.3 native derinlik kayıt ve metadata sınırları (CPU)"
++  },
++  {
++    "index": 26,
++    "name": "2.3 aynı çözünürlükte F5, exposure ve OOM toparlanması (CPU)"
++  },
++  {
++    "index": 27,
++    "name": "2.3 kuyruk, sunum ve upstream hata yolları (CPU)"
++  },
++  {
++    "index": 28,
++    "name": "2.1 kurtarma sürümü kaynak ve paket sözleşmesi"
++  },
++  {
++    "index": 29,
++    "name": "2.2 kaynak ve paket sözleşmesi"
++  },
++  {
++    "index": 30,
++    "name": "2.3 kaynak ve paket sözleşmesi"
++  },
++  {
++    "index": 31,
++    "name": "2.3.1 kaynak ve paket sözleşmesi"
++  },
++  {
++    "index": 32,
++    "name": "2.3.1 yarım Vulkan kaynak kurulumunda temizlik (CPU)"
++  },
++  {
++    "index": 33,
++    "name": "2.3.6 Daniel NR, F5 ve paket sözleşmesi (CPU)"
++  },
++  {
++    "index": 34,
++    "name": "2.3.7 eski oyun FSR, DXVK ve tam paket regresyonları (CPU)"
++  },
++  {
++    "index": 35,
++    "name": "2.3.8 Daniel Fast Passes ve yükseltme sözleşmesi (CPU)"
++  },
++  {
++    "index": 36,
++    "name": "2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)"
++  },
++  {
++    "index": 37,
++    "name": "2.0 resmi kaynak uyarlamaları (CPU)"
++  },
++  {
++    "index": 38,
++    "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)"
++  },
++  {
++    "index": 39,
++    "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)"
++  },
++  {
++    "index": 40,
++    "name": "2.3.8.1 Daniel GPU sıralaması ve kaynak ömrü (CPU)"
++  },
++  {
++    "index": 41,
++    "name": "2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU ve yazılımsal Vulkan)"
++  },
++  {
++    "index": 42,
++    "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)"
++  },
++  {
++    "index": 43,
++    "name": "1.02 kare sözleşmesi, kayıt, x86 süre sınırı, F5 ve tanılama"
++  },
++  {
++    "index": 44,
++    "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)"
++  },
++  {
++    "index": 45,
++    "name": "1.04 rapor düzeltmeleri, AE replay, COM ve gönderim sınırları (CPU)"
++  },
++  {
++    "index": 46,
++    "name": "1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)"
++  },
++  {
++    "index": 47,
++    "name": "1.1 mevcut kare üretimi HUD ve sağlayıcı hata yolları (CPU)"
++  },
++  {
++    "index": 48,
++    "name": "1.1 HF4 CoreGuides alt aşama ve durum okuyucu sürekliliği (CPU)"
++  },
++  {
++    "index": 49,
++    "name": "HF7 süreç başına Daniel ayar dosyaları (CPU)"
++  },
++  {
++    "index": 50,
++    "name": "HF7 Daniel hazırlık aşamaları (CPU)"
++  },
++  {
++    "index": 51,
++    "name": "HF7 Present kilit sahipliği (CPU)"
++  },
++  {
++    "index": 52,
++    "name": "HF7 hazırlık ve doktor raporları (CPU)"
++  },
++  {
++    "index": 53,
++    "name": "HF7 tam paket kimliği ve kurulum kanıtı yardımcıları (CPU)"
++  }
++]
+diff --git a/packaging/v116/installer.py b/packaging/v116/installer.py
+new file mode 100644
+index 00000000..64054ed1
+--- /dev/null
++++ b/packaging/v116/installer.py
+@@ -0,0 +1,82 @@
++"""Surgical absent-only defaults on the sealed 1.1.5 installer."""
++from __future__ import annotations
++
++from hashlib import sha256
++import json
++from pathlib import Path
++
++BASE_TRANSACTION_SHA256 = '0e7094c79f8c827bba2d7f65993457e9b2c8213f1fa12ad66ba991a86c3f0baf'
++
++
++def defaults(e5_included: bool) -> dict:
++    if type(e5_included) is not bool:
++        raise RuntimeError('The accepted E5 inclusion decision must be an explicit boolean')
++    result = {'DlssNr': {'NrPresentWaitCapMs': '100', 'NrChromaFidelity': '0',
++                         'F5AutoFfxPercent': '0', 'GlFgInputWaitMs': '0'},
++              'Menu': {'LemmylevniStatusLine': 'false'}}
++    if e5_included:
++        result['DxgiX86'] = {'SharedFence': 'false'}
++    return result
++
++
++
++def replace_once(data, old, new, label):
++    if data.count(old) != 1:
++        raise RuntimeError('Pinned installer anchor differs: ' + label)
++    return data.replace(old, new, 1)
++
++
++def transaction(data: bytes, *, e5_included: bool) -> bytes:
++    if sha256(data).hexdigest() != BASE_TRANSACTION_SHA256:
++        raise RuntimeError('Expected the sealed 1.1.5 transaction bytes')
++    defaults(e5_included)
++    # Existing 1.1.5 defaults are already present. New defaults belong to their own accepted item.
++    return data
++
++
++
++def apply(stage: Path, old_files: dict, new_identities: dict, *, e5_included: bool) -> dict:
++    """The caller must first verify the complete immutable baseline seal."""
++    changed = {}
++
++    def edit(relative, transform):
++        path = stage / relative
++        before = path.read_bytes()
++        expected = old_files[relative]['sha256']
++        if sha256(before).hexdigest() != expected:
++            raise RuntimeError('Installer input differs from baseline: ' + relative)
++        after = transform(before)
++        path.write_bytes(after)
++        changed[relative] = {'before': expected, 'after': sha256(after).hexdigest()}
++
++    edit('installer/h024/transaction.ps1', lambda data: replace_once(
++        transaction(data, e5_included=e5_included), b"product_version='1.1.5';", b"product_version='1.1.6';", 'transaction version'))
++    for name in ('components.ps1', 'v156-metadata.ps1'):
++        edit('installer/h024/' + name, lambda data: replace_once(
++            data, b"-NotePropertyName product_version -NotePropertyValue '1.1.5'",
++            b"-NotePropertyName product_version -NotePropertyValue '1.1.6'", 'receipt version'))
++    edit('installer/h024/diagnostics.ps1', lambda data: replace_once(
++        data, b"version='1.1.5';executable=", b"version='1.1.6';executable=", 'diagnostics version'))
++
++    def pins(data):
++        for role in ('dxgi', 'd3d9', 'opengl32'):
++            relative = 'opennr/x86/' + role + '.dll'
++            old = ("'" + role + ".dll'='" + old_files[relative]['sha256'] + "'").encode('ascii')
++            new = ("'" + role + ".dll'='" + new_identities[relative]['sha256'] + "'").encode('ascii')
++            data = replace_once(data, old, new, role + ' parser pin')
++        return data
++
++    edit('installer/h024/layout.ps1', pins)
++
++    def labels(data):
++        values = json.loads(data.decode('utf-8-sig'))
++        for key in ('ui.1552f63c9fa2d6f4', 'ui.2ad3679163b4a729', 'ui.b0aded0ce4f5deae', 'ui.b8b619770630b731'):
++            if values[key].count('Lemmylevni 1.1.5') != 1:
++                raise RuntimeError('Pinned installer label differs: ' + key)
++            values[key] = values[key].replace('Lemmylevni 1.1.5', 'Lemmylevni 1.1.6', 1)
++        return (json.dumps(values, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
++
++    edit('installer/tr-TR.json', labels)
++    return {'schema': 1, 'changes': changed, 'absent_only_defaults': defaults(e5_included),
++            'base_transaction_sha256': BASE_TRANSACTION_SHA256,
++            'profile_contract': {'auto': 'preserve; absent=0', 'legacy': 0, 'modern': 2}}
+diff --git a/packaging/v116/run_cpu.py b/packaging/v116/run_cpu.py
+new file mode 100644
+index 00000000..0ced032d
+--- /dev/null
++++ b/packaging/v116/run_cpu.py
+@@ -0,0 +1,242 @@
++#!/usr/bin/env python3
++"""Execute all 53 committed CPU workflow groups on the final clean 1.1.6 source.
++
++No dependency installation, source modification, skipped group or command replacement.
++The local pinned tools were restored before the final source was frozen.
++"""
++import argparse
++from concurrent.futures import ThreadPoolExecutor, as_completed
++from datetime import datetime, timezone
++import hashlib
++import gzip
++import importlib.util
++import json
++import os
++from pathlib import Path
++import signal
++import subprocess
++import shutil
++import sys
++import time
++
++import yaml
++
++sys.dont_write_bytecode = True
++
++
++def sha(path):
++    with Path(path).open('rb') as stream:
++        return hashlib.file_digest(stream, 'sha256').hexdigest()
++
++
++def utc():
++    return datetime.now(timezone.utc).isoformat()
++
++
++def load(name, path):
++    spec = importlib.util.spec_from_file_location(name, path)
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    return module
++
++
++def write(path, value):
++    Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
++
++
++def cleanup_group(group, runner_temp):
++    """Preserve and verify result/log bytes outside the group before cleanup."""
++    group, runner_temp = Path(group), Path(runner_temp)
++    if group.is_symlink() or group.parent.resolve() != runner_temp.resolve() or not group.is_dir():
++        raise RuntimeError('CPU cleanup must name one owned runner-temp group')
++    evidence = load('v115_cpu_retention', Path(__file__).parents[1] / 'v115/evidence.py')
++    root = runner_temp.resolve().parent
++    destination = root / 'group-evidence' / group.name
++    if destination.exists() or destination.is_symlink():
++        raise RuntimeError('CPU retained evidence output must be new')
++    sources = []
++    for path in sorted(group.rglob('*'), key=lambda item: item.relative_to(group).as_posix()):
++        if path.suffix.lower() in evidence.CPU_EVIDENCE_SUFFIXES:
++            if path.is_symlink() or not path.resolve().is_relative_to(group.resolve()):
++                raise RuntimeError('CPU result/log cannot be linked outside its owned group')
++            if path.is_file():
++                sources.append(path)
++    destination.mkdir(parents=True)
++    records = []
++    for path in sources:
++        relative = path.relative_to(group).as_posix()
++        evidence.safe_relative(relative)
++        original_bytes, original_sha = path.stat().st_size, sha(path)
++        encoding = 'gzip' if original_bytes > evidence.CPU_MAX_INLINE_BYTES else 'identity'
++        target = destination / ('gzip' if encoding == 'gzip' else 'plain') / relative
++        if encoding == 'gzip':
++            target = target.with_name(target.name + '.gz')
++        target.parent.mkdir(parents=True, exist_ok=True)
++        if encoding == 'gzip':
++            with path.open('rb') as source, target.open('xb') as output:
++                with gzip.GzipFile(filename='', mode='wb', fileobj=output, mtime=0, compresslevel=6) as compressed:
++                    shutil.copyfileobj(source, compressed, length=1024 * 1024)
++        else:
++            shutil.copyfile(path, target)
++        record = dict(source=relative, path=target.relative_to(root).as_posix(),
++                      sha256=sha(target), bytes=target.stat().st_size, encoding=encoding,
++                      uncompressed_sha256=original_sha, uncompressed_bytes=original_bytes)
++        evidence.cpu_blob(root, record)
++        if path.stat().st_size != original_bytes or sha(path) != original_sha:
++            raise RuntimeError('CPU result/log changed during preservation')
++        records.append(record)
++    manifest = dict(schema=1, group=group.name, source_directory='runner-temp/' + group.name, files=records)
++    raw = (json.dumps(manifest, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
++    encoding = 'gzip' if len(raw) > evidence.CPU_MAX_INLINE_BYTES else 'identity'
++    manifest_path = destination / ('manifest.json.gz' if encoding == 'gzip' else 'manifest.json')
++    manifest_path.write_bytes(gzip.compress(raw, compresslevel=6, mtime=0) if encoding == 'gzip' else raw)
++    ref = dict(schema=1, storage_scope='release-only', file_count=len(records),
++               source_bytes=sum(record['uncompressed_bytes'] for record in records),
++               manifest=dict(path=manifest_path.relative_to(root).as_posix(), sha256=sha(manifest_path),
++                   bytes=manifest_path.stat().st_size, encoding=encoding,
++                   uncompressed_bytes=len(raw), uncompressed_sha256=hashlib.sha256(raw).hexdigest()))
++    evidence.validate_cpu_retained(root, {'index': int(group.name.removeprefix('group-')), 'retained_evidence': ref})
++    shutil.rmtree(group)
++    return ref
++
++
++def main():
++    ap = argparse.ArgumentParser(description=__doc__)
++    ap.add_argument('--repo', type=Path, required=True)
++    ap.add_argument('--out', type=Path, required=True)
++    ap.add_argument('--workers', type=int, default=1)
++    ap.add_argument('--revision', required=True, help='Full final committed revision')
++    args = ap.parse_args()
++    repo, out = args.repo.resolve(), args.out.resolve()
++    if out.is_relative_to(repo) or out.exists():
++        raise RuntimeError('Evidence must use a new directory outside the source checkout')
++    if args.workers < 1:
++        raise RuntimeError('Positive CPU worker count required')
++    evidence = load('v115_cpu_evidence', repo / 'packaging/v115/evidence.py')
++    guard = load('v116_source_guard', Path(__file__).with_name('source_guard.py'))
++    before, tree = guard.frozen_source(repo, args.revision)
++    clean = True
++    identity = load('baseline_identity', repo / 'packaging/h025/rebuild/source_identity.py')
++    versions = load('final_versions', repo / 'tools/pe_version.py')
++    guard.release_version(repo, versions)
++    header = load('final_header', repo / 'packaging/v236/release_identity.py')
++    header.require_release_header(repo / 'OptiScaler/resource.h', before,
++                                  version='1.1.6', release_build='release-1.1.6')
++    workflow = repo / '.github/workflows/birim-testleri.yml'
++    raw = workflow.read_bytes()
++    steps = [s for s in yaml.safe_load(raw)['jobs']['test']['steps'] if 'run' in s]
++    expected = json.loads((Path(__file__).with_name('cpu_group_ids.json')).read_text())
++    actual = [dict(index=index, name=step['name']) for index, step in enumerate(steps, 1)]
++    if actual != expected or len(steps) != 53:
++        raise RuntimeError('Exactly all 53 canonical committed CPU group identities are required')
++    out.mkdir(parents=True)
++    write(out / 'source-manifest.json', before)
++    (out / 'workflow.yml').write_bytes(raw)
++    env = os.environ.copy()
++    support = Path('/workspace/lemmylevni-tools')
++    pwsh = support / 'pwsh-7.4.6'
++    env.update(PYTHONDONTWRITEBYTECODE='1', ASAN_OPTIONS='detect_leaks=0', LSAN_OPTIONS='detect_leaks=0',
++               POWERSHELL_TELEMETRY_OPTOUT='1', DOTNET_CLI_TELEMETRY_OPTOUT='1',
++               VSCMD_SKIP_SENDTELEMETRY='1', POWERSHELL_UPDATECHECK='Off', DOTNET_EnableDiagnostics='0',
++               LEMMYLEVNI_DXC=str(support / 'windows-cross/dxc/bin/dxc'),
++               LEMMYLEVNI_VULKAN_ICD=str(support / 'software-vulkan/lavapipe.json'),
++               LEMMYLEVNI_TEST_VK_ICD=str(support / 'software-vulkan/lavapipe.json'),
++               PWSH=str(pwsh / 'pwsh'), PATH=str(pwsh) + os.pathsep + env.get('PATH', ''))
++    # Nonempty missing DXC/ICD paths suppress the workflow's dependency-download
++    # fallback and expose the real unavailable dependency as an ordinary failure.
++    env.pop('GITHUB_ACTIONS', None)
++    environment = {k: env[k] for k in ['PYTHONDONTWRITEBYTECODE', 'ASAN_OPTIONS', 'LSAN_OPTIONS',
++                                      'LEMMYLEVNI_DXC', 'LEMMYLEVNI_VULKAN_ICD',
++                                      'LEMMYLEVNI_TEST_VK_ICD', 'PWSH']}
++    write(out / 'environment.json', dict(recorded_utc=utc(), execution_environment=environment,
++          dependencies={k: {'path': env[k], 'exists': Path(env[k]).exists()}
++                        for k in ['LEMMYLEVNI_DXC', 'LEMMYLEVNI_VULKAN_ICD', 'PWSH']},
++          dependency_installation=False, software_vulkan_available=True,
++          note='Pinned LLVM/DXC/SDK/PowerShell/Vulkan environment restored and verified before this full run.'))
++    for index, step in enumerate(steps, 1):
++        (out / f'{index:02d}.sh').write_text(step['run'], encoding='utf-8')
++    write(out / 'workflow-groups.json', [dict(index=i, name=s['name'], script=f'{i:02d}.sh',
++          script_sha256=sha(out / f'{i:02d}.sh')) for i, s in enumerate(steps, 1)])
++    exclusive = {36, 41}
++    started, timestamp = time.monotonic(), utc()
++    processes = {}
++
++    def run_group(index):
++        step = steps[index - 1]
++        group = out / 'runner-temp' / f'group-{index:02d}'
++        run_temp, temp = group / 'runner', group / 'tmp'
++        run_temp.mkdir(parents=True)
++        temp.mkdir()
++        local_env = dict(env, RUNNER_TEMP=str(run_temp), TMPDIR=str(temp), TMP=str(temp), TEMP=str(temp))
++        script, log = out / f'{index:02d}.sh', out / f'{index:02d}.log'
++        begin, stamp = time.monotonic(), utc()
++        print(json.dumps(dict(event='start', index=index, name=step['name']), ensure_ascii=False), flush=True)
++        with log.open('wb') as stream:
++            proc = subprocess.Popen(['bash', str(script)], cwd=repo, env=local_env, stdout=stream,
++                                    stderr=subprocess.STDOUT, start_new_session=True)
++            processes[index] = proc
++            try:
++                code = proc.wait(timeout=1800)
++            except subprocess.TimeoutExpired:
++                os.killpg(proc.pid, signal.SIGKILL)
++                proc.wait()
++                code = 124
++                stream.write(b'\nWorkflow group exceeded the 1800-second bound.\n')
++            finally:
++                processes.pop(index, None)
++        row = dict(index=index, name=step['name'], exit=code, seconds=round(time.monotonic() - begin, 3),
++                   started_utc=stamp, finished_utc=utc(), script=script.name, script_sha256=sha(script),
++                   log=log.name, log_sha256=sha(log), exclusive=index in exclusive,
++                   command=['bash', str(script)], cwd=str(repo), temporary_environment={
++                       k: local_env[k] for k in ['RUNNER_TEMP', 'TMPDIR', 'TMP', 'TEMP']})
++        write(out / f'{index:02d}.receipt.json', row)
++        row['retained_evidence'] = cleanup_group(group, out / 'runner-temp')
++        write(out / f'{index:02d}.receipt.json', row)
++        print(json.dumps(dict(event='complete', index=index, exit=code, seconds=row['seconds']), ensure_ascii=False), flush=True)
++        return row
++
++    rows = {}
++    priority = [46, 44, 5, 24, 9, 8]
++    schedule = priority + [i for i in range(1, 54) if i not in priority]
++    try:
++        with ThreadPoolExecutor(max_workers=args.workers) as pool:
++            futures = {pool.submit(run_group, i): i for i in schedule if i not in exclusive}
++            for future in as_completed(futures):
++                rows[futures[future]] = future.result()
++        for i in sorted(exclusive):
++            rows[i] = run_group(i)
++    except BaseException:
++        for proc in list(processes.values()):
++            try:
++                os.killpg(proc.pid, signal.SIGKILL)
++            except ProcessLookupError:
++                pass
++        raise
++    after = identity.source_snapshot(repo)
++    clean_after = not subprocess.check_output(['git', '-C', str(repo), 'status', '--porcelain=v1', '--untracked-files=all'])
++    ordered = [rows[i] for i in range(1, 54)]
++    for i, step in enumerate(steps, 1):
++        if (out / f'{i:02d}.sh').read_bytes() != step['run'].encode('utf-8'):
++            raise RuntimeError(f'Workflow command content changed: {i}')
++    write(out / 'source-manifest-after.json', after)
++    report = dict(schema=1, source_revision=before['revision'], source_commit=before['revision'], source_tree=tree,
++                  execution_root=str(out), source_root=str(repo),
++                  source_manifest_sha256=identity.snapshot_digest(before),
++                  source_manifest_sha256_after=identity.snapshot_digest(after),
++                  source_unchanged=before == after and clean_after, source_clean_before=clean,
++                  source_clean_after=clean_after, workflow_sha256=sha(workflow), workflow_path='workflow.yml', steps=ordered,
++                  passed=before == after and clean_after and all(r['exit'] == 0 for r in ordered),
++                  passed_groups=sum(r['exit'] == 0 for r in ordered), failed_groups=sum(r['exit'] != 0 for r in ordered),
++                  skipped_groups=0, seconds=round(time.monotonic() - started, 3),
++                  started_utc=timestamp, finished_utc=utc(), execution_environment=environment,
++                  orchestration=dict(kind='final-pinned-workflow-runner', path=str(Path(__file__).resolve()),
++                                     sha256=sha(__file__), workers=args.workers, exclusive_groups=sorted(exclusive)),
++                  fixture=False, windows_executed=False, physical_gpu_executed=False, game_executed=False,
++                  scope='All 53 committed workflow groups executed locally on the final 1.1.6 source using the rebuilt pinned support environment.')
++    write(out / 'results.json', report)
++    print(json.dumps({k: report[k] for k in ['passed', 'passed_groups', 'failed_groups', 'source_unchanged', 'seconds']}), flush=True)
++    return 0 if report['passed'] else 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/packaging/v116/source_guard.py b/packaging/v116/source_guard.py
+new file mode 100644
+index 00000000..8de771c7
+--- /dev/null
++++ b/packaging/v116/source_guard.py
+@@ -0,0 +1,43 @@
++"""Exact 1.1.6 source and version checks for the canonical CPU workflow."""
++import importlib.util
++from pathlib import Path
++import re
++import subprocess
++
++BASE = 'b885f390ef6a8266ad364555c2e809855eb46ef7'
++BASE_TREE = 'b937e4c86efee330409c3d29990e09e9afa860a1'
++BRANCH = 'work/lemmylevni-1.1.6'
++
++
++def frozen_source(repo, revision):
++    repo = Path(repo).resolve()
++    def git(*args):
++        return subprocess.check_output(['git', '-C', str(repo), *args], text=True).strip()
++    if not re.fullmatch('[0-9a-f]{40}', revision):
++        raise RuntimeError('Full committed revision required')
++    if git('rev-parse', 'HEAD') != revision or git('branch', '--show-current') != BRANCH:
++        raise RuntimeError('Expected exact 1.1.6 branch and HEAD')
++    if git('status', '--porcelain=v1', '--untracked-files=all'):
++        raise RuntimeError('CPU source is not clean')
++    if revision == BASE or git('rev-parse', BASE + '^{tree}') != BASE_TREE:
++        raise RuntimeError('Exact 1.1.5 source baseline differs')
++    subprocess.run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', BASE, revision], check=True)
++    path = repo / 'packaging/h025/rebuild/source_identity.py'
++    spec = importlib.util.spec_from_file_location('v116_source_identity', path)
++    identity = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(identity)
++    snapshot = identity.source_snapshot(repo)
++    if snapshot['revision'] != revision:
++        raise RuntimeError('CPU source snapshot revision differs')
++    return snapshot, git('rev-parse', 'HEAD^{tree}')
++
++
++def release_version(repo, versions):
++    expected = versions.read_version(repo)
++    if expected != {'text': '1.1.6', 'fixed': [1, 1, 6, 0]}:
++        raise RuntimeError('Expected fork 1.1.6 / PE 1.1.6.0')
++    text = (Path(repo) / versions.HEADER).read_text()
++    markers = re.findall(r'^[ \t]*#[ \t]*define[ \t]+VER_FORK_RELEASE_BUILD\b([^\r\n]*)$', text, re.M)
++    if len(markers) != 1 or markers[0].strip() != '"release-1.1.6"':
++        raise RuntimeError('Expected exactly release-1.1.6')
++    return expected
+diff --git a/tests/measure114.cpp.in b/tests/measure114.cpp.in
+index 1e38d1e0..ce362550 100644
+--- a/tests/measure114.cpp.in
++++ b/tests/measure114.cpp.in
+@@ -28,7 +28,7 @@ std::vector<std::filesystem::path> Files(){
+ }
+ std::string Read(const std::filesystem::path& path){std::ifstream stream(path,std::ios::binary);return {std::istreambuf_iterator<char>(stream),{}};}
+ void Log(std::string text){
+-    if(text.starts_with("Lemmylevni 1.1.5 ölçüm")){
++    if(text.starts_with("Lemmylevni 1.1.6 ölçüm")){
+         summaryLoggedWhileEnabled=Config::Instance()->MfgTelemetryEnabled.value_or_default()&&Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).Enabled();
+         summaryLogSamples=Lemmylevni::Measure::Detail::lastTelemetry.sampleCount;
+     }
+@@ -67,7 +67,7 @@ void CheckFinished(bool previous,bool file=true){
+     std::istringstream lines(Measure::LastSummary());std::string line;std::vector<std::string> all;
+     while(std::getline(lines,line))if(!line.empty())all.push_back(line);
+     Require(all.size()==7,"summary does not have exactly seven lines");
+-    const std::array<std::string,7> prefixes={"Lemmylevni 1.1.5 ölçüm — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: ","Deneysel: "};
++    const std::array<std::string,7> prefixes={"Lemmylevni 1.1.6 ölçüm — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: ","Deneysel: "};
+     for(std::size_t i=0;i<all.size();++i)Require(all[i].starts_with(prefixes[i]),"summary line order or prefix differs");
+     const auto files=Files();Require(files.size()==(file?1u:0u),"unexpected summary file count");
+     if(file){
+@@ -172,7 +172,7 @@ void StartNoop(){
+ void FileFailure(){
+     Config::Instance()->LogFileName=(directory/"missing-log-parent/custom.log").wstring();executable=directory/"missing-exe-parent/ExampleGame.exe";
+     Lemmylevni::Measure::Start(1000);Finish(1000);CheckFinished(false,false);
+-    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with("Lemmylevni 1.1.5 ölçüm");}),"file failure lost log summary");
++    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with("Lemmylevni 1.1.6 ölçüm");}),"file failure lost log summary");
+ }
+ void FilePaths(){
+     using Lemmylevni::Logging::FilePath;const auto exe=directory/"game/ExampleGame.exe";
+diff --git a/tests/measure_overlay115.cpp.in b/tests/measure_overlay115.cpp.in
+index 71ccd436..e33f5126 100644
+--- a/tests/measure_overlay115.cpp.in
++++ b/tests/measure_overlay115.cpp.in
+@@ -63,7 +63,7 @@ struct M1Evidence {
+ void OverlayEvidence() {
+     const auto summary = Lemmylevni::Measure::LastSummary();
+     const auto headers = std::count_if(logs.begin(), logs.end(), [](const auto& line) {
+-        return line.starts_with("Lemmylevni 1.1.5 ölçüm");
++        return line.starts_with("Lemmylevni 1.1.6 ölçüm");
+     });
+     std::cout << "M1_EVIDENCE {\"frames\":" << m1.frames
+               << ",\"requested_duration_ms\":60000,\"frame_interval_ms\":16.7"
+diff --git a/tests/test_measure_experimental115.py b/tests/test_measure_experimental115.py
+index e2547bf3..30d08259 100644
+--- a/tests/test_measure_experimental115.py
++++ b/tests/test_measure_experimental115.py
+@@ -66,13 +66,13 @@ def contracts(repo, baseline, without_dxgi, block):
+             records.append({'case': name, 'passed': False, 'error': str(error)})
+ 
+     def format_contract():
+-        assert '"Lemmylevni 1.1.5 ölçüm — "' in current, 'Required 1.1.5 title is absent'
++        assert '"Lemmylevni 1.1.6 ölçüm — "' in current, 'Required 1.1.6 title is absent'
+         assert '"atlanan (100 ms sınırı) "' not in current, 'Fixed 100 ms label is still present'
+         assert '" | atlanan (süre sınırı) "' in current, 'Configurable-duration label is absent'
+         start = current.index('text << "Deneysel: F5 eşik %"')
+         assert current.index('<< "\\nSTALL: "') < start < current.index('lastSummary = text.str();'), 'Experimental line must follow STALL and precede publishing'
+         assert current.count('text << "Deneysel: F5 eşik %"') == 1, 'Experimental line duplicated'
+-        return {'title': '1.1.5', 'summary_lines': 7, 'duration_label': 'süre sınırı'}
++        return {'title': '1.1.6', 'summary_lines': 7, 'duration_label': 'süre sınırı'}
+ 
+     def dxgi_contract():
+         if without_dxgi:
+@@ -106,8 +106,8 @@ def normalize(output):
+     for line in output.decode('utf-8', errors='strict').splitlines(keepends=True):
+         if line.startswith('Deneysel: '):
+             continue
+-        if line.startswith('Lemmylevni 1.1.4 ölçüm — ') or line.startswith('Lemmylevni 1.1.5 ölçüm — '):
+-            line = line.replace('Lemmylevni 1.1.4 ölçüm — ', 'Lemmylevni 1.1.5 ölçüm — ', 1)
++        if line.startswith('Lemmylevni 1.1.4 ölçüm — ') or line.startswith('Lemmylevni 1.1.6 ölçüm — '):
++            line = line.replace('Lemmylevni 1.1.4 ölçüm — ', 'Lemmylevni 1.1.6 ölçüm — ', 1)
+             line, count = re.subn(r' — \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} — 60 sn', ' — <wall-clock> — 60 sn', line)
+             if count != 1:
+                 raise RuntimeError('Unrecognized actual measurement date header')
+@@ -204,7 +204,7 @@ def main():
+         'compile': [], 'baseline': {'cases': []}, 'current': {'cases': []},
+         'experimental_cases': [], 'closed_comparisons': [], 'source_sha256': before,
+         'expected_legacy_cases': list(c2.CASES), 'expected_experimental_cases': list(experimental_cases),
+-        'normalization': ['header version 1.1.4 to 1.1.5', 'header wall-clock date only',
++        'normalization': ['header version 1.1.4 to 1.1.6', 'header wall-clock date only',
+                           'NR label 100 ms sınırı to süre sınırı', 'one experimental summary/log line'],
+         'raw_measurement_values_normalized': False,
+         'actual_measure_cpp_bytes_unchanged': True,
+diff --git a/tests/test_nr_build_contract164.py b/tests/test_nr_build_contract164.py
+index 02dc5828..7cea233e 100644
+--- a/tests/test_nr_build_contract164.py
++++ b/tests/test_nr_build_contract164.py
+@@ -118,8 +118,8 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
+         focused_hashes = json.loads(focused.read_text())
+         self.assertTrue(set(VERSION_INPUTS).issubset(focused_hashes))
+         self.assertEqual(result['version_source_sha256'], {name: snapshot['files'][name] for name in VERSION_INPUTS})
+-        self.assertEqual(result['pe_version']['file_version'], [1, 1, 5, 0])
+-        self.assertEqual(result['pe_version']['product_version_string'], '1.1.5')
++        self.assertEqual(result['pe_version']['file_version'], [1, 1, 6, 0])
++        self.assertEqual(result['pe_version']['product_version_string'], '1.1.6')
+         self.assertEqual(result['version_resource_tool_sha256'], hashlib.sha256(
+             (self.tools / 'usr/lib/llvm-20/bin/llvm-rc').read_bytes()).hexdigest())
+         self.assertEqual(result['compiled_translation_units'], 7)
+diff --git a/tests/test_release_version115.py b/tests/test_release_version115.py
+index 705588d5..ec559687 100644
+--- a/tests/test_release_version115.py
++++ b/tests/test_release_version115.py
+@@ -34,7 +34,7 @@ def block(key, value=b'', kind=0, children=()):
+     return bytes(data)
+ 
+ 
+-def image(bits=64, numeric=(1, 1, 5, 0), label='1.1.5', product_label=None, with_resource=True, padding=b''):
++def image(bits=64, numeric=(1, 1, 6, 0), label='1.1.6', product_label=None, with_resource=True, padding=b''):
+     """Independent minimal parser fixture, never an executable product payload."""
+     major, minor, patch, build = numeric
+     hi, lo = major << 16 | minor, patch << 16 | build
+@@ -79,7 +79,7 @@ class VersionTests(unittest.TestCase):
+ 
+     def test_pe32_and_pe32plus_versions(self):
+         expected = self.helper.read_version(self.repo)
+-        self.assertEqual(expected, {'text': '1.1.5', 'fixed': [1, 1, 5, 0]})
++        self.assertEqual(expected, {'text': '1.1.6', 'fixed': [1, 1, 6, 0]})
+         for bits in (32, 64):
+             record = self.helper.verify_pe(self.put(f'parser-{bits}.bin', image(bits)), expected)
+             self.assertTrue(record['verified'])
+@@ -91,7 +91,7 @@ class VersionTests(unittest.TestCase):
+                            ('old-text', image(label='1.1')),
+                            ('mixed-product', image(product_label='2.3.6')),
+                            ('nonzero-padding', image(padding=b'BAD!')),
+-                           ('absent-resource', image(with_resource=False) + 'FileVersion 1.1.5'.encode('utf-16le'))]:
++                           ('absent-resource', image(with_resource=False) + 'FileVersion 1.1.6'.encode('utf-16le'))]:
+             with self.subTest(name=name), self.assertRaises(RuntimeError):
+                 self.helper.verify_pe(self.put(name + '.bin', data), expected)
+ 
+@@ -145,12 +145,12 @@ class VersionTests(unittest.TestCase):
+         (self.out / 'display-command.json').write_text(json.dumps(command, indent=2) + '\n')
+         self.assertEqual(run.returncode, 0)
+         values = dict(line.split('=', 1) for line in run.stdout.splitlines())
+-        self.assertEqual(values['menu'], 'Lemmylevni 1.1.5')
+-        self.assertTrue(values['log'].startswith('1.1.5-lemmylevni (Debug)'))
++        self.assertEqual(values['menu'], 'Lemmylevni 1.1.6')
++        self.assertTrue(values['log'].startswith('1.1.6-lemmylevni (Debug)'))
+         self.assertNotIn('base-r5-hf7', values['log'])
+-        self.assertEqual(values['pe-text'], '1.1.5')
+-        self.assertEqual(values['file'], '1.1.5.0')
+-        self.assertEqual(values['product'], '1.1.5.0')
++        self.assertEqual(values['pe-text'], '1.1.6')
++        self.assertEqual(values['file'], '1.1.6.0')
++        self.assertEqual(values['product'], '1.1.6.0')
+         self.assertEqual(values['upstream'], '10.0.0')
+ 
+     def test_build_recipes_remain_valid_python(self):
+-- 
+2.56.1
+

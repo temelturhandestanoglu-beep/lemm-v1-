@@ -1,6 +1,0 @@
-......
-----------------------------------------------------------------------
-Ran 6 tests in 0.274s
-
-OK
-F5 Trust requires the verified DXC executable: /workspace/scratch/e10ddb10c52d/packaging-inputs/tools/windows-cross/dxc/bin/dxc

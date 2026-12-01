@@ -1,7 +1,0 @@
-{
-  "release_attachment": "Lemmylevni-1.1.5-E3-Kanitlar.tar.xz",
-  "size": 1435768,
-  "sha256": "0cb7e2f740c5d3da72de2390ba4cc4f0a2ad66bbb1cab863de404ef226f2c91f",
-  "included_files": 22042,
-  "purpose": "Lossless CPU and targeted-test JSON/log evidence; not committed because aggregate evidence exceeds the per-item Git budget."
-}

@@ -1,8 +1,0 @@
-test_complete_official_snapshot_and_explicit_adaptations (__main__.UpstreamSource.test_complete_official_snapshot_and_explicit_adaptations) ... ok
-test_new_integration_helpers_are_not_labeled_as_official_files (__main__.UpstreamSource.test_new_integration_helpers_are_not_labeled_as_official_files) ... ok
-test_retained_extensions_keep_separate_baseline_identity (__main__.UpstreamSource.test_retained_extensions_keep_separate_baseline_identity) ... ok
-
-----------------------------------------------------------------------
-Ran 3 tests in 0.486s
-
-OK

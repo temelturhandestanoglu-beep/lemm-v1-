@@ -1,8 +1,0 @@
-......
-----------------------------------------------------------------------
-Ran 6 tests in 0.062s
-
-OK
-3dfc856b76291ffc7e45e21fd37ab80e85b34101de76a03253df6608785c92a0  /workspace/lemmylevni-tools/windows-cross/dxc/bin/dxc
-d1277e4681563df2aa10b959bf91022c4df7fbb469cc08bd084ce256ea2edbd8  /workspace/lemmylevni-tools/software-vulkan/lavapipe.json
-PASS 48 software Vulkan source comparisons

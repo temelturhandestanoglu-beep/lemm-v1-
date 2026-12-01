@@ -1,9 +1,0 @@
-test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects (test_cpu_preservation.CpuPreservationTests.test_cleanup_preserves_results_json_and_inner_logs_before_removing_objects) ... ok
-test_cpu_gate_requires_retention_manifest_and_returns_all_assembly_inputs (test_cpu_preservation.CpuPreservationTests.test_cpu_gate_requires_retention_manifest_and_returns_all_assembly_inputs) ... ok
-test_existing_destination_fails_before_original_evidence_is_deleted (test_cpu_preservation.CpuPreservationTests.test_existing_destination_fails_before_original_evidence_is_deleted) ... ok
-test_large_log_is_losslessly_compressed_and_revalidated_after_copy (test_cpu_preservation.CpuPreservationTests.test_large_log_is_losslessly_compressed_and_revalidated_after_copy) ... ok
-
-----------------------------------------------------------------------
-Ran 4 tests in 0.759s
-
-OK
