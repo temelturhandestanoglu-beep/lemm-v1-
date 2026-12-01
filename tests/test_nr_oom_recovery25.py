@@ -139,6 +139,9 @@ else:
 
 ui_fixture = here / "nr_oom_recovery25_ui.cpp.in"
 code = fixture.read_text().replace("@UI_FIXTURE@", ui_fixture.read_text())
+# The real status-line caller now also reads the independent A2 failure flag.
+if "XeFgFallback116::" in parts["@FPS_OVERLAY@"]:
+    code = '#include "OptiScaler/diagnostics/XeFgFallback116.h"\n' + code
 for key, data in parts.items():
     assert code.count(key) == 1
     code = code.replace(key, data)

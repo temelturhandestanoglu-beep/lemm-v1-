@@ -10,7 +10,11 @@ def preserve_reuse():
  start=0
  for index in range(2):
   start=source.index('    if (scResult)',start)
-  end=source.index('\n    return E_INVALIDARG;',start)
+  # This fixture executes the successful ownership branch only. Its prior
+  # return-E_INVALIDARG delimiter also captured unrelated failure cleanup.
+  end=source.index('{',start)+1;depth=1
+  while depth:
+   depth+=(source[end]=='{')-(source[end]=='}');end+=1
   block=source[start:end];start=end
   # The overload casts the same pointer to its base, so aliases suffice here.
   code=r'''

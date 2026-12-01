@@ -326,7 +326,10 @@ def main():
                 target = out / ('actual-'+group+'-'+name.lower()+'.txt');target.write_text(source)
                 report['fragments'][group+'.'+name] = {'path': str(target), 'sha256': sha(target)}
         config_source = out / 'config.cpp';config_source.write_text(render(CONFIG, config_parts))
-        menu_source = out / 'menu.cpp';menu_source.write_text(render(MENU, menu_parts))
+        menu_code = render(MENU, menu_parts)
+        if 'XeFgFallback116::' in menu_parts['OVERLAY']:
+            menu_code = '#include "diagnostics/XeFgFallback116.h"\n' + menu_code
+        menu_source = out / 'menu.cpp';menu_source.write_text(menu_code)
         units += [('config', config_source, CONFIG_CASES), ('menu', menu_source, MENU_CASES)]
     except (ValueError, IndexError) as error:
         report['errors'].append(str(error))
