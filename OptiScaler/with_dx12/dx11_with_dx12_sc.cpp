@@ -155,10 +155,15 @@ DXGI_FORMAT ResolveBufferFormat(IDXGISwapChain* swapchain, IDXGISwapChain1* swap
 // above one: the resize waits until XeFG lets go.
 void WaitForFgBackBuffers(IDXGISwapChain* swapchain)
 {
+    // 1.1.6 H1 (OpenNR 7094ea49): ask only for the buffers the FG swapchain has. FSR FG's swapchain faulted on
+    // GetBuffer past its count instead of failing. Unknown count: the previous 8.
+    DXGI_SWAP_CHAIN_DESC desc {};
+    const UINT count =
+        SUCCEEDED(swapchain->GetDesc(&desc)) && desc.BufferCount != 0 ? std::min(desc.BufferCount, 8u) : 8u;
     for (int attempt = 0; attempt < 250; ++attempt)
     {
         bool busy = false;
-        for (UINT i = 0; i < 8 && !busy; ++i)
+        for (UINT i = 0; i < count && !busy; ++i)
         {
             ID3D12Resource* buffer = nullptr;
             if (FAILED(swapchain->GetBuffer(i, IID_PPV_ARGS(&buffer))))
