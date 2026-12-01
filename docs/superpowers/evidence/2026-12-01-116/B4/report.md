@@ -60,3 +60,45 @@ Janblade commitinin kaynağı `optiscaler/OptiScaler@e5898939b309ade80244a6665de
 - **Alınan** public recursive mutex, device ComPtr'nin ömrünü kapsayan prob kilidi ve iki özgün create çağrısına dar kilit kapsamı. Daniel host, OpenGL ve global-bayraklı factory erken dönüşleri yerel koda uyarlanarak örtüldü.
 - **Atlanan** upstream'in refcount boşaltma gerekçesi ve ona bağlı önceki amdxc64 onarım kodu, upstream algılama/capture düzeni ve yerel `ScopedSkipSpoofingGlobal` yerini değiştirecek thread-scope farkı. Upstream create argümanları ya da yerel vendor/feature-level seçimi değiştirilmedi.
 - `self-review.log` iki hook'ta sonuç logundan sonraki her baytın, mevcut null-output bloklarının ve özgün erken dönüş sayılarının korunduğunu gösterir. Prod prob dosyasında tek kilit satırı, header'da yalnız include ve public üye eklendi. Yeni kaynak veya imza eksikliği yok. Açık kapsam kısıtları native Windows/driver ve oyun doğrulamasıdır.
+
+## İkinci ve son kabul denemesi — Vulkan sınıflandırması
+
+İlk aday `feba4a66a7925f72db4db51706102f0e9ca4d22f`, ağaç `98a91b1f0b2c5b5b254a890ee2a702feaec256e2`. Adayın ilk tam CPU oturumu inceleme üzerine Ctrl-C ile 130 döndü. Tamamlanmış 17 grup geçiyordu. Buradaki ikinci koşular hedefli testlerdir. Tüm 53 grubun ikinci kabul koşusu, yeni commit ve uzak geri okuma kontrolcüye ait.
+
+### Bulgu ve düzeltme
+
+İlk adayın prob scope sırası, süreç genelindeki `vulkanSkipHooks` bayrağını mutex beklemesinden önce açıyordu. Oyun önce factory oluşturma çağrısına girip mutex'i tuttuğunda kendi `creatingD3DDevice` alanı da doğruydu. Prob native çağrıya henüz girmeden gerçek `Vulkan_Hooks.cpp:507` `IsForeignCreate()` koşulu oyun için doğruya döndü. Bu koşul, Vulkan instance ve cihaz hook'larının erken özgün çağrı yolunu seçtirir.
+
+`OptiScaler/misc/IdentifyGpu.cpp:429` üzerindeki kilit ilanı `ScopedCreatingD3DDevice` ve `ScopedSkipVulkanHooks` kapsamlarının önüne taşındı. Böylece önce mutex alınır, sonra iki mevcut kapsam açılır. Ters yıkımda önce `localDevice` bırakılır, sonra iki kapsam geri yüklenir, en son mutex açılır. Üretim farkı bu tek satırın taşınmasıdır. Vulkan, State, hook gövdeleri, COM sahipliği ve kapsam dışı bileşenler ilk adaydaki baytlarını koruyor.
+
+### İkinci RED ve GREEN
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 -B tests/test_d3d12_probe_serialization.py --out /tmp/lemmylevni116-evidence/B4/fix-red --ref feba4a66a7925f72db4db51706102f0e9ca4d22f
+PYTHONDONTWRITEBYTECODE=1 python3 -B tests/test_d3d12_probe_serialization.py --out /tmp/lemmylevni116-evidence/B4/green2
+PYTHONDONTWRITEBYTECODE=1 python3 -B tests/test_gpu_capability_lifetime.py --out /tmp/lemmylevni116-evidence/B4/control-lifetime2
+PYTHONDONTWRITEBYTECODE=1 python3 -B tests/test_dred_diagnostics102.py --out /tmp/lemmylevni116-evidence/B4/control-dred2
+git diff --check
+```
+
+| Koşu | Derleme / süreç | Sonuç |
+|---|---|---|
+| İlk adaydan ikinci RED, üretim satırı taşınmadan önce | 0 / 1 | 17 PASS, 1 beklenen FAIL. `foreign_before_probe=0 foreign_at_probe_wait=1`. |
+| Düzeltilmiş ikinci GREEN | 0 / 0 | 18 PASS, 0 FAIL. `foreign_before_probe=0 foreign_at_probe_wait=0`. |
+| AMD COM sahipliği | 0 / 0 | 7/7. |
+| DRED | 0 / 0 | 3/3. |
+| `git diff --check` | — / 0 | Çıktı boş. |
+
+Her iki yeni koşuda `game_mutex_held=1 serialized=1 game_native_return=2 probe_native_enter=3 factory_native=1 probe_native=1 calls=1 state=1 ownership=1`. Derleme günlükleri boş. İlk GREEN'deki 17 vakanın günlükleri ikinci RED ve GREEN ile bayt bazında aynı. İlk sabit 1.1.5 RED kanıtı korundu, `red/results.json` SHA-256 `390df551896b5925afca68d0d0760e4c7dc640ec3402c0278dfb8d1bcf2f9284`.
+
+Yeni CPU vakası gerçek factory hook'u, gerçek prob gövdesini, iki gerçek thread'i, gerçek ortak mutex'i, üretim RAII kapsamlarını ve `Vulkan_Hooks.cpp` dosyasından çıkarılan gerçek `IsForeignCreate()` koşulunu kullanır. Fixture, prob gövdesinin kilit alınmasından hemen önceki satırına yalnız koşul değişkeniyle varış bildirimi ekler. Hash kaydı çıkarılan üretim gövdesini bildirimsiz olarak, derlenen birimi bildirimle birlikte ayrı ölçer. Oyun önce native factory sınırında bekletilir. Proba başlatılan thread, kilit önündeki varışı yayımlar. Bu sırada oyun thread'i native çağrısından dönmeden gerçek koşulu ikinci kez okur. Eşzamanlı erişim sırası koşul değişkeni ve mevcut recursive mutex ile kurulur. Windows/Vulkan sürücüsü, fiziksel GPU ve oyun çalıştırılmadı.
+
+### İkinci aday SHA-256 değerleri ve özdenetim
+
+| Dosya | İlk aday | İkinci aday |
+|---|---|---|
+| `OptiScaler/misc/IdentifyGpu.cpp` | `e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1` | `4b48412652e2d1ae0bbc571a3fe757d144d40e4fce3cbf0d163c75c5a0e9aecb` |
+| `tests/d3d12_probe_serialization.cpp.in` | `7c8cee14ac92fa2c47f9fadd9012f195e4e61c88eee614e7cce3b2f6fdd2cf36` | `d80976187cadcb93e1fc3821deb7db02cf0a6e9d0356103dd069adfd406e1b09` |
+| `tests/test_d3d12_probe_serialization.py` | `65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12` | `5c2e9a61af7415a658198b2448be825a1669947ccd8a4ab6db00d6d8f45749fa` |
+
+`/tmp/lemmylevni116-evidence/B4/fix-self-review.log` tek üretim satırının yer değişimini ve 17 önceki vaka çıktısının eşliğini doğrular. Hedefli koşuların 111 dosyası 356.912 bayt, en büyük dosya 60.705 bayt. Kontrolcünün ayrı ham `cpu1` ağacı bu ölçümün dışındadır. İkinci koşunun üretilen test ikilileri kaldırıldı. İlk adayın upstream kaydı aynı. Yeni upstream parçası alınmadı. Açık işlevsel GREEN hatası yok. Stage, commit, ref veya push işlemi yapılmadı.

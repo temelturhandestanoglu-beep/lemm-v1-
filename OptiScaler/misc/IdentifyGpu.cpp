@@ -426,9 +426,9 @@ void IdentifyGpu::updateD3d12Capabilities(D3d12Proxy::PFN_D3D12CreateDevice o_D3
                 pD3D12CreateDevice = D3d12Proxy::D3D12CreateDevice_();
 
             // D3D12 device is needed to be able to query amdxc and check for vkd3d-proton
+            std::scoped_lock probeLock(probeDeviceMutex); // Held through localDevice's final Release.
             ScopedCreatingD3DDevice scopedCreating {};
             ScopedSkipVulkanHooks skipVulkanHooks {};
-            std::scoped_lock probeLock(probeDeviceMutex); // Held through localDevice's final Release.
             ComPtr<ID3D12Device> localDevice;
             auto createResult = pD3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&localDevice));
 

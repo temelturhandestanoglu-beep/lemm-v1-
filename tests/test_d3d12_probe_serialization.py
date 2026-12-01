@@ -16,7 +16,8 @@ IDENTIFY_SOURCE = "OptiScaler/misc/IdentifyGpu.cpp"
 HOOKS_SOURCE = "OptiScaler/hooks/D3D12_Hooks.cpp"
 STATE_HEADER = "OptiScaler/State.h"
 TYPES_HEADER = "OptiScaler/OptiTypes.h"
-SOURCES = (IDENTIFY_HEADER, IDENTIFY_SOURCE, HOOKS_SOURCE, STATE_HEADER, TYPES_HEADER)
+VULKAN_SOURCE = "OptiScaler/hooks/Vulkan_Hooks.cpp"
+SOURCES = (IDENTIFY_HEADER, IDENTIFY_SOURCE, HOOKS_SOURCE, STATE_HEADER, TYPES_HEADER, VULKAN_SOURCE)
 CASES = (
     ("api-amd", "api"),
     ("api-intel", "api", "intel"),
@@ -35,6 +36,7 @@ CASES = (
     ("factory-daniel-null", "factory-host", "null"),
     ("api-opengl-null", "opengl", "null"),
     ("factory-foreign-null", "foreign", "null"),
+    ("game-first-vulkan-classification", "factory", "failure", "game-first"),
 )
 
 
@@ -43,7 +45,7 @@ def sha(data):
 
 
 def generate(sources):
-    identify, probe, hooks, state, types = (sources[name].decode() for name in SOURCES)
+    identify, probe, hooks, state, types, vulkan = (sources[name].decode() for name in SOURCES)
     extracts = {
         "TYPES": "\n".join(block(types, name) + ";" for name in (
             "enum class FSR4Support :", "namespace VendorId")) + "\n" +
@@ -63,8 +65,20 @@ def generate(sources):
             "_creatingD3D12Device", "_d3d12Captured", "_intelD3D12Device", "_intelD3D12DeviceRefTarget")),
         "HOOKS": "\n\n".join(block(hooks, name) for name in (
             "static HRESULT hkD3D12CreateDevice(", "static HRESULT hkCreateDevice(")),
+        "VULKAN_CLASSIFICATION": block(vulkan, "static bool IsForeignCreate()"),
     }
     return extracts
+
+
+def mark_probe_arrival(probe):
+    # Publish arrival immediately before acquisition, and leave acquisition
+    # and both production RAII scopes verbatim. Pre-B4 has no lock to mark.
+    boundary = re.search(r"^([ \t]+)std::scoped_lock \w+\(probeDeviceMutex\);", probe, re.M)
+    if boundary is None:
+        boundary = re.search(r"^([ \t]+)ComPtr<ID3D12Device> localDevice;", probe, re.M)
+    start = boundary.start()
+    checkpoint = boundary[1] + "if (scenario->gameFirst) timeline.Signal(&Timeline::probeAtCreate);\n"
+    return probe[:start] + checkpoint + probe[start:]
 
 
 def main():
@@ -86,6 +100,8 @@ def main():
     for marker, snippet in extracts.items():
         token = f"// @{marker}@"
         assert contents.count(token) == 1, token
+        if marker == "PROBE":
+            snippet = mark_probe_arrival(snippet)
         contents = contents.replace(token, snippet)
     unit = out / "d3d12_probe_serialization.cpp"
     unit.write_text(contents)

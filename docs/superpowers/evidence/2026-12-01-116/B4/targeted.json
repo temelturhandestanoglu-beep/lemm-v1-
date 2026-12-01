@@ -2,9 +2,30 @@
   "item": "B4",
   "parent_revision": "13bd5b5e533f5710b3be05d6bdaff1a4c04a1ac7",
   "base_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
-  "acceptance_attempt": 1,
+  "first_candidate": "feba4a66a7925f72db4db51706102f0e9ca4d22f",
+  "acceptance_attempt": 2,
   "runs": {
     "control-dred/results.json": {
+      "passed": true,
+      "cases": [
+        {
+          "name": "65536 ring and UINT_MAX counter bounds",
+          "passed": true,
+          "exit": 0
+        },
+        {
+          "name": "static HRESULT hkD3D12CreateDevice(",
+          "passed": true
+        },
+        {
+          "name": "static HRESULT hkCreateDevice(",
+          "passed": true
+        }
+      ],
+      "hardware_executed": false,
+      "scope": "production breadcrumb loop and before-create hook ordering"
+    },
+    "control-dred2/results.json": {
       "passed": true,
       "cases": [
         {
@@ -91,6 +112,308 @@
       "gpu_executed": false,
       "real_driver_executed": false,
       "scope": "Exact production AMD capability probe; real CPU thread acquires independent device refs; counted COM/AMD boundaries, not native Windows or crash causality proof"
+    },
+    "control-lifetime2/results.json": {
+      "passed": true,
+      "compile_exit_code": 0,
+      "compile_command": [
+        "c++",
+        "-std=c++20",
+        "-g",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-fno-pie",
+        "-no-pie",
+        "-pthread",
+        "/tmp/lemmylevni116-evidence/B4/control-lifetime2/gpu_capability_lifetime.cpp",
+        "-o",
+        "/tmp/lemmylevni116-evidence/B4/control-lifetime2/gpu_capability_lifetime"
+      ],
+      "cases": [
+        {
+          "case": "supported-no-overlap",
+          "exit_code": 0,
+          "output": "supported-no-overlap external_owners=0 refs_after_probe=0 destroyed_with_owner=0 release_after_death=0 fp8=1 factory_live=0 intrinsics_live=0 result=PASS\n"
+        },
+        {
+          "case": "unsupported-no-overlap",
+          "exit_code": 0,
+          "output": "unsupported-no-overlap external_owners=0 refs_after_probe=0 destroyed_with_owner=0 release_after_death=0 fp8=0 factory_live=0 intrinsics_live=0 result=PASS\n"
+        },
+        {
+          "case": "parallel-one-owner",
+          "exit_code": 0,
+          "output": "parallel-one-owner external_owners=1 refs_after_probe=1 destroyed_with_owner=0 release_after_death=0 fp8=1 factory_live=0 intrinsics_live=0 result=PASS\n"
+        },
+        {
+          "case": "parallel-device-and-queue",
+          "exit_code": 0,
+          "output": "parallel-device-and-queue external_owners=2 refs_after_probe=2 destroyed_with_owner=0 release_after_death=0 fp8=1 factory_live=0 intrinsics_live=0 result=PASS\n"
+        },
+        {
+          "case": "factory-failure-owner",
+          "exit_code": 0,
+          "output": "factory-failure-owner external_owners=1 refs_after_probe=1 destroyed_with_owner=0 release_after_death=0 fp8=0 factory_live=0 intrinsics_live=0 result=PASS\n"
+        },
+        {
+          "case": "intrinsics-failure-owner",
+          "exit_code": 0,
+          "output": "intrinsics-failure-owner external_owners=1 refs_after_probe=1 destroyed_with_owner=0 release_after_death=0 fp8=0 factory_live=0 intrinsics_live=0 result=PASS\n"
+        },
+        {
+          "case": "unsupported-owner",
+          "exit_code": 0,
+          "output": "unsupported-owner external_owners=1 refs_after_probe=1 destroyed_with_owner=0 release_after_death=0 fp8=0 factory_live=0 intrinsics_live=0 result=PASS\n"
+        }
+      ],
+      "production_sha256": {
+        "OptiScaler/misc/IdentifyGpu.cpp": "4b48412652e2d1ae0bbc571a3fe757d144d40e4fce3cbf0d163c75c5a0e9aecb"
+      },
+      "extracted_probe_sha256": "f7cf5d8904552459c9967749784ea6c25b91c189173b24dd3708fe78ec806ede",
+      "fixture_sha256": "56f07a2d38d453762a260d8eec86ff14623930fcb1a404b718b7d6e40e96f021",
+      "windows_executed": false,
+      "gpu_executed": false,
+      "real_driver_executed": false,
+      "scope": "Exact production AMD capability probe; real CPU thread acquires independent device refs; counted COM/AMD boundaries, not native Windows or crash causality proof"
+    },
+    "fix-red/results.json": {
+      "head": "feba4a66a7925f72db4db51706102f0e9ca4d22f",
+      "revision": "feba4a66a7925f72db4db51706102f0e9ca4d22f",
+      "source_sha256": {
+        "OptiScaler/misc/IdentifyGpu.h": "4f5bb38aae091d21678e4b70ca82f659bc9bfe4de7b52aa23cb864f3f280cf94",
+        "OptiScaler/misc/IdentifyGpu.cpp": "e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1",
+        "OptiScaler/hooks/D3D12_Hooks.cpp": "799e0494e25f5af8358299b0899fb3d4d8444926cfc2e7da45c5777fd093f20e",
+        "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+        "OptiScaler/OptiTypes.h": "818d4dda3b3b9edb47c923af47e640425758a8b7f5b40ece6fc3ed9b9521064b",
+        "OptiScaler/hooks/Vulkan_Hooks.cpp": "576a1f1551a04cd4230fb8ef7e69b8289d094fb11d5ac3655dc607ecb373b0e2"
+      },
+      "extracted_sha256": {
+        "TYPES": "4329d26537fb1b6a83a129a35154149cad3be1a5791edd400554c123ae120944",
+        "IDENTIFY": "e6682838ee6d7e5f9533aac779f9f226aa031114b3c9016e71668928e8a6cd48",
+        "SCOPES": "4bc7c95b36fd5080c37a2350cd44c7efaf8d08eae3b9228c7bfd86211d55fec2",
+        "PROBE": "f9fe7ffdd2c8db66d2706c04a537ba0401cd1d35c488c5d204bb87530eec809c",
+        "HOOK_GLOBALS": "fe6f47899b1b6812d595610b78bc336d4a2670d689073a1b9bc8639f8707ff34",
+        "HOOKS": "80ef6b7ed292eab0293a792378e7b9ead48a7625c75a18732b7f8f6d482ad99c",
+        "VULKAN_CLASSIFICATION": "fe2f634f14cfce9e23a6aee5af6481e7ce4c08a04954cedaf9f14bc04c8bc246"
+      },
+      "fixture_sha256": {
+        "d3d12_probe_serialization.cpp.in": "d80976187cadcb93e1fc3821deb7db02cf0a6e9d0356103dd069adfd406e1b09",
+        "test_d3d12_probe_serialization.py": "5c2e9a61af7415a658198b2448be825a1669947ccd8a4ab6db00d6d8f45749fa"
+      },
+      "generated_sha256": "e49d7f1d7fe918c768d3904e9dd5346ac359ed78df77a887af7fb4015315b02a",
+      "compile_command": [
+        "c++",
+        "-std=c++20",
+        "-g",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-fno-pie",
+        "-no-pie",
+        "-I",
+        "/workspace/lemmylevni-src/OptiScaler/include",
+        "-I",
+        "/workspace/lemmylevni-src/external/magic_enum/include",
+        "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization.cpp",
+        "-o",
+        "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization"
+      ],
+      "compile_exit": 0,
+      "run_env": {
+        "ASAN_OPTIONS": "detect_leaks=0",
+        "DXIL_SPIRV_CONFIG": ""
+      },
+      "passed": 17,
+      "failed": 1,
+      "cases": [
+        {
+          "case": "api-amd",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "api-amd",
+            "api"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-intel",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "api-intel",
+            "api",
+            "intel"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-amd",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "factory-amd",
+            "factory"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-intel",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "factory-intel",
+            "factory",
+            "intel"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-daniel",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "api-daniel",
+            "api-host"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-daniel",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "factory-daniel",
+            "factory-host"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-opengl",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "api-opengl",
+            "opengl"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-foreign-early",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "factory-foreign-early",
+            "foreign"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "probe-native-create",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "probe-native-create",
+            "api",
+            "probe-create"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-native-failure",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "factory-native-failure",
+            "factory",
+            "failure"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "nested-factory",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "nested-factory",
+            "api",
+            "nested"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "api-null",
+            "api",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "factory-null",
+            "factory",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-daniel-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "api-daniel-null",
+            "api-host",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-daniel-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "factory-daniel-null",
+            "factory-host",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-opengl-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "api-opengl-null",
+            "opengl",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-foreign-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "factory-foreign-null",
+            "foreign",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "game-first-vulkan-classification",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/fix-red/d3d12_probe_serialization",
+            "game-first-vulkan-classification",
+            "factory",
+            "failure",
+            "game-first"
+          ],
+          "exit": 1
+        }
+      ],
+      "windows_executed": false,
+      "gpu_executed": false
     },
     "green/results.json": {
       "head": "13bd5b5e533f5710b3be05d6bdaff1a4c04a1ac7",
@@ -306,6 +629,240 @@
             "factory-foreign-null",
             "foreign",
             "null"
+          ],
+          "exit": 0
+        }
+      ],
+      "windows_executed": false,
+      "gpu_executed": false
+    },
+    "green2/results.json": {
+      "head": "feba4a66a7925f72db4db51706102f0e9ca4d22f",
+      "revision": "working tree",
+      "source_sha256": {
+        "OptiScaler/misc/IdentifyGpu.h": "4f5bb38aae091d21678e4b70ca82f659bc9bfe4de7b52aa23cb864f3f280cf94",
+        "OptiScaler/misc/IdentifyGpu.cpp": "4b48412652e2d1ae0bbc571a3fe757d144d40e4fce3cbf0d163c75c5a0e9aecb",
+        "OptiScaler/hooks/D3D12_Hooks.cpp": "799e0494e25f5af8358299b0899fb3d4d8444926cfc2e7da45c5777fd093f20e",
+        "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+        "OptiScaler/OptiTypes.h": "818d4dda3b3b9edb47c923af47e640425758a8b7f5b40ece6fc3ed9b9521064b",
+        "OptiScaler/hooks/Vulkan_Hooks.cpp": "576a1f1551a04cd4230fb8ef7e69b8289d094fb11d5ac3655dc607ecb373b0e2"
+      },
+      "extracted_sha256": {
+        "TYPES": "4329d26537fb1b6a83a129a35154149cad3be1a5791edd400554c123ae120944",
+        "IDENTIFY": "e6682838ee6d7e5f9533aac779f9f226aa031114b3c9016e71668928e8a6cd48",
+        "SCOPES": "4bc7c95b36fd5080c37a2350cd44c7efaf8d08eae3b9228c7bfd86211d55fec2",
+        "PROBE": "a46178040c4e602e6845dda4121f5754d284007462e10399f90532ebf4d93c5a",
+        "HOOK_GLOBALS": "fe6f47899b1b6812d595610b78bc336d4a2670d689073a1b9bc8639f8707ff34",
+        "HOOKS": "80ef6b7ed292eab0293a792378e7b9ead48a7625c75a18732b7f8f6d482ad99c",
+        "VULKAN_CLASSIFICATION": "fe2f634f14cfce9e23a6aee5af6481e7ce4c08a04954cedaf9f14bc04c8bc246"
+      },
+      "fixture_sha256": {
+        "d3d12_probe_serialization.cpp.in": "d80976187cadcb93e1fc3821deb7db02cf0a6e9d0356103dd069adfd406e1b09",
+        "test_d3d12_probe_serialization.py": "5c2e9a61af7415a658198b2448be825a1669947ccd8a4ab6db00d6d8f45749fa"
+      },
+      "generated_sha256": "438b2f1c52838fc83ed0d9a099a9e734f472be4197b0bda57e7a9ffb14cd8e92",
+      "compile_command": [
+        "c++",
+        "-std=c++20",
+        "-g",
+        "-O1",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-pthread",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-fno-pie",
+        "-no-pie",
+        "-I",
+        "/workspace/lemmylevni-src/OptiScaler/include",
+        "-I",
+        "/workspace/lemmylevni-src/external/magic_enum/include",
+        "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization.cpp",
+        "-o",
+        "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization"
+      ],
+      "compile_exit": 0,
+      "run_env": {
+        "ASAN_OPTIONS": "detect_leaks=0",
+        "DXIL_SPIRV_CONFIG": ""
+      },
+      "passed": 18,
+      "failed": 0,
+      "cases": [
+        {
+          "case": "api-amd",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "api-amd",
+            "api"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-intel",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "api-intel",
+            "api",
+            "intel"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-amd",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "factory-amd",
+            "factory"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-intel",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "factory-intel",
+            "factory",
+            "intel"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-daniel",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "api-daniel",
+            "api-host"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-daniel",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "factory-daniel",
+            "factory-host"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-opengl",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "api-opengl",
+            "opengl"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-foreign-early",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "factory-foreign-early",
+            "foreign"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "probe-native-create",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "probe-native-create",
+            "api",
+            "probe-create"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-native-failure",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "factory-native-failure",
+            "factory",
+            "failure"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "nested-factory",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "nested-factory",
+            "api",
+            "nested"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "api-null",
+            "api",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "factory-null",
+            "factory",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-daniel-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "api-daniel-null",
+            "api-host",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-daniel-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "factory-daniel-null",
+            "factory-host",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "api-opengl-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "api-opengl-null",
+            "opengl",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "factory-foreign-null",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "factory-foreign-null",
+            "foreign",
+            "null"
+          ],
+          "exit": 0
+        },
+        {
+          "case": "game-first-vulkan-classification",
+          "command": [
+            "/tmp/lemmylevni116-evidence/B4/green2/d3d12_probe_serialization",
+            "game-first-vulkan-classification",
+            "factory",
+            "failure",
+            "game-first"
           ],
           "exit": 0
         }
@@ -593,12 +1150,11 @@
   },
   "source_sha256": {
     "OptiScaler/misc/IdentifyGpu.h": "4f5bb38aae091d21678e4b70ca82f659bc9bfe4de7b52aa23cb864f3f280cf94",
-    "OptiScaler/misc/IdentifyGpu.cpp": "e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1",
+    "OptiScaler/misc/IdentifyGpu.cpp": "4b48412652e2d1ae0bbc571a3fe757d144d40e4fce3cbf0d163c75c5a0e9aecb",
     "OptiScaler/hooks/D3D12_Hooks.cpp": "799e0494e25f5af8358299b0899fb3d4d8444926cfc2e7da45c5777fd093f20e",
-    "tests/d3d12_probe_serialization.cpp.in": "7c8cee14ac92fa2c47f9fadd9012f195e4e61c88eee614e7cce3b2f6fdd2cf36",
-    "tests/test_d3d12_probe_serialization.py": "65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12"
+    "tests/d3d12_probe_serialization.cpp.in": "d80976187cadcb93e1fc3821deb7db02cf0a6e9d0356103dd069adfd406e1b09",
+    "tests/test_d3d12_probe_serialization.py": "5c2e9a61af7415a658198b2448be825a1669947ccd8a4ab6db00d6d8f45749fa"
   },
-  "evidence_root": "/tmp/lemmylevni116-evidence/B4",
   "raw_evidence": [
     {
       "path": "control-dred/bounds.log",
@@ -612,6 +1168,21 @@
     },
     {
       "path": "control-dred/results.json",
+      "bytes": 417,
+      "sha256": "3172eeb3b1eee72444aa23284c1d19e36439ee431a79778fe24eb5bd5cf803b1"
+    },
+    {
+      "path": "control-dred2/bounds.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "control-dred2/dred-bounds.cpp",
+      "bytes": 1827,
+      "sha256": "cf77b290fa3921629a031e6f94d869698912b850d5053939dd45358f7b2e0ce2"
+    },
+    {
+      "path": "control-dred2/results.json",
       "bytes": 417,
       "sha256": "3172eeb3b1eee72444aa23284c1d19e36439ee431a79778fe24eb5bd5cf803b1"
     },
@@ -664,6 +1235,166 @@
       "path": "control-lifetime/unsupported-owner.log",
       "bytes": 151,
       "sha256": "326bde92d58e75463b436a0f8359a7cd42528fd37997318718357b582a5ef018"
+    },
+    {
+      "path": "control-lifetime2/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "control-lifetime2/factory-failure-owner.log",
+      "bytes": 155,
+      "sha256": "0092592d5d276e444a132ff79beb33e37c47149f357e2171c2fab950d62c01c6"
+    },
+    {
+      "path": "control-lifetime2/gpu_capability_lifetime.cpp",
+      "bytes": 7049,
+      "sha256": "7ec1baff4c0d029a8793c56708ef9bcfe8b50f9cd22e62e136d738b7bccee709"
+    },
+    {
+      "path": "control-lifetime2/intrinsics-failure-owner.log",
+      "bytes": 158,
+      "sha256": "0acaf2ba17841cda139f6cb4870ead750076f41c0f3bc77df334f48e80fc3b40"
+    },
+    {
+      "path": "control-lifetime2/parallel-device-and-queue.log",
+      "bytes": 159,
+      "sha256": "1007379fb7ba7b7ad657fc801c0c0e5f8978fe6058b5773457abe6f12aa7fbc6"
+    },
+    {
+      "path": "control-lifetime2/parallel-one-owner.log",
+      "bytes": 152,
+      "sha256": "b85601e62d9fd21815f975b65854d0a4c804fb83a475df6b33c0f6c7ee3be23b"
+    },
+    {
+      "path": "control-lifetime2/results.json",
+      "bytes": 2830,
+      "sha256": "72b78739d68934996e81714eb271d143615cbc7ad1579ba463e06a14e07ad90a"
+    },
+    {
+      "path": "control-lifetime2/supported-no-overlap.log",
+      "bytes": 154,
+      "sha256": "9943e532a9cf04d3fee95301df11924a0d417b364e948b7eab59e4b966b9fe70"
+    },
+    {
+      "path": "control-lifetime2/unsupported-no-overlap.log",
+      "bytes": 156,
+      "sha256": "748d1aeb2a9a9677068de9e41ed37fe9403260d297e0bd751e2bf2ec685ca15f"
+    },
+    {
+      "path": "control-lifetime2/unsupported-owner.log",
+      "bytes": 151,
+      "sha256": "326bde92d58e75463b436a0f8359a7cd42528fd37997318718357b582a5ef018"
+    },
+    {
+      "path": "fix-red/api-amd.log",
+      "bytes": 189,
+      "sha256": "49859bc94b31e8c1acdc2a1347ff0fb8e94f7ee3db8e2e92683760824e827589"
+    },
+    {
+      "path": "fix-red/api-daniel-null.log",
+      "bytes": 197,
+      "sha256": "aef231447cad6e94c5e39606df40c24590e4a5117e76a4ddc357a6d78049cf6c"
+    },
+    {
+      "path": "fix-red/api-daniel.log",
+      "bytes": 192,
+      "sha256": "2f46d5f586cbf89c22584d2a346c0c30341199e90a2f4a861b011401be35e170"
+    },
+    {
+      "path": "fix-red/api-intel.log",
+      "bytes": 191,
+      "sha256": "aeb886392859b172aa024c09ed5853740f9b794669b22e8aec0f8801a50ea962"
+    },
+    {
+      "path": "fix-red/api-null.log",
+      "bytes": 190,
+      "sha256": "cfc025a96fe32ededc2087cf883f1a665e2c2ef494bf320380564aba7de7336c"
+    },
+    {
+      "path": "fix-red/api-opengl-null.log",
+      "bytes": 197,
+      "sha256": "f5bcaf0a5bb6924000d67387dc4078bb5e08bccfde2517ed1198af9e4ef529ff"
+    },
+    {
+      "path": "fix-red/api-opengl.log",
+      "bytes": 192,
+      "sha256": "a28df7e7f06e5ecfe267fd9b8b9b3e71f982f76c1cc76f5e0129a0c660862b47"
+    },
+    {
+      "path": "fix-red/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "fix-red/d3d12_probe_serialization.cpp",
+      "bytes": 60705,
+      "sha256": "e49d7f1d7fe918c768d3904e9dd5346ac359ed78df77a887af7fb4015315b02a"
+    },
+    {
+      "path": "fix-red/factory-amd.log",
+      "bytes": 193,
+      "sha256": "4523e2bd5b6d40db7652129bcf2b4cf59678a51af5a453d07bcd713ea8c6a791"
+    },
+    {
+      "path": "fix-red/factory-daniel-null.log",
+      "bytes": 201,
+      "sha256": "ce4c3fbddbd2800105716b2cef5cbc73304370dcc44ef51e4ecbf4c052a17971"
+    },
+    {
+      "path": "fix-red/factory-daniel.log",
+      "bytes": 196,
+      "sha256": "26b1b46d2d1addd2c29769f40c418b2a5693afbffe6a3ce0ba524fc69e99d955"
+    },
+    {
+      "path": "fix-red/factory-foreign-early.log",
+      "bytes": 203,
+      "sha256": "8dc96c88b405b3da96a97c9593fb35c5f7eff8a6dcb6dd8b5702d07fe2ed9186"
+    },
+    {
+      "path": "fix-red/factory-foreign-null.log",
+      "bytes": 202,
+      "sha256": "82c022a1c278515975d314fb12fea0f9066ca03626d10cd424f20c1aa054c4de"
+    },
+    {
+      "path": "fix-red/factory-intel.log",
+      "bytes": 195,
+      "sha256": "c8aa393982ba5229a6bce6497a64c61aa8ca84eed3d51dcf7fd782690e3e9bfc"
+    },
+    {
+      "path": "fix-red/factory-native-failure.log",
+      "bytes": 204,
+      "sha256": "9e2b862e7b66dd9212759e6137b498b67b48b9f37005b1d85d3df8d54b31e388"
+    },
+    {
+      "path": "fix-red/factory-null.log",
+      "bytes": 194,
+      "sha256": "4dad42faebfe969583ca821ff15903fceda22436899522405470293907e317f7"
+    },
+    {
+      "path": "fix-red/game-first-vulkan-classification.log",
+      "bytes": 248,
+      "sha256": "638e76e161bec07f375c11b73ae27717d4bc7c297bb251aad0c5c4db36fd4ebc"
+    },
+    {
+      "path": "fix-red/nested-factory.log",
+      "bytes": 196,
+      "sha256": "86cd2aa89f91d1c64a261c3f8f982c58abdff650e65e456ff6019e04ea93def6"
+    },
+    {
+      "path": "fix-red/probe-native-create.log",
+      "bytes": 201,
+      "sha256": "09174025160fdca299b22799ddcdc7e3b050a69c5a2aea61c575eb970bbd34aa"
+    },
+    {
+      "path": "fix-red/results.json",
+      "bytes": 6505,
+      "sha256": "63b02ba03d10b0fd995fb7789eb0b8f564c9e2e1fa60d0988f61ac3f5ecde72a"
+    },
+    {
+      "path": "fix-self-review.log",
+      "bytes": 732,
+      "sha256": "2f1159a837c6bdcd979d965934d1180a03dba37a841a04c15c1660671689ffa6"
     },
     {
       "path": "green/api-amd.log",
@@ -764,6 +1495,111 @@
       "path": "green/results.json",
       "bytes": 5947,
       "sha256": "aac59f5f63c4c46f16de6a8451a219f66c81b2e832c2716f8d5cb45860ab5848"
+    },
+    {
+      "path": "green2/api-amd.log",
+      "bytes": 189,
+      "sha256": "49859bc94b31e8c1acdc2a1347ff0fb8e94f7ee3db8e2e92683760824e827589"
+    },
+    {
+      "path": "green2/api-daniel-null.log",
+      "bytes": 197,
+      "sha256": "aef231447cad6e94c5e39606df40c24590e4a5117e76a4ddc357a6d78049cf6c"
+    },
+    {
+      "path": "green2/api-daniel.log",
+      "bytes": 192,
+      "sha256": "2f46d5f586cbf89c22584d2a346c0c30341199e90a2f4a861b011401be35e170"
+    },
+    {
+      "path": "green2/api-intel.log",
+      "bytes": 191,
+      "sha256": "aeb886392859b172aa024c09ed5853740f9b794669b22e8aec0f8801a50ea962"
+    },
+    {
+      "path": "green2/api-null.log",
+      "bytes": 190,
+      "sha256": "cfc025a96fe32ededc2087cf883f1a665e2c2ef494bf320380564aba7de7336c"
+    },
+    {
+      "path": "green2/api-opengl-null.log",
+      "bytes": 197,
+      "sha256": "f5bcaf0a5bb6924000d67387dc4078bb5e08bccfde2517ed1198af9e4ef529ff"
+    },
+    {
+      "path": "green2/api-opengl.log",
+      "bytes": 192,
+      "sha256": "a28df7e7f06e5ecfe267fd9b8b9b3e71f982f76c1cc76f5e0129a0c660862b47"
+    },
+    {
+      "path": "green2/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "green2/d3d12_probe_serialization.cpp",
+      "bytes": 60705,
+      "sha256": "438b2f1c52838fc83ed0d9a099a9e734f472be4197b0bda57e7a9ffb14cd8e92"
+    },
+    {
+      "path": "green2/factory-amd.log",
+      "bytes": 193,
+      "sha256": "4523e2bd5b6d40db7652129bcf2b4cf59678a51af5a453d07bcd713ea8c6a791"
+    },
+    {
+      "path": "green2/factory-daniel-null.log",
+      "bytes": 201,
+      "sha256": "ce4c3fbddbd2800105716b2cef5cbc73304370dcc44ef51e4ecbf4c052a17971"
+    },
+    {
+      "path": "green2/factory-daniel.log",
+      "bytes": 196,
+      "sha256": "26b1b46d2d1addd2c29769f40c418b2a5693afbffe6a3ce0ba524fc69e99d955"
+    },
+    {
+      "path": "green2/factory-foreign-early.log",
+      "bytes": 203,
+      "sha256": "8dc96c88b405b3da96a97c9593fb35c5f7eff8a6dcb6dd8b5702d07fe2ed9186"
+    },
+    {
+      "path": "green2/factory-foreign-null.log",
+      "bytes": 202,
+      "sha256": "82c022a1c278515975d314fb12fea0f9066ca03626d10cd424f20c1aa054c4de"
+    },
+    {
+      "path": "green2/factory-intel.log",
+      "bytes": 195,
+      "sha256": "c8aa393982ba5229a6bce6497a64c61aa8ca84eed3d51dcf7fd782690e3e9bfc"
+    },
+    {
+      "path": "green2/factory-native-failure.log",
+      "bytes": 204,
+      "sha256": "9e2b862e7b66dd9212759e6137b498b67b48b9f37005b1d85d3df8d54b31e388"
+    },
+    {
+      "path": "green2/factory-null.log",
+      "bytes": 194,
+      "sha256": "4dad42faebfe969583ca821ff15903fceda22436899522405470293907e317f7"
+    },
+    {
+      "path": "green2/game-first-vulkan-classification.log",
+      "bytes": 248,
+      "sha256": "cc8dd9f5a793b78b4339c4488806405c6766c9a3fa388658912d1cfe3dad324d"
+    },
+    {
+      "path": "green2/nested-factory.log",
+      "bytes": 196,
+      "sha256": "86cd2aa89f91d1c64a261c3f8f982c58abdff650e65e456ff6019e04ea93def6"
+    },
+    {
+      "path": "green2/probe-native-create.log",
+      "bytes": 201,
+      "sha256": "09174025160fdca299b22799ddcdc7e3b050a69c5a2aea61c575eb970bbd34aa"
+    },
+    {
+      "path": "green2/results.json",
+      "bytes": 6457,
+      "sha256": "d7a888e377ce3f5d3a4879642b32a8f2bcf1ccd7f0b69665217b26853ddf9480"
     },
     {
       "path": "red/api-amd.log",
@@ -881,14 +1717,199 @@
       "sha256": "5d37a5dcfe12efb82abe34066618516fc25dc0d224b36ff0833d8c9e93e2f626"
     },
     {
+      "path": "review-attempt1/reverse-review-build-first.log",
+      "bytes": 1246,
+      "sha256": "69fc07219d4bd63b006ebf146facb29dc8162db6f5136187812a65abe7b99931"
+    },
+    {
+      "path": "review-attempt1/reverse-review-green.cpp",
+      "bytes": 53861,
+      "sha256": "f5066eceb74bb874c050d19cdef4f424e333e8b6ddb984dead8152e286c1e32d"
+    },
+    {
+      "path": "review-attempt1/reverse-review-green.log",
+      "bytes": 156,
+      "sha256": "d7e6080541112fdfb7d1e9de86ab3e4d104eefab1a6868e1c4c29b2d2d0f3009"
+    },
+    {
+      "path": "review-attempt1/reverse-review-lsan.log",
+      "bytes": 239,
+      "sha256": "b7ec3cc42a5172065e0b91a3526bec200a13c97c1c8241b7a9b4277d520f7580"
+    },
+    {
+      "path": "review-attempt1/reverse-review-red.cpp",
+      "bytes": 52744,
+      "sha256": "0ddd90d6d5e4f8e0d4edf4c2d407c7479f69862271ac971916b64fd432a5ad40"
+    },
+    {
+      "path": "review-attempt1/reverse-review-red.log",
+      "bytes": 156,
+      "sha256": "a4dafff3221afb217b38a305527817a68fa0a1b07bb46b98f54bf75255818feb"
+    },
+    {
+      "path": "review-attempt1/reverse-review.cpp",
+      "bytes": 53466,
+      "sha256": "fee65afbc67ec4ef8fd78b5b5d8a1d5388ea2b9e25f9d25f33e61ed6f3396165"
+    },
+    {
+      "path": "review-attempt1/reverse-review.py",
+      "bytes": 4056,
+      "sha256": "85fb112c2533009be12817cd638c9ce5848d2d504c27e089dc723238093e4369"
+    },
+    {
+      "path": "review-attempt1/review.md",
+      "bytes": 7124,
+      "sha256": "fb672c9232abb07442e36368e578a88f798c4ff92b229d5e0ec010180122759b"
+    },
+    {
       "path": "self-review.log",
       "bytes": 1966,
       "sha256": "a2f3f22342b5457c78de384e93fd05de33642624f8beb5a4eb29d594ee61c333"
     }
   ],
-  "self_review": "OptiScaler/hooks/D3D12_Hooks.cpp dacd605f407621741c7cd629d408ae3161a9a1715c9f855e459725229fd701bf 799e0494e25f5af8358299b0899fb3d4d8444926cfc2e7da45c5777fd093f20e\nOptiScaler/misc/IdentifyGpu.cpp 03929c4821f86c31dcc3b5be6180a100802cd089537aa42df210086c955183a5 e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1\nOptiScaler/misc/IdentifyGpu.h 252541e7474bd1d3eff864c469cbf582068109a92cd8638b82dc90f15bdd4143 4f5bb38aae091d21678e4b70ca82f659bc9bfe4de7b52aa23cb864f3f280cf94\nOptiScaler/State.h ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a\nOptiScaler/OptiTypes.h 818d4dda3b3b9edb47c923af47e640425758a8b7f5b40ece6fc3ed9b9521064b 818d4dda3b3b9edb47c923af47e640425758a8b7f5b40ece6fc3ed9b9521064b\nOptiScaler/include/device_info/device_info.hpp 3694b243667cb9251f7f46c0989c8f066472ee87b7afc46e93e65f38c7322344 3694b243667cb9251f7f46c0989c8f066472ee87b7afc46e93e65f38c7322344\nexternal/magic_enum/include/magic_enum/magic_enum.hpp b500dd3d02e86de745aa3c63e758ea368a54597d50f0d895c1f471774f1e67ed b500dd3d02e86de745aa3c63e758ea368a54597d50f0d895c1f471774f1e67ed\ntests/test_custom_fg_runtime.py 6582ff17c687af5aa66fed7a29a7ffdf99840f7ac004a3a9ecbf9c8b0639f32f 6582ff17c687af5aa66fed7a29a7ffdf99840f7ac004a3a9ecbf9c8b0639f32f\ntests/d3d12_probe_serialization.cpp.in - 7c8cee14ac92fa2c47f9fadd9012f195e4e61c88eee614e7cce3b2f6fdd2cf36\ntests/test_d3d12_probe_serialization.py - 65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12\nstatic HRESULT hkD3D12CreateDevice( unchanged post-create and original null path a68deead82f2e3a7b27184a941fb1a733e71e7675623cfcfec866c0160072820\nstatic HRESULT hkCreateDevice( unchanged post-create and original null path 5b577de5e7e4ec071433f6ddec226930962a830cfc23687534afe804be656fda\nProbe entire file unchanged apart from one lock declaration before localDevice.\nHeader only adds the direct mutex include and requested public declaration.\n",
-  "canonical_cpu_pending": true,
-  "independent_review_pending": true,
+  "targeted_raw_bytes": 532658,
+  "cpu_attempt1_cancelled": {
+    "source_commit": "feba4a66a7925f72db4db51706102f0e9ca4d22f",
+    "cancelled": true,
+    "passed": false,
+    "session_exit": 130,
+    "reason": "Independent review rejected candidate1. Controller interrupted its remaining CPU run; candidate2 requires a fresh full53group run.",
+    "canonical_total_groups": 53,
+    "completed_groups": 17,
+    "completed_passed_groups": 17,
+    "completed_failed_groups": 0,
+    "incomplete": true,
+    "source_unchanged": true,
+    "source_clean": true,
+    "source_manifest_digest": "9602da7d8bd915b9b93093cd372a8a9da9368775089cd98e8475745817cf28dc",
+    "completed_receipts": [
+      {
+        "index": 1,
+        "exit": 0,
+        "log_sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f"
+      },
+      {
+        "index": 2,
+        "exit": 0,
+        "log_sha256": "10c1f31933edd501005296f844c8594bbe5fd7e29a20125d7cf98e186beddfbe"
+      },
+      {
+        "index": 3,
+        "exit": 0,
+        "log_sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da"
+      },
+      {
+        "index": 4,
+        "exit": 0,
+        "log_sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87"
+      },
+      {
+        "index": 5,
+        "exit": 0,
+        "log_sha256": "22d4de3d464da857fbc1939cfc3cd613a2d1a9427061c6a92bec6e829ea86607"
+      },
+      {
+        "index": 6,
+        "exit": 0,
+        "log_sha256": "19d89f7b7326b4219800988cbf0d6c8d763509910b88efd424c26ff2e10f3cda"
+      },
+      {
+        "index": 7,
+        "exit": 0,
+        "log_sha256": "34a95a9007c9fea9b8d8f4218cdec420f4a30701eb2baa7df7902bba284185a7"
+      },
+      {
+        "index": 8,
+        "exit": 0,
+        "log_sha256": "ea0a3445309af10bc25f647481da1c246bc159eb17b05a1e2220b83b307e65f3"
+      },
+      {
+        "index": 9,
+        "exit": 0,
+        "log_sha256": "56da22c5953f9f00f2ae7c43e91d03782ab4e1c39979324d83205ab88fb171b6"
+      },
+      {
+        "index": 10,
+        "exit": 0,
+        "log_sha256": "7bece5aabb237c3375775113256d1ca73d67a41ead5c1146203eb787acb28d41"
+      },
+      {
+        "index": 11,
+        "exit": 0,
+        "log_sha256": "545c0777e380e5152bcda1c233ed682a43b9f64b5ca411bb355e0c1c7c739d08"
+      },
+      {
+        "index": 12,
+        "exit": 0,
+        "log_sha256": "eb921b3e3a6c7178a5d1d8ba76e3fc66840ea1e17e608c025c4b89dc97ef8b10"
+      },
+      {
+        "index": 14,
+        "exit": 0,
+        "log_sha256": "e4dae7dbf5c1b3214f0a522673d70348a17560c82719540baf6e63994fc67bd2"
+      },
+      {
+        "index": 15,
+        "exit": 0,
+        "log_sha256": "50132c9d7d007e4b5bf9ed4171f78d84c01a0762f59eb9e881c46563ca974ad9"
+      },
+      {
+        "index": 24,
+        "exit": 0,
+        "log_sha256": "d24541f4179f5338d772557cfa649f6539bf8762fe95d29b40745815305df94d"
+      },
+      {
+        "index": 44,
+        "exit": 0,
+        "log_sha256": "000326648c0c1f759efb63875556170703e3fa1776c7ef0f500c42536e4e7dcf"
+      },
+      {
+        "index": 46,
+        "exit": 0,
+        "log_sha256": "b176b410fb72b94c616d90c13ccd09d4426eeccd5011c792a3f8600d6563305e"
+      }
+    ],
+    "partial_group_retention": [
+      {
+        "group": "group-13",
+        "retained_evidence": {
+          "schema": 1,
+          "storage_scope": "release-only",
+          "file_count": 55,
+          "source_bytes": 17873,
+          "manifest": {
+            "path": "group-evidence/group-13/manifest.json",
+            "sha256": "9309552714206bd536b3b7f37bf441828c41ef7046507c241a694c531d1dd60d",
+            "bytes": 25662,
+            "encoding": "identity",
+            "uncompressed_bytes": 25662,
+            "uncompressed_sha256": "9309552714206bd536b3b7f37bf441828c41ef7046507c241a694c531d1dd60d"
+          }
+        }
+      },
+      {
+        "group": "group-16",
+        "retained_evidence": {
+          "schema": 1,
+          "storage_scope": "release-only",
+          "file_count": 28,
+          "source_bytes": 32393,
+          "manifest": {
+            "path": "group-evidence/group-16/manifest.json",
+            "sha256": "81bf4760c54ff3cbbafe71e7d646a0b940514cfadc3f0659b9eb179b7e9d1162",
+            "bytes": 13280,
+            "encoding": "identity",
+            "uncompressed_bytes": 13280,
+            "uncompressed_sha256": "81bf4760c54ff3cbbafe71e7d646a0b940514cfadc3f0659b9eb179b7e9d1162"
+          }
+        }
+      }
+    ],
+    "cleanup_pending": []
+  },
+  "self_review": "İlk GREEN'deki 17 vaka, ikinci RED ve GREEN'de günlük baytlarıyla eşit.\nİlk sabit RED SHA-256 390df551896b5925afca68d0d0760e4c7dc640ec3402c0278dfb8d1bcf2f9284\nOptiScaler/misc/IdentifyGpu.cpp e36f496005c19bf89cf8978009ec1239f615e22ae435c6b37d001065bd0b77c1 4b48412652e2d1ae0bbc571a3fe757d144d40e4fce3cbf0d163c75c5a0e9aecb\ntests/d3d12_probe_serialization.cpp.in 7c8cee14ac92fa2c47f9fadd9012f195e4e61c88eee614e7cce3b2f6fdd2cf36 d80976187cadcb93e1fc3821deb7db02cf0a6e9d0356103dd069adfd406e1b09\ntests/test_d3d12_probe_serialization.py 65be7da1d9f45fab5d8c41b1d29660791e0a40e48858c6b190eff8184c9aea12 5c2e9a61af7415a658198b2448be825a1669947ccd8a4ab6db00d6d8f45749fa\nHedefli koşular 111 dosya, en büyük 60705, toplam 356912 bayt.\n",
+  "canonical_cpu_attempt2_pending": true,
+  "scoped_rereview_pending": true,
   "windows_executed": false,
   "physical_gpu_executed": false,
   "game_executed": false

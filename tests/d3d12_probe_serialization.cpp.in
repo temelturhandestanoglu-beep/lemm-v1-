@@ -129,6 +129,7 @@ struct Case {
     bool nullOutput = false;
     bool failure = false;
     bool nested = false;
+    bool gameFirst = false;
 
     bool wraps() const { return route == Route::Api || route == Route::Factory; }
     bool api() const { return route == Route::Api || route == Route::ApiHost || route == Route::OpenGl; }
@@ -166,9 +167,16 @@ struct Timeline {
     bool postEntered = false;
     bool openProbe = false;
     bool openPost = false;
+    bool gameNativePaused = false;
+    bool probeAtCreate = false;
+    bool sampleGameClassification = false;
+    bool foreignBeforeProbe = false;
+    bool foreignAtProbeWait = false;
     unsigned order = 0;
     unsigned probeBoundaryDone = 0;
     unsigned gameNativeEnter = 0;
+    unsigned gameNativeReturn = 0;
+    unsigned probeNativeEnter = 0;
     unsigned probeNativeCalls = 0;
     unsigned apiCalls = 0;
     unsigned factoryCalls = 0;
@@ -218,6 +226,12 @@ struct Timeline {
             gameNativeEnter = ++order;
         changed.notify_all();
     }
+
+    void RecordOrder(unsigned Timeline::*event)
+    {
+        std::scoped_lock lock(mutex);
+        this->*event = ++order;
+    }
 } timeline;
 
 enum class GameQuirk { CreateSLOnThe2ndDevice };
@@ -234,6 +248,8 @@ struct State {
 };
 bool operator&(unsigned value, GameQuirk) { return value != 0; }
 unsigned& operator|=(unsigned& value, PostCode code) { return value |= static_cast<unsigned>(code); }
+
+// @VULKAN_CLASSIFICATION@
 
 enum class SkipSpoofType { Global, Thread };
 struct SkipSpoof {
@@ -449,6 +465,15 @@ HRESULT NativeGameResult(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID iid,
         assert(SkipSpoof::depth == unsigned(scenario->intel && !scenario->nullOutput));
         assert(State::creatingD3DDevice == (!scenario->intel || !scenario->api() || scenario->nullOutput));
     }
+    if (scenario->gameFirst)
+    {
+        timeline.foreignBeforeProbe = IsForeignCreate();
+        timeline.Signal(&Timeline::gameNativePaused);
+        if (!timeline.Wait(&Timeline::sampleGameClassification))
+            std::abort();
+        timeline.foreignAtProbeWait = IsForeignCreate();
+        timeline.RecordOrder(&Timeline::gameNativeReturn);
+    }
     if (!output)
     {
         assert(scenario->nullOutput);
@@ -476,6 +501,8 @@ HRESULT NativeApi(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID iid, void**
         assert(adapter == &probeAdapter && level == D3D_FEATURE_LEVEL_12_0 && iid == Interface::Device && output);
         assert(State::creatingD3DDevice && State::Instance().vulkanSkipHooks && SkipSpoof::depth == 1);
         ++timeline.probeNativeCalls;
+        if (scenario->gameFirst)
+            timeline.RecordOrder(&Timeline::probeNativeEnter);
         if (scenario->phase == PauseAt::NativeProbeCreate)
             timeline.PauseProbe();
         device.AddRef();
@@ -491,6 +518,57 @@ HRESULT NativeApi(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID iid, void**
         return hkCreateDevice(&d3d12Factory, adapter, level, iid, output);
     }
     return NativeGameResult(adapter, level, iid, output);
+}
+
+void RunProbe()
+{
+    inProbe = true;
+    IdentifyGpu::updateD3d12Capabilities();
+}
+
+int TestGameFirst(const char* name)
+{
+    HRESULT result = S_OK;
+    void* output = nullptr;
+    std::thread game([&]{
+        result = hkCreateDevice(&d3d12Factory, &gameAdapter, D3D_FEATURE_LEVEL_12_0, Interface::Device, &output);
+    });
+    const bool gamePaused = timeline.Wait(&Timeline::gameNativePaused);
+    const auto gameLock = ProbeLockState<IdentifyGpu>();
+    timeline.Signal(&Timeline::openProbe);
+    std::thread probe(RunProbe);
+    const bool probeArrived = timeline.Wait(&Timeline::probeAtCreate);
+
+    // With a game-held lock, the arrival event orders the sample before the
+    // probe can advance. For pre-B4 or a missing game lock, wait for the
+    // probe to restore the non-atomic process flag before reading it.
+    if (gameLock != LockState::Held)
+        probe.join();
+    timeline.Signal(&Timeline::sampleGameClassification);
+    game.join();
+    if (probe.joinable())
+        probe.join();
+
+    const bool serialized = timeline.gameNativeReturn < timeline.probeNativeEnter;
+    const bool ordered = timeline.gameNativeEnter < timeline.probeNativeEnter &&
+        (gameLock == LockState::Absent ? !serialized : gameLock == LockState::Held && serialized);
+    const bool callsOk = timeline.factoryCalls == 1 && timeline.probeNativeCalls == 1 &&
+        timeline.gameDredCalls == 1 && timeline.gameSubmissionCalls == 1 && timeline.hookToDeviceCalls == 0;
+    const bool stateOk = result == E_FAIL && !output && !_d3d12Captured &&
+        !State::Instance().vulkanSkipHooks && !State::Instance().currentD3D12Device &&
+        State::Instance().d3d12Devices.empty() &&
+        IdentifyGpu::getPrimaryGpu().realFsr4Support == FSR4Support::FP8;
+    const bool ownershipOk = amdFactories == 0 && amdIntrinsics == 0 && amdChecks == 1 &&
+        dxgi.refs == 1 && probeAdapter.refs == 1 && device.refs == 1 && device.Release() == 0;
+    const bool passed = gamePaused && probeArrived && ordered && callsOk && stateOk && ownershipOk &&
+        !timeline.foreignBeforeProbe && !timeline.foreignAtProbeWait;
+    std::printf("%s %s game_paused=%d probe_arrived=%d game_mutex_held=%d serialized=%d "
+                "foreign_before_probe=%d foreign_at_probe_wait=%d game_native_return=%u probe_native_enter=%u "
+                "factory_native=%u probe_native=%u calls=%d state=%d ownership=%d\n",
+                passed ? "PASS" : "FAIL", name, gamePaused, probeArrived, gameLock == LockState::Held, serialized,
+                timeline.foreignBeforeProbe, timeline.foreignAtProbeWait, timeline.gameNativeReturn,
+                timeline.probeNativeEnter, timeline.factoryCalls, timeline.probeNativeCalls, callsOk, stateOk, ownershipOk);
+    return passed ? 0 : 1;
 }
 
 int main(int argc, char** argv)
@@ -514,6 +592,7 @@ int main(int argc, char** argv)
         else if (flag == "failure") input.failure = true;
         else if (flag == "nested") input.nested = true;
         else if (flag == "probe-create") input.phase = PauseAt::NativeProbeCreate;
+        else if (flag == "game-first") input.gameFirst = true;
         else return 2;
     }
     scenario = &input;
@@ -531,10 +610,10 @@ int main(int argc, char** argv)
     // simultaneous write to the production global bool.
     _creatingD3D12Device = input.route == Route::ForeignEarly;
 
-    std::thread probe([]{
-        inProbe = true;
-        IdentifyGpu::updateD3d12Capabilities();
-    });
+    if (input.gameFirst)
+        return TestGameFirst(argv[1]);
+
+    std::thread probe(RunProbe);
     const bool probePaused = timeline.Wait(&Timeline::probePaused);
     HRESULT result = E_FAIL;
     void* captured = nullptr;

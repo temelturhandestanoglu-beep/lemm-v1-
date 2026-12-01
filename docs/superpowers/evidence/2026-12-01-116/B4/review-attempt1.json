@@ -1,0 +1,74 @@
+{
+  "candidate": "feba4a66a7925f72db4db51706102f0e9ca4d22f",
+  "spec": "explicit conditions met",
+  "quality": "Needs fixes",
+  "critical": 0,
+  "important": 1,
+  "minor": 0,
+  "cases": [
+    {
+      "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+      "command": "python3 -B reverse-review.py red",
+      "compile_exit": 0,
+      "run_exit": 0,
+      "output": "foreign_before_probe=0 foreign_before_game_returns=0 probe_finished_during_game=1 game_holds_probe_mutex=0 factory_native=1 probe_native=1\ncompile=0 exit=0\n"
+    },
+    {
+      "revision": "feba4a66a7925f72db4db51706102f0e9ca4d22f",
+      "command": "python3 -B reverse-review.py green",
+      "compile_exit": 0,
+      "run_exit": 1,
+      "output": "foreign_before_probe=0 foreign_before_game_returns=1 probe_finished_during_game=0 game_holds_probe_mutex=1 factory_native=1 probe_native=1\ncompile=0 exit=1\n"
+    }
+  ],
+  "raw_files": [
+    {
+      "path": "reverse-review-build-first.log",
+      "bytes": 1246,
+      "sha256": "69fc07219d4bd63b006ebf146facb29dc8162db6f5136187812a65abe7b99931"
+    },
+    {
+      "path": "reverse-review-green.cpp",
+      "bytes": 53861,
+      "sha256": "f5066eceb74bb874c050d19cdef4f424e333e8b6ddb984dead8152e286c1e32d"
+    },
+    {
+      "path": "reverse-review-green.log",
+      "bytes": 156,
+      "sha256": "d7e6080541112fdfb7d1e9de86ab3e4d104eefab1a6868e1c4c29b2d2d0f3009"
+    },
+    {
+      "path": "reverse-review-lsan.log",
+      "bytes": 239,
+      "sha256": "b7ec3cc42a5172065e0b91a3526bec200a13c97c1c8241b7a9b4277d520f7580"
+    },
+    {
+      "path": "reverse-review-red.cpp",
+      "bytes": 52744,
+      "sha256": "0ddd90d6d5e4f8e0d4edf4c2d407c7479f69862271ac971916b64fd432a5ad40"
+    },
+    {
+      "path": "reverse-review-red.log",
+      "bytes": 156,
+      "sha256": "a4dafff3221afb217b38a305527817a68fa0a1b07bb46b98f54bf75255818feb"
+    },
+    {
+      "path": "reverse-review.cpp",
+      "bytes": 53466,
+      "sha256": "fee65afbc67ec4ef8fd78b5b5d8a1d5388ea2b9e25f9d25f33e61ed6f3396165"
+    },
+    {
+      "path": "reverse-review.py",
+      "bytes": 4056,
+      "sha256": "85fb112c2533009be12817cd638c9ce5848d2d504c27e089dc723238093e4369"
+    },
+    {
+      "path": "review.md",
+      "bytes": 7124,
+      "sha256": "fb672c9232abb07442e36368e578a88f798c4ff92b229d5e0ec010180122759b"
+    }
+  ],
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}
