@@ -1,0 +1,409 @@
+{
+  "schema": 1,
+  "item": "A2",
+  "status": "YAPILMADI",
+  "reason": "İş emri A2.2, FGHooks::CreateSwapChainForCoreWindow içinde scResult == false başarısızlık yoluna değişiklik istiyor. Bu giriş ve dal hem tam 1.1.5 tabanında hem aktif kaynakta yok. Mevcut DxgiFactoryHooks CoreWindow farklı imza ve doğrudan native HRESULT akışına sahip. İş emri satır 4–6 gereği madde yapı eksikliğinde durduruldu; eşdeğer üretilmedi.",
+  "baseline_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "active_revision": "67e73995f87c9a0179519e76a9d293d29efc6d47",
+  "baseline_tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
+  "active_tree": "ca96524f1d35d42cb113ff562ef249040d2b8971",
+  "source_root": "/workspace/lemmylevni-src",
+  "working_tree_clean_at_inspection": true,
+  "production_changes": {
+    "a2_changed_production_lines": 0,
+    "a2_changed_production_files": [],
+    "statement": "A2 kapsamında hiçbir üretim satırı değiştirilmedi."
+  },
+  "targeted_tests": {
+    "red_executions": 0,
+    "green_executions": 0,
+    "reason": "Yapı eksikliğinde, A2 uygulaması ve hedef test çalıştırması başlamadan durduruldu.",
+    "red_result": null,
+    "green_result": null
+  },
+  "execution_scope": {
+    "read_only_source_inspection": true,
+    "source_build_executed": false,
+    "tests_executed_by_this_inspection": false,
+    "windows_executed": false,
+    "gpu_executed": false,
+    "game_executed": false,
+    "cpu53_acceptance": "Bu rapor 53 CPU grubu kabulü değildir; ana ajan tarafından daha sonra yapılacak."
+  },
+  "instruction": {
+    "path": "/workspace/scratch/fd8a2e7ada80/upload/ChatGPT-Talimat-Lemmylevni-1.1.6.md",
+    "sha256": "9f070670e95dadc682c0dbcce7804834e78bf31e6f8c1d89898786935d5aa818",
+    "evidence": [
+      {
+        "lines": [
+          4,
+          6
+        ],
+        "finding": "Uygulanamayan adımda maddeyi durdurma kuralı",
+        "snippet": "paketlemek**. Alternatif önerme, kapsam genişletme. Bir adım burada yazıldığı gibi uygulanamıyorsa (metin\nbulunamıyor, imza farklı, derlenmiyor, kaynak commit'teki yapı bizde yok) en yakın eşdeğerini uydurma. O maddeyi\ndurdur, dosya ve satırla raporla, sonraki maddeye geç.\n",
+        "snippet_sha256": "9535b1ab4374e40806c33ac7a87af505511eef84f7afc6d8d8659dfdb2160d84"
+      },
+      {
+        "lines": [
+          110,
+          113
+        ],
+        "finding": "A2.2 tam giriş/dal talebi",
+        "snippet": "2. Hata sonrası `State::Instance().currentWrappedSwapchain`, `currentSwapchain`, `currentRealSwapchain` ve\n   `currentFGSwapchain` yok edilen iç swapchain'i (ya da onun sarmalayıcısını) gösteriyorsa `nullptr` yapılır. Bunu\n   `FGHooks::CreateSwapChainForHwnd` (ve `CreateSwapChain`, `CreateSwapChainForCoreWindow`) başarısız dönüş\n   yolunda, `scResult == false` iken yap.\n",
+        "snippet_sha256": "7dc18c0642fda47418ac0ca67a9251b3d210600eff49a9fa1ce7ffbd102dc658"
+      }
+    ]
+  },
+  "source_files": [
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.h",
+      "absolute_path": "/workspace/lemmylevni-src/OptiScaler/hooks/FG_Hooks.h",
+      "baseline_sha256": "505442ec6587baa26eaa221fdbce2477c40b5daefe57921f3673b95b5ad0d8dc",
+      "active_sha256": "505442ec6587baa26eaa221fdbce2477c40b5daefe57921f3673b95b5ad0d8dc",
+      "working_tree_sha256": "505442ec6587baa26eaa221fdbce2477c40b5daefe57921f3673b95b5ad0d8dc",
+      "all_three_byte_identical": true
+    },
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.cpp",
+      "absolute_path": "/workspace/lemmylevni-src/OptiScaler/hooks/FG_Hooks.cpp",
+      "baseline_sha256": "575bcaecdd7d5f1d2b38f873a7370759e124794727f14766070abffbbb4087ae",
+      "active_sha256": "575bcaecdd7d5f1d2b38f873a7370759e124794727f14766070abffbbb4087ae",
+      "working_tree_sha256": "575bcaecdd7d5f1d2b38f873a7370759e124794727f14766070abffbbb4087ae",
+      "all_three_byte_identical": true
+    },
+    {
+      "path": "OptiScaler/hooks/DxgiFactory_Hooks.h",
+      "absolute_path": "/workspace/lemmylevni-src/OptiScaler/hooks/DxgiFactory_Hooks.h",
+      "baseline_sha256": "e8af181ea26729ef09606fd82198383b3b689bcbb2ff0a5b041cfde6cec3f46d",
+      "active_sha256": "e8af181ea26729ef09606fd82198383b3b689bcbb2ff0a5b041cfde6cec3f46d",
+      "working_tree_sha256": "e8af181ea26729ef09606fd82198383b3b689bcbb2ff0a5b041cfde6cec3f46d",
+      "all_three_byte_identical": true
+    },
+    {
+      "path": "OptiScaler/hooks/DxgiFactory_Hooks.cpp",
+      "absolute_path": "/workspace/lemmylevni-src/OptiScaler/hooks/DxgiFactory_Hooks.cpp",
+      "baseline_sha256": "9c5da99f58adb77ce8aa14cd8a77147abb6b3137857e1fc1c4b64bc5eb413c30",
+      "active_sha256": "9c5da99f58adb77ce8aa14cd8a77147abb6b3137857e1fc1c4b64bc5eb413c30",
+      "working_tree_sha256": "9c5da99f58adb77ce8aa14cd8a77147abb6b3137857e1fc1c4b64bc5eb413c30",
+      "all_three_byte_identical": true
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.h",
+      "absolute_path": "/workspace/lemmylevni-src/OptiScaler/framegen/xefg/XeFG_Dx12.h",
+      "baseline_sha256": "32e38e1cad271488221cd17189a12beee21e20ada07ec380a7f32f8dc1194bbf",
+      "active_sha256": "32e38e1cad271488221cd17189a12beee21e20ada07ec380a7f32f8dc1194bbf",
+      "working_tree_sha256": "32e38e1cad271488221cd17189a12beee21e20ada07ec380a7f32f8dc1194bbf",
+      "all_three_byte_identical": true
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.cpp",
+      "absolute_path": "/workspace/lemmylevni-src/OptiScaler/framegen/xefg/XeFG_Dx12.cpp",
+      "baseline_sha256": "d9101f74e24470be9e4b92462acf95af7feaef1f96bac7e1bc24314bb3c523cd",
+      "active_sha256": "d9101f74e24470be9e4b92462acf95af7feaef1f96bac7e1bc24314bb3c523cd",
+      "working_tree_sha256": "d9101f74e24470be9e4b92462acf95af7feaef1f96bac7e1bc24314bb3c523cd",
+      "all_three_byte_identical": true
+    },
+    {
+      "path": "OptiScaler/State.h",
+      "absolute_path": "/workspace/lemmylevni-src/OptiScaler/State.h",
+      "baseline_sha256": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+      "active_sha256": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+      "working_tree_sha256": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+      "all_three_byte_identical": true
+    }
+  ],
+  "evidence": [
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.h",
+      "baseline_lines": [
+        15,
+        21
+      ],
+      "active_lines": [
+        15,
+        21
+      ],
+      "finding": "FGHooks yalnız CreateSwapChain ve CreateSwapChainForHwnd ilan ediyor.",
+      "snippet": "    static HRESULT CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI_SWAP_CHAIN_DESC* pDesc,\n                                   IDXGISwapChain** ppSwapChain);\n\n    static HRESULT CreateSwapChainForHwnd(IDXGIFactory* This, IUnknown* pDevice, HWND hWnd,\n                                          DXGI_SWAP_CHAIN_DESC1* pDesc,\n                                          DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,\n                                          IDXGIOutput* pRestrictToOutput, IDXGISwapChain1** ppSwapChain);\n",
+      "snippet_sha256": "1f70f322d23cd3547f4ceb9ec9bda45f7a4453244f5915bc67ce58a551cf278c"
+    },
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.cpp",
+      "baseline_lines": [
+        346,
+        347
+      ],
+      "active_lines": [
+        346,
+        347
+      ],
+      "finding": "Mevcut legacy FGHooks imzası.",
+      "snippet": "HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI_SWAP_CHAIN_DESC* pDesc,\n                                 IDXGISwapChain** ppSwapChain)\n",
+      "snippet_sha256": "5776e75306b4fd5ad7cda42242a1ffeb523fd7e88a391ea290650e7d85991f98"
+    },
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.cpp",
+      "baseline_lines": [
+        419,
+        420
+      ],
+      "active_lines": [
+        419,
+        420
+      ],
+      "finding": "Legacy yolunda scResult bulunuyor; başarısız son dönüş satır 468.",
+      "snippet": "    auto fg = State::Instance().currentFG;\n    bool scResult = false;\n",
+      "snippet_sha256": "92660cc426044adca7df8f38153350ac74b5c4c87beafb556f2b7a5c02f57e0a"
+    },
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.cpp",
+      "baseline_lines": [
+        463,
+        468
+      ],
+      "active_lines": [
+        463,
+        468
+      ],
+      "finding": "Legacy başarı S_OK; aksi halde E_INVALIDARG.",
+      "snippet": "        SetFGSwapchain(*ppSwapChain, pDesc->OutputWindow);\n\n        return S_OK;\n    }\n\n    return E_INVALIDARG;\n",
+      "snippet_sha256": "f891f939c537e24cbe4850285534e18e973f32a4c82ec8d5aac46ee0ddacc290"
+    },
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.cpp",
+      "baseline_lines": [
+        471,
+        473
+      ],
+      "active_lines": [
+        471,
+        473
+      ],
+      "finding": "Mevcut Hwnd FGHooks imzası; HWND ve değiştirilebilir desc/fullscreen parametreleri.",
+      "snippet": "HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevice, HWND hWnd,\n                                        DXGI_SWAP_CHAIN_DESC1* pDesc, DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,\n                                        IDXGIOutput* pRestrictToOutput, IDXGISwapChain1** ppSwapChain)\n",
+      "snippet_sha256": "e5c8072bb69daf527a43a8692413b9a23147761171b2458083ef9398ab1d3d84"
+    },
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.cpp",
+      "baseline_lines": [
+        545,
+        546
+      ],
+      "active_lines": [
+        545,
+        546
+      ],
+      "finding": "Hwnd yolunda scResult bulunuyor; başarısız son dönüş satır 595.",
+      "snippet": "    auto fg = State::Instance().currentFG;\n    bool scResult = false;\n",
+      "snippet_sha256": "92660cc426044adca7df8f38153350ac74b5c4c87beafb556f2b7a5c02f57e0a"
+    },
+    {
+      "path": "OptiScaler/hooks/FG_Hooks.cpp",
+      "baseline_lines": [
+        590,
+        595
+      ],
+      "active_lines": [
+        590,
+        595
+      ],
+      "finding": "Hwnd başarı S_OK; aksi halde E_INVALIDARG.",
+      "snippet": "        SetFGSwapchain((IDXGISwapChain*) *ppSwapChain, hWnd);\n\n        return S_OK;\n    }\n\n    return E_INVALIDARG;\n",
+      "snippet_sha256": "bb0926264fe36334cd11e828a1c0ecb492ba63bba99dc33f9fe0e98c06d37840"
+    },
+    {
+      "path": "OptiScaler/hooks/DxgiFactory_Hooks.h",
+      "baseline_lines": [
+        48,
+        50
+      ],
+      "active_lines": [
+        48,
+        50
+      ],
+      "finding": "CoreWindow ilanı FGHooks içinde değil, DxgiFactoryHooks içinde.",
+      "snippet": "    static HRESULT CreateSwapChainForCoreWindow(IDXGIFactory2* realFactory, IUnknown* pDevice, IUnknown* pWindow,\n                                                const DXGI_SWAP_CHAIN_DESC1* pDesc, IDXGIOutput* pRestrictToOutput,\n                                                IDXGISwapChain1** ppSwapChain);\n",
+      "snippet_sha256": "457955377b5373edb8b5a790b1b2340f86b429d19fc0b70a463ec248b226cf61"
+    },
+    {
+      "path": "OptiScaler/hooks/DxgiFactory_Hooks.cpp",
+      "baseline_lines": [
+        1239,
+        1241
+      ],
+      "active_lines": [
+        1239,
+        1241
+      ],
+      "finding": "CoreWindow farklı imza: IDXGIFactory2*, IUnknown* pWindow, const desc; fullscreen parametresi yok.",
+      "snippet": "HRESULT DxgiFactoryHooks::CreateSwapChainForCoreWindow(IDXGIFactory2* realFactory, IUnknown* pDevice, IUnknown* pWindow,\n                                                       const DXGI_SWAP_CHAIN_DESC1* pDesc,\n                                                       IDXGIOutput* pRestrictToOutput, IDXGISwapChain1** ppSwapChain)\n",
+      "snippet_sha256": "85419534a9ea21624fb4bb7891beb3d5246fe4221b9bfcc37dd0f8ea57f63f5f"
+    },
+    {
+      "path": "OptiScaler/hooks/DxgiFactory_Hooks.cpp",
+      "baseline_lines": [
+        1304,
+        1313
+      ],
+      "active_lines": [
+        1304,
+        1313
+      ],
+      "finding": "CoreWindow doğrudan özgün factory çağrısı ve HRESULT result kullanıyor; scResult dalı yok.",
+      "snippet": "    HRESULT result = E_FAIL;\n    {\n        ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};\n        result =\n            o_CreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);\n        if (SUCCEEDED(result) && *ppSwapChain != nullptr)\n            BindDanielNativeResult(*ppSwapChain, pDevice);\n    }\n\n    if (result == S_OK)\n",
+      "snippet_sha256": "fff80b5b26fee96053468f6156d6d7d3c1dff7fe2c7132df54ee55707f95b0f3"
+    },
+    {
+      "path": "OptiScaler/hooks/DxgiFactory_Hooks.cpp",
+      "baseline_lines": [
+        1352,
+        1355
+      ],
+      "active_lines": [
+        1352,
+        1355
+      ],
+      "finding": "CoreWindow özgün HRESULT result ile dönüyor.",
+      "snippet": "    }\n\n    return result;\n}\n",
+      "snippet_sha256": "e595f55e4b19327ee7f300c71cd68407e66b8986412aacebb5e200323e25bb5e"
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.h",
+      "baseline_lines": [
+        88,
+        90
+      ],
+      "active_lines": [
+        88,
+        90
+      ],
+      "finding": "DestroySwapchainContext bool imzası gerçekten mevcut; bu kısım yapı eksikliği değil.",
+      "snippet": "    bool CreateSwapchainContext(ID3D12Device* device);\n    bool PrepareSwapchainInitialization();\n    bool DestroySwapchainContext();\n",
+      "snippet_sha256": "d986f64458f9d42d9e9bda4c8371aecd993bdba8abc46e1246e1675ca9996b15"
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.cpp",
+      "baseline_lines": [
+        145,
+        155
+      ],
+      "active_lines": [
+        145,
+        155
+      ],
+      "finding": "_interpolationFailed factory giriş kapısında okunmuyor; yeniden denememe davranışı mevcut değil.",
+      "snippet": "bool XeFG_Dx12::CanEnterSwapchainFactory(bool hasPublishedSwapchain) const\n{\n    return !_destroyCallInProgress.load(std::memory_order_acquire) &&\n           (!_swapchainDestroyUncertain || (!hasPublishedSwapchain && !_swapChainContextReady));\n}\n\nbool XeFG_Dx12::PrepareSwapchainInitialization()\n{\n    // An uncertain initialized proxy requires explicit retirement. A partial\n    // startup can retry its existing cleanup before allocating a fresh handle.\n    return CanEnterSwapchainFactory(false) && (!_swapchainDestroyUncertain || DestroySwapchainContext());\n",
+      "snippet_sha256": "99d432fc689b0d615b84420f79f4ff33dd21432387d90af36617f56caf7d102e"
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.cpp",
+      "baseline_lines": [
+        555,
+        560
+      ],
+      "active_lines": [
+        555,
+        560
+      ],
+      "finding": "Legacy init hata dalı mevcut.",
+      "snippet": "    if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)\n    {\n        LOG_ERROR(\"D3D12InitFromSwapChainDesc error: {} ({:X})\", magic_enum::enum_name(result), (UINT) result);\n        ResetPublishedState();\n        PublishTelemetryFailure(Lemmylevni::Telemetry::Issue::XeFgInitialization);\n        return false;\n",
+      "snippet_sha256": "9184dc232e851eaf0be429daf3dda31c1306b6f03d77b510b336b29abd6452a5"
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.cpp",
+      "baseline_lines": [
+        567,
+        572
+      ],
+      "active_lines": [
+        567,
+        572
+      ],
+      "finding": "Legacy GetPtr hata dalı mevcut.",
+      "snippet": "    if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)\n    {\n        LOG_ERROR(\"D3D12GetSwapChainPtr error: {} ({})\", magic_enum::enum_name(result), (UINT) result);\n        ResetPublishedState();\n        PublishTelemetryFailure(Lemmylevni::Telemetry::Issue::XeFgInitialization);\n        return false;\n",
+      "snippet_sha256": "c75df8864b2faef3e5660dc76140f1f010b81b3cb2346956edceda7207c43bb9"
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.cpp",
+      "baseline_lines": [
+        716,
+        721
+      ],
+      "active_lines": [
+        716,
+        721
+      ],
+      "finding": "Hwnd init hata dalı mevcut.",
+      "snippet": "    if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)\n    {\n        LOG_ERROR(\"D3D12InitFromSwapChainDesc error: {} ({})\", magic_enum::enum_name(result), (UINT) result);\n        ResetPublishedState();\n        PublishTelemetryFailure(Lemmylevni::Telemetry::Issue::XeFgInitialization);\n        return false;\n",
+      "snippet_sha256": "389b7be95e3b5c3a6934989e7fd42657619be4270abfc6292de64df8dfe0c0f3"
+    },
+    {
+      "path": "OptiScaler/framegen/xefg/XeFG_Dx12.cpp",
+      "baseline_lines": [
+        728,
+        733
+      ],
+      "active_lines": [
+        728,
+        733
+      ],
+      "finding": "Hwnd GetPtr hata dalı mevcut.",
+      "snippet": "    if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)\n    {\n        LOG_ERROR(\"D3D12GetSwapChainPtr error: {} ({})\", magic_enum::enum_name(result), (UINT) result);\n        ResetPublishedState();\n        PublishTelemetryFailure(Lemmylevni::Telemetry::Issue::XeFgInitialization);\n        return false;\n",
+      "snippet_sha256": "c75df8864b2faef3e5660dc76140f1f010b81b3cb2346956edceda7207c43bb9"
+    },
+    {
+      "path": "OptiScaler/State.h",
+      "baseline_lines": [
+        471,
+        474
+      ],
+      "active_lines": [
+        471,
+        474
+      ],
+      "finding": "İstenen dört State işaretçisi gerçekten mevcut.",
+      "snippet": "    IDXGISwapChain* currentSwapchain = nullptr;\n    IDXGISwapChain* currentWrappedSwapchain = nullptr;\n    IDXGISwapChain* currentRealSwapchain = nullptr;\n    IDXGISwapChain* currentFGSwapchain = nullptr;\n",
+      "snippet_sha256": "94272d525be0d320e97ad0b372cb8a7b3f9ee9f25f4178064c341af4d3a95210"
+    }
+  ],
+  "absence_checks": [
+    {
+      "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+      "query": "FGHooks::CreateSwapChainForCoreWindow",
+      "scope": [
+        "OptiScaler",
+        "tools",
+        "tests"
+      ],
+      "git_grep_exit_code": 1,
+      "matches": []
+    },
+    {
+      "revision": "67e73995f87c9a0179519e76a9d293d29efc6d47",
+      "query": "FGHooks::CreateSwapChainForCoreWindow",
+      "scope": [
+        "OptiScaler",
+        "tools",
+        "tests"
+      ],
+      "git_grep_exit_code": 1,
+      "matches": []
+    }
+  ],
+  "core_window_body": {
+    "path": "OptiScaler/hooks/DxgiFactory_Hooks.cpp",
+    "baseline_lines": [
+      1239,
+      1355
+    ],
+    "active_lines": [
+      1239,
+      1355
+    ],
+    "sha256": "b093a8e82662c0a22afa53d26119db0fbe84d3030f06ccfd7f538b5511bd2db4",
+    "contains_scResult": false,
+    "contains_FGHooks_call": false,
+    "contains_XeFG": false
+  },
+  "interpretation": "Dört XeFG hata dalı, bool Destroy imzası ve State alanları mevcut. Durdurmanın belirleyici gerekçesi zorunlu üçüncü FGHooks girişinin yokluğu; eklenmesi istenen davranışın henüz bulunmaması tek başına gerekçe yapılmadı."
+}
