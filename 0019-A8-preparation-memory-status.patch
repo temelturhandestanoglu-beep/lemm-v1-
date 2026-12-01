@@ -1,0 +1,1409 @@
+From 0433461e856b521437e83e9e9f824efde6374de0 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 13:55:39 +0300
+Subject: [PATCH] A8: publish current Mochizuki memory refusal during
+ preparation
+
+Finish the second existing production candidate. Preserve retry and geometry policy while publishing the current admission status in cold/live preparation and active NR status. Restore the unchanged LmxxfBackend contract for the F5 comparison.
+
+Targeted prior run: 134/134 A8, 68/68 F5, 20/20 status cases. Full CPU acceptance is pending on this frozen commit; no Windows, physical GPU or game test claim.
+---
+ OptiScaler/dlssnr/amd/AmdBridge.cpp           |  34 +-
+ OptiScaler/dlssnr/amd/PresentExperimental.h   |  14 +-
+ OptiScaler/dlssnr/backend/LmxxfBackend.cpp    |   6 +-
+ OptiScaler/dlssnr/backend/NrLiveSwitch.h      |   1 +
+ .../mochizuki_runtime/MochizukiMemoryStatus.h |  45 ++-
+ .../mochizuki_runtime/MochizukiNrRuntime.cpp  |  47 ++-
+ .../2026-12-01-116/A8/attempt2-report.md      |  55 +++
+ .../2026-12-01-116/A8/attempt2-targeted.json  | 364 ++++++++++++++++++
+ tests/nr_oom_recovery25.cpp.in                |  20 +-
+ tests/nr_oom_recovery25_ui.cpp.in             | 234 +++++++++--
+ tests/test_fsr_admission_1472.py              |  12 +-
+ tests/test_nr_oom_recovery25.py               |  37 +-
+ 12 files changed, 813 insertions(+), 56 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A8/attempt2-report.md
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A8/attempt2-targeted.json
+
+diff --git a/OptiScaler/dlssnr/amd/AmdBridge.cpp b/OptiScaler/dlssnr/amd/AmdBridge.cpp
+index fc33d1d..0ee662f 100644
+--- a/OptiScaler/dlssnr/amd/AmdBridge.cpp
++++ b/OptiScaler/dlssnr/amd/AmdBridge.cpp
+@@ -50,6 +50,8 @@ std::mutex standDownMutex;
+ std::string standDown;
+ std::atomic<DlssNr::Backend::Host*> backend { nullptr };
+ std::atomic<DlssNr::Backend::LmxxfBackend*> mochiBackend{nullptr};
++// The pending facade is permanent, but its warning is eligible only for this selected generation.
++std::atomic<std::uint64_t> mochiPreparingRequest{0};
+ std::atomic<DlssNr::Backend::DanielNrBackend*> danielBackend{nullptr};
+ DlssNr::Backend::Live::Owner nrOwner;
+ unsigned int nrSourceHandle=0;
+@@ -847,6 +849,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
+     const bool nativeHandoff=rawRequest.kind==DlssNr::Backend::Kind::Mochizuki &&
+         requested.kind==DlssNr::Backend::Kind::Off;
+     if (!HasFiles() && !nativeHandoff) {
++        mochiPreparingRequest.store(0, std::memory_order_release);
+         event.reason=DlssNr::Backend::ActiveKindFromConfig()==DlssNr::Backend::Kind::Off
+             ? NrDiag::Reason::Disabled : NrDiag::Reason::RuntimeUnavailable;
+         return false;
+@@ -857,6 +860,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
+     // Off has no model/geometry preparation and must remain reachable while
+     // resolution is unstable or the last source has stopped producing frames.
+     if(requested.kind==DlssNr::Backend::Kind::Off){
++        mochiPreparingRequest.store(0, std::memory_order_release);
+         auto* pool=preSrSubmissions.load();auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
+         const bool settled=(!pool||pool->Quiescent()) && (!mochi||mochi->Quiescent()) && (!daniel||daniel->Quiescent());
+         if(nrOwner.Advance(requested,settled,[](auto){return false;},[&](auto old){
+@@ -1253,6 +1257,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
+     const auto* sourceFeature=State::Instance().currentFeature;
+     const auto sourceHandle=sourceFeature && sourceFeature->Handle()?sourceFeature->Handle()->Id:0;
+     if(nrOwner.CurrentSource().identity!=reinterpret_cast<std::uintptr_t>(params) || nrSourceHandle!=sourceHandle){
++        mochiPreparingRequest.store(0, std::memory_order_release);
+         if(nrSourceGeneration==UINT64_MAX){event.reason=NrDiag::Reason::InvalidInput;return true;}
+         nrSourceHandle=sourceHandle;
+         nrInputSession=FrameLifecycle::NewSession();
+@@ -1299,6 +1304,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
+     b=active==DlssNr::Backend::Kind::Daniel?static_cast<DlssNr::Backend::Host*>(daniel):
+         mochizuki?static_cast<DlssNr::Backend::Host*>(mochi):nullptr;
+     backend.store(b,std::memory_order_release);
++    mochiPreparingRequest.store(requested.kind==DlssNr::Backend::Kind::Mochizuki && nrOwner.Preparing(requested)
++        ? requested.generation : 0, std::memory_order_release);
+     if(daniel)daniel->SetActive(active==DlssNr::Backend::Kind::Daniel);
+     if(active==DlssNr::Backend::Kind::Daniel)
+         DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),true);
+@@ -1675,6 +1682,7 @@ void TraceContextRelease(unsigned int handle, bool after)
+         b->TraceBoundary(std::string(after ? "after" : "before") +
+                          " SR context release handle=" + std::to_string(handle));
+     if(after && handle && handle==nrSourceHandle && nrOwner.Cancel(nrOwner.CurrentSource())){
++        mochiPreparingRequest.store(0, std::memory_order_release);
+         ++preSrEpoch;nrSourceHandle=0;backend.store(nullptr);
+         if(auto* mochi=mochiBackend.load())mochi->SetLiveDemand(false);
+         if(auto* daniel=danielBackend.load())daniel->SetActive(false);
+@@ -1745,6 +1753,20 @@ std::string StandDownNote()
+     return standDown;
+ }
+ 
++static std::string PreSrMemoryWarning()
++{
++    namespace B = DlssNr::Backend;
++    const auto request = B::MochizukiFrameRequest(B::RequestedSelection());
++    if (request.kind!=B::Kind::Mochizuki || !Config::Instance()->DlssNrEnabled.value_or_default()) return {};
++    auto* mochi = mochiBackend.load(std::memory_order_acquire);
++    if (!mochi) return {};
++    if (backend.load(std::memory_order_acquire)==mochi)
++        return Lemmylevni::MochizukiMemoryStatus::Warning(mochi->Status());
++    if (mochiPreparingRequest.load(std::memory_order_acquire)==request.generation)
++        return Lemmylevni::MochizukiMemoryStatus::Warning(mochi->RuntimeStatus());
++    return {};
++}
++
+ std::string Status()
+ {
+     // The final image's status only while it is the path that runs: Mochizuki, no upscaler.
+@@ -1756,13 +1778,23 @@ std::string Status()
+         if (!message.empty())
+             return message;
+     }
++    if (auto warning = PreSrMemoryWarning(); !warning.empty()) return warning;
+     if (auto b = backend.load())
+         return b->Status();
+     return "AMD pre-SR: idle";
+ }
+ std::string MochizukiMemoryWarning()
+ {
+-    const auto current = Status();
++    if (!AmdPresentExperimental::IsTarget() || State::Instance().currentFeature ||
++        !DlssNr::Backend::PresentRuntimeSupported())
++    {
++        // Preserve bridge-message precedence without waiting for its log writer.
++        std::unique_lock l(messageMutex, std::try_to_lock);
++        if (!l || !message.empty()) return {};
++        l.unlock();
++        return PreSrMemoryWarning();
++    }
++    const auto current = AmdPresentExperimental::Status();
+     std::string_view reason = current;
+     // On the final-image path the same runtime status follows the guide summary.
+     constexpr std::string_view guideEnd = ", stabilized): ";
+diff --git a/OptiScaler/dlssnr/amd/PresentExperimental.h b/OptiScaler/dlssnr/amd/PresentExperimental.h
+index 14e47a1..356d4bd 100644
+--- a/OptiScaler/dlssnr/amd/PresentExperimental.h
++++ b/OptiScaler/dlssnr/amd/PresentExperimental.h
+@@ -44,6 +44,7 @@
+ #include "NrLayersCore.h"
+ #include "StallWatch.h"
+ #include <Config.h>
++#include "../backend/mochizuki_runtime/MochizukiMemoryStatus.h"
+ #include <State.h>
+ #include <Logger.h>
+ #include <wrl/client.h>
+@@ -665,7 +666,8 @@ struct Context
+     LmvEvidence::Correlation nrRequestKey{};
+     Lemmylevni::NrDiagnostics::CompletionLedger<16> nrCompletions;
+     bool UpdateNr(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,
+-                  DlssNr::LegacyFrame::SourceStamp source,const std::filesystem::path& directory)
++                  DlssNr::LegacyFrame::SourceStamp source,const std::filesystem::path& directory,
++                  bool* preparingMochizuki = nullptr)
+     {
+         GuideProgress::Scope progress(GuideDetail::NrSelection);
+         namespace B=DlssNr::Backend;
+@@ -752,6 +754,7 @@ struct Context
+             (request.kind!=B::Kind::Mochizuki && !mochizuki && mochiSession&&!mochiSession->Quiescent());
+         B::ObserveSelection(reinterpret_cast<std::uintptr_t>(this),nrOwner.PublishedKind(),
+             nrOwner.PublishedKind()!=request.kind || retiring,true);
++        if (preparingMochizuki) *preparingMochizuki = request.kind==B::Kind::Mochizuki && nrOwner.Preparing(request);
+         return !nrOwner.Draining() && profile.enabled && profile.present && active!=B::Kind::Off;
+     }
+     bool RetireNrSource(DlssNr::LegacyFrame::SourceStamp source)
+@@ -2177,7 +2180,9 @@ struct Context
+         f.danielEncodedSdr = DlssNr::LegacyFrame::DanielPresentSdr(transport, source, knownSdr);
+         settings.modelScale = std::clamp(settings.modelScale, 0.5f, 1.f);
+         settings.fixedSeed = true;
+-        const bool selectedNr=UpdateNr(f,settings,source,directory);
++        bool preparingMochizuki = false;
++        const bool selectedNr=UpdateNr(f,settings,source,directory,&preparingMochizuki);
++        const bool waitingMochizuki = neural && preparingMochizuki;
+         LmvEvidence::Context frameEvidence(selectedNr?LmvEvidence::Owner(nrRequestKey,nrOwner.Epoch()):LmvEvidence::Current());
+         neural = neural && selectedNr;
+         record = neural && (mochizuki || daniel);
+@@ -2736,14 +2741,17 @@ struct Context
+                     LOG_INFO("F5 güveni kaynak={}/{} kare={} bekleyen={} gecikmeliKabul={} kılavuzVerilmeyen={}",
+                         lastGuideFrame.source.identity,lastGuideFrame.source.generation,serial,f5AdmissionCounts.pending.total,
+                         f5AdmissionCounts.delayed.total,f5AdmissionCounts.fallback.total);
++                const auto memoryWarning = waitingMochizuki
++                    ? Lemmylevni::MochizukiMemoryStatus::Warning(mochiSession->RuntimeStatus()) : std::string();
+                 status = std::string("NR without upscaling (") +
+                          GuideMotionStatus(useF5,flowValid) +
+                          (lastDepthReal ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
+                          ", stabilized): " +
+                          (danielSourceBlocked ? std::string("Daniel NR: süreçte başka bir canlı kaynak etkin; gerçek kare kullanılıyor")
+                           : danielPrepareCooldown ? std::string("Daniel NR: başarısız hazırlık emekli ediliyor; yeniden deneme bekleniyor")
++                          : !memoryWarning.empty() ? memoryWarning
+                           : !neural     ? std::string("NR off, guides only")
+-                          : mochizuki ? mochizuki->Status()
++                          : mochizuki ? Lemmylevni::MochizukiMemoryStatus::Display(mochizuki->Status())
+                           : daniel ? daniel->Status()
+                                       : std::string("NR target is awaiting source preparation"));
+             } catch (const std::bad_alloc&) {
+diff --git a/OptiScaler/dlssnr/backend/LmxxfBackend.cpp b/OptiScaler/dlssnr/backend/LmxxfBackend.cpp
+index 56ca822..5a7eaff 100644
+--- a/OptiScaler/dlssnr/backend/LmxxfBackend.cpp
++++ b/OptiScaler/dlssnr/backend/LmxxfBackend.cpp
+@@ -7,7 +7,6 @@
+ #include "../submission/SubmissionTls.h"
+ #include "lmxxf_runtime/LmxxfNrApi.h"
+ #include "mochizuki_runtime/MochizukiNrControls.h"
+-#include "mochizuki_runtime/MochizukiMemoryStatus.h"
+ #include "LemmylevniFastStatus.h"
+ #include "LemmylevniControls.h"
+ #include "MochizukiFastHost.h"
+@@ -1895,10 +1894,7 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
+         // Building its network, or declining this frame; the reason goes to the menu, the details to its own log.
+         char err[256] {};
+         api->table.GetLastError(err, sizeof err);
+-        if (Lemmylevni::MochizukiMemoryStatus::IsWarning(err))
+-            SetStatus(err);
+-        else
+-            SetStatus((std::string("lmxxf: ") + err).c_str());
++        SetStatus((std::string("lmxxf: ") + err).c_str());
+         return nullptr;
+     }
+     if(frameRc==LMXXF_NR_OK){
+diff --git a/OptiScaler/dlssnr/backend/NrLiveSwitch.h b/OptiScaler/dlssnr/backend/NrLiveSwitch.h
+index b35cf19..d2fffa9 100644
+--- a/OptiScaler/dlssnr/backend/NrLiveSwitch.h
++++ b/OptiScaler/dlssnr/backend/NrLiveSwitch.h
+@@ -28,6 +28,7 @@ public:
+     Source CurrentSource()const{return source_;}
+     std::uint64_t Epoch()const{return epoch_;}
+     Phase CurrentPhase()const{return phase_;}
++    bool Preparing(Request request)const{return phase_==Phase::Create && requested_==request;}
+     bool Draining()const{return phase_!=Phase::Running && phase_!=Phase::Warmup;}
+     bool Follow(Source source){
+         if(source_==source)return false;
+diff --git a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h
+index 142832a..ab41500 100644
+--- a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h
++++ b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h
+@@ -1,14 +1,49 @@
+ #pragma once
++#include <string>
+ #include <string_view>
+ 
+ namespace Lemmylevni::MochizukiMemoryStatus
+ {
+-inline constexpr char InsufficientPrefix[] = "Mochizuki: ekran kartı belleği yetmedi (";
+-inline constexpr char RecoveryMargin[] =
+-    "Mochizuki: VRAM bütçesi sınırda; yeniden kurulum için 4–64 MiB güven payının oluşması bekleniyor";
++inline constexpr std::string_view Insufficient = "insufficient VRAM for ";
++inline constexpr std::string_view RecoveryMargin =
++    "VRAM bütçesi sınırda; yeniden kurulum için 4–64 MiB güven payının oluşması bekleniyor";
++inline constexpr std::string_view WarningPrefix = "Mochizuki: ekran kartı belleği yetmedi (";
++inline constexpr std::string_view Brand = "Mochizuki: ";
+ 
+-inline bool IsWarning(std::string_view status)
++inline bool IsBudgetRefusal(std::string_view reason)
+ {
+-    return status.starts_with(InsufficientPrefix) || status == RecoveryMargin;
++    return reason.starts_with(Insufficient) || reason == RecoveryMargin;
++}
++
++inline bool IsWarning(std::string_view text)
++{
++    return text.starts_with(WarningPrefix) || (text.starts_with(Brand) && text.substr(Brand.size()) == RecoveryMargin);
++}
++
++inline std::string Warning(std::string_view reason)
++{
++    constexpr std::string_view host = "mochizuki: ";
++    if (reason.starts_with(host)) reason.remove_prefix(host.size());
++    if (reason == RecoveryMargin) return std::string(Brand).append(reason);
++    if (!reason.starts_with(Insufficient)) return {};
++
++    constexpr std::string_view needMark = " (need ", freeMark = " MB, free ", budgetMark = " MB of a ";
++    const auto needAt = reason.find(needMark, Insufficient.size());
++    if (needAt == std::string_view::npos) return {};
++    reason.remove_prefix(needAt + needMark.size());
++    const auto freeAt = reason.find(freeMark);
++    if (freeAt == std::string_view::npos) return {};
++    const auto need = reason.substr(0, freeAt);
++    reason.remove_prefix(freeAt + freeMark.size());
++    const auto budgetAt = reason.find(budgetMark);
++    if (budgetAt == std::string_view::npos) return {};
++    return std::string(WarningPrefix).append("gereken ").append(need).append(" MB, boş ")
++        .append(reason.substr(0, budgetAt)).append(" MB). NR şu an çalışmıyor; bellek boşalınca yeniden denenir.");
++}
++
++inline std::string Display(std::string status)
++{
++    if (auto warning = Warning(status); !warning.empty()) return warning;
++    return status;
+ }
+ }
+diff --git a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp
+index ad22894..2dac684 100644
+--- a/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp
++++ b/OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp
+@@ -2150,6 +2150,7 @@ struct Session
+     std::atomic<uint32_t> historyCount { 0 };
+     std::mutex errorMutex;
+     char lastError[256] {};
++    char memoryAdmissionStatus[160] {};
+ 
+     Geometry geometry;
+     Footprint colourFootprint, motionFootprint, depthFootprint;
+@@ -2869,6 +2870,29 @@ struct Session
+         lastError[sizeof lastError - 1] = 0;
+     }
+ 
++    // The final decision for the current frame, including prepare-only work.
++    // A reclaim preview and GetInfo's historical last error cannot publish it.
++    void PublishMemoryAdmissionStatus(const char* reason)
++    {
++        std::lock_guard lock(errorMutex);
++        if (!Lemmylevni::MochizukiMemoryStatus::IsBudgetRefusal(reason))
++        {
++            memoryAdmissionStatus[0] = 0;
++            return;
++        }
++        std::strncpy(memoryAdmissionStatus, reason, sizeof memoryAdmissionStatus - 1);
++        memoryAdmissionStatus[sizeof memoryAdmissionStatus - 1] = 0;
++    }
++
++    bool ReadMemoryAdmissionStatus(char* buf, uint32_t chars)
++    {
++        std::lock_guard lock(errorMutex);
++        if (!memoryAdmissionStatus[0]) return false;
++        std::strncpy(buf, memoryAdmissionStatus, chars - 1);
++        buf[chars - 1] = 0;
++        return true;
++    }
++
+     // Legacy callback timing has no trustworthy completion identity.
+     void LogNetworkTime(const char* when)
+     {
+@@ -3151,17 +3175,12 @@ struct Session
+                 what, w, h, mb(need), mb(available), mb(usage), mb(budget), kVramBudgetShare * 100);
+             return true;
+         }
+-        namespace MemoryStatus = Lemmylevni::MochizukiMemoryStatus;
+-        if (decision == Lemmylevni::VramPressure::Decision::RecoveryMargin)
+-            why = MemoryStatus::RecoveryMargin;
+-        else
+-        {
+-            char text[160];
+-            std::snprintf(text, sizeof text,
+-                          "%sgereken %llu MB, boş %llu MB). NR şu an çalışmıyor; bellek boşalınca yeniden denenir.",
+-                          MemoryStatus::InsufficientPrefix, mb(need), mb(available));
+-            why = text;
+-        }
++        char text[160];
++        std::snprintf(text, sizeof text, "insufficient VRAM for %ux%u (need %llu MB, free %llu MB of a %llu MB budget)",
++                      w, h, mb(need), mb(available), mb(budget));
++        why = decision==Lemmylevni::VramPressure::Decision::RecoveryMargin
++            ? "VRAM bütçesi sınırda; yeniden kurulum için 4–64 MiB güven payının oluşması bekleniyor"
++            : text;
+         return false;
+     }
+ 
+@@ -4968,6 +4987,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
+         if (s)
+         {
+             s->DiscardRecoveryEvidence();
++            s->PublishMemoryAdmissionStatus("");
+             s->fastTelemetry.Block(fastAttempt, MOCHIZUKI_NR_FAST_INVALID_INPUT, GetTickCount64());
+         }
+         return Fail(LMXXF_NR_INVALID_ARGUMENT, "PrepareFrame: bad arguments");
+@@ -4977,6 +4997,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
+     if (fullJob)
+         job->first_pass_output = nullptr;
+     bool checkedRecoveryFrame = false;
++    bool memoryAdmissionRefused = false;
+     const int32_t result = Guard(
+         s,
+         [&]
+@@ -5246,6 +5267,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
+             s->BeginRecoveryFrame(key, g, model.enabled && model.apply_model && (!renodx || reno.nr_enabled));
+             if (!s->EnsureNetwork(key, g, colour, why))
+             {
++                memoryAdmissionRefused = true;
+                 s->geometryHold.oom.evidence = {};
+                 if (s->infoBuilding)
+                     s->fastTelemetry.Wait(fastAttempt, MOCHIZUKI_NR_FAST_NETWORK_BUILDING, GetTickCount64());
+@@ -5305,6 +5327,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
+             {
+                 if (!s->MakeGeometry(g, colour, why))
+                 {
++                    memoryAdmissionRefused = true;
+                     s->fastTelemetry.Block(fastAttempt, MOCHIZUKI_NR_FAST_BUFFERS_UNAVAILABLE, GetTickCount64());
+                     return Fail(LMXXF_NR_UNAVAILABLE, why.c_str());
+                 }
+@@ -5448,6 +5471,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
+             s->fastTelemetry.Prepared(fastAttempt, fastPlan, GetTickCount64());
+             return int32_t(LMXXF_NR_OK);
+         });
++    s->PublishMemoryAdmissionStatus(memoryAdmissionRefused ? g_lastError : "");
+     if (!checkedRecoveryFrame) s->DiscardRecoveryEvidence();
+     if (result != LMXXF_NR_OK)
+         s->fastTelemetry.PreparationFailed(fastAttempt, s->failed ? MOCHIZUKI_NR_FAST_SESSION_FAILED :
+@@ -5657,6 +5681,7 @@ int32_t GetStatus(void* context, char* buf, uint32_t chars)
+     if (!buf || !chars)
+         return Fail(LMXXF_NR_INVALID_ARGUMENT, "GetStatus: empty buffer");
+     auto* s = static_cast<Session*>(context);
++    if (s && !s->failed && s->ReadMemoryAdmissionStatus(buf, chars)) return LMXXF_NR_OK;
+     char text[256];
+     if (!s)
+         std::snprintf(text, sizeof text, "no session");
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A8/attempt2-report.md b/docs/superpowers/evidence/2026-12-01-116/A8/attempt2-report.md
+new file mode 100644
+index 0000000..7a708b4
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A8/attempt2-report.md
+@@ -0,0 +1,55 @@
++# A8 ikinci ve son üretim adayı
++
++**Uygulayıcı sonucu:** A8 hedefi **134/134**, mevcut F5/E2 kapalı davranışı **68/68** ve C3 durum satırı **20/20**. İkinci aday kaynakları donduruldu. Bağımsız inceleme ve tam CPU 53 kontrolörün kabul aşamasında. İlk adayın reddedildiği durumlar aşağıda ayrı, ham sonuçlar iki aday için de korunuyor.
++
++## Düzeltme
++
++1. Soğuk başlatma veya canlı devir sırasında gerçek `MochizukiNrPrepareModel` hazırlık çağrısının son bellek kararı, oturuma ait güncel ve kilitli bir durum metnine yazılır. `PrepareFrameImpl`, gerçek `EnsureNetwork` veya `MakeGeometry` sonucunda oluşan nedeni aktarır. Sonuç başarılıysa ya da güncel neden başka bir durumsa aktif metin temizlenir. Reclaim önizlemesi bu metne yazmaz. `GetStatus` bu kopyayı döndürür. Runtime `RememberError`, `GetLastError` ve `GetInfo.last_error` tarihçeleri kullanılmaya devam eder. Aktif uyarı bunlardan yenilenmez.
++2. Soğuk ve canlı hazırlıkta mevcut host akışı `PrepareModelWorker → Prepare → RefreshRuntimeStatus → SDK GetStatus → RuntimeStatus` yoluyla seçilen Mochizuki adayının güncel ret nedenini iki arayüze ulaştırır. Hazırlık sırasında route `Off` kalabilir. Present, sahibi `Create` aşamasında ve istek hâlâ güncelse uyarıyı gerçek durum yayınına ekler. Pre-SR, bekleyen facade için aynı `RuntimeStatus` kopyasını yalnız ilgili istek nesli etkinse okur. Başvuru kapanırsa veya source değişirse pre-SR uygunluk nesli silinir. Bu kopya kaydı değiştirmez ve model hazır sayılmaz.
++3. Etkin host'ta mevcut gerçek `Status()` nedeni kullanılır. İki yüzey de, güvenilen runtime ret metninden gereken/kalan sayısal MB değerini alıp aynı Türkçe uyarıyı üretir. NR menüsü mevcut `AmdBridge::Status()` çağrısını sürdürür. FPS, mevcut Lemmylevni durum satırı ve NR açıkken uyarıyı ekler. Gözlem tarihçesi `observationDetail → NrContinuity.lastProblem` tanı işlevinde kalır. `RecoveryMargin` ayrı açıklaması korunur.
++4. İlk adaydaki `LmxxfBackend.cpp` ekleri geri alındı. `LmxxfBackend.cpp` ve `LmxxfBackend.h` 8a602c3 ve gerçek E2 cb755caca tabanlarıyla bayt eşit. E2'nin tam ortak dosya önkoşulu değişmedi. Etkin kayıt kaynaklarının çözünürlük ve toplam bütçe içeren özgün `VramAdmits` gövdesi de pinned 1.1.5 ile aynı hash'e döndü.
++5. FPS'nin pre-SR yolu günlüğün `messageMutex` kilidini beklemez. Try-lock başarısızsa o çizimde uyarıyı atlar. Kilit boşsa var olan bağımsız köprü mesajının önceliği korunur. Present zaten yayımlanmış durumun CPU kopyasını okur ve yayıncı mevcut try-lock davranışını sürdürür.
++
++Tek ürün denemesi olarak dondurulan bu ikinci aday yeni retry/probe, GPU işlemi, DLL çağrısı, çözünürlük veya varsayılan değişikliği eklemez. `Owner::Preparing` yalnız mevcut `Create` ve istek eşitliğini okur. İlk adayın uyarı metni dönüşümünün çalıştırıldığı yer ve soğuk hazırlık taşıyıcısı değişti. A8 özgün düzeltmedir, upstream kod veya Ported-from yok.
++
++## Ham kanıt ve komutlar
++
++Çalışma dizini `/workspace/lemmylevni-src`. `E=/tmp/lemmylevni116-evidence/A8/recovery-run`. Komutlar `source /workspace/lemmylevni-tools/build-env.sh` ortamında, `ASAN_OPTIONS=detect_leaks=0 LSAN_OPTIONS=detect_leaks=0 PYTHONDONTWRITEBYTECODE=1` ile çalıştırıldı. Test sonuçlarının JSON, derleyici ve çalıştırma komutları kendi alt dizininde mevcut. Ana fixture GCC 14.2.0 ve ASan/UBSan ile derlendi.
++
++| Komut | Çıkış ve sonuç |
++|---|---|
++| `python tests/test_nr_oom_recovery25.py --source-ref b885f390ef6a8266ad364555c2e809855eb46ef7 --out "$E/expanded-pinned115-red"` | Derleme 0 ve yürütme 1. Ürün değişikliği öncesi 86/134 geçti, 48 hata. |
++| `python tests/test_nr_oom_recovery25.py --source-ref 7448634bf4e35fcf60cb7366f1bd1bd81e91fc7b --out "$E/expanded-candidate-1-red"` | Derleme 0 ve yürütme 1. Ürün değişikliği öncesi 101/134, 33 hata. |
++| Aynı iki sabit kaynak, çıktı son eki `-replay`, ayrıca `--source-ref 8a602c3057f766f2ecd71764887619c24d41619b --out "$E/expanded-prior-red-replay"`. | Son fixture baytlarıyla her derleme 0, her yürütme 1. Pinned 86/134, ilk aday 101/134 ve kabul edilmiş prior 86/134. |
++| `python tests/test_nr_oom_recovery25.py --out "$E/expanded-candidate-2-green-checked"` | Derleme 0, yürütme 0, 134/134. |
++| `python tests/test_f5_auto_ffx115.py --out "$E/f5-candidate-2"` | 0, beş sözleşme, ünite ve 68/68 eski gerçek E2 kapalı karşılaştırması. |
++| `python tests/test_status_line114.py --out "$E/status-line-candidate-2"` | 0, 20/20. |
++| `python tests/test_overlay_1471.py --out "$E/overlay-candidate-2"` | 0, 11/11. |
++| `python tests/nr_vram_replacement136.py` | 0. |
++| `python tests/test_nr_prepare2381.py --out "$E/prepare-candidate-2"` | 0, 41/41. |
++| `python tests/test_nr_live_adapter2381.py --out "$E/live-adapter-candidate-2"` | 0, 18/18. |
++| `python tests/test_nr_source_ownership103.py --out "$E/source-ownership-candidate-2"` | 0, 15/15. |
++| `FSR_ADMISSION_1472_OUT="$E/fsr-admission-candidate-2" python tests/test_fsr_admission_1472.py` | 0, 76/76. Kesit yürütücüsü yeni hazırlık parametresine uyumlandı. Var olan assertions korundu. |
++| `python tools/generate-turkish-catalogue.py --check` | 0. |
++| `g++ -std=c++20 -O1 -g -pthread -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all "tests/$test.cpp" -o "$temp/$test"`. `test` sırasıyla `nr_continuity` ve `turkish_dynamic_status`. Derlenen iki ikili çalıştırıldı. | 0, iki PASS. Ham `locale-continuity-candidate-2-driver.log`. |
++| `git diff --check` | 0. |
++
++Test hazırlığındaki `expanded-candidate-1-test-dev` koşusunda, Windows'taki `FreeLibraryAndExitThread` yerine kullanılan fixture stub'ı dönüşsüz davranmadığı için UBSan durdu. Stub thread sınırında düzeltildi. İlk çalışma ağacı GREEN çağrısında `@GEOFRAME@` işaretçisi yeni satırdan etkilenip derleyiciye ulaşmadı. Ürün değişmeden extraction anchor düzeltildi. Her iki hazırlık sonucu ham dizinde ayrı durur. Hiçbiri davranış RED'i veya GREEN sayılmadı.
++
++RED ve GREEN yeni kurtarma ortamında çalıştırıldı. Eski executor hamları kayıp. `/tmp/a8-recovery/observed.md` eski gözlem kaydıdır. İlk adayın yeni hamları, bağımsız inceleme karşı örneği ve ikinci aday kanıtı birbirine karıştırılmadı. İlk aday gerçek A8 aktif yolunda 89/89 geçmişti, ancak genişletilmiş dört Prepare cold/live vakası SDK cache'inde `mochizuki idle` görüyordu. F5 ilk adayı `LmxxfBackend.cpp` önkoşulu nedeniyle 0/68 olarak bildirdi, 68 kıyas başlamamıştı. İkinci adayda aynı guard geçti ve 68 kıyas gerçekleşti.
++
++## Eşitlik ve test sınırları
++
++- Aynı son fixture ile yapılan dört çalışma arasında **408** satırlı **14.307 B** standart retry izi ve **14** satırlı A8 olay izi bayt eşit. SHA-256 sırasıyla `069c127d595f0d729a1ec2620aa425edf91ea50070a27d5e3d4f6b8828317a0b` ve `cd845b970c622e296073b8aa4b9bee6e1f3717aec334706b4a79eae0d44daece`. Hold anahtarı, deadline, budget/probe/attempt zamanları, build ve sahiplik/release sayaçları bu izde. Eski OOM ve geometri assertion'ları dört koşuda da geçti.
++- **194** kaynak/başlık SHA-256 girdisi gerçek Git bloblarına veya aday çalışma dosyalarına karşı yeniden doğrulandı. Çıkarılan gerçek gövde hash'leri, test hash'leri, değişen kaynak SHA'ları, raw stdout/receipt referansları ve her komutun çıkış kodu `docs/superpowers/evidence/2026-12-01-116/A8/attempt2-targeted.json` ve ham `receipt.json` dosyalarında.
++- İki final-image ve iki pre-SR senaryosunda gerçek worker, gerçek SDK ret nedeni ve mevcut host cache yenilemesi çalıştı. Route hazırlıkta `Off/Create` kaldı. Worker TLS hata metni UI thread'inin TLS sentinel'ini değiştirmedi. Daha sonra gerçek Admit yeni build başlattı. Belgelenmiş **500 ms minimum host cache yenileme aralığı** değiştirilmedi. Eski pending uyarı yeni SDK kopyası alınana kadar görülebilir. İlk yeni başarılı refresh ve Present yayını sonrasında menü/FPS temiz. Etkin yolun ayrı testi try-lock altında bir yayını kaybedip sonrakinde uyarıyı temizliyor.
++- Ürün gövdeleri: Gate, Hold, Recover ve EnsureNetwork, PrepareFrame'in ilgili karar ve sonuç bölümleri, SDK PrepareModel export ve GetStatus, host worker, host Prepare sınıflandırması, RefreshRuntimeStatus'un GetStatus/cache bölümü, gerçek Owner geçişleri, pre-SR aktif durum yayını, Present hazırlık uygunluğu ve status kompozisyonu, AmdBridge sağlayıcıları, iki UI çağrısı ve gerçek locale callback'i. Test, tam Windows model hazırlığı ve çizim başlatmaz. Native saat, D3DKMT, ayırma/devreye alma, Windows COM/thread başlatma sınırı, host oturum önkoşulları, GetInfo'nun bağımsız tanı kolu, GPU kayıt ve ImGui raster sonu kontrollü CPU sınırlarıdır.
++- `retention-attempt2.json` temizlenen 11 geçici ELF ikilisini ve 246.467 B üretilmiş F5 baseline başlığının iki kayıpsız parçasını kaydeder. Ham log ve JSON'ların tamamı korunur. Fiziksel ham dosya başına 200.000 B sınırı doğrulandı. Tracked kanıta büyük ham çıktı kopyalanmadı.
++
++## Öz inceleme ve kabul sınırı
++
++- Kritik hazırlık boşluğu, gerçek worker'ın sahiplik hâlâ Off iken yayımladığı dört CPU vakasında yeniden üretildi ve adayda geçti. Eski hazırlık uyarısı bir oturum ve bağlı istek yolunun mevcut SDK durum yenilemesine tabidir.
++- Önemli F5 kaynak önkoşulu giderildi. Host dosyalarının bayt eşitliği hem 8a602c3 hem cb755caca için doğrulandı.
++- Küçük FPS I/O kilidi bağımlılığı, pre-SR günlük kilidi tutulurken çizimin beklemediği CPU vakasında giderildi. O çizimde uyarının atlanabilmesi bilinçli ve log precedence aynıdır.
++- Küçük çözünürlük/bütçe tanı kaybı giderildi. İlk tarihteki 2440/0, 701/123 ve doyurulmuş 64-bit ihtiyaç metinleri TLS ve host durumunda bire bir eski tanıyı, kullanıcı yüzeyinde hedef Türkçeyi veriyor.
++- Ürün/fixture düzeltme diff'i proof eklerinden önce **50.716 B**. Windows derlemesi/çalışması, fiziksel GPU, oyun ve CoH3 üzerinde doğrudan izleme yapılmadı. Bu uygulayıcı full CPU 53, stage, commit ve push çalıştırmadı. Bağımsız kabul incelemesi bekliyor.
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A8/attempt2-targeted.json b/docs/superpowers/evidence/2026-12-01-116/A8/attempt2-targeted.json
+new file mode 100644
+index 0000000..6e30206
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A8/attempt2-targeted.json
+@@ -0,0 +1,364 @@
++{
++  "provenance": "A8 attempt 2, new recovery runs; original executor logs were lost",
++  "base_commit": "8a602c3057f766f2ecd71764887619c24d41619b",
++  "base_tree": "0dd802cf1fcaa4a8a260cb2e199fe67aa9a3d4fd",
++  "attempt1_commit": "7448634bf4e35fcf60cb7366f1bd1bd81e91fc7b",
++  "attempt1_tree": "10d3539d2d2aa005826bdc1349e24940e7e4d71a",
++  "raw_root": "/tmp/lemmylevni116-evidence/A8/recovery-run",
++  "runs": [
++    {
++      "run": "expanded-pinned115-red-replay",
++      "source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++      "working_tree_sources": false,
++      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
++      "compile": [
++        "g++",
++        "-std=c++20",
++        "-pthread",
++        "-g",
++        "-O1",
++        "-no-pie",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-I",
++        "/tmp/tmpb_jff6va",
++        "-I",
++        "/tmp/tmpb_jff6va/OptiScaler/include",
++        "-I",
++        "/tmp/tmpb_jff6va/external/vulkan/include",
++        "/tmp/tmpb_jff6va/recovery.cpp",
++        "-o",
++        "/tmp/tmpb_jff6va/recovery"
++      ],
++      "execute": [
++        "/tmp/tmpb_jff6va/recovery",
++        "/tmp/lemmylevni116-evidence/A8/recovery-run/expanded-pinned115-red-replay/trace.csv"
++      ],
++      "compile_exit": 0,
++      "execute_exit": 1,
++      "checks": 134,
++      "failures": 48,
++      "verified_source_count": 48,
++      "fixture_hashes_match_green": true,
++      "fragment_count": 54,
++      "fragments_changed_from_green": {
++        "@GET_STATUS@": "03b4f9690905bd28c7b54a35d3901eded8c741c56979867f1c669efe6ef1713e",
++        "@PREPARE_FRAME@": "6fde46af748e31c477380db0238c68937de0f170b5e94184251fa96d059230c5",
++        "@PRESR_ACTIVE@": "8ffe1d08466fc202a4fc03cda4c92c4a3803c6a0f489de7214eb1078f887265d",
++        "@PRESENT_COMPOSE@": "66d18d7ba7aa0894f5e2103bbd3c142fbb4e1b4aa0fcb5730250b56efa2ba86c",
++        "@BRIDGE_STATUS@": "d8bb9bd6af1c771b8b602438dd2cafd9d05a1d503583b79b276cab14426b775f",
++        "@BRIDGE_PRESR_WARNING@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@BRIDGE_WARNING@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@FPS_OVERLAY@": "c7432cba7eb5fd9dbafa65972c7045a6a548c3a205636dd6b4349bf8b44d45f9",
++        "@MEMORY_FIELDS@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@MEMORY_PUBLISH@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@PREPARE_FLAGS@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@PREPARE_END@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@PRESENT_ROUTE@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@MEMORY_HEADER@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      "receipt_sha256": "751513e32fa47dc50a6c1b2179023f0d697424c416a2f59c4ffb4730c19fafc6",
++      "run_log_sha256": "a915ac86fa74d0e5e3da6677d2f45baea1a1924567e71440e1aafd25c4210485",
++      "trace_sha256": "069c127d595f0d729a1ec2620aa425edf91ea50070a27d5e3d4f6b8828317a0b",
++      "trace_rows": 408,
++      "event_trace_sha256": "cd845b970c622e296073b8aa4b9bee6e1f3717aec334706b4a79eae0d44daece",
++      "event_trace_rows": 14
++    },
++    {
++      "run": "expanded-prior-red-replay",
++      "source_revision": "8a602c3057f766f2ecd71764887619c24d41619b",
++      "working_tree_sources": false,
++      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
++      "compile": [
++        "g++",
++        "-std=c++20",
++        "-pthread",
++        "-g",
++        "-O1",
++        "-no-pie",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-I",
++        "/tmp/tmpflwy83l4",
++        "-I",
++        "/tmp/tmpflwy83l4/OptiScaler/include",
++        "-I",
++        "/tmp/tmpflwy83l4/external/vulkan/include",
++        "/tmp/tmpflwy83l4/recovery.cpp",
++        "-o",
++        "/tmp/tmpflwy83l4/recovery"
++      ],
++      "execute": [
++        "/tmp/tmpflwy83l4/recovery",
++        "/tmp/lemmylevni116-evidence/A8/recovery-run/expanded-prior-red-replay/trace.csv"
++      ],
++      "compile_exit": 0,
++      "execute_exit": 1,
++      "checks": 134,
++      "failures": 48,
++      "verified_source_count": 48,
++      "fixture_hashes_match_green": true,
++      "fragment_count": 54,
++      "fragments_changed_from_green": {
++        "@GET_STATUS@": "03b4f9690905bd28c7b54a35d3901eded8c741c56979867f1c669efe6ef1713e",
++        "@PREPARE_FRAME@": "6fde46af748e31c477380db0238c68937de0f170b5e94184251fa96d059230c5",
++        "@PRESR_ACTIVE@": "8ffe1d08466fc202a4fc03cda4c92c4a3803c6a0f489de7214eb1078f887265d",
++        "@PRESENT_COMPOSE@": "66d18d7ba7aa0894f5e2103bbd3c142fbb4e1b4aa0fcb5730250b56efa2ba86c",
++        "@BRIDGE_STATUS@": "d8bb9bd6af1c771b8b602438dd2cafd9d05a1d503583b79b276cab14426b775f",
++        "@BRIDGE_PRESR_WARNING@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@BRIDGE_WARNING@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@FPS_OVERLAY@": "c7432cba7eb5fd9dbafa65972c7045a6a548c3a205636dd6b4349bf8b44d45f9",
++        "@MEMORY_FIELDS@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@MEMORY_PUBLISH@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@PREPARE_FLAGS@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@PREPARE_END@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@PRESENT_ROUTE@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@MEMORY_HEADER@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      "receipt_sha256": "5f53be789c91deffe82a31d44ba614b33c4940cb96418f7d0c806a626967f008",
++      "run_log_sha256": "a915ac86fa74d0e5e3da6677d2f45baea1a1924567e71440e1aafd25c4210485",
++      "trace_sha256": "069c127d595f0d729a1ec2620aa425edf91ea50070a27d5e3d4f6b8828317a0b",
++      "trace_rows": 408,
++      "event_trace_sha256": "cd845b970c622e296073b8aa4b9bee6e1f3717aec334706b4a79eae0d44daece",
++      "event_trace_rows": 14
++    },
++    {
++      "run": "expanded-candidate-1-red-replay",
++      "source_revision": "7448634bf4e35fcf60cb7366f1bd1bd81e91fc7b",
++      "working_tree_sources": false,
++      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
++      "compile": [
++        "g++",
++        "-std=c++20",
++        "-pthread",
++        "-g",
++        "-O1",
++        "-no-pie",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-I",
++        "/tmp/tmp3l9fpani",
++        "-I",
++        "/tmp/tmp3l9fpani/OptiScaler/include",
++        "-I",
++        "/tmp/tmp3l9fpani/external/vulkan/include",
++        "/tmp/tmp3l9fpani/recovery.cpp",
++        "-o",
++        "/tmp/tmp3l9fpani/recovery"
++      ],
++      "execute": [
++        "/tmp/tmp3l9fpani/recovery",
++        "/tmp/lemmylevni116-evidence/A8/recovery-run/expanded-candidate-1-red-replay/trace.csv"
++      ],
++      "compile_exit": 0,
++      "execute_exit": 1,
++      "checks": 134,
++      "failures": 33,
++      "verified_source_count": 49,
++      "fixture_hashes_match_green": true,
++      "fragment_count": 54,
++      "fragments_changed_from_green": {
++        "@GET_STATUS@": "03b4f9690905bd28c7b54a35d3901eded8c741c56979867f1c669efe6ef1713e",
++        "@PREPARE_FRAME@": "6fde46af748e31c477380db0238c68937de0f170b5e94184251fa96d059230c5",
++        "@PRESR_ACTIVE@": "8ffe1d08466fc202a4fc03cda4c92c4a3803c6a0f489de7214eb1078f887265d",
++        "@HOST_UNAVAILABLE@": "40ea1fdb605894fdc87df860bea966b557f17d7ae8128a6604305495956ba1b4",
++        "@PRESENT_COMPOSE@": "66d18d7ba7aa0894f5e2103bbd3c142fbb4e1b4aa0fcb5730250b56efa2ba86c",
++        "@BRIDGE_STATUS@": "d8bb9bd6af1c771b8b602438dd2cafd9d05a1d503583b79b276cab14426b775f",
++        "@BRIDGE_PRESR_WARNING@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@BRIDGE_WARNING@": "a266daaf8595f0562a1001627944a1b084376fe8bcf4adb718e6de8d3baf040f",
++        "@ADMIT@": "9af5f7195023e1867abc36756cdc83906bafa119c411f90266939fb097e453d8",
++        "@MEMORY_FIELDS@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@MEMORY_PUBLISH@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@PREPARE_FLAGS@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@PREPARE_END@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++        "@PRESENT_ROUTE@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      "receipt_sha256": "d1535a60b67f15eca97608229f0b92c76bb67b4246170deb7242808f2f12b5b6",
++      "run_log_sha256": "ec697ad38b1b4d59700ac64ace9930fef5714180d853af69afd846d282af9a6c",
++      "trace_sha256": "069c127d595f0d729a1ec2620aa425edf91ea50070a27d5e3d4f6b8828317a0b",
++      "trace_rows": 408,
++      "event_trace_sha256": "cd845b970c622e296073b8aa4b9bee6e1f3717aec334706b4a79eae0d44daece",
++      "event_trace_rows": 14
++    },
++    {
++      "run": "expanded-candidate-2-green-checked",
++      "source_revision": "7448634bf4e35fcf60cb7366f1bd1bd81e91fc7b",
++      "working_tree_sources": true,
++      "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
++      "compile": [
++        "g++",
++        "-std=c++20",
++        "-pthread",
++        "-g",
++        "-O1",
++        "-no-pie",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-I",
++        "/workspace/lemmylevni-src",
++        "-I",
++        "/workspace/lemmylevni-src/OptiScaler/include",
++        "-I",
++        "/workspace/lemmylevni-src/external/vulkan/include",
++        "/tmp/tmpnrzk_wra/recovery.cpp",
++        "-o",
++        "/tmp/tmpnrzk_wra/recovery"
++      ],
++      "execute": [
++        "/tmp/tmpnrzk_wra/recovery",
++        "/tmp/lemmylevni116-evidence/A8/recovery-run/expanded-candidate-2-green-checked/trace.csv"
++      ],
++      "compile_exit": 0,
++      "execute_exit": 0,
++      "checks": 134,
++      "failures": 0,
++      "verified_source_count": 49,
++      "fixture_hashes_match_green": true,
++      "fragment_count": 54,
++      "fragments_changed_from_green": {},
++      "receipt_sha256": "ad334f21c8b94351c12551e08ada4d68f17720c2ddefe33b1bbe5c33b2534796",
++      "run_log_sha256": "390426786d676066086a4a688b217362ac6bf5439befebce50c83670803fb2a9",
++      "trace_sha256": "069c127d595f0d729a1ec2620aa425edf91ea50070a27d5e3d4f6b8828317a0b",
++      "trace_rows": 408,
++      "event_trace_sha256": "cd845b970c622e296073b8aa4b9bee6e1f3717aec334706b4a79eae0d44daece",
++      "event_trace_rows": 14
++    }
++  ],
++  "source_hashes_verified": 194,
++  "test_sha256": {
++    "tests/nr_oom_recovery25.cpp.in": "4b797134dbf18be9063ef0a21b4cd6ba33dc33d2817ece0f5bd490001191be97",
++    "tests/nr_oom_recovery25_ui.cpp.in": "49ad85aabac18b1291fd79005dae18554374999554f7a1b89eb3e0a94b28eab9",
++    "tests/test_nr_oom_recovery25.py": "02c82395f8f97d615fa7d29530eedd88ee371064324bb3ea3765461e9f955c71",
++    "tests/test_lmxxf_own_submit.py": "e5461629c72de6ff27cc81110288a699d3cf60a46edf520fb71f0b7d57af24c3"
++  },
++  "green_fragment_sha256": {
++    "@RUNTIME_ERROR@": "ed203745f2e037d7942a243142354e18a5c4db1a673978fff89c237b134f3b67",
++    "@RUNTIME_NOTE@": "3fd2645ddfb4f147d7cfb6bd6d37dff2bebec681175c75711f47ba93b78d63dc",
++    "@RUNTIME_REMEMBER@": "aac8032595aaef41ed2d1696af2a89e62503759deab036eb1ea203ac49732fb1",
++    "@NOTE_LIMIT@": "b075a973ce9bfd79b8e77f7a5bb6a9892518e9c027ba34ce41ae6ed18d692cfe",
++    "@GET_STATUS@": "cd7df1f72aca31013a1d59c0a128ed1f65dff8a26df514c7c58fdaebdf64a2e8",
++    "@GET_ERROR@": "1cad66e6856a8eb7fd0459b6feffe3a0c44ea58dfd8cf9eb31f6b5f3560799a1",
++    "@CLEAR_ERROR@": "9aa79ab5e48eecebfab525332ae746d6de0488bb45fece1a3516897a39563a00",
++    "@PREPARE_FRAME@": "e40602d87f6da183280720cbd5733b368fa6a833a32c5cf6a03a1cf31efa010a",
++    "@PREPARE_ONLY_WAIT@": "86e37d17ba0f28c82b5ac5819ef0f3b1474495ea0f44229950942d42b18529e1",
++    "@PREPARE_ONLY_READY@": "d95c81673592c1e6bc9b666d4975468b23f8aa5e40c77507313e827de42185a5",
++    "@PREPARE_MODEL_EXPORT@": "28a01c78ef992909a49d125912d6f773c5411a2b99cc612733d3a164ce172a1a",
++    "@HOST_MODEL_TASK@": "da7980955a9c652b6c8a9a48f663b54a8bc3d0d2827b1e8af9d4b5c0dff119e0",
++    "@HOST_MODEL_WORKER@": "661dd3875f9347e23da063cbc33f26525fd2bb9cdcbeb28e7736505720798cc4",
++    "@HOST_PREPARE@": "dd97b301c0a684ced63d94b055e8339ffa22d81d452f4ac1150ae3f9cb7ba553",
++    "@HOST_REFRESH@": "3535cae54dd4c0eb0099d7415896c1ad2d30246d7a4c6ea4ee4918cbbd862215",
++    "@PRESR_ACTIVE@": "181f74a3b7f36dc7488bf2a2b438608f4445cc879e1298788c2f2d433bef2037",
++    "@HOST_UNAVAILABLE@": "2ecc238814bd8a049554aabb705c5db2a79683c6bbc344bc6d2ba16d7754c143",
++    "@HOST_STATUS@": "5e2339bbc35aa711cbc8b343f379a0b04babbd35512928edea31aff44757f28d",
++    "@PRESENT_TARGET@": "10eacb482d6b2fadbcc7c8e356ce2ca7f611317fc8c17c77a76d9d6314ed76d1",
++    "@PRESENT_STATUS@": "3ce109e32a78d360c0f079508e2d918c7680664d159f5926058cfe9854a40404",
++    "@PRESENT_COMPOSE@": "6250e55670aac776c687c43759496e1978cf8ff4bcdd7e4b89cb0c567d252506",
++    "@PRESENT_DETAIL@": "cfa7162661ab3f15bf52594dbdb77886904b3d3c963b60fe9514440df451998f",
++    "@OBSERVE@": "83b96210a8347130e59b4e8bab62df5934c009e2715df9364b550927832b8f0b",
++    "@BRIDGE_STATUS@": "5fc030505d8f319f09e4539193e6e6cd9932bb425b22d2829e1d736d56308daf",
++    "@BRIDGE_PRESR_WARNING@": "157b792dcdc45f1a2d8c8c9551b0fe449025105572eff4951479c9dd560f768a",
++    "@BRIDGE_WARNING@": "8d96993c7184828ed0517bb1c5ab4757819af6afbb4a25b97572e5d552014f4e",
++    "@BRIDGE_GUIDES@": "575df2bf0f4c3ff150f45532149600f2b21f0e1db407b9dd7ede6c1183ed6932",
++    "@NR_MENU@": "233915bc4ad7a46b14f7ad462621f6c84bd98f9cc586e397aada7166e59fc5b5",
++    "@FPS_OVERLAY@": "83b0e025fb19b06268234937db93109d06a521d001beb06fdd691253c8c4a3da",
++    "@FPS_DRAW@": "cfe79753095681b765c85e0e15058bb9fe3c313dcdfd9ff778e1cf1506e423d7",
++    "@IMGUI_DISPLAY@": "b22b02a1069ebdc03e4df327a7981a1a489e79cecc7875ee5c632edc1b72a089",
++    "@ERRORS@": "23988449f620011c6153bf956cd649cb03e5a712bd4cc319bdbaf5bde913fc6c",
++    "@RECOVERY@": "723ff3a4cd175b8a786282877e2e30f7e2944637590f4024d5ada472e03c8575",
++    "@STATE@": "ab061cb9a465e484d3d0e4290c971429718a981e70021d3a1c9ef007330feaa0",
++    "@INTENT@": "db13e0ad4fd287f490532633741e73a64a108692135f7a03e926332746c64506",
++    "@SERVES@": "4c3836dfe10d8a39a5c4811daccb1ea6aaf75cb99f55865e4596446171741571",
++    "@HOLDS@": "0bce100f413b714ebe0a09d84a6ad448022b0c20a0cd7b441ee8fddaba08b944",
++    "@CONSTANTS@": "810d3fd4ce1fb323252ee163a04212317d44ea2e91bc309e10ff1cda1b93a68f",
++    "@KEYS@": "24c30f07e2d6476f8f50afc8781c78c74e34f59a427eb0bc1a6da6b2ac2917f3",
++    "@ADMIT@": "a8d2ea50ee8f2882bd05c0d4b2503248e6d9bb54eeb3a6bc00b34e83a08c7d27",
++    "@BUILDFAILED@": "0a0691cc5e65ecee3177964ef53912c93dcda0fc9cd99b0f3713a60b16e07e17",
++    "@NORMAL@": "5b59e0997498429369912f05afa417ccd63261aa7037d7f0cfbdc3159e2e2513",
++    "@INSTALL@": "52f2da52e24f9a9ffa386f3e291da15456494cb5777ef10baf5c36c6f497ec90",
++    "@GUARD@": "b47afb987227a40aeb9dbaff66408057e4cd09d7c6016ceb4b55aef8a6ffed11",
++    "@ENSURE@": "525ab75d6139d8712f3bfe4ae5d7b3a5a9c23702c462592764b4f74218738520",
++    "@RETIRE@": "7fdf9a6e8f7b7b12a2647091b87481bd52b4debe1211c57ac1cf794bf2812edc",
++    "@GEOFRAME@": "156b5760c81cf25c7440cbee8aa4d3e3bc12edad0a218e4c8b670a494697909e",
++    "@GEO@": "9831e57a621c1262291df1708af7022a3a847d23e1b8ee1026cf8f7c014b9b1c",
++    "@MEMORY_FIELDS@": "15997b89ea14ab441e196d16cad7c8ce4cc00db22a84063630565a2e30feddc0",
++    "@MEMORY_PUBLISH@": "c00a54866775b9f631ae0b22d854b5ffc6ba88538021259866c4cf1ae118c9ac",
++    "@PREPARE_FLAGS@": "095adf218c407308397daa3717cd41af3687d9035ad886d89a1b9e7bcd1b66ac",
++    "@PREPARE_END@": "06ff3152752f1fc1bdaf52aaf70ea99337ccb1fdceab49c2a2b4382f56fe64e7",
++    "@PRESENT_ROUTE@": "b6a51ac9f25bc0b80d31d7a5baca828cfaa5ce3282be84ad6e041fa598f75fc4",
++    "@MEMORY_HEADER@": "736a733a72b0da5cfc13ed0f19a9396b629402af261999e39b483bf54c862ad4"
++  },
++  "runtime_admission_body_matches_pinned115": true,
++  "host_bytes_match_prior_and_e2_baseline": {
++    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "d635bd6ed5933ff6cd4f0e9e38c742742b47dcc15e557a75b254a0fca0747f43",
++    "OptiScaler/dlssnr/backend/LmxxfBackend.h": "5ddcbab8a8316ea2e59bced1a91d308ed8e4469a237c2699c0191092cfc2970a"
++  },
++  "f5": {
++    "prior_equality": 68,
++    "attempt1_blocked_by_shared_source": true,
++    "attempt2_equality": 68,
++    "passed_contracts": 5,
++    "unit_passed": true,
++    "raw": "f5-candidate-2/result.json",
++    "result_sha256": "0539b63c50ad67ee39f736087fed3179b75c07118f921850341810324d2c43be"
++  },
++  "regressions": {
++    "status_line": {
++      "passed": 20,
++      "log": "status-line-candidate-2-driver.log"
++    },
++    "overlay": {
++      "passed": 11,
++      "raw": "overlay-candidate-2/results.json",
++      "sha256": "0a751f8379de0633c272e2c968036509112d50fddc4e4bd25d59bc620c3b9cc6"
++    },
++    "prepare": {
++      "passed": 41,
++      "raw": "prepare-candidate-2/results.json",
++      "sha256": "a7138b09bd9e2de245a3e3d70177915e459a8d359c2c71e2e56e0aa66f9a9667"
++    },
++    "live_adapter": {
++      "passed": 18,
++      "raw": "live-adapter-candidate-2/results.json",
++      "sha256": "ab6f5a14f48aa0d39420653545a74f71e1dc2ae8c15142f243e3fe2702a24f0a"
++    },
++    "source_owner": {
++      "passed": 15,
++      "raw": "source-ownership-candidate-2/results.json",
++      "sha256": "3dc78daee673fc8e1c65f607c615b84bbb7d9af3a05db6d9bbc831aac5d1d0d4"
++    },
++    "fsr": {
++      "passed": true,
++      "log": "fsr-admission-candidate-2/run.log",
++      "summary": "checks=76 failures=0; CPU boundary fixtures; GPU not executed"
++    },
++    "replacement": {
++      "exit": 0,
++      "log": "vram-replacement-candidate-2-driver.log"
++    },
++    "locale_and_continuity": {
++      "exit": 0,
++      "log": "locale-continuity-candidate-2-driver.log"
++    },
++    "turkish_catalogue": {
++      "exit": 0,
++      "log": "turkish-catalogue-candidate-2-driver.log"
++    }
++  },
++  "attempt2_change_sha256": {
++    "OptiScaler/dlssnr/amd/AmdBridge.cpp": "46918e1d73e5e157fdffebeae9ddc5076b6ebdfd5845f3923bb26ecaa2a0897f",
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "e5bd7158336d0dbd4045aea0ad37d86b5f4218be2f291185b0bcdde9bcf0c107",
++    "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "d635bd6ed5933ff6cd4f0e9e38c742742b47dcc15e557a75b254a0fca0747f43",
++    "OptiScaler/dlssnr/backend/NrLiveSwitch.h": "19d18f20742b57df334e747d7c53c713c63fe8510dc4acd2fc4b1acf9a190827",
++    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h": "a22a32d3c517b3c80f2550a2a212d2ebd55c09a6a309c8a3f45507bfa3104908",
++    "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "10036747e885255e8d28d917a3b81b331d4a6cd12abe5f9e93f1e5b402442ed6",
++    "tests/nr_oom_recovery25.cpp.in": "4b797134dbf18be9063ef0a21b4cd6ba33dc33d2817ece0f5bd490001191be97",
++    "tests/nr_oom_recovery25_ui.cpp.in": "49ad85aabac18b1291fd79005dae18554374999554f7a1b89eb3e0a94b28eab9",
++    "tests/test_fsr_admission_1472.py": "2027886fc15cf786d2e32875a06e66b57e31e3fbcf60414b8bcf1e51d485b6c1",
++    "tests/test_nr_oom_recovery25.py": "02c82395f8f97d615fa7d29530eedd88ee371064324bb3ea3765461e9f955c71"
++  },
++  "attempt2_patch_bytes_before_proof": 50716,
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false,
++  "full_cpu_groups_executed_by_implementer": false
++}
+diff --git a/tests/nr_oom_recovery25.cpp.in b/tests/nr_oom_recovery25.cpp.in
+index 374b1a4..3f8631e 100644
+--- a/tests/nr_oom_recovery25.cpp.in
++++ b/tests/nr_oom_recovery25.cpp.in
+@@ -1,5 +1,6 @@
+ #include <atomic>
+ #include <chrono>
++#include <condition_variable>
+ #include <future>
+ #include <thread>
+ #include <cassert>
+@@ -14,6 +15,7 @@
+ #include <vector>
+ #include "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h"
+ #include "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h"
++#include "OptiScaler/dlssnr/backend/NrLiveSwitch.h"
+ #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
+ #include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
+ #include "OptiScaler/diagnostics/HostProgress.h"
+@@ -115,11 +117,14 @@ struct Session : Residency {
+     ObservedGate pressureGate;
+     std::mutex errorMutex;
+     char lastError[256]{};
++@MEMORY_FIELDS@
+     unsigned errors = 0;
+     FastTelemetryBoundary fastTelemetry;
+ @STATE@
+     std::unique_ptr<ProductRuntime> runtime,built;
+     std::unique_ptr<FrameBuffers> prepared,builtBuffers;
++    unsigned infoPasses=1, infoValidWidth=0, infoValidHeight=0;
++    std::atomic<UINT64> frames{0};
+     bool failed=false,deviceLost=false;
+     std::mutex statsMutex;
+     struct {void Request(MochizukiCompletion::Reason){} } resetPending;
+@@ -146,6 +151,7 @@ struct Session : Residency {
+     bool SameDesc(int a,int b){return a==b;}
+ @RUNTIME_NOTE@
+ @RUNTIME_REMEMBER@
++@MEMORY_PUBLISH@
+     void LogNetworkTime(const char*){}
+     void ReleaseLater(std::unique_ptr<ProductRuntime>,UINT64){++networkReleases;}
+     void RetireGeometry(){++retirements;Residency::RetireGeometry();}
+@@ -169,6 +175,7 @@ struct Session : Residency {
+ @ENSURE@
+ @GEO@
+ };
++@GET_STATUS@
+ int Failed(Session* s,NrError::Kind kind,const char*){s->failed=true;s->deviceLost=kind==NrError::DeviceLost;return 2;}
+ @GUARD@
+ // A frame requests either the network or the frame buffers. The intent expression is extracted from PrepareFrame.
+@@ -192,16 +199,23 @@ struct Driver {
+         if(network) return s.EnsureNetwork(key,g,nullptr,why);
+         return geometryFrame();
+     }
+-    int32_t prepare(UINT64 tick) {
++    int32_t prepare(UINT64 tick, bool prepareOnly = false) {
+         now = tick;
+         auto* s = &this->s;
+         ID3D12Resource* colour = nullptr;
+         bool checkedRecoveryFrame = false;
+         constexpr unsigned fastAttempt = 1;
++@PREPARE_FLAGS@
++        const int32_t result = [&]() -> int32_t {
+ @PREPARE_FRAME@
+-        assert(checkedRecoveryFrame);
++@PREPARE_ONLY_WAIT@
++@PREPARE_ONLY_READY@
+ @CLEAR_ERROR@
+-        return LMXXF_NR_OK;
++            return LMXXF_NR_OK;
++        }();
++        assert(checkedRecoveryFrame);
++@PREPARE_END@
++        return result;
+     }
+     bool geometryFrame(){
+         auto* s=&this->s;
+diff --git a/tests/nr_oom_recovery25_ui.cpp.in b/tests/nr_oom_recovery25_ui.cpp.in
+index 96ac5ae..fecb9ce 100644
+--- a/tests/nr_oom_recovery25_ui.cpp.in
++++ b/tests/nr_oom_recovery25_ui.cpp.in
+@@ -6,14 +6,43 @@ namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
+ using GuideDetail = GuideProgress::CoreGuideDetail;
+ #define LOG_INFO(...) ((void)0)
+ struct ID3D12GraphicsCommandList {};
++namespace AmdPreSr {
++struct Frame { ID3D12Resource* colour = nullptr; };
++struct Settings {};
++}
++namespace Microsoft::WRL {
++template<class T> struct ComPtr { T* held = nullptr; };
++}
++#define WINAPI
++using DWORD = unsigned long;
++using HMODULE = void*;
++unsigned releasedWorkerModules = 0;
++struct WorkerExited {};
++[[noreturn]] void FreeLibraryAndExitThread(HMODULE module, unsigned result) {
++    assert(module && result == 0);
++    ++releasedWorkerModules;
++    throw WorkerExited{};
++}
++int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* job, bool prepareOnly) {
++    assert(context && info && job && job->struct_size == sizeof(*job) && prepareOnly);
++    return static_cast<Driver*>(context)->prepare(GetTickCount64(), prepareOnly);
++}
++@PREPARE_MODEL_EXPORT@
+ namespace DlssNr::Backend {
+ bool supported = true;
+ bool PresentRuntimeSupported() { return supported; }
++Live::Request requested{Kind::Mochizuki, 1};
++Live::Request RequestedSelection() { return requested; }
++Live::Request MochizukiFrameRequest(Live::Request request) { return request; }
+ struct LmxxfBackend {
+     struct Api {
+         LmxxfNrApi table{};
++        PFN_MochizukiNrPrepareModel prepareModel = MochizukiNrPrepareModel;
+         Api() {
+             table.GetLastError = GetLastError;
++            table.GetStatus = [](void* context, char* buf, uint32_t chars) {
++                return GetStatus(&static_cast<Driver*>(context)->s, buf, chars);
++            };
+             table.RecordInputs = [](void* context, void* job, void* list) -> int32_t {
+                 assert(list && static_cast<Driver*>(context)->s.runtime);
+                 return job == context ? LMXXF_NR_OK : LMXXF_NR_INVALID_ARGUMENT;
+@@ -22,9 +51,27 @@ struct LmxxfBackend {
+     } ownedApi;
+     Api* api = &ownedApi;
+     Driver* session = nullptr;
+-    UINT64 runtimeStatusTick = 1;
+-    unsigned refreshes = 0;
+-    std::string status;
++    UINT64 runtimeStatusTick = 0;
++    std::string status, runtimeStatus;
++    std::mutex recordMutex, modelMutex;
++    std::condition_variable modelDone;
++    bool exiting = false, idleLeased = false, idleQuarantined = false;
++    std::atomic_bool preparingModel{false};
++    unsigned workers = 0;
++    UINT64 modelRetryAfter = 0;
++    struct ModelLayout { UINT64 epoch = 0; } readyModel;
++    struct ModelPreparation;
++    static DWORD WINAPI PrepareModelWorker(void*);
++    bool EnsureSession() const { return session != nullptr; }
++    Live::Preparation Prepare(const AmdPreSr::Frame& frame, const AmdPreSr::Settings&, const ModelLayout*,
++                              const MochizukiNrControls*, bool* confirmedPending) {
++        using Result = Live::Preparation;
++        assert(frame.colour);
++        LmxxfNrFrameInfo info{};
++        info.struct_size = sizeof(info);
++@HOST_PREPARE@
++    }
++    Live::Preparation PrepareAsync(UINT64 epoch, ID3D12Resource* requiredColour);
+     mutable std::mutex statusMutex;
+     std::mutex jobMutex;
+     struct { LmvEvidence::Correlation evidence; void* job; ID3D12GraphicsCommandList* cmd; } pendingJobInfo{};
+@@ -32,10 +79,11 @@ struct LmxxfBackend {
+     ID3D12Resource output;
+ 
+     bool Lmxxf() const { return false; }
+-    void RefreshRuntimeStatus() { assert(runtimeStatusTick == 0); ++refreshes; }
++    void RefreshRuntimeStatus();
+     void InvalidateFastInfo(unsigned) {}
+     void SetStatus(const char*);
+     std::string Status() const;
++    std::string RuntimeStatus() const;
+     ID3D12Resource* RecordProducer(ID3D12GraphicsCommandList*, void*, void*);
+     ID3D12Resource* Frame(UINT64 tick) {
+         const auto frameRc = session->prepare(tick);
+@@ -45,6 +93,26 @@ struct LmxxfBackend {
+     }
+ };
+ @HOST_STATUS@
++@HOST_REFRESH@
++@HOST_MODEL_TASK@
++@HOST_MODEL_WORKER@
++Live::Preparation LmxxfBackend::PrepareAsync(UINT64 epoch, ID3D12Resource* requiredColour) {
++    // Model the scheduling boundary from PrepareAsync. Worker input selection,
++    // its native thread, retry receipt and SDK/cache handling are exercised here.
++    assert(epoch && requiredColour && !preparingModel.load());
++    if (readyModel.epoch == epoch) return Live::Preparation::Ready;
++    if (GetTickCount64() < modelRetryAfter) return Live::Preparation::Deferred;
++    auto* task = new ModelPreparation{this, this, {}, {epoch}, {}, {requiredColour}, {}, {requiredColour}, {}, {}};
++    preparingModel.store(true);
++    ++workers;
++    std::thread run([&] {
++        try { LmxxfBackend::PrepareModelWorker(task); }
++        catch (const WorkerExited&) {}
++    });
++    run.join();
++    return Live::Preparation::Deferred;
++}
++using Host = LmxxfBackend;
+ }
+ 
+ namespace AmdPresentExperimental {
+@@ -55,9 +123,11 @@ GuideSafetySnapshot guideSafetyReport{};
+ @PRESENT_TARGET@
+ @PRESENT_STATUS@
+ std::string GuideMotionStatus(bool, bool) { return "native game motion"; }
+-void Publish(DlssNr::Backend::LmxxfBackend& host, ID3D12Resource* output, bool neural) {
++void Publish(DlssNr::Backend::LmxxfBackend& host, ID3D12Resource* output, bool neural,
++             bool waitingMochizuki = false, bool activeMochizuki = true) {
+     Lock graphics;
+-    auto* mochizuki = &host;
++    auto* mochizuki = activeMochizuki ? &host : nullptr;
++    auto* mochiSession = &host;
+     DlssNr::Backend::LmxxfBackend* daniel = nullptr; // Daniel SDK is outside this Mochizuki path.
+     const bool modified = output != nullptr;
+     const bool useF5 = false, flowValid = false, lastDepthReal = false, sceneCut = false;
+@@ -74,6 +144,14 @@ void Publish(DlssNr::Backend::LmxxfBackend& host, ID3D12Resource* output, bool n
+ @PRESENT_COMPOSE@
+ }
+ }
++struct FixtureProfile { bool enabled = true; bool present = true; };
++struct Config {
++    struct Option { bool value; bool value_or_default() const { return value; } };
++    Option LemmylevniStatusLine{false}, DlssNrEnabled{true}, LegacyFlowEngine{false};
++    FixtureProfile profile;
++    FixtureProfile NrProfile(DlssNr::Backend::Kind) const { return profile; }
++    static Config* Instance() { static Config value; return &value; }
++};
+ struct State {
+     void* currentFeature = nullptr;
+     static State& Instance() { static State value; return value; }
+@@ -81,10 +159,19 @@ struct State {
+ namespace DlssNr::AmdBridge {
+ std::mutex messageMutex;
+ std::string message;
+-std::atomic<DlssNr::Backend::LmxxfBackend*> backend{nullptr};
++std::atomic<DlssNr::Backend::LmxxfBackend*> backend{nullptr}, mochiBackend{nullptr};
++std::atomic<UINT64> mochiPreparingRequest{0};
++Backend::Live::Owner nrOwner;
++@BRIDGE_PRESR_WARNING@
+ @BRIDGE_STATUS@
+ @BRIDGE_WARNING@
+ @BRIDGE_GUIDES@
++void PublishActive(DlssNr::Backend::LmxxfBackend* mochi, Backend::Live::Request requested) {
++    auto active = nrOwner.Active();
++    bool mochizuki = false;
++    decltype(mochi) daniel = nullptr, b = nullptr;
++@PRESR_ACTIVE@
++}
+ }
+ 
+ @IMGUI_DISPLAY@
+@@ -106,8 +193,6 @@ void ImGui::TextWrapped(const char* pattern, ...) {
+     TextUnformatted(text, text + size);
+ }
+ 
+-struct FixtureOption { bool value; bool value_or_default() const { return value; } };
+-struct Config { FixtureOption LemmylevniStatusLine, DlssNrEnabled, LegacyFlowEngine; };
+ enum { FpsOverlay_JustFPS, FpsOverlay_Simple };
+ struct OverlayLine { std::string text; };
+ template<class... Args> std::string StrFmt(const char* pattern, Args... args) {
+@@ -158,9 +243,13 @@ struct UiDriver : Driver {
+     UiDriver() : Driver(true) {
+         host.session = this;
+         DlssNr::AmdBridge::backend.store(&host);
++        DlssNr::AmdBridge::mochiBackend.store(&host);
+         s.pressureGate.observe = true;
+     }
+-    ~UiDriver() { DlssNr::AmdBridge::backend.store(nullptr); }
++    ~UiDriver() {
++        DlssNr::AmdBridge::backend.store(nullptr);
++        DlssNr::AmdBridge::mochiBackend.store(nullptr);
++    }
+     void PublishFrame(UINT64 tick) {
+         auto* output = host.Frame(tick);
+         AmdPresentExperimental::Publish(host, output, true);
+@@ -170,11 +259,11 @@ struct UiDriver : Driver {
+         s.vram.usage = UINT64(double(s.vram.budget) * kVramBudgetShare) - bytes;
+     }
+     void Trace(const char* event) {
+-        std::printf("A8TRACE %s tick=%llu hold=%u/%u/%ux%u/%llu/%u/%u/%u releases=%u/%u/%u/%u/%u/%u refresh=%u",
++        std::printf("A8TRACE %s tick=%llu hold=%u/%u/%ux%u/%llu/%u/%u/%u releases=%u/%u/%u/%u/%u/%u refresh=%llu",
+             event, (unsigned long long)now, s.buildHold.active, s.buildHold.again, s.buildHold.key.width,
+             s.buildHold.key.height, (unsigned long long)s.buildHold.until, s.buildHold.pressureRefusals,
+             s.buildHold.retryFailures, s.buildHold.memoryReason, s.retirements, s.drains, s.geometryFrees,
+-            s.partialFrees, s.taken, s.networkReleases, host.refreshes);
++            s.partialFrees, s.taken, s.networkReleases, (unsigned long long)host.runtimeStatusTick);
+         for (const auto* ticks : {&s.vram.reads, &s.builds, &s.allocations}) {
+             std::printf(" [");
+             for (auto tick : *ticks) std::printf("%llu,", (unsigned long long)tick);
+@@ -207,10 +296,10 @@ static void ExpectOverlay(const char* event, const std::string& warning, bool st
+     }
+ }
+ static void ExpectWarning(const char* event, UiDriver& d, const std::string& warning, bool finalImage = true,
+-                          bool checkPrepared = true) {
+-    if (checkPrepared) {
+-        Equal(event, "tls", TlsError(), warning);
+-        Equal(event, "host", d.host.Status(), warning);
++                          const std::string& diagnostic = {}) {
++    if (!diagnostic.empty()) {
++        Equal(event, "tls", TlsError(), diagnostic);
++        Equal(event, "host", d.host.Status(), "mochizuki: " + diagnostic);
+     }
+     const auto menu = DrawNrMenu();
+     Equal(event, "nr-menu-raw", menu.raw, (finalImage ? rawPrefix : "") + warning);
+@@ -222,6 +311,94 @@ static void ExpectOtherStatus(const char* event, const std::string& status) {
+     ExpectOverlay(event, "");
+ }
+ 
++constexpr const char* diagnostic2440 = "insufficient VRAM for 2560x1440 (need 2440 MB, free 0 MB of a 4096 MB budget)";
++constexpr const char* diagnostic701 = "insufficient VRAM for 1920x1080 (need 701 MB, free 123 MB of a 4096 MB budget)";
++constexpr const char* diagnosticMargin = "VRAM bütçesi sınırda; yeniden kurulum için 4–64 MiB güven payının oluşması bekleniyor";
++
++static void ColdAdmission(bool preSr, bool liveHandoff) {
++    namespace B = DlssNr::Backend;
++    using B::Kind;
++    using B::Live::Phase;
++    using namespace DlssNr::AmdBridge;
++    UiDriver d;
++    d.key.width = d.g.width = 2560;
++    d.key.height = d.g.height = 1440;
++    d.s.networkBytes = (2440 - 32 - 64) * mb;
++    d.s.fail = false;
++    d.s.vram.usage = d.s.vram.budget;
++    B::Live::Owner presentOwner;
++    nrOwner = {};
++    auto& owner = preSr ? nrOwner : presentOwner;
++    owner.Follow({1, 1});
++    unsigned retirements = 0;
++    if (liveHandoff) {
++        const B::Live::Request old{Kind::Daniel, 1};
++        assert(owner.Advance(old, true, [](Kind) { return B::Live::Preparation::Ready; }));
++        assert(owner.SubmittedOutput(owner.Epoch(), old));
++    }
++    const B::Live::Request request{Kind::Mochizuki, 2};
++    B::requested = request;
++    backend.store(nullptr);
++    State::Instance().currentFeature = preSr ? &d : nullptr;
++    SetError("UI thread sentinel");
++    const auto moduleStart = releasedWorkerModules;
++    const auto step = [&](UINT64 tick, B::Live::Request request) {
++        now = tick;
++        const bool selected = owner.Advance(request, true, [&](Kind) {
++            return d.host.PrepareAsync(owner.Epoch(), &d.host.output);
++        }, [&](Kind old) {
++            assert(old == Kind::Daniel || old == Kind::Mochizuki);
++            ++retirements;
++            return true;
++        });
++        if (preSr)
++            PublishActive(&d.host, request);
++        else {
++            bool waitingMochizuki = false;
++            auto* preparingMochizuki = &waitingMochizuki;
++            auto& nrOwner = owner;
++            namespace B = DlssNr::Backend;
++@PRESENT_ROUTE@
++            const bool activeMochizuki = owner.Active() == Kind::Mochizuki;
++            AmdPresentExperimental::Publish(d.host, nullptr, activeMochizuki, waitingMochizuki, activeMochizuki);
++        }
++        return selected;
++    };
++
++    const char* scenario = preSr ? (liveHandoff ? "presr-live" : "presr-cold") :
++                         (liveHandoff ? "present-live" : "present-cold");
++    assert(!step(1000, request));
++    assert(owner.Active() == Kind::Off && owner.CurrentPhase() == Phase::Create && !backend.load());
++    assert(d.host.workers == 1 && !d.host.preparingModel.load() && !d.host.readyModel.epoch);
++    assert(!d.s.runtime && d.s.builds.empty() && d.s.vram.reads == std::vector<UINT64>{1000});
++    assert(d.s.buildHold.until == 11000 && d.s.pressureGate.checks.back().decision == ObservedGate::Decision::Insufficient);
++    assert(TlsError() == "UI thread sentinel" && releasedWorkerModules == moduleStart + 1);
++    Equal(scenario, "worker-cache", d.host.RuntimeStatus(), diagnostic2440);
++    ExpectWarning(scenario, d, warning2440, !preSr);
++
++    assert(!step(1050, request)); // host cooling down, no worker or budget poll
++    assert(d.host.workers == 1 && d.s.vram.reads.size() == 1);
++    assert(!step(10900, request)); // worker sees the existing runtime hold
++    assert(d.host.workers == 2 && d.s.vram.reads.size() == 1);
++    const auto need = d.s.NetworkNeed(d.key, d.g);
++    d.Available(need + Lemmylevni::VramPressure::RecoveryMargin(need));
++    assert(!step(11000, request)); // real Admit, starts an async build; refresh is still throttled
++    assert(d.s.builds == std::vector<UINT64>{11000});
++    assert(d.s.pressureGate.checks.back().decision == ObservedGate::Decision::Admit);
++    assert(owner.Active() == Kind::Off && d.host.runtimeStatusTick == 10900);
++    assert(!step(11400, request)); // refreshed worker publishes the newer, ready SDK status
++    assert(d.host.readyModel.epoch == owner.Epoch() && d.host.runtimeStatusTick == 11400);
++    const auto after = DrawNrMenu();
++    Equal(scenario, "cached-warning-cleared", d.host.RuntimeStatus().starts_with("mochizuki 2560x1440") ? "ready" : d.host.RuntimeStatus(), "ready");
++    Equal(scenario, "menu-warning-cleared", after.raw.find(warning2440) == std::string::npos ? "clear" : after.raw, "clear");
++    ExpectOverlay(scenario, "");
++    assert(step(11401, request) && owner.Active() == Kind::Mochizuki && owner.CurrentPhase() == Phase::Warmup);
++    assert(owner.SubmittedOutput(owner.Epoch(), request) && owner.PublishedKind() == Kind::Mochizuki);
++    assert(d.s.vram.reads == (std::vector<UINT64>{1000,11000}) && retirements == unsigned(liveHandoff));
++    d.Trace(scenario);
++    State::Instance().currentFeature = nullptr;
++}
++
+ static int uiAdmissionScenarios() {
+     using Decision = ObservedGate::Decision;
+     Lemmylevni::Locale::Scope locale("tr");
+@@ -237,13 +414,19 @@ static int uiAdmissionScenarios() {
+     const auto rejectedWhy = d.host.Status();
+     assert(NC::Published.Read(now).lastProblem.data() == rejectedWhy);
+     assert(NC::Published.Latest().detail == nullptr && d.s.buildHold.until == 11000);
+-    ExpectWarning("reject-2440-0", d, warning2440);
++    ExpectWarning("reject-2440-0", d, warning2440, true, diagnostic2440);
+     ExpectOverlay("overlay-disabled", "", false);
+     ExpectOverlay("nr-disabled", "", true, false);
+     d.Trace("reject");
+ 
+     State::Instance().currentFeature = &d; // force the real AmdBridge alternate path
+-    ExpectWarning("presr-owner", d, warning2440, false);
++    ExpectWarning("presr-owner", d, warning2440, false, diagnostic2440);
++    std::unique_lock logWriter(DlssNr::AmdBridge::messageMutex);
++    auto overlay = std::async(std::launch::async, [] { DrawOverlay(true, true); });
++    const bool independent = overlay.wait_for(std::chrono::milliseconds(500)) == std::future_status::ready;
++    logWriter.unlock();
++    overlay.get();
++    Equal("presr-overlay-message-lock", "fps-independent", independent ? "yes" : "no", "yes");
+     DlssNr::AmdBridge::message = "AMD pre-SR: waiting for an upscaler frame";
+     Equal("presr-message", "nr-menu-raw", DrawNrMenu().raw, DlssNr::AmdBridge::message);
+     ExpectOverlay("presr-message", "");
+@@ -257,7 +440,7 @@ static int uiAdmissionScenarios() {
+     d.PublishFrame(10999);
+     assert(d.s.vram.reads == std::vector<UINT64>{1000} && d.s.builds.empty());
+     assert(d.s.buildHold.until == 11000 && d.s.pressureGate.checks.size() == 1);
+-    ExpectWarning("held-before-deadline", d, warning2440);
++    ExpectWarning("held-before-deadline", d, warning2440, true, diagnostic2440);
+     d.Trace("held");
+ 
+     const auto need = d.s.NetworkNeed(d.key, d.g);
+@@ -265,7 +448,7 @@ static int uiAdmissionScenarios() {
+     d.Available(need);
+     d.PublishFrame(11000);
+     assert(d.s.pressureGate.checks.back().decision == Decision::RecoveryMargin && d.s.buildHold.until == 31000);
+-    ExpectWarning("recovery-margin", d, marginWarning);
++    ExpectWarning("recovery-margin", d, marginWarning, true, diagnosticMargin);
+     d.Trace("margin");
+     const auto recentSessionError = std::string(d.s.lastError);
+ 
+@@ -287,7 +470,7 @@ static int uiAdmissionScenarios() {
+     writer.get();
+     assert(nonblocking && d.s.pressureGate.checks.back().decision == Decision::Admit);
+     assert(d.s.builds == std::vector<UINT64>{31000});
+-    ExpectWarning("admit-publication-deferred", d, marginWarning, true, false);
++    ExpectWarning("admit-publication-deferred", d, marginWarning);
+     d.Trace("admit-deferred");
+ 
+     // Next successful publish exposes the new build state without a further query.
+@@ -316,7 +499,7 @@ static int uiAdmissionScenarios() {
+     assert(replacement.s.pressureGate.checks.size() == 3 && replacement.s.drains == 1);
+     assert(replacement.s.pressureGate.checks[1].decision == Decision::Admit && replacement.s.pressureGate.checks[1].preview);
+     assert(replacement.s.pressureGate.checks[2].decision == Decision::Insufficient && !replacement.s.runtime);
+-    ExpectWarning("preview-admit-final-reject", replacement, warning701);
++    ExpectWarning("preview-admit-final-reject", replacement, warning701, true, diagnostic701);
+     replacement.Trace("preview-final-reject");
+ 
+     replacement.s.vram.known = false;
+@@ -357,7 +540,8 @@ static int uiAdmissionScenarios() {
+     const std::string largeWarning = "Mochizuki: ekran kartı belleği yetmedi (gereken 17592186044415 MB, boş 123 MB). "
+         "NR şu an çalışmıyor; bellek boşalınca yeniden denenir.";
+     assert(largest.s.pressureGate.checks.back().key.need == UINT64_MAX);
+-    ExpectWarning("saturated-need", largest, largeWarning);
++    ExpectWarning("saturated-need", largest, largeWarning, true,
++        "insufficient VRAM for 1920x1080 (need 17592186044415 MB, free 123 MB of a 17592186044415 MB budget)");
+     largest.Trace("saturated-need");
+ 
+     UiDriver guarded;
+@@ -371,6 +555,10 @@ static int uiAdmissionScenarios() {
+     ExpectOtherStatus("guarded-recovery-building", "mochizuki: building the network (the first time takes about half a minute)");
+     guarded.Trace("guarded-recovery");
+ 
++    for (bool preSr : {false, true}) {
++        for (bool liveHandoff : {false, true})
++            ColdAdmission(preSr, liveHandoff);
++    }
+     std::printf("A8 SUMMARY checks=%u failures=%u\n", checks, failures);
+     return failures ? 1 : 0;
+ }
+diff --git a/tests/test_fsr_admission_1472.py b/tests/test_fsr_admission_1472.py
+index 3690b97..6f964ef 100644
+--- a/tests/test_fsr_admission_1472.py
++++ b/tests/test_fsr_admission_1472.py
+@@ -37,6 +37,13 @@ def production():
+     present = (ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
+     stage = (ROOT / 'OptiScaler/dlssnr/amd/LegacyFsrStage.cpp').read_text()
+     owned = (ROOT / 'OptiScaler/OwnedMutex.h').read_text()
++    preparing = '        bool preparingMochizuki = false;'
++    if preparing in present:
++        neural = between(present, preparing, '        // No RenoDX composition here')
++        # The extracted region ends before the normal Frame status publication.
++        neural += '        (void)waitingMochizuki;\n'
++    else:
++        neural = between(present, '        const bool selectedNr=UpdateNr(', '        // No RenoDX composition here')
+     return {
+         'OWNED_MUTEX': owned[owned.index('class OwnedMutex'):],
+         'GUIDE_RESET': block(present, '    bool ResetForNativeFg() const'),
+@@ -45,7 +52,7 @@ def production():
+         'FSR': between(present, '        struct FsrFinish{', '        const bool upscaled=upscaleLayout;'),
+         'COPY': block(present, '            if (!modified && fsrApplied && !useLayers)'),
+         'NEURAL_INIT': between(present, '        bool record=false;', '        Check(GuideProgress::Call(GuideDetail::AllocatorReset,'),
+-        'NEURAL': between(present, '        const bool selectedNr=UpdateNr(', '        // No RenoDX composition here'),
++        'NEURAL': neural,
+         'STAGE': between(stage, '        Finish(false); // a recording', '        const std::uint32_t flags ='),
+         'STOPPED': block(present[present.index('    bool Frame(ID3D12Resource* back'):], '        if (stopped && !Resume())'),
+         'WAIT': between(present, '        bool previousFrameReady=false;', '        const bool useLayers=neural'),
+@@ -262,7 +269,8 @@ namespace AmdPresentExperimental {
+  // This fixture supplies an already-prepared NR owner. The production selector
+  // and failure/drain transitions are covered by the live-owner adapter fixture.
+  bool UpdateNr(const NrFrame&,const DlssNr::AmdBridge::Settings&,DlssNr::LegacyFrame::SourceStamp stamp,
+-               const std::filesystem::path&){
++               const std::filesystem::path&, bool* preparingMochizuki=nullptr){
++  if(preparingMochizuki)*preparingMochizuki=false;
+   nrOwner.Follow({stamp.identity,stamp.generation});
+   nrRequestKey=LmvEvidence::Request(LmvEvidence::Source(LmvEvidence::Current(),stamp.identity,stamp.generation),requestGeneration);
+   return true;
+diff --git a/tests/test_nr_oom_recovery25.py b/tests/test_nr_oom_recovery25.py
+index 9bdf1a8..bb90834 100644
+--- a/tests/test_nr_oom_recovery25.py
++++ b/tests/test_nr_oom_recovery25.py
+@@ -57,21 +57,39 @@ parts = {
+     "@RUNTIME_NOTE@": function(src, "    void NoteError("),
+     "@RUNTIME_REMEMBER@": function(src, "    void RememberError("),
+     "@NOTE_LIMIT@": statement(src, "constexpr uint32_t kErrorsLogged"),
++    "@GET_STATUS@": function(src, "int32_t GetStatus("),
+     "@GET_ERROR@": function(src, "int32_t GetLastError("),
+     "@CLEAR_ERROR@": statement(src[src.index("job->first_pass_output = s->firstResult;"):], 'SetError("");'),
+     "@PREPARE_FRAME@": between("            std::string why;\n            checkedRecoveryFrame",
+                                "            // A reduced old runtime"),
++    "@PREPARE_ONLY_WAIT@": between("            if (prepareOnly && !s->net.Covers(key))",
++                                   "            nr::ColourFrame fastInput;"),
++    "@PREPARE_ONLY_READY@": statement(src, "if (prepareOnly) return int32_t(LMXXF_NR_OK)"),
++    "@PREPARE_MODEL_EXPORT@": function(src, "int32_t MochizukiNrPrepareModel(void* context,const void* frame)").replace(
++        'extern "C" __declspec(dllexport) ', ''),
++    "@HOST_MODEL_TASK@": function(backend, "struct LmxxfBackend::ModelPreparation {") + ";",
++    "@HOST_MODEL_WORKER@": function(backend, "DWORD WINAPI LmxxfBackend::PrepareModelWorker("),
++    "@HOST_PREPARE@": between("    const bool ready=LmvEvidence::Status(LmvEvidence::Site::MochiPrepareModel",
++                              "\n}\n\nID3D12Resource* LmxxfBackend::FinishRecord", backend),
++    "@HOST_REFRESH@": between("void LmxxfBackend::RefreshRuntimeStatus()",
++                              "    if (!Lmxxf() && api->getInfo)", backend) + "}",
++    "@PRESR_ACTIVE@": between("    active=nrOwner.Active();mochizuki=active==",
++                                          "    if(daniel)daniel->SetActive(", bridge),
+     "@HOST_UNAVAILABLE@": function(backend, "    if (frameRc == LMXXF_NR_UNAVAILABLE && !Lmxxf())"),
+     "@HOST_STATUS@": "\n".join(function(backend, marker) for marker in (
+         "void LmxxfBackend::SetStatus(", "std::string LmxxfBackend::Status(",
+-        "ID3D12Resource* LmxxfBackend::RecordProducer(")),
++        "std::string LmxxfBackend::RuntimeStatus(", "ID3D12Resource* LmxxfBackend::RecordProducer(")),
+     "@PRESENT_TARGET@": function(present, "inline bool IsTarget()"),
+     "@PRESENT_STATUS@": between("inline std::mutex shownMutex;", "inline void Report(std::string message)", present),
+-    "@PRESENT_COMPOSE@": between('status = std::string("NR without upscaling (")', "\n            } catch", present),
++    "@PRESENT_COMPOSE@": between(
++        "                const auto memoryWarning =" if "                const auto memoryWarning =" in present else
++        'status = std::string("NR without upscaling (")', "\n            } catch", present),
+     "@PRESENT_DETAIL@": statement(present, "if (neural && !modified && mochizuki) observationDetail"),
+     "@OBSERVE@": between("                    value.detail = detail.c_str();",
+                          "                    const auto colourGate", present),
+     "@BRIDGE_STATUS@": function(bridge, "std::string Status()"),
++    "@BRIDGE_PRESR_WARNING@": (function(bridge, "static std::string PreSrMemoryWarning()")
++                              if "static std::string PreSrMemoryWarning()" in bridge else ""),
+     "@BRIDGE_WARNING@": (function(bridge, "std::string MochizukiMemoryWarning()")
+                         if "std::string MochizukiMemoryWarning()" in bridge else ""),
+     "@BRIDGE_GUIDES@": function(bridge, "AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus()"),
+@@ -97,9 +115,22 @@ parts = {
+     "@GUARD@": between("template <class Fn> int32_t Guard(", "int32_t QueryCapabilities"),
+     "@ENSURE@": between("    bool EnsureNetwork(", "    // The build for buildKey"),
+     "@RETIRE@": between("    void RetireGeometry()", "    // Everything the geometry holds"),
+-    "@GEOFRAME@": between("            if (!(s->geometry == g))", "\n                {\n                    s->fastTelemetry.Block"),
++    "@GEOFRAME@": between("            if (!(s->geometry == g))", "\n                {"),
+     "@GEO@": between("    bool MakeGeometry(", "    // The blit a bucket"),
+ }
++parts.update({
++    "@MEMORY_FIELDS@": (statement(src, "    char memoryAdmissionStatus[160]")
++                       if "    char memoryAdmissionStatus[160]" in src else ""),
++    "@MEMORY_PUBLISH@": ("\n".join(function(src, marker) for marker in (
++        "    void PublishMemoryAdmissionStatus(", "    bool ReadMemoryAdmissionStatus("))
++        if "    void PublishMemoryAdmissionStatus(" in src else ""),
++    "@PREPARE_FLAGS@": (statement(src, "bool memoryAdmissionRefused = false")
++                       if "bool memoryAdmissionRefused = false" in src else ""),
++    "@PREPARE_END@": (statement(src, "s->PublishMemoryAdmissionStatus(memoryAdmissionRefused")
++                     if "s->PublishMemoryAdmissionStatus(memoryAdmissionRefused" in src else ""),
++    "@PRESENT_ROUTE@": (statement(present, "if (preparingMochizuki) *preparingMochizuki =")
++                       if "if (preparingMochizuki) *preparingMochizuki =" in present else ""),
++})
+ memory_header = root / "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h"
+ if "MochizukiMemoryStatus.h" in src:
+     parts["@MEMORY_HEADER@"] = f'#include "{memory_header.relative_to(root)}"'
+-- 
+2.56.1
+
