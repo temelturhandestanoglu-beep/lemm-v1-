@@ -143,7 +143,7 @@ class XeFG_Dx12{public:
  bool CreateSwapchain1Internal(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**);
  bool _isActive=false,_generationOff=false,_infiniteDepth=false,_lowResMV=true;unsigned _lastDispatchedFrame=0;
  uint64_t _frameCount=1;XeFGCapacity _capacity;
- struct{void Restart(){}void Reset(){}}_dynamicCount,_dynamicCap;
+ struct{void Restart(){}void Reset(){}void Resume(){}}_dynamicCount,_dynamicCap;
  static uintptr_t PresentOwnerIdentity(void* p){return reinterpret_cast<uintptr_t>(p);}
  int GetIndex(){return _frameCount%BUFFER_COUNT;}unsigned LatencyFrameId(uint64_t f){return f;}
  bool RearmAdmission(){return true;}bool IsLowResMV(){return _lowResMV;}

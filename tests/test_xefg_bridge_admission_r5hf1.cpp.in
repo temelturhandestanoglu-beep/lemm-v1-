@@ -178,7 +178,7 @@ public:
     std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::On};
     xefg::CutContinuity _finalImageContinuity;xefg::GenerationAccess _generationAccess;
     struct {void Bind(UINT64,UINT64){}}_legacyLatencyIds;
-    struct {void Restart(){}void Reset(){}}_dynamicCount,_dynamicCap;
+    struct {void Restart(){}void Reset(){}void Resume(){}}_dynamicCount,_dynamicCap; // 1.1.6 H6: Resume()
     std::optional<int> _depthInvert;
     unsigned _fgFramePresentId=0,_lastFGFramePresentId=0,_targetFrame=0;
     unsigned resourcePreparationEntries=0;
