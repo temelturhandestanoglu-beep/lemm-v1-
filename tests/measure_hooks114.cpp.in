@@ -14,6 +14,8 @@
 #include "OptiScaler/telemetry/LemmylevniMeasure.h"
 #include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
 #include "OptiScaler/diagnostics/TrySnapshot.h"
+#define LMV_HOST_PROGRESS_TEST
+#include "OptiScaler/diagnostics/StallPhase116.h" // 1.1.6 G4: the STALL line's phase suffix
 
 namespace M = Lemmylevni::Measure;
 namespace G = AmdPresentExperimental::LegacyGuideSafety;

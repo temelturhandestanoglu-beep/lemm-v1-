@@ -11,6 +11,8 @@
 #include <iostream>
 #include "diagnostics/TrySnapshot.h"
 #include "telemetry/LemmylevniMeasure.h"
+#define LMV_HOST_PROGRESS_TEST
+#include "diagnostics/StallPhase116.h" // 1.1.6 G4: the STALL line's phase suffix
 using HWND=void*;using HMODULE=void*;using LPCWSTR=const wchar_t*;using DWORD=unsigned long;
 constexpr int GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=1,GET_MODULE_HANDLE_EX_FLAG_PIN=2;
 static double clockMs=1000;
@@ -49,6 +51,7 @@ int main(){
     assert(logs.size()==1 && logs[0].find("ANR-snapshot")!=std::string::npos);
     assert(logs[0].find("changed-after-present")==std::string::npos);
     assert(logs[0].find("on")!=std::string::npos);
+    assert(logs[0].find(" phase=Idle phaseAge=n/a thread=")!=std::string::npos); // 1.1.6 G4
     std::array<char,4> label{};Lemmylevni::Stall::CopyLabel(label,"123456");
     assert(std::string(label.data())=="123");
     Lemmylevni::Stall::Present(8001);

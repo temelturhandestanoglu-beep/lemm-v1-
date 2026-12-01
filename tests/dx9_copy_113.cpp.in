@@ -148,6 +148,8 @@ struct ID3D11Device : IUnknown {
     HRESULT CreateFence(UINT64 initial, unsigned, ID3D11Fence** result) {
         copyFence.armed = initial; *result = &copyFence; return S_OK;
     }
+    // 1.1.6 A4: the E5 shared game fence (default off; these cases never offer one).
+    HRESULT OpenSharedFence(HANDLE, ID3D11Fence** result) { *result = nullptr; return E_FAIL; }
 };
 using ID3D11Device5 = ID3D11Device;
 struct ID3D11DeviceContext : IUnknown {

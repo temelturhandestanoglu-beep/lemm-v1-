@@ -9,6 +9,7 @@
 #include "../OptiScaler/with_dx12/BridgeCopyPolicy.h"
 #include "../OptiScaler/telemetry/FrameDropTrace.h"
 #include "../OptiScaler/diagnostics/HostProgress.h"
+#include "../OptiScaler/diagnostics/BridgeStall116.h" // 1.1.6 G4: _BridgeFailure publishes the bridge state
 #if __has_include("PresentContinuity.h")
 #include "PresentContinuity.h"
 #endif

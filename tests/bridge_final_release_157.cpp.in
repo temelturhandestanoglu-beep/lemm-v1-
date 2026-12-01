@@ -1,6 +1,7 @@
 // Windows/SDK/COM boundaries are controlled; marked production sections are executed unchanged.
 #include <algorithm>
 #include "with_dx12/BridgeCopyPolicy.h"
+#include "diagnostics/BridgeStall116.h" // 1.1.6 G4: the destructor retires the bridge snapshot
 #include "framegen/HostFgSwitch.h"
 #include "dlssnr/backend/LegacyFrameHistory.h"
 #include <cstdint>
