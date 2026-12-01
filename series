@@ -18,3 +18,4 @@
 0018-A8-memory-status-first-candidate.patch
 0019-A8-preparation-memory-status.patch
 0020-A8-align-CPU-fixture-boundaries-with-memory-status-publication.patch
+0021-A2-release-failed-XeFG-swapchain-before-native-fallback.patch
