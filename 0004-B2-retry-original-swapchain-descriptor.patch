@@ -1,0 +1,2498 @@
+From 381ff1142141771ad115b4a708df674f6c9e4960 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 05:07:10 +0300
+Subject: [PATCH] B2: retry native swapchain creation once with the game
+ descriptor
+
+Retry nine native fallback sites only when modified descriptors fail and
+differ from the original bytes. Restore the original fullscreen descriptor
+and publish its flags after success. Preserve the final native HRESULT,
+Daniel binding and the existing native-call guards. Remove the three outer
+wrapper retries and use the actual DLSSG CoreWindow result.
+
+Taken: nine descriptor retries, original-state restoration, three necessary
+outer retry removals, local HRESULT shadow correction, real-body RED/GREEN
+and existing Daniel/ownership fixture boundary updates.
+Skipped: SdrToHdr/HDR plan and otherWindow architecture; Prepare helper,
+format/tearing/MSAA policy and bridge changes; CoreWindow adoption, enum/IID,
+QI, atomic counter and unrelated factory mutex/log changes.
+
+Pinned 1.1.5 RED: 27 pass / 41 expected fail. GREEN: 68/68.
+Daniel: 58/58; host FG: 9/9; creation ownership: 71/71.
+All-group CPU acceptance is recorded separately in the patch checkpoint.
+
+Ported-from: janblade/OptiScaler-F5-DLSSNR-Multipass@2be5119de1537cd9dbccf169293510911f4768b4 (adapted)
+---
+ OptiScaler/hooks/DxgiFactory_Hooks.cpp        |  113 +-
+ OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp |   52 +
+ OptiScaler/wrapped/wrapped_factory.cpp        |   41 +-
+ .../evidence/2026-12-01-116/B2/report.md      |   64 +
+ .../evidence/2026-12-01-116/B2/targeted.json  | 1380 +++++++++++++++++
+ tests/swapchain_retry116.cpp.in               |  403 +++++
+ tests/test_daniel_binding_retry.py            |   21 +-
+ tests/test_daniel_native_factory_binding.py   |   23 +-
+ tests/test_swapchain_retry116.py              |  129 ++
+ 9 files changed, 2178 insertions(+), 48 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/B2/report.md
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/B2/targeted.json
+ create mode 100644 tests/swapchain_retry116.cpp.in
+ create mode 100644 tests/test_swapchain_retry116.py
+
+diff --git a/OptiScaler/hooks/DxgiFactory_Hooks.cpp b/OptiScaler/hooks/DxgiFactory_Hooks.cpp
+index 6777de8c7470974f6d3842c1fcb1ba5e777480ac..b6db605395ea410b8faf39237e8d1deefe9c600a 100644
+--- a/OptiScaler/hooks/DxgiFactory_Hooks.cpp
++++ b/OptiScaler/hooks/DxgiFactory_Hooks.cpp
+@@ -6,6 +6,7 @@
+ 
+ #include "D3D11_Hooks.h"
+ #include "D3D12_Hooks.h"
++#include <cstring>
+ #include <d3d10.h>
+ 
+ #include <Config.h>
+@@ -466,7 +467,8 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
+         return res;
+     }
+ 
+-    DXGI_SWAP_CHAIN_DESC localDesc = *pDesc;
++    DXGI_SWAP_CHAIN_DESC localDesc {};
++    std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+     const bool sizeToWindow = ResolveWindowSizedSwapchain(localDesc);
+ 
+     if (localDesc.BufferDesc.Height < 100 || localDesc.BufferDesc.Width < 100)
+@@ -734,6 +736,20 @@ HRESULT DxgiFactoryHooks::CreateSwapChain(IDXGIFactory* realFactory, IUnknown* p
+         {
+             ScopedSkipParentWrapping skipParentWrapping {};
+             result = o_CreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
++
++            if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
++            {
++                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
++                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
++
++                result = o_CreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
++                if (SUCCEEDED(result))
++                {
++                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
++                    State::Instance().SCLastFlags = localDesc.Flags;
++                    State::Instance().realExclusiveFullscreen = !localDesc.Windowed;
++                }
++            }
+             if (SUCCEEDED(result) && *ppSwapChain != nullptr)
+                 BindDanielNativeResult(*ppSwapChain, pDevice);
+         }
+@@ -1163,6 +1179,28 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForHwnd(IDXGIFactory2* realFactory, IUn
+             result = o_CreateSwapChainForHwnd(realFactory, pDevice, hWnd, &localDesc,
+                                               pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
+                                               pRestrictToOutput, ppSwapChain);
++
++            if (FAILED(result) &&
++                (std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0 ||
++                 (pFullscreenDesc != nullptr &&
++                  std::memcmp(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc)) != 0)))
++            {
++                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
++                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
++                if (pFullscreenDesc != nullptr)
++                    std::memcpy(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc));
++
++                result = o_CreateSwapChainForHwnd(realFactory, pDevice, hWnd, &localDesc,
++                                                  pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
++                                                  pRestrictToOutput, ppSwapChain);
++                if (SUCCEEDED(result))
++                {
++                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
++                    State::Instance().SCLastFlags = localDesc.Flags;
++                    State::Instance().realExclusiveFullscreen =
++                        pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
++                }
++            }
+             if (SUCCEEDED(result) && *ppSwapChain != nullptr)
+                 BindDanielNativeResult(*ppSwapChain, pDevice);
+         }
+@@ -1306,6 +1344,21 @@ HRESULT DxgiFactoryHooks::CreateSwapChainForCoreWindow(IDXGIFactory2* realFactor
+         ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
+         result =
+             o_CreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
++
++        if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
++        {
++            LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
++            std::memcpy(&localDesc, pDesc, sizeof(localDesc));
++
++            result =
++                o_CreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
++            if (SUCCEEDED(result))
++            {
++                State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
++                State::Instance().SCLastFlags = localDesc.Flags;
++                State::Instance().realExclusiveFullscreen = false;
++            }
++        }
+         if (SUCCEEDED(result) && *ppSwapChain != nullptr)
+             BindDanielNativeResult(*ppSwapChain, pDevice);
+     }
+@@ -1465,7 +1518,8 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChain(IDXGIFactory* realFactory, IUnkno
+         return res;
+     }
+ 
+-    DXGI_SWAP_CHAIN_DESC localDesc = *pDesc;
++    DXGI_SWAP_CHAIN_DESC localDesc {};
++    std::memcpy(&localDesc, pDesc, sizeof(localDesc));
+     ResolveWindowSizedSwapchain(localDesc);
+ 
+     if (localDesc.BufferDesc.Height < 100 || localDesc.BufferDesc.Width < 100)
+@@ -1646,6 +1700,20 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChain(IDXGIFactory* realFactory, IUnkno
+         {
+             ScopedSkipParentWrapping skipParentWrapping {};
+             result = o_DLSSGCreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
++
++            if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
++            {
++                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
++                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
++
++                result = o_DLSSGCreateSwapChain(realFactory, pDevice, &localDesc, ppSwapChain);
++                if (SUCCEEDED(result))
++                {
++                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
++                    State::Instance().SCLastFlags = localDesc.Flags;
++                    State::Instance().realExclusiveFullscreen = !localDesc.Windowed;
++                }
++            }
+         }
+ 
+         if (!_skipFGSwapChainCreation)
+@@ -1968,6 +2036,28 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChainForHwnd(IDXGIFactory2* realFactory
+             result = o_DLSSGCreateSwapChainForHwnd(realFactory, pDevice, hWnd, &localDesc,
+                                                    pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
+                                                    pRestrictToOutput, ppSwapChain);
++
++            if (FAILED(result) &&
++                (std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0 ||
++                 (pFullscreenDesc != nullptr &&
++                  std::memcmp(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc)) != 0)))
++            {
++                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
++                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
++                if (pFullscreenDesc != nullptr)
++                    std::memcpy(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc));
++
++                result = o_DLSSGCreateSwapChainForHwnd(realFactory, pDevice, hWnd, &localDesc,
++                                                       pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
++                                                       pRestrictToOutput, ppSwapChain);
++                if (SUCCEEDED(result))
++                {
++                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
++                    State::Instance().SCLastFlags = localDesc.Flags;
++                    State::Instance().realExclusiveFullscreen =
++                        pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
++                }
++            }
+         }
+ 
+         if (!_skipFGSwapChainCreation)
+@@ -2105,8 +2195,23 @@ HRESULT DxgiFactoryHooks::DLSSGCreateSwapChainForCoreWindow(IDXGIFactory2* realF
+     HRESULT result = E_FAIL;
+     {
+         ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
+-        auto result = o_DLSSGCreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc, pRestrictToOutput,
+-                                                          ppSwapChain);
++        result = o_DLSSGCreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc,
++                                                     pRestrictToOutput, ppSwapChain);
++
++        if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
++        {
++            LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
++            std::memcpy(&localDesc, pDesc, sizeof(localDesc));
++
++            result = o_DLSSGCreateSwapChainForCoreWindow(realFactory, pDevice, pWindow, &localDesc,
++                                                         pRestrictToOutput, ppSwapChain);
++            if (SUCCEEDED(result))
++            {
++                State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
++                State::Instance().SCLastFlags = localDesc.Flags;
++                State::Instance().realExclusiveFullscreen = false;
++            }
++        }
+     }
+ 
+     if (result == S_OK)
+diff --git a/OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp b/OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp
+index 20ff65d439fd769d8c04927ee2fdb601bd9235e5..558b23285019194f9227dc69838b1ac94a331540 100644
+--- a/OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp
++++ b/OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp
+@@ -14,6 +14,7 @@
+ #include <wrapped/wrapped_swapchain.h>
+ #include <with_dx12/dx11_with_dx12_sc.h>
+ 
++#include <cstring>
+ #include <d3d11.h>
+ #include <magic_enum.hpp>
+ 
+@@ -359,6 +360,20 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChain(IDXGIFactory* realFactory, Wrap
+         {
+             ScopedSkipParentWrapping skipParentWrapping {};
+             result = realFactory->CreateSwapChain(pDevice, &localDesc, ppSwapChain);
++
++            if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
++            {
++                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
++                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
++
++                result = realFactory->CreateSwapChain(pDevice, &localDesc, ppSwapChain);
++                if (SUCCEEDED(result))
++                {
++                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
++                    State::Instance().SCLastFlags = localDesc.Flags;
++                    State::Instance().realExclusiveFullscreen = !localDesc.Windowed;
++                }
++            }
+         }
+ 
+         if (!_skipFGSwapChainCreation)
+@@ -762,6 +777,28 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(IDXGIFactory2* realFacto
+             result = realFactory->CreateSwapChainForHwnd(pDevice, hWnd, &localDesc,
+                                                          pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
+                                                          pRestrictToOutput, ppSwapChain);
++
++            if (FAILED(result) &&
++                (std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0 ||
++                 (pFullscreenDesc != nullptr &&
++                  std::memcmp(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc)) != 0)))
++            {
++                LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
++                std::memcpy(&localDesc, pDesc, sizeof(localDesc));
++                if (pFullscreenDesc != nullptr)
++                    std::memcpy(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc));
++
++                result = realFactory->CreateSwapChainForHwnd(pDevice, hWnd, &localDesc,
++                                                             pFullscreenDesc != nullptr ? &localFullscreenDesc : nullptr,
++                                                             pRestrictToOutput, ppSwapChain);
++                if (SUCCEEDED(result))
++                {
++                    State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
++                    State::Instance().SCLastFlags = localDesc.Flags;
++                    State::Instance().realExclusiveFullscreen =
++                        pFullscreenDesc != nullptr && !localFullscreenDesc.Windowed;
++                }
++            }
+         }
+ 
+         if (!_skipFGSwapChainCreation)
+@@ -893,6 +930,21 @@ HRESULT DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(IDXGIFactory2* rea
+     State::Instance().skipDxgiLoadChecks = true;
+     auto result =
+         realFactory->CreateSwapChainForCoreWindow(pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
++
++    if (FAILED(result) && std::memcmp(&localDesc, pDesc, sizeof(localDesc)) != 0)
++    {
++        LOG_WARN("Failed with modified swapchain descriptor: {:X}, retrying with game descriptor", (UINT) result);
++        std::memcpy(&localDesc, pDesc, sizeof(localDesc));
++
++        result =
++            realFactory->CreateSwapChainForCoreWindow(pDevice, pWindow, &localDesc, pRestrictToOutput, ppSwapChain);
++        if (SUCCEEDED(result))
++        {
++            State::Instance().SCAllowTearing = (localDesc.Flags & DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) > 0;
++            State::Instance().SCLastFlags = localDesc.Flags;
++            State::Instance().realExclusiveFullscreen = false;
++        }
++    }
+     State::Instance().skipDxgiLoadChecks = false;
+ 
+     if (result == S_OK)
+diff --git a/OptiScaler/wrapped/wrapped_factory.cpp b/OptiScaler/wrapped/wrapped_factory.cpp
+index 6ae805bfa1f56a968e2e11990d59461318d5db6e..8707b3e7ef2c52a604a2961c1f590ad79bd8bc68 100644
+--- a/OptiScaler/wrapped/wrapped_factory.cpp
++++ b/OptiScaler/wrapped/wrapped_factory.cpp
+@@ -225,12 +225,7 @@ HRESULT __stdcall WrappedIDXGIFactory7::GetWindowAssociation(HWND* pWindowHandle
+ HRESULT STDMETHODCALLTYPE WrappedIDXGIFactory7::CreateSwapChain(IUnknown* pDevice, DXGI_SWAP_CHAIN_DESC* pDesc,
+                                                                 IDXGISwapChain** ppSwapChain)
+ {
+-    auto result = DxgiFactoryWrappedCalls::CreateSwapChain(_real, this, pDevice, pDesc, ppSwapChain);
+-
+-    if (result == S_OK)
+-        return result;
+-
+-    return _real->CreateSwapChain(pDevice, pDesc, ppSwapChain);
++    return DxgiFactoryWrappedCalls::CreateSwapChain(_real, this, pDevice, pDesc, ppSwapChain);
+ }
+ 
+ HRESULT __stdcall WrappedIDXGIFactory7::CreateSoftwareAdapter(HMODULE Module, IDXGIAdapter** ppAdapter)
+@@ -275,27 +270,8 @@ WrappedIDXGIFactory7::CreateSwapChainForHwnd(IUnknown* pDevice, HWND hWnd, const
+     if (_real2 == nullptr)
+         return E_NOTIMPL;
+ 
+-    HRESULT result;
+-    DXGI_SWAP_CHAIN_DESC1 localDesc = *pDesc;
+-
+-    if (pFullscreenDesc != nullptr)
+-    {
+-        DXGI_SWAP_CHAIN_FULLSCREEN_DESC localFSDesc = *pFullscreenDesc;
+-
+-        result = DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(_real2, this, pDevice, hWnd, &localDesc, &localFSDesc,
+-                                                                 pRestrictToOutput, ppSwapChain);
+-    }
+-    else
+-    {
+-        result = DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(_real2, this, pDevice, hWnd, &localDesc, nullptr,
+-                                                                 pRestrictToOutput, ppSwapChain);
+-    }
+-
+-    if (result == S_OK)
+-        return result;
+-
+-    result = _real2->CreateSwapChainForHwnd(pDevice, hWnd, pDesc, pFullscreenDesc, pRestrictToOutput, ppSwapChain);
+-    return result;
++    return DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(_real2, this, pDevice, hWnd, pDesc, pFullscreenDesc,
++                                                           pRestrictToOutput, ppSwapChain);
+ }
+ 
+ HRESULT __stdcall WrappedIDXGIFactory7::CreateSwapChainForCoreWindow(IUnknown* pDevice, IUnknown* pWindow,
+@@ -306,15 +282,8 @@ HRESULT __stdcall WrappedIDXGIFactory7::CreateSwapChainForCoreWindow(IUnknown* p
+     if (_real2 == nullptr)
+         return E_NOTIMPL;
+ 
+-    DXGI_SWAP_CHAIN_DESC1 localDesc = *pDesc;
+-
+-    auto result = DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(_real2, pDevice, pWindow, &localDesc,
+-                                                                        pRestrictToOutput, ppSwapChain);
+-
+-    if (result == S_OK)
+-        return result;
+-
+-    return _real2->CreateSwapChainForCoreWindow(pDevice, pWindow, pDesc, pRestrictToOutput, ppSwapChain);
++    return DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(_real2, pDevice, pWindow, pDesc, pRestrictToOutput,
++                                                                 ppSwapChain);
+ }
+ 
+ HRESULT __stdcall WrappedIDXGIFactory7::GetSharedResourceAdapterLuid(HANDLE hResource, LUID* pLuid)
+diff --git a/docs/superpowers/evidence/2026-12-01-116/B2/report.md b/docs/superpowers/evidence/2026-12-01-116/B2/report.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..7dc1156a2df3271578d4235fad99f8efbc27d529
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/B2/report.md
+@@ -0,0 +1,64 @@
++# B2 uygulama ve hedefli doğrulama
++
++**Durum: DONE.** Uygulama ve hedefli CPU doğrulaması tamamlandı. Commit, patch yedeği, uzak bayt doğrulaması ve 53 grupluk resmî CPU kabulü kontrolcüye ait.
++
++- Kabul edilmiş çalışma ağacı başlangıcı: `f79dc3b59a86045d46d873ee79f0648c5517cedb`.
++- RED kaynağı: `b885f390ef6a8266ad364555c2e809855eb46ef7`, ağaç `b937e4c86efee330409c3d29990e09e9afa860a1`.
++- Ported-from: janblade/OptiScaler-F5-DLSSNR-Multipass@2be5119de1537cd9dbccf169293510911f4768b4 (adapted).
++
++## Alınan parçalar
++
++- Hooks'taki üç DXGI ve üç DLSSG yolu ile WrappedCalls'taki üç yol için, düz native oluşturma başarısızsa ve descriptor baytları değişmişse oyun descriptor'ı ile aynı native hedefi bir kez çağır. Hwnd, varsa fullscreen tanımlayıcısının baytlarını ayrıca karşılaştırır. Legacy yerel ilk kopyasında ve bütün özgün descriptor geri yüklemelerinde bayt kopyası kullanılır.
++- Yeniden denemeyi mevcut native çağrı korumaları içinde tut. Yeniden deneme başarılıysa `SCAllowTearing`, `SCLastFlags` ve `realExclusiveFullscreen` özgün descriptor'a göre kaydedilir. CoreWindow yolunda fullscreen tanımlayıcısı olmadığından son alan false olur. Sonraki boyut, flag ve wrapper akışı geri yüklenen yerel kopyayı kullanır.
++- Üç dış `WrappedIDXGIFactory7` çağıranı sonucu doğrudan döndürür. Böylece aynı descriptor hata verirse başka native çağrı yapılmaz. Değiştirilmiş ve özgün descriptor birlikte reddedilirse özgün descriptor çağrısının HRESULT'u korunur.
++- DLSSG CoreWindow'da native çağrının sonucunu gölgelenen yerel değişken yerine, wrapper ve dönüşün kullandığı `result` değişkenine ata. Mevcut üç Daniel hook bağlaması, son başarılı ve dolu native sonuçtan sonra aynı creation device ile çalışmaya devam eder.
++
++## Atlanan parçalar
++
++- F5 `SdrToHdr` planı, HDR geri dönüşü ve `ClearForRetry`, yerel çalışma zamanında bu biçimde bulunmuyor. F5 `otherWindow` ve `SwapchainCreate::Created` çerçevesi taşınmadı. Yerel doğrudan dönüşler ve pencereye göre ekran boyutu yayımlama kapıları korundu.
++- Hooks'ta tearing-aware `PrepareDx12InteropDesc/1` yardımcıları mevcut. WrappedCalls ayrı imza kullanıyor. Public yardımcı ortaklaştırması, format/tearing/MSAA politika değişiklikleri ve bridge'e özgü `realDesc/fgDesc` çağrıları B2'ye taşınmadı.
++- CoreWindow wrapper devralımı, yeni SetD3D12Objects kapısı, enum/IID ve skip guard refactor'ı ile dış fabrikanın QI, atomic, sayaç, mutex ve log değişiklikleri bu maddenin dışında kaldı.
++- A2, Daniel ikilisi, MIT Mochizuki çalışma zamanı, grup tanımları ve sürüm paketleme dosyaları düzenlenmedi.
++
++## RED ve GREEN
++
++Komutlar `/workspace/lemmylevni-src` altında çalıştı. C++ derleyicisi Debian GCC 14.2.0. Yeni fixture gerçek yerel XeFG/vsync descriptor değişikliklerini ve durum yazımlarını, dokuz gerçek native fallback kuyruğunu (native çağrıdan dönüşe kadar) ve üç tam dış `WrappedIDXGIFactory7` fonksiyon gövdesini derler. Başlangıçtaki descriptor kopyaları ve FG/interop sonucunun düz native oluşturmayı seçmesi fixture sınırıdır. Sayılan DXGI/COM çağrıları, Daniel bağlama sınırı, log, Config/State depoları ve dış proses penceresi sahtedir. Seçili üretim gövdeleri düz native çağrı, guard kapsamı, wrapper yayını, Daniel çağrı sırası ve HRESULT kontrolünü yürütür.
++
++| Çalıştırma | Komut | Exit ve sonuç |
++| --- | --- | --- |
++| Değişiklikten önce, sabit 1.1.5 RED | `python3 tests/test_swapchain_retry116.py --ref b885f390ef6a8266ad364555c2e809855eb46ef7 --out /tmp/lemmylevni116-evidence/B2/red` | Derleme 0, test 1. 27 PASS, beklenen 41 FAIL. |
++| Çalışma ağacı GREEN | `python3 tests/test_swapchain_retry116.py --out /tmp/lemmylevni116-evidence/B2/green` | Derleme ve test 0, 68/68 PASS. |
++| Son fixture ile aynı sabit RED | `python3 tests/test_swapchain_retry116.py --ref b885f390ef6a8266ad364555c2e809855eb46ef7 --out /tmp/lemmylevni116-evidence/B2/red-replay` | Derleme 0, test 1. 27 PASS, beklenen 41 FAIL. |
++| Eski dış gövdeler ile yeni iç yollar | `python3 tests/test_swapchain_retry116.py --repo /tmp/lemmylevni116-evidence/B2/old-outer-source --out /tmp/lemmylevni116-evidence/B2/old-outer` | Derleme 0, test 1. 59 PASS, beklenen 9 FAIL. Üç dış yolda iki reddedilen descriptor artık 3 çağrı üretiyor, eşit descriptor 2 ve pozitif status sondaki çağrıda kayboluyor. |
++| Daniel gerçek bağlama, Present ve sahiplik | `ASAN_OPTIONS=detect_leaks=0 LSAN_OPTIONS=detect_leaks=0 python3 tests/test_daniel_binding_retry.py --out /tmp/lemmylevni116-evidence/B2/daniel-binding-retry` | Exit 0, 34/34 PASS. |
++| Daniel doğrudan native fabrika bağlaması | `ASAN_OPTIONS=detect_leaks=0 LSAN_OPTIONS=detect_leaks=0 python3 tests/test_daniel_native_factory_binding.py --out /tmp/lemmylevni116-evidence/B2/daniel-native-factory-binding` | Exit 0, 24/24 PASS. |
++| Host FG durum sırası | `ASAN_OPTIONS=detect_leaks=0 LSAN_OPTIONS=detect_leaks=0 python3 tests/test_host_fg_switch.py --out /tmp/lemmylevni116-evidence/B2/host-fg-switch` | Exit 0, 9/9 PASS. |
++| Swapchain creation reference sahipliği | `ASAN_OPTIONS=detect_leaks=0 LSAN_OPTIONS=detect_leaks=0 python3 tests/test_swapchain_creation_ownership104.py --out /tmp/lemmylevni116-evidence/B2/creation-ownership` | Exit 0, 71/71 PASS. |
++| Diff boşluk denetimi | `git diff --check` | Exit 0. |
++
++RED dokuz iç yolun değiştirilmiş descriptor hatasından özgün descriptor'ı hiç denemediğini, dış yolların aynı descriptor hatasında iki DXGI çağrısı ürettiğini ve dış yeniden deneme başarılı olsa bile yerel State/wrapper kaydının kurulmadığını gösterdi. DLSSG CoreWindow ayrıca gölgelenmiş HRESULT'u döndürdü. GREEN, dört giriş ailesinin üç yolunda özgün descriptor başarısını, iki reddin ardından tam ikinci HRESULT'u, eşit descriptor için tek çağrıyı, ilk çağrı başarısını ve pozitif HRESULT korunmasını yürüttü. Dört Hwnd yolu yalnız fullscreen'in değişmesini ve null fullscreen'i ayrı ayrı yürüttü.
++
++İlk fixture derlemesinde sahte SampleDesc tür adı, dış sınıf ileri bildirimi ve geçici FG değişkeni düzeltildi. İlk 50 satırlık yürütme çıktısı LSan'ın ptrace kısıtına takıldı. Tam RED'de leak detection kapatıldı, adres ve tanımsız davranış denetimleri açık kaldı. Son fixture `ASAN_OPTIONS=detect_leaks=0` ile `LSAN_OPTIONS=detect_leaks=0` değerlerini birlikte uygular. İlk GREEN derleme denemesinde WrappedCalls CoreWindow'unkine ait mevcut `auto result` bildirimi bir kaynak düzenlemesinde atlanmıştı. Bildirim ilk çalıştırılabilir GREEN'den önce geri kondu. Daniel fake sınırında Windows `TRUE` makrosu bulunmadığı için `BOOL` başlangıcı 1 yapıldı. Bu derleme denemelerinde davranış testi çalışmadı. Hedefli testlerin derlenmiş bütünce komutları ve sonuçları her test dizinindeki `results.json` ve günlüklerde bulunur.
++
++Eski dış gövdeler kontrolü, iki çalışma ağacı iç kaynak dosyası ile `git show b885f390ef6a8266ad364555c2e809855eb46ef7:OptiScaler/wrapped/wrapped_factory.cpp` çıktısı kullanılarak kanıt dizinindeki geçici kaynak ağacında çalıştırıldı. Git çalışma ağacı değiştirilmedi.
++
++## Kaynak SHA-256
++
++| Dosya | Sabit 1.1.5 RED | Çalışma ağacı GREEN |
++| --- | --- | --- |
++| `OptiScaler/hooks/DxgiFactory_Hooks.cpp` | `9c5da99f58adb77ce8aa14cd8a77147abb6b3137857e1fc1c4b64bc5eb413c30` | `95f34043221b2da2acfa7ff71c3033bb4b418087bb0dc353664fd442f5bc264f` |
++| `OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp` | `e165675eed172282f8ec98d69f5a6f9c37573423f5d9fb3c1c3148a5415b9e86` | `735144367021728a707e20d4c5f7e46a820c07b9a48f6852f356436f2f6d5e66` |
++| `OptiScaler/wrapped/wrapped_factory.cpp` | `da4a0a0e636ecb81173d02f52edefe7e52b146d91090c15dcb717a8f09ecf74f` | `fd8bbc9aa0ac442cf1ae754bb96501e70bcd386ea31fca3b9e35979c23e6cefc` |
++
++| Test | Çalışma ağacı |
++| --- | --- |
++| `tests/test_swapchain_retry116.py` | `898fbfc078b11ab9c058945ae5b7762e153e2f434fb31f9095711684a2ba4890` |
++| `tests/swapchain_retry116.cpp.in` | `9c38015173d3aa5dd219984d66eac42c40db6320e06318f38b180ceed3868176` |
++| `tests/test_daniel_binding_retry.py` | `52eaa8597884434bf2c3daa69c9e19d5e3e841f24dc44a5a60afdd5c7961858a` |
++| `tests/test_daniel_native_factory_binding.py` | `d3aad96d86476490c50f959b3cd065d3f8fd4d118544a052014d8aec27550781` |
++
++## Özdenetim ve sınırlar
++
++Dokuz düz çağrı, aynı native pencere/device/output işaretçilerini ve mevcut guard kapsamını koruyor. Özellikle Hwnd'da null fullscreen korunur ve yalnız fullscreen değişikliği de yeterlidir. Daniel fixture'larında mevcut tek native çağrı, kesin HRESULT, N/Q/B sırası, geçerli referans ve tutulan chain/queue kimliği kontrolleri korundu. Yeni Daniel fake descriptor'ları eşit baytlarla hazırlanır. Fabrika fixture'ı ek native çağrının başarısızlık korumasında ve aynı blokta, Daniel bağlamasının da çağrıdan sonra olduğunu kontrol eder.
++
++Kayıtlar `/tmp/lemmylevni116-evidence/B2` altında. Depoda stage veya commit yapılmadı ve uzak dallar değiştirilmedi. Buradaki sonuçlar Linux CPU fixture yürütmesidir. Gerçek Windows, donanım GPU'su ve oyun çalıştırılmadı. Tam 53 grupluk kabul bu görevin kontrolcü sınırında.
+diff --git a/docs/superpowers/evidence/2026-12-01-116/B2/targeted.json b/docs/superpowers/evidence/2026-12-01-116/B2/targeted.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..aa77a38810a74f3ef3911e1733a0dd47d495d2ad
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/B2/targeted.json
+@@ -0,0 +1,1380 @@
++{
++  "item": "B2",
++  "baseline": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++  "parent": "f79dc3b59a86045d46d873ee79f0648c5517cedb",
++  "ported_from": "janblade/OptiScaler-F5-DLSSNR-Multipass@2be5119de1537cd9dbccf169293510911f4768b4 (adapted)",
++  "runs": {
++    "red": {
++      "result_sha256": "c70eb25630ada6403cb9dd8efdc5e9bf56b39038c4dd84ce8eabccd21f6c94cc",
++      "result_bytes": 960,
++      "case_count": 68,
++      "cases": {
++        "PASS": 27,
++        "FAIL": 41
++      },
++      "logs": [
++        {
++          "path": "red/compile.log",
++          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++          "bytes": 0
++        },
++        {
++          "path": "red/run.log",
++          "sha256": "ce59a9f4747d22c30f05a3417819dc0f6da4194df5a6c76f2862abd2a9c3bb16",
++          "bytes": 5582
++        }
++      ],
++      "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++      "source_sha256": {
++        "OptiScaler/hooks/DxgiFactory_Hooks.cpp": "9c5da99f58adb77ce8aa14cd8a77147abb6b3137857e1fc1c4b64bc5eb413c30",
++        "OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp": "e165675eed172282f8ec98d69f5a6f9c37573423f5d9fb3c1c3148a5415b9e86",
++        "OptiScaler/wrapped/wrapped_factory.cpp": "da4a0a0e636ecb81173d02f52edefe7e52b146d91090c15dcb717a8f09ecf74f"
++      },
++      "compile_exit": 0,
++      "run_exit": 1,
++      "compile": [
++        "c++",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-pie",
++        "-no-pie",
++        "/tmp/lemmylevni116-evidence/B2/red/swapchain_retry116.cpp",
++        "-o",
++        "/tmp/lemmylevni116-evidence/B2/red/swapchain_retry116"
++      ],
++      "run": [
++        "/tmp/lemmylevni116-evidence/B2/red/swapchain_retry116"
++      ],
++      "run_env": {
++        "ASAN_OPTIONS": "detect_leaks=0"
++      }
++    },
++    "red-replay": {
++      "result_sha256": "a5ae51d8e1616420498555eb036daa861045b15a89b2a8f62b1a6f8c76e73756",
++      "result_bytes": 1019,
++      "case_count": 68,
++      "cases": {
++        "PASS": 27,
++        "FAIL": 41
++      },
++      "logs": [
++        {
++          "path": "red-replay/compile.log",
++          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++          "bytes": 0
++        },
++        {
++          "path": "red-replay/run.log",
++          "sha256": "ce59a9f4747d22c30f05a3417819dc0f6da4194df5a6c76f2862abd2a9c3bb16",
++          "bytes": 5582
++        }
++      ],
++      "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++      "source_sha256": {
++        "OptiScaler/hooks/DxgiFactory_Hooks.cpp": "9c5da99f58adb77ce8aa14cd8a77147abb6b3137857e1fc1c4b64bc5eb413c30",
++        "OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp": "e165675eed172282f8ec98d69f5a6f9c37573423f5d9fb3c1c3148a5415b9e86",
++        "OptiScaler/wrapped/wrapped_factory.cpp": "da4a0a0e636ecb81173d02f52edefe7e52b146d91090c15dcb717a8f09ecf74f"
++      },
++      "compile_exit": 0,
++      "run_exit": 1,
++      "compile": [
++        "c++",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-pie",
++        "-no-pie",
++        "/tmp/lemmylevni116-evidence/B2/red-replay/swapchain_retry116.cpp",
++        "-o",
++        "/tmp/lemmylevni116-evidence/B2/red-replay/swapchain_retry116"
++      ],
++      "run": [
++        "/tmp/lemmylevni116-evidence/B2/red-replay/swapchain_retry116"
++      ],
++      "run_env": {
++        "ASAN_OPTIONS": "detect_leaks=0",
++        "LSAN_OPTIONS": "detect_leaks=0"
++      }
++    },
++    "green": {
++      "result_sha256": "22ad8b810c3f6bc8654bea9e540bd137d7d74b967ada85a083556cff2f4b938d",
++      "result_bytes": 975,
++      "case_count": 68,
++      "cases": {
++        "PASS": 68,
++        "FAIL": 0
++      },
++      "logs": [
++        {
++          "path": "green/compile.log",
++          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++          "bytes": 0
++        },
++        {
++          "path": "green/run.log",
++          "sha256": "ae49488a6dc8d6e40f0f2c7521b4ac60a8bc5e7c535d3936612452327bc49d50",
++          "bytes": 3787
++        }
++      ],
++      "revision": "working tree",
++      "source_sha256": {
++        "OptiScaler/hooks/DxgiFactory_Hooks.cpp": "95f34043221b2da2acfa7ff71c3033bb4b418087bb0dc353664fd442f5bc264f",
++        "OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp": "735144367021728a707e20d4c5f7e46a820c07b9a48f6852f356436f2f6d5e66",
++        "OptiScaler/wrapped/wrapped_factory.cpp": "fd8bbc9aa0ac442cf1ae754bb96501e70bcd386ea31fca3b9e35979c23e6cefc"
++      },
++      "compile_exit": 0,
++      "run_exit": 0,
++      "compile": [
++        "c++",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-pie",
++        "-no-pie",
++        "/tmp/lemmylevni116-evidence/B2/green/swapchain_retry116.cpp",
++        "-o",
++        "/tmp/lemmylevni116-evidence/B2/green/swapchain_retry116"
++      ],
++      "run": [
++        "/tmp/lemmylevni116-evidence/B2/green/swapchain_retry116"
++      ],
++      "run_env": {
++        "ASAN_OPTIONS": "detect_leaks=0",
++        "LSAN_OPTIONS": "detect_leaks=0"
++      }
++    },
++    "old-outer": {
++      "result_sha256": "0e6714a95ea7d4f085a04c7caa533ac00c14551c6553d404895ff865b010607f",
++      "result_bytes": 987,
++      "case_count": 68,
++      "cases": {
++        "PASS": 59,
++        "FAIL": 9
++      },
++      "logs": [
++        {
++          "path": "old-outer/compile.log",
++          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++          "bytes": 0
++        },
++        {
++          "path": "old-outer/run.log",
++          "sha256": "5f65dbc29209cb64578b5f7fa4661c79dd59a0ae8b3aa6c6f408acd25fa8aac1",
++          "bytes": 4111
++        }
++      ],
++      "revision": "working tree",
++      "source_sha256": {
++        "OptiScaler/hooks/DxgiFactory_Hooks.cpp": "95f34043221b2da2acfa7ff71c3033bb4b418087bb0dc353664fd442f5bc264f",
++        "OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp": "735144367021728a707e20d4c5f7e46a820c07b9a48f6852f356436f2f6d5e66",
++        "OptiScaler/wrapped/wrapped_factory.cpp": "da4a0a0e636ecb81173d02f52edefe7e52b146d91090c15dcb717a8f09ecf74f"
++      },
++      "compile_exit": 0,
++      "run_exit": 1,
++      "compile": [
++        "c++",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-pie",
++        "-no-pie",
++        "/tmp/lemmylevni116-evidence/B2/old-outer/swapchain_retry116.cpp",
++        "-o",
++        "/tmp/lemmylevni116-evidence/B2/old-outer/swapchain_retry116"
++      ],
++      "run": [
++        "/tmp/lemmylevni116-evidence/B2/old-outer/swapchain_retry116"
++      ],
++      "run_env": {
++        "ASAN_OPTIONS": "detect_leaks=0",
++        "LSAN_OPTIONS": "detect_leaks=0"
++      }
++    },
++    "daniel-binding-retry": {
++      "result_sha256": "6c7897225ab6a67625c40496832d70223d2166fe24317fd50ef59976a0728f0d",
++      "result_bytes": 6299,
++      "case_count": 34,
++      "cases": [
++        {
++          "name": "present",
++          "exit": 0
++        },
++        {
++          "name": "present1",
++          "exit": 0
++        },
++        {
++          "name": "do-not-wait",
++          "exit": 0
++        },
++        {
++          "name": "busy-wrapper",
++          "exit": 0
++        },
++        {
++          "name": "probe",
++          "exit": 0
++        },
++        {
++          "name": "still-busy",
++          "exit": 0
++        },
++        {
++          "name": "pending-lifetime",
++          "exit": 0
++        },
++        {
++          "name": "terminal-failure",
++          "exit": 0
++        },
++        {
++          "name": "bridge-present",
++          "exit": 0
++        },
++        {
++          "name": "explicit-resize",
++          "exit": 0
++        },
++        {
++          "name": "failed-resize",
++          "exit": 0
++        },
++        {
++          "name": "implicit-resize",
++          "exit": 0
++        },
++        {
++          "name": "resizebuffers-fallback",
++          "exit": 0
++        },
++        {
++          "name": "resize-during-retry",
++          "exit": 0
++        },
++        {
++          "name": "rebind-during-retry",
++          "exit": 0
++        },
++        {
++          "name": "initial-bind-rebind",
++          "exit": 0
++        },
++        {
++          "name": "resize-during-initial-bind",
++          "exit": 0
++        },
++        {
++          "name": "cancel-read-failure",
++          "exit": 0
++        },
++        {
++          "name": "cancel-read-clear-failure",
++          "exit": 0
++        },
++        {
++          "name": "foreign-endpoint",
++          "exit": 0
++        },
++        {
++          "name": "resize-finishes-after-retry",
++          "exit": 0
++        },
++        {
++          "name": "retained-reader-cancel",
++          "exit": 0
++        },
++        {
++          "name": "retained-reader-native-resize",
++          "exit": 0
++        },
++        {
++          "name": "retained-reader-cancel-null",
++          "exit": 0
++        },
++        {
++          "name": "retained-reader-native-resize-null",
++          "exit": 0
++        },
++        {
++          "name": "native-clear-cancel-followup",
++          "exit": 0
++        },
++        {
++          "name": "native-clear-repeat-resize",
++          "exit": 0
++        },
++        {
++          "name": "factory-legacy-proxy",
++          "exit": 0
++        },
++        {
++          "name": "factory-hwnd-proxy",
++          "exit": 0
++        },
++        {
++          "name": "factory-core-proxy",
++          "exit": 0
++        },
++        {
++          "name": "pending-terminal-protection",
++          "exit": 0
++        },
++        {
++          "name": "pending-terminal-identity",
++          "exit": 0
++        },
++        {
++          "name": "pending-terminal-capacity",
++          "exit": 0
++        },
++        {
++          "name": "cancel-during-queue-query",
++          "exit": 0
++        }
++      ],
++      "logs": [
++        {
++          "path": "daniel-binding-retry/bridge-present.log",
++          "sha256": "ae1d2b3f3371916621fbc3f29da7296bc7b51d45c0cb4f7f0ebe484c80b036eb",
++          "bytes": 20
++        },
++        {
++          "path": "daniel-binding-retry/busy-wrapper.log",
++          "sha256": "3d13d6b245cc9c8d4bfb3a606a5d714317a497e9ca349bde672d0b98878b9240",
++          "bytes": 18
++        },
++        {
++          "path": "daniel-binding-retry/cancel-during-queue-query.log",
++          "sha256": "3134aee97dabef8cdf702612f7243726621eb0594205812e5a79afa44440eb20",
++          "bytes": 31
++        },
++        {
++          "path": "daniel-binding-retry/cancel-read-clear-failure.log",
++          "sha256": "7ec4b933e967957632b1e197901f0dcfb972d4e9ac2f04e355354878a3ada31b",
++          "bytes": 31
++        },
++        {
++          "path": "daniel-binding-retry/cancel-read-failure.log",
++          "sha256": "360594f0a2c6b0417fed5eb71425d4d20693e158665ff8ad62dd26c6070b7442",
++          "bytes": 25
++        },
++        {
++          "path": "daniel-binding-retry/compile.log",
++          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++          "bytes": 0
++        },
++        {
++          "path": "daniel-binding-retry/do-not-wait.log",
++          "sha256": "9ce37a785f54b1fffe79af444b869fc8a7fbecdfab5f2ccd74fe25510d955373",
++          "bytes": 17
++        },
++        {
++          "path": "daniel-binding-retry/explicit-resize.log",
++          "sha256": "cc92ede371b86435339dd9add41dc425e1948ebdba93233d7227cc7b1a61351e",
++          "bytes": 21
++        },
++        {
++          "path": "daniel-binding-retry/factory-core-proxy.log",
++          "sha256": "81a6d2a8fa956ff453a1cd7bfee356c09f39b2408cf3cf4d28eb5ed0ec846fb4",
++          "bytes": 24
++        },
++        {
++          "path": "daniel-binding-retry/factory-hwnd-proxy.log",
++          "sha256": "389fe9428eed1b4bc433f78f6a65c1ae5342c6f37394b5f179c80050e755b9d0",
++          "bytes": 24
++        },
++        {
++          "path": "daniel-binding-retry/factory-legacy-proxy.log",
++          "sha256": "59e7d368637ecc126d60c89b3cd223d62ef855b652e097698ba0384ec3dfcb47",
++          "bytes": 26
++        },
++        {
++          "path": "daniel-binding-retry/failed-resize.log",
++          "sha256": "3d2aa831387f23e49294eb5b314a462f10052d4245ddd7b4d83696d2403499c7",
++          "bytes": 19
++        },
++        {
++          "path": "daniel-binding-retry/foreign-endpoint.log",
++          "sha256": "fb49b8d20b83829620085db0e3f8a72e1eee96ab690005414309976957482000",
++          "bytes": 22
++        },
++        {
++          "path": "daniel-binding-retry/implicit-resize.log",
++          "sha256": "d110167940706ba7c469d7354ebc52be8a8b01ffc1be57303b5494f5eb3a9292",
++          "bytes": 21
++        },
++        {
++          "path": "daniel-binding-retry/initial-bind-rebind.log",
++          "sha256": "235ffb4618e2f26a7209dfc6546bed3ba4e6fa0b45f1f23f64300b83baeee31a",
++          "bytes": 25
++        },
++        {
++          "path": "daniel-binding-retry/native-clear-cancel-followup.log",
++          "sha256": "68835b481069ada0ffccd874a8d435d16caf195737de88832c5c3ea9b6fef6bf",
++          "bytes": 34
++        },
++        {
++          "path": "daniel-binding-retry/native-clear-repeat-resize.log",
++          "sha256": "41f8e257ffc33dca881bce9a14d1af13aa64d130f0e6f5833524eb8d37e694d0",
++          "bytes": 32
++        },
++        {
++          "path": "daniel-binding-retry/pending-lifetime.log",
++          "sha256": "e1742a90717c4b785e48c3ecbd2cda471d310b06f159bdc2a27d9a1323ed7a63",
++          "bytes": 22
++        },
++        {
++          "path": "daniel-binding-retry/pending-terminal-capacity.log",
++          "sha256": "66f8eca1555ed09a2652db1c31ddcc39bb97ee07517062614d252d8996842d53",
++          "bytes": 31
++        },
++        {
++          "path": "daniel-binding-retry/pending-terminal-identity.log",
++          "sha256": "e6a34a738d2b4b96291fb8eddeaf1c71dcfdcd0c10d3e3984e5bcf0245457103",
++          "bytes": 31
++        },
++        {
++          "path": "daniel-binding-retry/pending-terminal-protection.log",
++          "sha256": "000d15c6607fd425b8145f60d42259269e348c888f2d5ab00d5969df9da335e9",
++          "bytes": 33
++        },
++        {
++          "path": "daniel-binding-retry/present.log",
++          "sha256": "6558eed563152ac18a29ec388493b71d70482ef9f6cae4e1d6ccde92dd30f632",
++          "bytes": 13
++        },
++        {
++          "path": "daniel-binding-retry/present1.log",
++          "sha256": "92cf42bef0395815913be4acb1a1c11b65a6baf18e219be9aaa613e2d394d108",
++          "bytes": 14
++        },
++        {
++          "path": "daniel-binding-retry/probe.log",
++          "sha256": "4d34a118cc56f2700628c913d646aa74b321c760caa4a2a0f3232b1d3293c8c8",
++          "bytes": 11
++        },
++        {
++          "path": "daniel-binding-retry/rebind-during-retry.log",
++          "sha256": "2ac992b0f58f9f3b865d878479c4d9024bd2fde78aaeff0d20de267b868d9433",
++          "bytes": 25
++        },
++        {
++          "path": "daniel-binding-retry/resize-during-initial-bind.log",
++          "sha256": "c9dbc4f3b45857c3d54cb2d72ebf2195821bae9daec1b19035b228bd3622ff01",
++          "bytes": 32
++        },
++        {
++          "path": "daniel-binding-retry/resize-during-retry.log",
++          "sha256": "b6c2f0d47b1204646703645738cf993343bbb085d91457bfefdfd190053e3c27",
++          "bytes": 25
++        },
++        {
++          "path": "daniel-binding-retry/resize-finishes-after-retry.log",
++          "sha256": "08d7200a5e05909c6d68a8c7216bdccf298e1008b776a08d94f191951678018c",
++          "bytes": 33
++        },
++        {
++          "path": "daniel-binding-retry/resizebuffers-fallback.log",
++          "sha256": "a48f734679ec4f30509bc1775dddec95b53392995cc41e4c813bf6a87a14b92b",
++          "bytes": 28
++        },
++        {
++          "path": "daniel-binding-retry/retained-reader-cancel-null.log",
++          "sha256": "4e774a3e4ea39e0a91d2787df758973e61d68031007362ccc76d3edfaba43096",
++          "bytes": 33
++        },
++        {
++          "path": "daniel-binding-retry/retained-reader-cancel.log",
++          "sha256": "17e188d12184e58324e874ca1919f1843f6533d8be1c36816363e369c1959af5",
++          "bytes": 28
++        },
++        {
++          "path": "daniel-binding-retry/retained-reader-native-resize-null.log",
++          "sha256": "d49340a50f0c3a6be4c55ae57d60c72680236ddd6bf5a76f5ed3c2eb46542212",
++          "bytes": 40
++        },
++        {
++          "path": "daniel-binding-retry/retained-reader-native-resize.log",
++          "sha256": "b31b7baedcd819363749995d080270fb2bc8240e26dbf912bebbaf6c060480a6",
++          "bytes": 35
++        },
++        {
++          "path": "daniel-binding-retry/still-busy.log",
++          "sha256": "7d10bae0239ac70b4c57a1c5609c36865f5e1f11ce53f6ade43fb00e85e609a6",
++          "bytes": 16
++        },
++        {
++          "path": "daniel-binding-retry/terminal-failure.log",
++          "sha256": "de2cbf296c29163c9a022db745bdc6e760c69a4e4f62c40e2909c2117a011d01",
++          "bytes": 22
++        }
++      ]
++    },
++    "daniel-native-factory-binding": {
++      "result_sha256": "f2ec5ad198e7146ebefc6015a0636b1b8caff6e9c826ca0222c82c019b5959c8",
++      "result_bytes": 3500,
++      "case_count": 24,
++      "cases": [
++        {
++          "name": "legacy-fallback-success",
++          "exit": 0
++        },
++        {
++          "name": "legacy-fallback-error",
++          "exit": 0
++        },
++        {
++          "name": "legacy-fallback-empty",
++          "exit": 0
++        },
++        {
++          "name": "legacy-fallback-error-empty",
++          "exit": 0
++        },
++        {
++          "name": "legacy-fallback-query-error",
++          "exit": 0
++        },
++        {
++          "name": "legacy-fallback-query-empty",
++          "exit": 0
++        },
++        {
++          "name": "legacy-native-success",
++          "exit": 0
++        },
++        {
++          "name": "legacy-native-error",
++          "exit": 0
++        },
++        {
++          "name": "legacy-native-empty",
++          "exit": 0
++        },
++        {
++          "name": "legacy-native-error-empty",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-fallback-success",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-fallback-error",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-fallback-empty",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-fallback-error-empty",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-fallback-query-error",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-fallback-query-empty",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-native-success",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-native-error",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-native-empty",
++          "exit": 0
++        },
++        {
++          "name": "hwnd-native-error-empty",
++          "exit": 0
++        },
++        {
++          "name": "core-window-success",
++          "exit": 0
++        },
++        {
++          "name": "core-window-error",
++          "exit": 0
++        },
++        {
++          "name": "core-window-empty",
++          "exit": 0
++        },
++        {
++          "name": "core-window-error-empty",
++          "exit": 0
++        }
++      ],
++      "logs": [
++        {
++          "path": "daniel-native-factory-binding/compile.log",
++          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++          "bytes": 0
++        }
++      ]
++    },
++    "host-fg-switch": {
++      "result_sha256": "dc2e53254c1a1b66c6766a134d9959b224bacadf53cf0608847f457b7f84e53c",
++      "result_bytes": 882,
++      "case_count": 9,
++      "cases": [
++        {
++          "name": "menu-save-once",
++          "exit": 0
++        },
++        {
++          "name": "menu-after-prior-save",
++          "exit": 0
++        },
++        {
++          "name": "xefg-to-anr",
++          "exit": 0
++        },
++        {
++          "name": "anr-to-xefg",
++          "exit": 0
++        },
++        {
++          "name": "queued",
++          "exit": 0
++        },
++        {
++          "name": "stale",
++          "exit": 0
++        },
++        {
++          "name": "save-failed",
++          "exit": 0
++        },
++        {
++          "name": "blocked-teardown",
++          "exit": 0
++        },
++        {
++          "name": "busy-queue",
++          "exit": 0
++        }
++      ],
++      "logs": [
++        {
++          "path": "host-fg-switch/anr-to-xefg.log",
++          "sha256": "9fcb468ab05e61ec200ec8091fcd9f340039ee7a0add686d214fa10fce88abe6",
++          "bytes": 69
++        },
++        {
++          "path": "host-fg-switch/blocked-teardown.log",
++          "sha256": "b224ba26ff8f8e7c50e940b319a4b4983165eaa9b53b6afeba799a80ed251156",
++          "bytes": 74
++        },
++        {
++          "path": "host-fg-switch/busy-queue.log",
++          "sha256": "6a6fd5c66f00fdc041e62580d74165c65dddf4dd9a6934852b55a9e8e15dfdcc",
++          "bytes": 68
++        },
++        {
++          "path": "host-fg-switch/menu-after-prior-save.log",
++          "sha256": "69d6e369f542bb9e1f54298bc63a4c747cdada65ae72fc46e4216ccd7aa7b7cc",
++          "bytes": 79
++        },
++        {
++          "path": "host-fg-switch/menu-save-once.log",
++          "sha256": "c53626935e1c95bad16b4725597346b29455656c228f97f965674ff7efaefe6d",
++          "bytes": 72
++        },
++        {
++          "path": "host-fg-switch/queued.log",
++          "sha256": "2a6b14aec421e745c42691a57b151d70b6f50d1dcdb7c76df78610cc5c5c723c",
++          "bytes": 64
++        },
++        {
++          "path": "host-fg-switch/save-failed.log",
++          "sha256": "16fa536d5dd757ea158861e9c9b402f32ce945d628f37da728a42d9785cb8b51",
++          "bytes": 69
++        },
++        {
++          "path": "host-fg-switch/stale.log",
++          "sha256": "84ebfc51ee3a677ba7e8a8e8a49de40425975889a552375ca6243e42b35ecf8f",
++          "bytes": 63
++        },
++        {
++          "path": "host-fg-switch/xefg-to-anr.log",
++          "sha256": "1a12d814ff55216cc47abc852499a62ecb118d789875c4390ef30832090fa537",
++          "bytes": 69
++        }
++      ]
++    },
++    "creation-ownership": {
++      "result_sha256": "b6e1bf39116bdd9f587abb4bc76b47b007d555632c1c7819aea8d500be1b8ee8",
++      "result_bytes": 7423,
++      "case_count": 71,
++      "cases": [
++        {
++          "name": "compile",
++          "exit": 0
++        },
++        {
++          "name": "callsite0-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite0-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite0-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite0-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite0-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite0-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite0-constructor-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite1-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite1-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite1-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite1-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite1-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite1-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite1-constructor-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite2-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite2-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite2-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite2-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite2-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite2-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite2-constructor-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite3-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite3-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite3-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite3-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite3-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite3-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite3-constructor-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite4-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite4-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite4-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite4-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite4-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite4-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite4-constructor-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite5-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite5-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite5-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite5-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite5-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite5-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite5-constructor-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite6-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite6-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite6-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite6-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite6-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite6-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite6-constructor-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite7-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite7-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite7-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite7-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite7-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite7-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite7-constructor-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite8-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite8-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite8-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite8-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite8-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite8-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite8-constructor-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite9-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite9-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite9-nested-proxy",
++          "exit": 0
++        },
++        {
++          "name": "callsite9-held-native",
++          "exit": 0
++        },
++        {
++          "name": "callsite9-constructor-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite9-allocation-failure",
++          "exit": 0
++        },
++        {
++          "name": "callsite9-constructor-native",
++          "exit": 0
++        }
++      ],
++      "logs": [
++        {
++          "path": "creation-ownership/callsite0-allocation-failure.log",
++          "sha256": "05042c71deb95196ecfda7ea24c16e3e8b72f365871bae43b3e60852f427fe4b",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite0-constructor-failure.log",
++          "sha256": "d91b828aff787261a6b51f21370a3a3d49747cf4587a9b1f78441cd429b63f2a",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite0-constructor-native.log",
++          "sha256": "241fcb4ee021800edac4fec5b3bd07bcb4cc6697fc64f89cede5e52ff7102b92",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite0-held-native.log",
++          "sha256": "e38f4bf5b7309203c50449028b121cc6754d5817b34626532507727dae731c0e",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite0-native.log",
++          "sha256": "7931517ae48e5260710b335f3784dcbb26f12ae2471450becfda3877cc220bef",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite0-nested-proxy.log",
++          "sha256": "a3e0fc6f32109c1790414f14938f567f2a2ee6ca6b53ba8a6369e8c23544f854",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite0-proxy.log",
++          "sha256": "df374b0269926e42c240dcd7b8a22471c82fe1ded55887e7803eb1cc685e971d",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/callsite1-allocation-failure.log",
++          "sha256": "64c843288262c0c3fc8b73ac9348fad531b0d5083d0b54e18092c35d24af6c75",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite1-constructor-failure.log",
++          "sha256": "2cb0c813814c81a7e84ab3bf67ad020b3d38739bb758629b3230d552b83560dc",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite1-constructor-native.log",
++          "sha256": "91b3ed1082e6bde60c6a611031c43f2c41eb0cd0f18c1bdf53ad986fde78045d",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite1-held-native.log",
++          "sha256": "1e201f9c5dd71ac347f2a0b9d4913ae215cfd2a443c71b0d44bc3ade69a2ff48",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite1-native.log",
++          "sha256": "a210fd1d772a5eb7393fd320c47f76d78a2c37c732bcc169921d38877be24334",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite1-nested-proxy.log",
++          "sha256": "b4483c963db99b72bd52e2fce21b5848bafbd10edce9d3038d3e30f130ea430a",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite1-proxy.log",
++          "sha256": "c88534bdaf9c4d565b84776f5fb4bf8e80b0567cedb66c255762bea2e28bf4aa",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/callsite2-allocation-failure.log",
++          "sha256": "4e027cadc62b366c717017fe7d3057525e998ea51070ea77f0d0448a01e1f877",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite2-constructor-failure.log",
++          "sha256": "c8630b7678d587e2d7810a870d4a8d6ce53f55c01a48f6b3c6add5fe5896b640",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite2-constructor-native.log",
++          "sha256": "fe82899d943a157b33b59f2c32a4d2dda2190071d7ff44e3cd08320c3407b7aa",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite2-held-native.log",
++          "sha256": "8155511aefec162c34a98413b071f7680d5f4ec6e23971612a0e2d43cc8657a6",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite2-native.log",
++          "sha256": "7b1893549a57c22a3b962696e2968e57b05bb386bf1c626e090ca5ff4b1c01e7",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite2-nested-proxy.log",
++          "sha256": "1da0c2c0fd8361129c0e3a27f7d476cc45f4c974ce87613c2b1d7a48a502f0ff",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite2-proxy.log",
++          "sha256": "e534361af6d2b4b3a97847de6de92551426c116b6444728311dcb68f2ef5253d",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/callsite3-allocation-failure.log",
++          "sha256": "c781bd9ede621d6dfd91e79394998c4649e935ca99ac609e2e28e02819768f3a",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite3-constructor-failure.log",
++          "sha256": "fab7d4820b48e70ace155373071a4d4784d6c2b3dd7e14a68b094a095a30b2fa",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite3-constructor-native.log",
++          "sha256": "46fbe9a05d6bd88764fb215a6d269097f52dea930bfcffa488a7df59f1560e56",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite3-held-native.log",
++          "sha256": "08fa2c7709145d429febdfca82188930f27a0133021e2271027181e05ff05ceb",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite3-native.log",
++          "sha256": "42f5feed14c6677f53cf538e9c6b2fbb2076256c00f5fbd58036135743c2be4b",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite3-nested-proxy.log",
++          "sha256": "f5e02cd89cdbd4044be5c464947b8ed380aa1c26aed281e6efe819dffabf5c07",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite3-proxy.log",
++          "sha256": "d629420601adc587b09f5dd17b55c8a832770d41fdd352e0bd085786eab1a458",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/callsite4-allocation-failure.log",
++          "sha256": "ff17f3355386d1efc63a10974e837f51a0cb841d250425ce25835bb637491d8e",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite4-constructor-failure.log",
++          "sha256": "32969bc2e4973c896c2289647e48d98441a04961032978e2c438befb2b635011",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite4-constructor-native.log",
++          "sha256": "230090b143d066afc38283ed3f502f24fb3ef91a2f7ad09eefa72fbd474afad6",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite4-held-native.log",
++          "sha256": "f96be38c0090335e6e83a0b042eb31e82c4ae87f144b569aea56e48f006ffe12",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite4-native.log",
++          "sha256": "d591b9e6bf6966c0591b95e5768a79907d8f12c7b90cef5bdf71eab7328d89c4",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite4-nested-proxy.log",
++          "sha256": "86d28d0b93d96c025a7edc7cac966f52adb90cf9409fb2682c2c8f5804eec88b",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite4-proxy.log",
++          "sha256": "a26b0eb2d993353205638aa4cbdadafcac776ac3b0be8c8632c5ddb4945845c7",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/callsite5-allocation-failure.log",
++          "sha256": "98af7b7a6b2d1f7df0ad8ff96e1d0e5d266916ee8bfb56c66c55305fc5ae7445",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite5-constructor-failure.log",
++          "sha256": "4ee0450c3c984a617ec088da03c4aaac37b08c1a596ffdb8194b88eec802bc95",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite5-constructor-native.log",
++          "sha256": "217919fb8e010a6afc4f31e3dca6f9f06f3c18a6b5165fde21eb2a9d47d9f260",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite5-held-native.log",
++          "sha256": "bce2d0bc43cb5c3e67819f62cc4981f97c35a0b0791b334ae95cf12de984f74a",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite5-native.log",
++          "sha256": "dccaa2300ecd524d81c000a7fd6782a377303af7124a8371911a2f0a34f650fc",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite5-nested-proxy.log",
++          "sha256": "edab3089d12de4d8b8490b42b611c2d83284a4979b802e7644922f0926317dd1",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite5-proxy.log",
++          "sha256": "354e95f2d09354a9bc64ca89b4412f5291f022012c82866d33ab2d66fd4bd9a1",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/callsite6-allocation-failure.log",
++          "sha256": "09b0cae7ab419ce8a6ae92d4fb469975ff2df3085dd46cd327fe5d499fa79b59",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite6-constructor-failure.log",
++          "sha256": "78d4d2df413d186cf05dd617280bb2d8f30cf82ada352b82280db24938a4a4ee",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite6-constructor-native.log",
++          "sha256": "9b2b5cd9631ca6464b3abadbaef2f22bb6eb422e652cd4fb19aca7c757b3a492",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite6-held-native.log",
++          "sha256": "435660a641a554535805b446d7a1158b3f0a80c42da0df5f84611ddfa1c51ecf",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite6-native.log",
++          "sha256": "195fe315a8f2088ca3a2e7f545bdd75dec4df03a7c6b14c1548773438036d9c0",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite6-nested-proxy.log",
++          "sha256": "236f6e4de17c20f46e169bb5be0814d013c999a59432f4fb491d8d8593b2f3a7",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite6-proxy.log",
++          "sha256": "02721ae727b94504d1eb43219db2bd0a3a7cc6233d86e6d7cd74a9417656bfe2",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/callsite7-allocation-failure.log",
++          "sha256": "396f12ccdb9485a758a614f575e181a7096dc17b4cde63054d236726950f74f5",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite7-constructor-failure.log",
++          "sha256": "59ea2301b68ecc91d9d3dfa8dd8859d2a1805a5c750234b2a6690bd6f8d61cee",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite7-constructor-native.log",
++          "sha256": "27b3236576cd43fb5f45bdaea51d27efa40c10bd4276d20d8fee647e79077e12",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite7-held-native.log",
++          "sha256": "92442b1095cc101781f31916c8ef4fc8b7eb9bc8b1b9841ce149be378c00c655",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite7-native.log",
++          "sha256": "da6795c0c303c3419c830845582710361ec09041f915d9c542e02e51f0ccecb3",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite7-nested-proxy.log",
++          "sha256": "46ac6c8abcd7468745722a67ad205275f42465c183a77dc807ee8ee7cb7cf026",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite7-proxy.log",
++          "sha256": "9236069d16b442207d8ce5086f07a45976efd41d92e9a4849a49c5163c2a3f18",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/callsite8-allocation-failure.log",
++          "sha256": "6a1db2c99cdee446349af9fb22bdd5673f9d5755701508ce6c142a8c1acbfbc4",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite8-constructor-failure.log",
++          "sha256": "1186536e35017dd65a7e4abcf493298588ccd0b22790e9899921d296c60ad166",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite8-constructor-native.log",
++          "sha256": "52a01017a17e05b430561397f91833b75c9e588896b9c8ea758bccbea5263c9f",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite8-held-native.log",
++          "sha256": "8303864448a716bf50c94ebefaec5331b68a40d7e3e42c59ff2924093cef8c81",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite8-native.log",
++          "sha256": "5f9a85944a0f30605ca40f4fa285b8d65ec90b79282cc152b34fc7d3d5952918",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite8-nested-proxy.log",
++          "sha256": "2e5e18e78bdd692e9f30a5006a9fbcc48b6f7436122ea068dc9def259079373e",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite8-proxy.log",
++          "sha256": "d5c3c070d5ec7310735534a31b513e4e1fed06afc8caaa2df1413313a616bf08",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/callsite9-allocation-failure.log",
++          "sha256": "59d610f41b6597c38cd3f2804531246174e2362a7adf9f76f3a6938bef99fa4c",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite9-constructor-failure.log",
++          "sha256": "fb432bd8df0e9b9422729eb3156c50bc57a2835e73edc5a0527bc3781ef275a5",
++          "bytes": 41
++        },
++        {
++          "path": "creation-ownership/callsite9-constructor-native.log",
++          "sha256": "d7ac54fbbb387d665a3c0fc07f8aaf9ecb57f325e305d05388f0b16d8d7ec716",
++          "bytes": 40
++        },
++        {
++          "path": "creation-ownership/callsite9-held-native.log",
++          "sha256": "3287806176a0559869ca0cf671855aa1aae79803e3e0e4624075e3291a5eb93d",
++          "bytes": 33
++        },
++        {
++          "path": "creation-ownership/callsite9-native.log",
++          "sha256": "1dec014cb2dffbd17001a32b1edd0f7c7380e3190c6cf4e634512601769e3777",
++          "bytes": 28
++        },
++        {
++          "path": "creation-ownership/callsite9-nested-proxy.log",
++          "sha256": "b76505e3c07206896388d79e6dd7613eae86ea58fc8d6aba7b59bb3bb6150c7a",
++          "bytes": 34
++        },
++        {
++          "path": "creation-ownership/callsite9-proxy.log",
++          "sha256": "62498fdf7baaeb0e274e795bfb0c0cb4aa1691b73a055f5668d6c6e30868d0d9",
++          "bytes": 27
++        },
++        {
++          "path": "creation-ownership/compile.log",
++          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++          "bytes": 0
++        }
++      ]
++    }
++  },
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false,
++  "tests": {
++    "tests/test_swapchain_retry116.py": "898fbfc078b11ab9c058945ae5b7762e153e2f434fb31f9095711684a2ba4890",
++    "tests/swapchain_retry116.cpp.in": "9c38015173d3aa5dd219984d66eac42c40db6320e06318f38b180ceed3868176",
++    "tests/test_daniel_binding_retry.py": "52eaa8597884434bf2c3daa69c9e19d5e3e841f24dc44a5a60afdd5c7961858a",
++    "tests/test_daniel_native_factory_binding.py": "d3aad96d86476490c50f959b3cd065d3f8fd4d118544a052014d8aec27550781"
++  }
++}
+diff --git a/tests/swapchain_retry116.cpp.in b/tests/swapchain_retry116.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..942d95ba38125150865d01e61e15ab7156f9bbf6
+--- /dev/null
++++ b/tests/swapchain_retry116.cpp.in
+@@ -0,0 +1,403 @@
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <string>
++#include <vector>
++
++#define STDMETHODCALLTYPE
++#define __stdcall
++#define LOG_DEBUG(...) ((void)0)
++#define LOG_ERROR(...) ((void)0)
++#define LOG_INFO(...) ((void)0)
++#define LOG_WARN(...) ((void)0)
++#define SUCCEEDED(hr) ((hr) >= 0)
++#define FAILED(hr) ((hr) < 0)
++#define IID_PPV_ARGS(out) (out)
++
++using HRESULT = std::int32_t;
++using UINT = std::uint32_t;
++using BOOL = std::int32_t;
++using HWND = void*;
++constexpr HRESULT S_OK = 0;
++constexpr HRESULT S_FALSE = 1;
++constexpr HRESULT E_NOTIMPL = static_cast<HRESULT>(0x80004001u);
++constexpr HRESULT E_NOINTERFACE = static_cast<HRESULT>(0x80004002u);
++constexpr HRESULT E_FAIL = static_cast<HRESULT>(0x80004005u);
++constexpr HRESULT DXGI_ERROR_UNSUPPORTED = static_cast<HRESULT>(0x887a0004u);
++constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING = static_cast<HRESULT>(0x887a000au);
++constexpr UINT DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH = 2;
++constexpr UINT DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING = 2048;
++constexpr UINT DXGI_MODE_SCALING_STRETCHED = 2;
++constexpr UINT DXGI_SCALING_STRETCH = 0;
++constexpr UINT DXGI_SWAP_EFFECT_FLIP_DISCARD = 4;
++
++struct Rational { UINT Numerator, Denominator; };
++struct ModeDesc { UINT Width, Height; Rational RefreshRate; UINT Format, ScanlineOrdering, Scaling; };
++struct SampleDescriptor { UINT Count, Quality; };
++struct DXGI_SWAP_CHAIN_DESC {
++    ModeDesc BufferDesc;
++    SampleDescriptor SampleDesc;
++    UINT BufferUsage, BufferCount;
++    HWND OutputWindow;
++    BOOL Windowed;
++    UINT SwapEffect, Flags;
++};
++struct DXGI_SWAP_CHAIN_DESC1 {
++    UINT Width, Height, Format;
++    BOOL Stereo;
++    SampleDescriptor SampleDesc;
++    UINT BufferUsage, BufferCount, Scaling, SwapEffect, AlphaMode, Flags;
++};
++struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC {
++    Rational RefreshRate;
++    UINT ScanlineOrdering, Scaling;
++    BOOL Windowed;
++};
++
++struct IUnknown {};
++struct IDXGIOutput : IUnknown {};
++struct WrappedIDXGISwapChain4;
++struct WrappedIDXGIFactory7;
++struct IDXGISwapChain : IUnknown {
++    DXGI_SWAP_CHAIN_DESC desc{};
++    HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC* out) {*out = desc; return S_OK;}
++    HRESULT QueryInterface(WrappedIDXGISwapChain4**) {return E_NOINTERFACE;}
++};
++using IDXGISwapChain1 = IDXGISwapChain;
++
++enum class FGOutput { NoFG, XeFG };
++enum class SwapchainInteropApi { None };
++struct State {
++    FGOutput activeFgOutput;
++    bool SCExclusiveFullscreen, SCAllowTearing;
++    UINT SCLastFlags;
++    bool realExclusiveFullscreen, skipDxgiLoadChecks, skipHeapCapture;
++    SwapchainInteropApi swapchainInteropApi;
++    IDXGISwapChain* currentRealSwapchain;
++    IDXGISwapChain* currentSwapchain;
++    IDXGISwapChain* currentWrappedSwapchain;
++    DXGI_SWAP_CHAIN_DESC currentSwapchainDesc;
++    float screenWidth, screenHeight;
++
++    static State& Instance() {static State value{}; return value;}
++};
++struct BoolSetting {
++    bool value;
++    bool value_or_default() const {return value;}
++    void set_volatile_value(bool next) {value = next;}
++};
++struct Config {
++    BoolSetting FGXeFGForceBorderless, OverrideVsync, FGDontUseSwapchainBuffers;
++    static Config* Instance() {static Config value{}; return &value;}
++};
++struct ScopedSkipDxgiLoadChecks {
++    bool previous = State::Instance().skipDxgiLoadChecks;
++    ScopedSkipDxgiLoadChecks() {State::Instance().skipDxgiLoadChecks = true;}
++    ~ScopedSkipDxgiLoadChecks() {State::Instance().skipDxgiLoadChecks = previous;}
++};
++unsigned parentWrapDepth = 0;
++struct ScopedSkipParentWrapping {
++    ScopedSkipParentWrapping() {++parentWrapDepth;}
++    ~ScopedSkipParentWrapping() {--parentWrapDepth;}
++};
++bool _skipFGSwapChainCreation = false;
++
++IUnknown device, window;
++IDXGIOutput restriction;
++enum class Kind { Legacy, Hwnd, Core };
++struct Call {
++    Kind kind;
++    IUnknown* device;
++    void* window;
++    IDXGIOutput* restriction;
++    IDXGISwapChain** output;
++    UINT flags, scaling, bufferCount, swapEffect;
++    bool hasFullscreen, windowed, guarded, skipLoadChecks, skipHeapCapture;
++};
++struct Simulation {
++    IDXGISwapChain native;
++    std::vector<Call> calls;
++    std::vector<std::string> events;
++    HRESULT originalStatus = S_OK;
++    HRESULT modifiedStatus = E_FAIL;
++    Call original{};
++    unsigned wraps = 0;
++    UINT wrapperFlags = 0;
++    HWND wrapperWindow = nullptr;
++    IDXGISwapChain* bound = nullptr;
++    IUnknown* boundDevice = nullptr;
++} sim;
++
++struct WrappedIDXGISwapChain4 {
++    void Release() {}
++    static IDXGISwapChain* WrapCreationReference(IDXGISwapChain* created, IDXGISwapChain*, IUnknown*,
++                                                HWND window, UINT flags, bool)
++    {
++        sim.events.push_back("wrap");
++        ++sim.wraps;
++        sim.wrapperFlags = flags;
++        sim.wrapperWindow = window;
++        return created;
++    }
++};
++
++HRESULT Native(Call call)
++{
++    sim.events.push_back("native");
++    sim.calls.push_back(call);
++    const Call& original = sim.original;
++    const bool matchesOriginal = call.kind == original.kind && call.device == original.device &&
++        call.window == original.window && call.restriction == original.restriction && call.output == original.output &&
++        call.flags == original.flags && call.scaling == original.scaling && call.bufferCount == original.bufferCount &&
++        call.swapEffect == original.swapEffect && call.hasFullscreen == original.hasFullscreen &&
++        call.windowed == original.windowed;
++    const HRESULT result = matchesOriginal ? sim.originalStatus : sim.modifiedStatus;
++    if (SUCCEEDED(result))
++    {
++        sim.native.desc.Windowed = call.windowed;
++        sim.native.desc.Flags = call.flags;
++        *call.output = &sim.native;
++    }
++    return result;
++}
++
++struct IDXGIFactory {
++    HRESULT CreateSwapChain(IUnknown* device, DXGI_SWAP_CHAIN_DESC* desc, IDXGISwapChain** out)
++    {
++        return Native({Kind::Legacy, device, desc->OutputWindow, nullptr, out, desc->Flags,
++                       desc->BufferDesc.Scaling, desc->BufferCount, desc->SwapEffect, true, desc->Windowed != 0,
++                       parentWrapDepth != 0, State::Instance().skipDxgiLoadChecks, State::Instance().skipHeapCapture});
++    }
++};
++struct IDXGIFactory2 : IDXGIFactory {
++    HRESULT CreateSwapChainForHwnd(IUnknown* device, HWND window, const DXGI_SWAP_CHAIN_DESC1* desc,
++                                   const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen, IDXGIOutput* restrict,
++                                   IDXGISwapChain1** out)
++    {
++        return Native({Kind::Hwnd, device, window, restrict, out, desc->Flags, desc->Scaling, desc->BufferCount,
++                       desc->SwapEffect, fullscreen != nullptr, fullscreen == nullptr || fullscreen->Windowed != 0,
++                       parentWrapDepth != 0, State::Instance().skipDxgiLoadChecks, State::Instance().skipHeapCapture});
++    }
++    HRESULT CreateSwapChainForCoreWindow(IUnknown* device, IUnknown* window, const DXGI_SWAP_CHAIN_DESC1* desc,
++                                         IDXGIOutput* restrict, IDXGISwapChain1** out)
++    {
++        return Native({Kind::Core, device, window, restrict, out, desc->Flags, desc->Scaling, desc->BufferCount,
++                       desc->SwapEffect, false, true, parentWrapDepth != 0,
++                       State::Instance().skipDxgiLoadChecks, State::Instance().skipHeapCapture});
++    }
++};
++
++HRESULT o_CreateSwapChain(IDXGIFactory* f, IUnknown* p, DXGI_SWAP_CHAIN_DESC* d, IDXGISwapChain** o)
++{
++    return f->CreateSwapChain(p, d, o);
++}
++HRESULT o_CreateSwapChainForHwnd(IDXGIFactory2* f, IUnknown* p, HWND w, const DXGI_SWAP_CHAIN_DESC1* d,
++                                const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fs, IDXGIOutput* r, IDXGISwapChain1** o)
++{
++    return f->CreateSwapChainForHwnd(p, w, d, fs, r, o);
++}
++HRESULT o_CreateSwapChainForCoreWindow(IDXGIFactory2* f, IUnknown* p, IUnknown* w, const DXGI_SWAP_CHAIN_DESC1* d,
++                                      IDXGIOutput* r, IDXGISwapChain1** o)
++{
++    return f->CreateSwapChainForCoreWindow(p, w, d, r, o);
++}
++constexpr auto o_DLSSGCreateSwapChain = o_CreateSwapChain;
++constexpr auto o_DLSSGCreateSwapChainForHwnd = o_CreateSwapChainForHwnd;
++constexpr auto o_DLSSGCreateSwapChainForCoreWindow = o_CreateSwapChainForCoreWindow;
++
++namespace Util
++{
++bool CheckForRealObject(const char*, IUnknown*, IUnknown**) {return false;}
++HWND GetProcessWindow() {return &window;}
++}
++
++void BindDanielNativeResult(IDXGISwapChain* result, IUnknown* creationDevice)
++{
++    sim.events.push_back("bind");
++    sim.bound = result;
++    sim.boundDevice = creationDevice;
++}
++
++// @PRODUCTION@
++
++enum class Entry { Hook, DLSSG, WrappedCalls, Outer };
++enum class Mode { RetrySuccess, RetryFailure, SameFailure, ModifiedSuccess, PositiveStatus, FullscreenOnly, NullFullscreen };
++struct Case {const char* name; Mode mode;};
++
++bool Run(Entry entry, const char* entryName, Kind kind, const char* kindName, Case test)
++{
++    sim = {};
++    State::Instance() = {};
++    const bool same = test.mode == Mode::SameFailure;
++    const bool fullscreenOnly = test.mode == Mode::FullscreenOnly;
++    const bool fullscreen = kind != Kind::Core && test.mode != Mode::NullFullscreen;
++    const bool change = !same;
++    const UINT flags = fullscreenOnly ? 0 : DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
++    *Config::Instance() = {{change}, {change && !fullscreenOnly}, {true}};
++    State::Instance().activeFgOutput = FGOutput::XeFG;
++    IDXGIFactory2 factory;
++    WrappedIDXGIFactory7 outer{&factory, &factory};
++    IDXGISwapChain* result = nullptr;
++    DXGI_SWAP_CHAIN_DESC legacy{
++        {640, 480, {60, 1}, 28, 0, 0}, {1, 0}, 32, 1, &window, 0, 0, flags};
++    DXGI_SWAP_CHAIN_DESC1 desc{
++        640, 480, 28, 0, {1, 0}, 32, 1, fullscreenOnly ? DXGI_SCALING_STRETCH : 1, 0, 0, flags};
++    DXGI_SWAP_CHAIN_FULLSCREEN_DESC fs{{60, 1}, 0, 0, 0};
++    const auto* fullscreenDesc = fullscreen ? &fs : nullptr;
++    sim.original = {kind, &device, &window, kind == Kind::Legacy ? nullptr : &restriction, &result, flags,
++                    kind == Kind::Legacy ? legacy.BufferDesc.Scaling : desc.Scaling, 1, 0, fullscreen, !fullscreen};
++    sim.originalStatus = same || test.mode == Mode::RetryFailure ? DXGI_ERROR_UNSUPPORTED : S_OK;
++    const bool firstSucceeds = test.mode == Mode::ModifiedSuccess;
++    const bool positiveStatus = test.mode == Mode::PositiveStatus;
++    sim.modifiedStatus = firstSucceeds ? S_OK : positiveStatus ? S_FALSE : E_FAIL;
++
++    HRESULT actual;
++    if (kind == Kind::Legacy)
++    {
++        switch (entry)
++        {
++        case Entry::Hook: actual = DxgiFactoryHooks::CreateSwapChain(&factory, &device, &legacy, &result); break;
++        case Entry::DLSSG: actual = DxgiFactoryHooks::DLSSGCreateSwapChain(&factory, &device, &legacy, &result); break;
++        case Entry::WrappedCalls:
++            actual = DxgiFactoryWrappedCalls::CreateSwapChain(&factory, &outer, &device, &legacy, &result);
++            break;
++        case Entry::Outer: actual = outer.CreateSwapChain(&device, &legacy, &result); break;
++        }
++    }
++    else if (kind == Kind::Hwnd)
++    {
++        switch (entry)
++        {
++        case Entry::Hook:
++            actual = DxgiFactoryHooks::CreateSwapChainForHwnd(&factory, &device, &window, &desc, fullscreenDesc,
++                                                             &restriction, &result);
++            break;
++        case Entry::DLSSG:
++            actual = DxgiFactoryHooks::DLSSGCreateSwapChainForHwnd(&factory, &device, &window, &desc, fullscreenDesc,
++                                                                  &restriction, &result);
++            break;
++        case Entry::WrappedCalls:
++            actual = DxgiFactoryWrappedCalls::CreateSwapChainForHwnd(&factory, &outer, &device, &window, &desc,
++                                                                    fullscreenDesc, &restriction, &result);
++            break;
++        case Entry::Outer:
++            actual = outer.CreateSwapChainForHwnd(&device, &window, &desc, fullscreenDesc, &restriction, &result);
++            break;
++        }
++    }
++    else
++    {
++        switch (entry)
++        {
++        case Entry::Hook:
++            actual = DxgiFactoryHooks::CreateSwapChainForCoreWindow(&factory, &device, &window, &desc, &restriction,
++                                                                   &result);
++            break;
++        case Entry::DLSSG:
++            actual = DxgiFactoryHooks::DLSSGCreateSwapChainForCoreWindow(&factory, &device, &window, &desc, &restriction,
++                                                                        &result);
++            break;
++        case Entry::WrappedCalls:
++            actual = DxgiFactoryWrappedCalls::CreateSwapChainForCoreWindow(&factory, &device, &window, &desc,
++                                                                          &restriction, &result);
++            break;
++        case Entry::Outer:
++            actual = outer.CreateSwapChainForCoreWindow(&device, &window, &desc, &restriction, &result);
++            break;
++        }
++    }
++
++    const bool retry = change && !firstSucceeds && !positiveStatus;
++    const HRESULT expected = firstSucceeds ? S_OK : positiveStatus ? S_FALSE : sim.originalStatus;
++    const UINT modifiedFlags = fullscreenOnly ? 0 : DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING |
++        (kind == Kind::Core ? flags : 0);
++    const unsigned expectedCalls = retry ? 2 : 1;
++    std::string errors;
++    auto check = [&](bool condition, const char* message) {
++        if (!condition)
++        {
++            if (!errors.empty())
++                errors += ", ";
++            errors += message;
++        }
++    };
++
++    check(actual == expected, "HRESULT");
++    check(sim.calls.size() == expectedCalls, "native call count");
++    for (const auto& call : sim.calls)
++    {
++        check(call.kind == kind && call.device == &device && call.window == &window &&
++              call.restriction == sim.original.restriction && call.output == &result, "native identities");
++        check(call.guarded == (kind != Kind::Core) && call.skipLoadChecks &&
++              call.skipHeapCapture == (kind != Kind::Core), "native guards");
++    }
++    if (!sim.calls.empty())
++    {
++        const Call& first = sim.calls.front();
++        check(first.flags == (change ? modifiedFlags : flags) &&
++              first.windowed == (change || !fullscreen) && first.hasFullscreen == fullscreen &&
++              first.bufferCount == (change && !fullscreenOnly ? 2u : 1u) &&
++              first.swapEffect == (change && !fullscreenOnly ? DXGI_SWAP_EFFECT_FLIP_DISCARD : 0u), "first descriptor");
++    }
++    if (retry && sim.calls.size() >= 2)
++    {
++        const Call& final = sim.calls[1];
++        check(final.flags == flags && final.scaling == sim.original.scaling &&
++              final.hasFullscreen == fullscreen && final.windowed == !fullscreen &&
++              final.bufferCount == 1 && final.swapEffect == 0, "original descriptor");
++    }
++    if (expected == S_OK)
++    {
++        const UINT finalFlags = firstSucceeds ? modifiedFlags : flags;
++        check(State::Instance().SCAllowTearing == firstSucceeds && State::Instance().SCLastFlags == finalFlags &&
++              State::Instance().realExclusiveFullscreen == (!firstSucceeds && fullscreen), "recorded state");
++        check(result == &sim.native && State::Instance().currentRealSwapchain == &sim.native &&
++              sim.wraps == 1 && sim.wrapperFlags == finalFlags && sim.wrapperWindow == &window, "wrapped result");
++    }
++    else
++        check(sim.wraps == 0, "failure/status published a wrapper");
++    if (entry == Entry::Hook && SUCCEEDED(expected))
++    {
++        std::vector<std::string> events(expectedCalls, "native");
++        events.push_back("bind");
++        if (expected == S_OK)
++            events.push_back("wrap");
++        check(sim.events == events && sim.bound == &sim.native && sim.boundDevice == &device, "Daniel bind after native");
++    }
++    else
++        check(sim.bound == nullptr, "unexpected Daniel bind");
++    check(parentWrapDepth == 0 && !State::Instance().skipDxgiLoadChecks && !State::Instance().skipHeapCapture,
++          "guards restored");
++    const bool passed = errors.empty();
++    std::printf("%s %s/%s/%s calls=%zu hr=%08x%s%s\n", passed ? "PASS" : "FAIL", entryName, kindName, test.name,
++                sim.calls.size(), static_cast<unsigned>(actual), passed ? "" : " ", errors.c_str());
++    return passed;
++}
++
++int main()
++{
++    const Case cases[]{
++        {"accept-original", Mode::RetrySuccess}, {"reject-both", Mode::RetryFailure},
++        {"same-descriptor", Mode::SameFailure}, {"accept-modified", Mode::ModifiedSuccess},
++        {"positive-status", Mode::PositiveStatus},
++    };
++    const char* entryNames[]{"hook", "dlssg", "wrapped-calls", "outer"};
++    const char* kindNames[]{"legacy", "hwnd", "core-window"};
++    bool passed = true;
++    for (unsigned entry = 0; entry < 4; ++entry)
++    {
++        for (unsigned kind = 0; kind < 3; ++kind)
++        {
++            for (Case test : cases)
++                passed &= Run(static_cast<Entry>(entry), entryNames[entry], static_cast<Kind>(kind), kindNames[kind], test);
++            if (kind == 1)
++            {
++                passed &= Run(static_cast<Entry>(entry), entryNames[entry], Kind::Hwnd, kindNames[kind],
++                              {"fullscreen-only", Mode::FullscreenOnly});
++                passed &= Run(static_cast<Entry>(entry), entryNames[entry], Kind::Hwnd, kindNames[kind],
++                              {"null-fullscreen", Mode::NullFullscreen});
++            }
++        }
++    }
++    return passed ? 0 : 1;
++}
+diff --git a/tests/test_daniel_binding_retry.py b/tests/test_daniel_binding_retry.py
+index 1d9d9259032ac8ccc36579dcdadd787bdf15a569..a99f7021a70232b50e92edb27666732ef39df52b 100644
+--- a/tests/test_daniel_binding_retry.py
++++ b/tests/test_daniel_binding_retry.py
+@@ -37,6 +37,7 @@ def enclosing(text, needle):
+ 
+ 
+ FIXTURE = r'''
++#include <cstring>
+ #include <optional>
+ #include <shared_mutex>
+ #include <stdexcept>
+@@ -168,7 +169,8 @@ HRESULT PresentBridge(IDXGISwapChain* _fgSwapChain,UINT Flags)
+ 
+ struct ScopedSkipParentWrapping { ~ScopedSkipParentWrapping(){} };
+ struct ScopedSkipDxgiLoadChecks { ~ScopedSkipDxgiLoadChecks(){} };
+-struct Descriptor {HWND OutputWindow=nullptr;UINT Flags=0;};
++struct Descriptor {HWND OutputWindow=nullptr;UINT Flags=0;BOOL Windowed=1;};
++constexpr UINT DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING=2048;
+ struct Factory { IDXGISwapChain* chain; };
+ // @FACTORY_BIND_HELPER@
+ HRESULT o_CreateSwapChain(Factory* factory,IUnknown*,Descriptor*,IDXGISwapChain** output)
+@@ -179,7 +181,9 @@ HRESULT o_CreateSwapChainForCoreWindow(Factory* factory,IUnknown*,IUnknown*,Desc
+ {*output=factory->chain;return S_OK;}
+ HRESULT Create(Factory* realFactory,IUnknown* pDevice,IDXGISwapChain** ppSwapChain)
+ {
+-    Descriptor localDesc;
++    Descriptor originalDesc{},localDesc{};
++    auto* pDesc=&originalDesc;
++    std::memcpy(&localDesc,pDesc,sizeof(localDesc));
+     HRESULT result=E_FAIL;
+     // @FACTORY@
+     return result;
+@@ -187,7 +191,9 @@ HRESULT Create(Factory* realFactory,IUnknown* pDevice,IDXGISwapChain** ppSwapCha
+ 
+ WrappedIDXGISwapChain4* CreateRetained(const std::string& name,Factory* realFactory,IUnknown* pDevice)
+ {
+-    Descriptor localDesc,localFullscreenDesc;
++    Descriptor originalDesc{},localDesc{},localFullscreenDesc{};
++    auto* pDesc=&originalDesc;
++    std::memcpy(&localDesc,pDesc,sizeof(localDesc));
+     Descriptor* pFullscreenDesc=nullptr;
+     HWND hWnd=nullptr;
+     IUnknown* pWindow=nullptr;
+@@ -618,7 +624,14 @@ struct IDXGISwapChain: IUnknown {
+     HRESULT Present1(UINT interval,UINT flags,const DXGI_PRESENT_PARAMETERS* parameters){return NativePresent(this,interval,flags,parameters);}
+ ''')
+     boundary=boundary.replace('using IDXGISwapChain3=IDXGISwapChain;','using IDXGISwapChain1=IDXGISwapChain;\nusing IDXGISwapChain3=IDXGISwapChain;')
+-    boundary=boundary.replace('struct State {','enum class FGOutput {NoFG,DLSSG};\nstruct State { IUnknown* currentRealSwapchain=nullptr;bool reflexLimitsFps=false;FGOutput activeFgOutput=FGOutput::DLSSG;')
++    boundary=boundary.replace('struct State {','''enum class FGOutput {NoFG,DLSSG};
++struct State {
++    IUnknown* currentRealSwapchain=nullptr;
++    bool reflexLimitsFps=false;
++    FGOutput activeFgOutput=FGOutput::DLSSG;
++    bool SCAllowTearing=false,realExclusiveFullscreen=false;
++    UINT SCLastFlags=0;
++''')
+     boundary=boundary.replace('inline bool hostCaller=true;','inline bool hostCaller=true;\ninline std::optional<HRESULT> resizeResultOverride;')
+     boundary=boundary.replace('const auto result=resizeResult;','const auto result=Fake::resizeResultOverride.value_or(resizeResult);')
+     boundary=boundary.replace('++resizeCalls;return resizeResult;','++resizeCalls;return Fake::resizeResultOverride.value_or(resizeResult);')
+diff --git a/tests/test_daniel_native_factory_binding.py b/tests/test_daniel_native_factory_binding.py
+index 6bb6c15e020029dbe94f32f20f4977350ffd91e9..f57dd1998ea39d99a8ffc29b667260617afe0872 100644
+--- a/tests/test_daniel_native_factory_binding.py
++++ b/tests/test_daniel_native_factory_binding.py
+@@ -44,36 +44,48 @@ def main():
+     blocks = {}
+     for name, pattern in patterns.items():
+         matches = list(re.finditer(pattern, source))
+-        assert len(matches) == 1, (name, len(matches))
++        fallback = name.endswith('fallback')
++        assert len(matches) in ((1,) if fallback else (1, 2)), (name, len(matches))
+         pos = matches[0].start()
+         start, end = min((pair for pair in pairs if pair[0] < pos < pair[1]), key=lambda pair: pair[1] - pair[0])
+-        if name.endswith('fallback'):
++        if fallback:
+             # Include the real QI/association tail after native fallback. The
+             # bridge retains that queried interface, which can be a tearoff.
+             _, parent_end = min((pair for pair in pairs if pair[0] < start and end < pair[1]),
+                                 key=lambda pair: pair[1] - pair[0])
+             end = parent_end - 1
++        elif len(matches) == 2:
++            retry_pos = matches[1].start()
++            retry_start, retry_end = min(
++                (pair for pair in pairs if pair[0] < retry_pos < pair[1]), key=lambda pair: pair[1] - pair[0])
++            assert start < retry_start < retry_end < end, name
++            assert 'if (FAILED(result)' in source[matches[0].end():retry_start], name
++            assert 'BindDanielNativeResult(' in source[retry_end:end], name
+         blocks[name] = source[start:end]
+     code = r'''
+ #include <cstdint>
+ #include <cstdio>
+ #include <cstdlib>
++#include <cstring>
+ #include <string>
+ #include <vector>
+ using HRESULT=std::int32_t;
+ using UINT=unsigned;
+ constexpr HRESULT S_OK=0,E_FAIL=static_cast<HRESULT>(0x80004005u);
+ #define SUCCEEDED(hr) ((hr)>=0)
++#define FAILED(hr) ((hr)<0)
+ #define LOG_WARN(...) ((void)0)
+ struct IUnknown {int id;};
+ enum class FGNvngxReplacement{Daniel};
+ struct State{FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::Daniel;
++ bool SCAllowTearing=false,realExclusiveFullscreen=false;UINT SCLastFlags=0;
+  static State& Instance(){static State value;return value;}};
+ namespace Util{bool CheckForRealObject(const char*,IUnknown*,IUnknown**){return false;}}
+ struct Chain:IUnknown {HRESULT QueryInterface(int,void**);};
+ using IDXGISwapChain=Chain;using IDXGISwapChain1=Chain;
+ #define IID_PPV_ARGS(out) 0,reinterpret_cast<void**>(out)
+-struct Desc{};
++struct Desc{UINT Flags;std::int32_t Windowed;};
++constexpr UINT DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING=2048;
+ struct ScopedSkipParentWrapping{};
+ struct ScopedSkipDxgiLoadChecks{};
+ namespace sim {
+@@ -103,7 +115,10 @@ void Require(bool b,const char* text){if(!b){std::fprintf(stderr,"FAIL %s\n",tex
+ void Run(const std::string& path){
+  void* realFactory=nullptr;void* hWnd=nullptr;void* pWindow=nullptr;void* pRestrictToOutput=nullptr;
+  IUnknown* pDevice=&sim::queue;IUnknown* dx12Queue=&sim::other;
+- Desc localDesc{},fgDesc{},localFullscreenDesc{};Desc* pFullscreenDesc=&localFullscreenDesc;
++ Desc originalDesc{},originalFullscreenDesc{},localDesc{},fgDesc{},localFullscreenDesc{};
++ Desc* pDesc=&originalDesc;Desc* pFullscreenDesc=&originalFullscreenDesc;
++ std::memcpy(&localDesc,pDesc,sizeof(localDesc));
++ std::memcpy(&localFullscreenDesc,pFullscreenDesc,sizeof(localFullscreenDesc));
+  Chain* created=nullptr;Chain** ppSwapChain=&created;Chain* fgSwapChain=nullptr;Chain* fgSwapChain1=nullptr;
+  Chain* fgSwapChain4=nullptr;
+  HRESULT result=E_FAIL,fgScResult=E_FAIL;
+diff --git a/tests/test_swapchain_retry116.py b/tests/test_swapchain_retry116.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..129321584849ae93cccb0b075ea60fb13d5322c4
+--- /dev/null
++++ b/tests/test_swapchain_retry116.py
+@@ -0,0 +1,129 @@
++#!/usr/bin/env python3
++"""Run the nine real DXGI fallback tails and three real outer wrapped callers."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import subprocess
++
++
++SOURCES = (
++    "OptiScaler/hooks/DxgiFactory_Hooks.cpp",
++    "OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp",
++    "OptiScaler/wrapped/wrapped_factory.cpp",
++)
++OPERATIONS = ("CreateSwapChain", "CreateSwapChainForHwnd", "CreateSwapChainForCoreWindow")
++CLASSES = ("DxgiFactoryHooks", "DxgiFactoryWrappedCalls", "WrappedIDXGIFactory7")
++
++
++def extract(source, name):
++    """Return the unaltered signature and body of a named factory entry point."""
++    start = source.rindex("\n", 0, source.index(name + "(")) + 1
++    if not source[start:].startswith("HRESULT "):
++        start = source.rindex("\n", 0, start - 1) + 1
++    opening = source.index("{", start)
++    depth = 1
++    end = opening + 1
++    while depth:
++        depth += (source[end] == "{") - (source[end] == "}")
++        end += 1
++    return source[start:opening].strip(), source[opening:end]
++
++
++def fallback(body, index, wrapped):
++    # Use the real XeFG/vsync preparation and state writes. Supply the local
++    # descriptor copies at the seam before these writes, and select the plain
++    # native path in lieu of invoking the external FG and interop providers.
++    prep_start = body.index("    // For vsync override" if index == 2
++                            else "    if (State::Instance().activeFgOutput == FGOutput::XeFG")
++    prep_end = body.index(";", body.index("    State::Instance().realExclusiveFullscreen =", prep_start)) + 1
++    tail_start = body.index("    State::Instance().skipDxgiLoadChecks = true;" if index == 2 and wrapped
++                            else "    HRESULT result = E_FAIL;", prep_end)
++    descriptor = "DXGI_SWAP_CHAIN_DESC" if index == 0 else "DXGI_SWAP_CHAIN_DESC1"
++    setup = f"    {descriptor} localDesc{{}};\n    memcpy(&localDesc, pDesc, sizeof(localDesc));\n"
++    if index == 1:
++        setup += (
++            "    DXGI_SWAP_CHAIN_FULLSCREEN_DESC localFullscreenDesc{};\n"
++            "    if (pFullscreenDesc != nullptr)\n"
++            "        memcpy(&localFullscreenDesc, pFullscreenDesc, sizeof(localFullscreenDesc));\n"
++            "    bool firstCall = false;\n"
++        )
++    elif index == 0 and not wrapped:
++        setup += "    bool sizeToWindow = false;\n"
++    if index != 2:
++        setup += "    HRESULT FGSCResult = E_NOTIMPL;\n"
++    return "{\n" + setup + body[prep_start:prep_end] + "\n" + body[tail_start:]
++
++
++def generate(sources):
++    declarations = []
++    definitions = []
++    for source, klass in zip(sources, CLASSES):
++        names = OPERATIONS
++        if klass == "DxgiFactoryHooks":
++            names += tuple("DLSSG" + name for name in OPERATIONS)
++        members = []
++        for name in names:
++            qualified = klass + "::" + name
++            signature, body = extract(source, qualified)
++            member = signature.replace(qualified, name)
++            if klass == "WrappedIDXGIFactory7":
++                members.append(member + ";")
++            else:
++                members.append("static " + member + ";")
++                body = fallback(body, OPERATIONS.index(name.removeprefix("DLSSG")), klass == "DxgiFactoryWrappedCalls")
++            definitions.append(signature + "\n" + body)
++        if klass == "WrappedIDXGIFactory7":
++            members.extend(("IDXGIFactory* _real;", "IDXGIFactory2* _real2;"))
++        declarations.append("struct " + klass + " {\n    " + "\n    ".join(members) + "\n};")
++    return "\n\n".join(declarations + definitions)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument("--out", type=Path, required=True)
++    parser.add_argument("--ref", help="Read production source from this pinned Git revision.")
++    args = parser.parse_args()
++    out = args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    sources = [
++        subprocess.check_output(["git", "show", f"{args.ref}:{path}"], cwd=args.repo)
++        if args.ref else (args.repo / path).read_bytes()
++        for path in SOURCES
++    ]
++    unit = out / "swapchain_retry116.cpp"
++    fixture = Path(__file__).with_name("swapchain_retry116.cpp.in").read_text()
++    unit.write_text(fixture.replace("// @PRODUCTION@", generate([data.decode() for data in sources])))
++    binary = out / "swapchain_retry116"
++    compile_command = [
++        "c++", "-std=c++20", "-g", "-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
++        "-fno-pie", "-no-pie", str(unit), "-o", str(binary),
++    ]
++    build = subprocess.run(compile_command, text=True, capture_output=True)
++    (out / "compile.log").write_text(build.stdout + build.stderr)
++    run_command = [str(binary)]
++    sanitizer_options = {"ASAN_OPTIONS": "detect_leaks=0", "LSAN_OPTIONS": "detect_leaks=0"}
++    run = subprocess.run(run_command, text=True, capture_output=True, timeout=30,
++                         env={**os.environ, **sanitizer_options}) if build.returncode == 0 else None
++    output = run.stdout + run.stderr if run else ""
++    (out / "run.log").write_text(output)
++    counts = {result: sum(line.startswith(result + " ") for line in output.splitlines()) for result in ("PASS", "FAIL")}
++    (out / "results.json").write_text(json.dumps({
++        "revision": args.ref or "working tree",
++        "source_sha256": {path: hashlib.sha256(data).hexdigest() for path, data in zip(SOURCES, sources)},
++        "compile": compile_command,
++        "compile_exit": build.returncode,
++        "run": run_command,
++        "run_env": sanitizer_options,
++        "run_exit": run.returncode if run else None,
++        "cases": counts,
++    }, indent=2) + "\n")
++    print(f"B2 {'pinned ' + args.ref if args.ref else 'working tree'}: "
++          f"compile exit={build.returncode}, PASS={counts['PASS']}, FAIL={counts['FAIL']}")
++    return build.returncode or run.returncode
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
