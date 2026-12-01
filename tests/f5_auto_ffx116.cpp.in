@@ -1,0 +1,145 @@
+#include <cstdint>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include "dlssnr/amd/F5AutoFfx.h"
+
+template<class T> struct Option {T value;T value_or_default()const{return value;}};
+struct Config {
+    Option<std::uint32_t> LegacyFlowEngine{1};Option<int> F5AutoFfxPercent{0};
+    static Config* Instance(){static Config c;return &c;}
+};
+struct ActualPredicates116 {
+    Lemmylevni::F5Auto::State f5Auto{};
+    bool usingNative=false,orderedFg=false,cutDeadline=false;
+    // @@F5_REQUESTED@@
+    bool ProviderRequest(){const auto* config=Config::Instance();
+        // @@PROVIDER_REQUEST@@
+        return requestF5;
+    }
+    bool CutDeadline(){
+        // @@CUT_DEADLINE@@
+        return cutDeadline;
+    }
+    bool CutPrefix(){return
+        // @@CUT_PREFIX_CONDITION@@
+        ;
+    }
+};
+using AutoState116=Lemmylevni::F5Auto::State;
+static void Check116(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+static bool Decision116(AutoState116& state,unsigned percent,bool counted,bool rejected,unsigned engine=1){
+    // Boundary argument adaptation, not a replacement implementation. Both
+    // binaries call their own real production Observe unchanged.
+    return Lemmylevni::F5Auto::Observe(state,percent,engine,counted,
+                                     A3_REJECTED_ARGUMENT?rejected:!rejected);
+}
+static unsigned Settle116(const AutoState116& state){
+#if A3_HAS_RESET
+    return state.settle;
+#else
+    (void)state;return 0;
+#endif
+}
+static unsigned Streak116(const AutoState116& state){
+#if A3_HAS_RESET
+    return state.windowsOver;
+#else
+    (void)state;return 0;
+#endif
+}
+static void Reset116(AutoState116& state){
+#if A3_HAS_RESET
+    Lemmylevni::F5Auto::NoteReset(state);
+#else
+    // 1.1.5 has no reset hook. Keeping that absence executable makes RED a
+    // failed behavioral assertion, never an undeclared-symbol compilation.
+    (void)state;
+#endif
+}
+static void OverWindow116(AutoState116& s,unsigned index,unsigned percent=50){
+    for(unsigned i=1;i<=240;++i){
+        const bool changed=Decision116(s,percent,true,i>120);
+        Check116(changed==(index==3 && i==240),"three-window transition boundary differs");
+    }
+}
+int main(int argc,char** argv){
+    const std::string name=argc==2?argv[1]:"";AutoState116 s;
+    try{
+        if(name=="disabled_10000"){
+            for(unsigned i=0;i<10000;++i){
+                Check116(!Decision116(s,0,true,i%2),"percent zero switched");
+                Check116(!Lemmylevni::F5Auto::UseFfx(s,0,1),"percent zero selected FFX");
+            }
+            Check116(!s.frames&&!s.rejected&&!s.ffx,"disabled state accumulated");
+        }else if(name=="three_windows_50"){
+            for(unsigned window=1;window<=3;++window){
+                OverWindow116(s,window);
+                Check116(!s.frames&&!s.rejected,"completed window was not cleared");
+                Check116(Streak116(s)==window,"consecutive-window count differs");
+            }
+            for(unsigned i=0;i<10000;++i){
+                Check116(!Decision116(s,50,true,false)&&Lemmylevni::F5Auto::UseFfx(s,50,1),"FFX latch repeated or oscillated");
+            }
+        }else if(name=="threshold_71_72"){
+            for(unsigned window=0;window<4;++window)
+                for(unsigned i=0;i<240;++i)
+                    Check116(!Decision116(s,30,true,i<71),"71/240 reached thirty percent");
+            Check116(Streak116(s)==0,"below-threshold streak was retained");
+            for(unsigned window=1;window<=3;++window)
+                for(unsigned i=0;i<240;++i)
+                    Check116(Decision116(s,30,true,i<72)==(window==3&&i==239),"72/240 exact threshold differs");
+        }else if(name=="middle_window_clears"){
+            OverWindow116(s,1);OverWindow116(s,2);
+            for(unsigned i=0;i<240;++i)Check116(!Decision116(s,50,true,i<119),"below-threshold middle window switched");
+            Check116(Streak116(s)==0,"middle window did not clear consecutive streak");
+            OverWindow116(s,1);OverWindow116(s,2);OverWindow116(s,3);
+        }else if(name=="settle_120_then_121"){
+            Lemmylevni::F5Auto::Follow(s,50,1);Reset116(s);
+            Check116(Settle116(s)==120,"actual reset did not arm 120 decisions");
+            for(unsigned i=0;i<10000;++i)Check116(!Decision116(s,50,false,true),"excluded decision switched");
+            Check116(Settle116(s)==120&&!s.frames&&!s.rejected,"excluded decision consumed settle");
+            for(unsigned i=1;i<=120;++i){
+                Check116(!Decision116(s,50,true,true),"settle decision switched");
+                Check116(Settle116(s)==120-i&&!s.frames&&!s.rejected,"settle counted a frame or rejection");
+            }
+            Check116(!Decision116(s,50,true,true)&&s.frames==1&&s.rejected==1,"decision 121 did not start counting");
+        }else if(name=="reset_clears_partial_streak"){
+            OverWindow116(s,1);OverWindow116(s,2);
+            for(unsigned i=0;i<17;++i)Decision116(s,50,true,true);
+            Reset116(s);
+            Check116(!s.frames&&!s.rejected&&Streak116(s)==0&&Settle116(s)==120&&!s.ffx,"reset retained partial window or streak");
+        }else if(name=="reset_preserves_latch"){
+            Lemmylevni::F5Auto::Follow(s,50,1);s.ffx=true;s.frames=17;s.rejected=9;
+            Reset116(s);
+            Check116(s.ffx&&!s.frames&&!s.rejected&&Settle116(s)==120,"reset cleared latch or failed to clear window");
+            Check116(Lemmylevni::F5Auto::UseFfx(s,50,1),"same-configuration reset lost FFX latch");
+        }else if(name=="option_engine_changes"){
+            Lemmylevni::F5Auto::Follow(s,50,1);s.ffx=true;Reset116(s);
+            Check116(!Lemmylevni::F5Auto::UseFfx(s,0,1)&&!s.ffx&&!Settle116(s),"option off retained state");
+            Check116(!Lemmylevni::F5Auto::UseFfx(s,50,1),"option on inherited latch");
+            Check116(!Decision116(s,50,true,true)&&s.frames==1,"option on did not restart window");
+            s.ffx=true;Reset116(s);
+            Check116(!Lemmylevni::F5Auto::UseFfx(s,50,0)&&!s.ffx&&!s.frames&&!Settle116(s),"engine change retained state");
+            Check116(!Lemmylevni::F5Auto::UseFfx(s,50,1),"engine re-selection inherited latch");
+        }else if(name=="ignored_10000"){
+            for(unsigned i=0;i<10000;++i)Check116(!Decision116(s,50,false,true),"excluded decision switched");
+            Check116(!s.frames&&!s.rejected&&!s.ffx&&!Streak116(s),"excluded decisions advanced window");
+        }else if(name=="closed_predicates"){
+            constexpr std::uint32_t engines[]={0,1,2,3,255,65535,0x7fffffffu,0x80000000u,0xffffffffu};
+            unsigned evaluated=0;
+            for(auto engine:engines)for(bool native:{false,true})for(bool ordered:{false,true}){
+                ActualPredicates116 p;p.usingNative=native;p.orderedFg=ordered;
+                p.f5Auto.percentSeen=30;p.f5Auto.engineSeen=1;p.f5Auto.frames=239;
+                p.f5Auto.rejected=120;p.f5Auto.ffx=true;
+                Config::Instance()->LegacyFlowEngine.value=engine;Config::Instance()->F5AutoFfxPercent.value=0;
+                Check116(p.ProviderRequest()==(!native&&engine==1),"disabled provider predicate changed");
+                Check116(p.CutDeadline()==(ordered&&engine==1),"disabled cut deadline predicate changed");
+                Check116(p.CutPrefix()==(ordered&&!native&&engine==1),"disabled cut prefix predicate changed");
+                evaluated+=3;
+            }
+            std::cout<<"engine_partitions=1,not_1 numeric_boundary_values=9 actual_predicates="<<evaluated<<"\n";
+        }else throw std::runtime_error("unknown A3 policy case");
+        std::cout<<name<<": passed\n";return 0;
+    }catch(const std::exception& error){std::cout<<"A3_ASSERT: "<<name<<": "<<error.what()<<"\n";return 1;}
+}

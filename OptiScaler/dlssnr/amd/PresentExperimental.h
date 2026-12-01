@@ -1441,6 +1441,12 @@ struct Context
             flowSignature = signature;
             ++guideEpoch;
         }
+        if (boundary == Reset::ProviderReinit) {
+            Lemmylevni::F5Auto::Follow(f5Auto,
+                static_cast<std::uint32_t>(config->F5AutoFfxPercent.value_or_default()),
+                config->LegacyFlowEngine.value_or_default());
+            Lemmylevni::F5Auto::NoteReset(f5Auto);
+        }
         lastGuideFrame={source,guideEpoch,serial+1,width,height,identity,boundary};
         bool flowValid = false, sceneCut = false;
         if(usingNative) {
@@ -1512,12 +1518,14 @@ struct Context
             lastGuideSafety.resetHistory=lastGuideSafety.continuityReset=true;
             lastGuideSafety.reason=LegacyGuideSafety::Reason::SceneCut;
         }
+        using GS = LegacyGuideSafety::Reason;
+        const bool f5Decision = lastGuideSafety.reason == GS::Ready || lastGuideSafety.reason == GS::LowConfidence;
         if(Lemmylevni::F5Auto::Observe(f5Auto,
                static_cast<std::uint32_t>(Config::Instance()->F5AutoFfxPercent.value_or_default()),
                Config::Instance()->LegacyFlowEngine.value_or_default(),
-               useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut &&
-                   lastGuideFrame.boundaryReason==FrameLifecycle::ResetReason::None,
-               lastMfgEligible)) {
+               useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut && lastDepthReal &&
+                   lastGuideFrame.boundaryReason==FrameLifecycle::ResetReason::None && f5Decision,
+               lastGuideSafety.reason == GS::LowConfidence || lastGuideSafety.confidenceDegraded)) {
             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5AutoFfx);
             [[maybe_unused]] GuideProgress::PreserveLastError preserve;
             LOG_WARN("F5-AUTO-FFX: >= {}% of the last {} F5 decisions gave no MFG guides; FidelityFX optical flow is used until the option or the motion engine changes",
@@ -1538,6 +1546,7 @@ struct Context
             temporalReason=R::LowMotionConfidence;
         else temporalReason=R::None;
         lastReset=lastBridgeReset=FrameLifecycle::TemporalController::ResetHistory(temporalReason);
+        if (lastReset) Lemmylevni::F5Auto::NoteReset(f5Auto);
         guideSafetyReport={reinterpret_cast<std::uintptr_t>(this),lastGuideFrame,lastGuideSafety,useF5,lastMfgEligible,
                            GetTickCount64()};
     }
@@ -2152,6 +2161,11 @@ struct Context
             observation.resetFlags |= NC::NrEnabledReset;
             InvalidateNeuralHistory();
             InvalidateResidualHistory();
+            const auto* config = Config::Instance();
+            Lemmylevni::F5Auto::Follow(f5Auto,
+                static_cast<std::uint32_t>(config->F5AutoFfxPercent.value_or_default()),
+                config->LegacyFlowEngine.value_or_default());
+            Lemmylevni::F5Auto::NoteReset(f5Auto);
         }
         lastNeural = neural;
         if(!neural||!Config::Instance()->NrColourGuard.value_or_default())

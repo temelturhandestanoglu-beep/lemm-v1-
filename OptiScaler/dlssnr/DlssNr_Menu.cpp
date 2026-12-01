@@ -947,9 +947,11 @@ void RenderMenu(Config* config, float menuResScale)
                     if(ImGui::SliderInt("Geçiş eşiği##F5AutoFfxPercent115",&autoPercent,10,90,"%%%d",ImGuiSliderFlags_AlwaysClamp))
                         config->F5AutoFfxPercent=autoPercent;
                 }
-                HelpMarker("Varsayılan kapalı. Açıkken son 240 F5 kararının bu oranı veya fazlası MFG kılavuzu alamazsa (sahne kesmeleri"
-                           " sayılmaz) hareket motoru bu oyun oturumu için FidelityFX'e geçer. Geçişte FG geçmişi bir kez sıfırlanır."
-                           "\nSeçeneği kapatıp açmak veya hareket motorunu değiştirmek F5'e döndürür. Geçiş OptiScaler.log'da F5-AUTO-FFX satırıyla görünür.");
+                HelpMarker("Varsayılan kapalı. Açıkken art arda üç pencerede (her biri 240 F5 kararı) kararların bu oranı veya fazlası"
+                           " gerçek düşük güven yüzünden MFG kılavuzu alamazsa hareket motoru bu oyun oturumu için FidelityFX'e geçer."
+                           " Sıfırlamadan sonraki 120 karar, derinliğin olmadığı ve kılavuzun hazırlanamadığı kararlar sayılmaz."
+                           "\nGeçişte FG geçmişi bir kez sıfırlanır. Seçeneği kapatıp açmak veya hareket motorunu değiştirmek F5'e döndürür."
+                           " Geçiş OptiScaler.log'da F5-AUTO-FFX satırıyla görünür.");
             }
         }
         bool hudLayers=config->NrHudLayers.value_or_default();

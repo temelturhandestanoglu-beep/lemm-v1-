@@ -103,13 +103,20 @@ def contracts(repo):
         update = block(present, '    void UpdateGuideSafety(')
         observe = update.index('if(Lemmylevni::F5Auto::Observe(')
         assert update.index('if(sceneCut)') < observe < update.index('using R=FrameLifecycle::ResetReason;')
-        assert re.search(r'useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut &&\s+'
-                         r'lastGuideFrame\.boundaryReason==FrameLifecycle::ResetReason::None,', update), 'Counted decision gate differs'
+        if 'inline void NoteReset(State& s)' in text[HELPER]:
+            assert re.search(r'useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut && lastDepthReal &&\s+'
+                             r'lastGuideFrame\.boundaryReason==FrameLifecycle::ResetReason::None && f5Decision,', update), 'A3 counted decision gate differs'
+            assert 'lastGuideSafety.reason == GS::Ready || lastGuideSafety.reason == GS::LowConfidence' in update
+            assert 'lastGuideSafety.reason == GS::LowConfidence || lastGuideSafety.confidenceDegraded' in update
+        else:
+            assert re.search(r'useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut &&\s+'
+                             r'lastGuideFrame\.boundaryReason==FrameLifecycle::ResetReason::None,', update), 'Historical counted decision gate differs'
         assert update.count('Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5AutoFfx);') == 1
         assert 'F5-AUTO-FFX:' in update
         assert re.search(r'Stall,\s*F5AutoFfx,\s*GlInputWait,\s*GlInputLate,\s*Count', text['OptiScaler/telemetry/LemmylevniMeasure.h'])
         return {'production_predicate_sites': 3, 'counter_sites': 1,
-                'counted_only': 'F5, submitted, running, valid flow, no scene cut, no boundary'}
+                'counted_only': 'F5, submitted, running, valid flow, no scene cut, no boundary' +
+                    (', real depth, Ready/LowConfidence' if 'inline void NoteReset(State& s)' in text[HELPER] else '')}
 
     def menu():
         engine = block(text['OptiScaler/dlssnr/DlssNr_Menu.cpp'], 'if (engine == 1) {')
@@ -149,6 +156,9 @@ def units(repo, out, compiler):
                 'reason': 'The required production policy does not exist at the baseline.'}
     present = (repo / PRESENT).read_text()
     source = Path(__file__).with_name('f5_auto_ffx115.cpp.in').read_text()
+    policy116 = (repo / HELPER).is_file() and 'inline void NoteReset(State& s)' in (repo / HELPER).read_text()
+    source = ('#define A3_WINDOW_COUNT ' + ('3' if policy116 else '1') + '\n' +
+              '#define A3_REJECTED_ARGUMENT ' + ('1' if policy116 else '0') + '\n' + source)
     try:
         fragments = {
             'F5_REQUESTED': block(present, '    bool F5Requested()'),
@@ -191,6 +201,20 @@ def guide_run(repo, out, source, cases):
     return {'run': ran, 'result': json.loads(result.read_text()) if result.exists() else None}
 
 
+def active116_run(repo, out, compiler):
+    """Require the new real-depth, three-window Context transition separately.
+
+    The original 68 disabled cases and their unchanged historical baseline
+    still execute through guide_run; this cannot substitute for their guards.
+    """
+    sys.path.insert(0, str(repo / 'tests'))
+    import f5_auto_ffx116_fixture as fixture
+    from test_f5_auto_ffx116 import compile_cases
+    source, fragments = fixture.context_source(repo, repo / 'tests')
+    rendered = fixture.write_unit(out, 'context', source, fragments)
+    return compile_cases(repo, rendered, ('a3-three-windows-50',), compiler, True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
@@ -208,6 +232,7 @@ def main():
     assert len(legacy_cases)==50 and len(b1_cases)==17, 'Existing guide fixture case inventory changed'
     assert len(set(legacy_cases+b1_cases))==67, 'Existing guide case identities overlap'
     closed_cases = legacy_cases+b1_cases+('e2-disabled-stream',)
+    policy116 = (repo / HELPER).is_file() and 'inline void NoteReset(State& s)' in (repo / HELPER).read_text()
     report = {'item': 'E2', 'baseline_commit': args.baseline,
               'source_commit': git(repo,'rev-parse','HEAD').decode().strip(),
               'contracts': contracts(repo), 'unit': units(repo,out/'unit',args.compiler),
@@ -218,8 +243,12 @@ def main():
               'comparison_scope': 'Raw stdout/stderr bytes for every original guide case plus a 1000-frame disabled E2 stream; identical modeled Queue clock in both binaries.'}
     if all(row['matches'] for row in shared):
         baseline = guide_run(repo,out/'baseline',base_header,closed_cases)
-        candidate = guide_run(repo,out/'candidate',repo/PRESENT,closed_cases+('e2-auto-240',))
+        candidate = guide_run(repo,out/'candidate',repo/PRESENT,
+                              closed_cases if policy116 else closed_cases+('e2-auto-240',))
         report.update({'baseline_safety': baseline, 'candidate_safety': candidate})
+        report['active_policy'] = (active116_run(repo,out/'active-a3',args.compiler) if policy116 else
+                                   {'passed': bool((candidate.get('result') or {}).get('passed')),
+                                    'case': 'e2-auto-240', 'policy': 'historical 1.1.5'})
         comparisons=[]
         for name in closed_cases:
             old, new = out/'baseline'/(name+'.log'), out/'candidate'/(name+'.log')
@@ -241,7 +270,7 @@ def main():
                         bool(report.get('baseline_safety',{}).get('result',{})) and
                         report['baseline_safety']['result']['passed'] and
                         bool(report.get('candidate_safety',{}).get('result',{})) and
-                        report['candidate_safety']['result']['passed'] and report['b1_legacy_exact'] and
+                        report['candidate_safety']['result']['passed'] and report['active_policy']['passed'] and report['b1_legacy_exact'] and
                         all(r['byte_equal'] for r in report['closed_equality']))
     (out/'result.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
     print(json.dumps({'passed':report['passed'],'contracts_passed':sum(r['passed'] for r in report['contracts']),

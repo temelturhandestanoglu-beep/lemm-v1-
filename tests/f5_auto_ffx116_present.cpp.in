@@ -1,0 +1,193 @@
+// Additive A3 assertions. All GPU, fence and clock inputs are modeled; the
+// production safety, policy, provider choice, reset and export bodies are real.
+static void A3Check116(bool ok,const char* why){
+    if(!ok)throw std::runtime_error(std::string("A3_ASSERT: ")+why);
+}
+static unsigned A3Settle116(const Lemmylevni::F5Auto::State& state){
+#if A3_HAS_RESET
+    return state.settle;
+#else
+    (void)state;return 0;
+#endif
+}
+static unsigned A3Streak116(const Lemmylevni::F5Auto::State& state){
+#if A3_HAS_RESET
+    return state.windowsOver;
+#else
+    (void)state;return 0;
+#endif
+}
+static void A3Warm116(AmdPresentExperimental::Context& c,unsigned percent=50){
+    using namespace AmdPresentExperimental;
+    Config::Instance()->LegacyFlowEngine.value=1;Config::Instance()->F5AutoFfxPercent.value=0;
+    c.fixtureDepth116=true;
+    for(unsigned i=0;i<20;++i){c.Step();Guides g;ExportSwap(&g);}
+    Require(c.f5Flow&&c.lastUsesF5&&c.lastDepthReal&&c.lastMfgEligible&&!c.lastReset,
+            "A3 fixture failed to establish steady real-depth F5");
+    Config::Instance()->F5AutoFfxPercent.value=percent;
+    Require(c.F5Requested(),"A3 fixture did not request fresh F5");
+}
+static void A3SeedPartial116(AmdPresentExperimental::Context& c,bool latched){
+    c.f5Auto.frames=17;c.f5Auto.rejected=9;c.f5Auto.ffx=latched;
+#if A3_HAS_RESET
+    c.f5Auto.windowsOver=2;c.f5Auto.settle=0;
+#endif
+}
+static void A3CheckReset116(AmdPresentExperimental::Context& c,bool latched){
+    A3Check116(A3Settle116(c.f5Auto)==120&&!c.f5Auto.frames&&!c.f5Auto.rejected&&
+               A3Streak116(c.f5Auto)==0&&c.f5Auto.ffx==latched,
+               "actual owner reset did not clear counters, arm settle and preserve latch");
+}
+static void F5AutoFfx116Case(AmdPresentExperimental::Context& c,const std::string& test){
+    using namespace AmdPresentExperimental;
+    using GS=LegacyGuideSafety::Reason;using Reset=FrameLifecycle::ResetReason;
+    A3Warm116(c);
+    const auto switches=F5AutoSwitchCount();
+    if(test=="a3-three-windows-50"){
+        unsigned windows=0,counted=0,rejected=0,raw=0,recovering=0,degradedReady=0;
+        while(windows<3 && raw<2000){
+            // Recovery decisions are observed, not presumed clean. Continue
+            // clean samples until exactly 120 counted non-rejections exist;
+            // only then request low evidence for the remainder of this window.
+            c.f5Flow->unreliablePercent=counted-rejected>=120?20:0;
+            c.Step();++raw;const auto& observed=c.autoObservation116;
+            A3Check116(c.lastUsesF5&&c.lastDepthReal&&c.lastGuideFrame.boundaryReason==Reset::None,
+                       "window stream changed provider/depth/boundary before transition");
+            recovering+=observed.reason==GS::Recovering;
+            degradedReady+=observed.reason==GS::Ready&&observed.rejected;
+            if(!observed.counted || observed.settleBefore){
+                A3Check116(!observed.switched,"excluded or settling decision switched");continue;
+            }
+            A3Check116(observed.reason==GS::Ready||observed.reason==GS::LowConfidence,
+                       "actual Observe counted a non-F5-confidence decision");
+            ++counted;rejected+=observed.rejected;
+            const bool expected=windows==2&&counted==240;
+            A3Check116(observed.switched==expected,"real F5 switched before the third full window");
+            if(counted==240){
+                A3Check116(rejected==120,"real F5 window did not contain exactly 120/240 rejections");
+                ++windows;A3Check116(A3Streak116(c.f5Auto)==windows,"real window streak differs");
+                counted=rejected=0;
+            }
+        }
+        A3Check116(windows==3&&F5AutoSwitchCount()-switches==1,"actual F5 did not switch exactly once");
+        A3Check116(recovering&&degradedReady,"confidence recovery branches were not exercised");
+        c.simulateFfxWarmup=true;c.Step();
+        A3Check116(!c.lastUsesF5&&c.loggedFlowProvider=="FFX"&&
+                   c.lastGuideFrame.boundaryReason==Reset::ProviderReinit&&c.lastBridgeReset,
+                   "next frame did not select FFX through its real provider boundary");
+        unsigned providerResets=1,providerHistoryResets=1;
+        for(unsigned i=0;i<600;++i){
+            c.Step();const bool provider=c.lastGuideFrame.boundaryReason==Reset::ProviderReinit;
+            providerResets+=provider;providerHistoryResets+=provider&&c.lastBridgeReset;
+            A3Check116(!c.lastUsesF5&&c.loggedFlowProvider=="FFX"&&F5AutoSwitchCount()-switches==1,
+                       "FFX latch oscillated or emitted another transition");
+        }
+        A3Check116(providerResets==1&&providerHistoryResets==1,"provider history reset repeated");
+        std::cout<<"counted=720 rejected=360 windows=3 raw="<<raw<<" recovering="<<recovering
+                 <<" degraded_ready="<<degradedReady<<" switches=1 provider_resets=1 following=600\n";
+    }else if(test=="a3-pending-10000"){
+        c.f5Flow->currentMeasurement_=false;
+        for(unsigned i=0;i<10000;++i){
+            c.Step();
+            A3Check116(c.autoObservation116.reason==GS::Pending,"pending stimulus missed actual Safety boundary");
+            A3Check116(!c.autoObservation116.counted&&!c.f5Auto.ffx,"Pending advanced the auto window");
+        }
+        A3Check116(!c.f5Auto.frames&&!c.f5Auto.rejected&&!A3Streak116(c.f5Auto),"Pending retained counts");
+        std::cout<<"actual_pending=10000 auto_switches=0\n";
+    }else if(test=="a3-producer-pending-10000"){
+        for(unsigned i=0;i<10000;++i){
+            c.Step();c.guideCompletion.value=c.serial-1;
+            Guides g;const bool exported=ExportSwap(&g);
+            A3Check116(!exported&&c.lastGuideExport.receiptStatus==FrameLifecycle::Rejection::ProducerPending,
+                       "actual export did not report ProducerPending");
+            A3Check116(c.autoObservation116.reason==GS::Ready&&!c.autoObservation116.rejected&&!c.f5Auto.ffx,
+                       "export pending was misclassified as low confidence");
+        }
+        std::cout<<"export_producer_pending=10000 healthy_f5=10000 auto_switches=0\n";
+    }else if(test=="a3-missing-textures-10000"){
+        for(unsigned i=0;i<10000;++i){
+            c.Step();auto* saved=c.motion.Get();c.motion.Reset();
+            Guides g;const bool exported=ExportSwap(&g);
+            A3Check116(!exported&&g.stage==GuideStage::MissingTextures&&!g.motion&&!g.depth&&
+                       !g.preparedMotion&&g.preparedDepth,
+                       "actual swap export did not stop at the missing-texture boundary");
+            Guides resourceGuides;const bool continued=ExportResource(&resourceGuides);c.motion=saved;
+            A3Check116(continued&&!resourceGuides.motion&&!resourceGuides.depth&&
+                       c.lastGuideExport.result==GuideExportResult::MissingTextures&&
+                       c.lastGuideExport.receiptStatus==FrameLifecycle::Rejection::ResourceMissing,
+                       "actual export did not report MissingTextures/ResourceMissing");
+            A3Check116(c.autoObservation116.reason==GS::Ready&&!c.autoObservation116.rejected&&!c.f5Auto.ffx,
+                       "missing export texture was misclassified as low confidence");
+        }
+        std::cout<<"missing_textures=10000 resource_missing=10000 healthy_f5=10000 auto_switches=0\n";
+    }else if(test=="a3-no-depth-10000"){
+        c.fixtureDepth116=false;
+        for(unsigned i=0;i<10000;++i){
+            c.f5Flow->unreliablePercent=20;c.Step();
+            A3Check116(!c.lastDepthReal,"no-depth stimulus unexpectedly supplied real depth");
+            A3Check116(!c.f5Auto.ffx,"no-depth low-confidence stream triggered auto-FFX");
+        }
+        A3Check116(!c.f5Auto.frames&&!c.f5Auto.rejected&&!A3Streak116(c.f5Auto),"no-depth stream accumulated counts");
+        std::cout<<"no_depth=10000 low_evidence_percent=20 auto_switches=0\n";
+    }else if(test=="a3-nr-reset" || test=="a3-nr-latched-reset"){
+        const bool latched=test=="a3-nr-latched-reset";A3SeedPartial116(c,latched);
+        c.NrEdge116(true);
+        A3Check116(c.fixtureNrFlags116&NC::NrEnabledReset,"actual NR-enable edge was not entered");
+        A3CheckReset116(c,latched);
+        // Remaining enabled frames are not new rising edges.
+        c.f5Auto.frames=7;c.NrEdge116(true);
+        A3Check116(c.f5Auto.frames==7&&!c.fixtureNrFlags116,"steady NR rearmed its reset");
+    }else if(test=="a3-nr-config-sync"){
+        c.f5Auto={};c.usingNative=true;c.NrEdge116(true);
+        A3Check116(c.f5Auto.percentSeen==50&&c.f5Auto.engineSeen==1,
+                   "pre-Observe reset did not synchronize actual configuration");
+        A3CheckReset116(c,false);c.usingNative=false;c.F5Requested();
+        A3CheckReset116(c,false);
+    }else if(test=="a3-temporal-reset" || test=="a3-temporal-latched-reset"){
+        const bool latched=test=="a3-temporal-latched-reset";A3SeedPartial116(c,latched);
+        // Call the whole extracted UpdateGuideSafety; scene cut is its real
+        // temporal boundary and does not need a synthetic NoteReset call.
+        c.UpdateGuideSafety(false,true,true);
+        A3Check116(c.lastReset&&c.lastGuideSafety.temporalReason==Reset::SceneCut,
+                   "actual TemporalController reset was not reached");
+        A3CheckReset116(c,latched);
+    }else if(test=="a3-provider-latched-reset"){
+        A3SeedPartial116(c,true);
+        c.frameToken=Lemmylevni::FrameProvenance::Published.Begin(reinterpret_cast<std::uintptr_t>(&c),
+            c.guideSource.identity,c.guideSource.generation,GetTickCount64());
+        c.PrepareCore(&c.resourceStorage,c.guideSource);
+        A3Check116(c.lastGuideFrame.boundaryReason==Reset::ProviderReinit&&c.loggedFlowProvider=="FFX",
+                   "actual provider transition was not reached");
+        // Check before UpdateGuideSafety: this separately proves the requested
+        // provider hook rather than merely the generic history reset hook.
+        A3CheckReset116(c,true);
+    }else if(test=="a3-owner-settle-120"){
+        c.NrEdge116(true);A3CheckReset116(c,false);
+        c.f5Flow->currentMeasurement_=false;
+        for(unsigned i=0;i<10000;++i)c.Step();
+        A3Check116(A3Settle116(c.f5Auto)==120&&!c.f5Auto.frames,"Pending consumed reset settle");
+        c.f5Flow->currentMeasurement_=true;
+        unsigned qualified=0;
+        for(unsigned raw=0;raw<200 && qualified<121;++raw){
+            c.Step();if(!c.autoObservation116.counted)continue;++qualified;
+            if(qualified<=120)A3Check116(!c.f5Auto.frames&&!c.f5Auto.rejected&&A3Settle116(c.f5Auto)==120-qualified,
+                                        "actual Context counted a settling decision");
+            else A3Check116(c.f5Auto.frames==1,"actual Context decision 121 did not count");
+        }
+        A3Check116(qualified==121,"owner fixture did not reach decision 121");
+        std::cout<<"pending_excluded=10000 settling=120 counted_after=1\n";
+    }else if(test=="a3-bo2-modeled-timeline"){
+        c.fixtureNrEdge116=true;c.f5Flow->currentMeasurement_=false;
+        unsigned frame=0;const auto tickStart=GetTickCount64();
+        const auto next=[&]{currentTick=tickStart+(++frame)*1000/60;c.Step();
+            A3Check116(!c.f5Auto.ffx&&F5AutoSwitchCount()==switches,"modeled BO2 startup switched to FFX");};
+        for(unsigned i=0;i<240;++i){next();A3Check116(c.autoObservation116.reason==GS::Pending,"4-second pending phase missed actual reason");}
+        A3Check116(A3Settle116(c.f5Auto)==120,"NR enable or pending settle behavior differs");
+        c.f5Flow->currentMeasurement_=true;c.fixtureDepth116=false;
+        for(unsigned i=0;i<120;++i){c.f5Flow->unreliablePercent=20;next();A3Check116(!c.lastDepthReal,"2-second no-depth phase supplied depth");}
+        c.fixtureDepth116=true;
+        for(unsigned i=0;i<10000;++i){c.f5Flow->unreliablePercent=0;next();}
+        A3Check116(c.lastUsesF5&&c.lastMfgEligible&&!c.f5Auto.ffx,"healthy modeled BO2 recovery did not retain F5");
+        std::cout<<"modeled_fps=60 nr_enable_edges=1 xefg_unready_seconds=4 no_depth_seconds=2 healthy_frames=10000 auto_switches=0\n";
+    }else throw std::runtime_error("unknown A3 Context case");
+}
