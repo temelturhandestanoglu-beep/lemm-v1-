@@ -1,0 +1,1105 @@
+From 8d38652b92adefd81e071dd0ccfa5e1cf4afb9db Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 16:19:37 +0300
+Subject: [PATCH] A3: require three sustained F5 confidence windows before FFX
+ fallback
+
+Count only submitted real-depth F5 Ready/LowConfidence decisions and preserve the session latch through resets. Reset events clear the partial windows and exclude the next 120 eligible decisions. Keep the existing 115 menu IDs and transition side effects.
+
+Validate against genuine 1.1.5 behavioral RED; preserve the original 115 BASE, ten SHARED files, 68 raw closed traces and exact B1 output. Add provider/NR/temporal reset and transient-guide scenarios.
+
+First attempt: work-order anchor was incorrect; stopped. Implemented using the corrected A3 continuation instruction.
+---
+ OptiScaler/dlssnr/DlssNr_Menu.cpp           |   8 +-
+ OptiScaler/dlssnr/amd/F5AutoFfx.h           |  21 +-
+ OptiScaler/dlssnr/amd/PresentExperimental.h |  20 +-
+ tests/f5_auto_ffx115.cpp.in                 |  35 +--
+ tests/f5_auto_ffx116.cpp.in                 | 145 +++++++++++
+ tests/f5_auto_ffx116_fixture.py             | 155 ++++++++++++
+ tests/f5_auto_ffx116_present.cpp.in         | 193 +++++++++++++++
+ tests/test_f5_auto_ffx115.py                |  39 ++-
+ tests/test_f5_auto_ffx116.py                | 260 ++++++++++++++++++++
+ 9 files changed, 845 insertions(+), 31 deletions(-)
+ create mode 100644 tests/f5_auto_ffx116.cpp.in
+ create mode 100644 tests/f5_auto_ffx116_fixture.py
+ create mode 100644 tests/f5_auto_ffx116_present.cpp.in
+ create mode 100644 tests/test_f5_auto_ffx116.py
+
+diff --git a/OptiScaler/dlssnr/DlssNr_Menu.cpp b/OptiScaler/dlssnr/DlssNr_Menu.cpp
+index 04da2e8..cae33bc 100644
+--- a/OptiScaler/dlssnr/DlssNr_Menu.cpp
++++ b/OptiScaler/dlssnr/DlssNr_Menu.cpp
+@@ -947,9 +947,11 @@ void RenderMenu(Config* config, float menuResScale)
+                     if(ImGui::SliderInt("Geçiş eşiği##F5AutoFfxPercent115",&autoPercent,10,90,"%%%d",ImGuiSliderFlags_AlwaysClamp))
+                         config->F5AutoFfxPercent=autoPercent;
+                 }
+-                HelpMarker("Varsayılan kapalı. Açıkken son 240 F5 kararının bu oranı veya fazlası MFG kılavuzu alamazsa (sahne kesmeleri"
+-                           " sayılmaz) hareket motoru bu oyun oturumu için FidelityFX'e geçer. Geçişte FG geçmişi bir kez sıfırlanır."
+-                           "\nSeçeneği kapatıp açmak veya hareket motorunu değiştirmek F5'e döndürür. Geçiş OptiScaler.log'da F5-AUTO-FFX satırıyla görünür.");
++                HelpMarker("Varsayılan kapalı. Açıkken art arda üç pencerede (her biri 240 F5 kararı) kararların bu oranı veya fazlası"
++                           " gerçek düşük güven yüzünden MFG kılavuzu alamazsa hareket motoru bu oyun oturumu için FidelityFX'e geçer."
++                           " Sıfırlamadan sonraki 120 karar, derinliğin olmadığı ve kılavuzun hazırlanamadığı kararlar sayılmaz."
++                           "\nGeçişte FG geçmişi bir kez sıfırlanır. Seçeneği kapatıp açmak veya hareket motorunu değiştirmek F5'e döndürür."
++                           " Geçiş OptiScaler.log'da F5-AUTO-FFX satırıyla görünür.");
+             }
+         }
+         bool hudLayers=config->NrHudLayers.value_or_default();
+diff --git a/OptiScaler/dlssnr/amd/F5AutoFfx.h b/OptiScaler/dlssnr/amd/F5AutoFfx.h
+index 6f014b9..889dd6b 100644
+--- a/OptiScaler/dlssnr/amd/F5AutoFfx.h
++++ b/OptiScaler/dlssnr/amd/F5AutoFfx.h
+@@ -3,10 +3,19 @@
+ 
+ namespace Lemmylevni::F5Auto {
+ constexpr std::uint32_t Window = 240;
++constexpr std::uint32_t SettleDecisions = 120;
++constexpr std::uint32_t WindowsRequired = 3;
+ struct State {
+     std::uint32_t percentSeen = 0, engineSeen = 0, frames = 0, rejected = 0;
+     bool ffx = false;
++    std::uint32_t settle = 0, windowsOver = 0;
+ };
++inline void NoteReset(State& s)
++{
++    s.settle = SettleDecisions;
++    s.frames = s.rejected = 0;
++    s.windowsOver = 0;
++}
+ inline void Follow(State& s, std::uint32_t percent, std::uint32_t engine)
+ {
+     if (percent != s.percentSeen || engine != s.engineSeen) {
+@@ -22,16 +31,18 @@ inline bool UseFfx(State& s, std::uint32_t percent, std::uint32_t engine)
+     return percent != 0 && engine == 1 && s.ffx;
+ }
+ // Once per F5 guide decision. True only on the decision that switches to FidelityFX.
+-inline bool Observe(State& s, std::uint32_t percent, std::uint32_t engine, bool counted, bool eligible)
++inline bool Observe(State& s, std::uint32_t percent, std::uint32_t engine, bool counted, bool rejectedNow)
+ {
+     Follow(s, percent, engine);
+     if (percent == 0 || engine != 1 || s.ffx || !counted) return false;
++    if (s.settle) { --s.settle; return false; }
+     ++s.frames;
+-    if (!eligible) ++s.rejected;
++    if (rejectedNow) ++s.rejected;
+     if (s.frames < Window) return false;
+-    const bool switchNow = std::uint64_t(s.rejected) * 100u >= std::uint64_t(s.frames) * percent;
++    const bool over = std::uint64_t(s.rejected) * 100u >= std::uint64_t(s.frames) * percent;
+     s.frames = s.rejected = 0;
+-    s.ffx = switchNow;
+-    return switchNow;
++    s.windowsOver = over ? s.windowsOver + 1 : 0;
++    s.ffx = s.windowsOver >= WindowsRequired;
++    return s.ffx;
+ }
+ }
+diff --git a/OptiScaler/dlssnr/amd/PresentExperimental.h b/OptiScaler/dlssnr/amd/PresentExperimental.h
+index 356d4bd..976bc6d 100644
+--- a/OptiScaler/dlssnr/amd/PresentExperimental.h
++++ b/OptiScaler/dlssnr/amd/PresentExperimental.h
+@@ -1441,6 +1441,12 @@ struct Context
+             flowSignature = signature;
+             ++guideEpoch;
+         }
++        if (boundary == Reset::ProviderReinit) {
++            Lemmylevni::F5Auto::Follow(f5Auto,
++                static_cast<std::uint32_t>(config->F5AutoFfxPercent.value_or_default()),
++                config->LegacyFlowEngine.value_or_default());
++            Lemmylevni::F5Auto::NoteReset(f5Auto);
++        }
+         lastGuideFrame={source,guideEpoch,serial+1,width,height,identity,boundary};
+         bool flowValid = false, sceneCut = false;
+         if(usingNative) {
+@@ -1512,12 +1518,14 @@ struct Context
+             lastGuideSafety.resetHistory=lastGuideSafety.continuityReset=true;
+             lastGuideSafety.reason=LegacyGuideSafety::Reason::SceneCut;
+         }
++        using GS = LegacyGuideSafety::Reason;
++        const bool f5Decision = lastGuideSafety.reason == GS::Ready || lastGuideSafety.reason == GS::LowConfidence;
+         if(Lemmylevni::F5Auto::Observe(f5Auto,
+                static_cast<std::uint32_t>(Config::Instance()->F5AutoFfxPercent.value_or_default()),
+                Config::Instance()->LegacyFlowEngine.value_or_default(),
+-               useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut &&
+-                   lastGuideFrame.boundaryReason==FrameLifecycle::ResetReason::None,
+-               lastMfgEligible)) {
++               useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut && lastDepthReal &&
++                   lastGuideFrame.boundaryReason==FrameLifecycle::ResetReason::None && f5Decision,
++               lastGuideSafety.reason == GS::LowConfidence || lastGuideSafety.confidenceDegraded)) {
+             Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5AutoFfx);
+             [[maybe_unused]] GuideProgress::PreserveLastError preserve;
+             LOG_WARN("F5-AUTO-FFX: >= {}% of the last {} F5 decisions gave no MFG guides; FidelityFX optical flow is used until the option or the motion engine changes",
+@@ -1538,6 +1546,7 @@ struct Context
+             temporalReason=R::LowMotionConfidence;
+         else temporalReason=R::None;
+         lastReset=lastBridgeReset=FrameLifecycle::TemporalController::ResetHistory(temporalReason);
++        if (lastReset) Lemmylevni::F5Auto::NoteReset(f5Auto);
+         guideSafetyReport={reinterpret_cast<std::uintptr_t>(this),lastGuideFrame,lastGuideSafety,useF5,lastMfgEligible,
+                            GetTickCount64()};
+     }
+@@ -2152,6 +2161,11 @@ struct Context
+             observation.resetFlags |= NC::NrEnabledReset;
+             InvalidateNeuralHistory();
+             InvalidateResidualHistory();
++            const auto* config = Config::Instance();
++            Lemmylevni::F5Auto::Follow(f5Auto,
++                static_cast<std::uint32_t>(config->F5AutoFfxPercent.value_or_default()),
++                config->LegacyFlowEngine.value_or_default());
++            Lemmylevni::F5Auto::NoteReset(f5Auto);
+         }
+         lastNeural = neural;
+         if(!neural||!Config::Instance()->NrColourGuard.value_or_default())
+diff --git a/tests/f5_auto_ffx115.cpp.in b/tests/f5_auto_ffx115.cpp.in
+index 0ad92cc..1a5bf3e 100644
+--- a/tests/f5_auto_ffx115.cpp.in
++++ b/tests/f5_auto_ffx115.cpp.in
+@@ -29,9 +29,12 @@ struct ActualPredicates {
+     }
+ };
+ static void require(bool value,const char* why){if(!value)throw std::runtime_error(why);}
++static bool EligibleDecision(Lemmylevni::F5Auto::State& s,unsigned percent,unsigned engine,bool counted,bool eligible){
++    return Lemmylevni::F5Auto::Observe(s,percent,engine,counted,A3_REJECTED_ARGUMENT?!eligible:eligible);
++}
+ static void activate(Lemmylevni::F5Auto::State& s){
+     using namespace Lemmylevni::F5Auto;
+-    for(unsigned i=0;i<Window;++i)Observe(s,30,1,true,false);
++    for(unsigned i=0;i<Window*A3_WINDOW_COUNT;++i)EligibleDecision(s,30,1,true,false);
+     require(UseFfx(s,30,1),"fixture failed to activate the actual policy");
+ }
+ int main(int argc,char** argv){
+@@ -41,43 +44,44 @@ int main(int argc,char** argv){
+         State s;
+         if(test=="disabled_10000"){
+             for(unsigned i=0;i<10000;++i){
+-                require(!Observe(s,0,1,true,false),"disabled policy emitted a transition");
++                require(!EligibleDecision(s,0,1,true,false),"disabled policy emitted a transition");
+                 require(!UseFfx(s,0,1),"disabled policy selected FFX");
+             }
+             require(!s.frames&&!s.rejected&&!s.ffx,"disabled policy accumulated decisions");
+         }else if(test=="below_threshold_71"){
+-            for(unsigned i=0;i<240;++i)
+-                require(!Observe(s,30,1,true,i>=71),"71/240 unexpectedly reached 30 percent");
++            for(unsigned i=0;i<240*A3_WINDOW_COUNT;++i)
++                require(!EligibleDecision(s,30,1,true,i%240>=71),"71/240 unexpectedly reached 30 percent");
+             require(!s.frames&&!s.rejected&&!UseFfx(s,30,1),"below-threshold window did not reset");
+         }else if(test=="threshold_72_and_latch"){
+-            for(unsigned i=0;i<240;++i){
+-                const bool changed=Observe(s,30,1,true,i>=72);
+-                require(changed==(i==239),"72/240 did not switch on decision 240 only");
++            for(unsigned i=0;i<240*A3_WINDOW_COUNT;++i){
++                const bool changed=EligibleDecision(s,30,1,true,i%240>=72);
++                require(changed==(i==240*A3_WINDOW_COUNT-1),"72/240 did not switch at the required window boundary only");
+             }
+             require(!s.frames&&!s.rejected&&UseFfx(s,30,1),"threshold transition did not latch");
+             for(unsigned i=0;i<10000;++i){
+-                require(!Observe(s,30,1,true,true),"latched policy emitted another transition");
++                require(!EligibleDecision(s,30,1,true,true),"latched policy emitted another transition");
+                 require(UseFfx(s,30,1),"latched policy oscillated");
+             }
+         }else if(test=="ignored_decisions"){
+-            for(unsigned i=0;i<10000;++i)require(!Observe(s,30,1,false,false),"uncounted decision switched");
++            for(unsigned i=0;i<10000;++i)require(!EligibleDecision(s,30,1,false,false),"uncounted decision switched");
+             require(!s.frames&&!s.rejected&&!UseFfx(s,30,1),"uncounted decisions advanced the window");
+             for(unsigned i=0;i<239;++i){
+-                require(!Observe(s,30,1,true,false),"window ended early");
+-                require(!Observe(s,30,1,false,false),"interleaved ignored decision switched");
++                require(!EligibleDecision(s,30,1,true,false),"window ended early");
++                require(!EligibleDecision(s,30,1,false,false),"interleaved ignored decision switched");
+             }
+             require(s.frames==239&&s.rejected==239,"ignored calls changed counted decisions");
+-            require(Observe(s,30,1,true,false),"240 counted decisions did not switch");
++            for(unsigned i=239;i<240*A3_WINDOW_COUNT;++i)
++                require(EligibleDecision(s,30,1,true,false)==(i==240*A3_WINDOW_COUNT-1),"counted windows switched at the wrong boundary");
+         }else if(test=="percent_change_clears"){
+             activate(s);
+             require(!UseFfx(s,0,1)&&!s.ffx&&!s.frames&&!s.rejected,"30 to 0 did not clear state");
+             require(!UseFfx(s,30,1),"option re-enable inherited the switch");
+-            require(!Observe(s,30,1,true,false)&&s.frames==1,"option re-enable did not start a fresh window");
++            require(!EligibleDecision(s,30,1,true,false)&&s.frames==1,"option re-enable did not start a fresh window");
+         }else if(test=="engine_change_clears"){
+             activate(s);
+             require(!UseFfx(s,30,0)&&!s.ffx&&!s.frames&&!s.rejected,"engine 1 to 0 did not clear state");
+             require(!UseFfx(s,30,1)&&!s.ffx&&!s.frames&&!s.rejected,"engine re-selection inherited the switch");
+-            require(!Observe(s,30,1,true,false)&&s.frames==1,"engine re-selection did not start a fresh window");
++            require(!EligibleDecision(s,30,1,true,false)&&s.frames==1,"engine re-selection did not start a fresh window");
+         }else if(test=="closed_predicates"){
+             // The production helper's engine==1 guard partitions all uint32_t inputs:
+             // only 1 reaches UseFfx, which returns false for percent==0. Exercise
+@@ -86,7 +90,8 @@ int main(int argc,char** argv){
+             unsigned evaluated=0;
+             for(auto engine:engines)for(bool native:{false,true})for(bool ordered:{false,true}){
+                 ActualPredicates p;p.usingNative=native;p.orderedFg=ordered;
+-                p.f5Auto={30,1,239,120,true};
++                p.f5Auto.percentSeen=30;p.f5Auto.engineSeen=1;
++                p.f5Auto.frames=239;p.f5Auto.rejected=120;p.f5Auto.ffx=true;
+                 Config::Instance()->LegacyFlowEngine.value=engine;Config::Instance()->F5AutoFfxPercent.value=0;
+                 require(p.ProviderRequest()==(!native&&engine==1),"disabled provider expression changed");
+                 require(p.CutDeadline()==(ordered&&engine==1),"disabled cut deadline expression changed");
+diff --git a/tests/f5_auto_ffx116.cpp.in b/tests/f5_auto_ffx116.cpp.in
+new file mode 100644
+index 0000000..f78098c
+--- /dev/null
++++ b/tests/f5_auto_ffx116.cpp.in
+@@ -0,0 +1,145 @@
++#include <cstdint>
++#include <iostream>
++#include <stdexcept>
++#include <string>
++#include "dlssnr/amd/F5AutoFfx.h"
++
++template<class T> struct Option {T value;T value_or_default()const{return value;}};
++struct Config {
++    Option<std::uint32_t> LegacyFlowEngine{1};Option<int> F5AutoFfxPercent{0};
++    static Config* Instance(){static Config c;return &c;}
++};
++struct ActualPredicates116 {
++    Lemmylevni::F5Auto::State f5Auto{};
++    bool usingNative=false,orderedFg=false,cutDeadline=false;
++    // @@F5_REQUESTED@@
++    bool ProviderRequest(){const auto* config=Config::Instance();
++        // @@PROVIDER_REQUEST@@
++        return requestF5;
++    }
++    bool CutDeadline(){
++        // @@CUT_DEADLINE@@
++        return cutDeadline;
++    }
++    bool CutPrefix(){return
++        // @@CUT_PREFIX_CONDITION@@
++        ;
++    }
++};
++using AutoState116=Lemmylevni::F5Auto::State;
++static void Check116(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
++static bool Decision116(AutoState116& state,unsigned percent,bool counted,bool rejected,unsigned engine=1){
++    // Boundary argument adaptation, not a replacement implementation. Both
++    // binaries call their own real production Observe unchanged.
++    return Lemmylevni::F5Auto::Observe(state,percent,engine,counted,
++                                     A3_REJECTED_ARGUMENT?rejected:!rejected);
++}
++static unsigned Settle116(const AutoState116& state){
++#if A3_HAS_RESET
++    return state.settle;
++#else
++    (void)state;return 0;
++#endif
++}
++static unsigned Streak116(const AutoState116& state){
++#if A3_HAS_RESET
++    return state.windowsOver;
++#else
++    (void)state;return 0;
++#endif
++}
++static void Reset116(AutoState116& state){
++#if A3_HAS_RESET
++    Lemmylevni::F5Auto::NoteReset(state);
++#else
++    // 1.1.5 has no reset hook. Keeping that absence executable makes RED a
++    // failed behavioral assertion, never an undeclared-symbol compilation.
++    (void)state;
++#endif
++}
++static void OverWindow116(AutoState116& s,unsigned index,unsigned percent=50){
++    for(unsigned i=1;i<=240;++i){
++        const bool changed=Decision116(s,percent,true,i>120);
++        Check116(changed==(index==3 && i==240),"three-window transition boundary differs");
++    }
++}
++int main(int argc,char** argv){
++    const std::string name=argc==2?argv[1]:"";AutoState116 s;
++    try{
++        if(name=="disabled_10000"){
++            for(unsigned i=0;i<10000;++i){
++                Check116(!Decision116(s,0,true,i%2),"percent zero switched");
++                Check116(!Lemmylevni::F5Auto::UseFfx(s,0,1),"percent zero selected FFX");
++            }
++            Check116(!s.frames&&!s.rejected&&!s.ffx,"disabled state accumulated");
++        }else if(name=="three_windows_50"){
++            for(unsigned window=1;window<=3;++window){
++                OverWindow116(s,window);
++                Check116(!s.frames&&!s.rejected,"completed window was not cleared");
++                Check116(Streak116(s)==window,"consecutive-window count differs");
++            }
++            for(unsigned i=0;i<10000;++i){
++                Check116(!Decision116(s,50,true,false)&&Lemmylevni::F5Auto::UseFfx(s,50,1),"FFX latch repeated or oscillated");
++            }
++        }else if(name=="threshold_71_72"){
++            for(unsigned window=0;window<4;++window)
++                for(unsigned i=0;i<240;++i)
++                    Check116(!Decision116(s,30,true,i<71),"71/240 reached thirty percent");
++            Check116(Streak116(s)==0,"below-threshold streak was retained");
++            for(unsigned window=1;window<=3;++window)
++                for(unsigned i=0;i<240;++i)
++                    Check116(Decision116(s,30,true,i<72)==(window==3&&i==239),"72/240 exact threshold differs");
++        }else if(name=="middle_window_clears"){
++            OverWindow116(s,1);OverWindow116(s,2);
++            for(unsigned i=0;i<240;++i)Check116(!Decision116(s,50,true,i<119),"below-threshold middle window switched");
++            Check116(Streak116(s)==0,"middle window did not clear consecutive streak");
++            OverWindow116(s,1);OverWindow116(s,2);OverWindow116(s,3);
++        }else if(name=="settle_120_then_121"){
++            Lemmylevni::F5Auto::Follow(s,50,1);Reset116(s);
++            Check116(Settle116(s)==120,"actual reset did not arm 120 decisions");
++            for(unsigned i=0;i<10000;++i)Check116(!Decision116(s,50,false,true),"excluded decision switched");
++            Check116(Settle116(s)==120&&!s.frames&&!s.rejected,"excluded decision consumed settle");
++            for(unsigned i=1;i<=120;++i){
++                Check116(!Decision116(s,50,true,true),"settle decision switched");
++                Check116(Settle116(s)==120-i&&!s.frames&&!s.rejected,"settle counted a frame or rejection");
++            }
++            Check116(!Decision116(s,50,true,true)&&s.frames==1&&s.rejected==1,"decision 121 did not start counting");
++        }else if(name=="reset_clears_partial_streak"){
++            OverWindow116(s,1);OverWindow116(s,2);
++            for(unsigned i=0;i<17;++i)Decision116(s,50,true,true);
++            Reset116(s);
++            Check116(!s.frames&&!s.rejected&&Streak116(s)==0&&Settle116(s)==120&&!s.ffx,"reset retained partial window or streak");
++        }else if(name=="reset_preserves_latch"){
++            Lemmylevni::F5Auto::Follow(s,50,1);s.ffx=true;s.frames=17;s.rejected=9;
++            Reset116(s);
++            Check116(s.ffx&&!s.frames&&!s.rejected&&Settle116(s)==120,"reset cleared latch or failed to clear window");
++            Check116(Lemmylevni::F5Auto::UseFfx(s,50,1),"same-configuration reset lost FFX latch");
++        }else if(name=="option_engine_changes"){
++            Lemmylevni::F5Auto::Follow(s,50,1);s.ffx=true;Reset116(s);
++            Check116(!Lemmylevni::F5Auto::UseFfx(s,0,1)&&!s.ffx&&!Settle116(s),"option off retained state");
++            Check116(!Lemmylevni::F5Auto::UseFfx(s,50,1),"option on inherited latch");
++            Check116(!Decision116(s,50,true,true)&&s.frames==1,"option on did not restart window");
++            s.ffx=true;Reset116(s);
++            Check116(!Lemmylevni::F5Auto::UseFfx(s,50,0)&&!s.ffx&&!s.frames&&!Settle116(s),"engine change retained state");
++            Check116(!Lemmylevni::F5Auto::UseFfx(s,50,1),"engine re-selection inherited latch");
++        }else if(name=="ignored_10000"){
++            for(unsigned i=0;i<10000;++i)Check116(!Decision116(s,50,false,true),"excluded decision switched");
++            Check116(!s.frames&&!s.rejected&&!s.ffx&&!Streak116(s),"excluded decisions advanced window");
++        }else if(name=="closed_predicates"){
++            constexpr std::uint32_t engines[]={0,1,2,3,255,65535,0x7fffffffu,0x80000000u,0xffffffffu};
++            unsigned evaluated=0;
++            for(auto engine:engines)for(bool native:{false,true})for(bool ordered:{false,true}){
++                ActualPredicates116 p;p.usingNative=native;p.orderedFg=ordered;
++                p.f5Auto.percentSeen=30;p.f5Auto.engineSeen=1;p.f5Auto.frames=239;
++                p.f5Auto.rejected=120;p.f5Auto.ffx=true;
++                Config::Instance()->LegacyFlowEngine.value=engine;Config::Instance()->F5AutoFfxPercent.value=0;
++                Check116(p.ProviderRequest()==(!native&&engine==1),"disabled provider predicate changed");
++                Check116(p.CutDeadline()==(ordered&&engine==1),"disabled cut deadline predicate changed");
++                Check116(p.CutPrefix()==(ordered&&!native&&engine==1),"disabled cut prefix predicate changed");
++                evaluated+=3;
++            }
++            std::cout<<"engine_partitions=1,not_1 numeric_boundary_values=9 actual_predicates="<<evaluated<<"\n";
++        }else throw std::runtime_error("unknown A3 policy case");
++        std::cout<<name<<": passed\n";return 0;
++    }catch(const std::exception& error){std::cout<<"A3_ASSERT: "<<name<<": "<<error.what()<<"\n";return 1;}
++}
+diff --git a/tests/f5_auto_ffx116_fixture.py b/tests/f5_auto_ffx116_fixture.py
+new file mode 100644
+index 0000000..b115fb6
+--- /dev/null
++++ b/tests/f5_auto_ffx116_fixture.py
+@@ -0,0 +1,155 @@
++"""A3 fixture renderer. Extract real production code; never compile from this module."""
++from __future__ import annotations
++import hashlib
++from pathlib import Path
++import re
++
++from test_lmxxf_own_submit import idle_queue_tracking
++from test_present_guide_safety import block, sections
++from test_f5_preparation_hf6 import immediate_preparation
++
++HERE = Path(__file__).resolve().parent
++PRESENT = 'OptiScaler/dlssnr/amd/PresentExperimental.h'
++HELPER = 'OptiScaler/dlssnr/amd/F5AutoFfx.h'
++
++
++def replace_once(text, old, new):
++    if text.count(old) != 1:
++        raise ValueError(f'Expected exactly one fixture anchor: {old!r}; got {text.count(old)}')
++    return text.replace(old, new, 1)
++
++
++def feature_defines(root):
++    helper = (root / HELPER).read_text()
++    signature = re.search(r'inline bool Observe\([^\n]+', helper).group()
++    if 'bool rejectedNow)' in signature:
++        argument = 1
++    elif 'bool eligible)' in signature:
++        argument = 0
++    else:
++        raise ValueError('Actual Observe argument semantics need explicit fixture review: ' + signature)
++    reset = int(bool(re.search(r'inline void NoteReset\(State& s\)', helper)))
++    return f'#define A3_REJECTED_ARGUMENT {argument}\n#define A3_HAS_RESET {reset}\n'
++
++
++def policy_source(root):
++    text = (root / PRESENT).read_text()
++    fragments = {
++        'F5_REQUESTED': block(text, '    bool F5Requested()'),
++        'PROVIDER_REQUEST': re.search(r'const bool requestF5 = [^;]+;', text).group(),
++        'CUT_DEADLINE': re.search(r'cutDeadline=orderedFg[^;]+;', text).group(),
++        'CUT_PREFIX_CONDITION': re.search(r'if\((orderedFg && !usingNative && F5Requested\(\))\) \{', text).group(1),
++    }
++    source = (HERE / 'f5_auto_ffx116.cpp.in').read_text()
++    for name, value in fragments.items():
++        source = replace_once(source, '// @@' + name + '@@', value)
++    return feature_defines(root) + source, fragments
++
++
++def context_source(root, fixture_tests):
++    """Use the unchanged legacy template with opt-in A3 boundary inputs.
++
++    Observe116 records and forwards the *actual extracted call arguments*.
++    It does not implement the counting predicate or reset policy. Existing 68
++    cases keep fixtureDepth116=false and fixtureNrEdge116=false.
++    """
++    text = (root / PRESENT).read_text()
++    body = sections(text)
++    if 'MotionEvidence::FgConsumer' in text:
++        body['fg_test_reader'] = ('const auto fgReader=MotionEvidence::FgConsumer::On<Fence>(reader);'
++                                 'GuideReadLease scope;auto* fgLease=externalLease?externalLease:&scope;')
++        body['cross_queue_reuse'] = block(text, '        if(crossQueueMotion) {')
++        prefix = (root / 'OptiScaler/dlssnr/amd/F5CutPrefix.h').read_text()
++        body['cut_methods'] = '\n'.join(block(prefix, marker) for marker in (
++            '    HRESULT Submit(', '    template<class Remaining> LegacyGuideSafety::Completion Observe(',
++            '    bool Count(', '    std::uint64_t ReadyCount()', '    std::uint64_t LateCount()'))
++    flow = (root / 'OptiScaler/dlssnr/amd/F5LegacyFlow.cpp').read_text()
++    body['f5_safety'] = block(flow, 'LegacyGuideSafety::Decision F5LegacyFlow::Safety(').replace(
++        'F5LegacyFlow::Safety(', 'Safety(', 1)
++    for name in ('remaining_budget', 'snapshot_wait'):
++        body[name] = body[name].replace('Lemmylevni::NrContinuity::CpuNowNs()', 'NC::CpuNowNs()')
++    backend = (root / 'OptiScaler/dlssnr/backend/LmxxfBackend.cpp').read_text()
++    header = (root / 'OptiScaler/dlssnr/backend/LmxxfBackend.h').read_text()
++    body['backend'] = block(backend, 'bool LmxxfBackend::SubmitOwnLists(').replace(
++        'LmxxfBackend::SubmitOwnLists(', 'Backend::SubmitOwnLists(', 1)
++    body['idle_tracking'] = idle_queue_tracking(backend, header)
++    body['backend_types'] = '\n'.join(re.search(pattern, header).group() for pattern in (
++        r'using BeforeOwnConsumer = [^;]+;', r'struct OwnSubmission \{[^}]+\};', r'using FinishOwnConsumer = [^;]+;'))
++    body['backend_decl'] = re.search(r'bool SubmitOwnLists\([^;]+;', header).group()
++    # The entire original branch, including the new hook when implemented.
++    body['nr_edge116'] = block(text, '        if ((mochizuki || daniel) && neural && !lastNeural)')
++    reset_enum = block((root / 'OptiScaler/telemetry/NrContinuity.h').read_text(), 'enum Reset : unsigned') + ';'
++    # Optional context-owned synchronization helper: it is extracted if the
++    # implementation chooses this spelling. Its absence in 1.1.5 is expected.
++    sync = block(text, '    void NoteF5AutoReset()') if '    void NoteF5AutoReset()' in text else ''
++    body['auto_ffx_members'] += '\n' + sync
++    original_update = body['update']
++    body['update'] = replace_once(original_update, 'Lemmylevni::F5Auto::Observe(', 'Observe116(')
++    trace = r'''
++    bool fixtureDepth116=false,fixtureNrEdge116=false,lastNeural=false;
++    unsigned fixtureNrFlags116=0;
++    struct AutoObservation116 {
++        bool counted=false,rejected=false,switched=false,latchedBefore=false;
++        unsigned settleBefore=0;
++        LegacyGuideSafety::Reason reason=LegacyGuideSafety::Reason::Unknown;
++    } autoObservation116;
++    bool Observe116(Lemmylevni::F5Auto::State& state,std::uint32_t percent,
++                    std::uint32_t engine,bool counted,bool lastArgument) {
++        autoObservation116={};autoObservation116.counted=counted;
++        autoObservation116.reason=lastGuideSafety.reason;
++        autoObservation116.latchedBefore=state.ffx;
++#if A3_HAS_RESET
++        autoObservation116.settleBefore=state.settle;
++#endif
++        autoObservation116.rejected=A3_REJECTED_ARGUMENT?lastArgument:!lastArgument;
++        const bool changed=Lemmylevni::F5Auto::Observe(state,percent,engine,counted,lastArgument);
++        autoObservation116.switched=changed;return changed;
++    }
++    void NrEdge116(bool neural) {
++        struct {unsigned resetFlags=0;} observation;
++// @@NR_EDGE116@@
++        lastNeural = neural;
++        fixtureNrFlags116=observation.resetFlags;
++    }
++'''.replace('// @@NR_EDGE116@@', body['nr_edge116'])
++    fixture = (fixture_tests / 'present_guide_safety_fixture.cpp.in').read_text()
++    fixture = replace_once(fixture, '// @@PRODUCTION_AUTO_FFX_MEMBERS@@',
++                           '// @@PRODUCTION_AUTO_FFX_MEMBERS@@\n' + trace)
++    fixture = replace_once(fixture, 'const auto prepared=PrepareCore(nullptr,source);',
++                           'const auto prepared=PrepareCore(fixtureDepth116?&resourceStorage:nullptr,source);')
++    fixture = replace_once(fixture, 'lastFlowValid=prepared.valid;lastReset=lastBridgeReset=prepared.reset;',
++                           'lastFlowValid=prepared.valid;lastReset=lastBridgeReset=prepared.reset;\n'
++                           '        if(fixtureNrEdge116)NrEdge116(true);')
++    fixture = replace_once(fixture, 'namespace NC {', 'namespace NC {\n' + reset_enum)
++    addon = (fixture_tests / 'f5_auto_ffx115_present.cpp.in').read_text()
++    addon += '\n' + (HERE / 'f5_auto_ffx116_present.cpp.in').read_text()
++    fixture = replace_once(fixture, '// @@E2_ADDITIVE_CASES@@', addon)
++    fixture = replace_once(fixture, 'if(test.starts_with("e2-"))',
++                           'if(test.starts_with("a3-")){F5AutoFfx116Case(c,test);}\n        else if(test.starts_with("e2-"))')
++    fixture = replace_once(fixture, '// @IMMEDIATE_PREPARATION@', immediate_preparation(root, 'Device'))
++    for name, value in body.items():
++        fixture = fixture.replace('// @@PRODUCTION_' + name.upper() + '@@', value)
++    defines = feature_defines(root) + '#define FIXTURE_DETERMINISTIC_HOST_TIMING\n'
++    if 'fg_test_reader' in body:
++        defines += '#define B1_ADMISSION_COUNTERS\n'
++    if 'guideSubmitted' in body['history_guard']:
++        defines += '#define HAS_GUIDE_SUBMISSION_FLAG\n'
++    if 'observedTick' in body['snapshot'] or 'LegacyGuideSafety::Snapshot' in body['snapshot']:
++        defines += '#define HAS_GUIDE_OBSERVED_TICK\n'
++    missing = re.findall(r'//\s*@@?[A-Z_0-9]+@@?', fixture)
++    if missing:
++        raise ValueError('Unfilled fixture production anchors: ' + ', '.join(missing))
++    body['update_uninstrumented116'] = original_update
++    body['nr_reset_enum116'] = reset_enum
++    return defines + fixture, body
++
++
++def write_unit(out, name, source, fragments):
++    destination = out / name
++    destination.mkdir(parents=True, exist_ok=False)
++    unit = destination / (name + '.cpp')
++    unit.write_text(source)
++    for key, value in fragments.items():
++        (destination / (key + '.cpp.txt')).write_text(value + '\n')
++    return {'source': str(unit), 'sha256': hashlib.sha256(source.encode()).hexdigest(),
++            'section_sha256': {key: hashlib.sha256(value.encode()).hexdigest() for key, value in fragments.items()}}
+diff --git a/tests/f5_auto_ffx116_present.cpp.in b/tests/f5_auto_ffx116_present.cpp.in
+new file mode 100644
+index 0000000..8c0ddf9
+--- /dev/null
++++ b/tests/f5_auto_ffx116_present.cpp.in
+@@ -0,0 +1,193 @@
++// Additive A3 assertions. All GPU, fence and clock inputs are modeled; the
++// production safety, policy, provider choice, reset and export bodies are real.
++static void A3Check116(bool ok,const char* why){
++    if(!ok)throw std::runtime_error(std::string("A3_ASSERT: ")+why);
++}
++static unsigned A3Settle116(const Lemmylevni::F5Auto::State& state){
++#if A3_HAS_RESET
++    return state.settle;
++#else
++    (void)state;return 0;
++#endif
++}
++static unsigned A3Streak116(const Lemmylevni::F5Auto::State& state){
++#if A3_HAS_RESET
++    return state.windowsOver;
++#else
++    (void)state;return 0;
++#endif
++}
++static void A3Warm116(AmdPresentExperimental::Context& c,unsigned percent=50){
++    using namespace AmdPresentExperimental;
++    Config::Instance()->LegacyFlowEngine.value=1;Config::Instance()->F5AutoFfxPercent.value=0;
++    c.fixtureDepth116=true;
++    for(unsigned i=0;i<20;++i){c.Step();Guides g;ExportSwap(&g);}
++    Require(c.f5Flow&&c.lastUsesF5&&c.lastDepthReal&&c.lastMfgEligible&&!c.lastReset,
++            "A3 fixture failed to establish steady real-depth F5");
++    Config::Instance()->F5AutoFfxPercent.value=percent;
++    Require(c.F5Requested(),"A3 fixture did not request fresh F5");
++}
++static void A3SeedPartial116(AmdPresentExperimental::Context& c,bool latched){
++    c.f5Auto.frames=17;c.f5Auto.rejected=9;c.f5Auto.ffx=latched;
++#if A3_HAS_RESET
++    c.f5Auto.windowsOver=2;c.f5Auto.settle=0;
++#endif
++}
++static void A3CheckReset116(AmdPresentExperimental::Context& c,bool latched){
++    A3Check116(A3Settle116(c.f5Auto)==120&&!c.f5Auto.frames&&!c.f5Auto.rejected&&
++               A3Streak116(c.f5Auto)==0&&c.f5Auto.ffx==latched,
++               "actual owner reset did not clear counters, arm settle and preserve latch");
++}
++static void F5AutoFfx116Case(AmdPresentExperimental::Context& c,const std::string& test){
++    using namespace AmdPresentExperimental;
++    using GS=LegacyGuideSafety::Reason;using Reset=FrameLifecycle::ResetReason;
++    A3Warm116(c);
++    const auto switches=F5AutoSwitchCount();
++    if(test=="a3-three-windows-50"){
++        unsigned windows=0,counted=0,rejected=0,raw=0,recovering=0,degradedReady=0;
++        while(windows<3 && raw<2000){
++            // Recovery decisions are observed, not presumed clean. Continue
++            // clean samples until exactly 120 counted non-rejections exist;
++            // only then request low evidence for the remainder of this window.
++            c.f5Flow->unreliablePercent=counted-rejected>=120?20:0;
++            c.Step();++raw;const auto& observed=c.autoObservation116;
++            A3Check116(c.lastUsesF5&&c.lastDepthReal&&c.lastGuideFrame.boundaryReason==Reset::None,
++                       "window stream changed provider/depth/boundary before transition");
++            recovering+=observed.reason==GS::Recovering;
++            degradedReady+=observed.reason==GS::Ready&&observed.rejected;
++            if(!observed.counted || observed.settleBefore){
++                A3Check116(!observed.switched,"excluded or settling decision switched");continue;
++            }
++            A3Check116(observed.reason==GS::Ready||observed.reason==GS::LowConfidence,
++                       "actual Observe counted a non-F5-confidence decision");
++            ++counted;rejected+=observed.rejected;
++            const bool expected=windows==2&&counted==240;
++            A3Check116(observed.switched==expected,"real F5 switched before the third full window");
++            if(counted==240){
++                A3Check116(rejected==120,"real F5 window did not contain exactly 120/240 rejections");
++                ++windows;A3Check116(A3Streak116(c.f5Auto)==windows,"real window streak differs");
++                counted=rejected=0;
++            }
++        }
++        A3Check116(windows==3&&F5AutoSwitchCount()-switches==1,"actual F5 did not switch exactly once");
++        A3Check116(recovering&&degradedReady,"confidence recovery branches were not exercised");
++        c.simulateFfxWarmup=true;c.Step();
++        A3Check116(!c.lastUsesF5&&c.loggedFlowProvider=="FFX"&&
++                   c.lastGuideFrame.boundaryReason==Reset::ProviderReinit&&c.lastBridgeReset,
++                   "next frame did not select FFX through its real provider boundary");
++        unsigned providerResets=1,providerHistoryResets=1;
++        for(unsigned i=0;i<600;++i){
++            c.Step();const bool provider=c.lastGuideFrame.boundaryReason==Reset::ProviderReinit;
++            providerResets+=provider;providerHistoryResets+=provider&&c.lastBridgeReset;
++            A3Check116(!c.lastUsesF5&&c.loggedFlowProvider=="FFX"&&F5AutoSwitchCount()-switches==1,
++                       "FFX latch oscillated or emitted another transition");
++        }
++        A3Check116(providerResets==1&&providerHistoryResets==1,"provider history reset repeated");
++        std::cout<<"counted=720 rejected=360 windows=3 raw="<<raw<<" recovering="<<recovering
++                 <<" degraded_ready="<<degradedReady<<" switches=1 provider_resets=1 following=600\n";
++    }else if(test=="a3-pending-10000"){
++        c.f5Flow->currentMeasurement_=false;
++        for(unsigned i=0;i<10000;++i){
++            c.Step();
++            A3Check116(c.autoObservation116.reason==GS::Pending,"pending stimulus missed actual Safety boundary");
++            A3Check116(!c.autoObservation116.counted&&!c.f5Auto.ffx,"Pending advanced the auto window");
++        }
++        A3Check116(!c.f5Auto.frames&&!c.f5Auto.rejected&&!A3Streak116(c.f5Auto),"Pending retained counts");
++        std::cout<<"actual_pending=10000 auto_switches=0\n";
++    }else if(test=="a3-producer-pending-10000"){
++        for(unsigned i=0;i<10000;++i){
++            c.Step();c.guideCompletion.value=c.serial-1;
++            Guides g;const bool exported=ExportSwap(&g);
++            A3Check116(!exported&&c.lastGuideExport.receiptStatus==FrameLifecycle::Rejection::ProducerPending,
++                       "actual export did not report ProducerPending");
++            A3Check116(c.autoObservation116.reason==GS::Ready&&!c.autoObservation116.rejected&&!c.f5Auto.ffx,
++                       "export pending was misclassified as low confidence");
++        }
++        std::cout<<"export_producer_pending=10000 healthy_f5=10000 auto_switches=0\n";
++    }else if(test=="a3-missing-textures-10000"){
++        for(unsigned i=0;i<10000;++i){
++            c.Step();auto* saved=c.motion.Get();c.motion.Reset();
++            Guides g;const bool exported=ExportSwap(&g);
++            A3Check116(!exported&&g.stage==GuideStage::MissingTextures&&!g.motion&&!g.depth&&
++                       !g.preparedMotion&&g.preparedDepth,
++                       "actual swap export did not stop at the missing-texture boundary");
++            Guides resourceGuides;const bool continued=ExportResource(&resourceGuides);c.motion=saved;
++            A3Check116(continued&&!resourceGuides.motion&&!resourceGuides.depth&&
++                       c.lastGuideExport.result==GuideExportResult::MissingTextures&&
++                       c.lastGuideExport.receiptStatus==FrameLifecycle::Rejection::ResourceMissing,
++                       "actual export did not report MissingTextures/ResourceMissing");
++            A3Check116(c.autoObservation116.reason==GS::Ready&&!c.autoObservation116.rejected&&!c.f5Auto.ffx,
++                       "missing export texture was misclassified as low confidence");
++        }
++        std::cout<<"missing_textures=10000 resource_missing=10000 healthy_f5=10000 auto_switches=0\n";
++    }else if(test=="a3-no-depth-10000"){
++        c.fixtureDepth116=false;
++        for(unsigned i=0;i<10000;++i){
++            c.f5Flow->unreliablePercent=20;c.Step();
++            A3Check116(!c.lastDepthReal,"no-depth stimulus unexpectedly supplied real depth");
++            A3Check116(!c.f5Auto.ffx,"no-depth low-confidence stream triggered auto-FFX");
++        }
++        A3Check116(!c.f5Auto.frames&&!c.f5Auto.rejected&&!A3Streak116(c.f5Auto),"no-depth stream accumulated counts");
++        std::cout<<"no_depth=10000 low_evidence_percent=20 auto_switches=0\n";
++    }else if(test=="a3-nr-reset" || test=="a3-nr-latched-reset"){
++        const bool latched=test=="a3-nr-latched-reset";A3SeedPartial116(c,latched);
++        c.NrEdge116(true);
++        A3Check116(c.fixtureNrFlags116&NC::NrEnabledReset,"actual NR-enable edge was not entered");
++        A3CheckReset116(c,latched);
++        // Remaining enabled frames are not new rising edges.
++        c.f5Auto.frames=7;c.NrEdge116(true);
++        A3Check116(c.f5Auto.frames==7&&!c.fixtureNrFlags116,"steady NR rearmed its reset");
++    }else if(test=="a3-nr-config-sync"){
++        c.f5Auto={};c.usingNative=true;c.NrEdge116(true);
++        A3Check116(c.f5Auto.percentSeen==50&&c.f5Auto.engineSeen==1,
++                   "pre-Observe reset did not synchronize actual configuration");
++        A3CheckReset116(c,false);c.usingNative=false;c.F5Requested();
++        A3CheckReset116(c,false);
++    }else if(test=="a3-temporal-reset" || test=="a3-temporal-latched-reset"){
++        const bool latched=test=="a3-temporal-latched-reset";A3SeedPartial116(c,latched);
++        // Call the whole extracted UpdateGuideSafety; scene cut is its real
++        // temporal boundary and does not need a synthetic NoteReset call.
++        c.UpdateGuideSafety(false,true,true);
++        A3Check116(c.lastReset&&c.lastGuideSafety.temporalReason==Reset::SceneCut,
++                   "actual TemporalController reset was not reached");
++        A3CheckReset116(c,latched);
++    }else if(test=="a3-provider-latched-reset"){
++        A3SeedPartial116(c,true);
++        c.frameToken=Lemmylevni::FrameProvenance::Published.Begin(reinterpret_cast<std::uintptr_t>(&c),
++            c.guideSource.identity,c.guideSource.generation,GetTickCount64());
++        c.PrepareCore(&c.resourceStorage,c.guideSource);
++        A3Check116(c.lastGuideFrame.boundaryReason==Reset::ProviderReinit&&c.loggedFlowProvider=="FFX",
++                   "actual provider transition was not reached");
++        // Check before UpdateGuideSafety: this separately proves the requested
++        // provider hook rather than merely the generic history reset hook.
++        A3CheckReset116(c,true);
++    }else if(test=="a3-owner-settle-120"){
++        c.NrEdge116(true);A3CheckReset116(c,false);
++        c.f5Flow->currentMeasurement_=false;
++        for(unsigned i=0;i<10000;++i)c.Step();
++        A3Check116(A3Settle116(c.f5Auto)==120&&!c.f5Auto.frames,"Pending consumed reset settle");
++        c.f5Flow->currentMeasurement_=true;
++        unsigned qualified=0;
++        for(unsigned raw=0;raw<200 && qualified<121;++raw){
++            c.Step();if(!c.autoObservation116.counted)continue;++qualified;
++            if(qualified<=120)A3Check116(!c.f5Auto.frames&&!c.f5Auto.rejected&&A3Settle116(c.f5Auto)==120-qualified,
++                                        "actual Context counted a settling decision");
++            else A3Check116(c.f5Auto.frames==1,"actual Context decision 121 did not count");
++        }
++        A3Check116(qualified==121,"owner fixture did not reach decision 121");
++        std::cout<<"pending_excluded=10000 settling=120 counted_after=1\n";
++    }else if(test=="a3-bo2-modeled-timeline"){
++        c.fixtureNrEdge116=true;c.f5Flow->currentMeasurement_=false;
++        unsigned frame=0;const auto tickStart=GetTickCount64();
++        const auto next=[&]{currentTick=tickStart+(++frame)*1000/60;c.Step();
++            A3Check116(!c.f5Auto.ffx&&F5AutoSwitchCount()==switches,"modeled BO2 startup switched to FFX");};
++        for(unsigned i=0;i<240;++i){next();A3Check116(c.autoObservation116.reason==GS::Pending,"4-second pending phase missed actual reason");}
++        A3Check116(A3Settle116(c.f5Auto)==120,"NR enable or pending settle behavior differs");
++        c.f5Flow->currentMeasurement_=true;c.fixtureDepth116=false;
++        for(unsigned i=0;i<120;++i){c.f5Flow->unreliablePercent=20;next();A3Check116(!c.lastDepthReal,"2-second no-depth phase supplied depth");}
++        c.fixtureDepth116=true;
++        for(unsigned i=0;i<10000;++i){c.f5Flow->unreliablePercent=0;next();}
++        A3Check116(c.lastUsesF5&&c.lastMfgEligible&&!c.f5Auto.ffx,"healthy modeled BO2 recovery did not retain F5");
++        std::cout<<"modeled_fps=60 nr_enable_edges=1 xefg_unready_seconds=4 no_depth_seconds=2 healthy_frames=10000 auto_switches=0\n";
++    }else throw std::runtime_error("unknown A3 Context case");
++}
+diff --git a/tests/test_f5_auto_ffx115.py b/tests/test_f5_auto_ffx115.py
+index db5250b..5d26bad 100644
+--- a/tests/test_f5_auto_ffx115.py
++++ b/tests/test_f5_auto_ffx115.py
+@@ -103,13 +103,20 @@ def contracts(repo):
+         update = block(present, '    void UpdateGuideSafety(')
+         observe = update.index('if(Lemmylevni::F5Auto::Observe(')
+         assert update.index('if(sceneCut)') < observe < update.index('using R=FrameLifecycle::ResetReason;')
+-        assert re.search(r'useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut &&\s+'
+-                         r'lastGuideFrame\.boundaryReason==FrameLifecycle::ResetReason::None,', update), 'Counted decision gate differs'
++        if 'inline void NoteReset(State& s)' in text[HELPER]:
++            assert re.search(r'useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut && lastDepthReal &&\s+'
++                             r'lastGuideFrame\.boundaryReason==FrameLifecycle::ResetReason::None && f5Decision,', update), 'A3 counted decision gate differs'
++            assert 'lastGuideSafety.reason == GS::Ready || lastGuideSafety.reason == GS::LowConfidence' in update
++            assert 'lastGuideSafety.reason == GS::LowConfidence || lastGuideSafety.confidenceDegraded' in update
++        else:
++            assert re.search(r'useF5 && submissionProven && !stopped && lastFlowValid && !sceneCut &&\s+'
++                             r'lastGuideFrame\.boundaryReason==FrameLifecycle::ResetReason::None,', update), 'Historical counted decision gate differs'
+         assert update.count('Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5AutoFfx);') == 1
+         assert 'F5-AUTO-FFX:' in update
+         assert re.search(r'Stall,\s*F5AutoFfx,\s*GlInputWait,\s*GlInputLate,\s*Count', text['OptiScaler/telemetry/LemmylevniMeasure.h'])
+         return {'production_predicate_sites': 3, 'counter_sites': 1,
+-                'counted_only': 'F5, submitted, running, valid flow, no scene cut, no boundary'}
++                'counted_only': 'F5, submitted, running, valid flow, no scene cut, no boundary' +
++                    (', real depth, Ready/LowConfidence' if 'inline void NoteReset(State& s)' in text[HELPER] else '')}
+ 
+     def menu():
+         engine = block(text['OptiScaler/dlssnr/DlssNr_Menu.cpp'], 'if (engine == 1) {')
+@@ -149,6 +156,9 @@ def units(repo, out, compiler):
+                 'reason': 'The required production policy does not exist at the baseline.'}
+     present = (repo / PRESENT).read_text()
+     source = Path(__file__).with_name('f5_auto_ffx115.cpp.in').read_text()
++    policy116 = (repo / HELPER).is_file() and 'inline void NoteReset(State& s)' in (repo / HELPER).read_text()
++    source = ('#define A3_WINDOW_COUNT ' + ('3' if policy116 else '1') + '\n' +
++              '#define A3_REJECTED_ARGUMENT ' + ('1' if policy116 else '0') + '\n' + source)
+     try:
+         fragments = {
+             'F5_REQUESTED': block(present, '    bool F5Requested()'),
+@@ -191,6 +201,20 @@ def guide_run(repo, out, source, cases):
+     return {'run': ran, 'result': json.loads(result.read_text()) if result.exists() else None}
+ 
+ 
++def active116_run(repo, out, compiler):
++    """Require the new real-depth, three-window Context transition separately.
++
++    The original 68 disabled cases and their unchanged historical baseline
++    still execute through guide_run; this cannot substitute for their guards.
++    """
++    sys.path.insert(0, str(repo / 'tests'))
++    import f5_auto_ffx116_fixture as fixture
++    from test_f5_auto_ffx116 import compile_cases
++    source, fragments = fixture.context_source(repo, repo / 'tests')
++    rendered = fixture.write_unit(out, 'context', source, fragments)
++    return compile_cases(repo, rendered, ('a3-three-windows-50',), compiler, True)
++
++
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
+@@ -208,6 +232,7 @@ def main():
+     assert len(legacy_cases)==50 and len(b1_cases)==17, 'Existing guide fixture case inventory changed'
+     assert len(set(legacy_cases+b1_cases))==67, 'Existing guide case identities overlap'
+     closed_cases = legacy_cases+b1_cases+('e2-disabled-stream',)
++    policy116 = (repo / HELPER).is_file() and 'inline void NoteReset(State& s)' in (repo / HELPER).read_text()
+     report = {'item': 'E2', 'baseline_commit': args.baseline,
+               'source_commit': git(repo,'rev-parse','HEAD').decode().strip(),
+               'contracts': contracts(repo), 'unit': units(repo,out/'unit',args.compiler),
+@@ -218,8 +243,12 @@ def main():
+               'comparison_scope': 'Raw stdout/stderr bytes for every original guide case plus a 1000-frame disabled E2 stream; identical modeled Queue clock in both binaries.'}
+     if all(row['matches'] for row in shared):
+         baseline = guide_run(repo,out/'baseline',base_header,closed_cases)
+-        candidate = guide_run(repo,out/'candidate',repo/PRESENT,closed_cases+('e2-auto-240',))
++        candidate = guide_run(repo,out/'candidate',repo/PRESENT,
++                              closed_cases if policy116 else closed_cases+('e2-auto-240',))
+         report.update({'baseline_safety': baseline, 'candidate_safety': candidate})
++        report['active_policy'] = (active116_run(repo,out/'active-a3',args.compiler) if policy116 else
++                                   {'passed': bool((candidate.get('result') or {}).get('passed')),
++                                    'case': 'e2-auto-240', 'policy': 'historical 1.1.5'})
+         comparisons=[]
+         for name in closed_cases:
+             old, new = out/'baseline'/(name+'.log'), out/'candidate'/(name+'.log')
+@@ -241,7 +270,7 @@ def main():
+                         bool(report.get('baseline_safety',{}).get('result',{})) and
+                         report['baseline_safety']['result']['passed'] and
+                         bool(report.get('candidate_safety',{}).get('result',{})) and
+-                        report['candidate_safety']['result']['passed'] and report['b1_legacy_exact'] and
++                        report['candidate_safety']['result']['passed'] and report['active_policy']['passed'] and report['b1_legacy_exact'] and
+                         all(r['byte_equal'] for r in report['closed_equality']))
+     (out/'result.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+     print(json.dumps({'passed':report['passed'],'contracts_passed':sum(r['passed'] for r in report['contracts']),
+diff --git a/tests/test_f5_auto_ffx116.py b/tests/test_f5_auto_ffx116.py
+new file mode 100644
+index 0000000..dbdc358
+--- /dev/null
++++ b/tests/test_f5_auto_ffx116.py
+@@ -0,0 +1,260 @@
++#!/usr/bin/env python3
++"""A3 production-derived CPU regression and genuine 1.1.5 RED/disabled parity.
++
++--emit-only is an explicit no-compiler preparation mode. Baseline and candidate
++read separate actual source roots. The original 115 BASE and all ten whole-file
++SHARED guards remain mandatory; the 68 disabled raw logs are never normalized.
++"""
++from __future__ import annotations
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import sys
++import tarfile
++
++BASE115 = 'b885f390ef6a8266ad364555c2e809855eb46ef7'
++TREE115 = 'b937e4c86efee330409c3d29990e09e9afa860a1'
++ORIGINAL115_BASE = 'cb755caca94290c42fbb71cdf4caa08331b8bd82'
++UNIT_CASES = ('disabled_10000', 'three_windows_50', 'threshold_71_72', 'middle_window_clears',
++              'settle_120_then_121', 'reset_clears_partial_streak', 'reset_preserves_latch',
++              'option_engine_changes', 'ignored_10000', 'closed_predicates')
++CONTEXT_CASES = ('a3-three-windows-50', 'a3-pending-10000', 'a3-producer-pending-10000',
++                 'a3-missing-textures-10000', 'a3-no-depth-10000', 'a3-nr-reset',
++                 'a3-nr-latched-reset', 'a3-nr-config-sync', 'a3-temporal-reset',
++                 'a3-temporal-latched-reset', 'a3-provider-latched-reset',
++                 'a3-owner-settle-120', 'a3-bo2-modeled-timeline')
++RED_UNITS = ('three_windows_50', 'settle_120_then_121')
++RED_CONTEXTS = ('a3-three-windows-50', 'a3-no-depth-10000', 'a3-nr-reset')
++
++
++def digest(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def git(repo, *args):
++    return subprocess.check_output(['git', '-C', str(repo), *args])
++
++
++def snapshot(repo, ref, target):
++    """Read Git objects into scratch. Never create worktrees, refs or index entries.
++
++    All production headers are retained, plus the exact C++ extraction owners
++    and source-contract files. Each compiled side therefore sees its own real
++    headers rather than accidentally borrowing the candidate F5AutoFfx.h.
++    """
++    target.mkdir()
++    selected_cpp = {'OptiScaler/Config.cpp', 'OptiScaler/dlssnr/DlssNr_Menu.cpp',
++                    'OptiScaler/menu/menu_common.cpp', 'OptiScaler/dlssnr/amd/F5LegacyFlow.cpp',
++                    'OptiScaler/dlssnr/backend/LmxxfBackend.cpp'}
++    keep_suffixes = {'.h', '.hpp', '.hh', '.hxx', '.inc', '.inl', '.def', '.py', '.in', '.vcxproj', '.filters'}
++    process = subprocess.Popen(['git', '-C', str(repo), 'archive', ref, 'OptiScaler', 'tests'], stdout=subprocess.PIPE)
++    files = 0
++    try:
++        with tarfile.open(fileobj=process.stdout, mode='r|') as archive:
++            for member in archive:
++                relative = Path(member.name)
++                if not member.isfile() or (relative.suffix not in keep_suffixes and member.name not in selected_cpp):
++                    continue
++                if relative.is_absolute() or '..' in relative.parts:
++                    raise ValueError('Unsafe Git archive member: ' + member.name)
++                data = archive.extractfile(member).read()
++                destination = target / relative
++                destination.parent.mkdir(parents=True, exist_ok=True)
++                destination.write_bytes(data);files += 1
++    finally:
++        process.stdout.close()
++    if process.wait() != 0:
++        raise RuntimeError('Git source snapshot failed')
++    return files
++
++
++def execute(command, cwd, log):
++    result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
++                            timeout=300, env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
++    log.write_bytes(result.stdout)
++    return {'command': [str(part) for part in command], 'exit_code': result.returncode,
++            'log': str(log), 'sha256': digest(result.stdout)}
++
++
++def compile_cases(root, rendered, names, compiler, context):
++    source = Path(rendered['source']);destination = source.parent;binary = destination / 'run'
++    command = [compiler, '-std=c++20', '-O1', '-g', '-fsanitize=undefined', '-fno-sanitize-recover=all']
++    if context:
++        command += ['-include', str(root / 'tests/host_progress_boundary_stub.h')]
++    command += ['-I' + str(root / 'OptiScaler'), str(source), '-o', str(binary)]
++    build = execute(command, root, destination / 'compile.log')
++    cases = {}
++    if build['exit_code'] == 0:
++        for name in names:
++            row = execute([str(binary), name], root, destination / (name + '.log'))
++            row['assertion_red'] = row['exit_code'] == 1 and b'A3_ASSERT:' in Path(row['log']).read_bytes()
++            cases[name] = row
++            print(f'{name} exit={row["exit_code"]}', flush=True)
++    return {**rendered, 'compile': build, 'cases': cases,
++            'passed': build['exit_code'] == 0 and len(cases) == len(names) and
++                      all(row['exit_code'] == 0 for row in cases.values())}
++
++
++def contracts116(root, legacy):
++    present = (root / legacy.PRESENT).read_text();helper = (root / legacy.HELPER).read_text()
++    update = legacy.block(present, '    void UpdateGuideSafety(')
++    original = legacy.contracts(root)
++    # Keep every original 115 source contract, including its version-aware
++    # actual Context integration check, and add the A3-specific contracts.
++    records = list(original)
++    checks = {
++        'window_240': 'constexpr std::uint32_t Window = 240;' in helper,
++        'settle_120': 'constexpr std::uint32_t SettleDecisions = 120;' in helper,
++        'three_windows': 'constexpr std::uint32_t WindowsRequired = 3;' in helper,
++        'note_reset_present': 'inline void NoteReset(State& s)' in helper,
++        'existing_include_and_context_state': '#include "F5CutPrefix.h"\n#include "F5AutoFfx.h"' in present and
++            'Lemmylevni::F5Auto::State f5Auto{};' in present,
++        'all_engine_guard': 'return engine==1 && !Lemmylevni::F5Auto::UseFfx(f5Auto,' in
++            legacy.block(present, '    bool F5Requested()'),
++        'three_provider_sites': present.count('F5Requested()') == 4 and
++            all(fragment in present for fragment in (
++                'const bool requestF5 = !usingNative && F5Requested();',
++                'cutDeadline=orderedFg && F5Requested();',
++                'if(orderedFg && !usingNative && F5Requested()) {')),
++        'real_depth_gate': bool(re.search(r'!sceneCut\s*&&\s*lastDepthReal\s*&&', update)),
++        'actual_confidence_reasons': bool(re.search(r'const bool f5Decision\s*=\s*lastGuideSafety.reason\s*==\s*GS::Ready\s*\|\|\s*lastGuideSafety.reason\s*==\s*GS::LowConfidence', update)),
++        'confidence_rejected_argument': bool(re.search(r'lastGuideSafety.reason\s*==\s*GS::LowConfidence\s*\|\|\s*lastGuideSafety.confidenceDegraded', update)),
++        'counted_f5_decision': bool(re.search(r'lastGuideFrame.boundaryReason\s*==\s*FrameLifecycle::ResetReason::None\s*&&\s*f5Decision\s*,', update)),
++        'transition_counter_once': update.count('Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::F5AutoFfx);') == 1,
++        'transition_log_preserved': 'F5-AUTO-FFX:' in update,
++        'existing_counter_enum_order': bool(re.search(r'Stall,\s*F5AutoFfx,\s*GlInputWait,\s*GlInputLate,\s*Count',
++            (root / 'OptiScaler/telemetry/LemmylevniMeasure.h').read_text())),
++        'updated_help_text_same_menu_ids': all(part in (root / 'OptiScaler/dlssnr/DlssNr_Menu.cpp').read_text()
++            for part in ('art arda üç pencerede (her biri 240 F5 kararı)', 'Sıfırlamadan sonraki 120 karar',
++                         '##F5AutoFfx115', '##F5AutoFfxPercent115')),
++        'temporal_hook_after_real_decision': bool(re.search(
++            r'lastReset=lastBridgeReset=FrameLifecycle::TemporalController::ResetHistory\(temporalReason\);\s*'
++            r'if\s*\(lastReset\)\s*Lemmylevni::F5Auto::NoteReset\(f5Auto\);', update)),
++    }
++    records += [{'case': name, 'passed': passed} for name, passed in checks.items()]
++    return records, original
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--source-ref', help='Read actual source/includes from this immutable Git object into --out')
++    parser.add_argument('--expect', choices=('green', 'red'), default='green')
++    parser.add_argument('--baseline-results', type=Path, help='Completed genuine 1.1.5 RED results; when omitted, GREEN first runs the pinned baseline for all 68 byte comparisons')
++    parser.add_argument('--emit-only', action='store_true', help='Extract/write fixtures only; no compiler or binary execution')
++    parser.add_argument('--compiler', default='c++')
++    args = parser.parse_args(argv);repo = args.repo.resolve();out = args.out.resolve()
++    out.mkdir(parents=True, exist_ok=False)
++    # Current test helpers are the common boundary model on both sides. Actual
++    # production fragments and every included production header use source_root.
++    sys.path.insert(0, str(repo / 'tests'))
++    import test_f5_auto_ffx115 as legacy
++    import f5_auto_ffx116_fixture as fixture
++    if legacy.BASE != ORIGINAL115_BASE or len(legacy.SHARED) != 10:
++        raise AssertionError('Original 115 BASE/SHARED contract was changed')
++    source_root = repo
++    source_ref = git(repo, 'rev-parse', args.source_ref or 'HEAD').decode().strip()
++    source_tree = git(repo, 'rev-parse', (args.source_ref or 'HEAD') + '^{tree}').decode().strip()
++    if args.expect == 'red' and (not args.source_ref or source_ref != BASE115 or source_tree != TREE115):
++        raise AssertionError('Behavioral RED requires the genuine pinned 1.1.5 source and tree')
++    snapshot_files = None
++    if args.source_ref:
++        source_root = out / 'source'
++        snapshot_files = snapshot(repo, source_ref, source_root)
++    watched = legacy.PRODUCTION + legacy.SHARED
++    before = {path: digest((source_root / path).read_bytes()) for path in watched}
++    shared = []
++    for path in legacy.SHARED:
++        actual = (source_root / path).read_bytes();historical = git(repo, 'show', legacy.BASE + ':' + path)
++        shared.append({'path': path, 'matches': actual == historical,
++                       'actual_sha256': digest(actual), 'baseline_sha256': digest(historical)})
++    if not all(row['matches'] for row in shared):
++        (out / 'shared-source-failure.json').write_text(json.dumps(shared, indent=2) + '\n')
++        raise AssertionError('Original unconditional 115 whole-file SHARED guard failed; no parity claim is allowed')
++    legacy_cases = legacy.constant_cases(repo / 'tests/test_present_guide_safety.py')
++    b1_cases = legacy.constant_cases(repo / 'tests/test_f5_pipelined_guides.py')
++    if len(legacy_cases) != 50 or len(b1_cases) != 17 or len(set(legacy_cases + b1_cases)) != 67:
++        raise AssertionError('Original 50 + 17 disabled case inventory changed')
++    closed = legacy_cases + b1_cases + ('e2-disabled-stream',)
++    baseline_execution = None
++    if not args.emit_only and args.expect == 'green' and args.baseline_results is None:
++        # Final-source validation must be self-contained. Never substitute a
++        # candidate header or skip parity because an earlier scratch log expired.
++        baseline_out = out / 'baseline-115'
++        command = [sys.executable, '-B', str(Path(__file__).resolve()), '--repo', str(repo),
++                   '--source-ref', BASE115, '--expect', 'red', '--out', str(baseline_out),
++                   '--compiler', args.compiler]
++        baseline_execution = execute(command, repo, out / 'baseline-controller.log')
++        if baseline_execution['exit_code'] != 0:
++            raise AssertionError('Pinned 1.1.5 behavioral RED and positive controls failed; candidate GREEN is not allowed')
++        args.baseline_results = baseline_out / 'results.json'
++    policy, policy_fragments = fixture.policy_source(source_root)
++    context, context_fragments = fixture.context_source(source_root, repo / 'tests')
++    units = fixture.write_unit(out, 'policy', policy, policy_fragments)
++    contexts = fixture.write_unit(out, 'context', context, context_fragments)
++    contract_rows, old_contract_rows = contracts116(source_root, legacy)
++    report = {'item': 'A3', 'expect': args.expect, 'source_commit': source_ref, 'source_tree': source_tree,
++              'source_root': str(source_root), 'source_ref_snapshot': bool(args.source_ref),
++              'working_source_sha256': before, 'source_snapshot_files': snapshot_files,
++              'baseline_execution': baseline_execution,
++              'original_115_baseline': legacy.BASE, 'shared_source_checks': shared,
++              'contracts116': contract_rows, 'original115_contract_observations': old_contract_rows,
++              'legacy_cases_expected': 50, 'b1_cases_expected': 17, 'closed_expected': 68,
++              'closed_cases': list(closed), 'unit': units, 'context': contexts,
++              'prepared_only': args.emit_only, 'compile_attempted': not args.emit_only,
++              'windows_executed': False, 'gpu_executed': False, 'game_executed': False,
++              'scope': 'Real policy, Context safety/prepare/reset/submission/export; modeled graphics boundaries and clock.'}
++    if not args.emit_only:
++        report['unit'] = compile_cases(source_root, units, UNIT_CASES, args.compiler, False)
++        report['context'] = compile_cases(source_root, contexts, closed + CONTEXT_CASES, args.compiler, True)
++        unit_rows = report['unit']['cases'];context_rows = report['context']['cases']
++        compiled = report['unit']['compile']['exit_code'] == report['context']['compile']['exit_code'] == 0
++        report['closed_passed'] = all(name in context_rows and context_rows[name]['exit_code'] == 0 for name in closed)
++        legacy_log = Path(context_rows['b1-legacy']['log']) if 'b1-legacy' in context_rows else None
++        report['b1_legacy_exact'] = bool(legacy_log and b'legacy_export_reset_motion_depth=10111011101101111011101110111011\n' in legacy_log.read_bytes())
++        if args.expect == 'red':
++            # Feature assertions must fail after successful compilation. Any
++            # compiler failure, UBSan crash, or unrelated missing anchor is not RED.
++            report['behavioral_red'] = compiled and all(unit_rows.get(name, {}).get('assertion_red') for name in RED_UNITS) and all(
++                context_rows.get(name, {}).get('assertion_red') for name in RED_CONTEXTS)
++            baseline_controls = ('disabled_10000', 'option_engine_changes', 'ignored_10000', 'closed_predicates')
++            baseline_context_controls = ('a3-producer-pending-10000', 'a3-missing-textures-10000')
++            report['passed'] = report['behavioral_red'] and report['closed_passed'] and report['b1_legacy_exact'] and all(
++                unit_rows.get(name, {}).get('exit_code') == 0 for name in baseline_controls) and all(
++                context_rows.get(name, {}).get('exit_code') == 0 for name in baseline_context_controls)
++        else:
++            comparisons = []
++            if args.baseline_results:
++                baseline = json.loads(args.baseline_results.read_text())
++                valid_baseline = baseline.get('source_commit') == BASE115 and baseline.get('source_tree') == TREE115 and baseline.get('behavioral_red') and baseline.get('passed')
++                if not valid_baseline:
++                    raise AssertionError('Comparison results are not a successful genuine 1.1.5 behavioral RED run')
++                for name in closed:
++                    old = baseline['context']['cases'].get(name);new = context_rows.get(name)
++                    old_path = Path(old['log']) if old else None;new_path = Path(new['log']) if new else None
++                    available = bool(old_path and new_path and old_path.exists() and new_path.exists())
++                    equal = available and old_path.read_bytes() == new_path.read_bytes()
++                    comparisons.append({'case': name, 'available': available, 'byte_equal': equal,
++                                        'baseline_sha256': digest(old_path.read_bytes()) if available else None,
++                                        'candidate_sha256': digest(new_path.read_bytes()) if available else None})
++            report['closed_equality_115'] = comparisons
++            report['passed'] = compiled and report['unit']['passed'] and report['context']['passed'] and report['b1_legacy_exact'] and all(
++                row['passed'] for row in contract_rows) and len(comparisons) == 68 and all(row['byte_equal'] for row in comparisons)
++    after = {path: digest((source_root / path).read_bytes()) for path in watched}
++    report['source_unchanged'] = before == after
++    if not args.emit_only:
++        report['passed'] = report['passed'] and report['source_unchanged']
++    (out / 'results.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
++    print(json.dumps({'prepared_only': args.emit_only, 'compile_attempted': not args.emit_only,
++                      'passed': report.get('passed'), 'source_unchanged': report['source_unchanged'],
++                      'results': str(out / 'results.json')}, ensure_ascii=False))
++    return 0 if args.emit_only and report['source_unchanged'] or report.get('passed') else 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+-- 
+2.56.1
+
