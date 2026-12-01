@@ -598,9 +598,21 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
         return DanielRuntime::IsIndexedModelPath(file, *indexedDanielModels);
     };
 
+    const auto isInstallerHistory = [](const std::filesystem::path& path) {
+        for (const auto& component : path)
+        {
+            auto name = component.wstring();
+            to_lower_in_place(name);
+            if (name == L"lemmylevni-h024-history")
+                return true;
+        }
+        return false;
+    };
+
     // 1) Direct check in startDir
     std::filesystem::path candidate = startDir / fileName;
-    if (std::filesystem::exists(candidate) && std::filesystem::is_regular_file(candidate) && !isDanielData(candidate))
+    if (!isInstallerHistory(candidate) && std::filesystem::exists(candidate) &&
+        std::filesystem::is_regular_file(candidate) && !isDanielData(candidate))
     {
         LOG_INFO(L"{} found at {}", fileName.wstring(), candidate.parent_path().wstring());
         return candidate;
@@ -609,6 +621,9 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
     // Helper lambda to perform a Breadth-First Search (shallowest files first)
     auto SearchDirectoryBFS = [&](const std::filesystem::path& root) -> std::optional<std::filesystem::path>
     {
+        if (isInstallerHistory(root))
+            return std::nullopt;
+
         std::queue<std::filesystem::path> directoriesToSearch;
         directoriesToSearch.push(root);
 
@@ -626,11 +641,13 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
 
             for (const auto& entry : dirIterator)
             {
+                // The parent is eligible, so only the newly appended component can be history.
                 if (entry.is_directory())
                 {
-                    directoriesToSearch.push(entry.path());
+                    if (!isInstallerHistory(entry.path().filename()))
+                        directoriesToSearch.push(entry.path());
                 }
-                else if (entry.path().filename() == fileName)
+                else if (const auto name = entry.path().filename(); name == fileName && !isInstallerHistory(name))
                 {
                     auto normalizedPath = entry.path().lexically_normal();
                     if ((includeStreamlineDirectory || isDlssgOutput || !IsSubpath(normalizedPath, normalizedStreamlinePath)) &&

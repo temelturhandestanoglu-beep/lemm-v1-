@@ -1,0 +1,1309 @@
+{
+  "schema": 1,
+  "pinned": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "pinned_tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
+  "accepted": "cb750740f312a6b867a264fc03c9e1dbbc536fe0",
+  "accepted_tree": "649cb22cd7d58b2ff0bd8ae1ccd185435ee4cd81",
+  "production_attempts": 1,
+  "runs": {
+    "pinned-functional-red": {
+      "compile_exit": 0,
+      "runner_exit": 1,
+      "legacy_cases_passed": 4,
+      "assertions_total": 180,
+      "assertions_passed": 107,
+      "cases_total": 36,
+      "cases_passed": 12,
+      "history_opens": 35,
+      "source_sha256": {
+        "OptiScaler/Util.cpp": "b5bafd4e2155cac66d85e7568d1908b43c9fb2de076cd790b298c1ba9510e936",
+        "OptiScaler/SysUtils.h": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
+        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+        "OptiScaler/hooks/Kernel_Hooks.cpp": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
+        "OptiScaler/hooks/LibraryLoad_Hooks.cpp": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
+        "OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp": "96ae71c7acc9f3ff0d223b88222ab437a36a57a59a5f96310409d43623b624c9",
+        "packaging/v155/vendor-lock.json": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
+      },
+      "production_sha256": {
+        "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
+        "DISCOVERY": "9e5018040efac791917edb8020813082ad010338f8a265e92f39efef840c4b3b",
+        "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
+        "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
+        "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
+        "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
+        "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
+        "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
+        "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
+      },
+      "unit_sha256": "d005a1e2f09c1cc73600d699153a1304efcd791de78a8ceb65a3c3ff9c33fe25",
+      "discovery_replacement": {
+        "original": "std::filesystem::directory_iterator(",
+        "observer": "ObserveDirectoryOpen(",
+        "count": 1
+      }
+    },
+    "production-attempt-1-green": {
+      "compile_exit": 0,
+      "runner_exit": 0,
+      "legacy_cases_passed": 4,
+      "assertions_total": 180,
+      "assertions_passed": 180,
+      "cases_total": 36,
+      "cases_passed": 36,
+      "history_opens": 0,
+      "source_sha256": {
+        "OptiScaler/Util.cpp": "2d7a9bdb73b1b0ed11f6d3690360a845e3d85060cafc16c0b3513057d3b1261e",
+        "OptiScaler/SysUtils.h": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
+        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+        "OptiScaler/hooks/Kernel_Hooks.cpp": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
+        "OptiScaler/hooks/LibraryLoad_Hooks.cpp": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
+        "OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp": "96ae71c7acc9f3ff0d223b88222ab437a36a57a59a5f96310409d43623b624c9",
+        "packaging/v155/vendor-lock.json": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
+      },
+      "production_sha256": {
+        "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
+        "DISCOVERY": "4fe85345b92437999b10c89732f8a266129ace698f315762cba5d2be5fd0d298",
+        "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
+        "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
+        "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
+        "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
+        "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
+        "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
+        "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
+      },
+      "unit_sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c",
+      "discovery_replacement": {
+        "original": "std::filesystem::directory_iterator(",
+        "observer": "ObserveDirectoryOpen(",
+        "count": 1
+      }
+    },
+    "pinned-final-red": {
+      "compile_exit": 0,
+      "runner_exit": 1,
+      "legacy_cases_passed": 4,
+      "assertions_total": 190,
+      "assertions_passed": 110,
+      "cases_total": 38,
+      "cases_passed": 12,
+      "history_opens": 41,
+      "source_sha256": {
+        "OptiScaler/Util.cpp": "b5bafd4e2155cac66d85e7568d1908b43c9fb2de076cd790b298c1ba9510e936",
+        "OptiScaler/SysUtils.h": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
+        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+        "OptiScaler/hooks/Kernel_Hooks.cpp": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
+        "OptiScaler/hooks/LibraryLoad_Hooks.cpp": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
+        "OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp": "96ae71c7acc9f3ff0d223b88222ab437a36a57a59a5f96310409d43623b624c9",
+        "packaging/v155/vendor-lock.json": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
+      },
+      "production_sha256": {
+        "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
+        "DISCOVERY": "9e5018040efac791917edb8020813082ad010338f8a265e92f39efef840c4b3b",
+        "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
+        "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
+        "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
+        "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
+        "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
+        "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
+        "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
+      },
+      "unit_sha256": "d005a1e2f09c1cc73600d699153a1304efcd791de78a8ceb65a3c3ff9c33fe25",
+      "discovery_replacement": {
+        "original": "std::filesystem::directory_iterator(",
+        "observer": "ObserveDirectoryOpen(",
+        "count": 1
+      }
+    },
+    "production-attempt-1-final-green": {
+      "compile_exit": 0,
+      "runner_exit": 0,
+      "legacy_cases_passed": 4,
+      "assertions_total": 190,
+      "assertions_passed": 190,
+      "cases_total": 38,
+      "cases_passed": 38,
+      "history_opens": 0,
+      "source_sha256": {
+        "OptiScaler/Util.cpp": "2d7a9bdb73b1b0ed11f6d3690360a845e3d85060cafc16c0b3513057d3b1261e",
+        "OptiScaler/SysUtils.h": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
+        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+        "OptiScaler/hooks/Kernel_Hooks.cpp": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
+        "OptiScaler/hooks/LibraryLoad_Hooks.cpp": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
+        "OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp": "96ae71c7acc9f3ff0d223b88222ab437a36a57a59a5f96310409d43623b624c9",
+        "packaging/v155/vendor-lock.json": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
+      },
+      "production_sha256": {
+        "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
+        "DISCOVERY": "4fe85345b92437999b10c89732f8a266129ace698f315762cba5d2be5fd0d298",
+        "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
+        "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
+        "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
+        "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
+        "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
+        "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
+        "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
+      },
+      "unit_sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c",
+      "discovery_replacement": {
+        "original": "std::filesystem::directory_iterator(",
+        "observer": "ObserveDirectoryOpen(",
+        "count": 1
+      }
+    }
+  },
+  "legacy_ngx_cases": [
+    {
+      "case": "shipped-carrier-enables-core-route",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "missing-carrier-reproduces-preload-failure",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "private-daniel-models-stay-out-of-generic-discovery",
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "case": "legacy-nr-skips-dll-discovery-until-state-is-restorable",
+      "exit_code": 0,
+      "output": ""
+    }
+  ],
+  "case_pairs": [
+    {
+      "case": "only-rollback-carrier",
+      "baseline": {
+        "path": "lemmylevni-h024-history/transaction-1/rollback/OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "rollback",
+        "opened_count": 6,
+        "forbidden_open_count": 5,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 1,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "only-rollback-with-default-streamline-gate",
+      "baseline": {
+        "path": "lemmylevni-h024-history/transaction-1/rollback/OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "rollback",
+        "opened_count": 6,
+        "forbidden_open_count": 5,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 1,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "shallow-backup-and-legitimate-streamline",
+      "baseline": {
+        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 3,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "backup-and-legitimate-streamline-in-dlssg-default",
+      "baseline": {
+        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 3,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "rollback-and-legitimate-streamline",
+      "baseline": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 4,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "direct-history-candidate",
+      "baseline": {
+        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "history-ancestor-of-start",
+      "baseline": {
+        "path": "lemmylevni-h024-history/transaction-1/rollback/OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "rollback",
+        "opened_count": 4,
+        "forbidden_open_count": 4,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "multicomponent-direct-candidate",
+      "baseline": {
+        "path": "lemmylevni-h024-history/transaction-1/rollback/OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "rollback",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 1,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "lexical-history-component-before-dot-dot",
+      "baseline": {
+        "path": "lemmylevni-h024-history/../plugins/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "exact-history-as-matching-file",
+      "baseline": {
+        "path": "plugins/lemmylevni-h024-history",
+        "content": "backup",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "empty-history-below-root",
+      "baseline": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 4,
+        "forbidden_open_count": 3,
+        "failed_assertions": [
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 1,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "empty-history-as-root",
+      "baseline": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 3,
+        "forbidden_open_count": 3,
+        "failed_assertions": [
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "history-at-depth-1",
+      "baseline": {
+        "path": "dir-0/lemmylevni-h024-history/deep/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 4,
+        "forbidden_open_count": 2,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "history-at-depth-3",
+      "baseline": {
+        "path": "dir-0/dir-1/dir-2/LemmYlevNI-H024-HisToRy/deep/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 6,
+        "forbidden_open_count": 2,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 4,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "history-at-depth-12",
+      "baseline": {
+        "path": "dir-0/dir-1/dir-2/dir-3/dir-4/dir-5/dir-6/dir-7/dir-8/dir-9/dir-10/dir-11/LEMMYLEVNI-H024-HISTORY/deep/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 15,
+        "forbidden_open_count": 2,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 13,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "similar-name-lemmylevni-h024-history-old",
+      "baseline": {
+        "path": "lemmylevni-h024-history-old/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "lemmylevni-h024-history-old/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "similar-name-lemmylevni-h024-history2",
+      "baseline": {
+        "path": "lemmylevni-h024-history2/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "lemmylevni-h024-history2/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "similar-name-xlemmylevni-h024-history",
+      "baseline": {
+        "path": "xlemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "xlemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "similar-name-.lemmylevni-h024-history",
+      "baseline": {
+        "path": ".lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": ".lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "similar-name-archive-lemmylevni-h024-history",
+      "baseline": {
+        "path": "archive-lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "archive-lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "similar-name-lemmylevni-h024-history-old-nested",
+      "baseline": {
+        "path": "lemmylevni-h024-history-old/nested/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "lemmylevni-h024-history-old/nested/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "direct-ordinary-file-keeps-priority",
+      "baseline": {
+        "path": "nvngx_dlss.dll",
+        "content": "direct",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "nvngx_dlss.dll",
+        "content": "direct",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "ordinary-bfs-keeps-shallow-priority",
+      "baseline": {
+        "path": "vendor/nvngx_dlss.dll",
+        "content": "shallow",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "vendor/nvngx_dlss.dll",
+        "content": "shallow",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "streamline-gate-xefg-default",
+      "baseline": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "streamline-gate-xefg-include",
+      "baseline": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "streamline-gate-dlssg-default",
+      "baseline": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 3,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "direct-streamline-keeps-priority-in-xefg",
+      "baseline": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      },
+      "production": {
+        "path": "OptiScaler/streamline/nvngx_dlss.dll",
+        "content": "real Streamline",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-first-binaries-history-only",
+      "baseline": {
+        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 3,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 8,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-first-binaries-ordinary-sdk",
+      "baseline": {
+        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 4,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "outer/plugins/ngx/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 5,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-second-binaries-history-only",
+      "baseline": {
+        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 3,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 9,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-second-binaries-ordinary-sdk",
+      "baseline": {
+        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 4,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "plugins/ngx/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 5,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-neither-binaries-history-only",
+      "baseline": {
+        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 3,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 7,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-neither-binaries-ordinary-sdk",
+      "baseline": {
+        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 4,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "outer/plugins/ngx/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 5,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-kcd-marker-history-only",
+      "baseline": {
+        "path": "outer/game/lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 3,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 6,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-kcd-marker-ordinary-sdk",
+      "baseline": {
+        "path": "outer/game/lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 4,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "outer/game/plugins/ngx/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 5,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-stops-after-first-existing-marker",
+      "baseline": {
+        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 3,
+        "forbidden_open_count": 1,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 8,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "history-start-still-allows-fallback-outside-history",
+      "baseline": {
+        "path": "outer/game/project/lemmylevni-h024-history/leaf/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "outer/game/plugins/nvngx_dlss.dll",
+        "content": "ordinary SDK",
+        "opened_count": 2,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    },
+    {
+      "case": "fallback-root-inside-history",
+      "baseline": {
+        "path": "lemmylevni-h024-history/outer/game/plugins/nvngx_dlss.dll",
+        "content": "backup",
+        "opened_count": 3,
+        "forbidden_open_count": 3,
+        "failed_assertions": [
+          "selected_path",
+          "file_identity",
+          "history_never_opened",
+          "ordinary_traversal"
+        ]
+      },
+      "production": {
+        "path": "<none>",
+        "content": "",
+        "opened_count": 0,
+        "forbidden_open_count": 0,
+        "failed_assertions": []
+      }
+    }
+  ],
+  "daniel": {
+    "compile_exit": 0,
+    "pinned_runner_exit": 0,
+    "current_runner_exit": 0,
+    "compared_equal": 7,
+    "cases": [
+      {
+        "case": "new-ngx-explicit-indexed-models",
+        "exit_code": 0,
+        "stdout": "PASS new-ngx-explicit-indexed-models\n",
+        "stderr": ""
+      },
+      {
+        "case": "new-ngx-registry-indexed-models",
+        "exit_code": 0,
+        "stdout": "PASS new-ngx-registry-indexed-models\n",
+        "stderr": ""
+      },
+      {
+        "case": "new-ngx-repaired-indexed-models",
+        "exit_code": 0,
+        "stdout": "PASS new-ngx-repaired-indexed-models\n",
+        "stderr": ""
+      },
+      {
+        "case": "new-ngx-aliased-indexed-models",
+        "exit_code": 0,
+        "stdout": "PASS new-ngx-aliased-indexed-models\n",
+        "stderr": ""
+      },
+      {
+        "case": "new-ngx-managed-alias",
+        "exit_code": 0,
+        "stdout": "PASS new-ngx-managed-alias\n",
+        "stderr": ""
+      },
+      {
+        "case": "new-shared-ngx-live-index-retarget-fg",
+        "exit_code": 0,
+        "stdout": "PASS new-shared-ngx-live-index-retarget-fg\n",
+        "stderr": ""
+      },
+      {
+        "case": "new-shared-ngx-live-index-retarget-nr",
+        "exit_code": 0,
+        "stdout": "PASS new-shared-ngx-live-index-retarget-nr\n",
+        "stderr": ""
+      }
+    ]
+  },
+  "source_equality": {
+    "accepted": "cb750740f312a6b867a264fc03c9e1dbbc536fe0",
+    "pinned": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+    "passed": 20,
+    "checks": {
+      "OptiScaler/Util.h": {
+        "equal": true,
+        "accepted_sha256": "fb85a113d517132098f572ff07dce0ccee8193bafbd8b42da770c549a186d8c6",
+        "current_sha256": "fb85a113d517132098f572ff07dce0ccee8193bafbd8b42da770c549a186d8c6"
+      },
+      "OptiScaler/SysUtils.h": {
+        "equal": true,
+        "accepted_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
+        "current_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f"
+      },
+      "OptiScaler/Config.cpp": {
+        "equal": true,
+        "accepted_sha256": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+        "current_sha256": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66"
+      },
+      "OptiScaler/Config.h": {
+        "equal": true,
+        "accepted_sha256": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
+        "current_sha256": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd"
+      },
+      "OptiScaler/hooks/Kernel_Hooks.cpp": {
+        "equal": true,
+        "accepted_sha256": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
+        "current_sha256": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88"
+      },
+      "OptiScaler/hooks/LibraryLoad_Hooks.cpp": {
+        "equal": true,
+        "accepted_sha256": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
+        "current_sha256": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72"
+      },
+      "OptiScaler/framegen/nvngx/DanielRuntime.cpp": {
+        "equal": true,
+        "accepted_sha256": "084720f4bc3e2dc92ef60d8d1c9fd3bae833cbe59720b4537d9c9edb5df49992",
+        "current_sha256": "084720f4bc3e2dc92ef60d8d1c9fd3bae833cbe59720b4537d9c9edb5df49992"
+      },
+      "tests/test_daniel_bootstrap.py": {
+        "equal": true,
+        "accepted_sha256": "5a0d194183e686811bda5b610747d87c947e6c5dfacb27c776d7c4a3eb3ffb9b",
+        "current_sha256": "5a0d194183e686811bda5b610747d87c947e6c5dfacb27c776d7c4a3eb3ffb9b"
+      },
+      "tests/daniel_runtime_bootstrap.cpp.in": {
+        "equal": true,
+        "accepted_sha256": "81ed92e6bc0d648222856505ed412fb4c70e3e610ecb5bbc538692086ddb9d1c",
+        "current_sha256": "81ed92e6bc0d648222856505ed412fb4c70e3e610ecb5bbc538692086ddb9d1c"
+      },
+      "tests/daniel_runtime_win32_fake.h": {
+        "equal": true,
+        "accepted_sha256": "0d5fcc2a5417b52376a92ec289331f790723b202f5207c254d98cfe5d66a5c93",
+        "current_sha256": "0d5fcc2a5417b52376a92ec289331f790723b202f5207c254d98cfe5d66a5c93"
+      },
+      "packaging/v155/vendor-lock.json": {
+        "equal": true,
+        "accepted_sha256": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc",
+        "current_sha256": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
+      },
+      ".github/workflows/birim-testleri.yml": {
+        "equal": true,
+        "accepted_sha256": "1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41",
+        "current_sha256": "1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41"
+      },
+      "packaging/v115/cpu_group_ids.json": {
+        "equal": true,
+        "accepted_sha256": "2713fa7f5b6d9096d18b6429bf38afc31de874719f3d29c4d267c237fa2f4643",
+        "current_sha256": "2713fa7f5b6d9096d18b6429bf38afc31de874719f3d29c4d267c237fa2f4643"
+      },
+      "old_ng_x_assertions": {
+        "equal": true,
+        "accepted_sha256": "22c463febe907ac40efa01666a5b0e72ea4da4b6444d4ccc5111dc99b1445d11",
+        "current_sha256": "22c463febe907ac40efa01666a5b0e72ea4da4b6444d4ccc5111dc99b1445d11"
+      },
+      "IsSubpath": {
+        "equal": true,
+        "accepted_sha256": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
+        "current_sha256": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb"
+      },
+      "isDanielData": {
+        "equal": true,
+        "accepted_sha256": "b869f281589161d37f80502d8fccaef07287ea401961d491ca5e1a16fcd8ee91",
+        "current_sha256": "b869f281589161d37f80502d8fccaef07287ea401961d491ca5e1a16fcd8ee91"
+      },
+      "streamline_gate": {
+        "equal": true,
+        "accepted_sha256": "69f0efb1c366ed7dbe9543f1961cf035ea3d09c5182ae17cd6e239f52a6a384b",
+        "current_sha256": "69f0efb1c366ed7dbe9543f1961cf035ea3d09c5182ae17cd6e239f52a6a384b"
+      },
+      "fallback_selection": {
+        "equal": true,
+        "accepted_sha256": "cffc6df4df2d9ad248d63850c3768d3b1a0b89f7b745d81c86f8a092e0152a3e",
+        "current_sha256": "cffc6df4df2d9ad248d63850c3768d3b1a0b89f7b745d81c86f8a092e0152a3e"
+      },
+      "before_FindFilePath": {
+        "equal": true,
+        "accepted_sha256": "6be4ec4a240c9c1f01d93c8ed6441c03faac6b5c693c26a54bd384e2cac7baee",
+        "current_sha256": "6be4ec4a240c9c1f01d93c8ed6441c03faac6b5c693c26a54bd384e2cac7baee"
+      },
+      "after_FindFilePath": {
+        "equal": true,
+        "accepted_sha256": "0d1f2a3abeb5344d50fd994a07c01d5e38dac3ba3a1c4fe9d331da450c3f0ac6",
+        "current_sha256": "0d1f2a3abeb5344d50fd994a07c01d5e38dac3ba3a1c4fe9d331da450c3f0ac6"
+      }
+    },
+    "roster_count": 53,
+    "canonical_group": {
+      "index": 42,
+      "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)"
+    },
+    "canonical_leaf": "tests/test_ngx_bootstrap_payload.py"
+  },
+  "changed_sha256": {
+    "OptiScaler/Util.cpp": "2d7a9bdb73b1b0ed11f6d3690360a845e3d85060cafc16c0b3513057d3b1261e",
+    "tests/test_ngx_bootstrap_payload.py": "3aff9b34651874f4b9f8ee41f8abec30fcf5cb26733fa801f343773f79f97655",
+    "tests/ngx_history_discovery_cases.py": "454bc7c9574a83c1530e2e2907ed5ef1a68cb1d9977f4f6e48d77da131e80445"
+  },
+  "raw_evidence": {
+    "root": "/tmp/lemmylevni116-evidence/A7",
+    "file_count": 40,
+    "bytes": 596592,
+    "largest_file": 138144,
+    "files": [
+      {
+        "path": "daniel-current/compile.log",
+        "bytes": 1668,
+        "sha256": "f3213b8bfa15e09f6808a585b585943d94b490448725385413dd3c00ab8f5ed9"
+      },
+      {
+        "path": "daniel-current/daniel_bootstrap.cpp",
+        "bytes": 138144,
+        "sha256": "4ebdee5788a92238507c0ea7a9a61575e358af8628abc4dfb6a3125e96ec2605"
+      },
+      {
+        "path": "daniel-current/new-ngx-aliased-indexed-models.log",
+        "bytes": 36,
+        "sha256": "00e779ee9432aac269eebd6987c1eb6008cdd9b637aa0b994744908bdefbb8b9"
+      },
+      {
+        "path": "daniel-current/new-ngx-explicit-indexed-models.log",
+        "bytes": 37,
+        "sha256": "9acc81df689564d6e35686b966680cd91bb57a652df40a22858e6bf1d5340cf0"
+      },
+      {
+        "path": "daniel-current/new-ngx-managed-alias.log",
+        "bytes": 27,
+        "sha256": "faacc14c6e35e05cabffee4955b24de4abbeedc595c2f6676bfec531fd01c7c7"
+      },
+      {
+        "path": "daniel-current/new-ngx-registry-indexed-models.log",
+        "bytes": 37,
+        "sha256": "987403fd448e6373f08ba72e434c0baee2a3827265e422fc41ba2597f002beeb"
+      },
+      {
+        "path": "daniel-current/new-ngx-repaired-indexed-models.log",
+        "bytes": 37,
+        "sha256": "0750ad8e88d1303d056f72b4aa706c35aabdae4aa9ed7b5dbbbaf59adf8adeb4"
+      },
+      {
+        "path": "daniel-current/new-shared-ngx-live-index-retarget-fg.log",
+        "bytes": 43,
+        "sha256": "86c7dfaeff32d264f9c6efdf30e5f121ad3da5ae44f31467af82f593cc5bcbd0"
+      },
+      {
+        "path": "daniel-current/new-shared-ngx-live-index-retarget-nr.log",
+        "bytes": 43,
+        "sha256": "475e21e7f7d0a0dc21a59c5f4876cf58eef68d54ed9a7d5386b69e21da1aab89"
+      },
+      {
+        "path": "daniel-current/results.json",
+        "bytes": 1810,
+        "sha256": "a5fb7e808ca5b807f9948c240b58fc1bbad82dce12de955018b6468ce4efd385"
+      },
+      {
+        "path": "daniel-current/runner.log",
+        "bytes": 506,
+        "sha256": "401fcc279f682e87cd5c0f58c4e1c088b15c58863906715cafbb0c6385807c36"
+      },
+      {
+        "path": "daniel-pinned/compile.log",
+        "bytes": 1662,
+        "sha256": "e9d4e9722d4c7ddd5681ba60e9efeb2bb31e9fed4bcd87e19fd007b1332c2872"
+      },
+      {
+        "path": "daniel-pinned/daniel_bootstrap.cpp",
+        "bytes": 137475,
+        "sha256": "46b9921e174f55b9a87a0926bf5567c24cad8ea7bad4d765ad5c4f1ef18ac41f"
+      },
+      {
+        "path": "daniel-pinned/new-ngx-aliased-indexed-models.log",
+        "bytes": 36,
+        "sha256": "00e779ee9432aac269eebd6987c1eb6008cdd9b637aa0b994744908bdefbb8b9"
+      },
+      {
+        "path": "daniel-pinned/new-ngx-explicit-indexed-models.log",
+        "bytes": 37,
+        "sha256": "9acc81df689564d6e35686b966680cd91bb57a652df40a22858e6bf1d5340cf0"
+      },
+      {
+        "path": "daniel-pinned/new-ngx-managed-alias.log",
+        "bytes": 27,
+        "sha256": "faacc14c6e35e05cabffee4955b24de4abbeedc595c2f6676bfec531fd01c7c7"
+      },
+      {
+        "path": "daniel-pinned/new-ngx-registry-indexed-models.log",
+        "bytes": 37,
+        "sha256": "987403fd448e6373f08ba72e434c0baee2a3827265e422fc41ba2597f002beeb"
+      },
+      {
+        "path": "daniel-pinned/new-ngx-repaired-indexed-models.log",
+        "bytes": 37,
+        "sha256": "0750ad8e88d1303d056f72b4aa706c35aabdae4aa9ed7b5dbbbaf59adf8adeb4"
+      },
+      {
+        "path": "daniel-pinned/new-shared-ngx-live-index-retarget-fg.log",
+        "bytes": 43,
+        "sha256": "86c7dfaeff32d264f9c6efdf30e5f121ad3da5ae44f31467af82f593cc5bcbd0"
+      },
+      {
+        "path": "daniel-pinned/new-shared-ngx-live-index-retarget-nr.log",
+        "bytes": 43,
+        "sha256": "475e21e7f7d0a0dc21a59c5f4876cf58eef68d54ed9a7d5386b69e21da1aab89"
+      },
+      {
+        "path": "daniel-pinned/results.json",
+        "bytes": 1822,
+        "sha256": "52463fbde789384d4c8e2e05483c95078fcb6f33044f91f8bd16b6b81d66fe43"
+      },
+      {
+        "path": "daniel-pinned/runner.log",
+        "bytes": 506,
+        "sha256": "401fcc279f682e87cd5c0f58c4e1c088b15c58863906715cafbb0c6385807c36"
+      },
+      {
+        "path": "daniel-pinned/source-root.log",
+        "bytes": 40,
+        "sha256": "ff5b0f0ffec70978d9f47fc7f11250e483164e32ea5062ee22723d1ff1125006"
+      },
+      {
+        "path": "pinned-final-red/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "pinned-final-red/ngx-bootstrap.cpp",
+        "bytes": 18393,
+        "sha256": "d005a1e2f09c1cc73600d699153a1304efcd791de78a8ceb65a3c3ff9c33fe25"
+      },
+      {
+        "path": "pinned-final-red/results.json",
+        "bytes": 60856,
+        "sha256": "7c0ce6aeb13b77c0b4253dd9951a67779ec72a0abc73456ce00c1b09673a33a5"
+      },
+      {
+        "path": "pinned-final-red/runner.log",
+        "bytes": 2752,
+        "sha256": "9d7bcdb3cc97e436ed4d9454e46efa7efbdf60e83eb2d892473efea167f4501d"
+      },
+      {
+        "path": "pinned-functional-red/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "pinned-functional-red/ngx-bootstrap.cpp",
+        "bytes": 18393,
+        "sha256": "d005a1e2f09c1cc73600d699153a1304efcd791de78a8ceb65a3c3ff9c33fe25"
+      },
+      {
+        "path": "pinned-functional-red/results.json",
+        "bytes": 57408,
+        "sha256": "863e2cfe52913df12bc12baff171438c3ca826105ab4eb16ec8ad3459db3ec31"
+      },
+      {
+        "path": "pinned-functional-red/runner.log",
+        "bytes": 2529,
+        "sha256": "5f44312b9933ab56fc63157d24a7bf3e471690307297e27c92e84be0bb579083"
+      },
+      {
+        "path": "production-attempt-1-final-green/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "production-attempt-1-final-green/ngx-bootstrap.cpp",
+        "bytes": 19062,
+        "sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c"
+      },
+      {
+        "path": "production-attempt-1-final-green/results.json",
+        "bytes": 55352,
+        "sha256": "3217f21950dfef3b171020bc78e279279bf1f7afbdd120f14b4243f11158e89d"
+      },
+      {
+        "path": "production-attempt-1-final-green/runner.log",
+        "bytes": 393,
+        "sha256": "94545008c4844b356fdb4f9b78f4ad01b32c4dee08b938598e141d0d9eb23726"
+      },
+      {
+        "path": "production-attempt-1-green/compile.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "production-attempt-1-green/ngx-bootstrap.cpp",
+        "bytes": 19062,
+        "sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c"
+      },
+      {
+        "path": "production-attempt-1-green/results.json",
+        "bytes": 52552,
+        "sha256": "872c4261f5ef4ef25504d1ff0087fabeccc866479ebee468eb70fa90496cc6d3"
+      },
+      {
+        "path": "production-attempt-1-green/runner.log",
+        "bytes": 393,
+        "sha256": "5e59c7e1eef27744e886eb8323b889b08638b116a5cc5d72a155dd74b2a723ef"
+      },
+      {
+        "path": "source-equality.json",
+        "bytes": 5294,
+        "sha256": "2367d5a0f98f1665f83d870e23a8c1406e2c859cb4ae4e151557bf2f6e99a934"
+      }
+    ]
+  },
+  "windows_executed": false,
+  "gpu_executed": false,
+  "game_executed": false
+}
