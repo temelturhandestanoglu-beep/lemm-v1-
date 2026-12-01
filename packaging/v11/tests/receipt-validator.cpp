@@ -1,3 +1,5 @@
+template<class... Args> inline void FixtureMochiWarn(const Args&...) {}
+#define LOG_WARN(...) FixtureMochiWarn(__VA_ARGS__)
 #include "OptiScaler/dlssnr/backend/NrEngineAssets.h"
 #include <openssl/evp.h>
 #include <array>

@@ -1,0 +1,253 @@
+{
+  "item": "A1",
+  "status": "candidate",
+  "red": {
+    "item": "A1",
+    "passed": false,
+    "source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+    "source_sha256": {
+      "OptiScaler/dlssnr/backend/NrEngineAssets.h": "0071480ef92c003f96366b136e54bb71d0afddd30c220916fde2d4961e4170c8",
+      "OptiScaler/dlssnr/backend/NrAssetModelSelection.h": "6d3afaa92b76e1985ceda5af89fce3ebe771d78f7078200c7a8fc1eaaf3a2d4f",
+      "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsWin.h": "f1c102ee084f90c4298e9efcafa5f6d0d8dc3b9ed4b8d15c40a4db9e33bd7198",
+      "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsStore.h": "8e2faafcd6921b92c0f12572acd633870f22ef898f0e0991ebf9a35246f6447a",
+      "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsCore.h": "b42f83f9b2ea7bf75ee255f1bec3049109dccfd15d30dffe118f2fc78062b1e2",
+      "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiSettingsMigration.h": "b3de13cd215ae3f02be16492de79018acb44bad8da84db38f057cfbf3cee7690",
+      "OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc": "3adfcdf1ea1f1afdf79e10ad83b4e73fb07c1794b46310714255be5e6bdc671c",
+      "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "f6878ec647e2d872c908e7611a2e2aabbb0e305bf241026ac69dd0e9e3e415b3",
+      "third_party/mochizuki/windows/src/core/nr_lemmy_fast.hpp": "e0a5285b163b9b5b0bd00bdc2a7b16ea9ec8281b8da763f42a84949536398159",
+      "OptiScaler/dlssnr/backend/NrMochiShaderFiles.h": "295456562f240cddeafeeb874d1e748ce84bb2a2a39796ce21d8c5cfa6fd0606",
+      "third_party/mochizuki/windows/src/core/nr_model_paths.hpp": "123d7400893f671222a2a2fbab6faa346f80aa5d93701f8fd56e25da7dd6e3f0"
+    },
+    "cases": [
+      {
+        "name": "legacy-control",
+        "exit": 0,
+        "passed": true,
+        "result": {
+          "actual": true,
+          "case": "manifest",
+          "passed": true,
+          "version": "1.1"
+        },
+        "log_sha256": "e650645730b711b0642087b2730cfe150f53245040326fca54dc58585bd4ae50"
+      },
+      {
+        "name": "installed-115",
+        "exit": 1,
+        "passed": false,
+        "result": {
+          "actual": false,
+          "case": "manifest",
+          "passed": false,
+          "version": "1.1.5"
+        },
+        "log_sha256": "47f7efdff83049becec7ca40b64f64b757a92c94615ecd5a429eccbc0d233ada"
+      }
+    ],
+    "installer_versions": [],
+    "asan_executed": true,
+    "ubsan_executed": true,
+    "leak_detection": false,
+    "windows_executed": false,
+    "physical_gpu_executed": false,
+    "scope": "Actual VerifyMochi with real small-file SHA-256; controlled valid model selection; shader-missing guard; two-TU and concurrent warning lifetime."
+  },
+  "green": {
+    "item": "A1",
+    "passed": true,
+    "source_revision": null,
+    "source_sha256": {
+      "OptiScaler/dlssnr/backend/NrEngineAssets.h": "39af413c3c1cea400a991ef7c5cceea6fc666ef6cfa12aad3a8abfd35a5a8b43"
+    },
+    "cases": [
+      {
+        "name": "legacy-control",
+        "exit": 0,
+        "passed": true,
+        "result": {
+          "actual": true,
+          "case": "manifest",
+          "passed": true,
+          "version": "1.1"
+        },
+        "log_sha256": "e650645730b711b0642087b2730cfe150f53245040326fca54dc58585bd4ae50"
+      },
+      {
+        "name": "installed-115",
+        "exit": 0,
+        "passed": true,
+        "result": {
+          "actual": true,
+          "case": "manifest",
+          "passed": true,
+          "version": "1.1.5"
+        },
+        "log_sha256": "65c5c4bb07e383f373a835676be5c86b3d3e6643f354985d96a036cc0c0b6c48"
+      },
+      {
+        "name": "version-unit",
+        "exit": 0,
+        "passed": true,
+        "result": {
+          "case": "versions",
+          "checks": [
+            {
+              "actual": true,
+              "expected": true,
+              "value": "1.1"
+            },
+            {
+              "actual": true,
+              "expected": true,
+              "value": "1.1.2"
+            },
+            {
+              "actual": true,
+              "expected": true,
+              "value": "1.1.5"
+            },
+            {
+              "actual": true,
+              "expected": true,
+              "value": "1.1.6"
+            },
+            {
+              "actual": true,
+              "expected": true,
+              "value": "1.1.10"
+            },
+            {
+              "actual": false,
+              "expected": false,
+              "value": ""
+            },
+            {
+              "actual": false,
+              "expected": false,
+              "value": "1.6.4"
+            },
+            {
+              "actual": false,
+              "expected": false,
+              "value": "1.10"
+            },
+            {
+              "actual": false,
+              "expected": false,
+              "value": "1.1."
+            },
+            {
+              "actual": false,
+              "expected": false,
+              "value": "1.1.x"
+            },
+            {
+              "actual": false,
+              "expected": false,
+              "value": "1.1.5a"
+            },
+            {
+              "actual": false,
+              "expected": false,
+              "value": "1.1.123456"
+            }
+          ],
+          "passed": true
+        },
+        "log_sha256": "c2d94a9577eca24891cb2c979390540652a1829f2ab0aae7906be67c9a699656"
+      },
+      {
+        "name": "once-diagnostics",
+        "exit": 0,
+        "passed": true,
+        "result": {
+          "case": "diagnostics",
+          "concurrent_rejections": 12,
+          "passed": true,
+          "two_translation_units": true,
+          "warning_counts": {
+            "model_digest": 1,
+            "product_version": 1,
+            "release": 1,
+            "runtime_dll": 1,
+            "schema": 1,
+            "shader_mask": 1
+          }
+        },
+        "log_sha256": "6a690cb927d8fa3f211954f423dd3636e5777b10c0e8b22201d1d62ae3569eca"
+      },
+      {
+        "name": "installer-transaction.ps1",
+        "exit": 0,
+        "passed": true,
+        "result": {
+          "actual": true,
+          "case": "manifest",
+          "passed": true,
+          "version": "1.1.6"
+        },
+        "log_sha256": "c183445ad8f55c3d9fbb2dd335f402eb1f4c2331c2d30fc8b46fb485e52b7cae"
+      },
+      {
+        "name": "installer-components.ps1",
+        "exit": 0,
+        "passed": true,
+        "result": {
+          "actual": true,
+          "case": "manifest",
+          "passed": true,
+          "version": "1.1.6"
+        },
+        "log_sha256": "c183445ad8f55c3d9fbb2dd335f402eb1f4c2331c2d30fc8b46fb485e52b7cae"
+      },
+      {
+        "name": "installer-v156-metadata.ps1",
+        "exit": 0,
+        "passed": true,
+        "result": {
+          "actual": true,
+          "case": "manifest",
+          "passed": true,
+          "version": "1.1.6"
+        },
+        "log_sha256": "c183445ad8f55c3d9fbb2dd335f402eb1f4c2331c2d30fc8b46fb485e52b7cae"
+      }
+    ],
+    "installer_versions": [
+      {
+        "script": "transaction.ps1",
+        "value": "1.1.6",
+        "script_sha256": "7df5823f4e80d2b52d8eb2be612fff800730551e793efc369274e51931af34f3"
+      },
+      {
+        "script": "components.ps1",
+        "value": "1.1.6",
+        "script_sha256": "09b9aea4be687539a3f8cd30e84f0b92df7e5862b924a7b6aed5c20c8e47e0b2"
+      },
+      {
+        "script": "v156-metadata.ps1",
+        "value": "1.1.6",
+        "script_sha256": "cb961dda6593618700b85e7c31f1580b81a4d1c624660109120cd1af668570e4"
+      }
+    ],
+    "asan_executed": true,
+    "ubsan_executed": true,
+    "leak_detection": false,
+    "windows_executed": false,
+    "physical_gpu_executed": false,
+    "scope": "Actual VerifyMochi with real small-file SHA-256; controlled valid model selection; shader-missing guard; two-TU and concurrent warning lifetime."
+  },
+  "predicate_cases": 12,
+  "warning_reasons": 6,
+  "installer_contracts": 3,
+  "cpu": "pending; exact-commit result will be stored in patch checkpoint",
+  "production_scope": [
+    "OptiScaler/dlssnr/backend/NrEngineAssets.h"
+  ],
+  "logging_fixture_boundaries_only": [
+    "tests/nr_engine_assets.cpp",
+    "packaging/v11/tests/receipt-validator.cpp",
+    "tests/mochizuki_storage_roots20.cpp.in",
+    "tests/nr_menu_real_platform.cpp.in"
+  ]
+}

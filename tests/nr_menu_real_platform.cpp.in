@@ -42,6 +42,7 @@ bool ReadFile(HANDLE handle,unsigned char* bytes,DWORD size,DWORD* count,void*){
 #include "LemmylevniControls.h"
 #include "ObservedNrOptions.h"
 #include "MochizukiNativeSettingsMenu.h"
+#define LOG_WARN(...) FixtureLogInfo(__VA_ARGS__)
 #include "NrEngineAssets.h"
 constexpr DWORD GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT=2;
 namespace lemmy::store {

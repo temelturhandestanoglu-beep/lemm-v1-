@@ -1,6 +1,8 @@
 #include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
 // Actual production bodies are inserted by test_mochizuki_storage_roots20.py.
 // Win32 module/COM/publication seams below own no path-selection algorithm.
+template<class... Args> inline void FixtureMochiWarn(const Args&...) {}
+#define LOG_WARN(...) FixtureMochiWarn(__VA_ARGS__)
 #include "OptiScaler/dlssnr/backend/NrEngineAssets.h"
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
 #include <memory>
@@ -46,7 +48,6 @@ DWORD GetEnvironmentVariableW(const wchar_t*,wchar_t*,DWORD){return 0;}
 template<class T> bool SetEnvironmentVariableW(const wchar_t*,T){return true;}
 bool SetEnvironmentVariableA(const char*,const char*){return true;}
 int _putenv(const char*){return 0;}
-#define LOG_WARN(...) ((void)0)
 #define LOG_ERROR(...) ((void)0)
 struct GUID {uint32_t a;uint16_t b,c;uint8_t d[8];};
 static constexpr GUID IID_IUnknown{};

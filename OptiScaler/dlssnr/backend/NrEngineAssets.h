@@ -2,7 +2,11 @@
 #include <json.hpp>
 #include "NrMochiShaderFiles.h"
 #include "NrAssetModelSelection.h"
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <filesystem>
+#include <string_view>
 #include <fstream>
 #include <map>
 #include <string>
@@ -58,6 +62,26 @@ inline nlohmann::json Read(const std::filesystem::path& file)
     std::string text(static_cast<size_t>(bytes), '\0');
     if (!stream.read(text.data(), static_cast<std::streamsize>(bytes))) throw std::runtime_error("asset manifest read failed");
     return nlohmann::json::parse(text);
+}
+// "1.1" (H024 schema owner) or a 1.1.x product release written by the installer.
+inline bool ProductVersionAccepted(const std::string& v)
+{
+    if (v == "1.1") return true;
+    if (v.size() < 5 || v.size() > 8 || v.compare(0, 4, "1.1.") != 0) return false;
+    return std::all_of(v.begin() + 4, v.end(), [](unsigned char c) { return c >= '0' && c <= '9'; });
+}
+// Inline storage is shared by all callers/TUs, including different verifier template types.
+enum class MochiReject { Schema, Release, ProductVersion, Roots, Manifest, Selection, Runtime, Model, Shader, Count };
+inline std::array<std::atomic_bool, static_cast<std::size_t>(MochiReject::Count)> MochiWarnings {};
+inline bool RejectMochiOnce(MochiReject reason, const char* name, std::string_view found) noexcept
+{
+    if (!MochiWarnings[static_cast<std::size_t>(reason)].exchange(true, std::memory_order_relaxed))
+    {
+        // Diagnostics must not turn an ordinary asset rejection into an exception.
+        try { LOG_WARN("Mochizuki bildirimi reddedildi: {} (bulunan: {})", name, found); }
+        catch (...) {}
+    }
+    return false;
 }
 inline bool PlainAssetEntry(const std::filesystem::path& path)
 {
@@ -163,27 +187,44 @@ bool VerifyMochi(const std::filesystem::path& moduleRoot, const std::filesystem:
             // Reparse rejection applies to the owned relative payload paths below.
             return !root.empty() && root.is_absolute() && std::filesystem::is_directory(root);
         };
-        if (!rootReady(moduleRoot) || !rootReady(dataRoot) || !selection.valid) return false;
-        if (!PlainRelative(dataRoot, ManifestPath)) return false;
+        if (!rootReady(moduleRoot) || !rootReady(dataRoot))
+            return RejectMochiOnce(MochiReject::Roots, "roots", moduleRoot.generic_string() + " | " + dataRoot.generic_string());
+        if (!selection.valid) return RejectMochiOnce(MochiReject::Selection, "selection", selection.reason);
+        if (!PlainRelative(dataRoot, ManifestPath))
+            return RejectMochiOnce(MochiReject::Manifest, "manifest", (dataRoot / ManifestPath).generic_string());
         const auto manifest = Read(dataRoot / ManifestPath);
-        if (!manifest.at("schema").is_number_integer() || manifest.at("schema") != 1 || manifest.at("release") != "H024" ||
-            manifest.value("product_version", std::string{}) != "1.1") return false;
+        if (!manifest.contains("schema") || !manifest.at("schema").is_number_integer() || manifest.at("schema") != 1)
+            return RejectMochiOnce(MochiReject::Schema, "schema", manifest.contains("schema") ? manifest.at("schema").dump() : "missing");
+        if (!manifest.contains("release") || manifest.at("release") != "H024")
+            return RejectMochiOnce(MochiReject::Release, "release", manifest.contains("release") ? manifest.at("release").dump() : "missing");
+        if (manifest.contains("product_version") && !manifest.at("product_version").is_string())
+            return RejectMochiOnce(MochiReject::ProductVersion, "product_version", manifest.at("product_version").dump());
+        if (!ProductVersionAccepted(manifest.value("product_version", std::string{})))
+            return RejectMochiOnce(MochiReject::ProductVersion, "product_version", manifest.value("product_version", std::string{}));
         const auto runtimes = Pins(manifest.at("runtime_files"));
         const auto models = Pins(manifest.at("model_files"));
-        if(selection.weights.empty() && !selection.native)return false;
+        if(selection.weights.empty() && !selection.native)
+            return RejectMochiOnce(MochiReject::Model, "model_digest", "empty selected weights");
         return ForEachPayload(selection,[&](AssetGroup group,const std::string& path,std::uint64_t bytes,std::string_view sha){
             const auto& entries=group==AssetGroup::Model?models:runtimes;
             const auto item=entries.find(Lower(path));
+            const auto reason = group==AssetGroup::Runtime ? MochiReject::Runtime :
+                                group==AssetGroup::Model ? MochiReject::Model : MochiReject::Shader;
+            const char* name = group==AssetGroup::Runtime ? "runtime_dll" :
+                               group==AssetGroup::Model ? "model_digest" : "shader_mask";
             if(item==entries.end() || (bytes && bytes!=item->second.bytes) ||
-               (group!=AssetGroup::Runtime && sha!=item->second.sha256))return false;
+               (group!=AssetGroup::Runtime && sha!=item->second.sha256))
+                return RejectMochiOnce(reason, name, path + ": manifest pin mismatch");
             const auto& root=group==AssetGroup::Runtime?moduleRoot:dataRoot;
             const auto relative=Relative(path);
             const auto file=root/relative;
-            return PlainRelative(root,relative) && std::filesystem::is_regular_file(file) &&
-                std::filesystem::file_size(file)==item->second.bytes && verify(file,item->second.bytes,item->second.sha256);
+            if (!(PlainRelative(root,relative) && std::filesystem::is_regular_file(file) &&
+                  std::filesystem::file_size(file)==item->second.bytes && verify(file,item->second.bytes,item->second.sha256)))
+                return RejectMochiOnce(reason, name, path + ": payload validation failed");
+            return true;
         });
     }
-    catch (const std::exception&) { return false; }
+    catch (const std::exception& error) { return RejectMochiOnce(MochiReject::Manifest, "manifest", error.what()); }
 }
 
 template<class Verify>
