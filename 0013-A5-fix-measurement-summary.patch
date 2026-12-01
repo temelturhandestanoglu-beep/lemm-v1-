@@ -1,0 +1,4293 @@
+From 29b74c1350d7185b5971d9c05a7f63358d16cf8a Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 09:24:49 +0300
+Subject: [PATCH] A5: correct measurement averages and NR timing fallback
+
+Use known finite FPS samples from the existing Measure::Present cadence for the 60-second arithmetic mean. Keep raw final telemetry, interval statistics, counters and seven-line order unchanged. Do not append x to an unknown multiplier. Derive the title from VER_FORK_VERSION.
+
+Collect the existing fresh completed DX9-host NR GPU sample before the log throttle, within the same source/epoch and measurement submit-time window. No second Poll, GPU wait or log parsing. A separate short accumulator lock keeps summary output/Recorder operations off that producer lock. Known native neural time, including zero, takes priority over the labelled FG-GPU average.
+
+Pinned 1.1.5 functional RED: 11 executions, 8 expected failures and 3 passing controls, two successful UBSan compilations. First production GREEN: 11/11. C2 15/15; E4 old/current 15 each, 15 raw-output equivalences, 6 fence-less cases, 3 source checks and 8 unchanged shared sources; M1 4 behavior+2 source checks with historical RED; hooks42/42 and foveation36/36. Bind the A5 suite into the existing E4 CPU group. Full53-group acceptance and publication remain controller gates.
+
+No A3/A4, MIT runtime or Daniel changes. No Windows execution, physical GPU, game or in-game timing-cost claim.
+---
+ OptiScaler/dlssnr/amd/PresentExperimental.h   |    2 +
+ OptiScaler/telemetry/LemmylevniMeasure.cpp    |   80 +-
+ OptiScaler/telemetry/LemmylevniMeasure.h      |    1 +
+ .../evidence/2026-12-01-116/A5/report.md      |   70 +
+ .../evidence/2026-12-01-116/A5/targeted.json  | 3436 +++++++++++++++++
+ tests/foveation_present_fixture.cpp.in        |    8 +-
+ tests/measure114.cpp.in                       |   12 +-
+ tests/measure_summary116.cpp.in               |  202 +
+ tests/test_measure114.py                      |    2 +-
+ tests/test_measure_experimental115.py         |   62 +-
+ tests/test_measure_summary116.py              |  119 +
+ 11 files changed, 3964 insertions(+), 30 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A5/report.md
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A5/targeted.json
+ create mode 100644 tests/measure_summary116.cpp.in
+ create mode 100644 tests/test_measure_summary116.py
+
+diff --git a/OptiScaler/dlssnr/amd/PresentExperimental.h b/OptiScaler/dlssnr/amd/PresentExperimental.h
+index 51837ac22ae4c574ca47beb36c4be6567c844348..75438b502df0b418dc2346fbef9123ace0746487 100644
+--- a/OptiScaler/dlssnr/amd/PresentExperimental.h
++++ b/OptiScaler/dlssnr/amd/PresentExperimental.h
+@@ -1908,6 +1908,8 @@ struct Context
+                 const auto now = Util::MillisecondsNow();
+                 const bool nrKnown = samples[0].has_value() && timingNeuralSubmitted;
+                 const bool fresh = now >= stageTimer.SampleTime() && now - stageTimer.SampleTime() <= 2000.0;
++                if (transport == DlssNr::LegacyFrame::Transport::Dx9Host && fresh && nrKnown)
++                    Lemmylevni::Measure::RecordFgGpuNeural(stageTimer.SampleTime(), *samples[0]);
+                 if (fresh && (nrKnown || samples[1]) && (timingLogAt < 0 || now - timingLogAt >= 2000.0))
+                 {
+                     LOG_INFO("FG-GPU-20261115 kaynak={} epoch={} f5={} kilavuzVar={} kilavuzMs={:.3f} nrVar={} nrMs={:.3f} sdkFgMs=olculmedi kanit=tamamlanan-GPU-araligi",
+diff --git a/OptiScaler/telemetry/LemmylevniMeasure.cpp b/OptiScaler/telemetry/LemmylevniMeasure.cpp
+index 363246919da0ccb1a0d0d7d4d01e439ae7ba98e5..ce6582f6b41c20ee51dd2767076d255bf0c99286 100644
+--- a/OptiScaler/telemetry/LemmylevniMeasure.cpp
++++ b/OptiScaler/telemetry/LemmylevniMeasure.cpp
+@@ -6,6 +6,7 @@
+ #include <Util.h>
+ #include <dlssnr/amd/AmdBridge.h>
+ #include <magic_enum.hpp>
++#include <resource.h>
+ #include <algorithm>
+ #include <chrono>
+ #include <cmath>
+@@ -22,7 +23,9 @@ namespace Lemmylevni::Measure
+ namespace Detail
+ {
+ constexpr std::size_t CounterCount = static_cast<std::size_t>(Counter::Count);
++constexpr double DurationMs = 60000;
+ std::mutex mutex;
++std::mutex fgGpuMutex;
+ double startMs = 0, lastMs = 0;
+ std::vector<float> intervalsMs;
+ std::array<std::uint64_t, CounterCount> startTotals {};
+@@ -30,6 +33,34 @@ bool prevTelemetry = false;
+ std::string lastSummary;
+ Telemetry::Snapshot lastTelemetry;
+ 
++struct SampleMean
++{
++    double sum = 0;
++    std::size_t count = 0;
++
++    void Add(double value)
++    {
++        sum += value;
++        ++count;
++    }
++
++    Telemetry::Metric Read() const { return count ? Telemetry::Metric{true, sum / count} : Telemetry::Metric{}; }
++};
++
++SampleMean gameFps;
++SampleMean fgGpuNeuralMs;
++
++bool KnownMetric(Telemetry::Metric metric)
++{
++    return metric.known && Telemetry::TimingFinite(metric.value);
++}
++
++Telemetry::Snapshot ReadTelemetry(double nowMs)
++{
++    const auto native = Telemetry::For(Telemetry::Route::Native).Read(nowMs);
++    return native.sampleCount > 0 ? native : Telemetry::For(Telemetry::Route::Dx9Host).Read(nowMs);
++}
++
+ struct Statistics
+ {
+     double averageFps = 0, low1Fps = 0, low01Fps = 0;
+@@ -81,11 +112,16 @@ std::string Utf8(const std::filesystem::path& path)
+ void Finish(double nowMs)
+ {
+     if (!Active.load(std::memory_order_relaxed)) return;
+-    Active.store(false, std::memory_order_relaxed);
++    Telemetry::Metric fgGpuMean;
++    {
++        std::lock_guard lock(fgGpuMutex);
++        Active.store(false, std::memory_order_relaxed);
++        fgGpuMean = fgGpuNeuralMs.Read();
++    }
+     auto* config = Config::Instance();
+-    const auto native = Telemetry::For(Telemetry::Route::Native).Read(nowMs);
+-    const auto host = Telemetry::For(Telemetry::Route::Dx9Host).Read(nowMs);
+-    lastTelemetry = native.sampleCount > 0 ? native : host;
++    lastTelemetry = ReadTelemetry(nowMs);
++    const bool multiplierKnown = KnownMetric(lastTelemetry.appliedMultiplier);
++    const bool neuralKnown = KnownMetric(lastTelemetry.neuralMs);
+     const auto stats = Analyze(intervalsMs);
+     std::array<std::uint64_t, CounterCount> differences {};
+     for (std::size_t i = 0; i < differences.size(); ++i)
+@@ -109,7 +145,7 @@ void Finish(double nowMs)
+     text.imbue(std::locale::classic());
+     stamp << std::put_time(&local, "%Y%m%d-%H%M%S");
+     date << std::put_time(&local, "%Y-%m-%d %H:%M:%S");
+-    text << "Lemmylevni 1.1.6 ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
++    text << "Lemmylevni " VER_FORK_VERSION " ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
+     text << std::fixed << std::setprecision(1)
+          << "FPS: ort " << stats.averageFps << " | %1 düşük " << stats.low1Fps
+          << " | %0,1 düşük " << stats.low01Fps << " | takılma " << stats.stalls << " | en uzun: ";
+@@ -118,11 +154,13 @@ void Finish(double nowMs)
+         if (i < stats.samples) text << stats.longest[i];
+         else text << "bilinmiyor";
+     }
+-    text << " ms\nFG: " << fgEngine << ' ' << MetricText(lastTelemetry.appliedMultiplier)
+-         << "x | oyun FPS " << MetricText(lastTelemetry.gameFps)
++    text << " ms\nFG: " << fgEngine << ' '
++         << (multiplierKnown ? MetricText(lastTelemetry.appliedMultiplier) + "x" : "bilinmiyor")
++         << " | oyun FPS ort " << MetricText(gameFps.Read())
+          << " | SDK oranı " << MetricText(lastTelemetry.sdkQueuedRatio)
+          << " | sorun: " << (lastTelemetry.sampleCount ? Telemetry::IssueText(lastTelemetry.issue) : "bilinmiyor")
+-         << "\nNR: " << nrEngine << " | NR ms " << MetricText(lastTelemetry.neuralMs)
++         << "\nNR: " << nrEngine << " | NR ms " << MetricText(neuralKnown ? lastTelemetry.neuralMs : fgGpuMean)
++         << (!neuralKnown && fgGpuMean.known ? " (FG-GPU)" : "")
+          << " | atlanan (kuyruk) " << count(Counter::NrQueueBusy)
+          << " | atlanan (süre sınırı) " << count(Counter::NrCapSkip)
+          << " | durdurulan " << count(Counter::NrTimedOut)
+@@ -170,7 +208,12 @@ void Start(double nowMs)
+ {
+     std::lock_guard lock(Detail::mutex);
+     if (Active.load(std::memory_order_relaxed)) return;
+-    Detail::startMs = Detail::lastMs = nowMs;
++    {
++        std::lock_guard lock(Detail::fgGpuMutex);
++        Detail::startMs = Detail::lastMs = nowMs;
++        Detail::fgGpuNeuralMs = {};
++    }
++    Detail::gameFps = {};
+     Detail::intervalsMs.clear();
+     Detail::intervalsMs.reserve(20000);
+     for (std::size_t i = 0; i < Detail::startTotals.size(); ++i)
+@@ -192,7 +235,24 @@ void Present(double nowMs)
+     if (interval > 0 && Detail::intervalsMs.size() < 20000)
+         Detail::intervalsMs.push_back(static_cast<float>(interval));
+     Detail::lastMs = nowMs;
+-    if (nowMs - Detail::startMs >= 60000) Detail::Finish(nowMs);
++    const double elapsed = nowMs - Detail::startMs;
++    if (elapsed <= Detail::DurationMs) {
++        const auto fps = Detail::ReadTelemetry(nowMs).gameFps;
++        if (Detail::KnownMetric(fps)) Detail::gameFps.Add(fps.value);
++    }
++    if (elapsed >= Detail::DurationMs) Detail::Finish(nowMs);
++}
++
++void RecordFgGpuNeural(double sampleAtMs, double durationMs)
++{
++    if (!Active.load(std::memory_order_relaxed) || !Telemetry::TimingFinite(sampleAtMs) ||
++        !Telemetry::TimingFinite(durationMs)) return;
++    // The frame path only takes this short-lived lock. Finish releases it
++    // before reading Recorder/guide status or publishing the summary.
++    std::lock_guard lock(Detail::fgGpuMutex);
++    if (Active.load(std::memory_order_relaxed) && sampleAtMs >= Detail::startMs &&
++        sampleAtMs - Detail::startMs <= Detail::DurationMs)
++        Detail::fgGpuNeuralMs.Add(durationMs);
+ }
+ 
+ std::string LastSummary()
+diff --git a/OptiScaler/telemetry/LemmylevniMeasure.h b/OptiScaler/telemetry/LemmylevniMeasure.h
+index 1ed26907e15cb038eb26373372aec8325d7fd764..a6b805cc4234caea0d77a9cb0021085c8f35eb88 100644
+--- a/OptiScaler/telemetry/LemmylevniMeasure.h
++++ b/OptiScaler/telemetry/LemmylevniMeasure.h
+@@ -15,5 +15,6 @@ inline std::atomic<bool> Active{false};
+ // Start/Present/Finish are implemented in LemmylevniMeasure.cpp.
+ void Start(double nowMs);          // menu thread; no-op if Active
+ void Present(double nowMs);        // MenuCommon::Present; one atomic load when inactive
++void RecordFgGpuNeural(double sampleAtMs, double durationMs); // completed DX9-host NR timing
+ std::string LastSummary();         // last finished summary text, empty if none
+ }
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A5/report.md b/docs/superpowers/evidence/2026-12-01-116/A5/report.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..813da3bfe510df53718d248de21663568e6379cf
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A5/report.md
+@@ -0,0 +1,70 @@
++# A5 — 60 saniyelik ölçüm özeti
++
++İlk üretim denemesi hedefli CPU kontrollerini geçti. Uygulama tabanı `8575577148897b100ba0ffc93ebfa19d87c81c7a`, ağaç `1ec30a3a9d437d9c4d3624974c31b68cca352627`. Sabit RED tabanı `b885f390ef6a8266ad364555c2e809855eb46ef7`, ağaç `b937e4c86efee330409c3d29990e09e9afa860a1`.
++
++## Davranış
++
++- Bilinmiyor çarpana `x` eklenmiyor. Bilinen ve sonlu çarpanın biçiminde `x` korunuyor. Recorder'ın anlamlandırmadığı SDK kuyruk oranı, uygulanan çarpan olarak kullanılmıyor.
++- Etkin pencere boyunca mevcut tek `Measure::Present` çağrısında `Native` Recorder'da olay varsa onun, aksi halde `Dx9Host` Recorder'ın anlık `gameFps` metriği okunuyor. Bilinen ve sonlu okumaların aritmetik ortalaması `oyun FPS ort` alanında. `sampleCount` kaynak seçimi için kullanılıyor. Aynı `sampleCount` ve aynı sayısal FPS ile gelen ölçüm çağrıları ayrı örnek. Örnekleme, mevcut kare başına ölçüm çağrısı kadansında. Recorder'ın kendi SDK olay kadansı bağımsız.
++- Tam 60.000 ms olan ölçüm çağrısının FPS örneği pencereye bir kez giriyor. Daha geç gelen ilk ölçüm çağrısı pencereyi eskisi gibi kapatıyor ve ham son snapshot'ı alıyor. O çağrının FPS örneği pencere ortalamasına girmiyor. Finish'in son snapshot okuması ortalamaları güncellemiyor. Aralık analizi aynı kaldı.
++- DX9-host FG-GPU NR örneği mevcut gerçekleşmiş zaman damgası sorgusunun sayısal `nrMs` değeri. Aynı kaynak ve epoch, başarılı NR gönderimi, dolu NR alanı, en fazla 2.000 ms yaş ve ölçüm zaman aralığı koşulları var. Pencere üyeliği sorgu gönderim zamanına göre hesaplanıyor. Mevcut tek `Poll` sonucu, iki saniyelik günlük kapısından önce toplanıyor. Pencere bitişinde normal `lastTelemetry.neuralMs` bilinen ve sonluysa 0.0 dahil öncelikli. Diğer durumda varsa FG-GPU ortalaması `(FG-GPU)` ekiyle yazılıyor.
++- Başlık `OptiScaler/resource.h` içindeki `VER_FORK_VERSION` üzerinden geliyor. Üretim derleme girdisi `1.1.6`; ikinci fixture derlemesindeki tek kontrollü macro değişimi `7.8.9` üretti. Upstream `10.0.0` güncelleme sürümü kapsam dışında.
++- Ham son `Snapshot`, sayaç farkları, yedi çıktı satırının sırası, etkin olmayan `Present` hızlı yolu, dosya/günlük yayımlama ve sonrasında Recorder/Config restorasyonu korundu. Pencere toplamları sabit boyutlu. Etkin ölçümde yeniden Start no-op.
++
++## RED ve GREEN
++
++Sabit 1.1.5 git nesnelerinden gerçek Measure.cpp ve Recorder, yardımcı üretim başlıkları ile Frame telemetri bloğu alındı. C++20/GCC 14.2.0 ile iki UBSan derleme/bağlantı, üretim değişikliklerinden önce 0 döndü. Asıl RED komutu 1 döndü, 11 vaka çalıştı. Sekiz işlevsel başarısızlık ve üç pozitif kontrol kaydedildi. İki ilk fixture hazırlık derlemesindeki eksik göreli include yerleşimi (`red`, `pinned-red`) ayrı saklandı. Onlarda çalışma zamanı vakası yürütülmedi.
++
++| Vaka | 1.1.5 RED gözlemi | İlk üretim denemesi |
++| --- | --- | --- |
++| `unknown_multiplier` | `bilinmiyorx` | `bilinmiyor` |
++| `game_fps_mean` | Son `40.0` | `oyun FPS ort 23.3`, ham son değer `40.0` |
++| `game_fps_equal_counts` | İlk pencerenin satırında son `8.3` | Gecikmiş son örnek dışarıda `10.0`; iki aynı örnek sayısıyla ikinci pencere `7.5` |
++| `game_fps_no_valid_sample` | Ortalama etiketi yok | `oyun FPS ort bilinmiyor`, Native kaynak önceliği korunuyor |
++| `build_version`, gerçek resource | `1.1.5` kontrolü geçti | `1.1.6` |
++| `fg_gpu_only` | NR bilinmiyor | 2/4/8 ms için `4.7 (FG-GPU)`, dört Poll ve tek FG-GPU günlüğü |
++| `native_nr`, `native_nr_zero` | `7.5` ve `0.0` kontrolleri geçti | Aynı değerler, FG-GPU eki yok |
++| `fg_gpu_rejections` | Fallback yok | `6.0 (FG-GPU)`; eski/gelecek, yanlış transport, kaynak/epoch, boş/yalnız flow, nonfinite ve pencere dışı girdiler elendi |
++| `fg_gpu_window_reset` | İlk pencere fallback yok | Aynı süreçte `3.0 (FG-GPU)`, `bilinmiyor`, `10.0 (FG-GPU)` |
++| `build_version`, kontrollü resource | Macro `7.8.9`; başlık hâlâ `1.1.5` | Başlık `7.8.9` |
++
++## Çalıştırılan komutlar
++
++Sabit çalışma dizini `/workspace/lemmylevni-src`. Python çağrılarında `PYTHONDONTWRITEBYTECODE=1`. Aşağıdaki `$proof`, `/tmp/lemmylevni116-evidence/A5` yoludur. Alt programların komut bağımsız değişkenleri, çıkış kodları, hash'ler ve gözlemler her grubun JSON/günlüğünde.
++
++| Komut | Sonuç |
++| --- | --- |
++| `python3 tests/test_measure_summary116.py --baseline --out "$proof/functional-red"` | 1. İki derleme 0, çalışma zamanı 8 beklenen başarısızlık ve 3 geçen kontrol. |
++| `python3 tests/test_measure_summary116.py --out "$proof/functional-green"` | 0. İki derleme 0, 11/11 davranış vakası geçti. |
++| `python3 tests/test_measure_experimental115.py --repo /workspace/lemmylevni-src --out "$proof/e4" --baseline 9ae86940869b3f30f6a79b954d5558e576a3ef60 --without-dxgi-fence` | 0. Eski 15/15, güncel 15/15, 15/15 karşılaştırma, 6/6 Deneysel vaka, 3/3 kaynak sözleşmesi, 8/8 ortak kaynak eşitliği, 8/8 derleme/bağlantı, bağlı A5 11/11. |
++| `python3 tests/test_measure114.py --repo /workspace/lemmylevni-src --out "$proof/c2"` | 0. 15/15 gerçek Measure/Recorder/ImGui davranış vakası, 0 atlanan. Bildirim sözdizimi kontrolü ayrı. |
++| `python3 tests/test_measure_overlay115.py --repo /workspace/lemmylevni-src --out "$proof/m1"` | 0. 4/4 davranış ve 2/2 kaynak sözleşmesi. M1'in tarihî referansı beklenen 1 kodu ve sıfır ölçüm/Finish çağrısıyla RED. |
++| `python3 tests/test_measure_hooks114.py --repo /workspace/lemmylevni-src --out "$proof/hooks"` | 0. 42/42 gerçek sayaç, kabul, kesme ve stall kancası. |
++| `python3 tests/test_foveation_present.py --out "$proof/foveation"` | 0. Derleme 0, 36/36 mevcut vaka. |
++| `git diff --check` | 0. |
++
++E4'te `Analyze`, `MetricText` ve `LastSummary` bayt eşit. Start'ta yalnız pencere reseti, Present'te eski giriş/interval bloğundan sonra örnekleme ve 60 sn eşik kontrolü için sınırlı kaynak farkı. C2/E4 güncellemesi bağımsız beklenen FPS değerlerini ve bilinmeyen çarpan biçimini ayrı kontrol ediyor. Karşılaştırma için yalnız doğrulanan sunum alanları ve tarihî E4 farklarına izin veriyor. Ham METRIC/STATE/STAT/COUNTERS ve ilgisiz çıktı parçaları karşılaştırmaya dahil. Mevcut fence'siz altı E4 vakası ve ayar varsayılanları korundu.
++
++## Kaynak kimliği ve inceleme
++
++| Değişen dosya | SHA-256 |
++| --- | --- |
++| `OptiScaler/dlssnr/amd/PresentExperimental.h` | `f0858a08b2dea7976e6161e8b292de6f2f1c3e1eafbcb67ab1d2a71699658914` |
++| `OptiScaler/telemetry/LemmylevniMeasure.cpp` | `df960e53cbd81ddc8cfd8b17d9387e02c5e1dd82e9b16b2032d732d048e4377f` |
++| `OptiScaler/telemetry/LemmylevniMeasure.h` | `bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6` |
++| `tests/foveation_present_fixture.cpp.in` | `3d60c52cb502efcabf3043b4d77e7244ef9f4e4a8beb3346535c60995631c609` |
++| `tests/measure114.cpp.in` | `7f9bc70269adc342b3153a3f7ef63a3e373546c5e8920b7c22b284a2a61d3694` |
++| `tests/test_measure114.py` | `1b2643b314f5210440e79523e11eb8a8a22c06636f017ab33d4440ba1fd2034f` |
++| `tests/test_measure_experimental115.py` | `faaa3b0099858df46d7bfbb17f0eca16a6eee75dc21b5874b7d2cb8a6b064558` |
++| `tests/measure_summary116.cpp.in` | `d32685cd983aa5f3fc9e1116281ef702df6723ae65dcedec465e291e9d05c196` |
++| `tests/test_measure_summary116.py` | `0b6c72531662c7a0f55fcf239b7e138d40c362bb96ac2f52a4dc4417c789c376` |
++
++Sabit RED Measure.cpp SHA-256 `8875a1d478d17da8b9451d65b4c54850f63b574abff57a692d9aed05642b5b48`, Frame başlığı `ae28662a8f16642e49745f58c80d5913c91818ea898354107d2dfdc1ed95e221`, resource başlığı `e92e615b5225f446b339f0ab2f7e9a40782a5158811a2a2c178d72415b787de4`. Güncel resource başlığı `ed1397f69e8adbc9244b1289107eec3702ca2fb598126faac246375694b9bed2`. Her iki Recorder başlığı `79f28a0417ec8a4e8b17ea32d1babfcde92e87727abc7e80d1cfb8f9d065a2f9`. Ek derleme girdilerinin kimlikleri A5 JSON'larında.
++
++Öz incelemede FG-GPU yazarı yalnız kısa akümülatör mutex'ini alıyor. Start ve Finish bunun öncesinde ölçüm mutex'ini tutuyor. FG-GPU üretim kodu Recorder yazma çağrılarından döndükten sonra akümülatöre giriyor. Finish bu kilit altında Active'i kapatıp ortalamayı kopyalıyor, ardından kilidi bırakıp Recorder, GuideSafetyStatus, günlük, dosya ve restorasyon işlemlerine ilerliyor. Ayrı kilit, DX9-host FG yolunun ölçüm özeti dosya yazımını beklemesini önlüyor. Mevcut zamanlayıcı doğrulanmış tamamlanmış sorguyu tek sefer veriyor. Ek GPU sorgusu, bekleme veya günlük ayrıştırma yok.
++
++A5 fixture'ı gerçek Measure/Recorder ve Frame telemetri gövdesini derliyor. GPU tarafında tamamlanmış sorgu payload ve submit zamanı, D3D aygıt başlatma ve journal scope kontrol ediliyor. Saat, Config depolaması, guide durum okuması, exe yolu ve günlük sink'i sınır çiftleri. Dosya gerçek geçici dosya sisteminde yazılıyor. E4 ve C2 dört gerçek ImGui çeviri birimini kullanıyor. Foveation fixture'ı DX12 telemetri şemasıyla önceki vakalarını yürütüyor. DX9-host collector çağrısı o dar fixture'da yanlış yola düşerse test hata veriyor. Gerçek collector davranışının kanıtı bağımsız A5 fixture'ı. Recorder bilinen bir uygulanan çarpan üretmediği için Fixture gerçek SDK yolundan bilinen çarpan yaratmıyor; pozitif çarpan eki üretim koşulunda incelendi.
++
++Upstream uyarlaması ve alınan kod yok, `Ported-from` uygulanmıyor. MIT runtime veya Daniel değişmedi. Yeni HostProgress/GuideProgress sarmalayıcısı, NVIDIA/ANR/Daniel ikilisi, A3/A4 değişikliği, ref değişikliği ve yayın yok. Tam 53 CPU grubu, commit/yama, uzak bayt doğrulaması ve paketleme controller aşaması. Windows çalıştırılmadı, fiziksel GPU veya oyun testi yürütülmedi. Etkin ölçüm başına yeni Recorder okumasının oyun içi süre maliyeti bu fixture'ın ölçtüğü kapsam dışında.
++
++Ham kanıt 318 dosya, 331.149 bayt, en büyük dosya `hooks/results.json` 24.060 bayt. Çalıştırılabilir ve derleme dizini kalmadı. A5/E4/M1 geçici derlemeleri kendi temizliğini yaptı; C2, Foveation ve hook ikililerinin boyut ve hash kayıtları ilgili `removed-artifacts.json` dosyasında.
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A5/targeted.json b/docs/superpowers/evidence/2026-12-01-116/A5/targeted.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ad88640599c10b4e47b70f5d9f015f318f9fcffc
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A5/targeted.json
+@@ -0,0 +1,3436 @@
++{
++  "item": "A5",
++  "scope": "Targeted production tests before controller commit. Exact production input hashes bind this evidence to the candidate; the final53-group run is separate.",
++  "accepted_base": "8575577148897b100ba0ffc93ebfa19d87c81c7a",
++  "baseline": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++  "production_attempts": 1,
++  "red": {
++    "executions": 11,
++    "expected_functional_failures": 8,
++    "passed_controls": 3,
++    "successful_ubsan_compilations": 2
++  },
++  "green": {
++    "executions": 11,
++    "passed": 11,
++    "successful_ubsan_compilations": 2
++  },
++  "raw_evidence": {
++    "root": "/tmp/lemmylevni116-evidence/A5",
++    "files": 318,
++    "bytes": 331149,
++    "max_file_bytes": 24060,
++    "all_retained_for_complete_lossless_bundle": true,
++    "generated_executables_removed": true
++  },
++  "changed_file_sha256": {
++    "OptiScaler/dlssnr/amd/PresentExperimental.h": "f0858a08b2dea7976e6161e8b292de6f2f1c3e1eafbcb67ab1d2a71699658914",
++    "OptiScaler/telemetry/LemmylevniMeasure.cpp": "df960e53cbd81ddc8cfd8b17d9387e02c5e1dd82e9b16b2032d732d048e4377f",
++    "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
++    "tests/foveation_present_fixture.cpp.in": "3d60c52cb502efcabf3043b4d77e7244ef9f4e4a8beb3346535c60995631c609",
++    "tests/measure114.cpp.in": "7f9bc70269adc342b3153a3f7ef63a3e373546c5e8920b7c22b284a2a61d3694",
++    "tests/test_measure114.py": "1b2643b314f5210440e79523e11eb8a8a22c06636f017ab33d4440ba1fd2034f",
++    "tests/test_measure_experimental115.py": "faaa3b0099858df46d7bfbb17f0eca16a6eee75dc21b5874b7d2cb8a6b064558",
++    "tests/measure_summary116.cpp.in": "d32685cd983aa5f3fc9e1116281ef702df6723ae65dcedec465e291e9d05c196",
++    "tests/test_measure_summary116.py": "0b6c72531662c7a0f55fcf239b7e138d40c362bb96ac2f52a4dc4417c789c376"
++  },
++  "raw_results": [
++    {
++      "path": "functional-red/results.json",
++      "bytes": 9324,
++      "sha256": "3aade13a278c087bac191042ac5e2e278369d0dac8ab642a35d262eda4632db6",
++      "result": {
++        "passed": false,
++        "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++        "source_sha256": {
++          "OptiScaler/telemetry/LemmylevniMeasure.cpp": "8875a1d478d17da8b9451d65b4c54850f63b574abff57a692d9aed05642b5b48",
++          "OptiScaler/dlssnr/amd/PresentExperimental.h": "ae28662a8f16642e49745f58c80d5913c91818ea898354107d2dfdc1ed95e221",
++          "OptiScaler/resource.h": "e92e615b5225f446b339f0ab2f7e9a40782a5158811a2a2c178d72415b787de4",
++          "OptiScaler/LogFilePath.h": "754ccdc402924b76c1dec5cafd84bbb131077b4163738b4dd7b7fdac15332091",
++          "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
++          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++          "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
++          "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8",
++          "OptiScaler/dlssnr/backend/LegacyFrameHistory.h": "f19e43c4c174873f43e75eda806b4897457ed668e9102e27c2d12b464b1a0ec0",
++          "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "f6878ec647e2d872c908e7611a2e2aabbb0e305bf241026ac69dd0e9e3e415b3",
++          "OptiScaler/telemetry/LemmylevniMeasure.h": "4de149819e2ff1aba340d9fbe1b97ebe398f0bb9d353181ded40c9d648a9894f",
++          "OptiScaler/telemetry/MfgTelemetry.h": "79f28a0417ec8a4e8b17ea32d1babfcde92e87727abc7e80d1cfb8f9d065a2f9",
++          "OptiScaler/telemetry/GpuTimingPlan.h": "961bc60c20551b519e8ad1a732570aa38f14388fe58bd2eecceb8f6d1bc62856",
++          "OptiScaler/telemetry/ModelIdentity.h": "977a5bb23b99b433032a520a183f3cae3e09f3d1ba68b6b712d465cb4a214c27"
++        },
++        "compile": [
++          {
++            "label": "resource",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O0",
++              "-g0",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-I/tmp/measure-summary116-v8h4o_nb/stubs",
++              "-I/tmp/measure-summary116-v8h4o_nb/OptiScaler",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "/tmp/measure-summary116-v8h4o_nb/resource.cpp",
++              "-o",
++              "/tmp/measure-summary116-v8h4o_nb/resource"
++            ],
++            "exit_code": 0,
++            "log": "resource-compile.log",
++            "header_sha256": "e92e615b5225f446b339f0ab2f7e9a40782a5158811a2a2c178d72415b787de4",
++            "generated_unit_sha256": "23b721f6ab68bdd921a5437f99351a20f21aece2120e196f2549a416664b1081"
++          },
++          {
++            "label": "alternate-resource",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O0",
++              "-g0",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-I/tmp/measure-summary116-v8h4o_nb/stubs",
++              "-I/tmp/measure-summary116-v8h4o_nb/OptiScaler",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "/tmp/measure-summary116-v8h4o_nb/alternate-resource.cpp",
++              "-o",
++              "/tmp/measure-summary116-v8h4o_nb/alternate-resource"
++            ],
++            "exit_code": 0,
++            "log": "alternate-resource-compile.log",
++            "header_sha256": "cba78a6bf12b35945c572dd374c74106ae999ce65aeac75888e803ec5d1858e6",
++            "generated_unit_sha256": "fed874b37cf8be9d1c6d6c6ebc18e8ebe0dbab52cc6f77654cdcc6c03758e7ba"
++          }
++        ],
++        "cases": [
++          {
++            "label": "resource",
++            "case": "unknown_multiplier",
++            "exit_code": 1,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "unknown_multiplier",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/unknown_multiplier"
++            ],
++            "log": "resource-unknown_multiplier.log",
++            "sha256": "7c8f7bd47c632e616f4f163866e47e81c6670422cbc3702af2c10111d9c4f8ff"
++          },
++          {
++            "label": "resource",
++            "case": "game_fps_mean",
++            "exit_code": 1,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "game_fps_mean",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/game_fps_mean"
++            ],
++            "log": "resource-game_fps_mean.log",
++            "sha256": "29f0ec836526f4179679aff747d9e8270e02256793215f30ca07ab0e4d8a5ad9"
++          },
++          {
++            "label": "resource",
++            "case": "game_fps_equal_counts",
++            "exit_code": 1,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "game_fps_equal_counts",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/game_fps_equal_counts"
++            ],
++            "log": "resource-game_fps_equal_counts.log",
++            "sha256": "6fa51cc283ee0dfbccbc8f412f4ccc0ef5380f3f220f6914b79fa08fccbefb5a"
++          },
++          {
++            "label": "resource",
++            "case": "game_fps_no_valid_sample",
++            "exit_code": 1,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "game_fps_no_valid_sample",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/game_fps_no_valid_sample"
++            ],
++            "log": "resource-game_fps_no_valid_sample.log",
++            "sha256": "bb292e3692b1ef9cfb717e5ca8552386169dacf5da4145601b3ea73db2f3f574"
++          },
++          {
++            "label": "resource",
++            "case": "build_version",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "build_version",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/build_version"
++            ],
++            "log": "resource-build_version.log",
++            "sha256": "5fa179ced263f2d28bae4b71aff803a8a55f7a09f36c0bbeb42edfdcc7f535be"
++          },
++          {
++            "label": "resource",
++            "case": "fg_gpu_only",
++            "exit_code": 1,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "fg_gpu_only",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/fg_gpu_only"
++            ],
++            "log": "resource-fg_gpu_only.log",
++            "sha256": "61a11d48581d81ac33f72f8cdb71ebdcdb440fbfebf88a360ddd527ff7d249c4"
++          },
++          {
++            "label": "resource",
++            "case": "native_nr",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "native_nr",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/native_nr"
++            ],
++            "log": "resource-native_nr.log",
++            "sha256": "ca691f6ad21923134f2cb0bc164c68e2f0c17505dd53a661227e371cdd4d0e30"
++          },
++          {
++            "label": "resource",
++            "case": "native_nr_zero",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "native_nr_zero",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/native_nr_zero"
++            ],
++            "log": "resource-native_nr_zero.log",
++            "sha256": "12cf4284e375235cfe0f386f5cb7a1103afe9fcbebd8507419b82c775c1b773e"
++          },
++          {
++            "label": "resource",
++            "case": "fg_gpu_rejections",
++            "exit_code": 1,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "fg_gpu_rejections",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/fg_gpu_rejections"
++            ],
++            "log": "resource-fg_gpu_rejections.log",
++            "sha256": "6a42ed4f72c030b1b202063a6763a4f310965e4d96c21069fda77516d3d404fe"
++          },
++          {
++            "label": "resource",
++            "case": "fg_gpu_window_reset",
++            "exit_code": 1,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/resource",
++              "fg_gpu_window_reset",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/resource/fg_gpu_window_reset"
++            ],
++            "log": "resource-fg_gpu_window_reset.log",
++            "sha256": "df263cf9f81c1446f639302dbdfdac7a67f9b46efb16775ff678b840f874bfdc"
++          },
++          {
++            "label": "alternate-resource",
++            "case": "build_version",
++            "exit_code": 1,
++            "command": [
++              "/tmp/measure-summary116-v8h4o_nb/alternate-resource",
++              "build_version",
++              "/tmp/lemmylevni116-evidence/A5/functional-red/files/alternate-resource/build_version"
++            ],
++            "log": "alternate-resource-build_version.log",
++            "sha256": "e058763483513fbdad9747d80d1baaa134b8ec5fc666190da369e652b1f41049"
++          }
++        ],
++        "hardware_gpu_executed": false,
++        "windows_executed": false,
++        "game_executed": false,
++        "boundaries": [
++          "completed query values and timestamp",
++          "D3D device initialization",
++          "CPU clock",
++          "Config storage",
++          "guide status",
++          "executable path",
++          "log sink"
++        ],
++        "commit": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++        "tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
++        "fixture_sha256": {
++          "measure_summary116.cpp.in": "d32685cd983aa5f3fc9e1116281ef702df6723ae65dcedec465e291e9d05c196",
++          "test_measure_summary116.py": "0b6c72531662c7a0f55fcf239b7e138d40c362bb96ac2f52a4dc4417c789c376"
++        },
++        "compiled_boundaries_sha256": {
++          "stubs/measure-declarations.h": "1318db773f6f8a52db2abf57fb0deadc3ec8ea8c9ca050464bb9796e55815b3c",
++          "stubs/Util.h": "50db0949882ba67534218572f41aa942f263fb91223b164165618c5134b7cc61",
++          "stubs/pch.h": "008c984f385ed7be0ee060ad1f5a4b2df4fd4f2ddeaf61c1f9df04dc51df187a",
++          "stubs/Config.h": "c9a471a5cf8acaa64d1d15cbc8d53235e424cff181ef372585840afc47166948",
++          "stubs/dlssnr/amd/AmdBridge.h": "0fafe48fa7c22b862fff7fd87f1743588fcb1aac065fca9d7eb7a33ecf5a0e90"
++        },
++        "executable_artifacts_removed": true
++      }
++    },
++    {
++      "path": "functional-green/results.json",
++      "bytes": 9317,
++      "sha256": "4c6739044f79b59699eb21645e7da909fa773df503f08c174a194ae3020a7445",
++      "result": {
++        "passed": true,
++        "revision": "working-tree",
++        "source_sha256": {
++          "OptiScaler/telemetry/LemmylevniMeasure.cpp": "df960e53cbd81ddc8cfd8b17d9387e02c5e1dd82e9b16b2032d732d048e4377f",
++          "OptiScaler/dlssnr/amd/PresentExperimental.h": "f0858a08b2dea7976e6161e8b292de6f2f1c3e1eafbcb67ab1d2a71699658914",
++          "OptiScaler/resource.h": "ed1397f69e8adbc9244b1289107eec3702ca2fb598126faac246375694b9bed2",
++          "OptiScaler/LogFilePath.h": "754ccdc402924b76c1dec5cafd84bbb131077b4163738b4dd7b7fdac15332091",
++          "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
++          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++          "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
++          "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8",
++          "OptiScaler/dlssnr/backend/LegacyFrameHistory.h": "f19e43c4c174873f43e75eda806b4897457ed668e9102e27c2d12b464b1a0ec0",
++          "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "f6878ec647e2d872c908e7611a2e2aabbb0e305bf241026ac69dd0e9e3e415b3",
++          "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
++          "OptiScaler/telemetry/MfgTelemetry.h": "79f28a0417ec8a4e8b17ea32d1babfcde92e87727abc7e80d1cfb8f9d065a2f9",
++          "OptiScaler/telemetry/GpuTimingPlan.h": "961bc60c20551b519e8ad1a732570aa38f14388fe58bd2eecceb8f6d1bc62856",
++          "OptiScaler/telemetry/ModelIdentity.h": "977a5bb23b99b433032a520a183f3cae3e09f3d1ba68b6b712d465cb4a214c27"
++        },
++        "compile": [
++          {
++            "label": "resource",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O0",
++              "-g0",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-I/tmp/measure-summary116-9rk223pb/stubs",
++              "-I/tmp/measure-summary116-9rk223pb/OptiScaler",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "/tmp/measure-summary116-9rk223pb/resource.cpp",
++              "-o",
++              "/tmp/measure-summary116-9rk223pb/resource"
++            ],
++            "exit_code": 0,
++            "log": "resource-compile.log",
++            "header_sha256": "ed1397f69e8adbc9244b1289107eec3702ca2fb598126faac246375694b9bed2",
++            "generated_unit_sha256": "37fec1aa21316a011b358192c0670a5d57f2f1bf59d7adbfd249bc70c09d53b8"
++          },
++          {
++            "label": "alternate-resource",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O0",
++              "-g0",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-I/tmp/measure-summary116-9rk223pb/stubs",
++              "-I/tmp/measure-summary116-9rk223pb/OptiScaler",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "/tmp/measure-summary116-9rk223pb/alternate-resource.cpp",
++              "-o",
++              "/tmp/measure-summary116-9rk223pb/alternate-resource"
++            ],
++            "exit_code": 0,
++            "log": "alternate-resource-compile.log",
++            "header_sha256": "058d34ce1e1c3e6dba88cfc9c99f0e6f43e954e57a1ee623c14960528676dba7",
++            "generated_unit_sha256": "413ad9c58854b976bc555767cad82bd06bd827d6c87ad48406ef44674cdf7006"
++          }
++        ],
++        "cases": [
++          {
++            "label": "resource",
++            "case": "unknown_multiplier",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "unknown_multiplier",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/unknown_multiplier"
++            ],
++            "log": "resource-unknown_multiplier.log",
++            "sha256": "44a9b0eab1b48e47215573e36ba257aa1232a5e452d66d752a89918f8514b066"
++          },
++          {
++            "label": "resource",
++            "case": "game_fps_mean",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "game_fps_mean",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/game_fps_mean"
++            ],
++            "log": "resource-game_fps_mean.log",
++            "sha256": "66569702f74b17b772b45d4c0700c81b344b4a6237873b0738c88d4f6ede30cf"
++          },
++          {
++            "label": "resource",
++            "case": "game_fps_equal_counts",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "game_fps_equal_counts",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/game_fps_equal_counts"
++            ],
++            "log": "resource-game_fps_equal_counts.log",
++            "sha256": "38cf92c01a56bbeeda37ee886823010726e69dd531818ea41a106fd4a9ad33a4"
++          },
++          {
++            "label": "resource",
++            "case": "game_fps_no_valid_sample",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "game_fps_no_valid_sample",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/game_fps_no_valid_sample"
++            ],
++            "log": "resource-game_fps_no_valid_sample.log",
++            "sha256": "ee2a72cf3978363ff5a11a6ce81b8fb20cf5952067c5da254f677aeb34b1ab20"
++          },
++          {
++            "label": "resource",
++            "case": "build_version",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "build_version",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/build_version"
++            ],
++            "log": "resource-build_version.log",
++            "sha256": "627074f2c87d683bddd3bf59ca9475cda62164861d168cda6f826207335dd5db"
++          },
++          {
++            "label": "resource",
++            "case": "fg_gpu_only",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "fg_gpu_only",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/fg_gpu_only"
++            ],
++            "log": "resource-fg_gpu_only.log",
++            "sha256": "a05fb1626b0c765b8a59f54d4c18159d2a8ce420bb72809c18558248a50a3242"
++          },
++          {
++            "label": "resource",
++            "case": "native_nr",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "native_nr",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/native_nr"
++            ],
++            "log": "resource-native_nr.log",
++            "sha256": "09774f2e9e126265738ec8ca6023b0d5f19ebb1bd2caed5541e8f7c9fe5a5344"
++          },
++          {
++            "label": "resource",
++            "case": "native_nr_zero",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "native_nr_zero",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/native_nr_zero"
++            ],
++            "log": "resource-native_nr_zero.log",
++            "sha256": "ebdc1617f6ec524a09293e6a775879a5ea80a5040e60b11ecc0ad6f2852844b9"
++          },
++          {
++            "label": "resource",
++            "case": "fg_gpu_rejections",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "fg_gpu_rejections",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/fg_gpu_rejections"
++            ],
++            "log": "resource-fg_gpu_rejections.log",
++            "sha256": "7a22b52006e2a12d76000b1a52c3335428cafda8f44bd11a3c08c678f050c324"
++          },
++          {
++            "label": "resource",
++            "case": "fg_gpu_window_reset",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/resource",
++              "fg_gpu_window_reset",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/resource/fg_gpu_window_reset"
++            ],
++            "log": "resource-fg_gpu_window_reset.log",
++            "sha256": "5f7f310e9f45129c5cad7605867b6f73878cacdc46309897cb34aeaa2d88804a"
++          },
++          {
++            "label": "alternate-resource",
++            "case": "build_version",
++            "exit_code": 0,
++            "command": [
++              "/tmp/measure-summary116-9rk223pb/alternate-resource",
++              "build_version",
++              "/tmp/lemmylevni116-evidence/A5/functional-green/files/alternate-resource/build_version"
++            ],
++            "log": "alternate-resource-build_version.log",
++            "sha256": "6ea0094e88ced2fbb961fe19d97ecf594f8d1f847d28324838f864ade21bec19"
++          }
++        ],
++        "hardware_gpu_executed": false,
++        "windows_executed": false,
++        "game_executed": false,
++        "boundaries": [
++          "completed query values and timestamp",
++          "D3D device initialization",
++          "CPU clock",
++          "Config storage",
++          "guide status",
++          "executable path",
++          "log sink"
++        ],
++        "commit": "8575577148897b100ba0ffc93ebfa19d87c81c7a",
++        "tree": "1ec30a3a9d437d9c4d3624974c31b68cca352627",
++        "fixture_sha256": {
++          "measure_summary116.cpp.in": "d32685cd983aa5f3fc9e1116281ef702df6723ae65dcedec465e291e9d05c196",
++          "test_measure_summary116.py": "0b6c72531662c7a0f55fcf239b7e138d40c362bb96ac2f52a4dc4417c789c376"
++        },
++        "compiled_boundaries_sha256": {
++          "stubs/measure-declarations.h": "1318db773f6f8a52db2abf57fb0deadc3ec8ea8c9ca050464bb9796e55815b3c",
++          "stubs/Util.h": "50db0949882ba67534218572f41aa942f263fb91223b164165618c5134b7cc61",
++          "stubs/pch.h": "008c984f385ed7be0ee060ad1f5a4b2df4fd4f2ddeaf61c1f9df04dc51df187a",
++          "stubs/Config.h": "c9a471a5cf8acaa64d1d15cbc8d53235e424cff181ef372585840afc47166948",
++          "stubs/dlssnr/amd/AmdBridge.h": "4d539b73953ea7542a32d02524149a0a32d6c16b26384c49318072747b61c846"
++        },
++        "executable_artifacts_removed": true
++      }
++    },
++    {
++      "path": "e4/results.json",
++      "bytes": 22266,
++      "sha256": "bc3f3460618fa2f9bb2777f0fa0b7ddd53735b2317e3c084308e9abfc6ad1c9b",
++      "result": {
++        "schema": 1,
++        "passed": true,
++        "baseline_commit": "9ae86940869b3f30f6a79b954d5558e576a3ef60",
++        "working_head": "8575577148897b100ba0ffc93ebfa19d87c81c7a",
++        "dxgi_fence_policy": "removed",
++        "source_contracts": [
++          {
++            "case": "title_label_and_summary_position",
++            "passed": true,
++            "details": {
++              "title": "1.1.6",
++              "summary_lines": 7,
++              "duration_label": "süre sınırı"
++            }
++          },
++          {
++            "case": "dxgi_config_and_suffix_policy",
++            "passed": true,
++            "details": {
++              "policy": "removed",
++              "field_read_save_and_suffix_absent": true
++            }
++          },
++          {
++            "case": "existing_algorithms_unchanged",
++            "passed": true,
++            "details": {
++              "verbatim_methods": [
++                "Statistics Analyze(",
++                "std::string MetricText(",
++                "std::string LastSummary("
++              ],
++              "start_diff": "A5 reset only",
++              "present_diff": "A5 sampling/deadline only",
++              "runtime_equality_covers": "actual summary data, raw metrics, interval hash, first nine counters, log/file/Recorder restoration"
++            }
++          }
++        ],
++        "shared_production": [
++          {
++            "path": "OptiScaler/telemetry/MfgTelemetry.h",
++            "matches": true
++          },
++          {
++            "path": "OptiScaler/LogFilePath.h",
++            "matches": true
++          },
++          {
++            "path": "OptiScaler/menu/MfgTelemetryMenu.h",
++            "matches": true
++          },
++          {
++            "path": "OptiScaler/dlssnr/amd/LegacyGuideSafety.h",
++            "matches": true
++          },
++          {
++            "path": "OptiScaler/include/imgui/imgui.cpp",
++            "matches": true
++          },
++          {
++            "path": "OptiScaler/include/imgui/imgui_draw.cpp",
++            "matches": true
++          },
++          {
++            "path": "OptiScaler/include/imgui/imgui_tables.cpp",
++            "matches": true
++          },
++          {
++            "path": "OptiScaler/include/imgui/imgui_widgets.cpp",
++            "matches": true
++          }
++        ],
++        "compile": [
++          {
++            "exit_code": 0,
++            "log": "imgui-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "imgui"
++          },
++          {
++            "exit_code": 0,
++            "log": "imgui_draw-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "imgui_draw"
++          },
++          {
++            "exit_code": 0,
++            "log": "imgui_tables-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "imgui_tables"
++          },
++          {
++            "exit_code": 0,
++            "log": "imgui_widgets-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "imgui_widgets"
++          },
++          {
++            "exit_code": 0,
++            "log": "baseline-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "baseline-measure"
++          },
++          {
++            "exit_code": 0,
++            "log": "baseline-link.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "baseline-link"
++          },
++          {
++            "exit_code": 0,
++            "log": "current-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "current-measure"
++          },
++          {
++            "exit_code": 0,
++            "log": "current-link.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "current-link"
++          }
++        ],
++        "baseline": {
++          "cases": [
++            {
++              "exit_code": 0,
++              "log": "baseline-statistics_600.log",
++              "sha256": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
++              "case": "statistics_600",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-collect_600.log",
++              "sha256": "a24d8787e23b32b507a269fbe53d496fc651a01eed6af0231c7de541e02da8e6",
++              "case": "collect_600",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-inactive_no_lock_write.log",
++              "sha256": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
++              "case": "inactive_no_lock_write",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-deadline_false.log",
++              "sha256": "dfaad574bdcd903ca621b1a7ef4aeaa1a6a7c5a7542bf4c1ebb92c47a0f4a9e2",
++              "case": "deadline_false",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-deadline_true.log",
++              "sha256": "77e73dcc3185fa3bec5acaf331382bac46ad2f221ae919fd1da215e3e9a5f583",
++              "case": "deadline_true",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-counter_deltas.log",
++              "sha256": "be119bb22af6870b7c8e7b59c53dfd3f7f2fc804cd1b03b185d45afddc6a5121",
++              "case": "counter_deltas",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-interval_limit_20000.log",
++              "sha256": "7ea9e90c876adcb8ffd3ee5af6db422910880612d7420c5c532ef47287f180fc",
++              "case": "interval_limit_20000",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-menu_start_false.log",
++              "sha256": "e58d240b4ccfd8d4b0883a955dbd0b7bf65760cc17de55445f3a4743a928f853",
++              "case": "menu_start_false",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-menu_start_true.log",
++              "sha256": "b3cd0cab8523676b1153ef16891a0c17342c3c37cf5f4caa1e2d498b36d73f0c",
++              "case": "menu_start_true",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-menu_off_false.log",
++              "sha256": "568bbda15883f464a260708db7c6b5b3fb284967572065176f9e729b9ef350d9",
++              "case": "menu_off_false",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-menu_off_true.log",
++              "sha256": "ab63dbe5af179ce79337b4426ab3bed28ee0f00d209aea5f35f89f4ce3ca6cb8",
++              "case": "menu_off_true",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-dx9host_fallback.log",
++              "sha256": "f21bc6e70a6a28c1eb032cebbd7e4e28d2ed51b571e247b1a48bba92d4828d9d",
++              "case": "dx9host_fallback",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-start_active_noop.log",
++              "sha256": "23cc35f3937bd704a0427d7001a96cc6a712a8742f0b5e8a2396cd10cc9e5fd8",
++              "case": "start_active_noop",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-file_failure_logs_only.log",
++              "sha256": "d9df8511ea8efe4e29d15fef98429941490387812b9336b3721c1c4121c6c4f6",
++              "case": "file_failure_logs_only",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "baseline-file_path_resolution.log",
++              "sha256": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
++              "case": "file_path_resolution",
++              "passed": true
++            }
++          ],
++          "actual_config_presence": {
++            "E4_HAVE_GL_FIELD": 1,
++            "E4_HAVE_DXGI_FIELD": 0,
++            "E4_HAVE_GL_COUNTERS": 1,
++            "E4_WITHOUT_DXGI_FENCE": 1
++          },
++          "production_cpp_sha256": "d1ae23ef08ac81015515854f6a310b0ecfa90550d0ffd8c8d22fbb51318bb14c"
++        },
++        "current": {
++          "cases": [
++            {
++              "exit_code": 0,
++              "log": "current-statistics_600.log",
++              "sha256": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
++              "case": "statistics_600",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-collect_600.log",
++              "sha256": "6b14ef6c62c0adc4dda83bd2ee7e7517124a3e407c1408adee8ae2e09d2f5ffb",
++              "case": "collect_600",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-inactive_no_lock_write.log",
++              "sha256": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
++              "case": "inactive_no_lock_write",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-deadline_false.log",
++              "sha256": "6e363aef37b67c368b18ac99a3b68854fc858c6c6176bdb01952e4f75e4ffbc0",
++              "case": "deadline_false",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-deadline_true.log",
++              "sha256": "46e1977a3fddc41191bb7f7cd008c9d43085b52b8650df1969345e93052abe1e",
++              "case": "deadline_true",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-counter_deltas.log",
++              "sha256": "5568ac1062c81b80f8a7481cc84f767f926a57a8d70cea92c7d42ceba0acf9cd",
++              "case": "counter_deltas",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-interval_limit_20000.log",
++              "sha256": "7cb0167bc0b7abbe0e5d2492c4d1b3502b5ca2881ffd4f42005bd982e7e706f1",
++              "case": "interval_limit_20000",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-menu_start_false.log",
++              "sha256": "db531de36db545f51b5f7111eaf37ca339a3aadfe22836fab4d898f8705891c0",
++              "case": "menu_start_false",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-menu_start_true.log",
++              "sha256": "591c03bd8f8df93a39236ce070e50956de7d782ff1f280e72f60ba5fdb2f127e",
++              "case": "menu_start_true",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-menu_off_false.log",
++              "sha256": "d8ceffdfb404af971c1e267f5d3561703b7d8ade9f4201142f843eeb85a947dc",
++              "case": "menu_off_false",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-menu_off_true.log",
++              "sha256": "225caed3c1b4144cbe257b484d04867ef4aeacd170bfb0bc56c89fc98de71675",
++              "case": "menu_off_true",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-dx9host_fallback.log",
++              "sha256": "3c80e078302d02d332c712d4befaeef96ad62cd483237af76379150bc9da1388",
++              "case": "dx9host_fallback",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-start_active_noop.log",
++              "sha256": "d5475e9ded79d8f18a218e045e5c02e810e475cdaed2804c7fef505a5ab1ef09",
++              "case": "start_active_noop",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-file_failure_logs_only.log",
++              "sha256": "78187595c212bb7a89ec624a14110f560f181cc210bb78d1b10bc2777496cd5e",
++              "case": "file_failure_logs_only",
++              "passed": true
++            },
++            {
++              "exit_code": 0,
++              "log": "current-file_path_resolution.log",
++              "sha256": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
++              "case": "file_path_resolution",
++              "passed": true
++            }
++          ],
++          "actual_config_presence": {
++            "E4_HAVE_GL_FIELD": 1,
++            "E4_HAVE_DXGI_FIELD": 0,
++            "E4_HAVE_GL_COUNTERS": 1,
++            "E4_WITHOUT_DXGI_FENCE": 1
++          },
++          "production_cpp_sha256": "df960e53cbd81ddc8cfd8b17d9387e02c5e1dd82e9b16b2032d732d048e4377f"
++        },
++        "experimental_cases": [
++          {
++            "exit_code": 0,
++            "log": "current-experimental-default.log",
++            "sha256": "2400c54b0883d752ddb48fca579b48d18918044ec67e1fa690c51246496ff17a",
++            "case": "experimental-default",
++            "passed": true
++          },
++          {
++            "exit_code": 0,
++            "log": "current-experimental-configured-deltas.log",
++            "sha256": "1b4d153ba5f4b8a5c3860c5e43dfbf1454ea3ab9fe149f9b9ddd1b7b7ee77f97",
++            "case": "experimental-configured-deltas",
++            "passed": true
++          },
++          {
++            "exit_code": 0,
++            "log": "current-experimental-disabled-ffx-count.log",
++            "sha256": "36c9e720519e42cd819b0e1ef3e86ad09b12a197ae2ccf6c4436c7dd19e08d03",
++            "case": "experimental-disabled-ffx-count",
++            "passed": true
++          },
++          {
++            "exit_code": 0,
++            "log": "current-experimental-upper-limits.log",
++            "sha256": "0995b08f4163dc87c4030613dd2f577b319edc6abf0217a85bbd6f4a63f509a7",
++            "case": "experimental-upper-limits",
++            "passed": true
++          },
++          {
++            "exit_code": 0,
++            "log": "current-experimental-rounding-low.log",
++            "sha256": "c8ab7819cddcfdebdc1d9ebebe925feed686ffbf529b1fabf4ef11d7559cb67b",
++            "case": "experimental-rounding-low",
++            "passed": true
++          },
++          {
++            "exit_code": 0,
++            "log": "current-experimental-finish-time-settings.log",
++            "sha256": "87deb7ef46a06c736339d8675de4ab6683b1e5b03c91fc1126907286e7efacd4",
++            "case": "experimental-finish-time-settings",
++            "passed": true
++          }
++        ],
++        "closed_comparisons": [
++          {
++            "case": "statistics_600",
++            "equal": true,
++            "raw_sha256_before": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
++            "raw_sha256_after": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
++            "normalized_sha256_before": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5",
++            "normalized_sha256_after": "a3c5de2e9d0f07d239475ab9e649f5fd6dc1ee85c7cf5de7c9d3ce260a3125c5"
++          },
++          {
++            "case": "collect_600",
++            "equal": true,
++            "raw_sha256_before": "a24d8787e23b32b507a269fbe53d496fc651a01eed6af0231c7de541e02da8e6",
++            "raw_sha256_after": "6b14ef6c62c0adc4dda83bd2ee7e7517124a3e407c1408adee8ae2e09d2f5ffb",
++            "normalized_sha256_before": "1ec460169fdca3be7898f7553e829518b1c3cc3899687cb8b3a88fb32a2c54a4",
++            "normalized_sha256_after": "1ec460169fdca3be7898f7553e829518b1c3cc3899687cb8b3a88fb32a2c54a4"
++          },
++          {
++            "case": "inactive_no_lock_write",
++            "equal": true,
++            "raw_sha256_before": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
++            "raw_sha256_after": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
++            "normalized_sha256_before": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586",
++            "normalized_sha256_after": "43d279d05a2b47064747a175397b8fa9d25de131835c6f85db9fe420dd40d586"
++          },
++          {
++            "case": "deadline_false",
++            "equal": true,
++            "raw_sha256_before": "dfaad574bdcd903ca621b1a7ef4aeaa1a6a7c5a7542bf4c1ebb92c47a0f4a9e2",
++            "raw_sha256_after": "6e363aef37b67c368b18ac99a3b68854fc858c6c6176bdb01952e4f75e4ffbc0",
++            "normalized_sha256_before": "80d8164d2f8abb581a7890e03059a79d870b9f3b4b07f7d8ff56856e9dee8191",
++            "normalized_sha256_after": "80d8164d2f8abb581a7890e03059a79d870b9f3b4b07f7d8ff56856e9dee8191"
++          },
++          {
++            "case": "deadline_true",
++            "equal": true,
++            "raw_sha256_before": "77e73dcc3185fa3bec5acaf331382bac46ad2f221ae919fd1da215e3e9a5f583",
++            "raw_sha256_after": "46e1977a3fddc41191bb7f7cd008c9d43085b52b8650df1969345e93052abe1e",
++            "normalized_sha256_before": "55c76eef923ed4516f2ecce298d8f515ce38b5901077fe193e47ced367d1be67",
++            "normalized_sha256_after": "55c76eef923ed4516f2ecce298d8f515ce38b5901077fe193e47ced367d1be67"
++          },
++          {
++            "case": "counter_deltas",
++            "equal": true,
++            "raw_sha256_before": "be119bb22af6870b7c8e7b59c53dfd3f7f2fc804cd1b03b185d45afddc6a5121",
++            "raw_sha256_after": "5568ac1062c81b80f8a7481cc84f767f926a57a8d70cea92c7d42ceba0acf9cd",
++            "normalized_sha256_before": "59a581a104debead88be6ed854aeab327b3a068c5d67004971827876272399b1",
++            "normalized_sha256_after": "59a581a104debead88be6ed854aeab327b3a068c5d67004971827876272399b1"
++          },
++          {
++            "case": "interval_limit_20000",
++            "equal": true,
++            "raw_sha256_before": "7ea9e90c876adcb8ffd3ee5af6db422910880612d7420c5c532ef47287f180fc",
++            "raw_sha256_after": "7cb0167bc0b7abbe0e5d2492c4d1b3502b5ca2881ffd4f42005bd982e7e706f1",
++            "normalized_sha256_before": "834c6499643eba6e845249d5b012a614b088ed88f7f44b752f5da3d4e400e281",
++            "normalized_sha256_after": "834c6499643eba6e845249d5b012a614b088ed88f7f44b752f5da3d4e400e281"
++          },
++          {
++            "case": "menu_start_false",
++            "equal": true,
++            "raw_sha256_before": "e58d240b4ccfd8d4b0883a955dbd0b7bf65760cc17de55445f3a4743a928f853",
++            "raw_sha256_after": "db531de36db545f51b5f7111eaf37ca339a3aadfe22836fab4d898f8705891c0",
++            "normalized_sha256_before": "55e3ffb958ac7e955cd3fed50fe7d927c5f23c4274c7c4f4fcc5ecb7239cb419",
++            "normalized_sha256_after": "55e3ffb958ac7e955cd3fed50fe7d927c5f23c4274c7c4f4fcc5ecb7239cb419"
++          },
++          {
++            "case": "menu_start_true",
++            "equal": true,
++            "raw_sha256_before": "b3cd0cab8523676b1153ef16891a0c17342c3c37cf5f4caa1e2d498b36d73f0c",
++            "raw_sha256_after": "591c03bd8f8df93a39236ce070e50956de7d782ff1f280e72f60ba5fdb2f127e",
++            "normalized_sha256_before": "8646cb8112c229ca2d028df2267f38b030b71bd46317406bcb2db62c23dfbd3f",
++            "normalized_sha256_after": "8646cb8112c229ca2d028df2267f38b030b71bd46317406bcb2db62c23dfbd3f"
++          },
++          {
++            "case": "menu_off_false",
++            "equal": true,
++            "raw_sha256_before": "568bbda15883f464a260708db7c6b5b3fb284967572065176f9e729b9ef350d9",
++            "raw_sha256_after": "d8ceffdfb404af971c1e267f5d3561703b7d8ade9f4201142f843eeb85a947dc",
++            "normalized_sha256_before": "6832e5d90b2c8b6287c6c279f36c0ad459e0fef6a0de95f0a608f9767b4f211e",
++            "normalized_sha256_after": "6832e5d90b2c8b6287c6c279f36c0ad459e0fef6a0de95f0a608f9767b4f211e"
++          },
++          {
++            "case": "menu_off_true",
++            "equal": true,
++            "raw_sha256_before": "ab63dbe5af179ce79337b4426ab3bed28ee0f00d209aea5f35f89f4ce3ca6cb8",
++            "raw_sha256_after": "225caed3c1b4144cbe257b484d04867ef4aeacd170bfb0bc56c89fc98de71675",
++            "normalized_sha256_before": "8368d054829b34d86c6354363b373b385ae3f2b276ece44dd9a18db36e5efee1",
++            "normalized_sha256_after": "8368d054829b34d86c6354363b373b385ae3f2b276ece44dd9a18db36e5efee1"
++          },
++          {
++            "case": "dx9host_fallback",
++            "equal": true,
++            "raw_sha256_before": "f21bc6e70a6a28c1eb032cebbd7e4e28d2ed51b571e247b1a48bba92d4828d9d",
++            "raw_sha256_after": "3c80e078302d02d332c712d4befaeef96ad62cd483237af76379150bc9da1388",
++            "normalized_sha256_before": "33f66b44cf03f2c91529d661f5b17cbc725370f057e91fafb80b9e5cb913b4f4",
++            "normalized_sha256_after": "33f66b44cf03f2c91529d661f5b17cbc725370f057e91fafb80b9e5cb913b4f4"
++          },
++          {
++            "case": "start_active_noop",
++            "equal": true,
++            "raw_sha256_before": "23cc35f3937bd704a0427d7001a96cc6a712a8742f0b5e8a2396cd10cc9e5fd8",
++            "raw_sha256_after": "d5475e9ded79d8f18a218e045e5c02e810e475cdaed2804c7fef505a5ab1ef09",
++            "normalized_sha256_before": "de1b4ddab368f85f96d28247d988007d2008c12b6674927da3a6f91bff3c0288",
++            "normalized_sha256_after": "de1b4ddab368f85f96d28247d988007d2008c12b6674927da3a6f91bff3c0288"
++          },
++          {
++            "case": "file_failure_logs_only",
++            "equal": true,
++            "raw_sha256_before": "d9df8511ea8efe4e29d15fef98429941490387812b9336b3721c1c4121c6c4f6",
++            "raw_sha256_after": "78187595c212bb7a89ec624a14110f560f181cc210bb78d1b10bc2777496cd5e",
++            "normalized_sha256_before": "eb1e971f8ce04a1f5986f856bf37635a9ece9e6d8aa97e758f4fcbaeff0d0961",
++            "normalized_sha256_after": "eb1e971f8ce04a1f5986f856bf37635a9ece9e6d8aa97e758f4fcbaeff0d0961"
++          },
++          {
++            "case": "file_path_resolution",
++            "equal": true,
++            "raw_sha256_before": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
++            "raw_sha256_after": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
++            "normalized_sha256_before": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d",
++            "normalized_sha256_after": "61f7b901095aa1d3cc0450986a711efcd0b7fc1784ee06495f782bd9c781c41d"
++          }
++        ],
++        "source_sha256": {
++          "OptiScaler/telemetry/LemmylevniMeasure.cpp": "df960e53cbd81ddc8cfd8b17d9387e02c5e1dd82e9b16b2032d732d048e4377f",
++          "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
++          "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
++          "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
++          "OptiScaler/resource.h": "ed1397f69e8adbc9244b1289107eec3702ca2fb598126faac246375694b9bed2",
++          "OptiScaler/telemetry/MfgTelemetry.h": "79f28a0417ec8a4e8b17ea32d1babfcde92e87727abc7e80d1cfb8f9d065a2f9",
++          "OptiScaler/LogFilePath.h": "754ccdc402924b76c1dec5cafd84bbb131077b4163738b4dd7b7fdac15332091",
++          "OptiScaler/menu/MfgTelemetryMenu.h": "cd097fd5012203454f40e55dde74872698f1d13479aaf1ca2da8338b802b57d0",
++          "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
++          "OptiScaler/include/imgui/imgui.cpp": "50e0de8ea62cb3fde45b7c33d23f71d3bc664535c02a95fe18c3dda8658b3336",
++          "OptiScaler/include/imgui/imgui_draw.cpp": "775a8b011b2a6dc9f86c15571d683fad8b8111f4dc1e15c6d71e277deb0c05df",
++          "OptiScaler/include/imgui/imgui_tables.cpp": "5c8c575481cc5352510ed55d4dbddfd458268857c1d3be55d8d0ae8c86ad13fe",
++          "OptiScaler/include/imgui/imgui_widgets.cpp": "146a7abd93ba117be35ed908d4277fac30f824d1b5ab694993fce8020a1da867"
++        },
++        "expected_legacy_cases": [
++          "statistics_600",
++          "collect_600",
++          "inactive_no_lock_write",
++          "deadline_false",
++          "deadline_true",
++          "counter_deltas",
++          "interval_limit_20000",
++          "menu_start_false",
++          "menu_start_true",
++          "menu_off_false",
++          "menu_off_true",
++          "dx9host_fallback",
++          "start_active_noop",
++          "file_failure_logs_only",
++          "file_path_resolution"
++        ],
++        "expected_experimental_cases": [
++          "experimental-default",
++          "experimental-configured-deltas",
++          "experimental-disabled-ffx-count",
++          "experimental-upper-limits",
++          "experimental-rounding-low",
++          "experimental-finish-time-settings"
++        ],
++        "normalization": [
++          "exact source fork versions",
++          "header wall-clock date only",
++          "NR label 100 ms sınırı to süre sınırı",
++          "one experimental summary/log line",
++          "exact legacy unknown multiplier suffix and exact per-case game FPS presentation"
++        ],
++        "raw_measurement_values_normalized": false,
++        "actual_measure_cpp_bytes_unchanged": true,
++        "shared_headers": "Both binaries use actual working-tree headers; only Measure.cpp and version-specific C2 output contracts differ",
++        "boundary_algorithms_reimplemented": false,
++        "windows_executed": false,
++        "hardware_gpu_executed": false,
++        "game_executed": false,
++        "a5": {
++          "passed": true,
++          "result": "a5/results.json"
++        },
++        "source_unchanged": true,
++        "legacy_cases_passed": 15,
++        "experimental_cases_passed": 6,
++        "closed_equal": 15
++      }
++    },
++    {
++      "path": "c2/results.json",
++      "bytes": 16641,
++      "sha256": "e1bb19a6d5a9b31e5671c54203e7ee5914134297c969c800a8d21b2ccbedbbef",
++      "result": {
++        "passed": true,
++        "cases": [
++          {
++            "case": "statistics_600",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "collect_600",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "inactive_no_lock_write",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "deadline_false",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "deadline_true",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "counter_deltas",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "interval_limit_20000",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "menu_start_false",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "menu_start_true",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "menu_off_false",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "menu_off_true",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "dx9host_fallback",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "start_active_noop",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "file_failure_logs_only",
++            "passed": true,
++            "exit_code": 0
++          },
++          {
++            "case": "file_path_resolution",
++            "passed": true,
++            "exit_code": 0
++          }
++        ],
++        "commands": [
++          {
++            "name": "declaration-only-syntax",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O1",
++              "-g",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-DIMGUI_USER_CONFIG=\"/tmp/lemmylevni116-evidence/A5/c2/imconfig-test.h\"",
++              "-I/tmp/lemmylevni116-evidence/A5/c2/stubs",
++              "-I/workspace/lemmylevni-src/OptiScaler",
++              "-I/workspace/lemmylevni-src/OptiScaler/include",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "-fsyntax-only",
++              "/tmp/lemmylevni116-evidence/A5/c2/declaration-only.cpp"
++            ],
++            "exit_code": 0,
++            "log": "declaration-only-syntax.log",
++            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++          },
++          {
++            "name": "actual-measure-compile",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O1",
++              "-g",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-DIMGUI_USER_CONFIG=\"/tmp/lemmylevni116-evidence/A5/c2/imconfig-test.h\"",
++              "-I/tmp/lemmylevni116-evidence/A5/c2/stubs",
++              "-I/workspace/lemmylevni-src/OptiScaler",
++              "-I/workspace/lemmylevni-src/OptiScaler/include",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "-MMD",
++              "-MF",
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114.d",
++              "-c",
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114.cpp",
++              "-o",
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114.o"
++            ],
++            "exit_code": 0,
++            "log": "actual-measure-compile.log",
++            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++          },
++          {
++            "name": "imgui-compile",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O1",
++              "-g",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-DIMGUI_USER_CONFIG=\"/tmp/lemmylevni116-evidence/A5/c2/imconfig-test.h\"",
++              "-I/tmp/lemmylevni116-evidence/A5/c2/stubs",
++              "-I/workspace/lemmylevni-src/OptiScaler",
++              "-I/workspace/lemmylevni-src/OptiScaler/include",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "-c",
++              "/workspace/lemmylevni-src/OptiScaler/include/imgui/imgui.cpp",
++              "-o",
++              "/tmp/lemmylevni116-evidence/A5/c2/imgui.o"
++            ],
++            "exit_code": 0,
++            "log": "imgui-compile.log",
++            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++          },
++          {
++            "name": "imgui_draw-compile",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O1",
++              "-g",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-DIMGUI_USER_CONFIG=\"/tmp/lemmylevni116-evidence/A5/c2/imconfig-test.h\"",
++              "-I/tmp/lemmylevni116-evidence/A5/c2/stubs",
++              "-I/workspace/lemmylevni-src/OptiScaler",
++              "-I/workspace/lemmylevni-src/OptiScaler/include",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "-c",
++              "/workspace/lemmylevni-src/OptiScaler/include/imgui/imgui_draw.cpp",
++              "-o",
++              "/tmp/lemmylevni116-evidence/A5/c2/imgui_draw.o"
++            ],
++            "exit_code": 0,
++            "log": "imgui_draw-compile.log",
++            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++          },
++          {
++            "name": "imgui_tables-compile",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O1",
++              "-g",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-DIMGUI_USER_CONFIG=\"/tmp/lemmylevni116-evidence/A5/c2/imconfig-test.h\"",
++              "-I/tmp/lemmylevni116-evidence/A5/c2/stubs",
++              "-I/workspace/lemmylevni-src/OptiScaler",
++              "-I/workspace/lemmylevni-src/OptiScaler/include",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "-c",
++              "/workspace/lemmylevni-src/OptiScaler/include/imgui/imgui_tables.cpp",
++              "-o",
++              "/tmp/lemmylevni116-evidence/A5/c2/imgui_tables.o"
++            ],
++            "exit_code": 0,
++            "log": "imgui_tables-compile.log",
++            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++          },
++          {
++            "name": "imgui_widgets-compile",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O1",
++              "-g",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-DIMGUI_USER_CONFIG=\"/tmp/lemmylevni116-evidence/A5/c2/imconfig-test.h\"",
++              "-I/tmp/lemmylevni116-evidence/A5/c2/stubs",
++              "-I/workspace/lemmylevni-src/OptiScaler",
++              "-I/workspace/lemmylevni-src/OptiScaler/include",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "-c",
++              "/workspace/lemmylevni-src/OptiScaler/include/imgui/imgui_widgets.cpp",
++              "-o",
++              "/tmp/lemmylevni116-evidence/A5/c2/imgui_widgets.o"
++            ],
++            "exit_code": 0,
++            "log": "imgui_widgets-compile.log",
++            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++          },
++          {
++            "name": "actual-measure-link",
++            "command": [
++              "c++",
++              "-std=c++20",
++              "-pthread",
++              "-O1",
++              "-g",
++              "-fsanitize=undefined",
++              "-fno-sanitize-recover=all",
++              "-DIMGUI_USER_CONFIG=\"/tmp/lemmylevni116-evidence/A5/c2/imconfig-test.h\"",
++              "-I/tmp/lemmylevni116-evidence/A5/c2/stubs",
++              "-I/workspace/lemmylevni-src/OptiScaler",
++              "-I/workspace/lemmylevni-src/OptiScaler/include",
++              "-I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114.o",
++              "/tmp/lemmylevni116-evidence/A5/c2/imgui.o",
++              "/tmp/lemmylevni116-evidence/A5/c2/imgui_draw.o",
++              "/tmp/lemmylevni116-evidence/A5/c2/imgui_tables.o",
++              "/tmp/lemmylevni116-evidence/A5/c2/imgui_widgets.o",
++              "-o",
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114"
++            ],
++            "exit_code": 0,
++            "log": "actual-measure-link.log",
++            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++          },
++          {
++            "name": "statistics_600",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "statistics_600",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/statistics_600"
++            ],
++            "exit_code": 0,
++            "log": "statistics_600.log",
++            "log_sha256": "5683578631cac4a5e079ecd9e48beeb4c02179d14ce7ab930983a7f58570db2b"
++          },
++          {
++            "name": "collect_600",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "collect_600",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/collect_600"
++            ],
++            "exit_code": 0,
++            "log": "collect_600.log",
++            "log_sha256": "396b0428606b55ae9e0caec264c35b95c62f58c1e5821009ddd1a76d6c08b535"
++          },
++          {
++            "name": "inactive_no_lock_write",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "inactive_no_lock_write",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/inactive_no_lock_write"
++            ],
++            "exit_code": 0,
++            "log": "inactive_no_lock_write.log",
++            "log_sha256": "a743be966cd28468bfc825d27eec93f3c091a0861ed1f26e18964d6741448e1f"
++          },
++          {
++            "name": "deadline_false",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "deadline_false",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/deadline_false"
++            ],
++            "exit_code": 0,
++            "log": "deadline_false.log",
++            "log_sha256": "921e07fbc73943c6cc212635e557cb69ad3fa1ae54cd354535d78534764379d5"
++          },
++          {
++            "name": "deadline_true",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "deadline_true",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/deadline_true"
++            ],
++            "exit_code": 0,
++            "log": "deadline_true.log",
++            "log_sha256": "68bc8e2086d2ac16160f621c6174058fb15c486b1c204f344c3bc3cdbd847938"
++          },
++          {
++            "name": "counter_deltas",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "counter_deltas",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/counter_deltas"
++            ],
++            "exit_code": 0,
++            "log": "counter_deltas.log",
++            "log_sha256": "f41c14f2a866171d7ea78b5d0b5109326b734ec1e3e395db16a17fe1b9316167"
++          },
++          {
++            "name": "interval_limit_20000",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "interval_limit_20000",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/interval_limit_20000"
++            ],
++            "exit_code": 0,
++            "log": "interval_limit_20000.log",
++            "log_sha256": "0e657cefb1b4f142ea225849ae2cd11aa233d8a30a42a0e2fd4afa15d53aaa0d"
++          },
++          {
++            "name": "menu_start_false",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "menu_start_false",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/menu_start_false"
++            ],
++            "exit_code": 0,
++            "log": "menu_start_false.log",
++            "log_sha256": "6b2dbbaa92442fe6cf51b1127fdfadcca7d45eb5e83d1cf40ce1fe14d9315ee7"
++          },
++          {
++            "name": "menu_start_true",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "menu_start_true",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/menu_start_true"
++            ],
++            "exit_code": 0,
++            "log": "menu_start_true.log",
++            "log_sha256": "78639c739eade8b9b2e1aeab103cf7e6e9caa71b838eeacabd906fb6b89c432c"
++          },
++          {
++            "name": "menu_off_false",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "menu_off_false",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/menu_off_false"
++            ],
++            "exit_code": 0,
++            "log": "menu_off_false.log",
++            "log_sha256": "f38b025ea19980a866894b035c3c40152cc3ec7458227b27847c51c6fd00b8f0"
++          },
++          {
++            "name": "menu_off_true",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "menu_off_true",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/menu_off_true"
++            ],
++            "exit_code": 0,
++            "log": "menu_off_true.log",
++            "log_sha256": "018d8466c1b1b029fe7cf08ac5887e63ddbb8427051a8141b1b6d9ff24044618"
++          },
++          {
++            "name": "dx9host_fallback",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "dx9host_fallback",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/dx9host_fallback"
++            ],
++            "exit_code": 0,
++            "log": "dx9host_fallback.log",
++            "log_sha256": "a22bbbc026e6cace2788e2f502af7aac5377dc0ec08f5af2da0e1114e3c72d47"
++          },
++          {
++            "name": "start_active_noop",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "start_active_noop",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/start_active_noop"
++            ],
++            "exit_code": 0,
++            "log": "start_active_noop.log",
++            "log_sha256": "09308b64a9f03f408f9b61f8a7db6b9eb5b6b8ea6500154485f9fa706cda0a0d"
++          },
++          {
++            "name": "file_failure_logs_only",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "file_failure_logs_only",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/file_failure_logs_only"
++            ],
++            "exit_code": 0,
++            "log": "file_failure_logs_only.log",
++            "log_sha256": "57dbec54cf990829be6a7c3bba3d42d03b273e6b77272f70c55146037b970fc1"
++          },
++          {
++            "name": "file_path_resolution",
++            "command": [
++              "/tmp/lemmylevni116-evidence/A5/c2/measure114",
++              "file_path_resolution",
++              "/tmp/lemmylevni116-evidence/A5/c2/cases/file_path_resolution"
++            ],
++            "exit_code": 0,
++            "log": "file_path_resolution.log",
++            "log_sha256": "2af4b8e9b5a246010230592cf67d20e324ae74048461b395a029044d732620c1"
++          }
++        ],
++        "expected_cases": [
++          "statistics_600",
++          "collect_600",
++          "inactive_no_lock_write",
++          "deadline_false",
++          "deadline_true",
++          "counter_deltas",
++          "interval_limit_20000",
++          "menu_start_false",
++          "menu_start_true",
++          "menu_off_false",
++          "menu_off_true",
++          "dx9host_fallback",
++          "start_active_noop",
++          "file_failure_logs_only",
++          "file_path_resolution"
++        ],
++        "actual_cpp_present": true,
++        "windows_executed": false,
++        "hardware_gpu_executed": false,
++        "game_executed": false,
++        "source_sha256": {
++          "OptiScaler/telemetry/LemmylevniMeasure.cpp": "df960e53cbd81ddc8cfd8b17d9387e02c5e1dd82e9b16b2032d732d048e4377f",
++          "OptiScaler/LogFilePath.h": "754ccdc402924b76c1dec5cafd84bbb131077b4163738b4dd7b7fdac15332091",
++          "OptiScaler/Logger.cpp": "9ba86c56f6f2f2a07b8115e26a851ed96ecd1da794851fc9f1e17d9b8da0fad1",
++          "OptiScaler/resource.h": "ed1397f69e8adbc9244b1289107eec3702ca2fb598126faac246375694b9bed2",
++          "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
++          "OptiScaler/telemetry/MfgTelemetry.h": "79f28a0417ec8a4e8b17ea32d1babfcde92e87727abc7e80d1cfb8f9d065a2f9",
++          "OptiScaler/menu/MfgTelemetryMenu.h": "cd097fd5012203454f40e55dde74872698f1d13479aaf1ca2da8338b802b57d0",
++          "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
++          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++          "tests/measure114.cpp.in": "7f9bc70269adc342b3153a3f7ef63a3e373546c5e8920b7c22b284a2a61d3694",
++          "tests/test_measure114.py": "1b2643b314f5210440e79523e11eb8a8a22c06636f017ab33d4440ba1fd2034f"
++        },
++        "boundary_algorithms_reimplemented": false,
++        "imgui_scope": "Actual four ImGui units and full MfgTelemetryMenu.h; stb test rasterizer, no platform renderer.",
++        "declaration_only_syntax": {
++          "exit_code": 0,
++          "behavioral_acceptance": false
++        },
++        "source_unchanged": true,
++        "cases_passed": 15,
++        "cases_failed": 0,
++        "cases_not_executed": 0,
++        "fixture_sha256": {
++          "measure114.cpp": "f620b2ef686163e4684a734f9db10f88c978c00b93df82f8c5745cb14a5c39cd",
++          "declaration-only.cpp": "80a42ec317816df806d39ac1a92481fee9831d47fdc90c715d78d0883b99b91b",
++          "imconfig-test.h": "5e21a540f5281d390adf3775244360d89963ee1c93a0c520c880ffd7a6c41576",
++          "stubs/measure-declarations.h": "1318db773f6f8a52db2abf57fb0deadc3ec8ea8c9ca050464bb9796e55815b3c",
++          "stubs/Util.h": "50db0949882ba67534218572f41aa942f263fb91223b164165618c5134b7cc61",
++          "stubs/pch.h": "008c984f385ed7be0ee060ad1f5a4b2df4fd4f2ddeaf61c1f9df04dc51df187a",
++          "stubs/Config.h": "c9a471a5cf8acaa64d1d15cbc8d53235e424cff181ef372585840afc47166948",
++          "stubs/dlssnr/amd/AmdBridge.h": "5c1e0fd5a0c60351104f19919648b337007ba854ccc2abe6eb82732ad19dfbd9"
++        }
++      }
++    },
++    {
++      "path": "m1/results.json",
++      "bytes": 11073,
++      "sha256": "4d2a7ced5dda57f95bf0362b5c33e51150be843b6807bf0f01c33e3002a6bffe",
++      "result": {
++        "schema": 1,
++        "passed": true,
++        "baseline_commit": "ddf833d7b8026c82d683fbb6d6852174d90c1675",
++        "baseline_tree": "e3af139eb445edd895581c95d68dccfac86e5bbe",
++        "working_head": "8575577148897b100ba0ffc93ebfa19d87c81c7a",
++        "source_sha256": {
++          "OptiScaler/menu/menu_common.cpp": "b99dfb3ef3c7b1f6a5b48eec472b8d1d36a1a5dde04fb8e55441e75850ad0d47",
++          "OptiScaler/telemetry/LemmylevniMeasure.cpp": "df960e53cbd81ddc8cfd8b17d9387e02c5e1dd82e9b16b2032d732d048e4377f",
++          "OptiScaler/menu/menu_common.h": "0dacadad32d10554f555f1a0c0572f24b058d77ce0d05a3dcf3a34773f9a8157",
++          "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
++          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++          "OptiScaler/menu/LemmylevniStall.h": "be6565360e7b84294b4768dca93c2c6eb78ba772716abd00c59f1227a13f377b",
++          "OptiScaler/menu/PresentRateMeter.h": "7086748e8bd223d6df07c803971d862a32e2d727a797adacb56e7f64b8615398",
++          "OptiScaler/diagnostics/TrySnapshot.h": "0975aae3634e27a569965052027a031d768ad64bd330e1d933a095a51d887ef1",
++          "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
++          "OptiScaler/telemetry/MfgTelemetry.h": "79f28a0417ec8a4e8b17ea32d1babfcde92e87727abc7e80d1cfb8f9d065a2f9",
++          "OptiScaler/LogFilePath.h": "754ccdc402924b76c1dec5cafd84bbb131077b4163738b4dd7b7fdac15332091",
++          "OptiScaler/menu/MfgTelemetryMenu.h": "cd097fd5012203454f40e55dde74872698f1d13479aaf1ca2da8338b802b57d0",
++          "tests/test_measure114.py": "1b2643b314f5210440e79523e11eb8a8a22c06636f017ab33d4440ba1fd2034f",
++          "tests/measure114.cpp.in": "7f9bc70269adc342b3153a3f7ef63a3e373546c5e8920b7c22b284a2a61d3694",
++          "tests/test_measure_experimental115.py": "faaa3b0099858df46d7bfbb17f0eca16a6eee75dc21b5874b7d2cb8a6b064558"
++        },
++        "compile": [
++          {
++            "exit_code": 0,
++            "log": "imgui-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "imgui-compile"
++          },
++          {
++            "exit_code": 0,
++            "log": "imgui_draw-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "imgui_draw-compile"
++          },
++          {
++            "exit_code": 0,
++            "log": "imgui_tables-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "imgui_tables-compile"
++          },
++          {
++            "exit_code": 0,
++            "log": "imgui_widgets-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "imgui_widgets-compile"
++          },
++          {
++            "exit_code": 0,
++            "log": "reference-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "reference-compile"
++          },
++          {
++            "exit_code": 0,
++            "log": "reference-link.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "reference-link"
++          },
++          {
++            "exit_code": 0,
++            "log": "current-compile.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "current-compile"
++          },
++          {
++            "exit_code": 0,
++            "log": "current-link.log",
++            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++            "name": "current-link"
++          }
++        ],
++        "reference_red": {
++          "exit_code": 1,
++          "log": "reference-overlay-deadline.log",
++          "sha256": "19cc4960fca1e3980256bc49263a215fa78adf8d0c346bb1e6fa805c8eff6afa",
++          "name": "reference-overlay-deadline",
++          "case": "overlay-deadline",
++          "passed": false,
++          "evidence": {
++            "frames": 3593,
++            "requested_duration_ms": 60000,
++            "frame_interval_ms": 16.7,
++            "elapsed_ms": 60003.1,
++            "active": true,
++            "summary_empty": true,
++            "summary_lines": 0,
++            "summary_headers_logged": 0,
++            "summary_files": 0,
++            "measure_entries": 0,
++            "finish_entries": 0,
++            "common_present_entries": 0,
++            "stall_presents": 0,
++            "recorded_intervals": 0,
++            "minimum_calls_per_frame": 0,
++            "maximum_calls_per_frame": 0,
++            "active_before_deadline": true,
++            "finished_output_stable": false
++          },
++          "expected_failure_reproduced": true
++        },
++        "source_contracts": [
++          {
++            "case": "overlay_false_else_byte_identical",
++            "passed": true,
++            "reference_sha256": "bc356339189030a6cec4a657f3f3121d99ef9e62c131d12e3af799725e76d452",
++            "current_sha256": "bc356339189030a6cec4a657f3f3121d99ef9e62c131d12e3af799725e76d452"
++          },
++          {
++            "case": "existing_present_byte_identical",
++            "passed": true,
++            "reference_sha256": "1f319ed347ec89d0ba097c658fee191ff675b1a8a07cf446020c1ed0db121e8b",
++            "current_sha256": "1f319ed347ec89d0ba097c658fee191ff675b1a8a07cf446020c1ed0db121e8b"
++          }
++        ],
++        "cases": [
++          {
++            "exit_code": 0,
++            "log": "current-overlay-deadline.log",
++            "sha256": "cf726c012096c10f030879128908a73b2924ec56ddae03b608e9760653efcc55",
++            "name": "current-overlay-deadline",
++            "case": "overlay-deadline",
++            "passed": true,
++            "evidence": {
++              "frames": 3600,
++              "requested_duration_ms": 60000,
++              "frame_interval_ms": 16.7,
++              "elapsed_ms": 60120,
++              "active": false,
++              "summary_empty": false,
++              "summary_lines": 7,
++              "summary_headers_logged": 1,
++              "summary_files": 1,
++              "measure_entries": 3600,
++              "finish_entries": 1,
++              "common_present_entries": 0,
++              "stall_presents": 3600,
++              "recorded_intervals": 3593,
++              "minimum_calls_per_frame": 1,
++              "maximum_calls_per_frame": 1,
++              "active_before_deadline": true,
++              "finished_output_stable": true
++            }
++          },
++          {
++            "exit_code": 0,
++            "log": "current-overlay-frame-once.log",
++            "sha256": "df34b210e2709f3d9385b63ae7bfa815c0e675279be8d87b49b0b313cc2bd0a9",
++            "name": "current-overlay-frame-once",
++            "case": "overlay-frame-once",
++            "passed": true,
++            "evidence": {
++              "frames": 256,
++              "requested_duration_ms": 60000,
++              "frame_interval_ms": 16.7,
++              "elapsed_ms": 4275.2,
++              "active": true,
++              "summary_empty": true,
++              "summary_lines": 0,
++              "summary_headers_logged": 0,
++              "summary_files": 0,
++              "measure_entries": 256,
++              "finish_entries": 0,
++              "common_present_entries": 0,
++              "stall_presents": 256,
++              "recorded_intervals": 256,
++              "minimum_calls_per_frame": 1,
++              "maximum_calls_per_frame": 1,
++              "active_before_deadline": false,
++              "finished_output_stable": false
++            }
++          },
++          {
++            "exit_code": 0,
++            "log": "current-overlay-off-existing-present.log",
++            "sha256": "4bc11e9f3a92a3987eaefa932f4faedf23f5538c6866de6bc21030cc8cbea170",
++            "name": "current-overlay-off-existing-present",
++            "case": "overlay-off-existing-present",
++            "passed": true,
++            "evidence": {
++              "frames": 3600,
++              "requested_duration_ms": 60000,
++              "frame_interval_ms": 16.7,
++              "elapsed_ms": 60120,
++              "active": false,
++              "summary_empty": false,
++              "summary_lines": 7,
++              "summary_headers_logged": 1,
++              "summary_files": 1,
++              "measure_entries": 3600,
++              "finish_entries": 1,
++              "common_present_entries": 3600,
++              "stall_presents": 3600,
++              "recorded_intervals": 3593,
++              "minimum_calls_per_frame": 1,
++              "maximum_calls_per_frame": 1,
++              "active_before_deadline": true,
++              "finished_output_stable": true
++            }
++          },
++          {
++            "exit_code": 0,
++            "log": "current-overlay-off-no-fg-fallback.log",
++            "sha256": "38b02118a5b865d428644c7ac2325088d34977352971dfda492cac0c60e80fad",
++            "name": "current-overlay-off-no-fg-fallback",
++            "case": "overlay-off-no-fg-fallback",
++            "passed": true,
++            "evidence": {
++              "frames": 3600,
++              "requested_duration_ms": 60000,
++              "frame_interval_ms": 16.7,
++              "elapsed_ms": 60120,
++              "active": false,
++              "summary_empty": false,
++              "summary_lines": 7,
++              "summary_headers_logged": 1,
++              "summary_files": 1,
++              "measure_entries": 3600,
++              "finish_entries": 1,
++              "common_present_entries": 3600,
++              "stall_presents": 3600,
++              "recorded_intervals": 3593,
++              "minimum_calls_per_frame": 1,
++              "maximum_calls_per_frame": 1,
++              "active_before_deadline": true,
++              "finished_output_stable": true
++            }
++          }
++        ],
++        "expected_cases": [
++          "overlay-deadline",
++          "overlay-frame-once",
++          "overlay-off-existing-present",
++          "overlay-off-no-fg-fallback"
++        ],
++        "actual_algorithms": [
++          "MenuCommon::Present",
++          "MenuCommon::UpdateRenderTiming",
++          "LemmylevniMeasure.cpp",
++          "LemmylevniStall.h",
++          "Recorder",
++          "ImGui"
++        ],
++        "entry_count_method": "GCC -finstrument-functions; actual Measure::Present / Finish / MenuCommon::Present addresses",
++        "cpu_boundaries": [
++          "actual Config/State field declarations with local storage",
++          "monotonic test clock",
++          "Windows module pin returns false: lifetime watcher not launched",
++          "native input unreachable with null handle",
++          "GPU type-only declaration"
++        ],
++        "boundary_algorithms_reimplemented": false,
++        "windows_executed": false,
++        "hardware_gpu_executed": false,
++        "game_executed": false,
++        "production_methods_sha256": {
++          "reference": {
++            "@@MENU_STORAGE@@": "deea45468c2522e227153ee73d5d41ca99a7a8a6198c7d6e983ce47fc5d3b060",
++            "@@TIMING_STORAGE@@": "b56315ee7169e7c780bbdbe97ced68c23d713d84db7e0665ff72e39401aca4e5",
++            "@@VERSION_CONTEXT@@": "3fdcd3d4b045abd6931ce1564a1f04b5543b19700334ebb20e1733a556d4c4d5",
++            "@@RENDER_CONTEXT@@": "5fdca860cd9597cf3bafee8dac9e444a3a84ff16e83996dbee412cd02b498716",
++            "@@FG_FRAME_TIME@@": "b856160bdac7e629edcdd9d9eeff85fdc32c59c9e6f2791ee7e6ec733fe20736",
++            "@@MENU_PRESENT@@": "1f319ed347ec89d0ba097c658fee191ff675b1a8a07cf446020c1ed0db121e8b",
++            "@@UPDATE_RENDER_TIMING@@": "d73071a0c7df7bf5dd078b5ba43912df2cce102e3940d30dfb975265e0f124b5"
++          },
++          "current": {
++            "@@MENU_STORAGE@@": "deea45468c2522e227153ee73d5d41ca99a7a8a6198c7d6e983ce47fc5d3b060",
++            "@@TIMING_STORAGE@@": "b56315ee7169e7c780bbdbe97ced68c23d713d84db7e0665ff72e39401aca4e5",
++            "@@VERSION_CONTEXT@@": "3fdcd3d4b045abd6931ce1564a1f04b5543b19700334ebb20e1733a556d4c4d5",
++            "@@RENDER_CONTEXT@@": "5fdca860cd9597cf3bafee8dac9e444a3a84ff16e83996dbee412cd02b498716",
++            "@@FG_FRAME_TIME@@": "b856160bdac7e629edcdd9d9eeff85fdc32c59c9e6f2791ee7e6ec733fe20736",
++            "@@MENU_PRESENT@@": "1f319ed347ec89d0ba097c658fee191ff675b1a8a07cf446020c1ed0db121e8b",
++            "@@UPDATE_RENDER_TIMING@@": "187de34495b15d98ad1eff2299f578515e53635b6f1df81a02ab974e6058f4f5"
++          }
++        },
++        "test_helper_sha256": "fc4180d45e5062a99603178eb3ee3b13a4416de9d771760d56918f62b22af166",
++        "source_unchanged": true,
++        "behavioral_passed": 4,
++        "behavioral_failed": 0,
++        "behavioral_not_executed": 0,
++        "source_contracts_passed": 2,
++        "current_total_passed": 6,
++        "current_total_expected": 6
++      }
++    },
++    {
++      "path": "hooks/results.json",
++      "bytes": 24060,
++      "sha256": "307eb3f5f63ed9c3fc022276b2048480196596fc67fa0ecb6d4fc5d1cb6f5fbd",
++      "result": {
++        "schema": 1,
++        "passed": true,
++        "expected_cases": 42,
++        "cases": [
++          {
++            "name": "admission-no-frame",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 0,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 0,
++              "pending_total": 0,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-pending-first",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 1,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 1,
++              "pending_total": 1,
++              "returned": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-pending-throttled",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 1,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 2,
++              "pending_total": 2,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-pending-repeat-frame",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 0,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 1,
++              "pending_total": 1,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-pending-log-boundary",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 1,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 601,
++              "pending_total": 3,
++              "returned": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-pending-priority",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 1,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 1,
++              "pending_total": 1,
++              "returned": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-delayed-first",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 1,
++              "delayed_total": 1,
++              "fallback_total": 0,
++              "last_frame": 1,
++              "pending_total": 0,
++              "returned": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-delayed-throttled",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 1,
++              "delayed_total": 2,
++              "fallback_total": 0,
++              "last_frame": 2,
++              "pending_total": 0,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-delayed-ineligible-usable",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 0,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 1,
++              "pending_total": 0,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-withheld-first",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 1,
++              "delayed_total": 0,
++              "fallback_total": 1,
++              "last_frame": 1,
++              "pending_total": 0,
++              "returned": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-withheld-throttled",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 1,
++              "delayed_total": 0,
++              "fallback_total": 2,
++              "last_frame": 2,
++              "pending_total": 0,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-ready",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 0,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 1,
++              "pending_total": 0,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-eligible-no-fg",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 0,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 1,
++              "pending_total": 0,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-ineligible-fg",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 0,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 1,
++              "pending_total": 0,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-duplicate-reason-change",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 0,
++              "delayed_total": 1,
++              "fallback_total": 0,
++              "last_frame": 7,
++              "pending_total": 0,
++              "returned": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "admission-active-count",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": true,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "before_record_verified": 1,
++              "count_entries": 1,
++              "delayed_total": 0,
++              "fallback_total": 0,
++              "last_frame": 1,
++              "pending_total": 1,
++              "returned": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "measure-default-off-count",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              3,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "count_entries": 1,
++              "instrumentation_positive_control": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-ready",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 0,
++              "log_calls": 1,
++              "readback_calls": 1,
++              "ready_at_cut_prefix": 1,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-ready-suppressed-log",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 0,
++              "log_calls": 0,
++              "readback_calls": 1,
++              "ready_at_cut_prefix": 1,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-late-fence",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 1,
++              "log_calls": 1,
++              "readback_calls": 0,
++              "ready_at_cut_prefix": 0,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-late-readback",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 1,
++              "log_calls": 1,
++              "readback_calls": 1,
++              "ready_at_cut_prefix": 0,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-producer-ready",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 0,
++              "log_calls": 1,
++              "readback_calls": 1,
++              "ready_at_cut_prefix": 1,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-producer-late",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 1,
++              "log_calls": 1,
++              "readback_calls": 0,
++              "ready_at_cut_prefix": 0,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-current-scene",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 0,
++              "log_calls": 1,
++              "readback_calls": 1,
++              "ready_at_cut_prefix": 1,
++              "scene_serial": 9
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-foreign-scene",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 0,
++              "log_calls": 1,
++              "readback_calls": 1,
++              "ready_at_cut_prefix": 1,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-not-ordered",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 0,
++              "late_at_cut_prefix": 0,
++              "log_calls": 0,
++              "readback_calls": 0,
++              "ready_at_cut_prefix": 0,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-not-f5",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 0,
++              "late_at_cut_prefix": 0,
++              "log_calls": 0,
++              "readback_calls": 0,
++              "ready_at_cut_prefix": 0,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-unproven",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 0,
++              "late_at_cut_prefix": 0,
++              "log_calls": 0,
++              "readback_calls": 0,
++              "ready_at_cut_prefix": 0,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-active-ready",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": true,
++            "totals": [
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 0,
++              "log_calls": 1,
++              "readback_calls": 1,
++              "ready_at_cut_prefix": 1,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "cut-removed-fence",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "cut_prefix_calls": 1,
++              "late_at_cut_prefix": 1,
++              "log_calls": 1,
++              "readback_calls": 0,
++              "ready_at_cut_prefix": 0,
++              "scene_serial": 0
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-no-present",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 0,
++              "log_calls": 0,
++              "watch_steps": 2
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-below-threshold",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 0,
++              "log_calls": 0,
++              "watch_steps": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-snapshot-onset",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 1,
++              "log_calls": 1,
++              "watch_steps": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-unavailable-onset",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 1,
++              "log_calls": 1,
++              "watch_steps": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-snapshot-held",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 1,
++              "log_calls": 1,
++              "watch_steps": 3
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-unavailable-held",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 1,
++              "log_calls": 1,
++              "watch_steps": 3
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-snapshot-recovered",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 1,
++              "log_calls": 2,
++              "watch_steps": 2
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-unavailable-recovered",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 1,
++              "log_calls": 2,
++              "watch_steps": 2
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-snapshot-second-onset",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              2,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 2,
++              "log_calls": 3,
++              "watch_steps": 3
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-unavailable-second-onset",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              2,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 2,
++              "log_calls": 3,
++              "watch_steps": 3
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-active-onset",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": true,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              1,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 1,
++              "log_calls": 1,
++              "watch_steps": 1
++            },
++            "errors": [],
++            "exit_code": 0
++          },
++          {
++            "name": "stall-recovery-without-onset",
++            "passed": true,
++            "legacy_behavior_passed": true,
++            "active": false,
++            "totals": [
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0,
++              0
++            ],
++            "details": {
++              "expected_stall_count": 0,
++              "log_calls": 0,
++              "watch_steps": 2
++            },
++            "errors": [],
++            "exit_code": 0
++          }
++        ],
++        "source_commit": "8575577148897b100ba0ffc93ebfa19d87c81c7a",
++        "source_sha256": {
++          "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
++          "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
++          "OptiScaler/dlssnr/backend/LegacyFrameHistory.h": "f19e43c4c174873f43e75eda806b4897457ed668e9102e27c2d12b464b1a0ec0",
++          "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8",
++          "OptiScaler/dlssnr/amd/PresentExperimental.h": "f0858a08b2dea7976e6161e8b292de6f2f1c3e1eafbcb67ab1d2a71699658914",
++          "OptiScaler/menu/LemmylevniStall.h": "be6565360e7b84294b4768dca93c2c6eb78ba772716abd00c59f1227a13f377b",
++          "OptiScaler/diagnostics/TrySnapshot.h": "0975aae3634e27a569965052027a031d768ad64bd330e1d933a095a51d887ef1"
++        },
++        "test_sha256": {
++          "test_measure_hooks114.py": "2d4196faecd1b8ab2a00b75333a5843fadba121280f1d31d212572af3c731aa7",
++          "measure_hooks114.cpp.in": "d5579f40a1cebc2d01c52573a22fe63611dc694a70bc168143a01f5222e3f6ce"
++        },
++        "extraction_sha256": {
++          "cut_block": "8ed09f55d08633593884c6d7dc3febaa4eedcc174d4cb200a926841798c4db83",
++          "stall_watch": "93f0e4231b401e5312d8fbdffa831edc41eb00b5f44e805fdbb884d8eb1ad31e",
++          "compiled_unit": "1949b6d1b05bee896dce324ac230a3f5806fcfc8a155c27af6f8a4366fa5af20"
++        },
++        "build": {
++          "command": [
++            "c++",
++            "-std=c++20",
++            "-O0",
++            "-g",
++            "-fno-inline",
++            "-finstrument-functions",
++            "-pthread",
++            "-I",
++            "/workspace/lemmylevni-src",
++            "-I",
++            "/workspace/lemmylevni-src/OptiScaler",
++            "/tmp/lemmylevni116-evidence/A5/hooks/measure_hooks114.cpp",
++            "-o",
++            "/tmp/lemmylevni116-evidence/A5/hooks/measure_hooks114"
++          ],
++          "exit_code": 0
++        },
++        "instrumentation": "GCC/Clang function-entry observer on the unchanged real Measure::Count",
++        "controlled_boundaries": [
++          "cut queue/fence/readback",
++          "cut/log-throttle return",
++          "Sleep/clock/Win32",
++          "log sink"
++        ],
++        "windows_executed": false,
++        "physical_gpu_executed": false,
++        "source_unchanged": true,
++        "passed_cases": 42,
++        "failed_cases": 0
++      }
++    },
++    {
++      "path": "foveation/report.json",
++      "bytes": 6532,
++      "sha256": "e9535c2d0ec03962a29ebab3c6169442a714a8e97332293b9b7d1721af5b1592",
++      "result": {
++        "passed": true,
++        "kind": "Üretim bağlantısı CPU regresyonu",
++        "real_gpu_test": false,
++        "provider_executed": false,
++        "scope": "Frame odaklı giriş, NR kayıt/tüketici, geri açma, gerçek gönderim sonrası model kimliği ve süre yayımı; GPU/provider sınırları modellenir.",
++        "production_sha256": "86a15cf96bc1c6a07b326dc7d1dffdb179019152f6667c51927f029d516008d0",
++        "source_sha256": "f0858a08b2dea7976e6161e8b292de6f2f1c3e1eafbcb67ab1d2a71699658914",
++        "submission_tls_sha256": "a982cb660cb9b4cd741c313ea7189de3670d88c5f2b4a6acbd703da191990d89",
++        "submission_tls_unchanged": true,
++        "source_unchanged": true,
++        "compile_exit": 0,
++        "cases": [
++          {
++            "case": "first-engine-frame",
++            "exit": 0,
++            "output": "PASS first-engine-frame (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "first-engine-frame-public",
++            "exit": 0,
++            "output": "PASS first-engine-frame-public (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "daniel-public-reduced",
++            "exit": 0,
++            "output": "PASS daniel-public-reduced (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "daniel-no-substitution",
++            "exit": 0,
++            "output": "PASS daniel-no-substitution (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "off",
++            "exit": 0,
++            "output": "PASS off (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "unsupported",
++            "exit": 0,
++            "output": "PASS unsupported (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "owned-legacy-transports",
++            "exit": 0,
++            "output": "PASS owned-legacy-transports (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "always-drs",
++            "exit": 0,
++            "output": "PASS always-drs (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "reduced",
++            "exit": 0,
++            "output": "PASS reduced (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "nr-off",
++            "exit": 0,
++            "output": "PASS nr-off (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "record-refused",
++            "exit": 0,
++            "output": "PASS record-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "consumer-refused",
++            "exit": 0,
++            "output": "PASS consumer-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "warp-refused",
++            "exit": 0,
++            "output": "PASS warp-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "unwarp-refused",
++            "exit": 0,
++            "output": "PASS unwarp-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "invalid-flow",
++            "exit": 0,
++            "output": "PASS invalid-flow (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "provider-throws",
++            "exit": 0,
++            "output": "PASS provider-throws (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "same-profile",
++            "exit": 0,
++            "output": "PASS same-profile (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "profile-change",
++            "exit": 0,
++            "output": "PASS profile-change (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "resize",
++            "exit": 0,
++            "output": "PASS resize (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "toggle",
++            "exit": 0,
++            "output": "PASS toggle (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "telemetry-source-toggle",
++            "exit": 0,
++            "output": "PASS telemetry-source-toggle (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "telemetry-same-source",
++            "exit": 0,
++            "output": "PASS telemetry-same-source (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "telemetry-old-epoch",
++            "exit": 0,
++            "output": "PASS telemetry-old-epoch (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "telemetry-failed-neural-keeps-flow",
++            "exit": 0,
++            "output": "PASS telemetry-failed-neural-keeps-flow (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "telemetry-gpu-log-rate",
++            "exit": 0,
++            "output": "PASS telemetry-gpu-log-rate (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-after-submit",
++            "exit": 0,
++            "output": "PASS model-after-submit (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-read-failed",
++            "exit": 0,
++            "output": "PASS model-read-failed (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-measure-off",
++            "exit": 0,
++            "output": "PASS model-measure-off (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-consumer-refused",
++            "exit": 0,
++            "output": "PASS model-consumer-refused (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-enqueue-rejected",
++            "exit": 0,
++            "output": "PASS model-enqueue-rejected (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-zero-real-passes",
++            "exit": 0,
++            "output": "PASS model-zero-real-passes (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-legacy-info",
++            "exit": 0,
++            "output": "PASS model-legacy-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-partial-info",
++            "exit": 0,
++            "output": "PASS model-partial-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-submit-throws",
++            "exit": 0,
++            "output": "PASS model-submit-throws (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-failed-info",
++            "exit": 0,
++            "output": "PASS model-failed-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          },
++          {
++            "case": "model-short-info",
++            "exit": 0,
++            "output": "PASS model-short-info (CPU; GPU ve sağlayıcı sınırları modellenmiştir)\n"
++          }
++        ]
++      }
++    },
++    {
++      "path": "c2/removed-artifacts.json",
++      "bytes": 843,
++      "sha256": "0fef4aaa990a11a3dc47d532c49d245c9fdfab6b3d738c1c9c085b1479131ef8",
++      "result": [
++        {
++          "file": "imgui.o",
++          "bytes": 7617184,
++          "sha256": "fe259b2fae4a1c3a31b7f6f7515e7dc529d73222743bd377ea6d3a343ca5cc8d"
++        },
++        {
++          "file": "imgui_draw.o",
++          "bytes": 3540592,
++          "sha256": "0395f83017f1698e666708f15c8d4f9aa93d1574304d17fed8a9aaa5151ce17a"
++        },
++        {
++          "file": "imgui_tables.o",
++          "bytes": 1906368,
++          "sha256": "466edd7f716858f0b9b3ecdd5e5703e3382d03410ddfe9e31f8398e408564c64"
++        },
++        {
++          "file": "imgui_widgets.o",
++          "bytes": 3776128,
++          "sha256": "7ba4f5e692fc75178da4ca7d726e229f7d58884bca71076dcc3189c973e15892"
++        },
++        {
++          "file": "measure114",
++          "bytes": 15687112,
++          "sha256": "35e735eb8398a6eb2b9ab08ae081762550ec9c04f564b099173d52830cb8f6b2"
++        },
++        {
++          "file": "measure114.o",
++          "bytes": 12229512,
++          "sha256": "69d7718a40b6ddfba63e6d6cbc8a8998dfae0bc95692fcb4b3e304d3992bb24b"
++        }
++      ]
++    },
++    {
++      "path": "hooks/removed-artifacts.json",
++      "bytes": 146,
++      "sha256": "fd2feb9b79586c670f6c925416b21ca0f56671eaa7440ab29a1e363c2dc34b4d",
++      "result": [
++        {
++          "file": "measure_hooks114",
++          "bytes": 614368,
++          "sha256": "db4cb10b1cd243f8131f665bc24520e5ce351d51e71a6df6c7923e4bc6b73d1b"
++        }
++      ]
++    },
++    {
++      "path": "foveation/removed-artifacts.json",
++      "bytes": 294,
++      "sha256": "6e997640bca8c77a56f7b2d75ebfd3248ee24ba5ff16fb48bd1f77c62dcc58e3",
++      "result": [
++        {
++          "file": "foveation-present",
++          "bytes": 977864,
++          "sha256": "1219f274ea8d47c12b1bb0984082f615e020937795f1d01d19d5ba283acd3680"
++        },
++        {
++          "file": "foveation-present.cpp",
++          "bytes": 64051,
++          "sha256": "779c0e12e3abf379b5a057c1b258a512336e2a467845e481dbcbd04b5824c1ba"
++        }
++      ]
++    }
++  ],
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false
++}
+diff --git a/tests/foveation_present_fixture.cpp.in b/tests/foveation_present_fixture.cpp.in
+index c38b467366bf23eaabb2f7bb27d2fc3fc8a335e7..b7a03acf6df986f638eea96353fd6e0c4f90a311 100644
+--- a/tests/foveation_present_fixture.cpp.in
++++ b/tests/foveation_present_fixture.cpp.in
+@@ -80,6 +80,11 @@ void TestGpuLog(const char*,std::uint64_t,std::uint64_t,bool,bool flowKnown,doub
+ }
+ #define LOG_INFO(...) TestGpuLog(__VA_ARGS__)
+ #define LOG_WARN(...) ((void)0)
++// These extraction cases have no DX9-host measurement. The A5 fixture links
++// the real collector and exercises that route separately.
++void Lemmylevni::Measure::RecordFgGpuNeural(double, double) {
++    throw std::logic_error("non-DX9-host frame reached the FG-GPU collector");
++}
+ void Check(int value){if(value)throw std::runtime_error("GPU boundary refused");}
+ namespace AmdPreSr {
+ struct Frame {ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr; UINT width=0,height=0; bool reset=false;
+@@ -299,7 +304,8 @@ struct Context {
+         output=result;
+         return modified;
+     }
+-    void TelemetryStep(DlssNr::LegacyFrame::SourceStamp source){
++    void TelemetryStep(DlssNr::LegacyFrame::SourceStamp source,
++                       DlssNr::LegacyFrame::Transport transport = DlssNr::LegacyFrame::Transport::Dx12){
+ // @@PRODUCTION_TELEMETRY@@
+     }
+ };
+diff --git a/tests/measure114.cpp.in b/tests/measure114.cpp.in
+index ce3625507d219ec856b185a63e122663e2e97616..77195ff63ba2bdf50cac6ee9f960c7293dcc3d6e 100644
+--- a/tests/measure114.cpp.in
++++ b/tests/measure114.cpp.in
+@@ -2,6 +2,7 @@
+ // Only operating-system, Config storage and log output boundaries are supplied.
+ #include "pch.h"
+ #include "@@MEASURE_CPP@@"
++#include <resource.h>
+ #include <menu/MfgTelemetryMenu.h>
+ #include <menu/LemmylevniFont.h>
+ #include <imgui/imgui_internal.h>
+@@ -11,6 +12,7 @@
+ #include <thread>
+ 
+ namespace Fixture {
++constexpr char SummaryTitle[] = "Lemmylevni " VER_FORK_VERSION " ölçüm";
+ std::filesystem::path executable, directory;
+ std::vector<std::string> logs;
+ AmdPresentExperimental::LegacyGuideSafety::Snapshot guide;
+@@ -28,7 +30,7 @@ std::vector<std::filesystem::path> Files(){
+ }
+ std::string Read(const std::filesystem::path& path){std::ifstream stream(path,std::ios::binary);return {std::istreambuf_iterator<char>(stream),{}};}
+ void Log(std::string text){
+-    if(text.starts_with("Lemmylevni 1.1.6 ölçüm")){
++    if(text.starts_with(SummaryTitle)){
+         summaryLoggedWhileEnabled=Config::Instance()->MfgTelemetryEnabled.value_or_default()&&Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).Enabled();
+         summaryLogSamples=Lemmylevni::Measure::Detail::lastTelemetry.sampleCount;
+     }
+@@ -67,7 +69,7 @@ void CheckFinished(bool previous,bool file=true){
+     std::istringstream lines(Measure::LastSummary());std::string line;std::vector<std::string> all;
+     while(std::getline(lines,line))if(!line.empty())all.push_back(line);
+     Require(all.size()==7,"summary does not have exactly seven lines");
+-    const std::array<std::string,7> prefixes={"Lemmylevni 1.1.6 ölçüm — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: ","Deneysel: "};
++    const std::array<std::string,7> prefixes={std::string(SummaryTitle)+" — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: ","Deneysel: "};
+     for(std::size_t i=0;i<all.size();++i)Require(all[i].starts_with(prefixes[i]),"summary line order or prefix differs");
+     const auto files=Files();Require(files.size()==(file?1u:0u),"unexpected summary file count");
+     if(file){
+@@ -155,14 +157,14 @@ void Menu(bool previous,bool disable){
+     Measure::Present(61000);CheckFinished(previous);
+     if(disable){
+         Require(Measure::Detail::lastTelemetry.sampleCount==0&&!Measure::Detail::lastTelemetry.gameFps.known,"disabled telemetry retained old known samples");
+-        Require(Measure::LastSummary().find("oyun FPS bilinmiyor")!=std::string::npos,"disabled FG was not reported unknown");
++        Require(Measure::LastSummary().find("oyun FPS ort bilinmiyor")!=std::string::npos,"disabled FG was not reported unknown");
+     }else Require(Measure::Detail::lastTelemetry.sampleCount==2,"real menu lost FG samples before Finish");
+ }
+ void HostFallback(){
+     using namespace Lemmylevni;Measure::Start(1000);Seed(Telemetry::Route::Dx9Host,61000);Measure::Present(61000);CheckFinished(false);
+     const auto snapshot=Measure::Detail::lastTelemetry;Require(snapshot.sampleCount==2&&snapshot.gameFps.known,"Dx9Host sampleCount fallback was omitted");
+     Require(!snapshot.generatedFrames.known&&!snapshot.appliedMultiplier.known,"queued frames fabricated generated frames or actual multiplier");
+-    Require(Measure::LastSummary().find("bilinmiyorx")!=std::string::npos,"unknown applied multiplier became a numeric multiplier");
++    Require(Measure::LastSummary().find("FG: XeFG bilinmiyor | oyun FPS ort 6.7 |")!=std::string::npos,"unknown applied multiplier or Dx9Host average is incorrect");
+ }
+ void StartNoop(){
+     using namespace Lemmylevni::Measure;Start(1000);Present(1010);Count(Counter::Stall,3);Start(2000);
+@@ -172,7 +174,7 @@ void StartNoop(){
+ void FileFailure(){
+     Config::Instance()->LogFileName=(directory/"missing-log-parent/custom.log").wstring();executable=directory/"missing-exe-parent/ExampleGame.exe";
+     Lemmylevni::Measure::Start(1000);Finish(1000);CheckFinished(false,false);
+-    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with("Lemmylevni 1.1.6 ölçüm");}),"file failure lost log summary");
++    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with(SummaryTitle);}),"file failure lost log summary");
+ }
+ void FilePaths(){
+     using Lemmylevni::Logging::FilePath;const auto exe=directory/"game/ExampleGame.exe";
+diff --git a/tests/measure_summary116.cpp.in b/tests/measure_summary116.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..2df42fe006cd7abf1936748cde5d440ae5ccfda2
+--- /dev/null
++++ b/tests/measure_summary116.cpp.in
+@@ -0,0 +1,202 @@
++// Production Measure.cpp and PresentExperimental's telemetry block are included
++// verbatim. The completed query payload and clock are controlled GPU/OS boundaries.
++#include "pch.h"
++#include "@@MEASURE_CPP@@"
++#include <dlssnr/backend/LegacyFrameHistory.h>
++
++namespace Fixture {
++std::filesystem::path directory;
++std::vector<std::string> logs;
++double clockMs = 0;
++void Log(std::string text) { logs.push_back(std::move(text)); }
++}
++namespace Util {
++std::filesystem::path ExePath() { return Fixture::directory / "ExampleGame.exe"; }
++double MillisecondsNow() { return Fixture::clockMs; }
++}
++namespace DlssNr::AmdBridge {
++AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus() { return {}; }
++}
++
++namespace Fixture {
++using namespace Lemmylevni;
++using DlssNr::LegacyFrame::SourceStamp;
++using DlssNr::LegacyFrame::Transport;
++struct Device {};
++struct DeviceHandle { Device* Get() { return nullptr; } };
++enum class GuideDetail { Telemetry };
++namespace GuideProgress { struct Scope { explicit Scope(GuideDetail) {} }; }
++
++struct CompletedQueries {
++    unsigned polls = 0;
++    double sampleAt = 0;
++    std::array<std::optional<double>, 2> samples;
++    auto Poll() { ++polls; return std::exchange(samples, {}); }
++    double SampleTime() const { return sampleAt; }
++    bool Init(Device*) { return true; }
++};
++struct FrameTelemetry {
++    DeviceHandle device;
++    CompletedQueries stageTimer {};
++    SourceStamp telemetrySource{1, 1}, timingSource{1, 1};
++    std::uint64_t telemetryEpoch = 7, timingEpoch = 7;
++    Telemetry::ModelIdentity timingModel;
++    bool timingNeuralSubmitted = true, timingUsesF5 = false;
++    double timingLogAt = -1;
++
++    void Step(SourceStamp source, Transport transport) {
++// @@FRAME_TELEMETRY@@
++    }
++
++    void Query(double now, double at, std::optional<double> nr, std::optional<double> flow = {},
++               Transport transport = Transport::Dx9Host) {
++        clockMs = now;
++        stageTimer.sampleAt = at;
++        stageTimer.samples = {nr, flow};
++        Step({1, 1}, transport);
++    }
++};
++
++void Require(bool ok, const std::string& reason) {
++    if (!ok) throw std::runtime_error(reason);
++}
++std::string Finish(double at = 61000) {
++    Measure::Present(at);
++    Require(!Measure::Active.load(), "measurement failed to finish");
++    auto summary = Measure::LastSummary();
++    for (const std::string prefix : {"Lemmylevni ", "FG: ", "NR: "}) {
++        const auto start = summary.find(prefix);
++        Require(start != std::string::npos, "expected summary line absent: " + prefix);
++        std::cout << summary.substr(start, summary.find('\n', start) - start) << '\n';
++    }
++    return summary;
++}
++void Has(const std::string& summary, const std::string& expected) {
++    Require(summary.find(expected) != std::string::npos, "summary missing " + expected);
++}
++void Seed(Telemetry::Route route, std::initializer_list<double> events) {
++    auto& recorder = Telemetry::For(route);
++    recorder.SetContext(116);
++    recorder.SetCounts(116, 4, 4, 4);
++    for (double at : events)
++        recorder.Present(116, at, true, true, 4, true, true, 0);
++}
++void Run(std::string_view name) {
++    Measure::Start(1000);
++    if (name == "unknown_multiplier") {
++        Seed(Telemetry::Route::Dx9Host, {60900, 61000});
++        const auto summary = Finish();
++        Has(summary, "FG: XeFG bilinmiyor |");
++        Require(!Measure::Detail::lastTelemetry.appliedMultiplier.known, "raw applied multiplier became known");
++    } else if (name == "game_fps_mean") {
++        Seed(Telemetry::Route::Native, {2900, 3000});
++        Measure::Present(3000);
++        Measure::Present(5100); // Stale and excluded.
++        Seed(Telemetry::Route::Native, {5900, 5950, 6000});
++        Measure::Present(6000);
++        Seed(Telemetry::Route::Native, {60900, 60925, 60950, 60975, 61000});
++        Has(Finish(), "oyun FPS ort 23.3 |");
++        const auto game = Measure::Detail::lastTelemetry.gameFps;
++        Require(game.known && game.value == 40., "raw final FPS was overwritten by the mean");
++    } else if (name == "game_fps_equal_counts") {
++        Seed(Telemetry::Route::Dx9Host, {2900, 3000});
++        Measure::Present(3000);
++        Seed(Telemetry::Route::Dx9Host, {60900, 61020});
++        Has(Finish(61020), "oyun FPS ort 10.0 |"); // Deadline overshoot is outside the 60 s.
++        const auto late = Measure::Detail::lastTelemetry.gameFps;
++        Require(late.known && std::abs(late.value - 8.333333333333334) < .001, "late raw FPS changed");
++        Measure::Start(70000);
++        Seed(Telemetry::Route::Dx9Host, {72900, 73000});
++        Measure::Present(73000);
++        Seed(Telemetry::Route::Dx9Host, {129800, 130000});
++        Has(Finish(130000), "oyun FPS ort 7.5 |"); // Both snapshots have sampleCount == 2.
++    } else if (name == "game_fps_no_valid_sample") {
++        Seed(Telemetry::Route::Native, {3000});
++        Measure::Present(3000);
++        Seed(Telemetry::Route::Native, {6000, 6020});
++        Measure::Present(6020);
++        Seed(Telemetry::Route::Dx9Host, {60900, 61000});
++        Seed(Telemetry::Route::Native, {61000});
++        Has(Finish(), "oyun FPS ort bilinmiyor |");
++        Require(Measure::Detail::lastTelemetry.sampleCount == 1 &&
++                !Measure::Detail::lastTelemetry.gameFps.known, "final route preference changed");
++    } else if (name == "build_version") {
++        Has(Finish(), "Lemmylevni @@EXPECTED_FORK@@ ölçüm — ExampleGame — ");
++    } else if (name == "fg_gpu_only" || name == "native_nr" || name == "native_nr_zero") {
++        FrameTelemetry frame;
++        frame.Query(1200, 1100, 2.);
++        frame.Query(1300, 1250, 4.);
++        frame.Query(1450, 1400, 8.);
++        frame.Query(1500, 1450, {});
++        Require(frame.stageTimer.polls == 4, "production polled differently from once per frame");
++        Require(std::count_if(logs.begin(), logs.end(), [](const auto& s) {
++            return s.starts_with("FG-GPU-20261115 ");
++        }) == 1, "existing 2 s log throttle changed");
++        const auto normal = name != "fg_gpu_only";
++        if (normal) {
++            Seed(Telemetry::Route::Native, {60900, 61000});
++            Telemetry::For(Telemetry::Route::Native).GpuSample(
++                116, Telemetry::Stage::Neural, name == "native_nr_zero" ? 0. : 7.5, 60950);
++        }
++        Has(Finish(), normal ? (name == "native_nr_zero" ? "NR ms 0.0 |" : "NR ms 7.5 |")
++                            : "NR ms 4.7 (FG-GPU) |");
++        Require(Measure::Detail::lastTelemetry.neuralMs.known == normal, "raw NR source was replaced");
++    } else if (name == "fg_gpu_rejections") {
++        FrameTelemetry frame;
++        frame.Query(1100, 999, 99.); // Submitted before the measurement began.
++        frame.Query(1200, 1150, 99., {}, Transport::Dx9);
++        frame.Query(1300, 1250, 99., {}, Transport::Dx12);
++        frame.timingSource = {2, 1};
++        frame.Query(1400, 1350, 99.);
++        frame.timingSource = {1, 1};
++        --frame.timingEpoch;
++        frame.Query(1500, 1450, 99.);
++        ++frame.timingEpoch;
++        frame.timingNeuralSubmitted = false;
++        frame.Query(1600, 1550, 99., 3.);
++        frame.timingNeuralSubmitted = true;
++        frame.Query(1700, 1650, {}, 3.);
++        frame.Query(1800, 1801, 99.);
++        frame.Query(4200, 2199, 99.);
++        // The GPU timer rejects nonfinite values itself; this is an API boundary control.
++        frame.Query(4300, 4250, std::numeric_limits<double>::quiet_NaN());
++        frame.Query(5000, 4900, 6.);
++        frame.Query(61100, 61010, 99.);
++        Has(Finish(61100), "NR ms 6.0 (FG-GPU) |");
++    } else if (name == "fg_gpu_window_reset") {
++        Config::Instance()->MfgTelemetryEnabled = true;
++        // Current window took ownership of disabled telemetry at Start; the
++        // sample before the next window is delivered after that next Start.
++        FrameTelemetry frame;
++        frame.Query(1200, 1100, 2.);
++        Measure::Start(4000); // Active Start must leave the first sample intact.
++        frame.Query(4500, 4400, 4.);
++        Has(Finish(), "NR ms 3.0 (FG-GPU) |");
++        Measure::Start(70000);
++        frame.Query(70100, 69950, 99.);
++        Has(Finish(130000), "NR ms bilinmiyor |");
++        Measure::Start(140000);
++        frame.Query(140200, 140100, 10.);
++        Has(Finish(200000), "NR ms 10.0 (FG-GPU) |");
++    } else {
++        throw std::runtime_error("unrecognized case");
++    }
++}
++}
++
++int main(int argc, char** argv) {
++    if (argc != 3) return 2;
++    Fixture::directory = argv[2];
++    std::filesystem::create_directories(Fixture::directory);
++    Config::Instance()->FGOutput = FGOutput::XeFG;
++    Config::Instance()->NrBackend = std::string("mochizuki");
++    Config::Instance()->LogFileName = (Fixture::directory / "game.log").wstring();
++    try {
++        Fixture::Run(argv[1]);
++        std::cout << "PASS " << argv[1] << '\n';
++        return 0;
++    } catch (const std::exception& error) {
++        std::cerr << "FAIL " << argv[1] << ": " << error.what() << '\n';
++        return 1;
++    }
++}
+diff --git a/tests/test_measure114.py b/tests/test_measure114.py
+index ccb2c66be4c969307543a25063be84bfdf5ddb2c..da13b891e67a35ece05080d28afb9a2b090b4a00 100644
+--- a/tests/test_measure114.py
++++ b/tests/test_measure114.py
+@@ -112,7 +112,7 @@ def main():
+     if out.exists() or out.is_relative_to(repo):
+         raise RuntimeError('Use a fresh output directory outside the source')
+     out.mkdir(parents=True); commands, rows = [], []
+-    sources = [repo / name for name in (PRODUCT, 'OptiScaler/LogFilePath.h', 'OptiScaler/Logger.cpp',
++    sources = [repo / name for name in (PRODUCT, 'OptiScaler/LogFilePath.h', 'OptiScaler/Logger.cpp', 'OptiScaler/resource.h',
+                'OptiScaler/telemetry/LemmylevniMeasure.h', 'OptiScaler/telemetry/MfgTelemetry.h',
+                'OptiScaler/menu/MfgTelemetryMenu.h', 'OptiScaler/Config.h', 'OptiScaler/State.h',
+                'tests/measure114.cpp.in', 'tests/test_measure114.py')]
+diff --git a/tests/test_measure_experimental115.py b/tests/test_measure_experimental115.py
+index 30d082598d68d5283d59d75c7d40b0b5a29bdad7..0a84217b2d3be0e2a603ebfff8cfcd59f323bd66 100644
+--- a/tests/test_measure_experimental115.py
++++ b/tests/test_measure_experimental115.py
+@@ -25,6 +25,7 @@ BASE = '9ae86940869b3f30f6a79b954d5558e576a3ef60'
+ PRODUCT = 'OptiScaler/telemetry/LemmylevniMeasure.cpp'
+ MEASURE_H = 'OptiScaler/telemetry/LemmylevniMeasure.h'
+ CONFIG_H, CONFIG_CPP = 'OptiScaler/Config.h', 'OptiScaler/Config.cpp'
++RESOURCE = 'OptiScaler/resource.h'
+ EXPERIMENTAL = ('experimental-default', 'experimental-configured-deltas',
+                 'experimental-disabled-ffx-count', 'experimental-upper-limits',
+                 'experimental-rounding-low', 'experimental-finish-time-settings',
+@@ -33,7 +34,7 @@ SHARED = ('OptiScaler/telemetry/MfgTelemetry.h', 'OptiScaler/LogFilePath.h',
+           'OptiScaler/menu/MfgTelemetryMenu.h', 'OptiScaler/dlssnr/amd/LegacyGuideSafety.h',
+           'OptiScaler/include/imgui/imgui.cpp', 'OptiScaler/include/imgui/imgui_draw.cpp',
+           'OptiScaler/include/imgui/imgui_tables.cpp', 'OptiScaler/include/imgui/imgui_widgets.cpp')
+-SOURCES = (PRODUCT, MEASURE_H, CONFIG_H, CONFIG_CPP) + SHARED
++SOURCES = (PRODUCT, MEASURE_H, CONFIG_H, CONFIG_CPP, RESOURCE) + SHARED
+ 
+ 
+ def digest(data):
+@@ -53,6 +54,10 @@ def load_c2():
+     return module
+ 
+ 
++def resource_version(data):
++    return re.search(rb'(?m)^#define VER_FORK_VERSION "([^"]+)"$', data).group(1).decode()
++
++
+ def contracts(repo, baseline, without_dxgi, block):
+     current = (repo/PRODUCT).read_text()
+     previous = git(repo, 'show', baseline+':'+PRODUCT).decode()
+@@ -66,13 +71,14 @@ def contracts(repo, baseline, without_dxgi, block):
+             records.append({'case': name, 'passed': False, 'error': str(error)})
+ 
+     def format_contract():
+-        assert '"Lemmylevni 1.1.6 ölçüm — "' in current, 'Required 1.1.6 title is absent'
++        assert '#include <resource.h>' in current, 'Required build resource include is absent'
++        assert '"Lemmylevni " VER_FORK_VERSION " ölçüm — "' in current, 'Title does not use the fork resource version'
+         assert '"atlanan (100 ms sınırı) "' not in current, 'Fixed 100 ms label is still present'
+         assert '" | atlanan (süre sınırı) "' in current, 'Configurable-duration label is absent'
+         start = current.index('text << "Deneysel: F5 eşik %"')
+         assert current.index('<< "\\nSTALL: "') < start < current.index('lastSummary = text.str();'), 'Experimental line must follow STALL and precede publishing'
+         assert current.count('text << "Deneysel: F5 eşik %"') == 1, 'Experimental line duplicated'
+-        return {'title': '1.1.6', 'summary_lines': 7, 'duration_label': 'süre sınırı'}
++        return {'title': resource_version((repo/RESOURCE).read_bytes()), 'summary_lines': 7, 'duration_label': 'süre sınırı'}
+ 
+     def dxgi_contract():
+         if without_dxgi:
+@@ -89,10 +95,21 @@ def contracts(repo, baseline, without_dxgi, block):
+         return {'policy': 'required', 'default': False, 'read_sites': 1, 'save_sites': 1}
+ 
+     def algorithms():
+-        markers = ('Statistics Analyze(', 'std::string MetricText(', 'void Start(', 'void Present(', 'std::string LastSummary(')
++        markers = ('Statistics Analyze(', 'std::string MetricText(', 'std::string LastSummary(')
+         for marker in markers:
+             assert block(current, marker) == block(previous, marker), 'Existing production algorithm changed: '+marker
+-        return {'verbatim_methods': list(markers), 'runtime_equality_covers': 'actual six-line data, raw metrics, interval hash, first nine counters, log/file/Recorder restoration'}
++        start = block(current, 'void Start(')
++        reset = block(start, '{\n        std::lock_guard lock(Detail::fgGpuMutex);') + '\n    Detail::gameFps = {};'
++        before_start = block(previous, 'void Start(')
++        assert start.replace(reset, 'Detail::startMs = Detail::lastMs = nowMs;', 1) == before_start, 'Start changed outside A5 window reset'
++        before_present = block(previous, 'void Present(')
++        existing_present = before_present[:before_present.index('    if (nowMs - Detail::startMs >= 60000)')]
++        present = block(current, 'void Present(')
++        assert present.startswith(existing_present), 'Present changed before A5 sampling/deadline'
++        assert present.count('Detail::Finish(nowMs)') == 1 and 'if (elapsed >= Detail::DurationMs)' in present, 'Present finish rule changed'
++        assert 'constexpr double DurationMs = 60000;' in current, '60 s deadline changed'
++        return {'verbatim_methods': list(markers), 'start_diff': 'A5 reset only', 'present_diff': 'A5 sampling/deadline only',
++                'runtime_equality_covers': 'actual summary data, raw metrics, interval hash, first nine counters, log/file/Recorder restoration'}
+ 
+     for name, fn in (('title_label_and_summary_position', format_contract),
+                      ('dxgi_config_and_suffix_policy', dxgi_contract), ('existing_algorithms_unchanged', algorithms)):
+@@ -100,18 +117,31 @@ def contracts(repo, baseline, without_dxgi, block):
+     return records
+ 
+ 
+-def normalize(output):
+-    """Only authorized presentation differences; no number/value normalization."""
++def normalize(output, case, version, a5):
++    """Assert exact A5 presentation fields before comparing all unrelated bytes."""
+     result = []
++    has_game_fps = case in ('deadline_false', 'deadline_true', 'menu_start_false', 'menu_start_true', 'dx9host_fallback')
++    game_fps = '6.7' if has_game_fps else 'bilinmiyor'
+     for line in output.decode('utf-8', errors='strict').splitlines(keepends=True):
+         if line.startswith('Deneysel: '):
+             continue
+-        if line.startswith('Lemmylevni 1.1.4 ölçüm — ') or line.startswith('Lemmylevni 1.1.6 ölçüm — '):
+-            line = line.replace('Lemmylevni 1.1.4 ölçüm — ', 'Lemmylevni 1.1.6 ölçüm — ', 1)
++        if line.startswith('Lemmylevni '):
++            title = f'Lemmylevni {version} ölçüm — '
++            if not line.startswith(title):
++                raise RuntimeError(f'{case}: expected actual measurement title {title!r}')
++            line = 'Lemmylevni <fork-version> ölçüm — ' + line[len(title):]
+             line, count = re.subn(r' — \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} — 60 sn', ' — <wall-clock> — 60 sn', line)
+             if count != 1:
+                 raise RuntimeError('Unrecognized actual measurement date header')
++        if line.startswith('FG: '):
++            expected = (f' bilinmiyor | oyun FPS ort {game_fps} | SDK oranı ' if a5
++                        else f' bilinmiyorx | oyun FPS {game_fps} | SDK oranı ')
++            if line.count(expected) != 1:
++                raise RuntimeError(f'{case}: expected FG field {expected!r}, got {line!r}')
++            line = line.replace(expected, f' bilinmiyor | oyun FPS {game_fps} | SDK oranı ', 1)
+         if line.startswith('NR: '):
++            if ' | NR ms bilinmiyor |' not in line:
++                raise RuntimeError(f'{case}: expected unknown normal NR without FG-GPU input')
+             line = line.replace('atlanan (100 ms sınırı)', 'atlanan (süre sınırı)')
+         result.append(line)
+     return ''.join(result).encode()
+@@ -204,8 +234,9 @@ def main():
+         'compile': [], 'baseline': {'cases': []}, 'current': {'cases': []},
+         'experimental_cases': [], 'closed_comparisons': [], 'source_sha256': before,
+         'expected_legacy_cases': list(c2.CASES), 'expected_experimental_cases': list(experimental_cases),
+-        'normalization': ['header version 1.1.4 to 1.1.6', 'header wall-clock date only',
+-                          'NR label 100 ms sınırı to süre sınırı', 'one experimental summary/log line'],
++        'normalization': ['exact source fork versions', 'header wall-clock date only',
++                          'NR label 100 ms sınırı to süre sınırı', 'one experimental summary/log line',
++                          'exact legacy unknown multiplier suffix and exact per-case game FPS presentation'],
+         'raw_measurement_values_normalized': False,
+         'actual_measure_cpp_bytes_unchanged': True,
+         'shared_headers': 'Both binaries use actual working-tree headers; only Measure.cpp and version-specific C2 output contracts differ',
+@@ -262,12 +293,17 @@ def main():
+                     report['experimental_cases'].append(row)
+         for case in c2.CASES:
+             old, new = outputs[('baseline', case)], outputs[('current', case)]
+-            old_normal, new_normal = normalize(old), normalize(new)
++            old_normal = normalize(old, case, resource_version(git(repo, 'show', args.baseline+':'+RESOURCE)), False)
++            new_normal = normalize(new, case, resource_version((repo/RESOURCE).read_bytes()), True)
+             report['closed_comparisons'].append({
+                 'case': case, 'equal': old_normal == new_normal,
+                 'raw_sha256_before': digest(old), 'raw_sha256_after': digest(new),
+                 'normalized_sha256_before': digest(old_normal), 'normalized_sha256_after': digest(new_normal)})
+-        report['passed'] = (all(row['passed'] for row in report['source_contracts']) and
++        from test_measure_summary116 import run as run_summary
++        summary_out = out/'a5'
++        summary_status = run_summary(repo, summary_out, args.compiler)
++        report['a5'] = {'passed': summary_status == 0, 'result': 'a5/results.json'}
++        report['passed'] = (report['a5']['passed'] and all(row['passed'] for row in report['source_contracts']) and
+                             all(row['matches'] for row in report['shared_production']) and
+                             all(row['passed'] for row in report['baseline']['cases']) and
+                             all(row['passed'] for row in report['current']['cases']) and
+diff --git a/tests/test_measure_summary116.py b/tests/test_measure_summary116.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..07a993f05ba3a768a073b18a43c1ec4c0abbfa90
+--- /dev/null
++++ b/tests/test_measure_summary116.py
+@@ -0,0 +1,119 @@
++#!/usr/bin/env python3
++"""Run A5 summary cases with actual Measure, Recorder and Frame telemetry bodies."""
++from __future__ import annotations
++
++import argparse
++import json
++from pathlib import Path
++import re
++import subprocess
++import tempfile
++
++from test_measure114 import sha, stubs
++
++BASE = 'b885f390ef6a8266ad364555c2e809855eb46ef7'
++MEASURE = 'OptiScaler/telemetry/LemmylevniMeasure.cpp'
++FRAME = 'OptiScaler/dlssnr/amd/PresentExperimental.h'
++RESOURCE = 'OptiScaler/resource.h'
++HEADERS = ('LemmylevniMeasure.h', 'MfgTelemetry.h', 'GpuTimingPlan.h', 'ModelIdentity.h')
++CASES = ('unknown_multiplier', 'game_fps_mean', 'game_fps_equal_counts',
++         'game_fps_no_valid_sample', 'build_version', 'fg_gpu_only',
++         'native_nr', 'native_nr_zero', 'fg_gpu_rejections', 'fg_gpu_window_reset')
++
++
++def run(repo, out, compiler, baseline=None):
++    out.mkdir(parents=True)
++    report = {'passed': False, 'revision': baseline or 'working-tree', 'source_sha256': {},
++              'compile': [], 'cases': [], 'hardware_gpu_executed': False,
++              'windows_executed': False, 'game_executed': False,
++              'boundaries': ['completed query values and timestamp', 'D3D device initialization',
++                             'CPU clock', 'Config storage', 'guide status', 'executable path', 'log sink']}
++    def git(*args):
++        return subprocess.check_output(['git', '-C', str(repo), *args])
++
++    def source(name):
++        return git('show', baseline + ':' + name) if baseline else (repo / name).read_bytes()
++
++    try:
++        revision = baseline or 'HEAD'
++        report['commit'] = git('rev-parse', revision).decode().strip()
++        report['tree'] = git('rev-parse', revision + '^{tree}').decode().strip()
++        with tempfile.TemporaryDirectory(prefix='measure-summary116-') as temp:
++            build = Path(temp)
++            inputs = (MEASURE, FRAME, RESOURCE, 'OptiScaler/LogFilePath.h',
++                      'OptiScaler/Config.h', 'OptiScaler/State.h',
++                      'OptiScaler/dlssnr/amd/LegacyGuideSafety.h', 'OptiScaler/framegen/lifecycle/FrameBundle.h',
++                      'OptiScaler/dlssnr/backend/LegacyFrameHistory.h',
++                      'OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h',
++                      *('OptiScaler/telemetry/' + name for name in HEADERS))
++            for name in inputs:
++                path = build / name
++                path.parent.mkdir(parents=True, exist_ok=True)
++                path.write_bytes(source(name))
++                report['source_sha256'][name] = sha(path)
++            boundary, _ = stubs(build, build)
++            frame = (build / FRAME).read_text()
++            start = frame.index('        namespace Telemetry = Lemmylevni::Telemetry;',
++                                frame.index('    bool Frame(ID3D12Resource* back,'))
++            marker = '        telemetrySource = source;'
++            timing = frame[start:frame.index(marker, start) + len(marker)]
++            template_path = Path(__file__).with_name('measure_summary116.cpp.in')
++            unit_template = (template_path.read_text()
++                             .replace('@@MEASURE_CPP@@', str(build / MEASURE))
++                             .replace('// @@FRAME_TELEMETRY@@', timing))
++            report['fixture_sha256'] = {template_path.name: sha(template_path), Path(__file__).name: sha(__file__)}
++            report['compiled_boundaries_sha256'] = {str(p.relative_to(build)): sha(p) for p in boundary.rglob('*.h')}
++            version_path = build / RESOURCE
++            version_text = version_path.read_text()
++            pattern = r'(?m)^(#define VER_FORK_VERSION )"([^"]+)"$'
++            version = re.search(pattern, version_text).group(2)
++            flags = [compiler, '-std=c++20', '-pthread', '-O0', '-g0', '-fsanitize=undefined',
++                     '-fno-sanitize-recover=all', '-I' + str(boundary), '-I' + str(build / 'OptiScaler'),
++                     '-I' + str(repo / 'external/magic_enum/include/magic_enum'),
++                     '-I' + str(repo / 'external/spdlog/include/spdlog/fmt/bundled')]
++            for label, expected, cases in (('resource', version, CASES),
++                                           ('alternate-resource', '7.8.9', ('build_version',))):
++                if label == 'alternate-resource':
++                    substituted, count = re.subn(pattern, r'\g<1>"7.8.9"', version_text)
++                    if count != 1:
++                        raise RuntimeError('expected one fork resource definition for alternate-header control')
++                    version_path.write_text(substituted)
++                cpp, binary = build / (label + '.cpp'), build / label
++                cpp.write_text(unit_template.replace('@@EXPECTED_FORK@@', expected))
++                command = [*flags, str(cpp), '-o', str(binary)]
++                built = subprocess.run(command, cwd=repo, capture_output=True, timeout=120)
++                log = out / (label + '-compile.log')
++                log.write_bytes(built.stdout + built.stderr)
++                report['compile'].append({'label': label, 'command': command, 'exit_code': built.returncode,
++                                          'log': log.name, 'header_sha256': sha(version_path),
++                                          'generated_unit_sha256': sha(cpp)})
++                if built.returncode:
++                    continue
++                for case in cases:
++                    command = [str(binary), case, str(out / 'files' / label / case)]
++                    result = subprocess.run(command, cwd=repo, capture_output=True, timeout=20)
++                    log = out / (label + '-' + case + '.log')
++                    log.write_bytes(result.stdout + result.stderr)
++                    report['cases'].append({'label': label, 'case': case, 'exit_code': result.returncode,
++                                            'command': command, 'log': log.name, 'sha256': sha(log)})
++                    print(label, case, result.returncode, flush=True)
++    finally:
++        report['executable_artifacts_removed'] = True
++        report['passed'] = (len(report['cases']) == len(CASES) + 1
++                            and all(row['exit_code'] == 0 for row in report['cases']))
++        (out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
++    return int(not report['passed'])
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--compiler', default='c++')
++    parser.add_argument('--baseline', action='store_const', const=BASE)
++    args = parser.parse_args()
++    return run(args.repo.resolve(), args.out.resolve(), args.compiler, args.baseline)
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())

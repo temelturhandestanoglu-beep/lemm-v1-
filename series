@@ -10,3 +10,5 @@
 0010-B1-guard-nvngx-fg-process-exit.patch
 0011-A3-record-missing-f5-menu-identifier.patch
 0012-A4-record-missing-e5-config-prerequisite.patch
+0013-A5-fix-measurement-summary.patch
+0014-A5-connect-host-fg-timing.patch
