@@ -38,6 +38,7 @@
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <mutex>
+#include <algorithm>
 #include <chrono>
 #include <type_traits>
 #include <spdlog/async_logger.h>
@@ -49,6 +50,27 @@ static int scCount = 0;
 namespace
 {
 std::mutex finalReleaseMutex;
+// 1.1.6 H2 (OpenNR 298c8939): bridge wrappers alive, by the D3D12 swapchain they present to. A game that makes a second
+// swapchain on the same window before releasing the first (Watch Dogs) gets FG's swapchain back (FGPreserveSwapChain):
+// both wrappers present to it, and the older one's final release must not retire it under the newer one.
+std::mutex liveBridgesMutex;
+std::vector<std::pair<const void*, const void*>> liveBridges;
+void TrackBridge(const void* wrapper, const void* fgSwapChain)
+{
+    std::lock_guard lock(liveBridgesMutex);
+    liveBridges.emplace_back(wrapper, fgSwapChain);
+}
+void UntrackBridge(const void* wrapper)
+{
+    std::lock_guard lock(liveBridgesMutex);
+    std::erase_if(liveBridges, [wrapper](const auto& entry) { return entry.first == wrapper; });
+}
+bool SharedWithLiveBridge(const void* wrapper, const void* fgSwapChain)
+{
+    std::lock_guard lock(liveBridgesMutex);
+    return fgSwapChain && std::any_of(liveBridges.begin(), liveBridges.end(), [&](const auto& entry)
+                                      { return entry.first != wrapper && entry.second == fgSwapChain; });
+}
 Dx11wDx12SC* pendingFinalReleases = nullptr;
 Dx11wDx12SC* quarantinedFinalReleases = nullptr;
 bool finalReleaseBusy = false;
@@ -205,6 +227,7 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
     // Capture ownership before the first Present (which may never happen).
     _fg = fgSC ? State::Instance().currentFG : nullptr;
     Lemmylevni::BridgeStall::BridgeCreated(); // 1.1.6 G4: the STALL line adds this bridge's state
+    TrackBridge(this, _fgSwapChain);           // 1.1.6 H2
     _id = ++scCount;
     _lastFlags = flags;
 
@@ -270,6 +293,7 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
 Dx11wDx12SC::~Dx11wDx12SC()
 {
     Lemmylevni::BridgeStall::BridgeDestroyed();
+    UntrackBridge(this); // 1.1.6 H2
     if (!_finalReleaseDetached) MenuOverlayDx::CleanupRenderTarget(true, _handle);
     _ReleaseInteropObjects();
 
@@ -444,7 +468,10 @@ bool Dx11wDx12SC::_FinishFinalRelease()
         }
         return false;
     }
-    if (ownsProvider && !_finalReleasePrepared)
+    // 1.1.6 H2: a newer wrapper presents to this same FG swapchain. FG, its SDK swapchain, the menu and NR stay
+    // with it: no host setting restore, source retirement, interop clear or SDK swapchain release from here.
+    const bool sharedFgSwapChain = SharedWithLiveBridge(this, _fgSwapChain);
+    if (ownsProvider && !sharedFgSwapChain && !_finalReleasePrepared)
     {
         if (Dx11DepthCrossing::BridgeHost())
             if (auto stale = HostFgSwitch::Control.Observe(0, 0))
@@ -480,6 +507,13 @@ bool Dx11wDx12SC::_FinishFinalRelease()
     {
         _finalReleaseFailed = true;
         return false;
+    }
+    if (sharedFgSwapChain)
+    {
+        LOG_WARN("Bridge final release: a newer wrapper presents to this FG swapchain; FG, menu and NR stay with it");
+        _finalReleaseDetached = true; // the menu's render target belongs to the newer wrapper
+        delete this;                  // releases only this wrapper's own references
+        return true;
     }
     // A creation that was already in progress may have retired the old SDK
     // context and published another swapchain on the same reusable provider.

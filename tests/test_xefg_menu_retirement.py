@@ -253,6 +253,8 @@ struct Dx11SceneDepth {
 namespace ResTrack_Dx11 { void OnDeviceReleased(Ref*) {} }
 class Dx11wDx12SC;
 std::mutex finalReleaseMutex;
+// 1.1.6 H2: no second wrapper shares the FG swapchain in these cases.
+bool SharedWithLiveBridge(const void*, const void*) { return false; }
 Dx11wDx12SC* quarantinedFinalReleases = nullptr;
 int wrappersDestroyed = 0;
 class Dx11wDx12SC {
