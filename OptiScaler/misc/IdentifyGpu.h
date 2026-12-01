@@ -1,4 +1,5 @@
 #pragma once
+#include <mutex>
 #include <nvapi.h>
 #include <optional>
 #include <proxies/D3D12_Proxy.h>
@@ -93,6 +94,9 @@ class IdentifyGpu
     static void queryNvapi(GpuInformation& gpuInfo);
 
   public:
+    // D3D12 can return the same device for the probe and a game creation on one adapter.
+    inline static std::recursive_mutex probeDeviceMutex {};
+
     static void getHardwareAdapter(IDXGIFactory* InFactory, IDXGIAdapter** InAdapter,
                                    D3D_FEATURE_LEVEL requiredFeatureLevel);
 

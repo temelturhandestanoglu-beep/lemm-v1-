@@ -1,0 +1,594 @@
+#include <atomic>
+#include <cassert>
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+#include <filesystem>
+#include <format>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+#include <device_info/device_info.hpp>
+#include <magic_enum/magic_enum.hpp>
+
+using namespace std::chrono_literals;
+using HRESULT = int32_t;
+using ULONG = uint32_t;
+using UINT = uint32_t;
+using UINT32 = uint32_t;
+using UINT64 = uint64_t;
+using HMODULE = const void*;
+constexpr HRESULT S_OK = 0, S_FALSE = 1, E_FAIL = -1;
+#define SUCCEEDED(value) ((value) >= 0)
+#define FAILED(value) ((value) < 0)
+#define MIDL_INTERFACE(uuid) struct
+#define STDMETHODCALLTYPE
+#define __uuidof(object) Interface::DxgiFactory
+#define IID_PPV_ARGS(address) InterfaceOf(address), reinterpret_cast<void**>(address)
+#define _ReturnAddress() nullptr
+// Retain format checks and consumption of log arguments outside the sync test.
+#define LOG_TRACE(...) (void)std::format(__VA_ARGS__)
+#define LOG_DEBUG(...) (void)std::format(__VA_ARGS__)
+#define LOG_INFO(...) (void)std::format(__VA_ARGS__)
+#define LOG_WARN(...) (void)std::format(__VA_ARGS__)
+#define LOG_ERROR(...) (void)std::format(__VA_ARGS__)
+
+namespace spdlog { void info(const std::string&) {} }
+
+struct LUID { uint32_t LowPart; int32_t HighPart; };
+struct NV_GPU_ARCH_INFO {};
+struct ID3D12CommandQueue;
+struct ID3D12Resource;
+struct VkPhysicalDeviceFeatures2;
+using VkInstance = void*;
+using VkPhysicalDevice = void*;
+using VkDevice = void*;
+using VkQueue = void*;
+using PFN_vkGetInstanceProcAddr = void*;
+using VkImageLayout = unsigned;
+using D3D12_RESOURCE_STATES = unsigned;
+enum D3D_FEATURE_LEVEL {
+    D3D_FEATURE_LEVEL_1_0_CORE = 0x1000,
+    D3D_FEATURE_LEVEL_11_0 = 0xb000,
+    D3D_FEATURE_LEVEL_12_0 = 0xc000,
+};
+enum class Interface { Device, DxgiFactory, Adapter, Interop, AmdFactory, AmdIntrinsics };
+using REFIID = Interface;
+
+struct IUnknown {
+    // One standing reference belongs to the fixture until both threads complete.
+    std::atomic<ULONG> refs{1};
+    virtual HRESULT QueryInterface(REFIID, void** output) { *output = nullptr; return E_FAIL; }
+    virtual ULONG AddRef() { return ++refs; }
+    virtual ULONG Release() { assert(refs > 0); return --refs; }
+    virtual ~IUnknown() = default;
+};
+
+template<class T> class ComPtr {
+    T* value = nullptr;
+
+  public:
+    ComPtr() = default;
+    ComPtr(const ComPtr&) = delete;
+    ComPtr& operator=(const ComPtr&) = delete;
+    ~ComPtr() { if (value) value->Release(); }
+    T* Get() const { return value; }
+    T* operator->() const { return value; }
+    explicit operator bool() const { return value != nullptr; }
+    T** GetAddressOf() { assert(!value); return &value; }
+    T** operator&() { return GetAddressOf(); }
+};
+
+// @TYPES@
+
+struct ID3D12Device : IUnknown {
+    ULONG Release() override;
+};
+struct DXGI_ADAPTER_DESC {
+    wchar_t Description[128] = L"Test adapter";
+    UINT VendorId = VendorId::AMD;
+    LUID AdapterLuid{31, 7};
+};
+struct IDXGIAdapter : IUnknown {
+    DXGI_ADAPTER_DESC desc;
+    HRESULT GetDesc(DXGI_ADAPTER_DESC* output);
+};
+struct IDXGIFactory : IUnknown {};
+struct IDXGIFactory4 : IDXGIFactory {
+    HRESULT EnumAdapterByLuid(LUID luid, REFIID iid, void** output);
+};
+struct ID3D12DeviceFactory {};
+
+HRESULT NativeApi(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID iid, void** output);
+using PFN_CreateDevice = HRESULT (*)(ID3D12DeviceFactory*, IUnknown*, D3D_FEATURE_LEVEL, REFIID, void**);
+using PFN_Release = ULONG (*)(ID3D12Device*);
+
+struct D3d12Proxy {
+    using PFN_D3D12CreateDevice = decltype(&NativeApi);
+    static void Init(HMODULE module) { assert(module); }
+    static PFN_D3D12CreateDevice D3D12CreateDevice_() { return &NativeApi; }
+};
+
+// @IDENTIFY@
+
+constexpr Interface InterfaceOf(ID3D12Device**) { return Interface::Device; }
+constexpr Interface InterfaceOf(IDXGIAdapter**) { return Interface::Adapter; }
+constexpr Interface InterfaceOf(ID3D12DXVKInteropDevice**) { return Interface::Interop; }
+
+enum class Route { Api, Factory, ApiHost, FactoryHost, OpenGl, ForeignEarly };
+enum class PauseAt { NativeProbeCreate, LocalDeviceRelease };
+struct Case {
+    Route route;
+    PauseAt phase = PauseAt::LocalDeviceRelease;
+    bool intel = false;
+    bool nullOutput = false;
+    bool failure = false;
+    bool nested = false;
+
+    bool wraps() const { return route == Route::Api || route == Route::Factory; }
+    bool api() const { return route == Route::Api || route == Route::ApiHost || route == Route::OpenGl; }
+    bool captures() const { return wraps() && !nullOutput && !failure; }
+};
+const Case* scenario;
+thread_local bool inProbe = false;
+ID3D12Device device;
+ID3D12Device intelDevice;
+IDXGIAdapter probeAdapter;
+IDXGIAdapter gameAdapter;
+IDXGIFactory4 dxgi;
+ID3D12DeviceFactory d3d12Factory;
+
+ID3D12Device& GameDevice() { return scenario->intel ? intelDevice : device; }
+
+enum class LockState { Absent, Free, Held };
+
+template<class Gpu> LockState ProbeLockState()
+{
+    if constexpr (requires { Gpu::probeDeviceMutex; })
+    {
+        std::unique_lock lock(Gpu::probeDeviceMutex, std::try_to_lock);
+        return lock.owns_lock() ? LockState::Free : LockState::Held;
+    }
+    return LockState::Absent;
+}
+
+struct Timeline {
+    std::mutex mutex;
+    std::condition_variable changed;
+    bool probePaused = false;
+    bool hookEntered = false;
+    bool hookAtCallPath = false;
+    bool postEntered = false;
+    bool openProbe = false;
+    bool openPost = false;
+    unsigned order = 0;
+    unsigned probeBoundaryDone = 0;
+    unsigned gameNativeEnter = 0;
+    unsigned probeNativeCalls = 0;
+    unsigned apiCalls = 0;
+    unsigned factoryCalls = 0;
+    unsigned gameDredCalls = 0;
+    unsigned gameSubmissionCalls = 0;
+    unsigned hookToDeviceCalls = 0;
+    LockState duringProbe = LockState::Absent;
+
+    void Signal(bool Timeline::*event)
+    {
+        std::scoped_lock lock(mutex);
+        this->*event = true;
+        changed.notify_all();
+    }
+
+    bool Wait(bool Timeline::*event)
+    {
+        std::unique_lock lock(mutex);
+        return changed.wait_for(lock, 2s, [&]{ return this->*event; });
+    }
+
+    bool WaitForNative()
+    {
+        std::unique_lock lock(mutex);
+        const auto limit = scenario->nullOutput ? 2s : 350ms;
+        return changed.wait_for(lock, limit, [&]{ return gameNativeEnter != 0; });
+    }
+
+    void PauseProbe()
+    {
+        std::unique_lock lock(mutex);
+        probePaused = true;
+        changed.notify_all();
+        changed.wait(lock, [&]{ return openProbe; });
+    }
+
+    void MarkProbeBoundaryDone()
+    {
+        std::scoped_lock lock(mutex);
+        probeBoundaryDone = ++order;
+    }
+
+    void MarkGameNativeEnter()
+    {
+        std::scoped_lock lock(mutex);
+        if (!gameNativeEnter)
+            gameNativeEnter = ++order;
+        changed.notify_all();
+    }
+} timeline;
+
+enum class GameQuirk { CreateSLOnThe2ndDevice };
+enum class PostCode : unsigned { TryingFsr4Fp8OnUnsupported = 1 };
+struct State {
+    bool isRunningOnLinux = false;
+    inline static thread_local bool creatingD3DDevice = false;
+    bool vulkanSkipHooks = false;
+    ID3D12Device* currentD3D12Device = nullptr;
+    std::vector<ID3D12Device*> d3d12Devices;
+    unsigned postCodes = 0;
+    unsigned gameQuirks = 0;
+    static State& Instance() { static State state; return state; }
+};
+bool operator&(unsigned value, GameQuirk) { return value != 0; }
+unsigned& operator|=(unsigned& value, PostCode code) { return value |= static_cast<unsigned>(code); }
+
+enum class SkipSpoofType { Global, Thread };
+struct SkipSpoof {
+    inline static thread_local unsigned depth = 0;
+    static uint64_t AddEntry(SkipSpoofType) { return ++depth; }
+    static void RemoveEntry(uint64_t id) { assert(depth == id); --depth; }
+};
+
+// @SCOPES@
+
+template<class T> struct Setting {
+    T value{};
+    T value_or_default() const { return value; }
+    Setting& operator=(T v) { value = v; return *this; }
+};
+struct Config {
+    Setting<FSR4Support> Fsr4GpuSupport;
+    Setting<bool> Fsr4DoNotLoadAmdxc64;
+    std::optional<bool> _DONTUSE_Fsr4ForceEnableInt8;
+    Setting<bool> SpoofFeatureLevel;
+    Setting<bool> UESpoofIntelAtomics64;
+    static Config* Instance() { static Config config; return &config; }
+};
+
+unsigned amdFactories = 0, amdIntrinsics = 0, amdChecks = 0;
+constexpr int AmdExtD3DShaderIntrinsicsSupport_Float8Conversion = 1;
+struct IAmdExtD3DShaderIntrinsics {
+    IAmdExtD3DShaderIntrinsics() { device.AddRef(); ++amdIntrinsics; }
+    ULONG Release() { device.Release(); --amdIntrinsics; delete this; return 0; }
+    HRESULT CheckSupport(int capability)
+    {
+        assert(capability == AmdExtD3DShaderIntrinsicsSupport_Float8Conversion);
+        ++amdChecks;
+        return S_OK;
+    }
+};
+constexpr Interface InterfaceOf(IAmdExtD3DShaderIntrinsics**) { return Interface::AmdIntrinsics; }
+struct IAmdExtD3DFactory {
+    IAmdExtD3DFactory() { device.AddRef(); ++amdFactories; }
+    ULONG Release() { device.Release(); --amdFactories; delete this; return 0; }
+    HRESULT CreateInterface(ID3D12Device* input, REFIID iid, void** output)
+    {
+        assert(input == &device && iid == Interface::AmdIntrinsics);
+        *output = new IAmdExtD3DShaderIntrinsics;
+        return S_OK;
+    }
+};
+constexpr Interface InterfaceOf(IAmdExtD3DFactory**) { return Interface::AmdFactory; }
+using PFN_AmdExtD3DCreateInterface = HRESULT (*)(ID3D12Device*, REFIID, void**);
+HRESULT CreateAmdFactory(ID3D12Device* input, REFIID iid, void** output)
+{
+    assert(input == &device && iid == Interface::AmdFactory);
+    *output = new IAmdExtD3DFactory;
+    return S_OK;
+}
+
+struct KernelBaseProxy {
+    static auto GetModuleHandleW_()
+    {
+        return [](const wchar_t* name) -> HMODULE {
+            assert(std::wcscmp(name, L"d3d12.dll") == 0 || std::wcscmp(name, L"amdxc64.dll") == 0);
+            return &dxgi;
+        };
+    }
+    static auto GetProcAddress_()
+    {
+        return [](HMODULE module, const char* name) -> PFN_AmdExtD3DCreateInterface {
+            assert(module == &dxgi && std::string_view(name) == "AmdExtD3DCreateInterface");
+            return &CreateAmdFactory;
+        };
+    }
+};
+struct NtdllProxy { static HMODULE LoadLibraryExW_Ldr(const wchar_t*, HMODULE, unsigned) { return nullptr; } };
+struct Amdxc64Hooks { static void Init() {} };
+struct DxgiProxy {
+    static auto CreateDxgiFactory_()
+    {
+        return [](REFIID iid, IDXGIFactory** output) {
+            assert(iid == Interface::DxgiFactory && State::creatingD3DDevice);
+            dxgi.AddRef();
+            *output = &dxgi;
+            return S_OK;
+        };
+    }
+};
+
+std::optional<device_info::CardInfo> device_info::GetCardInfo(const AdapterId&) noexcept { return std::nullopt; }
+
+std::vector<GpuInformation> IdentifyGpu::checkGpuInfo()
+{
+    GpuInformation gpu;
+    gpu.luid = probeAdapter.desc.AdapterLuid;
+    gpu.name = "Test AMD";
+    gpu.vendorId = VendorId::AMD;
+    gpu.deviceId = 0x7550;
+    if (scenario->intel)
+    {
+        GpuInformation primary;
+        primary.luid = gameAdapter.desc.AdapterLuid;
+        primary.name = "Test Intel";
+        primary.vendorId = VendorId::Intel;
+        primary.deviceId = 0x56a0;
+        return {primary, gpu};
+    }
+    return {gpu};
+}
+
+HRESULT IDXGIFactory4::EnumAdapterByLuid(LUID luid, REFIID iid, void** output)
+{
+    assert(IsEqualLUID(probeAdapter.desc.AdapterLuid, luid) && iid == Interface::Adapter);
+    probeAdapter.AddRef();
+    *output = &probeAdapter;
+    return S_OK;
+}
+
+ULONG ID3D12Device::Release()
+{
+    // Both AMD interfaces own real references to this same sentinel. Only the
+    // final localDevice release occurs after both interface lifetimes end.
+    const bool localRelease = inProbe && !amdFactories && !amdIntrinsics;
+    if (localRelease && scenario->phase == PauseAt::LocalDeviceRelease)
+        timeline.PauseProbe();
+    const ULONG remaining = IUnknown::Release();
+    if (localRelease && scenario->phase == PauseAt::LocalDeviceRelease)
+        timeline.MarkProbeBoundaryDone();
+    return remaining;
+}
+
+HRESULT IDXGIAdapter::GetDesc(DXGI_ADAPTER_DESC* output)
+{
+    assert(this == &gameAdapter);
+    *output = desc;
+    timeline.Signal(&Timeline::hookAtCallPath);
+    return S_OK;
+}
+
+// @PROBE@
+
+// @HOOK_GLOBALS@
+
+namespace Util {
+void EnableDredBeforeDeviceCreation()
+{
+    assert(!inProbe);
+    ++timeline.gameDredCalls;
+    timeline.Signal(&Timeline::hookEntered);
+}
+std::string WhoIsTheCaller(const void*) { return "test caller"; }
+}
+namespace DanielRuntime {
+bool IsHostCaller(const void*)
+{
+    const bool host = scenario->route == Route::ApiHost || scenario->route == Route::FactoryHost;
+    if (host || scenario->route == Route::ForeignEarly)
+        timeline.Signal(&Timeline::hookAtCallPath);
+    return host;
+}
+}
+namespace GLHooks {
+bool CalledFromDriver()
+{
+    if (scenario->route != Route::OpenGl)
+        return false;
+    timeline.Signal(&Timeline::hookAtCallPath);
+    return true;
+}
+}
+namespace DlssNr::Submission::Hooks {
+void NoteDeviceCaller(const void*) { ++timeline.gameSubmissionCalls; }
+}
+std::string wstring_to_string(const std::wstring& name) { return {name.begin(), name.end()}; }
+
+unsigned intelExtensions = 0;
+struct IGDExtProxy {
+    static void EnableAtomicSupport(ID3D12Device* input) { assert(input == &intelDevice); ++intelExtensions; }
+};
+namespace sl {
+enum class Result { eOk };
+enum class ReflexMode { eLowLatency };
+struct ReflexOptions { ReflexMode mode; bool useMarkersToOptimize; };
+}
+struct StreamlineProxy {
+    static bool IsD3D12Inited() { return false; }
+    static auto SetD3DDevice() { return [](void*) { return sl::Result::eOk; }; }
+    static auto ReflexSetOptions() { return [](sl::ReflexOptions) { return sl::Result::eOk; }; }
+};
+struct ScopedOptiScalerReflex {};
+
+void HookToDevice(ID3D12Device* input)
+{
+    assert(input == &GameDevice() && State::Instance().currentD3D12Device == input);
+    ++timeline.hookToDeviceCalls;
+    std::unique_lock lock(timeline.mutex);
+    timeline.postEntered = true;
+    timeline.changed.notify_all();
+    timeline.changed.wait(lock, [&]{ return timeline.openPost; });
+}
+
+// Streamline's production branch ignores its Reflex result and the CPU
+// stand-in for its scope. Keep the complete hook bodies verbatim.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-variable"
+// @HOOKS@
+#pragma GCC diagnostic pop
+
+HRESULT NativeGameResult(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID iid, void** output)
+{
+    timeline.MarkGameNativeEnter();
+    assert(adapter == &gameAdapter && iid == Interface::Device);
+    assert(level == (scenario->wraps() ? D3D_FEATURE_LEVEL_11_0 : D3D_FEATURE_LEVEL_12_0));
+    if (scenario->wraps())
+    {
+        assert(SkipSpoof::depth == unsigned(scenario->intel && !scenario->nullOutput));
+        assert(State::creatingD3DDevice == (!scenario->intel || !scenario->api() || scenario->nullOutput));
+    }
+    if (!output)
+    {
+        assert(scenario->nullOutput);
+        return S_FALSE;
+    }
+    if (scenario->failure)
+        return E_FAIL;
+    GameDevice().AddRef();
+    *output = &GameDevice();
+    return S_OK;
+}
+
+HRESULT NativeFactory(ID3D12DeviceFactory* factory, IUnknown* adapter, D3D_FEATURE_LEVEL level,
+                      REFIID iid, void** output)
+{
+    assert(factory == &d3d12Factory);
+    ++timeline.factoryCalls;
+    return NativeGameResult(adapter, level, iid, output);
+}
+
+HRESULT NativeApi(IUnknown* adapter, D3D_FEATURE_LEVEL level, REFIID iid, void** output)
+{
+    if (inProbe)
+    {
+        assert(adapter == &probeAdapter && level == D3D_FEATURE_LEVEL_12_0 && iid == Interface::Device && output);
+        assert(State::creatingD3DDevice && State::Instance().vulkanSkipHooks && SkipSpoof::depth == 1);
+        ++timeline.probeNativeCalls;
+        if (scenario->phase == PauseAt::NativeProbeCreate)
+            timeline.PauseProbe();
+        device.AddRef();
+        *output = &device;
+        if (scenario->phase == PauseAt::NativeProbeCreate)
+            timeline.MarkProbeBoundaryDone();
+        return S_OK;
+    }
+    ++timeline.apiCalls;
+    if (scenario->nested)
+    {
+        timeline.MarkGameNativeEnter();
+        return hkCreateDevice(&d3d12Factory, adapter, level, iid, output);
+    }
+    return NativeGameResult(adapter, level, iid, output);
+}
+
+int main(int argc, char** argv)
+{
+    if (argc < 3)
+        return 2;
+    const std::string_view route = argv[2];
+    Case input{};
+    if (route == "api") input.route = Route::Api;
+    else if (route == "factory") input.route = Route::Factory;
+    else if (route == "api-host") input.route = Route::ApiHost;
+    else if (route == "factory-host") input.route = Route::FactoryHost;
+    else if (route == "opengl") input.route = Route::OpenGl;
+    else if (route == "foreign") input.route = Route::ForeignEarly;
+    else return 2;
+    for (int index = 3; index < argc; ++index)
+    {
+        const std::string_view flag = argv[index];
+        if (flag == "intel") input.intel = true;
+        else if (flag == "null") input.nullOutput = true;
+        else if (flag == "failure") input.failure = true;
+        else if (flag == "nested") input.nested = true;
+        else if (flag == "probe-create") input.phase = PauseAt::NativeProbeCreate;
+        else return 2;
+    }
+    scenario = &input;
+    if (input.intel)
+    {
+        gameAdapter.desc.VendorId = VendorId::Intel;
+        gameAdapter.desc.AdapterLuid = {41, 13};
+    }
+    Config::Instance()->SpoofFeatureLevel = true;
+    Config::Instance()->UESpoofIntelAtomics64 = true;
+    o_D3D12CreateDevice = &NativeApi;
+    o_CreateDevice = &NativeFactory;
+    // Only the game thread will read this preset in the foreign-early case.
+    // It models a different thread already in the API path without adding a
+    // simultaneous write to the production global bool.
+    _creatingD3D12Device = input.route == Route::ForeignEarly;
+
+    std::thread probe([]{
+        inProbe = true;
+        IdentifyGpu::updateD3d12Capabilities();
+    });
+    const bool probePaused = timeline.Wait(&Timeline::probePaused);
+    HRESULT result = E_FAIL;
+    void* captured = nullptr;
+    std::thread game([&]{
+        timeline.duringProbe = ProbeLockState<IdentifyGpu>();
+        void** output = input.nullOutput ? nullptr : &captured;
+        if (input.api())
+            result = hkD3D12CreateDevice(&gameAdapter, D3D_FEATURE_LEVEL_12_0, Interface::Device, output);
+        else
+            result = hkCreateDevice(&d3d12Factory, &gameAdapter, D3D_FEATURE_LEVEL_12_0, Interface::Device, output);
+    });
+    const bool entered = timeline.Wait(&Timeline::hookEntered) && timeline.Wait(&Timeline::hookAtCallPath);
+    const bool nativeWhilePaused = timeline.WaitForNative();
+    timeline.Signal(&Timeline::openProbe);
+    probe.join();
+
+    bool postUnlocked = true;
+    if (input.captures())
+        postUnlocked = timeline.Wait(&Timeline::postEntered) && ProbeLockState<IdentifyGpu>() != LockState::Held;
+    timeline.Signal(&Timeline::openPost);
+    game.join();
+
+    const bool ordered = input.nullOutput
+        ? nativeWhilePaused && timeline.gameNativeEnter < timeline.probeBoundaryDone
+        : !nativeWhilePaused && timeline.probeBoundaryDone < timeline.gameNativeEnter;
+    auto& state = State::Instance();
+    const bool ownsGameRef = !input.nullOutput && !input.failure;
+    const bool stateOk = _d3d12Captured == input.captures() &&
+        state.currentD3D12Device == (input.captures() ? &GameDevice() : nullptr) &&
+        state.d3d12Devices == (input.captures() ? std::vector{&GameDevice()} : std::vector<ID3D12Device*>{}) &&
+        timeline.hookToDeviceCalls == unsigned(input.captures()) &&
+        intelExtensions == unsigned(input.captures() && input.intel) &&
+        _creatingD3D12Device == (input.route == Route::ForeignEarly);
+    const bool callsOk = timeline.apiCalls == unsigned(input.api()) &&
+        timeline.factoryCalls == unsigned(!input.api() || input.nested) &&
+        timeline.gameDredCalls == (input.nested ? 2u : 1u) &&
+        timeline.gameSubmissionCalls == unsigned(input.wraps()) && timeline.probeNativeCalls == 1;
+    const bool probeOk = amdFactories == 0 && amdIntrinsics == 0 && amdChecks == 1 &&
+        dxgi.refs == 1 && probeAdapter.refs == 1 && !state.vulkanSkipHooks &&
+        IdentifyGpu::getAllGpus().back().realFsr4Support == FSR4Support::FP8;
+    const bool returned = result == (input.nullOutput ? S_FALSE : input.failure ? E_FAIL : S_OK) &&
+        captured == (ownsGameRef ? &GameDevice() : nullptr) && GameDevice().refs == (ownsGameRef ? 2u : 1u);
+    if (captured)
+        static_cast<ID3D12Device*>(captured)->Release();
+    const bool ownershipOk = device.refs == 1 && intelDevice.refs == 1 &&
+        device.Release() == 0 && intelDevice.Release() == 0;
+    const bool held = timeline.duringProbe == LockState::Held;
+    const bool passed = probePaused && entered && ordered && (input.nullOutput || held) &&
+        postUnlocked && stateOk && callsOk && probeOk && returned && ownershipOk;
+    std::printf("%s %s probe_paused=%d hook_entered=%d mutex_held=%d native_while_paused=%d "
+                "probe_boundary_done=%u game_native_enter=%u order=%d post_unlocked=%d "
+                "calls=%d state=%d probe=%d return=%d ownership=%d\n",
+                passed ? "PASS" : "FAIL", argv[1], probePaused, entered, held, nativeWhilePaused,
+                timeline.probeBoundaryDone, timeline.gameNativeEnter, ordered, postUnlocked,
+                callsOk, stateOk, probeOk, returned, ownershipOk);
+    return passed ? 0 : 1;
+}

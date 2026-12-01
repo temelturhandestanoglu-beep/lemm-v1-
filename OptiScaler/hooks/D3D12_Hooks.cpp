@@ -2240,13 +2240,21 @@ static HRESULT hkD3D12CreateDevice(IUnknown* pAdapter, D3D_FEATURE_LEVEL Minimum
 {
     Util::EnableDredBeforeDeviceCreation();
     if (DanielRuntime::IsHostCaller(_ReturnAddress()))
+    {
+        std::unique_lock probeLock(IdentifyGpu::probeDeviceMutex, std::defer_lock);
+        if (ppDevice != nullptr)
+            probeLock.lock();
         return o_D3D12CreateDevice(pAdapter, MinimumFeatureLevel, riid, ppDevice);
+    }
     LOG_DEBUG("Adapter: {:X}, Level: {:X}, Caller: {}", (size_t) pAdapter, (UINT) MinimumFeatureLevel,
               Util::WhoIsTheCaller(_ReturnAddress()));
 
     if (GLHooks::CalledFromDriver())
     {
         LOG_INFO("The OpenGL driver creates a D3D12 device of its own to present; left unhooked");
+        std::unique_lock probeLock(IdentifyGpu::probeDeviceMutex, std::defer_lock);
+        if (ppDevice != nullptr)
+            probeLock.lock();
         return o_D3D12CreateDevice(pAdapter, MinimumFeatureLevel, riid, ppDevice);
     }
 
@@ -2309,18 +2317,21 @@ static HRESULT hkD3D12CreateDevice(IUnknown* pAdapter, D3D_FEATURE_LEVEL Minimum
     }
 
     HRESULT result;
-    _creatingD3D12Device = true;
-    if (desc.VendorId == VendorId::Intel)
     {
-        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
-        result = o_D3D12CreateDevice(pAdapter, minLevel, riid, ppDevice);
+        std::scoped_lock probeLock(IdentifyGpu::probeDeviceMutex);
+        _creatingD3D12Device = true;
+        if (desc.VendorId == VendorId::Intel)
+        {
+            ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+            result = o_D3D12CreateDevice(pAdapter, minLevel, riid, ppDevice);
+        }
+        else
+        {
+            ScopedCreatingD3DDevice skipCreatingD3DDevice {};
+            result = o_D3D12CreateDevice(pAdapter, minLevel, riid, ppDevice);
+        }
+        _creatingD3D12Device = false;
     }
-    else
-    {
-        ScopedCreatingD3DDevice skipCreatingD3DDevice {};
-        result = o_D3D12CreateDevice(pAdapter, minLevel, riid, ppDevice);
-    }
-    _creatingD3D12Device = false;
 
     LOG_DEBUG("o_D3D12CreateDevice result: {:X}", (UINT) result);
 
@@ -2407,13 +2418,21 @@ static HRESULT hkCreateDevice(ID3D12DeviceFactory* pFactory, IUnknown* pAdapter,
 {
     Util::EnableDredBeforeDeviceCreation();
     if (DanielRuntime::IsHostCaller(_ReturnAddress()))
+    {
+        std::unique_lock probeLock(IdentifyGpu::probeDeviceMutex, std::defer_lock);
+        if (ppDevice != nullptr)
+            probeLock.lock();
         return o_CreateDevice(pFactory, pAdapter, MinimumFeatureLevel, riid, ppDevice);
+    }
     LOG_DEBUG("Adapter: {:X}, Level: {:X}, Caller: {}", (size_t) pAdapter, (UINT) MinimumFeatureLevel,
               Util::WhoIsTheCaller(_ReturnAddress()));
 
     if (_creatingD3D12Device)
     {
         LOG_DEBUG("Calling from hkD3D12CreateDevice, calling original CreateDevice");
+        std::unique_lock probeLock(IdentifyGpu::probeDeviceMutex, std::defer_lock);
+        if (ppDevice != nullptr)
+            probeLock.lock();
         return o_CreateDevice(pFactory, pAdapter, MinimumFeatureLevel, riid, ppDevice);
     }
 
@@ -2466,16 +2485,19 @@ DlssNr::Submission::Hooks::NoteDeviceCaller(_ReturnAddress());
     }
 
     HRESULT result;
-    if (desc.VendorId == VendorId::Intel)
     {
-        ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
-        ScopedCreatingD3DDevice skipCreatingD3DDevice {};
-        result = o_CreateDevice(pFactory, pAdapter, minLevel, riid, ppDevice);
-    }
-    else
-    {
-        ScopedCreatingD3DDevice skipCreatingD3DDevice {};
-        result = o_CreateDevice(pFactory, pAdapter, minLevel, riid, ppDevice);
+        std::scoped_lock probeLock(IdentifyGpu::probeDeviceMutex);
+        if (desc.VendorId == VendorId::Intel)
+        {
+            ScopedSkipSpoofingGlobal skipSpoofingGlobal {};
+            ScopedCreatingD3DDevice skipCreatingD3DDevice {};
+            result = o_CreateDevice(pFactory, pAdapter, minLevel, riid, ppDevice);
+        }
+        else
+        {
+            ScopedCreatingD3DDevice skipCreatingD3DDevice {};
+            result = o_CreateDevice(pFactory, pAdapter, minLevel, riid, ppDevice);
+        }
     }
 
     LOG_DEBUG("o_D3D12CreateDevice result: {:X}", (UINT) result);
