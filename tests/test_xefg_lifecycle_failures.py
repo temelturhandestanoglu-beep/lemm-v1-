@@ -33,6 +33,7 @@ bodies+='\n'+'\n'.join(extract('bool IFGFeature_Dx12::'+entry+'(',base).replace(
 bodies+='\n'+'\n'.join(extract('HRESULT FGHooks::'+entry+'(',hooks) for entry in ('CreateSwapChain','CreateSwapChainForHwnd'))
 bodies+='\n'+extract('bool FGHooks::IsSecondWindow(',hooks)
 stub='#include "'+str((a.repo/'tests/host_progress_boundary_stub.h').resolve())+'"\n'+\
+ '#include "'+str((a.repo/'OptiScaler/diagnostics/XeFgFallback116.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/StreamlineInputGeneration.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_DynamicSamples.h').resolve())+'"\n'+\
@@ -91,7 +92,7 @@ struct State{
  struct InputRetirement { unsigned calls=0;void* owner=nullptr;std::uint64_t generation=0;
   void modernRetireContext(void* value,std::uint64_t serial){++calls;owner=value;generation=serial;}
  } slFGInputs;
-bool fgChanged=false,isShuttingDown=false,skipHeapCapture=false;IDXGISwapChain* currentFGSwapchain=nullptr;IDXGISwapChain* currentSwapchain=nullptr;XeFG_Dx12* currentFG=nullptr;ID3D12Device* currentD3D12Device=nullptr;DXGI_SWAP_CHAIN_DESC currentSwapchainDesc;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;static State& Instance(){static State s;return s;}};
+IDXGISwapChain* currentWrappedSwapchain=nullptr;IDXGISwapChain* currentRealSwapchain=nullptr;bool fgChanged=false,isShuttingDown=false,skipHeapCapture=false;IDXGISwapChain* currentFGSwapchain=nullptr;IDXGISwapChain* currentSwapchain=nullptr;XeFG_Dx12* currentFG=nullptr;ID3D12Device* currentD3D12Device=nullptr;DXGI_SWAP_CHAIN_DESC currentSwapchainDesc;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::None;FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;static State& Instance(){static State s;return s;}};
 namespace XeFGProxy{
 void* Module(){return providerReady?reinterpret_cast<void*>(1):nullptr;}bool InitXeFG(){return providerReady;}
 int Create(ID3D12Device*,void** out){++createCalls;events.push_back("create");*out=nullCreate?nullptr:reinterpret_cast<void*>(10+createCalls);return createResult;}auto D3D12CreateContext(){return &Create;}

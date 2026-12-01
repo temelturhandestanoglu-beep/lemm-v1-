@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <diagnostics/XeFgFallback116.h>
 #include "XeFG_Dx12.h"
 #include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <framegen/CameraPose.h>
@@ -555,6 +556,10 @@ bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueu
     if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
         LOG_ERROR("D3D12InitFromSwapChainDesc error: {} ({:X})", magic_enum::enum_name(result), (UINT) result);
+        Lemmylevni::XeFgFallback116::RecordError(static_cast<std::int32_t>(result));
+        // A failed init may already own an internal swapchain on hwnd; destroy it so the window is free.
+        if (_swapChainContext != nullptr && (!DestroySwapchainContext() || _swapChainContext != nullptr))
+            LOG_ERROR("XeFG: half-initialised context could not be destroyed; the fallback swapchain may fail");
         ResetPublishedState();
         PublishTelemetryFailure(Lemmylevni::Telemetry::Issue::XeFgInitialization);
         return false;
@@ -567,6 +572,10 @@ bool XeFG_Dx12::CreateSwapchainInternal(IDXGIFactory* factory, ID3D12CommandQueu
     if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
         LOG_ERROR("D3D12GetSwapChainPtr error: {} ({})", magic_enum::enum_name(result), (UINT) result);
+        Lemmylevni::XeFgFallback116::RecordError(static_cast<std::int32_t>(result));
+        // A failed init may already own an internal swapchain on hwnd; destroy it so the window is free.
+        if (_swapChainContext != nullptr && (!DestroySwapchainContext() || _swapChainContext != nullptr))
+            LOG_ERROR("XeFG: half-initialised context could not be destroyed; the fallback swapchain may fail");
         ResetPublishedState();
         PublishTelemetryFailure(Lemmylevni::Telemetry::Issue::XeFgInitialization);
         return false;
@@ -716,6 +725,10 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
     if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
         LOG_ERROR("D3D12InitFromSwapChainDesc error: {} ({})", magic_enum::enum_name(result), (UINT) result);
+        Lemmylevni::XeFgFallback116::RecordError(static_cast<std::int32_t>(result));
+        // A failed init may already own an internal swapchain on hwnd; destroy it so the window is free.
+        if (_swapChainContext != nullptr && (!DestroySwapchainContext() || _swapChainContext != nullptr))
+            LOG_ERROR("XeFG: half-initialised context could not be destroyed; the fallback swapchain may fail");
         ResetPublishedState();
         PublishTelemetryFailure(Lemmylevni::Telemetry::Issue::XeFgInitialization);
         return false;
@@ -728,6 +741,10 @@ bool XeFG_Dx12::CreateSwapchain1Internal(IDXGIFactory* factory, ID3D12CommandQue
     if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
         LOG_ERROR("D3D12GetSwapChainPtr error: {} ({})", magic_enum::enum_name(result), (UINT) result);
+        Lemmylevni::XeFgFallback116::RecordError(static_cast<std::int32_t>(result));
+        // A failed init may already own an internal swapchain on hwnd; destroy it so the window is free.
+        if (_swapChainContext != nullptr && (!DestroySwapchainContext() || _swapChainContext != nullptr))
+            LOG_ERROR("XeFG: half-initialised context could not be destroyed; the fallback swapchain may fail");
         ResetPublishedState();
         PublishTelemetryFailure(Lemmylevni::Telemetry::Issue::XeFgInitialization);
         return false;

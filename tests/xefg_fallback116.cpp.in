@@ -1,0 +1,188 @@
+
+// Native/COM boundary only. Product initialization, state cleanup and fallback
+// statements are inserted below without rewriting their control flow.
+bool _skipFGSwapChainCreation=false;
+struct ScopedSkipFGSCCreation{
+    bool previous=_skipFGSwapChainCreation;
+    ScopedSkipFGSCCreation(){_skipFGSwapChainCreation=true;}
+    ~ScopedSkipFGSCCreation(){_skipFGSwapChainCreation=previous;}
+};
+struct ScopedSkipParentWrapping{};
+namespace Util{
+    bool CheckForRealObject(const char*,void*,IUnknown**){return false;}
+    HWND GetProcessWindow(){return gameWindow;}
+}
+template<class... T>void BindDanielNativeResult(T&&...){}
+// @FACTORY_DECLARATIONS@
+struct WindowRecord{IDXGISwapChain1* native=nullptr;IDXGISwapChain1* wrapper=nullptr;};
+std::map<HWND,WindowRecord> windows;
+std::map<void*,WindowRecord> contexts;
+std::vector<std::unique_ptr<IDXGISwapChain1>> allocations;
+IDXGISwapChain1* oldNative=nullptr;
+IDXGISwapChain1* oldWrapper=nullptr;
+unsigned nextId=1,nativeOuterCalls=0,nativeInnerCalls=0,staleAtFallback=0;
+bool retryOriginal=false,forceOtherFailure=false;
+unsigned stateAliases=0;
+IDXGISwapChain* unchangedCurrent=nullptr;
+bool unchangedCurrentPreserved=true;
+std::vector<unsigned> effects;
+std::vector<bool> windowEmptyBeforeFallback;
+
+IDXGISwapChain1* Allocate(HWND hwnd,UINT flags,int effect){
+    auto value=std::make_unique<IDXGISwapChain1>();value->id=nextId++;value->hwnd=hwnd;value->flags=flags;value->effect=effect;
+    auto result=value.get();allocations.push_back(std::move(value));return result;
+}
+struct WrappedIDXGISwapChain4:IDXGISwapChain1{
+    template<class SC>static SC* WrapCreationReference(SC* created,IDXGISwapChain*,IUnknown*,HWND hwnd,UINT flags,bool){
+        auto wrapper=Allocate(hwnd,flags,created->effect);windows[hwnd].wrapper=wrapper;
+        events.push_back("wrap:"+std::to_string(created->id)+":"+std::to_string(wrapper->id));
+        return static_cast<SC*>(wrapper);
+    }
+};
+HRESULT Native(HWND hwnd,UINT flags,int effect,IDXGISwapChain1** out){
+    const bool inner=_skipFGSwapChainCreation;
+    if(inner)++nativeInnerCalls;
+    else{
+        ++nativeOuterCalls;effects.push_back(effect);windowEmptyBeforeFallback.push_back(!windows.contains(hwnd));
+        auto& s=State::Instance();
+        if(unchangedCurrent)unchangedCurrentPreserved &= s.currentSwapchain==unchangedCurrent;
+        for(auto* pointer:{s.currentWrappedSwapchain,s.currentSwapchain,s.currentRealSwapchain,s.currentFGSwapchain})
+            if(pointer && (pointer==oldNative || pointer==oldWrapper))++staleAtFallback;
+    }
+    events.push_back(std::string(inner?"native-inner:":"native-outer:")+std::to_string(effect));
+    if(!inner && forceOtherFailure)return E_OUTOFMEMORY;
+    if(windows.contains(hwnd))return E_ACCESSDENIED;
+    if(!inner && retryOriginal && effect!=DXGI_SWAP_EFFECT_DISCARD)return DXGI_ERROR_UNSUPPORTED;
+    *out=Allocate(hwnd,flags,effect);windows.emplace(hwnd,WindowRecord{*out,nullptr});return S_OK;
+}
+HRESULT o_CreateSwapChain(IDXGIFactory*,IUnknown*,const DXGI_SWAP_CHAIN_DESC* desc,IDXGISwapChain** out){
+    IDXGISwapChain1* result=nullptr;auto hr=Native(desc->OutputWindow,desc->Flags,desc->SwapEffect,&result);
+    if(hr==S_OK)*out=result;return hr;
+}
+HRESULT o_CreateSwapChainForHwnd(IDXGIFactory2*,IUnknown*,HWND hwnd,const DXGI_SWAP_CHAIN_DESC1* desc,
+                               const DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGIOutput*,IDXGISwapChain1** out){
+    return Native(hwnd,desc->Flags,desc->SwapEffect,out);
+}
+// @PRODUCTION@
+// @UI_BOUNDARIES@
+
+int main(int argc,char** argv){
+    if(argc!=3)return 2;
+    const bool hwndRoute=std::string(argv[1])=="hwnd";
+    const std::string scenario=argv[2];
+    ID3D12Device device;ID3D12CommandQueue queue;IDXGIFactory2 factory;XeFG_Dx12 fg;
+    int windowToken=0;HWND hwnd=&windowToken;gameWindow=hwnd;
+    State::Instance().currentD3D12Device=&device;State::Instance().currentFG=&fg;
+    Lemmylevni::Telemetry::SetEnabled(true);
+    initResult=scenario=="ptr"||scenario=="success"?0:-1000;
+    ptrResult=scenario=="ptr"?-6:0;
+    destroyResult=scenario=="destroy-failed"||scenario=="fallback-hresult"?-77:0;
+    forceOtherFailure=scenario=="fallback-hresult";
+    retryOriginal=scenario=="b2";
+    stateAliases=scenario=="selective-state"?0:15;
+    IDXGISwapChain1 unrelated;unrelated.id=90;
+    if(!stateAliases)State::Instance().currentSwapchain=unchangedCurrent=&unrelated;
+    sdkInit=[&](void* context,HWND target,DXGI_SWAP_CHAIN_DESC1* d,DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fs,
+                ID3D12CommandQueue* cq,IDXGIFactory2* f){
+        IDXGISwapChain1* inner=nullptr;
+        auto hr=DxgiFactoryHooks::CreateSwapChainForHwnd(f,cq,target,d,fs,nullptr,&inner);
+        if(hr!=S_OK)return int(hr);
+        contexts[context]=windows.at(target);oldNative=contexts.at(context).native;oldWrapper=inner;
+        auto& s=State::Instance();
+        if(stateAliases&1)s.currentWrappedSwapchain=oldWrapper;
+        if(stateAliases&2)s.currentSwapchain=oldWrapper;
+        if(stateAliases&4)s.currentRealSwapchain=oldNative;
+        if(stateAliases&8)s.currentFGSwapchain=oldWrapper;
+        return initResult;
+    };
+    sdkPtr=[&](void* context,void** out){
+        if(ptrResult!=0)return ptrResult;
+        *out=contexts.at(context).wrapper;return S_OK;
+    };
+    sdkDestroy=[&](void* context){
+        if(destroyResult!=0)return;
+        if(auto found=contexts.find(context);found!=contexts.end()){
+            found->second.native->alive=false;found->second.wrapper->alive=false;
+            windows.erase(found->second.native->hwnd);contexts.erase(found);
+        }
+    };
+    DXGI_SWAP_CHAIN_DESC legacy{};legacy.OutputWindow=hwnd;legacy.SwapEffect=DXGI_SWAP_EFFECT_DISCARD;
+    DXGI_SWAP_CHAIN_DESC1 desc{};desc.SwapEffect=DXGI_SWAP_EFFECT_DISCARD;
+    DXGI_SWAP_CHAIN_FULLSCREEN_DESC fullscreen{};IDXGISwapChain* result=nullptr;IDXGISwapChain1* result1=nullptr;
+    const auto hr=hwndRoute?DxgiFactoryHooks::CreateSwapChainForHwnd(&factory,&queue,hwnd,&desc,&fullscreen,nullptr,&result1)
+                           :DxgiFactoryHooks::CreateSwapChain(&factory,&queue,&legacy,&result);
+    if(hwndRoute)result=result1;
+    unsigned failures=0;
+    auto require=[&](bool value,const char* name){if(!value){++failures;std::cout<<"FAIL "<<name<<'\n';}};
+    if(scenario=="success"){
+        require(hr==S_OK && result && result->alive,"successful chain returned");
+        require(destroyCalls==0 && nativeOuterCalls==0,"success never cleans or falls back");
+        require(State::Instance().currentFGSwapchain==result,"real successful state publication");
+        require(!fg._interpolationFailed,"successful initialization restores activation");
+        for(const auto& event:events)std::cout<<event<<'\n';
+        std::cout<<"SUCCESS_STATE "<<result->id<<' '<<result->refs<<' '<<initCalls<<' '<<published<<' '
+                 <<State::Instance().currentSwapchainDesc.SwapEffect<<'\n';
+    }else{
+        require(initCalls==1 && nativeInnerCalls==1,"one real recursive inner creation");
+        require(destroyCalls==1,"one SDK destroy after failed init/getptr");
+        require(fg._interpolationFailed,"failed initialization stays inactive");
+        require(nativeOuterCalls>=1,"outer plain fallback attempted");
+        require(staleAtFallback==0,"no changed inner pointers at native fallback");
+        require(unchangedCurrentPreserved,"unchanged independent pointer preserved at fallback");
+        if(destroyResult==0){
+            require(!windowEmptyBeforeFallback.empty() && windowEmptyBeforeFallback.front(),"window released before fallback");
+            require(hr==S_OK && result && result->alive && result!=oldWrapper,"valid new fallback chain");
+            require(!fg._swapChainContext,"partial context retired");
+        }else{
+            require(hr==(forceOtherFailure?E_OUTOFMEMORY:E_ACCESSDENIED),"fallback HRESULT preserved exactly");
+            require(fg._swapChainContext!=nullptr,"failed Destroy retains uncertain context");
+        }
+        if(retryOriginal){
+            require(nativeOuterCalls==2,"B2 single original-descriptor retry");
+            require(effects.size()==2 && effects[0]==DXGI_SWAP_EFFECT_FLIP_DISCARD && effects[1]==DXGI_SWAP_EFFECT_DISCARD,"B2 descriptor order");
+        }
+        if(destroyResult!=0){
+            require(std::any_of(errorRows.begin(),errorRows.end(),[](const auto& row){return row.find("half-initialised context could not be destroyed")!=std::string::npos;}),"failed Destroy has its own diagnostic");
+        }
+        std::cout<<"RESULT hr=0x"<<std::hex<<static_cast<unsigned>(hr)<<std::dec<<" destroy="<<destroyCalls
+                 <<" outer="<<nativeOuterCalls<<" stale="<<staleAtFallback<<'\n';
+    }
+    // The real hooks run again on independent swapchains. The notification is
+    // consumed only by the extracted UI frame, never from a factory callback.
+    auto anotherFailure=[&](bool route){
+        auto other=std::make_unique<XeFG_Dx12>();
+        auto token=std::make_unique<int>(0);gameWindow=token.get();
+        State::Instance().currentFG=other.get();State::Instance().currentFGSwapchain=nullptr;
+        DXGI_SWAP_CHAIN_DESC nextLegacy=legacy;nextLegacy.OutputWindow=gameWindow;
+        IDXGISwapChain* next=nullptr;IDXGISwapChain1* next1=nullptr;
+        const auto code=route?DxgiFactoryHooks::CreateSwapChainForHwnd(&factory,&queue,gameWindow,&desc,&fullscreen,nullptr,&next1)
+                             :DxgiFactoryHooks::CreateSwapChain(&factory,&queue,&nextLegacy,&next);
+        require(code==S_OK,"subsequent independent native fallback succeeds");
+        // Keep fake owners and window identities alive until the process exits.
+        other.release();token.release();
+    };
+    if(scenario=="session")anotherFailure(!hwndRoute);
+    const auto fallbackRows=[&]{return std::count_if(warningRows.begin(),warningRows.end(),[](const auto& row){return row.starts_with("XeFG-FALLBACK:");});};
+    require(toasts.empty(),"no notification before UI is ready");
+    RenderNotificationFrame();RenderNotificationFrame();
+    if(scenario=="success"){
+        require(fallbackRows()==0 && toasts.empty(),"success adds no fallback log or toast");
+        require(RenderStatus(true).find("FG: kurulamadı")==std::string::npos,"success adds no failed status");
+        std::cout<<"SUCCESS_UI "<<RenderStatus(true)<<'\n';
+    }else{
+        require(fallbackRows()==1,"one session fallback log shared by both routes");
+        const auto found=std::find_if(warningRows.begin(),warningRows.end(),[](const auto& row){return row.starts_with("XeFG-FALLBACK:");});
+        const auto expected=scenario=="ptr"?"-6":"-1000";
+        require(found!=warningRows.end() && found->find(expected)!=std::string::npos,"original signed SDK error reaches fallback log");
+        require(toasts.size()==1 && toasts.front().type==ImGuiToastType::Warning && toasts.front().duration==20000 &&
+                toasts.front().content=="XeFG bu oyunda kurulamadı.\nOyun ara karesiz açıldı. Ayrıntı: OptiScaler.log","exact deferred warning once");
+        require(RenderStatus(true).find("FG: kurulamadı")!=std::string::npos,"real status caller shows failure");
+        if(scenario=="session"){
+            anotherFailure(hwndRoute);RenderNotificationFrame();
+            require(fallbackRows()==1 && toasts.size()==1,"failure after first UI frame does not notify again");
+            require(RenderStatus(true).find("FG: kurulamadı")!=std::string::npos,"session status remains after notification");
+        }
+    }
+    require(RenderStatus(false).empty(),"disabled status line stays empty");
+    std::cout<<"CHECKS_FAILURES "<<failures<<'\n';return failures?1:0;
+}

@@ -5,6 +5,7 @@
 #include <telemetry/FrameDropTrace.h>
 #include <diagnostics/FrameLifecycle103.h>
 #include <diagnostics/HostProgress.h>
+#include <diagnostics/XeFgFallback116.h>
 #include <legacy_motion/native/diagnostics/NativeDebugMaintenance103.h>
 #include <Config.h>
 
@@ -418,6 +419,12 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
     // Create FG swapchain
     auto fg = State::Instance().currentFG;
     bool scResult = false;
+    const bool xefgAttempt = State::Instance().activeFgOutput == FGOutput::XeFG;
+    const auto previousWrapped = State::Instance().currentWrappedSwapchain;
+    const auto previousCurrent = State::Instance().currentSwapchain;
+    const auto previousReal = State::Instance().currentRealSwapchain;
+    const auto previousFg = State::Instance().currentFGSwapchain;
+    if (xefgAttempt) Lemmylevni::XeFgFallback116::BeginAttempt(E_INVALIDARG);
 
     {
         ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
@@ -463,6 +470,18 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
         SetFGSwapchain(*ppSwapChain, pDesc->OutputWindow);
 
         return S_OK;
+    }
+
+    if (xefgAttempt)
+    {
+        auto& state = State::Instance();
+        if (state.currentWrappedSwapchain != previousWrapped) state.currentWrappedSwapchain = nullptr;
+        if (state.currentSwapchain != previousCurrent) state.currentSwapchain = nullptr;
+        if (state.currentRealSwapchain != previousReal) state.currentRealSwapchain = nullptr;
+        if (state.currentFGSwapchain != previousFg) state.currentFGSwapchain = nullptr;
+        if (Lemmylevni::XeFgFallback116::MarkFailed())
+            LOG_WARN("XeFG-FALLBACK: XeFG swapchain kurulamadı; oyun ara karesiz devam ediyor (hata {})",
+                     Lemmylevni::XeFgFallback116::Error());
     }
 
     return E_INVALIDARG;
@@ -544,6 +563,12 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
     // Create FG swapchain
     auto fg = State::Instance().currentFG;
     bool scResult = false;
+    const bool xefgAttempt = State::Instance().activeFgOutput == FGOutput::XeFG;
+    const auto previousWrapped = State::Instance().currentWrappedSwapchain;
+    const auto previousCurrent = State::Instance().currentSwapchain;
+    const auto previousReal = State::Instance().currentRealSwapchain;
+    const auto previousFg = State::Instance().currentFGSwapchain;
+    if (xefgAttempt) Lemmylevni::XeFgFallback116::BeginAttempt(E_INVALIDARG);
 
     {
         ScopedSkipDxgiLoadChecks skipDxgiLoadChecks {};
@@ -590,6 +615,18 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
         SetFGSwapchain((IDXGISwapChain*) *ppSwapChain, hWnd);
 
         return S_OK;
+    }
+
+    if (xefgAttempt)
+    {
+        auto& state = State::Instance();
+        if (state.currentWrappedSwapchain != previousWrapped) state.currentWrappedSwapchain = nullptr;
+        if (state.currentSwapchain != previousCurrent) state.currentSwapchain = nullptr;
+        if (state.currentRealSwapchain != previousReal) state.currentRealSwapchain = nullptr;
+        if (state.currentFGSwapchain != previousFg) state.currentFGSwapchain = nullptr;
+        if (Lemmylevni::XeFgFallback116::MarkFailed())
+            LOG_WARN("XeFG-FALLBACK: XeFG swapchain kurulamadı; oyun ara karesiz devam ediyor (hata {})",
+                     Lemmylevni::XeFgFallback116::Error());
     }
 
     return E_INVALIDARG;

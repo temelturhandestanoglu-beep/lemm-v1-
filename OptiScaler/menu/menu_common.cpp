@@ -8,6 +8,7 @@
 #include "MfgTelemetryMenu.h"
 #include <telemetry/LemmylevniMeasure.h>
 #include <menu/LemmylevniStatusLine.h>
+#include <diagnostics/XeFgFallback116.h>
 #include "DiagnosticReportMenu.h"
 #include "PresentationObserverHost.h"
 #include "XeFgOverlayText.h"
@@ -2272,6 +2273,12 @@ void MenuCommon::UpdateVersionAndStartupNotifications(RenderMenuContext& ctx)
         }
     }
 
+    if (Lemmylevni::XeFgFallback116::TakeNotification())
+    {
+        ImGui::InsertNotification({ ImGuiToastType::Warning, 20000,
+            "XeFG bu oyunda kurulamadı.\nOyun ara karesiz açıldı. Ayrıntı: OptiScaler.log" });
+    }
+
     // One-shot startup warning notifications.
     if (!state.postDone)
     {
@@ -2930,6 +2937,7 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
                     (motionSource==FrameLifecycle::MotionSource::None && config->LegacyFlowEngine.value_or_default()==0);
                 auto statusLine = Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
                     snapshot.usingF5,legacyMotion,snapshot.mfgEligible);
+                if (Lemmylevni::XeFgFallback116::Failed()) statusLine.append(" | FG: kurulamadı");
                 if (config->DlssNrEnabled.value_or_default())
                 {
                     if (const auto warning = DlssNr::AmdBridge::MochizukiMemoryWarning(); !warning.empty())
