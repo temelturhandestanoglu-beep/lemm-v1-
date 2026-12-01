@@ -17,3 +17,4 @@
 0017-A7-make-history-casefold-invariant.patch
 0018-A8-memory-status-first-candidate.patch
 0019-A8-preparation-memory-status.patch
+0020-A8-align-CPU-fixture-boundaries-with-memory-status-publication.patch
