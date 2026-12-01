@@ -1908,6 +1908,8 @@ struct Context
                 const auto now = Util::MillisecondsNow();
                 const bool nrKnown = samples[0].has_value() && timingNeuralSubmitted;
                 const bool fresh = now >= stageTimer.SampleTime() && now - stageTimer.SampleTime() <= 2000.0;
+                if (transport == DlssNr::LegacyFrame::Transport::Dx9Host && fresh && nrKnown)
+                    Lemmylevni::Measure::RecordFgGpuNeural(stageTimer.SampleTime(), *samples[0]);
                 if (fresh && (nrKnown || samples[1]) && (timingLogAt < 0 || now - timingLogAt >= 2000.0))
                 {
                     LOG_INFO("FG-GPU-20261115 kaynak={} epoch={} f5={} kilavuzVar={} kilavuzMs={:.3f} nrVar={} nrMs={:.3f} sdkFgMs=olculmedi kanit=tamamlanan-GPU-araligi",

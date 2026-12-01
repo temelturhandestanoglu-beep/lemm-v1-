@@ -1,0 +1,202 @@
+// Production Measure.cpp and PresentExperimental's telemetry block are included
+// verbatim. The completed query payload and clock are controlled GPU/OS boundaries.
+#include "pch.h"
+#include "@@MEASURE_CPP@@"
+#include <dlssnr/backend/LegacyFrameHistory.h>
+
+namespace Fixture {
+std::filesystem::path directory;
+std::vector<std::string> logs;
+double clockMs = 0;
+void Log(std::string text) { logs.push_back(std::move(text)); }
+}
+namespace Util {
+std::filesystem::path ExePath() { return Fixture::directory / "ExampleGame.exe"; }
+double MillisecondsNow() { return Fixture::clockMs; }
+}
+namespace DlssNr::AmdBridge {
+AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus() { return {}; }
+}
+
+namespace Fixture {
+using namespace Lemmylevni;
+using DlssNr::LegacyFrame::SourceStamp;
+using DlssNr::LegacyFrame::Transport;
+struct Device {};
+struct DeviceHandle { Device* Get() { return nullptr; } };
+enum class GuideDetail { Telemetry };
+namespace GuideProgress { struct Scope { explicit Scope(GuideDetail) {} }; }
+
+struct CompletedQueries {
+    unsigned polls = 0;
+    double sampleAt = 0;
+    std::array<std::optional<double>, 2> samples;
+    auto Poll() { ++polls; return std::exchange(samples, {}); }
+    double SampleTime() const { return sampleAt; }
+    bool Init(Device*) { return true; }
+};
+struct FrameTelemetry {
+    DeviceHandle device;
+    CompletedQueries stageTimer {};
+    SourceStamp telemetrySource{1, 1}, timingSource{1, 1};
+    std::uint64_t telemetryEpoch = 7, timingEpoch = 7;
+    Telemetry::ModelIdentity timingModel;
+    bool timingNeuralSubmitted = true, timingUsesF5 = false;
+    double timingLogAt = -1;
+
+    void Step(SourceStamp source, Transport transport) {
+// @@FRAME_TELEMETRY@@
+    }
+
+    void Query(double now, double at, std::optional<double> nr, std::optional<double> flow = {},
+               Transport transport = Transport::Dx9Host) {
+        clockMs = now;
+        stageTimer.sampleAt = at;
+        stageTimer.samples = {nr, flow};
+        Step({1, 1}, transport);
+    }
+};
+
+void Require(bool ok, const std::string& reason) {
+    if (!ok) throw std::runtime_error(reason);
+}
+std::string Finish(double at = 61000) {
+    Measure::Present(at);
+    Require(!Measure::Active.load(), "measurement failed to finish");
+    auto summary = Measure::LastSummary();
+    for (const std::string prefix : {"Lemmylevni ", "FG: ", "NR: "}) {
+        const auto start = summary.find(prefix);
+        Require(start != std::string::npos, "expected summary line absent: " + prefix);
+        std::cout << summary.substr(start, summary.find('\n', start) - start) << '\n';
+    }
+    return summary;
+}
+void Has(const std::string& summary, const std::string& expected) {
+    Require(summary.find(expected) != std::string::npos, "summary missing " + expected);
+}
+void Seed(Telemetry::Route route, std::initializer_list<double> events) {
+    auto& recorder = Telemetry::For(route);
+    recorder.SetContext(116);
+    recorder.SetCounts(116, 4, 4, 4);
+    for (double at : events)
+        recorder.Present(116, at, true, true, 4, true, true, 0);
+}
+void Run(std::string_view name) {
+    Measure::Start(1000);
+    if (name == "unknown_multiplier") {
+        Seed(Telemetry::Route::Dx9Host, {60900, 61000});
+        const auto summary = Finish();
+        Has(summary, "FG: XeFG bilinmiyor |");
+        Require(!Measure::Detail::lastTelemetry.appliedMultiplier.known, "raw applied multiplier became known");
+    } else if (name == "game_fps_mean") {
+        Seed(Telemetry::Route::Native, {2900, 3000});
+        Measure::Present(3000);
+        Measure::Present(5100); // Stale and excluded.
+        Seed(Telemetry::Route::Native, {5900, 5950, 6000});
+        Measure::Present(6000);
+        Seed(Telemetry::Route::Native, {60900, 60925, 60950, 60975, 61000});
+        Has(Finish(), "oyun FPS ort 23.3 |");
+        const auto game = Measure::Detail::lastTelemetry.gameFps;
+        Require(game.known && game.value == 40., "raw final FPS was overwritten by the mean");
+    } else if (name == "game_fps_equal_counts") {
+        Seed(Telemetry::Route::Dx9Host, {2900, 3000});
+        Measure::Present(3000);
+        Seed(Telemetry::Route::Dx9Host, {60900, 61020});
+        Has(Finish(61020), "oyun FPS ort 10.0 |"); // Deadline overshoot is outside the 60 s.
+        const auto late = Measure::Detail::lastTelemetry.gameFps;
+        Require(late.known && std::abs(late.value - 8.333333333333334) < .001, "late raw FPS changed");
+        Measure::Start(70000);
+        Seed(Telemetry::Route::Dx9Host, {72900, 73000});
+        Measure::Present(73000);
+        Seed(Telemetry::Route::Dx9Host, {129800, 130000});
+        Has(Finish(130000), "oyun FPS ort 7.5 |"); // Both snapshots have sampleCount == 2.
+    } else if (name == "game_fps_no_valid_sample") {
+        Seed(Telemetry::Route::Native, {3000});
+        Measure::Present(3000);
+        Seed(Telemetry::Route::Native, {6000, 6020});
+        Measure::Present(6020);
+        Seed(Telemetry::Route::Dx9Host, {60900, 61000});
+        Seed(Telemetry::Route::Native, {61000});
+        Has(Finish(), "oyun FPS ort bilinmiyor |");
+        Require(Measure::Detail::lastTelemetry.sampleCount == 1 &&
+                !Measure::Detail::lastTelemetry.gameFps.known, "final route preference changed");
+    } else if (name == "build_version") {
+        Has(Finish(), "Lemmylevni @@EXPECTED_FORK@@ ölçüm — ExampleGame — ");
+    } else if (name == "fg_gpu_only" || name == "native_nr" || name == "native_nr_zero") {
+        FrameTelemetry frame;
+        frame.Query(1200, 1100, 2.);
+        frame.Query(1300, 1250, 4.);
+        frame.Query(1450, 1400, 8.);
+        frame.Query(1500, 1450, {});
+        Require(frame.stageTimer.polls == 4, "production polled differently from once per frame");
+        Require(std::count_if(logs.begin(), logs.end(), [](const auto& s) {
+            return s.starts_with("FG-GPU-20261115 ");
+        }) == 1, "existing 2 s log throttle changed");
+        const auto normal = name != "fg_gpu_only";
+        if (normal) {
+            Seed(Telemetry::Route::Native, {60900, 61000});
+            Telemetry::For(Telemetry::Route::Native).GpuSample(
+                116, Telemetry::Stage::Neural, name == "native_nr_zero" ? 0. : 7.5, 60950);
+        }
+        Has(Finish(), normal ? (name == "native_nr_zero" ? "NR ms 0.0 |" : "NR ms 7.5 |")
+                            : "NR ms 4.7 (FG-GPU) |");
+        Require(Measure::Detail::lastTelemetry.neuralMs.known == normal, "raw NR source was replaced");
+    } else if (name == "fg_gpu_rejections") {
+        FrameTelemetry frame;
+        frame.Query(1100, 999, 99.); // Submitted before the measurement began.
+        frame.Query(1200, 1150, 99., {}, Transport::Dx9);
+        frame.Query(1300, 1250, 99., {}, Transport::Dx12);
+        frame.timingSource = {2, 1};
+        frame.Query(1400, 1350, 99.);
+        frame.timingSource = {1, 1};
+        --frame.timingEpoch;
+        frame.Query(1500, 1450, 99.);
+        ++frame.timingEpoch;
+        frame.timingNeuralSubmitted = false;
+        frame.Query(1600, 1550, 99., 3.);
+        frame.timingNeuralSubmitted = true;
+        frame.Query(1700, 1650, {}, 3.);
+        frame.Query(1800, 1801, 99.);
+        frame.Query(4200, 2199, 99.);
+        // The GPU timer rejects nonfinite values itself; this is an API boundary control.
+        frame.Query(4300, 4250, std::numeric_limits<double>::quiet_NaN());
+        frame.Query(5000, 4900, 6.);
+        frame.Query(61100, 61010, 99.);
+        Has(Finish(61100), "NR ms 6.0 (FG-GPU) |");
+    } else if (name == "fg_gpu_window_reset") {
+        Config::Instance()->MfgTelemetryEnabled = true;
+        // Current window took ownership of disabled telemetry at Start; the
+        // sample before the next window is delivered after that next Start.
+        FrameTelemetry frame;
+        frame.Query(1200, 1100, 2.);
+        Measure::Start(4000); // Active Start must leave the first sample intact.
+        frame.Query(4500, 4400, 4.);
+        Has(Finish(), "NR ms 3.0 (FG-GPU) |");
+        Measure::Start(70000);
+        frame.Query(70100, 69950, 99.);
+        Has(Finish(130000), "NR ms bilinmiyor |");
+        Measure::Start(140000);
+        frame.Query(140200, 140100, 10.);
+        Has(Finish(200000), "NR ms 10.0 (FG-GPU) |");
+    } else {
+        throw std::runtime_error("unrecognized case");
+    }
+}
+}
+
+int main(int argc, char** argv) {
+    if (argc != 3) return 2;
+    Fixture::directory = argv[2];
+    std::filesystem::create_directories(Fixture::directory);
+    Config::Instance()->FGOutput = FGOutput::XeFG;
+    Config::Instance()->NrBackend = std::string("mochizuki");
+    Config::Instance()->LogFileName = (Fixture::directory / "game.log").wstring();
+    try {
+        Fixture::Run(argv[1]);
+        std::cout << "PASS " << argv[1] << '\n';
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "FAIL " << argv[1] << ": " << error.what() << '\n';
+        return 1;
+    }
+}

@@ -2,6 +2,7 @@
 // Only operating-system, Config storage and log output boundaries are supplied.
 #include "pch.h"
 #include "@@MEASURE_CPP@@"
+#include <resource.h>
 #include <menu/MfgTelemetryMenu.h>
 #include <menu/LemmylevniFont.h>
 #include <imgui/imgui_internal.h>
@@ -11,6 +12,7 @@
 #include <thread>
 
 namespace Fixture {
+constexpr char SummaryTitle[] = "Lemmylevni " VER_FORK_VERSION " ölçüm";
 std::filesystem::path executable, directory;
 std::vector<std::string> logs;
 AmdPresentExperimental::LegacyGuideSafety::Snapshot guide;
@@ -28,7 +30,7 @@ std::vector<std::filesystem::path> Files(){
 }
 std::string Read(const std::filesystem::path& path){std::ifstream stream(path,std::ios::binary);return {std::istreambuf_iterator<char>(stream),{}};}
 void Log(std::string text){
-    if(text.starts_with("Lemmylevni 1.1.6 ölçüm")){
+    if(text.starts_with(SummaryTitle)){
         summaryLoggedWhileEnabled=Config::Instance()->MfgTelemetryEnabled.value_or_default()&&Lemmylevni::Telemetry::For(Lemmylevni::Telemetry::Route::Native).Enabled();
         summaryLogSamples=Lemmylevni::Measure::Detail::lastTelemetry.sampleCount;
     }
@@ -67,7 +69,7 @@ void CheckFinished(bool previous,bool file=true){
     std::istringstream lines(Measure::LastSummary());std::string line;std::vector<std::string> all;
     while(std::getline(lines,line))if(!line.empty())all.push_back(line);
     Require(all.size()==7,"summary does not have exactly seven lines");
-    const std::array<std::string,7> prefixes={"Lemmylevni 1.1.6 ölçüm — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: ","Deneysel: "};
+    const std::array<std::string,7> prefixes={std::string(SummaryTitle)+" — ExampleGame — ","FPS: ","FG: ","NR: ","F5: ","STALL: ","Deneysel: "};
     for(std::size_t i=0;i<all.size();++i)Require(all[i].starts_with(prefixes[i]),"summary line order or prefix differs");
     const auto files=Files();Require(files.size()==(file?1u:0u),"unexpected summary file count");
     if(file){
@@ -155,14 +157,14 @@ void Menu(bool previous,bool disable){
     Measure::Present(61000);CheckFinished(previous);
     if(disable){
         Require(Measure::Detail::lastTelemetry.sampleCount==0&&!Measure::Detail::lastTelemetry.gameFps.known,"disabled telemetry retained old known samples");
-        Require(Measure::LastSummary().find("oyun FPS bilinmiyor")!=std::string::npos,"disabled FG was not reported unknown");
+        Require(Measure::LastSummary().find("oyun FPS ort bilinmiyor")!=std::string::npos,"disabled FG was not reported unknown");
     }else Require(Measure::Detail::lastTelemetry.sampleCount==2,"real menu lost FG samples before Finish");
 }
 void HostFallback(){
     using namespace Lemmylevni;Measure::Start(1000);Seed(Telemetry::Route::Dx9Host,61000);Measure::Present(61000);CheckFinished(false);
     const auto snapshot=Measure::Detail::lastTelemetry;Require(snapshot.sampleCount==2&&snapshot.gameFps.known,"Dx9Host sampleCount fallback was omitted");
     Require(!snapshot.generatedFrames.known&&!snapshot.appliedMultiplier.known,"queued frames fabricated generated frames or actual multiplier");
-    Require(Measure::LastSummary().find("bilinmiyorx")!=std::string::npos,"unknown applied multiplier became a numeric multiplier");
+    Require(Measure::LastSummary().find("FG: XeFG bilinmiyor | oyun FPS ort 6.7 |")!=std::string::npos,"unknown applied multiplier or Dx9Host average is incorrect");
 }
 void StartNoop(){
     using namespace Lemmylevni::Measure;Start(1000);Present(1010);Count(Counter::Stall,3);Start(2000);
@@ -172,7 +174,7 @@ void StartNoop(){
 void FileFailure(){
     Config::Instance()->LogFileName=(directory/"missing-log-parent/custom.log").wstring();executable=directory/"missing-exe-parent/ExampleGame.exe";
     Lemmylevni::Measure::Start(1000);Finish(1000);CheckFinished(false,false);
-    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with("Lemmylevni 1.1.6 ölçüm");}),"file failure lost log summary");
+    Require(std::any_of(logs.begin(),logs.end(),[](const auto& x){return x.starts_with(SummaryTitle);}),"file failure lost log summary");
 }
 void FilePaths(){
     using Lemmylevni::Logging::FilePath;const auto exe=directory/"game/ExampleGame.exe";

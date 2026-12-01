@@ -6,6 +6,7 @@
 #include <Util.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <magic_enum.hpp>
+#include <resource.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -22,13 +23,43 @@ namespace Lemmylevni::Measure
 namespace Detail
 {
 constexpr std::size_t CounterCount = static_cast<std::size_t>(Counter::Count);
+constexpr double DurationMs = 60000;
 std::mutex mutex;
+std::mutex fgGpuMutex;
 double startMs = 0, lastMs = 0;
 std::vector<float> intervalsMs;
 std::array<std::uint64_t, CounterCount> startTotals {};
 bool prevTelemetry = false;
 std::string lastSummary;
 Telemetry::Snapshot lastTelemetry;
+
+struct SampleMean
+{
+    double sum = 0;
+    std::size_t count = 0;
+
+    void Add(double value)
+    {
+        sum += value;
+        ++count;
+    }
+
+    Telemetry::Metric Read() const { return count ? Telemetry::Metric{true, sum / count} : Telemetry::Metric{}; }
+};
+
+SampleMean gameFps;
+SampleMean fgGpuNeuralMs;
+
+bool KnownMetric(Telemetry::Metric metric)
+{
+    return metric.known && Telemetry::TimingFinite(metric.value);
+}
+
+Telemetry::Snapshot ReadTelemetry(double nowMs)
+{
+    const auto native = Telemetry::For(Telemetry::Route::Native).Read(nowMs);
+    return native.sampleCount > 0 ? native : Telemetry::For(Telemetry::Route::Dx9Host).Read(nowMs);
+}
 
 struct Statistics
 {
@@ -81,11 +112,16 @@ std::string Utf8(const std::filesystem::path& path)
 void Finish(double nowMs)
 {
     if (!Active.load(std::memory_order_relaxed)) return;
-    Active.store(false, std::memory_order_relaxed);
+    Telemetry::Metric fgGpuMean;
+    {
+        std::lock_guard lock(fgGpuMutex);
+        Active.store(false, std::memory_order_relaxed);
+        fgGpuMean = fgGpuNeuralMs.Read();
+    }
     auto* config = Config::Instance();
-    const auto native = Telemetry::For(Telemetry::Route::Native).Read(nowMs);
-    const auto host = Telemetry::For(Telemetry::Route::Dx9Host).Read(nowMs);
-    lastTelemetry = native.sampleCount > 0 ? native : host;
+    lastTelemetry = ReadTelemetry(nowMs);
+    const bool multiplierKnown = KnownMetric(lastTelemetry.appliedMultiplier);
+    const bool neuralKnown = KnownMetric(lastTelemetry.neuralMs);
     const auto stats = Analyze(intervalsMs);
     std::array<std::uint64_t, CounterCount> differences {};
     for (std::size_t i = 0; i < differences.size(); ++i)
@@ -109,7 +145,7 @@ void Finish(double nowMs)
     text.imbue(std::locale::classic());
     stamp << std::put_time(&local, "%Y%m%d-%H%M%S");
     date << std::put_time(&local, "%Y-%m-%d %H:%M:%S");
-    text << "Lemmylevni 1.1.6 ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
+    text << "Lemmylevni " VER_FORK_VERSION " ölçüm — " << exeName << " — " << date.str() << " — 60 sn\n";
     text << std::fixed << std::setprecision(1)
          << "FPS: ort " << stats.averageFps << " | %1 düşük " << stats.low1Fps
          << " | %0,1 düşük " << stats.low01Fps << " | takılma " << stats.stalls << " | en uzun: ";
@@ -118,11 +154,13 @@ void Finish(double nowMs)
         if (i < stats.samples) text << stats.longest[i];
         else text << "bilinmiyor";
     }
-    text << " ms\nFG: " << fgEngine << ' ' << MetricText(lastTelemetry.appliedMultiplier)
-         << "x | oyun FPS " << MetricText(lastTelemetry.gameFps)
+    text << " ms\nFG: " << fgEngine << ' '
+         << (multiplierKnown ? MetricText(lastTelemetry.appliedMultiplier) + "x" : "bilinmiyor")
+         << " | oyun FPS ort " << MetricText(gameFps.Read())
          << " | SDK oranı " << MetricText(lastTelemetry.sdkQueuedRatio)
          << " | sorun: " << (lastTelemetry.sampleCount ? Telemetry::IssueText(lastTelemetry.issue) : "bilinmiyor")
-         << "\nNR: " << nrEngine << " | NR ms " << MetricText(lastTelemetry.neuralMs)
+         << "\nNR: " << nrEngine << " | NR ms " << MetricText(neuralKnown ? lastTelemetry.neuralMs : fgGpuMean)
+         << (!neuralKnown && fgGpuMean.known ? " (FG-GPU)" : "")
          << " | atlanan (kuyruk) " << count(Counter::NrQueueBusy)
          << " | atlanan (süre sınırı) " << count(Counter::NrCapSkip)
          << " | durdurulan " << count(Counter::NrTimedOut)
@@ -170,7 +208,12 @@ void Start(double nowMs)
 {
     std::lock_guard lock(Detail::mutex);
     if (Active.load(std::memory_order_relaxed)) return;
-    Detail::startMs = Detail::lastMs = nowMs;
+    {
+        std::lock_guard lock(Detail::fgGpuMutex);
+        Detail::startMs = Detail::lastMs = nowMs;
+        Detail::fgGpuNeuralMs = {};
+    }
+    Detail::gameFps = {};
     Detail::intervalsMs.clear();
     Detail::intervalsMs.reserve(20000);
     for (std::size_t i = 0; i < Detail::startTotals.size(); ++i)
@@ -192,7 +235,24 @@ void Present(double nowMs)
     if (interval > 0 && Detail::intervalsMs.size() < 20000)
         Detail::intervalsMs.push_back(static_cast<float>(interval));
     Detail::lastMs = nowMs;
-    if (nowMs - Detail::startMs >= 60000) Detail::Finish(nowMs);
+    const double elapsed = nowMs - Detail::startMs;
+    if (elapsed <= Detail::DurationMs) {
+        const auto fps = Detail::ReadTelemetry(nowMs).gameFps;
+        if (Detail::KnownMetric(fps)) Detail::gameFps.Add(fps.value);
+    }
+    if (elapsed >= Detail::DurationMs) Detail::Finish(nowMs);
+}
+
+void RecordFgGpuNeural(double sampleAtMs, double durationMs)
+{
+    if (!Active.load(std::memory_order_relaxed) || !Telemetry::TimingFinite(sampleAtMs) ||
+        !Telemetry::TimingFinite(durationMs)) return;
+    // The frame path only takes this short-lived lock. Finish releases it
+    // before reading Recorder/guide status or publishing the summary.
+    std::lock_guard lock(Detail::fgGpuMutex);
+    if (Active.load(std::memory_order_relaxed) && sampleAtMs >= Detail::startMs &&
+        sampleAtMs - Detail::startMs <= Detail::DurationMs)
+        Detail::fgGpuNeuralMs.Add(durationMs);
 }
 
 std::string LastSummary()

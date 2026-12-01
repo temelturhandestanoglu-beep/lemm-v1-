@@ -25,6 +25,7 @@ BASE = '9ae86940869b3f30f6a79b954d5558e576a3ef60'
 PRODUCT = 'OptiScaler/telemetry/LemmylevniMeasure.cpp'
 MEASURE_H = 'OptiScaler/telemetry/LemmylevniMeasure.h'
 CONFIG_H, CONFIG_CPP = 'OptiScaler/Config.h', 'OptiScaler/Config.cpp'
+RESOURCE = 'OptiScaler/resource.h'
 EXPERIMENTAL = ('experimental-default', 'experimental-configured-deltas',
                 'experimental-disabled-ffx-count', 'experimental-upper-limits',
                 'experimental-rounding-low', 'experimental-finish-time-settings',
@@ -33,7 +34,7 @@ SHARED = ('OptiScaler/telemetry/MfgTelemetry.h', 'OptiScaler/LogFilePath.h',
           'OptiScaler/menu/MfgTelemetryMenu.h', 'OptiScaler/dlssnr/amd/LegacyGuideSafety.h',
           'OptiScaler/include/imgui/imgui.cpp', 'OptiScaler/include/imgui/imgui_draw.cpp',
           'OptiScaler/include/imgui/imgui_tables.cpp', 'OptiScaler/include/imgui/imgui_widgets.cpp')
-SOURCES = (PRODUCT, MEASURE_H, CONFIG_H, CONFIG_CPP) + SHARED
+SOURCES = (PRODUCT, MEASURE_H, CONFIG_H, CONFIG_CPP, RESOURCE) + SHARED
 
 
 def digest(data):
@@ -53,6 +54,10 @@ def load_c2():
     return module
 
 
+def resource_version(data):
+    return re.search(rb'(?m)^#define VER_FORK_VERSION "([^"]+)"$', data).group(1).decode()
+
+
 def contracts(repo, baseline, without_dxgi, block):
     current = (repo/PRODUCT).read_text()
     previous = git(repo, 'show', baseline+':'+PRODUCT).decode()
@@ -66,13 +71,14 @@ def contracts(repo, baseline, without_dxgi, block):
             records.append({'case': name, 'passed': False, 'error': str(error)})
 
     def format_contract():
-        assert '"Lemmylevni 1.1.6 ölçüm — "' in current, 'Required 1.1.6 title is absent'
+        assert '#include <resource.h>' in current, 'Required build resource include is absent'
+        assert '"Lemmylevni " VER_FORK_VERSION " ölçüm — "' in current, 'Title does not use the fork resource version'
         assert '"atlanan (100 ms sınırı) "' not in current, 'Fixed 100 ms label is still present'
         assert '" | atlanan (süre sınırı) "' in current, 'Configurable-duration label is absent'
         start = current.index('text << "Deneysel: F5 eşik %"')
         assert current.index('<< "\\nSTALL: "') < start < current.index('lastSummary = text.str();'), 'Experimental line must follow STALL and precede publishing'
         assert current.count('text << "Deneysel: F5 eşik %"') == 1, 'Experimental line duplicated'
-        return {'title': '1.1.6', 'summary_lines': 7, 'duration_label': 'süre sınırı'}
+        return {'title': resource_version((repo/RESOURCE).read_bytes()), 'summary_lines': 7, 'duration_label': 'süre sınırı'}
 
     def dxgi_contract():
         if without_dxgi:
@@ -89,10 +95,21 @@ def contracts(repo, baseline, without_dxgi, block):
         return {'policy': 'required', 'default': False, 'read_sites': 1, 'save_sites': 1}
 
     def algorithms():
-        markers = ('Statistics Analyze(', 'std::string MetricText(', 'void Start(', 'void Present(', 'std::string LastSummary(')
+        markers = ('Statistics Analyze(', 'std::string MetricText(', 'std::string LastSummary(')
         for marker in markers:
             assert block(current, marker) == block(previous, marker), 'Existing production algorithm changed: '+marker
-        return {'verbatim_methods': list(markers), 'runtime_equality_covers': 'actual six-line data, raw metrics, interval hash, first nine counters, log/file/Recorder restoration'}
+        start = block(current, 'void Start(')
+        reset = block(start, '{\n        std::lock_guard lock(Detail::fgGpuMutex);') + '\n    Detail::gameFps = {};'
+        before_start = block(previous, 'void Start(')
+        assert start.replace(reset, 'Detail::startMs = Detail::lastMs = nowMs;', 1) == before_start, 'Start changed outside A5 window reset'
+        before_present = block(previous, 'void Present(')
+        existing_present = before_present[:before_present.index('    if (nowMs - Detail::startMs >= 60000)')]
+        present = block(current, 'void Present(')
+        assert present.startswith(existing_present), 'Present changed before A5 sampling/deadline'
+        assert present.count('Detail::Finish(nowMs)') == 1 and 'if (elapsed >= Detail::DurationMs)' in present, 'Present finish rule changed'
+        assert 'constexpr double DurationMs = 60000;' in current, '60 s deadline changed'
+        return {'verbatim_methods': list(markers), 'start_diff': 'A5 reset only', 'present_diff': 'A5 sampling/deadline only',
+                'runtime_equality_covers': 'actual summary data, raw metrics, interval hash, first nine counters, log/file/Recorder restoration'}
 
     for name, fn in (('title_label_and_summary_position', format_contract),
                      ('dxgi_config_and_suffix_policy', dxgi_contract), ('existing_algorithms_unchanged', algorithms)):
@@ -100,18 +117,31 @@ def contracts(repo, baseline, without_dxgi, block):
     return records
 
 
-def normalize(output):
-    """Only authorized presentation differences; no number/value normalization."""
+def normalize(output, case, version, a5):
+    """Assert exact A5 presentation fields before comparing all unrelated bytes."""
     result = []
+    has_game_fps = case in ('deadline_false', 'deadline_true', 'menu_start_false', 'menu_start_true', 'dx9host_fallback')
+    game_fps = '6.7' if has_game_fps else 'bilinmiyor'
     for line in output.decode('utf-8', errors='strict').splitlines(keepends=True):
         if line.startswith('Deneysel: '):
             continue
-        if line.startswith('Lemmylevni 1.1.4 ölçüm — ') or line.startswith('Lemmylevni 1.1.6 ölçüm — '):
-            line = line.replace('Lemmylevni 1.1.4 ölçüm — ', 'Lemmylevni 1.1.6 ölçüm — ', 1)
+        if line.startswith('Lemmylevni '):
+            title = f'Lemmylevni {version} ölçüm — '
+            if not line.startswith(title):
+                raise RuntimeError(f'{case}: expected actual measurement title {title!r}')
+            line = 'Lemmylevni <fork-version> ölçüm — ' + line[len(title):]
             line, count = re.subn(r' — \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} — 60 sn', ' — <wall-clock> — 60 sn', line)
             if count != 1:
                 raise RuntimeError('Unrecognized actual measurement date header')
+        if line.startswith('FG: '):
+            expected = (f' bilinmiyor | oyun FPS ort {game_fps} | SDK oranı ' if a5
+                        else f' bilinmiyorx | oyun FPS {game_fps} | SDK oranı ')
+            if line.count(expected) != 1:
+                raise RuntimeError(f'{case}: expected FG field {expected!r}, got {line!r}')
+            line = line.replace(expected, f' bilinmiyor | oyun FPS {game_fps} | SDK oranı ', 1)
         if line.startswith('NR: '):
+            if ' | NR ms bilinmiyor |' not in line:
+                raise RuntimeError(f'{case}: expected unknown normal NR without FG-GPU input')
             line = line.replace('atlanan (100 ms sınırı)', 'atlanan (süre sınırı)')
         result.append(line)
     return ''.join(result).encode()
@@ -204,8 +234,9 @@ def main():
         'compile': [], 'baseline': {'cases': []}, 'current': {'cases': []},
         'experimental_cases': [], 'closed_comparisons': [], 'source_sha256': before,
         'expected_legacy_cases': list(c2.CASES), 'expected_experimental_cases': list(experimental_cases),
-        'normalization': ['header version 1.1.4 to 1.1.6', 'header wall-clock date only',
-                          'NR label 100 ms sınırı to süre sınırı', 'one experimental summary/log line'],
+        'normalization': ['exact source fork versions', 'header wall-clock date only',
+                          'NR label 100 ms sınırı to süre sınırı', 'one experimental summary/log line',
+                          'exact legacy unknown multiplier suffix and exact per-case game FPS presentation'],
         'raw_measurement_values_normalized': False,
         'actual_measure_cpp_bytes_unchanged': True,
         'shared_headers': 'Both binaries use actual working-tree headers; only Measure.cpp and version-specific C2 output contracts differ',
@@ -262,12 +293,17 @@ def main():
                     report['experimental_cases'].append(row)
         for case in c2.CASES:
             old, new = outputs[('baseline', case)], outputs[('current', case)]
-            old_normal, new_normal = normalize(old), normalize(new)
+            old_normal = normalize(old, case, resource_version(git(repo, 'show', args.baseline+':'+RESOURCE)), False)
+            new_normal = normalize(new, case, resource_version((repo/RESOURCE).read_bytes()), True)
             report['closed_comparisons'].append({
                 'case': case, 'equal': old_normal == new_normal,
                 'raw_sha256_before': digest(old), 'raw_sha256_after': digest(new),
                 'normalized_sha256_before': digest(old_normal), 'normalized_sha256_after': digest(new_normal)})
-        report['passed'] = (all(row['passed'] for row in report['source_contracts']) and
+        from test_measure_summary116 import run as run_summary
+        summary_out = out/'a5'
+        summary_status = run_summary(repo, summary_out, args.compiler)
+        report['a5'] = {'passed': summary_status == 0, 'result': 'a5/results.json'}
+        report['passed'] = (report['a5']['passed'] and all(row['passed'] for row in report['source_contracts']) and
                             all(row['matches'] for row in report['shared_production']) and
                             all(row['passed'] for row in report['baseline']['cases']) and
                             all(row['passed'] for row in report['current']['cases']) and

@@ -112,7 +112,7 @@ def main():
     if out.exists() or out.is_relative_to(repo):
         raise RuntimeError('Use a fresh output directory outside the source')
     out.mkdir(parents=True); commands, rows = [], []
-    sources = [repo / name for name in (PRODUCT, 'OptiScaler/LogFilePath.h', 'OptiScaler/Logger.cpp',
+    sources = [repo / name for name in (PRODUCT, 'OptiScaler/LogFilePath.h', 'OptiScaler/Logger.cpp', 'OptiScaler/resource.h',
                'OptiScaler/telemetry/LemmylevniMeasure.h', 'OptiScaler/telemetry/MfgTelemetry.h',
                'OptiScaler/menu/MfgTelemetryMenu.h', 'OptiScaler/Config.h', 'OptiScaler/State.h',
                'tests/measure114.cpp.in', 'tests/test_measure114.py')]

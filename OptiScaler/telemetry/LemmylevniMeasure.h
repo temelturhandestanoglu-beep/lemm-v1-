@@ -15,5 +15,6 @@ inline std::atomic<bool> Active{false};
 // Start/Present/Finish are implemented in LemmylevniMeasure.cpp.
 void Start(double nowMs);          // menu thread; no-op if Active
 void Present(double nowMs);        // MenuCommon::Present; one atomic load when inactive
+void RecordFgGpuNeural(double sampleAtMs, double durationMs); // completed DX9-host NR timing
 std::string LastSummary();         // last finished summary text, empty if none
 }

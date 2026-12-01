@@ -80,6 +80,11 @@ void TestGpuLog(const char*,std::uint64_t,std::uint64_t,bool,bool flowKnown,doub
 }
 #define LOG_INFO(...) TestGpuLog(__VA_ARGS__)
 #define LOG_WARN(...) ((void)0)
+// These extraction cases have no DX9-host measurement. The A5 fixture links
+// the real collector and exercises that route separately.
+void Lemmylevni::Measure::RecordFgGpuNeural(double, double) {
+    throw std::logic_error("non-DX9-host frame reached the FG-GPU collector");
+}
 void Check(int value){if(value)throw std::runtime_error("GPU boundary refused");}
 namespace AmdPreSr {
 struct Frame {ID3D12Resource *colour=nullptr,*motion=nullptr,*depth=nullptr; UINT width=0,height=0; bool reset=false;
@@ -299,7 +304,8 @@ struct Context {
         output=result;
         return modified;
     }
-    void TelemetryStep(DlssNr::LegacyFrame::SourceStamp source){
+    void TelemetryStep(DlssNr::LegacyFrame::SourceStamp source,
+                       DlssNr::LegacyFrame::Transport transport = DlssNr::LegacyFrame::Transport::Dx12){
 // @@PRODUCTION_TELEMETRY@@
     }
 };
