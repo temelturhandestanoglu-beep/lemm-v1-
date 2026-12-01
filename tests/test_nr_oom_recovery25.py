@@ -4,12 +4,17 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import shlex
 import sys
 import tempfile
 
+from test_lmxxf_own_submit import function
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--out", type=Path, help="Save allocation/probe timestamps, execution output and source hashes.")
-out = parser.parse_args().out
+parser.add_argument("--source-ref", help="Extract production bodies and headers from this git commit.")
+args = parser.parse_args()
+out = args.out.resolve() if args.out else None
 if out:
     out.mkdir(parents=True, exist_ok=True)
 
@@ -17,13 +22,66 @@ here = Path(__file__).resolve().parent
 root = here.parent
 runtime = root / "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp"
 fixture = here / "nr_oom_recovery25.cpp.in"
-src = runtime.read_text()
+inputs = {}
 
-def between(a, b):
-    start = src.index(a)
-    return src[start:src.index(b, start)]
+
+def production(path):
+    relative = str(path.relative_to(root))
+    data = (subprocess.check_output(["git", "show", f"{args.source_ref}:{relative}"], cwd=root)
+            if args.source_ref else path.read_bytes())
+    inputs[relative] = hashlib.sha256(data).hexdigest()
+    return data
+
+
+def statement(source, marker):
+    start = source.index(marker)
+    return source[start:source.index(";", start) + 1]
+
+
+def between(a, b, source=None):
+    source = src if source is None else source
+    start = source.index(a)
+    return source[start:source.index(b, start)]
+
+
+src = production(runtime).decode()
+backend = production(root / "OptiScaler/dlssnr/backend/LmxxfBackend.cpp").decode()
+present = production(root / "OptiScaler/dlssnr/amd/PresentExperimental.h").decode()
+bridge = production(root / "OptiScaler/dlssnr/amd/AmdBridge.cpp").decode()
+nr_menu = production(root / "OptiScaler/dlssnr/DlssNr_Menu.cpp").decode()
+overlay = production(root / "OptiScaler/menu/menu_common.cpp").decode()
+imgui = production(root / "OptiScaler/include/imgui/imgui.cpp").decode()
 
 parts = {
+    "@RUNTIME_ERROR@": between("thread_local char g_lastError", "std::wstring DllDirectory()"),
+    "@RUNTIME_NOTE@": function(src, "    void NoteError("),
+    "@RUNTIME_REMEMBER@": function(src, "    void RememberError("),
+    "@NOTE_LIMIT@": statement(src, "constexpr uint32_t kErrorsLogged"),
+    "@GET_ERROR@": function(src, "int32_t GetLastError("),
+    "@CLEAR_ERROR@": statement(src[src.index("job->first_pass_output = s->firstResult;"):], 'SetError("");'),
+    "@PREPARE_FRAME@": between("            std::string why;\n            checkedRecoveryFrame",
+                               "            // A reduced old runtime"),
+    "@HOST_UNAVAILABLE@": function(backend, "    if (frameRc == LMXXF_NR_UNAVAILABLE && !Lmxxf())"),
+    "@HOST_STATUS@": "\n".join(function(backend, marker) for marker in (
+        "void LmxxfBackend::SetStatus(", "std::string LmxxfBackend::Status(",
+        "ID3D12Resource* LmxxfBackend::RecordProducer(")),
+    "@PRESENT_TARGET@": function(present, "inline bool IsTarget()"),
+    "@PRESENT_STATUS@": between("inline std::mutex shownMutex;", "inline void Report(std::string message)", present),
+    "@PRESENT_COMPOSE@": between('status = std::string("NR without upscaling (")', "\n            } catch", present),
+    "@PRESENT_DETAIL@": statement(present, "if (neural && !modified && mochizuki) observationDetail"),
+    "@OBSERVE@": between("                    value.detail = detail.c_str();",
+                         "                    const auto colourGate", present),
+    "@BRIDGE_STATUS@": function(bridge, "std::string Status()"),
+    "@BRIDGE_WARNING@": (function(bridge, "std::string MochizukiMemoryWarning()")
+                        if "std::string MochizukiMemoryWarning()" in bridge else ""),
+    "@BRIDGE_GUIDES@": function(bridge, "AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus()"),
+    "@NR_MENU@": statement(nr_menu[nr_menu.index('ScopedCollapsingHeader("Info##mzsection")'):],
+                           'ImGui::TextWrapped("%s", DlssNr::AmdBridge::Status().c_str())'),
+    "@FPS_OVERLAY@": between("if (overlayType == FpsOverlay_JustFPS)", "if (overlayType >= FpsOverlay_Simple",
+                            overlay[overlay.index("std::vector<OverlayLine> lines;"):]),
+    "@FPS_DRAW@": statement(overlay, "ImGui::TextUnformatted(line.text.c_str());"),
+    "@IMGUI_DISPLAY@": between("namespace\n{\nthread_local ImGui::DisplayTextTranslator",
+                               "const char* ImGui::FindRenderedTextEnd(", imgui),
     "@ERRORS@": between("struct NrError : std::runtime_error", "void Check(HRESULT"),
     "@RECOVERY@": between("    void DiscardRecoveryEvidence(", "    // The VRAM check before"),
     "@STATE@": between("    Hold<NetworkKey> buildHold;", "    // The VRAM check's view"),
@@ -42,32 +100,64 @@ parts = {
     "@GEOFRAME@": between("            if (!(s->geometry == g))", "\n                {\n                    s->fastTelemetry.Block"),
     "@GEO@": between("    bool MakeGeometry(", "    // The blit a bucket"),
 }
-code = fixture.read_text()
+memory_header = root / "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h"
+if "MochizukiMemoryStatus.h" in src:
+    parts["@MEMORY_HEADER@"] = f'#include "{memory_header.relative_to(root)}"'
+else:
+    parts["@MEMORY_HEADER@"] = ""
+
+ui_fixture = here / "nr_oom_recovery25_ui.cpp.in"
+code = fixture.read_text().replace("@UI_FIXTURE@", ui_fixture.read_text())
 for key, data in parts.items():
     assert code.count(key) == 1
     code = code.replace(key, data)
 with tempfile.TemporaryDirectory() as output:
-    test = Path(output) / "recovery.cpp"
+    temp = Path(output)
+    test = temp / "recovery.cpp"
     test.write_text(code)
     binary = test.with_suffix("")
-    command = ["g++", "-std=c++20", "-g", "-O1", "-pthread", "-no-pie", "-fsanitize=address,undefined",
-               "-fno-sanitize-recover=all", "-I", str(root), "-I", str(root/'external/vulkan/include'),
-               str(test), "-o", str(binary)]
-    subprocess.run(command, check=True)
-    run = subprocess.run([str(binary), *([str(out / "trace.csv")] if out else [])], capture_output=True, text=True)
+    include_dirs = (".", "OptiScaler/include", "external/vulkan/include")
+    includes = lambda directory: [arg for name in include_dirs for arg in ("-I", str(directory / name))]
+    options = ["g++", "-std=c++20", "-pthread"]
+    dependency_command = [*options, *includes(root), "-MM", str(test)]
+    dependencies = subprocess.check_output(dependency_command, text=True).partition(":")[2].replace("\\\n", "")
+    for name in shlex.split(dependencies):
+        path = Path(name).resolve()
+        if path.is_relative_to(root):
+            data = production(path)
+            if args.source_ref:
+                copy = temp / path.relative_to(root)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_bytes(data)
+    # Baseline compilation has only the snapshotted production include files on its include path.
+    command = [*options, "-g", "-O1", "-no-pie", "-fsanitize=address,undefined",
+               "-fno-sanitize-recover=all", *includes(temp if args.source_ref else root), str(test), "-o", str(binary)]
+    compile_run = subprocess.run(command, capture_output=True, text=True)
+    sys.stderr.write(compile_run.stdout + compile_run.stderr)
+    if out:
+        (out / "compile.log").write_text(compile_run.stdout + compile_run.stderr)
+    compile_run.check_returncode()
+    command_run = [str(binary), *([str(out / "trace.csv")] if out else [])]
+    run = subprocess.run(command_run, capture_output=True, text=True, timeout=30)
     sys.stdout.write(run.stdout)
     sys.stderr.write(run.stderr)
     if out:
         (out / "run.log").write_text(run.stdout + run.stderr)
-        files = [runtime, runtime.with_name("VramPressure.h"), fixture, Path(__file__).resolve(),
-                 root/'third_party/mochizuki/windows/src/core/nr_owned_build104.hpp']
         receipt = {
             "compiler": subprocess.check_output(["g++", "--version"], text=True).splitlines()[0],
+            "dependency_command": dependency_command,
             "command": command,
+            "run": command_run,
+            "compile_exit_code": compile_run.returncode,
             "exit_code": run.returncode,
+            "source_commit": args.source_ref or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
+            "working_tree_sources": not bool(args.source_ref),
             "real_gpu": False,
-            "sha256": {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest() for path in files},
+            "sha256": inputs,
+            "fixture_sha256": {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
+                               for path in (fixture, ui_fixture, Path(__file__).resolve(), here / "test_lmxxf_own_submit.py")},
+            "fragment_sha256": {name: hashlib.sha256(value.encode()).hexdigest() for name, value in parts.items()},
         }
         (out / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
     run.check_returncode()
-    print("source SHA-256", hashlib.sha256(runtime.read_bytes()).hexdigest())
+    print("source SHA-256", inputs[str(runtime.relative_to(root))])

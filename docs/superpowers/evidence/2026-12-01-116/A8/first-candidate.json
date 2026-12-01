@@ -1,0 +1,1904 @@
+{
+  "item": "A8",
+  "candidate": 1,
+  "accepted": false,
+  "full_cpu_run": false,
+  "provenance": {
+    "kind": "new recovery-run execution",
+    "original_pre_replacement_raw_available": false,
+    "original_candidate_identity_independently_proven": false,
+    "candidate_reconstructed_from_prior_tool_inputs": true
+  },
+  "runs": {
+    "pinned115-red": {
+      "receipt": {
+        "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+        "dependency_command": [
+          "g++",
+          "-std=c++20",
+          "-pthread",
+          "-I",
+          "/workspace/lemmylevni-src",
+          "-I",
+          "/workspace/lemmylevni-src/OptiScaler/include",
+          "-I",
+          "/workspace/lemmylevni-src/external/vulkan/include",
+          "-MM",
+          "/tmp/tmpczcunil9/recovery.cpp"
+        ],
+        "command": [
+          "g++",
+          "-std=c++20",
+          "-pthread",
+          "-g",
+          "-O1",
+          "-no-pie",
+          "-fsanitize=address,undefined",
+          "-fno-sanitize-recover=all",
+          "-I",
+          "/tmp/tmpczcunil9",
+          "-I",
+          "/tmp/tmpczcunil9/OptiScaler/include",
+          "-I",
+          "/tmp/tmpczcunil9/external/vulkan/include",
+          "/tmp/tmpczcunil9/recovery.cpp",
+          "-o",
+          "/tmp/tmpczcunil9/recovery"
+        ],
+        "run": [
+          "/tmp/tmpczcunil9/recovery",
+          "/tmp/lemmylevni116-evidence/A8/recovery-run/pinned115-red/trace.csv"
+        ],
+        "compile_exit_code": 0,
+        "exit_code": 1,
+        "source_commit": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+        "working_tree_sources": false,
+        "real_gpu": false,
+        "sha256": {
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "d2f2405ca973fb5d6532e352a1b4fb93a20e52fbbac3282574962ec3c737931e",
+          "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "d635bd6ed5933ff6cd4f0e9e38c742742b47dcc15e557a75b254a0fca0747f43",
+          "OptiScaler/dlssnr/amd/PresentExperimental.h": "ae28662a8f16642e49745f58c80d5913c91818ea898354107d2dfdc1ed95e221",
+          "OptiScaler/dlssnr/amd/AmdBridge.cpp": "c43eac581c89d24c795cd65131ba8668b79e229ef63943c216975b36c35698dc",
+          "OptiScaler/dlssnr/DlssNr_Menu.cpp": "8192d10f768cf69819b03d186b6e5ea565347a0c62959b0afc0d7be6e3fbe3dc",
+          "OptiScaler/menu/menu_common.cpp": "b99dfb3ef3c7b1f6a5b48eec472b8d1d36a1a5dde04fb8e55441e75850ad0d47",
+          "OptiScaler/include/imgui/imgui.cpp": "50e0de8ea62cb3fde45b7c33d23f71d3bc664535c02a95fe18c3dda8658b3336",
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h": "daf7dcfe69df650221cb69da5ed627b86fbc9f2f12718932fa28bb7ecd760e0c",
+          "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": "05b420b601ed5ef711f1dbd1011e1c11fc5b5c4c406463a71c05cb6850aedbd1",
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "f6878ec647e2d872c908e7611a2e2aabbb0e305bf241026ac69dd0e9e3e415b3",
+          "OptiScaler/diagnostics/FaultEvidenceOperations.h": "9df915511785a813e19b794015ccaed363516433e4e1ae27af7e2862f753946e",
+          "OptiScaler/diagnostics/FaultEvidence.h": "a6ade23c02fc00d2d832f16987f611e105acb37e167390f03fc98ee680417f6d",
+          "OptiScaler/diagnostics/FaultEvidenceState.h": "31432bdd2ad23db384d22b11727ad4aa1e04ddc540cc2aa0eec17e46632c7f47",
+          "OptiScaler/diagnostics/FaultEvidenceSites.def": "f69059bf1f4883aad2201d7500c029930494b80fc204d0088dfd2715bc30b514",
+          "OptiScaler/diagnostics/HostProgress.h": "36457cfec3f39a73c7565f07093bad93a15fd56e441fa1709c86b9782f563580",
+          "OptiScaler/diagnostics/HostProgressState.h": "1f4eed8744f1f57e913a02156cf4b56b33a48549e765f4da16c6016dded6d890",
+          "OptiScaler/diagnostics/CoreGuideDetails.h": "ae498f946cf00312a0daf1c874034c86c8d28daccf782c96e698615934e96fd9",
+          "OptiScaler/diagnostics/SdkPresentDetails.h": "6120c527558f48ed52ca1532da1820866278357f823d76bf7e64bfdbde87573b",
+          "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
+          "OptiScaler/dlssnr/backend/LegacyFrameHistory.h": "f19e43c4c174873f43e75eda806b4897457ed668e9102e27c2d12b464b1a0ec0",
+          "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8",
+          "OptiScaler/telemetry/LemmylevniMeasure.h": "4de149819e2ff1aba340d9fbe1b97ebe398f0bb9d353181ded40c9d648a9894f",
+          "OptiScaler/menu/LemmylevniStatusLine.h": "2b86e73834ed06695e2deb0cdab5cd0fb3144efd1623fbcb035e446c197cf4e2",
+          "OptiScaler/menu/LemmylevniLocale.h": "5bf735870f0e70f3c221c5a27bc0a83217ac50f61864968a5ff79c41b6bf2f95",
+          "OptiScaler/include/imgui/imgui.h": "665afb5b46c730c1d6e5b6b514f1fcaf04fb554d15fcdf84713c9a2ef6f80e14",
+          "OptiScaler/include/imgui/imconfig.h": "78fe8ebf324b1b81291d1ee6f50b2dc0c25d9ba89cc59da0120cc92cc426e100",
+          "OptiScaler/menu/LemmylevniTranslation.h": "d1fa53dbf0f84178ec865c246611fafb2bcdb5810841a9ed9458cc5e1aba7920",
+          "OptiScaler/menu/LemmylevniTurkish.h": "da508bcac272a74804a65e022123289be2150f923421e264460f61c16dfef751",
+          "OptiScaler/telemetry/NrContinuity.h": "37d47c14e64748739b55f51eeb7520f379c5d55a6daa8bf21de5cba486dd0495",
+          "third_party/mochizuki/windows/src/core/nr_owned_build104.hpp": "9a86a8d516a4fddf207bacf760c84ebf2d8bae459c87cbe2edae0608d123252d",
+          "third_party/mochizuki/windows/src/core/nr_log.hpp": "735c33066eadbef9eadf064574f2d6adc9a16f097d5638465ac144377c4f279d",
+          "external/vulkan/include/vulkan/vulkan.h": "72b952cc6de70ee12d118d3095e80346b42ff01cfc6f2bbb37ec01800eab1da6",
+          "external/vulkan/include/vulkan/vk_platform.h": "949d517bb83e1d88fd4f1cef02bd3cb9ab50d44e8354cc68227cf2dccfdd3307",
+          "external/vulkan/include/vulkan/vulkan_core.h": "6d2ba4755774b1d129da6b8e661268b494d2d609df6217c6b6485acf7666b6c2",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h264std.h": "f6691f82e4637adda20e56d56951c673cc1ecdf2fa77e09cc8eba4b1f45118c1",
+          "external/vulkan/include/vk_video/vulkan_video_codecs_common.h": "be6d2495d19e96aca6aa5c11e5c418d1cd72beac23fe19eb9169c06e2843f0af",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h264std_encode.h": "75cc54e489b1ec7e3c635680cabaf7c9c2ddd4071a485440e5368e76ede30a85",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h265std.h": "01b5f3d0fd9d273a68ed90f898ba94c05c0305280a753bf95fab60d60727c22e",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h265std_encode.h": "8a56e0c78496affa84eca39ec0f5636df681c04623dd0291aeeadd012df324be",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h264std_decode.h": "8c4682860954d6bfc603e200d9e12586bc57265bd37b73a12b1ecf0c1ad42721",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h265std_decode.h": "926a24d94afed2b1ab030e81c3b9e2e6730cca530f7a5a5bd821e7b896b93a41",
+          "external/vulkan/include/vk_video/vulkan_video_codec_av1std.h": "9b4ebcef0d6844b226803fa91b4c4c8bf9eb941aa31b19cea48ded0886a8f9e2",
+          "external/vulkan/include/vk_video/vulkan_video_codec_av1std_decode.h": "f03abf49fcaf2bd179d48d768164f9494264b58401b98899e8860ba297a1e7aa",
+          "external/vulkan/include/vk_video/vulkan_video_codec_av1std_encode.h": "40f84c98d0341246ead3e864e1378df47d861505c5c139da5ed85c352d5e2300",
+          "external/vulkan/include/vk_video/vulkan_video_codec_vp9std.h": "e18e20b197945929d5871836bfde923e38b350b09e1cbe430f1bd802d9eda34e",
+          "external/vulkan/include/vk_video/vulkan_video_codec_vp9std_decode.h": "c3929bbdd0ab79128c7f9bfb9641c9a017b3983529315b771caaafc74fdbb89a"
+        },
+        "fixture_sha256": {
+          "tests/nr_oom_recovery25.cpp.in": "8c67c382fcdaf629adc50c567a3ecbfa76f27ef1d23391f0ce2f0ebea868b8d6",
+          "tests/nr_oom_recovery25_ui.cpp.in": "fd8d34ddb280a2435829d73a7c57002e0f1c0a14fcc39e75d09c82462bb9450d",
+          "tests/test_nr_oom_recovery25.py": "e08239906f8b4f0d18d74c29a707510f46469ebb16b4e0f37fee806fad4167fa",
+          "tests/test_lmxxf_own_submit.py": "e5461629c72de6ff27cc81110288a699d3cf60a46edf520fb71f0b7d57af24c3"
+        },
+        "fragment_sha256": {
+          "@RUNTIME_ERROR@": "ed203745f2e037d7942a243142354e18a5c4db1a673978fff89c237b134f3b67",
+          "@RUNTIME_NOTE@": "3fd2645ddfb4f147d7cfb6bd6d37dff2bebec681175c75711f47ba93b78d63dc",
+          "@RUNTIME_REMEMBER@": "aac8032595aaef41ed2d1696af2a89e62503759deab036eb1ea203ac49732fb1",
+          "@NOTE_LIMIT@": "b075a973ce9bfd79b8e77f7a5bb6a9892518e9c027ba34ce41ae6ed18d692cfe",
+          "@GET_ERROR@": "1cad66e6856a8eb7fd0459b6feffe3a0c44ea58dfd8cf9eb31f6b5f3560799a1",
+          "@CLEAR_ERROR@": "9aa79ab5e48eecebfab525332ae746d6de0488bb45fece1a3516897a39563a00",
+          "@PREPARE_FRAME@": "6fde46af748e31c477380db0238c68937de0f170b5e94184251fa96d059230c5",
+          "@HOST_UNAVAILABLE@": "2ecc238814bd8a049554aabb705c5db2a79683c6bbc344bc6d2ba16d7754c143",
+          "@HOST_STATUS@": "8dcc8af403a4d8d4e42fc6ca8b7982726034a74717e74896de5cab4a57959a49",
+          "@PRESENT_TARGET@": "10eacb482d6b2fadbcc7c8e356ce2ca7f611317fc8c17c77a76d9d6314ed76d1",
+          "@PRESENT_STATUS@": "3ce109e32a78d360c0f079508e2d918c7680664d159f5926058cfe9854a40404",
+          "@PRESENT_COMPOSE@": "66d18d7ba7aa0894f5e2103bbd3c142fbb4e1b4aa0fcb5730250b56efa2ba86c",
+          "@PRESENT_DETAIL@": "cfa7162661ab3f15bf52594dbdb77886904b3d3c963b60fe9514440df451998f",
+          "@OBSERVE@": "83b96210a8347130e59b4e8bab62df5934c009e2715df9364b550927832b8f0b",
+          "@BRIDGE_STATUS@": "d8bb9bd6af1c771b8b602438dd2cafd9d05a1d503583b79b276cab14426b775f",
+          "@BRIDGE_WARNING@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "@BRIDGE_GUIDES@": "575df2bf0f4c3ff150f45532149600f2b21f0e1db407b9dd7ede6c1183ed6932",
+          "@NR_MENU@": "233915bc4ad7a46b14f7ad462621f6c84bd98f9cc586e397aada7166e59fc5b5",
+          "@FPS_OVERLAY@": "c7432cba7eb5fd9dbafa65972c7045a6a548c3a205636dd6b4349bf8b44d45f9",
+          "@FPS_DRAW@": "cfe79753095681b765c85e0e15058bb9fe3c313dcdfd9ff778e1cf1506e423d7",
+          "@IMGUI_DISPLAY@": "b22b02a1069ebdc03e4df327a7981a1a489e79cecc7875ee5c632edc1b72a089",
+          "@ERRORS@": "23988449f620011c6153bf956cd649cb03e5a712bd4cc319bdbaf5bde913fc6c",
+          "@RECOVERY@": "723ff3a4cd175b8a786282877e2e30f7e2944637590f4024d5ada472e03c8575",
+          "@STATE@": "ab061cb9a465e484d3d0e4290c971429718a981e70021d3a1c9ef007330feaa0",
+          "@INTENT@": "db13e0ad4fd287f490532633741e73a64a108692135f7a03e926332746c64506",
+          "@SERVES@": "4c3836dfe10d8a39a5c4811daccb1ea6aaf75cb99f55865e4596446171741571",
+          "@HOLDS@": "0bce100f413b714ebe0a09d84a6ad448022b0c20a0cd7b441ee8fddaba08b944",
+          "@CONSTANTS@": "810d3fd4ce1fb323252ee163a04212317d44ea2e91bc309e10ff1cda1b93a68f",
+          "@KEYS@": "24c30f07e2d6476f8f50afc8781c78c74e34f59a427eb0bc1a6da6b2ac2917f3",
+          "@ADMIT@": "a8d2ea50ee8f2882bd05c0d4b2503248e6d9bb54eeb3a6bc00b34e83a08c7d27",
+          "@BUILDFAILED@": "0a0691cc5e65ecee3177964ef53912c93dcda0fc9cd99b0f3713a60b16e07e17",
+          "@NORMAL@": "5b59e0997498429369912f05afa417ccd63261aa7037d7f0cfbdc3159e2e2513",
+          "@INSTALL@": "52f2da52e24f9a9ffa386f3e291da15456494cb5777ef10baf5c36c6f497ec90",
+          "@GUARD@": "b47afb987227a40aeb9dbaff66408057e4cd09d7c6016ceb4b55aef8a6ffed11",
+          "@ENSURE@": "525ab75d6139d8712f3bfe4ae5d7b3a5a9c23702c462592764b4f74218738520",
+          "@RETIRE@": "7fdf9a6e8f7b7b12a2647091b87481bd52b4debe1211c57ac1cf794bf2812edc",
+          "@GEOFRAME@": "156b5760c81cf25c7440cbee8aa4d3e3bc12edad0a218e4c8b670a494697909e",
+          "@GEO@": "9831e57a621c1262291df1708af7022a3a847d23e1b8ee1026cf8f7c014b9b1c",
+          "@MEMORY_HEADER@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "receipt_sha256": "89e678619ba0382de2d7ad953fb0abad12fea1a4317b909be820cf1ac1da6194",
+      "log_sha256": "e3294525b4b6a677a451467e0522f9d5681a0407a179d6d57ea5a2e67eef07b3",
+      "checks": 89,
+      "failures": 40
+    },
+    "prior-red": {
+      "receipt": {
+        "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+        "dependency_command": [
+          "g++",
+          "-std=c++20",
+          "-pthread",
+          "-I",
+          "/workspace/lemmylevni-src",
+          "-I",
+          "/workspace/lemmylevni-src/OptiScaler/include",
+          "-I",
+          "/workspace/lemmylevni-src/external/vulkan/include",
+          "-MM",
+          "/tmp/tmpuwi49k_h/recovery.cpp"
+        ],
+        "command": [
+          "g++",
+          "-std=c++20",
+          "-pthread",
+          "-g",
+          "-O1",
+          "-no-pie",
+          "-fsanitize=address,undefined",
+          "-fno-sanitize-recover=all",
+          "-I",
+          "/tmp/tmpuwi49k_h",
+          "-I",
+          "/tmp/tmpuwi49k_h/OptiScaler/include",
+          "-I",
+          "/tmp/tmpuwi49k_h/external/vulkan/include",
+          "/tmp/tmpuwi49k_h/recovery.cpp",
+          "-o",
+          "/tmp/tmpuwi49k_h/recovery"
+        ],
+        "run": [
+          "/tmp/tmpuwi49k_h/recovery",
+          "/tmp/lemmylevni116-evidence/A8/recovery-run/prior-red/trace.csv"
+        ],
+        "compile_exit_code": 0,
+        "exit_code": 1,
+        "source_commit": "8a602c3057f766f2ecd71764887619c24d41619b",
+        "working_tree_sources": false,
+        "real_gpu": false,
+        "sha256": {
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "d2f2405ca973fb5d6532e352a1b4fb93a20e52fbbac3282574962ec3c737931e",
+          "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "d635bd6ed5933ff6cd4f0e9e38c742742b47dcc15e557a75b254a0fca0747f43",
+          "OptiScaler/dlssnr/amd/PresentExperimental.h": "b459358ed1c23d31b592a9f66b0fb37beb1f9937d537b224c0458e8159eff283",
+          "OptiScaler/dlssnr/amd/AmdBridge.cpp": "c43eac581c89d24c795cd65131ba8668b79e229ef63943c216975b36c35698dc",
+          "OptiScaler/dlssnr/DlssNr_Menu.cpp": "8192d10f768cf69819b03d186b6e5ea565347a0c62959b0afc0d7be6e3fbe3dc",
+          "OptiScaler/menu/menu_common.cpp": "b99dfb3ef3c7b1f6a5b48eec472b8d1d36a1a5dde04fb8e55441e75850ad0d47",
+          "OptiScaler/include/imgui/imgui.cpp": "50e0de8ea62cb3fde45b7c33d23f71d3bc664535c02a95fe18c3dda8658b3336",
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h": "daf7dcfe69df650221cb69da5ed627b86fbc9f2f12718932fa28bb7ecd760e0c",
+          "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": "05b420b601ed5ef711f1dbd1011e1c11fc5b5c4c406463a71c05cb6850aedbd1",
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "f6878ec647e2d872c908e7611a2e2aabbb0e305bf241026ac69dd0e9e3e415b3",
+          "OptiScaler/diagnostics/FaultEvidenceOperations.h": "9df915511785a813e19b794015ccaed363516433e4e1ae27af7e2862f753946e",
+          "OptiScaler/diagnostics/FaultEvidence.h": "a6ade23c02fc00d2d832f16987f611e105acb37e167390f03fc98ee680417f6d",
+          "OptiScaler/diagnostics/FaultEvidenceState.h": "31432bdd2ad23db384d22b11727ad4aa1e04ddc540cc2aa0eec17e46632c7f47",
+          "OptiScaler/diagnostics/FaultEvidenceSites.def": "f69059bf1f4883aad2201d7500c029930494b80fc204d0088dfd2715bc30b514",
+          "OptiScaler/diagnostics/HostProgress.h": "36457cfec3f39a73c7565f07093bad93a15fd56e441fa1709c86b9782f563580",
+          "OptiScaler/diagnostics/HostProgressState.h": "1f4eed8744f1f57e913a02156cf4b56b33a48549e765f4da16c6016dded6d890",
+          "OptiScaler/diagnostics/CoreGuideDetails.h": "ae498f946cf00312a0daf1c874034c86c8d28daccf782c96e698615934e96fd9",
+          "OptiScaler/diagnostics/SdkPresentDetails.h": "6120c527558f48ed52ca1532da1820866278357f823d76bf7e64bfdbde87573b",
+          "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
+          "OptiScaler/dlssnr/backend/LegacyFrameHistory.h": "f19e43c4c174873f43e75eda806b4897457ed668e9102e27c2d12b464b1a0ec0",
+          "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8",
+          "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
+          "OptiScaler/menu/LemmylevniStatusLine.h": "2b86e73834ed06695e2deb0cdab5cd0fb3144efd1623fbcb035e446c197cf4e2",
+          "OptiScaler/menu/LemmylevniLocale.h": "5bf735870f0e70f3c221c5a27bc0a83217ac50f61864968a5ff79c41b6bf2f95",
+          "OptiScaler/include/imgui/imgui.h": "665afb5b46c730c1d6e5b6b514f1fcaf04fb554d15fcdf84713c9a2ef6f80e14",
+          "OptiScaler/include/imgui/imconfig.h": "78fe8ebf324b1b81291d1ee6f50b2dc0c25d9ba89cc59da0120cc92cc426e100",
+          "OptiScaler/menu/LemmylevniTranslation.h": "d1fa53dbf0f84178ec865c246611fafb2bcdb5810841a9ed9458cc5e1aba7920",
+          "OptiScaler/menu/LemmylevniTurkish.h": "da508bcac272a74804a65e022123289be2150f923421e264460f61c16dfef751",
+          "OptiScaler/telemetry/NrContinuity.h": "37d47c14e64748739b55f51eeb7520f379c5d55a6daa8bf21de5cba486dd0495",
+          "third_party/mochizuki/windows/src/core/nr_owned_build104.hpp": "9a86a8d516a4fddf207bacf760c84ebf2d8bae459c87cbe2edae0608d123252d",
+          "third_party/mochizuki/windows/src/core/nr_log.hpp": "735c33066eadbef9eadf064574f2d6adc9a16f097d5638465ac144377c4f279d",
+          "external/vulkan/include/vulkan/vulkan.h": "72b952cc6de70ee12d118d3095e80346b42ff01cfc6f2bbb37ec01800eab1da6",
+          "external/vulkan/include/vulkan/vk_platform.h": "949d517bb83e1d88fd4f1cef02bd3cb9ab50d44e8354cc68227cf2dccfdd3307",
+          "external/vulkan/include/vulkan/vulkan_core.h": "6d2ba4755774b1d129da6b8e661268b494d2d609df6217c6b6485acf7666b6c2",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h264std.h": "f6691f82e4637adda20e56d56951c673cc1ecdf2fa77e09cc8eba4b1f45118c1",
+          "external/vulkan/include/vk_video/vulkan_video_codecs_common.h": "be6d2495d19e96aca6aa5c11e5c418d1cd72beac23fe19eb9169c06e2843f0af",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h264std_encode.h": "75cc54e489b1ec7e3c635680cabaf7c9c2ddd4071a485440e5368e76ede30a85",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h265std.h": "01b5f3d0fd9d273a68ed90f898ba94c05c0305280a753bf95fab60d60727c22e",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h265std_encode.h": "8a56e0c78496affa84eca39ec0f5636df681c04623dd0291aeeadd012df324be",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h264std_decode.h": "8c4682860954d6bfc603e200d9e12586bc57265bd37b73a12b1ecf0c1ad42721",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h265std_decode.h": "926a24d94afed2b1ab030e81c3b9e2e6730cca530f7a5a5bd821e7b896b93a41",
+          "external/vulkan/include/vk_video/vulkan_video_codec_av1std.h": "9b4ebcef0d6844b226803fa91b4c4c8bf9eb941aa31b19cea48ded0886a8f9e2",
+          "external/vulkan/include/vk_video/vulkan_video_codec_av1std_decode.h": "f03abf49fcaf2bd179d48d768164f9494264b58401b98899e8860ba297a1e7aa",
+          "external/vulkan/include/vk_video/vulkan_video_codec_av1std_encode.h": "40f84c98d0341246ead3e864e1378df47d861505c5c139da5ed85c352d5e2300",
+          "external/vulkan/include/vk_video/vulkan_video_codec_vp9std.h": "e18e20b197945929d5871836bfde923e38b350b09e1cbe430f1bd802d9eda34e",
+          "external/vulkan/include/vk_video/vulkan_video_codec_vp9std_decode.h": "c3929bbdd0ab79128c7f9bfb9641c9a017b3983529315b771caaafc74fdbb89a"
+        },
+        "fixture_sha256": {
+          "tests/nr_oom_recovery25.cpp.in": "8c67c382fcdaf629adc50c567a3ecbfa76f27ef1d23391f0ce2f0ebea868b8d6",
+          "tests/nr_oom_recovery25_ui.cpp.in": "fd8d34ddb280a2435829d73a7c57002e0f1c0a14fcc39e75d09c82462bb9450d",
+          "tests/test_nr_oom_recovery25.py": "e08239906f8b4f0d18d74c29a707510f46469ebb16b4e0f37fee806fad4167fa",
+          "tests/test_lmxxf_own_submit.py": "e5461629c72de6ff27cc81110288a699d3cf60a46edf520fb71f0b7d57af24c3"
+        },
+        "fragment_sha256": {
+          "@RUNTIME_ERROR@": "ed203745f2e037d7942a243142354e18a5c4db1a673978fff89c237b134f3b67",
+          "@RUNTIME_NOTE@": "3fd2645ddfb4f147d7cfb6bd6d37dff2bebec681175c75711f47ba93b78d63dc",
+          "@RUNTIME_REMEMBER@": "aac8032595aaef41ed2d1696af2a89e62503759deab036eb1ea203ac49732fb1",
+          "@NOTE_LIMIT@": "b075a973ce9bfd79b8e77f7a5bb6a9892518e9c027ba34ce41ae6ed18d692cfe",
+          "@GET_ERROR@": "1cad66e6856a8eb7fd0459b6feffe3a0c44ea58dfd8cf9eb31f6b5f3560799a1",
+          "@CLEAR_ERROR@": "9aa79ab5e48eecebfab525332ae746d6de0488bb45fece1a3516897a39563a00",
+          "@PREPARE_FRAME@": "6fde46af748e31c477380db0238c68937de0f170b5e94184251fa96d059230c5",
+          "@HOST_UNAVAILABLE@": "2ecc238814bd8a049554aabb705c5db2a79683c6bbc344bc6d2ba16d7754c143",
+          "@HOST_STATUS@": "8dcc8af403a4d8d4e42fc6ca8b7982726034a74717e74896de5cab4a57959a49",
+          "@PRESENT_TARGET@": "10eacb482d6b2fadbcc7c8e356ce2ca7f611317fc8c17c77a76d9d6314ed76d1",
+          "@PRESENT_STATUS@": "3ce109e32a78d360c0f079508e2d918c7680664d159f5926058cfe9854a40404",
+          "@PRESENT_COMPOSE@": "66d18d7ba7aa0894f5e2103bbd3c142fbb4e1b4aa0fcb5730250b56efa2ba86c",
+          "@PRESENT_DETAIL@": "cfa7162661ab3f15bf52594dbdb77886904b3d3c963b60fe9514440df451998f",
+          "@OBSERVE@": "83b96210a8347130e59b4e8bab62df5934c009e2715df9364b550927832b8f0b",
+          "@BRIDGE_STATUS@": "d8bb9bd6af1c771b8b602438dd2cafd9d05a1d503583b79b276cab14426b775f",
+          "@BRIDGE_WARNING@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "@BRIDGE_GUIDES@": "575df2bf0f4c3ff150f45532149600f2b21f0e1db407b9dd7ede6c1183ed6932",
+          "@NR_MENU@": "233915bc4ad7a46b14f7ad462621f6c84bd98f9cc586e397aada7166e59fc5b5",
+          "@FPS_OVERLAY@": "c7432cba7eb5fd9dbafa65972c7045a6a548c3a205636dd6b4349bf8b44d45f9",
+          "@FPS_DRAW@": "cfe79753095681b765c85e0e15058bb9fe3c313dcdfd9ff778e1cf1506e423d7",
+          "@IMGUI_DISPLAY@": "b22b02a1069ebdc03e4df327a7981a1a489e79cecc7875ee5c632edc1b72a089",
+          "@ERRORS@": "23988449f620011c6153bf956cd649cb03e5a712bd4cc319bdbaf5bde913fc6c",
+          "@RECOVERY@": "723ff3a4cd175b8a786282877e2e30f7e2944637590f4024d5ada472e03c8575",
+          "@STATE@": "ab061cb9a465e484d3d0e4290c971429718a981e70021d3a1c9ef007330feaa0",
+          "@INTENT@": "db13e0ad4fd287f490532633741e73a64a108692135f7a03e926332746c64506",
+          "@SERVES@": "4c3836dfe10d8a39a5c4811daccb1ea6aaf75cb99f55865e4596446171741571",
+          "@HOLDS@": "0bce100f413b714ebe0a09d84a6ad448022b0c20a0cd7b441ee8fddaba08b944",
+          "@CONSTANTS@": "810d3fd4ce1fb323252ee163a04212317d44ea2e91bc309e10ff1cda1b93a68f",
+          "@KEYS@": "24c30f07e2d6476f8f50afc8781c78c74e34f59a427eb0bc1a6da6b2ac2917f3",
+          "@ADMIT@": "a8d2ea50ee8f2882bd05c0d4b2503248e6d9bb54eeb3a6bc00b34e83a08c7d27",
+          "@BUILDFAILED@": "0a0691cc5e65ecee3177964ef53912c93dcda0fc9cd99b0f3713a60b16e07e17",
+          "@NORMAL@": "5b59e0997498429369912f05afa417ccd63261aa7037d7f0cfbdc3159e2e2513",
+          "@INSTALL@": "52f2da52e24f9a9ffa386f3e291da15456494cb5777ef10baf5c36c6f497ec90",
+          "@GUARD@": "b47afb987227a40aeb9dbaff66408057e4cd09d7c6016ceb4b55aef8a6ffed11",
+          "@ENSURE@": "525ab75d6139d8712f3bfe4ae5d7b3a5a9c23702c462592764b4f74218738520",
+          "@RETIRE@": "7fdf9a6e8f7b7b12a2647091b87481bd52b4debe1211c57ac1cf794bf2812edc",
+          "@GEOFRAME@": "156b5760c81cf25c7440cbee8aa4d3e3bc12edad0a218e4c8b670a494697909e",
+          "@GEO@": "9831e57a621c1262291df1708af7022a3a847d23e1b8ee1026cf8f7c014b9b1c",
+          "@MEMORY_HEADER@": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "receipt_sha256": "60236131d3d85deaf5f96fda769e18dc42abd6c2415ce0a3910f03415ff264ce",
+      "log_sha256": "e3294525b4b6a677a451467e0522f9d5681a0407a179d6d57ea5a2e67eef07b3",
+      "checks": 89,
+      "failures": 40
+    },
+    "green-candidate-1": {
+      "receipt": {
+        "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+        "dependency_command": [
+          "g++",
+          "-std=c++20",
+          "-pthread",
+          "-I",
+          "/workspace/lemmylevni-src",
+          "-I",
+          "/workspace/lemmylevni-src/OptiScaler/include",
+          "-I",
+          "/workspace/lemmylevni-src/external/vulkan/include",
+          "-MM",
+          "/tmp/tmpnuu1edgq/recovery.cpp"
+        ],
+        "command": [
+          "g++",
+          "-std=c++20",
+          "-pthread",
+          "-g",
+          "-O1",
+          "-no-pie",
+          "-fsanitize=address,undefined",
+          "-fno-sanitize-recover=all",
+          "-I",
+          "/workspace/lemmylevni-src",
+          "-I",
+          "/workspace/lemmylevni-src/OptiScaler/include",
+          "-I",
+          "/workspace/lemmylevni-src/external/vulkan/include",
+          "/tmp/tmpnuu1edgq/recovery.cpp",
+          "-o",
+          "/tmp/tmpnuu1edgq/recovery"
+        ],
+        "run": [
+          "/tmp/tmpnuu1edgq/recovery",
+          "/tmp/lemmylevni116-evidence/A8/recovery-run/green-candidate-1/trace.csv"
+        ],
+        "compile_exit_code": 0,
+        "exit_code": 0,
+        "source_commit": "8a602c3057f766f2ecd71764887619c24d41619b",
+        "working_tree_sources": true,
+        "real_gpu": false,
+        "sha256": {
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrRuntime.cpp": "c97d176e2b96cc4fed19e50ff985ff9fa881be7c4b49946fbecfaa091e6b36fc",
+          "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "1cfb8b95cec40b02465c171ed620ab58290ebb55a197bd901294e0a3aa189be8",
+          "OptiScaler/dlssnr/amd/PresentExperimental.h": "b459358ed1c23d31b592a9f66b0fb37beb1f9937d537b224c0458e8159eff283",
+          "OptiScaler/dlssnr/amd/AmdBridge.cpp": "36947bd287fbde929237300f61d7ac16831224c850e44c21918c418a732e36f3",
+          "OptiScaler/dlssnr/DlssNr_Menu.cpp": "8192d10f768cf69819b03d186b6e5ea565347a0c62959b0afc0d7be6e3fbe3dc",
+          "OptiScaler/menu/menu_common.cpp": "62a70a2d71feb9034f2a09d5713279dfac6cb53b589642b04b611f56e2ca21c9",
+          "OptiScaler/include/imgui/imgui.cpp": "50e0de8ea62cb3fde45b7c33d23f71d3bc664535c02a95fe18c3dda8658b3336",
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h": "daf7dcfe69df650221cb69da5ed627b86fbc9f2f12718932fa28bb7ecd760e0c",
+          "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h": "05b420b601ed5ef711f1dbd1011e1c11fc5b5c4c406463a71c05cb6850aedbd1",
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "f6878ec647e2d872c908e7611a2e2aabbb0e305bf241026ac69dd0e9e3e415b3",
+          "OptiScaler/diagnostics/FaultEvidenceOperations.h": "9df915511785a813e19b794015ccaed363516433e4e1ae27af7e2862f753946e",
+          "OptiScaler/diagnostics/FaultEvidence.h": "a6ade23c02fc00d2d832f16987f611e105acb37e167390f03fc98ee680417f6d",
+          "OptiScaler/diagnostics/FaultEvidenceState.h": "31432bdd2ad23db384d22b11727ad4aa1e04ddc540cc2aa0eec17e46632c7f47",
+          "OptiScaler/diagnostics/FaultEvidenceSites.def": "f69059bf1f4883aad2201d7500c029930494b80fc204d0088dfd2715bc30b514",
+          "OptiScaler/diagnostics/HostProgress.h": "36457cfec3f39a73c7565f07093bad93a15fd56e441fa1709c86b9782f563580",
+          "OptiScaler/diagnostics/HostProgressState.h": "1f4eed8744f1f57e913a02156cf4b56b33a48549e765f4da16c6016dded6d890",
+          "OptiScaler/diagnostics/CoreGuideDetails.h": "ae498f946cf00312a0daf1c874034c86c8d28daccf782c96e698615934e96fd9",
+          "OptiScaler/diagnostics/SdkPresentDetails.h": "6120c527558f48ed52ca1532da1820866278357f823d76bf7e64bfdbde87573b",
+          "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
+          "OptiScaler/dlssnr/backend/LegacyFrameHistory.h": "f19e43c4c174873f43e75eda806b4897457ed668e9102e27c2d12b464b1a0ec0",
+          "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8",
+          "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
+          "OptiScaler/menu/LemmylevniStatusLine.h": "2b86e73834ed06695e2deb0cdab5cd0fb3144efd1623fbcb035e446c197cf4e2",
+          "OptiScaler/menu/LemmylevniLocale.h": "5bf735870f0e70f3c221c5a27bc0a83217ac50f61864968a5ff79c41b6bf2f95",
+          "OptiScaler/include/imgui/imgui.h": "665afb5b46c730c1d6e5b6b514f1fcaf04fb554d15fcdf84713c9a2ef6f80e14",
+          "OptiScaler/include/imgui/imconfig.h": "78fe8ebf324b1b81291d1ee6f50b2dc0c25d9ba89cc59da0120cc92cc426e100",
+          "OptiScaler/menu/LemmylevniTranslation.h": "d1fa53dbf0f84178ec865c246611fafb2bcdb5810841a9ed9458cc5e1aba7920",
+          "OptiScaler/menu/LemmylevniTurkish.h": "da508bcac272a74804a65e022123289be2150f923421e264460f61c16dfef751",
+          "OptiScaler/telemetry/NrContinuity.h": "37d47c14e64748739b55f51eeb7520f379c5d55a6daa8bf21de5cba486dd0495",
+          "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h": "3ca0246fa6af90d040b6f1f07a5637b6a3d488029e6e7d2d15213f396eb4dfbc",
+          "third_party/mochizuki/windows/src/core/nr_owned_build104.hpp": "9a86a8d516a4fddf207bacf760c84ebf2d8bae459c87cbe2edae0608d123252d",
+          "third_party/mochizuki/windows/src/core/nr_log.hpp": "735c33066eadbef9eadf064574f2d6adc9a16f097d5638465ac144377c4f279d",
+          "external/vulkan/include/vulkan/vulkan.h": "72b952cc6de70ee12d118d3095e80346b42ff01cfc6f2bbb37ec01800eab1da6",
+          "external/vulkan/include/vulkan/vk_platform.h": "949d517bb83e1d88fd4f1cef02bd3cb9ab50d44e8354cc68227cf2dccfdd3307",
+          "external/vulkan/include/vulkan/vulkan_core.h": "6d2ba4755774b1d129da6b8e661268b494d2d609df6217c6b6485acf7666b6c2",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h264std.h": "f6691f82e4637adda20e56d56951c673cc1ecdf2fa77e09cc8eba4b1f45118c1",
+          "external/vulkan/include/vk_video/vulkan_video_codecs_common.h": "be6d2495d19e96aca6aa5c11e5c418d1cd72beac23fe19eb9169c06e2843f0af",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h264std_encode.h": "75cc54e489b1ec7e3c635680cabaf7c9c2ddd4071a485440e5368e76ede30a85",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h265std.h": "01b5f3d0fd9d273a68ed90f898ba94c05c0305280a753bf95fab60d60727c22e",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h265std_encode.h": "8a56e0c78496affa84eca39ec0f5636df681c04623dd0291aeeadd012df324be",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h264std_decode.h": "8c4682860954d6bfc603e200d9e12586bc57265bd37b73a12b1ecf0c1ad42721",
+          "external/vulkan/include/vk_video/vulkan_video_codec_h265std_decode.h": "926a24d94afed2b1ab030e81c3b9e2e6730cca530f7a5a5bd821e7b896b93a41",
+          "external/vulkan/include/vk_video/vulkan_video_codec_av1std.h": "9b4ebcef0d6844b226803fa91b4c4c8bf9eb941aa31b19cea48ded0886a8f9e2",
+          "external/vulkan/include/vk_video/vulkan_video_codec_av1std_decode.h": "f03abf49fcaf2bd179d48d768164f9494264b58401b98899e8860ba297a1e7aa",
+          "external/vulkan/include/vk_video/vulkan_video_codec_av1std_encode.h": "40f84c98d0341246ead3e864e1378df47d861505c5c139da5ed85c352d5e2300",
+          "external/vulkan/include/vk_video/vulkan_video_codec_vp9std.h": "e18e20b197945929d5871836bfde923e38b350b09e1cbe430f1bd802d9eda34e",
+          "external/vulkan/include/vk_video/vulkan_video_codec_vp9std_decode.h": "c3929bbdd0ab79128c7f9bfb9641c9a017b3983529315b771caaafc74fdbb89a"
+        },
+        "fixture_sha256": {
+          "tests/nr_oom_recovery25.cpp.in": "8c67c382fcdaf629adc50c567a3ecbfa76f27ef1d23391f0ce2f0ebea868b8d6",
+          "tests/nr_oom_recovery25_ui.cpp.in": "fd8d34ddb280a2435829d73a7c57002e0f1c0a14fcc39e75d09c82462bb9450d",
+          "tests/test_nr_oom_recovery25.py": "e08239906f8b4f0d18d74c29a707510f46469ebb16b4e0f37fee806fad4167fa",
+          "tests/test_lmxxf_own_submit.py": "e5461629c72de6ff27cc81110288a699d3cf60a46edf520fb71f0b7d57af24c3"
+        },
+        "fragment_sha256": {
+          "@RUNTIME_ERROR@": "ed203745f2e037d7942a243142354e18a5c4db1a673978fff89c237b134f3b67",
+          "@RUNTIME_NOTE@": "3fd2645ddfb4f147d7cfb6bd6d37dff2bebec681175c75711f47ba93b78d63dc",
+          "@RUNTIME_REMEMBER@": "aac8032595aaef41ed2d1696af2a89e62503759deab036eb1ea203ac49732fb1",
+          "@NOTE_LIMIT@": "b075a973ce9bfd79b8e77f7a5bb6a9892518e9c027ba34ce41ae6ed18d692cfe",
+          "@GET_ERROR@": "1cad66e6856a8eb7fd0459b6feffe3a0c44ea58dfd8cf9eb31f6b5f3560799a1",
+          "@CLEAR_ERROR@": "9aa79ab5e48eecebfab525332ae746d6de0488bb45fece1a3516897a39563a00",
+          "@PREPARE_FRAME@": "6fde46af748e31c477380db0238c68937de0f170b5e94184251fa96d059230c5",
+          "@HOST_UNAVAILABLE@": "40ea1fdb605894fdc87df860bea966b557f17d7ae8128a6604305495956ba1b4",
+          "@HOST_STATUS@": "8dcc8af403a4d8d4e42fc6ca8b7982726034a74717e74896de5cab4a57959a49",
+          "@PRESENT_TARGET@": "10eacb482d6b2fadbcc7c8e356ce2ca7f611317fc8c17c77a76d9d6314ed76d1",
+          "@PRESENT_STATUS@": "3ce109e32a78d360c0f079508e2d918c7680664d159f5926058cfe9854a40404",
+          "@PRESENT_COMPOSE@": "66d18d7ba7aa0894f5e2103bbd3c142fbb4e1b4aa0fcb5730250b56efa2ba86c",
+          "@PRESENT_DETAIL@": "cfa7162661ab3f15bf52594dbdb77886904b3d3c963b60fe9514440df451998f",
+          "@OBSERVE@": "83b96210a8347130e59b4e8bab62df5934c009e2715df9364b550927832b8f0b",
+          "@BRIDGE_STATUS@": "d8bb9bd6af1c771b8b602438dd2cafd9d05a1d503583b79b276cab14426b775f",
+          "@BRIDGE_WARNING@": "a266daaf8595f0562a1001627944a1b084376fe8bcf4adb718e6de8d3baf040f",
+          "@BRIDGE_GUIDES@": "575df2bf0f4c3ff150f45532149600f2b21f0e1db407b9dd7ede6c1183ed6932",
+          "@NR_MENU@": "233915bc4ad7a46b14f7ad462621f6c84bd98f9cc586e397aada7166e59fc5b5",
+          "@FPS_OVERLAY@": "83b0e025fb19b06268234937db93109d06a521d001beb06fdd691253c8c4a3da",
+          "@FPS_DRAW@": "cfe79753095681b765c85e0e15058bb9fe3c313dcdfd9ff778e1cf1506e423d7",
+          "@IMGUI_DISPLAY@": "b22b02a1069ebdc03e4df327a7981a1a489e79cecc7875ee5c632edc1b72a089",
+          "@ERRORS@": "23988449f620011c6153bf956cd649cb03e5a712bd4cc319bdbaf5bde913fc6c",
+          "@RECOVERY@": "723ff3a4cd175b8a786282877e2e30f7e2944637590f4024d5ada472e03c8575",
+          "@STATE@": "ab061cb9a465e484d3d0e4290c971429718a981e70021d3a1c9ef007330feaa0",
+          "@INTENT@": "db13e0ad4fd287f490532633741e73a64a108692135f7a03e926332746c64506",
+          "@SERVES@": "4c3836dfe10d8a39a5c4811daccb1ea6aaf75cb99f55865e4596446171741571",
+          "@HOLDS@": "0bce100f413b714ebe0a09d84a6ad448022b0c20a0cd7b441ee8fddaba08b944",
+          "@CONSTANTS@": "810d3fd4ce1fb323252ee163a04212317d44ea2e91bc309e10ff1cda1b93a68f",
+          "@KEYS@": "24c30f07e2d6476f8f50afc8781c78c74e34f59a427eb0bc1a6da6b2ac2917f3",
+          "@ADMIT@": "9af5f7195023e1867abc36756cdc83906bafa119c411f90266939fb097e453d8",
+          "@BUILDFAILED@": "0a0691cc5e65ecee3177964ef53912c93dcda0fc9cd99b0f3713a60b16e07e17",
+          "@NORMAL@": "5b59e0997498429369912f05afa417ccd63261aa7037d7f0cfbdc3159e2e2513",
+          "@INSTALL@": "52f2da52e24f9a9ffa386f3e291da15456494cb5777ef10baf5c36c6f497ec90",
+          "@GUARD@": "b47afb987227a40aeb9dbaff66408057e4cd09d7c6016ceb4b55aef8a6ffed11",
+          "@ENSURE@": "525ab75d6139d8712f3bfe4ae5d7b3a5a9c23702c462592764b4f74218738520",
+          "@RETIRE@": "7fdf9a6e8f7b7b12a2647091b87481bd52b4debe1211c57ac1cf794bf2812edc",
+          "@GEOFRAME@": "156b5760c81cf25c7440cbee8aa4d3e3bc12edad0a218e4c8b670a494697909e",
+          "@GEO@": "9831e57a621c1262291df1708af7022a3a847d23e1b8ee1026cf8f7c014b9b1c",
+          "@MEMORY_HEADER@": "736a733a72b0da5cfc13ed0f19a9396b629402af261999e39b483bf54c862ad4"
+        }
+      },
+      "receipt_sha256": "6b08fde569956cd78e914a5416293a0de44883cd490fa40e7acc9b54989e4422",
+      "log_sha256": "df6c3fbbabff45288c8d9dc912c67d721d6148cf1f040f2181d30637cd883fb0",
+      "checks": 89,
+      "failures": 0
+    }
+  },
+  "fragment_comparison": {
+    "same": 34,
+    "different": [
+      "@HOST_UNAVAILABLE@",
+      "@BRIDGE_WARNING@",
+      "@FPS_OVERLAY@",
+      "@ADMIT@",
+      "@MEMORY_HEADER@"
+    ]
+  },
+  "f5_comparison": {
+    "f5-prior": {
+      "passed": true,
+      "baseline_commit": "cb755caca94290c42fbb71cdf4caa08331b8bd82",
+      "source_commit": "8a602c3057f766f2ecd71764887619c24d41619b",
+      "contracts": [
+        {
+          "case": "helper_and_project",
+          "passed": true,
+          "details": {
+            "window": 240,
+            "project_registrations": 2
+          }
+        },
+        {
+          "case": "config_default_read_save",
+          "passed": true,
+          "details": {
+            "default": 0,
+            "positive_clamp": [
+              10,
+              90
+            ],
+            "nonpositive": 0,
+            "nr_cap_default": 100
+          }
+        },
+        {
+          "case": "actual_context_integration",
+          "passed": true,
+          "details": {
+            "production_predicate_sites": 3,
+            "counter_sites": 1,
+            "counted_only": "F5, submitted, running, valid flow, no scene cut, no boundary"
+          }
+        },
+        {
+          "case": "menu_scope_and_values",
+          "passed": true,
+          "details": {
+            "inside_engine_1": true,
+            "enabled_percent": 30,
+            "slider": [
+              10,
+              90
+            ]
+          }
+        },
+        {
+          "case": "effective_motion_status_label",
+          "passed": true,
+          "details": {
+            "effective_FFX_label": "Legacy",
+            "formatter_unchanged": true
+          }
+        }
+      ],
+      "unit": {
+        "passed": true,
+        "compile_attempted": true,
+        "compile": {
+          "command": [
+            "c++",
+            "-std=c++20",
+            "-O1",
+            "-g",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "-I/workspace/lemmylevni-src/OptiScaler",
+            "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/policy.cpp",
+            "-o",
+            "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/policy"
+          ],
+          "exit_code": 0,
+          "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/compile.log",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "expected_cases": 7,
+        "executed_cases": [
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/policy",
+              "disabled_10000"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/disabled_10000.log",
+            "log_sha256": "e159efce21a7b266cd628551529082b9a869ee85f4dd844d9e4998f0b53fe756",
+            "case": "disabled_10000"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/policy",
+              "below_threshold_71"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/below_threshold_71.log",
+            "log_sha256": "556350c8c7d8d77116e85b6ea0abaa4391679e06425ef4c1145d7a7a4decb621",
+            "case": "below_threshold_71"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/policy",
+              "threshold_72_and_latch"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/threshold_72_and_latch.log",
+            "log_sha256": "54088ffc43430c254c47b3ab4526b8b910296477c804fec05a6c2bf989cd1c22",
+            "case": "threshold_72_and_latch"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/policy",
+              "ignored_decisions"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/ignored_decisions.log",
+            "log_sha256": "06779f20b14f0bb45bfe7c2261a87154f45838cb7b51b25a178adee19d098b12",
+            "case": "ignored_decisions"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/policy",
+              "percent_change_clears"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/percent_change_clears.log",
+            "log_sha256": "835c16f9a7dda5aefd2f6fb17bfe3a40a1c74da7415d6f1885b2849da6f1a6ed",
+            "case": "percent_change_clears"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/policy",
+              "engine_change_clears"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/engine_change_clears.log",
+            "log_sha256": "7c88132bf4d7fcc2d6382aea9ab8dbac2ef02b6a968e157260d2386911f42a04",
+            "case": "engine_change_clears"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/policy",
+              "closed_predicates"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-prior/unit/closed_predicates.log",
+            "log_sha256": "3b6b311625dbae7aecf2e025cdbe974cde0c4d6c7f80510a2917630f211f104d",
+            "case": "closed_predicates"
+          }
+        ],
+        "predicate_partition_proof": "For every uint32 engine != 1 the actual guard is false; for engine == 1, percent 0 makes actual UseFfx false."
+      },
+      "shared_source_checks": [
+        {
+          "path": "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/F5LegacyFlow.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/LegacyGuideSafety.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/MotionEvidence.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/F5CutPrefix.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/FlowContinuity.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/GuideReadLease.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/backend/LmxxfBackend.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/menu/LemmylevniStatusLine.h",
+          "matches": true
+        }
+      ],
+      "source_sha256": {
+        "OptiScaler/dlssnr/amd/PresentExperimental.h": "b459358ed1c23d31b592a9f66b0fb37beb1f9937d537b224c0458e8159eff283",
+        "OptiScaler/dlssnr/amd/F5AutoFfx.h": "66a7bb8189e086a74c378431cf7dde82be545180afbd734c9357296668d4be99",
+        "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
+        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+        "OptiScaler/dlssnr/DlssNr_Menu.cpp": "8192d10f768cf69819b03d186b6e5ea565347a0c62959b0afc0d7be6e3fbe3dc",
+        "OptiScaler/menu/menu_common.cpp": "b99dfb3ef3c7b1f6a5b48eec472b8d1d36a1a5dde04fb8e55441e75850ad0d47",
+        "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
+        "OptiScaler/OptiScaler.vcxproj": "f1290fab157225a30071fdb413f76c946715a7d698a31f7a157421b0d49fd421",
+        "OptiScaler/OptiScaler.vcxproj.filters": "c73857cdd75e8ddcde808767268cd659b65ae076729c66d52be78abc39b537c7",
+        "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp": "8f55fba3a08dc369ac8bc18548fccec4781b3902f2b521cb5ad71347cfc9b3fc",
+        "OptiScaler/dlssnr/amd/F5LegacyFlow.h": "858db9071a24563a17e6e130772a02d5e04aebad116e50a812b7617a4b0f1150",
+        "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
+        "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
+        "OptiScaler/dlssnr/amd/F5CutPrefix.h": "98fd6e4abe88db041888cb9819a3db3de92ff07820ad1ee15e26020b5538bd01",
+        "OptiScaler/dlssnr/amd/FlowContinuity.h": "bedbb8ec96a6ed869adba663e1f3878b13061000c7d240fe8975daa8e4a84f68",
+        "OptiScaler/dlssnr/amd/GuideReadLease.h": "699381b4ac823e242f181bcece34af0f2894f1fdd3401bc2eb5564c397035c48",
+        "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "d635bd6ed5933ff6cd4f0e9e38c742742b47dcc15e557a75b254a0fca0747f43",
+        "OptiScaler/dlssnr/backend/LmxxfBackend.h": "5ddcbab8a8316ea2e59bced1a91d308ed8e4469a237c2699c0191092cfc2970a",
+        "OptiScaler/menu/LemmylevniStatusLine.h": "2b86e73834ed06695e2deb0cdab5cd0fb3144efd1623fbcb035e446c197cf4e2"
+      },
+      "source_unchanged": true,
+      "closed_equality": [
+        {
+          "case": "split-ready",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "6a721635e1ea5ae109c48ff79a32fca1e251e4bf44441d392ec9aae34eecf1bb",
+          "candidate_sha256": "6a721635e1ea5ae109c48ff79a32fca1e251e4bf44441d392ec9aae34eecf1bb"
+        },
+        {
+          "case": "split-f5",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "618a5bb159c76823ec0c6e139a84a091d1477208e385c62413a4e32408d8e22d",
+          "candidate_sha256": "618a5bb159c76823ec0c6e139a84a091d1477208e385c62413a4e32408d8e22d"
+        },
+        {
+          "case": "split-pending",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "c1841fea38be6e01edb4d03d60fbda5279d00715b6d5be0c2c16bc1c3bbbb176",
+          "candidate_sha256": "c1841fea38be6e01edb4d03d60fbda5279d00715b6d5be0c2c16bc1c3bbbb176"
+        },
+        {
+          "case": "split-signal-failure",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "5ad97e4ed728e93f7d193da0fc7a8414d7ed5c3cb89b79fcff5f2a8e15841a1c",
+          "candidate_sha256": "5ad97e4ed728e93f7d193da0fc7a8414d7ed5c3cb89b79fcff5f2a8e15841a1c"
+        },
+        {
+          "case": "split-current-cut",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "a5645404995865564a7162c044b7d72d76dd36aad3b7af3c1438cb3766d14bbe",
+          "candidate_sha256": "a5645404995865564a7162c044b7d72d76dd36aad3b7af3c1438cb3766d14bbe"
+        },
+        {
+          "case": "split-other-queue",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "0f2ca0267f943617e2f2dc2aa3160566341eaea370cfbda85a53800c0923ab5f",
+          "candidate_sha256": "0f2ca0267f943617e2f2dc2aa3160566341eaea370cfbda85a53800c0923ab5f"
+        },
+        {
+          "case": "split-other-fence",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "2a4f9f7d41ca4027d03deda7ea8c516373b72a967242eb0fb3ec168cdcc42e00",
+          "candidate_sha256": "2a4f9f7d41ca4027d03deda7ea8c516373b72a967242eb0fb3ec168cdcc42e00"
+        },
+        {
+          "case": "split-other-epoch",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "9f7195c0f17c0e30caf9cf0d4d79021485284f250cd1711cb1b80990338d74c2",
+          "candidate_sha256": "9f7195c0f17c0e30caf9cf0d4d79021485284f250cd1711cb1b80990338d74c2"
+        },
+        {
+          "case": "split-other-list",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "aea1ba712021483cab507d7ef10fc72b5f97ac727ff120a7aad5c7ec73353344",
+          "candidate_sha256": "aea1ba712021483cab507d7ef10fc72b5f97ac727ff120a7aad5c7ec73353344"
+        },
+        {
+          "case": "split-other-frame",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "10c05460d7eb3337b3ee61feac1c60cf0035b065451442ac737827e274f18aad",
+          "candidate_sha256": "10c05460d7eb3337b3ee61feac1c60cf0035b065451442ac737827e274f18aad"
+        },
+        {
+          "case": "split-other-depth",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "e8af506720304d0ce304165fec19a9446f9643014f2625a474d0a4fcd181caa8",
+          "candidate_sha256": "e8af506720304d0ce304165fec19a9446f9643014f2625a474d0a4fcd181caa8"
+        },
+        {
+          "case": "split-no-snapshot-fallback",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "783492e0b0700abd04e170169e32789aabf9bf2fed4337077a4c5ced1e5e63ca",
+          "candidate_sha256": "783492e0b0700abd04e170169e32789aabf9bf2fed4337077a4c5ced1e5e63ca"
+        },
+        {
+          "case": "foreign-gl-guide-reader",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "b8d26c3eea917533e05c8e73808466fdcaefaa797c1e99dac2159f9185eb7a2c",
+          "candidate_sha256": "b8d26c3eea917533e05c8e73808466fdcaefaa797c1e99dac2159f9185eb7a2c"
+        },
+        {
+          "case": "record-stamp",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "a8f3f88a537e91fe4e50956704791eff0e8210410d9368d4354940da6aae7659",
+          "candidate_sha256": "a8f3f88a537e91fe4e50956704791eff0e8210410d9368d4354940da6aae7659"
+        },
+        {
+          "case": "signal-before-registration",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "8b308a564f37420bdedbee3bae39d404d92aa0989dfebdeefc075b07549b07c4",
+          "candidate_sha256": "8b308a564f37420bdedbee3bae39d404d92aa0989dfebdeefc075b07549b07c4"
+        },
+        {
+          "case": "completed-recovery",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "3698d449a86709b2ebfb3afc5b7a64e4806f8eb22e1dd18d2818269ff315a1b9",
+          "candidate_sha256": "3698d449a86709b2ebfb3afc5b7a64e4806f8eb22e1dd18d2818269ff315a1b9"
+        },
+        {
+          "case": "unsafe-keeps-nr",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "15e0ffa7e31e1c06b8636c7013dd6aa994ac9353bdcaedd68eb62eb30a4d444a",
+          "candidate_sha256": "15e0ffa7e31e1c06b8636c7013dd6aa994ac9353bdcaedd68eb62eb30a4d444a"
+        },
+        {
+          "case": "unknown-keeps-nr",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "fe100f034adae5209cc91ac66eb424b4303b9a8e488d3cc3fa5ede8b21243b10",
+          "candidate_sha256": "fe100f034adae5209cc91ac66eb424b4303b9a8e488d3cc3fa5ede8b21243b10"
+        },
+        {
+          "case": "current-cut",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "86b6221ac5fe4fc079c64902957c3d14ad227a360a765c72eab9019c9c48fc1f",
+          "candidate_sha256": "86b6221ac5fe4fc079c64902957c3d14ad227a360a765c72eab9019c9c48fc1f"
+        },
+        {
+          "case": "pipelined-delayed",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "446f1e64a7cf9e3839819b8b0cdfff32c403cda4f7a14f7d1cde78242d157f25",
+          "candidate_sha256": "446f1e64a7cf9e3839819b8b0cdfff32c403cda4f7a14f7d1cde78242d157f25"
+        },
+        {
+          "case": "pipelined-completed",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "c1566ad30b7efc3ded92e2e297cbd1e1407e83df090808bc33168d9b0e13e253",
+          "candidate_sha256": "c1566ad30b7efc3ded92e2e297cbd1e1407e83df090808bc33168d9b0e13e253"
+        },
+        {
+          "case": "native-pair-skips-f5",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "3db7964a1f4ffc639092e9481bb8d3a9e4a11a41180a89cff7020699e9e4e920",
+          "candidate_sha256": "3db7964a1f4ffc639092e9481bb8d3a9e4a11a41180a89cff7020699e9e4e920"
+        },
+        {
+          "case": "cross-queue-present-cycle",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "e2dc682cde0c3b56e25fa6a6ed45b66ef40fd5dfca265b082a187be30063278e",
+          "candidate_sha256": "e2dc682cde0c3b56e25fa6a6ed45b66ef40fd5dfca265b082a187be30063278e"
+        },
+        {
+          "case": "source-reset",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "5241aeeae0bab68da040473b97db340236449785f6ffea5542e49433d1447248",
+          "candidate_sha256": "5241aeeae0bab68da040473b97db340236449785f6ffea5542e49433d1447248"
+        },
+        {
+          "case": "generation-reset",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "2c09211de3f5c079e40af0b8e5956e53a8ea2c0f455816e9b3c04e7c84f58771",
+          "candidate_sha256": "2c09211de3f5c079e40af0b8e5956e53a8ea2c0f455816e9b3c04e7c84f58771"
+        },
+        {
+          "case": "configuration-reset",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "12208f06fad36e3fe9c66d2eb5ffe11cd1029e4fc326b045d636f9c77c0a7958",
+          "candidate_sha256": "12208f06fad36e3fe9c66d2eb5ffe11cd1029e4fc326b045d636f9c77c0a7958"
+        },
+        {
+          "case": "owned-bypass-deferred",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "30ca336a76b0a47beca04947f3ea577c4207f54317ab13dd70b3618317f19d28",
+          "candidate_sha256": "30ca336a76b0a47beca04947f3ea577c4207f54317ab13dd70b3618317f19d28"
+        },
+        {
+          "case": "foreign-bypass",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "4c1ed2806b214d9b0e89f0fd0d3d0aa3de56e77a1ab0af295f61eae0e03af09b",
+          "candidate_sha256": "4c1ed2806b214d9b0e89f0fd0d3d0aa3de56e77a1ab0af295f61eae0e03af09b"
+        },
+        {
+          "case": "refused-nr-keeps-guides",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "f54848a5bcde25fdd6bcfb4bd663a60d65b9f1e0ba0c4b013ee5baae6a886a6b",
+          "candidate_sha256": "f54848a5bcde25fdd6bcfb4bd663a60d65b9f1e0ba0c4b013ee5baae6a886a6b"
+        },
+        {
+          "case": "unsubmitted-discard",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "1bc93bbe7c257a87bb199dd252f4265df0756808a9d500d76e08ff83321d63a8",
+          "candidate_sha256": "1bc93bbe7c257a87bb199dd252f4265df0756808a9d500d76e08ff83321d63a8"
+        },
+        {
+          "case": "possibly-submitted-retained",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "b92a46d6daf592577f213b6db226bbf6ae48cdc0f2b11d67ce1c1dd6518fb364",
+          "candidate_sha256": "b92a46d6daf592577f213b6db226bbf6ae48cdc0f2b11d67ce1c1dd6518fb364"
+        },
+        {
+          "case": "submit-exception-retained",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "6384e574ff3575c888df3bbed08dc7650e3e3b176f1af788c31cd9b91f0982f0",
+          "candidate_sha256": "6384e574ff3575c888df3bbed08dc7650e3e3b176f1af788c31cd9b91f0982f0"
+        },
+        {
+          "case": "signal-failure",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "abf03989d4a9bd1a966893e4a17c388a678030bb04fa5c059e7553689b380032",
+          "candidate_sha256": "abf03989d4a9bd1a966893e4a17c388a678030bb04fa5c059e7553689b380032"
+        },
+        {
+          "case": "ffx-compatibility",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "7711d379b863f8beab8facdfe0fb1d416d994d8cce8331b4a3170c89994de014",
+          "candidate_sha256": "7711d379b863f8beab8facdfe0fb1d416d994d8cce8331b4a3170c89994de014"
+        },
+        {
+          "case": "ffx-depth-transition",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "9fcf92ad6615a1b3360dc6376d6e79dcfdc2d6beb6d85a13b5280dce6df58960",
+          "candidate_sha256": "9fcf92ad6615a1b3360dc6376d6e79dcfdc2d6beb6d85a13b5280dce6df58960"
+        },
+        {
+          "case": "both-export-gates",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "94484f2abc32b2bd443a08e183a47053c4ba25234324d4c9ce8ad6069f87b4b6",
+          "candidate_sha256": "94484f2abc32b2bd443a08e183a47053c4ba25234324d4c9ce8ad6069f87b4b6"
+        },
+        {
+          "case": "enqueue-rejected-guides-covered",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "9da5a4b07c4224b01b567a01bc9e014bba56b6adbfab87a7202f74dcf1019235",
+          "candidate_sha256": "9da5a4b07c4224b01b567a01bc9e014bba56b6adbfab87a7202f74dcf1019235"
+        },
+        {
+          "case": "observed-clock",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "a530a9fff83f46662fca71c625e31de163efcd9f7ae384df966c122040130650",
+          "candidate_sha256": "a530a9fff83f46662fca71c625e31de163efcd9f7ae384df966c122040130650"
+        },
+        {
+          "case": "export-source-identity",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "e07641e83101312836233cbc54f096079ae23740ccded59d264bcf30c5acb335",
+          "candidate_sha256": "e07641e83101312836233cbc54f096079ae23740ccded59d264bcf30c5acb335"
+        },
+        {
+          "case": "upscaled-guide-resources",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "4b42748daa4b60efc812bf2b4be9d8c33555316e88c2ed48c88c1d9871df68f4",
+          "candidate_sha256": "4b42748daa4b60efc812bf2b4be9d8c33555316e88c2ed48c88c1d9871df68f4"
+        },
+        {
+          "case": "signal-fence-identity",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "fea73ac5125a4ac8443595d97eb5b416828cb6673e4285a73dbdd04b44dbb5e6",
+          "candidate_sha256": "fea73ac5125a4ac8443595d97eb5b416828cb6673e4285a73dbdd04b44dbb5e6"
+        },
+        {
+          "case": "native-guide-export",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "716b3f43b2f662f9bd86bbe6cfc21cbfe38c62c8aa2a4d8ae1d3b933cf8d28d8",
+          "candidate_sha256": "716b3f43b2f662f9bd86bbe6cfc21cbfe38c62c8aa2a4d8ae1d3b933cf8d28d8"
+        },
+        {
+          "case": "guide-layout-reset",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "767425816522a2566bdecdbaf8ffa723fbbdb8950eab26715911bd843909b71e",
+          "candidate_sha256": "767425816522a2566bdecdbaf8ffa723fbbdb8950eab26715911bd843909b71e"
+        },
+        {
+          "case": "daniel-guides-only",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "e3c500931d3eea58dbaa65bd73d1464806592a6a115d8fe00c12f4defc68f68c",
+          "candidate_sha256": "e3c500931d3eea58dbaa65bd73d1464806592a6a115d8fe00c12f4defc68f68c"
+        },
+        {
+          "case": "daniel-declined-no-forward",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "069c026772590c303a673de2bc61bba96d7c76afa9def3a39393c224e018cf8c",
+          "candidate_sha256": "069c026772590c303a673de2bc61bba96d7c76afa9def3a39393c224e018cf8c"
+        },
+        {
+          "case": "daniel-consumer-failed-before-submit",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "63f0349c840adb41246df9627becca8d55483d5adaf34b551125b8c4e5a42f25",
+          "candidate_sha256": "63f0349c840adb41246df9627becca8d55483d5adaf34b551125b8c4e5a42f25"
+        },
+        {
+          "case": "wrong-guide-identity-recovery",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "e51ef43acbe9214a11dac243664c290b8fd5f3c99b63701cdab9eb7e5b6353d9",
+          "candidate_sha256": "e51ef43acbe9214a11dac243664c290b8fd5f3c99b63701cdab9eb7e5b6353d9"
+        },
+        {
+          "case": "scene-cut-and-missing-resources",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "a4569f44cc9ffba6581c16d9fcf10766a414551542280c5ad92f28a857743726",
+          "candidate_sha256": "a4569f44cc9ffba6581c16d9fcf10766a414551542280c5ad92f28a857743726"
+        },
+        {
+          "case": "frame-guide-stage",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "11602ffad0f469aedc67311d62dce4172ffd77c13efd78d1f3b5077f7401d2af",
+          "candidate_sha256": "11602ffad0f469aedc67311d62dce4172ffd77c13efd78d1f3b5077f7401d2af"
+        },
+        {
+          "case": "daniel-present-transfer",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "50b508dc32b71d0b4042e78424e49c64cca206b93cd61a4678a9ef21fe2e24d5",
+          "candidate_sha256": "50b508dc32b71d0b4042e78424e49c64cca206b93cd61a4678a9ef21fe2e24d5"
+        },
+        {
+          "case": "b1-race",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "32ca1d5e4b4b2e47c11e7aac6fbbfdd0f5ee49327f2e12bb48b8d433f72308b2",
+          "candidate_sha256": "32ca1d5e4b4b2e47c11e7aac6fbbfdd0f5ee49327f2e12bb48b8d433f72308b2"
+        },
+        {
+          "case": "b1-cut-race",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "ca13f9587f2bf6ca1afab25fa04aca100622395c0e7758333e233c485d832d40",
+          "candidate_sha256": "ca13f9587f2bf6ca1afab25fa04aca100622395c0e7758333e233c485d832d40"
+        },
+        {
+          "case": "b1-snapshot-observation",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "5d017cde54ab98a00a2d8a1e872a69e6c3b6d12f3849d8f51f3ee60afab542db",
+          "candidate_sha256": "5d017cde54ab98a00a2d8a1e872a69e6c3b6d12f3849d8f51f3ee60afab542db"
+        },
+        {
+          "case": "b1-steady",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "3b9720f4b424e932f1afb286b08b74cc9225d7777a7ace1726f4d0d95c6acd0c",
+          "candidate_sha256": "3b9720f4b424e932f1afb286b08b74cc9225d7777a7ace1726f4d0d95c6acd0c"
+        },
+        {
+          "case": "b1-cut",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "43a967f6bd7586759130f7ee2e65fdc8ffbaec645e3850ee4ef008259bb62f9a",
+          "candidate_sha256": "43a967f6bd7586759130f7ee2e65fdc8ffbaec645e3850ee4ef008259bb62f9a"
+        },
+        {
+          "case": "b1-stale",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "36a8aabb7689afceeddf7427587e74220b722d4aed1d4b2f01351d69e499fe33",
+          "candidate_sha256": "36a8aabb7689afceeddf7427587e74220b722d4aed1d4b2f01351d69e499fe33"
+        },
+        {
+          "case": "b1-source-resize",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "677c63be1106e31caa289f65e53db22383e244621294c04076351f10d19a0685",
+          "candidate_sha256": "677c63be1106e31caa289f65e53db22383e244621294c04076351f10d19a0685"
+        },
+        {
+          "case": "b1-fallback",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "3132c29a49e757f0f4ab9582591fd2d430e9389928c457a9a87a66f107440f55",
+          "candidate_sha256": "3132c29a49e757f0f4ab9582591fd2d430e9389928c457a9a87a66f107440f55"
+        },
+        {
+          "case": "b1-legacy",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "d0bc205e945614258cd190a1d514465ad885ee015c6fd060a996a078bd71b646",
+          "candidate_sha256": "d0bc205e945614258cd190a1d514465ad885ee015c6fd060a996a078bd71b646"
+        },
+        {
+          "case": "b1-pending",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "8c92ec593a318a8fe637cbf5fc6eb21489b78c90d7786d8b8efeef22cdf41122",
+          "candidate_sha256": "8c92ec593a318a8fe637cbf5fc6eb21489b78c90d7786d8b8efeef22cdf41122"
+        },
+        {
+          "case": "b1-timeline",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "f95fb9a8894e0c26cdd6ca421deaf49c53a678d7fe74b917d2de51ef33d93d74",
+          "candidate_sha256": "f95fb9a8894e0c26cdd6ca421deaf49c53a678d7fe74b917d2de51ef33d93d74"
+        },
+        {
+          "case": "b1-queue",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "5f3ea469a6e99d6e8f00e3cade17ead747d6f626df23c76414748cebd4ca5499",
+          "candidate_sha256": "5f3ea469a6e99d6e8f00e3cade17ead747d6f626df23c76414748cebd4ca5499"
+        },
+        {
+          "case": "b1-post-reader",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "ee26f3f2e7d4f45593828e26db1fbda57baf1bc9dde0ef186245a403a1b9f0f6",
+          "candidate_sha256": "ee26f3f2e7d4f45593828e26db1fbda57baf1bc9dde0ef186245a403a1b9f0f6"
+        },
+        {
+          "case": "b1-counters",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "9e4b799945ad46cb345cc64ca89811c956bb00fcd91d59d678892c154a305412",
+          "candidate_sha256": "9e4b799945ad46cb345cc64ca89811c956bb00fcd91d59d678892c154a305412"
+        },
+        {
+          "case": "b1-cut-warmup",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "98fdcf4985c042e4a78ba662d829a7f5493038b67b3a6e3d826911ad5eeb3f8e",
+          "candidate_sha256": "98fdcf4985c042e4a78ba662d829a7f5493038b67b3a6e3d826911ad5eeb3f8e"
+        },
+        {
+          "case": "b1-cut-budget",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "37cb6fa4ca5dd43e563955bf3f8ee4c713332c856d385870cdc36fe3dbb76a91",
+          "candidate_sha256": "37cb6fa4ca5dd43e563955bf3f8ee4c713332c856d385870cdc36fe3dbb76a91"
+        },
+        {
+          "case": "b1-cut-late",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "13dc4f887d1b7ccec95a832bb9c1d6a8f3c03b85167920cced861cb80cd68fa3",
+          "candidate_sha256": "13dc4f887d1b7ccec95a832bb9c1d6a8f3c03b85167920cced861cb80cd68fa3"
+        },
+        {
+          "case": "e2-disabled-stream",
+          "available": true,
+          "byte_equal": true,
+          "baseline_sha256": "347c9128b4985328426a93eff899d2658f3cc464ed26f03c276e898295e37de7",
+          "candidate_sha256": "347c9128b4985328426a93eff899d2658f3cc464ed26f03c276e898295e37de7"
+        }
+      ],
+      "raw_result_sha256": "d6b5e8ae9e7b802db135ea66d0aef688a079b47288c8c7cd3991dfb80556bd09",
+      "executed_closed_comparisons": 68,
+      "passed_closed_comparisons": 68
+    },
+    "f5-candidate-1": {
+      "passed": false,
+      "baseline_commit": "cb755caca94290c42fbb71cdf4caa08331b8bd82",
+      "source_commit": "8a602c3057f766f2ecd71764887619c24d41619b",
+      "contracts": [
+        {
+          "case": "helper_and_project",
+          "passed": true,
+          "details": {
+            "window": 240,
+            "project_registrations": 2
+          }
+        },
+        {
+          "case": "config_default_read_save",
+          "passed": true,
+          "details": {
+            "default": 0,
+            "positive_clamp": [
+              10,
+              90
+            ],
+            "nonpositive": 0,
+            "nr_cap_default": 100
+          }
+        },
+        {
+          "case": "actual_context_integration",
+          "passed": true,
+          "details": {
+            "production_predicate_sites": 3,
+            "counter_sites": 1,
+            "counted_only": "F5, submitted, running, valid flow, no scene cut, no boundary"
+          }
+        },
+        {
+          "case": "menu_scope_and_values",
+          "passed": true,
+          "details": {
+            "inside_engine_1": true,
+            "enabled_percent": 30,
+            "slider": [
+              10,
+              90
+            ]
+          }
+        },
+        {
+          "case": "effective_motion_status_label",
+          "passed": true,
+          "details": {
+            "effective_FFX_label": "Legacy",
+            "formatter_unchanged": true
+          }
+        }
+      ],
+      "unit": {
+        "passed": true,
+        "compile_attempted": true,
+        "compile": {
+          "command": [
+            "c++",
+            "-std=c++20",
+            "-O1",
+            "-g",
+            "-fsanitize=undefined",
+            "-fno-sanitize-recover=all",
+            "-I/workspace/lemmylevni-src/OptiScaler",
+            "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/policy.cpp",
+            "-o",
+            "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/policy"
+          ],
+          "exit_code": 0,
+          "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/compile.log",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "expected_cases": 7,
+        "executed_cases": [
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/policy",
+              "disabled_10000"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/disabled_10000.log",
+            "log_sha256": "e159efce21a7b266cd628551529082b9a869ee85f4dd844d9e4998f0b53fe756",
+            "case": "disabled_10000"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/policy",
+              "below_threshold_71"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/below_threshold_71.log",
+            "log_sha256": "556350c8c7d8d77116e85b6ea0abaa4391679e06425ef4c1145d7a7a4decb621",
+            "case": "below_threshold_71"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/policy",
+              "threshold_72_and_latch"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/threshold_72_and_latch.log",
+            "log_sha256": "54088ffc43430c254c47b3ab4526b8b910296477c804fec05a6c2bf989cd1c22",
+            "case": "threshold_72_and_latch"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/policy",
+              "ignored_decisions"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/ignored_decisions.log",
+            "log_sha256": "06779f20b14f0bb45bfe7c2261a87154f45838cb7b51b25a178adee19d098b12",
+            "case": "ignored_decisions"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/policy",
+              "percent_change_clears"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/percent_change_clears.log",
+            "log_sha256": "835c16f9a7dda5aefd2f6fb17bfe3a40a1c74da7415d6f1885b2849da6f1a6ed",
+            "case": "percent_change_clears"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/policy",
+              "engine_change_clears"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/engine_change_clears.log",
+            "log_sha256": "7c88132bf4d7fcc2d6382aea9ab8dbac2ef02b6a968e157260d2386911f42a04",
+            "case": "engine_change_clears"
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/policy",
+              "closed_predicates"
+            ],
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/f5-candidate-1/unit/closed_predicates.log",
+            "log_sha256": "3b6b311625dbae7aecf2e025cdbe974cde0c4d6c7f80510a2917630f211f104d",
+            "case": "closed_predicates"
+          }
+        ],
+        "predicate_partition_proof": "For every uint32 engine != 1 the actual guard is false; for engine == 1, percent 0 makes actual UseFfx false."
+      },
+      "shared_source_checks": [
+        {
+          "path": "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/F5LegacyFlow.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/LegacyGuideSafety.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/MotionEvidence.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/F5CutPrefix.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/FlowContinuity.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/amd/GuideReadLease.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/dlssnr/backend/LmxxfBackend.cpp",
+          "matches": false
+        },
+        {
+          "path": "OptiScaler/dlssnr/backend/LmxxfBackend.h",
+          "matches": true
+        },
+        {
+          "path": "OptiScaler/menu/LemmylevniStatusLine.h",
+          "matches": true
+        }
+      ],
+      "source_sha256": {
+        "OptiScaler/dlssnr/amd/PresentExperimental.h": "b459358ed1c23d31b592a9f66b0fb37beb1f9937d537b224c0458e8159eff283",
+        "OptiScaler/dlssnr/amd/F5AutoFfx.h": "66a7bb8189e086a74c378431cf7dde82be545180afbd734c9357296668d4be99",
+        "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
+        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+        "OptiScaler/dlssnr/DlssNr_Menu.cpp": "8192d10f768cf69819b03d186b6e5ea565347a0c62959b0afc0d7be6e3fbe3dc",
+        "OptiScaler/menu/menu_common.cpp": "62a70a2d71feb9034f2a09d5713279dfac6cb53b589642b04b611f56e2ca21c9",
+        "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
+        "OptiScaler/OptiScaler.vcxproj": "f1290fab157225a30071fdb413f76c946715a7d698a31f7a157421b0d49fd421",
+        "OptiScaler/OptiScaler.vcxproj.filters": "c73857cdd75e8ddcde808767268cd659b65ae076729c66d52be78abc39b537c7",
+        "OptiScaler/dlssnr/amd/F5LegacyFlow.cpp": "8f55fba3a08dc369ac8bc18548fccec4781b3902f2b521cb5ad71347cfc9b3fc",
+        "OptiScaler/dlssnr/amd/F5LegacyFlow.h": "858db9071a24563a17e6e130772a02d5e04aebad116e50a812b7617a4b0f1150",
+        "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
+        "OptiScaler/dlssnr/amd/MotionEvidence.h": "2ffe289df14642b92c2d8064aa72c5cd471853d4de8b7020ea70f34cc07b5aaa",
+        "OptiScaler/dlssnr/amd/F5CutPrefix.h": "98fd6e4abe88db041888cb9819a3db3de92ff07820ad1ee15e26020b5538bd01",
+        "OptiScaler/dlssnr/amd/FlowContinuity.h": "bedbb8ec96a6ed869adba663e1f3878b13061000c7d240fe8975daa8e4a84f68",
+        "OptiScaler/dlssnr/amd/GuideReadLease.h": "699381b4ac823e242f181bcece34af0f2894f1fdd3401bc2eb5564c397035c48",
+        "OptiScaler/dlssnr/backend/LmxxfBackend.cpp": "1cfb8b95cec40b02465c171ed620ab58290ebb55a197bd901294e0a3aa189be8",
+        "OptiScaler/dlssnr/backend/LmxxfBackend.h": "5ddcbab8a8316ea2e59bced1a91d308ed8e4469a237c2699c0191092cfc2970a",
+        "OptiScaler/menu/LemmylevniStatusLine.h": "2b86e73834ed06695e2deb0cdab5cd0fb3144efd1623fbcb035e446c197cf4e2"
+      },
+      "source_unchanged": true,
+      "error": "A shared production dependency changed; baseline comparison was not run.",
+      "raw_result_sha256": "a7215d2223322349d4b1ac5ff4fb6bc6a8359cf49e1b5a9ea2560d0392d9539b",
+      "executed_closed_comparisons": 0,
+      "passed_closed_comparisons": 0
+    }
+  },
+  "regressions": {
+    "status-line-candidate-1": {
+      "result": {
+        "schema": "lemmylevni-c3-status-line-114-v1",
+        "head": "8a602c3057f766f2ecd71764887619c24d41619b",
+        "source_sha256": {
+          "OptiScaler/menu/LemmylevniStatusLine.h": "2b86e73834ed06695e2deb0cdab5cd0fb3144efd1623fbcb035e446c197cf4e2",
+          "OptiScaler/telemetry/LemmylevniMeasure.h": "bc5436334224921598b896bcefe64a980ea00d374663a834896ed8d93c1abfb6",
+          "OptiScaler/Config.h": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
+          "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
+          "OptiScaler/menu/menu_common.cpp": "62a70a2d71feb9034f2a09d5713279dfac6cb53b589642b04b611f56e2ca21c9",
+          "OptiScaler/dlssnr/amd/LegacyGuideSafety.h": "1569872181ee8ac8d3dfeb3744e8aae337a65d30f0c298e26f5f53972b11378d",
+          "OptiScaler/dlssnr/backend/LegacyFrameHistory.h": "f19e43c4c174873f43e75eda806b4897457ed668e9102e27c2d12b464b1a0ec0",
+          "OptiScaler/framegen/lifecycle/FrameBundle.h": "b24c1948719bdc8ef353bac4d57a6c138d9947a66b94b8401cc9f69b2e7dd2b8",
+          "external/simpleini/SimpleIni.h": "969e5b019ba5dfd9f40e9a618f18669c761da20a25026ef0531e4edb769bd86e"
+        },
+        "test_sha256": {
+          "tests/test_status_line114.py": "290556996e0f8e49ec8d69a47453161fc61536f2dd926c70f568b7ffdaf4865e",
+          "tests/status_line114.cpp.in": "124b838fc29911a450ff85d0e76057ade51fa945a123187f0740c1089ee117e2"
+        },
+        "cases_expected": 20,
+        "actual_production": true,
+        "executed": [
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter",
+              "disabled"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter-disabled.log",
+            "log_sha256": "0fa3628ce606ec5902ef7cbacb93a813c32541c1dbc1bc5dd5c2058dd3f407fb",
+            "group": "formatter",
+            "case": "disabled",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter",
+              "motion_precedence"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter-motion_precedence.log",
+            "log_sha256": "f3d406bc3a5edd2d10fd640f4ec8ee9b48d1ed548dc84bf38d798e90530c18a5",
+            "group": "formatter",
+            "case": "motion_precedence",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter",
+              "mfg_snapshot_required"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter-mfg_snapshot_required.log",
+            "log_sha256": "06952f661edf51ffefe94d9449ff67e28e27a42ca28024a26b332f253fb24b24",
+            "group": "formatter",
+            "case": "mfg_snapshot_required",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter",
+              "initial_baseline"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter-initial_baseline.log",
+            "log_sha256": "a7470fc1c5b13d20425fac2d04de8ff22ffa793877641d8a10cb5f8525b20175",
+            "group": "formatter",
+            "case": "initial_baseline",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter",
+              "interval_and_multiple_ticks"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter-interval_and_multiple_ticks.log",
+            "log_sha256": "c11bdd38a21b7df1302327711c7144d339d9a1211a0b9e2dbaa85cb1adbf0a25",
+            "group": "formatter",
+            "case": "interval_and_multiple_ticks",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter",
+              "raw_differences_not_normalized"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter-raw_differences_not_normalized.log",
+            "log_sha256": "307dae16488117616b9b6b9b2685104f9917867befdd842f839cc27f8da2f962",
+            "group": "formatter",
+            "case": "raw_differences_not_normalized",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter",
+              "off_on_reset"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter-off_on_reset.log",
+            "log_sha256": "c5cd8d1cda65adc2e327df5c92c51235a2b9feb03f1d6263a9f55297780bd7a1",
+            "group": "formatter",
+            "case": "off_on_reset",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config",
+              "missing"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config-missing.log",
+            "log_sha256": "d47888b18193fa39958bbd7d9b7ca3fc64f61b9656217a6f9b3de30d3b58b29b",
+            "group": "config",
+            "case": "missing",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config",
+              "false"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config-false.log",
+            "log_sha256": "5105acdeb899a70806503771e92a7d55197cd7184648dd14c574c0cb61800fa9",
+            "group": "config",
+            "case": "false",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config",
+              "true"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config-true.log",
+            "log_sha256": "4cd951861bd949d352516d68a27c0bd214d9f6cad7ec5ddd906a3b9a02e7308c",
+            "group": "config",
+            "case": "true",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config",
+              "auto"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config-auto.log",
+            "log_sha256": "ac1e2007189a407f16ff35c7350fc7046fd17a8e85d9eed1b4b348b3904a0c19",
+            "group": "config",
+            "case": "auto",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config",
+              "invalid"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config-invalid.log",
+            "log_sha256": "7cbbfeff84df1fa8c692fa692967e665e19cdae53161bf2790e743079d911d92",
+            "group": "config",
+            "case": "invalid",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config",
+              "uppercase"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config-uppercase.log",
+            "log_sha256": "9dd0471c9480325cd1778d0873da43762745d6cdc1f4febcd5a49b4356ed5176",
+            "group": "config",
+            "case": "uppercase",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config",
+              "roundtrip"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config-roundtrip.log",
+            "log_sha256": "b321e68716ef698dd06931dfd93a7f010e0d70c71777ac343268a7fcb211d589",
+            "group": "config",
+            "case": "roundtrip",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu",
+              "overlay_disabled"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu-overlay_disabled.log",
+            "log_sha256": "3e12a130bb9eab2e2d8f50a58de1c77c628cc3624d1262f0e8295ef35d7e23d4",
+            "group": "menu",
+            "case": "overlay_disabled",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu",
+              "overlay_after_line1"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu-overlay_after_line1.log",
+            "log_sha256": "8ec9224f00951a49d6c0e65819fdbcf56e3b5a8449cd084a036b3418428da15d",
+            "group": "menu",
+            "case": "overlay_after_line1",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu",
+              "overlay_detailed"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu-overlay_detailed.log",
+            "log_sha256": "d44fb09c2961b5e7d91c58712100b53c8b425745e34786642950fc1eb951834a",
+            "group": "menu",
+            "case": "overlay_detailed",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu",
+              "overlay_motion_snapshot"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu-overlay_motion_snapshot.log",
+            "log_sha256": "82f2846bda66e274a0bffc89c63168c766e5acabb69d0c9fe60eb9f6a2e31a47",
+            "group": "menu",
+            "case": "overlay_motion_snapshot",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu",
+              "overlay_tick_reset"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu-overlay_tick_reset.log",
+            "log_sha256": "d7ec5e911e54372a5698f800cdb343f78e2895f8cc12da8199696a349bdc42ab",
+            "group": "menu",
+            "case": "overlay_tick_reset",
+            "passed": true
+          },
+          {
+            "command": [
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu",
+              "checkbox"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu-checkbox.log",
+            "log_sha256": "47de5911e084c0e9a96d8a5857eec0cc8d46b9cebe920a1d48b7b5ae7f5ee0ed",
+            "group": "menu",
+            "case": "checkbox",
+            "passed": true
+          }
+        ],
+        "compiles": {
+          "formatter": {
+            "command": [
+              "c++",
+              "-std=c++20",
+              "-O0",
+              "-pthread",
+              "-I/workspace/lemmylevni-src/OptiScaler",
+              "-I/workspace/lemmylevni-src/external/simpleini",
+              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter.cpp",
+              "-o",
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter-compile.log",
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "config": {
+            "command": [
+              "c++",
+              "-std=c++20",
+              "-O0",
+              "-pthread",
+              "-I/workspace/lemmylevni-src/OptiScaler",
+              "-I/workspace/lemmylevni-src/external/simpleini",
+              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config.cpp",
+              "-o",
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/config-compile.log",
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "menu": {
+            "command": [
+              "c++",
+              "-std=c++20",
+              "-O0",
+              "-pthread",
+              "-I/workspace/lemmylevni-src/OptiScaler",
+              "-I/workspace/lemmylevni-src/external/simpleini",
+              "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu.cpp",
+              "-o",
+              "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu"
+            ],
+            "cwd": "/workspace/lemmylevni-src",
+            "exit_code": 0,
+            "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/menu-compile.log",
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "errors": [],
+        "fragments": {
+          "config.OPTIONAL": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-config-optional.txt",
+            "sha256": "901f0bc2ed70ea2f816cb956f14d1daadf1789bb1b8947141130078109701e88"
+          },
+          "config.DECLARATION": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-config-declaration.txt",
+            "sha256": "a4044d621dcd2bfc17e07d7c143b4a0c2bcd2df8abb03da56360c26f098bf0e9"
+          },
+          "config.READ": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-config-read.txt",
+            "sha256": "3094d541bf76a3dfa7eb5d6535df98404ee8fc3febc5f6818aea317c8a8d3f1e"
+          },
+          "config.SAVE": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-config-save.txt",
+            "sha256": "db2cf5ecd63d3f446524c6bc52b9cdfded5adcff02f05f9dd1a54015598669d5"
+          },
+          "config.GET_BOOL": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-config-get_bool.txt",
+            "sha256": "0b4227488de01b281a0147fd5e15f98305f85a2cd5b37a57aa5d930aa08df8e3"
+          },
+          "config.READ_STRING": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-config-read_string.txt",
+            "sha256": "517d5de969ed6cf299db8cc296ba06a7719ae404a2238a6cbaa39a013a8f1644"
+          },
+          "config.READ_BOOL": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-config-read_bool.txt",
+            "sha256": "3ffd77582e27881a2e0457bdb21dab44353e4b1413db0d644186c786b137e15a"
+          },
+          "menu.OPTIONAL": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-menu-optional.txt",
+            "sha256": "901f0bc2ed70ea2f816cb956f14d1daadf1789bb1b8947141130078109701e88"
+          },
+          "menu.DECLARATION": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-menu-declaration.txt",
+            "sha256": "a4044d621dcd2bfc17e07d7c143b4a0c2bcd2df8abb03da56360c26f098bf0e9"
+          },
+          "menu.LEGACY_DECLARATION": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-menu-legacy_declaration.txt",
+            "sha256": "5eb96477321f4377670035fdcfb646727f05ab6010c9ef0647eb248e8852fb02"
+          },
+          "menu.OVERLAY": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-menu-overlay.txt",
+            "sha256": "83b0e025fb19b06268234937db93109d06a521d001beb06fdd691253c8c4a3da"
+          },
+          "menu.CHECKBOX": {
+            "path": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/actual-menu-checkbox.txt",
+            "sha256": "997b406dedaa33e7ddf960b0e6574112c844516d27fed43d5ae6eac8647c3264"
+          }
+        },
+        "declaration_only_syntax": {
+          "command": [
+            "c++",
+            "-std=c++20",
+            "-O0",
+            "-pthread",
+            "-I/workspace/lemmylevni-src/OptiScaler",
+            "-I/workspace/lemmylevni-src/external/simpleini",
+            "-I/workspace/lemmylevni-src/external/spdlog/include/spdlog/fmt/bundled",
+            "-DC3_STATUS_HEADER=\"/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/declarations-only.h\"",
+            "-fsyntax-only",
+            "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/formatter.cpp"
+          ],
+          "cwd": "/workspace/lemmylevni-src",
+          "exit_code": 0,
+          "log": "/tmp/lemmylevni116-evidence/A8/recovery-run/status-line-candidate-1/fixture-syntax.log",
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "source_unchanged": true,
+        "passed_cases": 20,
+        "passed": true
+      },
+      "result_sha256": "d0f76f4fe6a5cb292088a01ce7da40c7e7526703f0cc420ff8346494490106b7"
+    },
+    "overlay-candidate-1": {
+      "result": {
+        "cases": [
+          {
+            "case": "fps-no-inferred-base",
+            "exit_code": 0,
+            "stdout": "PASS fps-no-inferred-base\n",
+            "stderr": ""
+          },
+          {
+            "case": "fps-unknown",
+            "exit_code": 0,
+            "stdout": "PASS fps-unknown\n",
+            "stderr": ""
+          },
+          {
+            "case": "fps-output-source",
+            "exit_code": 0,
+            "stdout": "PASS fps-output-source\n",
+            "stderr": ""
+          },
+          {
+            "case": "fps-bridge",
+            "exit_code": 0,
+            "stdout": "PASS fps-bridge\n",
+            "stderr": ""
+          },
+          {
+            "case": "fps-xefg",
+            "exit_code": 0,
+            "stdout": "PASS fps-xefg\n",
+            "stderr": ""
+          },
+          {
+            "case": "fps-apex",
+            "exit_code": 0,
+            "stdout": "PASS fps-apex\n",
+            "stderr": ""
+          },
+          {
+            "case": "nr-disabled",
+            "exit_code": 0,
+            "stdout": "PASS nr-disabled\n",
+            "stderr": ""
+          },
+          {
+            "case": "nr-no-model",
+            "exit_code": 0,
+            "stdout": "PASS nr-no-model\n",
+            "stderr": ""
+          },
+          {
+            "case": "nr-tags-disabled",
+            "exit_code": 0,
+            "stdout": "PASS nr-tags-disabled\n",
+            "stderr": ""
+          },
+          {
+            "case": "nr-compare-disabled",
+            "exit_code": 0,
+            "stdout": "PASS nr-compare-disabled\n",
+            "stderr": ""
+          },
+          {
+            "case": "nr-active",
+            "exit_code": 0,
+            "stdout": "PASS nr-active\n",
+            "stderr": ""
+          }
+        ],
+        "production_sha256": "87ebfd74078f7f806eea5a00ba854a3a23b6547d4e11878aa465b22dfabfbc58",
+        "gpu_executed": false,
+        "windows_executed": false,
+        "imgui": "real CPU draw lists, stb rasterizer; production FreeType",
+        "scope": "Production FPS text block and NR comparison draw function; controlled Config/timing/FG boundaries"
+      },
+      "result_sha256": "0a751f8379de0633c272e2c968036509112d50fddc4e4bd25d59bc620c3b9cc6"
+    }
+  },
+  "retry_equality": {
+    "pinned115-red": {
+      "equal_to_green": true,
+      "rows": 10,
+      "sha256": "30bf26e05866d743ccc89e338ef2b9f24493a81d4880792b1d46da7f088adbe8"
+    },
+    "prior-red": {
+      "equal_to_green": true,
+      "rows": 10,
+      "sha256": "30bf26e05866d743ccc89e338ef2b9f24493a81d4880792b1d46da7f088adbe8"
+    },
+    "green-candidate-1": {
+      "equal_to_green": true,
+      "rows": 10,
+      "sha256": "30bf26e05866d743ccc89e338ef2b9f24493a81d4880792b1d46da7f088adbe8"
+    }
+  },
+  "controller_verification": {
+    "path": "controller/recovery-source-and-trace-verification.json",
+    "sha256": "a53a6eef2cd6735e0d9a05ef03d82fc8d05543d2049c98e6fbc603d1dba47ff1",
+    "source_hashes_verified": 139
+  },
+  "raw_scope": {
+    "root": "/tmp/lemmylevni116-evidence/A8/recovery-run",
+    "files_at_first_candidate_seal": 327,
+    "bytes_at_first_candidate_seal": 1001211,
+    "lossless_release_archive_required": true
+  },
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

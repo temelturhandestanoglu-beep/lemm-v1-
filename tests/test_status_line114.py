@@ -152,12 +152,16 @@ MENU = r'''
 struct Config{
     // @@DECLARATION@@
     // @@LEGACY_DECLARATION@@
+    CustomOptional<bool> DlssNrEnabled{false};
     static Config* Instance(){static Config value;return &value;}
 };
 static double fixtureNow=0;
 namespace Util{double MillisecondsNow(){return fixtureNow;}}
 static AmdPresentExperimental::LegacyGuideSafety::Snapshot fixtureSnapshot{};
-namespace DlssNr::AmdBridge{auto LegacyGuideStatus(){return fixtureSnapshot;}}
+namespace DlssNr::AmdBridge{
+auto LegacyGuideStatus(){return fixtureSnapshot;}
+std::string MochizukiMemoryWarning(){throw std::logic_error("Overlay queried NR status while NR is off");}
+}
 struct OverlayLine{std::string text;};
 enum{FpsOverlay_JustFPS=0,FpsOverlay_Simple=1};
 static std::string StrFmt(const char* pattern,...){

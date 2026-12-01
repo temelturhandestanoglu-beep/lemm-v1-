@@ -1,0 +1,376 @@
+// Driver::prepare uses the real EnsureNetwork, TLS and unavailable return path.
+// The rest of PrepareFrame and native command recording are CPU-controlled seams.
+namespace LmvEvidence = Lemmylevni::Diagnostics::FaultEvidence::Operations;
+namespace NC = Lemmylevni::NrContinuity;
+namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
+using GuideDetail = GuideProgress::CoreGuideDetail;
+#define LOG_INFO(...) ((void)0)
+struct ID3D12GraphicsCommandList {};
+namespace DlssNr::Backend {
+bool supported = true;
+bool PresentRuntimeSupported() { return supported; }
+struct LmxxfBackend {
+    struct Api {
+        LmxxfNrApi table{};
+        Api() {
+            table.GetLastError = GetLastError;
+            table.RecordInputs = [](void* context, void* job, void* list) -> int32_t {
+                assert(list && static_cast<Driver*>(context)->s.runtime);
+                return job == context ? LMXXF_NR_OK : LMXXF_NR_INVALID_ARGUMENT;
+            };
+        }
+    } ownedApi;
+    Api* api = &ownedApi;
+    Driver* session = nullptr;
+    UINT64 runtimeStatusTick = 1;
+    unsigned refreshes = 0;
+    std::string status;
+    mutable std::mutex statusMutex;
+    std::mutex jobMutex;
+    struct { LmvEvidence::Correlation evidence; void* job; ID3D12GraphicsCommandList* cmd; } pendingJobInfo{};
+    ID3D12GraphicsCommandList producer;
+    ID3D12Resource output;
+
+    bool Lmxxf() const { return false; }
+    void RefreshRuntimeStatus() { assert(runtimeStatusTick == 0); ++refreshes; }
+    void InvalidateFastInfo(unsigned) {}
+    void SetStatus(const char*);
+    std::string Status() const;
+    ID3D12Resource* RecordProducer(ID3D12GraphicsCommandList*, void*, void*);
+    ID3D12Resource* Frame(UINT64 tick) {
+        const auto frameRc = session->prepare(tick);
+@HOST_UNAVAILABLE@
+        assert(frameRc == LMXXF_NR_OK);
+        return RecordProducer(&producer, session, &output);
+    }
+};
+@HOST_STATUS@
+}
+
+namespace AmdPresentExperimental {
+using GuideSafetySnapshot = LegacyGuideSafety::Snapshot;
+std::mutex mutex;
+std::string status;
+GuideSafetySnapshot guideSafetyReport{};
+@PRESENT_TARGET@
+@PRESENT_STATUS@
+std::string GuideMotionStatus(bool, bool) { return "native game motion"; }
+void Publish(DlssNr::Backend::LmxxfBackend& host, ID3D12Resource* output, bool neural) {
+    Lock graphics;
+    auto* mochizuki = &host;
+    DlssNr::Backend::LmxxfBackend* daniel = nullptr; // Daniel SDK is outside this Mochizuki path.
+    const bool modified = output != nullptr;
+    const bool useF5 = false, flowValid = false, lastDepthReal = false, sceneCut = false;
+    const bool danielSourceBlocked = false, danielPrepareCooldown = false;
+    std::string observationDetail;
+@PRESENT_DETAIL@
+    NC::Observation value{};
+    value.context = reinterpret_cast<std::uintptr_t>(&host);
+    value.at = GetTickCount64();
+    value.outcome = !neural ? NC::Outcome::Off :
+        (modified ? NC::Outcome::SubmittedReal : NC::Outcome::RuntimeUnavailable);
+    auto& detail = observationDetail;
+@OBSERVE@
+@PRESENT_COMPOSE@
+}
+}
+struct State {
+    void* currentFeature = nullptr;
+    static State& Instance() { static State value; return value; }
+};
+namespace DlssNr::AmdBridge {
+std::mutex messageMutex;
+std::string message;
+std::atomic<DlssNr::Backend::LmxxfBackend*> backend{nullptr};
+@BRIDGE_STATUS@
+@BRIDGE_WARNING@
+@BRIDGE_GUIDES@
+}
+
+@IMGUI_DISPLAY@
+struct DrawnText { std::string raw, display; };
+static std::vector<DrawnText> drawn;
+void ImGui::TextUnformatted(const char* text, const char* text_end) {
+    if (!text_end) text_end = text + std::strlen(text);
+    std::string raw(text, text_end);
+    TranslateDisplayText(text, text_end);
+    drawn.push_back({std::move(raw), std::string(text, text_end)});
+}
+void ImGui::TextWrapped(const char* pattern, ...) {
+    char text[1024];
+    va_list args;
+    va_start(args, pattern);
+    const int size = std::vsnprintf(text, sizeof(text), pattern, args);
+    va_end(args);
+    assert(size >= 0 && static_cast<std::size_t>(size) < sizeof(text));
+    TextUnformatted(text, text + size);
+}
+
+struct FixtureOption { bool value; bool value_or_default() const { return value; } };
+struct Config { FixtureOption LemmylevniStatusLine, DlssNrEnabled, LegacyFlowEngine; };
+enum { FpsOverlay_JustFPS, FpsOverlay_Simple };
+struct OverlayLine { std::string text; };
+template<class... Args> std::string StrFmt(const char* pattern, Args... args) {
+    char text[128];
+    const int size = std::snprintf(text, sizeof(text), pattern, args...);
+    assert(size >= 0 && static_cast<std::size_t>(size) < sizeof(text));
+    return text;
+}
+static void DrawOverlay(bool statusEnabled, bool nrEnabled, bool detailed = false) {
+    Config configValue{{statusEnabled}, {nrEnabled}, {false}};
+    auto* config = &configValue;
+    const int overlayType = detailed ? FpsOverlay_Simple : FpsOverlay_JustFPS;
+    const std::string fpsPart = "FPS", api = "API", fgText = "", featurePart = "", neuralPart = "", dlssgRatePart;
+    std::vector<OverlayLine> lines;
+@FPS_OVERLAY@
+    for (const auto& line : lines) {
+@FPS_DRAW@
+    }
+}
+static DrawnText DrawNrMenu() {
+    drawn.clear();
+@NR_MENU@
+    assert(drawn.size() == 1);
+    return drawn.front();
+}
+
+constexpr const char* rawPrefix = "NR without upscaling (native game motion, synthetic depth, stabilized): ";
+constexpr const char* displayPrefix = "Yükselticisiz NR (native game motion, sentetik derinlik, görüntü sabitlendi): ";
+constexpr const char* normalLine = "Hareket: Oyun | MFG uygun: hayır | Geç kesme/sn: 0 | NR atlanan/sn: 0";
+constexpr const char* warning2440 = "Mochizuki: ekran kartı belleği yetmedi (gereken 2440 MB, boş 0 MB). NR şu an çalışmıyor; bellek boşalınca yeniden denenir.";
+constexpr const char* warning701 = "Mochizuki: ekran kartı belleği yetmedi (gereken 701 MB, boş 123 MB). NR şu an çalışmıyor; bellek boşalınca yeniden denenir.";
+constexpr const char* marginWarning = "Mochizuki: VRAM bütçesi sınırda; yeniden kurulum için 4–64 MiB güven payının oluşması bekleniyor";
+
+unsigned checks = 0, failures = 0;
+static void Equal(const char* event, const char* name, const std::string& actual, const std::string& expected) {
+    ++checks;
+    if (actual != expected) ++failures;
+    std::printf("A8 %s %s %s actual=<%s> expected=<%s>\n", actual == expected ? "PASS" : "FAIL",
+                event, name, actual.c_str(), expected.c_str());
+}
+static std::string TlsError() {
+    char buffer[256]{};
+    assert(GetLastError(buffer, sizeof buffer) == LMXXF_NR_OK);
+    return buffer;
+}
+struct UiDriver : Driver {
+    DlssNr::Backend::LmxxfBackend host;
+    UiDriver() : Driver(true) {
+        host.session = this;
+        DlssNr::AmdBridge::backend.store(&host);
+        s.pressureGate.observe = true;
+    }
+    ~UiDriver() { DlssNr::AmdBridge::backend.store(nullptr); }
+    void PublishFrame(UINT64 tick) {
+        auto* output = host.Frame(tick);
+        AmdPresentExperimental::Publish(host, output, true);
+    }
+    void Available(UINT64 bytes) {
+        s.vram.known = true;
+        s.vram.usage = UINT64(double(s.vram.budget) * kVramBudgetShare) - bytes;
+    }
+    void Trace(const char* event) {
+        std::printf("A8TRACE %s tick=%llu hold=%u/%u/%ux%u/%llu/%u/%u/%u releases=%u/%u/%u/%u/%u/%u refresh=%u",
+            event, (unsigned long long)now, s.buildHold.active, s.buildHold.again, s.buildHold.key.width,
+            s.buildHold.key.height, (unsigned long long)s.buildHold.until, s.buildHold.pressureRefusals,
+            s.buildHold.retryFailures, s.buildHold.memoryReason, s.retirements, s.drains, s.geometryFrees,
+            s.partialFrees, s.taken, s.networkReleases, host.refreshes);
+        for (const auto* ticks : {&s.vram.reads, &s.builds, &s.allocations}) {
+            std::printf(" [");
+            for (auto tick : *ticks) std::printf("%llu,", (unsigned long long)tick);
+            std::printf("]");
+        }
+        for (const auto& c : s.pressureGate.checks) {
+            // Pointer identity is compared within the process, not serialized across ASLR.
+            assert(c.key.purpose == s.pressureGate.checks.front().key.purpose);
+            std::printf(" (%u,%u,%llu,%llu,%d,%d)", c.key.width, c.key.height,
+                (unsigned long long)c.key.need, (unsigned long long)c.available, c.preview, int(c.decision));
+        }
+        std::printf(" memory=%u/%u/%llu fast=%u oom=%ux%u/%u/%llu/%u\n",
+            s.modelTelemetry.flags, s.modelTelemetry.reason, (unsigned long long)s.modelTelemetry.retry,
+            s.fastTelemetry.reason, s.buildHold.oom.key.width, s.buildHold.oom.key.height, s.buildHold.oom.failures,
+            (unsigned long long)s.buildHold.oom.since, s.buildHold.oom.evidence.samples);
+    }
+};
+
+static void ExpectOverlay(const char* event, const std::string& warning, bool statusEnabled = true,
+                          bool nrEnabled = true, bool detailed = false) {
+    drawn.clear();
+    DrawOverlay(statusEnabled, nrEnabled, detailed);
+    assert(drawn.size() == (statusEnabled ? 2 : 1));
+    Equal(event, "fps", drawn.front().raw, detailed ? "API | FPS" : "FPS");
+    if (statusEnabled) {
+        auto expected = std::string(normalLine);
+        if (!warning.empty()) expected += "\n" + warning;
+        Equal(event, "fps-raw", drawn.back().raw, expected);
+        Equal(event, "fps-display", drawn.back().display, expected);
+    }
+}
+static void ExpectWarning(const char* event, UiDriver& d, const std::string& warning, bool finalImage = true,
+                          bool checkPrepared = true) {
+    if (checkPrepared) {
+        Equal(event, "tls", TlsError(), warning);
+        Equal(event, "host", d.host.Status(), warning);
+    }
+    const auto menu = DrawNrMenu();
+    Equal(event, "nr-menu-raw", menu.raw, (finalImage ? rawPrefix : "") + warning);
+    Equal(event, "nr-menu-display", menu.display, (finalImage ? displayPrefix : "") + warning);
+    ExpectOverlay(event, warning);
+}
+static void ExpectOtherStatus(const char* event, const std::string& status) {
+    Equal(event, "nr-menu-raw", DrawNrMenu().raw, rawPrefix + status);
+    ExpectOverlay(event, "");
+}
+
+static int uiAdmissionScenarios() {
+    using Decision = ObservedGate::Decision;
+    Lemmylevni::Locale::Scope locale("tr");
+    UiDriver d;
+    d.key.width = d.g.width = 2560;
+    d.key.height = d.g.height = 1440;
+    d.s.networkBytes = (2440 - 32 - 64) * mb;
+    d.s.fail = false;
+    d.s.vram.usage = d.s.vram.budget;
+    d.PublishFrame(1000);
+    assert(d.s.pressureGate.checks.back().decision == Decision::Insufficient);
+    assert(d.s.vram.reads == std::vector<UINT64>{1000} && d.s.builds.empty());
+    const auto rejectedWhy = d.host.Status();
+    assert(NC::Published.Read(now).lastProblem.data() == rejectedWhy);
+    assert(NC::Published.Latest().detail == nullptr && d.s.buildHold.until == 11000);
+    ExpectWarning("reject-2440-0", d, warning2440);
+    ExpectOverlay("overlay-disabled", "", false);
+    ExpectOverlay("nr-disabled", "", true, false);
+    d.Trace("reject");
+
+    State::Instance().currentFeature = &d; // force the real AmdBridge alternate path
+    ExpectWarning("presr-owner", d, warning2440, false);
+    DlssNr::AmdBridge::message = "AMD pre-SR: waiting for an upscaler frame";
+    Equal("presr-message", "nr-menu-raw", DrawNrMenu().raw, DlssNr::AmdBridge::message);
+    ExpectOverlay("presr-message", "");
+    DlssNr::AmdBridge::message.clear();
+    DlssNr::AmdBridge::backend.store(nullptr);
+    Equal("presr-idle", "nr-menu-raw", DrawNrMenu().raw, "AMD pre-SR: idle");
+    ExpectOverlay("presr-idle", "");
+    DlssNr::AmdBridge::backend.store(&d.host);
+    State::Instance().currentFeature = nullptr;
+
+    d.PublishFrame(10999);
+    assert(d.s.vram.reads == std::vector<UINT64>{1000} && d.s.builds.empty());
+    assert(d.s.buildHold.until == 11000 && d.s.pressureGate.checks.size() == 1);
+    ExpectWarning("held-before-deadline", d, warning2440);
+    d.Trace("held");
+
+    const auto need = d.s.NetworkNeed(d.key, d.g);
+    const auto margin = Lemmylevni::VramPressure::RecoveryMargin(need);
+    d.Available(need);
+    d.PublishFrame(11000);
+    assert(d.s.pressureGate.checks.back().decision == Decision::RecoveryMargin && d.s.buildHold.until == 31000);
+    ExpectWarning("recovery-margin", d, marginWarning);
+    d.Trace("margin");
+    const auto recentSessionError = std::string(d.s.lastError);
+
+    // Another thread holds the actual publication mutex. The writer must finish
+    // its real Admit/build publication scope before that reader can release it.
+    std::promise<void> readerReady, readerRelease;
+    auto release = readerRelease.get_future();
+    std::thread reader([&] {
+        std::lock_guard held(AmdPresentExperimental::shownMutex);
+        readerReady.set_value();
+        release.wait();
+    });
+    readerReady.get_future().get();
+    d.Available(need + margin);
+    auto writer = std::async(std::launch::async, [&] { d.PublishFrame(31000); });
+    const bool nonblocking = writer.wait_for(std::chrono::milliseconds(500)) == std::future_status::ready;
+    readerRelease.set_value();
+    reader.join();
+    writer.get();
+    assert(nonblocking && d.s.pressureGate.checks.back().decision == Decision::Admit);
+    assert(d.s.builds == std::vector<UINT64>{31000});
+    ExpectWarning("admit-publication-deferred", d, marginWarning, true, false);
+    d.Trace("admit-deferred");
+
+    // Next successful publish exposes the new build state without a further query.
+    { AmdPresentExperimental::Lock next; }
+    ExpectOtherStatus("admit-published-building", "mochizuki: building the network (the first time takes about half a minute)");
+    assert(d.s.vram.reads.size() == 3 && std::string(d.s.lastError) == recentSessionError);
+    d.PublishFrame(31001);
+    assert(d.host.pendingJobInfo.job == &d && d.host.pendingJobInfo.cmd == &d.host.producer);
+    assert(d.s.vram.reads.size() == 3);
+    Equal("ready", "tls", TlsError(), "");
+    ExpectOtherStatus("ready", "mochizuki: running");
+    AmdPresentExperimental::Publish(d.host, nullptr, false);
+    assert(NC::Published.Read(now).outcome == NC::Outcome::Off);
+    ExpectOtherStatus("nr-off-published", "NR off, guides only");
+    assert(NC::Published.Read(now).lastProblem.data() == std::string("mochizuki: building the network (the first time takes about half a minute)"));
+    d.Trace("ready");
+
+    UiDriver replacement;
+    replacement.s.networkBytes = (701 - 32 - 64) * mb + mb / 2;
+    replacement.s.runtime = std::make_unique<ProductRuntime>();
+    replacement.s.net = replacement.key;
+    ++replacement.s.net.layers; // current runtime serves the same extent, for which reclaim is possible
+    replacement.s.fail = false;
+    replacement.Available(123 * mb + mb / 8);
+    replacement.PublishFrame(50000);
+    assert(replacement.s.pressureGate.checks.size() == 3 && replacement.s.drains == 1);
+    assert(replacement.s.pressureGate.checks[1].decision == Decision::Admit && replacement.s.pressureGate.checks[1].preview);
+    assert(replacement.s.pressureGate.checks[2].decision == Decision::Insufficient && !replacement.s.runtime);
+    ExpectWarning("preview-admit-final-reject", replacement, warning701);
+    replacement.Trace("preview-final-reject");
+
+    replacement.s.vram.known = false;
+    replacement.PublishFrame(60000);
+    assert(replacement.s.pressureGate.checks.size() == 3 && replacement.s.modelTelemetry.flags == 0);
+    ExpectOtherStatus("unknown-budget-build", "mochizuki: building the network (the first time takes about half a minute)");
+    replacement.Trace("unknown-budget");
+
+    UiDriver retained;
+    retained.s.runtime = std::make_unique<ProductRuntime>();
+    retained.s.net = retained.key;
+    ++retained.key.layers;
+    retained.Available(96 * mb);
+    retained.PublishFrame(70000);
+    const auto oldKeyWarning = retained.host.Status();
+    const auto& retainedChecks = retained.s.pressureGate.checks;
+    assert(retainedChecks.size() == 2 && retainedChecks.back().preview &&
+           retainedChecks.back().decision == Decision::RecoveryMargin && retained.s.runtime);
+    retained.s.vram.known = false;
+    std::string previewWhy;
+    assert(!retained.s.VramAdmits(retained.s.NetworkNeed(retained.key, retained.g), retained.key.width,
+                                  retained.key.height, "unknown budget preview", previewWhy, nullptr, 1000 * mb, true));
+    Equal("unknown-preview", "reason", previewWhy, "VRAM geri kazanımı doğrulanamadı; çalışan model korunuyor");
+    assert(retainedChecks.size() == 2 && retained.s.runtime && retained.host.Status() == oldKeyWarning);
+    const auto beforeOldKeyReads = retained.s.vram.reads;
+    retained.key = retained.s.net;
+    retained.PublishFrame(70001);
+    ExpectOtherStatus("previous-key-serving", "mochizuki: running");
+    assert(retained.s.vram.reads == beforeOldKeyReads && retained.s.builds.empty() && !retained.s.drains);
+    assert(NC::Published.Read(now).lastProblem.data() == oldKeyWarning);
+    retained.Trace("previous-key-serving");
+
+    UiDriver largest;
+    largest.s.networkBytes = UINT64_MAX;
+    largest.s.vram.budget = UINT64_MAX;
+    largest.Available(123 * mb);
+    largest.PublishFrame(80000);
+    const std::string largeWarning = "Mochizuki: ekran kartı belleği yetmedi (gereken 17592186044415 MB, boş 123 MB). "
+        "NR şu an çalışmıyor; bellek boşalınca yeniden denenir.";
+    assert(largest.s.pressureGate.checks.back().key.need == UINT64_MAX);
+    ExpectWarning("saturated-need", largest, largeWarning);
+    largest.Trace("saturated-need");
+
+    UiDriver guarded;
+    guarded.exhaust();
+    guarded.PublishFrame(214999);
+    assert(guarded.s.buildHold.oom.Matches(guarded.key) && guarded.s.vram.reads.empty());
+    ExpectOtherStatus("guarded-oom", "mochizuki: OOM");
+    for (UINT64 tick = 215000; tick <= 220000; tick += 1000) guarded.PublishFrame(tick);
+    assert((guarded.s.vram.reads == std::vector<UINT64>{215000, 216000, 217000, 218000, 219000, 220000}));
+    assert((guarded.s.builds == std::vector<UINT64>{0, 5000, 35000, 155000, 220000}));
+    ExpectOtherStatus("guarded-recovery-building", "mochizuki: building the network (the first time takes about half a minute)");
+    guarded.Trace("guarded-recovery");
+
+    std::printf("A8 SUMMARY checks=%u failures=%u\n", checks, failures);
+    return failures ? 1 : 0;
+}

@@ -61,6 +61,7 @@ struct Config {
 namespace DlssNr::AmdBridge {
     float neuralMs=1; float NeuralMsLast() { return neuralMs; }
     AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus() { return {}; }
+    std::string MochizukiMemoryWarning() { std::abort(); } // These FPS cases keep the optional status line off.
 }
 struct MenuCommon { static double bridge; static double BridgeGameFrameTime(double){ return bridge; }
     static void RenderNrCompareTags(); };

@@ -2928,8 +2928,14 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
                 const auto motionSource=snapshot.estimate.source;
                 const bool legacyMotion=motionSource==FrameLifecycle::MotionSource::Ffx ||
                     (motionSource==FrameLifecycle::MotionSource::None && config->LegacyFlowEngine.value_or_default()==0);
-                lines.push_back({Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
-                    snapshot.usingF5,legacyMotion,snapshot.mfgEligible)});
+                auto statusLine = Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
+                    snapshot.usingF5,legacyMotion,snapshot.mfgEligible);
+                if (config->DlssNrEnabled.value_or_default())
+                {
+                    if (const auto warning = DlssNr::AmdBridge::MochizukiMemoryWarning(); !warning.empty())
+                        statusLine.append("\n").append(warning);
+                }
+                lines.push_back({std::move(statusLine)});
             } else statusLineState={};
             if (!dlssgRatePart.empty())
                 lines.push_back({dlssgRatePart});

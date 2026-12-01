@@ -7,6 +7,7 @@
 #include "../submission/SubmissionTls.h"
 #include "lmxxf_runtime/LmxxfNrApi.h"
 #include "mochizuki_runtime/MochizukiNrControls.h"
+#include "mochizuki_runtime/MochizukiMemoryStatus.h"
 #include "LemmylevniFastStatus.h"
 #include "LemmylevniControls.h"
 #include "MochizukiFastHost.h"
@@ -1894,7 +1895,10 @@ ID3D12Resource* LmxxfBackend::RecordImpl(ID3D12GraphicsCommandList* cmd, const A
         // Building its network, or declining this frame; the reason goes to the menu, the details to its own log.
         char err[256] {};
         api->table.GetLastError(err, sizeof err);
-        SetStatus((std::string("lmxxf: ") + err).c_str());
+        if (Lemmylevni::MochizukiMemoryStatus::IsWarning(err))
+            SetStatus(err);
+        else
+            SetStatus((std::string("lmxxf: ") + err).c_str());
         return nullptr;
     }
     if(frameRc==LMXXF_NR_OK){

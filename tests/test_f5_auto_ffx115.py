@@ -123,7 +123,7 @@ def contracts(repo):
         assert 'const auto motionSource=snapshot.estimate.source;' in menu
         assert ('const bool legacyMotion=motionSource==FrameLifecycle::MotionSource::Ffx ||\n' +
                 '                    (motionSource==FrameLifecycle::MotionSource::None && config->LegacyFlowEngine.value_or_default()==0);') in menu
-        assert 'snapshot.usingF5,legacyMotion,snapshot.mfgEligible)});' in menu
+        assert 'snapshot.usingF5,legacyMotion,snapshot.mfgEligible)' in menu
         return {'effective_FFX_label': 'Legacy', 'formatter_unchanged': True}
 
     for name, fn in (('helper_and_project', helper), ('config_default_read_save', config),

@@ -7,6 +7,7 @@ a=s.index('    bool AdmitNetwork(');b=s.index("    // True once a network",a);fl
 a=s.index('    UINT64 NetworkNeed(');b=s.index('    // Called only for a matching hold',a);network_need=s[a:b]
 code=r'''
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h"
+#include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h"
 #include <atomic>
 #include <memory>
 #include <vector>

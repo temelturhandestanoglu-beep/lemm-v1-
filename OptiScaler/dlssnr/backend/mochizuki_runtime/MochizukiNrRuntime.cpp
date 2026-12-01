@@ -42,6 +42,7 @@
 #include "MochizukiFastTelemetry.h"
 #include "MochizukiModelTelemetry.h"
 #include "VramPressure.h"
+#include "MochizukiMemoryStatus.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -3150,12 +3151,17 @@ struct Session
                 what, w, h, mb(need), mb(available), mb(usage), mb(budget), kVramBudgetShare * 100);
             return true;
         }
-        char text[160];
-        std::snprintf(text, sizeof text, "insufficient VRAM for %ux%u (need %llu MB, free %llu MB of a %llu MB budget)",
-                      w, h, mb(need), mb(available), mb(budget));
-        why = decision==Lemmylevni::VramPressure::Decision::RecoveryMargin
-            ? "VRAM bütçesi sınırda; yeniden kurulum için 4–64 MiB güven payının oluşması bekleniyor"
-            : text;
+        namespace MemoryStatus = Lemmylevni::MochizukiMemoryStatus;
+        if (decision == Lemmylevni::VramPressure::Decision::RecoveryMargin)
+            why = MemoryStatus::RecoveryMargin;
+        else
+        {
+            char text[160];
+            std::snprintf(text, sizeof text,
+                          "%sgereken %llu MB, boş %llu MB). NR şu an çalışmıyor; bellek boşalınca yeniden denenir.",
+                          MemoryStatus::InsufficientPrefix, mb(need), mb(available));
+            why = text;
+        }
         return false;
     }
 

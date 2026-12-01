@@ -16,6 +16,7 @@
 #include "PreSrGameSubmission.h"
 #include "../person/PersonPartition.h"
 #include "../backend/LmxxfBackend.h"
+#include "../backend/mochizuki_runtime/MochizukiMemoryStatus.h"
 #include "../backend/DanielNrBackend.h"
 #include "../backend/DanielFastFrame.h"
 #include <framegen/nvngx/DanielRuntime.h>
@@ -1758,6 +1759,21 @@ std::string Status()
     if (auto b = backend.load())
         return b->Status();
     return "AMD pre-SR: idle";
+}
+std::string MochizukiMemoryWarning()
+{
+    const auto current = Status();
+    std::string_view reason = current;
+    // On the final-image path the same runtime status follows the guide summary.
+    constexpr std::string_view guideEnd = ", stabilized): ";
+    if (reason.starts_with("NR without upscaling ("))
+    {
+        const auto boundary = reason.find(guideEnd);
+        if (boundary == std::string_view::npos)
+            return {};
+        reason.remove_prefix(boundary + guideEnd.size());
+    }
+    return Lemmylevni::MochizukiMemoryStatus::IsWarning(reason) ? std::string(reason) : std::string();
 }
 void Note(const std::string& text) { Message(text.c_str()); }
 std::string RuntimeStatus()

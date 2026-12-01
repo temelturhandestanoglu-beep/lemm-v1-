@@ -1,4 +1,7 @@
 #include <atomic>
+#include <chrono>
+#include <future>
+#include <thread>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -10,6 +13,15 @@
 #include <string>
 #include <vector>
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h"
+#include "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h"
+#include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
+#include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
+#include "OptiScaler/diagnostics/HostProgress.h"
+#include "OptiScaler/dlssnr/amd/LegacyGuideSafety.h"
+#include "OptiScaler/menu/LemmylevniStatusLine.h"
+#include "OptiScaler/menu/LemmylevniLocale.h"
+#include "OptiScaler/telemetry/NrContinuity.h"
+@MEMORY_HEADER@
 #include "third_party/mochizuki/windows/src/core/nr_owned_build104.hpp"
 using UINT64 = std::uint64_t;
 using ULONGLONG = UINT64;
@@ -25,6 +37,9 @@ using HRESULT = long;
 constexpr HRESULT S_OK=0, DXGI_ERROR_DEVICE_REMOVED=-11, DXGI_ERROR_DEVICE_RESET=-12, DXGI_ERROR_DEVICE_HUNG=-13,
     ERROR_TIMEOUT=-14, E_OUTOFMEMORY=-15, E_INVALIDARG=-16;
 HRESULT HRESULT_FROM_WIN32(HRESULT value){return value;}
+@RUNTIME_ERROR@
+@GET_ERROR@
+@NOTE_LIMIT@
 @ERRORS@
 @CONSTANTS@
 @KEYS@
@@ -36,14 +51,32 @@ struct Hardware {
     bool Read(UINT64& u, UINT64& b){reads.push_back(now); u=usage; b=budget; return known;}
 };
 struct Stats {
-    unsigned reason=0;
+    unsigned reason=0, flags=0;
     UINT64 retry=0, required=0;
-    void Memory(UINT64, UINT64, UINT64 need, UINT64, unsigned, unsigned value){reason=value;retry=0;required=need;}
+    void Memory(UINT64, UINT64, UINT64 need, UINT64, unsigned sourceFlags, unsigned value){flags=sourceFlags;reason=value;retry=0;required=need;}
     void Retry(UINT64 until, unsigned value){retry=until;reason=value;}
     template<class... Args> void Install(Args...){}
     void Clear(){}
 };
+// Observe the production gate decision at its boundary without changing the key or decision.
+struct ObservedGate {
+    using Decision = Lemmylevni::VramPressure::Decision;
+    struct CheckResult { Lemmylevni::VramPressure::Key key; UINT64 available; bool preview; Decision decision; };
+    Lemmylevni::VramPressure::Gate gate;
+    bool observe = false;
+    std::vector<CheckResult> checks;
+    Decision Check(Lemmylevni::VramPressure::Key key, UINT64 available, bool known, bool preview) {
+        const auto decision = gate.Check(key, available, known, preview);
+        if (observe) checks.push_back({key, available, preview, decision});
+        return decision;
+    }
+};
 struct ID3D12Resource {};
+struct FastTelemetryBoundary {
+    unsigned reason = 0;
+    void Wait(unsigned, unsigned why, UINT64) { reason = why; }
+    void Block(unsigned, unsigned why, UINT64) { reason = why; }
+};
 struct ProductRuntime {
     void* reno=nullptr;
     int loaded_model()const{return 0;}
@@ -79,7 +112,11 @@ struct Session : Residency {
     struct { UINT64 vramBudgetMb=0; } hooks;
     Hardware vram;
     Stats modelTelemetry;
-    Lemmylevni::VramPressure::Gate pressureGate;
+    ObservedGate pressureGate;
+    std::mutex errorMutex;
+    char lastError[256]{};
+    unsigned errors = 0;
+    FastTelemetryBoundary fastTelemetry;
 @STATE@
     std::unique_ptr<ProductRuntime> runtime,built;
     std::unique_ptr<FrameBuffers> prepared,builtBuffers;
@@ -107,8 +144,8 @@ struct Session : Residency {
     bool Releasing(){return false;}
     int ResultDesc(ID3D12Resource*){return 0;}
     bool SameDesc(int a,int b){return a==b;}
-    void NoteError(const char*){}
-    void RememberError(const char*){}
+@RUNTIME_NOTE@
+@RUNTIME_REMEMBER@
     void LogNetworkTime(const char*){}
     void ReleaseLater(std::unique_ptr<ProductRuntime>,UINT64){++networkReleases;}
     void RetireGeometry(){++retirements;Residency::RetireGeometry();}
@@ -132,8 +169,6 @@ struct Session : Residency {
 @ENSURE@
 @GEO@
 };
-constexpr int LMXXF_NR_UNAVAILABLE=1;
-int Fail(int rc,const char*){return rc;}
 int Failed(Session* s,NrError::Kind kind,const char*){s->failed=true;s->deviceLost=kind==NrError::DeviceLost;return 2;}
 @GUARD@
 // A frame requests either the network or the frame buffers. The intent expression is extracted from PrepareFrame.
@@ -156,6 +191,17 @@ struct Driver {
         intent();
         if(network) return s.EnsureNetwork(key,g,nullptr,why);
         return geometryFrame();
+    }
+    int32_t prepare(UINT64 tick) {
+        now = tick;
+        auto* s = &this->s;
+        ID3D12Resource* colour = nullptr;
+        bool checkedRecoveryFrame = false;
+        constexpr unsigned fastAttempt = 1;
+@PREPARE_FRAME@
+        assert(checkedRecoveryFrame);
+@CLEAR_ERROR@
+        return LMXXF_NR_OK;
     }
     bool geometryFrame(){
         auto* s=&this->s;
@@ -478,6 +524,8 @@ void prewarmAndClock(){
     late.succeedsAt(UINT64_MAX);
 }
 
+@UI_FIXTURE@
+
 int main(int argc,char** argv){
     nr::set_log_sink([](const char*){}); // preserve this fixture's quiet native log boundary
     FILE* trace=nullptr;
@@ -495,4 +543,5 @@ int main(int argc,char** argv){
     if(trace) assert(std::fclose(trace)==0);
     errors();prewarmAndClock();geometryOwnership();ordinaryAndIrrelevant();
     std::puts("PASS real network/build-failure/geometry/immutable intent/prewarm scheduling paths; controlled CPU boundaries");
+    return uiAdmissionScenarios();
 }

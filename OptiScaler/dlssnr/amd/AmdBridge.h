@@ -38,6 +38,8 @@ std::string PersonStatus();
 uintptr_t UpscalerStatusOwner();
 void TraceContextRelease(unsigned int handle, bool after);
 std::string Status();
+// The current budget refusal from the same published status the NR menu reads.
+std::string MochizukiMemoryWarning();
 // A note from a path in front of the bridge (the Vulkan seam), shown as Status until the next frame reaches the runtime.
 void Note(const std::string& text);
 // When the stall watch (StallWatch.h) tripped: NR goes off for this session (the INI keeps it), the note below says
