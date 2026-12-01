@@ -35,6 +35,9 @@ class NrBuildContract(unittest.TestCase):
         self.write('tools/build-nr-fast-single.py', 'import sys\nassert sys.argv[-1] == "--check"\n')
         for name in ['nr_runtime', 'nr_native_plan', 'nr_renodx', 'nr_wilsjo2']:
             self.write(self.core + name + '.cpp', '// fixture\n')
+        # 1.1.6 A9: the ACO import cache stamp is the hash of these two.
+        for name in ['nr_pipeline_binary', 'nr_pal_binary']:
+            self.write(self.core + name + '.hpp', '// fixture splice ' + name + '\n')
         for name in ['mz_interpose', 'MochizukiNrRuntime', 'mz_rdna3']:
             self.write(self.runtime + name + '.cpp', '// fixture\n')
         self.write(self.runtime + 'MochizukiNrRuntime.def', 'EXPORTS\n    FixtureExport @1\n')
@@ -176,16 +179,32 @@ if pathlib.Path(sys.argv[0]).name == 'lld-link':
         snapshot = json.loads((self.out / 'source-manifest.json').read_text())
         self.assertEqual(snapshot['files'][relative], hashlib.sha256((self.repo / relative).read_bytes()).hexdigest())
 
-    def test_aco_cache_identity_is_bound_to_source_commit(self):
+    def test_aco_cache_identity_is_bound_to_the_splice_implementation(self):
+        # 1.1.6 A9: a changed splice implementation must not reuse an old PAL adapter cache; a new release with the
+        # same splice code must (records, carriers and driver are in the key already).
         built = self.build('--clean')
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
         commands = json.loads((self.out / 'commands.json').read_text())
         compiles = [row['command'] for row in commands if '/c' in row['command']]
         self.assertEqual(len(compiles), 7)
-        expected = '/DNR_BUILD_STAMP="' + self.git('rev-parse', 'HEAD') + '"'
+        splice = b''.join((self.repo / 'third_party/mochizuki/windows/src/core' / name).read_bytes()
+                          for name in ('nr_pipeline_binary.hpp', 'nr_pal_binary.hpp'))
+        expected = '/DNR_BUILD_STAMP="aco-' + hashlib.sha256(splice).hexdigest()[:32] + '"'
         for command in compiles:
-            self.assertIn(expected, command, 'a different runtime build must not reuse an old PAL adapter cache')
+            self.assertIn(expected, command, 'the ACO import cache must be keyed by the splice implementation')
+            self.assertNotIn(self.git('rev-parse', 'HEAD'), command, 'a new release alone must not miss the ACO cache')
             self.assertIn('/DNR_EMBEDDED_OWNER=1', command, 'every embedded runtime unit must enforce strict GPU ownership')
+
+    def test_aco_cache_stamp_survives_a_release_and_follows_the_splice_code(self):
+        def stamp():
+            built = self.build('--clean')
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+            return json.loads((self.out / 'build-result.json').read_text())['aco_cache_stamp']
+        first = stamp()
+        self.write('README.md', 'next release, same kernels\n'); self.commit('release')
+        self.assertEqual(stamp(), first, 'a new release with the same splice code must hit the existing ACO cache')
+        self.write(self.core + 'nr_pal_binary.hpp', '// changed splice\n'); self.commit('splice')
+        self.assertNotEqual(stamp(), first, 'a changed splice implementation must miss the old ACO cache')
 
     def test_modified_retained_header_is_still_rejected_by_full_source_guard(self):
         self.write(self.runtime + 'retained-shaders/stage_stats.h', '// corrupted retained bytes\n')

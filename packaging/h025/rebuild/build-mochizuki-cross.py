@@ -134,7 +134,12 @@ base = [str(llvm / 'clang'), '--driver-mode=cl', '--target=x86_64-pc-windows-msv
 base += ['/DNR_EMBEDDED_OWNER=1']
 # ACO imports contain the PAL adapter's transformed machine code. Do not reuse
 # a previous runtime's import after changing its splice implementation.
-base += ['/DNR_BUILD_STAMP="' + source_commit + '"']
+# 1.1.6 A9: the stamp is the splice implementation itself, not the whole source commit. With the commit every
+# release missed the whole aco-cache and recompiled the network on first launch (50-70 s) although records,
+# carriers and driver (all in the key already) were unchanged.
+ACO_SPLICE_SOURCES = ('windows/src/core/nr_pipeline_binary.hpp', 'windows/src/core/nr_pal_binary.hpp')
+aco_cache_stamp = 'aco-' + hashlib.sha256(b''.join((up / name).read_bytes() for name in ACO_SPLICE_SOURCES)).hexdigest()[:32]
+base += ['/DNR_BUILD_STAMP="' + aco_cache_stamp + '"']
 base += ['/clang:-fms-compatibility-version=19.44', '/clang:-ferror-limit=12']
 base += ['/I' + str(p) for p in includes] + ['/imsvc' + str(p) for p in system]
 sources = [
@@ -198,6 +203,8 @@ result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).h
           'version_resource_tool_sha256': pe_version.sha(llvm / 'llvm-rc'),
           'shader_payload': 'Mochi v0.1.0 a0b75c37 full payload plus pinned Lemmylevni extension shaders',
           'source_commit': source_commit,
+          'aco_cache_stamp': aco_cache_stamp,
+          'aco_cache_stamp_sources': ['third_party/mochizuki/' + name for name in ACO_SPLICE_SOURCES],
           'source_revision': source_commit,
           'passed': True,
           'build_script_sha256': build_script_sha256,
