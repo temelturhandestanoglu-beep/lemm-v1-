@@ -1,41 +1,33 @@
 # Lemmylevni — depo rehberi
 
 Lemmylevni: OptiScaler çatalı + Mochizuki NR + Daniel (NeuralHub) NR/MFG + XeMFG + ANR FG + F5 hareket motoru.
-Özel depo; paketler kişisel kullanım içindir (bkz. "Dağıtım").
+Paketler kişisel kullanım içindir (bkz. "Dağıtım").
 
-## Güncel sürüm: 1.1.5 (deneysel ön sürüm, oyunda test edilmedi)
+## Güncel sürüm: 1.1.6 (deneysel ön sürüm, oyunda test edilmedi)
 
 | Ne | Nerede |
 |---|---|
-| Tam kaynak (normal git geçmişi, 471 commit) | dal **`kaynak/1.1.5`** — commit `b885f390ef6a8266ad364555c2e809855eb46ef7` (ağaç `b937e4c86efee330409c3d29990e09e9afa860a1`) |
-| Paket + kaynak zip + OKU + kanıt arşivleri | Releases → **`lemmylevni-1.1.5`** (etiket de `b885f390`'ı gösterir) |
-| Paket SHA-256 | `9c03026c5e1d12ca66af2606b6f3b449c10f72097a4b8247fab918624ed601cf` (`Lemmylevni-1.1.5-Tam.zip`) |
-| Kaynak zip SHA-256 | `b9e7f26b6013f5dab63f44916c9d2effd1e9e6c7ee7c2f1c605a1497c9947edf` (`Lemmylevni-1.1.5-Kaynak.zip`; içeriği `b885f390` ağacıyla dosya dosya aynı) |
-| 1.1.4 → 1.1.5 yamaları (yedek) | dal `work/lemmylevni-1.1.5-yamalar` (13 yama + `checkpoints/`). `kaynak/1.1.4` üstüne `git am` ile her adımda ağaç birebir çıkar; commit kimlikleri çıkmaz (commit'ler GitHub API ile atıldı, committer bilgisi farklı). Asıl commit'ler `kaynak/1.1.5` dalındadır. |
-| 1.1.4 tabanı | `kaynak/1.1.4` — commit `e5013a88ee12281b31d363ab5cf0125ae170d9ec` |
+| Tam kaynak (normal git geçmişi, 1.1.5 üstüne 51 commit) | dal **`kaynak/1.1.6`** — commit `401258c262274875673f86e016c39757b64eed04` |
+| Paket | Kullanıcıya iki parça ZIP olarak teslim edildi (`Lemmylevni-1.1.6-Tam-1.zip`, `Lemmylevni-1.1.6-Tam-2-Ekler.zip`; aynı klasöre çıkarılır). Release `lemmylevni-1.1.6` kullanıcı tarafından açılacak: asistan oturumları release ve etiket oluşturamıyor (HTTP 403). |
+| Çalışma dalları | `work/lemmylevni-1.1.6` (`8d38652b`, A3'e kadar), `claude/1.1.6-a4-dogrulama` (= `kaynak/1.1.6`), yedek yamalar `work/lemmylevni-1.1.6-yamalar` |
+| CI (401258c2) | 53 grup birim testi, 1.1.6 madde testleri, OptiScaler.dll derlemesi: geçti |
 
-1.1.5 madde durumu (yeni ayarların hepsi varsayılan kapalı; kapalıyken davranış 1.1.4 ile aynı):
-- M1 60 saniyelik ölçüm varsayılan menü modunda da biter (1.1.4'te bitmiyordu): tam.
-- E1 F5 güven eşikleri menüde (varsayılan %15 / %10): tam.
-- E2 F5 çok reddederse oturum boyunca FidelityFX'e geçiş (varsayılan kapalı): tam.
-- E3 OpenGL XeFG giriş beklemesi (varsayılan 0 ms): tam.
-- E4 ölçüm özetinde deneysel ayarlar satırı: tam.
-- E5 x86 DXGI paylaşılan fence: geri alındı, pakette yok (1.1.6 adayı).
+1.1.6 madde durumu (yeni ayarların hepsi varsayılan kapalı; varsayılan görüntü 1.1.5 ile aynı):
+- Tamam: K0, A1–A9, B1, B2, B4, F1, F2, G1–G5, H1–H3, H5, H6. A4 kaynakta; paketteki x86 ikilileri 1.1.5'ten aynen
+  alındığı için pakette etkisiz.
+- Zaten doğruydu: C1, F4. Kullanıcı yolunda etkisiz, eklenmedi: C2. Geri alındı: B3. Altyapı yok: B5.
+- 1.1.7'ye kaldı: F3, H4, S1–S3 (NR ayar kaynağı göstergesi), G4 yığın dökümü, temizlik (R1–R8), x86 ikililerinin
+  1.1.6 kaynağından yeniden derlenmesi, tam kurulum senaryoları.
 
-Ayrıntı ve oyun içi test sırası: release içindeki `1.1.5-OKU.md`.
+Teslim kaydı: Claude projesi `claude/lemmylevni-1.1.6-teslim.md`. Windows, GPU ve oyun testi yapılmadı.
 
-Claude bağımsız doğrulaması (1 Aralık 2026): altı release dosyasının SHA-256 değerleri `SHA256SUMS.txt` ile aynı;
-paket 1.1.4'e göre 4083 aynı / 29 değişen / 2 eklenen / 0 silinen; 11 sahipli ikili temiz derleme kaydıyla aynı;
-Kaynak ZIP'teki 13.432 dosya `b885f390` ağacıyla bayt bayt aynı; CPU gruplarının 49/53'ü Claude ortamında tam
-geçti (kalan 4'ü PowerShell veya DXC istediği için orada çalıştırılamadı). Kurucu matrisi Claude tarafından
-tekrarlanmadı. `work/lemmylevni-1.1.5` dalı `kaynak/1.1.5` ile aynı commit'tedir.
-
-Sıradaki iş: **1.1.6** — 1.1.5 oyun ölçümlerinden sonra planlanacak.
+Sıradaki iş: **1.1.7** (adaylar: `claude/lemmylevni-1.1.7-adaylar.md`).
 
 ## Önceki sürümler
 
 | Sürüm | Kaynak dalı | Release |
 |---|---|---|
+| 1.1.5 | `kaynak/1.1.5` (`b885f390`) | `lemmylevni-1.1.5` — paket SHA-256 `9c03026c5e1d12ca66af2606b6f3b449c10f72097a4b8247fab918624ed601cf`; yamalar `work/lemmylevni-1.1.5-yamalar`. E5 (x86 paylaşılan fence) geri alınmıştı; 1.1.6'da A4 olarak döndü. |
 | 1.1.4 | `kaynak/1.1.4` (`e5013a88`) | `lemmylevni-1.1.4` — paket SHA-256 `1cf57a85f5168b40b9937cd7f83d452c1c15798589ad6f986f4c4e23bf95faab`; yamalar `work/lemmylevni-1.1.4-yamalar`. Bilinen sorun: varsayılan menü modunda 60 saniyelik ölçüm başlar ama bitmez (1.1.5'te düzeltildi). |
 | 1.1.3 | `kaynak/1.1.3` (`89d2bd93`) | `lemmylevni-1.1.3` — paket SHA-256 `f6863aa078399ecebcbd6e2dafb28c314266ad01173439abbc2a79a8a2ebdf7f` |
 
@@ -64,8 +56,7 @@ git push origin <commit>:refs/heads/<dal-adı>
 
 - Windows çapraz derleme: `packaging/toolchain/README.md` (sabit LLVM/xwin/SDK tarifi) ve
   `packaging/h025/rebuild/build-*-cross.py`.
-- GitHub Actions 25 Kasım 2026'dan beri hesap ödeme/harcama limiti nedeniyle çalışmıyor
-  (Settings → Billing and plans).
+- GitHub Actions 1 Aralık 2026'da yeniden çalıştı (1.1.6 iş akışları geçti).
 - Kaynağı sabit bir klasör yolunda derleyin (ör. `/workspace/lemmylevni-src`): klasör yolu ve `NR_BUILD_STAMP`
   PE baytlarını değiştirir (1.1.5 V1 bulgusu).
 
