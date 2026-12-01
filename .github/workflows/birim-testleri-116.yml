@@ -22,7 +22,8 @@ jobs:
                    test_fg_tag_reject_log116 test_final_image_retire116 \
                    test_stall_phase116 test_no_upscaler_hint116 test_fg_backbuffer_count116 \
                    test_daniel_adapter_identity test_ngx_vk_fg_failed_create116 \
-                   test_fsrfg_vk_outdated116 test_dynamic_cap_resume116 test_imgui_dx12_upload116; do
+                   test_fsrfg_vk_outdated116 test_dynamic_cap_resume116 test_imgui_dx12_upload116 \
+                   test_calibrator_gate116 test_mv_scale_after_upscale116 test_nr_flow_continuity116; do
             if ASAN_OPTIONS=detect_leaks=0 python3 "tests/$t.py" --out "$RUNNER_TEMP/$t" > "$RUNNER_TEMP/$t.log" 2>&1; then
               echo "PASS $t"
             else
