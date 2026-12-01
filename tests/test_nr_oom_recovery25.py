@@ -57,21 +57,39 @@ parts = {
     "@RUNTIME_NOTE@": function(src, "    void NoteError("),
     "@RUNTIME_REMEMBER@": function(src, "    void RememberError("),
     "@NOTE_LIMIT@": statement(src, "constexpr uint32_t kErrorsLogged"),
+    "@GET_STATUS@": function(src, "int32_t GetStatus("),
     "@GET_ERROR@": function(src, "int32_t GetLastError("),
     "@CLEAR_ERROR@": statement(src[src.index("job->first_pass_output = s->firstResult;"):], 'SetError("");'),
     "@PREPARE_FRAME@": between("            std::string why;\n            checkedRecoveryFrame",
                                "            // A reduced old runtime"),
+    "@PREPARE_ONLY_WAIT@": between("            if (prepareOnly && !s->net.Covers(key))",
+                                   "            nr::ColourFrame fastInput;"),
+    "@PREPARE_ONLY_READY@": statement(src, "if (prepareOnly) return int32_t(LMXXF_NR_OK)"),
+    "@PREPARE_MODEL_EXPORT@": function(src, "int32_t MochizukiNrPrepareModel(void* context,const void* frame)").replace(
+        'extern "C" __declspec(dllexport) ', ''),
+    "@HOST_MODEL_TASK@": function(backend, "struct LmxxfBackend::ModelPreparation {") + ";",
+    "@HOST_MODEL_WORKER@": function(backend, "DWORD WINAPI LmxxfBackend::PrepareModelWorker("),
+    "@HOST_PREPARE@": between("    const bool ready=LmvEvidence::Status(LmvEvidence::Site::MochiPrepareModel",
+                              "\n}\n\nID3D12Resource* LmxxfBackend::FinishRecord", backend),
+    "@HOST_REFRESH@": between("void LmxxfBackend::RefreshRuntimeStatus()",
+                              "    if (!Lmxxf() && api->getInfo)", backend) + "}",
+    "@PRESR_ACTIVE@": between("    active=nrOwner.Active();mochizuki=active==",
+                                          "    if(daniel)daniel->SetActive(", bridge),
     "@HOST_UNAVAILABLE@": function(backend, "    if (frameRc == LMXXF_NR_UNAVAILABLE && !Lmxxf())"),
     "@HOST_STATUS@": "\n".join(function(backend, marker) for marker in (
         "void LmxxfBackend::SetStatus(", "std::string LmxxfBackend::Status(",
-        "ID3D12Resource* LmxxfBackend::RecordProducer(")),
+        "std::string LmxxfBackend::RuntimeStatus(", "ID3D12Resource* LmxxfBackend::RecordProducer(")),
     "@PRESENT_TARGET@": function(present, "inline bool IsTarget()"),
     "@PRESENT_STATUS@": between("inline std::mutex shownMutex;", "inline void Report(std::string message)", present),
-    "@PRESENT_COMPOSE@": between('status = std::string("NR without upscaling (")', "\n            } catch", present),
+    "@PRESENT_COMPOSE@": between(
+        "                const auto memoryWarning =" if "                const auto memoryWarning =" in present else
+        'status = std::string("NR without upscaling (")', "\n            } catch", present),
     "@PRESENT_DETAIL@": statement(present, "if (neural && !modified && mochizuki) observationDetail"),
     "@OBSERVE@": between("                    value.detail = detail.c_str();",
                          "                    const auto colourGate", present),
     "@BRIDGE_STATUS@": function(bridge, "std::string Status()"),
+    "@BRIDGE_PRESR_WARNING@": (function(bridge, "static std::string PreSrMemoryWarning()")
+                              if "static std::string PreSrMemoryWarning()" in bridge else ""),
     "@BRIDGE_WARNING@": (function(bridge, "std::string MochizukiMemoryWarning()")
                         if "std::string MochizukiMemoryWarning()" in bridge else ""),
     "@BRIDGE_GUIDES@": function(bridge, "AmdPresentExperimental::LegacyGuideSafety::Snapshot LegacyGuideStatus()"),
@@ -97,9 +115,22 @@ parts = {
     "@GUARD@": between("template <class Fn> int32_t Guard(", "int32_t QueryCapabilities"),
     "@ENSURE@": between("    bool EnsureNetwork(", "    // The build for buildKey"),
     "@RETIRE@": between("    void RetireGeometry()", "    // Everything the geometry holds"),
-    "@GEOFRAME@": between("            if (!(s->geometry == g))", "\n                {\n                    s->fastTelemetry.Block"),
+    "@GEOFRAME@": between("            if (!(s->geometry == g))", "\n                {"),
     "@GEO@": between("    bool MakeGeometry(", "    // The blit a bucket"),
 }
+parts.update({
+    "@MEMORY_FIELDS@": (statement(src, "    char memoryAdmissionStatus[160]")
+                       if "    char memoryAdmissionStatus[160]" in src else ""),
+    "@MEMORY_PUBLISH@": ("\n".join(function(src, marker) for marker in (
+        "    void PublishMemoryAdmissionStatus(", "    bool ReadMemoryAdmissionStatus("))
+        if "    void PublishMemoryAdmissionStatus(" in src else ""),
+    "@PREPARE_FLAGS@": (statement(src, "bool memoryAdmissionRefused = false")
+                       if "bool memoryAdmissionRefused = false" in src else ""),
+    "@PREPARE_END@": (statement(src, "s->PublishMemoryAdmissionStatus(memoryAdmissionRefused")
+                     if "s->PublishMemoryAdmissionStatus(memoryAdmissionRefused" in src else ""),
+    "@PRESENT_ROUTE@": (statement(present, "if (preparingMochizuki) *preparingMochizuki =")
+                       if "if (preparingMochizuki) *preparingMochizuki =" in present else ""),
+})
 memory_header = root / "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h"
 if "MochizukiMemoryStatus.h" in src:
     parts["@MEMORY_HEADER@"] = f'#include "{memory_header.relative_to(root)}"'

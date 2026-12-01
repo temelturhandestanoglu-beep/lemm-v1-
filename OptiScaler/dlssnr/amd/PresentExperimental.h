@@ -44,6 +44,7 @@
 #include "NrLayersCore.h"
 #include "StallWatch.h"
 #include <Config.h>
+#include "../backend/mochizuki_runtime/MochizukiMemoryStatus.h"
 #include <State.h>
 #include <Logger.h>
 #include <wrl/client.h>
@@ -665,7 +666,8 @@ struct Context
     LmvEvidence::Correlation nrRequestKey{};
     Lemmylevni::NrDiagnostics::CompletionLedger<16> nrCompletions;
     bool UpdateNr(const AmdPreSr::Frame& frame,const AmdPreSr::Settings& settings,
-                  DlssNr::LegacyFrame::SourceStamp source,const std::filesystem::path& directory)
+                  DlssNr::LegacyFrame::SourceStamp source,const std::filesystem::path& directory,
+                  bool* preparingMochizuki = nullptr)
     {
         GuideProgress::Scope progress(GuideDetail::NrSelection);
         namespace B=DlssNr::Backend;
@@ -752,6 +754,7 @@ struct Context
             (request.kind!=B::Kind::Mochizuki && !mochizuki && mochiSession&&!mochiSession->Quiescent());
         B::ObserveSelection(reinterpret_cast<std::uintptr_t>(this),nrOwner.PublishedKind(),
             nrOwner.PublishedKind()!=request.kind || retiring,true);
+        if (preparingMochizuki) *preparingMochizuki = request.kind==B::Kind::Mochizuki && nrOwner.Preparing(request);
         return !nrOwner.Draining() && profile.enabled && profile.present && active!=B::Kind::Off;
     }
     bool RetireNrSource(DlssNr::LegacyFrame::SourceStamp source)
@@ -2177,7 +2180,9 @@ struct Context
         f.danielEncodedSdr = DlssNr::LegacyFrame::DanielPresentSdr(transport, source, knownSdr);
         settings.modelScale = std::clamp(settings.modelScale, 0.5f, 1.f);
         settings.fixedSeed = true;
-        const bool selectedNr=UpdateNr(f,settings,source,directory);
+        bool preparingMochizuki = false;
+        const bool selectedNr=UpdateNr(f,settings,source,directory,&preparingMochizuki);
+        const bool waitingMochizuki = neural && preparingMochizuki;
         LmvEvidence::Context frameEvidence(selectedNr?LmvEvidence::Owner(nrRequestKey,nrOwner.Epoch()):LmvEvidence::Current());
         neural = neural && selectedNr;
         record = neural && (mochizuki || daniel);
@@ -2736,14 +2741,17 @@ struct Context
                     LOG_INFO("F5 güveni kaynak={}/{} kare={} bekleyen={} gecikmeliKabul={} kılavuzVerilmeyen={}",
                         lastGuideFrame.source.identity,lastGuideFrame.source.generation,serial,f5AdmissionCounts.pending.total,
                         f5AdmissionCounts.delayed.total,f5AdmissionCounts.fallback.total);
+                const auto memoryWarning = waitingMochizuki
+                    ? Lemmylevni::MochizukiMemoryStatus::Warning(mochiSession->RuntimeStatus()) : std::string();
                 status = std::string("NR without upscaling (") +
                          GuideMotionStatus(useF5,flowValid) +
                          (lastDepthReal ? ", real depth" : ", synthetic depth") + (sceneCut ? ", scene reset" : "") +
                          ", stabilized): " +
                          (danielSourceBlocked ? std::string("Daniel NR: süreçte başka bir canlı kaynak etkin; gerçek kare kullanılıyor")
                           : danielPrepareCooldown ? std::string("Daniel NR: başarısız hazırlık emekli ediliyor; yeniden deneme bekleniyor")
+                          : !memoryWarning.empty() ? memoryWarning
                           : !neural     ? std::string("NR off, guides only")
-                          : mochizuki ? mochizuki->Status()
+                          : mochizuki ? Lemmylevni::MochizukiMemoryStatus::Display(mochizuki->Status())
                           : daniel ? daniel->Status()
                                       : std::string("NR target is awaiting source preparation"));
             } catch (const std::bad_alloc&) {

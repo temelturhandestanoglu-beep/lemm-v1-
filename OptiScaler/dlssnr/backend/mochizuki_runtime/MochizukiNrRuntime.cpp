@@ -2150,6 +2150,7 @@ struct Session
     std::atomic<uint32_t> historyCount { 0 };
     std::mutex errorMutex;
     char lastError[256] {};
+    char memoryAdmissionStatus[160] {};
 
     Geometry geometry;
     Footprint colourFootprint, motionFootprint, depthFootprint;
@@ -2869,6 +2870,29 @@ struct Session
         lastError[sizeof lastError - 1] = 0;
     }
 
+    // The final decision for the current frame, including prepare-only work.
+    // A reclaim preview and GetInfo's historical last error cannot publish it.
+    void PublishMemoryAdmissionStatus(const char* reason)
+    {
+        std::lock_guard lock(errorMutex);
+        if (!Lemmylevni::MochizukiMemoryStatus::IsBudgetRefusal(reason))
+        {
+            memoryAdmissionStatus[0] = 0;
+            return;
+        }
+        std::strncpy(memoryAdmissionStatus, reason, sizeof memoryAdmissionStatus - 1);
+        memoryAdmissionStatus[sizeof memoryAdmissionStatus - 1] = 0;
+    }
+
+    bool ReadMemoryAdmissionStatus(char* buf, uint32_t chars)
+    {
+        std::lock_guard lock(errorMutex);
+        if (!memoryAdmissionStatus[0]) return false;
+        std::strncpy(buf, memoryAdmissionStatus, chars - 1);
+        buf[chars - 1] = 0;
+        return true;
+    }
+
     // Legacy callback timing has no trustworthy completion identity.
     void LogNetworkTime(const char* when)
     {
@@ -3151,17 +3175,12 @@ struct Session
                 what, w, h, mb(need), mb(available), mb(usage), mb(budget), kVramBudgetShare * 100);
             return true;
         }
-        namespace MemoryStatus = Lemmylevni::MochizukiMemoryStatus;
-        if (decision == Lemmylevni::VramPressure::Decision::RecoveryMargin)
-            why = MemoryStatus::RecoveryMargin;
-        else
-        {
-            char text[160];
-            std::snprintf(text, sizeof text,
-                          "%sgereken %llu MB, boş %llu MB). NR şu an çalışmıyor; bellek boşalınca yeniden denenir.",
-                          MemoryStatus::InsufficientPrefix, mb(need), mb(available));
-            why = text;
-        }
+        char text[160];
+        std::snprintf(text, sizeof text, "insufficient VRAM for %ux%u (need %llu MB, free %llu MB of a %llu MB budget)",
+                      w, h, mb(need), mb(available), mb(budget));
+        why = decision==Lemmylevni::VramPressure::Decision::RecoveryMargin
+            ? "VRAM bütçesi sınırda; yeniden kurulum için 4–64 MiB güven payının oluşması bekleniyor"
+            : text;
         return false;
     }
 
@@ -4968,6 +4987,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
         if (s)
         {
             s->DiscardRecoveryEvidence();
+            s->PublishMemoryAdmissionStatus("");
             s->fastTelemetry.Block(fastAttempt, MOCHIZUKI_NR_FAST_INVALID_INPUT, GetTickCount64());
         }
         return Fail(LMXXF_NR_INVALID_ARGUMENT, "PrepareFrame: bad arguments");
@@ -4977,6 +4997,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
     if (fullJob)
         job->first_pass_output = nullptr;
     bool checkedRecoveryFrame = false;
+    bool memoryAdmissionRefused = false;
     const int32_t result = Guard(
         s,
         [&]
@@ -5246,6 +5267,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             s->BeginRecoveryFrame(key, g, model.enabled && model.apply_model && (!renodx || reno.nr_enabled));
             if (!s->EnsureNetwork(key, g, colour, why))
             {
+                memoryAdmissionRefused = true;
                 s->geometryHold.oom.evidence = {};
                 if (s->infoBuilding)
                     s->fastTelemetry.Wait(fastAttempt, MOCHIZUKI_NR_FAST_NETWORK_BUILDING, GetTickCount64());
@@ -5305,6 +5327,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             {
                 if (!s->MakeGeometry(g, colour, why))
                 {
+                    memoryAdmissionRefused = true;
                     s->fastTelemetry.Block(fastAttempt, MOCHIZUKI_NR_FAST_BUFFERS_UNAVAILABLE, GetTickCount64());
                     return Fail(LMXXF_NR_UNAVAILABLE, why.c_str());
                 }
@@ -5448,6 +5471,7 @@ int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob
             s->fastTelemetry.Prepared(fastAttempt, fastPlan, GetTickCount64());
             return int32_t(LMXXF_NR_OK);
         });
+    s->PublishMemoryAdmissionStatus(memoryAdmissionRefused ? g_lastError : "");
     if (!checkedRecoveryFrame) s->DiscardRecoveryEvidence();
     if (result != LMXXF_NR_OK)
         s->fastTelemetry.PreparationFailed(fastAttempt, s->failed ? MOCHIZUKI_NR_FAST_SESSION_FAILED :
@@ -5657,6 +5681,7 @@ int32_t GetStatus(void* context, char* buf, uint32_t chars)
     if (!buf || !chars)
         return Fail(LMXXF_NR_INVALID_ARGUMENT, "GetStatus: empty buffer");
     auto* s = static_cast<Session*>(context);
+    if (s && !s->failed && s->ReadMemoryAdmissionStatus(buf, chars)) return LMXXF_NR_OK;
     char text[256];
     if (!s)
         std::snprintf(text, sizeof text, "no session");

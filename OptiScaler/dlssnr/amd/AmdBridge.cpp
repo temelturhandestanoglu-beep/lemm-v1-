@@ -50,6 +50,8 @@ std::mutex standDownMutex;
 std::string standDown;
 std::atomic<DlssNr::Backend::Host*> backend { nullptr };
 std::atomic<DlssNr::Backend::LmxxfBackend*> mochiBackend{nullptr};
+// The pending facade is permanent, but its warning is eligible only for this selected generation.
+std::atomic<std::uint64_t> mochiPreparingRequest{0};
 std::atomic<DlssNr::Backend::DanielNrBackend*> danielBackend{nullptr};
 DlssNr::Backend::Live::Owner nrOwner;
 unsigned int nrSourceHandle=0;
@@ -847,6 +849,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const bool nativeHandoff=rawRequest.kind==DlssNr::Backend::Kind::Mochizuki &&
         requested.kind==DlssNr::Backend::Kind::Off;
     if (!HasFiles() && !nativeHandoff) {
+        mochiPreparingRequest.store(0, std::memory_order_release);
         event.reason=DlssNr::Backend::ActiveKindFromConfig()==DlssNr::Backend::Kind::Off
             ? NrDiag::Reason::Disabled : NrDiag::Reason::RuntimeUnavailable;
         return false;
@@ -857,6 +860,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     // Off has no model/geometry preparation and must remain reachable while
     // resolution is unstable or the last source has stopped producing frames.
     if(requested.kind==DlssNr::Backend::Kind::Off){
+        mochiPreparingRequest.store(0, std::memory_order_release);
         auto* pool=preSrSubmissions.load();auto* mochi=mochiBackend.load();auto* daniel=danielBackend.load();
         const bool settled=(!pool||pool->Quiescent()) && (!mochi||mochi->Quiescent()) && (!daniel||daniel->Quiescent());
         if(nrOwner.Advance(requested,settled,[](auto){return false;},[&](auto old){
@@ -1253,6 +1257,7 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     const auto* sourceFeature=State::Instance().currentFeature;
     const auto sourceHandle=sourceFeature && sourceFeature->Handle()?sourceFeature->Handle()->Id:0;
     if(nrOwner.CurrentSource().identity!=reinterpret_cast<std::uintptr_t>(params) || nrSourceHandle!=sourceHandle){
+        mochiPreparingRequest.store(0, std::memory_order_release);
         if(nrSourceGeneration==UINT64_MAX){event.reason=NrDiag::Reason::InvalidInput;return true;}
         nrSourceHandle=sourceHandle;
         nrInputSession=FrameLifecycle::NewSession();
@@ -1299,6 +1304,8 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
     b=active==DlssNr::Backend::Kind::Daniel?static_cast<DlssNr::Backend::Host*>(daniel):
         mochizuki?static_cast<DlssNr::Backend::Host*>(mochi):nullptr;
     backend.store(b,std::memory_order_release);
+    mochiPreparingRequest.store(requested.kind==DlssNr::Backend::Kind::Mochizuki && nrOwner.Preparing(requested)
+        ? requested.generation : 0, std::memory_order_release);
     if(daniel)daniel->SetActive(active==DlssNr::Backend::Kind::Daniel);
     if(active==DlssNr::Backend::Kind::Daniel)
         DanielRuntime::SetNrDemand(reinterpret_cast<std::uintptr_t>(&nrOwner),nrOwner.Epoch(),true);
@@ -1675,6 +1682,7 @@ void TraceContextRelease(unsigned int handle, bool after)
         b->TraceBoundary(std::string(after ? "after" : "before") +
                          " SR context release handle=" + std::to_string(handle));
     if(after && handle && handle==nrSourceHandle && nrOwner.Cancel(nrOwner.CurrentSource())){
+        mochiPreparingRequest.store(0, std::memory_order_release);
         ++preSrEpoch;nrSourceHandle=0;backend.store(nullptr);
         if(auto* mochi=mochiBackend.load())mochi->SetLiveDemand(false);
         if(auto* daniel=danielBackend.load())daniel->SetActive(false);
@@ -1745,6 +1753,20 @@ std::string StandDownNote()
     return standDown;
 }
 
+static std::string PreSrMemoryWarning()
+{
+    namespace B = DlssNr::Backend;
+    const auto request = B::MochizukiFrameRequest(B::RequestedSelection());
+    if (request.kind!=B::Kind::Mochizuki || !Config::Instance()->DlssNrEnabled.value_or_default()) return {};
+    auto* mochi = mochiBackend.load(std::memory_order_acquire);
+    if (!mochi) return {};
+    if (backend.load(std::memory_order_acquire)==mochi)
+        return Lemmylevni::MochizukiMemoryStatus::Warning(mochi->Status());
+    if (mochiPreparingRequest.load(std::memory_order_acquire)==request.generation)
+        return Lemmylevni::MochizukiMemoryStatus::Warning(mochi->RuntimeStatus());
+    return {};
+}
+
 std::string Status()
 {
     // The final image's status only while it is the path that runs: Mochizuki, no upscaler.
@@ -1756,13 +1778,23 @@ std::string Status()
         if (!message.empty())
             return message;
     }
+    if (auto warning = PreSrMemoryWarning(); !warning.empty()) return warning;
     if (auto b = backend.load())
         return b->Status();
     return "AMD pre-SR: idle";
 }
 std::string MochizukiMemoryWarning()
 {
-    const auto current = Status();
+    if (!AmdPresentExperimental::IsTarget() || State::Instance().currentFeature ||
+        !DlssNr::Backend::PresentRuntimeSupported())
+    {
+        // Preserve bridge-message precedence without waiting for its log writer.
+        std::unique_lock l(messageMutex, std::try_to_lock);
+        if (!l || !message.empty()) return {};
+        l.unlock();
+        return PreSrMemoryWarning();
+    }
+    const auto current = AmdPresentExperimental::Status();
     std::string_view reason = current;
     // On the final-image path the same runtime status follows the guide summary.
     constexpr std::string_view guideEnd = ", stabilized): ";

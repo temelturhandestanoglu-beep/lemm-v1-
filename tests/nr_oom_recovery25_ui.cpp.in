@@ -6,14 +6,43 @@ namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
 using GuideDetail = GuideProgress::CoreGuideDetail;
 #define LOG_INFO(...) ((void)0)
 struct ID3D12GraphicsCommandList {};
+namespace AmdPreSr {
+struct Frame { ID3D12Resource* colour = nullptr; };
+struct Settings {};
+}
+namespace Microsoft::WRL {
+template<class T> struct ComPtr { T* held = nullptr; };
+}
+#define WINAPI
+using DWORD = unsigned long;
+using HMODULE = void*;
+unsigned releasedWorkerModules = 0;
+struct WorkerExited {};
+[[noreturn]] void FreeLibraryAndExitThread(HMODULE module, unsigned result) {
+    assert(module && result == 0);
+    ++releasedWorkerModules;
+    throw WorkerExited{};
+}
+int32_t PrepareFrameImpl(void* context, const LmxxfNrFrameInfo* info, LmxxfNrJob* job, bool prepareOnly) {
+    assert(context && info && job && job->struct_size == sizeof(*job) && prepareOnly);
+    return static_cast<Driver*>(context)->prepare(GetTickCount64(), prepareOnly);
+}
+@PREPARE_MODEL_EXPORT@
 namespace DlssNr::Backend {
 bool supported = true;
 bool PresentRuntimeSupported() { return supported; }
+Live::Request requested{Kind::Mochizuki, 1};
+Live::Request RequestedSelection() { return requested; }
+Live::Request MochizukiFrameRequest(Live::Request request) { return request; }
 struct LmxxfBackend {
     struct Api {
         LmxxfNrApi table{};
+        PFN_MochizukiNrPrepareModel prepareModel = MochizukiNrPrepareModel;
         Api() {
             table.GetLastError = GetLastError;
+            table.GetStatus = [](void* context, char* buf, uint32_t chars) {
+                return GetStatus(&static_cast<Driver*>(context)->s, buf, chars);
+            };
             table.RecordInputs = [](void* context, void* job, void* list) -> int32_t {
                 assert(list && static_cast<Driver*>(context)->s.runtime);
                 return job == context ? LMXXF_NR_OK : LMXXF_NR_INVALID_ARGUMENT;
@@ -22,9 +51,27 @@ struct LmxxfBackend {
     } ownedApi;
     Api* api = &ownedApi;
     Driver* session = nullptr;
-    UINT64 runtimeStatusTick = 1;
-    unsigned refreshes = 0;
-    std::string status;
+    UINT64 runtimeStatusTick = 0;
+    std::string status, runtimeStatus;
+    std::mutex recordMutex, modelMutex;
+    std::condition_variable modelDone;
+    bool exiting = false, idleLeased = false, idleQuarantined = false;
+    std::atomic_bool preparingModel{false};
+    unsigned workers = 0;
+    UINT64 modelRetryAfter = 0;
+    struct ModelLayout { UINT64 epoch = 0; } readyModel;
+    struct ModelPreparation;
+    static DWORD WINAPI PrepareModelWorker(void*);
+    bool EnsureSession() const { return session != nullptr; }
+    Live::Preparation Prepare(const AmdPreSr::Frame& frame, const AmdPreSr::Settings&, const ModelLayout*,
+                              const MochizukiNrControls*, bool* confirmedPending) {
+        using Result = Live::Preparation;
+        assert(frame.colour);
+        LmxxfNrFrameInfo info{};
+        info.struct_size = sizeof(info);
+@HOST_PREPARE@
+    }
+    Live::Preparation PrepareAsync(UINT64 epoch, ID3D12Resource* requiredColour);
     mutable std::mutex statusMutex;
     std::mutex jobMutex;
     struct { LmvEvidence::Correlation evidence; void* job; ID3D12GraphicsCommandList* cmd; } pendingJobInfo{};
@@ -32,10 +79,11 @@ struct LmxxfBackend {
     ID3D12Resource output;
 
     bool Lmxxf() const { return false; }
-    void RefreshRuntimeStatus() { assert(runtimeStatusTick == 0); ++refreshes; }
+    void RefreshRuntimeStatus();
     void InvalidateFastInfo(unsigned) {}
     void SetStatus(const char*);
     std::string Status() const;
+    std::string RuntimeStatus() const;
     ID3D12Resource* RecordProducer(ID3D12GraphicsCommandList*, void*, void*);
     ID3D12Resource* Frame(UINT64 tick) {
         const auto frameRc = session->prepare(tick);
@@ -45,6 +93,26 @@ struct LmxxfBackend {
     }
 };
 @HOST_STATUS@
+@HOST_REFRESH@
+@HOST_MODEL_TASK@
+@HOST_MODEL_WORKER@
+Live::Preparation LmxxfBackend::PrepareAsync(UINT64 epoch, ID3D12Resource* requiredColour) {
+    // Model the scheduling boundary from PrepareAsync. Worker input selection,
+    // its native thread, retry receipt and SDK/cache handling are exercised here.
+    assert(epoch && requiredColour && !preparingModel.load());
+    if (readyModel.epoch == epoch) return Live::Preparation::Ready;
+    if (GetTickCount64() < modelRetryAfter) return Live::Preparation::Deferred;
+    auto* task = new ModelPreparation{this, this, {}, {epoch}, {}, {requiredColour}, {}, {requiredColour}, {}, {}};
+    preparingModel.store(true);
+    ++workers;
+    std::thread run([&] {
+        try { LmxxfBackend::PrepareModelWorker(task); }
+        catch (const WorkerExited&) {}
+    });
+    run.join();
+    return Live::Preparation::Deferred;
+}
+using Host = LmxxfBackend;
 }
 
 namespace AmdPresentExperimental {
@@ -55,9 +123,11 @@ GuideSafetySnapshot guideSafetyReport{};
 @PRESENT_TARGET@
 @PRESENT_STATUS@
 std::string GuideMotionStatus(bool, bool) { return "native game motion"; }
-void Publish(DlssNr::Backend::LmxxfBackend& host, ID3D12Resource* output, bool neural) {
+void Publish(DlssNr::Backend::LmxxfBackend& host, ID3D12Resource* output, bool neural,
+             bool waitingMochizuki = false, bool activeMochizuki = true) {
     Lock graphics;
-    auto* mochizuki = &host;
+    auto* mochizuki = activeMochizuki ? &host : nullptr;
+    auto* mochiSession = &host;
     DlssNr::Backend::LmxxfBackend* daniel = nullptr; // Daniel SDK is outside this Mochizuki path.
     const bool modified = output != nullptr;
     const bool useF5 = false, flowValid = false, lastDepthReal = false, sceneCut = false;
@@ -74,6 +144,14 @@ void Publish(DlssNr::Backend::LmxxfBackend& host, ID3D12Resource* output, bool n
 @PRESENT_COMPOSE@
 }
 }
+struct FixtureProfile { bool enabled = true; bool present = true; };
+struct Config {
+    struct Option { bool value; bool value_or_default() const { return value; } };
+    Option LemmylevniStatusLine{false}, DlssNrEnabled{true}, LegacyFlowEngine{false};
+    FixtureProfile profile;
+    FixtureProfile NrProfile(DlssNr::Backend::Kind) const { return profile; }
+    static Config* Instance() { static Config value; return &value; }
+};
 struct State {
     void* currentFeature = nullptr;
     static State& Instance() { static State value; return value; }
@@ -81,10 +159,19 @@ struct State {
 namespace DlssNr::AmdBridge {
 std::mutex messageMutex;
 std::string message;
-std::atomic<DlssNr::Backend::LmxxfBackend*> backend{nullptr};
+std::atomic<DlssNr::Backend::LmxxfBackend*> backend{nullptr}, mochiBackend{nullptr};
+std::atomic<UINT64> mochiPreparingRequest{0};
+Backend::Live::Owner nrOwner;
+@BRIDGE_PRESR_WARNING@
 @BRIDGE_STATUS@
 @BRIDGE_WARNING@
 @BRIDGE_GUIDES@
+void PublishActive(DlssNr::Backend::LmxxfBackend* mochi, Backend::Live::Request requested) {
+    auto active = nrOwner.Active();
+    bool mochizuki = false;
+    decltype(mochi) daniel = nullptr, b = nullptr;
+@PRESR_ACTIVE@
+}
 }
 
 @IMGUI_DISPLAY@
@@ -106,8 +193,6 @@ void ImGui::TextWrapped(const char* pattern, ...) {
     TextUnformatted(text, text + size);
 }
 
-struct FixtureOption { bool value; bool value_or_default() const { return value; } };
-struct Config { FixtureOption LemmylevniStatusLine, DlssNrEnabled, LegacyFlowEngine; };
 enum { FpsOverlay_JustFPS, FpsOverlay_Simple };
 struct OverlayLine { std::string text; };
 template<class... Args> std::string StrFmt(const char* pattern, Args... args) {
@@ -158,9 +243,13 @@ struct UiDriver : Driver {
     UiDriver() : Driver(true) {
         host.session = this;
         DlssNr::AmdBridge::backend.store(&host);
+        DlssNr::AmdBridge::mochiBackend.store(&host);
         s.pressureGate.observe = true;
     }
-    ~UiDriver() { DlssNr::AmdBridge::backend.store(nullptr); }
+    ~UiDriver() {
+        DlssNr::AmdBridge::backend.store(nullptr);
+        DlssNr::AmdBridge::mochiBackend.store(nullptr);
+    }
     void PublishFrame(UINT64 tick) {
         auto* output = host.Frame(tick);
         AmdPresentExperimental::Publish(host, output, true);
@@ -170,11 +259,11 @@ struct UiDriver : Driver {
         s.vram.usage = UINT64(double(s.vram.budget) * kVramBudgetShare) - bytes;
     }
     void Trace(const char* event) {
-        std::printf("A8TRACE %s tick=%llu hold=%u/%u/%ux%u/%llu/%u/%u/%u releases=%u/%u/%u/%u/%u/%u refresh=%u",
+        std::printf("A8TRACE %s tick=%llu hold=%u/%u/%ux%u/%llu/%u/%u/%u releases=%u/%u/%u/%u/%u/%u refresh=%llu",
             event, (unsigned long long)now, s.buildHold.active, s.buildHold.again, s.buildHold.key.width,
             s.buildHold.key.height, (unsigned long long)s.buildHold.until, s.buildHold.pressureRefusals,
             s.buildHold.retryFailures, s.buildHold.memoryReason, s.retirements, s.drains, s.geometryFrees,
-            s.partialFrees, s.taken, s.networkReleases, host.refreshes);
+            s.partialFrees, s.taken, s.networkReleases, (unsigned long long)host.runtimeStatusTick);
         for (const auto* ticks : {&s.vram.reads, &s.builds, &s.allocations}) {
             std::printf(" [");
             for (auto tick : *ticks) std::printf("%llu,", (unsigned long long)tick);
@@ -207,10 +296,10 @@ static void ExpectOverlay(const char* event, const std::string& warning, bool st
     }
 }
 static void ExpectWarning(const char* event, UiDriver& d, const std::string& warning, bool finalImage = true,
-                          bool checkPrepared = true) {
-    if (checkPrepared) {
-        Equal(event, "tls", TlsError(), warning);
-        Equal(event, "host", d.host.Status(), warning);
+                          const std::string& diagnostic = {}) {
+    if (!diagnostic.empty()) {
+        Equal(event, "tls", TlsError(), diagnostic);
+        Equal(event, "host", d.host.Status(), "mochizuki: " + diagnostic);
     }
     const auto menu = DrawNrMenu();
     Equal(event, "nr-menu-raw", menu.raw, (finalImage ? rawPrefix : "") + warning);
@@ -220,6 +309,94 @@ static void ExpectWarning(const char* event, UiDriver& d, const std::string& war
 static void ExpectOtherStatus(const char* event, const std::string& status) {
     Equal(event, "nr-menu-raw", DrawNrMenu().raw, rawPrefix + status);
     ExpectOverlay(event, "");
+}
+
+constexpr const char* diagnostic2440 = "insufficient VRAM for 2560x1440 (need 2440 MB, free 0 MB of a 4096 MB budget)";
+constexpr const char* diagnostic701 = "insufficient VRAM for 1920x1080 (need 701 MB, free 123 MB of a 4096 MB budget)";
+constexpr const char* diagnosticMargin = "VRAM bütçesi sınırda; yeniden kurulum için 4–64 MiB güven payının oluşması bekleniyor";
+
+static void ColdAdmission(bool preSr, bool liveHandoff) {
+    namespace B = DlssNr::Backend;
+    using B::Kind;
+    using B::Live::Phase;
+    using namespace DlssNr::AmdBridge;
+    UiDriver d;
+    d.key.width = d.g.width = 2560;
+    d.key.height = d.g.height = 1440;
+    d.s.networkBytes = (2440 - 32 - 64) * mb;
+    d.s.fail = false;
+    d.s.vram.usage = d.s.vram.budget;
+    B::Live::Owner presentOwner;
+    nrOwner = {};
+    auto& owner = preSr ? nrOwner : presentOwner;
+    owner.Follow({1, 1});
+    unsigned retirements = 0;
+    if (liveHandoff) {
+        const B::Live::Request old{Kind::Daniel, 1};
+        assert(owner.Advance(old, true, [](Kind) { return B::Live::Preparation::Ready; }));
+        assert(owner.SubmittedOutput(owner.Epoch(), old));
+    }
+    const B::Live::Request request{Kind::Mochizuki, 2};
+    B::requested = request;
+    backend.store(nullptr);
+    State::Instance().currentFeature = preSr ? &d : nullptr;
+    SetError("UI thread sentinel");
+    const auto moduleStart = releasedWorkerModules;
+    const auto step = [&](UINT64 tick, B::Live::Request request) {
+        now = tick;
+        const bool selected = owner.Advance(request, true, [&](Kind) {
+            return d.host.PrepareAsync(owner.Epoch(), &d.host.output);
+        }, [&](Kind old) {
+            assert(old == Kind::Daniel || old == Kind::Mochizuki);
+            ++retirements;
+            return true;
+        });
+        if (preSr)
+            PublishActive(&d.host, request);
+        else {
+            bool waitingMochizuki = false;
+            auto* preparingMochizuki = &waitingMochizuki;
+            auto& nrOwner = owner;
+            namespace B = DlssNr::Backend;
+@PRESENT_ROUTE@
+            const bool activeMochizuki = owner.Active() == Kind::Mochizuki;
+            AmdPresentExperimental::Publish(d.host, nullptr, activeMochizuki, waitingMochizuki, activeMochizuki);
+        }
+        return selected;
+    };
+
+    const char* scenario = preSr ? (liveHandoff ? "presr-live" : "presr-cold") :
+                         (liveHandoff ? "present-live" : "present-cold");
+    assert(!step(1000, request));
+    assert(owner.Active() == Kind::Off && owner.CurrentPhase() == Phase::Create && !backend.load());
+    assert(d.host.workers == 1 && !d.host.preparingModel.load() && !d.host.readyModel.epoch);
+    assert(!d.s.runtime && d.s.builds.empty() && d.s.vram.reads == std::vector<UINT64>{1000});
+    assert(d.s.buildHold.until == 11000 && d.s.pressureGate.checks.back().decision == ObservedGate::Decision::Insufficient);
+    assert(TlsError() == "UI thread sentinel" && releasedWorkerModules == moduleStart + 1);
+    Equal(scenario, "worker-cache", d.host.RuntimeStatus(), diagnostic2440);
+    ExpectWarning(scenario, d, warning2440, !preSr);
+
+    assert(!step(1050, request)); // host cooling down, no worker or budget poll
+    assert(d.host.workers == 1 && d.s.vram.reads.size() == 1);
+    assert(!step(10900, request)); // worker sees the existing runtime hold
+    assert(d.host.workers == 2 && d.s.vram.reads.size() == 1);
+    const auto need = d.s.NetworkNeed(d.key, d.g);
+    d.Available(need + Lemmylevni::VramPressure::RecoveryMargin(need));
+    assert(!step(11000, request)); // real Admit, starts an async build; refresh is still throttled
+    assert(d.s.builds == std::vector<UINT64>{11000});
+    assert(d.s.pressureGate.checks.back().decision == ObservedGate::Decision::Admit);
+    assert(owner.Active() == Kind::Off && d.host.runtimeStatusTick == 10900);
+    assert(!step(11400, request)); // refreshed worker publishes the newer, ready SDK status
+    assert(d.host.readyModel.epoch == owner.Epoch() && d.host.runtimeStatusTick == 11400);
+    const auto after = DrawNrMenu();
+    Equal(scenario, "cached-warning-cleared", d.host.RuntimeStatus().starts_with("mochizuki 2560x1440") ? "ready" : d.host.RuntimeStatus(), "ready");
+    Equal(scenario, "menu-warning-cleared", after.raw.find(warning2440) == std::string::npos ? "clear" : after.raw, "clear");
+    ExpectOverlay(scenario, "");
+    assert(step(11401, request) && owner.Active() == Kind::Mochizuki && owner.CurrentPhase() == Phase::Warmup);
+    assert(owner.SubmittedOutput(owner.Epoch(), request) && owner.PublishedKind() == Kind::Mochizuki);
+    assert(d.s.vram.reads == (std::vector<UINT64>{1000,11000}) && retirements == unsigned(liveHandoff));
+    d.Trace(scenario);
+    State::Instance().currentFeature = nullptr;
 }
 
 static int uiAdmissionScenarios() {
@@ -237,13 +414,19 @@ static int uiAdmissionScenarios() {
     const auto rejectedWhy = d.host.Status();
     assert(NC::Published.Read(now).lastProblem.data() == rejectedWhy);
     assert(NC::Published.Latest().detail == nullptr && d.s.buildHold.until == 11000);
-    ExpectWarning("reject-2440-0", d, warning2440);
+    ExpectWarning("reject-2440-0", d, warning2440, true, diagnostic2440);
     ExpectOverlay("overlay-disabled", "", false);
     ExpectOverlay("nr-disabled", "", true, false);
     d.Trace("reject");
 
     State::Instance().currentFeature = &d; // force the real AmdBridge alternate path
-    ExpectWarning("presr-owner", d, warning2440, false);
+    ExpectWarning("presr-owner", d, warning2440, false, diagnostic2440);
+    std::unique_lock logWriter(DlssNr::AmdBridge::messageMutex);
+    auto overlay = std::async(std::launch::async, [] { DrawOverlay(true, true); });
+    const bool independent = overlay.wait_for(std::chrono::milliseconds(500)) == std::future_status::ready;
+    logWriter.unlock();
+    overlay.get();
+    Equal("presr-overlay-message-lock", "fps-independent", independent ? "yes" : "no", "yes");
     DlssNr::AmdBridge::message = "AMD pre-SR: waiting for an upscaler frame";
     Equal("presr-message", "nr-menu-raw", DrawNrMenu().raw, DlssNr::AmdBridge::message);
     ExpectOverlay("presr-message", "");
@@ -257,7 +440,7 @@ static int uiAdmissionScenarios() {
     d.PublishFrame(10999);
     assert(d.s.vram.reads == std::vector<UINT64>{1000} && d.s.builds.empty());
     assert(d.s.buildHold.until == 11000 && d.s.pressureGate.checks.size() == 1);
-    ExpectWarning("held-before-deadline", d, warning2440);
+    ExpectWarning("held-before-deadline", d, warning2440, true, diagnostic2440);
     d.Trace("held");
 
     const auto need = d.s.NetworkNeed(d.key, d.g);
@@ -265,7 +448,7 @@ static int uiAdmissionScenarios() {
     d.Available(need);
     d.PublishFrame(11000);
     assert(d.s.pressureGate.checks.back().decision == Decision::RecoveryMargin && d.s.buildHold.until == 31000);
-    ExpectWarning("recovery-margin", d, marginWarning);
+    ExpectWarning("recovery-margin", d, marginWarning, true, diagnosticMargin);
     d.Trace("margin");
     const auto recentSessionError = std::string(d.s.lastError);
 
@@ -287,7 +470,7 @@ static int uiAdmissionScenarios() {
     writer.get();
     assert(nonblocking && d.s.pressureGate.checks.back().decision == Decision::Admit);
     assert(d.s.builds == std::vector<UINT64>{31000});
-    ExpectWarning("admit-publication-deferred", d, marginWarning, true, false);
+    ExpectWarning("admit-publication-deferred", d, marginWarning);
     d.Trace("admit-deferred");
 
     // Next successful publish exposes the new build state without a further query.
@@ -316,7 +499,7 @@ static int uiAdmissionScenarios() {
     assert(replacement.s.pressureGate.checks.size() == 3 && replacement.s.drains == 1);
     assert(replacement.s.pressureGate.checks[1].decision == Decision::Admit && replacement.s.pressureGate.checks[1].preview);
     assert(replacement.s.pressureGate.checks[2].decision == Decision::Insufficient && !replacement.s.runtime);
-    ExpectWarning("preview-admit-final-reject", replacement, warning701);
+    ExpectWarning("preview-admit-final-reject", replacement, warning701, true, diagnostic701);
     replacement.Trace("preview-final-reject");
 
     replacement.s.vram.known = false;
@@ -357,7 +540,8 @@ static int uiAdmissionScenarios() {
     const std::string largeWarning = "Mochizuki: ekran kartı belleği yetmedi (gereken 17592186044415 MB, boş 123 MB). "
         "NR şu an çalışmıyor; bellek boşalınca yeniden denenir.";
     assert(largest.s.pressureGate.checks.back().key.need == UINT64_MAX);
-    ExpectWarning("saturated-need", largest, largeWarning);
+    ExpectWarning("saturated-need", largest, largeWarning, true,
+        "insufficient VRAM for 1920x1080 (need 17592186044415 MB, free 123 MB of a 17592186044415 MB budget)");
     largest.Trace("saturated-need");
 
     UiDriver guarded;
@@ -371,6 +555,10 @@ static int uiAdmissionScenarios() {
     ExpectOtherStatus("guarded-recovery-building", "mochizuki: building the network (the first time takes about half a minute)");
     guarded.Trace("guarded-recovery");
 
+    for (bool preSr : {false, true}) {
+        for (bool liveHandoff : {false, true})
+            ColdAdmission(preSr, liveHandoff);
+    }
     std::printf("A8 SUMMARY checks=%u failures=%u\n", checks, failures);
     return failures ? 1 : 0;
 }

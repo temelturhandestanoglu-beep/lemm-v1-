@@ -28,6 +28,7 @@ public:
     Source CurrentSource()const{return source_;}
     std::uint64_t Epoch()const{return epoch_;}
     Phase CurrentPhase()const{return phase_;}
+    bool Preparing(Request request)const{return phase_==Phase::Create && requested_==request;}
     bool Draining()const{return phase_!=Phase::Running && phase_!=Phase::Warmup;}
     bool Follow(Source source){
         if(source_==source)return false;

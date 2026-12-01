@@ -1,5 +1,6 @@
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <future>
 #include <thread>
 #include <cassert>
@@ -14,6 +15,7 @@
 #include <vector>
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/VramPressure.h"
 #include "OptiScaler/dlssnr/backend/lmxxf_runtime/LmxxfNrApi.h"
+#include "OptiScaler/dlssnr/backend/NrLiveSwitch.h"
 #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
 #include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
 #include "OptiScaler/diagnostics/HostProgress.h"
@@ -115,11 +117,14 @@ struct Session : Residency {
     ObservedGate pressureGate;
     std::mutex errorMutex;
     char lastError[256]{};
+@MEMORY_FIELDS@
     unsigned errors = 0;
     FastTelemetryBoundary fastTelemetry;
 @STATE@
     std::unique_ptr<ProductRuntime> runtime,built;
     std::unique_ptr<FrameBuffers> prepared,builtBuffers;
+    unsigned infoPasses=1, infoValidWidth=0, infoValidHeight=0;
+    std::atomic<UINT64> frames{0};
     bool failed=false,deviceLost=false;
     std::mutex statsMutex;
     struct {void Request(MochizukiCompletion::Reason){} } resetPending;
@@ -146,6 +151,7 @@ struct Session : Residency {
     bool SameDesc(int a,int b){return a==b;}
 @RUNTIME_NOTE@
 @RUNTIME_REMEMBER@
+@MEMORY_PUBLISH@
     void LogNetworkTime(const char*){}
     void ReleaseLater(std::unique_ptr<ProductRuntime>,UINT64){++networkReleases;}
     void RetireGeometry(){++retirements;Residency::RetireGeometry();}
@@ -169,6 +175,7 @@ struct Session : Residency {
 @ENSURE@
 @GEO@
 };
+@GET_STATUS@
 int Failed(Session* s,NrError::Kind kind,const char*){s->failed=true;s->deviceLost=kind==NrError::DeviceLost;return 2;}
 @GUARD@
 // A frame requests either the network or the frame buffers. The intent expression is extracted from PrepareFrame.
@@ -192,16 +199,23 @@ struct Driver {
         if(network) return s.EnsureNetwork(key,g,nullptr,why);
         return geometryFrame();
     }
-    int32_t prepare(UINT64 tick) {
+    int32_t prepare(UINT64 tick, bool prepareOnly = false) {
         now = tick;
         auto* s = &this->s;
         ID3D12Resource* colour = nullptr;
         bool checkedRecoveryFrame = false;
         constexpr unsigned fastAttempt = 1;
+@PREPARE_FLAGS@
+        const int32_t result = [&]() -> int32_t {
 @PREPARE_FRAME@
-        assert(checkedRecoveryFrame);
+@PREPARE_ONLY_WAIT@
+@PREPARE_ONLY_READY@
 @CLEAR_ERROR@
-        return LMXXF_NR_OK;
+            return LMXXF_NR_OK;
+        }();
+        assert(checkedRecoveryFrame);
+@PREPARE_END@
+        return result;
     }
     bool geometryFrame(){
         auto* s=&this->s;

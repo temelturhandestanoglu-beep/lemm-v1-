@@ -37,6 +37,13 @@ def production():
     present = (ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
     stage = (ROOT / 'OptiScaler/dlssnr/amd/LegacyFsrStage.cpp').read_text()
     owned = (ROOT / 'OptiScaler/OwnedMutex.h').read_text()
+    preparing = '        bool preparingMochizuki = false;'
+    if preparing in present:
+        neural = between(present, preparing, '        // No RenoDX composition here')
+        # The extracted region ends before the normal Frame status publication.
+        neural += '        (void)waitingMochizuki;\n'
+    else:
+        neural = between(present, '        const bool selectedNr=UpdateNr(', '        // No RenoDX composition here')
     return {
         'OWNED_MUTEX': owned[owned.index('class OwnedMutex'):],
         'GUIDE_RESET': block(present, '    bool ResetForNativeFg() const'),
@@ -45,7 +52,7 @@ def production():
         'FSR': between(present, '        struct FsrFinish{', '        const bool upscaled=upscaleLayout;'),
         'COPY': block(present, '            if (!modified && fsrApplied && !useLayers)'),
         'NEURAL_INIT': between(present, '        bool record=false;', '        Check(GuideProgress::Call(GuideDetail::AllocatorReset,'),
-        'NEURAL': between(present, '        const bool selectedNr=UpdateNr(', '        // No RenoDX composition here'),
+        'NEURAL': neural,
         'STAGE': between(stage, '        Finish(false); // a recording', '        const std::uint32_t flags ='),
         'STOPPED': block(present[present.index('    bool Frame(ID3D12Resource* back'):], '        if (stopped && !Resume())'),
         'WAIT': between(present, '        bool previousFrameReady=false;', '        const bool useLayers=neural'),
@@ -262,7 +269,8 @@ namespace AmdPresentExperimental {
  // This fixture supplies an already-prepared NR owner. The production selector
  // and failure/drain transitions are covered by the live-owner adapter fixture.
  bool UpdateNr(const NrFrame&,const DlssNr::AmdBridge::Settings&,DlssNr::LegacyFrame::SourceStamp stamp,
-               const std::filesystem::path&){
+               const std::filesystem::path&, bool* preparingMochizuki=nullptr){
+  if(preparingMochizuki)*preparingMochizuki=false;
   nrOwner.Follow({stamp.identity,stamp.generation});
   nrRequestKey=LmvEvidence::Request(LmvEvidence::Source(LmvEvidence::Current(),stamp.identity,stamp.generation),requestGeneration);
   return true;
