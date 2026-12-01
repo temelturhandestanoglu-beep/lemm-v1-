@@ -1,0 +1,1662 @@
+diff --git a/OptiScaler/Config.cpp b/OptiScaler/Config.cpp
+--- a/OptiScaler/Config.cpp
++++ b/OptiScaler/Config.cpp
+@@ -549,6 +549,7 @@
+             if(auto value=readInt("DlssNr","F5AutoFfxPercent");value.has_value())
+                 F5AutoFfxPercent.set_from_config(*value<=0?0:std::clamp(*value,10,90));
+             if(auto value=readInt("DlssNr","GlFgInputWaitMs");value.has_value()) GlFgInputWaitMs.set_from_config(std::clamp(*value,0,33));
++            DxgiX86SharedFence.set_from_config(readBool("DxgiX86", "SharedFence"));
+             if (auto profile = readInt("DlssNr", "Foveation"); profile.has_value())
+                 NrFoveation.set_from_config(*profile >= 0 && *profile <= 3 ? *profile : 0);
+             NrHudLayers.set_from_config(readBool("DlssNr", "NrHudLayers"));
+@@ -1893,6 +1894,7 @@
+         ini.SetValue("DlssNr", "NrPresentWaitCapMs", GetIntValue(Instance()->NrPresentWaitCapMs.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "F5AutoFfxPercent", GetIntValue(Instance()->F5AutoFfxPercent.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "GlFgInputWaitMs", GetIntValue(Instance()->GlFgInputWaitMs.value_for_config()).c_str());
++        ini.SetValue("DxgiX86", "SharedFence", GetBoolValue(Instance()->DxgiX86SharedFence.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "NrColourGuard", GetBoolValue(Instance()->NrColourGuard.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "NrColourGuardLimit", GetFloatValue(Instance()->NrColourGuardLimit.value_for_config()).c_str());
+         ini.SetValue("DlssNr", "NrChromaFidelity", GetFloatValue(Instance()->NrChromaFidelity.value_for_config()).c_str());
+diff --git a/OptiScaler/Config.h b/OptiScaler/Config.h
+--- a/OptiScaler/Config.h
++++ b/OptiScaler/Config.h
+@@ -334,6 +334,7 @@
+     CustomOptional<int> NrPresentWaitCapMs { 100 };
+     CustomOptional<int> F5AutoFfxPercent { 0 };
+     CustomOptional<int> GlFgInputWaitMs { 0 };
++    CustomOptional<bool> DxgiX86SharedFence { false };
+     CustomOptional<int> NrFoveation { 0 };
+     // Spatial source-detail composition; only the native D3D12 Present SDR path consumes it.
+     CustomOptional<bool> NrColourGuard { true }; // Automatic source-conditioned NR tone reference; SDR Present only.
+diff --git a/OptiScaler/telemetry/LemmylevniMeasure.cpp b/OptiScaler/telemetry/LemmylevniMeasure.cpp
+--- a/OptiScaler/telemetry/LemmylevniMeasure.cpp
++++ b/OptiScaler/telemetry/LemmylevniMeasure.cpp
+@@ -178,7 +178,7 @@
+          << " | renk sadakati " << std::setprecision(2) << config->NrChromaFidelity.value_or_default() << std::setprecision(1)
+          << " | GL bekleme " << config->GlFgInputWaitMs.value_or_default() << " ms (bekledi " << count(Counter::GlInputWait)
+          << ", yetişmedi " << count(Counter::GlInputLate) << ")"
++         << " | DX11-32 fence " << (config->DxgiX86SharedFence.value_or_default() ? "açık" : "kapalı") << '\n';
+-         << '\n';
+     lastSummary = text.str();
+     // Preserve the mandated seven-line summary; supplementary engine and unknown
+     // SDK metrics remain explicitly labelled in the normal log.
+diff --git a/OptiScaler/menu/menu_common.cpp b/OptiScaler/menu/menu_common.cpp
+--- a/OptiScaler/menu/menu_common.cpp
++++ b/OptiScaler/menu/menu_common.cpp
+@@ -11563,6 +11563,16 @@
+             ImGui::TextWrapped("Yalnız OpenGL oyunlarda, XeFG açıkken. 0 = kapalı (1.1.4 davranışı): önceki kare kopyası bitmemişse o kare NR'siz"
+                                " gösterilir ve XeFG kısa süre durur. Açıkken en çok seçilen süre kadar beklenir; kopya yetişirse kare normal işlenir."
+                                " Gecikme yalnız GPU geride kaldığında artar.");
++            if(Util::IsDx9BridgeHost()){
++                bool sharedFence=ctx.config->DxgiX86SharedFence.value_or_default();
++                if(ImGui::Checkbox("32-bit DX11: GPU eşitlemesi paylaşılan fence ile (deneysel)##DxgiX86SharedFence115",&sharedFence)){
++                    ctx.config->DxgiX86SharedFence=sharedFence;
++                    ctx.config->SaveIni();
++                }
++                ImGui::TextWrapped("Yalnız 32-bit DirectX 11 oyunlarda. Oyunu yeniden başlatınca etkili olur. Kapalı (1.1.4 davranışı): oyun her karede kendi"
++                                   " GPU kopyasının bitmesini bekler. Açık: bu bekleme yardımcı uygulamaya geçer, oyun sonraki kareye başlayabilir;"
++                                   " FPS artabilir, gecikme en çok bir kare artabilir. DirectX 9 ve OpenGL'i etkilemez.");
++            }
+             bool enabled = ctx.config->MfgTelemetryEnabled.value_or_default();
+             MochizukiNrInfo runtimeInfo {};
+             const bool haveRuntimeInfo = DlssNr::Backend::LmxxfBackend::MochizukiInfo(runtimeInfo);
+diff --git a/tests/game_fence115/windows.h b/tests/game_fence115/windows.h
+new file mode 100644
+--- /dev/null
++++ b/tests/game_fence115/windows.h
+@@ -0,0 +1,122 @@
++// Deterministic Win32/pipe boundary for the real dx9wire Exchange and Bridge.
++// Production transport validation, deadlines and retirement are unchanged.
++#pragma once
++#include <algorithm>
++#include <atomic>
++#include <condition_variable>
++#include <cstdint>
++#include <cstring>
++#include <memory>
++#include <mutex>
++#include <thread>
++#include <vector>
++using DWORD = uint32_t;
++using BOOL = int;
++using HANDLE = void*;
++using VOID = void;
++using PTP_CALLBACK_INSTANCE = void*;
++#define CALLBACK
++#define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
++constexpr BOOL TRUE = 1, FALSE = 0;
++constexpr DWORD INFINITE = ~0u, WAIT_OBJECT_0 = 0, WAIT_TIMEOUT = 258, WAIT_FAILED = ~0u;
++constexpr DWORD DUPLICATE_SAME_ACCESS = 2, DUPLICATE_CLOSE_SOURCE = 1;
++constexpr DWORD ERROR_IO_PENDING = 997, ERROR_IO_INCOMPLETE = 996, ERROR_OPERATION_ABORTED = 995;
++constexpr DWORD ERROR_TIMEOUT = 1460, ERROR_BROKEN_PIPE = 109, ERROR_INVALID_DATA = 13, ERROR_NOT_ENOUGH_MEMORY = 8;
++struct OVERLAPPED { HANDLE hEvent = nullptr; };
++namespace Fixture {
++struct Event { std::atomic_bool set {false}; };
++inline Event pipe, peer, shared, section;
++inline std::vector<std::unique_ptr<Event>> events;
++inline thread_local uint64_t now = 1000;
++inline thread_local DWORD error = 0;
++inline thread_local bool workerThread = false;
++inline std::vector<unsigned char> input, output;
++inline size_t cursor = 0;
++inline void (*onWrite)() = nullptr;
++inline std::thread worker;
++inline std::mutex lock;
++inline std::condition_variable changed;
++inline bool failNextSubmission = false, deferNextSubmission = false;
++inline bool parkRead = false, parked = false, resumed = false;
++inline unsigned submissions = 0, failedSubmissions = 0, kills = 0;
++inline uint64_t resumedAt = 0;
++inline void Park() {
++    std::unique_lock guard(lock);
++    parked = true;
++    changed.notify_all();
++    changed.wait(guard, [] { return resumed; });
++    now = resumedAt;
++}
++inline void FinishDeferred(uint64_t tick) {
++    { std::lock_guard guard(lock); resumed = true; resumedAt = tick; }
++    changed.notify_all();
++    if (worker.joinable()) worker.join();
++    now = tick;
++}
++}
++inline DWORD GetLastError() { return Fixture::error; }
++inline void SetLastError(DWORD value) { Fixture::error = value; }
++inline uint64_t GetTickCount64() { return Fixture::now; }
++inline HANDLE GetCurrentProcess() { return &Fixture::peer; }
++inline BOOL DuplicateHandle(HANDLE, HANDLE source, HANDLE, HANDLE* out, DWORD, BOOL, DWORD) {
++    *out = source; return TRUE;
++}
++inline HANDLE CreateEventW(void*, BOOL, BOOL, void*) {
++    Fixture::events.push_back(std::make_unique<Fixture::Event>());
++    return Fixture::events.back().get();
++}
++inline BOOL CloseHandle(HANDLE) { return TRUE; }
++inline BOOL ResetEvent(HANDLE handle) { static_cast<Fixture::Event*>(handle)->set = false; return TRUE; }
++inline BOOL SetEvent(HANDLE handle) { static_cast<Fixture::Event*>(handle)->set = true; return TRUE; }
++inline DWORD WaitForSingleObject(HANDLE handle, DWORD timeout) {
++    if (static_cast<Fixture::Event*>(handle)->set) return WAIT_OBJECT_0;
++    if (!Fixture::workerThread && Fixture::worker.joinable() && timeout) {
++        std::unique_lock guard(Fixture::lock);
++        Fixture::changed.wait(guard, [] { return Fixture::parked; });
++        if (static_cast<Fixture::Event*>(handle)->set) return WAIT_OBJECT_0;
++    }
++    Fixture::now += timeout;
++    return WAIT_TIMEOUT;
++}
++inline BOOL PeekNamedPipe(HANDLE, void*, DWORD, DWORD*, DWORD*, DWORD*) { return TRUE; }
++inline BOOL GetExitCodeThread(HANDLE, DWORD* code) { *code = 1; return TRUE; }
++inline BOOL ReadFile(HANDLE, void* data, DWORD bytes, DWORD* read, OVERLAPPED*) {
++    if (Fixture::workerThread && Fixture::parkRead) {
++        Fixture::parkRead = false;
++        Fixture::Park();
++    }
++    *read = std::min<DWORD>(bytes, 16);
++    if (Fixture::cursor + *read > Fixture::input.size()) { SetLastError(ERROR_BROKEN_PIPE); return FALSE; }
++    std::memcpy(data, Fixture::input.data() + Fixture::cursor, *read);
++    Fixture::cursor += *read;
++    return TRUE;
++}
++inline BOOL WriteFile(HANDLE, const void* data, DWORD bytes, DWORD* written, OVERLAPPED*) {
++    *written = std::min<DWORD>(bytes, 16);
++    const auto* at = static_cast<const unsigned char*>(data);
++    Fixture::output.insert(Fixture::output.end(), at, at + *written);
++    if (Fixture::onWrite) Fixture::onWrite();
++    return TRUE;
++}
++inline DWORD WaitForMultipleObjects(DWORD, const HANDLE*, BOOL, DWORD timeout) {
++    Fixture::now += timeout; return WAIT_TIMEOUT;
++}
++inline BOOL CancelIoEx(HANDLE, OVERLAPPED*) { return TRUE; }
++inline BOOL GetOverlappedResult(HANDLE, OVERLAPPED*, DWORD*, BOOL) { SetLastError(ERROR_IO_INCOMPLETE); return FALSE; }
++inline BOOL GetExitCodeProcess(HANDLE, DWORD* code) { *code = Fixture::peer.set ? 7 : 259; return TRUE; }
++inline BOOL TerminateProcess(HANDLE, DWORD) { ++Fixture::kills; Fixture::peer.set = true; return TRUE; }
++inline BOOL TrySubmitThreadpoolCallback(void (*run)(void*, void*), void* object, void*) {
++    ++Fixture::submissions;
++    if (Fixture::failNextSubmission) {
++        Fixture::failNextSubmission = false; ++Fixture::failedSubmissions; return FALSE;
++    }
++    if (Fixture::deferNextSubmission) {
++        Fixture::deferNextSubmission = false;
++        Fixture::parkRead = true;
++        const auto tick = Fixture::now;
++        Fixture::worker = std::thread([=] {
++            Fixture::workerThread = true; Fixture::now = tick; run(nullptr, object);
++        });
++    } else run(nullptr, object);
++    return TRUE;
++}
+diff --git a/tests/game_fence115_bridge.cpp.in b/tests/game_fence115_bridge.cpp.in
+new file mode 100644
+--- /dev/null
++++ b/tests/game_fence115_bridge.cpp.in
+@@ -0,0 +1,323 @@
++#include "dx9_exchange.h"
++#include "source_pacing.h"
++#include <array>
++#include <chrono>
++#include <concepts>
++#include <fstream>
++#include <iostream>
++#include <string>
++#include <utility>
++
++using namespace dx9wire;
++using UINT = unsigned;
++using HWND = void*;
++using ULONGLONG = uint64_t;
++using LPARAM = intptr_t;
++struct RECT {};
++struct LUID { unsigned LowPart = 0; int HighPart = 0; };
++#define WINAPI
++#define KANE_DIAG(...) do {} while (false)
++constexpr unsigned GA_PARENT = 1, surfaceRequest = 2, SW_HIDE = 0, SW_SHOWNOACTIVATE = 4;
++constexpr uint32_t DXGI_FORMAT_R32_FLOAT = 41;
++constexpr uint32_t FixtureFenceBit = 0x400, FixtureFenceCapability = 32;
++constexpr Kind FixtureFenceKind = static_cast<Kind>(11);
++bool IsWindow(HWND value) { return value != nullptr; }
++bool IsWindowVisible(HWND value) { return value != nullptr; }
++HWND GetAncestor(HWND value, unsigned) { return value; }
++void PostMessageW(HWND, unsigned, unsigned, LPARAM) {}
++void ShowWindowAsync(HWND, unsigned) {}
++bool Setting(const wchar_t*, bool value) { return value; }
++template<class... Args> void Log(const char*, Args...) {}
++ProxyStatus status {};
++HWND takenSurface = nullptr;
++bool menuOpen = false;
++void MenuChanged(bool value) { menuOpen = value; }
++std::mutex typedLock;
++std::wstring typed;
++uint64_t captureLimit = 0;
++FrameKey nativePresentKey {};
++
++struct Packet { Header header; std::vector<unsigned char> body; };
++std::vector<Packet> packets;
++size_t parsed = 0;
++Result fenceResult = Result::Ready;
++
++// The fake host replies at the pipe boundary. All request bytes, actual
++// Exchange validation, Bridge receipt handling and frame ownership stay real.
++void receivePacket() {
++    auto& wire = Fixture::output;
++    while (wire.size() - parsed >= sizeof(Header)) {
++        Header header;
++        std::memcpy(&header, wire.data() + parsed, sizeof(header));
++        if (wire.size() - parsed < sizeof(Header) + header.bytes) return;
++        const auto* body = wire.data() + parsed + sizeof(Header);
++        packets.push_back({header, {body, body + header.bytes}});
++        parsed += sizeof(Header) + header.bytes;
++        Ack ack;
++        ack.header.kind = header.kind;
++        ack.header.bytes = sizeof(Ack) - sizeof(Header);
++        ack.result = header.kind == FixtureFenceKind ? fenceResult : Result::Ready;
++        if (header.bytes >= sizeof(uint64_t)) std::memcpy(&ack.generation, body, sizeof(uint64_t));
++        if (header.kind == Kind::Drop) ack.generation = packets.size() > 1 ? [&] {
++            for (auto it = packets.rbegin(); it != packets.rend(); ++it)
++                if (it->header.kind == Kind::Build) {
++                    uint64_t generation = 0;
++                    std::memcpy(&generation, it->body.data(), sizeof(generation));
++                    return generation;
++                }
++            return uint64_t(0);
++        }() : 0;
++        if (header.kind == Kind::LifecycleFrame) {
++            LifecycleFrame frame;
++            std::memcpy(&frame, body, sizeof(frame));
++            LifecycleAck reply;
++            reply.ack = ack;
++            reply.ack.header.bytes = sizeof(reply) - sizeof(Header);
++            reply.ack.result = Result::Presented;
++            reply.ack.frame = frame.frame.id;
++            reply.key = frame.key;
++            reply.completedAt = GetTickCount64();
++            const auto* at = reinterpret_cast<const unsigned char*>(&reply);
++            Fixture::input.insert(Fixture::input.end(), at, at + sizeof(reply));
++        } else {
++            const auto* at = reinterpret_cast<const unsigned char*>(&ack);
++            Fixture::input.insert(Fixture::input.end(), at, at + sizeof(ack));
++        }
++    }
++}
++
++struct Host {
++    Handle pipe {&Fixture::pipe}, process {&Fixture::peer};
++    uint64_t session = 824;
++    uint32_t capabilities = HostLifecycleFrame | HostDeferred | HostDepth | HostPackedDepth | FixtureFenceCapability;
++    unsigned kills = 0;
++    bool exited = false;
++    void Stop() {}
++    void Quarantine() { ++kills; }
++    bool QuarantineExited() const { return exited; }
++    void Retire() {}
++};
++
++struct BasicStage {
++    unsigned width = 640, height = 480, format = 28, wire = 28;
++    unsigned captures = 0, releases = 0, makes = 0;
++    bool made = true, frozen = false;
++    HANDLE shared = reinterpret_cast<HANDLE>(0x91);
++    Handle section {&Fixture::section};
++    bool Made() const { return made; }
++    bool Make(int*, UINT, UINT, uint32_t, bool) { ++makes; made = true; return true; }
++    void Quarantine() { frozen = true; }
++    void Release() { ++releases; made = false; }
++    bool Capture(int*, int*, const RECT*, const RECT*, HWND) { ++captures; return true; }
++};
++struct DepthTestStage : BasicStage {
++    bool depthEnabled = true, depthTaken = false;
++    unsigned depthBuilds = 0, depthAnswers = 0;
++    bool DepthBuild(dx9wire::Depth& out) {
++        ++depthBuilds;
++        if (!depthEnabled) return false;
++        out.handle = 0x92;
++        out.width = width; out.height = height; out.format = DXGI_FORMAT_R32_FLOAT;
++        return true;
++    }
++    void DepthAnswered(bool taken) { ++depthAnswers; depthTaken = taken; }
++    bool DepthFrame() const { return depthTaken; }
++    void Release() { BasicStage::Release(); depthTaken = false; }
++};
++struct FenceTestStage : DepthTestStage {
++    bool fenceEnabled = false, fenceTaken = false, fenceFrame = false;
++    bool failFenceSubmit = false, deferFenceReply = false;
++    uint64_t fenceValue = 0;
++    unsigned fenceBuilds = 0, fenceAnswers = 0, reclaims = 0;
++    // A template leaves baseline headers unchanged: the baseline Bridge never
++    // asks the fake Stage for the extension that it does not implement.
++    bool FenceBuild(auto& out, HANDLE) {
++        ++fenceBuilds;
++        fenceTaken = fenceFrame = false; fenceValue = 0;
++        if (!fenceEnabled) return false;
++        out.handle = 0x1020304050607080ull;
++        if (failFenceSubmit) { failFenceSubmit = false; Fixture::failNextSubmission = true; }
++        if (deferFenceReply) { deferFenceReply = false; Fixture::deferNextSubmission = true; }
++        return true;
++    }
++    void FenceReclaim(HANDLE, uint64_t) { ++reclaims; fenceTaken = fenceFrame = false; fenceValue = 0; }
++    void FenceAnswered(bool taken) { ++fenceAnswers; fenceTaken = taken; if (!taken) { fenceFrame = false; fenceValue = 0; } }
++    bool FenceFrame() const { return fenceFrame; }
++    uint64_t FenceValue() const { return fenceValue; }
++    bool Capture(int* game, int* back, const RECT* source, const RECT* dest, HWND window) {
++        DepthTestStage::Capture(game, back, source, dest, window);
++        fenceFrame = fenceTaken;
++        if (fenceTaken) ++fenceValue;
++        return true;
++    }
++    void Release() { DepthTestStage::Release(); fenceTaken = fenceFrame = false; fenceValue = 0; }
++};
++template<class StageType, unsigned ApiNumber> struct FakeApi {
++    using Device = int;
++    using Back = int;
++    using Stage = StageType;
++    static constexpr const char* Name = ApiNumber == 0 ? "DXGI" : ApiNumber == 1 ? "D3D9" : "GL";
++    static HWND Window(Device*, HWND&) { return reinterpret_cast<HWND>(0x10); }
++    static bool Describe(Back*, UINT& width, UINT& height, uint32_t& format) {
++        width = 640; height = 480; format = 28; return true;
++    }
++    static bool Lost(Device*) { return false; }
++};
++using DxgiApi = FakeApi<FenceTestStage, 0>;
++using D3d9Api = FakeApi<DepthTestStage, 1>;
++using GlApi = FakeApi<BasicStage, 2>;
++
++// @CONCEPTS@
++// @BRIDGE@
++
++template<class Api> void init(Bridge<Api>& p, int& game) {
++    Fixture::onWrite = receivePacket;
++    p.device = &game;
++    p.window = reinterpret_cast<HWND>(0x10);
++    p.surface = reinterpret_cast<HWND>(0x11);
++    p.link = Bridge<Api>::Link::Up;
++    p.frameAcknowledged = true;
++    p.presentAttempt = 200;
++    p.sinceStart = 200;
++    p.pipelined = false;
++}
++bool failure(const char* message) {
++    std::cerr << "FAIL " << message << " requests=" << packets.size() << " tick=" << GetTickCount64()
++              << " kills=" << Fixture::kills << '\n';
++    return false;
++}
++size_t count(Kind kind) {
++    return std::count_if(packets.begin(), packets.end(), [=](const auto& packet) { return packet.header.kind == kind; });
++}
++std::vector<LifecycleFrame> frames() {
++    std::vector<LifecycleFrame> result;
++    for (const auto& packet : packets)
++        if (packet.header.kind == Kind::LifecycleFrame) {
++            LifecycleFrame frame;
++            std::memcpy(&frame, packet.body.data(), sizeof(frame));
++            result.push_back(frame);
++        }
++    return result;
++}
++uint64_t fenceValue(const Frame& frame) {
++    uint64_t value = 0;
++    std::memcpy(&value, &frame.text[12], sizeof(value));
++    return value;
++}
++template<class Api> bool dump(const std::string& scenario, const char* path, bool capability) {
++    Bridge<Api> p; int game = 1, back = 2; init(p, game);
++    if (!capability) p.host.capabilities &= ~FixtureFenceCapability;
++    if constexpr (requires { p.stage.fenceEnabled; }) p.stage.fenceEnabled = !capability;
++    if constexpr (requires { p.stage.depthEnabled; }) p.stage.depthEnabled = scenario != "build";
++    if (!p.Ensure(&game, 640, 480, 28)) return failure("closed stage admission");
++    if (scenario == "600-frames") {
++        for (unsigned i = 0; i < 600; ++i) {
++            Fixture::now = 1000 + uint64_t(i) * 17;
++            if (i % 7 == 0)
++                for (unsigned j = 0; j < 16; ++j) typed.push_back(wchar_t(0x100 + ((i + j) % 200)));
++            if (!p.Present(&game, &back, nullptr, nullptr)) return failure("closed frame admission");
++        }
++        if (frames().size() != 600 || !typed.empty()) return failure("600 complete typed frames");
++    }
++    if (p.disabled || p.quarantined || count(FixtureFenceKind)) return failure("closed path must not emit GameFence");
++    std::ofstream stream(path, std::ios::binary);
++    stream.write(reinterpret_cast<const char*>(Fixture::output.data()), Fixture::output.size());
++    std::cout << "PASS " << Api::Name << ' ' << scenario << " requests=" << packets.size()
++              << " bytes=" << Fixture::output.size() << " frames=" << count(Kind::LifecycleFrame) << '\n';
++    return bool(stream);
++}
++bool run(const std::string& name) {
++    Bridge<DxgiApi> p; int game = 1, back = 2; init(p, game);
++    p.stage.fenceEnabled = true;
++    if (name == "enabled-order-text64") {
++        if (!p.Ensure(&game, 640, 480, 28)) return failure("enabled Ensure");
++        if (packets.size() != 3 || packets[0].header.kind != Kind::Build ||
++            packets[1].header.kind != FixtureFenceKind || packets[2].header.kind != Kind::Depth)
++            return failure("Build -> GameFence -> Depth order");
++        uint64_t generation = 0, handle = 0;
++        if (packets[1].body.size() != 16) return failure("GameFence body is 16 bytes");
++        std::memcpy(&generation, packets[1].body.data(), 8);
++        std::memcpy(&handle, packets[1].body.data() + 8, 8);
++        if (generation != p.generation || handle != 0x1020304050607080ull) return failure("fence generation and 64-bit handle");
++        for (unsigned j = 0; j < 16; ++j) typed.push_back(wchar_t(0x130 + j));
++        p.stage.fenceValue = 0x1ffffffffull;
++        for (unsigned i = 0; i < 3; ++i) {
++            Fixture::now += 17;
++            if (!p.Present(&game, &back, nullptr, nullptr)) return failure("enabled frame admission");
++            if (typed.size() != (i == 0 ? 4 : 0)) return failure("typed input is retained as 12 + 4");
++        }
++        const auto sent = frames();
++        if (sent.size() != 3 || sent[0].frame.textCount != 12 || sent[1].frame.textCount != 4 || sent[2].frame.textCount)
++            return failure("typed wire counts are 12, 4, 0");
++        for (unsigned i = 0; i < 3; ++i) {
++            const auto& frame = sent[i].frame;
++            if (!(frame.syncInterval & FixtureFenceBit) || frame.textCount > 12 ||
++                fenceValue(frame) != 0x200000000ull + i) return failure("monotonic complete 64-bit frame fence");
++        }
++        for (unsigned j = 0; j < 16; ++j)
++            if ((j < 12 ? sent[0].frame.text[j] : sent[1].frame.text[j - 12]) != wchar_t(0x130 + j))
++                return failure("typed character order");
++        return p.stage.fenceAnswers == 1 && status.typed == 16;
++    }
++    if (name == "missing-lifecycle-no-offer") {
++        p.host.capabilities &= ~HostLifecycleFrame;
++        return (p.Ensure(&game, 640, 480, 28) && !count(FixtureFenceKind) && !p.stage.fenceBuilds) ||
++               failure("both capabilities are required before offering a fence");
++    }
++    if (name == "issued-false-reclaim-once") {
++        p.stage.failFenceSubmit = true;
++        if (p.Ensure(&game, 640, 480, 28) || p.stage.reclaims != 1 || count(FixtureFenceKind) || count(Kind::Depth))
++            return failure("unissued fence reclaimed once and Ensure returns false");
++        if (!p.Ensure(&game, 640, 480, 28) || !p.Ensure(&game, 640, 480, 28) ||
++            p.stage.fenceBuilds != 1 || p.stage.reclaims != 1 || count(Kind::Depth) != 1 || count(FixtureFenceKind))
++            return failure("same stage cannot reoffer an unissued fence and Depth is issued once");
++        p.Drop();
++        if (!p.Ensure(&game, 640, 480, 28) || p.stage.fenceBuilds != 2 || count(FixtureFenceKind) != 1 ||
++            p.stage.reclaims != 1 || count(Kind::Depth) != 2) return failure("only rebuilt stage reoffers");
++        return true;
++    }
++    if (name == "deferred-answer-drained-once") {
++        p.stage.deferFenceReply = true;
++        if (p.Ensure(&game, 640, 480, 28)) return failure("deferred fence Ensure returns false");
++        const bool before = count(FixtureFenceKind) == 1 && !count(Kind::Depth) && !p.stage.fenceAnswers && p.exchange.active;
++        Fixture::FinishDeferred(Fixture::now + 1);
++        if (!before) return failure("soft miss retains one actual posted fence request");
++        if (!p.Ensure(&game, 640, 480, 28) || !p.Ensure(&game, 640, 480, 28) ||
++            count(FixtureFenceKind) != 1 || count(Kind::Depth) != 1 || p.stage.fenceAnswers != 1 || p.stage.reclaims)
++            return failure("next Ensure drains one deferred fence receipt before one Depth");
++        return true;
++    }
++    if (name == "refused-drop-reoffer" || name == "refused-rebuild-reoffer") {
++        fenceResult = Result::Failed;
++        if (!p.Ensure(&game, 640, 480, 28) || p.stage.fenceAnswers != 1 || p.stage.fenceTaken)
++            return failure("refusal receipt reaches Stage once");
++        for (unsigned i = 0; i < 3; ++i) {
++            Fixture::now += 17;
++            if (!p.Present(&game, &back, nullptr, nullptr)) return failure("refused fence keeps native stage capture");
++        }
++        for (const auto& packet : frames())
++            if (packet.frame.syncInterval & FixtureFenceBit) return failure("no frame flag after refusal");
++        fenceResult = Result::Ready;
++        if (name == "refused-drop-reoffer") p.Drop();
++        if (!p.Ensure(&game, name == "refused-rebuild-reoffer" ? 800 : 640, 480, 28) ||
++            count(Kind::Build) != 2 || count(FixtureFenceKind) != 2 || count(Kind::Depth) != 2 ||
++            p.stage.fenceAnswers != 2 || !p.stage.fenceTaken) return failure("Drop or changed stage reoffers once");
++        return true;
++    }
++    return failure("unknown case");
++}
++int main(int argc, char** argv) {
++    bool ok = false;
++    if (argc == 6 && std::string(argv[1]) == "dump") {
++        const std::string api = argv[2], scenario = argv[3];
++        const bool capability = std::string(argv[5]) == "capability";
++        if (api == "dxgi") ok = dump<DxgiApi>(scenario, argv[4], capability);
++        else if (api == "d3d9") ok = dump<D3d9Api>(scenario, argv[4], capability);
++        else if (api == "gl") ok = dump<GlApi>(scenario, argv[4], capability);
++    } else if (argc == 2) {
++        ok = run(argv[1]);
++        if (ok) std::cout << "PASS " << argv[1] << '\n';
++    }
++    if (Fixture::worker.joinable()) Fixture::FinishDeferred(Fixture::now + 1);
++    return ok ? 0 : 1;
++}
+diff --git a/tests/game_fence115_host.cpp.in b/tests/game_fence115_host.cpp.in
+new file mode 100644
+--- /dev/null
++++ b/tests/game_fence115_host.cpp.in
+@@ -0,0 +1,439 @@
++#include <algorithm>
++#include <array>
++#include <atomic>
++#include <chrono>
++#include <cstdint>
++#include <cstring>
++#include <iostream>
++#include <limits>
++#include <optional>
++#include <string>
++#include <type_traits>
++#include <vector>
++#include <framegen/lifecycle/FrameBundle.h>
++#include <diagnostics/HostProgress.h>
++
++namespace HostProgress = Lemmylevni::Diagnostics::HostProgress;
++using UINT = unsigned;
++using UINT64 = uint64_t;
++using DWORD = uint32_t;
++using HRESULT = int32_t;
++using ULONGLONG = uint64_t;
++using HANDLE = void*;
++using HWND = void*;
++using BOOL = int;
++#define WINAPI
++#define ARRAYSIZE(v) (sizeof(v) / sizeof((v)[0]))
++#define FAILED(v) ((v) < 0)
++#define SUCCEEDED(v) ((v) >= 0)
++#define IID_PPV_ARGS(v) (v)
++#define HAS_GAME_FENCE @HAS_GAME_FENCE@
++constexpr HRESULT S_OK = 0, S_FALSE = 1, E_FAIL = -7;
++constexpr HRESULT DXGI_ERROR_DEVICE_REMOVED = int32_t(0x887A0005u);
++constexpr HRESULT DXGI_ERROR_DEVICE_RESET = int32_t(0x887A0007u);
++constexpr HRESULT DXGI_ERROR_DEVICE_HUNG = int32_t(0x887A0006u);
++constexpr HRESULT DXGI_ERROR_WAS_STILL_DRAWING = int32_t(0x887A000Au);
++constexpr UINT DXGI_PRESENT_ALLOW_TEARING = 1, D3D11_ASYNC_GETDATA_DONOTFLUSH = 1;
++constexpr DWORD WAIT_OBJECT_0 = 0, WAIT_TIMEOUT = 258, WAIT_FAILED = 0xffffffffu, INFINITE = 0xffffffffu;
++constexpr BOOL TRUE = 1, FALSE = 0;
++constexpr unsigned D3D11_FENCE_FLAG_NONE = 0, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST = 4;
++constexpr unsigned D3D_DRIVER_TYPE_UNKNOWN = 0, D3D11_CREATE_DEVICE_BGRA_SUPPORT = 0x20, D3D11_SDK_VERSION = 7;
++constexpr unsigned D3D11_QUERY_EVENT = 0;
++using D3D_FEATURE_LEVEL = unsigned;
++constexpr D3D_FEATURE_LEVEL D3D_FEATURE_LEVEL_11_1 = 0xb100, D3D_FEATURE_LEVEL_11_0 = 0xb000;
++struct LUID { unsigned LowPart; int HighPart; };
++struct D3D11_QUERY_DESC { unsigned Query, MiscFlags; };
++struct D3D11_VIEWPORT { float TopLeftX, TopLeftY, Width, Height, MinDepth, MaxDepth; };
++
++// @WIRE_TYPES@
++using namespace dx9wire;
++constexpr uint32_t FixtureFenceBit = 0x400, FixtureFenceCapability = 32;
++using Clock = std::chrono::steady_clock;
++namespace Fixture {
++inline uint64_t tick = 1000;
++inline unsigned eventWaits = 0, gameReads = 0, textCalls = 0, textCharacters = 0;
++inline DWORD largestWait = 0;
++inline unsigned beginCalls = 0, endCalls = 0, presentCalls = 0;
++inline bool inFrame = false, peerDead = false, waitFailed = false, resetFailed = false;
++inline unsigned peer = 0, externalFenceHandle = 0;
++inline bool helloCopyFence = true, helloGameEvent = true, openFails = false;
++inline unsigned eventCreates = 0, openCalls = 0, closedRemoteHandles = 0;
++inline unsigned deviceCreates = 0;
++inline bool deviceCreatedBeforeHelloReply = false;
++inline std::vector<std::vector<unsigned char>> replies;
++inline std::vector<unsigned char> incoming;
++inline size_t cursor = 0;
++inline std::vector<std::string> logs;
++inline std::vector<std::string> order;
++}
++uint64_t GetTickCount64() { return Fixture::tick; }
++// @REMAINING@
++void Sleep(DWORD ms) { Fixture::tick += ms ? ms : 1; }
++DWORD GetLastError() { return 0; }
++void SetLastError(DWORD) {}
++template<class... Args> void Log(const char* text, Args...) { Fixture::logs.emplace_back(text); }
++double ElapsedMs(Clock::time_point start) { return std::chrono::duration<double, std::milli>(Clock::now() - start).count(); }
++BOOL CloseHandle(HANDLE handle) {
++    if (handle == &Fixture::externalFenceHandle) ++Fixture::closedRemoteHandles;
++    return TRUE;
++}
++BOOL UnmapViewOfFile(const void*) { return TRUE; }
++struct Handle {
++    HANDLE value = nullptr;
++    Handle() = default;
++    explicit Handle(HANDLE h) : value(h) {}
++    ~Handle() { reset(); }
++    void reset(HANDLE h = nullptr) { if (value) CloseHandle(value); value = h; }
++    explicit operator bool() const { return value != nullptr; }
++};
++struct IUnknown {};
++struct ID3D11Texture2D : IUnknown {};
++struct ID3D11Query : IUnknown {};
++struct ID3D11DepthStencilView : IUnknown {};
++struct ID3D11ShaderResourceView : IUnknown {};
++struct ID3D11VertexShader : IUnknown {};
++struct ID3D11PixelShader : IUnknown {};
++struct ID3D11DepthStencilState : IUnknown {};
++struct IDXGIAdapter1 : IUnknown {};
++struct IDXGIFactory2 : IUnknown {
++    IDXGIAdapter1 adapter;
++    HRESULT EnumAdapterByLuid(LUID, IDXGIAdapter1** out) { *out = &adapter; return S_OK; }
++};
++using IDXGIFactory4 = IDXGIFactory2;
++inline IDXGIFactory2 factory;
++template<class T> struct ComPtr {
++    T* p = nullptr;
++    T* Get() const { return p; }
++    T* operator->() const { return p; }
++    explicit operator bool() const { return p != nullptr; }
++    T** operator&() { return &p; }
++    void Reset() { p = nullptr; }
++    template<class U> HRESULT As(U** output) { *output = static_cast<U*>(p); return p ? S_OK : E_FAIL; }
++};
++struct ID3D11DeviceContext;
++struct ID3D11Fence;
++struct Event { ID3D11Fence* fence = nullptr; UINT64 target = 0; bool signalled = false; };
++inline Event copyEvent, gameEvent;
++struct ID3D11Fence : IUnknown {
++    bool game = false, removed = false;
++    uint64_t readyAt = 0, value = 0;
++    unsigned reads = 0, registrations = 0;
++    HRESULT registrationError = S_OK;
++    UINT64 GetCompletedValue() {
++        ++reads;
++        if (game) {
++            ++Fixture::gameReads;
++            if (removed) return UINT64_MAX;
++            if (Fixture::tick >= readyAt) {
++                Fixture::order.emplace_back("fence-complete");
++                return value;
++            }
++            return 0;
++        }
++        return Fixture::tick >= readyAt ? value : 0;
++    }
++    HRESULT SetEventOnCompletion(UINT64 target, HANDLE event) {
++        ++registrations;
++        if (FAILED(registrationError)) return registrationError;
++        auto& e = *static_cast<Event*>(event);
++        e.fence = this; e.target = target; e.signalled = false;
++        return S_OK;
++    }
++} copyFence, gameFence;
++struct ID3D11Device : IUnknown {
++    ID3D11Query query;
++    HRESULT GetDeviceRemovedReason() { return S_OK; }
++    HRESULT CreateFence(UINT64 initial, unsigned, ID3D11Fence** out) {
++        if (!Fixture::helloCopyFence) return E_FAIL;
++        copyFence.value = initial; *out = &copyFence; return S_OK;
++    }
++    HRESULT CreateQuery(const D3D11_QUERY_DESC*, ID3D11Query** out) { *out = &query; return S_OK; }
++    HRESULT OpenSharedFence(HANDLE handle, ID3D11Fence** out) {
++        ++Fixture::openCalls;
++        if (Fixture::openFails || handle != &Fixture::externalFenceHandle) return E_FAIL;
++        *out = &gameFence; return S_OK;
++    }
++};
++using ID3D11Device5 = ID3D11Device;
++struct ID3D11DeviceContext : IUnknown {
++    unsigned copyCalls = 0, cpuCopies = 0, decodeCalls = 0, ends = 0, queryReads = 0, flushes = 0, signals = 0;
++    uint64_t firstCopyAt = 0;
++    void CopyResource(ID3D11Texture2D*, ID3D11Texture2D*) {
++        if (!copyCalls) firstCopyAt = Fixture::tick;
++        ++copyCalls; Fixture::order.emplace_back("copy");
++    }
++    void UpdateSubresource(ID3D11Texture2D*, UINT, const void*, const void*, UINT, UINT) {
++        ++cpuCopies; Fixture::order.emplace_back("cpu-copy");
++    }
++    void End(ID3D11Query*) { ++ends; }
++    void OMSetRenderTargets(UINT, void*, ID3D11DepthStencilView*) {}
++    void OMSetDepthStencilState(ID3D11DepthStencilState*, unsigned) {}
++    void OMSetBlendState(void*, void*, unsigned) {}
++    void RSSetState(void*) {}
++    void RSSetViewports(unsigned, const D3D11_VIEWPORT*) {}
++    void IASetInputLayout(void*) {}
++    void IASetPrimitiveTopology(unsigned) {}
++    void VSSetShader(ID3D11VertexShader*, void*, unsigned) {}
++    void PSSetShader(ID3D11PixelShader*, void*, unsigned) {}
++    void PSSetShaderResources(unsigned, unsigned, ID3D11ShaderResourceView**) {}
++    void Draw(unsigned, unsigned) { ++decodeCalls; Fixture::order.emplace_back("depth-decode"); }
++    void Flush() { ++flushes; }
++    HRESULT GetData(ID3D11Query*, void*, UINT, UINT) { ++queryReads; return S_OK; }
++    HRESULT Signal(ID3D11Fence* fence, UINT64 value) {
++        ++signals; fence->value = value; fence->readyAt = Fixture::tick; return S_OK;
++    }
++};
++using ID3D11DeviceContext4 = ID3D11DeviceContext;
++inline ID3D11Device* activeDevice = nullptr;
++inline ID3D11DeviceContext* activeContext = nullptr;
++BOOL IsWindow(HWND value) { return value != nullptr; }
++DWORD GetWindowThreadProcessId(HWND, DWORD* owner) { *owner = 42; return 1; }
++HANDLE GetWindowDpiAwarenessContext(HWND) { return nullptr; }
++void SetThreadDpiAwarenessContext(HANDLE) {}
++HRESULT CreateDXGIFactory2(unsigned, IDXGIFactory2** out) { *out = &factory; return S_OK; }
++HRESULT D3D11CreateDevice(IDXGIAdapter1*, unsigned, void*, unsigned, const D3D_FEATURE_LEVEL*, unsigned,
++                         unsigned, ID3D11Device** device, D3D_FEATURE_LEVEL*, ID3D11DeviceContext** context) {
++    ++Fixture::deviceCreates;
++    *device = activeDevice; *context = activeContext; return S_OK;
++}
++HANDLE CreateEventW(void*, BOOL, BOOL, const wchar_t*) {
++    ++Fixture::eventCreates;
++    if (Fixture::eventCreates == 1) return &copyEvent;
++    return Fixture::helloGameEvent ? &gameEvent : nullptr;
++}
++BOOL ResetEvent(HANDLE handle) {
++    if (Fixture::resetFailed) return FALSE;
++    static_cast<Event*>(handle)->signalled = false; return TRUE;
++}
++DWORD WaitForSingleObject(HANDLE handle, DWORD timeout) {
++    if (handle == &Fixture::peer) return Fixture::peerDead ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
++    ++Fixture::eventWaits;
++    Fixture::largestWait = std::max(Fixture::largestWait, timeout);
++    if (Fixture::waitFailed) return WAIT_FAILED;
++    auto& event = *static_cast<Event*>(handle);
++    if (!event.fence) return WAIT_FAILED;
++    if (event.fence->GetCompletedValue() >= event.target) return WAIT_OBJECT_0;
++    Fixture::tick = std::min(Fixture::tick + timeout, event.fence->readyAt);
++    return event.fence->GetCompletedValue() >= event.target ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
++}
++DWORD WaitForMultipleObjects(DWORD count, const HANDLE* handles, BOOL, DWORD timeout) {
++    if (Fixture::peerDead && count > 1) return WAIT_OBJECT_0 + 1;
++    return count ? WaitForSingleObject(handles[0], timeout) : WAIT_FAILED;
++}
++struct IDXGISwapChain1 : IUnknown {
++    ID3D11Texture2D back;
++    HRESULT GetBuffer(UINT, ID3D11Texture2D** out) { *out = &back; return S_OK; }
++    HRESULT Present(UINT, UINT) { ++Fixture::presentCalls; return S_OK; }
++};
++BOOL WINAPI beginFrame(const FrameLifecycle::FrameIdentity*, UINT) {
++    ++Fixture::beginCalls; Fixture::inFrame = true; return TRUE;
++}
++void WINAPI endFrame() { ++Fixture::endCalls; Fixture::inFrame = false; }
++void addText(const wchar_t*, uint32_t count) { ++Fixture::textCalls; Fixture::textCharacters += count; }
++bool Send(HANDLE, HANDLE, const void* bytes, uint32_t count) {
++    const auto* at = static_cast<const unsigned char*>(bytes);
++    Fixture::replies.emplace_back(at, at + count);
++    Ack ack;
++    std::memcpy(&ack, bytes, sizeof(ack));
++    if (ack.header.kind == Kind::Hello) Fixture::deviceCreatedBeforeHelloReply = Fixture::deviceCreates == 1;
++    return true;
++}
++bool Receive(HANDLE, HANDLE, void* data, uint32_t count, DWORD = 5000) {
++    if (Fixture::cursor + count > Fixture::incoming.size()) return false;
++    std::memcpy(data, Fixture::incoming.data() + Fixture::cursor, count);
++    Fixture::cursor += count;
++    return true;
++}
++
++// @HOST@
++
++struct FixtureHost {
++    Host host;
++    IDXGISwapChain1 swap;
++    ID3D11Device device;
++    ID3D11DeviceContext context;
++    ID3D11Query query;
++    ID3D11Texture2D color, inputDepth, ownDepth;
++    ID3D11DepthStencilView depthView;
++    ID3D11ShaderResourceView packedDepth;
++    alignas(8) dx9wire::Frame frame {3, 9, FrameDeferredAck | FixtureFenceBit};
++    uint64_t target = 0x200000005ull;
++    FixtureHost() {
++        host.built = true; host.build.generation = 3; host.build.pitch = 640 * 4;
++        host.build.width = 640; host.build.height = 480;
++        host.session = 91; host.extendedSession = true;
++        host.swap.p = &swap; host.device.p = &device; host.context.p = &context;
++        host.copied.p = &query; host.view = &color;
++        host.beginFrame = beginFrame; host.endFrame = endFrame; host.addText = addText;
++        host.game.value = &Fixture::peer;
++        std::memcpy(&frame.text[12], &target, sizeof(target));
++        frame.textCount = 1; frame.text[0] = wchar_t(0x130);
++        host.lifecycle = LifecycleFrame {frame, {91, 77, 93, 3, 1}, 1400};
++        gameFence.game = true; gameFence.readyAt = 1002; gameFence.value = target;
++        activeDevice = &device; activeContext = &context;
++#if HAS_GAME_FENCE
++        host.gameFence.p = &gameFence; host.gameFenceEvent.value = &gameEvent;
++#endif
++    }
++    void Mode(const std::string& mode) {
++        if (mode != "memory") host.shared.p = &color;
++        if (mode == "depth" || mode == "packed") {
++            host.depthShared.p = &inputDepth; host.depthTexture.p = &ownDepth; host.depthView.p = &depthView;
++            if (mode == "packed") host.depthPacked.p = &packedDepth;
++            frame.syncInterval |= FrameDepth;
++            host.lifecycle->frame = frame;
++        }
++    }
++    bool NoReads() const { return !context.copyCalls && !context.cpuCopies && !context.decodeCalls; }
++    bool Service() {
++        if (!host.Frame(frame)) return false;
++        return !host.pendingCopy || host.ResumeFrame();
++    }
++};
++bool replyIs(Result result) {
++    if (Fixture::replies.size() != 1) return false;
++    Ack ack;
++    std::memcpy(&ack, Fixture::replies[0].data(), sizeof(ack));
++    return ack.result == result && ack.frame == 9 && ack.generation == 3;
++}
++bool fail(const char* text, const FixtureHost& f) {
++    std::cerr << "FAIL " << text << " tick=" << Fixture::tick << " copies=" << f.context.copyCalls
++              << " cpuCopies=" << f.context.cpuCopies << " decodes=" << f.context.decodeCalls
++              << " gameReads=" << Fixture::gameReads << " waits=" << Fixture::eventWaits
++              << " replies=" << Fixture::replies.size() << '\n';
++    return false;
++}
++void enqueue(Kind kind, const void* data = nullptr, unsigned bytes = 0) {
++    Header header; header.kind = kind; header.bytes = bytes;
++    const auto* head = reinterpret_cast<const unsigned char*>(&header);
++    Fixture::incoming.insert(Fixture::incoming.end(), head, head + sizeof(header));
++    if (bytes) {
++        const auto* body = static_cast<const unsigned char*>(data);
++        Fixture::incoming.insert(Fixture::incoming.end(), body, body + bytes);
++    }
++}
++bool run(const std::string& name) {
++    FixtureHost f;
++    if (name == "ready-2ms-copy-after-fence") {
++        f.Mode("shared");
++        if (!f.Service()) return fail("frame service", f);
++        const auto complete = std::find(Fixture::order.begin(), Fixture::order.end(), "fence-complete");
++        const auto copy = std::find(Fixture::order.begin(), Fixture::order.end(), "copy");
++        return (replyIs(Result::Presented) && f.context.copyCalls == 1 && f.context.firstCopyAt == 1002 &&
++                complete != Fixture::order.end() && complete < copy && Fixture::eventWaits == 1 &&
++                Fixture::textCalls == 1 && Fixture::beginCalls == 1 && Fixture::endCalls == 1) ||
++               fail("actual Host must finish 2 ms game fence wait before copying and presenting", f);
++    }
++    if (name.starts_with("timeout-")) {
++        const bool soft = name.find("soft50") != std::string::npos;
++        const std::string mode = name.substr(name.rfind('-') + 1);
++        f.Mode(mode);
++        gameFence.readyAt = UINT64_MAX;
++        f.host.lifecycle->softDeadline = soft ? 1050 : 1400;
++        if (!f.Service()) return fail("timeout returns a receipt", f);
++        const auto warned = std::count_if(Fixture::logs.begin(), Fixture::logs.end(), [](const auto& log) {
++            return log.find("game-side copy not complete") != std::string::npos;
++        });
++        return (replyIs(Result::NativeFallback) && f.NoReads() && !Fixture::textCalls && !Fixture::presentCalls &&
++                Fixture::tick == (soft ? 1050 : 1150) && Fixture::largestWait == (soft ? 50 : 150) && warned == 1 &&
++                !f.host.pendingCopy) || fail("timeout min(soft,150) rejects every GPU/CPU input read and logs first miss", f);
++    }
++    if (name == "malformed-text13" || name == "missing-lifecycle" || name == "missing-game-fence") {
++        f.Mode("packed");
++        gameFence.readyAt = 1000;
++        if (name == "malformed-text13") f.frame.textCount = 13;
++        if (name == "missing-lifecycle") f.host.lifecycle.reset();
++        if (name == "missing-game-fence") {
++#if HAS_GAME_FENCE
++            f.host.gameFence.Reset();
++#endif
++        }
++        if (!f.Service()) return fail("invalid frame returns a receipt", f);
++        return (replyIs(Result::Failed) && f.NoReads() && !Fixture::gameReads && !Fixture::textCalls &&
++                !Fixture::presentCalls) || fail("malformed/missing fence prerequisites fail before every input read", f);
++    }
++    if (name == "completed-value-max" || name == "zero-target" || name == "reset-failure" ||
++        name == "registration-failure" || name == "wait-failure" || name == "dead-peer") {
++        f.Mode("packed");
++        if (name == "completed-value-max") gameFence.removed = true;
++        if (name == "zero-target") { uint64_t zero = 0; std::memcpy(&f.frame.text[12], &zero, sizeof(zero)); }
++        if (name == "reset-failure") Fixture::resetFailed = true;
++        if (name == "registration-failure") gameFence.registrationError = E_FAIL;
++        if (name == "wait-failure") Fixture::waitFailed = true;
++        if (name == "dead-peer") Fixture::peerDead = true;
++        if (!f.Service()) return fail("fence failure returns a receipt", f);
++        return (replyIs(Result::NativeFallback) && f.NoReads() && !Fixture::textCalls && !Fixture::presentCalls &&
++                Fixture::tick == 1000) || fail("invalid/failed fence completion has native fallback and no input access", f);
++    }
++    if (name.starts_with("hello-")) {
++        Fixture::helloCopyFence = name[6] == '1'; Fixture::helloGameEvent = name[7] == '1';
++        f.host.copyFence.Reset();
++#if HAS_GAME_FENCE
++        f.host.gameFenceEvent.reset();
++#endif
++        const dx9wire::Hello hello {42, 0x10, 1, 0};
++        enqueue(Kind::Hello, &hello, sizeof(hello)); enqueue(Kind::Quit);
++        if (f.host.Run() != 0 || Fixture::replies.size() != 2) return fail("actual Hello/Run loop", f);
++        Ack ack;
++        std::memcpy(&ack, Fixture::replies[0].data(), sizeof(ack));
++        const bool expected = Fixture::helloCopyFence && Fixture::helloGameEvent;
++        return (ack.header.kind == Kind::Hello && ack.result == Result::Ready &&
++                bool(ack.reserved & FixtureFenceCapability) == expected &&
++                Fixture::deviceCreatedBeforeHelloReply && (ack.reserved & HostLifecycleFrame)) ||
++               fail("Hello computes capability only after actual device setup and requires copyFence && gameFenceEvent", f);
++    }
++    if (name.starts_with("take-")) {
++#if HAS_GAME_FENCE
++        dx9wire::GameFence request {3, uint64_t(reinterpret_cast<uintptr_t>(&Fixture::externalFenceHandle))};
++        f.host.gameFence.Reset();
++        if (name == "take-wrong-generation") request.generation = 4;
++        if (name == "take-unbuilt") f.host.built = false;
++        if (name == "take-no-event") f.host.gameFenceEvent.reset();
++        if (name == "take-open-failure") Fixture::openFails = true;
++        const bool accepted = name == "take-success";
++        // Exercise the actual dispatch and TakeGameFence, including handle closure.
++        enqueue(static_cast<Kind>(11), &request, sizeof(request)); enqueue(Kind::Quit);
++        if (f.host.Run() != 0 || Fixture::replies.size() != 2) return fail("actual GameFence dispatch", f);
++        Ack ack;
++        std::memcpy(&ack, Fixture::replies[0].data(), sizeof(ack));
++        return (ack.header.kind == static_cast<Kind>(11) && ack.result == (accepted ? Result::Ready : Result::Failed) &&
++                bool(f.host.gameFence) == accepted && Fixture::closedRemoteHandles == 1) ||
++               fail("TakeGameFence validates generation and closes transferred handle once", f);
++#else
++        return fail("MISSING production Host::TakeGameFence", f);
++#endif
++    }
++    if (name == "release-keeps-event") {
++#if HAS_GAME_FENCE
++        const auto event = f.host.gameFenceEvent.value;
++        f.host.Release();
++        return (!f.host.gameFence && f.host.gameFenceEvent.value == event && !f.host.built) ||
++               fail("Release clears game fence and keeps its host-lifetime event", f);
++#else
++        return fail("MISSING production game fence/event", f);
++#endif
++    }
++    return fail("unknown test", f);
++}
++int main(int argc, char** argv) {
++    if (argc != 2) return 2;
++    if (std::string(argv[1]) == "layout") {
++        FixtureHost f;
++        std::cout << "LAYOUT {\"sizeof_host\":" << sizeof(Host)
++                  << ",\"alignof_host\":" << alignof(Host)
++                  << ",\"sizeof_handle\":" << sizeof(Handle)
++                  << ",\"sizeof_comptr\":" << sizeof(ComPtr<ID3D11Fence>)
++                  << ",\"sizeof_lifecycle_frame\":" << sizeof(LifecycleFrame)
++                  << ",\"alignof_lifecycle_frame\":" << alignof(LifecycleFrame)
++                  << ",\"sizeof_optional_lifecycle\":" << sizeof(std::optional<LifecycleFrame>)
++                  << ",\"host_lifecycle_offset\":" << offsetof(Host, lifecycle)
++                  << ",\"lifecycle_soft_deadline_offset\":" << offsetof(LifecycleFrame, softDeadline)
++                  << ",\"soft_deadline_address_modulo8\":" << (reinterpret_cast<uintptr_t>(&f.host.lifecycle->softDeadline) % 8)
++                  << ",\"fixture_frame_address_modulo8\":" << (reinterpret_cast<uintptr_t>(&f.frame) % 8)
++                  << "}\n";
++        return 0;
++    }
++    const bool ok = run(argv[1]);
++    if (ok) std::cout << "PASS " << argv[1] << '\n';
++    return ok ? 0 : 1;
++}
+diff --git a/tests/test_game_fence115.py b/tests/test_game_fence115.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_game_fence115.py
+@@ -0,0 +1,309 @@
++#!/usr/bin/env python3
++"""E5: execute production Bridge/Exchange and Host around fake OS/D3D boundaries.
++
++The closed wire traces are byte-for-byte compared to the committed 1.1.4 source.
++Actual Ensure, DrainControl, Control, Present, Frame, WaitGameFence,
++TakeGameFence, Hello, Run, Reply, CompleteFrame and ResumeFrame are not modeled.
++No HostProgress/GuideProgress replacement or Call wrapper is introduced.
++Compilations and executable cases are deliberately serial.
++"""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import struct
++import subprocess
++import sys
++
++BASELINE = 'e5013a88ee12281b31d363ab5cf0125ae170d9ec'
++HERE = Path(__file__).resolve().parent
++SOURCE_PATHS = (
++    'tools/dx9-x86/bridge.h', 'tools/dx9-x86/host.cpp',
++    'tools/dx9-x86/dx9_wire.h', 'tools/dx9-x86/dx9_exchange.h',
++    'tools/dx9-x86/source_pacing.h', 'OptiScaler/framegen/lifecycle/FrameBundle.h',
++)
++BRIDGE_CASES = (
++    ('enabled-order-text64', 2),
++    ('missing-lifecycle-no-offer', 2),
++    ('issued-false-reclaim-once', 4),
++    ('deferred-answer-drained-once', 5),
++    ('refused-drop-reoffer', 6),
++    ('refused-rebuild-reoffer', 6),
++)
++HOST_CASES = (
++    ('ready-2ms-copy-after-fence', 7),
++    ('timeout-soft50-shared', 8), ('timeout-cap150-shared', 8),
++    ('timeout-soft50-memory', 8), ('timeout-cap150-memory', 8),
++    ('timeout-soft50-depth', 8), ('timeout-cap150-depth', 8),
++    ('timeout-soft50-packed', 8), ('timeout-cap150-packed', 8),
++    ('malformed-text13', 9), ('missing-lifecycle', 9), ('missing-game-fence', 9),
++    ('completed-value-max', 10),
++    ('hello-00', 11), ('hello-01', 11), ('hello-10', 11), ('hello-11', 11),
++    ('zero-target', 'additional'), ('reset-failure', 'additional'),
++    ('registration-failure', 'additional'), ('wait-failure', 'additional'), ('dead-peer', 'additional'),
++    ('take-success', 'additional'), ('take-wrong-generation', 'additional'),
++    ('take-unbuilt', 'additional'), ('take-no-event', 'additional'), ('take-open-failure', 'additional'),
++    ('release-keeps-event', 'additional'),
++)
++
++
++def digest(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def definition(text, marker):
++    """Extract the exact balanced C++ definition, ignoring quoted/comment braces."""
++    start = text.index(marker)
++    opening = text.index('{', start)
++    i, depth, state = opening, 0, 'code'
++    while i < len(text):
++        c = text[i]
++        two = text[i:i + 2]
++        if state == 'line':
++            if c == '\n':
++                state = 'code'
++        elif state == 'block':
++            if two == '*/':
++                state = 'code'
++                i += 1
++        elif state in ('"', "'"):
++            if c == '\\':
++                i += 1
++            elif c == state:
++                state = 'code'
++        elif two == '//':
++            state = 'line'
++            i += 1
++        elif two == '/*':
++            state = 'block'
++            i += 1
++        elif c in ('"', "'"):
++            state = c
++        elif c == '{':
++            depth += 1
++        elif c == '}':
++            depth -= 1
++            if not depth:
++                return text[start:i + 1]
++        i += 1
++    raise ValueError('unterminated C++ definition: ' + marker)
++
++
++def read_sources(repo, revision=None):
++    if revision:
++        return {path: subprocess.check_output(['git', '-C', str(repo), 'show', revision + ':' + path])
++                for path in SOURCE_PATHS}
++    return {path: (repo / path).read_bytes() for path in SOURCE_PATHS}
++
++
++def write_log(path, text):
++    raw = text.encode()
++    if len(raw) > 190000:
++        text = raw[:185000].decode(errors='replace') + '\nTRUNCATED sha256=' + digest(raw) + '\n'
++    path.write_text(text)
++
++
++def compile_bridge(source, out):
++    out.mkdir(parents=True, exist_ok=True)
++    for path in SOURCE_PATHS:
++        if path.endswith(('.h',)):
++            target = out / 'source' / path
++            target.parent.mkdir(parents=True, exist_ok=True)
++            target.write_bytes(source[path])
++    bridge_text = source['tools/dx9-x86/bridge.h'].decode()
++    bridge = definition(bridge_text, 'template <class Api> struct Bridge') + ';'
++    substitutions = {
++        '    bool Connect(': '    bool Connect(Device*) { return true; }',
++        '    static DWORD WINAPI StartHost(': '    static DWORD WINAPI StartHost(void*) { return 1; }',
++        '    bool Surface(': '    bool Surface() { return true; }',
++        '    void ReportExchange(': '    void ReportExchange(const char*) {}',
++    }
++    for marker, stub in substitutions.items():
++        bridge = bridge.replace(definition(bridge, marker), stub)
++    concepts = bridge_text[bridge_text.index('template <class Stage>\nconcept DepthStage'):bridge_text.index('template <class Api> struct Bridge')]
++    unit = (HERE / 'game_fence115_bridge.cpp.in').read_text().replace('// @CONCEPTS@', concepts).replace('// @BRIDGE@', bridge)
++    cpp = out / 'bridge.cpp'
++    cpp.write_text(unit)
++    binary = out / 'bridge'
++    return compile_unit(cpp, binary, [HERE / 'game_fence115', out / 'source/tools/dx9-x86']), substitutions
++
++
++def compile_host(source, repo, out):
++    out.mkdir(parents=True, exist_ok=True)
++    host_text = source['tools/dx9-x86/host.cpp'].decode()
++    host = definition(host_text, 'struct Host\n') + ';'
++    # These are GPU stage/shader creation boundaries outside E5. Frame's actual
++    # DecodeDepth and Release remain real and call counted fake D3D methods.
++    substitutions = {
++        '    bool DepthShaders(': '    bool DepthShaders() { return true; }',
++        '    Result Build(': '    Result Build(const dx9wire::Build& request) { Release(); build = request; built = true; return Result::Ready; }',
++        '    Result TakeDepth(': '    Result TakeDepth(const dx9wire::Depth&) { return Result::Ready; }',
++    }
++    for marker, stub in substitutions.items():
++        host = host.replace(definition(host, marker), stub)
++    wire = source['tools/dx9-x86/dx9_wire.h'].decode()
++    wire_types = wire[wire.index('namespace dx9wire'):wire.index('struct Handle\n')] + '}\n'
++    has_fence = '    Result TakeGameFence(' in host_text and 'struct GameFence\n' in wire
++    unit = (HERE / 'game_fence115_host.cpp.in').read_text()
++    unit = (unit.replace('// @WIRE_TYPES@', wire_types).replace('// @HOST@', host)
++            .replace('// @REMAINING@', definition(wire, 'inline DWORD Remaining('))
++            .replace('@HAS_GAME_FENCE@', str(int(has_fence))))
++    cpp = out / 'host.cpp'
++    cpp.write_text(unit)
++    binary = out / 'host'
++    return compile_unit(cpp, binary, [repo / 'OptiScaler']), substitutions
++
++
++def compile_unit(cpp, binary, includes):
++    command = [os.environ.get('CXX', 'c++'), '-std=c++20', '-fshort-wchar', '-pthread', '-g', '-O1',
++               '-fsanitize=address,undefined', '-fno-pie', '-no-pie',
++               *['-I' + str(path) for path in includes], str(cpp), '-o', str(binary)]
++    result = subprocess.run(command, text=True, capture_output=True, timeout=180)
++    write_log(cpp.parent / 'compile.log', result.stdout + result.stderr)
++    return {'binary': binary, 'exit_code': result.returncode, 'command': command}
++
++
++def execute(binary, arguments, log_path):
++    command = [str(binary), *arguments]
++    try:
++        result = subprocess.run(command, text=True, capture_output=True, timeout=20,
++                                env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'})
++        output, code = result.stdout + result.stderr, result.returncode
++    except subprocess.TimeoutExpired as error:
++        output, code = str(error), 124
++    write_log(log_path, output)
++    sanitizer_diagnostics = any(marker in output for marker in (
++        'runtime error:', 'ERROR: AddressSanitizer', 'SUMMARY: UndefinedBehaviorSanitizer'))
++    process_exit_code = code
++    if sanitizer_diagnostics and not code:
++        code = 66
++    return {'exit_code': code, 'process_exit_code': process_exit_code,
++            'sanitizer_diagnostics': sanitizer_diagnostics,
++            'output': output.strip()[:4000], 'command': command}
++
++
++def trace_summary(data):
++    at, kinds, typed_frames = 0, [], 0
++    while at < len(data):
++        magic, version, kind, size = struct.unpack_from('<IIII', data, at)
++        if magic != 0x39445850 or version != 2 or at + 16 + size > len(data):
++            raise ValueError('malformed trace at byte ' + str(at))
++        kinds.append(kind)
++        if kind == 9:
++            typed_frames += bool(struct.unpack_from('<I', data, at + 16 + 20)[0])
++        at += 16 + size
++    return {'bytes': len(data), 'sha256': digest(data), 'requests': len(kinds),
++            'kind_counts': {str(kind): kinds.count(kind) for kind in sorted(set(kinds))},
++            'first_kinds': kinds[:3], 'typed_frames': typed_frames}
++
++
++def unchanged_methods(source, class_path, markers):
++    text = source[class_path].decode()
++    return {marker: digest(definition(text, marker).encode()) if marker in text else None for marker in markers}
++
++
++def source_location(source, path, marker):
++    text = source[path].decode()
++    if marker not in text:
++        return {'path': path, 'line': None, 'marker': marker, 'present': False}
++    return {'path': path, 'line': text[:text.index(marker)].count('\n') + 1,
++            'marker': marker, 'present': True}
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--repo', type=Path, default=HERE.parent)
++    parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--baseline-ref', default=BASELINE)
++    parser.add_argument('--only', choices=('both', 'bridge', 'host'), default='both')
++    args = parser.parse_args()
++    repo, out = args.repo.resolve(), args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    source = read_sources(repo)
++    revision = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD'], text=True).strip()
++    baseline_revision = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', args.baseline_ref], text=True).strip()
++    if baseline_revision != BASELINE:
++        raise ValueError('E5 closed equality requires the specified 1.1.4 baseline ' + BASELINE)
++    rows, compilations, boundaries, host_layout = [], [], {}, None
++
++    def row(name, item, result):
++        rows.append({'case': name, 'e5_6_item': item, **result})
++        print(name, 'PASS' if result['exit_code'] == 0 else 'FAIL', flush=True)
++
++    if args.only in ('both', 'bridge'):
++        baseline = read_sources(repo, baseline_revision)
++        current_build, boundaries['bridge'] = compile_bridge(source, out / 'current-bridge')
++        baseline_build, _ = compile_bridge(baseline, out / 'baseline-bridge')
++        compilations.extend([current_build, baseline_build])
++        if current_build['exit_code'] or baseline_build['exit_code']:
++            row('bridge-fixture-compiles', 'prerequisite', {'exit_code': 1, 'output': 'See current-bridge/compile.log and baseline-bridge/compile.log'})
++        else:
++            for api in ('dxgi', 'd3d9', 'gl'):
++                for scenario in ('build', 'depth', '600-frames'):
++                    name = 'closed-' + api + '-' + scenario
++                    current_trace, baseline_trace = out / (name + '-current.bin'), out / (name + '-baseline.bin')
++                    a = execute(current_build['binary'], ['dump', api, scenario, str(current_trace), 'capability'], out / (name + '-current.log'))
++                    b = execute(baseline_build['binary'], ['dump', api, scenario, str(baseline_trace), 'capability'], out / (name + '-baseline.log'))
++                    same = not a['exit_code'] and not b['exit_code'] and current_trace.read_bytes() == baseline_trace.read_bytes()
++                    result = {'exit_code': 0 if same else 1, 'baseline_run': b, 'current_run': a, 'byte_equal': same}
++                    if same:
++                        result['trace'] = trace_summary(current_trace.read_bytes())
++                    row(name, 1 if api == 'dxgi' else 'D.4', result)
++            for scenario in ('build', 'depth', '600-frames'):
++                name = 'host-capability-absent-' + scenario
++                trace = out / (name + '.bin')
++                result = execute(current_build['binary'], ['dump', 'dxgi', scenario, str(trace), 'no-capability'], out / (name + '.log'))
++                baseline_trace = out / ('closed-dxgi-' + scenario + '-baseline.bin')
++                same = not result['exit_code'] and baseline_trace.exists() and trace.read_bytes() == baseline_trace.read_bytes()
++                result.update(byte_equal=same, exit_code=0 if same else 1)
++                if same:
++                    result['trace'] = trace_summary(trace.read_bytes())
++                row(name, 3, result)
++            for name, item in BRIDGE_CASES:
++                row(name, item, execute(current_build['binary'], [name], out / (name + '.log')))
++
++    if args.only in ('both', 'host'):
++        host_build, boundaries['host'] = compile_host(source, repo, out / 'current-host')
++        compilations.append(host_build)
++        if host_build['exit_code']:
++            row('host-fixture-compiles', 'prerequisite', {'exit_code': 1, 'output': 'See current-host/compile.log; E5 is not acceptable without host fixture'})
++        else:
++            layout_run = execute(host_build['binary'], ['layout'], out / 'current-host/layout.log')
++            if not layout_run['exit_code'] and layout_run['output'].startswith('LAYOUT '):
++                host_layout = json.loads(layout_run['output'][len('LAYOUT '):])
++            else:
++                row('host-layout-observation', 'prerequisite', layout_run)
++            for name, item in HOST_CASES:
++                row(name, item, execute(host_build['binary'], [name], out / (name + '.log')))
++    report = {
++        'item': 'E5', 'revision': revision, 'baseline_revision': baseline_revision,
++        'passed': bool(rows) and all(row['exit_code'] == 0 for row in rows),
++        'passed_cases': sum(row['exit_code'] == 0 for row in rows), 'case_count': len(rows),
++        'cases': rows, 'compilations': compilations, 'replaced_boundary_methods': boundaries,
++        'production_sha256': {path: digest(data) for path, data in source.items()},
++        'preserved_bridge_body_sha256': unchanged_methods(source, 'tools/dx9-x86/bridge.h', (
++            '    bool Ensure(', '    bool DrainControl(', '    bool Control(', '    bool Present(', '    bool Answer(', '    void Drop(')),
++        'preserved_host_body_sha256': unchanged_methods(source, 'tools/dx9-x86/host.cpp', (
++            '    bool Frame(', '    bool WaitGameFence(', '    Result TakeGameFence(', '    bool Hello(',
++            '    int Run(', '    bool Reply(', '    bool CompleteFrame(', '    bool ResumeFrame(',
++            '    void DecodeDepth(', '    void Release(')),
++        'production_exchange_included': True, 'production_hostprogress_included': True,
++        'new_progress_wrapper': False, 'sanitizers': ['address', 'undefined'],
++        'host_layout': host_layout,
++        'source_locations': [
++            source_location(source, 'tools/dx9-x86/host.cpp', '    std::optional<LifecycleFrame> lifecycle;'),
++            source_location(source, 'tools/dx9-x86/host.cpp', '    bool WaitGameFence('),
++            source_location(source, 'tools/dx9-x86/dx9_wire.h', 'struct LifecycleFrame\n'),
++            source_location(source, 'tools/dx9-x86/dx9_wire.h', '#pragma pack(push, 1)'),
++        ],
++        'windows_executed': False, 'gpu_executed': False,
++        'clock': 'deterministic Win32 boundary ticks, no wall-clock GPU measurement',
++    }
++    (out / 'results.json').write_text(json.dumps(report, default=str, indent=2) + '\n')
++    print(json.dumps({key: report[key] for key in ('item', 'passed', 'passed_cases', 'case_count')}))
++    return 0 if report['passed'] else 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/tools/dx9-x86/bridge.h b/tools/dx9-x86/bridge.h
+--- a/tools/dx9-x86/bridge.h
++++ b/tools/dx9-x86/bridge.h
+@@ -737,6 +737,15 @@
+     { stage.DepthFrame() } -> std::same_as<bool>;
+ };
+ 
++template <class Stage>
++concept GameFenceStage = requires(Stage& stage, dx9wire::GameFence& fence, HANDLE process, uint64_t handle) {
++    { stage.FenceBuild(fence, process) } -> std::same_as<bool>;
++    stage.FenceReclaim(process, handle);
++    stage.FenceAnswered(true);
++    { stage.FenceFrame() } -> std::same_as<bool>;
++    { stage.FenceValue() } -> std::same_as<uint64_t>;
++};
++
+ template <class Api> struct Bridge
+ {
+     using Device = typename Api::Device;
+@@ -770,7 +779,7 @@
+     size_t lateCount = 0;
+     bool childHidden = false, dropRequested = false;
+     bool frameAcknowledged = false;
+-    bool localIpcSkipped = false, stageSetupPending = false;
++    bool localIpcSkipped = false, stageSetupPending = false, fenceSetupPending = false;
+     // All gameplay IPC within a Present (including resize Drop/Build/Depth)
+     // shares this deadline; no control packet can renew a 200 ms budget.
+     uint64_t activeIpcDeadline = 0;
+@@ -1060,7 +1069,7 @@
+         {
+         case Kind::Drop:
+             if (ack.result != Result::Ready) { Fault("stage drop failed"); return false; }
+-            built = stageSetupPending = dropRequested = false;
++            built = stageSetupPending = fenceSetupPending = dropRequested = false;
+             stage.Release();
+             break;
+         case Kind::Build:
+@@ -1070,13 +1079,18 @@
+                 Fault("host refused stage build");
+                 return false;
+             }
+-            built = stageSetupPending = true;
++            built = stageSetupPending = fenceSetupPending = true;
+             sourcePacing.Reset();
+             break;
+         case Kind::Depth:
+             if constexpr (DepthStage<typename Api::Stage>) stage.DepthAnswered(ack.result == Result::Ready);
+             stageSetupPending = false;
+             break;
++        case Kind::GameFence:
++            if constexpr (GameFenceStage<typename Api::Stage>) stage.FenceAnswered(ack.result == Result::Ready);
++            Log("stage %llu: game-side shared fence %s by the host", generation,
++                ack.result == Result::Ready ? "taken" : "refused");
++            break;
+         default:
+             Fault("unexpected control receipt");
+             return false;
+@@ -1115,7 +1129,7 @@
+             Control(Kind::Drop, nullptr, 0, deadline, issued);
+             return;
+         }
+-        dropRequested = stageSetupPending = false;
++        dropRequested = stageSetupPending = fenceSetupPending = false;
+         stage.Release();
+     }
+ 
+@@ -1267,6 +1281,25 @@
+             }
+         }
+         if (!stageSetupPending) return built;
++        if constexpr (GameFenceStage<typename Api::Stage>)
++        {
++            if (fenceSetupPending)
++            {
++                fenceSetupPending = false; // offered once per stage; a deferred receipt is drained above
++                dx9wire::GameFence fence;
++                if ((host.capabilities & HostGameFence) && (host.capabilities & HostLifecycleFrame) &&
++                    stage.FenceBuild(fence, host.process.value))
++                {
++                    fence.generation = generation;
++                    bool fenceIssued = false;
++                    if (!Control(Kind::GameFence, &fence, sizeof(fence), deadline, fenceIssued))
++                    {
++                        if (!fenceIssued) stage.FenceReclaim(host.process.value, fence.handle);
++                        return false;
++                    }
++                }
++            }
++        }
+         if constexpr (DepthStage<typename Api::Stage>)
+         {
+             // Only to a host that said it reads it; any other host keeps the frames it had.
+@@ -1437,6 +1470,15 @@
+             request.textCount = static_cast<uint32_t>(std::min<size_t>(typed.size(), std::size(request.text)));
+             std::copy_n(typed.begin(), request.textCount, request.text);
+         }
++        if constexpr (GameFenceStage<typename Api::Stage>)
++            if (stage.FenceFrame())
++            {
++                request.syncInterval |= FrameGameFence;
++                const uint32_t textCount = request.textCount; // packed field: copy, never bind a reference
++                request.textCount = (std::min)(textCount, 12u);
++                const uint64_t value = stage.FenceValue();
++                std::memcpy(&request.text[12], &value, sizeof(value));
++            }
+         pendingPosted = Clock::now();
+         pendingStartedAt = GetTickCount64();
+         pendingDeadline = FrameDeadline();
+diff --git a/tools/dx9-x86/dx9_wire.h b/tools/dx9-x86/dx9_wire.h
+--- a/tools/dx9-x86/dx9_wire.h
++++ b/tools/dx9-x86/dx9_wire.h
+@@ -45,7 +45,8 @@
+     Session = 7,
+     IdentifiedFrame = 8,
+     LifecycleFrame = 9,
+-    LifecycleSession = 10
++    LifecycleSession = 10,
++    GameFence = 11
+ };
+ enum class Result : uint32_t
+ {
+@@ -84,9 +85,13 @@
+ constexpr uint32_t HostPackedDepth = 2;
+ constexpr uint32_t HostDeferred = 4;
+ constexpr uint32_t HostIdentity = 8, HostLifecycleFrame = 16;
++// 1.1.5 E5: the host waits for a game-side D3D11 shared fence before it reads a frame marked FrameGameFence.
++constexpr uint32_t HostGameFence = 32;
+ // Frame::syncInterval carries the interval in its low byte; FrameDepth marks a frame whose depth (Kind::Depth)
+ // holds this frame's scene depth. Set only for a host that answered HostDepth and took the Depth of the stage.
+-constexpr uint32_t FrameIntervalMask = 0xFF, FrameDepth = 0x100, FrameDeferredAck = 0x200;
++constexpr uint32_t FrameIntervalMask = 0xFF, FrameDepth = 0x100, FrameDeferredAck = 0x200, FrameGameFence = 0x400;
++// FrameGameFence taşıyan karede textCount <= 12 olur ve text[12..15] (8 bayt)
++// oyunun sinyal verdiği 64 bit fence değeridir.
+ 
+ #pragma pack(push, 1)
+ struct Header
+@@ -120,6 +125,11 @@
+     uint64_t generation = 0, handle = 0;
+     uint32_t width = 0, height = 0, format = 0, flags = 0;
+ };
++// handle: an NT handle of a D3D11 shared fence, duplicated into the host process; the host closes it.
++struct GameFence
++{
++    uint64_t generation = 0, handle = 0;
++};
+ // text: characters typed into the game's window while the menu is open, for OptiScaler's text fields.
+ struct Frame
+ {
+@@ -181,6 +191,8 @@
+ #pragma pack(pop)
+ static_assert(sizeof(Header) == 16 && sizeof(Hello) == 16 && sizeof(Build) == 40 && sizeof(Frame) == 56);
+ static_assert(sizeof(Depth) == 32 && std::is_trivially_copyable_v<Depth>);
++static_assert(sizeof(GameFence) == 16 && std::is_trivially_copyable_v<GameFence>);
++static_assert(sizeof(wchar_t) == 2 && sizeof(Frame::text) == 32);
+ static_assert(sizeof(Ack) == 48 && offsetof(Ack, state) == 40);
+ static_assert(std::is_trivially_copyable_v<Build> && std::is_trivially_copyable_v<Ack>);
+ static_assert(sizeof(FrameKey) == 36 && sizeof(LifecycleFrame) == 100 && sizeof(LifecycleAck) == 92);
+@@ -208,6 +220,7 @@
+         return sizeof(Frame);
+     case Kind::Depth:
+         return sizeof(Depth);
++    case Kind::GameFence: return sizeof(GameFence);
+     case Kind::LifecycleSession:
+     case Kind::Session:
+         return sizeof(Session);
+diff --git a/tools/dx9-x86/host.cpp b/tools/dx9-x86/host.cpp
+--- a/tools/dx9-x86/host.cpp
++++ b/tools/dx9-x86/host.cpp
+@@ -113,6 +113,7 @@
+     ComPtr<ID3D11Fence> copyFence;
+     ComPtr<ID3D11DeviceContext4> fenceContext;
+     Handle copyEvent;
++    ComPtr<ID3D11Fence> gameFence; Handle gameFenceEvent; uint64_t gameFenceMisses = 0;
+     uint64_t copyValue = 0;
+     static constexpr DWORD CopyWaitMs = 150;
+     struct PendingCopy
+@@ -215,6 +216,7 @@
+     void Release()
+     {
+         built = false;
++        gameFence.Reset();
+         ReleaseDepth();
+         shared.Reset();
+         if (view)
+@@ -294,6 +296,7 @@
+         if (SUCCEEDED(device.As(&fenceDevice)) && SUCCEEDED(context.As(&fenceContext)))
+         {
+             copyEvent.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
++            gameFenceEvent.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+             if (!copyEvent || FAILED(fenceDevice->CreateFence(0, D3D11_FENCE_FLAG_NONE, IID_PPV_ARGS(&copyFence))))
+                 copyFence.Reset();
+         }
+@@ -467,13 +470,64 @@
+         return Result::Ready;
+     }
+ 
++    Result TakeGameFence(const dx9wire::GameFence& request)
++    {
++        Handle handle(reinterpret_cast<HANDLE>(static_cast<uintptr_t>(request.handle))); // closed on return
++        gameFence.Reset();
++        ComPtr<ID3D11Device5> device5;
++        if (!built || request.generation != build.generation || !handle || !gameFenceEvent ||
++            FAILED(device.As(&device5)) || FAILED(device5->OpenSharedFence(handle.value, IID_PPV_ARGS(&gameFence))))
++        {
++            gameFence.Reset();
++            Log("stage %llu: game-side shared fence refused", request.generation);
++            return Result::Failed;
++        }
++        Log("stage %llu: game-side shared fence taken", request.generation);
++        return Result::Ready;
++    }
++
++    // Bounded CPU wait on this host thread; never a GPU-side Wait on a peer fence.
++    bool WaitGameFence(uint64_t value)
++    {
++        const uint64_t softDeadline = lifecycle->softDeadline; // packed field: copy, never bind a reference
++        const uint64_t limit = (std::min)(softDeadline, GetTickCount64() + CopyWaitMs);
++        for (;;)
++        {
++            const uint64_t completed = gameFence->GetCompletedValue();
++            if (completed == UINT64_MAX) return false;
++            if (completed >= value) return true;
++            const DWORD left = Remaining(limit);
++            if (!left) return false;
++            if (!ResetEvent(gameFenceEvent.value) || FAILED(gameFence->SetEventOnCompletion(value, gameFenceEvent.value)))
++                return false;
++            const HANDLE handles[] { gameFenceEvent.value, game.value };
++            const DWORD waited = WaitForMultipleObjects(2, handles, FALSE, left);
++            if (waited != WAIT_OBJECT_0 && waited != WAIT_TIMEOUT) return false;
++        }
++    }
++
+     // Shared inputs retain their original ACK until the next admission proves
+     // their GPU reads complete. No copy-completion polling belongs in Frame.
+     bool Frame(const dx9wire::Frame& frame)
+     {
+         if (pendingCopy) return false;
+         if (!built || frame.generation != build.generation)
+             return Reply(Kind::Frame, Result::Failed, 0, frame.id);
++        if (frame.syncInterval & FrameGameFence)
++        {
++            uint64_t value = 0;
++            if (!lifecycle || !gameFence || frame.textCount > 12)
++                return Reply(Kind::Frame, Result::Failed, 0, frame.id);
++            std::memcpy(&value, &frame.text[12], sizeof(value));
++            if (!value || !WaitGameFence(value))
++            {
++                if (++gameFenceMisses == 1 || gameFenceMisses % 60 == 0)
++                    Log("frame %llu: game-side copy not complete within the admission slice (%llu misses); native fallback",
++                        frame.id, gameFenceMisses);
++                // No GPU read of the shared colour or depth was issued for this frame.
++                return CompleteFrame(PendingCopy{frame, DXGI_ERROR_WAS_STILL_DRAWING, true, false});
++            }
++        }
+         if (addText && frame.textCount)
+             addText(frame.text, std::min<uint32_t>(frame.textCount, ARRAYSIZE(frame.text)));
+         const UINT interval = frame.syncInterval & FrameIntervalMask;
+@@ -714,6 +768,7 @@
+                 dx9wire::Build build;
+                 dx9wire::Frame frame;
+                 dx9wire::Depth depth;
++                dx9wire::GameFence gameFence;
+                 dx9wire::Session session;
+                 dx9wire::IdentifiedFrame identified;
+                 dx9wire::LifecycleFrame lifecycle;
+@@ -724,11 +779,12 @@
+             switch (header.kind)
+             {
+             case Kind::Hello:
++            {
+                 // HostDepth: this host takes the game side's scene depth (dx9_wire.h).
+-                ok = Reply(Kind::Hello, Hello(body.hello) ? Result::Ready : Result::Failed, 0, 0, 0,
+-                           HostDepth | HostPackedDepth | HostDeferred | HostIdentity |
+-                           (beginFrame && endFrame ? HostLifecycleFrame : 0));
++                const bool helloOk = Hello(body.hello);
++                ok = Reply(Kind::Hello, helloOk ? Result::Ready : Result::Failed, 0, 0, 0, HostDepth | HostPackedDepth | HostDeferred | HostIdentity | (beginFrame && endFrame ? HostLifecycleFrame : 0) | (copyFence && gameFenceEvent ? HostGameFence : 0));
+                 break;
++            }
+             case Kind::LifecycleSession:
+             case Kind::Session:
+                 // One nonce per authenticated pipe/process. Never rebind a live
+@@ -742,6 +798,9 @@
+             case Kind::Depth:
+                 ok = Reply(Kind::Depth, TakeDepth(body.depth));
+                 break;
++            case Kind::GameFence:
++                ok = Reply(Kind::GameFence, TakeGameFence(body.gameFence));
++                break;
+             case Kind::Build:
+                 ok = Reply(Kind::Build, Build(body.build));
+                 break;
+diff --git a/tools/dx9-x86/proxy_dxgi.cpp b/tools/dx9-x86/proxy_dxgi.cpp
+--- a/tools/dx9-x86/proxy_dxgi.cpp
++++ b/tools/dx9-x86/proxy_dxgi.cpp
+@@ -7,6 +7,7 @@
+ #include <windows.h>
+ #include <d3d10_1.h>
+ #include <d3d11.h>
++#include <d3d11_4.h>
+ #include <dxgi1_2.h>
+ #include <algorithm>
+ #include <cmath>
+@@ -1167,17 +1168,55 @@
+         ComPtr<ID3D11Texture2D> texture11, readback11;
+         ComPtr<ID3D11Query> done11;
+         HANDLE shared = nullptr;
++        ComPtr<ID3D11Fence> gameFence;
++        ComPtr<ID3D11DeviceContext4> context4;
++        bool gameFenceTaken = false, gameFenceFrame = false;
++        uint64_t gameFenceValue = 0;
+         Handle section;
+         void* view = nullptr;
+         UINT width = 0, height = 0;
+         uint32_t format = 0, wire = 0;
+         // This frame's scene depth is in sceneDepth's shared texture (D3D11 with a shared copy only).
+         bool depthFrame = false;
+ 
++        void ReleaseGameFence() { gameFence.Reset(); context4.Reset(); gameFenceTaken = gameFenceFrame = false; gameFenceValue = 0; }
++        bool FenceBuild(dx9wire::GameFence& out, HANDLE process)
++        {
++            ReleaseGameFence();
++            if (!Setting(L"SharedFence", false) || !d3d11 || !shared || !context) return false;
++            ComPtr<ID3D11Device5> device5;
++            HANDLE local = nullptr, remote = nullptr;
++            if (FAILED(d3d11.As(&device5)) || FAILED(context.As(&context4)) ||
++                FAILED(device5->CreateFence(0, D3D11_FENCE_FLAG_SHARED, IID_PPV_ARGS(&gameFence))) ||
++                FAILED(gameFence->CreateSharedHandle(nullptr, GENERIC_ALL, nullptr, &local)))
++            {
++                Log("shared fence unavailable on this device; the CPU wait stays");
++                ReleaseGameFence();
++                return false;
++            }
++            const BOOL duplicated = DuplicateHandle(GetCurrentProcess(), local, process, &remote, 0, FALSE, DUPLICATE_SAME_ACCESS);
++            CloseHandle(local);
++            if (!duplicated) { ReleaseGameFence(); return false; }
++            out.handle = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(remote));
++            return true;
++        }
++        void FenceReclaim(HANDLE process, uint64_t handle)
++        {
++            // The host never saw this handle. Take back and close its duplicate (as Build does for a section).
++            Handle reclaimed;
++            (void)DuplicateHandle(process, reinterpret_cast<HANDLE>(static_cast<uintptr_t>(handle)), GetCurrentProcess(),
++                                  &reclaimed.value, 0, FALSE, DUPLICATE_CLOSE_SOURCE | DUPLICATE_SAME_ACCESS);
++            ReleaseGameFence();
++        }
++        void FenceAnswered(bool taken) { if (taken) gameFenceTaken = true; else ReleaseGameFence(); }
++        bool FenceFrame() const { return gameFenceFrame; }
++        uint64_t FenceValue() const { return gameFenceValue; }
++
+         void Quarantine() { sceneDepth.QuarantineShared(); }
+ 
+         void Release()
+         {
++            ReleaseGameFence();
+             sceneDepth.End();
+             depthFrame = false;
+             if (view)
+@@ -1308,7 +1347,7 @@
+             DXGI_SURFACE_DESC desc {};
+             back->GetDesc(&desc);
+             const auto resolved = static_cast<DXGI_FORMAT>(wire);
+-            depthFrame = false;
++            depthFrame = false; gameFenceFrame = false;
+             if (d3d11)
+             {
+                 // Before the frame's copy: the query the host waits for covers the depth too.
+@@ -1322,6 +1361,19 @@
+                     context->CopyResource(texture11.Get(), source.Get());
+                 if (shared)
+                 {
++                    if (gameFenceTaken)
++                    {
++                        const uint64_t value = gameFenceValue + 1;
++                        if (SUCCEEDED(context4->Signal(gameFence.Get(), value)))
++                        {
++                            context->Flush();
++                            gameFenceValue = value;
++                            gameFenceFrame = true;
++                            return true;
++                        }
++                        Log("shared fence signal failed; this stage returns to the CPU wait");
++                        ReleaseGameFence();
++                    }
+                     context->End(done11.Get());
+                     return Wait([&] { return context->GetData(done11.Get(), nullptr, 0, 0); });
+                 }
