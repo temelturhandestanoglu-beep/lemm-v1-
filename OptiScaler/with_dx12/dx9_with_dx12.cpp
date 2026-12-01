@@ -1,5 +1,6 @@
 #include "pch.h"
 #include <framegen/xefg/XeFG_Dx12.h>
+#include <framegen/xefg/XeFGRejectReport.h>
 #include <misc/GpuFence.h>
 #include "dx9_with_dx12.h"
 #include "with_dx12.h"
@@ -148,8 +149,14 @@ void FeedFrameGeneration(ID3D12Device* device, UINT width, UINT height, bool rea
     const bool depthTagged = fg->SetResource(&resource);
     if (!motionTagged || !depthTagged)
     {
-        LOG_WARN("D3D9 XeFG rejected the motion or depth guides");
-        if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); !xefg || !xefg->RecoverableAdmission())
+        auto* xefgProvider = dynamic_cast<XeFG_Dx12*>(fg);
+        // G2: first rejection at once, then at most one reasoned summary every 10 s.
+        if (auto line = Lemmylevni::FgTagReject::Describe(Lemmylevni::FgTagReject::Route::Dx9, fg, xefgProvider,
+                xefgProvider ? "XeFG" : "FG", motionTagged, depthTagged))
+        {
+            LOG_WARN("D3D9 {}", *line);
+        }
+        if (!xefgProvider || !xefgProvider->RecoverableAdmission())
             fg->Deactivate();
     }
 }

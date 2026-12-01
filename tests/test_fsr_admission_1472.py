@@ -60,6 +60,7 @@ def production():
 
 
 FIXTURE = r'''
+#include "framegen/xefg/XeFGRejectReport.h" // 1.1.6 G2
 #include <algorithm>
 #include <atomic>
 #include <chrono>

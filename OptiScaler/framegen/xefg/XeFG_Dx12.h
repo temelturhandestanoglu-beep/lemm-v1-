@@ -126,6 +126,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     // G1 diagnostics (read-only): last reason SetResourceInternal declined a tag and per-reason counts.
     xefg::TagReject LastTagReject() const { return _tagRejects.Last(); }
     std::uint64_t TagRejectCount(xefg::TagReject reason) const { return _tagRejects.Count(reason); }
+    bool AdmissionSuppressed() const { return _admissionSuppressed; }
     // Uses a temporary context, works before our FG swapchain exists. Returns 0 on failure
     static int QueryMaxInterpolationCount(ID3D12Device* device);
     unsigned LastPresentedFrameCount();

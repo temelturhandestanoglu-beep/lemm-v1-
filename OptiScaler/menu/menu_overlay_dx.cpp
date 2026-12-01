@@ -2,6 +2,7 @@
 #include <low_latency/input/input_common.h>
 #include <framegen/dlssg/DLSSG_Dx12.h>
 #include <framegen/xefg/XeFG_Dx12.h>
+#include <framegen/xefg/XeFGRejectReport.h>
 #include <dlssnr/amd/PresentExperimental.h>
 #include <dlssnr/amd/Dx12SceneDepth.h>
 #include <dlssnr/amd/AmdBridge.h>
@@ -1798,8 +1799,14 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     static DlssNr::LegacyFrame::SourceStamp reportedSource{};
     if (!motionTagged || !depthTagged)
     {
-        LOG_WARN("Final-image NR: {} rejected motion or depth guides", providerName);
-        if (auto* xefg = dynamic_cast<XeFG_Dx12*>(fg); !xefg || !xefg->RecoverableAdmission())
+        auto* xefgProvider = dynamic_cast<XeFG_Dx12*>(fg);
+        // G2: first rejection at once, then at most one reasoned summary every 10 s.
+        if (auto line = Lemmylevni::FgTagReject::Describe(Lemmylevni::FgTagReject::Route::Dx12, fg, xefgProvider,
+                providerName, motionTagged, depthTagged))
+        {
+            LOG_WARN("Final-image NR: {}", *line);
+        }
+        if (!xefgProvider || !xefgProvider->RecoverableAdmission())
             fg->Deactivate();
     }
     else if (reportedProvider != fg || reportedName != providerName || reportedSource != cutSource)

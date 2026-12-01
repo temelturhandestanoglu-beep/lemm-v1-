@@ -1,6 +1,7 @@
 
 #include <cstdio>
 #include "framegen/FinalImageHistory.h"
+#include "framegen/xefg/XeFGRejectReport.h" // 1.1.6 G2
 using UINT=unsigned;
 struct ID3D12Device{};
 namespace FGInput{constexpr int Upscaler=0;}

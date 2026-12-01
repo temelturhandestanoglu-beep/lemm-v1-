@@ -8,6 +8,7 @@
 #include <misc/QueueIdle.h>
 #include <misc/HiddenWindow.h>
 #include <framegen/xefg/XeFG_Dx12.h>
+#include <framegen/xefg/XeFGRejectReport.h>
 #include <misc/GpuFence.h>
 #include <misc/GpuRetirement.h>
 #include <diagnostics/HostProgress.h>
@@ -1069,8 +1070,14 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                 }
                 if (!motionTagged || !depthTagged)
                 {
-                    LOG_WARN("Final-image NR: XeFG rejected motion or depth guides");
-                    if (auto* xefg = dynamic_cast<XeFG_Dx12*>(_fg); !xefg || !xefg->RecoverableAdmission())
+                    auto* xefgProvider = dynamic_cast<XeFG_Dx12*>(_fg);
+                    // G2: first rejection at once, then at most one reasoned summary every 10 s.
+                    if (auto line = Lemmylevni::FgTagReject::Describe(Lemmylevni::FgTagReject::Route::Dx11, _fg, xefgProvider,
+                            xefgProvider ? "XeFG" : "FG", motionTagged, depthTagged))
+                    {
+                        LOG_WARN("Final-image NR: {}", *line);
+                    }
+                    if (!xefgProvider || !xefgProvider->RecoverableAdmission())
             _fg->Deactivate();
                 }
             }
