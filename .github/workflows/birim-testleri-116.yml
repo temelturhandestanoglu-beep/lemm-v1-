@@ -1,0 +1,28 @@
+name: Birim testleri 1.1.6 (Lemmylevni)
+# 1.1.6 item tests. Kept out of birim-testleri.yml so its 53 canonical groups
+# (packaging/v116/cpu_group_ids.json) stay unchanged.
+on:
+  push:
+    paths: ['OptiScaler/**', 'tools/dx9-x86/**', 'tests/**', '.github/workflows/birim-testleri-116.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 1.1.6 madde testleri (CPU)
+        run: |
+          set -u
+          fail=0
+          for t in test_xefg_fallback116 test_swapchain_retry116 test_f5_auto_ffx116 test_measure_summary116 \
+                   test_sl_tag_inventory116 test_game_fence115 test_xefg_tag_reject116; do
+            if ASAN_OPTIONS=detect_leaks=0 python3 "tests/$t.py" --out "$RUNNER_TEMP/$t" > "$RUNNER_TEMP/$t.log" 2>&1; then
+              echo "PASS $t"
+            else
+              echo "FAIL $t"; tail -20 "$RUNNER_TEMP/$t.log" || true; fail=1
+            fi
+          done
+          exit $fail
