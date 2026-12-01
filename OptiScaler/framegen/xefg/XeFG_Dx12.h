@@ -15,6 +15,7 @@
 #include "XeFGFrameAdmission.h"
 #include "XeFGCutContinuity.h"
 #include "XeFGPresentObservation.h"
+#include "XeFGTagReject.h"
 #include <atomic>
 
 #include <xell.h>
@@ -106,6 +107,7 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool _presentPrepared=false, _admissionSuppressed=false, _admissionFailed=false;
     std::uint64_t _suppressedThrough=0, _successfulPresents=0, _probeCompleteSerial=0;
     bool _admissionRejected=false;
+    xefg::TagRejectLog _tagRejects;
     xefg::CutContinuity _finalImageContinuity;
     bool SetResourceInternal(Dx12Resource* resource);
     bool Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::shared_mutex>& resourceLock);
@@ -121,6 +123,9 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     void CreateObjects(ID3D12Device* InDevice) override final;
 
   public:
+    // G1 diagnostics (read-only): last reason SetResourceInternal declined a tag and per-reason counts.
+    xefg::TagReject LastTagReject() const { return _tagRejects.Last(); }
+    std::uint64_t TagRejectCount(xefg::TagReject reason) const { return _tagRejects.Count(reason); }
     // Uses a temporary context, works before our FG swapchain exists. Returns 0 on failure
     static int QueryMaxInterpolationCount(ID3D12Device* device);
     unsigned LastPresentedFrameCount();

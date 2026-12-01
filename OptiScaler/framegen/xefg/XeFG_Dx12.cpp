@@ -2197,21 +2197,21 @@ bool XeFG_Dx12::SetResource(Dx12Resource* inputResource)
 
 bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
 {
-    if (!LegacyLatency::CheckTimelineOwner()) { Deactivate(); return false; }
-    if (inputResource == nullptr) return false;
+    if (!LegacyLatency::CheckTimelineOwner()) { Deactivate(); return _tagRejects.Note(xefg::TagReject::TimelineOwner); }
+    if (inputResource == nullptr) return _tagRejects.Note(xefg::TagReject::NullInput);
 
     // Work on a local descriptor: never relabel a caller's transient resource lifetime.
     Dx12Resource input = *inputResource;
     inputResource = &input;
     auto fIndex = inputResource->frameIndex;
     if (fIndex < 0) fIndex = GetIndex();
-    if (fIndex < 0 || fIndex >= BUFFER_COUNT) return false;
+    if (fIndex < 0 || fIndex >= BUFFER_COUNT) return _tagRejects.Note(xefg::TagReject::BadIndex);
     auto& type = inputResource->type;
     const unsigned bit = type == FG_ResourceType::Depth ? xefg::Depth :
         type == FG_ResourceType::Velocity ? xefg::Motion :
         type == FG_ResourceType::HudlessColor ? xefg::Hudless :
         type == FG_ResourceType::UIColor ? xefg::UI : xefg::None;
-    if (!bit) return false;
+    if (!bit) return _tagRejects.Note(xefg::TagReject::BadType);
     const bool declaredTransient = input.validity == FG_ResourceValidity::ValidNow ||
                                    input.validity == FG_ResourceValidity::ValidButMakeCopy;
     const xefg::ResourceIdentity declaration {
@@ -2231,7 +2231,7 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
         // Preserve the existing FromDispatch exception to the first-HUDless rule.
         if (type == FG_ResourceType::HudlessColor && (slot.staged & xefg::Hudless) &&
             Config::Instance()->FGOnlyAcceptFirstHudless.value_or_default() &&
-            input.validity != FG_ResourceValidity::UntilPresentFromDispatch) return false;
+            input.validity != FG_ResourceValidity::UntilPresentFromDispatch) return _tagRejects.Note(xefg::TagReject::FirstHudlessPolicy);
         if (slot.tagged & bit)
         {
             const auto& taggedDeclaration = slot.declarations[xefg::ResourceIndex(bit)];
@@ -2245,16 +2245,18 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
             if (incompatible)
             {
                 slot.poisoned = true;
-                return false;
+                return _tagRejects.Note(xefg::TagReject::IncompatibleDuplicate);
             }
             // Identical declaration is already admitted. Never mutate or recopy
             // the descriptor/copy whose identity the SDK has accepted.
-            return (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor) &&
+            const bool repeatAccepted = (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor) &&
                 !slot.poisoned && !slot.attempted && !_admissionFailed && !_admissionSuppressed &&
                 slot.key.sourceSerial > _suppressedThrough && !input.waitingExecution && IsActive() && !IsPaused();
+            return repeatAccepted || _tagRejects.Note(xefg::TagReject::IdempotentRepeat);
         }
     }
-    if (!input.resource || (type != FG_ResourceType::UIColor && (!IsActive() || IsPaused()))) return false;
+    if (!input.resource) return _tagRejects.Note(xefg::TagReject::NullResource);
+    if (type != FG_ResourceType::UIColor && (!IsActive() || IsPaused())) return _tagRejects.Note(xefg::TagReject::InactiveOrPaused);
     const auto desc = inputResource->resource->GetDesc();
     const bool extent = inputResource->width && inputResource->height &&
         inputResource->width <= UINT32_MAX && inputResource->left <= desc.Width &&
@@ -2262,10 +2264,15 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
         inputResource->height <= desc.Height - inputResource->top;
     const bool transient = inputResource->validity == FG_ResourceValidity::ValidNow ||
                            inputResource->validity == FG_ResourceValidity::ValidButMakeCopy;
-    if (!xefg::ValidResourceInput(fIndex, BUFFER_COUNT, true, extent, transient, inputResource->cmdList != nullptr) ||
-        inputResource->waitingExecution || !OpenAdmissionSlot(fIndex)) return false;
-    if (slot.poisoned || slot.attempted || slot.key.sourceSerial <= _suppressedThrough ||
-        (!slot.key.sdkId && !slot.explicitSdkId)) return false;
+    // Same short-circuit order as before: OpenAdmissionSlot runs only when the first two checks pass.
+    if (!xefg::ValidResourceInput(fIndex, BUFFER_COUNT, true, extent, transient, inputResource->cmdList != nullptr))
+        return _tagRejects.Note(xefg::TagReject::InvalidInput);
+    if (inputResource->waitingExecution) return _tagRejects.Note(xefg::TagReject::WaitingExecution);
+    if (!OpenAdmissionSlot(fIndex)) return _tagRejects.Note(xefg::TagReject::SlotClosed);
+    if (slot.poisoned) return _tagRejects.Note(xefg::TagReject::SlotPoisoned);
+    if (slot.attempted) return _tagRejects.Note(xefg::TagReject::SlotAttempted);
+    if (slot.key.sourceSerial <= _suppressedThrough) return _tagRejects.Note(xefg::TagReject::SuppressedSerial);
+    if (!slot.key.sdkId && !slot.explicitSdkId) return _tagRejects.Note(xefg::TagReject::NoSdkId);
     // A suppressed source is a metadata-only recovery probe. No transient
     // pointer survives, no copy/tag/readiness or consumer handoff is fabricated.
     if (_admissionSuppressed)
@@ -2274,20 +2281,20 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
         if (type == FG_ResourceType::Velocity) { slot.staged |= xefg::Motion; slot.motion = { input.width, input.height }; }
         if ((slot.staged & (xefg::Depth | xefg::Motion)) == (xefg::Depth | xefg::Motion) && slot.depth == slot.motion)
             _probeCompleteSerial = slot.key.sourceSerial;
-        return false;
+        return _tagRejects.Note(xefg::TagReject::SuppressedProbe);
     }
 
     if (type == FG_ResourceType::HudlessColor || type == FG_ResourceType::UIColor)
     {
         const bool manualFullUI = type == FG_ResourceType::UIColor && Config::Instance()->FGDrawUIOverFG.value_or_default() &&
                                   DisplayRegion().Matches(input.width, input.height);
-        if (!manualFullUI && !ColorRegion(fIndex).Matches(input.width, input.height)) return false;
+        if (!manualFullUI && !ColorRegion(fIndex).Matches(input.width, input.height)) return _tagRejects.Note(xefg::TagReject::RegionMismatch);
     }
 
     if (type == FG_ResourceType::HudlessColor)
     {
         if (Config::Instance()->FGDisableHudless.value_or_default())
-            return false;
+            return _tagRejects.Note(xefg::TagReject::HudlessDisabled);
 
         // Making a copy if it's just valid now to be able to use it later
         if (State::Instance().fgHudlessCompare && inputResource->validity == FG_ResourceValidity::ValidNow)
@@ -2295,20 +2302,20 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
 
         if ((slot.staged & xefg::Hudless) && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
         {
-            return false;
+            return _tagRejects.Note(xefg::TagReject::HudlessAlreadyStaged);
         }
 
         if ((slot.staged & xefg::Hudless) && Config::Instance()->FGOnlyAcceptFirstHudless.value_or_default() &&
             inputResource->validity != FG_ResourceValidity::UntilPresentFromDispatch)
         {
-            return false;
+            return _tagRejects.Note(xefg::TagReject::FirstHudlessPolicy);
         }
     }
 
     if (type == FG_ResourceType::UIColor)
     {
         if (Config::Instance()->FGDisableUI.value_or_default())
-            return false;
+            return _tagRejects.Note(xefg::TagReject::UiDisabled);
 
         // Making a copy if it's just valid now
         if (Config::Instance()->FGDrawUIOverFG.value_or_default() &&
@@ -2319,7 +2326,7 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
 
         if ((slot.staged & xefg::UI) && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
         {
-            return false;
+            return _tagRejects.Note(xefg::TagReject::UiAlreadyStaged);
         }
     }
 
@@ -2327,25 +2334,25 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
     {
         if (!_noDistortionField[fIndex] && (_frameResources[fIndex][type].validity == FG_ResourceValidity::ValidNow))
         {
-            return false;
+            return _tagRejects.Note(xefg::TagReject::DistortionStaged);
         }
     }
 
     if ((type == FG_ResourceType::Depth || type == FG_ResourceType::Velocity) && _frameResources[fIndex].contains(type))
     {
-        return false;
+        return _tagRejects.Note(xefg::TagReject::AlreadyStaged);
     }
 
     if (inputResource->cmdList == nullptr && inputResource->validity == FG_ResourceValidity::ValidNow)
     {
         LOG_ERROR("{}, validity == ValidNow but cmdList is nullptr!", magic_enum::enum_name(type));
-        return false;
+        return _tagRejects.Note(xefg::TagReject::NoCommandList);
     }
 
     if (type == FG_ResourceType::Distortion)
     {
         LOG_TRACE("Distortion field is not supported by XeFG");
-        return false;
+        return _tagRejects.Note(xefg::TagReject::DistortionUnsupported);
     }
 
     // Prepare a separate descriptor. A previous staged copy is not the image
@@ -2377,7 +2384,7 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
     // Resource flipping
     if (willFlip)
     {
-        if (fIndex != GetIndex() || !FlipResource(fResource)) return false;
+        if (fIndex != GetIndex() || !FlipResource(fResource)) return _tagRejects.Note(xefg::TagReject::FlipFailed);
     }
 
     // Depth Invert
@@ -2402,7 +2409,7 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
                 if (cmdList == nullptr)
                 {
                     LOG_ERROR("XeFG depth conversion skipped: UI command list unavailable");
-                    return false;
+                    return _tagRejects.Note(xefg::TagReject::NoUiCommandList);
                 }
 
                 const auto listIdentity = reinterpret_cast<std::uintptr_t>(cmdList);
@@ -2410,14 +2417,14 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
                 if (!FrameLifecycle::Dx12::Uses().KeepBatch(
                         listIdentity, generation, { fResource->GetResource(), _depthInvert->Buffer() }, {},
                         { _depthInvert->Buffer() }))
-                    return false;
+                    return _tagRejects.Note(xefg::TagReject::DepthInvertBatch);
                 if (!_depthInvert->SetBufferState(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
-                    return false;
+                    return _tagRejects.Note(xefg::TagReject::DepthInvertState);
                 const bool inverted =
                     _depthInvert->Dispatch(cmdList, fResource->GetResource(), _depthInvert->Buffer());
                 const bool restored = _depthInvert->SetBufferState(cmdList, fResource->state);
                 if (!inverted || !restored)
-                    return false;
+                    return _tagRejects.Note(xefg::TagReject::DepthInvertDispatch);
                 fResource->copy = _depthInvert->Buffer();
                 fResource->cmdList = cmdList;
                 fResource->RecordCopyReceipt(cmdList, generation);
@@ -2447,7 +2454,7 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
             if (type == FG_ResourceType::UIColor) _noUi[fIndex] = true;
             if (type == FG_ResourceType::HudlessColor) _noHudless[fIndex] = true;
             LOG_ERROR("{}, CopyResource error!", magic_enum::enum_name(type));
-            return false;
+            return _tagRejects.Note(xefg::TagReject::CopyFailed);
         }
 
         _resourceCopy[fIndex][type]->SetName(std::format(L"_resourceCopy[{}][{}]", fIndex, (UINT) type).c_str());
@@ -2470,7 +2477,7 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
     if ((type == FG_ResourceType::Depth || type == FG_ResourceType::Velocity) ||
         fResource->validity != FG_ResourceValidity::UntilPresent)
     {
-        if (!TagStoredResource(type, slot.key)) return false;
+        if (!TagStoredResource(type, slot.key)) return _tagRejects.Note(xefg::TagReject::TagFailed);
     }
 
     LOG_TRACE("_frameResources[{}][{}]: {:X}", fIndex, magic_enum::enum_name(type), (size_t) fResource->GetResource());

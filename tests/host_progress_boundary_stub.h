@@ -39,3 +39,11 @@ inline void MarkFailure(Phase, std::uint32_t) noexcept {}
 
 namespace GuideProgress = Lemmylevni::Diagnostics::HostProgress;
 using GuideDetail = GuideProgress::CoreGuideDetail;
+
+// 1.1.6 G1: extracted XeFG_Dx12::SetResourceInternal bodies record their reject reason. Fixtures whose
+// fake XeFG_Dx12 has no member of that name use this fallback; recording is diagnostics only.
+#include "../OptiScaler/framegen/xefg/XeFGTagReject.h"
+#ifndef LEMMYLEVNI_TEST_TAG_REJECT_FALLBACK
+#define LEMMYLEVNI_TEST_TAG_REJECT_FALLBACK
+inline xefg::TagRejectLog _tagRejects;
+#endif
