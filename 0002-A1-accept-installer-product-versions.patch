@@ -1,0 +1,727 @@
+From 67e73995f87c9a0179519e76a9d293d29efc6d47 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 04:21:07 +0300
+Subject: [PATCH] A1: accept 1.1.x Mochizuki receipts and report rejection
+ reasons once
+
+---
+ OptiScaler/dlssnr/backend/NrEngineAssets.h    |  59 +++-
+ .../evidence/2026-12-01-116/A1/targeted.json  | 253 ++++++++++++++++++
+ packaging/v11/tests/receipt-validator.cpp     |   2 +
+ tests/mochi_manifest116.cpp                   |  64 +++++
+ tests/mochi_manifest116_fixture.h             |  74 +++++
+ tests/mochi_manifest116_peer.cpp              |   9 +
+ tests/mochizuki_storage_roots20.cpp.in        |   3 +-
+ tests/nr_engine_assets.cpp                    |   2 +
+ tests/nr_menu_real_platform.cpp.in            |   1 +
+ tests/test_mochi_manifest116.py               | 123 +++++++++
+ 10 files changed, 580 insertions(+), 10 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A1/targeted.json
+ create mode 100644 tests/mochi_manifest116.cpp
+ create mode 100644 tests/mochi_manifest116_fixture.h
+ create mode 100644 tests/mochi_manifest116_peer.cpp
+ create mode 100644 tests/test_mochi_manifest116.py
+
+diff --git a/OptiScaler/dlssnr/backend/NrEngineAssets.h b/OptiScaler/dlssnr/backend/NrEngineAssets.h
+index 8f479f315b7355fe6e5ea7670d6032e14baec052..15b0ae87712022d9a742025724a4724a811a5268 100644
+--- a/OptiScaler/dlssnr/backend/NrEngineAssets.h
++++ b/OptiScaler/dlssnr/backend/NrEngineAssets.h
+@@ -2,7 +2,11 @@
+ #include <json.hpp>
+ #include "NrMochiShaderFiles.h"
+ #include "NrAssetModelSelection.h"
++#include <algorithm>
++#include <array>
++#include <atomic>
+ #include <filesystem>
++#include <string_view>
+ #include <fstream>
+ #include <map>
+ #include <string>
+@@ -59,6 +63,26 @@ inline nlohmann::json Read(const std::filesystem::path& file)
+     if (!stream.read(text.data(), static_cast<std::streamsize>(bytes))) throw std::runtime_error("asset manifest read failed");
+     return nlohmann::json::parse(text);
+ }
++// "1.1" (H024 schema owner) or a 1.1.x product release written by the installer.
++inline bool ProductVersionAccepted(const std::string& v)
++{
++    if (v == "1.1") return true;
++    if (v.size() < 5 || v.size() > 8 || v.compare(0, 4, "1.1.") != 0) return false;
++    return std::all_of(v.begin() + 4, v.end(), [](unsigned char c) { return c >= '0' && c <= '9'; });
++}
++// Inline storage is shared by all callers/TUs, including different verifier template types.
++enum class MochiReject { Schema, Release, ProductVersion, Roots, Manifest, Selection, Runtime, Model, Shader, Count };
++inline std::array<std::atomic_bool, static_cast<std::size_t>(MochiReject::Count)> MochiWarnings {};
++inline bool RejectMochiOnce(MochiReject reason, const char* name, std::string_view found) noexcept
++{
++    if (!MochiWarnings[static_cast<std::size_t>(reason)].exchange(true, std::memory_order_relaxed))
++    {
++        // Diagnostics must not turn an ordinary asset rejection into an exception.
++        try { LOG_WARN("Mochizuki bildirimi reddedildi: {} (bulunan: {})", name, found); }
++        catch (...) {}
++    }
++    return false;
++}
+ inline bool PlainAssetEntry(const std::filesystem::path& path)
+ {
+ #ifdef _WIN32
+@@ -163,27 +187,44 @@ bool VerifyMochi(const std::filesystem::path& moduleRoot, const std::filesystem:
+             // Reparse rejection applies to the owned relative payload paths below.
+             return !root.empty() && root.is_absolute() && std::filesystem::is_directory(root);
+         };
+-        if (!rootReady(moduleRoot) || !rootReady(dataRoot) || !selection.valid) return false;
+-        if (!PlainRelative(dataRoot, ManifestPath)) return false;
++        if (!rootReady(moduleRoot) || !rootReady(dataRoot))
++            return RejectMochiOnce(MochiReject::Roots, "roots", moduleRoot.generic_string() + " | " + dataRoot.generic_string());
++        if (!selection.valid) return RejectMochiOnce(MochiReject::Selection, "selection", selection.reason);
++        if (!PlainRelative(dataRoot, ManifestPath))
++            return RejectMochiOnce(MochiReject::Manifest, "manifest", (dataRoot / ManifestPath).generic_string());
+         const auto manifest = Read(dataRoot / ManifestPath);
+-        if (!manifest.at("schema").is_number_integer() || manifest.at("schema") != 1 || manifest.at("release") != "H024" ||
+-            manifest.value("product_version", std::string{}) != "1.1") return false;
++        if (!manifest.contains("schema") || !manifest.at("schema").is_number_integer() || manifest.at("schema") != 1)
++            return RejectMochiOnce(MochiReject::Schema, "schema", manifest.contains("schema") ? manifest.at("schema").dump() : "missing");
++        if (!manifest.contains("release") || manifest.at("release") != "H024")
++            return RejectMochiOnce(MochiReject::Release, "release", manifest.contains("release") ? manifest.at("release").dump() : "missing");
++        if (manifest.contains("product_version") && !manifest.at("product_version").is_string())
++            return RejectMochiOnce(MochiReject::ProductVersion, "product_version", manifest.at("product_version").dump());
++        if (!ProductVersionAccepted(manifest.value("product_version", std::string{})))
++            return RejectMochiOnce(MochiReject::ProductVersion, "product_version", manifest.value("product_version", std::string{}));
+         const auto runtimes = Pins(manifest.at("runtime_files"));
+         const auto models = Pins(manifest.at("model_files"));
+-        if(selection.weights.empty() && !selection.native)return false;
++        if(selection.weights.empty() && !selection.native)
++            return RejectMochiOnce(MochiReject::Model, "model_digest", "empty selected weights");
+         return ForEachPayload(selection,[&](AssetGroup group,const std::string& path,std::uint64_t bytes,std::string_view sha){
+             const auto& entries=group==AssetGroup::Model?models:runtimes;
+             const auto item=entries.find(Lower(path));
++            const auto reason = group==AssetGroup::Runtime ? MochiReject::Runtime :
++                                group==AssetGroup::Model ? MochiReject::Model : MochiReject::Shader;
++            const char* name = group==AssetGroup::Runtime ? "runtime_dll" :
++                               group==AssetGroup::Model ? "model_digest" : "shader_mask";
+             if(item==entries.end() || (bytes && bytes!=item->second.bytes) ||
+-               (group!=AssetGroup::Runtime && sha!=item->second.sha256))return false;
++               (group!=AssetGroup::Runtime && sha!=item->second.sha256))
++                return RejectMochiOnce(reason, name, path + ": manifest pin mismatch");
+             const auto& root=group==AssetGroup::Runtime?moduleRoot:dataRoot;
+             const auto relative=Relative(path);
+             const auto file=root/relative;
+-            return PlainRelative(root,relative) && std::filesystem::is_regular_file(file) &&
+-                std::filesystem::file_size(file)==item->second.bytes && verify(file,item->second.bytes,item->second.sha256);
++            if (!(PlainRelative(root,relative) && std::filesystem::is_regular_file(file) &&
++                  std::filesystem::file_size(file)==item->second.bytes && verify(file,item->second.bytes,item->second.sha256)))
++                return RejectMochiOnce(reason, name, path + ": payload validation failed");
++            return true;
+         });
+     }
+-    catch (const std::exception&) { return false; }
++    catch (const std::exception& error) { return RejectMochiOnce(MochiReject::Manifest, "manifest", error.what()); }
+ }
+ 
+ template<class Verify>
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A1/targeted.json b/docs/superpowers/evidence/2026-12-01-116/A1/targeted.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae5584d415016cf08fb02eef052bab1dd6846bab
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A1/targeted.json
+@@ -0,0 +1,253 @@
++{
++  "item": "A1",
++  "status": "candidate",
++  "red": {
++    "item": "A1",
++    "passed": false,
++    "source_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++    "source_sha256": {
++      "OptiScaler/dlssnr/backend/NrEngineAssets.h": "0071480ef92c003f96366b136e54bb71d0afddd30c220916fde2d4961e4170c8",
++      "OptiScaler/dlssnr/backend/NrAssetModelSelection.h": "6d3afaa92b76e1985ceda5af89fce3ebe771d78f7078200c7a8fc1eaaf3a2d4f",
++      "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsWin.h": "f1c102ee084f90c4298e9efcafa5f6d0d8dc3b9ed4b8d15c40a4db9e33bd7198",
++      "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsStore.h": "8e2faafcd6921b92c0f12572acd633870f22ef898f0e0991ebf9a35246f6447a",
++      "OptiScaler/dlssnr/backend/mochizuki_runtime/LemmylevniSettingsCore.h": "b42f83f9b2ea7bf75ee255f1bec3049109dccfd15d30dffe118f2fc78062b1e2",
++      "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiSettingsMigration.h": "b3de13cd215ae3f02be16492de79018acb44bad8da84db38f057cfbf3cee7690",
++      "OptiScaler/dlssnr/backend/MochizukiRenoKeys.inc": "3adfcdf1ea1f1afdf79e10ad83b4e73fb07c1794b46310714255be5e6bdc671c",
++      "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h": "f6878ec647e2d872c908e7611a2e2aabbb0e305bf241026ac69dd0e9e3e415b3",
++      "third_party/mochizuki/windows/src/core/nr_lemmy_fast.hpp": "e0a5285b163b9b5b0bd00bdc2a7b16ea9ec8281b8da763f42a84949536398159",
++      "OptiScaler/dlssnr/backend/NrMochiShaderFiles.h": "295456562f240cddeafeeb874d1e748ce84bb2a2a39796ce21d8c5cfa6fd0606",
++      "third_party/mochizuki/windows/src/core/nr_model_paths.hpp": "123d7400893f671222a2a2fbab6faa346f80aa5d93701f8fd56e25da7dd6e3f0"
++    },
++    "cases": [
++      {
++        "name": "legacy-control",
++        "exit": 0,
++        "passed": true,
++        "result": {
++          "actual": true,
++          "case": "manifest",
++          "passed": true,
++          "version": "1.1"
++        },
++        "log_sha256": "e650645730b711b0642087b2730cfe150f53245040326fca54dc58585bd4ae50"
++      },
++      {
++        "name": "installed-115",
++        "exit": 1,
++        "passed": false,
++        "result": {
++          "actual": false,
++          "case": "manifest",
++          "passed": false,
++          "version": "1.1.5"
++        },
++        "log_sha256": "47f7efdff83049becec7ca40b64f64b757a92c94615ecd5a429eccbc0d233ada"
++      }
++    ],
++    "installer_versions": [],
++    "asan_executed": true,
++    "ubsan_executed": true,
++    "leak_detection": false,
++    "windows_executed": false,
++    "physical_gpu_executed": false,
++    "scope": "Actual VerifyMochi with real small-file SHA-256; controlled valid model selection; shader-missing guard; two-TU and concurrent warning lifetime."
++  },
++  "green": {
++    "item": "A1",
++    "passed": true,
++    "source_revision": null,
++    "source_sha256": {
++      "OptiScaler/dlssnr/backend/NrEngineAssets.h": "39af413c3c1cea400a991ef7c5cceea6fc666ef6cfa12aad3a8abfd35a5a8b43"
++    },
++    "cases": [
++      {
++        "name": "legacy-control",
++        "exit": 0,
++        "passed": true,
++        "result": {
++          "actual": true,
++          "case": "manifest",
++          "passed": true,
++          "version": "1.1"
++        },
++        "log_sha256": "e650645730b711b0642087b2730cfe150f53245040326fca54dc58585bd4ae50"
++      },
++      {
++        "name": "installed-115",
++        "exit": 0,
++        "passed": true,
++        "result": {
++          "actual": true,
++          "case": "manifest",
++          "passed": true,
++          "version": "1.1.5"
++        },
++        "log_sha256": "65c5c4bb07e383f373a835676be5c86b3d3e6643f354985d96a036cc0c0b6c48"
++      },
++      {
++        "name": "version-unit",
++        "exit": 0,
++        "passed": true,
++        "result": {
++          "case": "versions",
++          "checks": [
++            {
++              "actual": true,
++              "expected": true,
++              "value": "1.1"
++            },
++            {
++              "actual": true,
++              "expected": true,
++              "value": "1.1.2"
++            },
++            {
++              "actual": true,
++              "expected": true,
++              "value": "1.1.5"
++            },
++            {
++              "actual": true,
++              "expected": true,
++              "value": "1.1.6"
++            },
++            {
++              "actual": true,
++              "expected": true,
++              "value": "1.1.10"
++            },
++            {
++              "actual": false,
++              "expected": false,
++              "value": ""
++            },
++            {
++              "actual": false,
++              "expected": false,
++              "value": "1.6.4"
++            },
++            {
++              "actual": false,
++              "expected": false,
++              "value": "1.10"
++            },
++            {
++              "actual": false,
++              "expected": false,
++              "value": "1.1."
++            },
++            {
++              "actual": false,
++              "expected": false,
++              "value": "1.1.x"
++            },
++            {
++              "actual": false,
++              "expected": false,
++              "value": "1.1.5a"
++            },
++            {
++              "actual": false,
++              "expected": false,
++              "value": "1.1.123456"
++            }
++          ],
++          "passed": true
++        },
++        "log_sha256": "c2d94a9577eca24891cb2c979390540652a1829f2ab0aae7906be67c9a699656"
++      },
++      {
++        "name": "once-diagnostics",
++        "exit": 0,
++        "passed": true,
++        "result": {
++          "case": "diagnostics",
++          "concurrent_rejections": 12,
++          "passed": true,
++          "two_translation_units": true,
++          "warning_counts": {
++            "model_digest": 1,
++            "product_version": 1,
++            "release": 1,
++            "runtime_dll": 1,
++            "schema": 1,
++            "shader_mask": 1
++          }
++        },
++        "log_sha256": "6a690cb927d8fa3f211954f423dd3636e5777b10c0e8b22201d1d62ae3569eca"
++      },
++      {
++        "name": "installer-transaction.ps1",
++        "exit": 0,
++        "passed": true,
++        "result": {
++          "actual": true,
++          "case": "manifest",
++          "passed": true,
++          "version": "1.1.6"
++        },
++        "log_sha256": "c183445ad8f55c3d9fbb2dd335f402eb1f4c2331c2d30fc8b46fb485e52b7cae"
++      },
++      {
++        "name": "installer-components.ps1",
++        "exit": 0,
++        "passed": true,
++        "result": {
++          "actual": true,
++          "case": "manifest",
++          "passed": true,
++          "version": "1.1.6"
++        },
++        "log_sha256": "c183445ad8f55c3d9fbb2dd335f402eb1f4c2331c2d30fc8b46fb485e52b7cae"
++      },
++      {
++        "name": "installer-v156-metadata.ps1",
++        "exit": 0,
++        "passed": true,
++        "result": {
++          "actual": true,
++          "case": "manifest",
++          "passed": true,
++          "version": "1.1.6"
++        },
++        "log_sha256": "c183445ad8f55c3d9fbb2dd335f402eb1f4c2331c2d30fc8b46fb485e52b7cae"
++      }
++    ],
++    "installer_versions": [
++      {
++        "script": "transaction.ps1",
++        "value": "1.1.6",
++        "script_sha256": "7df5823f4e80d2b52d8eb2be612fff800730551e793efc369274e51931af34f3"
++      },
++      {
++        "script": "components.ps1",
++        "value": "1.1.6",
++        "script_sha256": "09b9aea4be687539a3f8cd30e84f0b92df7e5862b924a7b6aed5c20c8e47e0b2"
++      },
++      {
++        "script": "v156-metadata.ps1",
++        "value": "1.1.6",
++        "script_sha256": "cb961dda6593618700b85e7c31f1580b81a4d1c624660109120cd1af668570e4"
++      }
++    ],
++    "asan_executed": true,
++    "ubsan_executed": true,
++    "leak_detection": false,
++    "windows_executed": false,
++    "physical_gpu_executed": false,
++    "scope": "Actual VerifyMochi with real small-file SHA-256; controlled valid model selection; shader-missing guard; two-TU and concurrent warning lifetime."
++  },
++  "predicate_cases": 12,
++  "warning_reasons": 6,
++  "installer_contracts": 3,
++  "cpu": "pending; exact-commit result will be stored in patch checkpoint",
++  "production_scope": [
++    "OptiScaler/dlssnr/backend/NrEngineAssets.h"
++  ],
++  "logging_fixture_boundaries_only": [
++    "tests/nr_engine_assets.cpp",
++    "packaging/v11/tests/receipt-validator.cpp",
++    "tests/mochizuki_storage_roots20.cpp.in",
++    "tests/nr_menu_real_platform.cpp.in"
++  ]
++}
+diff --git a/packaging/v11/tests/receipt-validator.cpp b/packaging/v11/tests/receipt-validator.cpp
+index 269c6007c5c1a3c106d86ec1810f710253a319e5..28fbe24a14a1ae8355dd4b47cb8bc3c5324ffbbe 100644
+--- a/packaging/v11/tests/receipt-validator.cpp
++++ b/packaging/v11/tests/receipt-validator.cpp
+@@ -1,3 +1,5 @@
++template<class... Args> inline void FixtureMochiWarn(const Args&...) {}
++#define LOG_WARN(...) FixtureMochiWarn(__VA_ARGS__)
+ #include "OptiScaler/dlssnr/backend/NrEngineAssets.h"
+ #include <openssl/evp.h>
+ #include <array>
+diff --git a/tests/mochi_manifest116.cpp b/tests/mochi_manifest116.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a3e4dfdb8ed87e88a402e764efa4ffec42d0bfb
+--- /dev/null
++++ b/tests/mochi_manifest116.cpp
+@@ -0,0 +1,64 @@
++#include "mochi_manifest116_fixture.h"
++#include <iostream>
++#include <thread>
++using namespace Manifest116;
++
++int main(int argc, char** argv)
++{
++    try {
++        if (argc < 3) throw std::runtime_error("mode and fixture root required");
++        const std::string mode = argv[1];
++        Fixture fixture(std::filesystem::absolute(argv[2]));
++        nlohmann::json result = {{"case",mode},{"passed",true}};
++        if (mode == "manifest") {
++            if (argc != 4) throw std::runtime_error("manifest version required");
++            fixture.manifest["product_version"] = argv[3]; fixture.Save();
++            const bool actual = fixture.Verify();
++            result["version"] = argv[3]; result["actual"] = actual; result["passed"] = actual;
++        }
++#if A1_HAS_ACCEPTOR
++        else if (mode == "versions") {
++            const std::pair<const char*,bool> cases[] = {{"1.1",true},{"1.1.2",true},{"1.1.5",true},
++                {"1.1.6",true},{"1.1.10",true},{"",false},{"1.6.4",false},{"1.10",false},
++                {"1.1.",false},{"1.1.x",false},{"1.1.5a",false},{"1.1.123456",false}};
++            result["checks"] = nlohmann::json::array();
++            for (const auto& [value, expected] : cases) {
++                const bool actual = Assets::ProductVersionAccepted(value);
++                result["checks"].push_back({{"value",value},{"expected",expected},{"actual",actual}});
++                if (actual != expected) result["passed"] = false;
++            }
++        }
++        else if (mode == "diagnostics") {
++            const auto good = fixture.manifest;
++            auto reject = [&] {
++                fixture.Save();
++                if (fixture.Verify() || PeerVerify(fixture.root, fixture.selection) ||
++                    Assets::VerifyMochi(fixture.root, fixture.selection, [](const auto& p, auto n, const auto& h) {
++                        return HashVerifier{}(p,n,h);
++                    })) result["passed"] = false;
++            };
++            fixture.manifest["schema"] = 2; reject();
++            fixture.manifest = good; fixture.manifest["release"] = "wrong"; reject();
++            fixture.manifest = good; fixture.manifest["product_version"] = "1.1.x"; reject();
++            std::vector<std::thread> threads;
++            for (int i = 0; i != 12; ++i) threads.emplace_back([&] { PeerVerify(fixture.root, fixture.selection); });
++            for (auto& thread : threads) thread.join();
++            fixture.manifest = good; fixture.manifest["runtime_files"][0]["sha256"] = std::string(64, '0'); reject();
++            fixture.manifest = good; fixture.manifest["model_files"][0]["sha256"] = std::string(64, '0'); reject();
++            fixture.manifest = good; fixture.selection.shaderMask = Assets::kMochiCommon; reject();
++            fixture.selection.shaderMask = 0; fixture.manifest = good; fixture.Save();
++            if (!fixture.Verify()) result["passed"] = false;
++            const char* expected[] = {"schema","release","product_version","runtime_dll","model_digest","shader_mask"};
++            for (const auto* name : expected) if (logs[name] != 1) result["passed"] = false;
++            if (logs.size() != 6 || !formatCorrect) result["passed"] = false;
++            result["warning_counts"] = logs; result["two_translation_units"] = true;
++            result["concurrent_rejections"] = 12;
++        }
++#endif
++        else throw std::runtime_error("unsupported case");
++        std::cout << result.dump() << '\n';
++        return result["passed"].get<bool>() ? 0 : 1;
++    } catch (const std::exception& error) {
++        std::cerr << error.what() << '\n'; return 2;
++    }
++}
+diff --git a/tests/mochi_manifest116_fixture.h b/tests/mochi_manifest116_fixture.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..c93b339fc26117f298986da3bde6ae0724047912
+--- /dev/null
++++ b/tests/mochi_manifest116_fixture.h
+@@ -0,0 +1,74 @@
++#pragma once
++#include <filesystem>
++#include <fstream>
++#include <map>
++#include <mutex>
++#include <string>
++#include <string_view>
++#include <vector>
++#include <openssl/sha.h>
++
++namespace Manifest116 {
++inline std::mutex logMutex;
++inline std::map<std::string, unsigned> logs;
++inline bool formatCorrect = true;
++inline void Warn(const char* format, std::string_view reason, std::string_view found)
++{
++    std::lock_guard lock(logMutex);
++    formatCorrect &= std::string(format) == "Mochizuki bildirimi reddedildi: {} (bulunan: {})";
++    (void)found;
++    ++logs[std::string(reason)];
++}
++inline std::string Hash(const std::string& bytes)
++{
++    unsigned char digest[SHA256_DIGEST_LENGTH];
++    SHA256(reinterpret_cast<const unsigned char*>(bytes.data()), bytes.size(), digest);
++    static constexpr char hex[] = "0123456789abcdef";
++    std::string result;
++    for (auto c : digest) { result += hex[c >> 4]; result += hex[c & 15]; }
++    return result;
++}
++inline std::string ReadBytes(const std::filesystem::path& path)
++{
++    std::ifstream file(path, std::ios::binary);
++    return {std::istreambuf_iterator<char>(file), {}};
++}
++inline void Write(const std::filesystem::path& path, const std::string& bytes)
++{
++    std::filesystem::create_directories(path.parent_path());
++    std::ofstream file(path, std::ios::binary); file << bytes;
++    if (!file.good()) throw std::runtime_error("fixture write failed");
++}
++struct HashVerifier {
++    bool operator()(const std::filesystem::path& path, std::uint64_t bytes, const std::string& sha) const
++    { return std::filesystem::file_size(path) == bytes && Hash(ReadBytes(path)) == sha; }
++};
++}
++#define LOG_WARN(...) ::Manifest116::Warn(__VA_ARGS__)
++#include "OptiScaler/dlssnr/backend/NrEngineAssets.h"
++
++namespace Manifest116 {
++namespace Assets = DlssNr::Backend::Assets;
++struct Fixture {
++    std::filesystem::path root;
++    Assets::ModelSelection selection;
++    nlohmann::json manifest;
++    explicit Fixture(std::filesystem::path path) : root(std::move(path))
++    {
++        const std::string runtime = "controlled runtime bytes", weight = "controlled model bytes";
++        Write(root / "MochizukiNrRuntime.dll", runtime);
++        Write(root / "dlssnr-amd/test-model.bin", weight);
++        selection.valid = true;
++        selection.shaderMask = 0; // This unit isolates receipt admission; the old asset suite covers real model masks.
++        selection.weights.push_back({"dlssnr-amd/test-model.bin", Hash(weight)});
++        manifest = {{"schema",1},{"release","H024"},{"product_version","1.1.6"},
++                    {"runtime_files", nlohmann::json::array({{{"path","MochizukiNrRuntime.dll"},
++                       {"bytes",runtime.size()},{"sha256",Hash(runtime)}}})},
++                    {"model_files", nlohmann::json::array({{{"path","dlssnr-amd/test-model.bin"},
++                       {"bytes",weight.size()},{"sha256",Hash(weight)}}})}};
++    }
++    void Save() const { Write(root / Assets::ManifestPath, manifest.dump()); }
++    bool Verify() const { return Assets::VerifyMochi(root, root, selection, HashVerifier{}); }
++};
++bool PeerVerify(const std::filesystem::path&, const Assets::ModelSelection&);
++}
+diff --git a/tests/mochi_manifest116_peer.cpp b/tests/mochi_manifest116_peer.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..09d64932a492e47d24a466be6ba974344a18cb2f
+--- /dev/null
++++ b/tests/mochi_manifest116_peer.cpp
+@@ -0,0 +1,9 @@
++#include "mochi_manifest116_fixture.h"
++namespace Manifest116 {
++bool PeerVerify(const std::filesystem::path& root, const Assets::ModelSelection& selection)
++{
++    return Assets::VerifyMochi(root, root, selection, [](const auto& path, auto size, const auto& sha) {
++        return HashVerifier{}(path, size, sha);
++    });
++}
++}
+diff --git a/tests/mochizuki_storage_roots20.cpp.in b/tests/mochizuki_storage_roots20.cpp.in
+index 2bd30266fc7f0435b66a341b662f8bdd8b1daa0b..6d98207ea827615d0b8672871228f87644f5f944 100644
+--- a/tests/mochizuki_storage_roots20.cpp.in
++++ b/tests/mochizuki_storage_roots20.cpp.in
+@@ -1,6 +1,8 @@
+ #include "OptiScaler/diagnostics/FaultEvidenceOperations.h"
+ // Actual production bodies are inserted by test_mochizuki_storage_roots20.py.
+ // Win32 module/COM/publication seams below own no path-selection algorithm.
++template<class... Args> inline void FixtureMochiWarn(const Args&...) {}
++#define LOG_WARN(...) FixtureMochiWarn(__VA_ARGS__)
+ #include "OptiScaler/dlssnr/backend/NrEngineAssets.h"
+ #include "OptiScaler/dlssnr/backend/mochizuki_runtime/MochizukiNrControls.h"
+ #include <memory>
+@@ -46,7 +48,6 @@ DWORD GetEnvironmentVariableW(const wchar_t*,wchar_t*,DWORD){return 0;}
+ template<class T> bool SetEnvironmentVariableW(const wchar_t*,T){return true;}
+ bool SetEnvironmentVariableA(const char*,const char*){return true;}
+ int _putenv(const char*){return 0;}
+-#define LOG_WARN(...) ((void)0)
+ #define LOG_ERROR(...) ((void)0)
+ struct GUID {uint32_t a;uint16_t b,c;uint8_t d[8];};
+ static constexpr GUID IID_IUnknown{};
+diff --git a/tests/nr_engine_assets.cpp b/tests/nr_engine_assets.cpp
+index a0605b9cc839f3d6585c68cb3e9f1394528e4519..2b6a6eaa540f9f39d112b069110d08a6e8db4f93 100644
+--- a/tests/nr_engine_assets.cpp
++++ b/tests/nr_engine_assets.cpp
+@@ -1,3 +1,5 @@
++template<class... Args> inline void FixtureMochiWarn(const Args&...) {}
++#define LOG_WARN(...) FixtureMochiWarn(__VA_ARGS__)
+ #include "../OptiScaler/dlssnr/backend/NrEngineAssets.h"
+ #include "../third_party/mochizuki/windows/src/core/nr_experimental_weights.hpp"
+ #include <cassert>
+diff --git a/tests/nr_menu_real_platform.cpp.in b/tests/nr_menu_real_platform.cpp.in
+index d93af2f1933950501b0e14c6200e5be085db03c4..65927fd78ac394e82e4dc8fe04d36859049dcb89 100644
+--- a/tests/nr_menu_real_platform.cpp.in
++++ b/tests/nr_menu_real_platform.cpp.in
+@@ -42,6 +42,7 @@ bool ReadFile(HANDLE handle,unsigned char* bytes,DWORD size,DWORD* count,void*){
+ #include "LemmylevniControls.h"
+ #include "ObservedNrOptions.h"
+ #include "MochizukiNativeSettingsMenu.h"
++#define LOG_WARN(...) FixtureLogInfo(__VA_ARGS__)
+ #include "NrEngineAssets.h"
+ constexpr DWORD GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT=2;
+ namespace lemmy::store {
+diff --git a/tests/test_mochi_manifest116.py b/tests/test_mochi_manifest116.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..098f2744ef03f1964d2e24fe7d7dcd4bd03d5755
+--- /dev/null
++++ b/tests/test_mochi_manifest116.py
+@@ -0,0 +1,123 @@
++#!/usr/bin/env python3
++"""Execute the real Mochi validator and installer-to-C++ version contract."""
++from pathlib import Path, PurePosixPath
++import argparse
++import hashlib
++import importlib.util
++import json
++import os
++import posixpath
++import re
++import shutil
++import subprocess
++
++ROOT = Path(__file__).resolve().parents[1]
++HEADER = 'OptiScaler/dlssnr/backend/NrEngineAssets.h'
++BASE = 'b885f390ef6a8266ad364555c2e809855eb46ef7'
++
++
++def sha(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def snapshot(repo, revision, destination):
++    """Copy the actual baseline header include graph, without changing production bodies."""
++    queue, seen = [HEADER], {}
++    while queue:
++        name = posixpath.normpath(queue.pop())
++        if name in seen:
++            continue
++        if name.startswith('../') or PurePosixPath(name).is_absolute():
++            raise RuntimeError('Header dependency escaped repository')
++        data = subprocess.check_output(['git','-C',str(repo),'show',revision+':'+name])
++        seen[name] = sha(data)
++        path = destination/name
++        path.parent.mkdir(parents=True, exist_ok=True)
++        path.write_bytes(data)
++        for include in re.findall(r'^\s*#\s*include\s*"([^"\n]+)"', data.decode(), re.M):
++            queue.append(posixpath.join(posixpath.dirname(name), include))
++    return seen
++
++
++def installer_versions(repo, package, out):
++    if package is None:
++        base = Path('/workspace/library-files/lemmylevni-1.1.5-20261130/package')
++        package = out/'installer-contract'
++        spec = importlib.util.spec_from_file_location('manifest116_installer',repo/'packaging/v116/installer.py')
++        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
++        names = ['installer/h024/'+x for x in ['transaction.ps1','components.ps1','v156-metadata.ps1',
++                 'diagnostics.ps1','layout.ps1']] + ['installer/tr-TR.json']
++        names += ['opennr/x86/'+x+'.dll' for x in ['dxgi','d3d9','opengl32']]
++        records = {}
++        for name in names:
++            data = (base/name).read_bytes(); target = package/name
++            target.parent.mkdir(parents=True,exist_ok=True); target.write_bytes(data)
++            records[name] = {'sha256':sha(data)}
++        module.apply(package, records, records, e5_included=False)
++    result = []
++    for name in ['transaction.ps1','components.ps1','v156-metadata.ps1']:
++        path = package/'installer/h024'/name
++        text = path.read_text(encoding='utf-8-sig')
++        pattern = (r"product_version\s*=\s*'([^']+)'" if name == 'transaction.ps1' else
++                   r"-NotePropertyName\s+product_version\s+-NotePropertyValue\s+'([^']+)'")
++        values = re.findall(pattern,text)
++        if len(values) != 1:
++            raise RuntimeError('Exactly one installer version assignment required: '+name)
++        result.append({'script':name,'value':values[0],'script_sha256':sha(path.read_bytes())})
++    return result
++
++
++def main():
++    ap = argparse.ArgumentParser(description=__doc__)
++    ap.add_argument('--repo',type=Path,default=ROOT)
++    ap.add_argument('--out',type=Path,required=True)
++    ap.add_argument('--revision',help='Read the actual prior header graph from this commit')
++    ap.add_argument('--red',action='store_true',help='Run legacy positive control and the required 1.1.5 regression')
++    ap.add_argument('--package',type=Path,help='Read the three scripts from the final assembled package')
++    args = ap.parse_args(); repo,out = args.repo.resolve(),args.out.resolve()
++    if out.exists() or out.is_relative_to(repo):
++        ap.error('Output must be new and outside source')
++    out.mkdir(parents=True)
++    include = out/'snapshot' if args.revision else repo
++    sources = snapshot(repo,args.revision,include) if args.revision else {HEADER:sha((repo/HEADER).read_bytes())}
++    present = 'inline bool ProductVersionAccepted(' in (include/HEADER).read_text()
++    executable = out/'manifest116'
++    command = ['c++','-std=c++20','-O1','-g','-Wall','-Wextra','-Werror','-Wno-misleading-indentation',
++               '-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer',
++               '-DA1_HAS_ACCEPTOR='+str(int(present)),'-I'+str(include),'-I'+str(repo/'external/nlohmann'),
++               str(repo/'tests/mochi_manifest116.cpp'),str(repo/'tests/mochi_manifest116_peer.cpp'),
++               '-pthread','-lcrypto','-o',str(executable)]
++    built = subprocess.run(command,capture_output=True,text=True)
++    (out/'compile.log').write_text(built.stdout+built.stderr)
++    (out/'compile-command.json').write_text(json.dumps(command,indent=2))
++    if built.returncode:
++        raise RuntimeError('Fixture compilation failed; see compile.log')
++    env = dict(os.environ,ASAN_OPTIONS='detect_leaks=0',LSAN_OPTIONS='detect_leaks=0')
++    cases = [('legacy-control',['manifest','1.1']),('installed-115',['manifest','1.1.5'])]
++    versions = []
++    if not args.red:
++        if not present:
++            raise RuntimeError('ProductVersionAccepted missing')
++        cases += [('version-unit',['versions']),('once-diagnostics',['diagnostics'])]
++        versions = installer_versions(repo,args.package,out)
++        cases += [('installer-'+row['script'],['manifest',row['value']]) for row in versions]
++    rows = []
++    for name,arguments in cases:
++        cmd = [str(executable),arguments[0],str(out/('files-'+name)),*arguments[1:]]
++        ran = subprocess.run(cmd,capture_output=True,text=True,env=env)
++        (out/(name+'.log')).write_text(ran.stdout+ran.stderr)
++        result = json.loads(ran.stdout) if ran.stdout.strip() else {}
++        rows.append({'name':name,'exit':ran.returncode,'passed':ran.returncode==0 and result.get('passed') is True,
++                     'result':result,'log_sha256':sha((ran.stdout+ran.stderr).encode())})
++    report = {'item':'A1','passed':all(x['passed'] for x in rows),'source_revision':args.revision,
++              'source_sha256':sources,'cases':rows,'installer_versions':versions,'asan_executed':True,
++              'ubsan_executed':True,'leak_detection':False,'windows_executed':False,'physical_gpu_executed':False,
++              'scope':'Actual VerifyMochi with real small-file SHA-256; controlled valid model selection; shader-missing guard; two-TU and concurrent warning lifetime.'}
++    (out/'results.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
++    executable.unlink()
++    print(json.dumps({'passed':report['passed'],'cases':len(rows),'failed':[x['name'] for x in rows if not x['passed']]}))
++    return 0 if report['passed'] else 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
