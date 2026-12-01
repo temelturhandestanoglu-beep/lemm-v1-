@@ -44,7 +44,7 @@ struct F5LegacyFlow {
 struct Context {
     // @AUTO_MEMBERS@
  F5LegacyFlow* f5Flow=nullptr;LG::FrameStamp lastGuideFrame{};LG::Decision lastGuideSafety{};
- bool lastUsesF5=false,lastMfgEligible=false,stopped=false,lastFlowValid=true,lastReset=false,lastBridgeReset=true;
+ bool lastUsesF5=false,lastMfgEligible=false,stopped=false,lastFlowValid=true,lastDepthReal=true,lastReset=false,lastBridgeReset=true;
  bool lastGuideDepthReversed=false,guideLayoutKnown=false,lastNativeGuideLayout=false;
  bool pipelined=true;
  UINT lastGuideWidth=0,lastGuideHeight=0,lastOutputWidth=0,lastOutputHeight=0;
