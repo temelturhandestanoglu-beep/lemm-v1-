@@ -1,0 +1,1116 @@
+From 8a602c3057f766f2ecd71764887619c24d41619b Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 11:22:53 +0300
+Subject: [PATCH] A7: make installer history comparison locale invariant
+
+Use ASCII case folding only for the fixed installer history component.
+Preserve general case conversion, Daniel exclusion and Streamline routing.
+
+Fix independent review I1: real Turkish LC_CTYPE selected the forbidden
+uppercase history DLL in the first candidate. Actual-body real-filesystem
+RED has 5 failing locale cases; final GREEN passes all 6 locale cases,
+36 locale assertions, 38 previous filesystem cases and 4 NGX controls.
+This is the second and final production attempt. No upstream code port.
+---
+ OptiScaler/Util.cpp                           |   7 +-
+ .../2026-12-01-116/A7/locale-fix.json         | 856 ++++++++++++++++++
+ .../evidence/2026-12-01-116/A7/report.md      |  38 +
+ tests/ngx_history_discovery_cases.py          |  62 +-
+ tests/test_ngx_bootstrap_payload.py           |  21 +-
+ 5 files changed, 975 insertions(+), 9 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A7/locale-fix.json
+
+diff --git a/OptiScaler/Util.cpp b/OptiScaler/Util.cpp
+index cfe53a949cee2cf95db5d5a95253bb8bc1601614..a71f955d05da1e1c54b5b3a8035928cc950278c8 100644
+--- a/OptiScaler/Util.cpp
++++ b/OptiScaler/Util.cpp
+@@ -602,7 +602,12 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
+         for (const auto& component : path)
+         {
+             auto name = component.wstring();
+-            to_lower_in_place(name);
++            // The installer uses the same ASCII identifier in every locale.
++            for (auto& letter : name)
++            {
++                if (letter >= L'A' && letter <= L'Z')
++                    letter = static_cast<wchar_t>(letter - L'A' + L'a');
++            }
+             if (name == L"lemmylevni-h024-history")
+                 return true;
+         }
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A7/locale-fix.json b/docs/superpowers/evidence/2026-12-01-116/A7/locale-fix.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a3ca4e8b63688d8274583bca2aa879052774539
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A7/locale-fix.json
+@@ -0,0 +1,856 @@
++{
++  "schema": 1,
++  "reviewed_candidate": "0773bdd1697b1a32ed86c5214ffcea5dd899efa8",
++  "reviewed_candidate_tree": "0f28697832cc3af08031d9cb677a0f0b1a0ee890",
++  "production_attempts": 2,
++  "attempt_1": {
++    "compile_exit_code": 0,
++    "runner_exit_code": 1,
++    "compile_command": [
++      "c++",
++      "-std=c++23",
++      "-fsanitize=undefined",
++      "-fno-sanitize-recover=all",
++      "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap.cpp",
++      "-o",
++      "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap"
++    ],
++    "unit_sha256": "d5c23d32ed762af4ca8c000ad1662d1e8c8108539e6c0523b2511e14de348023",
++    "production_sha256": {
++      "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
++      "DISCOVERY": "4fe85345b92437999b10c89732f8a266129ace698f315762cba5d2be5fd0d298",
++      "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
++      "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
++      "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
++      "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
++      "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
++      "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
++      "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
++    },
++    "discovery_replacement": {
++      "original": "std::filesystem::directory_iterator(",
++      "observer": "ObserveDirectoryOpen(",
++      "count": 1
++    },
++    "locale_setup": {
++      "list_exit_code": 0,
++      "installed": true,
++      "list_stderr": ""
++    },
++    "legacy_ngx_cases_equal": 4,
++    "existing_history_cases_equal": 38,
++    "existing_history_assertions_passed": 190,
++    "locale_cases_passed": 1,
++    "locale_assertions_passed": 18,
++    "locale_cases_total": 6,
++    "locale_assertions_total": 36,
++    "forbidden_opens": 7
++  },
++  "attempt_2": {
++    "compile_exit_code": 0,
++    "runner_exit_code": 0,
++    "compile_command": [
++      "c++",
++      "-std=c++23",
++      "-fsanitize=undefined",
++      "-fno-sanitize-recover=all",
++      "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap.cpp",
++      "-o",
++      "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap"
++    ],
++    "unit_sha256": "1c14ccc158ba01b066864e21101aad65743b93ae1bf23a12440cbe5484b971f1",
++    "production_sha256": {
++      "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
++      "DISCOVERY": "87861156fc09d4b244278a8e7683c46ba8de04b509bf2102c5fb825fe582d68b",
++      "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
++      "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
++      "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
++      "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
++      "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
++      "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
++      "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
++    },
++    "discovery_replacement": {
++      "original": "std::filesystem::directory_iterator(",
++      "observer": "ObserveDirectoryOpen(",
++      "count": 1
++    },
++    "locale_setup": {
++      "list_exit_code": 0,
++      "installed": true,
++      "list_stderr": ""
++    },
++    "legacy_ngx_cases_equal": 4,
++    "existing_history_cases_equal": 38,
++    "existing_history_assertions_passed": 190,
++    "locale_cases_passed": 6,
++    "locale_assertions_passed": 36,
++    "locale_cases_total": 6,
++    "locale_assertions_total": 36,
++    "forbidden_opens": 0
++  },
++  "locale_cases": [
++    {
++      "case": "c-bfs",
++      "expected": {
++        "path": null,
++        "content": "",
++        "forbidden": [
++          "LEMMYLEVNI-H024-HISTORY"
++        ],
++        "opens_starting_with": [
++          "."
++        ],
++        "opens_required": [],
++        "opens_once": [],
++        "no_opens": false
++      },
++      "attempt_1": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
++          "/tmp/ngx-history-312lcwr1/outer/fixture",
++          "history-search",
++          ".",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "C"
++        ],
++        "ctype_requested": "C",
++        "ctype_active": [
++          "C"
++        ],
++        "lowercase_I": [
++          "105"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": true,
++          "file_identity": true,
++          "history_never_opened": true,
++          "ordinary_traversal": true,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "<none>"
++          ],
++          "content": [
++            ""
++          ],
++          "opened": [
++            "."
++          ],
++          "forbidden_opens": []
++        },
++        "stdout": "locale=C\nlowercase_I=105\nopened=.\nselected=<none>\ncontent=\n",
++        "stderr": ""
++      },
++      "attempt_2": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
++          "/tmp/ngx-history-xin03djq/outer/fixture",
++          "history-search",
++          ".",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "C"
++        ],
++        "ctype_requested": "C",
++        "ctype_active": [
++          "C"
++        ],
++        "lowercase_I": [
++          "105"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": true,
++          "file_identity": true,
++          "history_never_opened": true,
++          "ordinary_traversal": true,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "<none>"
++          ],
++          "content": [
++            ""
++          ],
++          "opened": [
++            "."
++          ],
++          "forbidden_opens": []
++        },
++        "stdout": "locale=C\nlowercase_I=105\nopened=.\nselected=<none>\ncontent=\n",
++        "stderr": ""
++      }
++    },
++    {
++      "case": "turkish-bfs",
++      "expected": {
++        "path": null,
++        "content": "",
++        "forbidden": [
++          "LEMMYLEVNI-H024-HISTORY"
++        ],
++        "opens_starting_with": [
++          "."
++        ],
++        "opens_required": [],
++        "opens_once": [],
++        "no_opens": false
++      },
++      "attempt_1": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
++          "/tmp/ngx-history-tqor1kil/outer/fixture",
++          "history-search",
++          ".",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": false,
++          "file_identity": false,
++          "history_never_opened": false,
++          "ordinary_traversal": true,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll"
++          ],
++          "content": [
++            "backup"
++          ],
++          "opened": [
++            ".",
++            "LEMMYLEVNI-H024-HISTORY"
++          ],
++          "forbidden_opens": [
++            "LEMMYLEVNI-H024-HISTORY"
++          ]
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=.\nopened=LEMMYLEVNI-H024-HISTORY\nselected=LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll\ncontent=backup\n",
++        "stderr": ""
++      },
++      "attempt_2": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
++          "/tmp/ngx-history-2d3xo04q/outer/fixture",
++          "history-search",
++          ".",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": true,
++          "file_identity": true,
++          "history_never_opened": true,
++          "ordinary_traversal": true,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "<none>"
++          ],
++          "content": [
++            ""
++          ],
++          "opened": [
++            "."
++          ],
++          "forbidden_opens": []
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=.\nselected=<none>\ncontent=\n",
++        "stderr": ""
++      }
++    },
++    {
++      "case": "turkish-direct",
++      "expected": {
++        "path": null,
++        "content": "",
++        "forbidden": [
++          "LEMMYLEVNI-H024-HISTORY"
++        ],
++        "opens_starting_with": [
++          "."
++        ],
++        "opens_required": [],
++        "opens_once": [],
++        "no_opens": false
++      },
++      "attempt_1": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
++          "/tmp/ngx-history-sic2cgov/outer/fixture",
++          "history-search",
++          ".",
++          "LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": false,
++          "file_identity": false,
++          "history_never_opened": true,
++          "ordinary_traversal": false,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll"
++          ],
++          "content": [
++            "backup"
++          ],
++          "opened": [],
++          "forbidden_opens": []
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nselected=LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll\ncontent=backup\n",
++        "stderr": ""
++      },
++      "attempt_2": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
++          "/tmp/ngx-history-vidq6phs/outer/fixture",
++          "history-search",
++          ".",
++          "LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": true,
++          "file_identity": true,
++          "history_never_opened": true,
++          "ordinary_traversal": true,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "<none>"
++          ],
++          "content": [
++            ""
++          ],
++          "opened": [
++            "."
++          ],
++          "forbidden_opens": []
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=.\nselected=<none>\ncontent=\n",
++        "stderr": ""
++      }
++    },
++    {
++      "case": "turkish-history-start-root",
++      "expected": {
++        "path": null,
++        "content": "",
++        "forbidden": [
++          "LEMMYLEVNI-H024-HISTORY"
++        ],
++        "opens_starting_with": [],
++        "opens_required": [],
++        "opens_once": [],
++        "no_opens": true
++      },
++      "attempt_1": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
++          "/tmp/ngx-history-e2pluzel/outer/fixture",
++          "history-search",
++          "LEMMYLEVNI-H024-HISTORY",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": false,
++          "file_identity": false,
++          "history_never_opened": false,
++          "ordinary_traversal": false,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "LEMMYLEVNI-H024-HISTORY/deep/nvngx_dlss.dll"
++          ],
++          "content": [
++            "backup"
++          ],
++          "opened": [
++            "LEMMYLEVNI-H024-HISTORY",
++            "LEMMYLEVNI-H024-HISTORY/deep"
++          ],
++          "forbidden_opens": [
++            "LEMMYLEVNI-H024-HISTORY",
++            "LEMMYLEVNI-H024-HISTORY/deep"
++          ]
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=LEMMYLEVNI-H024-HISTORY\nopened=LEMMYLEVNI-H024-HISTORY/deep\nselected=LEMMYLEVNI-H024-HISTORY/deep/nvngx_dlss.dll\ncontent=backup\n",
++        "stderr": ""
++      },
++      "attempt_2": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
++          "/tmp/ngx-history-gpp9hkvx/outer/fixture",
++          "history-search",
++          "LEMMYLEVNI-H024-HISTORY",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": true,
++          "file_identity": true,
++          "history_never_opened": true,
++          "ordinary_traversal": true,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "<none>"
++          ],
++          "content": [
++            ""
++          ],
++          "opened": [],
++          "forbidden_opens": []
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nselected=<none>\ncontent=\n",
++        "stderr": ""
++      }
++    },
++    {
++      "case": "turkish-fallback",
++      "expected": {
++        "path": "outer/game/plugins/ngx/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "forbidden": [
++          "outer/game/LEMMYLEVNI-H024-HISTORY"
++        ],
++        "opens_starting_with": [
++          "outer/game/project/start/leaf",
++          "outer/game"
++        ],
++        "opens_required": [
++          "outer/game/plugins/ngx"
++        ],
++        "opens_once": [],
++        "no_opens": false
++      },
++      "attempt_1": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
++          "/tmp/ngx-history-8unt4qab/outer/fixture",
++          "history-search",
++          "outer/game/project/start/leaf",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": false,
++          "file_identity": false,
++          "history_never_opened": false,
++          "ordinary_traversal": false,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "outer/game/LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll"
++          ],
++          "content": [
++            "backup"
++          ],
++          "opened": [
++            "outer/game/project/start/leaf",
++            "outer/game",
++            "outer/game/plugins",
++            "outer/game/LEMMYLEVNI-H024-HISTORY"
++          ],
++          "forbidden_opens": [
++            "outer/game/LEMMYLEVNI-H024-HISTORY"
++          ]
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=outer/game/project/start/leaf\nopened=outer/game\nopened=outer/game/plugins\nopened=outer/game/LEMMYLEVNI-H024-HISTORY\nselected=outer/game/LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll\ncontent=backup\n",
++        "stderr": ""
++      },
++      "attempt_2": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
++          "/tmp/ngx-history-oqmhagcv/outer/fixture",
++          "history-search",
++          "outer/game/project/start/leaf",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": true,
++          "file_identity": true,
++          "history_never_opened": true,
++          "ordinary_traversal": true,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "outer/game/plugins/ngx/nvngx_dlss.dll"
++          ],
++          "content": [
++            "ordinary SDK"
++          ],
++          "opened": [
++            "outer/game/project/start/leaf",
++            "outer/game",
++            "outer/game/plugins",
++            "outer/game/project",
++            "outer/game/plugins/ngx"
++          ],
++          "forbidden_opens": []
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=outer/game/project/start/leaf\nopened=outer/game\nopened=outer/game/plugins\nopened=outer/game/project\nopened=outer/game/plugins/ngx\nselected=outer/game/plugins/ngx/nvngx_dlss.dll\ncontent=ordinary SDK\n",
++        "stderr": ""
++      }
++    },
++    {
++      "case": "turkish-history-fallback-root",
++      "expected": {
++        "path": null,
++        "content": "",
++        "forbidden": [
++          "LEMMYLEVNI-H024-HISTORY"
++        ],
++        "opens_starting_with": [],
++        "opens_required": [],
++        "opens_once": [],
++        "no_opens": true
++      },
++      "attempt_1": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-1-red/ngx-bootstrap",
++          "/tmp/ngx-history-r9i5iuc2/outer/fixture",
++          "history-search",
++          "LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": false,
++          "file_identity": false,
++          "history_never_opened": false,
++          "ordinary_traversal": false,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "LEMMYLEVNI-H024-HISTORY/outer/game/plugins/nvngx_dlss.dll"
++          ],
++          "content": [
++            "backup"
++          ],
++          "opened": [
++            "LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf",
++            "LEMMYLEVNI-H024-HISTORY/outer/game",
++            "LEMMYLEVNI-H024-HISTORY/outer/game/plugins"
++          ],
++          "forbidden_opens": [
++            "LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf",
++            "LEMMYLEVNI-H024-HISTORY/outer/game",
++            "LEMMYLEVNI-H024-HISTORY/outer/game/plugins"
++          ]
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nopened=LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf\nopened=LEMMYLEVNI-H024-HISTORY/outer/game\nopened=LEMMYLEVNI-H024-HISTORY/outer/game/plugins\nselected=LEMMYLEVNI-H024-HISTORY/outer/game/plugins/nvngx_dlss.dll\ncontent=backup\n",
++        "stderr": ""
++      },
++      "attempt_2": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/locale-attempt-2-green/ngx-bootstrap",
++          "/tmp/ngx-history-yq94jwqe/outer/fixture",
++          "history-search",
++          "LEMMYLEVNI-H024-HISTORY/outer/game/project/start/leaf",
++          "nvngx_dlss.dll",
++          "default",
++          "XeFG",
++          "tr_TR.utf8"
++        ],
++        "ctype_requested": "tr_TR.utf8",
++        "ctype_active": [
++          "tr_TR.utf8"
++        ],
++        "lowercase_I": [
++          "305"
++        ],
++        "probe_exit_code": 0,
++        "checks": {
++          "probe_exited": true,
++          "selected_path": true,
++          "file_identity": true,
++          "history_never_opened": true,
++          "ordinary_traversal": true,
++          "ctype_active": true
++        },
++        "observed": {
++          "path": [
++            "<none>"
++          ],
++          "content": [
++            ""
++          ],
++          "opened": [],
++          "forbidden_opens": []
++        },
++        "stdout": "locale=tr_TR.utf8\nlowercase_I=305\nselected=<none>\ncontent=\n",
++        "stderr": ""
++      }
++    }
++  ],
++  "changed_sha256": {
++    "OptiScaler/Util.cpp": {
++      "attempt_1_sha256": "2d7a9bdb73b1b0ed11f6d3690360a845e3d85060cafc16c0b3513057d3b1261e",
++      "attempt_2_sha256": "5b784d4c222631efa16e2aedef5f1f8360dbe508571bd89b50c783aa3f42be6f"
++    },
++    "tests/test_ngx_bootstrap_payload.py": {
++      "attempt_1_sha256": "3aff9b34651874f4b9f8ee41f8abec30fcf5cb26733fa801f343773f79f97655",
++      "attempt_2_sha256": "bcbb6e016483c16633ce8ff19c7b1f7d1bb09f3c485ec16c65fcac7a2bf65453"
++    },
++    "tests/ngx_history_discovery_cases.py": {
++      "attempt_1_sha256": "454bc7c9574a83c1530e2e2907ed5ef1a68cb1d9977f4f6e48d77da131e80445",
++      "attempt_2_sha256": "54379468d190e69d1f7daa309b40e69a222720972fec97e27580bc6470254256"
++    }
++  },
++  "reviewer_initial_reproduction": {
++    "compile_command": [
++      "c++",
++      "-std=c++23",
++      "-fsanitize=undefined",
++      "-fno-sanitize-recover=all",
++      "/tmp/lemmylevni116-evidence/A7/review-locale/fixture.cpp",
++      "-o",
++      "/tmp/lemmylevni116-evidence/A7/review-locale/fixture"
++    ],
++    "compile_exit": 0,
++    "saved_green_unit_sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c",
++    "derived_fixture_sha256": "41caf92954c932333ac912fc6f26fc37d7c94710ca2956f26fc4a089255636c5",
++    "records": {
++      "C": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/review-locale/fixture",
++          "/tmp/ngx-review-locale-ybtrvh5n/outer/fixture",
++          "history-search",
++          ".",
++          "nvngx_dlss.dll",
++          "include",
++          "XeFG"
++        ],
++        "LC_ALL": "C",
++        "exit": 0,
++        "stdout": "locale=C\nopened=.\nselected=<none>\ncontent=\n",
++        "stderr": ""
++      },
++      "tr_TR.utf8": {
++        "command": [
++          "/tmp/lemmylevni116-evidence/A7/review-locale/fixture",
++          "/tmp/ngx-review-locale-ybtrvh5n/outer/fixture",
++          "history-search",
++          ".",
++          "nvngx_dlss.dll",
++          "include",
++          "XeFG"
++        ],
++        "LC_ALL": "tr_TR.utf8",
++        "exit": 0,
++        "stdout": "locale=tr_TR.utf8\nopened=.\nopened=LEMMYLEVNI-H024-HISTORY\nselected=LEMMYLEVNI-H024-HISTORY/nvngx_dlss.dll\ncontent=rollback\n",
++        "stderr": ""
++      }
++    }
++  },
++  "helper_sha256": {
++    "attempt_1": "a85e3c939702f8266c81b4facc9742f6e94cd7517c55201e047a4ac61dcc8edb",
++    "attempt_2": "fa693b6e7778fd43f3dab97898e5f848d3f747c6ca15b58241251aec536cb3ab"
++  },
++  "test_fragments_sha256": {
++    "history_probe": "63d33a8170daf1245b2ed90c0ad5a66613cfa6151548125c84728e30156ec2ea",
++    "iterator_observer": "87e264196832e112f1cf76a38e7eab2dfd5958e9e84cbfe74f14b69d52a98a1f"
++  },
++  "exact_remaining_util_cpp_equal": true,
++  "other_production_fragments_equal": 8,
++  "previous_raw_receipt_verified": true,
++  "raw_evidence": {
++    "root": "/tmp/lemmylevni116-evidence/A7",
++    "files": [
++      {
++        "path": "review-locale/C.log",
++        "bytes": 43,
++        "sha256": "44ebf799a347766f9276002245a574dd6dfa2797969c3bf41e7fa1379c6cf24d"
++      },
++      {
++        "path": "review-locale/tr_TR.utf8.log",
++        "bytes": 123,
++        "sha256": "c781ac11a5cc5b8bedeab98b5c49cd55c39b95614a52669f62e86ef0fb45bf56"
++      },
++      {
++        "path": "review-locale/fixture.cpp",
++        "bytes": 19199,
++        "sha256": "41caf92954c932333ac912fc6f26fc37d7c94710ca2956f26fc4a089255636c5"
++      },
++      {
++        "path": "review-locale/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "review-locale/results.json",
++        "bytes": 1366,
++        "sha256": "8835b1eefee4d3349ca7e912a07222928b34adf585fd58ef9aa0c2ce62661d2e"
++      },
++      {
++        "path": "locale-attempt-1-red/ngx-bootstrap.cpp",
++        "bytes": 19412,
++        "sha256": "d5c23d32ed762af4ca8c000ad1662d1e8c8108539e6c0523b2511e14de348023"
++      },
++      {
++        "path": "locale-attempt-1-red/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "locale-attempt-1-red/runner.log",
++        "bytes": 865,
++        "sha256": "80a1834ea9c6762f1d2af2e7f80b0a85cf52487f8f56b670f7367bcaded181e0"
++      },
++      {
++        "path": "locale-attempt-1-red/results.json",
++        "bytes": 64918,
++        "sha256": "b614ecf033bb9b727b9e67f0191574b37d4a7f7af3d9e8517c2aa0d0ccb9624f"
++      },
++      {
++        "path": "locale-attempt-2-green/ngx-bootstrap.cpp",
++        "bytes": 19645,
++        "sha256": "1c14ccc158ba01b066864e21101aad65743b93ae1bf23a12440cbe5484b971f1"
++      },
++      {
++        "path": "locale-attempt-2-green/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "locale-attempt-2-green/runner.log",
++        "bytes": 431,
++        "sha256": "24db9ed9227e15d4d4a74474cab3cb236eed2156f6f1fb850276e195538a2ad8"
++      },
++      {
++        "path": "locale-attempt-2-green/results.json",
++        "bytes": 63769,
++        "sha256": "065e29a1b26a8dce870cd95ec6b47a99f253878372e79a0901e6b0a786d63c18"
++      }
++    ],
++    "file_count": 13,
++    "bytes": 189771,
++    "largest_file": 64918
++  },
++  "windows_executed": false,
++  "gpu_executed": false,
++  "game_executed": false
++}
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A7/report.md b/docs/superpowers/evidence/2026-12-01-116/A7/report.md
+index 929d57b670a8757f5452da62c1bdf0651c9f7833..9fa1bc78f6ec51bd9ee3ee9569d8e86442b19abe 100644
+--- a/docs/superpowers/evidence/2026-12-01-116/A7/report.md
++++ b/docs/superpowers/evidence/2026-12-01-116/A7/report.md
+@@ -77,3 +77,41 @@ Sabit Daniel kaynakları `pinned=$(mktemp -d /tmp/lemmylevni-a7-daniel-pinned.XX
+ | `tests/ngx_history_discovery_cases.py` | `454bc7c9574a83c1530e2e2907ed5ef1a68cb1d9977f4f6e48d77da131e80445` |
+ 
+ Kabul edilen taban ve 1.1.5 `Util.cpp` SHA-256 değeri `b5bafd4e2155cac66d85e7568d1908b43c9fb2de076cd790b298c1ba9510e936`. Ham kanıt 40 dosyada 596.592 bayt, en büyük dosya 138.144 bayt. Altı üretilen test ikilisi kaldırıldı. Tüm ham günlükler, JSON ve derlenen kaynak türetimleri duruyor. İzlenecek `docs/superpowers/evidence/2026-12-01-116/A7/targeted.json` 44.928 bayt ve SHA-256 `be3a6f1edd3719371ea43828427794cbf8f2e7e6c2a94658e094d4e9667c36da`. Ham dosyaların her biri için boyut ve SHA-256 bu kayıtta yer alır.
++
++## I1 — Türkçe karakter yereli ve ikinci üretim denemesi
++
++İlk aday `0773bdd1697b1a32ed86c5214ffcea5dd899efa8` Türkçe karakter yerelinde A7 kuralını ihlal etti. `::towlower(L'I')` etkin `tr_TR.utf8` yerelinde U+0131 (`ı`) döndürdüğü için büyük harfli yedek dizini tanınmadı. İncelemecinin gerçek dosya sistemi izi `review-locale/` altında korunuyor. Aynı dizin C yerelinde elendi, Türkçe yerelde açıldı ve yedek DLL seçildi.
++
++`OptiScaler/Util.cpp:601–615`, sabit history bileşenini karşılaştırırken yalnızca ASCII `A–Z` karakterlerini `a–z` aralığına dönüştürüyor. Tam bileşen eşleşmesi ve bütün arama noktaları aynı. İki adayın yardımcı fonksiyon dışındaki `Util.cpp` baytları eşit. `SysUtils.h` ve Daniel/Streamline casefold gövdeleri aynı, derlenen diğer sekiz üretim parçasının SHA-256 değerleri eşit.
++
++Yeni probe isteğe bağlı karakter yerelini doğrudan `std::setlocale(LC_CTYPE, …)` çağrısıyla etkinleştirdi. Gerçek `std::towlower(L'I')` sonucu C için 105 (U+0069), beş Türkçe senaryonun her biri için 305 (U+0131) olarak kaydedildi. İki koşu sistemde kurulu `tr_TR.utf8` kullandı. Fixture, sistemde bulunmazsa geçici ve özel bir dizinde `localedef` ile kurmayı dener. Bu dal bu makinede çalışmadı. Yerel etkinleşmeden veya beklenen libc eşlemesi görülmeden Türkçe vaka geçemez. Yasak açma ölçümü, aynı dosya sistemi iterator gözlemcisinden geliyor.
++
++| Kontrol | İlk adayın RED sonucu | İkinci adayın GREEN sonucu |
++| --- | --- | --- |
++| Derleme / test betiği çıkışı | 0 / 1 | 0 / 0 |
++| Yeni yerel senaryoları | 1/6 | 6/6 |
++| Yeni yerel assertion'ları | 18/36 | 36/36 |
++| Yeni yerel senaryolarında yasak açma girişimi | 7 | 0 |
++| Mevcut dosya sistemi senaryoları / assertion'ları | 38/38 ve 190/190 | 38/38 ve 190/190 |
++| Mevcut NGX vakaları | 4/4 | 4/4 |
++
++C yerelindeki kontrol iki adayda da `nullopt` döndürdü. İkinci aday Türkçe yerelde büyük harfli path içeren doğrudan adayı eliyor, history altındaki başlangıç ve fallback köklerini açmıyor, normal BFS içinde history çocuğuna inmiyor ve meşru fallback SDK'sını seçiyor. İlk aday bu beş senaryoda da yedeği seçti. Derleme günlükleri ve probe stderr çıktıları boştu.
++
++Komutlar `/workspace/lemmylevni-src` altında çalıştı. `$proof` değeri `/tmp/lemmylevni116-evidence/A7`.
++
++| Komut | Çıkış |
++| --- | --- |
++| `git diff --exit-code -- OptiScaler` ilk adayın yerel RED koşusundan önce | 0 |
++| `PYTHONDONTWRITEBYTECODE=1 python3 tests/test_ngx_bootstrap_payload.py --out "$proof/locale-attempt-1-red"` | 1, işlevsel RED. Ürün düzeltmesi henüz uygulanmamıştı |
++| `PYTHONDONTWRITEBYTECODE=1 python3 tests/test_ngx_bootstrap_payload.py --out "$proof/locale-attempt-2-green"` | 0 |
++| `git diff --check` ve hedefli ham dosya bayt/SHA denetimi | 0 |
++
++| İkinci adayda değişen kaynak veya fixture | SHA-256 |
++| --- | --- |
++| `OptiScaler/Util.cpp` | `5b784d4c222631efa16e2aedef5f1f8360dbe508571bd89b50c783aa3f42be6f` |
++| `tests/test_ngx_bootstrap_payload.py` | `bcbb6e016483c16633ce8ff19c7b1f7d1bb09f3c485ec16c65fcac7a2bf65453` |
++| `tests/ngx_history_discovery_cases.py` | `54379468d190e69d1f7daa309b40e69a222720972fec97e27580bc6470254256` |
++
++`locale-fix.json` 26.275 bayt, SHA-256 `291db062cf87f7e69d0aff891ea2e0cea1455529c5af16708394978ef0973516`. Kayıt eski ve yeni aday kaynaklarının, türetilmiş derleme birimlerinin, locale probe ve iterator gözlemci gövdelerinin SHA-256 değerlerini içeriyor. İki alt koşunun komutları, çıkışları ve izleri ile 13 hedefli ham dosyanın boyut ve SHA-256 değerleri de kayıtlı. Yeni ham kapsam 189.771 bayt, en büyük dosya 64.918 bayt. Önceki 40 hedefli ham dosyanın bayt ve SHA-256 değerleri tekrar eşleşti. Yalnız iki yeni derleme ikilisi kaldırıldı. İncelemecinin kayıtları ve ilk denemenin rapor metni duruyor.
++
++Yeni locale senaryoları mevcut 42. CPU grubu NGX yaprağında. İlk denemenin tam CPU koşusu inceleme ardından durduruldu. İkinci adayın tam CPU kabulü ve yayın denetleyiciye ait. Önceki üç Daniel fixture uyarısı ayrıca kaydedilmişti ve bu düzeltmede kapsam dışı kaldı. Windows, fiziksel GPU ve oyun yürütülmedi.
+diff --git a/tests/ngx_history_discovery_cases.py b/tests/ngx_history_discovery_cases.py
+index e61ea809724323f1a00ede10bf22a3253d300e81..f8dcaa6b8ca6025e22ecbee0665163b8bd7063f7 100644
+--- a/tests/ngx_history_discovery_cases.py
++++ b/tests/ngx_history_discovery_cases.py
+@@ -1,7 +1,9 @@
+ """Real-filesystem cases for the NGX discovery fixture."""
+ 
+ from dataclasses import dataclass
++import os
+ from pathlib import Path
++import shutil
+ import subprocess
+ import tempfile
+ 
+@@ -9,6 +11,7 @@ import tempfile
+ HISTORY = 'lemmylevni-h024-history'
+ DLL = 'nvngx_dlss.dll'
+ STREAMLINE = 'OptiScaler/streamline'
++TURKISH_CTYPE = 'tr_TR.utf8'
+ 
+ 
+ @dataclass
+@@ -29,7 +32,7 @@ class Case:
+     no_opens: bool = False
+ 
+ 
+-def run_case(binary, case):
++def run_case(binary, case, *, ctype=None, env=None):
+     # Nest the root so walking two parents from a direct case cannot pick up a
+     # marker above the temporary fixture.
+     with tempfile.TemporaryDirectory(prefix='ngx-history-') as temporary:
+@@ -43,7 +46,9 @@ def run_case(binary, case):
+             path.write_text(content)
+         command = [str(binary), str(root), 'history-search', case.start, case.filename,
+                    'include' if case.include_streamline else 'default', case.output]
+-        run = subprocess.run(command, capture_output=True, text=True)
++        if ctype is not None:
++            command.append(ctype)
++        run = subprocess.run(command, capture_output=True, text=True, env=env)
+ 
+     selected = [line.removeprefix('selected=') for line in run.stdout.splitlines() if line.startswith('selected=')]
+     contents = [line.removeprefix('content=') for line in run.stdout.splitlines() if line.startswith('content=')]
+@@ -61,8 +66,16 @@ def run_case(binary, case):
+                                and all(opened.count(path) == 1 for path in case.opens_once)
+                                and (not case.no_opens or not opened)),
+     }
++    locale = {}
++    if ctype is not None:
++        active = [line.removeprefix('locale=') for line in run.stdout.splitlines() if line.startswith('locale=')]
++        folded_i = [line.removeprefix('lowercase_I=') for line in run.stdout.splitlines() if line.startswith('lowercase_I=')]
++        expected_i = str(ord('ı' if ctype == TURKISH_CTYPE else 'i'))
++        checks['ctype_active'] = active == [ctype] and folded_i == [expected_i]
++        locale = dict(ctype_requested=ctype, ctype_active=active, lowercase_I=folded_i,
++                      lowercase_I_expected=expected_i)
+     return dict(case=case.name, command=command, probe_exit_code=run.returncode,
+-                exit_code=int(not all(checks.values())), checks=checks,
++                exit_code=int(not all(checks.values())), checks=checks, **locale,
+                 expect=dict(path=case.expected_path, content=case.expected_content,
+                             forbidden=case.forbidden, opens_starting_with=case.opens_starting_with,
+                             opens_required=case.opens_required, opens_once=case.opens_once, no_opens=case.no_opens),
+@@ -70,6 +83,49 @@ def run_case(binary, case):
+                 stdout=run.stdout, stderr=run.stderr)
+ 
+ 
++def locale_cases():
++    upper = HISTORY.upper()
++    for name, ctype in (('c-bfs', 'C'), ('turkish-bfs', TURKISH_CTYPE)):
++        yield Case(name, {f'{upper}/{DLL}': 'backup'}, (upper,), include_streamline=False), ctype
++    yield Case('turkish-direct', {f'{upper}/{DLL}': 'backup'}, (upper,),
++               filename=f'{upper}/{DLL}', include_streamline=False), TURKISH_CTYPE
++    yield Case('turkish-history-start-root', {f'{upper}/deep/{DLL}': 'backup'}, (upper,), start=upper,
++               include_streamline=False, opens_starting_with=(), no_opens=True), TURKISH_CTYPE
++
++    project = 'outer/game/project'
++    start = f'{project}/start/leaf'
++    history = f'outer/game/{upper}'
++    ordinary = 'outer/game/plugins/ngx'
++    yield Case('turkish-fallback', {f'{history}/{DLL}': 'backup', f'{ordinary}/{DLL}': 'ordinary SDK'},
++               (history,), (f'{project}/Win64MasterMasterSteamPGO',), start=start,
++               include_streamline=False, expected_path=f'{ordinary}/{DLL}', expected_content='ordinary SDK',
++               opens_starting_with=(start, 'outer/game'), opens_required=(ordinary,)), TURKISH_CTYPE
++
++    forbidden_project = f'{upper}/{project}'
++    yield Case('turkish-history-fallback-root', {f'{upper}/outer/game/plugins/{DLL}': 'backup'},
++               (upper,), (f'{forbidden_project}/Win64MasterMasterSteamPGO',),
++               start=f'{forbidden_project}/start/leaf', include_streamline=False,
++               opens_starting_with=(), no_opens=True), TURKISH_CTYPE
++
++
++def run_locale_cases(binary):
++    env = os.environ.copy()
++    env.pop('LOCPATH', None)
++    listed = subprocess.run(['locale', '-a'], capture_output=True, text=True, env=env)
++    setup = dict(list_exit_code=listed.returncode, installed=TURKISH_CTYPE in listed.stdout.splitlines(),
++                 list_stderr=listed.stderr)
++    with tempfile.TemporaryDirectory(prefix='ngx-ctype-') as temporary:
++        if not setup['installed'] and (localedef := shutil.which('localedef')):
++            command = [localedef, '-i', 'tr_TR', '-f', 'UTF-8', str(Path(temporary) / TURKISH_CTYPE)]
++            built = subprocess.run(command, capture_output=True, text=True, env=env)
++            setup['localedef'] = dict(command=command, exit_code=built.returncode,
++                                      stdout=built.stdout, stderr=built.stderr)
++            if built.returncode == 0:
++                env['LOCPATH'] = temporary
++        # The child verifies both setlocale and the Turkish lowercase-I mapping.
++        return setup, [run_case(binary, case, ctype=ctype, env=env) for case, ctype in locale_cases()]
++
++
+ def fallback_cases():
+     project = 'outer/game/project'
+     start = f'{project}/start/leaf'
+diff --git a/tests/test_ngx_bootstrap_payload.py b/tests/test_ngx_bootstrap_payload.py
+index 370c667d6d123a8556f76335dd22aa2776d4ac8f..c40077accaa11cea76694e37dbd411582db24b0a 100644
+--- a/tests/test_ngx_bootstrap_payload.py
++++ b/tests/test_ngx_bootstrap_payload.py
+@@ -11,7 +11,7 @@ from pathlib import Path
+ import subprocess
+ import tempfile
+ 
+-from ngx_history_discovery_cases import cases as history_cases, run_case as run_history_case
++from ngx_history_discovery_cases import cases as history_cases, run_case as run_history_case, run_locale_cases
+ from test_custom_fg_runtime import block
+ 
+ 
+@@ -55,6 +55,7 @@ def main():
+     unit = r'''
+ #include <algorithm>
+ #include <cctype>
++#include <clocale>
+ #include <cwctype>
+ #include <filesystem>
+ #include <fstream>
+@@ -127,7 +128,13 @@ void TryExtraNrBuild(){
+ }
+ int main(int argc,char**argv){fixture=argv[1];Config::Instance()->MainDllPath.v=(fixture/"OptiScaler").wstring();
+ if (std::string(argv[2]) == "history-search") {
+-    check(argc == 7, "invalid history fixture arguments");
++    check(argc == 7 || argc == 8, "invalid history fixture arguments");
++    if (argc == 8) {
++        const auto* active = std::setlocale(LC_CTYPE, argv[7]);
++        check(active != nullptr, "could not activate the requested character locale");
++        std::cout << "locale=" << active << '\n'
++                  << "lowercase_I=" << static_cast<unsigned>(std::towlower(L'I')) << '\n';
++    }
+     const auto start = std::string(argv[3]) == "." ? fixture : fixture / argv[3];
+     State::Instance().activeFgOutput = std::string(argv[6]) == "DLSSG" ? FGOutput::DLSSG : FGOutput::XeFG;
+     recordDirectoryOpens = true;
+@@ -253,14 +260,18 @@ check(KernelHooks::hk_K32_GetFileAttributesW(forwarder.c_str())==0xffffffffu,"NR
+         records.append(record)
+         print(record)
+     a7_cases = [run_history_case(binary, case) for case in history_cases()]
+-    for record in a7_cases:
++    locale_setup, a7_locale_cases = run_locale_cases(binary)
++    for record in a7_cases + a7_locale_cases:
+         if record['exit_code']:
+             failed = [check for check, passed in record['checks'].items() if not passed]
+             print(f"A7 {record['case']}: {', '.join(failed)}")
+     passed = sum(not record['exit_code'] for record in a7_cases)
+     print(f'A7: {passed}/{len(a7_cases)} real-filesystem cases passed')
+-    (out / 'results.json').write_text(json.dumps(dict(receipt, cases=records, a7_cases=a7_cases), indent=2) + '\n')
+-    return int(any(r['exit_code'] for r in records + a7_cases))
++    locale_passed = sum(not record['exit_code'] for record in a7_locale_cases)
++    print(f'A7: {locale_passed}/{len(a7_locale_cases)} character-locale cases passed')
++    result = dict(receipt, cases=records, a7_cases=a7_cases, locale_setup=locale_setup, a7_locale_cases=a7_locale_cases)
++    (out / 'results.json').write_text(json.dumps(result, indent=2) + '\n')
++    return int(any(r['exit_code'] for r in records + a7_cases + a7_locale_cases))
+ 
+ 
+ if __name__ == '__main__':

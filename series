@@ -13,3 +13,5 @@
 0013-A5-fix-measurement-summary.patch
 0014-A5-connect-host-fg-timing.patch
 0015-A6-throttle-streamline-inventory.patch
+0016-A7-exclude-installer-history.patch
+0017-A7-make-history-casefold-invariant.patch

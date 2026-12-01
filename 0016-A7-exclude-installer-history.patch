@@ -1,0 +1,1819 @@
+From 0773bdd1697b1a32ed86c5214ffcea5dd899efa8 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 11:08:46 +0300
+Subject: [PATCH] A7: exclude installer history from DLL discovery
+
+Reject case-insensitive exact history path components in direct candidates,
+BFS roots, descendants, and fallback searches. Preserve search order,
+Streamline admission and Daniel data exclusion.
+
+Actual production-body real-filesystem fixture: pinned 1.1.5 RED before
+production edit, final 38 cases and 190 assertions GREEN; forbidden
+iterator opens 41 to 0. Four NGX cases and seven Daniel cases unchanged.
+No upstream code port; no Windows, physical GPU or game execution.
+---
+ OptiScaler/Util.cpp                           |   23 +-
+ .../evidence/2026-12-01-116/A7/report.md      |   79 +
+ .../evidence/2026-12-01-116/A7/targeted.json  | 1309 +++++++++++++++++
+ tests/ngx_history_discovery_cases.py          |  174 +++
+ tests/test_ngx_bootstrap_payload.py           |   93 +-
+ 5 files changed, 1666 insertions(+), 12 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A7/report.md
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A7/targeted.json
+ create mode 100644 tests/ngx_history_discovery_cases.py
+
+diff --git a/OptiScaler/Util.cpp b/OptiScaler/Util.cpp
+index 97c57bfbe57d51b561450561bdd5966071cd3b22..cfe53a949cee2cf95db5d5a95253bb8bc1601614 100644
+--- a/OptiScaler/Util.cpp
++++ b/OptiScaler/Util.cpp
+@@ -598,9 +598,21 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
+         return DanielRuntime::IsIndexedModelPath(file, *indexedDanielModels);
+     };
+ 
++    const auto isInstallerHistory = [](const std::filesystem::path& path) {
++        for (const auto& component : path)
++        {
++            auto name = component.wstring();
++            to_lower_in_place(name);
++            if (name == L"lemmylevni-h024-history")
++                return true;
++        }
++        return false;
++    };
++
+     // 1) Direct check in startDir
+     std::filesystem::path candidate = startDir / fileName;
+-    if (std::filesystem::exists(candidate) && std::filesystem::is_regular_file(candidate) && !isDanielData(candidate))
++    if (!isInstallerHistory(candidate) && std::filesystem::exists(candidate) &&
++        std::filesystem::is_regular_file(candidate) && !isDanielData(candidate))
+     {
+         LOG_INFO(L"{} found at {}", fileName.wstring(), candidate.parent_path().wstring());
+         return candidate;
+@@ -609,6 +621,9 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
+     // Helper lambda to perform a Breadth-First Search (shallowest files first)
+     auto SearchDirectoryBFS = [&](const std::filesystem::path& root) -> std::optional<std::filesystem::path>
+     {
++        if (isInstallerHistory(root))
++            return std::nullopt;
++
+         std::queue<std::filesystem::path> directoriesToSearch;
+         directoriesToSearch.push(root);
+ 
+@@ -626,11 +641,13 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
+ 
+             for (const auto& entry : dirIterator)
+             {
++                // The parent is eligible, so only the newly appended component can be history.
+                 if (entry.is_directory())
+                 {
+-                    directoriesToSearch.push(entry.path());
++                    if (!isInstallerHistory(entry.path().filename()))
++                        directoriesToSearch.push(entry.path());
+                 }
+-                else if (entry.path().filename() == fileName)
++                else if (const auto name = entry.path().filename(); name == fileName && !isInstallerHistory(name))
+                 {
+                     auto normalizedPath = entry.path().lexically_normal();
+                     if ((includeStreamlineDirectory || isDlssgOutput || !IsSubpath(normalizedPath, normalizedStreamlinePath)) &&
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A7/report.md b/docs/superpowers/evidence/2026-12-01-116/A7/report.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..929d57b670a8757f5452da62c1bdf0651c9f7833
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A7/report.md
+@@ -0,0 +1,79 @@
++# A7 — DLL keşfinde kurucu yedeğinin dışlanması
++
++İlk üretim denemesi hedefli Linux CPU doğrulamasını geçti. Kabul edilmiş uygulama tabanı `cb750740f312a6b867a264fc03c9e1dbbc536fe0`, ağaç `649cb22cd7d58b2ff0bd8ae1ccd185435ee4cd81`. Sabit 1.1.5 RED tabanı `b885f390ef6a8266ad364555c2e809855eb46ef7`, ağaç `b937e4c86efee330409c3d29990e09e9afa860a1`. İlk RED çalışmadan önce ürün dizininde `git diff --exit-code -- OptiScaler` sonucu 0 idi.
++
++## Uygulama
++
++- `OptiScaler/Util.cpp:601–615` satırlarındaki `isInstallerHistory`, `isDanielData` yanında yol bileşenlerini mevcut wide casefold ile ayrı ayrı karşılaştırır. Tam `lemmylevni-h024-history` bileşeni doğrudan adayı eler. Bileşenler karşılaştırmadan önce normalleştirilmez.
++- Ortak BFS `:622–625` satırlarında başlangıç ve fallback köklerinin tüm bileşenlerini denetler. `:642–650` satırlarında daha önce denetlenmiş bir dizinin alt öğesi için yeni bileşeni denetler. Yedek dizini kuyruğa eklenmez. Aranan dosyanın adı da tam eşleşirse aday elenir. History içindeki ilk kök elense bile dışarıdaki meşru fallback kökü aranabilir.
++- İşletim yolunun varsayılanında dışlama etkindir. Dört fallback seçimi, ilk mevcut marker sonrası durma, doğrudan aday önceliği, BFS'nin sığlık önceliği, Streamline kapısı ve Daniel indeks dışlaması aynıdır.
++
++## RED ve GREEN
++
++İlk işlevsel RED, ürün kaynakları değişmeden önce sabit `git show` nesnelerini derledi. Son iki senaryo ilk GREEN sonrasında eklendi. İkisi de üçüncü argümanı atlar ve XeFG ile DLSSG varsayılan çağrılarını kullanır. İkinci ölçümde ilk üretim yaması aynı kaldı.
++
++| Çalıştırma | Derleme / betik çıkışı | Geçen senaryo | Geçen kontrol | History dizini açma girişimi |
++| --- | --- | --- | --- | --- |
++| İlk 1.1.5 RED | 0 / 1 | 12/36 | 107/180 | 35 |
++| İlk üretim denemesi | 0 / 0 | 36/36 | 180/180 | 0 |
++| Genişletilmiş 1.1.5 RED | 0 / 1 | 12/38 | 110/190 | 41 |
++| Genişletilmiş ilk üretim denemesi | 0 / 0 | 38/38 | 190/190 | 0 |
++
++| Senaryo | Sabit 1.1.5 | İlk üretim denemesi |
++| --- | --- | --- |
++| Yalnız transaction/rollback yedeği, gerçek günlükteki dizin şekli | Yedek DLL, 5 yasak açma | `nullopt`, 0 yasak açma |
++| Sığ yedek ve meşru Streamline yolu | Yedek DLL, 1 yasak açma | `OptiScaler/streamline/nvngx_dlss.dll`, 0 yasak açma |
++| Derin rollback yedeği ve meşru Streamline yolu | Streamline DLL, 1 yasak açma | Aynı Streamline DLL, 0 yasak açma |
++| Yedeğin altında dizinler var, aranan DLL yok | `nullopt`, 3 yasak açma | `nullopt`, 0 yasak açma |
++| Başlangıç kökü history veya history torunu | Yedek aday döner veya history açılır | `nullopt`, 0 yasak açma |
++| Dört fallback kökünde yalnız yedek veya yedek ve meşru SDK | Yedek DLL seçilir | Sırasıyla `nullopt` ve tam meşru SDK yolu, 0 yasak açma |
++| History bileşeni dışında kalan fallback | İçerideki doğrudan yedek kazanır | Dışarıdaki meşru SDK kazanır |
++| Benzer ön ek, son ek ve içeren dizin adları | Bulunur | Altı senaryoda aynı tam yol ve dosya kimliği |
++| Doğrudan ve sığ aday önceliği, üç Streamline kapısı ve doğrudan XeFG Streamline | Beklenen sonuçlar | Aynı |
++
++Ek vakalar tam history adlı BFS dosyasını, çok bileşenli doğrudan adayı ve `..` öncesindeki history bileşenini kapsar. Ağaç derinlikleri 1, 3 ve 12, küçük, karışık ve büyük harf varyantları kullanır. Eski NGX yaprağındaki dört vaka tüm çalıştırmalarda aynı çıktıyla geçti. İndeksin explicit, registry, repaired, aliased ve managed-alias kaynakları ile canlı FG ve NR retarget senaryoları gerçek Daniel gövdesiyle 7/7 karşılaştırıldı. Tüm kayıtlar iki sürümde eşit.
++
++## Komutlar
++
++Çalışma dizini `/workspace/lemmylevni-src`. `$proof` değeri `/tmp/lemmylevni116-evidence/A7`. Python çağrılarında `PYTHONDONTWRITEBYTECODE=1` kullanıldı. NGX betiği GCC 14.2.0 ile `c++ -std=c++23 -fsanitize=undefined -fno-sanitize-recover=all "$out/ngx-bootstrap.cpp" -o "$out/ngx-bootstrap"` çalıştırdı. Kesin derleme ve probe argümanları ilgili `results.json` dosyalarında kayıtlı.
++
++| Komut | Çıkış |
++| --- | --- |
++| `git diff --exit-code -- OptiScaler` ilk RED öncesi | 0 |
++| `python3 tests/test_ngx_bootstrap_payload.py --baseline --out "$proof/pinned-functional-red"` | 1, işlevsel RED |
++| `python3 tests/test_ngx_bootstrap_payload.py --out "$proof/production-attempt-1-green"` | 0 |
++| `python3 tests/test_ngx_bootstrap_payload.py --baseline --out "$proof/pinned-final-red"` | 1, işlevsel RED |
++| `python3 tests/test_ngx_bootstrap_payload.py --out "$proof/production-attempt-1-final-green"` | 0 |
++| `python3 tests/test_daniel_bootstrap.py --out "$proof/daniel-current"` ve aşağıdaki yedi `--case` argümanı | 0 |
++| `python3 "$pinned/tests/test_daniel_bootstrap.py" --repo "$pinned" --out "$proof/daniel-pinned"` ve aynı yedi `--case` argümanı | 0 |
++| `git diff --check`, yeni dosyaların satır sonu denetimi ve compact JSON üyelerinin ham dosya bayt/SHA doğrulaması | 0 |
++
++Daniel koşularının ortak argümanları
++
++```text
++--case new-ngx-explicit-indexed-models
++--case new-ngx-registry-indexed-models
++--case new-ngx-repaired-indexed-models
++--case new-ngx-aliased-indexed-models
++--case new-ngx-managed-alias
++--case new-shared-ngx-live-index-retarget-fg
++--case new-shared-ngx-live-index-retarget-nr
++```
++
++Sabit Daniel kaynakları `pinned=$(mktemp -d /tmp/lemmylevni-a7-daniel-pinned.XXXXXX)` ile açılan dizine, seçilmiş git nesnelerinden `git archive` ve `tar -xf` ile çıkarıldı. Kökün gerçek adı `daniel-pinned/source-root.log` içinde. Çıkarılan dosyalar `OptiScaler/Util.cpp`, `Config.cpp`, `DllNames.h`, `hooks/LibraryLoad_Hooks.cpp`, `menu/menu_common.cpp`, `diagnostics/FaultEvidenceOperations.h`, `diagnostics/FaultEvidence.h`, `diagnostics/FaultEvidenceState.h`, `diagnostics/FaultEvidenceSites.def`, `framegen/nvngx/DanielRuntime.cpp`, `framegen/nvngx/DanielNrAssets.h`, `framegen/nvngx/DanielHostContract.h`, `framegen/nvngx/DanielSharedSettings.h`, `framegen/nvngx/DanielRuntimePaths.h`, `dlssnr/backend/Kind.h`, `dlssnr/backend/NrAssetValidity.h` ve `tests/{daniel_runtime_bootstrap.cpp.in,daniel_runtime_win32_fake.h,test_daniel_bootstrap.py}`. Dal ve ref işlemi yapılmadı. Daniel betiği C++20 ASan/UBSan kullandı. İki derlemede de aynı mevcut fixture uyarıları görüldü, ana dosyaya yerleştirilen `#pragma once` ve fake loader çağrılarının sayısal argümanındaki iki `NULL`.
++
++## Kanıt sınırları ve öz denetim
++
++- NGX fixture tam `FindFilePath`, `IsSubpath` ve `SysUtils.h` içindeki dar ve geniş casefold gövdelerini derler. Tek `directory_iterator` constructor çağrısı gözlemciye yönlendirilir. Gözlemci yolu kaydeder ve aynı yolu, seçenekleri ve `error_code` referansını gerçek Linux filesystem iterator'ına aktarır. Ayrı doğrulama, bu tek çağrı adı dışında gövdenin bire bir aynı olduğunu dört çalıştırmada denetledi. Oracle, geçici ağaç kurulurken verilen yasak yolları kullanır. Meşru başlangıç ve fallback açmaları pozitif kontrol olarak ölçülür.
++- Config, State, mod/exe yolu, boş Daniel indeks sınırı, günlükler ve mevcut Windows loader/file-attribute ile D3D nesne sınırları fixture'a aittir. Nereden döndüğü gerçek dosya yolu ve küçük yer tutucu dosyanın içeriğinden ölçülür. Ayrı Daniel koşusu gerçek Daniel gövdesini, mevcut Win32/loader/hash/host export fakes ile çalıştırır.
++- `source-equality.json` 20/20 kaynak eşitliği içerir. İmza, `IsSubpath`, Daniel dışlama gövdesi, Streamline kapısı, fallback bölümü, `FindFilePath` dışındaki bütün Util.cpp metni, dört eski NGX vakasının assertion gövdeleri ve mevcut Daniel fixture kaynakları kontrol edildi. Üretim değişikliği tek `FindFilePath` gövdesindedir. 53 canonical CPU grup kimliği aynı, A7 mevcut 42. grubun NGX yaprağına eklendi.
++- Kural leksik yol bileşenini inceler. Linux fixture native Windows drive/UNC ve yeniden ayrıştırma davranışını, fiziksel GPU'yu, NGX DLL yüklemesini ve CoH3 oyununun çalışmasını yürütmedi. Herhangi bir yapı engeli veya hedefli test hatası açık kalmadı. Tam 53 grup CPU kabulü, commit ve yayın ayrı denetleyici adımlarıdır.
++- Upstream portu, Daniel kaynak değişikliği, yeni ilerleme sarmalayıcısı ve dağıtılan ikili eklemesi yok.
++
++| Değişen kaynak veya fixture | SHA-256 |
++| --- | --- |
++| `OptiScaler/Util.cpp` | `2d7a9bdb73b1b0ed11f6d3690360a845e3d85060cafc16c0b3513057d3b1261e` |
++| `tests/test_ngx_bootstrap_payload.py` | `3aff9b34651874f4b9f8ee41f8abec30fcf5cb26733fa801f343773f79f97655` |
++| `tests/ngx_history_discovery_cases.py` | `454bc7c9574a83c1530e2e2907ed5ef1a68cb1d9977f4f6e48d77da131e80445` |
++
++Kabul edilen taban ve 1.1.5 `Util.cpp` SHA-256 değeri `b5bafd4e2155cac66d85e7568d1908b43c9fb2de076cd790b298c1ba9510e936`. Ham kanıt 40 dosyada 596.592 bayt, en büyük dosya 138.144 bayt. Altı üretilen test ikilisi kaldırıldı. Tüm ham günlükler, JSON ve derlenen kaynak türetimleri duruyor. İzlenecek `docs/superpowers/evidence/2026-12-01-116/A7/targeted.json` 44.928 bayt ve SHA-256 `be3a6f1edd3719371ea43828427794cbf8f2e7e6c2a94658e094d4e9667c36da`. Ham dosyaların her biri için boyut ve SHA-256 bu kayıtta yer alır.
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A7/targeted.json b/docs/superpowers/evidence/2026-12-01-116/A7/targeted.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ad1160f990b7d053ca7ae9d546ddc6b105fb72d3
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A7/targeted.json
+@@ -0,0 +1,1309 @@
++{
++  "schema": 1,
++  "pinned": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++  "pinned_tree": "b937e4c86efee330409c3d29990e09e9afa860a1",
++  "accepted": "cb750740f312a6b867a264fc03c9e1dbbc536fe0",
++  "accepted_tree": "649cb22cd7d58b2ff0bd8ae1ccd185435ee4cd81",
++  "production_attempts": 1,
++  "runs": {
++    "pinned-functional-red": {
++      "compile_exit": 0,
++      "runner_exit": 1,
++      "legacy_cases_passed": 4,
++      "assertions_total": 180,
++      "assertions_passed": 107,
++      "cases_total": 36,
++      "cases_passed": 12,
++      "history_opens": 35,
++      "source_sha256": {
++        "OptiScaler/Util.cpp": "b5bafd4e2155cac66d85e7568d1908b43c9fb2de076cd790b298c1ba9510e936",
++        "OptiScaler/SysUtils.h": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
++        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
++        "OptiScaler/hooks/Kernel_Hooks.cpp": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
++        "OptiScaler/hooks/LibraryLoad_Hooks.cpp": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
++        "OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp": "96ae71c7acc9f3ff0d223b88222ab437a36a57a59a5f96310409d43623b624c9",
++        "packaging/v155/vendor-lock.json": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
++      },
++      "production_sha256": {
++        "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
++        "DISCOVERY": "9e5018040efac791917edb8020813082ad010338f8a265e92f39efef840c4b3b",
++        "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
++        "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
++        "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
++        "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
++        "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
++        "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
++        "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
++      },
++      "unit_sha256": "d005a1e2f09c1cc73600d699153a1304efcd791de78a8ceb65a3c3ff9c33fe25",
++      "discovery_replacement": {
++        "original": "std::filesystem::directory_iterator(",
++        "observer": "ObserveDirectoryOpen(",
++        "count": 1
++      }
++    },
++    "production-attempt-1-green": {
++      "compile_exit": 0,
++      "runner_exit": 0,
++      "legacy_cases_passed": 4,
++      "assertions_total": 180,
++      "assertions_passed": 180,
++      "cases_total": 36,
++      "cases_passed": 36,
++      "history_opens": 0,
++      "source_sha256": {
++        "OptiScaler/Util.cpp": "2d7a9bdb73b1b0ed11f6d3690360a845e3d85060cafc16c0b3513057d3b1261e",
++        "OptiScaler/SysUtils.h": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
++        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
++        "OptiScaler/hooks/Kernel_Hooks.cpp": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
++        "OptiScaler/hooks/LibraryLoad_Hooks.cpp": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
++        "OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp": "96ae71c7acc9f3ff0d223b88222ab437a36a57a59a5f96310409d43623b624c9",
++        "packaging/v155/vendor-lock.json": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
++      },
++      "production_sha256": {
++        "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
++        "DISCOVERY": "4fe85345b92437999b10c89732f8a266129ace698f315762cba5d2be5fd0d298",
++        "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
++        "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
++        "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
++        "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
++        "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
++        "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
++        "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
++      },
++      "unit_sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c",
++      "discovery_replacement": {
++        "original": "std::filesystem::directory_iterator(",
++        "observer": "ObserveDirectoryOpen(",
++        "count": 1
++      }
++    },
++    "pinned-final-red": {
++      "compile_exit": 0,
++      "runner_exit": 1,
++      "legacy_cases_passed": 4,
++      "assertions_total": 190,
++      "assertions_passed": 110,
++      "cases_total": 38,
++      "cases_passed": 12,
++      "history_opens": 41,
++      "source_sha256": {
++        "OptiScaler/Util.cpp": "b5bafd4e2155cac66d85e7568d1908b43c9fb2de076cd790b298c1ba9510e936",
++        "OptiScaler/SysUtils.h": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
++        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
++        "OptiScaler/hooks/Kernel_Hooks.cpp": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
++        "OptiScaler/hooks/LibraryLoad_Hooks.cpp": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
++        "OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp": "96ae71c7acc9f3ff0d223b88222ab437a36a57a59a5f96310409d43623b624c9",
++        "packaging/v155/vendor-lock.json": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
++      },
++      "production_sha256": {
++        "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
++        "DISCOVERY": "9e5018040efac791917edb8020813082ad010338f8a265e92f39efef840c4b3b",
++        "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
++        "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
++        "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
++        "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
++        "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
++        "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
++        "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
++      },
++      "unit_sha256": "d005a1e2f09c1cc73600d699153a1304efcd791de78a8ceb65a3c3ff9c33fe25",
++      "discovery_replacement": {
++        "original": "std::filesystem::directory_iterator(",
++        "observer": "ObserveDirectoryOpen(",
++        "count": 1
++      }
++    },
++    "production-attempt-1-final-green": {
++      "compile_exit": 0,
++      "runner_exit": 0,
++      "legacy_cases_passed": 4,
++      "assertions_total": 190,
++      "assertions_passed": 190,
++      "cases_total": 38,
++      "cases_passed": 38,
++      "history_opens": 0,
++      "source_sha256": {
++        "OptiScaler/Util.cpp": "2d7a9bdb73b1b0ed11f6d3690360a845e3d85060cafc16c0b3513057d3b1261e",
++        "OptiScaler/SysUtils.h": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
++        "OptiScaler/Config.cpp": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
++        "OptiScaler/hooks/Kernel_Hooks.cpp": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
++        "OptiScaler/hooks/LibraryLoad_Hooks.cpp": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
++        "OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp": "96ae71c7acc9f3ff0d223b88222ab437a36a57a59a5f96310409d43623b624c9",
++        "packaging/v155/vendor-lock.json": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
++      },
++      "production_sha256": {
++        "SUBPATH": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
++        "DISCOVERY": "4fe85345b92437999b10c89732f8a266129ace698f315762cba5d2be5fd0d298",
++        "NARROW_LOWER": "20f581fbe0a6cfc0ffea436005a338de4a604794456b57f9fa8a38aad0a3fdc9",
++        "WIDE_LOWER": "efc1b58e929a4036b9a568889becc5c5a81046f19ea93ae5370b3be8d81257a6",
++        "SELECTOR": "a07d44f67083d7c65b56d17bb7004073811ac16140894be6d75a68c2e746275f",
++        "GATE": "5ef1a47098d4952bf459b30c81542a9ec504d8f2d8aaac6fdbad44649450b208",
++        "ROUTE": "4a61c02ecb960d4487d60a88fdad0e8833be8350c67919701c817d9c3cb6cdc9",
++        "PRIMARY_NR": "e408590b8ddf5b213ff4276811aef0a268f43d678edeb01d7964626584a1052b",
++        "EXTRA_NR": "086a06afc3467b9da09092df5516c20e240a3abbf409821e1dab31ca648f83cc"
++      },
++      "unit_sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c",
++      "discovery_replacement": {
++        "original": "std::filesystem::directory_iterator(",
++        "observer": "ObserveDirectoryOpen(",
++        "count": 1
++      }
++    }
++  },
++  "legacy_ngx_cases": [
++    {
++      "case": "shipped-carrier-enables-core-route",
++      "exit_code": 0,
++      "output": ""
++    },
++    {
++      "case": "missing-carrier-reproduces-preload-failure",
++      "exit_code": 0,
++      "output": ""
++    },
++    {
++      "case": "private-daniel-models-stay-out-of-generic-discovery",
++      "exit_code": 0,
++      "output": ""
++    },
++    {
++      "case": "legacy-nr-skips-dll-discovery-until-state-is-restorable",
++      "exit_code": 0,
++      "output": ""
++    }
++  ],
++  "case_pairs": [
++    {
++      "case": "only-rollback-carrier",
++      "baseline": {
++        "path": "lemmylevni-h024-history/transaction-1/rollback/OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "rollback",
++        "opened_count": 6,
++        "forbidden_open_count": 5,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 1,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "only-rollback-with-default-streamline-gate",
++      "baseline": {
++        "path": "lemmylevni-h024-history/transaction-1/rollback/OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "rollback",
++        "opened_count": 6,
++        "forbidden_open_count": 5,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 1,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "shallow-backup-and-legitimate-streamline",
++      "baseline": {
++        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 3,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "backup-and-legitimate-streamline-in-dlssg-default",
++      "baseline": {
++        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 3,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "rollback-and-legitimate-streamline",
++      "baseline": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 4,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "direct-history-candidate",
++      "baseline": {
++        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "history-ancestor-of-start",
++      "baseline": {
++        "path": "lemmylevni-h024-history/transaction-1/rollback/OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "rollback",
++        "opened_count": 4,
++        "forbidden_open_count": 4,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "multicomponent-direct-candidate",
++      "baseline": {
++        "path": "lemmylevni-h024-history/transaction-1/rollback/OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "rollback",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 1,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "lexical-history-component-before-dot-dot",
++      "baseline": {
++        "path": "lemmylevni-h024-history/../plugins/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "exact-history-as-matching-file",
++      "baseline": {
++        "path": "plugins/lemmylevni-h024-history",
++        "content": "backup",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "empty-history-below-root",
++      "baseline": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 4,
++        "forbidden_open_count": 3,
++        "failed_assertions": [
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 1,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "empty-history-as-root",
++      "baseline": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 3,
++        "forbidden_open_count": 3,
++        "failed_assertions": [
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "history-at-depth-1",
++      "baseline": {
++        "path": "dir-0/lemmylevni-h024-history/deep/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 4,
++        "forbidden_open_count": 2,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "history-at-depth-3",
++      "baseline": {
++        "path": "dir-0/dir-1/dir-2/LemmYlevNI-H024-HisToRy/deep/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 6,
++        "forbidden_open_count": 2,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 4,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "history-at-depth-12",
++      "baseline": {
++        "path": "dir-0/dir-1/dir-2/dir-3/dir-4/dir-5/dir-6/dir-7/dir-8/dir-9/dir-10/dir-11/LEMMYLEVNI-H024-HISTORY/deep/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 15,
++        "forbidden_open_count": 2,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 13,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "similar-name-lemmylevni-h024-history-old",
++      "baseline": {
++        "path": "lemmylevni-h024-history-old/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "lemmylevni-h024-history-old/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "similar-name-lemmylevni-h024-history2",
++      "baseline": {
++        "path": "lemmylevni-h024-history2/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "lemmylevni-h024-history2/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "similar-name-xlemmylevni-h024-history",
++      "baseline": {
++        "path": "xlemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "xlemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "similar-name-.lemmylevni-h024-history",
++      "baseline": {
++        "path": ".lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": ".lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "similar-name-archive-lemmylevni-h024-history",
++      "baseline": {
++        "path": "archive-lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "archive-lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "similar-name-lemmylevni-h024-history-old-nested",
++      "baseline": {
++        "path": "lemmylevni-h024-history-old/nested/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "lemmylevni-h024-history-old/nested/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "direct-ordinary-file-keeps-priority",
++      "baseline": {
++        "path": "nvngx_dlss.dll",
++        "content": "direct",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "nvngx_dlss.dll",
++        "content": "direct",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "ordinary-bfs-keeps-shallow-priority",
++      "baseline": {
++        "path": "vendor/nvngx_dlss.dll",
++        "content": "shallow",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "vendor/nvngx_dlss.dll",
++        "content": "shallow",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "streamline-gate-xefg-default",
++      "baseline": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "streamline-gate-xefg-include",
++      "baseline": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "streamline-gate-dlssg-default",
++      "baseline": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 3,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "direct-streamline-keeps-priority-in-xefg",
++      "baseline": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      },
++      "production": {
++        "path": "OptiScaler/streamline/nvngx_dlss.dll",
++        "content": "real Streamline",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-first-binaries-history-only",
++      "baseline": {
++        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 3,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 8,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-first-binaries-ordinary-sdk",
++      "baseline": {
++        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 4,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "outer/plugins/ngx/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 5,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-second-binaries-history-only",
++      "baseline": {
++        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 3,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 9,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-second-binaries-ordinary-sdk",
++      "baseline": {
++        "path": "lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 4,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "plugins/ngx/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 5,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-neither-binaries-history-only",
++      "baseline": {
++        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 3,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 7,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-neither-binaries-ordinary-sdk",
++      "baseline": {
++        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 4,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "outer/plugins/ngx/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 5,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-kcd-marker-history-only",
++      "baseline": {
++        "path": "outer/game/lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 3,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 6,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-kcd-marker-ordinary-sdk",
++      "baseline": {
++        "path": "outer/game/lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 4,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "outer/game/plugins/ngx/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 5,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-stops-after-first-existing-marker",
++      "baseline": {
++        "path": "outer/lemmylevni-h024-history/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 3,
++        "forbidden_open_count": 1,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 8,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "history-start-still-allows-fallback-outside-history",
++      "baseline": {
++        "path": "outer/game/project/lemmylevni-h024-history/leaf/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "outer/game/plugins/nvngx_dlss.dll",
++        "content": "ordinary SDK",
++        "opened_count": 2,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    },
++    {
++      "case": "fallback-root-inside-history",
++      "baseline": {
++        "path": "lemmylevni-h024-history/outer/game/plugins/nvngx_dlss.dll",
++        "content": "backup",
++        "opened_count": 3,
++        "forbidden_open_count": 3,
++        "failed_assertions": [
++          "selected_path",
++          "file_identity",
++          "history_never_opened",
++          "ordinary_traversal"
++        ]
++      },
++      "production": {
++        "path": "<none>",
++        "content": "",
++        "opened_count": 0,
++        "forbidden_open_count": 0,
++        "failed_assertions": []
++      }
++    }
++  ],
++  "daniel": {
++    "compile_exit": 0,
++    "pinned_runner_exit": 0,
++    "current_runner_exit": 0,
++    "compared_equal": 7,
++    "cases": [
++      {
++        "case": "new-ngx-explicit-indexed-models",
++        "exit_code": 0,
++        "stdout": "PASS new-ngx-explicit-indexed-models\n",
++        "stderr": ""
++      },
++      {
++        "case": "new-ngx-registry-indexed-models",
++        "exit_code": 0,
++        "stdout": "PASS new-ngx-registry-indexed-models\n",
++        "stderr": ""
++      },
++      {
++        "case": "new-ngx-repaired-indexed-models",
++        "exit_code": 0,
++        "stdout": "PASS new-ngx-repaired-indexed-models\n",
++        "stderr": ""
++      },
++      {
++        "case": "new-ngx-aliased-indexed-models",
++        "exit_code": 0,
++        "stdout": "PASS new-ngx-aliased-indexed-models\n",
++        "stderr": ""
++      },
++      {
++        "case": "new-ngx-managed-alias",
++        "exit_code": 0,
++        "stdout": "PASS new-ngx-managed-alias\n",
++        "stderr": ""
++      },
++      {
++        "case": "new-shared-ngx-live-index-retarget-fg",
++        "exit_code": 0,
++        "stdout": "PASS new-shared-ngx-live-index-retarget-fg\n",
++        "stderr": ""
++      },
++      {
++        "case": "new-shared-ngx-live-index-retarget-nr",
++        "exit_code": 0,
++        "stdout": "PASS new-shared-ngx-live-index-retarget-nr\n",
++        "stderr": ""
++      }
++    ]
++  },
++  "source_equality": {
++    "accepted": "cb750740f312a6b867a264fc03c9e1dbbc536fe0",
++    "pinned": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++    "passed": 20,
++    "checks": {
++      "OptiScaler/Util.h": {
++        "equal": true,
++        "accepted_sha256": "fb85a113d517132098f572ff07dce0ccee8193bafbd8b42da770c549a186d8c6",
++        "current_sha256": "fb85a113d517132098f572ff07dce0ccee8193bafbd8b42da770c549a186d8c6"
++      },
++      "OptiScaler/SysUtils.h": {
++        "equal": true,
++        "accepted_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f",
++        "current_sha256": "28cc467cd00f8ad1feeeb6e0417c88f7f620271740e33f90575fcb0cc91dac8f"
++      },
++      "OptiScaler/Config.cpp": {
++        "equal": true,
++        "accepted_sha256": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66",
++        "current_sha256": "742a2119fb0d4fc3c27a3d0e324a2b40a2a0c9f6b0a4a8118ab565291a14ec66"
++      },
++      "OptiScaler/Config.h": {
++        "equal": true,
++        "accepted_sha256": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd",
++        "current_sha256": "c70de3c4a47baee7809cd3fea2abdc7cd7776c59192b109984c00e1c08fcc4fd"
++      },
++      "OptiScaler/hooks/Kernel_Hooks.cpp": {
++        "equal": true,
++        "accepted_sha256": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88",
++        "current_sha256": "7709d8759bdea4e2363ac156722c43b9aa191405f5640b40809d11b690685c88"
++      },
++      "OptiScaler/hooks/LibraryLoad_Hooks.cpp": {
++        "equal": true,
++        "accepted_sha256": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72",
++        "current_sha256": "4039af68139d219797545b73d9f1b9e6df93007e3fe8bb5d0ee25c5797d94b72"
++      },
++      "OptiScaler/framegen/nvngx/DanielRuntime.cpp": {
++        "equal": true,
++        "accepted_sha256": "084720f4bc3e2dc92ef60d8d1c9fd3bae833cbe59720b4537d9c9edb5df49992",
++        "current_sha256": "084720f4bc3e2dc92ef60d8d1c9fd3bae833cbe59720b4537d9c9edb5df49992"
++      },
++      "tests/test_daniel_bootstrap.py": {
++        "equal": true,
++        "accepted_sha256": "5a0d194183e686811bda5b610747d87c947e6c5dfacb27c776d7c4a3eb3ffb9b",
++        "current_sha256": "5a0d194183e686811bda5b610747d87c947e6c5dfacb27c776d7c4a3eb3ffb9b"
++      },
++      "tests/daniel_runtime_bootstrap.cpp.in": {
++        "equal": true,
++        "accepted_sha256": "81ed92e6bc0d648222856505ed412fb4c70e3e610ecb5bbc538692086ddb9d1c",
++        "current_sha256": "81ed92e6bc0d648222856505ed412fb4c70e3e610ecb5bbc538692086ddb9d1c"
++      },
++      "tests/daniel_runtime_win32_fake.h": {
++        "equal": true,
++        "accepted_sha256": "0d5fcc2a5417b52376a92ec289331f790723b202f5207c254d98cfe5d66a5c93",
++        "current_sha256": "0d5fcc2a5417b52376a92ec289331f790723b202f5207c254d98cfe5d66a5c93"
++      },
++      "packaging/v155/vendor-lock.json": {
++        "equal": true,
++        "accepted_sha256": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc",
++        "current_sha256": "330f79541a20a75acc2d25853189c7c3ddd165255483e6ae8eb04e3bbfaa24dc"
++      },
++      ".github/workflows/birim-testleri.yml": {
++        "equal": true,
++        "accepted_sha256": "1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41",
++        "current_sha256": "1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41"
++      },
++      "packaging/v115/cpu_group_ids.json": {
++        "equal": true,
++        "accepted_sha256": "2713fa7f5b6d9096d18b6429bf38afc31de874719f3d29c4d267c237fa2f4643",
++        "current_sha256": "2713fa7f5b6d9096d18b6429bf38afc31de874719f3d29c4d267c237fa2f4643"
++      },
++      "old_ng_x_assertions": {
++        "equal": true,
++        "accepted_sha256": "22c463febe907ac40efa01666a5b0e72ea4da4b6444d4ccc5111dc99b1445d11",
++        "current_sha256": "22c463febe907ac40efa01666a5b0e72ea4da4b6444d4ccc5111dc99b1445d11"
++      },
++      "IsSubpath": {
++        "equal": true,
++        "accepted_sha256": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb",
++        "current_sha256": "5d71a775c2d31f180243015cb5375e33ae1c6252923da6ea49e4ae49d2b6eddb"
++      },
++      "isDanielData": {
++        "equal": true,
++        "accepted_sha256": "b869f281589161d37f80502d8fccaef07287ea401961d491ca5e1a16fcd8ee91",
++        "current_sha256": "b869f281589161d37f80502d8fccaef07287ea401961d491ca5e1a16fcd8ee91"
++      },
++      "streamline_gate": {
++        "equal": true,
++        "accepted_sha256": "69f0efb1c366ed7dbe9543f1961cf035ea3d09c5182ae17cd6e239f52a6a384b",
++        "current_sha256": "69f0efb1c366ed7dbe9543f1961cf035ea3d09c5182ae17cd6e239f52a6a384b"
++      },
++      "fallback_selection": {
++        "equal": true,
++        "accepted_sha256": "cffc6df4df2d9ad248d63850c3768d3b1a0b89f7b745d81c86f8a092e0152a3e",
++        "current_sha256": "cffc6df4df2d9ad248d63850c3768d3b1a0b89f7b745d81c86f8a092e0152a3e"
++      },
++      "before_FindFilePath": {
++        "equal": true,
++        "accepted_sha256": "6be4ec4a240c9c1f01d93c8ed6441c03faac6b5c693c26a54bd384e2cac7baee",
++        "current_sha256": "6be4ec4a240c9c1f01d93c8ed6441c03faac6b5c693c26a54bd384e2cac7baee"
++      },
++      "after_FindFilePath": {
++        "equal": true,
++        "accepted_sha256": "0d1f2a3abeb5344d50fd994a07c01d5e38dac3ba3a1c4fe9d331da450c3f0ac6",
++        "current_sha256": "0d1f2a3abeb5344d50fd994a07c01d5e38dac3ba3a1c4fe9d331da450c3f0ac6"
++      }
++    },
++    "roster_count": 53,
++    "canonical_group": {
++      "index": 42,
++      "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)"
++    },
++    "canonical_leaf": "tests/test_ngx_bootstrap_payload.py"
++  },
++  "changed_sha256": {
++    "OptiScaler/Util.cpp": "2d7a9bdb73b1b0ed11f6d3690360a845e3d85060cafc16c0b3513057d3b1261e",
++    "tests/test_ngx_bootstrap_payload.py": "3aff9b34651874f4b9f8ee41f8abec30fcf5cb26733fa801f343773f79f97655",
++    "tests/ngx_history_discovery_cases.py": "454bc7c9574a83c1530e2e2907ed5ef1a68cb1d9977f4f6e48d77da131e80445"
++  },
++  "raw_evidence": {
++    "root": "/tmp/lemmylevni116-evidence/A7",
++    "file_count": 40,
++    "bytes": 596592,
++    "largest_file": 138144,
++    "files": [
++      {
++        "path": "daniel-current/compile.log",
++        "bytes": 1668,
++        "sha256": "f3213b8bfa15e09f6808a585b585943d94b490448725385413dd3c00ab8f5ed9"
++      },
++      {
++        "path": "daniel-current/daniel_bootstrap.cpp",
++        "bytes": 138144,
++        "sha256": "4ebdee5788a92238507c0ea7a9a61575e358af8628abc4dfb6a3125e96ec2605"
++      },
++      {
++        "path": "daniel-current/new-ngx-aliased-indexed-models.log",
++        "bytes": 36,
++        "sha256": "00e779ee9432aac269eebd6987c1eb6008cdd9b637aa0b994744908bdefbb8b9"
++      },
++      {
++        "path": "daniel-current/new-ngx-explicit-indexed-models.log",
++        "bytes": 37,
++        "sha256": "9acc81df689564d6e35686b966680cd91bb57a652df40a22858e6bf1d5340cf0"
++      },
++      {
++        "path": "daniel-current/new-ngx-managed-alias.log",
++        "bytes": 27,
++        "sha256": "faacc14c6e35e05cabffee4955b24de4abbeedc595c2f6676bfec531fd01c7c7"
++      },
++      {
++        "path": "daniel-current/new-ngx-registry-indexed-models.log",
++        "bytes": 37,
++        "sha256": "987403fd448e6373f08ba72e434c0baee2a3827265e422fc41ba2597f002beeb"
++      },
++      {
++        "path": "daniel-current/new-ngx-repaired-indexed-models.log",
++        "bytes": 37,
++        "sha256": "0750ad8e88d1303d056f72b4aa706c35aabdae4aa9ed7b5dbbbaf59adf8adeb4"
++      },
++      {
++        "path": "daniel-current/new-shared-ngx-live-index-retarget-fg.log",
++        "bytes": 43,
++        "sha256": "86c7dfaeff32d264f9c6efdf30e5f121ad3da5ae44f31467af82f593cc5bcbd0"
++      },
++      {
++        "path": "daniel-current/new-shared-ngx-live-index-retarget-nr.log",
++        "bytes": 43,
++        "sha256": "475e21e7f7d0a0dc21a59c5f4876cf58eef68d54ed9a7d5386b69e21da1aab89"
++      },
++      {
++        "path": "daniel-current/results.json",
++        "bytes": 1810,
++        "sha256": "a5fb7e808ca5b807f9948c240b58fc1bbad82dce12de955018b6468ce4efd385"
++      },
++      {
++        "path": "daniel-current/runner.log",
++        "bytes": 506,
++        "sha256": "401fcc279f682e87cd5c0f58c4e1c088b15c58863906715cafbb0c6385807c36"
++      },
++      {
++        "path": "daniel-pinned/compile.log",
++        "bytes": 1662,
++        "sha256": "e9d4e9722d4c7ddd5681ba60e9efeb2bb31e9fed4bcd87e19fd007b1332c2872"
++      },
++      {
++        "path": "daniel-pinned/daniel_bootstrap.cpp",
++        "bytes": 137475,
++        "sha256": "46b9921e174f55b9a87a0926bf5567c24cad8ea7bad4d765ad5c4f1ef18ac41f"
++      },
++      {
++        "path": "daniel-pinned/new-ngx-aliased-indexed-models.log",
++        "bytes": 36,
++        "sha256": "00e779ee9432aac269eebd6987c1eb6008cdd9b637aa0b994744908bdefbb8b9"
++      },
++      {
++        "path": "daniel-pinned/new-ngx-explicit-indexed-models.log",
++        "bytes": 37,
++        "sha256": "9acc81df689564d6e35686b966680cd91bb57a652df40a22858e6bf1d5340cf0"
++      },
++      {
++        "path": "daniel-pinned/new-ngx-managed-alias.log",
++        "bytes": 27,
++        "sha256": "faacc14c6e35e05cabffee4955b24de4abbeedc595c2f6676bfec531fd01c7c7"
++      },
++      {
++        "path": "daniel-pinned/new-ngx-registry-indexed-models.log",
++        "bytes": 37,
++        "sha256": "987403fd448e6373f08ba72e434c0baee2a3827265e422fc41ba2597f002beeb"
++      },
++      {
++        "path": "daniel-pinned/new-ngx-repaired-indexed-models.log",
++        "bytes": 37,
++        "sha256": "0750ad8e88d1303d056f72b4aa706c35aabdae4aa9ed7b5dbbbaf59adf8adeb4"
++      },
++      {
++        "path": "daniel-pinned/new-shared-ngx-live-index-retarget-fg.log",
++        "bytes": 43,
++        "sha256": "86c7dfaeff32d264f9c6efdf30e5f121ad3da5ae44f31467af82f593cc5bcbd0"
++      },
++      {
++        "path": "daniel-pinned/new-shared-ngx-live-index-retarget-nr.log",
++        "bytes": 43,
++        "sha256": "475e21e7f7d0a0dc21a59c5f4876cf58eef68d54ed9a7d5386b69e21da1aab89"
++      },
++      {
++        "path": "daniel-pinned/results.json",
++        "bytes": 1822,
++        "sha256": "52463fbde789384d4c8e2e05483c95078fcb6f33044f91f8bd16b6b81d66fe43"
++      },
++      {
++        "path": "daniel-pinned/runner.log",
++        "bytes": 506,
++        "sha256": "401fcc279f682e87cd5c0f58c4e1c088b15c58863906715cafbb0c6385807c36"
++      },
++      {
++        "path": "daniel-pinned/source-root.log",
++        "bytes": 40,
++        "sha256": "ff5b0f0ffec70978d9f47fc7f11250e483164e32ea5062ee22723d1ff1125006"
++      },
++      {
++        "path": "pinned-final-red/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "pinned-final-red/ngx-bootstrap.cpp",
++        "bytes": 18393,
++        "sha256": "d005a1e2f09c1cc73600d699153a1304efcd791de78a8ceb65a3c3ff9c33fe25"
++      },
++      {
++        "path": "pinned-final-red/results.json",
++        "bytes": 60856,
++        "sha256": "7c0ce6aeb13b77c0b4253dd9951a67779ec72a0abc73456ce00c1b09673a33a5"
++      },
++      {
++        "path": "pinned-final-red/runner.log",
++        "bytes": 2752,
++        "sha256": "9d7bcdb3cc97e436ed4d9454e46efa7efbdf60e83eb2d892473efea167f4501d"
++      },
++      {
++        "path": "pinned-functional-red/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "pinned-functional-red/ngx-bootstrap.cpp",
++        "bytes": 18393,
++        "sha256": "d005a1e2f09c1cc73600d699153a1304efcd791de78a8ceb65a3c3ff9c33fe25"
++      },
++      {
++        "path": "pinned-functional-red/results.json",
++        "bytes": 57408,
++        "sha256": "863e2cfe52913df12bc12baff171438c3ca826105ab4eb16ec8ad3459db3ec31"
++      },
++      {
++        "path": "pinned-functional-red/runner.log",
++        "bytes": 2529,
++        "sha256": "5f44312b9933ab56fc63157d24a7bf3e471690307297e27c92e84be0bb579083"
++      },
++      {
++        "path": "production-attempt-1-final-green/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "production-attempt-1-final-green/ngx-bootstrap.cpp",
++        "bytes": 19062,
++        "sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c"
++      },
++      {
++        "path": "production-attempt-1-final-green/results.json",
++        "bytes": 55352,
++        "sha256": "3217f21950dfef3b171020bc78e279279bf1f7afbdd120f14b4243f11158e89d"
++      },
++      {
++        "path": "production-attempt-1-final-green/runner.log",
++        "bytes": 393,
++        "sha256": "94545008c4844b356fdb4f9b78f4ad01b32c4dee08b938598e141d0d9eb23726"
++      },
++      {
++        "path": "production-attempt-1-green/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "production-attempt-1-green/ngx-bootstrap.cpp",
++        "bytes": 19062,
++        "sha256": "f9608587fb41048a6b85ac598a37dcbb32210c840b7101baf8f937462f2ef99c"
++      },
++      {
++        "path": "production-attempt-1-green/results.json",
++        "bytes": 52552,
++        "sha256": "872c4261f5ef4ef25504d1ff0087fabeccc866479ebee468eb70fa90496cc6d3"
++      },
++      {
++        "path": "production-attempt-1-green/runner.log",
++        "bytes": 393,
++        "sha256": "5e59c7e1eef27744e886eb8323b889b08638b116a5cc5d72a155dd74b2a723ef"
++      },
++      {
++        "path": "source-equality.json",
++        "bytes": 5294,
++        "sha256": "2367d5a0f98f1665f83d870e23a8c1406e2c859cb4ae4e151557bf2f6e99a934"
++      }
++    ]
++  },
++  "windows_executed": false,
++  "gpu_executed": false,
++  "game_executed": false
++}
+diff --git a/tests/ngx_history_discovery_cases.py b/tests/ngx_history_discovery_cases.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e61ea809724323f1a00ede10bf22a3253d300e81
+--- /dev/null
++++ b/tests/ngx_history_discovery_cases.py
+@@ -0,0 +1,174 @@
++"""Real-filesystem cases for the NGX discovery fixture."""
++
++from dataclasses import dataclass
++from pathlib import Path
++import subprocess
++import tempfile
++
++
++HISTORY = 'lemmylevni-h024-history'
++DLL = 'nvngx_dlss.dll'
++STREAMLINE = 'OptiScaler/streamline'
++
++
++@dataclass
++class Case:
++    name: str
++    files: dict[str, str]
++    forbidden: tuple[str, ...] = ()
++    directories: tuple[str, ...] = ()
++    start: str = '.'
++    filename: str = DLL
++    include_streamline: bool = True
++    output: str = 'XeFG'
++    expected_path: str | None = None
++    expected_content: str = ''
++    opens_starting_with: tuple[str, ...] = ('.',)
++    opens_required: tuple[str, ...] = ()
++    opens_once: tuple[str, ...] = ()
++    no_opens: bool = False
++
++
++def run_case(binary, case):
++    # Nest the root so walking two parents from a direct case cannot pick up a
++    # marker above the temporary fixture.
++    with tempfile.TemporaryDirectory(prefix='ngx-history-') as temporary:
++        root = Path(temporary) / 'outer/fixture'
++        (root / case.start).mkdir(parents=True)
++        for directory in case.directories:
++            (root / directory).mkdir(parents=True, exist_ok=True)
++        for relative, content in case.files.items():
++            path = root / relative
++            path.parent.mkdir(parents=True, exist_ok=True)
++            path.write_text(content)
++        command = [str(binary), str(root), 'history-search', case.start, case.filename,
++                   'include' if case.include_streamline else 'default', case.output]
++        run = subprocess.run(command, capture_output=True, text=True)
++
++    selected = [line.removeprefix('selected=') for line in run.stdout.splitlines() if line.startswith('selected=')]
++    contents = [line.removeprefix('content=') for line in run.stdout.splitlines() if line.startswith('content=')]
++    opened = [line.removeprefix('opened=') for line in run.stdout.splitlines() if line.startswith('opened=')]
++    # Fixture paths, independent of the production case-folding and component test.
++    forbidden_opens = [path for path in opened if any(Path(path).is_relative_to(directory)
++                                                     for directory in case.forbidden)]
++    checks = {
++        'probe_exited': run.returncode == 0 and not run.stderr,
++        'selected_path': selected == [case.expected_path or '<none>'],
++        'file_identity': contents == [case.expected_content],
++        'history_never_opened': not forbidden_opens,
++        'ordinary_traversal': (opened[:len(case.opens_starting_with)] == list(case.opens_starting_with)
++                               and all(path in opened for path in case.opens_required)
++                               and all(opened.count(path) == 1 for path in case.opens_once)
++                               and (not case.no_opens or not opened)),
++    }
++    return dict(case=case.name, command=command, probe_exit_code=run.returncode,
++                exit_code=int(not all(checks.values())), checks=checks,
++                expect=dict(path=case.expected_path, content=case.expected_content,
++                            forbidden=case.forbidden, opens_starting_with=case.opens_starting_with,
++                            opens_required=case.opens_required, opens_once=case.opens_once, no_opens=case.no_opens),
++                observed=dict(path=selected, content=contents, opened=opened, forbidden_opens=forbidden_opens),
++                stdout=run.stdout, stderr=run.stderr)
++
++
++def fallback_cases():
++    project = 'outer/game/project'
++    start = f'{project}/start/leaf'
++    for name, marker, binaries, root in (
++        ('first-binaries', 'Win64', ('outer/game/Binaries',), 'outer'),
++        ('second-binaries', 'WinGDK', ('outer/Binaries',), '.'),
++        ('neither-binaries', 'Win64', (), 'outer'),
++        ('kcd-marker', 'Win64MasterMasterSteamPGO', (), 'outer/game'),
++    ):
++        history = str(Path(root) / HISTORY)
++        backup = {f'{history}/{DLL}': 'backup'}
++        markers = (f'{project}/{marker}', *binaries)
++        yield Case(f'fallback-{name}-history-only', backup, (history,), markers,
++                   start=start, opens_starting_with=(start, root))
++        sdk_dir = str(Path(root) / 'plugins/ngx')
++        sdk_file = f'{sdk_dir}/{DLL}'
++        yield Case(f'fallback-{name}-ordinary-sdk', {**backup, sdk_file: 'ordinary SDK'},
++                   (history,), markers, start=start, expected_path=sdk_file,
++                   expected_content='ordinary SDK', opens_starting_with=(start, root),
++                   opens_required=(sdk_dir,))
++
++    history = f'outer/{HISTORY}'
++    yield Case('fallback-stops-after-first-existing-marker', {f'{history}/{DLL}': 'backup'},
++               (history,), (f'{project}/Win64', f'{project}/Win64MasterMasterSteamPGO'),
++               start=start, opens_starting_with=(start, 'outer'), opens_once=('outer/game',))
++
++    start_in_history = f'{project}/{HISTORY}/leaf'
++    sdk_file = f'outer/game/plugins/{DLL}'
++    yield Case('history-start-still-allows-fallback-outside-history',
++               {f'{start_in_history}/{DLL}': 'backup', sdk_file: 'ordinary SDK'},
++               (f'{project}/{HISTORY}',), (f'{project}/Win64MasterMasterSteamPGO',),
++               start=start_in_history, expected_path=sdk_file, expected_content='ordinary SDK',
++               opens_required=('outer/game/plugins',), opens_starting_with=('outer/game',))
++
++    forbidden_project = f'{HISTORY}/{project}'
++    yield Case('fallback-root-inside-history',
++               {f'{HISTORY}/outer/game/plugins/{DLL}': 'backup'},
++               (HISTORY,), (f'{forbidden_project}/Win64MasterMasterSteamPGO',),
++               start=f'{forbidden_project}/start/leaf', opens_starting_with=(), no_opens=True)
++
++
++def cases():
++    rollback_dll = f'{HISTORY}/transaction-1/rollback/{STREAMLINE}/{DLL}'
++    streamline_dll = f'{STREAMLINE}/{DLL}'
++    yield Case('only-rollback-carrier', {rollback_dll: 'rollback'}, (HISTORY,))
++    yield Case('only-rollback-with-default-streamline-gate', {rollback_dll: 'rollback'}, (HISTORY,),
++               include_streamline=False)
++    yield Case('shallow-backup-and-legitimate-streamline',
++               {f'{HISTORY}/{DLL}': 'backup', streamline_dll: 'real Streamline'},
++               (HISTORY,), expected_path=streamline_dll, expected_content='real Streamline',
++               opens_required=(STREAMLINE,))
++    yield Case('backup-and-legitimate-streamline-in-dlssg-default',
++               {f'{HISTORY}/{DLL}': 'backup', streamline_dll: 'real Streamline'},
++               (HISTORY,), include_streamline=False, output='DLSSG',
++               expected_path=streamline_dll, expected_content='real Streamline', opens_required=(STREAMLINE,))
++    yield Case('rollback-and-legitimate-streamline',
++               {rollback_dll: 'rollback', streamline_dll: 'real Streamline'},
++               (HISTORY,), expected_path=streamline_dll, expected_content='real Streamline',
++               opens_required=(STREAMLINE,))
++    yield Case('direct-history-candidate', {f'{HISTORY}/{DLL}': 'backup'}, (HISTORY,),
++               start=HISTORY, opens_starting_with=(), no_opens=True)
++    yield Case('history-ancestor-of-start', {rollback_dll: 'rollback'}, (HISTORY,),
++               start=f'{HISTORY}/transaction-1', opens_starting_with=(), no_opens=True)
++    yield Case('multicomponent-direct-candidate', {rollback_dll: 'rollback'}, (HISTORY,),
++               filename=rollback_dll)
++    yield Case('lexical-history-component-before-dot-dot', {f'plugins/{DLL}': 'ordinary SDK'},
++               (HISTORY,), (HISTORY,), filename=f'{HISTORY}/../plugins/{DLL}')
++    yield Case('exact-history-as-matching-file', {f'plugins/{HISTORY}': 'backup'},
++               filename=HISTORY, opens_required=('plugins',))
++    for start in ('.', HISTORY):
++        from_root = start == '.'
++        yield Case('empty-history-below-root' if from_root else 'empty-history-as-root', {},
++                   (HISTORY,), (f'{HISTORY}/empty/deep',), start=start,
++                   opens_starting_with=('.',) if from_root else (), no_opens=not from_root)
++    for depth, name in ((1, HISTORY), (3, 'LemmYlevNI-H024-HisToRy'), (12, HISTORY.upper())):
++        ancestor = '/'.join(f'dir-{i}' for i in range(depth))
++        history = f'{ancestor}/{name}'
++        yield Case(f'history-at-depth-{depth}', {f'{history}/deep/{DLL}': 'backup'},
++                   (history,), opens_required=(ancestor,))
++    for directory in (f'{HISTORY}-old', f'{HISTORY}2', f'x{HISTORY}', f'.{HISTORY}',
++                      f'archive-{HISTORY}', f'{HISTORY}-old/nested'):
++        expected = f'{directory}/{DLL}'
++        yield Case(f'similar-name-{directory.replace("/", "-")}', {expected: 'ordinary SDK'},
++                   expected_path=expected, expected_content='ordinary SDK', opens_required=(directory,))
++    yield Case('direct-ordinary-file-keeps-priority',
++               {DLL: 'direct', f'plugins/{DLL}': 'nested', rollback_dll: 'rollback'}, (HISTORY,),
++               expected_path=DLL, expected_content='direct', opens_starting_with=(), no_opens=True)
++    yield Case('ordinary-bfs-keeps-shallow-priority',
++               {f'plugins/deep/{DLL}': 'deep', f'vendor/{DLL}': 'shallow'},
++               expected_path=f'vendor/{DLL}', expected_content='shallow', opens_required=('vendor',))
++    for label, output, include in (('xefg-default', 'XeFG', False),
++                                   ('xefg-include', 'XeFG', True),
++                                   ('dlssg-default', 'DLSSG', False)):
++        discovers = include or output == 'DLSSG'
++        yield Case(f'streamline-gate-{label}', {streamline_dll: 'real Streamline'},
++                   include_streamline=include, output=output, opens_required=(STREAMLINE,),
++                   expected_path=streamline_dll if discovers else None,
++                   expected_content='real Streamline' if discovers else '')
++    yield Case('direct-streamline-keeps-priority-in-xefg', {streamline_dll: 'real Streamline'},
++               start=STREAMLINE, include_streamline=False, expected_path=streamline_dll,
++               expected_content='real Streamline', opens_starting_with=(), no_opens=True)
++    yield from fallback_cases()
+diff --git a/tests/test_ngx_bootstrap_payload.py b/tests/test_ngx_bootstrap_payload.py
+index 6daf7a90bafb35bb1ece0cb440c177fb1bb3b962..370c667d6d123a8556f76335dd22aa2776d4ac8f 100644
+--- a/tests/test_ngx_bootstrap_payload.py
++++ b/tests/test_ngx_bootstrap_payload.py
+@@ -11,19 +11,39 @@ from pathlib import Path
+ import subprocess
+ import tempfile
+ 
++from ngx_history_discovery_cases import cases as history_cases, run_case as run_history_case
+ from test_custom_fg_runtime import block
+ 
+ 
++BASELINE = 'b885f390ef6a8266ad364555c2e809855eb46ef7'
++ITERATOR_CONSTRUCTOR = 'std::filesystem::directory_iterator('
++
++
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument('--out', type=Path, required=True)
++    parser.add_argument('--baseline', action='store_true', help='Extract the pinned 1.1.5 production bodies from Git')
+     args = parser.parse_args()
+     root = Path(__file__).resolve().parents[1]
+     out = args.out.resolve()
+     out.mkdir(parents=True, exist_ok=True)
+-    read = lambda name: (root / 'OptiScaler' / name).read_text()
+-    discovery = block(read('Util.cpp'), 'std::optional<std::filesystem::path> Util::FindFilePath(')
+-    subpath = block(read('Util.cpp'), 'bool Util::IsSubpath(')
++    source_hashes = {}
++
++    def read_source(path):
++        data = (subprocess.check_output(['git', 'show', f'{BASELINE}:{path}'], cwd=root)
++                if args.baseline else (root / path).read_bytes())
++        source_hashes[path] = hashlib.sha256(data).hexdigest()
++        return data.decode()
++
++    def read(name):
++        return read_source('OptiScaler/' + name)
++
++    util = read('Util.cpp')
++    discovery = block(util, 'std::optional<std::filesystem::path> Util::FindFilePath(')
++    subpath = block(util, 'bool Util::IsSubpath(')
++    sysutils = read('SysUtils.h')
++    narrow_lower = block(sysutils, 'inline static void to_lower_in_place(std::string&')
++    wide_lower = block(sysutils, 'inline static void to_lower_in_place(std::wstring&')
+     selector = block(read('Config.cpp'), '    if (auto nvngxReplacement = Util::FindFilePath(')
+     gate = block(read('hooks/Kernel_Hooks.cpp'), 'DWORD WINAPI KernelHooks::hk_K32_GetFileAttributesW(')
+     route = block(read('hooks/LibraryLoad_Hooks.cpp'), '    if (Config::Instance()->EnableDlssInputs.value_or_default() && CheckDllNameW(')
+@@ -34,6 +54,8 @@ def main():
+     extra = nr[nr.index('{', nr.index('for (', extra)) + 1:nr.index('// A feature\'s history is sized', extra)]
+     unit = r'''
+ #include <algorithm>
++#include <cctype>
++#include <cwctype>
+ #include <filesystem>
+ #include <fstream>
+ #include <iostream>
+@@ -54,7 +76,8 @@ template<class T>struct Setting {T v;T value()const{return v;}T value_or_default
+ struct State {bool nvngxExists=false;std::optional<std::wstring>nvngxReplacement;FGOutput activeFgOutput=FGOutput::DLSSG;static State&Instance(){static State s;return s;}};
+ struct Config {Setting<std::wstring>MainDllPath;Setting<bool>DxgiSpoofing{true},StreamlineSpoofing{true},EnableDlssInputs{true},HookOriginalNvngxOnly{false};static Config*Instance(){static Config c;return &c;}};
+ std::string wstring_to_string(const std::wstring& s){return {s.begin(),s.end()};}
+-template<class S>void to_lower_in_place(S&s){std::transform(s.begin(),s.end(),s.begin(),[](auto c){return std::tolower(c);});}
++// @NARROW_LOWER@
++// @WIDE_LOWER@
+ struct Util {static std::filesystem::path DllPath(){return fixture/"OptiScaler.dll";}static std::filesystem::path ExePath(){return fixture/"game.exe";}static bool IsSubpath(const std::filesystem::path&,const std::filesystem::path&);static std::optional<std::filesystem::path>FindFilePath(const std::filesystem::path&,const std::filesystem::path&,bool=false);};
+ // Indexed explicit/registry roles use the real Daniel runtime in test_daniel_bootstrap.
+ namespace DanielRuntime {
+@@ -62,6 +85,14 @@ unsigned roleLookups=0;
+ std::vector<std::wstring> IndexedModelPaths(){++roleLookups;return {};}
+ bool IsIndexedModelPath(const std::filesystem::path&,const std::vector<std::wstring>&){return false;}
+ }
++static bool recordDirectoryOpens = false;
++static std::filesystem::directory_iterator ObserveDirectoryOpen(
++    const std::filesystem::path& path, std::filesystem::directory_options options, std::error_code& error)
++{
++    if (recordDirectoryOpens)
++        std::cout << "opened=" << path.lexically_relative(fixture).generic_string() << '\n';
++    return std::filesystem::directory_iterator(path, options, error);
++}
+ // @SUBPATH@
+ // @DISCOVERY@
+ void selectCarrier(){// @SELECTOR@
+@@ -95,6 +126,23 @@ void TryExtraNrBuild(){
+     }
+ }
+ int main(int argc,char**argv){fixture=argv[1];Config::Instance()->MainDllPath.v=(fixture/"OptiScaler").wstring();
++if (std::string(argv[2]) == "history-search") {
++    check(argc == 7, "invalid history fixture arguments");
++    const auto start = std::string(argv[3]) == "." ? fixture : fixture / argv[3];
++    State::Instance().activeFgOutput = std::string(argv[6]) == "DLSSG" ? FGOutput::DLSSG : FGOutput::XeFG;
++    recordDirectoryOpens = true;
++    const auto selected = std::string(argv[5]) == "include"
++        ? Util::FindFilePath(start, argv[4], true)
++        : Util::FindFilePath(start, argv[4]);
++    std::string content;
++    if (selected) {
++        std::ifstream file(*selected);
++        std::getline(file, content);
++    }
++    const auto relative = selected ? selected->lexically_relative(fixture).generic_string() : "<none>";
++    std::cout << "selected=" << relative << '\n' << "content=" << content << '\n';
++    return 0;
++}
+ if (std::string(argv[2])=="blocked-nr-dll-discovery") {
+     g_dllDir=fixture;
+     std::ofstream(fixture/"nvngx_dlssnr.dll")<<"ordinary SDK";
+@@ -149,15 +197,35 @@ auto forwarder=(fixture/"nvngx.dll_dlssnr.dll").wstring();
+ check(KernelHooks::hk_K32_GetFileAttributesW(forwarder.c_str())==0xffffffffu,"NR forwarder file probe spoofed");
+ }
+ '''
+-    production = dict(SUBPATH=subpath, DISCOVERY=discovery, SELECTOR=selector, GATE=gate, ROUTE=route,
++    production = dict(SUBPATH=subpath, DISCOVERY=discovery, NARROW_LOWER=narrow_lower, WIDE_LOWER=wide_lower,
++                      SELECTOR=selector, GATE=gate, ROUTE=route,
+                       PRIMARY_NR=primary, EXTRA_NR=extra)
++    if discovery.count(ITERATOR_CONSTRUCTOR) != 1:
++        raise RuntimeError('Expected exactly one filesystem directory_iterator constructor in FindFilePath')
+     for key, value in production.items():
++        if key == 'DISCOVERY':
++            value = value.replace(ITERATOR_CONSTRUCTOR, 'ObserveDirectoryOpen(')
+         unit = unit.replace('// @' + key + '@', value)
+     source = out / 'ngx-bootstrap.cpp'
+     source.write_text(unit)
+     binary = out / 'ngx-bootstrap'
+-    subprocess.run(['c++', '-std=c++23', '-fsanitize=undefined', '-fno-sanitize-recover=all', str(source), '-o', str(binary)], check=True)
+-    manifest = json.loads((root / 'packaging/v155/vendor-lock.json').read_text())
++    compile_command = ['c++', '-std=c++23', '-fsanitize=undefined', '-fno-sanitize-recover=all',
++                       str(source), '-o', str(binary)]
++    compiled = subprocess.run(compile_command, capture_output=True, text=True)
++    (out / 'compile.log').write_text(compiled.stdout + compiled.stderr)
++    manifest = json.loads(read_source('packaging/v155/vendor-lock.json'))
++    receipt = dict(
++        baseline=BASELINE if args.baseline else None, compile_command=compile_command,
++        compile_exit_code=compiled.returncode, unit_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
++        source_sha256=source_hashes, production_sha256={k: hashlib.sha256(v.encode()).hexdigest()
++                                                      for k, v in production.items()},
++        discovery_replacement=dict(original=ITERATOR_CONSTRUCTOR, observer='ObserveDirectoryOpen(', count=1),
++        windows_executed=False, gpu_executed=False, feature_initialized=False,
++    )
++    if compiled.returncode:
++        (out / 'results.json').write_text(json.dumps(dict(receipt, cases=[], a7_cases=[]), indent=2) + '\n')
++        print(f'NGX fixture compilation failed, see {out / "compile.log"}')
++        return 1
+     records = []
+     for missing in (False, True):
+         with tempfile.TemporaryDirectory(prefix='ngx-bootstrap-') as temp:
+@@ -184,8 +252,15 @@ check(KernelHooks::hk_K32_GetFileAttributesW(forwarder.c_str())==0xffffffffu,"NR
+                       output=result.stdout + result.stderr)
+         records.append(record)
+         print(record)
+-    (out / 'results.json').write_text(json.dumps(dict(cases=records, production_sha256={k:hashlib.sha256(v.encode()).hexdigest() for k,v in production.items()}, windows_executed=False, gpu_executed=False, feature_initialized=False), indent=2) + '\n')
+-    return int(any(r['exit_code'] for r in records))
++    a7_cases = [run_history_case(binary, case) for case in history_cases()]
++    for record in a7_cases:
++        if record['exit_code']:
++            failed = [check for check, passed in record['checks'].items() if not passed]
++            print(f"A7 {record['case']}: {', '.join(failed)}")
++    passed = sum(not record['exit_code'] for record in a7_cases)
++    print(f'A7: {passed}/{len(a7_cases)} real-filesystem cases passed')
++    (out / 'results.json').write_text(json.dumps(dict(receipt, cases=records, a7_cases=a7_cases), indent=2) + '\n')
++    return int(any(r['exit_code'] for r in records + a7_cases))
+ 
+ 
+ if __name__ == '__main__':
