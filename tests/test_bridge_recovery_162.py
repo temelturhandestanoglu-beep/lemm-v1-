@@ -23,6 +23,7 @@ code+='\nHRESULT Dx11wDx12SC::PresentTail(HRESULT result)'+ '{ bool dx11HudfixPr
 unit=r'''
 #include "with_dx12/BridgeCopyPolicy.h"
 #include "telemetry/FrameDropTrace.h"
+#include "diagnostics/BridgeStall116.h" // 1.1.6 G4: bridge state for the STALL line
 #include <cstdint>
 #include <climits>
 #include <iostream>

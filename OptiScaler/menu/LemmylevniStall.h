@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <string_view>
 #include <telemetry/LemmylevniMeasure.h>
+#include <diagnostics/StallPhase116.h>
 
 namespace Lemmylevni::Stall
 {
@@ -58,21 +59,23 @@ inline void Watch()
             const HWND fg = GetForegroundWindow();
             DWORD pid = 0;
             GetWindowThreadProcessId(fg, &pid);
+            // 1.1.6 G4: the presenting thread's phase and the D3D11 bridge state (atomics only).
+            const auto where = Diagnostics::StallPhase::Suffix(Diagnostics::HostProgress::Now());
             if (snapshot)
             {
                 Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::Stall);
                 LOG_WARN("STALL: no present for {:.1f} s after {} frames (FG output {}, input {}, nvngx {}{}{}, NR {}, "
-                         "state sample age {:.1f} s, game window in front: {})",
+                         "state sample age {:.1f} s, game window in front: {}){}",
                          (now-last)/1000.0, snapshot->presents, snapshot->output.data(), snapshot->input.data(),
                          snapshot->nvngx.data(), snapshot->custom[0] ? " " : "", snapshot->custom.data(),
                          snapshot->nr ? "on" : "off", (now-snapshot->atMs)/1000.0,
-                         pid==GetCurrentProcessId() ? "yes" : "no (Alt+Tab / minimised?)");
+                         pid==GetCurrentProcessId() ? "yes" : "no (Alt+Tab / minimised?)", where);
             }
             else
             {
                 Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::Stall);
-                LOG_WARN("STALL: no present for {:.1f} s after {} frames (state snapshot unavailable)",
-                         (now-last)/1000.0, presents.load(std::memory_order_relaxed));
+                LOG_WARN("STALL: no present for {:.1f} s after {} frames (state snapshot unavailable){}",
+                         (now-last)/1000.0, presents.load(std::memory_order_relaxed), where);
             }
         }
         else if (stalled && last > since)
@@ -87,6 +90,8 @@ inline void Watch()
 inline void Present(double now)
 {
     const auto count = presents.fetch_add(1, std::memory_order_relaxed) + 1;
+    // 1.1.6 G4: this thread's HostProgress scopes publish the in-process phase the STALL line reports.
+    Diagnostics::HostProgress::BindLocalThread();
     // Read mutable UI/configuration values only on the Present thread, then
     // publish one bounded coherent copy. The watcher never visits State/Config.
     Snapshot snapshot;

@@ -12,6 +12,7 @@
 #include <misc/GpuFence.h>
 #include <misc/GpuRetirement.h>
 #include <diagnostics/HostProgress.h>
+#include <diagnostics/BridgeStall116.h>
 #include "dx11_with_dx12_sc.h"
 
 #include <with_dx12/with_dx12.h>
@@ -198,6 +199,7 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
 {
     // Capture ownership before the first Present (which may never happen).
     _fg = fgSC ? State::Instance().currentFG : nullptr;
+    Lemmylevni::BridgeStall::BridgeCreated(); // 1.1.6 G4: the STALL line adds this bridge's state
     _id = ++scCount;
     _lastFlags = flags;
 
@@ -262,6 +264,7 @@ Dx11wDx12SC::Dx11wDx12SC(IDXGISwapChain* real, IDXGISwapChain4* fgSC, ID3D11Devi
 
 Dx11wDx12SC::~Dx11wDx12SC()
 {
+    Lemmylevni::BridgeStall::BridgeDestroyed();
     if (!_finalReleaseDetached) MenuOverlayDx::CleanupRenderTarget(true, _handle);
     _ReleaseInteropObjects();
 
@@ -1164,6 +1167,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
     if (SUCCEEDED(result))
     {
         _presentFallbacks = 0;
+        Lemmylevni::BridgeStall::Succeeded(_copyTimeline.Poisoned());
         _bridgeRecovery.Succeeded();
         _AdvanceFakeBackBufferIndex();
     }
@@ -1188,10 +1192,13 @@ HRESULT Dx11wDx12SC::_BridgeFailure(UINT /*interval*/, UINT flags, const char* s
     if (FAILED(dx12Health)) return dx12Health;
     const auto now = GetTickCount64();
     if (_presentFallbacks < UINT_MAX) ++_presentFallbacks;
+    // 1.1.6 G4: publish for the STALL line; a D3D11 copy failure carries its reason.
+    const auto stepText = Lemmylevni::BridgeStall::Failed(step, _presentFallbacks, _copyTimeline.Poisoned());
     if (_bridgeRecovery.Ready(now))
     {
         _bridgeRecovery.Fail(now);
-        LOG_WARN("Dx11wDx12SC: {} failed ({} consecutive); visible frame deferred, NR retained", step, _presentFallbacks);
+        LOG_WARN("Dx11wDx12SC: step={} failed ({} consecutive); visible frame deferred, NR retained", stepText,
+                 _presentFallbacks);
         // Size repair has its existing idle/guide-retention checks. Never enter
         // it with an unconfirmed Execute; safe ordinary frames retry immediately.
         if (_fgSizeDiffers && !_copyTimeline.Poisoned() && _ResizeFgToReal())
@@ -2304,14 +2311,15 @@ bool Dx11wDx12SC::_RequestSharedBackBuffer(UINT index)
 
 bool Dx11wDx12SC::_CopyDx11BackBufferToShared(UINT index, Lemmylevni::Telemetry::FrameDrop::Frame* trace)
 {
+    // 1.1.6 G4: every failing branch records why (reported by _BridgeFailure and the STALL line).
     if (_currentFakeIndex >= _sharedDx11BackBufferCopies.size() ||
         _sharedDx11BackBufferCopies[_currentFakeIndex] == nullptr)
     {
-        return false;
+        return Lemmylevni::BridgeStall::CopyFailed(Lemmylevni::BridgeStall::CopyFailure::NoSharedCopy);
     }
 
     if (_dx11Context == nullptr || _real == nullptr || _copyFence == nullptr)
-        return false;
+        return Lemmylevni::BridgeStall::CopyFailed(Lemmylevni::BridgeStall::CopyFailure::NoDevice);
     // D3D11 writes this source before allocator selection on D3D12. Rotating
     // allocators never grants permission to overwrite a still-read texture.
     bool sourceWritable = false;
@@ -2327,14 +2335,15 @@ bool Dx11wDx12SC::_CopyDx11BackBufferToShared(UINT index, Lemmylevni::Telemetry:
             });
     }
     if (!sourceWritable)
-        return false;
+        return Lemmylevni::BridgeStall::CopyFailed(_copyTimeline.Poisoned() ?
+            Lemmylevni::BridgeStall::CopyFailure::CopyPoisoned : Lemmylevni::BridgeStall::CopyFailure::SourceBusy);
 
     ID3D11Texture2D* sourceTexture = nullptr;
     auto result = _real->GetBuffer(index, IID_PPV_ARGS(&sourceTexture));
     if (FAILED(result) || sourceTexture == nullptr)
     {
         if (_bridgeRecovery.Ready(GetTickCount64())) LOG_ERROR("GetBuffer for shadow copy {} failed: {:X}", index, (UINT) result);
-        return false;
+        return Lemmylevni::BridgeStall::CopyFailed(Lemmylevni::BridgeStall::CopyFailure::GetBuffer);
     }
 
     LOG_DEBUG("Copying DX11 backbuffer {} sourceTexture: {:X} to shadow copy {:X}", index, (size_t) sourceTexture,

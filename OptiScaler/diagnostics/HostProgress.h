@@ -122,6 +122,19 @@ inline void BindForTest(Shared* shared, std::uint32_t process, std::uint32_t thr
 #endif
 #endif
 
+// 1.1.6 G4: the presenting thread's current phase inside this process, for the STALL line. Unlike writerView it
+// needs no x86 host, so 64-bit D3D11/D3D12 games report it too. Only the thread bound by BindLocalThread (the one that
+// reaches MenuCommon::Present) writes, from Scope entry and exit; the STALL watchdog only reads.
+inline std::atomic<std::uint32_t> localPhase {0};
+inline std::atomic<std::uint64_t> localPhaseAtMs {0};
+inline std::atomic<std::uint32_t> localThread {0};
+inline void BindLocalThread() noexcept { localThread.store(CurrentThread(), std::memory_order_relaxed); }
+inline bool LocalWriter() noexcept
+{
+    const auto thread = localThread.load(std::memory_order_relaxed);
+    return thread && thread == CurrentThread();
+}
+
 inline bool Current(Snapshot& value) noexcept
 {
     return writerView && writerThread && CurrentThread() == writerThread &&
@@ -187,9 +200,20 @@ class Scope
     Shared* view = nullptr;
     std::optional<LmvEvidence::Context> context;
     std::optional<FaultEvidence::Scope> mirror;
+    bool localEntered = false;
+    std::uint32_t localParent = 0;
+    std::uint64_t localParentAt = 0;
     void Enter(Phase phase, std::uint32_t detail, bool inheritPhase, const void* object=nullptr, bool present=false) noexcept
     {
         [[maybe_unused]] PreserveLastError preserve;
+        if (!inheritPhase && LocalWriter())
+        {
+            localParent = localPhase.load(std::memory_order_relaxed);
+            localParentAt = localPhaseAtMs.load(std::memory_order_relaxed);
+            localPhaseAtMs.store(Now(), std::memory_order_relaxed);
+            localPhase.store(static_cast<std::uint32_t>(phase), std::memory_order_release);
+            localEntered = true;
+        }
         const bool current=Current(parent);
         if(FaultEvidence::Availability()==FaultEvidence::RecorderStatus::Ready){
             const bool owned=LmvEvidence::ownedKey;
@@ -226,6 +250,11 @@ class Scope
     ~Scope()
     {
         [[maybe_unused]] PreserveLastError preserve;
+        if (localEntered && LocalWriter())
+        {
+            localPhaseAtMs.store(localParentAt, std::memory_order_relaxed);
+            localPhase.store(localParent, std::memory_order_release);
+        }
         if (!view || writerView != view) return;
         Snapshot value;
         if (!Current(value) || value.session != parent.session || value.generation != parent.generation ||

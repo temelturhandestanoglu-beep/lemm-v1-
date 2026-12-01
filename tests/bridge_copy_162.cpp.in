@@ -1,5 +1,6 @@
 #include "with_dx12/BridgeCopyPolicy.h"
 #include "telemetry/FrameDropTrace.h"
+#include "diagnostics/BridgeStall116.h" // 1.1.6 G4: copy failure reasons
 #include <algorithm>
 #include <cstdint>
 #include <vector>
