@@ -333,10 +333,8 @@ VkResult FSRFG_Vk::GetSwapchainImages(VkDevice device, VkSwapchainKHR swapchain,
 VkResult FSRFG_Vk::AcquireNextImage(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore,
                                     VkFence fence, uint32_t* pImageIndex)
 {
-    // Nothing gets acquired or signaled, the game has to recreate the swapchain
-    if (_swapchainOutdated)
-        return VK_ERROR_OUT_OF_DATE_KHR;
-
+    // 1.1.6 H6: the acquire goes through even when a swapchain recreation is wanted; the next present asks for it
+    // with VK_SUBOPTIMAL_KHR. Some games treat VK_ERROR_OUT_OF_DATE_KHR from acquire as fatal.
     return _functions.pOutAcquireNextImageKHR(device, swapchain, timeout, semaphore, fence, pImageIndex);
 }
 
@@ -349,7 +347,11 @@ VkResult FSRFG_Vk::QueuePresent(VkQueue queue, const VkPresentInfoKHR* pPresentI
         LOG_WARN("Game presents from a different queue than the one given to FFX");
     }
 
-    return _functions.pOutQueuePresentKHR(queue, pPresentInfo);
+    const auto result = _functions.pOutQueuePresentKHR(queue, pPresentInfo);
+    // 1.1.6 H6: a selected FG version needs another swapchain; ask the game to recreate it after a good present.
+    if (_swapchainOutdated && result == VK_SUCCESS)
+        return VK_SUBOPTIMAL_KHR;
+    return result;
 }
 
 void FSRFG_Vk::SetHdrMetadata(VkDevice device, VkSwapchainKHR swapchain, const VkHdrMetadataEXT* pMetadata)
