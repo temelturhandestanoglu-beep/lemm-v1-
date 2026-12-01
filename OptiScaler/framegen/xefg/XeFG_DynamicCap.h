@@ -97,7 +97,7 @@ class XeFG_DynamicCap
             {
                 _backoffMs = std::min(_backoffMs * 2.0, kMaxBackoffMs);
                 _downBlockedUntilMs = s.nowMs + _backoffMs;
-                _failedReachable = _downReachable;
+                _failedReachable = std::max(_failedReachable, _downReachable); // 1.1.6 H6: highest failed rate
                 return Change(count + 1, s.nowMs, Reason::Undo, reachable);
             }
 
@@ -111,7 +111,7 @@ class XeFG_DynamicCap
             {
                 _backoffMs = std::min(_backoffMs * 2.0, kMaxBackoffMs);
                 _downBlockedUntilMs = s.nowMs + _backoffMs;
-                _failedReachable = _downReachable;
+                _failedReachable = std::max(_failedReachable, _downReachable); // 1.1.6 H6: highest failed rate
                 return Change(count + 1, s.nowMs, Reason::Undo, reachable);
             }
 
@@ -185,6 +185,23 @@ class XeFG_DynamicCap
     }
 
     void Reset() { *this = XeFG_DynamicCap {}; }
+
+    // 1.1.6 H6 (F5 26ee8a06): FG back on or the cap starting again: the averages start over, what failed step downs
+    // taught stays (back-off, its block, the highest failed reachable rate, the limiter sleep share).
+    void Resume()
+    {
+        const auto blockedUntil = _downBlockedUntilMs;
+        const auto backoff = _backoffMs;
+        const auto failed = _failedReachable;
+        const auto sleepShare = _sleepShare;
+        const auto sleepSeen = _sleepSeen;
+        Reset();
+        _downBlockedUntilMs = blockedUntil;
+        _backoffMs = backoff;
+        _failedReachable = failed;
+        _sleepShare = sleepShare;
+        _sleepSeen = sleepSeen;
+    }
 
     // A missing/stale input restarts timing windows without shortening the
     // already earned failed-step back-off.

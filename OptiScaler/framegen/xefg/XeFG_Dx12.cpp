@@ -837,7 +837,7 @@ void XeFG_Dx12::Activate()
 
             // FG back on: Dynamic MFG starts its averages over but keeps what it learned
             _dynamicCount.Restart();
-            _dynamicCap.Reset();
+            _dynamicCap.Resume();
         }
 
         LOG_INFO("SetEnabled: true, result: {} ({})", magic_enum::enum_name(result), (UINT) result);
@@ -1159,7 +1159,7 @@ bool XeFG_Dx12::Dispatch(const xefg::FrameKey& key, const std::unique_lock<std::
             {
                 // The lowest count that holds the cap: any shortfall steps up, no rounding band and no 1X
                 if (!_dynamicCapActive)
-                    _dynamicCap.Reset();
+                    _dynamicCap.Resume();
 
                 if (input.fresh && !input.background)
                     count = _dynamicCap.Update({ now, state.lastFGFrameTime, sleepMs, target, targetCount, count1,
