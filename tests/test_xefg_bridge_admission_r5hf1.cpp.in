@@ -48,11 +48,13 @@ struct Config {
     static Config* Instance(){static Config config;return &config;}
 };
 enum class FGInput{Upscaler,ForceXeLL};
+enum class FGOutput{NoFG,XeFG,DLSSG};
 enum class FGNvngxReplacement{None,Daniel};
 namespace GameQuirk{constexpr unsigned ForceFGRenderSizeMVs=1;}
 struct Feature{unsigned RenderWidth()const{return 1920;}unsigned DisplayWidth()const{return 1920;}};
 struct State {
     FGInput activeFgInput=FGInput::Upscaler;
+    FGOutput activeFgOutput=FGOutput::XeFG;
     FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
     bool fgChanged=false,scChanged=false,isShuttingDown=false,clearCapturedHudlesses=false;
     Feature* currentFeature=nullptr;unsigned gameQuirks=0;void* currentFGSwapchain=reinterpret_cast<void*>(1);

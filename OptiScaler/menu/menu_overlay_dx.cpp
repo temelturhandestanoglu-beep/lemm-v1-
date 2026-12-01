@@ -1636,6 +1636,11 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         return;
     // Explicit mutex-off retains NR and original forwarding; never stage or acknowledge FG without ownership.
     if(cutOwner && sourceLease!=fg)return;
+    // G3: after persistent guide rejection by an XeFG that never dispatched, this swapchain presents on the
+    // existing FG-off path: no StartNewFrame, tagging or EvaluateState (which would Activate again).
+    if (Lemmylevni::FinalImageRetire::Skip(Lemmylevni::FinalImageRetire::Route::Dx12, state.currentFGSwapchain,
+            dynamic_cast<XeFG_Dx12*>(fg), static_cast<int>(state.activeFgOutput), fgEnabled, state.isShuttingDown))
+        return;
 
     // Native guide diagnostics use the already-published CPU observation. A different
     // source/context/serial is unknown evidence, never this input's rejection.
@@ -1797,6 +1802,13 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
     static IFGFeature* reportedProvider = nullptr;
     static std::string_view reportedName;
     static DlssNr::LegacyFrame::SourceStamp reportedSource{};
+    // G3: the 600th rejection in a row by an XeFG that never dispatched deactivates it once here.
+    const auto retiredLine = Lemmylevni::FinalImageRetire::Offer(Lemmylevni::FinalImageRetire::Route::Dx12, fg,
+        dynamic_cast<XeFG_Dx12*>(fg), motionTagged && depthTagged);
+    if (retiredLine)
+    {
+        LOG_WARN("{}", *retiredLine);
+    }
     if (!motionTagged || !depthTagged)
     {
         auto* xefgProvider = dynamic_cast<XeFG_Dx12*>(fg);
@@ -1806,7 +1818,7 @@ void MenuOverlayDx::FinalImageFrameGen(IDXGISwapChain* fgSwapChain, IFGFeature* 
         {
             LOG_WARN("Final-image NR: {}", *line);
         }
-        if (!xefgProvider || !xefgProvider->RecoverableAdmission())
+        if (!retiredLine && (!xefgProvider || !xefgProvider->RecoverableAdmission()))
             fg->Deactivate();
     }
     else if (reportedProvider != fg || reportedName != providerName || reportedSource != cutSource)

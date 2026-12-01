@@ -961,7 +961,13 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
         const bool interpolationReset = Dx11DepthCrossing::BridgeHost() ? guides.bridgeReset :
             guides.ResetForNativeFg();
         if (traceEnabled) trace.historyReset = interpolationReset;
-        if (_fg && State::Instance().activeFgInput == FGInput::Upscaler)
+        // G3: after persistent guide rejection by an XeFG that never dispatched, this swapchain presents on the
+        // existing FG-off path: no StartNewFrame, tagging or EvaluateState (which would Activate again).
+        const bool finalImageRetired = _fg &&
+            Lemmylevni::FinalImageRetire::Skip(Lemmylevni::FinalImageRetire::Route::Dx11, _fgSwapChain,
+                dynamic_cast<XeFG_Dx12*>(_fg), static_cast<int>(State::Instance().activeFgOutput),
+                Config::Instance()->FGEnabled.value_or_default(), State::Instance().isShuttingDown);
+        if (_fg && State::Instance().activeFgInput == FGInput::Upscaler && !finalImageRetired)
         {
             _fg->FinalImageHistory().Observe(interpolationReset || !usable ||
                                              !Config::Instance()->FGEnabled.value_or_default() ||
@@ -1068,6 +1074,14 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                     deliveredFrame=guides.provenance;
                     Lemmylevni::FrameProvenance::Published.Handoff(deliveredFrame,deliveryId,GetTickCount64());
                 }
+                // G3: the 600th rejection in a row by an XeFG that never dispatched deactivates it once here.
+                const auto retiredLine = Lemmylevni::FinalImageRetire::Offer(
+                    Lemmylevni::FinalImageRetire::Route::Dx11, _fg, dynamic_cast<XeFG_Dx12*>(_fg),
+                    motionTagged && depthTagged);
+                if (retiredLine)
+                {
+                    LOG_WARN("{}", *retiredLine);
+                }
                 if (!motionTagged || !depthTagged)
                 {
                     auto* xefgProvider = dynamic_cast<XeFG_Dx12*>(_fg);
@@ -1077,7 +1091,7 @@ HRESULT STDMETHODCALLTYPE Dx11wDx12SC::Present(UINT SyncInterval, UINT Flags)
                     {
                         LOG_WARN("Final-image NR: {}", *line);
                     }
-                    if (!xefgProvider || !xefgProvider->RecoverableAdmission())
+                    if (!retiredLine && (!xefgProvider || !xefgProvider->RecoverableAdmission()))
             _fg->Deactivate();
                 }
             }

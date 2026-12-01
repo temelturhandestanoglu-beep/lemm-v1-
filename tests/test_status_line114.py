@@ -329,6 +329,8 @@ def main():
         menu_code = render(MENU, menu_parts)
         if 'XeFgFallback116::' in menu_parts['OVERLAY']:
             menu_code = '#include "diagnostics/XeFgFallback116.h"\n' + menu_code
+        if 'FinalImageRetire::' in menu_parts['OVERLAY']:  # 1.1.6 G3
+            menu_code = '#include "framegen/xefg/XeFGFinalImageRetire.h"\n' + menu_code
         menu_source = out / 'menu.cpp';menu_source.write_text(menu_code)
         units += [('config', config_source, CONFIG_CASES), ('menu', menu_source, MENU_CASES)]
     except (ValueError, IndexError) as error:

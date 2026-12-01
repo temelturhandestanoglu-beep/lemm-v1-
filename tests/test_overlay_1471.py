@@ -162,6 +162,8 @@ int main(int argc,char**argv) {
 '''
     if 'XeFgFallback116::' in lines:
         fixture = '#include "diagnostics/XeFgFallback116.h"\n' + fixture
+    if 'FinalImageRetire::' in lines:  # 1.1.6 G3
+        fixture = '#include "framegen/xefg/XeFGFinalImageRetire.h"\n' + fixture
     unit = out / 'overlay.cpp'
     unit.write_text(fixture.replace('// @HELPER@', helper).replace('// @TAGS@', tags).replace('// @FPS@', text).replace('// @LINES@',lines))
     imgui = repo / 'OptiScaler/include/imgui'

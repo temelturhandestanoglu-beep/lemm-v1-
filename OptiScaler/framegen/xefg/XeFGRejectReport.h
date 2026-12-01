@@ -3,6 +3,7 @@
 // The first rejection on a route is reported at once; after that at most one summary
 // line per route every 10 s, carrying how many rejections it covers. Pure formatting and
 // rate limiting: callers keep their Deactivate / RecoverableAdmission logic unchanged.
+#include "XeFGFinalImageRetire.h"
 #include "XeFGTagReject.h"
 #include <array>
 #include <chrono>

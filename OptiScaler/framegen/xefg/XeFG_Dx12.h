@@ -127,6 +127,9 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     xefg::TagReject LastTagReject() const { return _tagRejects.Last(); }
     std::uint64_t TagRejectCount(xefg::TagReject reason) const { return _tagRejects.Count(reason); }
     bool AdmissionSuppressed() const { return _admissionSuppressed; }
+    // G3 (read-only, present thread): presents that carried a frame Dispatch() prepared, since the last
+    // ResetPresentState. Non-zero means XeFG dispatched at least once.
+    std::uint64_t SuccessfulPresents() const { return _successfulPresents; }
     // Uses a temporary context, works before our FG swapchain exists. Returns 0 on failure
     static int QueryMaxInterpolationCount(ID3D12Device* device);
     unsigned LastPresentedFrameCount();

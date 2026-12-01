@@ -9,6 +9,7 @@
 #include <telemetry/LemmylevniMeasure.h>
 #include <menu/LemmylevniStatusLine.h>
 #include <diagnostics/XeFgFallback116.h>
+#include <framegen/xefg/XeFGFinalImageRetire.h>
 #include "DiagnosticReportMenu.h"
 #include "PresentationObserverHost.h"
 #include "XeFgOverlayText.h"
@@ -2279,6 +2280,13 @@ void MenuCommon::UpdateVersionAndStartupNotifications(RenderMenuContext& ctx)
             "XeFG bu oyunda kurulamadı.\nOyun ara karesiz açıldı. Ayrıntı: OptiScaler.log" });
     }
 
+    // G3: final-image XeFG retired after persistent guide rejection (queued until the menu draws).
+    if (Lemmylevni::FinalImageRetire::TakeNotification())
+    {
+        ImGui::InsertNotification({ ImGuiToastType::Warning, 20000,
+            Lemmylevni::FinalImageRetire::NotificationText });
+    }
+
     // One-shot startup warning notifications.
     if (!state.postDone)
     {
@@ -2938,6 +2946,7 @@ void MenuCommon::RenderPerformanceOverlay(RenderMenuContext& ctx)
                 auto statusLine = Lemmylevni::StatusLine::Format(statusLineState,true,now,snapshot.context!=0,
                     snapshot.usingF5,legacyMotion,snapshot.mfgEligible);
                 if (Lemmylevni::XeFgFallback116::Failed()) statusLine.append(" | FG: kurulamadı");
+                if (Lemmylevni::FinalImageRetire::Active()) statusLine.append(" | FG: çalışmıyor");
                 if (config->DlssNrEnabled.value_or_default())
                 {
                     if (const auto warning = DlssNr::AmdBridge::MochizukiMemoryWarning(); !warning.empty())

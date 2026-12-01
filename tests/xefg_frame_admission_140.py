@@ -39,6 +39,8 @@ def function(src,signature):
 def caller_regression():
     prelude=r'''#include <cassert>
 #include <initializer_list>
+#include <optional>
+#include <string>
 #define LOG_WARN(...)
 enum class FG_ResourceType {Depth};
 struct R{FG_ResourceType type;void* resource;};
@@ -52,7 +54,7 @@ struct XeFG_Dx12:FG{bool recover=true;bool RecoverableAdmission(){return recover
 '''+src[a:b]+'''assert(object.calls==2);assert(object.deactivated==0);}''','DX9 suppressed pair observation')
     for file,pointer in [('OptiScaler/menu/menu_overlay_dx.cpp','fg'),('OptiScaler/with_dx12/dx11_with_dx12_sc.cpp','_fg')]:
         src=(ROOT/file).read_text();block=function(src,'if (!motionTagged || !depthTagged)')
-        run(prelude+'int main(){for(bool recover:{true,false}){XeFG_Dx12 object;object.recover=recover;FG* '+pointer+'=&object;[[maybe_unused]] const char* providerName="XeFG";bool motionTagged=false,depthTagged=false;'+block+'assert(object.deactivated==int(!recover));}}','recoverable caller '+file)
+        run(prelude+'int main(){for(bool recover:{true,false}){XeFG_Dx12 object;object.recover=recover;FG* '+pointer+'=&object;[[maybe_unused]] const char* providerName="XeFG";const std::optional<std::string> retiredLine;bool motionTagged=false,depthTagged=false;'+block+'assert(object.deactivated==int(!recover));}}','recoverable caller '+file)
 
 def admission_state_fixture():
     src=(ROOT/'OptiScaler/framegen/xefg/XeFG_Dx12.cpp').read_text()
