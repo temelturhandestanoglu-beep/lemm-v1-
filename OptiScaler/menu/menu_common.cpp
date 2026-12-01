@@ -11563,6 +11563,16 @@ void MenuCommon::RenderMainMenuTabs(RenderMenuContext& ctx)
             ImGui::TextWrapped("Yalnız OpenGL oyunlarda, XeFG açıkken. 0 = kapalı (1.1.4 davranışı): önceki kare kopyası bitmemişse o kare NR'siz"
                                " gösterilir ve XeFG kısa süre durur. Açıkken en çok seçilen süre kadar beklenir; kopya yetişirse kare normal işlenir."
                                " Gecikme yalnız GPU geride kaldığında artar.");
+            if(Util::IsDx9BridgeHost()){
+                bool sharedFence=ctx.config->DxgiX86SharedFence.value_or_default();
+                if(ImGui::Checkbox("32-bit DX11: GPU eşitlemesi paylaşılan fence ile (deneysel)##DxgiX86SharedFence115",&sharedFence)){
+                    ctx.config->DxgiX86SharedFence=sharedFence;
+                    ctx.config->SaveIni();
+                }
+                ImGui::TextWrapped("Yalnız 32-bit DirectX 11 oyunlarda. Oyunu yeniden başlatınca etkili olur. Kapalı (1.1.4 davranışı): oyun her karede kendi"
+                                   " GPU kopyasının bitmesini bekler. Açık: bu bekleme yardımcı uygulamaya geçer, oyun sonraki kareye başlayabilir;"
+                                   " FPS artabilir, gecikme en çok bir kare artabilir. DirectX 9 ve OpenGL'i etkilemez.");
+            }
             bool enabled = ctx.config->MfgTelemetryEnabled.value_or_default();
             MochizukiNrInfo runtimeInfo {};
             const bool haveRuntimeInfo = DlssNr::Backend::LmxxfBackend::MochizukiInfo(runtimeInfo);

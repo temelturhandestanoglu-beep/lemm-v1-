@@ -737,6 +737,15 @@ concept DepthStage = requires(Stage& stage, dx9wire::Depth& depth) {
     { stage.DepthFrame() } -> std::same_as<bool>;
 };
 
+template <class Stage>
+concept GameFenceStage = requires(Stage& stage, dx9wire::GameFence& fence, HANDLE process, uint64_t handle) {
+    { stage.FenceBuild(fence, process) } -> std::same_as<bool>;
+    stage.FenceReclaim(process, handle);
+    stage.FenceAnswered(true);
+    { stage.FenceFrame() } -> std::same_as<bool>;
+    { stage.FenceValue() } -> std::same_as<uint64_t>;
+};
+
 template <class Api> struct Bridge
 {
     using Device = typename Api::Device;
@@ -770,7 +779,7 @@ template <class Api> struct Bridge
     size_t lateCount = 0;
     bool childHidden = false, dropRequested = false;
     bool frameAcknowledged = false;
-    bool localIpcSkipped = false, stageSetupPending = false;
+    bool localIpcSkipped = false, stageSetupPending = false, fenceSetupPending = false;
     // All gameplay IPC within a Present (including resize Drop/Build/Depth)
     // shares this deadline; no control packet can renew a 200 ms budget.
     uint64_t activeIpcDeadline = 0;
@@ -926,7 +935,8 @@ template <class Api> struct Bridge
             return false;
         // No WriteFile was attempted, so neither the frame nor its text reached
         // the host. Restore older text ahead of input collected in the meantime.
-        const auto count = (std::min)(request.frame.textCount, static_cast<uint32_t>(std::size(request.frame.text)));
+        const uint32_t textCount = request.frame.textCount; // packed field: copy, never bind a reference
+        const auto count = (std::min)(textCount, static_cast<uint32_t>(std::size(request.frame.text)));
         if (count)
         {
             std::lock_guard guard(typedLock);
@@ -1060,7 +1070,7 @@ template <class Api> struct Bridge
         {
         case Kind::Drop:
             if (ack.result != Result::Ready) { Fault("stage drop failed"); return false; }
-            built = stageSetupPending = dropRequested = false;
+            built = stageSetupPending = fenceSetupPending = dropRequested = false;
             stage.Release();
             break;
         case Kind::Build:
@@ -1070,12 +1080,17 @@ template <class Api> struct Bridge
                 Fault("host refused stage build");
                 return false;
             }
-            built = stageSetupPending = true;
+            built = stageSetupPending = fenceSetupPending = true;
             sourcePacing.Reset();
             break;
         case Kind::Depth:
             if constexpr (DepthStage<typename Api::Stage>) stage.DepthAnswered(ack.result == Result::Ready);
             stageSetupPending = false;
+            break;
+        case Kind::GameFence:
+            if constexpr (GameFenceStage<typename Api::Stage>) stage.FenceAnswered(ack.result == Result::Ready);
+            Log("stage %llu: game-side shared fence %s by the host", generation,
+                ack.result == Result::Ready ? "taken" : "refused");
             break;
         default:
             Fault("unexpected control receipt");
@@ -1115,7 +1130,7 @@ template <class Api> struct Bridge
             Control(Kind::Drop, nullptr, 0, deadline, issued);
             return;
         }
-        dropRequested = stageSetupPending = false;
+        dropRequested = stageSetupPending = fenceSetupPending = false;
         stage.Release();
     }
 
@@ -1267,6 +1282,25 @@ template <class Api> struct Bridge
             }
         }
         if (!stageSetupPending) return built;
+        if constexpr (GameFenceStage<typename Api::Stage>)
+        {
+            if (fenceSetupPending)
+            {
+                fenceSetupPending = false; // offered once per stage; a deferred receipt is drained above
+                dx9wire::GameFence fence;
+                if ((host.capabilities & HostGameFence) && (host.capabilities & HostLifecycleFrame) &&
+                    stage.FenceBuild(fence, host.process.value))
+                {
+                    fence.generation = generation;
+                    bool fenceIssued = false;
+                    if (!Control(Kind::GameFence, &fence, sizeof(fence), deadline, fenceIssued))
+                    {
+                        if (!fenceIssued) stage.FenceReclaim(host.process.value, fence.handle);
+                        return false;
+                    }
+                }
+            }
+        }
         if constexpr (DepthStage<typename Api::Stage>)
         {
             // Only to a host that said it reads it; any other host keeps the frames it had.
@@ -1437,6 +1471,15 @@ template <class Api> struct Bridge
             request.textCount = static_cast<uint32_t>(std::min<size_t>(typed.size(), std::size(request.text)));
             std::copy_n(typed.begin(), request.textCount, request.text);
         }
+        if constexpr (GameFenceStage<typename Api::Stage>)
+            if (stage.FenceFrame())
+            {
+                request.syncInterval |= FrameGameFence;
+                const uint32_t textCount = request.textCount; // packed field: copy, never bind a reference
+                request.textCount = (std::min)(textCount, 12u);
+                const uint64_t value = stage.FenceValue();
+                std::memcpy(&request.text[12], &value, sizeof(value));
+            }
         pendingPosted = Clock::now();
         pendingStartedAt = GetTickCount64();
         pendingDeadline = FrameDeadline();
