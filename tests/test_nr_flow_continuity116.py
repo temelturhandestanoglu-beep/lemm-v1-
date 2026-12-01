@@ -44,7 +44,7 @@ def main():
     args = parser.parse_args()
     present = (ROOT / 'OptiScaler/dlssnr/amd/PresentExperimental.h').read_text()
     assert 'const bool nrFlowReset=nrFlowContinuity.Update(flowSignature,flowValid,GetTickCount64());' in present
-    assert 'f.reset = nrFlowReset || sceneCut || (source.identity && sourceHistory.ResetRequired(source));' in present
+    assert 'f.reset = nrResetCarry || nrFlowReset || sceneCut || (source.identity && sourceHistory.ResetRequired(source));' in present
     assert 'lastReset = guideReset;' in present and 'lastBridgeReset = guideReset;' in present
     with tempfile.TemporaryDirectory() as temp:
         out = (args.out or Path(temp)).resolve()

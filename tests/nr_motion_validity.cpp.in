@@ -84,6 +84,7 @@ struct Context {
     UINT width = 2560, height = 1440;
     bool lastDepthReal = true, lastFlowValid = false, lastReset = false, lastBridgeReset = false;
     AmdPresentExperimental::NrFlowContinuity nrFlowContinuity;
+    bool nrResetCarry = false; // 1.1.6 F2: production clears it after the record decision
     std::uint64_t nowMs = 1000;
     // FG rejection is deliberately present and false in valid-flow controls:
     // substituting this for flowValid must break those tests.

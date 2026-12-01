@@ -343,6 +343,7 @@ struct Context
     F5Preparation::State lastF5Preparation = F5Preparation::State::Idle;
     FlowContinuity flowContinuity;
     NrFlowContinuity nrFlowContinuity; // 1.1.6 F1
+    bool nrResetCarry = false;          // 1.1.6 F2: a restart NR has not received yet
     UINT flowSignature = UINT_MAX;
     std::string_view loggedFlowProvider="none";
     DlssNr::LegacyFrame::SourceStamp guideSource{};
@@ -2189,7 +2190,7 @@ struct Context
         f.depthInverted = lastDepthReal && depthReversed;
         f.width = width;
         f.height = height;
-        f.reset = nrFlowReset || sceneCut || (source.identity && sourceHistory.ResetRequired(source));
+        f.reset = nrResetCarry || nrFlowReset || sceneCut || (source.identity && sourceHistory.ResetRequired(source));
         lastFlowValid = flowValid;
         // Runtime readiness alone must not cause a perpetual FG reset.
         lastReset = guideReset;
@@ -2204,6 +2205,8 @@ struct Context
         LmvEvidence::Context frameEvidence(selectedNr?LmvEvidence::Owner(nrRequestKey,nrOwner.Epoch()):LmvEvidence::Current());
         neural = neural && selectedNr;
         record = neural && (mochizuki || daniel);
+        // 1.1.6 F2: a scene cut or queue change on a present NR does not record stays pending until one it does.
+        nrResetCarry = f.reset && !record;
         settings.rawGuidesForActivation=nrFirstFramePending;
         // No RenoDX composition here, so Effect strength stays the runtime's own strength.
         if (record && mochizuki && !neuralTimer)

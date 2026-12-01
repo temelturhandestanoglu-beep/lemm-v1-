@@ -262,7 +262,8 @@ namespace AmdPresentExperimental {
  struct {bool estimatedFlow=true,capturedDepth=true;} fsrObservation;
  bool Resume(){return false;}bool WaitForFrame(int){return previousReady;}void TimedOut(const char*){stopped=true;}
  void InvalidateResidualHistory(){} void InvalidateNeuralHistory(){}
- struct NrFrame{};
+ struct NrFrame{bool reset=false;};
+ bool nrResetCarry=false; // 1.1.6 F2
  bool nrFirstFramePending=false;
  DlssNr::Backend::Live::Owner nrOwner;
  LmvEvidence::Correlation nrRequestKey{};

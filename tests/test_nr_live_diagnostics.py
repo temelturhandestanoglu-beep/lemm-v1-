@@ -42,7 +42,7 @@ struct Context {
  struct {bool ResetRequired(decltype(source)){return false;}}sourceHistory;
  // Already accepted producer metadata; source admission is tested separately.
  FrameLifecycle::FrameIdentity CurrentFrameIdentity()const{return {11,1,0,7,0};}
- AmdPreSr::Frame Build(bool depthReversed){bool guideReset=false,nrFlowReset=false,flowValid=true,sceneCut=false;
+ AmdPreSr::Frame Build(bool depthReversed){bool guideReset=false,nrFlowReset=false,nrResetCarry=false,flowValid=true,sceneCut=false;
 ''' + text[start:end] + r'''
  return f;}
 };
