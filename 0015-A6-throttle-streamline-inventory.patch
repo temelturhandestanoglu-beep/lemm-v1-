@@ -1,0 +1,970 @@
+From cb750740f312a6b867a264fc03c9e1dbbc536fe0 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 10:29:57 +0300
+Subject: [PATCH] A6: bound Streamline inventory logging by source and geometry
+
+Keep diagnostic log state separately for each RRTagSource and numeric tag type. Log the first observation and real format/native/effective size changes immediately, and repeated unchanged geometry at most once per10seconds. Apply a separate process-wide10second gate to the entire snapshot batch; actual inventory reset reopens observation keys but preserves the snapshot gate. Public type-keyed inventory, latest metadata, counts, generation, shared RR comparator and consumers remain unchanged. Logging stays outside the inventory lock.
+
+Pinned1.1.5 RED: GCC/UBSan compile0, runtime1, five scenarios/54 assertions with30 passing controls and24 functional failures. Firstcandidate GREEN54/54, all30 baseline controls retained,36 source equalities and the existing canonical group4 leaf pass. Same-geometry600-frame sequence drops600 logs to2, then3 after resize; pointer-only remains1. Complete53-group acceptance and independent review follow this exact candidate.
+
+Original RED stdout is retained in release proof with exact byte/hash identity; its duplicate Git copy was omitted to keep the numbered patch below200KB. No upstream port, new progress wrappers, Windows execution, physical GPU or game testing.
+---
+ OptiScaler/hooks/Streamline_Hooks.cpp         |  56 ++-
+ .../evidence/2026-12-01-116/A6/report.md      |  50 ++
+ .../evidence/2026-12-01-116/A6/targeted.json  | 155 ++++++
+ tests/sl_tag_inventory116.cpp.in              | 459 ++++++++++++++++++
+ tests/test_sl_tag_inventory116.py             | 136 ++++++
+ tests/xefg_streamline_input_140.py            |   3 +-
+ 6 files changed, 855 insertions(+), 4 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A6/report.md
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/A6/targeted.json
+ create mode 100644 tests/sl_tag_inventory116.cpp.in
+ create mode 100644 tests/test_sl_tag_inventory116.py
+
+diff --git a/OptiScaler/hooks/Streamline_Hooks.cpp b/OptiScaler/hooks/Streamline_Hooks.cpp
+index be8ebc733082333e7bf15b51eb7df95f305ebd1e..edb8ef5c1eb8bd963ffb84c5d81df92834920db1 100644
+--- a/OptiScaler/hooks/Streamline_Hooks.cpp
++++ b/OptiScaler/hooks/Streamline_Hooks.cpp
+@@ -1,5 +1,7 @@
+ #include <pch.h>
+ #include <psapi.h>
++#include <map>
++#include <optional>
+ 
+ #include "Streamline_Hooks.h"
+ 
+@@ -494,6 +496,32 @@ static RRTaggedResourceDiagnostic CaptureSLResourceTag(const sl::ResourceTag& ta
+     return result;
+ }
+ 
++namespace
++{
++constexpr uint64_t kSLTagInventoryLogIntervalMs = 10000;
++
++struct SLTagInventoryGeometry
++{
++    DXGI_FORMAT format;
++    uint64_t nativeWidth;
++    uint32_t nativeHeight;
++    uint32_t effectiveWidth;
++    uint32_t effectiveHeight;
++
++    bool operator==(const SLTagInventoryGeometry&) const = default;
++};
++
++struct SLTagInventoryLogState
++{
++    SLTagInventoryGeometry geometry;
++    uint64_t lastLogMs;
++};
++
++// Protected by rrSignalTagMutex alongside the latest observation for each inventory type.
++std::map<std::pair<RRTagSource, sl::BufferType>, SLTagInventoryLogState> g_slTagInventoryLogs;
++std::optional<uint64_t> g_slTagInventoryLastSnapshotMs;
++}
++
+ SLTagInventoryDiagnostics StreamlineHooks::getSLTagInventoryDiagnostics()
+ {
+     std::scoped_lock lock(rrSignalTagMutex);
+@@ -516,12 +544,10 @@ void StreamlineHooks::probeSLResourceTag(const sl::ResourceTag& tag, uint32_t fr
+         {
+             slTagInventoryDiagnostics.resources.push_back({ tag.type, next });
+             entry = std::prev(slTagInventoryDiagnostics.resources.end());
+-            shouldLog = true;
+         }
+         else
+         {
+             next.updateCount = entry->resource.updateCount + 1;
+-            shouldLog = HasResourceMetadataChanged(entry->resource, next);
+             entry->resource = next;
+         }
+ 
+@@ -532,6 +558,18 @@ void StreamlineHooks::probeSLResourceTag(const sl::ResourceTag& tag, uint32_t fr
+                   [](const SLTaggedResourceInventoryEntry& left, const SLTaggedResourceInventoryEntry& right)
+                   { return left.type < right.type; });
+         ++slTagInventoryDiagnostics.generation;
++
++        const SLTagInventoryGeometry geometry {
++            next.format, next.nativeWidth, next.nativeHeight, next.effectiveWidth, next.effectiveHeight
++        };
++        const auto now = GetTickCount64();
++        auto [logEntry, firstObservation] =
++            g_slTagInventoryLogs.try_emplace({ source, tag.type }, SLTagInventoryLogState { geometry, now });
++        auto& lastLog = logEntry->second;
++        shouldLog = firstObservation || geometry != lastLog.geometry ||
++                    now - lastLog.lastLogMs >= kSLTagInventoryLogIntervalMs;
++        if (shouldLog)
++            lastLog = { geometry, now };
+     }
+ 
+     if (!shouldLog)
+@@ -557,7 +595,17 @@ void StreamlineHooks::probeSLResourceTag(const sl::ResourceTag& tag, uint32_t fr
+ 
+ void StreamlineHooks::logSLTagInventoryDiagnostics(uint32_t renderWidth, uint32_t renderHeight)
+ {
+-    const auto diagnostics = getSLTagInventoryDiagnostics();
++    SLTagInventoryDiagnostics diagnostics;
++    {
++        std::scoped_lock lock(rrSignalTagMutex);
++        const auto now = GetTickCount64();
++        if (g_slTagInventoryLastSnapshotMs && now - *g_slTagInventoryLastSnapshotMs < kSLTagInventoryLogIntervalMs)
++            return;
++
++        diagnostics = slTagInventoryDiagnostics;
++        g_slTagInventoryLastSnapshotMs = now;
++    }
++
+     LOG_INFO("[SL_TAG_INVENTORY] snapshot: generation={}, observedTypes={}, render={}x{}", diagnostics.generation,
+              diagnostics.resources.size(), renderWidth, renderHeight);
+ 
+@@ -758,6 +806,8 @@ void StreamlineHooks::resetRRInputInventoryDiagnostics()
+ {
+     std::scoped_lock lock(rrSignalTagMutex);
+     slTagInventoryDiagnostics = {};
++    g_slTagInventoryLogs.clear();
++    // Resetting observations preserves the global snapshot cooldown.
+     rrNGXPointerDiagnostics = {};
+ }
+ 
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A6/report.md b/docs/superpowers/evidence/2026-12-01-116/A6/report.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..1de7823ec0d1eec7145e654724f53f3baf443d49
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A6/report.md
+@@ -0,0 +1,50 @@
++# A6 — Streamline etiket envanteri günlükleri
++
++Birinci üretim denemesi hedefli Linux CPU doğrulamasını geçti. Uygulama tabanı `24056b60840f4a2479d25fdcc382086dc06c5a49`, ağaç `aae8b603ac49dc63088125a69f9979092788d568`. Sabit RED tabanı `b885f390ef6a8266ad364555c2e809855eb46ef7`, ağaç `b937e4c86efee330409c3d29990e09e9afa860a1`.
++
++## Uygulama
++
++- `OptiScaler/hooks/Streamline_Hooks.cpp:499–524` günlük durumunu gerçek `RRTagSource` ve sayısal Streamline etiket tipi için ayrı saklar. `:561–573` ilk gözlemi, format veya iki boyut çiftindeki değişimi hemen yayımlar. Geometri sabitken bir satır için aynı anahtarın son satırından en az 10.000 ms geçer. Adres, ad, durum, viewport ve extent başlangıcı tek başına bu kararı tetiklemez. Somut kaynağın temizlenmesi yakalanan format ve boyutları sıfırlar. İki ardışık boş kaynak temsili aynı geometriyi taşır.
++- Her çağrı mevcut tip bazlı envanterin son gözlemini, sayaçlarını, sıralamasını ve generation değerini günceller. Ortak RR karşılaştırıcısı, kaynak yakalama, RR retention, hook yönlendirmesi ve envanter okuyucuları kaynak düzeyinde eşittir. Günlüğün içeriği, cleared gösterimi ve çözünürlük sınıflandırması korunur.
++- `:596–609` tüm Streamline snapshot partisi için süreç çapında ayrı bir 10.000 ms bütçe uygular. Bütçeyi ayırma ve envanteri kopyalama aynı kilit kapsamındadır, günlük çağrıları kilit dışındadır. `:805–812` mevcut envanter reseti anahtarların ilk gözlemini tekrar açar ve snapshot bütçesini korur. Resetin hemen ardından istenen snapshot önceki sürenin kalanını bekleyebilir.
++
++## RED ve GREEN
++
++Aynı beş senaryo her çalıştırmada 54 kontrol yürüttü. RED 1.1.5 üretim nesnelerinden, kaynak değişikliği öncesinde derlendi. RED'deki 30 geçen kontrolün tamamı GREEN'de de geçti.
++
++| Kontrol | 1.1.5 RED | İlk üretim denemesi |
++| --- | --- | --- |
++| Adı ve durumu farklı iki eş geometrili tampon, 600 kare ve tam 10.000 ms | 600 satır | 2 satır |
++| Son periodic satırdan 1 ms sonra boyut değişimi | 601 toplam | 3 toplam, yeni native ve effective boyutlar satırda |
++| 9.999 ms içinde yalnız işaretçi değişimi, 600 kare | 1 satır, son adres ve 600 güncelleme doğru | Aynı |
++| Tek eksende native/effective boyut ve yalnız format değişimi | Her değişim gözlemlendi | Her değişim hemen bir satır. 64 bit native genişlik korunuyor |
++| Geometri sabitken ad, durum ve diğer alanlar | Süreden önce ek satır | Son satırdan +9.999 ms sessiz, +10.000 ms bir satır, +10.001 ms sessiz. Tüm metadata envanterde güncel |
++| Tek tipin üç Streamline kaynak yolu ve aynı kaynağın ikinci tipi | İlk SetTagForFrame ve EvaluateFeature satırları eksik. Bir kaynak değişimi başka kaynağa sızıyor | Üç kaynak ve ikinci tip ayrı bütçeye sahip. Kamuya açık iki kayıt, tip sayaçları 8/3 ve generation 11 |
++| Snapshot, sıfır saatinden başlayıp aynı tick'te reset dahil | 9 başlık, 20 kayıt satırı | 0, 10.000 ve 20.000 ms'de 3 başlık, 9 kayıt satırı. Son parti reset sonrası güncel envanteri alıyor |
++
++Fixture gerçek `CaptureSLResourceTag`, ad okuma ve tip/kaynak biçimleme gövdelerini, ortak RR karşılaştırıcısını, envanter probe/getter/snapshot/reset gövdelerini ve RRNGX getter'ını derliyor. Streamline tipleri ile vendored fmt ve magic_enum gerçek. Sınırlar Linux C++ sınıf kabuğu, iki aşamalı ANSI GetPrivateData ve GetDesc sağlayan D3D12 nesneleri, monotonic `GetTickCount64` girdisi ve biçimlendirilmiş satırı kaydeden günlük alıcısı. Beklenmeyen wide-name dönüşümü süreci durdurur. Günlük alıcısı gerçek getter'ı yeniden çağırır. Reset kontrolü için RRNGX depolaması tohumlanır, reset ve getter gerçek gövdelerden yürür. Gerçek hook çağrı yollarının mevcut regresyonları canonical yaprakta ayrıca çalıştı.
++
++## Komut ve kanıt
++
++Çalışma dizini `/workspace/lemmylevni-src`. Python çağrılarında `PYTHONDONTWRITEBYTECODE=1`. `$proof` mutlak `/tmp/lemmylevni116-evidence/A6` dizinidir.
++
++| Komut | Sonuç |
++| --- | --- |
++| `python3 tests/test_sl_tag_inventory116.py --baseline --out "$proof/pinned-red"` | Hazırlık derlemesi 1. Gerçek Streamline başlığı ve CPU shim aynı HRESULT adını farklı tanımladı. Yinelenen shim tanımı kaldırıldı. İşlevsel kontrol çalışmadı ve ürün kodu henüz düzenlenmemişti. |
++| `python3 tests/test_sl_tag_inventory116.py --baseline --out "$proof/pinned-functional-red"` | GCC 14.2.0 C++20/UBSan derleme 0, çalışma 1. Beş senaryo, 30 geçen ve 24 başarısız kontrol. |
++| `python3 tests/test_sl_tag_inventory116.py --out "$proof/production-attempt-1-green"` | Derleme 0, çalışma 0. Beş senaryo, 54/54, stderr boş. |
++| `python3 tests/xefg_streamline_input_140.py` | 0. Mevcut test yaprağı ve eklenen A6 54/54 kontrolü geçti. İş akışındaki 4. grubun bu yaprağı kullanılıyor. 53 canonical grup kimliği aynı. |
++| `git diff --check` ve yeni fixture satır sonu denetimi | 0. |
++
++`source-equality.json` içinde 36/36 eşitlik var. Ortak RR karşılaştırıcısı, Capture, getter, üç hook ve RR probe tam gövdeleri, eski günlük karar satırları çıkarılmış kamuya açık envanter güncelleme bloğu, mevcut log biçimleri, overlay ve dispatch tüketicileri, fixture giriş header'ları ve workflow dosyaları bu denetimde yer alır. Üretim değişikliği tek CPP'ye sınırlı. Mevcut XeFG assertions korunuyor. A6 çağrısı yaprağın sonuna, yaprak başarılı olursa çalışacak biçimde eklendi. Upstream portu, yeni ilerleme sarmalayıcısı ve ikili eklemesi yok.
++
++| Değişen kaynak veya fixture | SHA-256 |
++| --- | --- |
++| `OptiScaler/hooks/Streamline_Hooks.cpp` | `80267eb4521e64c1235007feb3ca5edd176e2860af82317c0103f2450f5b7494` |
++| `tests/xefg_streamline_input_140.py` | `a26380e81f2d19a957259f7ac8dd4b177c8ce86e713ce628152ccb94c0b13443` |
++| `tests/sl_tag_inventory116.cpp.in` | `d88823ca09224b668cb9c845074ebe5d3704305148e29e2260fcbe2d41b9a10d` |
++| `tests/test_sl_tag_inventory116.py` | `a542849a25859f0d254f5433e99ed4d9477e9b366897d503b87d9084107b012f` |
++
++Ham hedefli kanıt 23 dosyada toplam 344.697 bayt. Üretilen test ikilileri kaldırıldı, kaynak türetimleri ve ham JSON/günlükler duruyor. `docs/superpowers/evidence/2026-12-01-116/A6/targeted.json` 59.221 bayt, SHA-256 `dfefea484704d224d71bde66e68e068a836de54fd4e6114bb5d217ad207ab65e`. Yalnız sürüm kanıtında yer alacak özgün RED stdout `/tmp/lemmylevni116-evidence/A6/pinned-functional-red/runtime.stdout.log` yolunda korunuyor. Dosya 182.144 bayt, SHA-256 `9ae1fc9ab5db6c829fe7eb36984d8b7f1ca97646f5f1848a74905ece058a0d23`.
++
++Tam 53 grup CPU kabulü, commit ve yayın denetleyiciye ait. Windows, fiziksel GPU ve Black Flag oyun çalışması yürütülmedi. Linux fixture, oyundaki 49 bin satırın gerçek nedenini ölçmez.
+diff --git a/docs/superpowers/evidence/2026-12-01-116/A6/targeted.json b/docs/superpowers/evidence/2026-12-01-116/A6/targeted.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..3e40c79cc0433f71fb178a9a2fabb30e5c08560d
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/A6/targeted.json
+@@ -0,0 +1,155 @@
++{
++  "scope": "A6 targeted Linux CPU proof",
++  "cwd": "/workspace/lemmylevni-src",
++  "accepted_base": "24056b60840f4a2479d25fdcc382086dc06c5a49",
++  "pinned_baseline": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
++  "production_attempts": 1,
++  "source_sha256": {
++    "OptiScaler/hooks/Streamline_Hooks.cpp": "80267eb4521e64c1235007feb3ca5edd176e2860af82317c0103f2450f5b7494",
++    "tests/xefg_streamline_input_140.py": "a26380e81f2d19a957259f7ac8dd4b177c8ce86e713ce628152ccb94c0b13443",
++    "tests/sl_tag_inventory116.cpp.in": "d88823ca09224b668cb9c845074ebe5d3704305148e29e2260fcbe2d41b9a10d",
++    "tests/test_sl_tag_inventory116.py": "a542849a25859f0d254f5433e99ed4d9477e9b366897d503b87d9084107b012f"
++  },
++  "files": [
++    {
++      "path": "canonical-leaf-receipt.json",
++      "bytes": 475,
++      "sha256": "4b84259f4599c1a669f2c5bc8e635f5402422c30058bb815cc0abef19b8fcb92",
++      "raw_utf8": "{\n  \"cwd\": \"/workspace/lemmylevni-src\",\n  \"command\": [\n    \"python3\",\n    \"tests/xefg_streamline_input_140.py\"\n  ],\n  \"environment\": {\n    \"PYTHONDONTWRITEBYTECODE\": \"1\"\n  },\n  \"run_exit\": 0,\n  \"stdout_stderr_file\": \"canonical-leaf.log\",\n  \"stdout_stderr_sha256\": \"761c189070d1f6a718da2cdf73765056781f161d4b9f234f96daf186f8af26c6\",\n  \"stdout_stderr_bytes\": 4613,\n  \"a6_scenarios\": 5,\n  \"a6_assertions\": 54,\n  \"a6_pass\": 54,\n  \"a6_fail\": 0,\n  \"retained_baseline_passes\": 30\n}\n"
++    },
++    {
++      "path": "canonical-leaf.log",
++      "bytes": 4613,
++      "sha256": "761c189070d1f6a718da2cdf73765056781f161d4b9f234f96daf186f8af26c6",
++      "raw_utf8": "PASS exact SL identity, zero/absent, viewports, DRS, rectangles, poison, immediate sink and recording/queue proof\nSL_explicit_output_independent_offsets=4/4 mismatched_sizes_admitted=0\nPASS actual adapter bodies: deferred/ONLY_NOW sinks, constants-before/after tags, offsets, local HUD proof, epoch/null/ownership/PCL and legacy promotion\nskip-debug-reentry: legacy_during_log=1 exact_promoted_in_log=0 legacy_during_original=1\nPASS fix1 I1-I3, fix2 F1 and fix3 F2 batch lease, mandatory stability, legacy lifetime, skipped metadata and log reentry\nPASS actual exact constants completion / source-stale-attempted guards / SDK attempt watermark and reset boundary\nPASS actual SL hooks: original calls/results, RR probes before scoped metadata, null/backbuffer, quirk-skip, legacy and other-provider routes\nPASS actual existing execute seams: unsplit forwarding once, split success/failure, direct queue, passive observer owners retained\nPASS first snapshot header at clock zero actual=1 expected=1\nPASS first snapshot rows actual=4 expected=4\nPASS first snapshot retains render classes and cleared custom/named types\nPASS snapshot header at 9999 ms actual=1 expected=1\nPASS all snapshot rows at 9999 ms actual=4 expected=4\nPASS latest unchanged geometry at clock zero plus 1 ms actual=1 expected=1\nPASS snapshot header at 10000 ms actual=2 expected=2\nPASS whole second snapshot batch actual=8 expected=8\nPASS second snapshot contains latest captured name, state, updates and generation\nPASS snapshots never query retained native addresses\nPASS actual reset clears SL and RRNGX inventory\nPASS same-tick reset and rebuilt inventory cannot bypass snapshot header cap actual=2 expected=2\nPASS same-tick reset and rebuilt inventory cannot bypass snapshot row cap actual=8 expected=8\nPASS reset reopens first-observation log window actual=2 expected=2\nPASS snapshot after reset still bounded at 19999 ms actual=2 expected=2\nPASS snapshot rows after reset still bounded at 19999 ms actual=8 expected=8\nPASS snapshot resumes at the original deadline actual=3 expected=3\nPASS snapshot resumes with only the rebuilt inventory actual=9 expected=9\nPASS snapshot after reset uses new generation and count\nPASS 600 pointer-only frames before 10 seconds actual=1 expected=1\nPASS pointer-only frames still update the last address, frame, count and generation\nPASS 600 same-geometry frames spanning exactly 10 seconds actual=2 expected=2\nPASS same-geometry frames keep the actual last buffer and all observations\nPASS shared RR comparator still reports the captured name or state change\nPASS one immediate extra row for the resize after the periodic row actual=3 expected=3\nPASS resize row includes the new native and effective sizes\nPASS native width alone, including its upper 32 bits actual=2 expected=2\nPASS native width changed while effective size stayed fixed\nPASS native height alone actual=3 expected=3\nPASS effective width alone actual=4 expected=4\nPASS effective height alone actual=5 expected=5\nPASS format alone actual=6 expected=6\nPASS format change keeps the last geometry\nPASS non-geometry metadata at 9999 ms since last row actual=6 expected=6\nPASS quiet observation preserves full captured metadata\nPASS unchanged at 10000 ms since last emitted geometry row actual=7 expected=7\nPASS unchanged again at 10001 ms since geometry row actual=7 expected=7\nPASS clear changes captured geometry to unavailable actual=8 expected=8\nPASS clear row retains original representation\nPASS native-null wrapper does not change cleared geometry actual=8 expected=8\nPASS cleared observation and native-null still update metadata\nPASS restored concrete resource reports its geometry actual=9 expected=9\nPASS source SetTag first observation actual=1 expected=1\nPASS same type and geometry SetTagForFrame first observation actual=1 expected=1\nPASS same type and geometry EvaluateFeature first observation actual=1 expected=1\nPASS same source and geometry second type first observation actual=1 expected=1\nPASS another source's resize does not look like a resize to SetTag actual=1 expected=1\nPASS SetTagForFrame gets its own resize actual=2 expected=2\nPASS SetTag gets its own 10-second deadline actual=2 expected=2\nPASS EvaluateFeature is still below its own deadline actual=1 expected=1\nPASS second type is still below its own deadline actual=1 expected=1\nPASS EvaluateFeature reaches its own deadline actual=2 expected=2\nPASS second type reaches its own deadline actual=2 expected=2\nPASS public inventory still has sorted types, total generation, last sources and aggregate type counts\nSL tag inventory: 54 passed, 0 failed, exit 0\n"
++    },
++    {
++      "path": "diff-check.json",
++      "bytes": 165,
++      "sha256": "8248c8a2b6a9d74d1864a831afee545fc293287edcdc5d141e97dc337b84ad7d",
++      "raw_utf8": "{\n  \"command\": [\n    \"git\",\n    \"diff\",\n    \"--check\"\n  ],\n  \"exit\": 0,\n  \"stdout\": \"\",\n  \"stderr\": \"\",\n  \"fixture_newline_and_trailing_whitespace_checks\": \"pass\"\n}\n"
++    },
++    {
++      "path": "pinned-functional-red/compile.stderr.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++      "raw_utf8": ""
++    },
++    {
++      "path": "pinned-functional-red/compile.stdout.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++      "raw_utf8": ""
++    },
++    {
++      "path": "pinned-functional-red/inventory.cpp",
++      "bytes": 36382,
++      "sha256": "b37041f50c77a2d73776d8088d737a2e1dea1ad062f2ddfa915c56d83f7a7d40",
++      "generated_translation_unit": true
++    },
++    {
++      "path": "pinned-functional-red/results.json",
++      "bytes": 5345,
++      "sha256": "86a5041f2ee03d21de7d9b938ce116ad6daf282fc6f0cc6d77a85dc5b061bc37",
++      "raw_utf8": "{\n  \"source_ref\": \"b885f390ef6a8266ad364555c2e809855eb46ef7\",\n  \"source_tree\": \"b937e4c86efee330409c3d29990e09e9afa860a1\",\n  \"source_input\": \"git objects\",\n  \"production_sha256\": {\n    \"OptiScaler/hooks/Streamline_Hooks.cpp\": \"d109cf86e6907472ce6de30cefe1c93b81d67a224e9e024b5904613325ceb82d\",\n    \"OptiScaler/hooks/Streamline_Hooks.h\": \"62b9cab160b63f8fc2e87b6578955a8ed3e60a2e7054db358288357d9a9ea43a\"\n  },\n  \"fixture_sha256\": \"d88823ca09224b668cb9c845074ebe5d3704305148e29e2260fcbe2d41b9a10d\",\n  \"translation_unit_sha256\": \"b37041f50c77a2d73776d8088d737a2e1dea1ad062f2ddfa915c56d83f7a7d40\",\n  \"compile_command\": [\n    \"g++\",\n    \"-std=c++20\",\n    \"-O1\",\n    \"-Wall\",\n    \"-Wextra\",\n    \"-Werror\",\n    \"-fsanitize=undefined\",\n    \"-fno-sanitize-recover=all\",\n    \"-pthread\",\n    \"-I\",\n    \"/workspace/lemmylevni-src/external/streamline\",\n    \"-I\",\n    \"/workspace/lemmylevni-src/external/magic_enum/include\",\n    \"-I\",\n    \"/workspace/lemmylevni-src/external/spdlog/include\",\n    \"/tmp/lemmylevni116-evidence/A6/pinned-functional-red/inventory.cpp\",\n    \"-o\",\n    \"/tmp/lemmylevni116-evidence/A6/pinned-functional-red/inventory\"\n  ],\n  \"run_command\": [\n    \"/tmp/lemmylevni116-evidence/A6/pinned-functional-red/inventory\"\n  ],\n  \"compile_exit\": 0,\n  \"run_exit\": 1,\n  \"pass_count\": 30,\n  \"fail_count\": 24,\n  \"checks\": [\n    \"PASS first snapshot header at clock zero actual=1 expected=1\",\n    \"PASS first snapshot rows actual=4 expected=4\",\n    \"PASS first snapshot retains render classes and cleared custom/named types\",\n    \"FAIL snapshot header at 9999 ms actual=3 expected=1\",\n    \"FAIL all snapshot rows at 9999 ms actual=12 expected=4\",\n    \"FAIL latest unchanged geometry at clock zero plus 1 ms actual=2 expected=1\",\n    \"FAIL snapshot header at 10000 ms actual=4 expected=2\",\n    \"FAIL whole second snapshot batch actual=16 expected=8\",\n    \"PASS second snapshot contains latest captured name, state, updates and generation\",\n    \"PASS snapshots never query retained native addresses\",\n    \"PASS actual reset clears SL and RRNGX inventory\",\n    \"FAIL same-tick reset and rebuilt inventory cannot bypass snapshot header cap actual=6 expected=2\",\n    \"FAIL same-tick reset and rebuilt inventory cannot bypass snapshot row cap actual=17 expected=8\",\n    \"FAIL reset reopens first-observation log window actual=3 expected=2\",\n    \"FAIL snapshot after reset still bounded at 19999 ms actual=8 expected=2\",\n    \"FAIL snapshot rows after reset still bounded at 19999 ms actual=19 expected=8\",\n    \"FAIL snapshot resumes at the original deadline actual=9 expected=3\",\n    \"FAIL snapshot resumes with only the rebuilt inventory actual=20 expected=9\",\n    \"PASS snapshot after reset uses new generation and count\",\n    \"PASS 600 pointer-only frames before 10 seconds actual=1 expected=1\",\n    \"PASS pointer-only frames still update the last address, frame, count and generation\",\n    \"FAIL 600 same-geometry frames spanning exactly 10 seconds actual=600 expected=2\",\n    \"PASS same-geometry frames keep the actual last buffer and all observations\",\n    \"PASS shared RR comparator still reports the captured name or state change\",\n    \"FAIL one immediate extra row for the resize after the periodic row actual=601 expected=3\",\n    \"PASS resize row includes the new native and effective sizes\",\n    \"PASS native width alone, including its upper 32 bits actual=2 expected=2\",\n    \"PASS native width changed while effective size stayed fixed\",\n    \"PASS native height alone actual=3 expected=3\",\n    \"PASS effective width alone actual=4 expected=4\",\n    \"PASS effective height alone actual=5 expected=5\",\n    \"PASS format alone actual=6 expected=6\",\n    \"PASS format change keeps the last geometry\",\n    \"FAIL non-geometry metadata at 9999 ms since last row actual=7 expected=6\",\n    \"PASS quiet observation preserves full captured metadata\",\n    \"PASS unchanged at 10000 ms since last emitted geometry row actual=7 expected=7\",\n    \"PASS unchanged again at 10001 ms since geometry row actual=7 expected=7\",\n    \"PASS clear changes captured geometry to unavailable actual=8 expected=8\",\n    \"PASS clear row retains original representation\",\n    \"FAIL native-null wrapper does not change cleared geometry actual=9 expected=8\",\n    \"PASS cleared observation and native-null still update metadata\",\n    \"FAIL restored concrete resource reports its geometry actual=10 expected=9\",\n    \"PASS source SetTag first observation actual=1 expected=1\",\n    \"FAIL same type and geometry SetTagForFrame first observation actual=0 expected=1\",\n    \"FAIL same type and geometry EvaluateFeature first observation actual=0 expected=1\",\n    \"PASS same source and geometry second type first observation actual=1 expected=1\",\n    \"FAIL another source's resize does not look like a resize to SetTag actual=2 expected=1\",\n    \"FAIL SetTagForFrame gets its own resize actual=1 expected=2\",\n    \"PASS SetTag gets its own 10-second deadline actual=2 expected=2\",\n    \"FAIL EvaluateFeature is still below its own deadline actual=0 expected=1\",\n    \"PASS second type is still below its own deadline actual=1 expected=1\",\n    \"FAIL EvaluateFeature reaches its own deadline actual=0 expected=2\",\n    \"FAIL second type reaches its own deadline actual=1 expected=2\",\n    \"PASS public inventory still has sorted types, total generation, last sources and aggregate type counts\"\n  ]\n}\n"
++    },
++    {
++      "path": "pinned-functional-red/runtime.stderr.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++      "raw_utf8": ""
++    },
++    {
++      "path": "pinned-functional-red/runtime.stdout.log",
++      "bytes": 182144,
++      "sha256": "9ae1fc9ab5db6c829fe7eb36984d8b7f1ca97646f5f1848a74905ece058a0d23",
++      "storage_scope": "release-only",
++      "raw_path": "/tmp/lemmylevni116-evidence/A6/pinned-functional-red/runtime.stdout.log"
++    },
++    {
++      "path": "pinned-functional-red-command.log",
++      "bytes": 3688,
++      "sha256": "46f6ce266e0d1f99bd0a04facf04167ff17e8a9ccf04310adecbf51575a5dfd9",
++      "raw_utf8": "PASS first snapshot header at clock zero actual=1 expected=1\nPASS first snapshot rows actual=4 expected=4\nPASS first snapshot retains render classes and cleared custom/named types\nFAIL snapshot header at 9999 ms actual=3 expected=1\nFAIL all snapshot rows at 9999 ms actual=12 expected=4\nFAIL latest unchanged geometry at clock zero plus 1 ms actual=2 expected=1\nFAIL snapshot header at 10000 ms actual=4 expected=2\nFAIL whole second snapshot batch actual=16 expected=8\nPASS second snapshot contains latest captured name, state, updates and generation\nPASS snapshots never query retained native addresses\nPASS actual reset clears SL and RRNGX inventory\nFAIL same-tick reset and rebuilt inventory cannot bypass snapshot header cap actual=6 expected=2\nFAIL same-tick reset and rebuilt inventory cannot bypass snapshot row cap actual=17 expected=8\nFAIL reset reopens first-observation log window actual=3 expected=2\nFAIL snapshot after reset still bounded at 19999 ms actual=8 expected=2\nFAIL snapshot rows after reset still bounded at 19999 ms actual=19 expected=8\nFAIL snapshot resumes at the original deadline actual=9 expected=3\nFAIL snapshot resumes with only the rebuilt inventory actual=20 expected=9\nPASS snapshot after reset uses new generation and count\nPASS 600 pointer-only frames before 10 seconds actual=1 expected=1\nPASS pointer-only frames still update the last address, frame, count and generation\nFAIL 600 same-geometry frames spanning exactly 10 seconds actual=600 expected=2\nPASS same-geometry frames keep the actual last buffer and all observations\nPASS shared RR comparator still reports the captured name or state change\nFAIL one immediate extra row for the resize after the periodic row actual=601 expected=3\nPASS resize row includes the new native and effective sizes\nPASS native width alone, including its upper 32 bits actual=2 expected=2\nPASS native width changed while effective size stayed fixed\nPASS native height alone actual=3 expected=3\nPASS effective width alone actual=4 expected=4\nPASS effective height alone actual=5 expected=5\nPASS format alone actual=6 expected=6\nPASS format change keeps the last geometry\nFAIL non-geometry metadata at 9999 ms since last row actual=7 expected=6\nPASS quiet observation preserves full captured metadata\nPASS unchanged at 10000 ms since last emitted geometry row actual=7 expected=7\nPASS unchanged again at 10001 ms since geometry row actual=7 expected=7\nPASS clear changes captured geometry to unavailable actual=8 expected=8\nPASS clear row retains original representation\nFAIL native-null wrapper does not change cleared geometry actual=9 expected=8\nPASS cleared observation and native-null still update metadata\nFAIL restored concrete resource reports its geometry actual=10 expected=9\nPASS source SetTag first observation actual=1 expected=1\nFAIL same type and geometry SetTagForFrame first observation actual=0 expected=1\nFAIL same type and geometry EvaluateFeature first observation actual=0 expected=1\nPASS same source and geometry second type first observation actual=1 expected=1\nFAIL another source's resize does not look like a resize to SetTag actual=2 expected=1\nFAIL SetTagForFrame gets its own resize actual=1 expected=2\nPASS SetTag gets its own 10-second deadline actual=2 expected=2\nFAIL EvaluateFeature is still below its own deadline actual=0 expected=1\nPASS second type is still below its own deadline actual=1 expected=1\nFAIL EvaluateFeature reaches its own deadline actual=0 expected=2\nFAIL second type reaches its own deadline actual=1 expected=2\nPASS public inventory still has sorted types, total generation, last sources and aggregate type counts\nSL tag inventory: 30 passed, 24 failed, exit 1\n"
++    },
++    {
++      "path": "pinned-red/compile.stderr.log",
++      "bytes": 441,
++      "sha256": "0ad1ebf157ec659faf5c65d8c9167ed1df2b4a4e85d0b1b87b9dce05c729e5a5",
++      "raw_utf8": "/tmp/lemmylevni116-evidence/A6/pinned-red/inventory.cpp:23:7: error: conflicting declaration ‘using HRESULT = int32_t’\n   23 | using HRESULT = int32_t;\n      |       ^~~~~~~\nIn file included from /tmp/lemmylevni116-evidence/A6/pinned-red/inventory.cpp:18:\n/workspace/lemmylevni-src/external/streamline/sl_core_types.h:46:7: note: previous declaration as ‘using HRESULT = long int’\n   46 | using HRESULT = long;\n      |       ^~~~~~~\n"
++    },
++    {
++      "path": "pinned-red/compile.stdout.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++      "raw_utf8": ""
++    },
++    {
++      "path": "pinned-red/inventory.cpp",
++      "bytes": 36407,
++      "sha256": "afed193da420a40036a17213e9cca45a40c4eb0540fb4cc9669de3e05c4ade29",
++      "generated_translation_unit": true
++    },
++    {
++      "path": "pinned-red/results.json",
++      "bytes": 1218,
++      "sha256": "6c83ee12567aab8fcfb0de7f047e2942b53e7bec7520bde214aefe5a53af1bb6",
++      "raw_utf8": "{\n  \"source_ref\": \"b885f390ef6a8266ad364555c2e809855eb46ef7\",\n  \"source_tree\": \"b937e4c86efee330409c3d29990e09e9afa860a1\",\n  \"source_input\": \"git objects\",\n  \"production_sha256\": {\n    \"OptiScaler/hooks/Streamline_Hooks.cpp\": \"d109cf86e6907472ce6de30cefe1c93b81d67a224e9e024b5904613325ceb82d\",\n    \"OptiScaler/hooks/Streamline_Hooks.h\": \"62b9cab160b63f8fc2e87b6578955a8ed3e60a2e7054db358288357d9a9ea43a\"\n  },\n  \"fixture_sha256\": \"98f67401f9d6f7e4227bffd690f54658f80ce3eadad439ca05a7715ff31a46ae\",\n  \"translation_unit_sha256\": \"afed193da420a40036a17213e9cca45a40c4eb0540fb4cc9669de3e05c4ade29\",\n  \"compile_command\": [\n    \"g++\",\n    \"-std=c++20\",\n    \"-O1\",\n    \"-Wall\",\n    \"-Wextra\",\n    \"-Werror\",\n    \"-fsanitize=undefined\",\n    \"-fno-sanitize-recover=all\",\n    \"-pthread\",\n    \"-I\",\n    \"/workspace/lemmylevni-src/external/streamline\",\n    \"-I\",\n    \"/workspace/lemmylevni-src/external/magic_enum/include\",\n    \"-I\",\n    \"/workspace/lemmylevni-src/external/spdlog/include\",\n    \"/tmp/lemmylevni116-evidence/A6/pinned-red/inventory.cpp\",\n    \"-o\",\n    \"/tmp/lemmylevni116-evidence/A6/pinned-red/inventory\"\n  ],\n  \"run_command\": [\n    \"/tmp/lemmylevni116-evidence/A6/pinned-red/inventory\"\n  ],\n  \"compile_exit\": 1\n}\n"
++    },
++    {
++      "path": "pinned-red-command.log",
++      "bytes": 441,
++      "sha256": "0ad1ebf157ec659faf5c65d8c9167ed1df2b4a4e85d0b1b87b9dce05c729e5a5",
++      "raw_utf8": "/tmp/lemmylevni116-evidence/A6/pinned-red/inventory.cpp:23:7: error: conflicting declaration ‘using HRESULT = int32_t’\n   23 | using HRESULT = int32_t;\n      |       ^~~~~~~\nIn file included from /tmp/lemmylevni116-evidence/A6/pinned-red/inventory.cpp:18:\n/workspace/lemmylevni-src/external/streamline/sl_core_types.h:46:7: note: previous declaration as ‘using HRESULT = long int’\n   46 | using HRESULT = long;\n      |       ^~~~~~~\n"
++    },
++    {
++      "path": "production-attempt-1-green/compile.stderr.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++      "raw_utf8": ""
++    },
++    {
++      "path": "production-attempt-1-green/compile.stdout.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++      "raw_utf8": ""
++    },
++    {
++      "path": "production-attempt-1-green/inventory.cpp",
++      "bytes": 37969,
++      "sha256": "b8849bb02a05c6f76c2097a0c705a100ed5771ba7559f82455b7ef1b8b72f1dd",
++      "generated_translation_unit": true
++    },
++    {
++      "path": "production-attempt-1-green/results.json",
++      "bytes": 5346,
++      "sha256": "bb3e7e08b6a93f8bdada06e37f63b3c9f62efdc7fa6f281c854d1217a9de4787",
++      "raw_utf8": "{\n  \"source_ref\": \"24056b60840f4a2479d25fdcc382086dc06c5a49\",\n  \"source_tree\": \"aae8b603ac49dc63088125a69f9979092788d568\",\n  \"source_input\": \"worktree\",\n  \"production_sha256\": {\n    \"OptiScaler/hooks/Streamline_Hooks.cpp\": \"80267eb4521e64c1235007feb3ca5edd176e2860af82317c0103f2450f5b7494\",\n    \"OptiScaler/hooks/Streamline_Hooks.h\": \"62b9cab160b63f8fc2e87b6578955a8ed3e60a2e7054db358288357d9a9ea43a\"\n  },\n  \"fixture_sha256\": \"d88823ca09224b668cb9c845074ebe5d3704305148e29e2260fcbe2d41b9a10d\",\n  \"translation_unit_sha256\": \"b8849bb02a05c6f76c2097a0c705a100ed5771ba7559f82455b7ef1b8b72f1dd\",\n  \"compile_command\": [\n    \"g++\",\n    \"-std=c++20\",\n    \"-O1\",\n    \"-Wall\",\n    \"-Wextra\",\n    \"-Werror\",\n    \"-fsanitize=undefined\",\n    \"-fno-sanitize-recover=all\",\n    \"-pthread\",\n    \"-I\",\n    \"/workspace/lemmylevni-src/external/streamline\",\n    \"-I\",\n    \"/workspace/lemmylevni-src/external/magic_enum/include\",\n    \"-I\",\n    \"/workspace/lemmylevni-src/external/spdlog/include\",\n    \"/tmp/lemmylevni116-evidence/A6/production-attempt-1-green/inventory.cpp\",\n    \"-o\",\n    \"/tmp/lemmylevni116-evidence/A6/production-attempt-1-green/inventory\"\n  ],\n  \"run_command\": [\n    \"/tmp/lemmylevni116-evidence/A6/production-attempt-1-green/inventory\"\n  ],\n  \"compile_exit\": 0,\n  \"run_exit\": 0,\n  \"pass_count\": 54,\n  \"fail_count\": 0,\n  \"checks\": [\n    \"PASS first snapshot header at clock zero actual=1 expected=1\",\n    \"PASS first snapshot rows actual=4 expected=4\",\n    \"PASS first snapshot retains render classes and cleared custom/named types\",\n    \"PASS snapshot header at 9999 ms actual=1 expected=1\",\n    \"PASS all snapshot rows at 9999 ms actual=4 expected=4\",\n    \"PASS latest unchanged geometry at clock zero plus 1 ms actual=1 expected=1\",\n    \"PASS snapshot header at 10000 ms actual=2 expected=2\",\n    \"PASS whole second snapshot batch actual=8 expected=8\",\n    \"PASS second snapshot contains latest captured name, state, updates and generation\",\n    \"PASS snapshots never query retained native addresses\",\n    \"PASS actual reset clears SL and RRNGX inventory\",\n    \"PASS same-tick reset and rebuilt inventory cannot bypass snapshot header cap actual=2 expected=2\",\n    \"PASS same-tick reset and rebuilt inventory cannot bypass snapshot row cap actual=8 expected=8\",\n    \"PASS reset reopens first-observation log window actual=2 expected=2\",\n    \"PASS snapshot after reset still bounded at 19999 ms actual=2 expected=2\",\n    \"PASS snapshot rows after reset still bounded at 19999 ms actual=8 expected=8\",\n    \"PASS snapshot resumes at the original deadline actual=3 expected=3\",\n    \"PASS snapshot resumes with only the rebuilt inventory actual=9 expected=9\",\n    \"PASS snapshot after reset uses new generation and count\",\n    \"PASS 600 pointer-only frames before 10 seconds actual=1 expected=1\",\n    \"PASS pointer-only frames still update the last address, frame, count and generation\",\n    \"PASS 600 same-geometry frames spanning exactly 10 seconds actual=2 expected=2\",\n    \"PASS same-geometry frames keep the actual last buffer and all observations\",\n    \"PASS shared RR comparator still reports the captured name or state change\",\n    \"PASS one immediate extra row for the resize after the periodic row actual=3 expected=3\",\n    \"PASS resize row includes the new native and effective sizes\",\n    \"PASS native width alone, including its upper 32 bits actual=2 expected=2\",\n    \"PASS native width changed while effective size stayed fixed\",\n    \"PASS native height alone actual=3 expected=3\",\n    \"PASS effective width alone actual=4 expected=4\",\n    \"PASS effective height alone actual=5 expected=5\",\n    \"PASS format alone actual=6 expected=6\",\n    \"PASS format change keeps the last geometry\",\n    \"PASS non-geometry metadata at 9999 ms since last row actual=6 expected=6\",\n    \"PASS quiet observation preserves full captured metadata\",\n    \"PASS unchanged at 10000 ms since last emitted geometry row actual=7 expected=7\",\n    \"PASS unchanged again at 10001 ms since geometry row actual=7 expected=7\",\n    \"PASS clear changes captured geometry to unavailable actual=8 expected=8\",\n    \"PASS clear row retains original representation\",\n    \"PASS native-null wrapper does not change cleared geometry actual=8 expected=8\",\n    \"PASS cleared observation and native-null still update metadata\",\n    \"PASS restored concrete resource reports its geometry actual=9 expected=9\",\n    \"PASS source SetTag first observation actual=1 expected=1\",\n    \"PASS same type and geometry SetTagForFrame first observation actual=1 expected=1\",\n    \"PASS same type and geometry EvaluateFeature first observation actual=1 expected=1\",\n    \"PASS same source and geometry second type first observation actual=1 expected=1\",\n    \"PASS another source's resize does not look like a resize to SetTag actual=1 expected=1\",\n    \"PASS SetTagForFrame gets its own resize actual=2 expected=2\",\n    \"PASS SetTag gets its own 10-second deadline actual=2 expected=2\",\n    \"PASS EvaluateFeature is still below its own deadline actual=1 expected=1\",\n    \"PASS second type is still below its own deadline actual=1 expected=1\",\n    \"PASS EvaluateFeature reaches its own deadline actual=2 expected=2\",\n    \"PASS second type reaches its own deadline actual=2 expected=2\",\n    \"PASS public inventory still has sorted types, total generation, last sources and aggregate type counts\"\n  ]\n}\n"
++    },
++    {
++      "path": "production-attempt-1-green/runtime.stderr.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++      "raw_utf8": ""
++    },
++    {
++      "path": "production-attempt-1-green/runtime.stdout.log",
++      "bytes": 12810,
++      "sha256": "9335cd74bf60e3bf013ea4b3bb476000b87facc4fa453a2e09a26a94662da4ce",
++      "raw_utf8": "CASE snapshot_batches_and_reset\nLOG t=0 generation=1 [SL_TAG_INVENTORY] slSetTag type=500 (Unknown/custom) frame=0 ptr=0x7ffef5806be0, debugName='other', native=1920x12, effective=1920x12, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x80\nLOG t=0 generation=2 [SL_TAG_INVENTORY] slSetTag type=5 (Normals) frame=0 cleared\nLOG t=0 generation=3 [SL_TAG_INVENTORY] slSetTag type=1 (MotionVectors) frame=0 ptr=0x7ffef5806c40, debugName='half', native=960x1080, effective=960x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x40\nLOG t=0 generation=4 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=0 ptr=0x7ffef5806ca0, debugName='full', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x20\nLOG t=0 generation=4 [SL_TAG_INVENTORY] snapshot: generation=4, observedTypes=4, render=1920x1080\nLOG t=0 generation=4 [SL_TAG_INVENTORY] snapshot type=0 (Depth): ptr=0x7ffef5806ca0, debugName='full', effective=1920x1080, native=1920x1080, format=DXGI_FORMAT_R32_FLOAT(41), state=0x20, updates=1, resolutionClass=full-resolution\nLOG t=0 generation=4 [SL_TAG_INVENTORY] snapshot type=1 (MotionVectors): ptr=0x7ffef5806c40, debugName='half', effective=960x1080, native=960x1080, format=DXGI_FORMAT_R32_FLOAT(41), state=0x40, updates=1, resolutionClass=half-width-candidate\nLOG t=0 generation=4 [SL_TAG_INVENTORY] snapshot type=5 (Normals): cleared, updates=1\nLOG t=0 generation=4 [SL_TAG_INVENTORY] snapshot type=500 (Unknown/custom): ptr=0x7ffef5806be0, debugName='other', effective=1920x12, native=1920x12, format=DXGI_FORMAT_R32_FLOAT(41), state=0x80, updates=1, resolutionClass=other\nPASS first snapshot header at clock zero actual=1 expected=1\nPASS first snapshot rows actual=4 expected=4\nPASS first snapshot retains render classes and cleared custom/named types\nPASS snapshot header at 9999 ms actual=1 expected=1\nPASS all snapshot rows at 9999 ms actual=4 expected=4\nPASS latest unchanged geometry at clock zero plus 1 ms actual=1 expected=1\nLOG t=10000 generation=5 [SL_TAG_INVENTORY] snapshot: generation=5, observedTypes=4, render=1920x1080\nLOG t=10000 generation=5 [SL_TAG_INVENTORY] snapshot type=0 (Depth): ptr=0x7ffef5806ca0, debugName='full-latest', effective=1920x1080, native=1920x1080, format=DXGI_FORMAT_R32_FLOAT(41), state=0x21, updates=2, resolutionClass=full-resolution\nLOG t=10000 generation=5 [SL_TAG_INVENTORY] snapshot type=1 (MotionVectors): ptr=0x7ffef5806c40, debugName='half', effective=960x1080, native=960x1080, format=DXGI_FORMAT_R32_FLOAT(41), state=0x40, updates=1, resolutionClass=half-width-candidate\nLOG t=10000 generation=5 [SL_TAG_INVENTORY] snapshot type=5 (Normals): cleared, updates=1\nLOG t=10000 generation=5 [SL_TAG_INVENTORY] snapshot type=500 (Unknown/custom): ptr=0x7ffef5806be0, debugName='other', effective=1920x12, native=1920x12, format=DXGI_FORMAT_R32_FLOAT(41), state=0x80, updates=1, resolutionClass=other\nPASS snapshot header at 10000 ms actual=2 expected=2\nPASS whole second snapshot batch actual=8 expected=8\nPASS second snapshot contains latest captured name, state, updates and generation\nPASS snapshots never query retained native addresses\nPASS actual reset clears SL and RRNGX inventory\nLOG t=10000 generation=1 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=2 ptr=0x7ffef5806ca0, debugName='full-latest', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x21\nPASS same-tick reset and rebuilt inventory cannot bypass snapshot header cap actual=2 expected=2\nPASS same-tick reset and rebuilt inventory cannot bypass snapshot row cap actual=8 expected=8\nPASS reset reopens first-observation log window actual=2 expected=2\nPASS snapshot after reset still bounded at 19999 ms actual=2 expected=2\nPASS snapshot rows after reset still bounded at 19999 ms actual=8 expected=8\nLOG t=20000 generation=1 [SL_TAG_INVENTORY] snapshot: generation=1, observedTypes=1, render=1920x1080\nLOG t=20000 generation=1 [SL_TAG_INVENTORY] snapshot type=0 (Depth): ptr=0x7ffef5806ca0, debugName='full-latest', effective=1920x1080, native=1920x1080, format=DXGI_FORMAT_R32_FLOAT(41), state=0x21, updates=1, resolutionClass=full-resolution\nPASS snapshot resumes at the original deadline actual=3 expected=3\nPASS snapshot resumes with only the rebuilt inventory actual=9 expected=9\nPASS snapshot after reset uses new generation and count\nCASE pointer_only\nLOG t=0 generation=1 [SL_TAG_INVENTORY] slSetTag type=1 (MotionVectors) frame=0 ptr=0x7ffef5806ee0, debugName='same', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x11\nPASS 600 pointer-only frames before 10 seconds actual=1 expected=1\nPASS pointer-only frames still update the last address, frame, count and generation\nCASE same_geometry_alternating_buffers\nLOG t=0 generation=1 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=0 ptr=0x7ffef5806ea0, debugName='buffer-A', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x20\nLOG t=10000 generation=600 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=599 ptr=0x7ffef5806e40, debugName='buffer-B', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x40\nPASS 600 same-geometry frames spanning exactly 10 seconds actual=2 expected=2\nPASS same-geometry frames keep the actual last buffer and all observations\nPASS shared RR comparator still reports the captured name or state change\nLOG t=10001 generation=601 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=600 ptr=0x7ffef5806e40, debugName='buffer-B', native=1936x1080, effective=1936x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x40\nPASS one immediate extra row for the resize after the periodic row actual=3 expected=3\nPASS resize row includes the new native and effective sizes\nCASE geometry_and_periodic_deadline\nLOG t=0 generation=1 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=0 ptr=0x7ffef5806de0, debugName='geometry', native=1920x1080, effective=800x600, extent=[20,10], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nLOG t=1 generation=2 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=1 ptr=0x7ffef5806de0, debugName='geometry', native=4294967297x1080, effective=800x600, extent=[20,10], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nPASS native width alone, including its upper 32 bits actual=2 expected=2\nPASS native width changed while effective size stayed fixed\nLOG t=2 generation=3 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=2 ptr=0x7ffef5806de0, debugName='geometry', native=4294967297x1200, effective=800x600, extent=[20,10], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nPASS native height alone actual=3 expected=3\nLOG t=3 generation=4 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=3 ptr=0x7ffef5806de0, debugName='geometry', native=4294967297x1200, effective=801x600, extent=[20,10], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nPASS effective width alone actual=4 expected=4\nLOG t=4 generation=5 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=4 ptr=0x7ffef5806de0, debugName='geometry', native=4294967297x1200, effective=801x601, extent=[20,10], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nPASS effective height alone actual=5 expected=5\nLOG t=5 generation=6 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=5 ptr=0x7ffef5806de0, debugName='geometry', native=4294967297x1200, effective=801x601, extent=[20,10], format=DXGI_FORMAT_R16_FLOAT(54), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nPASS format alone actual=6 expected=6\nPASS format change keeps the last geometry\nPASS non-geometry metadata at 9999 ms since last row actual=6 expected=6\nPASS quiet observation preserves full captured metadata\nLOG t=10005 generation=8 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=7 ptr=0x7ffef5806de0, debugName='metadata still captured', native=4294967297x1200, effective=801x601, extent=[21,11], format=DXGI_FORMAT_R16_FLOAT(54), dimension=3, mips=4, arrays=2, samples=8, resourceFlags=0x4, state=0x80\nPASS unchanged at 10000 ms since last emitted geometry row actual=7 expected=7\nPASS unchanged again at 10001 ms since geometry row actual=7 expected=7\nLOG t=10007 generation=10 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=9 cleared\nPASS clear changes captured geometry to unavailable actual=8 expected=8\nPASS clear row retains original representation\nPASS native-null wrapper does not change cleared geometry actual=8 expected=8\nPASS cleared observation and native-null still update metadata\nLOG t=10007 generation=12 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=11 ptr=0x7ffef5806de0, debugName='metadata still captured', native=4294967297x1200, effective=801x601, extent=[21,11], format=DXGI_FORMAT_R16_FLOAT(54), dimension=3, mips=4, arrays=2, samples=8, resourceFlags=0x4, state=0x80\nPASS restored concrete resource reports its geometry actual=9 expected=9\nCASE source_and_type_independence\nLOG t=0 generation=1 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=0 ptr=0x7ffef5806e40, debugName='keyed', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nLOG t=50 generation=2 [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=1 ptr=0x7ffef5806e40, debugName='keyed', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nLOG t=100 generation=3 [SL_TAG_INVENTORY] slEvaluateFeature type=0 (Depth) frame=2 ptr=0x7ffef5806e40, debugName='keyed', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nLOG t=100 generation=4 [SL_TAG_INVENTORY] slSetTag type=1 (MotionVectors) frame=2 ptr=0x7ffef5806e40, debugName='keyed', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nPASS source SetTag first observation actual=1 expected=1\nPASS same type and geometry SetTagForFrame first observation actual=1 expected=1\nPASS same type and geometry EvaluateFeature first observation actual=1 expected=1\nPASS same source and geometry second type first observation actual=1 expected=1\nLOG t=150 generation=5 [SL_TAG_INVENTORY] slSetTagForFrame type=0 (Depth) frame=3 ptr=0x7ffef5806e40, debugName='keyed', native=1930x1080, effective=1930x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nPASS another source's resize does not look like a resize to SetTag actual=1 expected=1\nPASS SetTagForFrame gets its own resize actual=2 expected=2\nLOG t=10000 generation=7 [SL_TAG_INVENTORY] slSetTag type=0 (Depth) frame=5 ptr=0x7ffef5806e40, debugName='keyed', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nPASS SetTag gets its own 10-second deadline actual=2 expected=2\nPASS EvaluateFeature is still below its own deadline actual=1 expected=1\nPASS second type is still below its own deadline actual=1 expected=1\nLOG t=10100 generation=10 [SL_TAG_INVENTORY] slEvaluateFeature type=0 (Depth) frame=6 ptr=0x7ffef5806e40, debugName='keyed', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nLOG t=10100 generation=11 [SL_TAG_INVENTORY] slSetTag type=1 (MotionVectors) frame=6 ptr=0x7ffef5806e40, debugName='keyed', native=1920x1080, effective=1920x1080, extent=[0,0], format=DXGI_FORMAT_R32_FLOAT(41), dimension=3, mips=1, arrays=1, samples=1, resourceFlags=0x0, state=0x10\nPASS EvaluateFeature reaches its own deadline actual=2 expected=2\nPASS second type reaches its own deadline actual=2 expected=2\nPASS public inventory still has sorted types, total generation, last sources and aggregate type counts\n"
++    },
++    {
++      "path": "production-attempt-1-green-command.log",
++      "bytes": 3677,
++      "sha256": "025111a505bf96670972db6a3a5d356273f67e48fbaed8f0d6a73f7e4daece0f",
++      "raw_utf8": "PASS first snapshot header at clock zero actual=1 expected=1\nPASS first snapshot rows actual=4 expected=4\nPASS first snapshot retains render classes and cleared custom/named types\nPASS snapshot header at 9999 ms actual=1 expected=1\nPASS all snapshot rows at 9999 ms actual=4 expected=4\nPASS latest unchanged geometry at clock zero plus 1 ms actual=1 expected=1\nPASS snapshot header at 10000 ms actual=2 expected=2\nPASS whole second snapshot batch actual=8 expected=8\nPASS second snapshot contains latest captured name, state, updates and generation\nPASS snapshots never query retained native addresses\nPASS actual reset clears SL and RRNGX inventory\nPASS same-tick reset and rebuilt inventory cannot bypass snapshot header cap actual=2 expected=2\nPASS same-tick reset and rebuilt inventory cannot bypass snapshot row cap actual=8 expected=8\nPASS reset reopens first-observation log window actual=2 expected=2\nPASS snapshot after reset still bounded at 19999 ms actual=2 expected=2\nPASS snapshot rows after reset still bounded at 19999 ms actual=8 expected=8\nPASS snapshot resumes at the original deadline actual=3 expected=3\nPASS snapshot resumes with only the rebuilt inventory actual=9 expected=9\nPASS snapshot after reset uses new generation and count\nPASS 600 pointer-only frames before 10 seconds actual=1 expected=1\nPASS pointer-only frames still update the last address, frame, count and generation\nPASS 600 same-geometry frames spanning exactly 10 seconds actual=2 expected=2\nPASS same-geometry frames keep the actual last buffer and all observations\nPASS shared RR comparator still reports the captured name or state change\nPASS one immediate extra row for the resize after the periodic row actual=3 expected=3\nPASS resize row includes the new native and effective sizes\nPASS native width alone, including its upper 32 bits actual=2 expected=2\nPASS native width changed while effective size stayed fixed\nPASS native height alone actual=3 expected=3\nPASS effective width alone actual=4 expected=4\nPASS effective height alone actual=5 expected=5\nPASS format alone actual=6 expected=6\nPASS format change keeps the last geometry\nPASS non-geometry metadata at 9999 ms since last row actual=6 expected=6\nPASS quiet observation preserves full captured metadata\nPASS unchanged at 10000 ms since last emitted geometry row actual=7 expected=7\nPASS unchanged again at 10001 ms since geometry row actual=7 expected=7\nPASS clear changes captured geometry to unavailable actual=8 expected=8\nPASS clear row retains original representation\nPASS native-null wrapper does not change cleared geometry actual=8 expected=8\nPASS cleared observation and native-null still update metadata\nPASS restored concrete resource reports its geometry actual=9 expected=9\nPASS source SetTag first observation actual=1 expected=1\nPASS same type and geometry SetTagForFrame first observation actual=1 expected=1\nPASS same type and geometry EvaluateFeature first observation actual=1 expected=1\nPASS same source and geometry second type first observation actual=1 expected=1\nPASS another source's resize does not look like a resize to SetTag actual=1 expected=1\nPASS SetTagForFrame gets its own resize actual=2 expected=2\nPASS SetTag gets its own 10-second deadline actual=2 expected=2\nPASS EvaluateFeature is still below its own deadline actual=1 expected=1\nPASS second type is still below its own deadline actual=1 expected=1\nPASS EvaluateFeature reaches its own deadline actual=2 expected=2\nPASS second type reaches its own deadline actual=2 expected=2\nPASS public inventory still has sorted types, total generation, last sources and aggregate type counts\nSL tag inventory: 54 passed, 0 failed, exit 0\n"
++    },
++    {
++      "path": "source-equality.json",
++      "bytes": 13576,
++      "sha256": "39791827047aff934ce6cdb2738c4e51e04317d598eff53e514c1c1a41d67809",
++      "raw_utf8": "{\n  \"accepted_ref\": \"24056b60840f4a2479d25fdcc382086dc06c5a49\",\n  \"pinned_ref\": \"b885f390ef6a8266ad364555c2e809855eb46ef7\",\n  \"equality_count\": 36,\n  \"total_count\": 36,\n  \"canonical_group_count\": 53,\n  \"canonical_group\": {\n    \"index\": 4,\n    \"name\": \"Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları\"\n  },\n  \"canonical_leaf\": \"tests/xefg_streamline_input_140.py\",\n  \"checks\": [\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"static bool HasResourceMetadataChanged(\",\n      \"bytes_before\": 979,\n      \"bytes_after\": 979,\n      \"sha256_before\": \"21dfc91f1a61f37237471500b9404bc5d7706403c93872b59058cb287bbcfd1b\",\n      \"sha256_after\": \"21dfc91f1a61f37237471500b9404bc5d7706403c93872b59058cb287bbcfd1b\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"static std::string GetD3D12DebugObjectName(\",\n      \"bytes_before\": 872,\n      \"bytes_after\": 872,\n      \"sha256_before\": \"252f0ef57088dba4185c1f0fb86942497ce15e8a2b6e8afc103aa7515f95cb59\",\n      \"sha256_after\": \"252f0ef57088dba4185c1f0fb86942497ce15e8a2b6e8afc103aa7515f95cb59\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"static RRTaggedResourceDiagnostic CaptureSLResourceTag(\",\n      \"bytes_before\": 1521,\n      \"bytes_after\": 1521,\n      \"sha256_before\": \"86282da67720a2f48d09038dcf5952794de57af029cba1ec3f0fce2b19336a70\",\n      \"sha256_after\": \"86282da67720a2f48d09038dcf5952794de57af029cba1ec3f0fce2b19336a70\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"SLTagInventoryDiagnostics StreamlineHooks::getSLTagInventoryDiagnostics(\",\n      \"bytes_before\": 160,\n      \"bytes_after\": 160,\n      \"sha256_before\": \"95c488f89e40ef31fa1a9b9dfcf9934a932aa0b997b82ac6df61954c558e1831\",\n      \"sha256_after\": \"95c488f89e40ef31fa1a9b9dfcf9934a932aa0b997b82ac6df61954c558e1831\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"RRSignalTagDiagnostics StreamlineHooks::getRRSignalTagDiagnostics(\",\n      \"bytes_before\": 151,\n      \"bytes_after\": 151,\n      \"sha256_before\": \"d77d5580f0dae548787991b0d24561667101261bd38ca14814372dc503222ed2\",\n      \"sha256_after\": \"d77d5580f0dae548787991b0d24561667101261bd38ca14814372dc503222ed2\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"void StreamlineHooks::resetRRSignalTagDiagnostics(\",\n      \"bytes_before\": 166,\n      \"bytes_after\": 166,\n      \"sha256_before\": \"7e4821531ccdc4808d1b9410b65fea7a54fbbdc6122797a504ad8dea2c77d64e\",\n      \"sha256_after\": \"7e4821531ccdc4808d1b9410b65fea7a54fbbdc6122797a504ad8dea2c77d64e\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"void StreamlineHooks::probeRRResourceTag(\",\n      \"bytes_before\": 2828,\n      \"bytes_after\": 2828,\n      \"sha256_before\": \"1ab584a932fc1f46588a9a071e505a08ee69fee9d5cab40ea187dd46565d2042\",\n      \"sha256_after\": \"1ab584a932fc1f46588a9a071e505a08ee69fee9d5cab40ea187dd46565d2042\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"RRNGXPointerDiagnostics StreamlineHooks::getRRNGXPointerDiagnostics(\",\n      \"bytes_before\": 154,\n      \"bytes_after\": 154,\n      \"sha256_before\": \"ff071d5914dc7007644ad89d2dcc44d8d68731543df9c5f5265cb86a5474f7d8\",\n      \"sha256_after\": \"ff071d5914dc7007644ad89d2dcc44d8d68731543df9c5f5265cb86a5474f7d8\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"void StreamlineHooks::probeRRNGXPointerParameters(\",\n      \"bytes_before\": 5146,\n      \"bytes_after\": 5146,\n      \"sha256_before\": \"264c8aec4aca580195a0ab2025bd4b6b601efb70743e4b261fadfeedebaeaf00\",\n      \"sha256_after\": \"264c8aec4aca580195a0ab2025bd4b6b601efb70743e4b261fadfeedebaeaf00\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"void StreamlineHooks::logRRNGXPointerDiagnostics(\",\n      \"bytes_before\": 1225,\n      \"bytes_after\": 1225,\n      \"sha256_before\": \"ee56f7325d6b5e85ccbfed1589d556381867ba21abcee5035b33610d631fb9c7\",\n      \"sha256_after\": \"ee56f7325d6b5e85ccbfed1589d556381867ba21abcee5035b33610d631fb9c7\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"sl::Result StreamlineHooks::hkslSetTag(\",\n      \"bytes_before\": 5766,\n      \"bytes_after\": 5766,\n      \"sha256_before\": \"63d9ec930ff426c6327989d8b4a5b3abad5cbd5a9a9065eee120e7d2b02233dd\",\n      \"sha256_after\": \"63d9ec930ff426c6327989d8b4a5b3abad5cbd5a9a9065eee120e7d2b02233dd\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"sl::Result StreamlineHooks::hkslSetTagForFrame(\",\n      \"bytes_before\": 4650,\n      \"bytes_after\": 4650,\n      \"sha256_before\": \"d980cc9b5fd237bbb6c11a9fc84b38dbea40a841430e45050942c2967c796ed0\",\n      \"sha256_after\": \"d980cc9b5fd237bbb6c11a9fc84b38dbea40a841430e45050942c2967c796ed0\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"signature\": \"sl::Result StreamlineHooks::hkslEvaluateFeature(\",\n      \"bytes_before\": 5541,\n      \"bytes_after\": 5541,\n      \"sha256_before\": \"e7e6494dd238a20c01b1fd367a5696290eb29e3a79f76a064afabd2dcc4668ef\",\n      \"sha256_after\": \"e7e6494dd238a20c01b1fd367a5696290eb29e3a79f76a064afabd2dcc4668ef\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.h\",\n      \"bytes_before\": 26246,\n      \"bytes_after\": 26246,\n      \"sha256_before\": \"62b9cab160b63f8fc2e87b6578955a8ed3e60a2e7054db358288357d9a9ea43a\",\n      \"sha256_after\": \"62b9cab160b63f8fc2e87b6578955a8ed3e60a2e7054db358288357d9a9ea43a\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/inputs/FG/Streamline_Inputs.cpp\",\n      \"bytes_before\": 71307,\n      \"bytes_after\": 71307,\n      \"sha256_before\": \"906dd137702351d82042b54c4cbce1e8b9e8eca31d3ed6312345ee3d03a72908\",\n      \"sha256_after\": \"906dd137702351d82042b54c4cbce1e8b9e8eca31d3ed6312345ee3d03a72908\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/upscalers/fsr31/FSRDFeature_Dx12.cpp\",\n      \"bytes_before\": 195311,\n      \"bytes_after\": 195311,\n      \"sha256_before\": \"f9f409cd09d9055c9bd2f709c8e4822040e7a9e3b5bbef1cec38c91d2e5c70d1\",\n      \"sha256_after\": \"f9f409cd09d9055c9bd2f709c8e4822040e7a9e3b5bbef1cec38c91d2e5c70d1\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/menu/menu_common.cpp\",\n      \"bytes_before\": 546682,\n      \"bytes_after\": 546682,\n      \"sha256_before\": \"b99dfb3ef3c7b1f6a5b48eec472b8d1d36a1a5dde04fb8e55441e75850ad0d47\",\n      \"sha256_after\": \"b99dfb3ef3c7b1f6a5b48eec472b8d1d36a1a5dde04fb8e55441e75850ad0d47\",\n      \"equal\": true\n    },\n    {\n      \"path\": \".github/workflows/birim-testleri.yml\",\n      \"bytes_before\": 36838,\n      \"bytes_after\": 36838,\n      \"sha256_before\": \"1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41\",\n      \"sha256_after\": \"1b56475096a01f46464902ff7ba43401ea95b50b2554471df2aef2f568191e41\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"packaging/v115/cpu_group_ids.json\",\n      \"bytes_before\": 4988,\n      \"bytes_after\": 4988,\n      \"sha256_before\": \"2713fa7f5b6d9096d18b6429bf38afc31de874719f3d29c4d267c237fa2f4643\",\n      \"sha256_after\": \"2713fa7f5b6d9096d18b6429bf38afc31de874719f3d29c4d267c237fa2f4643\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"external/streamline/sl_core_types.h\",\n      \"bytes_before\": 32441,\n      \"bytes_after\": 32441,\n      \"sha256_before\": \"9c578208feead2e1c8aac32151baf7bc9f07c6867de3bc84f4813daad5a4d80f\",\n      \"sha256_after\": \"9c578208feead2e1c8aac32151baf7bc9f07c6867de3bc84f4813daad5a4d80f\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"external/streamline/sl_consts.h\",\n      \"bytes_before\": 12503,\n      \"bytes_after\": 12503,\n      \"sha256_before\": \"5928b7b1b8365f723a909461ad111b5f902069ee99bc942a7137ac4489f11fe4\",\n      \"sha256_after\": \"5928b7b1b8365f723a909461ad111b5f902069ee99bc942a7137ac4489f11fe4\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"external/magic_enum/include/magic_enum/magic_enum.hpp\",\n      \"bytes_before\": 64554,\n      \"bytes_after\": 64554,\n      \"sha256_before\": \"b500dd3d02e86de745aa3c63e758ea368a54597d50f0d895c1f471774f1e67ed\",\n      \"sha256_after\": \"b500dd3d02e86de745aa3c63e758ea368a54597d50f0d895c1f471774f1e67ed\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"external/spdlog/include/spdlog/fmt/fmt.h\",\n      \"bytes_before\": 825,\n      \"bytes_after\": 825,\n      \"sha256_before\": \"dc488c1dc67d55c7b0618018f57e51c2bc84644f9da1412f5dd39506ddbcb0f1\",\n      \"sha256_after\": \"dc488c1dc67d55c7b0618018f57e51c2bc84644f9da1412f5dd39506ddbcb0f1\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"tests/xefg_streamline_input_140_hooks.inc\",\n      \"bytes_before\": 5714,\n      \"bytes_after\": 5714,\n      \"sha256_before\": \"528bde7ef8f8e00e193a4db002b28db8fd5808061b8d012f9f64b3f18624732c\",\n      \"sha256_after\": \"528bde7ef8f8e00e193a4db002b28db8fd5808061b8d012f9f64b3f18624732c\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"tests/xefg_streamline_input_140_fix1.inc\",\n      \"bytes_before\": 12895,\n      \"bytes_after\": 12895,\n      \"sha256_before\": \"188abbd2881b9852815c3712213a8c30acee9f8c5a32e2f67da4fc1a30f96164\",\n      \"sha256_after\": \"188abbd2881b9852815c3712213a8c30acee9f8c5a32e2f67da4fc1a30f96164\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"tests/xefg_streamline_input_140_runtime.h\",\n      \"bytes_before\": 9456,\n      \"bytes_after\": 9456,\n      \"sha256_before\": \"52ef174566f4d99590f36f0c932177e72ace4db3a4bbec8817468a1f25a55a51\",\n      \"sha256_after\": \"52ef174566f4d99590f36f0c932177e72ace4db3a4bbec8817468a1f25a55a51\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"tests/xefg_streamline_input_140_submission.inc\",\n      \"bytes_before\": 6657,\n      \"bytes_after\": 6657,\n      \"sha256_before\": \"8142c472b13f648be54ce7d8aac7a491c5ef0669d755a384cb2e43ed79ff8677\",\n      \"sha256_after\": \"8142c472b13f648be54ce7d8aac7a491c5ef0669d755a384cb2e43ed79ff8677\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"tests/xefg_streamline_input_140_adapter.inc\",\n      \"bytes_before\": 13231,\n      \"bytes_after\": 13231,\n      \"sha256_before\": \"0e006a3228eb3a08fbd9665eb86e9b48adda89cc5b431bab56e080c7ec937b52\",\n      \"sha256_after\": \"0e006a3228eb3a08fbd9665eb86e9b48adda89cc5b431bab56e080c7ec937b52\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"tests/xefg_streamline_input_140.cpp\",\n      \"bytes_before\": 4648,\n      \"bytes_after\": 4648,\n      \"sha256_before\": \"956f7c7fc3af85fce0028e23cb6329ccd31065f3ca5333534aa40fc14379320b\",\n      \"sha256_after\": \"956f7c7fc3af85fce0028e23cb6329ccd31065f3ca5333534aa40fc14379320b\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"external/streamline/sl_core_types.h\",\n      \"baseline\": \"b885f390ef6a8266ad364555c2e809855eb46ef7\",\n      \"bytes_before\": 32441,\n      \"bytes_after\": 32441,\n      \"sha256_before\": \"9c578208feead2e1c8aac32151baf7bc9f07c6867de3bc84f4813daad5a4d80f\",\n      \"sha256_after\": \"9c578208feead2e1c8aac32151baf7bc9f07c6867de3bc84f4813daad5a4d80f\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"external/streamline/sl_consts.h\",\n      \"baseline\": \"b885f390ef6a8266ad364555c2e809855eb46ef7\",\n      \"bytes_before\": 12503,\n      \"bytes_after\": 12503,\n      \"sha256_before\": \"5928b7b1b8365f723a909461ad111b5f902069ee99bc942a7137ac4489f11fe4\",\n      \"sha256_after\": \"5928b7b1b8365f723a909461ad111b5f902069ee99bc942a7137ac4489f11fe4\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"external/magic_enum/include/magic_enum/magic_enum.hpp\",\n      \"baseline\": \"b885f390ef6a8266ad364555c2e809855eb46ef7\",\n      \"bytes_before\": 64554,\n      \"bytes_after\": 64554,\n      \"sha256_before\": \"b500dd3d02e86de745aa3c63e758ea368a54597d50f0d895c1f471774f1e67ed\",\n      \"sha256_after\": \"b500dd3d02e86de745aa3c63e758ea368a54597d50f0d895c1f471774f1e67ed\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"external/spdlog/include/spdlog/fmt/fmt.h\",\n      \"baseline\": \"b885f390ef6a8266ad364555c2e809855eb46ef7\",\n      \"bytes_before\": 825,\n      \"bytes_after\": 825,\n      \"sha256_before\": \"dc488c1dc67d55c7b0618018f57e51c2bc84644f9da1412f5dd39506ddbcb0f1\",\n      \"sha256_after\": \"dc488c1dc67d55c7b0618018f57e51c2bc84644f9da1412f5dd39506ddbcb0f1\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"region\": \"public per-type update (old logging statements excluded)\",\n      \"bytes_before\": 1026,\n      \"bytes_after\": 1026,\n      \"sha256_before\": \"5e70ec90309111804bd2f1f8d89d5fdb52b11e80de40083eb04fa4f65c13e962\",\n      \"sha256_after\": \"5e70ec90309111804bd2f1f8d89d5fdb52b11e80de40083eb04fa4f65c13e962\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"region\": \"log emission in void StreamlineHooks::probeSLResourceTag(\",\n      \"bytes_before\": 1105,\n      \"bytes_after\": 1105,\n      \"sha256_before\": \"7377cc9a6c3ff4dd77bfafd93dddda0b8807a326048f2ce71808d09e1c60468d\",\n      \"sha256_after\": \"7377cc9a6c3ff4dd77bfafd93dddda0b8807a326048f2ce71808d09e1c60468d\",\n      \"equal\": true\n    },\n    {\n      \"path\": \"OptiScaler/hooks/Streamline_Hooks.cpp\",\n      \"region\": \"log emission in void StreamlineHooks::logSLTagInventoryDiagnostics(\",\n      \"bytes_before\": 1931,\n      \"bytes_after\": 1931,\n      \"sha256_before\": \"b14184d5a3a6e4869c565e01dc6ac4ebef0aa16628936e52b6c609b877b7c8bc\",\n      \"sha256_after\": \"b14184d5a3a6e4869c565e01dc6ac4ebef0aa16628936e52b6c609b877b7c8bc\",\n      \"equal\": true\n    }\n  ]\n}\n"
++    }
++  ]
++}
+diff --git a/tests/sl_tag_inventory116.cpp.in b/tests/sl_tag_inventory116.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..bbcb1319183705e4ac6a525403bfbbe355b92df7
+--- /dev/null
++++ b/tests/sl_tag_inventory116.cpp.in
+@@ -0,0 +1,459 @@
++#include <algorithm>
++#include <array>
++#include <climits>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++#include <iostream>
++#include <iterator>
++#include <map>
++#include <mutex>
++#include <optional>
++#include <string>
++#include <string_view>
++#include <utility>
++#include <vector>
++
++#include <magic_enum/magic_enum.hpp>
++#include <sl_core_types.h>
++#include <spdlog/fmt/fmt.h>
++
++// D3D declarations needed by the real capture and SDK debug-name calls.
++using UINT = uint32_t;
++bool SUCCEEDED(HRESULT result) { return result >= 0; }
++enum DXGI_FORMAT
++{
++    DXGI_FORMAT_UNKNOWN = 0,
++    DXGI_FORMAT_R32_FLOAT = 41,
++    DXGI_FORMAT_R16_FLOAT = 54
++};
++enum D3D12_RESOURCE_DIMENSION
++{
++    D3D12_RESOURCE_DIMENSION_UNKNOWN = 0,
++    D3D12_RESOURCE_DIMENSION_TEXTURE2D = 3
++};
++enum D3D12_RESOURCE_FLAGS
++{
++    D3D12_RESOURCE_FLAG_NONE = 0,
++    D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS = 4
++};
++struct D3D12_RESOURCE_DESC
++{
++    D3D12_RESOURCE_DIMENSION Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
++    uint64_t Alignment = 0;
++    uint64_t Width = 1920;
++    UINT Height = 1080;
++    uint16_t DepthOrArraySize = 1;
++    uint16_t MipLevels = 1;
++    DXGI_FORMAT Format = DXGI_FORMAT_R32_FLOAT;
++    struct
++    {
++        UINT Count = 1;
++        UINT Quality = 0;
++    } SampleDesc;
++    UINT Layout = 0;
++    D3D12_RESOURCE_FLAGS Flags = D3D12_RESOURCE_FLAG_NONE;
++};
++enum DebugNameKey
++{
++    WKPDID_D3DDebugObjectName,
++    WKPDID_D3DDebugObjectNameW
++};
++struct ID3D12Object
++{
++    std::string name;
++
++    HRESULT GetPrivateData(DebugNameKey key, UINT* size, void* data) const
++    {
++        if (key != WKPDID_D3DDebugObjectName || name.empty())
++        {
++            *size = 0;
++            return -1;
++        }
++        const UINT needed = static_cast<UINT>(name.size() + 1);
++        const UINT capacity = *size;
++        *size = needed;
++        if (!data)
++            return 0;
++        if (capacity < needed)
++            return -1;
++        std::memcpy(data, name.c_str(), needed);
++        return 0;
++    }
++};
++struct ID3D12Resource : ID3D12Object
++{
++    D3D12_RESOURCE_DESC desc;
++    unsigned descriptorReads = 0;
++
++    explicit ID3D12Resource(std::string debugName) : ID3D12Object { std::move(debugName) } {}
++    D3D12_RESOURCE_DESC GetDesc()
++    {
++        ++descriptorReads;
++        return desc;
++    }
++};
++
++// The exercised debug names are ANSI. Any unexpected wide-name conversion fails the run.
++std::string wstring_to_string(const wchar_t*)
++{
++    std::abort();
++}
++
++static uint64_t tickMs = 0;
++[[maybe_unused]] static uint64_t GetTickCount64() { return tickMs; }
++
++static void RecordLog(std::string line);
++#define LOG_INFO(...) RecordLog(fmt::format(__VA_ARGS__))
++
++// PRODUCTION_TYPES
++
++// Only the Streamline class shell is adapted to let the fixture call the actual private probe.
++struct StreamlineHooks
++{
++    static std::mutex rrSignalTagMutex;
++    static SLTagInventoryDiagnostics slTagInventoryDiagnostics;
++    static RRNGXPointerDiagnostics rrNGXPointerDiagnostics;
++    static const char* getSLBufferTypeName(sl::BufferType);
++    static SLTagInventoryDiagnostics getSLTagInventoryDiagnostics();
++    static RRNGXPointerDiagnostics getRRNGXPointerDiagnostics();
++    static void probeSLResourceTag(const sl::ResourceTag&, uint32_t, uint32_t, RRTagSource);
++    static void logSLTagInventoryDiagnostics(uint32_t, uint32_t);
++    static void resetRRInputInventoryDiagnostics();
++};
++
++// PRODUCTION_BODIES
++
++static std::vector<std::string> logs;
++static unsigned checksFailed = 0;
++static uint64_t caseStart = 0;
++static constexpr std::string_view depthLog = "[SL_TAG_INVENTORY] slSetTag type=0 ";
++static constexpr std::string_view snapshotHeader = "[SL_TAG_INVENTORY] snapshot:";
++static constexpr std::string_view snapshotEntry = "[SL_TAG_INVENTORY] snapshot type=";
++
++static void RecordLog(std::string line)
++{
++    // A sink can reenter the real getter. The test times out if a logging lock is still held.
++    const auto diagnostics = StreamlineHooks::getSLTagInventoryDiagnostics();
++    std::cout << "LOG t=" << tickMs - caseStart << " generation=" << diagnostics.generation << ' ' << line << '\n';
++    logs.push_back(std::move(line));
++}
++
++static void Check(std::string_view label, bool passed)
++{
++    std::cout << (passed ? "PASS " : "FAIL ") << label << '\n';
++    checksFailed += !passed;
++}
++
++static void Count(std::string_view label, std::string_view prefix, int expected)
++{
++    const auto actual = std::count_if(logs.begin(), logs.end(), [prefix](const auto& line) {
++        return line.starts_with(prefix);
++    });
++    Check(fmt::format("{} actual={} expected={}", label, actual, expected), actual == expected);
++}
++
++static bool Contains(std::string_view prefix, std::string_view text)
++{
++    return std::any_of(logs.begin(), logs.end(), [=](const auto& line) {
++        return line.starts_with(prefix) && line.find(text) != std::string::npos;
++    });
++}
++
++static void Begin(std::string_view label)
++{
++    StreamlineHooks::resetRRInputInventoryDiagnostics();
++    logs.clear();
++    caseStart = tickMs;
++    std::cout << "CASE " << label << '\n';
++}
++
++static void At(uint64_t offset)
++{
++    // The single fake clock stays monotonic across cases, including real resets.
++    if (caseStart + offset < tickMs)
++        std::abort();
++    tickMs = caseStart + offset;
++}
++
++static void Probe(const sl::ResourceTag& tag, uint32_t frame = 0, uint32_t viewport = 0,
++                  RRTagSource source = RRTagSource::SetTag)
++{
++    StreamlineHooks::probeSLResourceTag(tag, frame, viewport, source);
++}
++
++static void TestSnapshots()
++{
++    Begin("snapshot_batches_and_reset");
++    ID3D12Resource full("full"), half("half"), other("other");
++    half.desc.Width = 960;
++    other.desc.Height = 12;
++    sl::Resource fullSl(sl::ResourceType::eTex2d, &full, 0x20),
++        halfSl(sl::ResourceType::eTex2d, &half, 0x40), otherSl(sl::ResourceType::eTex2d, &other, 0x80);
++    sl::ResourceTag fullTag(&fullSl, sl::kBufferTypeDepth, sl::eValidUntilPresent);
++    Probe({ &otherSl, 500, sl::eValidUntilPresent });
++    Probe({ nullptr, sl::kBufferTypeNormals, sl::eOnlyValidNow });
++    Probe({ &halfSl, sl::kBufferTypeMotionVectors, sl::eValidUntilPresent });
++    Probe(fullTag);
++    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
++    Count("first snapshot header at clock zero", snapshotHeader, 1);
++    Count("first snapshot rows", snapshotEntry, 4);
++    Check("first snapshot retains render classes and cleared custom/named types",
++          Contains("[SL_TAG_INVENTORY] snapshot type=0 (Depth)", "resolutionClass=full-resolution") &&
++              Contains("[SL_TAG_INVENTORY] snapshot type=1 (MotionVectors)", "resolutionClass=half-width-candidate") &&
++              Contains("[SL_TAG_INVENTORY] snapshot type=5 (Normals)", "cleared, updates=1") &&
++              Contains("[SL_TAG_INVENTORY] snapshot type=500 (Unknown/custom)", "resolutionClass=other"));
++
++    At(1);
++    full.name = "full-latest";
++    fullSl.state = 0x21;
++    Probe(fullTag, 1);
++    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
++    At(9999);
++    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
++    Count("snapshot header at 9999 ms", snapshotHeader, 1);
++    Count("all snapshot rows at 9999 ms", snapshotEntry, 4);
++    Count("latest unchanged geometry at clock zero plus 1 ms", depthLog, 1);
++
++    At(10000);
++    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
++    Count("snapshot header at 10000 ms", snapshotHeader, 2);
++    Count("whole second snapshot batch", snapshotEntry, 8);
++    Check("second snapshot contains latest captured name, state, updates and generation",
++          Contains(snapshotHeader, "generation=5, observedTypes=4, render=1920x1080") &&
++              Contains("[SL_TAG_INVENTORY] snapshot type=0 (Depth)", "debugName='full-latest'") &&
++              Contains("[SL_TAG_INVENTORY] snapshot type=0 (Depth)", "state=0x21, updates=2"));
++    Check("snapshots never query retained native addresses",
++          full.descriptorReads == 2 && half.descriptorReads == 1 && other.descriptorReads == 1);
++
++    StreamlineHooks::rrNGXPointerDiagnostics.tableInspectable = true;
++    StreamlineHooks::rrNGXPointerDiagnostics.parameters.push_back({ .name = "fixture-key" });
++    StreamlineHooks::rrNGXPointerDiagnostics.generation = 1;
++    StreamlineHooks::resetRRInputInventoryDiagnostics();
++    const auto resetSl = StreamlineHooks::getSLTagInventoryDiagnostics();
++    const auto resetNgx = StreamlineHooks::getRRNGXPointerDiagnostics();
++    Check("actual reset clears SL and RRNGX inventory", resetSl.resources.empty() && resetSl.generation == 0 &&
++          resetNgx.parameters.empty() && resetNgx.generation == 0 && !resetNgx.tableInspectable);
++    StreamlineHooks::logSLTagInventoryDiagnostics(0, 0);
++    Probe(fullTag, 2);
++    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
++    Count("same-tick reset and rebuilt inventory cannot bypass snapshot header cap", snapshotHeader, 2);
++    Count("same-tick reset and rebuilt inventory cannot bypass snapshot row cap", snapshotEntry, 8);
++    Count("reset reopens first-observation log window", depthLog, 2);
++    At(10001);
++    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
++    At(19999);
++    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
++    Count("snapshot after reset still bounded at 19999 ms", snapshotHeader, 2);
++    Count("snapshot rows after reset still bounded at 19999 ms", snapshotEntry, 8);
++    At(20000);
++    StreamlineHooks::logSLTagInventoryDiagnostics(1920, 1080);
++    Count("snapshot resumes at the original deadline", snapshotHeader, 3);
++    Count("snapshot resumes with only the rebuilt inventory", snapshotEntry, 9);
++    Check("snapshot after reset uses new generation and count",
++          Contains(snapshotHeader, "generation=1, observedTypes=1, render=1920x1080") &&
++              Contains("[SL_TAG_INVENTORY] snapshot type=0 (Depth)", "state=0x21, updates=1"));
++}
++
++static void TestPointerOnly()
++{
++    Begin("pointer_only");
++    ID3D12Resource a("same"), b("same");
++    sl::Resource resources[] {
++        { sl::ResourceType::eTex2d, &a, 0x11 }, { sl::ResourceType::eTex2d, &b, 0x11 }
++    };
++    sl::ResourceTag tag(&resources[0], sl::kBufferTypeMotionVectors, sl::eValidUntilPresent);
++    for (uint32_t frame = 0; frame < 600; ++frame)
++    {
++        At(9999ull * frame / 599);
++        tag.resource = &resources[frame % 2];
++        Probe(tag, frame, 9);
++    }
++    Count("600 pointer-only frames before 10 seconds", "[SL_TAG_INVENTORY] slSetTag type=1 ", 1);
++    const auto inventory = StreamlineHooks::getSLTagInventoryDiagnostics();
++    const auto& last = inventory.resources.at(0).resource;
++    Check("pointer-only frames still update the last address, frame, count and generation",
++          inventory.resources.size() == 1 && inventory.generation == 600 && last.updateCount == 600 &&
++              last.resourceAddress == &b && last.frameIndex == 599 && last.viewport == 9 &&
++              last.debugName == "same" && last.state == 0x11);
++}
++
++static void TestAlternatingBuffers()
++{
++    Begin("same_geometry_alternating_buffers");
++    ID3D12Resource a("buffer-A"), b("buffer-B");
++    sl::Resource resources[] {
++        { sl::ResourceType::eTex2d, &a, 0x20 }, { sl::ResourceType::eTex2d, &b, 0x40 }
++    };
++    sl::ResourceTag tag(&resources[0], sl::kBufferTypeDepth, sl::eValidUntilPresent);
++    for (uint32_t frame = 0; frame < 600; ++frame)
++    {
++        At(10000ull * frame / 599);
++        tag.resource = &resources[frame % 2];
++        Probe(tag, frame);
++    }
++    Count("600 same-geometry frames spanning exactly 10 seconds", depthLog, 2);
++    const auto inventory = StreamlineHooks::getSLTagInventoryDiagnostics();
++    const auto& last = inventory.resources.at(0).resource;
++    Check("same-geometry frames keep the actual last buffer and all observations",
++          inventory.resources.size() == 1 && inventory.generation == 600 && last.updateCount == 600 &&
++              last.observed && last.present && last.frameIndex == 599 && last.resourceAddress == &b &&
++              last.debugName == "buffer-B" && last.state == 0x40 && last.format == DXGI_FORMAT_R32_FLOAT &&
++              last.nativeWidth == 1920 && last.nativeHeight == 1080 &&
++              last.effectiveWidth == 1920 && last.effectiveHeight == 1080);
++    const auto previous = CaptureSLResourceTag({ &resources[0], tag.type, tag.lifecycle }, 598, 0, RRTagSource::SetTag);
++    Check("shared RR comparator still reports the captured name or state change", HasResourceMetadataChanged(previous, last));
++    At(10001);
++    b.desc.Width = 1936;
++    Probe(tag, 600);
++    Count("one immediate extra row for the resize after the periodic row", depthLog, 3);
++    Check("resize row includes the new native and effective sizes",
++          Contains(depthLog, "frame=600") && Contains(depthLog, "native=1936x1080, effective=1936x1080"));
++}
++
++static void TestGeometryAndDeadline()
++{
++    Begin("geometry_and_periodic_deadline");
++    ID3D12Resource texture("geometry");
++    sl::Resource resource(sl::ResourceType::eTex2d, &texture, 0x10);
++    const sl::Extent extent { 10, 20, 800, 600 };
++    sl::ResourceTag tag(&resource, sl::kBufferTypeDepth, sl::eOnlyValidNow, &extent);
++    Probe(tag);
++
++    At(1);
++    texture.desc.Width = 0x100000001ull;
++    Probe(tag, 1);
++    Count("native width alone, including its upper 32 bits", depthLog, 2);
++    Check("native width changed while effective size stayed fixed",
++          Contains(depthLog, "native=4294967297x1080, effective=800x600"));
++    At(2);
++    texture.desc.Height = 1200;
++    Probe(tag, 2);
++    Count("native height alone", depthLog, 3);
++    At(3);
++    tag.extent.width = 801;
++    Probe(tag, 3);
++    Count("effective width alone", depthLog, 4);
++    At(4);
++    tag.extent.height = 601;
++    Probe(tag, 4);
++    Count("effective height alone", depthLog, 5);
++    At(5);
++    texture.desc.Format = DXGI_FORMAT_R16_FLOAT;
++    Probe(tag, 5);
++    Count("format alone", depthLog, 6);
++    Check("format change keeps the last geometry",
++          Contains(depthLog, "native=4294967297x1200, effective=801x601, extent=[20,10], format=DXGI_FORMAT_R16_FLOAT(54)"));
++
++    At(10004);
++    texture.name = "metadata still captured";
++    texture.desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
++    texture.desc.MipLevels = 4;
++    texture.desc.DepthOrArraySize = 2;
++    texture.desc.SampleDesc.Count = 8;
++    resource.state = 0x80;
++    tag.extent.left = 21;
++    tag.extent.top = 11;
++    tag.lifecycle = sl::eValidUntilEvaluate;
++    Probe(tag, 6, 17);
++    Count("non-geometry metadata at 9999 ms since last row", depthLog, 6);
++    const auto inventory = StreamlineHooks::getSLTagInventoryDiagnostics();
++    const auto& last = inventory.resources.at(0).resource;
++    Check("quiet observation preserves full captured metadata",
++          inventory.generation == 7 && last.observed && last.present && last.updateCount == 7 &&
++              last.resourceAddress == &texture && last.debugName == "metadata still captured" &&
++              last.format == DXGI_FORMAT_R16_FLOAT && last.nativeWidth == 0x100000001ull &&
++              last.nativeHeight == 1200 && last.effectiveWidth == 801 && last.effectiveHeight == 601 &&
++              last.usesExtent && last.extentLeft == 21 && last.extentTop == 11 &&
++              last.dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D &&
++              last.resourceFlags == D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS &&
++              last.mipLevels == 4 && last.arraySize == 2 && last.sampleCount == 8 && last.state == 0x80 &&
++              last.frameIndex == 6 && last.viewport == 17 && last.lifecycle == sl::eValidUntilEvaluate);
++    At(10005);
++    Probe(tag, 7, 17);
++    Count("unchanged at 10000 ms since last emitted geometry row", depthLog, 7);
++    At(10006);
++    Probe(tag, 8, 17);
++    Count("unchanged again at 10001 ms since geometry row", depthLog, 7);
++
++    At(10007);
++    tag.resource = nullptr;
++    Probe(tag, 9, 18);
++    Count("clear changes captured geometry to unavailable", depthLog, 8);
++    Check("clear row retains original representation", Contains(depthLog, "frame=9 cleared"));
++    sl::Resource nativeNull(sl::ResourceType::eTex2d, nullptr, 0x40);
++    tag.resource = &nativeNull;
++    Probe(tag, 10, 19);
++    const auto cleared = StreamlineHooks::getSLTagInventoryDiagnostics();
++    const auto& lastClear = cleared.resources.at(0).resource;
++    Count("native-null wrapper does not change cleared geometry", depthLog, 8);
++    Check("cleared observation and native-null still update metadata",
++          cleared.generation == 11 && lastClear.updateCount == 11 && lastClear.observed && !lastClear.present &&
++              lastClear.resourceAddress == nullptr && lastClear.nativeWidth == 0 && lastClear.effectiveWidth == 0 &&
++              lastClear.frameIndex == 10 && lastClear.viewport == 19 && lastClear.format == DXGI_FORMAT_UNKNOWN);
++    tag.resource = &resource;
++    Probe(tag, 11, 20);
++    Count("restored concrete resource reports its geometry", depthLog, 9);
++}
++
++static void TestKeyIndependence()
++{
++    Begin("source_and_type_independence");
++    ID3D12Resource texture("keyed");
++    sl::Resource resource(sl::ResourceType::eTex2d, &texture, 0x10);
++    sl::ResourceTag depth(&resource, sl::kBufferTypeDepth, sl::eValidUntilPresent);
++    sl::ResourceTag motion(&resource, sl::kBufferTypeMotionVectors, sl::eValidUntilPresent);
++    constexpr std::string_view frameLog = "[SL_TAG_INVENTORY] slSetTagForFrame type=0 ";
++    constexpr std::string_view evaluateLog = "[SL_TAG_INVENTORY] slEvaluateFeature type=0 ";
++    constexpr std::string_view motionLog = "[SL_TAG_INVENTORY] slSetTag type=1 ";
++    Probe(depth);
++    At(50);
++    Probe(depth, 1, 0, RRTagSource::SetTagForFrame);
++    At(100);
++    Probe(depth, 2, 0, RRTagSource::EvaluateFeature);
++    Probe(motion, 2);
++    Count("source SetTag first observation", depthLog, 1);
++    Count("same type and geometry SetTagForFrame first observation", frameLog, 1);
++    Count("same type and geometry EvaluateFeature first observation", evaluateLog, 1);
++    Count("same source and geometry second type first observation", motionLog, 1);
++
++    At(150);
++    texture.desc.Width = 1930;
++    Probe(depth, 3, 0, RRTagSource::SetTagForFrame);
++    texture.desc.Width = 1920;
++    Probe(depth, 4, 0, RRTagSource::SetTag);
++    Count("another source's resize does not look like a resize to SetTag", depthLog, 1);
++    Count("SetTagForFrame gets its own resize", frameLog, 2);
++
++    At(10000);
++    Probe(depth, 5, 0, RRTagSource::SetTag);
++    Probe(depth, 5, 0, RRTagSource::EvaluateFeature);
++    Probe(motion, 5);
++    Count("SetTag gets its own 10-second deadline", depthLog, 2);
++    Count("EvaluateFeature is still below its own deadline", evaluateLog, 1);
++    Count("second type is still below its own deadline", motionLog, 1);
++    At(10100);
++    Probe(depth, 6, 0, RRTagSource::EvaluateFeature);
++    Probe(motion, 6);
++    Count("EvaluateFeature reaches its own deadline", evaluateLog, 2);
++    Count("second type reaches its own deadline", motionLog, 2);
++    const auto inventory = StreamlineHooks::getSLTagInventoryDiagnostics();
++    Check("public inventory still has sorted types, total generation, last sources and aggregate type counts",
++          inventory.resources.size() == 2 && inventory.generation == 11 &&
++              inventory.resources.at(0).type == sl::kBufferTypeDepth &&
++              inventory.resources.at(0).resource.source == RRTagSource::EvaluateFeature &&
++              inventory.resources.at(0).resource.updateCount == 8 &&
++              inventory.resources.at(1).type == sl::kBufferTypeMotionVectors &&
++              inventory.resources.at(1).resource.source == RRTagSource::SetTag &&
++              inventory.resources.at(1).resource.updateCount == 3);
++}
++
++int main()
++{
++    TestSnapshots();
++    TestPointerOnly();
++    TestAlternatingBuffers();
++    TestGeometryAndDeadline();
++    TestKeyIndependence();
++    return checksFailed == 0 ? 0 : 1;
++}
+diff --git a/tests/test_sl_tag_inventory116.py b/tests/test_sl_tag_inventory116.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..88435f47e3525cfee904465b85768782006bf52e
+--- /dev/null
++++ b/tests/test_sl_tag_inventory116.py
+@@ -0,0 +1,136 @@
++#!/usr/bin/env python3
++"""CPU exercise of the actual Streamline tag inventory capture and logging bodies."""
++
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import subprocess
++import tempfile
++
++ROOT = Path(__file__).resolve().parents[1]
++PINNED_115 = "b885f390ef6a8266ad364555c2e809855eb46ef7"
++CPP = "OptiScaler/hooks/Streamline_Hooks.cpp"
++HEADER = "OptiScaler/hooks/Streamline_Hooks.h"
++FIXTURE = "tests/sl_tag_inventory116.cpp.in"
++
++
++def block(source, signature):
++    start = source.index(signature)
++    end = source.index("{", start) + 1
++    depth = 1
++    while depth:
++        depth += (source[end] == "{") - (source[end] == "}")
++        end += 1
++    return source[start:end]
++
++
++def run_inventory(*, baseline=False, out=None):
++    if out is None:
++        with tempfile.TemporaryDirectory() as temp:
++            return run_inventory(baseline=baseline, out=Path(temp) / "inventory")
++
++    def git(*args):
++        return subprocess.check_output(["git", *args], cwd=ROOT)
++
++    def read(path):
++        return git("show", f"{PINNED_115}:{path}") if baseline else (ROOT / path).read_bytes()
++
++    raw_cpp, raw_header = read(CPP), read(HEADER)
++    cpp, header = raw_cpp.decode(), raw_header.decode()
++    types = "\n".join(
++        block(header, signature) + ";"
++        for signature in (
++            "enum class RRTagSource :",
++            "struct RRTaggedResourceDiagnostic\n",
++            "struct SLTaggedResourceInventoryEntry\n",
++            "struct SLTagInventoryDiagnostics\n",
++            "enum class RRNGXPointerKind :",
++            "struct RRNGXPointerDiagnostic\n",
++            "struct RRNGXPointerDiagnostics\n",
++        )
++    )
++    capture = block(cpp, "static RRTaggedResourceDiagnostic CaptureSLResourceTag(")
++    inventory = cpp[cpp.index(capture) + len(capture):cpp.index("static const char* GetNGXPointerKindName(")]
++    bodies = "\n".join(
++        cpp[cpp.index(prefix):cpp.index(";", cpp.index(prefix)) + 1]
++        for prefix in (
++            "std::mutex StreamlineHooks::rrSignalTagMutex",
++            "SLTagInventoryDiagnostics StreamlineHooks::slTagInventoryDiagnostics",
++            "RRNGXPointerDiagnostics StreamlineHooks::rrNGXPointerDiagnostics",
++        )
++    )
++    bodies += "\n" + "\n".join(
++        block(cpp, signature)
++        for signature in (
++            "static const char* GetRRTagSourceName(",
++            "const char* StreamlineHooks::getSLBufferTypeName(",
++            "static bool HasResourceMetadataChanged(",
++            "static std::string GetD3D12DebugObjectName(",
++        )
++    )
++    bodies += "\n" + capture + inventory + block(cpp, "void StreamlineHooks::resetRRInputInventoryDiagnostics(")
++
++    fixture = (ROOT / FIXTURE).read_bytes()
++    unit = fixture.decode().replace("// PRODUCTION_TYPES", types).replace("// PRODUCTION_BODIES", bodies)
++    out.mkdir(parents=True, exist_ok=False)
++    source = out / "inventory.cpp"
++    source.write_text(unit)
++    executable = out / "inventory"
++    compile_command = [
++        "g++", "-std=c++20", "-O1", "-Wall", "-Wextra", "-Werror",
++        "-fsanitize=undefined", "-fno-sanitize-recover=all", "-pthread",
++        "-I", str(ROOT / "external/streamline"),
++        "-I", str(ROOT / "external/magic_enum/include"),
++        "-I", str(ROOT / "external/spdlog/include"),
++        str(source), "-o", str(executable),
++    ]
++    revision = PINNED_115 if baseline else git("rev-parse", "HEAD").decode().strip()
++    result = {
++        "source_ref": revision,
++        "source_tree": git("rev-parse", f"{revision}^{{tree}}").decode().strip(),
++        "source_input": "git objects" if baseline else "worktree",
++        "production_sha256": {
++            path: hashlib.sha256(data).hexdigest()
++            for path, data in ((CPP, raw_cpp), (HEADER, raw_header))
++        },
++        "fixture_sha256": hashlib.sha256(fixture).hexdigest(),
++        "translation_unit_sha256": hashlib.sha256(unit.encode()).hexdigest(),
++        "compile_command": compile_command,
++        "run_command": [str(executable)],
++    }
++    try:
++        compile_result = subprocess.run(compile_command, cwd=ROOT, capture_output=True)
++        (out / "compile.stdout.log").write_bytes(compile_result.stdout)
++        (out / "compile.stderr.log").write_bytes(compile_result.stderr)
++        result["compile_exit"] = compile_result.returncode
++        if compile_result.returncode:
++            print(compile_result.stderr.decode(), end="")
++            return compile_result.returncode
++        try:
++            run_result = subprocess.run([str(executable)], cwd=ROOT, capture_output=True, timeout=25)
++            stdout, stderr, status = run_result.stdout, run_result.stderr, run_result.returncode
++        except subprocess.TimeoutExpired as error:
++            stdout, stderr, status = error.stdout or b"", error.stderr or b"", 124
++        (out / "runtime.stdout.log").write_bytes(stdout)
++        (out / "runtime.stderr.log").write_bytes(stderr)
++        checks = [line for line in stdout.decode().splitlines() if line.startswith(("PASS ", "FAIL "))]
++        result.update(run_exit=status, pass_count=sum(line.startswith("PASS ") for line in checks),
++                      fail_count=sum(line.startswith("FAIL ") for line in checks), checks=checks)
++        for line in checks:
++            print(line)
++        print(f"SL tag inventory: {result['pass_count']} passed, {result['fail_count']} failed, exit {status}")
++        if stderr:
++            print(stderr.decode(), end="")
++        return status
++    finally:
++        executable.unlink(missing_ok=True)
++        (out / "results.json").write_text(json.dumps(result, indent=2) + "\n")
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--baseline", action="store_true")
++    parser.add_argument("--out", type=Path, required=True)
++    args = parser.parse_args()
++    raise SystemExit(run_inventory(baseline=args.baseline, out=args.out.resolve()))
+diff --git a/tests/xefg_streamline_input_140.py b/tests/xefg_streamline_input_140.py
+index 87181278f4a4e48174e6272b58308f1202cacd24..f28544aa312a7d856798919fd6c3f6cb6f9f8895 100644
+--- a/tests/xefg_streamline_input_140.py
++++ b/tests/xefg_streamline_input_140.py
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env python3
+ """Native production SL table tests and extracted legacy defect reproduction."""
+ import pathlib, subprocess, tempfile, sys
++from test_sl_tag_inventory116 import run_inventory
+ ROOT=pathlib.Path(__file__).resolve().parents[1]
+ def function(text, signature):
+     start=text.index(signature); brace=text.index('{',start); depth=1; end=brace+1
+@@ -88,4 +89,4 @@ print('PASS actual existing execute seams: unsplit forwarding once, split succes
+ hook=function(hooks,'sl::Result StreamlineHooks::hkslSetTag(').replace('State::Instance().slFGInputs','(*activeInput)')
+ fixture=(ROOT/'tests/xefg_streamline_input_140_fix1.inc').read_text().replace('PRODUCTION_GLOBAL_HOOK',hook)
+ rc=run('#include "tests/xefg_streamline_input_140_runtime.h"\n'+body+'\n'+fixture,['0'])
+-sys.exit(rc)
++sys.exit(rc or run_inventory())
