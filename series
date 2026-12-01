@@ -6,3 +6,4 @@
 0006-B3-revert-retained-swapchains.patch
 0007-B4-serialize-probe-and-native-device-creation.patch
 0008-B4-lock-before-probe-vulkan-flags.patch
+0009-B5-record-missing-ngx-device-lifetime.patch

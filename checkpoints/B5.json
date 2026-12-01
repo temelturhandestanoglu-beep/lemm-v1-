@@ -1,0 +1,511 @@
+{
+  "item": "B5",
+  "status": "YAPILMADI",
+  "acceptance_attempts": 1,
+  "source_revision": "1c408a030db862894eff06526803f7a72e9069f5",
+  "source_tree": "c53fcb53bf451661eb9cf025772a69a7b5777f0a",
+  "base_revision": "190da77c98ccf68ce7975b4e9fd9657db5629dfa",
+  "details": {
+    "review_approved": true,
+    "status": "YAPILMADI",
+    "reason": "Required existing NGX cached-device final-Release notification and Init/device-selection reset protocol absent from pinned1.1.5 and accepted B4; full item stopped under explicit work-order rule.",
+    "new_requested_helper_absence_is_not_blocker": true,
+    "production_files_changed": 0,
+    "test_files_changed": 0,
+    "production_attempts": 0,
+    "targeted_red_runs": 0,
+    "targeted_green_runs": 0,
+    "targeted_unchanged_runs": 0,
+    "unchanged_product_subtrees": {
+      "before": "190da77c98ccf68ce7975b4e9fd9657db5629dfa",
+      "after": "1c408a030db862894eff06526803f7a72e9069f5",
+      "subtrees": [
+        {
+          "path": "OptiScaler",
+          "before": "c1d8e5c825acffb26139d5a0a0b0d302c9c3fcb1",
+          "after": "c1d8e5c825acffb26139d5a0a0b0d302c9c3fcb1",
+          "equal": true
+        },
+        {
+          "path": "tests",
+          "before": "1df79f51b0d7f760437bade68344a036fa5b1da3",
+          "after": "1df79f51b0d7f760437bade68344a036fa5b1da3",
+          "equal": true
+        },
+        {
+          "path": "packaging",
+          "before": "bf07698b2ef448023fd6864f37ded62a2f4ee929",
+          "after": "bf07698b2ef448023fd6864f37ded62a2f4ee929",
+          "equal": true
+        }
+      ],
+      "tracked_product_test_packaging_changes": 0
+    },
+    "nr_device_selection": "Inspected actual target/command-queue device paths, unchanged; static source evidence only, no runtime feature-device test.",
+    "local_lines": [
+      "OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp:109,277-305,527-529,804-818,835,895,925",
+      "OptiScaler/hooks/D3D12_Hooks.cpp:2650-2680,3066-3082",
+      "OptiScaler/State.h:481"
+    ],
+    "upstream_reviewed": [
+      {
+        "repository": "f5",
+        "commit": "2b9f7b7c8a5ac10bfa8e771fd24ff9600f81e03e",
+        "parent": "b93c6ef3935728e8f87ea877812db885b3669eeb",
+        "changed_paths_in_upstream_commit": [
+          "OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp"
+        ]
+      },
+      {
+        "repository": "optiscaler",
+        "commit": "c3b6009ff42f0086976f567c39bba90a751f84b3",
+        "parent": "8a72f5cfdf22e404015ca6c5f512224438125343",
+        "changed_paths_in_upstream_commit": [
+          "OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp"
+        ]
+      }
+    ],
+    "taken": [],
+    "skipped": [
+      "IsSoftwareDevice classifier",
+      "WARP Init guard",
+      "EnsureD3D12Device selection/refcount/warning changes",
+      "broader upstream-parent device lifetime registry and hook protocol"
+    ],
+    "review": {
+      "spec": "Compliant blocked disposition",
+      "quality": "Approved",
+      "critical": 0,
+      "important": 0,
+      "minor": 0,
+      "report": "# B5 bağımsız inceleme\n\n## Şartnameye uyum — onay\n\n**B5’in YAPILMADI kaydı iş emrine uygun.** İncelenen aralık `190da77c98ccf68ce7975b4e9fd9657db5629dfa..1c408a030db862894eff06526803f7a72e9069f5`. İş emrinin 3–6. satırları ve B5 görev metninin 52–61, 71. satırları birlikte okunduğunda, kaynak revizyonun kullandığı mevcut yapı eksikse bütün B5 maddesi durur. Tek değişiklik `docs/superpowers/evidence/2026-12-01-116/B5/blocked.md:3–49`. Üretim ve test dosyası değişikliği, üretim denemesi, hedefli RED, GREEN ve eşitlik çalıştırması sıfır. Upstream’den ürün kodu alınmadığı için `Ported-from` gerekmiyor.\n\n## Bağımsız kaynak kontrolleri\n\n- **Somut risk — geçersiz NGX cihazına Success dönmek.** Yerelde `OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp:109,277–305,527–529` NGX’in dosyaya özel, Init’te referansı alınmadan saklanan cihazını ve normal kapanışta temizlenen durumu gösteriyor. `OptiScaler/hooks/D3D12_Hooks.cpp:2650–2680` yalnız uygun dalda `currentD3D12Device` alanını temizliyor ve son Release sonucunu çağırana döndürüyor. Bu alan, NGX önbelleğinden bağımsız olarak 2341 ve 2508’de yeniden yazılıyor. 3066–3082’de sampler hook kurulmuşsa yeni cihazın Release hedefi incelenmeden dönülüyor. `OptiScaler/inputs/NVNGX_DLSS.h:1–20` bu yaşam döngüsünü bağlayan bir bildirim içermiyor. Sabit 1.1.5’in NGX kaynak blob’u aynı. Sabit 1.1.5 hook gövdesi 2628–2658’de aynı davranışı gösteriyor. Örneğin NGX A cihazını sakladıktan sonra yakalama B cihazını güncel yapabilir. A, NGX Shutdown çağrılmadan son referansını kaybederse `nvngxDx12Inited` ve NGX’in A işaretçisi kayıtlı kalabilir. Sonraki WARP Init’inde bu alanlarla kurulan koruma eski A’yı tutar. Güncel cihaz alanını kullanmak da A canlıyken B güncel olduğu durumu ayıramaz. Bu sonuç kaynak akışından çıkarıldı.\n- **Her iki upstream parent’ta ayrı NGX yaşam döngüsü var.** F5 parent `b93c6ef3935728e8f87ea877812db885b3669eeb` içindeki `OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp:47–49,219,238–243,394–398` cihaz kimliğine bağlı atomik işareti, Init denetimi ve sıfırlamasını gösteriyor. `OptiScaler/hooks/D3D12_Hooks.cpp:1739–1758` güncel veya kayıtlı cihazın son Release işlemi sırasında bu bildirimi yapıyor. 1781–1816 ve 2436–2453 farklı Release hedeflerini ayrıca işliyor. OptiScaler parent `8a72f5cfdf22e404015ca6c5f512224438125343` içindeki `OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp:30–33,200,215–220,371–375` aynı protokolü taşıyor. `OptiScaler/hooks/D3D12_Hooks.cpp:1711–1719` son özgün Release sonucu sıfır döndüğünde NGX’e bildiriyor.\n- **B5 doğrudan bu durumu tüketiyor.** F5 `2b9f7b7c8a5ac10bfa8e771fd24ff9600f81e03e` kaynak dosyasında WARP kontrolü 240–245’te, OptiScaler `c3b6009ff42f0086976f567c39bba90a751f84b3` eşdeğerinde 221–227’de `!_d3d12DeviceDestroyed` koşulunu kullanıyor. F5 724–728 ve OptiScaler 675–679, farklı komut listesi cihazına geçişte aynı durumu okuyup sıfırlıyor. Her iki B5 commit’i yalnız NGX `.cpp` dosyasını değiştiriyor. Yeni `IsSoftwareDevice` yardımcı fonksiyonu F5 49–62 ve OptiScaler 32–45’te ekleniyor. Mevcut önkoşul, NGX’in sakladığı cihaz için kimliğe bağlı gerçek son Release ve sıfırlama akışı.\n- **Komut listesi seçimi kısmen bağımsız uygulanabilir.** Yerel `OptiScaler/inputs/NVNGX_DLSS_Dx12.cpp:804–818` saklanan işaretçi doluyken sorguyu atlıyor, boşken başarılı `GetDevice` çağrısının referansını bırakmıyor. 835 ve 895’te yardımcı çağrılıyor, 925’te seçili işaretçi özellik Init’ine geçiyor. Başarılı sorguda doğru işaretçiyi seçmek ve geçici referansı bırakmak mümkün. İş emrinin 3–6. satırları eksik önkoşul nedeniyle B5’in tümünün durmasını gerektiriyor. Yerel 999–1007 ve F5 B5 891–899’daki doğrudan native passthrough dalı yardımcıyı çağırmadan saklanan işaretçiyi proxy’ye geçiriyor. Rapor bu dalda çağrı başına cihaz seçimi iddiasında bulunmuyor.\n- **Neural Rendering cihaz akışı.** Yerelde `OptiScaler/shaders/dlssnr/DlssNr_Dx12.cpp:2116–2118,2252,661–678` hedef kaynağın cihazını capability yolu için kullanıyor. `OptiScaler/proxies/NVNGX_Proxy.h:855–883` gerekli ilk başlatmada aldığı cihazı native Init’e iletiyor. `OptiScaler/dlssnr/amd/PresentExperimental.h:3235–3238,2938–2968,2899–2915,695–697` komut kuyruğunun cihazını kaynak bağlamına ve bağımsız NR arka uçlarına geçiriyor. İncelenen yollar NGX girişindeki dosyaya özel cihaz değişkenini okumuyor. Upstream notunda geçen Superior Scaling ve `nr_ngx_routing` adlarına yerel `OptiScaler/` ağacında doğrudan eşleşme bulunmadı.\n- **Kanıt bütünlüğü.** `blocked.md:44–49` tablosundaki dört dosyanın ayrı ayrı boyutları ve SHA-256 değerleri yeniden hesaplanarak eşleştirildi. Toplam 59.168 bayt. İnceleme salt okunur kaynak incelemesiyle sınırlı. Hedefli işlev testi yok. Kontrolcünün tam CPU kabulü ayrı ve CPU ile sınırlı. Windows, fiziksel GPU veya oyun testi yapılmadı.\n\n## Bulgular ve kalite\n\n**Kritik 0, Önemli 0, Minör 0.** B5’in durdurulma gerekçesi ve kanıt kaydı onaylandı. B5 ürün davranışı uygulanmadı ve işlevsel olarak doğrulanmadı.\n",
+      "sha256": "f63d90cbe1828a633857af8260b92cd76da9140469ea1d24aa45f0f36f5172d2"
+    },
+    "raw_source_evidence": [
+      {
+        "name": "f5-source.log",
+        "bytes": 19073,
+        "sha256": "d2df83daca3add6109cb6e14c049be9b9f7f5bebea5c5c186ccfd87616926345"
+      },
+      {
+        "name": "local-source.log",
+        "bytes": 23851,
+        "sha256": "2b7f57fff225562ea3df6f4b773d2d9e9bf1194aaff37619e909b1e5214c5e3d"
+      },
+      {
+        "name": "optiscaler-source.log",
+        "bytes": 13403,
+        "sha256": "ac6680064b7b23928432dc0ba356c0343aae7f572dae3046069d33e8886f5065"
+      },
+      {
+        "name": "result.json",
+        "bytes": 2841,
+        "sha256": "f7b07186118b118bd9359f3b5fa00a0f2b6820b65c7a725c0319e31de9addc8c"
+      }
+    ],
+    "windows_executed": false,
+    "physical_gpu_executed": false,
+    "game_executed": false
+  },
+  "cpu": {
+    "source_revision": "1c408a030db862894eff06526803f7a72e9069f5",
+    "source_tree": "c53fcb53bf451661eb9cf025772a69a7b5777f0a",
+    "passed": true,
+    "passed_groups": 53,
+    "failed_groups": 0,
+    "skipped_groups": 0,
+    "source_unchanged": true,
+    "seconds": 922.724,
+    "result_sha256": "303798d77d09903a8918338e195310eac81ad89a1ccb603eb0d11fb393ae7b53",
+    "workers": 2,
+    "groups": [
+      {
+        "index": 1,
+        "name": "C++ birim testleri",
+        "exit": 0,
+        "seconds": 7.289,
+        "log_sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f"
+      },
+      {
+        "index": 2,
+        "name": "Alpha11 FG sahipliği ve Vulkan görüntü listesi regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 7.886,
+        "log_sha256": "10c1f31933edd501005296f844c8594bbe5fd7e29a20125d7cf98e186beddfbe"
+      },
+      {
+        "index": 3,
+        "name": "Python testleri",
+        "exit": 0,
+        "seconds": 10.862,
+        "log_sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da"
+      },
+      {
+        "index": 4,
+        "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları",
+        "exit": 0,
+        "seconds": 29.175,
+        "log_sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87"
+      },
+      {
+        "index": 5,
+        "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 92.872,
+        "log_sha256": "22d4de3d464da857fbc1939cfc3cd613a2d1a9427061c6a92bec6e829ea86607"
+      },
+      {
+        "index": 6,
+        "name": "Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)",
+        "exit": 0,
+        "seconds": 30.514,
+        "log_sha256": "19d89f7b7326b4219800988cbf0d6c8d763509910b88efd424c26ff2e10f3cda"
+      },
+      {
+        "index": 7,
+        "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 53.933,
+        "log_sha256": "da6ee5dc4828cabe97aa0ced87e84ac5874695b12e600c91b59ba5df1847f695"
+      },
+      {
+        "index": 8,
+        "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)",
+        "exit": 0,
+        "seconds": 73.916,
+        "log_sha256": "ea0a3445309af10bc25f647481da1c246bc159eb17b05a1e2220b83b307e65f3"
+      },
+      {
+        "index": 9,
+        "name": "Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 67.422,
+        "log_sha256": "56da22c5953f9f00f2ae7c43e91d03782ab4e1c39979324d83205ab88fb171b6"
+      },
+      {
+        "index": 10,
+        "name": "2.0 bloklamama ve NGX kapanış regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 39.126,
+        "log_sha256": "7bece5aabb237c3375775113256d1ca73d67a41ead5c1146203eb787acb28d41"
+      },
+      {
+        "index": 11,
+        "name": "2.1 Present ve kaynak çıkarma regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 6.24,
+        "log_sha256": "1a21fad0506ac248b432010951cf6758a4c4b94f547f6c80f00706ee5f9573f5"
+      },
+      {
+        "index": 12,
+        "name": "FPS incelemesi hareket geçerliliği ve sunum bildirimleri (CPU)",
+        "exit": 0,
+        "seconds": 17.876,
+        "log_sha256": "eb921b3e3a6c7178a5d1d8ba76e3fc66840ea1e17e608c025c4b89dc97ef8b10"
+      },
+      {
+        "index": 13,
+        "name": "2.2 NR oturumu ve kuyruk sahipliği (CPU)",
+        "exit": 0,
+        "seconds": 67.64,
+        "log_sha256": "31eb90e1a894936146cc83b1d69c7363e1e89c12b6eaf1575c4b3843f4668c72"
+      },
+      {
+        "index": 14,
+        "name": "2.2 XeSS gerçek girdiler ve yaşam döngüsü (CPU)",
+        "exit": 0,
+        "seconds": 12.294,
+        "log_sha256": "e4dae7dbf5c1b3214f0a522673d70348a17560c82719540baf6e63994fc67bd2"
+      },
+      {
+        "index": 15,
+        "name": "2.2 Türkçe Durum sekmesi ve gözlem sahipliği (CPU)",
+        "exit": 0,
+        "seconds": 5.887,
+        "log_sha256": "50132c9d7d007e4b5bf9ed4171f78d84c01a0762f59eb9e881c46563ca974ad9"
+      },
+      {
+        "index": 16,
+        "name": "2.2 kare kimliği, SDK durumu ve beklemeyen menü (CPU)",
+        "exit": 0,
+        "seconds": 29.398,
+        "log_sha256": "efd6096c0cffa6cfa3e1072cd184dee87d56cf1171b1c918c70d7473ee4aae3d"
+      },
+      {
+        "index": 17,
+        "name": "2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)",
+        "exit": 0,
+        "seconds": 13.102,
+        "log_sha256": "790471e3c5002b6752d75c95f8d4de56b7ea5678ffbeab68e4fb1b17b7219612"
+      },
+      {
+        "index": 18,
+        "name": "2.2 Vulkan çocuk sunumu ve ortak kaynak ömrü (CPU)",
+        "exit": 0,
+        "seconds": 21.165,
+        "log_sha256": "34adeb992735c04eadcdcdc2be079582c4575f3cc9fadf20ee2cdcb37e7c91fb"
+      },
+      {
+        "index": 19,
+        "name": "2.2 yerel ANR Vulkan ayar reddi ve sunum kabulü (CPU)",
+        "exit": 0,
+        "seconds": 13.992,
+        "log_sha256": "ea81170fb06ee38a28ba3646805d5f4e37843eed70fbf4cc46b1179e8693adf5"
+      },
+      {
+        "index": 20,
+        "name": "2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)",
+        "exit": 0,
+        "seconds": 6.483,
+        "log_sha256": "02cf8418e2625859741e5d1968e0e26b0e8715366ce1c38f2449d026b36d2ac5"
+      },
+      {
+        "index": 21,
+        "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)",
+        "exit": 0,
+        "seconds": 16.586,
+        "log_sha256": "cb1f496a9985768f0f1847bee288ddc59d561961cd54954373cbacc9b1d1a04a"
+      },
+      {
+        "index": 22,
+        "name": "2.2 Daniel boşta kapanış çağrıları (CPU)",
+        "exit": 0,
+        "seconds": 8.99,
+        "log_sha256": "58fdf017ac3a1a84c016b212674ac244abe3e150cc934a47903acc6fc2d60267"
+      },
+      {
+        "index": 23,
+        "name": "2.2 FSR özel zamanlama kapatma ve yeniden deneme (CPU)",
+        "exit": 0,
+        "seconds": 2.322,
+        "log_sha256": "cbc905e5a369121910b629f87c953b825302feeb791fa19b8b238aaf316e8281"
+      },
+      {
+        "index": 24,
+        "name": "2.0 kaynak ve paket sözleşmesi",
+        "exit": 0,
+        "seconds": 80.11,
+        "log_sha256": "190fc31af294c438d6924c6dce0d1547485715dcc7446852842b64f7f4c95292"
+      },
+      {
+        "index": 25,
+        "name": "2.3 native derinlik kayıt ve metadata sınırları (CPU)",
+        "exit": 0,
+        "seconds": 3.881,
+        "log_sha256": "6a790343c459bf9d80ea4541ef57ac5022ab6722297909f9233ae75ad99e91dc"
+      },
+      {
+        "index": 26,
+        "name": "2.3 aynı çözünürlükte F5, exposure ve OOM toparlanması (CPU)",
+        "exit": 0,
+        "seconds": 7.691,
+        "log_sha256": "eeab07715b69877d5da7d6f07936f323f4e55bba87873ee3120b645d6ccffbb1"
+      },
+      {
+        "index": 27,
+        "name": "2.3 kuyruk, sunum ve upstream hata yolları (CPU)",
+        "exit": 0,
+        "seconds": 11.668,
+        "log_sha256": "b07264764b6e37e18ab0903c729b73f6bc68e17c8b3388edb6f0e2a4ac6811b7"
+      },
+      {
+        "index": 28,
+        "name": "2.1 kurtarma sürümü kaynak ve paket sözleşmesi",
+        "exit": 0,
+        "seconds": 1.569,
+        "log_sha256": "ad1901f4ee5213bf64d561e0ee1e120d5d2e4800608057f6a7ccab89c3d5982e"
+      },
+      {
+        "index": 29,
+        "name": "2.2 kaynak ve paket sözleşmesi",
+        "exit": 0,
+        "seconds": 5.183,
+        "log_sha256": "811c609ef5d13b63fdf200be4823e58fc41fef6753dc87ed6a3ab7ce677356c3"
+      },
+      {
+        "index": 30,
+        "name": "2.3 kaynak ve paket sözleşmesi",
+        "exit": 0,
+        "seconds": 10.1,
+        "log_sha256": "9ca7e712df61e44443777ad2e95843986c4414a74baa71a982b09f88f5221c65"
+      },
+      {
+        "index": 31,
+        "name": "2.3.1 kaynak ve paket sözleşmesi",
+        "exit": 0,
+        "seconds": 10.012,
+        "log_sha256": "995b2be0e32f6562b3cb47d0d14a21a6f1e62e530ee458937f19a66d272b91dd"
+      },
+      {
+        "index": 32,
+        "name": "2.3.1 yarım Vulkan kaynak kurulumunda temizlik (CPU)",
+        "exit": 0,
+        "seconds": 5.882,
+        "log_sha256": "27c7e7cfa40708f05c3ccba1c1a008543d8998bb096c806e37bfa213fd244552"
+      },
+      {
+        "index": 33,
+        "name": "2.3.6 Daniel NR, F5 ve paket sözleşmesi (CPU)",
+        "exit": 0,
+        "seconds": 107.57,
+        "log_sha256": "6c93d59185aa384f99ffa1fc77a4c4b1b8c5a678b9f960bc9496ee1a2701917c"
+      },
+      {
+        "index": 34,
+        "name": "2.3.7 eski oyun FSR, DXVK ve tam paket regresyonları (CPU)",
+        "exit": 0,
+        "seconds": 17.166,
+        "log_sha256": "c2417e218ac0bd05c090933480f922f71cc7cf2cbdbb4f35d2bda6e77b8642d2"
+      },
+      {
+        "index": 35,
+        "name": "2.3.8 Daniel Fast Passes ve yükseltme sözleşmesi (CPU)",
+        "exit": 0,
+        "seconds": 14.607,
+        "log_sha256": "0deef42d0e5465e033f65bca5fcde4cc663102a93219dcffc0b400d5e6a05029"
+      },
+      {
+        "index": 36,
+        "name": "2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)",
+        "exit": 0,
+        "seconds": 6.492,
+        "log_sha256": "8b42383c8c9eb0638d39727a7394c74198e3e1967c7ac7fd998a720eaea9d168"
+      },
+      {
+        "index": 37,
+        "name": "2.0 resmi kaynak uyarlamaları (CPU)",
+        "exit": 0,
+        "seconds": 87.099,
+        "log_sha256": "3d27b712ba47778aefe6eb7d91321c779ece094804611e7a3b6f530b6c5c5f84"
+      },
+      {
+        "index": 38,
+        "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)",
+        "exit": 0,
+        "seconds": 28.088,
+        "log_sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0"
+      },
+      {
+        "index": 39,
+        "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)",
+        "exit": 0,
+        "seconds": 2.496,
+        "log_sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d"
+      },
+      {
+        "index": 40,
+        "name": "2.3.8.1 Daniel GPU sıralaması ve kaynak ömrü (CPU)",
+        "exit": 0,
+        "seconds": 3.926,
+        "log_sha256": "406fa8ca39edec2ac4a5d5a7096316ff4b54c5dc5771e80f97ae983b24bddee2"
+      },
+      {
+        "index": 41,
+        "name": "2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU ve yazılımsal Vulkan)",
+        "exit": 0,
+        "seconds": 52.144,
+        "log_sha256": "e98fde3a84b7248d7619752230e80c96e0bebcbbb7102703a6cd65903def69ef"
+      },
+      {
+        "index": 42,
+        "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)",
+        "exit": 0,
+        "seconds": 51.398,
+        "log_sha256": "68d18b96b2860f4aa1efdbbe954ef4f3e488da1920d6c826648f9a19e62f1bfb"
+      },
+      {
+        "index": 43,
+        "name": "1.02 kare sözleşmesi, kayıt, x86 süre sınırı, F5 ve tanılama",
+        "exit": 0,
+        "seconds": 25.959,
+        "log_sha256": "72bb519a4b7b0060ca0579dc06e773a7cf9c3e5314858927f9d204fd93904364"
+      },
+      {
+        "index": 44,
+        "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)",
+        "exit": 0,
+        "seconds": 150.988,
+        "log_sha256": "934f0014fcb500903ccf1d23c4515ef6392bca539e3fa48e957ac28da68c8e52"
+      },
+      {
+        "index": 45,
+        "name": "1.04 rapor düzeltmeleri, AE replay, COM ve gönderim sınırları (CPU)",
+        "exit": 0,
+        "seconds": 95.609,
+        "log_sha256": "da503b41b61600bb0d4b25065b514a8ea2465c95d77b4fc060b2de2d69c62d53"
+      },
+      {
+        "index": 46,
+        "name": "1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)",
+        "exit": 0,
+        "seconds": 275.708,
+        "log_sha256": "cb81d22f36cb835c6a17ae15f17fd425ec87ac06f48b2cc2b9f2c6e63bd6e64a"
+      },
+      {
+        "index": 47,
+        "name": "1.1 mevcut kare üretimi HUD ve sağlayıcı hata yolları (CPU)",
+        "exit": 0,
+        "seconds": 9.805,
+        "log_sha256": "69243161fd9491ea8ae102919388354c79caf47b0da026ea28a0ed71bf5b14fe"
+      },
+      {
+        "index": 48,
+        "name": "1.1 HF4 CoreGuides alt aşama ve durum okuyucu sürekliliği (CPU)",
+        "exit": 0,
+        "seconds": 32.312,
+        "log_sha256": "399438d2e323236d2b7579dec97f8e26b92c42a3fca32584060116eff96da364"
+      },
+      {
+        "index": 49,
+        "name": "HF7 süreç başına Daniel ayar dosyaları (CPU)",
+        "exit": 0,
+        "seconds": 6.75,
+        "log_sha256": "053d556a892476babec4c5271329c98df0dcccc11d03803ed643b614b9572af7"
+      },
+      {
+        "index": 50,
+        "name": "HF7 Daniel hazırlık aşamaları (CPU)",
+        "exit": 0,
+        "seconds": 10.537,
+        "log_sha256": "c1812663327434a5b98e1c26e2ed1029bab1a6c84a807edb165b9638caabe251"
+      },
+      {
+        "index": 51,
+        "name": "HF7 Present kilit sahipliği (CPU)",
+        "exit": 0,
+        "seconds": 12.009,
+        "log_sha256": "6b9199229051c4982effd6838d6114e1335d6f9841cff37be180140105dea555"
+      },
+      {
+        "index": 52,
+        "name": "HF7 hazırlık ve doktor raporları (CPU)",
+        "exit": 0,
+        "seconds": 3.984,
+        "log_sha256": "460513cf6c75668289ede3045d78e5b9e96c77ca758874eb704729c1220d8a11"
+      },
+      {
+        "index": 53,
+        "name": "HF7 tam paket kimliği ve kurulum kanıtı yardımcıları (CPU)",
+        "exit": 0,
+        "seconds": 0.265,
+        "log_sha256": "dc6b828746fbe2cc8b76f1f94e258d29fa79da218f900bd5e18e8a63f3ad9bab"
+      }
+    ]
+  },
+  "readback": {
+    "revision": "1c408a030db862894eff06526803f7a72e9069f5",
+    "tree": "c53fcb53bf451661eb9cf025772a69a7b5777f0a",
+    "files": [
+      {
+        "path": "docs/superpowers/evidence/2026-12-01-116/B5/blocked.md",
+        "blob": "827204e9a04e6bd9e94d9cc6e92e2204b92d8cde",
+        "sha256": "789f3ead01872c6d04cc98dfdd5003c00b53c3af8daa1a84f761efd96cce4ff9",
+        "bytes": 8120,
+        "remote_bytes_verified": true
+      }
+    ]
+  },
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}
