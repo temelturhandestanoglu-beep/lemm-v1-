@@ -56,9 +56,24 @@ parser.add_argument('--no-pch', action='store_true')
 parser.add_argument('--reuse-objects-except', help='Controlled incremental follow-up: rebuild matching paths and link all existing objects. Requires the immediately preceding full compile journal.')
 parser.add_argument('--skip-generate', action='store_true')
 parser.add_argument('--clean', action='store_true', help='Delete prior object files before compiling')
-parser.add_argument('--shader-compiler', type=Path, required=True, help='Pinned D3DCompile host for the embedded F5 SM5 shader')
-parser.add_argument('--windows-runner', type=Path, required=True, help='Task-local PE CPU runner for the shader compiler')
+parser.add_argument('--shader-compiler', type=Path, help='Pinned D3DCompile host for the embedded F5 SM5 shader')
+parser.add_argument('--windows-runner', type=Path, help='Task-local PE CPU runner for the shader compiler')
+parser.add_argument('--shader-verify-only', action='store_true',
+                    help='CI without the pinned SM5 host: do not recompile the embedded SM5 shaders; verify the '
+                         'checked-in bytecode against its recorded source closure (F5) or pinned source/header '
+                         'hashes (Daniel Fast) and require it in the linked DLL. Recorded as shader_mode=verify-source.')
 args = parser.parse_args()
+if args.shader_verify_only == bool(args.shader_compiler or args.windows_runner):
+    parser.error('pass either --shader-compiler with --windows-runner, or --shader-verify-only')
+if not args.shader_verify_only and not (args.shader_compiler and args.windows_runner):
+    parser.error('compilation requires both --shader-compiler and --windows-runner')
+SHADER_MODE = 'verify-source' if args.shader_verify_only else 'compile'
+# Daniel Fast SM5 source/header pair checked with the pinned D3DCompile host (--check) for release 1.1.5
+# (b885f390). A changed HLSL or header must be regenerated with that host and these pins updated.
+DANIEL_FAST_PINS = {'OptiScaler/dlssnr/backend/DanielFast.hlsl':
+                        '8b2b2c9716147a9f765d5ca93de176df45f0b9d168c33b68597df9f459e62eb3',
+                    'OptiScaler/dlssnr/backend/DanielFastBytecode.h':
+                        '5bd3f6c77f71cf9b89215386576c55676b6dfff9fa0db4afc710a333400fcfda'}
 REPO = args.repo.resolve()
 source_before = source_snapshot(REPO)
 version_inputs = pe_version.source_hashes(REPO, "OptiScaler/OptiScaler.rc")
@@ -137,16 +152,20 @@ def run(command, name, cwd=PROJECT):
 # The shipped compute bytecode is checked in. Always recompile and compare it
 # before compiling host objects, including --skip-generate / incremental builds.
 # All generated artifacts stay under OUT; a clean build never refreshes source.
-f5_smooth = [sys.executable, str(REPO / 'tools/build-f5-smooth-shader.py'), '--repo', str(REPO),
-             '--shader-compiler', str(args.shader_compiler.resolve()), '--windows-runner', str(args.windows_runner.resolve()),
-             '--out', str(OBJ / 'f5-smooth'), '--check']
+f5_smooth = ([sys.executable, str(REPO / 'tools/build-f5-smooth-shader.py'), '--repo', str(REPO),
+              '--out', str(OBJ / 'f5-smooth'), '--verify-source'] if args.shader_verify_only else
+             [sys.executable, str(REPO / 'tools/build-f5-smooth-shader.py'), '--repo', str(REPO),
+              '--shader-compiler', str(args.shader_compiler.resolve()), '--windows-runner', str(args.windows_runner.resolve()),
+              '--out', str(OBJ / 'f5-smooth'), '--check'])
 if run(f5_smooth, 'verify-f5-smooth-shader'):
     sys.exit(1)
 f5_smooth_report = json.loads((OBJ / 'f5-smooth/results.json').read_text())
 
-f5_match = [sys.executable, str(REPO / 'tools/build-f5-smooth-shader.py'), '--repo', str(REPO),
-            '--entry', 'Match', '--shader-compiler', str(args.shader_compiler.resolve()),
-            '--windows-runner', str(args.windows_runner.resolve()), '--out', str(OBJ / 'f5-match'), '--check']
+f5_match = ([sys.executable, str(REPO / 'tools/build-f5-smooth-shader.py'), '--repo', str(REPO),
+             '--entry', 'Match', '--out', str(OBJ / 'f5-match'), '--verify-source'] if args.shader_verify_only else
+            [sys.executable, str(REPO / 'tools/build-f5-smooth-shader.py'), '--repo', str(REPO),
+             '--entry', 'Match', '--shader-compiler', str(args.shader_compiler.resolve()),
+             '--windows-runner', str(args.windows_runner.resolve()), '--out', str(OBJ / 'f5-match'), '--check'])
 if run(f5_match, 'verify-f5-match-shader'):
     sys.exit(1)
 f5_match_report = json.loads((OBJ / 'f5-match/results.json').read_text())
@@ -159,13 +178,24 @@ source_detail = [sys.executable, str(REPO / 'tools/build-nr-source-detail-shader
 if run(source_detail, 'verify-nr-source-detail-shader'):
     sys.exit(1)
 
-daniel_fast = [sys.executable, str(REPO / 'tools/build-daniel-fast-shaders.py'),
-               '--compiler', str(args.shader_compiler.resolve()),
-               '--runner', str(args.windows_runner.resolve()),
-               '--out', str(OBJ / 'daniel-fast'), '--check']
-if run(daniel_fast, 'verify-daniel-fast-shaders'):
-    sys.exit(1)
-daniel_fast_header = (OBJ / 'daniel-fast/DanielFastBytecode.h').read_bytes()
+if args.shader_verify_only:
+    daniel_pin_actual = {name: source_before['files'].get(name) for name in DANIEL_FAST_PINS}
+    (OBJ / 'daniel-fast').mkdir(parents=True, exist_ok=True)
+    (OBJ / 'daniel-fast/pins.json').write_text(json.dumps(dict(expected=DANIEL_FAST_PINS, actual=daniel_pin_actual),
+                                                          indent=2) + '\n')
+    if daniel_pin_actual != DANIEL_FAST_PINS:
+        print('FAIL verify-daniel-fast-shaders: source/header differ from the pins; regenerate with the pinned host',
+              json.dumps(daniel_pin_actual, indent=2), flush=True)
+        sys.exit(1)
+    daniel_fast_header = (PROJECT / 'dlssnr/backend/DanielFastBytecode.h').read_bytes()
+else:
+    daniel_fast = [sys.executable, str(REPO / 'tools/build-daniel-fast-shaders.py'),
+                   '--compiler', str(args.shader_compiler.resolve()),
+                   '--runner', str(args.windows_runner.resolve()),
+                   '--out', str(OBJ / 'daniel-fast'), '--check']
+    if run(daniel_fast, 'verify-daniel-fast-shaders'):
+        sys.exit(1)
+    daniel_fast_header = (OBJ / 'daniel-fast/DanielFastBytecode.h').read_bytes()
 daniel_fast_bytecode = {
     name: bytes(int(value, 16) for value in re.findall(r'0x([0-9a-fA-F]{2})', body))
     for name, body in re.findall(r'inline constexpr unsigned char (\w+)\[\] = \{(.*?)\};',
@@ -347,12 +377,23 @@ except Exception:
     dll.unlink(missing_ok=True)
     raise
 data = dll.read_bytes()
-smooth_bytecode = (OBJ / 'f5-smooth/Smooth.cso').read_bytes()
-if not f5_smooth_report.get('passed') or not f5_smooth_report.get('shader_compiled') or smooth_bytecode not in data:
+def checked_f5_bytecode(entry):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('f5_smooth_shader_tool', REPO / 'tools/build-f5-smooth-shader.py')
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return tool.read_checked(REPO, entry)[1]
+shader_compiled_required = not args.shader_verify_only
+smooth_bytecode = (checked_f5_bytecode('Smooth') if args.shader_verify_only
+                   else (OBJ / 'f5-smooth/Smooth.cso').read_bytes())
+if (not f5_smooth_report.get('passed') or (shader_compiled_required and not f5_smooth_report.get('shader_compiled'))
+        or smooth_bytecode not in data):
     dll.unlink()
     raise RuntimeError('Verified Smooth shader is absent from the linked runtime DLL')
-match_bytecode = (OBJ / 'f5-match/Match.cso').read_bytes()
-if not f5_match_report.get('passed') or not f5_match_report.get('shader_compiled') or match_bytecode not in data:
+match_bytecode = (checked_f5_bytecode('Match') if args.shader_verify_only
+                  else (OBJ / 'f5-match/Match.cso').read_bytes())
+if (not f5_match_report.get('passed') or (shader_compiled_required and not f5_match_report.get('shader_compiled'))
+        or match_bytecode not in data):
     dll.unlink()
     raise RuntimeError('Verified Match shader is absent from the linked runtime DLL')
 for entrypoint, bytecode in daniel_fast_bytecode.items():
@@ -376,6 +417,7 @@ result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).h
           'source_file_count': len(source_before['files']),
           'source_matches_revision': True, 'source_unchanged': True,
           'full_clean_build': bool(args.clean and not args.only and not args.reuse_objects_except),
+          'shader_mode': SHADER_MODE,
           'build_script_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
           'f5_smooth_shader': {key: f5_smooth_report[key] for key in
               ('passed', 'shader_compiled', 'source_unchanged', 'profile', 'entrypoint',
@@ -385,6 +427,7 @@ result = {'file': str(dll), 'bytes': len(data), 'sha256': hashlib.sha256(data).h
                'bytecode_sha256', 'bytes', 'compiler')},
           'daniel_fast_shaders': {
               'passed': True, 'profile': 'cs_5_0', 'embedded_in_dll': True,
+              'verified_by': 'pins' if args.shader_verify_only else 'pinned-d3dcompile-check',
               'source_sha256': source_before['files']['OptiScaler/dlssnr/backend/DanielFast.hlsl'],
               'embedded_header_sha256': hashlib.sha256(daniel_fast_header).hexdigest(),
               'entrypoints': {name: {'bytes': len(code), 'sha256': hashlib.sha256(code).hexdigest()}
