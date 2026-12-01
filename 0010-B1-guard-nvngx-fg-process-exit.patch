@@ -1,0 +1,4509 @@
+From f8af75fbb22d88e0218f23c06542033e60ddd8cf Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 08:05:14 +0300
+Subject: [PATCH] B1: guard Nvngx FG provider calls during process exit
+
+Use the requested cached RtlDllShutdownInProgress query plus the existing State shutdown flag. Guard four Shutdown methods after the missing-provider check, and both ReleaseFeature methods before provider lookup, registry locks or handle mutation. Preserve Daniel validation and normal ownership behavior.
+
+Taken: process-exit helper and four Shutdown guards; two Release guards adapted to precede the local provider and handle registries; explicit KernelBase proxy include.
+Skipped: upstream raw-handle placement/comments and unrelated functions; local shared_ptr ownership and normal deletion remain unchanged.
+
+Pinned 1.1.5 functional RED:24 expected failures. Targeted GREEN72/72, baseline observable equivalence36/36, existing regressions142/142. Changed translation unit cross-compiled for Windows x64 on Linux; no Windows, physical GPU or game execution.
+
+Ported-from: optiscaler/OptiScaler@5e01ef4817011e950794f70b1fe5315fbd3e5059 (adapted)
+---
+ OptiScaler/framegen/nvngx/Nvngx_FG.cpp        |   30 +
+ .../evidence/2026-12-01-116/B1/report.md      |   61 +
+ .../evidence/2026-12-01-116/B1/targeted.json  | 3644 +++++++++++++++++
+ tests/custom_fg_runtime.cpp.in                |    8 +
+ tests/nvngx_process_exit.cpp.in               |  422 ++
+ tests/test_nvngx_process_exit.py              |  180 +
+ tests/test_xess_supplied22.py                 |    2 +
+ tests/xess_supplied22.cpp.in                  |    7 +
+ 8 files changed, 4354 insertions(+)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/B1/report.md
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/B1/targeted.json
+ create mode 100644 tests/nvngx_process_exit.cpp.in
+ create mode 100644 tests/test_nvngx_process_exit.py
+
+diff --git a/OptiScaler/framegen/nvngx/Nvngx_FG.cpp b/OptiScaler/framegen/nvngx/Nvngx_FG.cpp
+index 54c10bb9543f14f654f5d14029a9a1f6ff1a1282..9537911bc888305847c9446b871c5851448f80f3 100644
+--- a/OptiScaler/framegen/nvngx/Nvngx_FG.cpp
++++ b/OptiScaler/framegen/nvngx/Nvngx_FG.cpp
+@@ -3,6 +3,7 @@
+ #include <NVNGX_Parameter.h>
+ #include "Nvngx_FG.h"
+ 
++#include "proxies/KernelBase_Proxy.h"
+ #include "proxies/NVNGX_Proxy.h"
+ #include "proxies/Ntdll_Proxy.h"
+ 
+@@ -16,6 +17,17 @@
+ #include <imgui/ImGuiNotify.hpp>
+ #include <nvsdk_ngx_vk.h>
+ 
++// During process exit Streamline's DLL_PROCESS_DETACH releases its features and shuts NGX down. Replacement DLLs
++// (ANR) are loaded after sl.dlss_g, so the loader has already detached them and their globals are freed.
++static bool IsProcessExiting()
++{
++    using PFN_RtlDllShutdownInProgress = BOOLEAN(NTAPI*)();
++    static auto rtlDllShutdownInProgress = (PFN_RtlDllShutdownInProgress) KernelBaseProxy::GetProcAddress_()(
++        KernelBaseProxy::GetModuleHandleW_()(L"ntdll.dll"), "RtlDllShutdownInProgress");
++    return State::Instance().isShuttingDown ||
++           (rtlDllShutdownInProgress != nullptr && rtlDllShutdownInProgress() != FALSE);
++}
++
+ IFGNvngx* Nvngx_FG::getProvider()
+ {
+     std::scoped_lock providerLock(_providerMutex);
+@@ -313,6 +325,9 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown()
+     if (!provider)
+         return NVSDK_NGX_Result_Fail;
+ 
++    if (IsProcessExiting())
++        return NVSDK_NGX_Result_Success;
++
+     return provider->D3D12_Shutdown();
+ }
+ 
+@@ -323,6 +338,9 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown1(ID3D12Device* InDevice)
+     if (!provider)
+         return NVSDK_NGX_Result_Fail;
+ 
++    if (IsProcessExiting())
++        return NVSDK_NGX_Result_Success;
++
+     return provider->D3D12_Shutdown1(InDevice);
+ }
+ 
+@@ -382,6 +400,9 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_CreateFeature(ID3D12GraphicsCommandList* InCmdL
+ 
+ NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
+ {
++    if (IsProcessExiting())
++        return NVSDK_NGX_Result_Success;
++
+     auto* provider = getProvider();
+ 
+     if (!provider)
+@@ -587,6 +608,9 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown()
+     if (!provider)
+         return NVSDK_NGX_Result_Fail;
+ 
++    if (IsProcessExiting())
++        return NVSDK_NGX_Result_Success;
++
+     return provider->VULKAN_Shutdown();
+ }
+ 
+@@ -597,6 +621,9 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown1(VkDevice InDevice)
+     if (!provider)
+         return NVSDK_NGX_Result_Fail;
+ 
++    if (IsProcessExiting())
++        return NVSDK_NGX_Result_Success;
++
+     return provider->VULKAN_Shutdown1(InDevice);
+ }
+ 
+@@ -687,6 +714,9 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_CreateFeature1(VkDevice InDevice, VkCommandBuf
+ 
+ NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
+ {
++    if (IsProcessExiting())
++        return NVSDK_NGX_Result_Success;
++
+     auto* provider = getProvider();
+ 
+     if (!provider)
+diff --git a/docs/superpowers/evidence/2026-12-01-116/B1/report.md b/docs/superpowers/evidence/2026-12-01-116/B1/report.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..635e84e7b35262f6343ed6123b8073e8ac9eb895
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/B1/report.md
+@@ -0,0 +1,61 @@
++# B1 — ANR ve Nvngx FG süreç kapanışı
++
++**Durum** İlk ürün revizyonu hedefli doğrulamadan geçti. Pinned 1.1.5 tabanında 24 işlevsel RED, güncel kaynakta 72/72 GREEN, normal ve Daniel doğrulama yollarında 36/36 gözlem eşitliği. Dört mevcut fixture toplam 142/142 geçti. Değişen üretim birimi Windows x64 hedefi için Linux üzerinde çapraz derlendi. Tam 53 CPU grubu ve yayın işlemleri kontrolöre ait. Windows, fiziksel GPU ve oyun çalıştırılmadı.
++
++## Değişiklik
++
++Kabul edilmiş başlangıç `1c408a030db862894eff06526803f7a72e9069f5`, ağaç `c53fcb53bf451661eb9cf025772a69a7b5777f0a`. RED kaynağı `b885f390ef6a8266ad364555c2e809855eb46ef7`, ağaç `b937e4c86efee330409c3d29990e09e9afa860a1`. `Nvngx_FG.cpp` iki başlangıçta aynı baytlara sahipti.
++
++- `OptiScaler/framegen/nvngx/Nvngx_FG.cpp:6,20–30` açık KernelBase proxy include ve `IsProcessExiting()` eklendi. İlk kullanımda `ntdll.dll` içindeki `RtlDllShutdownInProgress` işaretçisi bir kez çözülür. Yerel `State::Instance().isShuttingDown` true iken Rtl çağrısı kısa devre edilir. State false iken mevcut export her çağrıda yoklanır. Koruma varsayılan olarak çalışır.
++- `Nvngx_FG.cpp:321,334,604,617` D3D12 ve Vulkan `Shutdown` ile `Shutdown1` akışları gerçek `getProvider()` çağrısını ve ardından eksik sağlayıcıdaki `Fail` dönüşünü korur. Sağlayıcı varsa çıkış bayrağı `Success` döndürür ve hedef Shutdown çağrısını atlar. Sağlayıcı tür kontrolü için yapılan `getType()` bu sırada gerçekleşebilir.
++- `Nvngx_FG.cpp:401,715` D3D12 ve Vulkan `ReleaseFeature`, çıkışta ilk dalda `Success` döndürür. Böylece sağlayıcı araması, sağlayıcı mutex'i, kayıt araması, kayıt mutex'i, tanıtıcı mutex'i, native Release ve kayıt silme atlanır.
++- Bağımsız test `tests/test_nvngx_process_exit.py` ile `tests/nvngx_process_exit.cpp.in` eklendi. Mevcut ANR fixture'ında normal akışın eksik Rtl export sınırı tanımlandı. XeSS fixture'ı yeni gerçek yardımcıyı çıkarıp aynı eksik export sınırını sağlıyor. İki mevcut fixture'ın davranış doğrulamaları korunuyor.
++
++## Komutlar ve sonuçlar
++
++Aşağıdaki komutlar `/workspace/lemmylevni-src` altında çalıştırıldı. Kanıt kökü `/tmp/lemmylevni116-evidence/B1`.
++
++| Komut | Sonuç | Ham kanıt |
++| --- | --- | --- |
++| `python3 tests/test_nvngx_process_exit.py --baseline --out /tmp/lemmylevni116-evidence/B1/red` | Üretim düzenlemesinden önce derleme 0, süreç çıkışı 1. 68 vakadan 44 geçti ve 24 beklenen davranış farkı yakalandı. | `red/compile.log`, `red/cases.log`, `red/results.json` |
++| `python3 tests/test_nvngx_process_exit.py --compare /tmp/lemmylevni116-evidence/B1/red/results.json --out /tmp/lemmylevni116-evidence/B1/green` | İlk ürün revizyonunda derleme 0, süreç çıkışı 0. 72/72 geçti, 36/36 gözlem eşit. | `green/compile.log`, `green/cases.log`, `green/results.json` |
++| `python3 tests/test_custom_fg_runtime.py --out /tmp/lemmylevni116-evidence/B1/custom-fg` | Çıkış 0, 94/94 mevcut ANR/NGX sağlayıcı vakası geçti. | `custom-fg-summary.log`, `custom-fg/results.json` |
++| `python3 tests/test_xess_supplied22.py --out /tmp/lemmylevni116-evidence/B1/xess-supplied` | Çıkış 0, 20/20 mevcut XeSS ve kayıt sahipliği vakası geçti. | `xess-supplied-summary.log`, `xess-supplied/results.json` |
++| `python3 tests/test_ngx_retirement_s12_provider.py --out /tmp/lemmylevni116-evidence/B1/daniel-provider` | Derleme 0, çıkış 0, 11/11 mevcut Daniel oturum ve sağlayıcı doğrulaması geçti. | `daniel-provider-summary.log`, `daniel-provider/results.json` |
++| `python3 tests/test_daniel_shutdown_routes.py --out /tmp/lemmylevni116-evidence/B1/daniel-routes` | Derleme 0, çıkış 0, 17/17 mevcut public D3D12 Shutdown yol testi geçti. | `daniel-routes-summary.log`, `daniel-routes/results.json` |
++| `python3 -B /tmp/lemmylevni116-evidence/B1/cross-check.py` | Güncel `OptiScaler.vcxproj` Release x64 bayrakları, sabitlenmiş clang/Windows SDK ve yerel tarifin başlık eşlemesi ile tek `Nvngx_FG.cpp` birimi derlendi. Çıkış 0, derleyici günlüğü boş, COFF nesnesi 1.405.784 bayt. Link ve PE çalıştırması yapılmadı. | `cross-compile.json`, `cross-compile.log`, `cross-summary.log` |
++| `git diff --check` ve kaynak baytı karşılaştırması | Çıkış 0. Eklentilerin çıkarıldığı üretim kaynağı iki başlangıcın Git blob baytlarıyla aynı. | `source-review.json` |
++
++Fixture hazırlığındaki ilk derleme eksik NGX bildirimi ve Linux `shared_mutex::native_handle()` dönüş türü nedeniyle reddedildi. Bu hazırlık hatasının günlüğü `fixture-compile-preflight/compile.log` altında ve işlevsel RED sayısının dışında. SDK bildirimleri gerçek `nvsdk_ngx.h` üzerinden alındı ve native tanıtıcı adresi `void*` olarak gözlendi. İlk çapraz derleme hazırlığında tarifin modül yolu eksikti. Sonraki hazırlık, resmi tarifin commit edilmiş bayt önkoşulunda durdu. Bağımsız tek birim derlemesi çalışma ağacının kaynak hash'ini ve gerçek clang çağrısını `cross-compile.json` içinde kaydetti. Ürün kodunu ikinci kez düzenlemek gerekmedi.
++
++## Davranış kanıtı ve sınırlar
++
++- Altı tam üretim gövdesi, gerçek `getProvider`, gerçek `findHandle` ve `registerHandle`, özgün handle yapısı ve registry bildirimleri, `D3D12_ValidateDanielShutdown` ve güncel çalıştırmada gerçek `IsProcessExiting()` derlendi. Taban gövdeleri `git show <b885>:<path>` ile doğrudan Git nesnelerinden alındı. Aynı test sürücüsü ve C++ fixture kullanıldı. Kaynak, imza, satır, gövde, test girdisi, üretilen birim ve SDK başlığı hash'leri RED ve GREEN JSON'larında kayıtlıdır.
++- ASan ve UBSan çalıştı. CPU runner'da LeakSanitizer devre dışıydı. Win32 çağrı kuralı/loader export sınırı, D3D12/Vulkan cihaz kimlikleri, sağlayıcı DLL çağrıları ve Stateful Config/format/ImGui yüzeyi fixture sınırıdır. `KernelBaseProxy`'nin gerçek inline getter'ları sahte Win32 callback'lerine bağlandı. Sağlayıcının altı iletim çağrısı, bağımsız tür sorgusu, argüman kimliği ve sonuçları kaydedildi. Soğuk gerçek sağlayıcı keşfi ve DLL detach çalıştırılmadı.
++- Kayıt gerçek `std::map` ve `shared_ptr` kullanır. `pthread_mutex_lock` ve `pthread_rwlock_wrlock` gözlemleri gerçek kilit çağrısına gider. Adrese göre sağlayıcı, kayıt ve tanıtıcı kilidi girişleri ayrı sayılır. Exit'teki iki `ReleaseFeature` sağlayıcı mutex'i başka gerçek CPU thread'inde tutulurken tamamlandı. Normal başarı yolu iki API'de `1/2/1` giriş üretti. Başarılı normal bırakma native alanını sıfırlar, yalnız hedef kaydı siler ve test sahibi bırakılınca gerçek `weak_ptr` sonlanır. Çıkış vakalarında native alan, kayıt ve tanıtıcı sahipliği korundu.
++- RED 24/32 kapanış vakasında 1.1.5'in eski hedef iletimi, sonuçları ve Release kilit/kayıt etkileri gözlendi. 8/32 eksik veya uyuşmayan sağlayıcılı Shutdown vakası tabanda da doğru `Fail` verdi. GREEN 32/32 kapanış vakası geçti. İki çıkış kaynağı (State ve Rtl değeri 2), altı giriş noktasının her birinde sınandı.
++- 32 normal vaka iki sürümde de geçti. Hedef çağrı, hata/başarı, argüman, üç kilit sayısı, registry üyeliği ve native alan/owner gözlemleri birebir eşleşti. Dört Daniel doğrulama vakasında sonuç, kimlik, çağrı ve yönlendirme gözlemleri de eşleşti. Ayrı dört yardımcı süreci eksik export, eksik modül, önbellekteki export işaretçisi, sıfır/sıfır dışı dönüş ve State kısa devresini sınadı. Eksik veya uyuşmayan sağlayıcıda Shutdown gövdesinin helper'ı yoklamadığı her iki sürümde ölçüldü.
++
++## Özdenetim ve kaynak hash'leri
++
++`source-review.json`, 1 include, 1 helper bloğu ve 6 erken dönüş çıkarılınca kalan tüm üretim dosyasının kabul edilmiş başlangıç ve 1.1.5 ile aynı olduğunu doğrular. `D3D12_ValidateDanielShutdown` tam gövde SHA-256 değeri her iki çalıştırmada `85f9c1327eed662e3682b3445c4782b36004da72cca312a9a407f79341bfe8c2`. `getProvider`, `findHandle` ve `registerHandle` gövde hash'leri de aynı. Üretim tarafındaki tek değişiklik GPL OptiScaler çeviri biriminde. Daniel ve MIT Mochizuki kaynakları ile `HostProgress::Call` ve `GuideProgress::Call` sarmalayıcılarına ilişkin fark yok.
++
++| Değişen dosya | Güncel SHA-256 |
++| --- | --- |
++| `OptiScaler/framegen/nvngx/Nvngx_FG.cpp` | `ccde48efefe8eebc1f7da9dd16c617777b9f3fb38435e5dea747cf700ff52c7e` |
++| `tests/custom_fg_runtime.cpp.in` | `961ff0eff92c6f28df4d3c152c297830fe20c3dc220408c82d2778dd4e880b12` |
++| `tests/nvngx_process_exit.cpp.in` | `a04beb57276270b8c382652ecf856fa7c4543f4cfd8626a2bd69b17ebef8b8ca` |
++| `tests/test_nvngx_process_exit.py` | `8b2013616f4e97a3a0b8fc7f9a4979099c9ecbfbdf10de0f9014c55c999a2de0` |
++| `tests/test_xess_supplied22.py` | `be98385ce4f0e36706a8c233d699f191c72ceae09caf439e83bcfd7cf5c19ff5` |
++| `tests/xess_supplied22.cpp.in` | `dd745f94f728408bd190b0006942fad69007942960f2f19fbd6c18eeba39233a` |
++
++Üretilen test ikilileri ve çapraz derleme nesnesi kaldırıldı. Ham kanıt en fazla 200.000 bayt/dosya ve toplam 2.000.000 bayt sınırlarının altında.
++
++## Upstream kaydı
++
++`Ported-from: optiscaler/OptiScaler@5e01ef4817011e950794f70b1fe5315fbd3e5059 (adapted)`
++
++- **Alınan parçalar.** Kapanış algılama helper'ı ve dört Shutdown koruması. İki Release guard'ı yerelde fonksiyon başına taşındı. Upstream sürümünde ham tanıtıcı dönüşümünden sonra, tanıtıcı mutex'inden önce geliyordu. Yerel sürümde `getProvider` sağlayıcı mutex'i ve `findHandle` kayıt mutex'i bulunduğu için ikisinden de önce gelir. İhtiyaç duyulan KernelBase proxy include yerelde açıkça eklendi.
++- **Atlanan parçalar.** İki Release hunk'ının upstream ham tanıtıcı/değişken yerleşimi ve bu yerleşime ait yorumlar. Yerel registry, `shared_ptr` sahipliği ve normal silme akışı korundu. Upstream'den başka fonksiyon veya commit alınmadı.
++
++[OptiScaler upstream commit](https://github.com/optiscaler/OptiScaler/commit/5e01ef4817011e950794f70b1fe5315fbd3e5059)
+diff --git a/docs/superpowers/evidence/2026-12-01-116/B1/targeted.json b/docs/superpowers/evidence/2026-12-01-116/B1/targeted.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..16ddbfd2556776db534ee6276caec0afaaa50358
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/B1/targeted.json
+@@ -0,0 +1,3644 @@
++{
++  "item": "B1",
++  "raw_root": "/tmp/lemmylevni116-evidence/B1",
++  "baseline": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++  "acceptance_base": "1c408a030db862894eff06526803f7a72e9069f5",
++  "records": [
++    {
++      "path": "cross-compile.json",
++      "bytes": 2833,
++      "sha256": "cd7876a39c9dd8d2d5547a19ac54e68668d0deb13182e9cd956fd802d481145b",
++      "data": {
++        "command": [
++          "/workspace/lemmylevni-tools/windows-cross/usr/lib/llvm-20/bin/clang",
++          "--driver-mode=cl",
++          "--target=x86_64-pc-windows-msvc",
++          "/nologo",
++          "/std:c++latest",
++          "/utf-8",
++          "/MD",
++          "/EHsc",
++          "/O2",
++          "/Ob2",
++          "/Gy",
++          "/Gw",
++          "/fp:fast",
++          "/Zc:__cplusplus",
++          "/Zc:preprocessor",
++          "/W0",
++          "/bigobj",
++          "/clang:-fms-compatibility-version=19.44",
++          "/clang:-ferror-limit=12",
++          "/DNDEBUG",
++          "/D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR",
++          "/D_WINDOWS",
++          "/D_USRDLL",
++          "/DUNICODE",
++          "/D_UNICODE",
++          "/I/workspace/lemmylevni-src/OptiScaler/",
++          "/I/workspace/lemmylevni-src/OptiScaler/include/",
++          "/I/workspace/lemmylevni-src/external/vulkan/include",
++          "/I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
++          "/I/workspace/lemmylevni-src/external/xess/inc/xess",
++          "/I/workspace/lemmylevni-src/external/xess/inc/xell",
++          "/I/workspace/lemmylevni-src/external/xess/inc/xess_fg",
++          "/I/workspace/lemmylevni-src/external/FidelityFX-SDK/ffx-api/include/ffx_api",
++          "/I/workspace/lemmylevni-src/external/simpleini",
++          "/I/workspace/lemmylevni-src/external/unordered_dense/include",
++          "/I/workspace/lemmylevni-src/external/spdlog/include",
++          "/I/workspace/lemmylevni-src/external/freetype",
++          "/I/workspace/lemmylevni-src/external/streamline",
++          "/I/workspace/lemmylevni-src/external/streamline1",
++          "/I/workspace/lemmylevni-src/external/nvapi",
++          "/I/workspace/lemmylevni-src/external/nlohmann",
++          "/I/workspace/lemmylevni-src/external/fakenvapi",
++          "/I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
++          "/I/workspace/lemmylevni-src/external/AntiLag2-SDK",
++          "/I/workspace/lemmylevni-src/external/latencyflex",
++          "/I$(IncludePath)",
++          "/I/tmp/b1-nvngx-cross-tpozf2cg",
++          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/crt/include",
++          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/ucrt",
++          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/um",
++          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/shared",
++          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/winrt",
++          "/clang:-ivfsoverlay",
++          "/clang:/tmp/b1-nvngx-cross-tpozf2cg/windows-header-case.json",
++          "/c",
++          "/Fo/tmp/b1-nvngx-cross-tpozf2cg/Nvngx_FG.obj",
++          "--",
++          "/workspace/lemmylevni-src/OptiScaler/framegen/nvngx/Nvngx_FG.cpp"
++        ],
++        "cwd": "/workspace/lemmylevni-src/OptiScaler",
++        "exit_code": 0,
++        "source_sha256": "ccde48efefe8eebc1f7da9dd16c617777b9f3fb38435e5dea747cf700ff52c7e",
++        "recipe_sha256": "881f0fd8672625594209016febfe35859b6c8ad6b9ea0317eb00d6486b5d4972",
++        "object_bytes": 1405784,
++        "object_sha256": "db6940d7bf4fc2f3d418ca390dbba26ab04977bc8529e780080ff745041f70a3",
++        "windows_executed": false,
++        "linked": false
++      }
++    },
++    {
++      "path": "custom-fg/results.json",
++      "bytes": 13383,
++      "sha256": "3dc3ebc9933eabe809fd8d3206d6a28516121dc29ba3cf7e7c64664d49dc3d09",
++      "data": {
++        "compile_command": [
++          "c++",
++          "-std=c++20",
++          "-O1",
++          "-g",
++          "-fsanitize=address,undefined",
++          "-fno-sanitize-recover=all",
++          "-pthread",
++          "-I/workspace/lemmylevni-src/external/unordered_dense/include",
++          "/tmp/lemmylevni116-evidence/B1/custom-fg/custom_fg_runtime.cpp",
++          "-o",
++          "/tmp/lemmylevni116-evidence/B1/custom-fg/custom_fg_runtime"
++        ],
++        "production_sha256": "3023a1c72e2623877b2e3d81af8d8b208f9583f4cea5ae4c9e992574d3d22ada",
++        "cases": [
++          {
++            "case": "capacity-five",
++            "exit_code": 0,
++            "stdout": "PASS capacity-five capacity=5\n",
++            "stderr": ""
++          },
++          {
++            "case": "capacity-three",
++            "exit_code": 0,
++            "stdout": "PASS capacity-three capacity=3\n",
++            "stderr": ""
++          },
++          {
++            "case": "capacity-missing",
++            "exit_code": 0,
++            "stdout": "PASS capacity-missing capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "capacity-zero",
++            "exit_code": 0,
++            "stdout": "PASS capacity-zero capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "capacity-negative",
++            "exit_code": 0,
++            "stdout": "PASS capacity-negative capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "capacity-populate-fails",
++            "exit_code": 0,
++            "stdout": "PASS capacity-populate-fails capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "capacity-no-export",
++            "exit_code": 0,
++            "stdout": "PASS capacity-no-export capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "vulkan-only",
++            "exit_code": 0,
++            "stdout": "PASS vulkan-only capacity=2\n",
++            "stderr": ""
++          },
++          {
++            "case": "active-vulkan",
++            "exit_code": 0,
++            "stdout": "PASS active-vulkan capacity=2\n",
++            "stderr": ""
++          },
++          {
++            "case": "unloaded",
++            "exit_code": 0,
++            "stdout": "PASS unloaded capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "after-init",
++            "exit_code": 0,
++            "stdout": "PASS after-init capacity=5\n",
++            "stderr": ""
++          },
++          {
++            "case": "failed-init",
++            "exit_code": 0,
++            "stdout": "PASS failed-init capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "api-specific-init",
++            "exit_code": 0,
++            "stdout": "PASS api-specific-init capacity=2\n",
++            "stderr": ""
++          },
++          {
++            "case": "no-reset-recursion",
++            "exit_code": 0,
++            "stdout": "PASS no-reset-recursion capacity=5\n",
++            "stderr": ""
++          },
++          {
++            "case": "forwarding",
++            "exit_code": 0,
++            "stdout": "PASS forwarding capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "dx-init-ext-only",
++            "exit_code": 0,
++            "stdout": "PASS dx-init-ext-only capacity=5\n",
++            "stderr": ""
++          },
++          {
++            "case": "dx-init-only",
++            "exit_code": 0,
++            "stdout": "PASS dx-init-only capacity=5\n",
++            "stderr": ""
++          },
++          {
++            "case": "vk-init-ext2-only",
++            "exit_code": 0,
++            "stdout": "PASS vk-init-ext2-only capacity=2\n",
++            "stderr": ""
++          },
++          {
++            "case": "vk-init-only",
++            "exit_code": 0,
++            "stdout": "PASS vk-init-only capacity=2\n",
++            "stderr": ""
++          },
++          {
++            "case": "shutdown1-fallback",
++            "exit_code": 0,
++            "stdout": "PASS shutdown1-fallback capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "shutdown-needs-device",
++            "exit_code": 0,
++            "stdout": "PASS shutdown-needs-device capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "vk-create1-fallback",
++            "exit_code": 0,
++            "stdout": "PASS vk-create1-fallback capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "vk-create-needs-device",
++            "exit_code": 0,
++            "stdout": "PASS vk-create-needs-device capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "capacity-unsigned",
++            "exit_code": 0,
++            "stdout": "PASS capacity-unsigned capacity=5\n",
++            "stderr": ""
++          },
++          {
++            "case": "retry-missing",
++            "exit_code": 0,
++            "stdout": "PASS retry-missing capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "retry-populate-fails",
++            "exit_code": 0,
++            "stdout": "PASS retry-populate-fails capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "vk-failed-init",
++            "exit_code": 0,
++            "stdout": "PASS vk-failed-init capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "dx-selected-vulkan-only",
++            "exit_code": 0,
++            "stdout": "PASS dx-selected-vulkan-only capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "vk-selected-dx-only",
++            "exit_code": 0,
++            "stdout": "PASS vk-selected-dx-only capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "vk-ext-only",
++            "exit_code": 0,
++            "stdout": "PASS vk-ext-only capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "existing-provider-init",
++            "exit_code": 0,
++            "stdout": "PASS existing-provider-init capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "init-argument-forwarding",
++            "exit_code": 0,
++            "stdout": "PASS init-argument-forwarding capacity=2\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-D3D12-Init",
++            "exit_code": 0,
++            "stdout": "PASS partial-D3D12-Init capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-D3D12-Shutdown",
++            "exit_code": 0,
++            "stdout": "PASS partial-D3D12-Shutdown capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-D3D12-GetScratchBufferSize",
++            "exit_code": 0,
++            "stdout": "PASS partial-D3D12-GetScratchBufferSize capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-D3D12-CreateFeature",
++            "exit_code": 0,
++            "stdout": "PASS partial-D3D12-CreateFeature capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-D3D12-ReleaseFeature",
++            "exit_code": 0,
++            "stdout": "PASS partial-D3D12-ReleaseFeature capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-D3D12-EvaluateFeature",
++            "exit_code": 0,
++            "stdout": "PASS partial-D3D12-EvaluateFeature capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "optional-D3D12-GetFeatureRequirements",
++            "exit_code": 0,
++            "stdout": "PASS optional-D3D12-GetFeatureRequirements capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "optional-D3D12-PopulateParameters_Impl",
++            "exit_code": 0,
++            "stdout": "PASS optional-D3D12-PopulateParameters_Impl capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-VULKAN-Init",
++            "exit_code": 0,
++            "stdout": "PASS partial-VULKAN-Init capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-VULKAN-Shutdown",
++            "exit_code": 0,
++            "stdout": "PASS partial-VULKAN-Shutdown capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-VULKAN-GetScratchBufferSize",
++            "exit_code": 0,
++            "stdout": "PASS partial-VULKAN-GetScratchBufferSize capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-VULKAN-CreateFeature",
++            "exit_code": 0,
++            "stdout": "PASS partial-VULKAN-CreateFeature capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-VULKAN-ReleaseFeature",
++            "exit_code": 0,
++            "stdout": "PASS partial-VULKAN-ReleaseFeature capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "partial-VULKAN-EvaluateFeature",
++            "exit_code": 0,
++            "stdout": "PASS partial-VULKAN-EvaluateFeature capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "optional-VULKAN-GetFeatureRequirements",
++            "exit_code": 0,
++            "stdout": "PASS optional-VULKAN-GetFeatureRequirements capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "optional-VULKAN-PopulateParameters_Impl",
++            "exit_code": 0,
++            "stdout": "PASS optional-VULKAN-PopulateParameters_Impl capacity=1\n",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-create-failure",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-null-create",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-release-failure",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-repeat",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-reset-resize",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-stale",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-concurrent",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-double-release",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-native-fsr",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-native-dlss",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-opti",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-dx12-init-failure",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create-failure",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-null-create",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-release-failure",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-repeat",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-reset-resize",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-stale",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-concurrent",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-double-release",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-native-fsr",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-native-dlss",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-opti",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-init-failure",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-create-failure",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-null-create",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-release-failure",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-repeat",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-reset-resize",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-stale",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-concurrent",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-double-release",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-native-fsr",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-native-dlss",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-opti",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-vulkan-create1-init-failure",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-availability-both",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-availability-dx-only",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-availability-vk-only",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-availability-partial",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "wrapper-availability-unloaded",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "daniel-no-fallback",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "daniel-stale-provider",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "daniel-current-settings",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "daniel-settings-stale",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          },
++          {
++            "case": "daniel-settings-concurrent",
++            "exit_code": 0,
++            "stdout": "",
++            "stderr": ""
++          }
++        ],
++        "windows_executed": false,
++        "gpu_executed": false,
++        "boundaries": "Fake loader/export lookup and native graphics types; real production loader/proxy/parameter/FG wrapper code"
++      }
++    },
++    {
++      "path": "daniel-provider/results.json",
++      "bytes": 3123,
++      "sha256": "8dd25cc457c72bf688e6335a4d9b7a9bf158b1eb788986b52b0e0981dfde4a43",
++      "data": {
++        "compile_exit_code": 0,
++        "command": [
++          "c++",
++          "-std=c++20",
++          "-O1",
++          "-g",
++          "-Wall",
++          "-Wextra",
++          "-Werror",
++          "-Wno-unused-parameter",
++          "-fsanitize=address,undefined",
++          "-fno-sanitize-recover=all",
++          "-fno-omit-frame-pointer",
++          "-fno-pie",
++          "-no-pie",
++          "-pthread",
++          "-I/workspace/lemmylevni-src/OptiScaler",
++          "-I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
++          "/tmp/lemmylevni116-evidence/B1/daniel-provider/provider_validation.cpp",
++          "-o",
++          "/tmp/lemmylevni116-evidence/B1/daniel-provider/provider_validation"
++        ],
++        "cases": [
++          {
++            "case": "session-read-only",
++            "exit_code": 0,
++            "output": "PASS session-read-only\n"
++          },
++          {
++            "case": "session-wrong-device",
++            "exit_code": 0,
++            "output": "PASS session-wrong-device\n"
++          },
++          {
++            "case": "session-live-handle",
++            "exit_code": 0,
++            "output": "PASS session-live-handle\n"
++          },
++          {
++            "case": "session-revalidation",
++            "exit_code": 0,
++            "output": "PASS session-revalidation\n"
++          },
++          {
++            "case": "session-terminal-success",
++            "exit_code": 0,
++            "output": "PASS session-terminal-success\n"
++          },
++          {
++            "case": "session-terminal-failure",
++            "exit_code": 0,
++            "output": "PASS session-terminal-failure\n"
++          },
++          {
++            "case": "provider-unstarted",
++            "exit_code": 0,
++            "output": "PASS provider-unstarted\n"
++          },
++          {
++            "case": "provider-pending-init",
++            "exit_code": 0,
++            "output": "PASS provider-pending-init\n"
++          },
++          {
++            "case": "provider-live-handle",
++            "exit_code": 0,
++            "output": "PASS provider-live-handle\n"
++          },
++          {
++            "case": "provider-terminal-success",
++            "exit_code": 0,
++            "output": "PASS provider-terminal-success\n"
++          },
++          {
++            "case": "provider-terminal-failure",
++            "exit_code": 0,
++            "output": "PASS provider-terminal-failure\n"
++          }
++        ],
++        "production_sha256": {
++          "OptiScaler/framegen/nvngx/DanielProviderSession.h": "3da07c4b853427e6d3dfde33f780fc8ee3ee9a39f6196feb87f39d0b72fb424f",
++          "OptiScaler/framegen/nvngx/DanielNgxBridge.h": "1b6469b62be5eb67b981ec5a15e04c90d591208a51dd336502030e34a616b163",
++          "OptiScaler/framegen/nvngx/DanielInitRequest.h": "7443dc6bd7d91fd6b7643e9878caba4bd78bfb740faa2dbf46a1b5091737e4d6",
++          "OptiScaler/framegen/nvngx/IFGNvngx.h": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
++          "OptiScaler/framegen/nvngx/Nvngx_Daniel.h": "afbd964af6ebe36041a32532393d70751bb8008803d28fae9255c87eec6535bb",
++          "OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp": "84bc6a44373cf6c5c32298a95667bcf111de026de7e43008a4013ae3c6768945",
++          "OptiScaler/framegen/nvngx/Nvngx_FG.cpp": "ccde48efefe8eebc1f7da9dd16c617777b9f3fb38435e5dea747cf700ff52c7e"
++        },
++        "windows_executed": false,
++        "gpu_executed": false,
++        "real_host_executed": false,
++        "scope": "Actual DanielProviderSession, full Nvngx_Daniel and Nvngx_FG validation method. Host export/COM/runtime boundaries injected. Validation is not a reservation; Create between validation and Shutdown exercises the actual locked recheck."
++      }
++    },
++    {
++      "path": "daniel-routes/results.json",
++      "bytes": 3065,
++      "sha256": "71dd5c54009fe8e054836a042c253ca60484f557d9f020153f8a814784d57fbc",
++      "data": {
++        "compile_exit_code": 0,
++        "command": [
++          "c++",
++          "-std=c++20",
++          "-O1",
++          "-g",
++          "-fsanitize=address,undefined",
++          "-fno-sanitize-recover=all",
++          "-fno-pie",
++          "-no-pie",
++          "-I/workspace/lemmylevni-src/OptiScaler",
++          "-I/workspace/lemmylevni-src/external/streamline",
++          "/tmp/lemmylevni116-evidence/B1/daniel-routes/shutdown.cpp",
++          "-o",
++          "/tmp/lemmylevni116-evidence/B1/daniel-routes/shutdown"
++        ],
++        "cases": [
++          {
++            "case": "typed-wrong-device",
++            "exit_code": 0,
++            "output": "PASS typed-wrong-device\n"
++          },
++          {
++            "case": "typed-busy",
++            "exit_code": 0,
++            "output": "PASS typed-busy\n"
++          },
++          {
++            "case": "typed-failure",
++            "exit_code": 0,
++            "output": "PASS typed-failure\n"
++          },
++          {
++            "case": "direct-busy",
++            "exit_code": 0,
++            "output": "PASS direct-busy\n"
++          },
++          {
++            "case": "direct-failure",
++            "exit_code": 0,
++            "output": "PASS direct-failure\n"
++          },
++          {
++            "case": "typed-terminal-failure",
++            "exit_code": 0,
++            "output": "PASS typed-terminal-failure\n"
++          },
++          {
++            "case": "direct-terminal-failure",
++            "exit_code": 0,
++            "output": "PASS direct-terminal-failure\n"
++          },
++          {
++            "case": "typed-success",
++            "exit_code": 0,
++            "output": "PASS typed-success\n"
++          },
++          {
++            "case": "direct-success",
++            "exit_code": 0,
++            "output": "PASS direct-success\n"
++          },
++          {
++            "case": "typed-success-exit",
++            "exit_code": 0,
++            "output": "PASS typed-success-exit\n"
++          },
++          {
++            "case": "direct-success-exit",
++            "exit_code": 0,
++            "output": "PASS direct-success-exit\n"
++          },
++          {
++            "case": "typed-custom",
++            "exit_code": 0,
++            "output": "PASS typed-custom\n"
++          },
++          {
++            "case": "direct-custom",
++            "exit_code": 0,
++            "output": "PASS direct-custom\n"
++          },
++          {
++            "case": "typed-custom-failure",
++            "exit_code": 0,
++            "output": "PASS typed-custom-failure\n"
++          },
++          {
++            "case": "direct-custom-failure",
++            "exit_code": 0,
++            "output": "PASS direct-custom-failure\n"
++          },
++          {
++            "case": "typed-none",
++            "exit_code": 0,
++            "output": "PASS typed-none\n"
++          },
++          {
++            "case": "direct-none",
++            "exit_code": 0,
++            "output": "PASS direct-none\n"
++          }
++        ],
++        "production_sha256": "78364a90c26ae13abbac99f39d7f8b0ac49a8c337e84a2416cb19e3ee4b17523",
++        "production_signatures": [
++          "static NVSDK_NGX_Result PrepareDanielDx12Shutdown(",
++          "static NVSDK_NGX_Result ShutdownDx12Common(",
++          "NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown(",
++          "NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown1("
++        ],
++        "windows_executed": false,
++        "gpu_executed": false,
++        "boundaries": "Complete public Shutdown/Shutdown1/common cleanup; counted provider/native SR/global feature boundaries.",
++        "ordering_ruling": "Wrong-device/live-handle/terminal preflight rejection leaves FG untouched. A later new host failure follows accepted local FG off, retains SR globals and is not undone by re-enable."
++      }
++    },
++    {
++      "path": "fixture-compile-preflight/results.json",
++      "bytes": 5307,
++      "sha256": "07c5e04e23f29e5e25e0b15b9522e0e081c137bc03b41201b7335ef40f219688",
++      "data": {
++        "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++        "base": "1c408a030db862894eff06526803f7a72e9069f5",
++        "source_sha256": {
++          "OptiScaler/framegen/nvngx/Nvngx_FG.cpp": "1b09f2972811695eca5607d74b28f57e233c196cffd3c957561955f1bc0287d1",
++          "OptiScaler/framegen/nvngx/Nvngx_FG.h": "e7a15b1d546c85b8248669ea30083de2776213c8664f17e9e36fb6441ac79b8b",
++          "OptiScaler/framegen/nvngx/IFGNvngx.h": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
++          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++          "OptiScaler/proxies/KernelBase_Proxy.h": "591c1e4e49672366b3452f395cadc39b9bb39127b05991e17bb5c19a3941da55",
++          "external/nvngx_dlss_sdk/nvsdk_ngx_defs.h": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299"
++        },
++        "fragments": [
++          {
++            "path": "OptiScaler/State.h",
++            "signature": "enum class FGNvngxReplacement : uint32_t",
++            "sha256": "9215b4a5e998ca69dca290bd0fac9fc55010f3f47bdc6d44ad60f6f8f3e0072e",
++            "line": 80
++          },
++          {
++            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
++            "signature": "static PFN_GetModuleHandleW GetModuleHandleW_()",
++            "sha256": "f85fd2258e50881d8f05003d539ea01f37b1c2452208df173b82c69b745fc7ab",
++            "line": 55
++          },
++          {
++            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
++            "signature": "static PFN_GetProcAddress GetProcAddress_()",
++            "sha256": "a8cc8918a131bc91affdd1ab16980408bed030db28631cec15af7cd7585f5f8f",
++            "line": 53
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.h",
++            "signature": "struct Nvngx_FG_Handle",
++            "sha256": "c9e5946e36df09d89925f1f710d164b545f0bd1e56f8cea7aec4cabb6923415d",
++            "line": 18
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "IFGNvngx* Nvngx_FG::getProvider()",
++            "sha256": "2a6bfc18159f5215d9de6b709f57b0831434316885b6d7267b299dc8eeafcda4",
++            "line": 19
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(const NVSDK_NGX_Handle* handle)",
++            "sha256": "e7829426a6b8da728d12a170cc2cedfc39992634aba3cdc9fc3eb131813e71eb",
++            "line": 163
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Handle* Nvngx_FG::registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle)",
++            "sha256": "5c173f8716552400c6ade938e2a2a397c62cb5215ad5ab0a458d7f01fb895968",
++            "line": 170
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown()",
++            "sha256": "44ceed5bc97d99ed7a1a35e3be9123353113648494a3d99d55390db2fe12c12e",
++            "line": 309
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown1(ID3D12Device* InDevice)",
++            "sha256": "fae48222da51032da3ab71b5d9a2fa5eb0716948d8fedc0593646fc00f7ad804",
++            "line": 319
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
++            "sha256": "babba5f16afd58b7872a843edd450c14b647bf463cf6185f86828b5a4a900c16",
++            "line": 383
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown()",
++            "sha256": "3615d93b2ab96a311f5fd76a1c811c9794751716b7554bd5f8e14a9647798e53",
++            "line": 583
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown1(VkDevice InDevice)",
++            "sha256": "33be10e2f93665b1a131413626b522cee901100918b1fcf390c295de0adc1be9",
++            "line": 593
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
++            "sha256": "eb71aaa34e7b981516250f8e1fb48492940d30673693993615ca6c896dfd7e92",
++            "line": 688
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)",
++            "sha256": "85f9c1327eed662e3682b3445c4782b36004da72cca312a9a407f79341bfe8c2",
++            "line": 297
++          }
++        ],
++        "command": [
++          "c++",
++          "-std=c++20",
++          "-O1",
++          "-g",
++          "-Wall",
++          "-Wextra",
++          "-Werror",
++          "-Wno-unused-parameter",
++          "-fsanitize=address,undefined",
++          "-fno-sanitize-recover=all",
++          "-fno-pie",
++          "-no-pie",
++          "-pthread",
++          "-Wl,--wrap=pthread_mutex_lock",
++          "-Wl,--wrap=pthread_rwlock_wrlock",
++          "-I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
++          "/tmp/lemmylevni116-evidence/B1/red/fixture.cpp",
++          "-o",
++          "/tmp/lemmylevni116-evidence/B1/red/fixture"
++        ],
++        "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
++        "template_sha256": "cd5632ce6f1450e8a3d5856bc43015c5fd8e1a4f15dd79059dc683e2c2e453f6",
++        "driver_sha256": "ab0d9e6ab0a453381d29ae0fb4e3d8ae986ca5c6245ce97939665a834bbfbf6b",
++        "fixture_sha256": "de6acddda04581b082b6186ea04f00c8eecc4e9b99b657e1f566045cb01b2504",
++        "compile_exit_code": 1,
++        "cases": [],
++        "equivalence": [],
++        "windows_executed": false,
++        "gpu_executed": false,
++        "game_executed": false
++      }
++    },
++    {
++      "path": "green/results.json",
++      "bytes": 24357,
++      "sha256": "ab1e6d40ef3f945075adb87dc21b00266720d9a594dc7e53bba2c83e2cd8fc57",
++      "data": {
++        "revision": "worktree",
++        "base": "1c408a030db862894eff06526803f7a72e9069f5",
++        "source_sha256": {
++          "OptiScaler/framegen/nvngx/Nvngx_FG.cpp": "ccde48efefe8eebc1f7da9dd16c617777b9f3fb38435e5dea747cf700ff52c7e",
++          "OptiScaler/framegen/nvngx/Nvngx_FG.h": "e7a15b1d546c85b8248669ea30083de2776213c8664f17e9e36fb6441ac79b8b",
++          "OptiScaler/framegen/nvngx/IFGNvngx.h": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
++          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++          "OptiScaler/proxies/KernelBase_Proxy.h": "591c1e4e49672366b3452f395cadc39b9bb39127b05991e17bb5c19a3941da55",
++          "external/nvngx_dlss_sdk/nvsdk_ngx.h": "13f33dc13ef1171233533037f32fe697394205e2a4d0cc849b6d14b121e27b4c",
++          "external/nvngx_dlss_sdk/nvsdk_ngx_defs.h": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299",
++          "external/nvngx_dlss_sdk/nvsdk_ngx_params.h": "4d5ef282bca94d56629fa31f80d1d66961cbab53b31d272aeb7cf9a9e0ee5cd4"
++        },
++        "fragments": [
++          {
++            "path": "OptiScaler/State.h",
++            "signature": "enum class FGNvngxReplacement : uint32_t",
++            "sha256": "9215b4a5e998ca69dca290bd0fac9fc55010f3f47bdc6d44ad60f6f8f3e0072e",
++            "line": 80
++          },
++          {
++            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
++            "signature": "static PFN_GetModuleHandleW GetModuleHandleW_()",
++            "sha256": "f85fd2258e50881d8f05003d539ea01f37b1c2452208df173b82c69b745fc7ab",
++            "line": 55
++          },
++          {
++            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
++            "signature": "static PFN_GetProcAddress GetProcAddress_()",
++            "sha256": "a8cc8918a131bc91affdd1ab16980408bed030db28631cec15af7cd7585f5f8f",
++            "line": 53
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.h",
++            "signature": "struct Nvngx_FG_Handle",
++            "sha256": "c9e5946e36df09d89925f1f710d164b545f0bd1e56f8cea7aec4cabb6923415d",
++            "line": 18
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "static bool IsProcessExiting()",
++            "sha256": "b61f705fb029ab553d1563d2970bb4c2ad9af7568cb6e1a98709da50bafa9190",
++            "line": 22
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "IFGNvngx* Nvngx_FG::getProvider()",
++            "sha256": "2a6bfc18159f5215d9de6b709f57b0831434316885b6d7267b299dc8eeafcda4",
++            "line": 31
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(const NVSDK_NGX_Handle* handle)",
++            "sha256": "e7829426a6b8da728d12a170cc2cedfc39992634aba3cdc9fc3eb131813e71eb",
++            "line": 175
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Handle* Nvngx_FG::registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle)",
++            "sha256": "5c173f8716552400c6ade938e2a2a397c62cb5215ad5ab0a458d7f01fb895968",
++            "line": 182
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown()",
++            "sha256": "ad85a7e5a340c5b1c6e9dd69bc2fdd84f1473d31bcd63cd6fce235a226e97849",
++            "line": 321
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown1(ID3D12Device* InDevice)",
++            "sha256": "b3b61f63430759e133d6c743ee93a52bf77135e3da2b5e62d7ec7914eba1d55d",
++            "line": 334
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
++            "sha256": "9501db18674838f2ef44117c36688ce067211442e74dffafc6d1f51a8dfd5e33",
++            "line": 401
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown()",
++            "sha256": "0f91686ebd816a6cdafb7544160d12d040c789e79406e0db44cb40dc5e2b661b",
++            "line": 604
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown1(VkDevice InDevice)",
++            "sha256": "9c1d8c47251fb5d654e1f4b95423f7bf3c1beaf374ae1dc5e4a8338bbc989c5f",
++            "line": 617
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
++            "sha256": "6b72718097f0fc64cd7ac3c0db928378744df2289bfefdd3d7276b29ebc5892e",
++            "line": 715
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)",
++            "sha256": "85f9c1327eed662e3682b3445c4782b36004da72cca312a9a407f79341bfe8c2",
++            "line": 309
++          }
++        ],
++        "command": [
++          "c++",
++          "-std=c++20",
++          "-O1",
++          "-g",
++          "-Wall",
++          "-Wextra",
++          "-Werror",
++          "-Wno-unused-parameter",
++          "-fsanitize=address,undefined",
++          "-fno-sanitize-recover=all",
++          "-fno-pie",
++          "-no-pie",
++          "-pthread",
++          "-Wl,--wrap=pthread_mutex_lock",
++          "-Wl,--wrap=pthread_rwlock_wrlock",
++          "-I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
++          "/tmp/lemmylevni116-evidence/B1/green/fixture.cpp",
++          "-o",
++          "/tmp/lemmylevni116-evidence/B1/green/fixture"
++        ],
++        "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
++        "template_sha256": "a04beb57276270b8c382652ecf856fa7c4543f4cfd8626a2bd69b17ebef8b8ca",
++        "driver_sha256": "8b2013616f4e97a3a0b8fc7f9a4979099c9ecbfbdf10de0f9014c55c999a2de0",
++        "fixture_sha256": "4de5d34064a0333c82a875d6def02ee1deba5a655e124576cb35ef6245738ca5",
++        "compile_exit_code": 0,
++        "cases": [
++          {
++            "category": "normal",
++            "target": "dx-shutdown",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193666 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown",
++            "mode": "exit-state",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown",
++            "mode": "exit-rtl",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown1",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 1 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown1",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193676 1 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown1",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown1",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown1",
++            "mode": "exit-state",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown1",
++            "mode": "exit-rtl",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown1",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown1",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 2 1 1 1 1 2 1 1 0 0 1 1 1 1\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193681 2 1 1 1 1 1 1 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-null",
++            "exit_code": 0,
++            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-unknown",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-empty-native",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-stale",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 0 0 0 1 1 1\nWIN32 1 1 2\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-state",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-rtl",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-null",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-unknown",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-empty-native",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 0 1 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-blocked",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193667 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown",
++            "mode": "exit-state",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown",
++            "mode": "exit-rtl",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown1",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 4 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown1",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193669 4 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown1",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown1",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown1",
++            "mode": "exit-state",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown1",
++            "mode": "exit-rtl",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown1",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown1",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 5 1 1 1 1 2 1 1 0 0 1 1 1 1\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193665 5 1 1 1 1 1 1 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-null",
++            "exit_code": 0,
++            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-unknown",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-empty-native",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-stale",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 0 0 0 1 1 1\nWIN32 1 1 2\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-state",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-rtl",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-null",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-unknown",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-empty-native",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 0 1 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-blocked",
++            "exit_code": 0,
++            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "daniel",
++            "target": "daniel",
++            "mode": "absent-null",
++            "exit_code": 0,
++            "stdout": "OBS 1 1 0 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "daniel",
++            "target": "daniel",
++            "mode": "absent-typed",
++            "exit_code": 0,
++            "stdout": "OBS 3134193669 1 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "daniel",
++            "target": "daniel",
++            "mode": "mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193665 1 0 0 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "daniel",
++            "target": "daniel",
++            "mode": "active",
++            "exit_code": 0,
++            "stdout": "OBS 3134193681 1 1 1 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "helper",
++            "target": "helper",
++            "mode": "symbol-present",
++            "exit_code": 0,
++            "stdout": "WIN32 1 1 4\n",
++            "stderr": ""
++          },
++          {
++            "category": "helper",
++            "target": "helper",
++            "mode": "symbol-missing",
++            "exit_code": 0,
++            "stdout": "WIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "helper",
++            "target": "helper",
++            "mode": "module-missing",
++            "exit_code": 0,
++            "stdout": "WIN32 1 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "helper",
++            "target": "helper",
++            "mode": "state-short-circuit",
++            "exit_code": 0,
++            "stdout": "WIN32 1 1 1\n",
++            "stderr": ""
++          }
++        ],
++        "equivalence": [
++          {
++            "target": "dx-shutdown",
++            "mode": "normal-success",
++            "equal": true
++          },
++          {
++            "target": "dx-shutdown",
++            "mode": "normal-error",
++            "equal": true
++          },
++          {
++            "target": "dx-shutdown",
++            "mode": "normal-missing",
++            "equal": true
++          },
++          {
++            "target": "dx-shutdown",
++            "mode": "normal-mismatch",
++            "equal": true
++          },
++          {
++            "target": "dx-shutdown1",
++            "mode": "normal-success",
++            "equal": true
++          },
++          {
++            "target": "dx-shutdown1",
++            "mode": "normal-error",
++            "equal": true
++          },
++          {
++            "target": "dx-shutdown1",
++            "mode": "normal-missing",
++            "equal": true
++          },
++          {
++            "target": "dx-shutdown1",
++            "mode": "normal-mismatch",
++            "equal": true
++          },
++          {
++            "target": "dx-release",
++            "mode": "normal-success",
++            "equal": true
++          },
++          {
++            "target": "dx-release",
++            "mode": "normal-error",
++            "equal": true
++          },
++          {
++            "target": "dx-release",
++            "mode": "normal-missing",
++            "equal": true
++          },
++          {
++            "target": "dx-release",
++            "mode": "normal-mismatch",
++            "equal": true
++          },
++          {
++            "target": "dx-release",
++            "mode": "normal-null",
++            "equal": true
++          },
++          {
++            "target": "dx-release",
++            "mode": "normal-unknown",
++            "equal": true
++          },
++          {
++            "target": "dx-release",
++            "mode": "normal-empty-native",
++            "equal": true
++          },
++          {
++            "target": "dx-release",
++            "mode": "normal-stale",
++            "equal": true
++          },
++          {
++            "target": "vk-shutdown",
++            "mode": "normal-success",
++            "equal": true
++          },
++          {
++            "target": "vk-shutdown",
++            "mode": "normal-error",
++            "equal": true
++          },
++          {
++            "target": "vk-shutdown",
++            "mode": "normal-missing",
++            "equal": true
++          },
++          {
++            "target": "vk-shutdown",
++            "mode": "normal-mismatch",
++            "equal": true
++          },
++          {
++            "target": "vk-shutdown1",
++            "mode": "normal-success",
++            "equal": true
++          },
++          {
++            "target": "vk-shutdown1",
++            "mode": "normal-error",
++            "equal": true
++          },
++          {
++            "target": "vk-shutdown1",
++            "mode": "normal-missing",
++            "equal": true
++          },
++          {
++            "target": "vk-shutdown1",
++            "mode": "normal-mismatch",
++            "equal": true
++          },
++          {
++            "target": "vk-release",
++            "mode": "normal-success",
++            "equal": true
++          },
++          {
++            "target": "vk-release",
++            "mode": "normal-error",
++            "equal": true
++          },
++          {
++            "target": "vk-release",
++            "mode": "normal-missing",
++            "equal": true
++          },
++          {
++            "target": "vk-release",
++            "mode": "normal-mismatch",
++            "equal": true
++          },
++          {
++            "target": "vk-release",
++            "mode": "normal-null",
++            "equal": true
++          },
++          {
++            "target": "vk-release",
++            "mode": "normal-unknown",
++            "equal": true
++          },
++          {
++            "target": "vk-release",
++            "mode": "normal-empty-native",
++            "equal": true
++          },
++          {
++            "target": "vk-release",
++            "mode": "normal-stale",
++            "equal": true
++          },
++          {
++            "target": "daniel",
++            "mode": "absent-null",
++            "equal": true
++          },
++          {
++            "target": "daniel",
++            "mode": "absent-typed",
++            "equal": true
++          },
++          {
++            "target": "daniel",
++            "mode": "mismatch",
++            "equal": true
++          },
++          {
++            "target": "daniel",
++            "mode": "active",
++            "equal": true
++          }
++        ],
++        "windows_executed": false,
++        "gpu_executed": false,
++        "game_executed": false
++      }
++    },
++    {
++      "path": "red/results.json",
++      "bytes": 23894,
++      "sha256": "35b58636624d9f6b099ea68a8d324140dd6d6c1a753b5ec0f781d5bac3a7053e",
++      "data": {
++        "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++        "base": "1c408a030db862894eff06526803f7a72e9069f5",
++        "source_sha256": {
++          "OptiScaler/framegen/nvngx/Nvngx_FG.cpp": "1b09f2972811695eca5607d74b28f57e233c196cffd3c957561955f1bc0287d1",
++          "OptiScaler/framegen/nvngx/Nvngx_FG.h": "e7a15b1d546c85b8248669ea30083de2776213c8664f17e9e36fb6441ac79b8b",
++          "OptiScaler/framegen/nvngx/IFGNvngx.h": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
++          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
++          "OptiScaler/proxies/KernelBase_Proxy.h": "591c1e4e49672366b3452f395cadc39b9bb39127b05991e17bb5c19a3941da55",
++          "external/nvngx_dlss_sdk/nvsdk_ngx.h": "13f33dc13ef1171233533037f32fe697394205e2a4d0cc849b6d14b121e27b4c",
++          "external/nvngx_dlss_sdk/nvsdk_ngx_defs.h": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299",
++          "external/nvngx_dlss_sdk/nvsdk_ngx_params.h": "4d5ef282bca94d56629fa31f80d1d66961cbab53b31d272aeb7cf9a9e0ee5cd4"
++        },
++        "fragments": [
++          {
++            "path": "OptiScaler/State.h",
++            "signature": "enum class FGNvngxReplacement : uint32_t",
++            "sha256": "9215b4a5e998ca69dca290bd0fac9fc55010f3f47bdc6d44ad60f6f8f3e0072e",
++            "line": 80
++          },
++          {
++            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
++            "signature": "static PFN_GetModuleHandleW GetModuleHandleW_()",
++            "sha256": "f85fd2258e50881d8f05003d539ea01f37b1c2452208df173b82c69b745fc7ab",
++            "line": 55
++          },
++          {
++            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
++            "signature": "static PFN_GetProcAddress GetProcAddress_()",
++            "sha256": "a8cc8918a131bc91affdd1ab16980408bed030db28631cec15af7cd7585f5f8f",
++            "line": 53
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.h",
++            "signature": "struct Nvngx_FG_Handle",
++            "sha256": "c9e5946e36df09d89925f1f710d164b545f0bd1e56f8cea7aec4cabb6923415d",
++            "line": 18
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "IFGNvngx* Nvngx_FG::getProvider()",
++            "sha256": "2a6bfc18159f5215d9de6b709f57b0831434316885b6d7267b299dc8eeafcda4",
++            "line": 19
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(const NVSDK_NGX_Handle* handle)",
++            "sha256": "e7829426a6b8da728d12a170cc2cedfc39992634aba3cdc9fc3eb131813e71eb",
++            "line": 163
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Handle* Nvngx_FG::registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle)",
++            "sha256": "5c173f8716552400c6ade938e2a2a397c62cb5215ad5ab0a458d7f01fb895968",
++            "line": 170
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown()",
++            "sha256": "44ceed5bc97d99ed7a1a35e3be9123353113648494a3d99d55390db2fe12c12e",
++            "line": 309
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown1(ID3D12Device* InDevice)",
++            "sha256": "fae48222da51032da3ab71b5d9a2fa5eb0716948d8fedc0593646fc00f7ad804",
++            "line": 319
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
++            "sha256": "babba5f16afd58b7872a843edd450c14b647bf463cf6185f86828b5a4a900c16",
++            "line": 383
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown()",
++            "sha256": "3615d93b2ab96a311f5fd76a1c811c9794751716b7554bd5f8e14a9647798e53",
++            "line": 583
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown1(VkDevice InDevice)",
++            "sha256": "33be10e2f93665b1a131413626b522cee901100918b1fcf390c295de0adc1be9",
++            "line": 593
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
++            "sha256": "eb71aaa34e7b981516250f8e1fb48492940d30673693993615ca6c896dfd7e92",
++            "line": 688
++          },
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)",
++            "sha256": "85f9c1327eed662e3682b3445c4782b36004da72cca312a9a407f79341bfe8c2",
++            "line": 297
++          }
++        ],
++        "command": [
++          "c++",
++          "-std=c++20",
++          "-O1",
++          "-g",
++          "-Wall",
++          "-Wextra",
++          "-Werror",
++          "-Wno-unused-parameter",
++          "-fsanitize=address,undefined",
++          "-fno-sanitize-recover=all",
++          "-fno-pie",
++          "-no-pie",
++          "-pthread",
++          "-Wl,--wrap=pthread_mutex_lock",
++          "-Wl,--wrap=pthread_rwlock_wrlock",
++          "-I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
++          "/tmp/lemmylevni116-evidence/B1/red/fixture.cpp",
++          "-o",
++          "/tmp/lemmylevni116-evidence/B1/red/fixture"
++        ],
++        "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
++        "template_sha256": "a04beb57276270b8c382652ecf856fa7c4543f4cfd8626a2bd69b17ebef8b8ca",
++        "driver_sha256": "8b2013616f4e97a3a0b8fc7f9a4979099c9ecbfbdf10de0f9014c55c999a2de0",
++        "fixture_sha256": "9421d84018115b086cfc05c542fa2e3312043cb0bafffcdee57ed34a9735c9b1",
++        "compile_exit_code": 0,
++        "cases": [
++          {
++            "category": "normal",
++            "target": "dx-shutdown",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193666 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown",
++            "mode": "exit-state",
++            "exit_code": 1,
++            "stdout": "OBS 3134193666 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown",
++            "mode": "exit-rtl",
++            "exit_code": 1,
++            "stdout": "OBS 3134193666 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown1",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 1 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown1",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193676 1 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown1",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-shutdown1",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown1",
++            "mode": "exit-state",
++            "exit_code": 1,
++            "stdout": "OBS 3134193676 1 1 1 0 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown1",
++            "mode": "exit-rtl",
++            "exit_code": 1,
++            "stdout": "OBS 3134193676 1 1 1 0 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown1",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-shutdown1",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 2 1 1 1 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193681 2 1 1 1 1 1 1 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-null",
++            "exit_code": 0,
++            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-unknown",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-empty-native",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "dx-release",
++            "mode": "normal-stale",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 0 0 0 1 1 1\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-state",
++            "exit_code": 1,
++            "stdout": "OBS 1 2 1 1 0 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
++            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-rtl",
++            "exit_code": 1,
++            "stdout": "OBS 1 2 1 1 0 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
++            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-missing",
++            "exit_code": 1,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-mismatch",
++            "exit_code": 1,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-null",
++            "exit_code": 1,
++            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-unknown",
++            "exit_code": 1,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-empty-native",
++            "exit_code": 1,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "dx-release",
++            "mode": "exit-blocked",
++            "exit_code": 1,
++            "stdout": "OBS 1 2 1 1 0 1 2 1 0 0 0 1 1 1 1\nWIN32 0 0 0\n",
++            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL Release did not complete while provider mutex was held\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193667 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown",
++            "mode": "exit-state",
++            "exit_code": 1,
++            "stdout": "OBS 3134193667 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown",
++            "mode": "exit-rtl",
++            "exit_code": 1,
++            "stdout": "OBS 3134193667 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown1",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 4 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown1",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193669 4 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown1",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-shutdown1",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown1",
++            "mode": "exit-state",
++            "exit_code": 1,
++            "stdout": "OBS 3134193669 4 1 1 0 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown1",
++            "mode": "exit-rtl",
++            "exit_code": 1,
++            "stdout": "OBS 3134193669 4 1 1 0 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown1",
++            "mode": "exit-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-shutdown1",
++            "mode": "exit-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-success",
++            "exit_code": 0,
++            "stdout": "OBS 1 5 1 1 1 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-error",
++            "exit_code": 0,
++            "stdout": "OBS 3134193665 5 1 1 1 1 1 1 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-missing",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-null",
++            "exit_code": 0,
++            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-unknown",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-empty-native",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "normal",
++            "target": "vk-release",
++            "mode": "normal-stale",
++            "exit_code": 0,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 0 0 0 1 1 1\nWIN32 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-state",
++            "exit_code": 1,
++            "stdout": "OBS 1 5 1 1 0 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
++            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-rtl",
++            "exit_code": 1,
++            "stdout": "OBS 1 5 1 1 0 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
++            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-missing",
++            "exit_code": 1,
++            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-mismatch",
++            "exit_code": 1,
++            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-null",
++            "exit_code": 1,
++            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-unknown",
++            "exit_code": 1,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-empty-native",
++            "exit_code": 1,
++            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 0 0 0\n",
++            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "exit",
++            "target": "vk-release",
++            "mode": "exit-blocked",
++            "exit_code": 1,
++            "stdout": "OBS 1 5 1 1 0 1 2 1 0 0 0 1 1 1 1\nWIN32 0 0 0\n",
++            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL Release did not complete while provider mutex was held\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
++          },
++          {
++            "category": "daniel",
++            "target": "daniel",
++            "mode": "absent-null",
++            "exit_code": 0,
++            "stdout": "OBS 1 1 0 1 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "daniel",
++            "target": "daniel",
++            "mode": "absent-typed",
++            "exit_code": 0,
++            "stdout": "OBS 3134193669 1 0 0 0\n",
++            "stderr": ""
++          },
++          {
++            "category": "daniel",
++            "target": "daniel",
++            "mode": "mismatch",
++            "exit_code": 0,
++            "stdout": "OBS 3134193665 1 0 0 1\n",
++            "stderr": ""
++          },
++          {
++            "category": "daniel",
++            "target": "daniel",
++            "mode": "active",
++            "exit_code": 0,
++            "stdout": "OBS 3134193681 1 1 1 1\n",
++            "stderr": ""
++          }
++        ],
++        "equivalence": [],
++        "windows_executed": false,
++        "gpu_executed": false,
++        "game_executed": false
++      }
++    },
++    {
++      "path": "source-review.json",
++      "bytes": 2066,
++      "sha256": "dcaf2faaf6403c4a3533779d41827291654bc36f868361d87a5c1acefacb44dc",
++      "data": {
++        "accepted": "1c408a030db862894eff06526803f7a72e9069f5",
++        "pinned": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++        "projected_source_byte_equal": true,
++        "unchanged": {
++          "IFGNvngx* Nvngx_FG::getProvider()": "2a6bfc18159f5215d9de6b709f57b0831434316885b6d7267b299dc8eeafcda4",
++          "std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(const NVSDK_NGX_Handle* handle)": "e7829426a6b8da728d12a170cc2cedfc39992634aba3cdc9fc3eb131813e71eb",
++          "NVSDK_NGX_Handle* Nvngx_FG::registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle)": "5c173f8716552400c6ade938e2a2a397c62cb5215ad5ab0a458d7f01fb895968",
++          "NVSDK_NGX_Result Nvngx_FG::D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)": "85f9c1327eed662e3682b3445c4782b36004da72cca312a9a407f79341bfe8c2"
++        },
++        "changed": [
++          {
++            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
++            "before": "1b09f2972811695eca5607d74b28f57e233c196cffd3c957561955f1bc0287d1",
++            "after": "ccde48efefe8eebc1f7da9dd16c617777b9f3fb38435e5dea747cf700ff52c7e"
++          },
++          {
++            "path": "tests/custom_fg_runtime.cpp.in",
++            "before": "8b7608f2980a6fe58d11fe58b54fad118dfeb33f450fd70882f08ab52263de68",
++            "after": "961ff0eff92c6f28df4d3c152c297830fe20c3dc220408c82d2778dd4e880b12"
++          },
++          {
++            "path": "tests/nvngx_process_exit.cpp.in",
++            "before": null,
++            "after": "a04beb57276270b8c382652ecf856fa7c4543f4cfd8626a2bd69b17ebef8b8ca"
++          },
++          {
++            "path": "tests/test_nvngx_process_exit.py",
++            "before": null,
++            "after": "8b2013616f4e97a3a0b8fc7f9a4979099c9ecbfbdf10de0f9014c55c999a2de0"
++          },
++          {
++            "path": "tests/test_xess_supplied22.py",
++            "before": "fba0d86dc0254710edad55f95d84776b3d7a82eb55261faab5ef707864d7d372",
++            "after": "be98385ce4f0e36706a8c233d699f191c72ceae09caf439e83bcfd7cf5c19ff5"
++          },
++          {
++            "path": "tests/xess_supplied22.cpp.in",
++            "before": "75087f8d6998638a4f8143d35c3db6bcceffb49730752f7c36609e683e16f100",
++            "after": "dd745f94f728408bd190b0006942fad69007942960f2f19fbd6c18eeba39233a"
++          }
++        ]
++      }
++    },
++    {
++      "path": "xess-supplied/results.json",
++      "bytes": 1619,
++      "sha256": "df123010dea8c48ca9538bcb4d9fdb5957229a70a15ba7403e1efa94351bfaee",
++      "data": {
++        "passed": true,
++        "cases": [
++          {
++            "case": "fg-required-hud",
++            "exit_code": 0
++          },
++          {
++            "case": "capability",
++            "exit_code": 0
++          },
++          {
++            "case": "nulls",
++            "exit_code": 0
++          },
++          {
++            "case": "uninitialized",
++            "exit_code": 0
++          },
++          {
++            "case": "release",
++            "exit_code": 0
++          },
++          {
++            "case": "closing",
++            "exit_code": 0
++          },
++          {
++            "case": "recreate",
++            "exit_code": 0
++          },
++          {
++            "case": "supplied",
++            "exit_code": 0
++          },
++          {
++            "case": "fallbacks",
++            "exit_code": 0
++          },
++          {
++            "case": "two-contexts",
++            "exit_code": 0
++          },
++          {
++            "case": "contention",
++            "exit_code": 0
++          },
++          {
++            "case": "owners",
++            "exit_code": 0
++          },
++          {
++            "case": "nvfree",
++            "exit_code": 0
++          },
++          {
++            "case": "mixed-api",
++            "exit_code": 0
++          },
++          {
++            "case": "resource-flags",
++            "exit_code": 0
++          },
++          {
++            "case": "producer-lifetime",
++            "exit_code": 0
++          },
++          {
++            "case": "collision-fg-first",
++            "exit_code": 0
++          },
++          {
++            "case": "collision-local-first",
++            "exit_code": 0
++          },
++          {
++            "case": "borrowed-create-reentry",
++            "exit_code": 0
++          },
++          {
++            "case": "owned-create-publication",
++            "exit_code": 0
++          }
++        ],
++        "asan_options": "detect_leaks=0",
++        "compiled_fixture_sha256": "fc9c1b3d3eb7ad1ef5b00c65e387f1431fb64306573b55dec94f8fb000a3c36c",
++        "scope": "Production XeSS inputs, native NGX public routing, FG proxy registry and SDK structures. COM, GPU, inner SR execution and vendor SDK calls are modeled."
++      }
++    }
++  ],
++  "raw_files": [
++    {
++      "path": "cross-check.py",
++      "bytes": 4288,
++      "sha256": "400d15d120277ce8ffaad5d65690e8a62765778631d16d55868f0b3be1503104"
++    },
++    {
++      "path": "cross-compile.json",
++      "bytes": 2833,
++      "sha256": "cd7876a39c9dd8d2d5547a19ac54e68668d0deb13182e9cd956fd802d481145b"
++    },
++    {
++      "path": "cross-compile.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "cross-official-preflight.log",
++      "bytes": 612,
++      "sha256": "cb62eea5b7b81125d9bb68f57c0f2204749e0b9b200363c4755e110ad9c9d601"
++    },
++    {
++      "path": "cross-preflight.log",
++      "bytes": 394,
++      "sha256": "c1c04e50ddbff3f973012827cf1ddd49850563ee2dc8d8e608d6b5dab50a040e"
++    },
++    {
++      "path": "cross-summary.log",
++      "bytes": 57,
++      "sha256": "e9f728c5afcdeba1c678d52ef1ec6f7c040842407f448fba3c696ee11dc242c6"
++    },
++    {
++      "path": "custom-fg/active-vulkan.log",
++      "bytes": 30,
++      "sha256": "facc0016f599f2049001a868511e4addd230b6954b6d245d37771ebc85e848e5"
++    },
++    {
++      "path": "custom-fg/after-init.log",
++      "bytes": 27,
++      "sha256": "9b288775ea5eff1c50ac7f9b3e7b77d0cdf9211ba603a186e8f2212bbdd91b44"
++    },
++    {
++      "path": "custom-fg/api-specific-init.log",
++      "bytes": 34,
++      "sha256": "4fe85c3253e7cc2d07299a9602e8bfda166785a0ab94dc14f063a7c4ba6bb117"
++    },
++    {
++      "path": "custom-fg/capacity-five.log",
++      "bytes": 30,
++      "sha256": "469d8c16c7d7b526d4fa156f12981198a580787841a7c09b9c11f9071be51fd2"
++    },
++    {
++      "path": "custom-fg/capacity-missing.log",
++      "bytes": 33,
++      "sha256": "c587917b062f8c4e243ae18b2a17da3fbb390c85312325dd28ef813b5d4beb73"
++    },
++    {
++      "path": "custom-fg/capacity-negative.log",
++      "bytes": 34,
++      "sha256": "2efdfca40da56d21ea7b3ccf6f6476de9178fd82ae36d4e99057067f1279b18b"
++    },
++    {
++      "path": "custom-fg/capacity-no-export.log",
++      "bytes": 35,
++      "sha256": "08b44e7156425bcc998d7f1e724df5f64a00c4d0c89ccacdf561bd64f748d893"
++    },
++    {
++      "path": "custom-fg/capacity-populate-fails.log",
++      "bytes": 40,
++      "sha256": "896ad4c2503062abd4266b9f7911fbb5ae348390de899411c2ad5f1114fd7225"
++    },
++    {
++      "path": "custom-fg/capacity-three.log",
++      "bytes": 31,
++      "sha256": "6c0dc14f1a5aefe715ee2d2ebd17e98631c9ba383bddf8c93917cefeea029a33"
++    },
++    {
++      "path": "custom-fg/capacity-unsigned.log",
++      "bytes": 34,
++      "sha256": "356bc3078c1bb271993a6ea864e041bcd768e4256b04aaeb01bc7db068dc948f"
++    },
++    {
++      "path": "custom-fg/capacity-zero.log",
++      "bytes": 30,
++      "sha256": "04c88d7269a27412e4ea671522e55e06d6ef5340d1038bf59537e0cb0eb65d0f"
++    },
++    {
++      "path": "custom-fg/compile.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/custom_fg_runtime.cpp",
++      "bytes": 134983,
++      "sha256": "d98df068f4d7c5a638e6cde93dfed96668258a19b7ff8653aa1de14aeeb34bd9"
++    },
++    {
++      "path": "custom-fg/daniel-current-settings.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/daniel-no-fallback.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/daniel-settings-concurrent.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/daniel-settings-stale.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/daniel-stale-provider.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/dx-init-ext-only.log",
++      "bytes": 33,
++      "sha256": "c043150090be8d3048b6f0e364efea488887d19baea60b6bc1dbeeaeaadb8a04"
++    },
++    {
++      "path": "custom-fg/dx-init-only.log",
++      "bytes": 29,
++      "sha256": "b99f3eb39945e03d79fa80a4fd44221a531f008b9580f70b4231f13b0516962a"
++    },
++    {
++      "path": "custom-fg/dx-selected-vulkan-only.log",
++      "bytes": 40,
++      "sha256": "7291da6996850ea889a44f297ab99b176313d6d3f8efe590cc908fa653b2b5fa"
++    },
++    {
++      "path": "custom-fg/existing-provider-init.log",
++      "bytes": 39,
++      "sha256": "0c64936bb96748ecafffb87a4e6b511f4d350811c42750c3b509ad804ad4bef2"
++    },
++    {
++      "path": "custom-fg/failed-init.log",
++      "bytes": 28,
++      "sha256": "0264a382a367fddc78675620dcff852ea0180f895b4aad29ff18f069938a4a01"
++    },
++    {
++      "path": "custom-fg/forwarding.log",
++      "bytes": 27,
++      "sha256": "ca4e7cefe438942da7cbb61e15cb609fa4c338761481fac971486a5ffe1de464"
++    },
++    {
++      "path": "custom-fg/init-argument-forwarding.log",
++      "bytes": 41,
++      "sha256": "434ce37071a765268499bd202e47611b4d0e568cde9accfdf2f3f1c29e5e8755"
++    },
++    {
++      "path": "custom-fg/no-reset-recursion.log",
++      "bytes": 35,
++      "sha256": "d4f17e444d17b4bdc428d67eed4137156196f78297921bd42056ddd4563de1b9"
++    },
++    {
++      "path": "custom-fg/optional-D3D12-GetFeatureRequirements.log",
++      "bytes": 54,
++      "sha256": "63439484bfaebc0c93495deca5dbc32522c19ff13d0045f25f6c7ad93e355791"
++    },
++    {
++      "path": "custom-fg/optional-D3D12-PopulateParameters_Impl.log",
++      "bytes": 55,
++      "sha256": "77905e3c9a67baa18142fc2a80721e522e14250a950027cfd0ef496ca0f0a157"
++    },
++    {
++      "path": "custom-fg/optional-VULKAN-GetFeatureRequirements.log",
++      "bytes": 55,
++      "sha256": "666ea796762840d28c157229c022525411bf47edfb2f3b877d41be51544a952c"
++    },
++    {
++      "path": "custom-fg/optional-VULKAN-PopulateParameters_Impl.log",
++      "bytes": 56,
++      "sha256": "0ffe5ae8ca27f1f43971013dc2259636c207fddb057c6b00917055cf3308d608"
++    },
++    {
++      "path": "custom-fg/partial-D3D12-CreateFeature.log",
++      "bytes": 44,
++      "sha256": "d1d65de7426c9465ed71b2d4a2490aeccc24552255673c5052357ae623c85e85"
++    },
++    {
++      "path": "custom-fg/partial-D3D12-EvaluateFeature.log",
++      "bytes": 46,
++      "sha256": "0e635a9332622f28af76e77498f8aaf312fcc2552829fd6b30ed07ffefcae082"
++    },
++    {
++      "path": "custom-fg/partial-D3D12-GetScratchBufferSize.log",
++      "bytes": 51,
++      "sha256": "204f5219d554ff83a097085f7d5d8860fedc89ff4450c92e39481bd40036d370"
++    },
++    {
++      "path": "custom-fg/partial-D3D12-Init.log",
++      "bytes": 35,
++      "sha256": "975c35cc5a614b165ec2efda4c718086c0c20708f4ecfd3898994f165405adef"
++    },
++    {
++      "path": "custom-fg/partial-D3D12-ReleaseFeature.log",
++      "bytes": 45,
++      "sha256": "c9b6e12f81f28311ab314ab114058fb9fe1ab158aff07e89d4d9cd9742fc917f"
++    },
++    {
++      "path": "custom-fg/partial-D3D12-Shutdown.log",
++      "bytes": 39,
++      "sha256": "40967ae11f59c6dbadd12e9f44d78143aff62f5045cada26131663457d3fd605"
++    },
++    {
++      "path": "custom-fg/partial-VULKAN-CreateFeature.log",
++      "bytes": 45,
++      "sha256": "3cdd7b41801179dc73e678179dbc046a4ade6e1f7bab16d6b24fb217f0873594"
++    },
++    {
++      "path": "custom-fg/partial-VULKAN-EvaluateFeature.log",
++      "bytes": 47,
++      "sha256": "704fce5dc89557a0b6f6ae641b8fada5bb8d06ef91fb79a1a5a893d6f571e7a9"
++    },
++    {
++      "path": "custom-fg/partial-VULKAN-GetScratchBufferSize.log",
++      "bytes": 52,
++      "sha256": "ac4f32f4f958de9a884a7c99eb845ed4bac715b30994252dda5476fb58956c1a"
++    },
++    {
++      "path": "custom-fg/partial-VULKAN-Init.log",
++      "bytes": 36,
++      "sha256": "1b53ef8c8f814648c14b46985682fcfce2e743318458fdc0ec8b9e7767917579"
++    },
++    {
++      "path": "custom-fg/partial-VULKAN-ReleaseFeature.log",
++      "bytes": 46,
++      "sha256": "3a7a576124e1ea6ec92f48ca1a87b33fe2a08bc7a3d97bd1112a5521aabd06ed"
++    },
++    {
++      "path": "custom-fg/partial-VULKAN-Shutdown.log",
++      "bytes": 40,
++      "sha256": "c1e3f6b701f368fa692346557325ede5f2b1ddd86ed6ad081f502f1d3ccda0e1"
++    },
++    {
++      "path": "custom-fg/results.json",
++      "bytes": 13383,
++      "sha256": "3dc3ebc9933eabe809fd8d3206d6a28516121dc29ba3cf7e7c64664d49dc3d09"
++    },
++    {
++      "path": "custom-fg/retry-missing.log",
++      "bytes": 30,
++      "sha256": "c672b97f78805a9c518c6baa0919d3c0e4226c6dee540ff1e1e4c0898064e26b"
++    },
++    {
++      "path": "custom-fg/retry-populate-fails.log",
++      "bytes": 37,
++      "sha256": "e1253632e7a6591fa7f908bf1a115817b01ba12fd3ff7dd1e93564e43d6b853b"
++    },
++    {
++      "path": "custom-fg/shutdown-needs-device.log",
++      "bytes": 38,
++      "sha256": "610781063344d589309d8875c93598634f9f55e7ac911a2a89d085eba4939cae"
++    },
++    {
++      "path": "custom-fg/shutdown1-fallback.log",
++      "bytes": 35,
++      "sha256": "d425b50f7646e4b8b1120cb10c45ebc9a71854089fa968dc11df6791b0521f40"
++    },
++    {
++      "path": "custom-fg/unloaded.log",
++      "bytes": 25,
++      "sha256": "a0123153382cecc742646ac6c8287d8858db0b9699fceaeb34ab468ebe07fc48"
++    },
++    {
++      "path": "custom-fg/vk-create-needs-device.log",
++      "bytes": 39,
++      "sha256": "4b61b5d8763bfbb05437cc2a014b326f53e0979c4ca207cc1abb5e7aeeeb0bcb"
++    },
++    {
++      "path": "custom-fg/vk-create1-fallback.log",
++      "bytes": 36,
++      "sha256": "ab51deaec2871d73d81e0960c6230a54ee6149b01ecc927d24dd02703b12fd95"
++    },
++    {
++      "path": "custom-fg/vk-ext-only.log",
++      "bytes": 28,
++      "sha256": "67766e58af72c8da00d0c4ee6bced1b0cf057e321ce276f4ace6228fc6254fbd"
++    },
++    {
++      "path": "custom-fg/vk-failed-init.log",
++      "bytes": 31,
++      "sha256": "366e4c74ee1ee264dd8a7c80c5c98407fe8d06ce683bb1e0222654c14a2dc8f5"
++    },
++    {
++      "path": "custom-fg/vk-init-ext2-only.log",
++      "bytes": 34,
++      "sha256": "0923cb91bd5d13abe398c6e093059fba3c021ade891e2fb777e077b1e5dae551"
++    },
++    {
++      "path": "custom-fg/vk-init-only.log",
++      "bytes": 29,
++      "sha256": "e42a032df65dffe2ca2d9571e99e4ad97b92c71012a0d415aa35aad966dab336"
++    },
++    {
++      "path": "custom-fg/vk-selected-dx-only.log",
++      "bytes": 36,
++      "sha256": "036c2c0ab31d0f6d8f4f68af3c4003a696d3d562931d68afb0d3e39f8292ad2c"
++    },
++    {
++      "path": "custom-fg/vulkan-only.log",
++      "bytes": 28,
++      "sha256": "68e81ca2bd5af9ba1e1b1ba1681ea05488ccba29170bdfdc5b379f66607799b1"
++    },
++    {
++      "path": "custom-fg/wrapper-availability-both.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-availability-dx-only.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-availability-partial.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-availability-unloaded.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-availability-vk-only.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-concurrent.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-create-failure.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-double-release.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-init-failure.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-native-dlss.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-native-fsr.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-null-create.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-opti.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-release-failure.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-repeat.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-reset-resize.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-dx12-stale.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-concurrent.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create-failure.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-concurrent.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-create-failure.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-double-release.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-init-failure.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-native-dlss.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-native-fsr.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-null-create.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-opti.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-release-failure.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-repeat.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-reset-resize.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-create1-stale.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-double-release.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-init-failure.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-native-dlss.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-native-fsr.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-null-create.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-opti.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-release-failure.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-repeat.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-reset-resize.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg/wrapper-vulkan-stale.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "custom-fg-summary.log",
++      "bytes": 4911,
++      "sha256": "9ea303c3de3bd2779ac6704a448a88f3bef8437aae8b7a1d9e34a123b229f595"
++    },
++    {
++      "path": "daniel-provider/compile.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "daniel-provider/provider-live-handle.log",
++      "bytes": 26,
++      "sha256": "7c5d649c0c7a2496b69c88b1cae3a666d204cec601ef41d154da5b825c464039"
++    },
++    {
++      "path": "daniel-provider/provider-pending-init.log",
++      "bytes": 27,
++      "sha256": "9de33ae70e3315d8470ed87ec8da2c4586de49cb24590336504b58d74c43863c"
++    },
++    {
++      "path": "daniel-provider/provider-terminal-failure.log",
++      "bytes": 31,
++      "sha256": "7d8a7568fcd2b3b092168456bb4e061efea46158e9e17bcb1b047a279a14c022"
++    },
++    {
++      "path": "daniel-provider/provider-terminal-success.log",
++      "bytes": 31,
++      "sha256": "e389f41c727843b864556559d19dc719755f4d301c2932d12d3d242970cad04f"
++    },
++    {
++      "path": "daniel-provider/provider-unstarted.log",
++      "bytes": 24,
++      "sha256": "3adb6bf0d3cc1398f3e2f00ad3bc4a3202c5064ccb9828cc829784a6cbffca4d"
++    },
++    {
++      "path": "daniel-provider/provider_validation.cpp",
++      "bytes": 58915,
++      "sha256": "73a1147a7cd5f5efc846f86f0943eeba3835bcb275ac0e49f6f636d50c1d4637"
++    },
++    {
++      "path": "daniel-provider/results.json",
++      "bytes": 3123,
++      "sha256": "8dd25cc457c72bf688e6335a4d9b7a9bf158b1eb788986b52b0e0981dfde4a43"
++    },
++    {
++      "path": "daniel-provider/session-live-handle.log",
++      "bytes": 25,
++      "sha256": "57d77ca85cb8e53e6654371f1fac2891a8eb3304ebfef9aa9b36e609b1cd9a5b"
++    },
++    {
++      "path": "daniel-provider/session-read-only.log",
++      "bytes": 23,
++      "sha256": "6e6501f87e5e4b931921c287550a99a6f42e2e47d6b25cbdb43be102787f2c76"
++    },
++    {
++      "path": "daniel-provider/session-revalidation.log",
++      "bytes": 26,
++      "sha256": "6490a157c35c766a17e7a6e85d00e7ad42a9a91bec8d0660539ba2327f0fb58b"
++    },
++    {
++      "path": "daniel-provider/session-terminal-failure.log",
++      "bytes": 30,
++      "sha256": "536d4bb563134641f5ac0945cf841c532048e59813019ff700ea6f4203933384"
++    },
++    {
++      "path": "daniel-provider/session-terminal-success.log",
++      "bytes": 30,
++      "sha256": "9889b0f1694c99f58f245d8b0341d4f5e78093f6b7cd367afdb2fc7e29319e66"
++    },
++    {
++      "path": "daniel-provider/session-wrong-device.log",
++      "bytes": 26,
++      "sha256": "37ab044d65fad12442d68b574a4d9f93bb24a70f2927aeb0a57e92a3fcb174d8"
++    },
++    {
++      "path": "daniel-provider-summary.log",
++      "bytes": 565,
++      "sha256": "7a0cc4c438c404d90bfc175edb3edf1813a3f2ecb1c8399b499db771e34399e8"
++    },
++    {
++      "path": "daniel-routes/compile.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "daniel-routes/direct-busy.log",
++      "bytes": 17,
++      "sha256": "497c84604ce6ed331454c8db2222a44859e1125440ba3ff8bbed180a71be4067"
++    },
++    {
++      "path": "daniel-routes/direct-custom-failure.log",
++      "bytes": 27,
++      "sha256": "37b946b496975326246ae2a380b07ef25a8b04172f4e88bfb578c0aa4d2c6c95"
++    },
++    {
++      "path": "daniel-routes/direct-custom.log",
++      "bytes": 19,
++      "sha256": "d0a368771ba9afd9e5f50ba2f066b7505ee0cf558accdef4e844cb908502da1a"
++    },
++    {
++      "path": "daniel-routes/direct-failure.log",
++      "bytes": 20,
++      "sha256": "813033bef8339a59c889b335c34d63816cc62a10433a2a05e813d007fb23b99c"
++    },
++    {
++      "path": "daniel-routes/direct-none.log",
++      "bytes": 17,
++      "sha256": "1d14cf180b731c71451e2174b89c667660b47892046f0932aebedd8844939c49"
++    },
++    {
++      "path": "daniel-routes/direct-success-exit.log",
++      "bytes": 25,
++      "sha256": "867ae427f79e4cab19b649685afd2f7e6278fdb919dc2c6ec0b92abb5daf61b5"
++    },
++    {
++      "path": "daniel-routes/direct-success.log",
++      "bytes": 20,
++      "sha256": "6d50dd801869aa8b088347788aaad771672497ec2629cdf7d32c7c602a26b388"
++    },
++    {
++      "path": "daniel-routes/direct-terminal-failure.log",
++      "bytes": 29,
++      "sha256": "b829aee9e22c528e56fc8e03295799c13409ed565ef7e8edd9ecf40d7848e19a"
++    },
++    {
++      "path": "daniel-routes/results.json",
++      "bytes": 3065,
++      "sha256": "71dd5c54009fe8e054836a042c253ca60484f557d9f020153f8a814784d57fbc"
++    },
++    {
++      "path": "daniel-routes/shutdown.cpp",
++      "bytes": 11229,
++      "sha256": "a0867e8c7a6370f687a7ece089f889572b9e8624f9b9fd53d58c17b2df768d05"
++    },
++    {
++      "path": "daniel-routes/typed-busy.log",
++      "bytes": 16,
++      "sha256": "dc56a3b39607915ccea4ce362ef0ac6e13fb4cfbd27d8e8c499146277028b094"
++    },
++    {
++      "path": "daniel-routes/typed-custom-failure.log",
++      "bytes": 26,
++      "sha256": "84c391f50b13f2fa8f5d387e1e93ac32da5e79b48921c91b7b83e6803a4e6af4"
++    },
++    {
++      "path": "daniel-routes/typed-custom.log",
++      "bytes": 18,
++      "sha256": "92153494267a3c7964f85dc3c605ade90ccbca4a0c4fdc5f7624cc4dee43da63"
++    },
++    {
++      "path": "daniel-routes/typed-failure.log",
++      "bytes": 19,
++      "sha256": "65ca29ee552e377d01b7f0f3a9ebd2df4775da5b5f23ac181ef221b7f96516bf"
++    },
++    {
++      "path": "daniel-routes/typed-none.log",
++      "bytes": 16,
++      "sha256": "0c7d2658aa69fa808ed88a8a0227b29e7bbb4615b867c076ce6f058f013a7bed"
++    },
++    {
++      "path": "daniel-routes/typed-success-exit.log",
++      "bytes": 24,
++      "sha256": "f185094202d640630779a6ffd5cd38faa7a7a4ace9b4a7be52976e2574e45c61"
++    },
++    {
++      "path": "daniel-routes/typed-success.log",
++      "bytes": 19,
++      "sha256": "a391ca3773c49ea9254144b9732afd64aade97bad235eeeaea3582f08dfc8eea"
++    },
++    {
++      "path": "daniel-routes/typed-terminal-failure.log",
++      "bytes": 28,
++      "sha256": "a6a81ee3529da03e5f50620e18e5d984ea40cda0c7eb6225b0f972ce3c6ca6a5"
++    },
++    {
++      "path": "daniel-routes/typed-wrong-device.log",
++      "bytes": 24,
++      "sha256": "f5607ebb10b663f9a7d561d5592946312ed28267256f59a7ecde4a3efaae6c35"
++    },
++    {
++      "path": "daniel-routes-summary.log",
++      "bytes": 1374,
++      "sha256": "36888a32157bab2289d4b565902659e36d7c970bfd9b4facf5cb4fa513cc9d7b"
++    },
++    {
++      "path": "fixture-compile-preflight/cases.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "fixture-compile-preflight/compile.log",
++      "bytes": 6346,
++      "sha256": "2dc6b7841743ba710ec246ce85bfd51e600b358ffd14633c44ec2dbed258d7a1"
++    },
++    {
++      "path": "fixture-compile-preflight/fixture.cpp",
++      "bytes": 36409,
++      "sha256": "de6acddda04581b082b6186ea04f00c8eecc4e9b99b657e1f566045cb01b2504"
++    },
++    {
++      "path": "fixture-compile-preflight/results.json",
++      "bytes": 5307,
++      "sha256": "07c5e04e23f29e5e25e0b15b9522e0e081c137bc03b41201b7335ef40f219688"
++    },
++    {
++      "path": "green/cases.log",
++      "bytes": 5715,
++      "sha256": "fc64a710349755550acc3fa6652254f0004916cde679b6c4b449ca33a052cbdd"
++    },
++    {
++      "path": "green/compile.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "green/fixture.cpp",
++      "bytes": 37243,
++      "sha256": "4de5d34064a0333c82a875d6def02ee1deba5a655e124576cb35ef6245738ca5"
++    },
++    {
++      "path": "green/results.json",
++      "bytes": 24357,
++      "sha256": "ab1e6d40ef3f945075adb87dc21b00266720d9a594dc7e53bba2c83e2cd8fc57"
++    },
++    {
++      "path": "green-summary.log",
++      "bytes": 42,
++      "sha256": "09c9c0be7789155e186b5197c4ebc1e1c23962010b0883c7a5fc51e4853b217d"
++    },
++    {
++      "path": "red/cases.log",
++      "bytes": 9268,
++      "sha256": "f62a93a51404c8ae8f26afba20039102c8ff6e7c8b9374819b0d8d03421df66c"
++    },
++    {
++      "path": "red/compile.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "red/fixture.cpp",
++      "bytes": 36392,
++      "sha256": "9421d84018115b086cfc05c542fa2e3312043cb0bafffcdee57ed34a9735c9b1"
++    },
++    {
++      "path": "red/results.json",
++      "bytes": 23894,
++      "sha256": "35b58636624d9f6b099ea68a8d324140dd6d6c1a753b5ec0f781d5bac3a7053e"
++    },
++    {
++      "path": "source-review.json",
++      "bytes": 2066,
++      "sha256": "dcaf2faaf6403c4a3533779d41827291654bc36f868361d87a5c1acefacb44dc"
++    },
++    {
++      "path": "xess-supplied/borrowed-create-reentry.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/capability.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/closing.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/collision-fg-first.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/collision-local-first.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/contention.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/d3d12.h",
++      "bytes": 54,
++      "sha256": "d69a8a382e34e075496251584d2969bfaa604781e402020eb928df92d6453b20"
++    },
++    {
++      "path": "xess-supplied/fallbacks.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/fg-required-hud.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/mixed-api.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/nulls.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/nvfree.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/owned-create-publication.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/owners.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/producer-lifetime.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/recreate.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/release.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/resource-flags.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/results.json",
++      "bytes": 1619,
++      "sha256": "df123010dea8c48ca9538bcb4d9fdb5957229a70a15ba7403e1efa94351bfaee"
++    },
++    {
++      "path": "xess-supplied/supplied.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/two-contexts.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/uninitialized.log",
++      "bytes": 0,
++      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    },
++    {
++      "path": "xess-supplied/xess.cpp",
++      "bytes": 114435,
++      "sha256": "fc9c1b3d3eb7ad1ef5b00c65e387f1431fb64306573b55dec94f8fb000a3c36c"
++    },
++    {
++      "path": "xess-supplied-summary.log",
++      "bytes": 335,
++      "sha256": "6fa36ac7963d0b5dbe18c998c4af126c13acd69b1c28f148a5222d4ef267c33a"
++    }
++  ],
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false
++}
+diff --git a/tests/custom_fg_runtime.cpp.in b/tests/custom_fg_runtime.cpp.in
+index 3f55f79acc2462c8d35a594f088ca10fb4ffc5a8..ec9055d1f3a8fc16cdb7db58ba28a1146c0b83c4 100644
+--- a/tests/custom_fg_runtime.cpp.in
++++ b/tests/custom_fg_runtime.cpp.in
+@@ -25,9 +25,16 @@
+ #define NVSDK_CONV
+ #define SAFE_RELEASE(p) do { p = nullptr; } while (false)
+ using HMODULE = void*;
++using BOOLEAN = unsigned char;
++#define NTAPI
++constexpr BOOLEAN FALSE = 0;
+ unsigned long GetLastError() { return 1114; }
+ bool FreeLibrary(HMODULE) { return true; }
+ void* GetProcAddress(HMODULE, const char*);
++struct KernelBaseProxy {
++    static auto GetModuleHandleW_() { return +[](const wchar_t*) -> HMODULE { return nullptr; }; }
++    static auto GetProcAddress_() { return &GetProcAddress; }
++};
+ constexpr int LOAD_WITH_ALTERED_SEARCH_PATH = 8;
+ enum API { NotSelected, DX11, DX12, Vulkan, DX9, OpenGL };
+ enum class FGNvngxReplacement { None, Nukems, Arturs, FFX, Combo, Custom, Daniel };
+@@ -110,6 +117,7 @@ struct State {
+     Quirks gameQuirks;
+     FGInput activeFgInput = FGInput::NoFG;
+     ID3D12Device* currentD3D12Device = nullptr;
++    bool isShuttingDown = false;
+     static State& Instance() { static State instance; return instance; }
+ };
+ struct NVSDK_NGX_Parameter {
+diff --git a/tests/nvngx_process_exit.cpp.in b/tests/nvngx_process_exit.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ba6fa8c50bac003d7d2c24bb02f6d1775f24ed6
+--- /dev/null
++++ b/tests/nvngx_process_exit.cpp.in
+@@ -0,0 +1,422 @@
++#include <array>
++#include <chrono>
++#include <condition_variable>
++#include <cstdint>
++#include <cstring>
++#include <cwchar>
++#include <iostream>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <shared_mutex>
++#include <string>
++#include <string_view>
++#include <thread>
++#include <nvsdk_ngx.h>
++
++using namespace std::literals;
++using BOOLEAN = unsigned char;
++#define NTAPI
++constexpr BOOLEAN FALSE = 0;
++using HMODULE = void*;
++using FARPROC = void(*)();
++HMODULE GetModuleHandleW(const wchar_t*);
++FARPROC GetProcAddress(HMODULE, const char*);
++struct KernelBaseProxy {
++    // @KERNEL_PROXY@
++};
++
++struct ID3D12Device {};
++struct ID3D12GraphicsCommandList;
++struct IDXGIAdapter;
++struct VkDevice_T {};
++using VkDevice = VkDevice_T*;
++using VkInstance = struct VkInstance_T*;
++using VkPhysicalDevice = struct VkPhysicalDevice_T*;
++using VkCommandBuffer = struct VkCommandBuffer_T*;
++using PFN_vkGetInstanceProcAddr = void(*)();
++using PFN_vkGetDeviceProcAddr = void(*)();
++struct feature_version {
++    unsigned major = 0, minor = 0, patch = 0, reserved = 0;
++};
++
++// @PROVIDER_ENUM@
++struct State {
++    // @STATE_FIELDS@
++    static State& Instance() { static State state; return state; }
++};
++struct Config {
++    struct Setting { void set_volatile_value(FGNvngxReplacement) { std::abort(); } } FGNvngxReplacement;
++    static Config* Instance() { static Config config; return &config; }
++};
++#define LOG_WARN(...)
++#define LOG_ERROR(...)
++namespace std { template<class... T> string format(const char* text, T...) { return text; } }
++enum class ImGuiToastType { Warning, Error };
++namespace ImGui {
++struct Toast { ImGuiToastType type; int duration; const char* message; };
++void InsertNotification(Toast) { std::abort(); }
++}
++
++// @IFG@
++
++constexpr auto success = NVSDK_NGX_Result_Success;
++constexpr auto fail = NVSDK_NGX_Result_Fail;
++constexpr auto invalid = NVSDK_NGX_Result_FAIL_InvalidParameter;
++constexpr auto notFound = NVSDK_NGX_Result_FAIL_FeatureNotFound;
++constexpr auto unsupported = NVSDK_NGX_Result_FAIL_FeatureNotSupported;
++constexpr std::array providerErrors{NVSDK_NGX_Result_FAIL_PlatformError, NVSDK_NGX_Result_FAIL_OutOfDate,
++                                    NVSDK_NGX_Result_FAIL_Denied, NVSDK_NGX_Result_FAIL_FeatureAlreadyExists,
++                                    NVSDK_NGX_Result_FAIL_InvalidParameter, NVSDK_NGX_Result_FAIL_FeatureNotSupported};
++constexpr std::array entryNames{"dx-shutdown"sv, "dx-shutdown1"sv, "dx-release"sv,
++                                "vk-shutdown"sv, "vk-shutdown1"sv, "vk-release"sv};
++struct Calls {
++    int method = -1, count = 0, types = 0, validation = 0;
++    const void* argument = nullptr;
++    bool returnError = false;
++} calls;
++
++struct ProviderBoundary : IFGNvngx {
++    const FGNvngxReplacement type;
++    explicit ProviderBoundary(FGNvngxReplacement type) : type(type) {}
++    FGNvngxReplacement getType() override { ++calls.types; return type; }
++    bool isDx12Available() override { return true; }
++    bool isVulkanAvailable() override { return true; }
++    int getMaxFakeFramesCount() override { std::abort(); }
++    NVSDK_NGX_Result Forward(int method, const void* argument = nullptr) {
++        ++calls.count;
++        calls.method = method;
++        calls.argument = argument;
++        return calls.returnError ? providerErrors.at(method) : success;
++    }
++    NVSDK_NGX_Result D3D12_Shutdown() override { return Forward(0); }
++    NVSDK_NGX_Result D3D12_Shutdown1(ID3D12Device* device) override { return Forward(1, device); }
++    NVSDK_NGX_Result D3D12_ReleaseFeature(NVSDK_NGX_Handle* handle) override { return Forward(2, handle); }
++    NVSDK_NGX_Result VULKAN_Shutdown() override { return Forward(3); }
++    NVSDK_NGX_Result VULKAN_Shutdown1(VkDevice device) override { return Forward(4, device); }
++    NVSDK_NGX_Result VULKAN_ReleaseFeature(NVSDK_NGX_Handle* handle) override { return Forward(5, handle); }
++    NVSDK_NGX_Result D3D12_Init(unsigned long long, const wchar_t*, ID3D12Device*,
++                               const NVSDK_NGX_FeatureCommonInfo*, NVSDK_NGX_Version) override { std::abort(); }
++    NVSDK_NGX_Result D3D12_Init_Ext(unsigned long long, const wchar_t*, ID3D12Device*, NVSDK_NGX_Version,
++                                   const NVSDK_NGX_FeatureCommonInfo*) override { std::abort(); }
++    NVSDK_NGX_Result D3D12_GetScratchBufferSize(NVSDK_NGX_Feature, const NVSDK_NGX_Parameter*,
++                                               size_t*) override { std::abort(); }
++    NVSDK_NGX_Result D3D12_CreateFeature(ID3D12GraphicsCommandList*, NVSDK_NGX_Feature,
++                                        NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**) override { std::abort(); }
++    NVSDK_NGX_Result D3D12_GetFeatureRequirements(IDXGIAdapter*, const NVSDK_NGX_FeatureDiscoveryInfo*,
++                                                  NVSDK_NGX_FeatureRequirement*) override { std::abort(); }
++    NVSDK_NGX_Result D3D12_EvaluateFeature(ID3D12GraphicsCommandList*, const NVSDK_NGX_Handle*,
++                                           NVSDK_NGX_Parameter*, PFN_NVSDK_NGX_ProgressCallback) override { std::abort(); }
++    NVSDK_NGX_Result D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter*) override { std::abort(); }
++};
++struct Nvngx_FFX : ProviderBoundary { Nvngx_FFX() : ProviderBoundary(FGNvngxReplacement::FFX) {} };
++struct Nvngx_Nukems : ProviderBoundary { Nvngx_Nukems() : ProviderBoundary(FGNvngxReplacement::Nukems) {} };
++struct Nvngx_Arturs : ProviderBoundary { Nvngx_Arturs() : ProviderBoundary(FGNvngxReplacement::Arturs) {} };
++struct Nvngx_Combo : ProviderBoundary { Nvngx_Combo() : ProviderBoundary(FGNvngxReplacement::Combo) {} };
++struct Nvngx_Custom : ProviderBoundary {
++    explicit Nvngx_Custom(const std::string&) : ProviderBoundary(FGNvngxReplacement::Custom) {}
++};
++struct Nvngx_Daniel : ProviderBoundary {
++    Nvngx_Daniel() : ProviderBoundary(FGNvngxReplacement::Daniel) {}
++    NVSDK_NGX_Result D3D12_ValidateShutdown(ID3D12Device* device, const void** identity) {
++        ++calls.validation;
++        calls.argument = device;
++        if (identity) *identity = this;
++        return NVSDK_NGX_Result_FAIL_Denied;
++    }
++};
++struct Nvngx_FG {
++    // @FG_DECLARATIONS@
++};
++
++// @PRODUCTION@
++
++struct Loader {
++    bool modulePresent = true;
++    FARPROC exported = nullptr;
++    BOOLEAN value = 0;
++    int moduleCalls = 0, procCalls = 0, rtlCalls = 0, alternateCalls = 0;
++    bool argumentsValid = true;
++} loader;
++
++HMODULE GetModuleHandleW(const wchar_t* name) {
++    ++loader.moduleCalls;
++    loader.argumentsValid &= std::wcscmp(name, L"ntdll.dll") == 0;
++    return loader.modulePresent ? &loader : nullptr;
++}
++FARPROC GetProcAddress(HMODULE module, const char* name) {
++    ++loader.procCalls;
++    loader.argumentsValid &= module == (loader.modulePresent ? &loader : nullptr) &&
++                             std::strcmp(name, "RtlDllShutdownInProgress") == 0;
++    return module ? loader.exported : nullptr;
++}
++BOOLEAN NTAPI RtlShutdown() { ++loader.rtlCalls; return loader.value; }
++BOOLEAN NTAPI OtherRtlShutdown() { ++loader.alternateCalls; return 0; }
++
++bool passed = true;
++void Check(bool condition, const char* evidence) {
++    if (!condition) {
++        std::cerr << "FAIL " << evidence << '\n';
++        passed = false;
++    }
++}
++using LockCounts = std::array<int, 3>;
++struct LockObservation {
++    pthread_mutex_t* provider = nullptr;
++    pthread_mutex_t* registry = nullptr;
++    void* handle = nullptr;
++    LockCounts counts{};
++    std::mutex gate;
++    std::condition_variable changed;
++    bool attemptedProvider = false, finished = false;
++};
++thread_local LockObservation* observation = nullptr;
++
++extern "C" int __real_pthread_mutex_lock(pthread_mutex_t*);
++extern "C" int __real_pthread_rwlock_wrlock(pthread_rwlock_t*);
++extern "C" int __wrap_pthread_mutex_lock(pthread_mutex_t* mutex) {
++    if (observation && mutex == observation->provider) {
++        ++observation->counts[0];
++        {
++            std::lock_guard lock(observation->gate);
++            observation->attemptedProvider = true;
++        }
++        observation->changed.notify_one();
++    }
++    if (observation && mutex == observation->registry) ++observation->counts[1];
++    return __real_pthread_mutex_lock(mutex);
++}
++extern "C" int __wrap_pthread_rwlock_wrlock(pthread_rwlock_t* mutex) {
++    if (observation && mutex == observation->handle) ++observation->counts[2];
++    return __real_pthread_rwlock_wrlock(mutex);
++}
++
++void CheckLoader(int resolutions, int probes) {
++    Check(loader.argumentsValid, "loader argument identity");
++    Check(loader.moduleCalls == resolutions && loader.procCalls == resolutions, "loader resolutions");
++    Check(loader.rtlCalls == probes, "Rtl probes");
++    Check(loader.alternateCalls == 0, "resolved function pointer cache");
++}
++
++#if HAS_PROCESS_EXIT_HELPER
++void Helper(std::string_view test) {
++    auto& state = State::Instance();
++    loader.modulePresent = test != "module-missing";
++    if (test != "symbol-missing") loader.exported = reinterpret_cast<FARPROC>(&RtlShutdown);
++    if (test == "state-short-circuit") {
++        state.isShuttingDown = true;
++        Check(IsProcessExiting(), "state true on first call");
++        CheckLoader(1, 0);
++        state.isShuttingDown = false;
++        Check(!IsProcessExiting(), "state false uses cached Rtl");
++        CheckLoader(1, 1);
++    } else if (test == "symbol-present") {
++        Check(!IsProcessExiting(), "Rtl zero is false");
++        loader.exported = reinterpret_cast<FARPROC>(&OtherRtlShutdown);
++        loader.value = 1;
++        Check(IsProcessExiting(), "Rtl one is true");
++        loader.value = 2;
++        Check(IsProcessExiting(), "Rtl other nonzero is true");
++        loader.value = 0;
++        Check(!IsProcessExiting(), "Rtl result was not cached");
++        CheckLoader(1, 4);
++    } else {
++        Check(!IsProcessExiting(), "missing symbol with state false");
++        loader.modulePresent = true;
++        loader.exported = reinterpret_cast<FARPROC>(&RtlShutdown);
++        loader.value = 1;
++        Check(!IsProcessExiting(), "null export was cached");
++        state.isShuttingDown = true;
++        Check(IsProcessExiting(), "missing symbol with state true");
++        CheckLoader(1, 0);
++    }
++}
++#endif
++
++void VerifyDaniel(std::string_view test) {
++    State::Instance().isShuttingDown = true;
++    State::Instance().activeFgNvngx = FGNvngxReplacement::Daniel;
++    ID3D12Device device;
++    auto daniel = std::make_unique<Nvngx_Daniel>();
++    const void* expectedIdentity = nullptr;
++    const void* identity = &device;
++    auto want = success;
++    ID3D12Device* argument = &device;
++    int wantValidation = 0;
++    if (test == "absent-null") argument = nullptr;
++    if (test == "absent-typed") want = invalid;
++    if (test == "mismatch") {
++        Nvngx_FG::_provider = std::make_unique<Nvngx_Custom>("ANR");
++        want = unsupported;
++    }
++    if (test == "active") {
++        expectedIdentity = daniel.get();
++        Nvngx_FG::_provider = std::move(daniel);
++        want = NVSDK_NGX_Result_FAIL_Denied;
++        wantValidation = 1;
++    }
++    const auto actual = Nvngx_FG::D3D12_ValidateDanielShutdown(argument, &identity);
++    Check(actual == want, "Daniel validation result during exit");
++    Check(identity == expectedIdentity, "Daniel validation identity during exit");
++    Check(calls.validation == wantValidation && calls.argument == (wantValidation ? argument : nullptr),
++          "Daniel validation routing during exit");
++    Check(calls.count == 0, "Daniel validation must not shut down");
++    CheckLoader(0, 0);
++    std::cout << "OBS " << actual << ' ' << (identity == expectedIdentity) << ' ' << calls.validation << ' '
++              << (calls.argument == argument) << ' ' << calls.types << '\n';
++}
++
++void Entry(int method, std::string_view test) {
++    auto& state = State::Instance();
++    const bool release = method == 2 || method == 5;
++    const bool typed = method == 1 || method == 4;
++    const bool exiting = test.starts_with("exit-");
++    const bool rtlExit = test == "exit-rtl";
++    const bool missing = test.ends_with("missing");
++    const bool mismatch = test.ends_with("mismatch");
++    const bool blocked = test == "exit-blocked";
++    const bool nullHandle = test.ends_with("null");
++    const bool unknownHandle = test.ends_with("unknown");
++    const bool emptyNative = test.ends_with("empty-native");
++    const bool stale = test == "normal-stale";
++    const bool forward = !exiting && !missing && !mismatch && !nullHandle && !unknownHandle && !emptyNative && !stale;
++    const bool erase = release && forward && test != "normal-error";
++    state.isShuttingDown = exiting && !rtlExit;
++    state.activeFgNvngx = missing ? FGNvngxReplacement::None :
++                          mismatch ? FGNvngxReplacement::Daniel : FGNvngxReplacement::Custom;
++    state.activeFgNvngxCustom = "ANR";
++    loader.exported = reinterpret_cast<FARPROC>(&RtlShutdown);
++    loader.value = rtlExit ? 2 : 0;
++    if (!missing) Nvngx_FG::_provider = std::make_unique<Nvngx_Custom>("ANR");
++
++    NVSDK_NGX_Handle native{11}, sentinelNative{12}, unknown{13};
++    auto owner = std::make_shared<Nvngx_FG::Nvngx_FG_Handle>();
++    auto sentinel = std::make_shared<Nvngx_FG::Nvngx_FG_Handle>();
++    owner->nativeHandle = emptyNative ? nullptr : &native;
++    sentinel->nativeHandle = &sentinelNative;
++    auto* registered = Nvngx_FG::registerHandle(owner);
++    const auto* sentinelKey = Nvngx_FG::registerHandle(sentinel);
++    auto* argument = nullHandle ? nullptr : unknownHandle ? &unknown : registered;
++    std::weak_ptr weak = owner;
++    ID3D12Device dxDevice;
++    VkDevice_T vkDevice;
++    const auto invoke = [&] {
++        switch (method) {
++        case 0: return Nvngx_FG::D3D12_Shutdown();
++        case 1: return Nvngx_FG::D3D12_Shutdown1(&dxDevice);
++        case 2: return Nvngx_FG::D3D12_ReleaseFeature(argument);
++        case 3: return Nvngx_FG::VULKAN_Shutdown();
++        case 4: return Nvngx_FG::VULKAN_Shutdown1(&vkDevice);
++        case 5: return Nvngx_FG::VULKAN_ReleaseFeature(argument);
++        default: std::abort();
++        }
++    };
++    if (stale) {
++        Check(invoke() == success && Nvngx_FG::findHandle(registered) == nullptr, "stale handle setup");
++        owner.reset();
++        calls = {};
++    }
++    calls.returnError = test == "normal-error" || (exiting && !release);
++    auto result = fail;
++    LockObservation locks;
++    locks.provider = Nvngx_FG::_providerMutex.native_handle();
++    locks.registry = Nvngx_FG::_handlesMutex.native_handle();
++    if (owner) locks.handle = owner->handleMutex.native_handle();
++    const auto measured = [&] {
++        observation = &locks;
++        result = invoke();
++        observation = nullptr;
++        {
++            std::lock_guard lock(locks.gate);
++            locks.finished = true;
++        }
++        locks.changed.notify_one();
++    };
++    bool beforeUnlock = true;
++    if (blocked) {
++        std::unique_lock held(Nvngx_FG::_providerMutex);
++        std::thread worker(measured);
++        {
++            std::unique_lock lock(locks.gate);
++            const bool entered = locks.changed.wait_for(lock, std::chrono::seconds(3), [&] {
++                return locks.attemptedProvider || locks.finished;
++            });
++            beforeUnlock = entered && locks.finished && !locks.attemptedProvider;
++        }
++        held.unlock();
++        worker.join();
++    } else {
++        measured();
++    }
++
++    const bool wantFail = (missing || mismatch) && !(release && exiting);
++    auto want = success;
++    if (wantFail) want = fail;
++    else if (!exiting && nullHandle) want = invalid;
++    else if (!exiting && (unknownHandle || emptyNative || stale)) want = notFound;
++    else if (test == "normal-error") want = providerErrors.at(method);
++    const LockCounts expectedLocks{
++        release && exiting ? 0 : 1,
++        release && !exiting && !wantFail && !nullHandle ? (erase ? 2 : 1) : 0,
++        release && !exiting && !wantFail && !nullHandle && !unknownHandle && !stale ? 1 : 0,
++    };
++    const void* expectedArgument = nullptr;
++    if (forward && release) expectedArgument = &native;
++    if (forward && typed) expectedArgument = method == 1 ? static_cast<void*>(&dxDevice) : &vkDevice;
++    auto found = Nvngx_FG::findHandle(registered);
++    const bool registeredNow = found != nullptr;
++    const bool nativeUnchanged = owner && owner->nativeHandle == &native;
++    const bool nativeCleared = owner && owner->nativeHandle == nullptr;
++    const bool sentinelIntact = Nvngx_FG::findHandle(sentinelKey) == sentinel && sentinel->nativeHandle == &sentinelNative;
++    const auto registrySize = Nvngx_FG::_handles.size();
++    Check(result == want, "entry result");
++    Check(calls.count == (forward ? 1 : 0), "provider forwarding count");
++    Check(calls.method == (forward ? method : -1), "provider forwarding target");
++    Check(calls.argument == expectedArgument, "provider forwarding argument");
++    Check(locks.counts == expectedLocks, "provider/registry/handle lock attempts");
++    Check(beforeUnlock, "Release did not complete while provider mutex was held");
++    Check(registeredNow == !(erase || stale) && (!found || found == owner), "target registry entry");
++    Check(stale || (erase || emptyNative ? nativeCleared : nativeUnchanged), "target native handle");
++    Check(sentinelIntact && registrySize == (erase || stale ? 1 : 2), "unrelated registry entry");
++    // Drop inspection and test owners before checking the registry's actual ownership.
++    found.reset();
++    owner.reset();
++    const bool expired = weak.expired();
++    Check(expired == (erase || stale), "target shared ownership");
++    Check(calls.types == (release && exiting ? 0 : missing ? 0 : 1), "cached provider type query count");
++    if (wantFail && !release) CheckLoader(0, 0);
++#if HAS_PROCESS_EXIT_HELPER
++    else {
++        const int probes = state.isShuttingDown ? 0 : stale ? 2 : 1;
++        CheckLoader(1, probes);
++    }
++#endif
++    std::cout << "OBS " << result << ' ' << calls.method << ' ' << calls.count << ' ' << calls.types << ' '
++              << (calls.argument == expectedArgument) << ' ' << locks.counts[0] << ' ' << locks.counts[1] << ' '
++              << locks.counts[2] << ' ' << beforeUnlock << ' ' << registeredNow << ' ' << nativeUnchanged << ' '
++              << nativeCleared << ' ' << expired << ' ' << sentinelIntact << ' ' << registrySize << '\n';
++    std::cout << "WIN32 " << loader.moduleCalls << ' ' << loader.procCalls << ' ' << loader.rtlCalls << '\n';
++}
++
++int main(int argc, char** argv) {
++    if (argc != 3) return 2;
++    const std::string_view target = argv[1], test = argv[2];
++#if HAS_PROCESS_EXIT_HELPER
++    if (target == "helper") {
++        Helper(test);
++        std::cout << "WIN32 " << loader.moduleCalls << ' ' << loader.procCalls << ' ' << loader.rtlCalls << '\n';
++        return passed ? 0 : 1;
++    }
++#endif
++    if (target == "daniel") {
++        VerifyDaniel(test);
++        return passed ? 0 : 1;
++    }
++    for (unsigned method = 0; method < entryNames.size(); ++method) {
++        if (target == entryNames[method]) {
++            Entry(method, test);
++            return passed ? 0 : 1;
++        }
++    }
++    return 2;
++}
+diff --git a/tests/test_nvngx_process_exit.py b/tests/test_nvngx_process_exit.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e4953b392bceb03f6cb1244b0d2f5abf8e277976
+--- /dev/null
++++ b/tests/test_nvngx_process_exit.py
+@@ -0,0 +1,180 @@
++#!/usr/bin/env python3
++"""Run real Nvngx FG process-exit paths against controlled Win32 and NGX boundaries."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import sys
++
++sys.dont_write_bytecode = True
++from test_custom_fg_runtime import block
++
++BASELINE = 'b885f390ef6a8266ad364555c2e809855eb46ef7'
++FG = 'OptiScaler/framegen/nvngx/'
++SDK_DIR = 'external/nvngx_dlss_sdk'
++SDK_HEADERS = ('nvsdk_ngx.h', 'nvsdk_ngx_defs.h', 'nvsdk_ngx_params.h')
++ENTRY = {
++    'dx-shutdown': 'D3D12_Shutdown()',
++    'dx-shutdown1': 'D3D12_Shutdown1(ID3D12Device* InDevice)',
++    'dx-release': 'D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)',
++    'vk-shutdown': 'VULKAN_Shutdown()',
++    'vk-shutdown1': 'VULKAN_Shutdown1(VkDevice InDevice)',
++    'vk-release': 'VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)',
++}
++VALIDATOR = 'D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)'
++HELPER = 'static bool IsProcessExiting()'
++
++
++def sha(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def cases(has_helper):
++    for method in ENTRY:
++        release = method.endswith('release')
++        for mode in ('normal-success', 'normal-error', 'normal-missing', 'normal-mismatch'):
++            yield 'normal', method, mode
++        if release:
++            for mode in ('normal-null', 'normal-unknown', 'normal-empty-native', 'normal-stale'):
++                yield 'normal', method, mode
++        for mode in ('exit-state', 'exit-rtl', 'exit-missing', 'exit-mismatch'):
++            yield 'exit', method, mode
++        if release:
++            for mode in ('exit-null', 'exit-unknown', 'exit-empty-native', 'exit-blocked'):
++                yield 'exit', method, mode
++    for mode in ('absent-null', 'absent-typed', 'mismatch', 'active'):
++        yield 'daniel', 'daniel', mode
++    if has_helper:
++        for mode in ('symbol-present', 'symbol-missing', 'module-missing', 'state-short-circuit'):
++            yield 'helper', 'helper', mode
++
++
++def build_unit(repo, revision, template):
++    files, fragments = {}, []
++
++    def read(path):
++        data = ((repo / path).read_bytes() if revision is None else
++                subprocess.check_output(['git', 'show', f'{revision}:{path}'], cwd=repo))
++        files[path] = sha(data)
++        return data.decode('utf-8')
++
++    def extract(path, source, signature):
++        value = block(source, signature)
++        fragments.append(dict(path=path, signature=signature, sha256=sha(value.encode()),
++                              line=source.count('\n', 0, source.index(signature)) + 1))
++        return value
++
++    cpp_path, header_path = FG + 'Nvngx_FG.cpp', FG + 'Nvngx_FG.h'
++    cpp, header = read(cpp_path), read(header_path)
++    iface = re.sub(r'^(?:#include|#pragma once).*$', '', read(FG + 'IFGNvngx.h'), flags=re.M)
++    state_path = 'OptiScaler/State.h'
++    state = read(state_path)
++    provider_enum = extract(state_path, state, 'enum class FGNvngxReplacement : uint32_t')
++    state_fields = [re.search(r'^    .*\b' + field + r'\s*(?:=[^;]*)?;', state, re.M)[0] for field in
++                    ('activeFgNvngx', 'activeFgNvngxCustom', 'isShuttingDown')]
++    kernel_path = 'OptiScaler/proxies/KernelBase_Proxy.h'
++    kernel = read(kernel_path)
++    proxy = []
++    for api in ('GetModuleHandleW', 'GetProcAddress'):
++        for signature in (f'typedef decltype(&{api}) PFN_{api};', f'inline static PFN_{api} _{api} = nullptr;'):
++            if signature not in kernel:
++                raise ValueError(f'{kernel_path}: missing {signature}')
++            proxy.append(signature.replace('= nullptr;', f'= &{api};'))
++        proxy.append(extract(kernel_path, kernel, f'static PFN_{api} {api}_()'))
++    selected = [extract(header_path, header, 'struct Nvngx_FG_Handle') + ';']
++    for field in ('_provider', '_providerMutex', '_handlesMutex', '_handles', 'findHandle', 'registerHandle', 'getProvider'):
++        selected.append(re.search(r'^    static .*\b' + field + r'\b[^;]*;', header, re.M)[0])
++    for entry in (*ENTRY.values(), VALIDATOR):
++        name = entry.split('(')[0]
++        selected.append(re.search(r'\bstatic NVSDK_NGX_Result ' + name + r'\([^;]*;', header)[0])
++    has_helper = HELPER in cpp
++    if has_helper != (revision is None):
++        raise ValueError(f'{cpp_path}: unexpected IsProcessExiting presence for {revision or "worktree"}')
++    signatures = ['IFGNvngx* Nvngx_FG::getProvider()',
++                  'std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(const NVSDK_NGX_Handle* handle)',
++                  'NVSDK_NGX_Handle* Nvngx_FG::registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle)']
++    signatures += ['NVSDK_NGX_Result Nvngx_FG::' + entry for entry in (*ENTRY.values(), VALIDATOR)]
++    if has_helper:
++        signatures.insert(0, HELPER)
++    bodies = [extract(cpp_path, cpp, signature) for signature in signatures]
++    for header_name in SDK_HEADERS:
++        path = f'{SDK_DIR}/{header_name}'
++        if sha((repo / path).read_bytes()) != sha(read(path).encode()):
++            raise ValueError(f'{path}: worktree differs from selected SDK')
++    generated = (template.replace('// @PROVIDER_ENUM@', provider_enum + ';')
++                 .replace('// @STATE_FIELDS@', '\n'.join(state_fields))
++                 .replace('// @KERNEL_PROXY@', '\n'.join(proxy))
++                 .replace('// @IFG@', iface)
++                 .replace('// @FG_DECLARATIONS@', '\n'.join(selected))
++                 .replace('// @PRODUCTION@', '\n\n'.join(bodies)))
++    return f'#define HAS_PROCESS_EXIT_HELPER {int(has_helper)}\n' + generated, has_helper, files, fragments
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument('--out', required=True, type=Path)
++    parser.add_argument('--baseline', action='store_true', help='Use pinned 1.1.5 objects for the RED run')
++    parser.add_argument('--compare', type=Path, help='Compare normal and Daniel traces against baseline results.json')
++    args = parser.parse_args()
++    repo, out = args.repo.resolve(), args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    template = Path(__file__).with_name('nvngx_process_exit.cpp.in').read_text()
++    revision = BASELINE if args.baseline else None
++    text, has_helper, files, fragments = build_unit(repo, revision, template)
++    source, binary = out / 'fixture.cpp', out / 'fixture'
++    source.write_text(text)
++    command = ['c++', '-std=c++20', '-O1', '-g', '-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter',
++               '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-pie', '-no-pie', '-pthread',
++               '-Wl,--wrap=pthread_mutex_lock', '-Wl,--wrap=pthread_rwlock_wrlock',
++               '-I' + str(repo / SDK_DIR), str(source), '-o', str(binary)]
++    compile_result = subprocess.run(command, capture_output=True, text=True)
++    (out / 'compile.log').write_text(compile_result.stdout + compile_result.stderr)
++    results = []
++    try:
++        if compile_result.returncode == 0:
++            for category, method, mode in cases(has_helper):
++                result = subprocess.run([str(binary), method, mode], capture_output=True, text=True,
++                                        env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'}, timeout=12)
++                results.append(dict(category=category, target=method, mode=mode, exit_code=result.returncode,
++                                    stdout=result.stdout, stderr=result.stderr))
++    finally:
++        binary.unlink(missing_ok=True)
++    output = ''.join(f'{r["target"]}/{r["mode"]} exit={r["exit_code"]}\n{r["stdout"]}{r["stderr"]}' for r in results)
++    (out / 'cases.log').write_text(output)
++    equivalence = []
++    if args.compare:
++        baseline = json.loads(args.compare.read_text())
++        if baseline['revision'] != BASELINE or baseline['compile_exit_code'] != 0:
++            raise ValueError('Comparison requires a compiled pinned 1.1.5 baseline')
++        prior = {(r['target'], r['mode']): r for r in baseline['cases']}
++        for r in results:
++            if r['category'] not in ('normal', 'daniel'):
++                continue
++            key = r['target'], r['mode']
++            previous = prior[key]
++            actual = r['stdout'].splitlines()[0]
++            expected = previous['stdout'].splitlines()[0]
++            equivalence.append(dict(target=key[0], mode=key[1], equal=actual.startswith('OBS ') and
++                                    actual == expected and r['exit_code'] == previous['exit_code'] == 0))
++    versions = subprocess.check_output(['c++', '--version'], text=True).splitlines()
++    summary = dict(revision=revision or 'worktree', base=subprocess.check_output(['git', 'rev-parse', 'HEAD'],
++                   cwd=repo, text=True).strip(), source_sha256=files, fragments=fragments, command=command,
++                   compiler=versions[0], template_sha256=sha(template.encode()), driver_sha256=sha(Path(__file__).read_bytes()),
++                   fixture_sha256=sha(source.read_bytes()), compile_exit_code=compile_result.returncode,
++                   cases=results, equivalence=equivalence, windows_executed=False, gpu_executed=False, game_executed=False)
++    (out / 'results.json').write_text(json.dumps(summary, indent=2) + '\n')
++    failed = [f'{r["target"]}/{r["mode"]}' for r in results if r['exit_code']]
++    unequal = [f'{r["target"]}/{r["mode"]}' for r in equivalence if not r['equal']]
++    print(f'{summary["revision"]} compile={compile_result.returncode} pass={len(results)-len(failed)}/{len(results)} '
++          f'equal={len(equivalence)-len(unequal)}/{len(equivalence)}')
++    if failed or unequal:
++        print('failed:', ', '.join(failed + unequal))
++    return int(bool(compile_result.returncode or failed or unequal))
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/tests/test_xess_supplied22.py b/tests/test_xess_supplied22.py
+index 24a08b078c4ffed78f2187020cb3515299ed42e7..979f2ff55e17042e392846644a707edfbd477ace 100644
+--- a/tests/test_xess_supplied22.py
++++ b/tests/test_xess_supplied22.py
+@@ -56,6 +56,8 @@ def main():
+                   'NVSDK_NGX_Result Nvngx_FG::D3D12_CreateFeature(',
+                   'NVSDK_NGX_Result Nvngx_FG::D3D12_EvaluateFeature(',
+                   'NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(']
++    if 'static bool IsProcessExiting()' in fg:
++        fg_methods.insert(0, 'static bool IsProcessExiting()')
+     unit = unit.replace('// @FG_METHODS@', '\n'.join(function(fg, name) for name in fg_methods))
+     unit = unit.replace('// @CONTEXT_DATA@', without_includes(inputs / 'NVNGX_DLSS.h'))
+     unit = unit.replace('// @FEATURE_HANDLE@',
+diff --git a/tests/xess_supplied22.cpp.in b/tests/xess_supplied22.cpp.in
+index 5bcfe299ad64944c9b503bf14a05b0dfbf6498a2..a1d10bee7886038a418638bf66ec248a0493f076 100644
+--- a/tests/xess_supplied22.cpp.in
++++ b/tests/xess_supplied22.cpp.in
+@@ -217,6 +217,13 @@ struct Nvngx_FG {
+     static NVSDK_NGX_Result D3D12_ReleaseFeature(NVSDK_NGX_Handle*);
+     static NVSDK_NGX_Result D3D12_EvaluateFeature(ID3D12GraphicsCommandList*,const NVSDK_NGX_Handle*,NVSDK_NGX_Parameter*,PFN_NVSDK_NGX_ProgressCallback);
+ };
++using BOOLEAN = unsigned char;
++#define NTAPI
++constexpr BOOLEAN FALSE = 0;
++struct KernelBaseProxy {
++    static auto GetModuleHandleW_() { return +[](const wchar_t*) -> void* { return nullptr; }; }
++    static auto GetProcAddress_() { return +[](void*, const char*) -> void(*)() { return nullptr; }; }
++};
+ // @FG_METHODS@
+ // @COUNTER@
+ struct IFeature{
