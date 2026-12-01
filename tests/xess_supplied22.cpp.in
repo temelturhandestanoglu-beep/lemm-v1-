@@ -217,6 +217,13 @@ struct Nvngx_FG {
     static NVSDK_NGX_Result D3D12_ReleaseFeature(NVSDK_NGX_Handle*);
     static NVSDK_NGX_Result D3D12_EvaluateFeature(ID3D12GraphicsCommandList*,const NVSDK_NGX_Handle*,NVSDK_NGX_Parameter*,PFN_NVSDK_NGX_ProgressCallback);
 };
+using BOOLEAN = unsigned char;
+#define NTAPI
+constexpr BOOLEAN FALSE = 0;
+struct KernelBaseProxy {
+    static auto GetModuleHandleW_() { return +[](const wchar_t*) -> void* { return nullptr; }; }
+    static auto GetProcAddress_() { return +[](void*, const char*) -> void(*)() { return nullptr; }; }
+};
 // @FG_METHODS@
 // @COUNTER@
 struct IFeature{

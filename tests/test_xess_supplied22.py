@@ -56,6 +56,8 @@ def main():
                   'NVSDK_NGX_Result Nvngx_FG::D3D12_CreateFeature(',
                   'NVSDK_NGX_Result Nvngx_FG::D3D12_EvaluateFeature(',
                   'NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(']
+    if 'static bool IsProcessExiting()' in fg:
+        fg_methods.insert(0, 'static bool IsProcessExiting()')
     unit = unit.replace('// @FG_METHODS@', '\n'.join(function(fg, name) for name in fg_methods))
     unit = unit.replace('// @CONTEXT_DATA@', without_includes(inputs / 'NVNGX_DLSS.h'))
     unit = unit.replace('// @FEATURE_HANDLE@',

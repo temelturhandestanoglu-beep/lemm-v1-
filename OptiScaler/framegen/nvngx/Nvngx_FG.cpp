@@ -3,6 +3,7 @@
 #include <NVNGX_Parameter.h>
 #include "Nvngx_FG.h"
 
+#include "proxies/KernelBase_Proxy.h"
 #include "proxies/NVNGX_Proxy.h"
 #include "proxies/Ntdll_Proxy.h"
 
@@ -15,6 +16,17 @@
 #include "Nvngx_Daniel.h"
 #include <imgui/ImGuiNotify.hpp>
 #include <nvsdk_ngx_vk.h>
+
+// During process exit Streamline's DLL_PROCESS_DETACH releases its features and shuts NGX down. Replacement DLLs
+// (ANR) are loaded after sl.dlss_g, so the loader has already detached them and their globals are freed.
+static bool IsProcessExiting()
+{
+    using PFN_RtlDllShutdownInProgress = BOOLEAN(NTAPI*)();
+    static auto rtlDllShutdownInProgress = (PFN_RtlDllShutdownInProgress) KernelBaseProxy::GetProcAddress_()(
+        KernelBaseProxy::GetModuleHandleW_()(L"ntdll.dll"), "RtlDllShutdownInProgress");
+    return State::Instance().isShuttingDown ||
+           (rtlDllShutdownInProgress != nullptr && rtlDllShutdownInProgress() != FALSE);
+}
 
 IFGNvngx* Nvngx_FG::getProvider()
 {
@@ -313,6 +325,9 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown()
     if (!provider)
         return NVSDK_NGX_Result_Fail;
 
+    if (IsProcessExiting())
+        return NVSDK_NGX_Result_Success;
+
     return provider->D3D12_Shutdown();
 }
 
@@ -322,6 +337,9 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown1(ID3D12Device* InDevice)
 
     if (!provider)
         return NVSDK_NGX_Result_Fail;
+
+    if (IsProcessExiting())
+        return NVSDK_NGX_Result_Success;
 
     return provider->D3D12_Shutdown1(InDevice);
 }
@@ -382,6 +400,9 @@ NVSDK_NGX_Result Nvngx_FG::D3D12_CreateFeature(ID3D12GraphicsCommandList* InCmdL
 
 NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
 {
+    if (IsProcessExiting())
+        return NVSDK_NGX_Result_Success;
+
     auto* provider = getProvider();
 
     if (!provider)
@@ -587,6 +608,9 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown()
     if (!provider)
         return NVSDK_NGX_Result_Fail;
 
+    if (IsProcessExiting())
+        return NVSDK_NGX_Result_Success;
+
     return provider->VULKAN_Shutdown();
 }
 
@@ -596,6 +620,9 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown1(VkDevice InDevice)
 
     if (!provider)
         return NVSDK_NGX_Result_Fail;
+
+    if (IsProcessExiting())
+        return NVSDK_NGX_Result_Success;
 
     return provider->VULKAN_Shutdown1(InDevice);
 }
@@ -687,6 +714,9 @@ NVSDK_NGX_Result Nvngx_FG::VULKAN_CreateFeature1(VkDevice InDevice, VkCommandBuf
 
 NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)
 {
+    if (IsProcessExiting())
+        return NVSDK_NGX_Result_Success;
+
     auto* provider = getProvider();
 
     if (!provider)

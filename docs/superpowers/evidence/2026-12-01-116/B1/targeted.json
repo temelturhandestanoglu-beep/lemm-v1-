@@ -1,0 +1,3644 @@
+{
+  "item": "B1",
+  "raw_root": "/tmp/lemmylevni116-evidence/B1",
+  "baseline": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+  "acceptance_base": "1c408a030db862894eff06526803f7a72e9069f5",
+  "records": [
+    {
+      "path": "cross-compile.json",
+      "bytes": 2833,
+      "sha256": "cd7876a39c9dd8d2d5547a19ac54e68668d0deb13182e9cd956fd802d481145b",
+      "data": {
+        "command": [
+          "/workspace/lemmylevni-tools/windows-cross/usr/lib/llvm-20/bin/clang",
+          "--driver-mode=cl",
+          "--target=x86_64-pc-windows-msvc",
+          "/nologo",
+          "/std:c++latest",
+          "/utf-8",
+          "/MD",
+          "/EHsc",
+          "/O2",
+          "/Ob2",
+          "/Gy",
+          "/Gw",
+          "/fp:fast",
+          "/Zc:__cplusplus",
+          "/Zc:preprocessor",
+          "/W0",
+          "/bigobj",
+          "/clang:-fms-compatibility-version=19.44",
+          "/clang:-ferror-limit=12",
+          "/DNDEBUG",
+          "/D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR",
+          "/D_WINDOWS",
+          "/D_USRDLL",
+          "/DUNICODE",
+          "/D_UNICODE",
+          "/I/workspace/lemmylevni-src/OptiScaler/",
+          "/I/workspace/lemmylevni-src/OptiScaler/include/",
+          "/I/workspace/lemmylevni-src/external/vulkan/include",
+          "/I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
+          "/I/workspace/lemmylevni-src/external/xess/inc/xess",
+          "/I/workspace/lemmylevni-src/external/xess/inc/xell",
+          "/I/workspace/lemmylevni-src/external/xess/inc/xess_fg",
+          "/I/workspace/lemmylevni-src/external/FidelityFX-SDK/ffx-api/include/ffx_api",
+          "/I/workspace/lemmylevni-src/external/simpleini",
+          "/I/workspace/lemmylevni-src/external/unordered_dense/include",
+          "/I/workspace/lemmylevni-src/external/spdlog/include",
+          "/I/workspace/lemmylevni-src/external/freetype",
+          "/I/workspace/lemmylevni-src/external/streamline",
+          "/I/workspace/lemmylevni-src/external/streamline1",
+          "/I/workspace/lemmylevni-src/external/nvapi",
+          "/I/workspace/lemmylevni-src/external/nlohmann",
+          "/I/workspace/lemmylevni-src/external/fakenvapi",
+          "/I/workspace/lemmylevni-src/external/magic_enum/include/magic_enum",
+          "/I/workspace/lemmylevni-src/external/AntiLag2-SDK",
+          "/I/workspace/lemmylevni-src/external/latencyflex",
+          "/I$(IncludePath)",
+          "/I/tmp/b1-nvngx-cross-tpozf2cg",
+          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/crt/include",
+          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/ucrt",
+          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/um",
+          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/shared",
+          "/imsvc/workspace/lemmylevni-tools/windows-cross/msvc/sdk/include/winrt",
+          "/clang:-ivfsoverlay",
+          "/clang:/tmp/b1-nvngx-cross-tpozf2cg/windows-header-case.json",
+          "/c",
+          "/Fo/tmp/b1-nvngx-cross-tpozf2cg/Nvngx_FG.obj",
+          "--",
+          "/workspace/lemmylevni-src/OptiScaler/framegen/nvngx/Nvngx_FG.cpp"
+        ],
+        "cwd": "/workspace/lemmylevni-src/OptiScaler",
+        "exit_code": 0,
+        "source_sha256": "ccde48efefe8eebc1f7da9dd16c617777b9f3fb38435e5dea747cf700ff52c7e",
+        "recipe_sha256": "881f0fd8672625594209016febfe35859b6c8ad6b9ea0317eb00d6486b5d4972",
+        "object_bytes": 1405784,
+        "object_sha256": "db6940d7bf4fc2f3d418ca390dbba26ab04977bc8529e780080ff745041f70a3",
+        "windows_executed": false,
+        "linked": false
+      }
+    },
+    {
+      "path": "custom-fg/results.json",
+      "bytes": 13383,
+      "sha256": "3dc3ebc9933eabe809fd8d3206d6a28516121dc29ba3cf7e7c64664d49dc3d09",
+      "data": {
+        "compile_command": [
+          "c++",
+          "-std=c++20",
+          "-O1",
+          "-g",
+          "-fsanitize=address,undefined",
+          "-fno-sanitize-recover=all",
+          "-pthread",
+          "-I/workspace/lemmylevni-src/external/unordered_dense/include",
+          "/tmp/lemmylevni116-evidence/B1/custom-fg/custom_fg_runtime.cpp",
+          "-o",
+          "/tmp/lemmylevni116-evidence/B1/custom-fg/custom_fg_runtime"
+        ],
+        "production_sha256": "3023a1c72e2623877b2e3d81af8d8b208f9583f4cea5ae4c9e992574d3d22ada",
+        "cases": [
+          {
+            "case": "capacity-five",
+            "exit_code": 0,
+            "stdout": "PASS capacity-five capacity=5\n",
+            "stderr": ""
+          },
+          {
+            "case": "capacity-three",
+            "exit_code": 0,
+            "stdout": "PASS capacity-three capacity=3\n",
+            "stderr": ""
+          },
+          {
+            "case": "capacity-missing",
+            "exit_code": 0,
+            "stdout": "PASS capacity-missing capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "capacity-zero",
+            "exit_code": 0,
+            "stdout": "PASS capacity-zero capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "capacity-negative",
+            "exit_code": 0,
+            "stdout": "PASS capacity-negative capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "capacity-populate-fails",
+            "exit_code": 0,
+            "stdout": "PASS capacity-populate-fails capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "capacity-no-export",
+            "exit_code": 0,
+            "stdout": "PASS capacity-no-export capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "vulkan-only",
+            "exit_code": 0,
+            "stdout": "PASS vulkan-only capacity=2\n",
+            "stderr": ""
+          },
+          {
+            "case": "active-vulkan",
+            "exit_code": 0,
+            "stdout": "PASS active-vulkan capacity=2\n",
+            "stderr": ""
+          },
+          {
+            "case": "unloaded",
+            "exit_code": 0,
+            "stdout": "PASS unloaded capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "after-init",
+            "exit_code": 0,
+            "stdout": "PASS after-init capacity=5\n",
+            "stderr": ""
+          },
+          {
+            "case": "failed-init",
+            "exit_code": 0,
+            "stdout": "PASS failed-init capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "api-specific-init",
+            "exit_code": 0,
+            "stdout": "PASS api-specific-init capacity=2\n",
+            "stderr": ""
+          },
+          {
+            "case": "no-reset-recursion",
+            "exit_code": 0,
+            "stdout": "PASS no-reset-recursion capacity=5\n",
+            "stderr": ""
+          },
+          {
+            "case": "forwarding",
+            "exit_code": 0,
+            "stdout": "PASS forwarding capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "dx-init-ext-only",
+            "exit_code": 0,
+            "stdout": "PASS dx-init-ext-only capacity=5\n",
+            "stderr": ""
+          },
+          {
+            "case": "dx-init-only",
+            "exit_code": 0,
+            "stdout": "PASS dx-init-only capacity=5\n",
+            "stderr": ""
+          },
+          {
+            "case": "vk-init-ext2-only",
+            "exit_code": 0,
+            "stdout": "PASS vk-init-ext2-only capacity=2\n",
+            "stderr": ""
+          },
+          {
+            "case": "vk-init-only",
+            "exit_code": 0,
+            "stdout": "PASS vk-init-only capacity=2\n",
+            "stderr": ""
+          },
+          {
+            "case": "shutdown1-fallback",
+            "exit_code": 0,
+            "stdout": "PASS shutdown1-fallback capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "shutdown-needs-device",
+            "exit_code": 0,
+            "stdout": "PASS shutdown-needs-device capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "vk-create1-fallback",
+            "exit_code": 0,
+            "stdout": "PASS vk-create1-fallback capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "vk-create-needs-device",
+            "exit_code": 0,
+            "stdout": "PASS vk-create-needs-device capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "capacity-unsigned",
+            "exit_code": 0,
+            "stdout": "PASS capacity-unsigned capacity=5\n",
+            "stderr": ""
+          },
+          {
+            "case": "retry-missing",
+            "exit_code": 0,
+            "stdout": "PASS retry-missing capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "retry-populate-fails",
+            "exit_code": 0,
+            "stdout": "PASS retry-populate-fails capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "vk-failed-init",
+            "exit_code": 0,
+            "stdout": "PASS vk-failed-init capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "dx-selected-vulkan-only",
+            "exit_code": 0,
+            "stdout": "PASS dx-selected-vulkan-only capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "vk-selected-dx-only",
+            "exit_code": 0,
+            "stdout": "PASS vk-selected-dx-only capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "vk-ext-only",
+            "exit_code": 0,
+            "stdout": "PASS vk-ext-only capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "existing-provider-init",
+            "exit_code": 0,
+            "stdout": "PASS existing-provider-init capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "init-argument-forwarding",
+            "exit_code": 0,
+            "stdout": "PASS init-argument-forwarding capacity=2\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-D3D12-Init",
+            "exit_code": 0,
+            "stdout": "PASS partial-D3D12-Init capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-D3D12-Shutdown",
+            "exit_code": 0,
+            "stdout": "PASS partial-D3D12-Shutdown capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-D3D12-GetScratchBufferSize",
+            "exit_code": 0,
+            "stdout": "PASS partial-D3D12-GetScratchBufferSize capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-D3D12-CreateFeature",
+            "exit_code": 0,
+            "stdout": "PASS partial-D3D12-CreateFeature capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-D3D12-ReleaseFeature",
+            "exit_code": 0,
+            "stdout": "PASS partial-D3D12-ReleaseFeature capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-D3D12-EvaluateFeature",
+            "exit_code": 0,
+            "stdout": "PASS partial-D3D12-EvaluateFeature capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "optional-D3D12-GetFeatureRequirements",
+            "exit_code": 0,
+            "stdout": "PASS optional-D3D12-GetFeatureRequirements capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "optional-D3D12-PopulateParameters_Impl",
+            "exit_code": 0,
+            "stdout": "PASS optional-D3D12-PopulateParameters_Impl capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-VULKAN-Init",
+            "exit_code": 0,
+            "stdout": "PASS partial-VULKAN-Init capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-VULKAN-Shutdown",
+            "exit_code": 0,
+            "stdout": "PASS partial-VULKAN-Shutdown capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-VULKAN-GetScratchBufferSize",
+            "exit_code": 0,
+            "stdout": "PASS partial-VULKAN-GetScratchBufferSize capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-VULKAN-CreateFeature",
+            "exit_code": 0,
+            "stdout": "PASS partial-VULKAN-CreateFeature capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-VULKAN-ReleaseFeature",
+            "exit_code": 0,
+            "stdout": "PASS partial-VULKAN-ReleaseFeature capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "partial-VULKAN-EvaluateFeature",
+            "exit_code": 0,
+            "stdout": "PASS partial-VULKAN-EvaluateFeature capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "optional-VULKAN-GetFeatureRequirements",
+            "exit_code": 0,
+            "stdout": "PASS optional-VULKAN-GetFeatureRequirements capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "optional-VULKAN-PopulateParameters_Impl",
+            "exit_code": 0,
+            "stdout": "PASS optional-VULKAN-PopulateParameters_Impl capacity=1\n",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-create-failure",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-null-create",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-release-failure",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-repeat",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-reset-resize",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-stale",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-concurrent",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-double-release",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-native-fsr",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-native-dlss",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-opti",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-dx12-init-failure",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create-failure",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-null-create",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-release-failure",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-repeat",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-reset-resize",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-stale",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-concurrent",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-double-release",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-native-fsr",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-native-dlss",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-opti",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-init-failure",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-create-failure",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-null-create",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-release-failure",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-repeat",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-reset-resize",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-stale",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-concurrent",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-double-release",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-native-fsr",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-native-dlss",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-opti",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-vulkan-create1-init-failure",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-availability-both",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-availability-dx-only",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-availability-vk-only",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-availability-partial",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "wrapper-availability-unloaded",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "daniel-no-fallback",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "daniel-stale-provider",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "daniel-current-settings",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "daniel-settings-stale",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "case": "daniel-settings-concurrent",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "windows_executed": false,
+        "gpu_executed": false,
+        "boundaries": "Fake loader/export lookup and native graphics types; real production loader/proxy/parameter/FG wrapper code"
+      }
+    },
+    {
+      "path": "daniel-provider/results.json",
+      "bytes": 3123,
+      "sha256": "8dd25cc457c72bf688e6335a4d9b7a9bf158b1eb788986b52b0e0981dfde4a43",
+      "data": {
+        "compile_exit_code": 0,
+        "command": [
+          "c++",
+          "-std=c++20",
+          "-O1",
+          "-g",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wno-unused-parameter",
+          "-fsanitize=address,undefined",
+          "-fno-sanitize-recover=all",
+          "-fno-omit-frame-pointer",
+          "-fno-pie",
+          "-no-pie",
+          "-pthread",
+          "-I/workspace/lemmylevni-src/OptiScaler",
+          "-I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
+          "/tmp/lemmylevni116-evidence/B1/daniel-provider/provider_validation.cpp",
+          "-o",
+          "/tmp/lemmylevni116-evidence/B1/daniel-provider/provider_validation"
+        ],
+        "cases": [
+          {
+            "case": "session-read-only",
+            "exit_code": 0,
+            "output": "PASS session-read-only\n"
+          },
+          {
+            "case": "session-wrong-device",
+            "exit_code": 0,
+            "output": "PASS session-wrong-device\n"
+          },
+          {
+            "case": "session-live-handle",
+            "exit_code": 0,
+            "output": "PASS session-live-handle\n"
+          },
+          {
+            "case": "session-revalidation",
+            "exit_code": 0,
+            "output": "PASS session-revalidation\n"
+          },
+          {
+            "case": "session-terminal-success",
+            "exit_code": 0,
+            "output": "PASS session-terminal-success\n"
+          },
+          {
+            "case": "session-terminal-failure",
+            "exit_code": 0,
+            "output": "PASS session-terminal-failure\n"
+          },
+          {
+            "case": "provider-unstarted",
+            "exit_code": 0,
+            "output": "PASS provider-unstarted\n"
+          },
+          {
+            "case": "provider-pending-init",
+            "exit_code": 0,
+            "output": "PASS provider-pending-init\n"
+          },
+          {
+            "case": "provider-live-handle",
+            "exit_code": 0,
+            "output": "PASS provider-live-handle\n"
+          },
+          {
+            "case": "provider-terminal-success",
+            "exit_code": 0,
+            "output": "PASS provider-terminal-success\n"
+          },
+          {
+            "case": "provider-terminal-failure",
+            "exit_code": 0,
+            "output": "PASS provider-terminal-failure\n"
+          }
+        ],
+        "production_sha256": {
+          "OptiScaler/framegen/nvngx/DanielProviderSession.h": "3da07c4b853427e6d3dfde33f780fc8ee3ee9a39f6196feb87f39d0b72fb424f",
+          "OptiScaler/framegen/nvngx/DanielNgxBridge.h": "1b6469b62be5eb67b981ec5a15e04c90d591208a51dd336502030e34a616b163",
+          "OptiScaler/framegen/nvngx/DanielInitRequest.h": "7443dc6bd7d91fd6b7643e9878caba4bd78bfb740faa2dbf46a1b5091737e4d6",
+          "OptiScaler/framegen/nvngx/IFGNvngx.h": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
+          "OptiScaler/framegen/nvngx/Nvngx_Daniel.h": "afbd964af6ebe36041a32532393d70751bb8008803d28fae9255c87eec6535bb",
+          "OptiScaler/framegen/nvngx/Nvngx_Daniel.cpp": "84bc6a44373cf6c5c32298a95667bcf111de026de7e43008a4013ae3c6768945",
+          "OptiScaler/framegen/nvngx/Nvngx_FG.cpp": "ccde48efefe8eebc1f7da9dd16c617777b9f3fb38435e5dea747cf700ff52c7e"
+        },
+        "windows_executed": false,
+        "gpu_executed": false,
+        "real_host_executed": false,
+        "scope": "Actual DanielProviderSession, full Nvngx_Daniel and Nvngx_FG validation method. Host export/COM/runtime boundaries injected. Validation is not a reservation; Create between validation and Shutdown exercises the actual locked recheck."
+      }
+    },
+    {
+      "path": "daniel-routes/results.json",
+      "bytes": 3065,
+      "sha256": "71dd5c54009fe8e054836a042c253ca60484f557d9f020153f8a814784d57fbc",
+      "data": {
+        "compile_exit_code": 0,
+        "command": [
+          "c++",
+          "-std=c++20",
+          "-O1",
+          "-g",
+          "-fsanitize=address,undefined",
+          "-fno-sanitize-recover=all",
+          "-fno-pie",
+          "-no-pie",
+          "-I/workspace/lemmylevni-src/OptiScaler",
+          "-I/workspace/lemmylevni-src/external/streamline",
+          "/tmp/lemmylevni116-evidence/B1/daniel-routes/shutdown.cpp",
+          "-o",
+          "/tmp/lemmylevni116-evidence/B1/daniel-routes/shutdown"
+        ],
+        "cases": [
+          {
+            "case": "typed-wrong-device",
+            "exit_code": 0,
+            "output": "PASS typed-wrong-device\n"
+          },
+          {
+            "case": "typed-busy",
+            "exit_code": 0,
+            "output": "PASS typed-busy\n"
+          },
+          {
+            "case": "typed-failure",
+            "exit_code": 0,
+            "output": "PASS typed-failure\n"
+          },
+          {
+            "case": "direct-busy",
+            "exit_code": 0,
+            "output": "PASS direct-busy\n"
+          },
+          {
+            "case": "direct-failure",
+            "exit_code": 0,
+            "output": "PASS direct-failure\n"
+          },
+          {
+            "case": "typed-terminal-failure",
+            "exit_code": 0,
+            "output": "PASS typed-terminal-failure\n"
+          },
+          {
+            "case": "direct-terminal-failure",
+            "exit_code": 0,
+            "output": "PASS direct-terminal-failure\n"
+          },
+          {
+            "case": "typed-success",
+            "exit_code": 0,
+            "output": "PASS typed-success\n"
+          },
+          {
+            "case": "direct-success",
+            "exit_code": 0,
+            "output": "PASS direct-success\n"
+          },
+          {
+            "case": "typed-success-exit",
+            "exit_code": 0,
+            "output": "PASS typed-success-exit\n"
+          },
+          {
+            "case": "direct-success-exit",
+            "exit_code": 0,
+            "output": "PASS direct-success-exit\n"
+          },
+          {
+            "case": "typed-custom",
+            "exit_code": 0,
+            "output": "PASS typed-custom\n"
+          },
+          {
+            "case": "direct-custom",
+            "exit_code": 0,
+            "output": "PASS direct-custom\n"
+          },
+          {
+            "case": "typed-custom-failure",
+            "exit_code": 0,
+            "output": "PASS typed-custom-failure\n"
+          },
+          {
+            "case": "direct-custom-failure",
+            "exit_code": 0,
+            "output": "PASS direct-custom-failure\n"
+          },
+          {
+            "case": "typed-none",
+            "exit_code": 0,
+            "output": "PASS typed-none\n"
+          },
+          {
+            "case": "direct-none",
+            "exit_code": 0,
+            "output": "PASS direct-none\n"
+          }
+        ],
+        "production_sha256": "78364a90c26ae13abbac99f39d7f8b0ac49a8c337e84a2416cb19e3ee4b17523",
+        "production_signatures": [
+          "static NVSDK_NGX_Result PrepareDanielDx12Shutdown(",
+          "static NVSDK_NGX_Result ShutdownDx12Common(",
+          "NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown(",
+          "NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_D3D12_Shutdown1("
+        ],
+        "windows_executed": false,
+        "gpu_executed": false,
+        "boundaries": "Complete public Shutdown/Shutdown1/common cleanup; counted provider/native SR/global feature boundaries.",
+        "ordering_ruling": "Wrong-device/live-handle/terminal preflight rejection leaves FG untouched. A later new host failure follows accepted local FG off, retains SR globals and is not undone by re-enable."
+      }
+    },
+    {
+      "path": "fixture-compile-preflight/results.json",
+      "bytes": 5307,
+      "sha256": "07c5e04e23f29e5e25e0b15b9522e0e081c137bc03b41201b7335ef40f219688",
+      "data": {
+        "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+        "base": "1c408a030db862894eff06526803f7a72e9069f5",
+        "source_sha256": {
+          "OptiScaler/framegen/nvngx/Nvngx_FG.cpp": "1b09f2972811695eca5607d74b28f57e233c196cffd3c957561955f1bc0287d1",
+          "OptiScaler/framegen/nvngx/Nvngx_FG.h": "e7a15b1d546c85b8248669ea30083de2776213c8664f17e9e36fb6441ac79b8b",
+          "OptiScaler/framegen/nvngx/IFGNvngx.h": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
+          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+          "OptiScaler/proxies/KernelBase_Proxy.h": "591c1e4e49672366b3452f395cadc39b9bb39127b05991e17bb5c19a3941da55",
+          "external/nvngx_dlss_sdk/nvsdk_ngx_defs.h": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299"
+        },
+        "fragments": [
+          {
+            "path": "OptiScaler/State.h",
+            "signature": "enum class FGNvngxReplacement : uint32_t",
+            "sha256": "9215b4a5e998ca69dca290bd0fac9fc55010f3f47bdc6d44ad60f6f8f3e0072e",
+            "line": 80
+          },
+          {
+            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
+            "signature": "static PFN_GetModuleHandleW GetModuleHandleW_()",
+            "sha256": "f85fd2258e50881d8f05003d539ea01f37b1c2452208df173b82c69b745fc7ab",
+            "line": 55
+          },
+          {
+            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
+            "signature": "static PFN_GetProcAddress GetProcAddress_()",
+            "sha256": "a8cc8918a131bc91affdd1ab16980408bed030db28631cec15af7cd7585f5f8f",
+            "line": 53
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.h",
+            "signature": "struct Nvngx_FG_Handle",
+            "sha256": "c9e5946e36df09d89925f1f710d164b545f0bd1e56f8cea7aec4cabb6923415d",
+            "line": 18
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "IFGNvngx* Nvngx_FG::getProvider()",
+            "sha256": "2a6bfc18159f5215d9de6b709f57b0831434316885b6d7267b299dc8eeafcda4",
+            "line": 19
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(const NVSDK_NGX_Handle* handle)",
+            "sha256": "e7829426a6b8da728d12a170cc2cedfc39992634aba3cdc9fc3eb131813e71eb",
+            "line": 163
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Handle* Nvngx_FG::registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle)",
+            "sha256": "5c173f8716552400c6ade938e2a2a397c62cb5215ad5ab0a458d7f01fb895968",
+            "line": 170
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown()",
+            "sha256": "44ceed5bc97d99ed7a1a35e3be9123353113648494a3d99d55390db2fe12c12e",
+            "line": 309
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown1(ID3D12Device* InDevice)",
+            "sha256": "fae48222da51032da3ab71b5d9a2fa5eb0716948d8fedc0593646fc00f7ad804",
+            "line": 319
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
+            "sha256": "babba5f16afd58b7872a843edd450c14b647bf463cf6185f86828b5a4a900c16",
+            "line": 383
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown()",
+            "sha256": "3615d93b2ab96a311f5fd76a1c811c9794751716b7554bd5f8e14a9647798e53",
+            "line": 583
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown1(VkDevice InDevice)",
+            "sha256": "33be10e2f93665b1a131413626b522cee901100918b1fcf390c295de0adc1be9",
+            "line": 593
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
+            "sha256": "eb71aaa34e7b981516250f8e1fb48492940d30673693993615ca6c896dfd7e92",
+            "line": 688
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)",
+            "sha256": "85f9c1327eed662e3682b3445c4782b36004da72cca312a9a407f79341bfe8c2",
+            "line": 297
+          }
+        ],
+        "command": [
+          "c++",
+          "-std=c++20",
+          "-O1",
+          "-g",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wno-unused-parameter",
+          "-fsanitize=address,undefined",
+          "-fno-sanitize-recover=all",
+          "-fno-pie",
+          "-no-pie",
+          "-pthread",
+          "-Wl,--wrap=pthread_mutex_lock",
+          "-Wl,--wrap=pthread_rwlock_wrlock",
+          "-I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
+          "/tmp/lemmylevni116-evidence/B1/red/fixture.cpp",
+          "-o",
+          "/tmp/lemmylevni116-evidence/B1/red/fixture"
+        ],
+        "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+        "template_sha256": "cd5632ce6f1450e8a3d5856bc43015c5fd8e1a4f15dd79059dc683e2c2e453f6",
+        "driver_sha256": "ab0d9e6ab0a453381d29ae0fb4e3d8ae986ca5c6245ce97939665a834bbfbf6b",
+        "fixture_sha256": "de6acddda04581b082b6186ea04f00c8eecc4e9b99b657e1f566045cb01b2504",
+        "compile_exit_code": 1,
+        "cases": [],
+        "equivalence": [],
+        "windows_executed": false,
+        "gpu_executed": false,
+        "game_executed": false
+      }
+    },
+    {
+      "path": "green/results.json",
+      "bytes": 24357,
+      "sha256": "ab1e6d40ef3f945075adb87dc21b00266720d9a594dc7e53bba2c83e2cd8fc57",
+      "data": {
+        "revision": "worktree",
+        "base": "1c408a030db862894eff06526803f7a72e9069f5",
+        "source_sha256": {
+          "OptiScaler/framegen/nvngx/Nvngx_FG.cpp": "ccde48efefe8eebc1f7da9dd16c617777b9f3fb38435e5dea747cf700ff52c7e",
+          "OptiScaler/framegen/nvngx/Nvngx_FG.h": "e7a15b1d546c85b8248669ea30083de2776213c8664f17e9e36fb6441ac79b8b",
+          "OptiScaler/framegen/nvngx/IFGNvngx.h": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
+          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+          "OptiScaler/proxies/KernelBase_Proxy.h": "591c1e4e49672366b3452f395cadc39b9bb39127b05991e17bb5c19a3941da55",
+          "external/nvngx_dlss_sdk/nvsdk_ngx.h": "13f33dc13ef1171233533037f32fe697394205e2a4d0cc849b6d14b121e27b4c",
+          "external/nvngx_dlss_sdk/nvsdk_ngx_defs.h": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299",
+          "external/nvngx_dlss_sdk/nvsdk_ngx_params.h": "4d5ef282bca94d56629fa31f80d1d66961cbab53b31d272aeb7cf9a9e0ee5cd4"
+        },
+        "fragments": [
+          {
+            "path": "OptiScaler/State.h",
+            "signature": "enum class FGNvngxReplacement : uint32_t",
+            "sha256": "9215b4a5e998ca69dca290bd0fac9fc55010f3f47bdc6d44ad60f6f8f3e0072e",
+            "line": 80
+          },
+          {
+            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
+            "signature": "static PFN_GetModuleHandleW GetModuleHandleW_()",
+            "sha256": "f85fd2258e50881d8f05003d539ea01f37b1c2452208df173b82c69b745fc7ab",
+            "line": 55
+          },
+          {
+            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
+            "signature": "static PFN_GetProcAddress GetProcAddress_()",
+            "sha256": "a8cc8918a131bc91affdd1ab16980408bed030db28631cec15af7cd7585f5f8f",
+            "line": 53
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.h",
+            "signature": "struct Nvngx_FG_Handle",
+            "sha256": "c9e5946e36df09d89925f1f710d164b545f0bd1e56f8cea7aec4cabb6923415d",
+            "line": 18
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "static bool IsProcessExiting()",
+            "sha256": "b61f705fb029ab553d1563d2970bb4c2ad9af7568cb6e1a98709da50bafa9190",
+            "line": 22
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "IFGNvngx* Nvngx_FG::getProvider()",
+            "sha256": "2a6bfc18159f5215d9de6b709f57b0831434316885b6d7267b299dc8eeafcda4",
+            "line": 31
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(const NVSDK_NGX_Handle* handle)",
+            "sha256": "e7829426a6b8da728d12a170cc2cedfc39992634aba3cdc9fc3eb131813e71eb",
+            "line": 175
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Handle* Nvngx_FG::registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle)",
+            "sha256": "5c173f8716552400c6ade938e2a2a397c62cb5215ad5ab0a458d7f01fb895968",
+            "line": 182
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown()",
+            "sha256": "ad85a7e5a340c5b1c6e9dd69bc2fdd84f1473d31bcd63cd6fce235a226e97849",
+            "line": 321
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown1(ID3D12Device* InDevice)",
+            "sha256": "b3b61f63430759e133d6c743ee93a52bf77135e3da2b5e62d7ec7914eba1d55d",
+            "line": 334
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
+            "sha256": "9501db18674838f2ef44117c36688ce067211442e74dffafc6d1f51a8dfd5e33",
+            "line": 401
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown()",
+            "sha256": "0f91686ebd816a6cdafb7544160d12d040c789e79406e0db44cb40dc5e2b661b",
+            "line": 604
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown1(VkDevice InDevice)",
+            "sha256": "9c1d8c47251fb5d654e1f4b95423f7bf3c1beaf374ae1dc5e4a8338bbc989c5f",
+            "line": 617
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
+            "sha256": "6b72718097f0fc64cd7ac3c0db928378744df2289bfefdd3d7276b29ebc5892e",
+            "line": 715
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)",
+            "sha256": "85f9c1327eed662e3682b3445c4782b36004da72cca312a9a407f79341bfe8c2",
+            "line": 309
+          }
+        ],
+        "command": [
+          "c++",
+          "-std=c++20",
+          "-O1",
+          "-g",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wno-unused-parameter",
+          "-fsanitize=address,undefined",
+          "-fno-sanitize-recover=all",
+          "-fno-pie",
+          "-no-pie",
+          "-pthread",
+          "-Wl,--wrap=pthread_mutex_lock",
+          "-Wl,--wrap=pthread_rwlock_wrlock",
+          "-I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
+          "/tmp/lemmylevni116-evidence/B1/green/fixture.cpp",
+          "-o",
+          "/tmp/lemmylevni116-evidence/B1/green/fixture"
+        ],
+        "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+        "template_sha256": "a04beb57276270b8c382652ecf856fa7c4543f4cfd8626a2bd69b17ebef8b8ca",
+        "driver_sha256": "8b2013616f4e97a3a0b8fc7f9a4979099c9ecbfbdf10de0f9014c55c999a2de0",
+        "fixture_sha256": "4de5d34064a0333c82a875d6def02ee1deba5a655e124576cb35ef6245738ca5",
+        "compile_exit_code": 0,
+        "cases": [
+          {
+            "category": "normal",
+            "target": "dx-shutdown",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193666 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown",
+            "mode": "exit-state",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown",
+            "mode": "exit-rtl",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown1",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 1 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown1",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193676 1 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown1",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown1",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown1",
+            "mode": "exit-state",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown1",
+            "mode": "exit-rtl",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown1",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown1",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 2 1 1 1 1 2 1 1 0 0 1 1 1 1\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193681 2 1 1 1 1 1 1 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-null",
+            "exit_code": 0,
+            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-unknown",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-empty-native",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-stale",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 0 0 0 1 1 1\nWIN32 1 1 2\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-state",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-rtl",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-null",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-unknown",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-empty-native",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 0 1 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-blocked",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193667 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown",
+            "mode": "exit-state",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown",
+            "mode": "exit-rtl",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown1",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 4 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown1",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193669 4 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown1",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown1",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown1",
+            "mode": "exit-state",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown1",
+            "mode": "exit-rtl",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown1",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown1",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 5 1 1 1 1 2 1 1 0 0 1 1 1 1\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193665 5 1 1 1 1 1 1 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-null",
+            "exit_code": 0,
+            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-unknown",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-empty-native",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-stale",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 0 0 0 1 1 1\nWIN32 1 1 2\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-state",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-rtl",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-null",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-unknown",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-empty-native",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 0 1 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-blocked",
+            "exit_code": 0,
+            "stdout": "OBS 1 -1 0 0 1 0 0 0 1 1 1 0 0 1 2\nWIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "daniel",
+            "target": "daniel",
+            "mode": "absent-null",
+            "exit_code": 0,
+            "stdout": "OBS 1 1 0 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "daniel",
+            "target": "daniel",
+            "mode": "absent-typed",
+            "exit_code": 0,
+            "stdout": "OBS 3134193669 1 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "daniel",
+            "target": "daniel",
+            "mode": "mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193665 1 0 0 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "daniel",
+            "target": "daniel",
+            "mode": "active",
+            "exit_code": 0,
+            "stdout": "OBS 3134193681 1 1 1 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "helper",
+            "target": "helper",
+            "mode": "symbol-present",
+            "exit_code": 0,
+            "stdout": "WIN32 1 1 4\n",
+            "stderr": ""
+          },
+          {
+            "category": "helper",
+            "target": "helper",
+            "mode": "symbol-missing",
+            "exit_code": 0,
+            "stdout": "WIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "helper",
+            "target": "helper",
+            "mode": "module-missing",
+            "exit_code": 0,
+            "stdout": "WIN32 1 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "helper",
+            "target": "helper",
+            "mode": "state-short-circuit",
+            "exit_code": 0,
+            "stdout": "WIN32 1 1 1\n",
+            "stderr": ""
+          }
+        ],
+        "equivalence": [
+          {
+            "target": "dx-shutdown",
+            "mode": "normal-success",
+            "equal": true
+          },
+          {
+            "target": "dx-shutdown",
+            "mode": "normal-error",
+            "equal": true
+          },
+          {
+            "target": "dx-shutdown",
+            "mode": "normal-missing",
+            "equal": true
+          },
+          {
+            "target": "dx-shutdown",
+            "mode": "normal-mismatch",
+            "equal": true
+          },
+          {
+            "target": "dx-shutdown1",
+            "mode": "normal-success",
+            "equal": true
+          },
+          {
+            "target": "dx-shutdown1",
+            "mode": "normal-error",
+            "equal": true
+          },
+          {
+            "target": "dx-shutdown1",
+            "mode": "normal-missing",
+            "equal": true
+          },
+          {
+            "target": "dx-shutdown1",
+            "mode": "normal-mismatch",
+            "equal": true
+          },
+          {
+            "target": "dx-release",
+            "mode": "normal-success",
+            "equal": true
+          },
+          {
+            "target": "dx-release",
+            "mode": "normal-error",
+            "equal": true
+          },
+          {
+            "target": "dx-release",
+            "mode": "normal-missing",
+            "equal": true
+          },
+          {
+            "target": "dx-release",
+            "mode": "normal-mismatch",
+            "equal": true
+          },
+          {
+            "target": "dx-release",
+            "mode": "normal-null",
+            "equal": true
+          },
+          {
+            "target": "dx-release",
+            "mode": "normal-unknown",
+            "equal": true
+          },
+          {
+            "target": "dx-release",
+            "mode": "normal-empty-native",
+            "equal": true
+          },
+          {
+            "target": "dx-release",
+            "mode": "normal-stale",
+            "equal": true
+          },
+          {
+            "target": "vk-shutdown",
+            "mode": "normal-success",
+            "equal": true
+          },
+          {
+            "target": "vk-shutdown",
+            "mode": "normal-error",
+            "equal": true
+          },
+          {
+            "target": "vk-shutdown",
+            "mode": "normal-missing",
+            "equal": true
+          },
+          {
+            "target": "vk-shutdown",
+            "mode": "normal-mismatch",
+            "equal": true
+          },
+          {
+            "target": "vk-shutdown1",
+            "mode": "normal-success",
+            "equal": true
+          },
+          {
+            "target": "vk-shutdown1",
+            "mode": "normal-error",
+            "equal": true
+          },
+          {
+            "target": "vk-shutdown1",
+            "mode": "normal-missing",
+            "equal": true
+          },
+          {
+            "target": "vk-shutdown1",
+            "mode": "normal-mismatch",
+            "equal": true
+          },
+          {
+            "target": "vk-release",
+            "mode": "normal-success",
+            "equal": true
+          },
+          {
+            "target": "vk-release",
+            "mode": "normal-error",
+            "equal": true
+          },
+          {
+            "target": "vk-release",
+            "mode": "normal-missing",
+            "equal": true
+          },
+          {
+            "target": "vk-release",
+            "mode": "normal-mismatch",
+            "equal": true
+          },
+          {
+            "target": "vk-release",
+            "mode": "normal-null",
+            "equal": true
+          },
+          {
+            "target": "vk-release",
+            "mode": "normal-unknown",
+            "equal": true
+          },
+          {
+            "target": "vk-release",
+            "mode": "normal-empty-native",
+            "equal": true
+          },
+          {
+            "target": "vk-release",
+            "mode": "normal-stale",
+            "equal": true
+          },
+          {
+            "target": "daniel",
+            "mode": "absent-null",
+            "equal": true
+          },
+          {
+            "target": "daniel",
+            "mode": "absent-typed",
+            "equal": true
+          },
+          {
+            "target": "daniel",
+            "mode": "mismatch",
+            "equal": true
+          },
+          {
+            "target": "daniel",
+            "mode": "active",
+            "equal": true
+          }
+        ],
+        "windows_executed": false,
+        "gpu_executed": false,
+        "game_executed": false
+      }
+    },
+    {
+      "path": "red/results.json",
+      "bytes": 23894,
+      "sha256": "35b58636624d9f6b099ea68a8d324140dd6d6c1a753b5ec0f781d5bac3a7053e",
+      "data": {
+        "revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+        "base": "1c408a030db862894eff06526803f7a72e9069f5",
+        "source_sha256": {
+          "OptiScaler/framegen/nvngx/Nvngx_FG.cpp": "1b09f2972811695eca5607d74b28f57e233c196cffd3c957561955f1bc0287d1",
+          "OptiScaler/framegen/nvngx/Nvngx_FG.h": "e7a15b1d546c85b8248669ea30083de2776213c8664f17e9e36fb6441ac79b8b",
+          "OptiScaler/framegen/nvngx/IFGNvngx.h": "cc1747e0c7039f42ea434449a6cd96ac7dadcd7e8665250b5b6c047d75537d6d",
+          "OptiScaler/State.h": "ac8de53fba7234c449af83e19d087703df547485a0dbe43d0219e9b6b065e61a",
+          "OptiScaler/proxies/KernelBase_Proxy.h": "591c1e4e49672366b3452f395cadc39b9bb39127b05991e17bb5c19a3941da55",
+          "external/nvngx_dlss_sdk/nvsdk_ngx.h": "13f33dc13ef1171233533037f32fe697394205e2a4d0cc849b6d14b121e27b4c",
+          "external/nvngx_dlss_sdk/nvsdk_ngx_defs.h": "167b95e17b89ca22b5b23118fc145d10f4e169b08620d42c70a9b015f91c2299",
+          "external/nvngx_dlss_sdk/nvsdk_ngx_params.h": "4d5ef282bca94d56629fa31f80d1d66961cbab53b31d272aeb7cf9a9e0ee5cd4"
+        },
+        "fragments": [
+          {
+            "path": "OptiScaler/State.h",
+            "signature": "enum class FGNvngxReplacement : uint32_t",
+            "sha256": "9215b4a5e998ca69dca290bd0fac9fc55010f3f47bdc6d44ad60f6f8f3e0072e",
+            "line": 80
+          },
+          {
+            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
+            "signature": "static PFN_GetModuleHandleW GetModuleHandleW_()",
+            "sha256": "f85fd2258e50881d8f05003d539ea01f37b1c2452208df173b82c69b745fc7ab",
+            "line": 55
+          },
+          {
+            "path": "OptiScaler/proxies/KernelBase_Proxy.h",
+            "signature": "static PFN_GetProcAddress GetProcAddress_()",
+            "sha256": "a8cc8918a131bc91affdd1ab16980408bed030db28631cec15af7cd7585f5f8f",
+            "line": 53
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.h",
+            "signature": "struct Nvngx_FG_Handle",
+            "sha256": "c9e5946e36df09d89925f1f710d164b545f0bd1e56f8cea7aec4cabb6923415d",
+            "line": 18
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "IFGNvngx* Nvngx_FG::getProvider()",
+            "sha256": "2a6bfc18159f5215d9de6b709f57b0831434316885b6d7267b299dc8eeafcda4",
+            "line": 19
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(const NVSDK_NGX_Handle* handle)",
+            "sha256": "e7829426a6b8da728d12a170cc2cedfc39992634aba3cdc9fc3eb131813e71eb",
+            "line": 163
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Handle* Nvngx_FG::registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle)",
+            "sha256": "5c173f8716552400c6ade938e2a2a397c62cb5215ad5ab0a458d7f01fb895968",
+            "line": 170
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown()",
+            "sha256": "44ceed5bc97d99ed7a1a35e3be9123353113648494a3d99d55390db2fe12c12e",
+            "line": 309
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_Shutdown1(ID3D12Device* InDevice)",
+            "sha256": "fae48222da51032da3ab71b5d9a2fa5eb0716948d8fedc0593646fc00f7ad804",
+            "line": 319
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
+            "sha256": "babba5f16afd58b7872a843edd450c14b647bf463cf6185f86828b5a4a900c16",
+            "line": 383
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown()",
+            "sha256": "3615d93b2ab96a311f5fd76a1c811c9794751716b7554bd5f8e14a9647798e53",
+            "line": 583
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_Shutdown1(VkDevice InDevice)",
+            "sha256": "33be10e2f93665b1a131413626b522cee901100918b1fcf390c295de0adc1be9",
+            "line": 593
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::VULKAN_ReleaseFeature(NVSDK_NGX_Handle* InHandle)",
+            "sha256": "eb71aaa34e7b981516250f8e1fb48492940d30673693993615ca6c896dfd7e92",
+            "line": 688
+          },
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "signature": "NVSDK_NGX_Result Nvngx_FG::D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)",
+            "sha256": "85f9c1327eed662e3682b3445c4782b36004da72cca312a9a407f79341bfe8c2",
+            "line": 297
+          }
+        ],
+        "command": [
+          "c++",
+          "-std=c++20",
+          "-O1",
+          "-g",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wno-unused-parameter",
+          "-fsanitize=address,undefined",
+          "-fno-sanitize-recover=all",
+          "-fno-pie",
+          "-no-pie",
+          "-pthread",
+          "-Wl,--wrap=pthread_mutex_lock",
+          "-Wl,--wrap=pthread_rwlock_wrlock",
+          "-I/workspace/lemmylevni-src/external/nvngx_dlss_sdk",
+          "/tmp/lemmylevni116-evidence/B1/red/fixture.cpp",
+          "-o",
+          "/tmp/lemmylevni116-evidence/B1/red/fixture"
+        ],
+        "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+        "template_sha256": "a04beb57276270b8c382652ecf856fa7c4543f4cfd8626a2bd69b17ebef8b8ca",
+        "driver_sha256": "8b2013616f4e97a3a0b8fc7f9a4979099c9ecbfbdf10de0f9014c55c999a2de0",
+        "fixture_sha256": "9421d84018115b086cfc05c542fa2e3312043cb0bafffcdee57ed34a9735c9b1",
+        "compile_exit_code": 0,
+        "cases": [
+          {
+            "category": "normal",
+            "target": "dx-shutdown",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193666 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown",
+            "mode": "exit-state",
+            "exit_code": 1,
+            "stdout": "OBS 3134193666 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown",
+            "mode": "exit-rtl",
+            "exit_code": 1,
+            "stdout": "OBS 3134193666 0 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown1",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 1 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown1",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193676 1 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown1",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-shutdown1",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown1",
+            "mode": "exit-state",
+            "exit_code": 1,
+            "stdout": "OBS 3134193676 1 1 1 0 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown1",
+            "mode": "exit-rtl",
+            "exit_code": 1,
+            "stdout": "OBS 3134193676 1 1 1 0 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown1",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-shutdown1",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 2 1 1 1 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193681 2 1 1 1 1 1 1 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-null",
+            "exit_code": 0,
+            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-unknown",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-empty-native",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "dx-release",
+            "mode": "normal-stale",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 0 0 0 1 1 1\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-state",
+            "exit_code": 1,
+            "stdout": "OBS 1 2 1 1 0 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
+            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-rtl",
+            "exit_code": 1,
+            "stdout": "OBS 1 2 1 1 0 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
+            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-missing",
+            "exit_code": 1,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-mismatch",
+            "exit_code": 1,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-null",
+            "exit_code": 1,
+            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-unknown",
+            "exit_code": 1,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-empty-native",
+            "exit_code": 1,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "dx-release",
+            "mode": "exit-blocked",
+            "exit_code": 1,
+            "stdout": "OBS 1 2 1 1 0 1 2 1 0 0 0 1 1 1 1\nWIN32 0 0 0\n",
+            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL Release did not complete while provider mutex was held\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193667 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown",
+            "mode": "exit-state",
+            "exit_code": 1,
+            "stdout": "OBS 3134193667 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown",
+            "mode": "exit-rtl",
+            "exit_code": 1,
+            "stdout": "OBS 3134193667 3 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown1",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 4 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown1",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193669 4 1 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown1",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-shutdown1",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown1",
+            "mode": "exit-state",
+            "exit_code": 1,
+            "stdout": "OBS 3134193669 4 1 1 0 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown1",
+            "mode": "exit-rtl",
+            "exit_code": 1,
+            "stdout": "OBS 3134193669 4 1 1 0 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown1",
+            "mode": "exit-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-shutdown1",
+            "mode": "exit-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-success",
+            "exit_code": 0,
+            "stdout": "OBS 1 5 1 1 1 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-error",
+            "exit_code": 0,
+            "stdout": "OBS 3134193665 5 1 1 1 1 1 1 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-missing",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-null",
+            "exit_code": 0,
+            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-unknown",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-empty-native",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "normal",
+            "target": "vk-release",
+            "mode": "normal-stale",
+            "exit_code": 0,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 0 0 0 1 1 1\nWIN32 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-state",
+            "exit_code": 1,
+            "stdout": "OBS 1 5 1 1 0 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
+            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-rtl",
+            "exit_code": 1,
+            "stdout": "OBS 1 5 1 1 0 1 2 1 1 0 0 1 1 1 1\nWIN32 0 0 0\n",
+            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-missing",
+            "exit_code": 1,
+            "stdout": "OBS 3134193664 -1 0 0 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-mismatch",
+            "exit_code": 1,
+            "stdout": "OBS 3134193664 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-null",
+            "exit_code": 1,
+            "stdout": "OBS 3134193669 -1 0 1 1 1 0 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-unknown",
+            "exit_code": 1,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 0 1 1 1 0 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-empty-native",
+            "exit_code": 1,
+            "stdout": "OBS 3134193668 -1 0 1 1 1 1 1 1 1 0 1 0 1 2\nWIN32 0 0 0\n",
+            "stderr": "FAIL entry result\nFAIL provider/registry/handle lock attempts\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "exit",
+            "target": "vk-release",
+            "mode": "exit-blocked",
+            "exit_code": 1,
+            "stdout": "OBS 1 5 1 1 0 1 2 1 0 0 0 1 1 1 1\nWIN32 0 0 0\n",
+            "stderr": "FAIL provider forwarding count\nFAIL provider forwarding target\nFAIL provider forwarding argument\nFAIL provider/registry/handle lock attempts\nFAIL Release did not complete while provider mutex was held\nFAIL target registry entry\nFAIL target native handle\nFAIL unrelated registry entry\nFAIL target shared ownership\nFAIL cached provider type query count\n"
+          },
+          {
+            "category": "daniel",
+            "target": "daniel",
+            "mode": "absent-null",
+            "exit_code": 0,
+            "stdout": "OBS 1 1 0 1 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "daniel",
+            "target": "daniel",
+            "mode": "absent-typed",
+            "exit_code": 0,
+            "stdout": "OBS 3134193669 1 0 0 0\n",
+            "stderr": ""
+          },
+          {
+            "category": "daniel",
+            "target": "daniel",
+            "mode": "mismatch",
+            "exit_code": 0,
+            "stdout": "OBS 3134193665 1 0 0 1\n",
+            "stderr": ""
+          },
+          {
+            "category": "daniel",
+            "target": "daniel",
+            "mode": "active",
+            "exit_code": 0,
+            "stdout": "OBS 3134193681 1 1 1 1\n",
+            "stderr": ""
+          }
+        ],
+        "equivalence": [],
+        "windows_executed": false,
+        "gpu_executed": false,
+        "game_executed": false
+      }
+    },
+    {
+      "path": "source-review.json",
+      "bytes": 2066,
+      "sha256": "dcaf2faaf6403c4a3533779d41827291654bc36f868361d87a5c1acefacb44dc",
+      "data": {
+        "accepted": "1c408a030db862894eff06526803f7a72e9069f5",
+        "pinned": "b885f390ef6a8266ad364555c2e809855eb46ef7",
+        "projected_source_byte_equal": true,
+        "unchanged": {
+          "IFGNvngx* Nvngx_FG::getProvider()": "2a6bfc18159f5215d9de6b709f57b0831434316885b6d7267b299dc8eeafcda4",
+          "std::shared_ptr<Nvngx_FG::Nvngx_FG_Handle> Nvngx_FG::findHandle(const NVSDK_NGX_Handle* handle)": "e7829426a6b8da728d12a170cc2cedfc39992634aba3cdc9fc3eb131813e71eb",
+          "NVSDK_NGX_Handle* Nvngx_FG::registerHandle(std::shared_ptr<Nvngx_FG_Handle> handle)": "5c173f8716552400c6ade938e2a2a397c62cb5215ad5ab0a458d7f01fb895968",
+          "NVSDK_NGX_Result Nvngx_FG::D3D12_ValidateDanielShutdown(ID3D12Device* InDevice, const void** sessionIdentity)": "85f9c1327eed662e3682b3445c4782b36004da72cca312a9a407f79341bfe8c2"
+        },
+        "changed": [
+          {
+            "path": "OptiScaler/framegen/nvngx/Nvngx_FG.cpp",
+            "before": "1b09f2972811695eca5607d74b28f57e233c196cffd3c957561955f1bc0287d1",
+            "after": "ccde48efefe8eebc1f7da9dd16c617777b9f3fb38435e5dea747cf700ff52c7e"
+          },
+          {
+            "path": "tests/custom_fg_runtime.cpp.in",
+            "before": "8b7608f2980a6fe58d11fe58b54fad118dfeb33f450fd70882f08ab52263de68",
+            "after": "961ff0eff92c6f28df4d3c152c297830fe20c3dc220408c82d2778dd4e880b12"
+          },
+          {
+            "path": "tests/nvngx_process_exit.cpp.in",
+            "before": null,
+            "after": "a04beb57276270b8c382652ecf856fa7c4543f4cfd8626a2bd69b17ebef8b8ca"
+          },
+          {
+            "path": "tests/test_nvngx_process_exit.py",
+            "before": null,
+            "after": "8b2013616f4e97a3a0b8fc7f9a4979099c9ecbfbdf10de0f9014c55c999a2de0"
+          },
+          {
+            "path": "tests/test_xess_supplied22.py",
+            "before": "fba0d86dc0254710edad55f95d84776b3d7a82eb55261faab5ef707864d7d372",
+            "after": "be98385ce4f0e36706a8c233d699f191c72ceae09caf439e83bcfd7cf5c19ff5"
+          },
+          {
+            "path": "tests/xess_supplied22.cpp.in",
+            "before": "75087f8d6998638a4f8143d35c3db6bcceffb49730752f7c36609e683e16f100",
+            "after": "dd745f94f728408bd190b0006942fad69007942960f2f19fbd6c18eeba39233a"
+          }
+        ]
+      }
+    },
+    {
+      "path": "xess-supplied/results.json",
+      "bytes": 1619,
+      "sha256": "df123010dea8c48ca9538bcb4d9fdb5957229a70a15ba7403e1efa94351bfaee",
+      "data": {
+        "passed": true,
+        "cases": [
+          {
+            "case": "fg-required-hud",
+            "exit_code": 0
+          },
+          {
+            "case": "capability",
+            "exit_code": 0
+          },
+          {
+            "case": "nulls",
+            "exit_code": 0
+          },
+          {
+            "case": "uninitialized",
+            "exit_code": 0
+          },
+          {
+            "case": "release",
+            "exit_code": 0
+          },
+          {
+            "case": "closing",
+            "exit_code": 0
+          },
+          {
+            "case": "recreate",
+            "exit_code": 0
+          },
+          {
+            "case": "supplied",
+            "exit_code": 0
+          },
+          {
+            "case": "fallbacks",
+            "exit_code": 0
+          },
+          {
+            "case": "two-contexts",
+            "exit_code": 0
+          },
+          {
+            "case": "contention",
+            "exit_code": 0
+          },
+          {
+            "case": "owners",
+            "exit_code": 0
+          },
+          {
+            "case": "nvfree",
+            "exit_code": 0
+          },
+          {
+            "case": "mixed-api",
+            "exit_code": 0
+          },
+          {
+            "case": "resource-flags",
+            "exit_code": 0
+          },
+          {
+            "case": "producer-lifetime",
+            "exit_code": 0
+          },
+          {
+            "case": "collision-fg-first",
+            "exit_code": 0
+          },
+          {
+            "case": "collision-local-first",
+            "exit_code": 0
+          },
+          {
+            "case": "borrowed-create-reentry",
+            "exit_code": 0
+          },
+          {
+            "case": "owned-create-publication",
+            "exit_code": 0
+          }
+        ],
+        "asan_options": "detect_leaks=0",
+        "compiled_fixture_sha256": "fc9c1b3d3eb7ad1ef5b00c65e387f1431fb64306573b55dec94f8fb000a3c36c",
+        "scope": "Production XeSS inputs, native NGX public routing, FG proxy registry and SDK structures. COM, GPU, inner SR execution and vendor SDK calls are modeled."
+      }
+    }
+  ],
+  "raw_files": [
+    {
+      "path": "cross-check.py",
+      "bytes": 4288,
+      "sha256": "400d15d120277ce8ffaad5d65690e8a62765778631d16d55868f0b3be1503104"
+    },
+    {
+      "path": "cross-compile.json",
+      "bytes": 2833,
+      "sha256": "cd7876a39c9dd8d2d5547a19ac54e68668d0deb13182e9cd956fd802d481145b"
+    },
+    {
+      "path": "cross-compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "cross-official-preflight.log",
+      "bytes": 612,
+      "sha256": "cb62eea5b7b81125d9bb68f57c0f2204749e0b9b200363c4755e110ad9c9d601"
+    },
+    {
+      "path": "cross-preflight.log",
+      "bytes": 394,
+      "sha256": "c1c04e50ddbff3f973012827cf1ddd49850563ee2dc8d8e608d6b5dab50a040e"
+    },
+    {
+      "path": "cross-summary.log",
+      "bytes": 57,
+      "sha256": "e9f728c5afcdeba1c678d52ef1ec6f7c040842407f448fba3c696ee11dc242c6"
+    },
+    {
+      "path": "custom-fg/active-vulkan.log",
+      "bytes": 30,
+      "sha256": "facc0016f599f2049001a868511e4addd230b6954b6d245d37771ebc85e848e5"
+    },
+    {
+      "path": "custom-fg/after-init.log",
+      "bytes": 27,
+      "sha256": "9b288775ea5eff1c50ac7f9b3e7b77d0cdf9211ba603a186e8f2212bbdd91b44"
+    },
+    {
+      "path": "custom-fg/api-specific-init.log",
+      "bytes": 34,
+      "sha256": "4fe85c3253e7cc2d07299a9602e8bfda166785a0ab94dc14f063a7c4ba6bb117"
+    },
+    {
+      "path": "custom-fg/capacity-five.log",
+      "bytes": 30,
+      "sha256": "469d8c16c7d7b526d4fa156f12981198a580787841a7c09b9c11f9071be51fd2"
+    },
+    {
+      "path": "custom-fg/capacity-missing.log",
+      "bytes": 33,
+      "sha256": "c587917b062f8c4e243ae18b2a17da3fbb390c85312325dd28ef813b5d4beb73"
+    },
+    {
+      "path": "custom-fg/capacity-negative.log",
+      "bytes": 34,
+      "sha256": "2efdfca40da56d21ea7b3ccf6f6476de9178fd82ae36d4e99057067f1279b18b"
+    },
+    {
+      "path": "custom-fg/capacity-no-export.log",
+      "bytes": 35,
+      "sha256": "08b44e7156425bcc998d7f1e724df5f64a00c4d0c89ccacdf561bd64f748d893"
+    },
+    {
+      "path": "custom-fg/capacity-populate-fails.log",
+      "bytes": 40,
+      "sha256": "896ad4c2503062abd4266b9f7911fbb5ae348390de899411c2ad5f1114fd7225"
+    },
+    {
+      "path": "custom-fg/capacity-three.log",
+      "bytes": 31,
+      "sha256": "6c0dc14f1a5aefe715ee2d2ebd17e98631c9ba383bddf8c93917cefeea029a33"
+    },
+    {
+      "path": "custom-fg/capacity-unsigned.log",
+      "bytes": 34,
+      "sha256": "356bc3078c1bb271993a6ea864e041bcd768e4256b04aaeb01bc7db068dc948f"
+    },
+    {
+      "path": "custom-fg/capacity-zero.log",
+      "bytes": 30,
+      "sha256": "04c88d7269a27412e4ea671522e55e06d6ef5340d1038bf59537e0cb0eb65d0f"
+    },
+    {
+      "path": "custom-fg/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/custom_fg_runtime.cpp",
+      "bytes": 134983,
+      "sha256": "d98df068f4d7c5a638e6cde93dfed96668258a19b7ff8653aa1de14aeeb34bd9"
+    },
+    {
+      "path": "custom-fg/daniel-current-settings.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/daniel-no-fallback.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/daniel-settings-concurrent.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/daniel-settings-stale.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/daniel-stale-provider.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/dx-init-ext-only.log",
+      "bytes": 33,
+      "sha256": "c043150090be8d3048b6f0e364efea488887d19baea60b6bc1dbeeaeaadb8a04"
+    },
+    {
+      "path": "custom-fg/dx-init-only.log",
+      "bytes": 29,
+      "sha256": "b99f3eb39945e03d79fa80a4fd44221a531f008b9580f70b4231f13b0516962a"
+    },
+    {
+      "path": "custom-fg/dx-selected-vulkan-only.log",
+      "bytes": 40,
+      "sha256": "7291da6996850ea889a44f297ab99b176313d6d3f8efe590cc908fa653b2b5fa"
+    },
+    {
+      "path": "custom-fg/existing-provider-init.log",
+      "bytes": 39,
+      "sha256": "0c64936bb96748ecafffb87a4e6b511f4d350811c42750c3b509ad804ad4bef2"
+    },
+    {
+      "path": "custom-fg/failed-init.log",
+      "bytes": 28,
+      "sha256": "0264a382a367fddc78675620dcff852ea0180f895b4aad29ff18f069938a4a01"
+    },
+    {
+      "path": "custom-fg/forwarding.log",
+      "bytes": 27,
+      "sha256": "ca4e7cefe438942da7cbb61e15cb609fa4c338761481fac971486a5ffe1de464"
+    },
+    {
+      "path": "custom-fg/init-argument-forwarding.log",
+      "bytes": 41,
+      "sha256": "434ce37071a765268499bd202e47611b4d0e568cde9accfdf2f3f1c29e5e8755"
+    },
+    {
+      "path": "custom-fg/no-reset-recursion.log",
+      "bytes": 35,
+      "sha256": "d4f17e444d17b4bdc428d67eed4137156196f78297921bd42056ddd4563de1b9"
+    },
+    {
+      "path": "custom-fg/optional-D3D12-GetFeatureRequirements.log",
+      "bytes": 54,
+      "sha256": "63439484bfaebc0c93495deca5dbc32522c19ff13d0045f25f6c7ad93e355791"
+    },
+    {
+      "path": "custom-fg/optional-D3D12-PopulateParameters_Impl.log",
+      "bytes": 55,
+      "sha256": "77905e3c9a67baa18142fc2a80721e522e14250a950027cfd0ef496ca0f0a157"
+    },
+    {
+      "path": "custom-fg/optional-VULKAN-GetFeatureRequirements.log",
+      "bytes": 55,
+      "sha256": "666ea796762840d28c157229c022525411bf47edfb2f3b877d41be51544a952c"
+    },
+    {
+      "path": "custom-fg/optional-VULKAN-PopulateParameters_Impl.log",
+      "bytes": 56,
+      "sha256": "0ffe5ae8ca27f1f43971013dc2259636c207fddb057c6b00917055cf3308d608"
+    },
+    {
+      "path": "custom-fg/partial-D3D12-CreateFeature.log",
+      "bytes": 44,
+      "sha256": "d1d65de7426c9465ed71b2d4a2490aeccc24552255673c5052357ae623c85e85"
+    },
+    {
+      "path": "custom-fg/partial-D3D12-EvaluateFeature.log",
+      "bytes": 46,
+      "sha256": "0e635a9332622f28af76e77498f8aaf312fcc2552829fd6b30ed07ffefcae082"
+    },
+    {
+      "path": "custom-fg/partial-D3D12-GetScratchBufferSize.log",
+      "bytes": 51,
+      "sha256": "204f5219d554ff83a097085f7d5d8860fedc89ff4450c92e39481bd40036d370"
+    },
+    {
+      "path": "custom-fg/partial-D3D12-Init.log",
+      "bytes": 35,
+      "sha256": "975c35cc5a614b165ec2efda4c718086c0c20708f4ecfd3898994f165405adef"
+    },
+    {
+      "path": "custom-fg/partial-D3D12-ReleaseFeature.log",
+      "bytes": 45,
+      "sha256": "c9b6e12f81f28311ab314ab114058fb9fe1ab158aff07e89d4d9cd9742fc917f"
+    },
+    {
+      "path": "custom-fg/partial-D3D12-Shutdown.log",
+      "bytes": 39,
+      "sha256": "40967ae11f59c6dbadd12e9f44d78143aff62f5045cada26131663457d3fd605"
+    },
+    {
+      "path": "custom-fg/partial-VULKAN-CreateFeature.log",
+      "bytes": 45,
+      "sha256": "3cdd7b41801179dc73e678179dbc046a4ade6e1f7bab16d6b24fb217f0873594"
+    },
+    {
+      "path": "custom-fg/partial-VULKAN-EvaluateFeature.log",
+      "bytes": 47,
+      "sha256": "704fce5dc89557a0b6f6ae641b8fada5bb8d06ef91fb79a1a5a893d6f571e7a9"
+    },
+    {
+      "path": "custom-fg/partial-VULKAN-GetScratchBufferSize.log",
+      "bytes": 52,
+      "sha256": "ac4f32f4f958de9a884a7c99eb845ed4bac715b30994252dda5476fb58956c1a"
+    },
+    {
+      "path": "custom-fg/partial-VULKAN-Init.log",
+      "bytes": 36,
+      "sha256": "1b53ef8c8f814648c14b46985682fcfce2e743318458fdc0ec8b9e7767917579"
+    },
+    {
+      "path": "custom-fg/partial-VULKAN-ReleaseFeature.log",
+      "bytes": 46,
+      "sha256": "3a7a576124e1ea6ec92f48ca1a87b33fe2a08bc7a3d97bd1112a5521aabd06ed"
+    },
+    {
+      "path": "custom-fg/partial-VULKAN-Shutdown.log",
+      "bytes": 40,
+      "sha256": "c1e3f6b701f368fa692346557325ede5f2b1ddd86ed6ad081f502f1d3ccda0e1"
+    },
+    {
+      "path": "custom-fg/results.json",
+      "bytes": 13383,
+      "sha256": "3dc3ebc9933eabe809fd8d3206d6a28516121dc29ba3cf7e7c64664d49dc3d09"
+    },
+    {
+      "path": "custom-fg/retry-missing.log",
+      "bytes": 30,
+      "sha256": "c672b97f78805a9c518c6baa0919d3c0e4226c6dee540ff1e1e4c0898064e26b"
+    },
+    {
+      "path": "custom-fg/retry-populate-fails.log",
+      "bytes": 37,
+      "sha256": "e1253632e7a6591fa7f908bf1a115817b01ba12fd3ff7dd1e93564e43d6b853b"
+    },
+    {
+      "path": "custom-fg/shutdown-needs-device.log",
+      "bytes": 38,
+      "sha256": "610781063344d589309d8875c93598634f9f55e7ac911a2a89d085eba4939cae"
+    },
+    {
+      "path": "custom-fg/shutdown1-fallback.log",
+      "bytes": 35,
+      "sha256": "d425b50f7646e4b8b1120cb10c45ebc9a71854089fa968dc11df6791b0521f40"
+    },
+    {
+      "path": "custom-fg/unloaded.log",
+      "bytes": 25,
+      "sha256": "a0123153382cecc742646ac6c8287d8858db0b9699fceaeb34ab468ebe07fc48"
+    },
+    {
+      "path": "custom-fg/vk-create-needs-device.log",
+      "bytes": 39,
+      "sha256": "4b61b5d8763bfbb05437cc2a014b326f53e0979c4ca207cc1abb5e7aeeeb0bcb"
+    },
+    {
+      "path": "custom-fg/vk-create1-fallback.log",
+      "bytes": 36,
+      "sha256": "ab51deaec2871d73d81e0960c6230a54ee6149b01ecc927d24dd02703b12fd95"
+    },
+    {
+      "path": "custom-fg/vk-ext-only.log",
+      "bytes": 28,
+      "sha256": "67766e58af72c8da00d0c4ee6bced1b0cf057e321ce276f4ace6228fc6254fbd"
+    },
+    {
+      "path": "custom-fg/vk-failed-init.log",
+      "bytes": 31,
+      "sha256": "366e4c74ee1ee264dd8a7c80c5c98407fe8d06ce683bb1e0222654c14a2dc8f5"
+    },
+    {
+      "path": "custom-fg/vk-init-ext2-only.log",
+      "bytes": 34,
+      "sha256": "0923cb91bd5d13abe398c6e093059fba3c021ade891e2fb777e077b1e5dae551"
+    },
+    {
+      "path": "custom-fg/vk-init-only.log",
+      "bytes": 29,
+      "sha256": "e42a032df65dffe2ca2d9571e99e4ad97b92c71012a0d415aa35aad966dab336"
+    },
+    {
+      "path": "custom-fg/vk-selected-dx-only.log",
+      "bytes": 36,
+      "sha256": "036c2c0ab31d0f6d8f4f68af3c4003a696d3d562931d68afb0d3e39f8292ad2c"
+    },
+    {
+      "path": "custom-fg/vulkan-only.log",
+      "bytes": 28,
+      "sha256": "68e81ca2bd5af9ba1e1b1ba1681ea05488ccba29170bdfdc5b379f66607799b1"
+    },
+    {
+      "path": "custom-fg/wrapper-availability-both.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-availability-dx-only.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-availability-partial.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-availability-unloaded.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-availability-vk-only.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-concurrent.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-create-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-double-release.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-init-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-native-dlss.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-native-fsr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-null-create.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-opti.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-release-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-repeat.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-reset-resize.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-dx12-stale.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-concurrent.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-concurrent.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-create-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-double-release.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-init-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-native-dlss.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-native-fsr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-null-create.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-opti.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-release-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-repeat.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-reset-resize.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-create1-stale.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-double-release.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-init-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-native-dlss.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-native-fsr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-null-create.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-opti.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-release-failure.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-repeat.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-reset-resize.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg/wrapper-vulkan-stale.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "custom-fg-summary.log",
+      "bytes": 4911,
+      "sha256": "9ea303c3de3bd2779ac6704a448a88f3bef8437aae8b7a1d9e34a123b229f595"
+    },
+    {
+      "path": "daniel-provider/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "daniel-provider/provider-live-handle.log",
+      "bytes": 26,
+      "sha256": "7c5d649c0c7a2496b69c88b1cae3a666d204cec601ef41d154da5b825c464039"
+    },
+    {
+      "path": "daniel-provider/provider-pending-init.log",
+      "bytes": 27,
+      "sha256": "9de33ae70e3315d8470ed87ec8da2c4586de49cb24590336504b58d74c43863c"
+    },
+    {
+      "path": "daniel-provider/provider-terminal-failure.log",
+      "bytes": 31,
+      "sha256": "7d8a7568fcd2b3b092168456bb4e061efea46158e9e17bcb1b047a279a14c022"
+    },
+    {
+      "path": "daniel-provider/provider-terminal-success.log",
+      "bytes": 31,
+      "sha256": "e389f41c727843b864556559d19dc719755f4d301c2932d12d3d242970cad04f"
+    },
+    {
+      "path": "daniel-provider/provider-unstarted.log",
+      "bytes": 24,
+      "sha256": "3adb6bf0d3cc1398f3e2f00ad3bc4a3202c5064ccb9828cc829784a6cbffca4d"
+    },
+    {
+      "path": "daniel-provider/provider_validation.cpp",
+      "bytes": 58915,
+      "sha256": "73a1147a7cd5f5efc846f86f0943eeba3835bcb275ac0e49f6f636d50c1d4637"
+    },
+    {
+      "path": "daniel-provider/results.json",
+      "bytes": 3123,
+      "sha256": "8dd25cc457c72bf688e6335a4d9b7a9bf158b1eb788986b52b0e0981dfde4a43"
+    },
+    {
+      "path": "daniel-provider/session-live-handle.log",
+      "bytes": 25,
+      "sha256": "57d77ca85cb8e53e6654371f1fac2891a8eb3304ebfef9aa9b36e609b1cd9a5b"
+    },
+    {
+      "path": "daniel-provider/session-read-only.log",
+      "bytes": 23,
+      "sha256": "6e6501f87e5e4b931921c287550a99a6f42e2e47d6b25cbdb43be102787f2c76"
+    },
+    {
+      "path": "daniel-provider/session-revalidation.log",
+      "bytes": 26,
+      "sha256": "6490a157c35c766a17e7a6e85d00e7ad42a9a91bec8d0660539ba2327f0fb58b"
+    },
+    {
+      "path": "daniel-provider/session-terminal-failure.log",
+      "bytes": 30,
+      "sha256": "536d4bb563134641f5ac0945cf841c532048e59813019ff700ea6f4203933384"
+    },
+    {
+      "path": "daniel-provider/session-terminal-success.log",
+      "bytes": 30,
+      "sha256": "9889b0f1694c99f58f245d8b0341d4f5e78093f6b7cd367afdb2fc7e29319e66"
+    },
+    {
+      "path": "daniel-provider/session-wrong-device.log",
+      "bytes": 26,
+      "sha256": "37ab044d65fad12442d68b574a4d9f93bb24a70f2927aeb0a57e92a3fcb174d8"
+    },
+    {
+      "path": "daniel-provider-summary.log",
+      "bytes": 565,
+      "sha256": "7a0cc4c438c404d90bfc175edb3edf1813a3f2ecb1c8399b499db771e34399e8"
+    },
+    {
+      "path": "daniel-routes/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "daniel-routes/direct-busy.log",
+      "bytes": 17,
+      "sha256": "497c84604ce6ed331454c8db2222a44859e1125440ba3ff8bbed180a71be4067"
+    },
+    {
+      "path": "daniel-routes/direct-custom-failure.log",
+      "bytes": 27,
+      "sha256": "37b946b496975326246ae2a380b07ef25a8b04172f4e88bfb578c0aa4d2c6c95"
+    },
+    {
+      "path": "daniel-routes/direct-custom.log",
+      "bytes": 19,
+      "sha256": "d0a368771ba9afd9e5f50ba2f066b7505ee0cf558accdef4e844cb908502da1a"
+    },
+    {
+      "path": "daniel-routes/direct-failure.log",
+      "bytes": 20,
+      "sha256": "813033bef8339a59c889b335c34d63816cc62a10433a2a05e813d007fb23b99c"
+    },
+    {
+      "path": "daniel-routes/direct-none.log",
+      "bytes": 17,
+      "sha256": "1d14cf180b731c71451e2174b89c667660b47892046f0932aebedd8844939c49"
+    },
+    {
+      "path": "daniel-routes/direct-success-exit.log",
+      "bytes": 25,
+      "sha256": "867ae427f79e4cab19b649685afd2f7e6278fdb919dc2c6ec0b92abb5daf61b5"
+    },
+    {
+      "path": "daniel-routes/direct-success.log",
+      "bytes": 20,
+      "sha256": "6d50dd801869aa8b088347788aaad771672497ec2629cdf7d32c7c602a26b388"
+    },
+    {
+      "path": "daniel-routes/direct-terminal-failure.log",
+      "bytes": 29,
+      "sha256": "b829aee9e22c528e56fc8e03295799c13409ed565ef7e8edd9ecf40d7848e19a"
+    },
+    {
+      "path": "daniel-routes/results.json",
+      "bytes": 3065,
+      "sha256": "71dd5c54009fe8e054836a042c253ca60484f557d9f020153f8a814784d57fbc"
+    },
+    {
+      "path": "daniel-routes/shutdown.cpp",
+      "bytes": 11229,
+      "sha256": "a0867e8c7a6370f687a7ece089f889572b9e8624f9b9fd53d58c17b2df768d05"
+    },
+    {
+      "path": "daniel-routes/typed-busy.log",
+      "bytes": 16,
+      "sha256": "dc56a3b39607915ccea4ce362ef0ac6e13fb4cfbd27d8e8c499146277028b094"
+    },
+    {
+      "path": "daniel-routes/typed-custom-failure.log",
+      "bytes": 26,
+      "sha256": "84c391f50b13f2fa8f5d387e1e93ac32da5e79b48921c91b7b83e6803a4e6af4"
+    },
+    {
+      "path": "daniel-routes/typed-custom.log",
+      "bytes": 18,
+      "sha256": "92153494267a3c7964f85dc3c605ade90ccbca4a0c4fdc5f7624cc4dee43da63"
+    },
+    {
+      "path": "daniel-routes/typed-failure.log",
+      "bytes": 19,
+      "sha256": "65ca29ee552e377d01b7f0f3a9ebd2df4775da5b5f23ac181ef221b7f96516bf"
+    },
+    {
+      "path": "daniel-routes/typed-none.log",
+      "bytes": 16,
+      "sha256": "0c7d2658aa69fa808ed88a8a0227b29e7bbb4615b867c076ce6f058f013a7bed"
+    },
+    {
+      "path": "daniel-routes/typed-success-exit.log",
+      "bytes": 24,
+      "sha256": "f185094202d640630779a6ffd5cd38faa7a7a4ace9b4a7be52976e2574e45c61"
+    },
+    {
+      "path": "daniel-routes/typed-success.log",
+      "bytes": 19,
+      "sha256": "a391ca3773c49ea9254144b9732afd64aade97bad235eeeaea3582f08dfc8eea"
+    },
+    {
+      "path": "daniel-routes/typed-terminal-failure.log",
+      "bytes": 28,
+      "sha256": "a6a81ee3529da03e5f50620e18e5d984ea40cda0c7eb6225b0f972ce3c6ca6a5"
+    },
+    {
+      "path": "daniel-routes/typed-wrong-device.log",
+      "bytes": 24,
+      "sha256": "f5607ebb10b663f9a7d561d5592946312ed28267256f59a7ecde4a3efaae6c35"
+    },
+    {
+      "path": "daniel-routes-summary.log",
+      "bytes": 1374,
+      "sha256": "36888a32157bab2289d4b565902659e36d7c970bfd9b4facf5cb4fa513cc9d7b"
+    },
+    {
+      "path": "fixture-compile-preflight/cases.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "fixture-compile-preflight/compile.log",
+      "bytes": 6346,
+      "sha256": "2dc6b7841743ba710ec246ce85bfd51e600b358ffd14633c44ec2dbed258d7a1"
+    },
+    {
+      "path": "fixture-compile-preflight/fixture.cpp",
+      "bytes": 36409,
+      "sha256": "de6acddda04581b082b6186ea04f00c8eecc4e9b99b657e1f566045cb01b2504"
+    },
+    {
+      "path": "fixture-compile-preflight/results.json",
+      "bytes": 5307,
+      "sha256": "07c5e04e23f29e5e25e0b15b9522e0e081c137bc03b41201b7335ef40f219688"
+    },
+    {
+      "path": "green/cases.log",
+      "bytes": 5715,
+      "sha256": "fc64a710349755550acc3fa6652254f0004916cde679b6c4b449ca33a052cbdd"
+    },
+    {
+      "path": "green/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "green/fixture.cpp",
+      "bytes": 37243,
+      "sha256": "4de5d34064a0333c82a875d6def02ee1deba5a655e124576cb35ef6245738ca5"
+    },
+    {
+      "path": "green/results.json",
+      "bytes": 24357,
+      "sha256": "ab1e6d40ef3f945075adb87dc21b00266720d9a594dc7e53bba2c83e2cd8fc57"
+    },
+    {
+      "path": "green-summary.log",
+      "bytes": 42,
+      "sha256": "09c9c0be7789155e186b5197c4ebc1e1c23962010b0883c7a5fc51e4853b217d"
+    },
+    {
+      "path": "red/cases.log",
+      "bytes": 9268,
+      "sha256": "f62a93a51404c8ae8f26afba20039102c8ff6e7c8b9374819b0d8d03421df66c"
+    },
+    {
+      "path": "red/compile.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "red/fixture.cpp",
+      "bytes": 36392,
+      "sha256": "9421d84018115b086cfc05c542fa2e3312043cb0bafffcdee57ed34a9735c9b1"
+    },
+    {
+      "path": "red/results.json",
+      "bytes": 23894,
+      "sha256": "35b58636624d9f6b099ea68a8d324140dd6d6c1a753b5ec0f781d5bac3a7053e"
+    },
+    {
+      "path": "source-review.json",
+      "bytes": 2066,
+      "sha256": "dcaf2faaf6403c4a3533779d41827291654bc36f868361d87a5c1acefacb44dc"
+    },
+    {
+      "path": "xess-supplied/borrowed-create-reentry.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/capability.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/closing.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/collision-fg-first.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/collision-local-first.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/contention.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/d3d12.h",
+      "bytes": 54,
+      "sha256": "d69a8a382e34e075496251584d2969bfaa604781e402020eb928df92d6453b20"
+    },
+    {
+      "path": "xess-supplied/fallbacks.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/fg-required-hud.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/mixed-api.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/nulls.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/nvfree.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/owned-create-publication.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/owners.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/producer-lifetime.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/recreate.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/release.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/resource-flags.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/results.json",
+      "bytes": 1619,
+      "sha256": "df123010dea8c48ca9538bcb4d9fdb5957229a70a15ba7403e1efa94351bfaee"
+    },
+    {
+      "path": "xess-supplied/supplied.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/two-contexts.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/uninitialized.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xess-supplied/xess.cpp",
+      "bytes": 114435,
+      "sha256": "fc9c1b3d3eb7ad1ef5b00c65e387f1431fb64306573b55dec94f8fb000a3c36c"
+    },
+    {
+      "path": "xess-supplied-summary.log",
+      "bytes": 335,
+      "sha256": "6fa36ac7963d0b5dbe18c998c4af126c13acd69b1c28f148a5222d4ef267c33a"
+    }
+  ],
+  "windows_executed": false,
+  "physical_gpu_executed": false,
+  "game_executed": false
+}

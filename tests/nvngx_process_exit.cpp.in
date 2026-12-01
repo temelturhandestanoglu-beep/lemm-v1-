@@ -1,0 +1,422 @@
+#include <array>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <cstring>
+#include <cwchar>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <shared_mutex>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <nvsdk_ngx.h>
+
+using namespace std::literals;
+using BOOLEAN = unsigned char;
+#define NTAPI
+constexpr BOOLEAN FALSE = 0;
+using HMODULE = void*;
+using FARPROC = void(*)();
+HMODULE GetModuleHandleW(const wchar_t*);
+FARPROC GetProcAddress(HMODULE, const char*);
+struct KernelBaseProxy {
+    // @KERNEL_PROXY@
+};
+
+struct ID3D12Device {};
+struct ID3D12GraphicsCommandList;
+struct IDXGIAdapter;
+struct VkDevice_T {};
+using VkDevice = VkDevice_T*;
+using VkInstance = struct VkInstance_T*;
+using VkPhysicalDevice = struct VkPhysicalDevice_T*;
+using VkCommandBuffer = struct VkCommandBuffer_T*;
+using PFN_vkGetInstanceProcAddr = void(*)();
+using PFN_vkGetDeviceProcAddr = void(*)();
+struct feature_version {
+    unsigned major = 0, minor = 0, patch = 0, reserved = 0;
+};
+
+// @PROVIDER_ENUM@
+struct State {
+    // @STATE_FIELDS@
+    static State& Instance() { static State state; return state; }
+};
+struct Config {
+    struct Setting { void set_volatile_value(FGNvngxReplacement) { std::abort(); } } FGNvngxReplacement;
+    static Config* Instance() { static Config config; return &config; }
+};
+#define LOG_WARN(...)
+#define LOG_ERROR(...)
+namespace std { template<class... T> string format(const char* text, T...) { return text; } }
+enum class ImGuiToastType { Warning, Error };
+namespace ImGui {
+struct Toast { ImGuiToastType type; int duration; const char* message; };
+void InsertNotification(Toast) { std::abort(); }
+}
+
+// @IFG@
+
+constexpr auto success = NVSDK_NGX_Result_Success;
+constexpr auto fail = NVSDK_NGX_Result_Fail;
+constexpr auto invalid = NVSDK_NGX_Result_FAIL_InvalidParameter;
+constexpr auto notFound = NVSDK_NGX_Result_FAIL_FeatureNotFound;
+constexpr auto unsupported = NVSDK_NGX_Result_FAIL_FeatureNotSupported;
+constexpr std::array providerErrors{NVSDK_NGX_Result_FAIL_PlatformError, NVSDK_NGX_Result_FAIL_OutOfDate,
+                                    NVSDK_NGX_Result_FAIL_Denied, NVSDK_NGX_Result_FAIL_FeatureAlreadyExists,
+                                    NVSDK_NGX_Result_FAIL_InvalidParameter, NVSDK_NGX_Result_FAIL_FeatureNotSupported};
+constexpr std::array entryNames{"dx-shutdown"sv, "dx-shutdown1"sv, "dx-release"sv,
+                                "vk-shutdown"sv, "vk-shutdown1"sv, "vk-release"sv};
+struct Calls {
+    int method = -1, count = 0, types = 0, validation = 0;
+    const void* argument = nullptr;
+    bool returnError = false;
+} calls;
+
+struct ProviderBoundary : IFGNvngx {
+    const FGNvngxReplacement type;
+    explicit ProviderBoundary(FGNvngxReplacement type) : type(type) {}
+    FGNvngxReplacement getType() override { ++calls.types; return type; }
+    bool isDx12Available() override { return true; }
+    bool isVulkanAvailable() override { return true; }
+    int getMaxFakeFramesCount() override { std::abort(); }
+    NVSDK_NGX_Result Forward(int method, const void* argument = nullptr) {
+        ++calls.count;
+        calls.method = method;
+        calls.argument = argument;
+        return calls.returnError ? providerErrors.at(method) : success;
+    }
+    NVSDK_NGX_Result D3D12_Shutdown() override { return Forward(0); }
+    NVSDK_NGX_Result D3D12_Shutdown1(ID3D12Device* device) override { return Forward(1, device); }
+    NVSDK_NGX_Result D3D12_ReleaseFeature(NVSDK_NGX_Handle* handle) override { return Forward(2, handle); }
+    NVSDK_NGX_Result VULKAN_Shutdown() override { return Forward(3); }
+    NVSDK_NGX_Result VULKAN_Shutdown1(VkDevice device) override { return Forward(4, device); }
+    NVSDK_NGX_Result VULKAN_ReleaseFeature(NVSDK_NGX_Handle* handle) override { return Forward(5, handle); }
+    NVSDK_NGX_Result D3D12_Init(unsigned long long, const wchar_t*, ID3D12Device*,
+                               const NVSDK_NGX_FeatureCommonInfo*, NVSDK_NGX_Version) override { std::abort(); }
+    NVSDK_NGX_Result D3D12_Init_Ext(unsigned long long, const wchar_t*, ID3D12Device*, NVSDK_NGX_Version,
+                                   const NVSDK_NGX_FeatureCommonInfo*) override { std::abort(); }
+    NVSDK_NGX_Result D3D12_GetScratchBufferSize(NVSDK_NGX_Feature, const NVSDK_NGX_Parameter*,
+                                               size_t*) override { std::abort(); }
+    NVSDK_NGX_Result D3D12_CreateFeature(ID3D12GraphicsCommandList*, NVSDK_NGX_Feature,
+                                        NVSDK_NGX_Parameter*, NVSDK_NGX_Handle**) override { std::abort(); }
+    NVSDK_NGX_Result D3D12_GetFeatureRequirements(IDXGIAdapter*, const NVSDK_NGX_FeatureDiscoveryInfo*,
+                                                  NVSDK_NGX_FeatureRequirement*) override { std::abort(); }
+    NVSDK_NGX_Result D3D12_EvaluateFeature(ID3D12GraphicsCommandList*, const NVSDK_NGX_Handle*,
+                                           NVSDK_NGX_Parameter*, PFN_NVSDK_NGX_ProgressCallback) override { std::abort(); }
+    NVSDK_NGX_Result D3D12_PopulateParameters_Impl(NVSDK_NGX_Parameter*) override { std::abort(); }
+};
+struct Nvngx_FFX : ProviderBoundary { Nvngx_FFX() : ProviderBoundary(FGNvngxReplacement::FFX) {} };
+struct Nvngx_Nukems : ProviderBoundary { Nvngx_Nukems() : ProviderBoundary(FGNvngxReplacement::Nukems) {} };
+struct Nvngx_Arturs : ProviderBoundary { Nvngx_Arturs() : ProviderBoundary(FGNvngxReplacement::Arturs) {} };
+struct Nvngx_Combo : ProviderBoundary { Nvngx_Combo() : ProviderBoundary(FGNvngxReplacement::Combo) {} };
+struct Nvngx_Custom : ProviderBoundary {
+    explicit Nvngx_Custom(const std::string&) : ProviderBoundary(FGNvngxReplacement::Custom) {}
+};
+struct Nvngx_Daniel : ProviderBoundary {
+    Nvngx_Daniel() : ProviderBoundary(FGNvngxReplacement::Daniel) {}
+    NVSDK_NGX_Result D3D12_ValidateShutdown(ID3D12Device* device, const void** identity) {
+        ++calls.validation;
+        calls.argument = device;
+        if (identity) *identity = this;
+        return NVSDK_NGX_Result_FAIL_Denied;
+    }
+};
+struct Nvngx_FG {
+    // @FG_DECLARATIONS@
+};
+
+// @PRODUCTION@
+
+struct Loader {
+    bool modulePresent = true;
+    FARPROC exported = nullptr;
+    BOOLEAN value = 0;
+    int moduleCalls = 0, procCalls = 0, rtlCalls = 0, alternateCalls = 0;
+    bool argumentsValid = true;
+} loader;
+
+HMODULE GetModuleHandleW(const wchar_t* name) {
+    ++loader.moduleCalls;
+    loader.argumentsValid &= std::wcscmp(name, L"ntdll.dll") == 0;
+    return loader.modulePresent ? &loader : nullptr;
+}
+FARPROC GetProcAddress(HMODULE module, const char* name) {
+    ++loader.procCalls;
+    loader.argumentsValid &= module == (loader.modulePresent ? &loader : nullptr) &&
+                             std::strcmp(name, "RtlDllShutdownInProgress") == 0;
+    return module ? loader.exported : nullptr;
+}
+BOOLEAN NTAPI RtlShutdown() { ++loader.rtlCalls; return loader.value; }
+BOOLEAN NTAPI OtherRtlShutdown() { ++loader.alternateCalls; return 0; }
+
+bool passed = true;
+void Check(bool condition, const char* evidence) {
+    if (!condition) {
+        std::cerr << "FAIL " << evidence << '\n';
+        passed = false;
+    }
+}
+using LockCounts = std::array<int, 3>;
+struct LockObservation {
+    pthread_mutex_t* provider = nullptr;
+    pthread_mutex_t* registry = nullptr;
+    void* handle = nullptr;
+    LockCounts counts{};
+    std::mutex gate;
+    std::condition_variable changed;
+    bool attemptedProvider = false, finished = false;
+};
+thread_local LockObservation* observation = nullptr;
+
+extern "C" int __real_pthread_mutex_lock(pthread_mutex_t*);
+extern "C" int __real_pthread_rwlock_wrlock(pthread_rwlock_t*);
+extern "C" int __wrap_pthread_mutex_lock(pthread_mutex_t* mutex) {
+    if (observation && mutex == observation->provider) {
+        ++observation->counts[0];
+        {
+            std::lock_guard lock(observation->gate);
+            observation->attemptedProvider = true;
+        }
+        observation->changed.notify_one();
+    }
+    if (observation && mutex == observation->registry) ++observation->counts[1];
+    return __real_pthread_mutex_lock(mutex);
+}
+extern "C" int __wrap_pthread_rwlock_wrlock(pthread_rwlock_t* mutex) {
+    if (observation && mutex == observation->handle) ++observation->counts[2];
+    return __real_pthread_rwlock_wrlock(mutex);
+}
+
+void CheckLoader(int resolutions, int probes) {
+    Check(loader.argumentsValid, "loader argument identity");
+    Check(loader.moduleCalls == resolutions && loader.procCalls == resolutions, "loader resolutions");
+    Check(loader.rtlCalls == probes, "Rtl probes");
+    Check(loader.alternateCalls == 0, "resolved function pointer cache");
+}
+
+#if HAS_PROCESS_EXIT_HELPER
+void Helper(std::string_view test) {
+    auto& state = State::Instance();
+    loader.modulePresent = test != "module-missing";
+    if (test != "symbol-missing") loader.exported = reinterpret_cast<FARPROC>(&RtlShutdown);
+    if (test == "state-short-circuit") {
+        state.isShuttingDown = true;
+        Check(IsProcessExiting(), "state true on first call");
+        CheckLoader(1, 0);
+        state.isShuttingDown = false;
+        Check(!IsProcessExiting(), "state false uses cached Rtl");
+        CheckLoader(1, 1);
+    } else if (test == "symbol-present") {
+        Check(!IsProcessExiting(), "Rtl zero is false");
+        loader.exported = reinterpret_cast<FARPROC>(&OtherRtlShutdown);
+        loader.value = 1;
+        Check(IsProcessExiting(), "Rtl one is true");
+        loader.value = 2;
+        Check(IsProcessExiting(), "Rtl other nonzero is true");
+        loader.value = 0;
+        Check(!IsProcessExiting(), "Rtl result was not cached");
+        CheckLoader(1, 4);
+    } else {
+        Check(!IsProcessExiting(), "missing symbol with state false");
+        loader.modulePresent = true;
+        loader.exported = reinterpret_cast<FARPROC>(&RtlShutdown);
+        loader.value = 1;
+        Check(!IsProcessExiting(), "null export was cached");
+        state.isShuttingDown = true;
+        Check(IsProcessExiting(), "missing symbol with state true");
+        CheckLoader(1, 0);
+    }
+}
+#endif
+
+void VerifyDaniel(std::string_view test) {
+    State::Instance().isShuttingDown = true;
+    State::Instance().activeFgNvngx = FGNvngxReplacement::Daniel;
+    ID3D12Device device;
+    auto daniel = std::make_unique<Nvngx_Daniel>();
+    const void* expectedIdentity = nullptr;
+    const void* identity = &device;
+    auto want = success;
+    ID3D12Device* argument = &device;
+    int wantValidation = 0;
+    if (test == "absent-null") argument = nullptr;
+    if (test == "absent-typed") want = invalid;
+    if (test == "mismatch") {
+        Nvngx_FG::_provider = std::make_unique<Nvngx_Custom>("ANR");
+        want = unsupported;
+    }
+    if (test == "active") {
+        expectedIdentity = daniel.get();
+        Nvngx_FG::_provider = std::move(daniel);
+        want = NVSDK_NGX_Result_FAIL_Denied;
+        wantValidation = 1;
+    }
+    const auto actual = Nvngx_FG::D3D12_ValidateDanielShutdown(argument, &identity);
+    Check(actual == want, "Daniel validation result during exit");
+    Check(identity == expectedIdentity, "Daniel validation identity during exit");
+    Check(calls.validation == wantValidation && calls.argument == (wantValidation ? argument : nullptr),
+          "Daniel validation routing during exit");
+    Check(calls.count == 0, "Daniel validation must not shut down");
+    CheckLoader(0, 0);
+    std::cout << "OBS " << actual << ' ' << (identity == expectedIdentity) << ' ' << calls.validation << ' '
+              << (calls.argument == argument) << ' ' << calls.types << '\n';
+}
+
+void Entry(int method, std::string_view test) {
+    auto& state = State::Instance();
+    const bool release = method == 2 || method == 5;
+    const bool typed = method == 1 || method == 4;
+    const bool exiting = test.starts_with("exit-");
+    const bool rtlExit = test == "exit-rtl";
+    const bool missing = test.ends_with("missing");
+    const bool mismatch = test.ends_with("mismatch");
+    const bool blocked = test == "exit-blocked";
+    const bool nullHandle = test.ends_with("null");
+    const bool unknownHandle = test.ends_with("unknown");
+    const bool emptyNative = test.ends_with("empty-native");
+    const bool stale = test == "normal-stale";
+    const bool forward = !exiting && !missing && !mismatch && !nullHandle && !unknownHandle && !emptyNative && !stale;
+    const bool erase = release && forward && test != "normal-error";
+    state.isShuttingDown = exiting && !rtlExit;
+    state.activeFgNvngx = missing ? FGNvngxReplacement::None :
+                          mismatch ? FGNvngxReplacement::Daniel : FGNvngxReplacement::Custom;
+    state.activeFgNvngxCustom = "ANR";
+    loader.exported = reinterpret_cast<FARPROC>(&RtlShutdown);
+    loader.value = rtlExit ? 2 : 0;
+    if (!missing) Nvngx_FG::_provider = std::make_unique<Nvngx_Custom>("ANR");
+
+    NVSDK_NGX_Handle native{11}, sentinelNative{12}, unknown{13};
+    auto owner = std::make_shared<Nvngx_FG::Nvngx_FG_Handle>();
+    auto sentinel = std::make_shared<Nvngx_FG::Nvngx_FG_Handle>();
+    owner->nativeHandle = emptyNative ? nullptr : &native;
+    sentinel->nativeHandle = &sentinelNative;
+    auto* registered = Nvngx_FG::registerHandle(owner);
+    const auto* sentinelKey = Nvngx_FG::registerHandle(sentinel);
+    auto* argument = nullHandle ? nullptr : unknownHandle ? &unknown : registered;
+    std::weak_ptr weak = owner;
+    ID3D12Device dxDevice;
+    VkDevice_T vkDevice;
+    const auto invoke = [&] {
+        switch (method) {
+        case 0: return Nvngx_FG::D3D12_Shutdown();
+        case 1: return Nvngx_FG::D3D12_Shutdown1(&dxDevice);
+        case 2: return Nvngx_FG::D3D12_ReleaseFeature(argument);
+        case 3: return Nvngx_FG::VULKAN_Shutdown();
+        case 4: return Nvngx_FG::VULKAN_Shutdown1(&vkDevice);
+        case 5: return Nvngx_FG::VULKAN_ReleaseFeature(argument);
+        default: std::abort();
+        }
+    };
+    if (stale) {
+        Check(invoke() == success && Nvngx_FG::findHandle(registered) == nullptr, "stale handle setup");
+        owner.reset();
+        calls = {};
+    }
+    calls.returnError = test == "normal-error" || (exiting && !release);
+    auto result = fail;
+    LockObservation locks;
+    locks.provider = Nvngx_FG::_providerMutex.native_handle();
+    locks.registry = Nvngx_FG::_handlesMutex.native_handle();
+    if (owner) locks.handle = owner->handleMutex.native_handle();
+    const auto measured = [&] {
+        observation = &locks;
+        result = invoke();
+        observation = nullptr;
+        {
+            std::lock_guard lock(locks.gate);
+            locks.finished = true;
+        }
+        locks.changed.notify_one();
+    };
+    bool beforeUnlock = true;
+    if (blocked) {
+        std::unique_lock held(Nvngx_FG::_providerMutex);
+        std::thread worker(measured);
+        {
+            std::unique_lock lock(locks.gate);
+            const bool entered = locks.changed.wait_for(lock, std::chrono::seconds(3), [&] {
+                return locks.attemptedProvider || locks.finished;
+            });
+            beforeUnlock = entered && locks.finished && !locks.attemptedProvider;
+        }
+        held.unlock();
+        worker.join();
+    } else {
+        measured();
+    }
+
+    const bool wantFail = (missing || mismatch) && !(release && exiting);
+    auto want = success;
+    if (wantFail) want = fail;
+    else if (!exiting && nullHandle) want = invalid;
+    else if (!exiting && (unknownHandle || emptyNative || stale)) want = notFound;
+    else if (test == "normal-error") want = providerErrors.at(method);
+    const LockCounts expectedLocks{
+        release && exiting ? 0 : 1,
+        release && !exiting && !wantFail && !nullHandle ? (erase ? 2 : 1) : 0,
+        release && !exiting && !wantFail && !nullHandle && !unknownHandle && !stale ? 1 : 0,
+    };
+    const void* expectedArgument = nullptr;
+    if (forward && release) expectedArgument = &native;
+    if (forward && typed) expectedArgument = method == 1 ? static_cast<void*>(&dxDevice) : &vkDevice;
+    auto found = Nvngx_FG::findHandle(registered);
+    const bool registeredNow = found != nullptr;
+    const bool nativeUnchanged = owner && owner->nativeHandle == &native;
+    const bool nativeCleared = owner && owner->nativeHandle == nullptr;
+    const bool sentinelIntact = Nvngx_FG::findHandle(sentinelKey) == sentinel && sentinel->nativeHandle == &sentinelNative;
+    const auto registrySize = Nvngx_FG::_handles.size();
+    Check(result == want, "entry result");
+    Check(calls.count == (forward ? 1 : 0), "provider forwarding count");
+    Check(calls.method == (forward ? method : -1), "provider forwarding target");
+    Check(calls.argument == expectedArgument, "provider forwarding argument");
+    Check(locks.counts == expectedLocks, "provider/registry/handle lock attempts");
+    Check(beforeUnlock, "Release did not complete while provider mutex was held");
+    Check(registeredNow == !(erase || stale) && (!found || found == owner), "target registry entry");
+    Check(stale || (erase || emptyNative ? nativeCleared : nativeUnchanged), "target native handle");
+    Check(sentinelIntact && registrySize == (erase || stale ? 1 : 2), "unrelated registry entry");
+    // Drop inspection and test owners before checking the registry's actual ownership.
+    found.reset();
+    owner.reset();
+    const bool expired = weak.expired();
+    Check(expired == (erase || stale), "target shared ownership");
+    Check(calls.types == (release && exiting ? 0 : missing ? 0 : 1), "cached provider type query count");
+    if (wantFail && !release) CheckLoader(0, 0);
+#if HAS_PROCESS_EXIT_HELPER
+    else {
+        const int probes = state.isShuttingDown ? 0 : stale ? 2 : 1;
+        CheckLoader(1, probes);
+    }
+#endif
+    std::cout << "OBS " << result << ' ' << calls.method << ' ' << calls.count << ' ' << calls.types << ' '
+              << (calls.argument == expectedArgument) << ' ' << locks.counts[0] << ' ' << locks.counts[1] << ' '
+              << locks.counts[2] << ' ' << beforeUnlock << ' ' << registeredNow << ' ' << nativeUnchanged << ' '
+              << nativeCleared << ' ' << expired << ' ' << sentinelIntact << ' ' << registrySize << '\n';
+    std::cout << "WIN32 " << loader.moduleCalls << ' ' << loader.procCalls << ' ' << loader.rtlCalls << '\n';
+}
+
+int main(int argc, char** argv) {
+    if (argc != 3) return 2;
+    const std::string_view target = argv[1], test = argv[2];
+#if HAS_PROCESS_EXIT_HELPER
+    if (target == "helper") {
+        Helper(test);
+        std::cout << "WIN32 " << loader.moduleCalls << ' ' << loader.procCalls << ' ' << loader.rtlCalls << '\n';
+        return passed ? 0 : 1;
+    }
+#endif
+    if (target == "daniel") {
+        VerifyDaniel(test);
+        return passed ? 0 : 1;
+    }
+    for (unsigned method = 0; method < entryNames.size(); ++method) {
+        if (target == entryNames[method]) {
+            Entry(method, test);
+            return passed ? 0 : 1;
+        }
+    }
+    return 2;
+}

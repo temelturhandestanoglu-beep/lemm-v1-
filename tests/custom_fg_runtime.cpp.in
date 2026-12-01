@@ -25,9 +25,16 @@
 #define NVSDK_CONV
 #define SAFE_RELEASE(p) do { p = nullptr; } while (false)
 using HMODULE = void*;
+using BOOLEAN = unsigned char;
+#define NTAPI
+constexpr BOOLEAN FALSE = 0;
 unsigned long GetLastError() { return 1114; }
 bool FreeLibrary(HMODULE) { return true; }
 void* GetProcAddress(HMODULE, const char*);
+struct KernelBaseProxy {
+    static auto GetModuleHandleW_() { return +[](const wchar_t*) -> HMODULE { return nullptr; }; }
+    static auto GetProcAddress_() { return &GetProcAddress; }
+};
 constexpr int LOAD_WITH_ALTERED_SEARCH_PATH = 8;
 enum API { NotSelected, DX11, DX12, Vulkan, DX9, OpenGL };
 enum class FGNvngxReplacement { None, Nukems, Arturs, FFX, Combo, Custom, Daniel };
@@ -110,6 +117,7 @@ struct State {
     Quirks gameQuirks;
     FGInput activeFgInput = FGInput::NoFG;
     ID3D12Device* currentD3D12Device = nullptr;
+    bool isShuttingDown = false;
     static State& Instance() { static State instance; return instance; }
 };
 struct NVSDK_NGX_Parameter {
