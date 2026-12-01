@@ -1,0 +1,3918 @@
+From eef31f0fbb316cc549350d86778786f7a9a77665 Mon Sep 17 00:00:00 2001
+From: temelturhandestanoglu-beep <temelturhandestanoglu@gmail.com>
+Date: Tue, 1 Dec 2026 05:52:26 +0300
+Subject: [PATCH] B3: retire retained FG swapchains and retry creation once
+
+Taken: provider-qualified SDK reference tracking, owned zero-base pin, foreign-window/queue retirement, one retry after failed retained reuse, caller-reference correction, nested resize mutex scope, real connected create/release/resize CPU fixtures.
+Skipped: upstream reference-draining loops, HDR keeper and parked context architecture, CoreWindow FG creation, FSR SDK teardown changes, unrelated factory policy and MIT runtime changes.
+
+Targeted: initial pinned 1.1.5 RED 16/36; first functional candidate 44/46; second candidate 46/46; final pinned baseline replay 20/46. Full 53-group CPU and independent review gate follow this exact commit before branch publication. Windows, physical GPU and game tests not run.
+
+Ported-from: janblade/OptiScaler-F5-DLSSNR-Multipass@69db48b428003ad9ebd44d5a70ace26fd4723382 (adapted)
+---
+ OptiScaler/hooks/FG_Hooks.cpp                 |  222 +-
+ OptiScaler/hooks/FG_Hooks.h                   |    3 +-
+ .../evidence/2026-12-01-116/B3/report.md      |   84 +
+ .../evidence/2026-12-01-116/B3/targeted.json  | 2911 +++++++++++++++++
+ tests/fg_retained116.cpp.in                   |  219 ++
+ tests/host_fg_switch_boundary.cpp.in          |    7 +
+ tests/swapchain_hooks_140.py                  |   51 +-
+ tests/test_fg_retained116.py                  |   82 +
+ tests/test_host_fg_switch.py                  |    2 +
+ tests/test_nonblocking_present21.py           |    2 +-
+ tests/test_xefg_lifecycle_failures.py         |    7 +-
+ 11 files changed, 3501 insertions(+), 89 deletions(-)
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/B3/report.md
+ create mode 100644 docs/superpowers/evidence/2026-12-01-116/B3/targeted.json
+ create mode 100644 tests/fg_retained116.cpp.in
+ create mode 100644 tests/test_fg_retained116.py
+
+diff --git a/OptiScaler/hooks/FG_Hooks.cpp b/OptiScaler/hooks/FG_Hooks.cpp
+index ff3e79b9ff0cdd827f79064bac34dc3e1a5c13c6..46752f4f315de62bd3a7d9f4f5d78a363b2d4b20 100644
+--- a/OptiScaler/hooks/FG_Hooks.cpp
++++ b/OptiScaler/hooks/FG_Hooks.cpp
+@@ -232,6 +232,116 @@ static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain)
+         ? reinterpret_cast<std::uintptr_t>(identity.Get()) : 0;
+ }
+ 
++// The factory publishes one caller reference. Only XeFG and FSR can retire their
++// retained swapchain by releasing their context. Never drain SDK or overlay refs.
++namespace FGRetention
++{
++struct Record
++{
++    IDXGISwapChain* chain;
++    IFGFeature_Dx12* provider;
++    std::uintptr_t queueIdentity;
++    std::shared_ptr<QueueIdleSet> creationQueues; // keeps the creation queue identity valid across ResizeBuffers1
++    ULONG sdkRefs;
++    std::atomic<bool> released { false };
++    std::atomic<bool> pinned { false };
++
++    Record(IDXGISwapChain* sc, IFGFeature_Dx12* fg, std::uintptr_t queue,
++           std::shared_ptr<QueueIdleSet> queues, ULONG refs)
++        : chain(sc), provider(fg), queueIdentity(queue), creationQueues(std::move(queues)), sdkRefs(refs) {}
++    ~Record() { if (pinned.load()) chain->Release(); }
++};
++
++// Clear the published pointer before the last pin's COM Release re-enters this hook.
++struct Registry
++{
++    std::atomic<std::shared_ptr<Record>> active;
++    ~Registry() { active.store(nullptr); }
++};
++static Registry registry;
++
++static void Publish(IDXGISwapChain* chain, ID3D12CommandQueue* queue)
++{
++    auto& state = State::Instance();
++    registry.active.store(nullptr);
++    const bool eligible = (state.activeFgOutput == FGOutput::FSRFG && dynamic_cast<FSRFG_Dx12*>(state.currentFG)) ||
++                          (state.activeFgOutput == FGOutput::XeFG && dynamic_cast<XeFG_Dx12*>(state.currentFG));
++    if (state.currentFGSwapchain != chain || !eligible) return;
++    chain->AddRef();
++    const auto refs = chain->Release();
++    if (refs)
++        registry.active.store(std::make_shared<Record>(chain, state.currentFG, FGSwapchainIdentity(queue), fgIdleQueues, refs - 1));
++}
++
++static std::shared_ptr<Record> ForRelease(IUnknown* chain)
++{
++    auto record = registry.active.load();
++    if (!record || record->chain != chain) return {};
++    auto& state = State::Instance();
++    if (state.currentFGSwapchain != chain || state.currentFG != record->provider ||
++        !Config::Instance()->FGPreserveSwapChain.value_or_default() || state.isShuttingDown)
++    {
++        registry.active.compare_exchange_strong(record, nullptr);
++        return {};
++    }
++    // A provider with no native reference needs exactly one of ours. Acquire it
++    // while the caller is still alive and release it with this record.
++    if (!record->sdkRefs && !record->pinned.exchange(true)) chain->AddRef();
++    return record;
++}
++
++// A later AddRef by an overlay does not undo the game's last Release.
++static std::shared_ptr<Record> Released()
++{
++    auto record = registry.active.load();
++    auto& state = State::Instance();
++    if (record && record->chain == state.currentFGSwapchain && record->provider == state.currentFG &&
++        record->released.load()) return record;
++    return {};
++}
++
++// Call only after waiting the captured owner queues and entering factory admission.
++static bool Retire(IDXGISwapChain* chain)
++{
++    auto record = Released();
++    if (!record || record->chain != chain) return false;
++    auto& state = State::Instance();
++    auto* fg = record->provider;
++    if (!fg->ReleaseSwapchain(fg->Hwnd()) || fg->SwapchainContext() != nullptr) return false;
++    if (state.currentFGSwapchain == chain) state.currentFGSwapchain = nullptr;
++    if (state.currentSwapchain == chain) state.currentSwapchain = nullptr;
++    if (fgQueueOwner == chain)
++    {
++        fgQueueOwner = nullptr;
++        fgQueueOwnerIdentity = 0;
++        fgIdleQueues.reset();
++    }
++    registry.active.compare_exchange_strong(record, nullptr);
++    return true;
++}
++
++static HRESULT Prepare(HWND hwnd, ID3D12CommandQueue* queue, IDXGISwapChain*& previous, bool& retained)
++{
++    auto record = Released();
++    retained = record && record->chain == previous;
++    if (!retained) return FGHooks::IsSecondWindow(hwnd) ? E_NOINTERFACE : S_OK;
++    if (record->provider->Hwnd() == hwnd && record->queueIdentity &&
++        record->queueIdentity == FGSwapchainIdentity(queue) && Config::Instance()->FGPreserveSwapChain.value_or_default())
++        return S_OK;
++    if (!Retire(previous)) return E_FAIL;
++    previous = nullptr;
++    retained = false;
++    return S_OK;
++}
++
++static void Acquired(IDXGISwapChain* chain, ID3D12CommandQueue* queue, bool reused)
++{
++    if (!reused) Publish(chain, queue);
++    else if (auto record = registry.active.load(); record && record->chain == chain)
++        record->released.store(false);
++}
++}
++
+ static bool IsFGQueueOwner(IUnknown* swapchain)
+ {
+     return swapchain && (swapchain == fgQueueOwner ||
+@@ -348,7 +458,7 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
+ {
+     BridgeFGCreationScope bridgeRetirement;
+     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
+-    if (IsSecondWindow(pDesc->OutputWindow))
++    if (IsSecondWindow(pDesc->OutputWindow) && !FGRetention::Released())
+     {
+         LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
+                  (size_t) pDesc->OutputWindow);
+@@ -402,8 +512,11 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
+         }
+     }
+ 
+-    const bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == pDesc->OutputWindow &&
+-                                Config::Instance()->FGPreserveSwapChain.value_or_default();
++    bool retained = false;
++    const auto prepared = FGRetention::Prepare(pDesc->OutputWindow, cq.Get(), previousSwapchain, retained);
++    if (FAILED(prepared)) return prepared;
++    bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == pDesc->OutputWindow &&
++                          Config::Instance()->FGPreserveSwapChain.value_or_default();
+     if (previousSwapchain && !reuseSwapchain)
+     {
+         // The provider's convenience Create method discards this boolean. Gate
+@@ -440,7 +553,13 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
+             pDesc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+         }
+ 
+-        scResult = fg->CreateSwapchain(pFactory, cq.Get(), pDesc, ppSwapChain, true);
++        const auto create = [&] { return fg->CreateSwapchain(pFactory, cq.Get(), pDesc, ppSwapChain, true); };
++        scResult = create();
++        if (!scResult && retained && SUCCEEDED(WaitForFGOwner(previousSwapchain)) && FGRetention::Retire(previousSwapchain))
++        {
++            reuseSwapchain = false;
++            scResult = create();
++        }
+ 
+         if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
+             State::Instance().skipHeapCapture = false;
+@@ -448,19 +567,15 @@ HRESULT FGHooks::CreateSwapChain(IDXGIFactory* pFactory, IUnknown* pDevice, DXGI
+ 
+     if (scResult)
+     {
+-        if (reuseSwapchain)
+-        {
+-            // Provider preserve-reuse returns a borrowed pointer. The factory result
+-            // transfers a new caller reference, while ResizeBuffers kept the old queue.
+-            (*ppSwapChain)->AddRef();
+-        }
+-        else
++        // The lower CreateSwapchain method already transferred one caller reference.
++        if (!reuseSwapchain)
+         {
+             fgIdleQueues = std::move(nextQueues);
+             fgQueueOwner = *ppSwapChain;
+             fgQueueOwnerIdentity = FGSwapchainIdentity(fgQueueOwner);
+         }
+         SetFGSwapchain(*ppSwapChain, pDesc->OutputWindow);
++        FGRetention::Acquired(*ppSwapChain, cq.Get(), reuseSwapchain);
+ 
+         return S_OK;
+     }
+@@ -474,7 +589,7 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
+ {
+     BridgeFGCreationScope bridgeRetirement;
+     if (!bridgeRetirement.acquired) return DXGI_ERROR_WAS_STILL_DRAWING;
+-    if (IsSecondWindow(hWnd))
++    if (IsSecondWindow(hWnd) && !FGRetention::Released())
+     {
+         LOG_INFO("Swapchain for another window ({:X}) while the game's FG swapchain is up, created without FG",
+                  (size_t) hWnd);
+@@ -528,8 +643,11 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
+         }
+     }
+ 
+-    const bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == hWnd &&
+-                                Config::Instance()->FGPreserveSwapChain.value_or_default();
++    bool retained = false;
++    const auto prepared = FGRetention::Prepare(hWnd, cq.Get(), previousSwapchain, retained);
++    if (FAILED(prepared)) return prepared;
++    bool reuseSwapchain = previousSwapchain && State::Instance().currentFG->Hwnd() == hWnd &&
++                          Config::Instance()->FGPreserveSwapChain.value_or_default();
+     if (previousSwapchain && !reuseSwapchain)
+     {
+         // The provider's convenience Create method discards this boolean. Gate
+@@ -567,7 +685,13 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
+             pDesc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+         }
+ 
+-        scResult = fg->CreateSwapchain1(pFactory, cq.Get(), hWnd, pDesc, pFullscreenDesc, ppSwapChain, true);
++        const auto create = [&] { return fg->CreateSwapchain1(pFactory, cq.Get(), hWnd, pDesc, pFullscreenDesc, ppSwapChain, true); };
++        scResult = create();
++        if (!scResult && retained && SUCCEEDED(WaitForFGOwner(previousSwapchain)) && FGRetention::Retire(previousSwapchain))
++        {
++            reuseSwapchain = false;
++            scResult = create();
++        }
+ 
+         if (Config::Instance()->FGDontUseSwapchainBuffers.value_or_default())
+             State::Instance().skipHeapCapture = false;
+@@ -575,19 +699,15 @@ HRESULT FGHooks::CreateSwapChainForHwnd(IDXGIFactory* pFactory, IUnknown* pDevic
+ 
+     if (scResult)
+     {
+-        if (reuseSwapchain)
+-        {
+-            // Provider preserve-reuse returns a borrowed pointer. The factory result
+-            // transfers a new caller reference, while ResizeBuffers kept the old queue.
+-            (*ppSwapChain)->AddRef();
+-        }
+-        else
++        // The lower CreateSwapchain method already transferred one caller reference.
++        if (!reuseSwapchain)
+         {
+             fgIdleQueues = std::move(nextQueues);
+             fgQueueOwner = *ppSwapChain;
+             fgQueueOwnerIdentity = FGSwapchainIdentity(fgQueueOwner);
+         }
+         SetFGSwapchain((IDXGISwapChain*) *ppSwapChain, hWnd);
++        FGRetention::Acquired(*ppSwapChain, cq.Get(), reuseSwapchain);
+ 
+         return S_OK;
+     }
+@@ -788,6 +908,9 @@ bool FGHooks::ResetHostFGHooks(IDXGISwapChain* retiring, HostQueueOwnership& det
+     _skipResize = _skipResize1 = false; _lastFGFrameTime = -1.0;
+     detached.swapchainIdentity = IsFGQueueOwner(retiring) ? fgQueueOwnerIdentity : 0;
+     detached.queues = std::move(fgIdleQueues);
++    detached.retention = FGRetention::registry.active.exchange(nullptr);
++    if (detached.retention && detached.retention->pinned.exchange(false))
++        detached.retention->chain->Release();
+     fgQueueOwner = nullptr;
+     fgQueueOwnerIdentity = 0;
+     return true;
+@@ -808,6 +931,9 @@ bool FGHooks::RestoreHostFGSwapchain(IDXGISwapChain* swapchain, HWND hwnd, HostQ
+     fgIdleQueues = detached.queues;
+     detached.swapchainIdentity = 0;
+     SetFGSwapchain(swapchain, hwnd);
++    if (auto saved = std::move(detached.retention))
++        FGRetention::registry.active.store(std::make_shared<FGRetention::Record>(
++            swapchain, saved->provider, saved->queueIdentity, saved->creationQueues, saved->sdkRefs));
+     return true;
+ }
+ 
+@@ -957,6 +1083,20 @@ HRESULT FGHooks::hkGetFullscreenState(IDXGISwapChain* This, BOOL* pFullscreen, I
+     return result;
+ }
+ 
++struct ResizeScope
++{
++    inline static thread_local unsigned depth = 0;
++    std::optional<OwnedLockGuard> lock;
++
++    ResizeScope(IFGFeature_Dx12* fg, uint32_t owner)
++    {
++        if (depth++ == 0 && fg && Config::Instance()->FGUseMutexForSwapchain.value_or_default() &&
++            !fg->Mutex.isOwnedByCurrentThread() && !(fg->Mutex.getOwner() == 7 && InSendMessage()))
++            lock.emplace(fg->Mutex, owner);
++    }
++    ~ResizeScope() { lock.reset(); --depth; }
++};
++
+ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat,
+                                  UINT SwapChainFlags)
+ {
+@@ -1110,19 +1250,12 @@ HRESULT FGHooks::hkResizeBuffers(IDXGISwapChain* This, UINT BufferCount, UINT Wi
+ 
+     State::Instance().SCLastFlags = SwapChainFlags;
+ 
++    ResizeScope resizeScope(fgDx12, 6677);
+     if (fg != nullptr && fg->IsActive())
+     {
+         State::Instance().fgChanged = true;
+         fg->UpdateTarget();
+         fg->Deactivate();
+-
+-        // Let's try Dx11 like approach on Dx12
+-        std::shared_lock<std::shared_mutex> resizeLock(_resizeMutex, std::defer_lock);
+-        if (State::Instance().activeFgOutput == FGOutput::XeFG &&
+-            State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
+-        {
+-            resizeLock.lock();
+-        }
+     }
+ 
+     _skipResize1 = true;
+@@ -1359,19 +1492,12 @@ HRESULT FGHooks::hkResizeBuffers1(IDXGISwapChain3* This, UINT BufferCount, UINT
+ 
+     State::Instance().SCLastFlags = SwapChainFlags;
+ 
++    ResizeScope resizeScope(fgDx12, 6678);
+     if (fg != nullptr && fg->IsActive())
+     {
+         State::Instance().fgChanged = true;
+         fg->UpdateTarget();
+         fg->Deactivate();
+-
+-        // Let's try Dx11 like approach on Dx12
+-        std::shared_lock<std::shared_mutex> resizeLock(_resizeMutex, std::defer_lock);
+-        if (State::Instance().activeFgOutput == FGOutput::XeFG &&
+-            State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
+-        {
+-            resizeLock.lock();
+-        }
+     }
+ 
+     // Release menu render targets
+@@ -1611,14 +1737,6 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
+ 
+     if (willPresent)
+     {
+-        // Let's try Dx11 like approach on Dx12
+-        std::shared_lock<std::shared_mutex> resizeLock(_resizeMutex, std::defer_lock);
+-        if (State::Instance().activeFgOutput == FGOutput::XeFG &&
+-            State::Instance().swapchainInteropApi != SwapchainInteropApi::Dx11wDx12)
+-        {
+-            resizeLock.lock();
+-        }
+-
+         state.fgLastFrame++;
+ 
+         double ftDelta = 0.0f;
+@@ -2199,11 +2317,17 @@ HRESULT FGHooks::FGPresent(IDXGISwapChain* This, UINT SyncInterval, UINT Flags,
+ 
+ ULONG FGHooks::hkFGRelease(IUnknown* This)
+ {
+-    // A native refcount cannot distinguish caller refs from SDK/provider refs.
+-    // The provider owns context teardown at replacement/explicit shutdown; this
+-    // hook consumes exactly the caller's reference, even for old swapchains.
++    // Consume one caller reference. Context retirement belongs to the provider;
++    // the observed publication count only tells us when to consider reuse.
+     const auto lifecycleOwner = FrameLifecycle::Owners().Snapshot(reinterpret_cast<std::uintptr_t>(This));
++    auto record = FGRetention::ForRelease(This);
+     const auto remaining = o_FGRelease(This);
++    if (record)
++    {
++        if (remaining && remaining == record->sdkRefs + unsigned(record->pinned.load()))
++            record->released.store(true);
++        if (!remaining) FGRetention::registry.active.compare_exchange_strong(record, nullptr);
++    }
+     if (remaining == 0)
+     {
+         if (lifecycleOwner)
+diff --git a/OptiScaler/hooks/FG_Hooks.h b/OptiScaler/hooks/FG_Hooks.h
+index e34e912adc9ea404ff2d5301a99d9016243bdbe8..57a750580184f09f96a48e512ee48c8f2d36811d 100644
+--- a/OptiScaler/hooks/FG_Hooks.h
++++ b/OptiScaler/hooks/FG_Hooks.h
+@@ -6,6 +6,7 @@
+ 
+ #include "Hook_Utils.h"
+ 
++namespace FGRetention { struct Record; }
+ class QueueIdleSet;
+ struct ID3D12CommandQueue;
+ 
+@@ -27,6 +28,7 @@ class FGHooks
+     {
+         std::shared_ptr<QueueIdleSet> queues;
+         std::uintptr_t swapchainIdentity = 0;
++        std::shared_ptr<FGRetention::Record> retention;
+     };
+ 
+     static HRESULT WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQueue = nullptr);
+@@ -83,7 +85,6 @@ class FGHooks
+     inline static thread_local bool _skipResize1 = false;
+     inline static UINT _lastPresentFlags = 0;
+     inline static double _lastFGFrameTime = -1.0;
+-    inline static std::shared_mutex _resizeMutex;
+ 
+     static void HookFGSwapchain(IDXGISwapChain* pSwapChain);
+ 
+diff --git a/docs/superpowers/evidence/2026-12-01-116/B3/report.md b/docs/superpowers/evidence/2026-12-01-116/B3/report.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..298813029c89b103dab75545c1a897c35f1bbfbf
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/B3/report.md
+@@ -0,0 +1,84 @@
++# B3 uygulama raporu
++
++**DONE_WITH_CONCERNS.** İki create girişinde gerçek IFG yeniden kullanımı, native son Release ve iç içe resize, son CPU fixture'ında 46/46 geçti. B3 için üretim adayının 53 grup kapısı, incelemesi, commit/yama yayını ve uzak geri okuması denetleyicidedir.
++
++## Taban ve alınan parçalar
++
++RED tabanı `kaynak/1.1.5` → `b885f390ef6a8266ad364555c2e809855eb46ef7`, ağaç `b937e4c86efee330409c3d29990e09e9afa860a1`. Uygulama başlangıcı kabul edilmiş B2 `381ff1142141771ad115b4a708df674f6c9e4960`. Hook ve fixture değişiklikleri çalışma ağacında. Git index, ref ve uzak depo üzerinde işlem yapılmadı.
++
++`Ported-from: janblade/OptiScaler-F5-DLSSNR-Multipass@69db48b428003ad9ebd44d5a70ace26fd4723382 (adapted)`. Bu commit kaynak olarak `optiscaler/OptiScaler@5f1682efaccf7c81c93cfc1a867deebdd1d70d3e` bildiriyor.
++
++- Gerçek FSRFG/XeFG provider türü ve seçili çıktı eşleşince yeni yayınlanan zincirin sağlayıcı taban referans sayısı tek dengeli COM ölçümüyle kaydedilir. Oyun tarafının son Release'i tabana ulaştığında tutulan zincir işaretlenir. SDK'nın native tabanı sıfırsa hook'un ayrı sahip olduğu tek referans kayıtta tutulur. Başarılı yeniden kullanımın tek caller AddRef'i zaten `IFGFeature_Dx12::CreateSwapchain/1` tarafından alınır. Üst katmandaki ikinci AddRef kaldırıldı.
++- Başka HWND/kuyruk veya başarısız retained reuse, köprü/sağlayıcı kabulünden ve yakalanmış kuyruk beklemesinden sonra yalnız eski sağlayıcının bağlamını bırakır. Başarısız resize ardından emekliye ayırmadan önce sahip kuyrukları tekrar beklenir. Bağlam bırakılıp provider sonucu olumluysa tek yeni FG oluşturma denenir. Yeni zincir yeni kuyrukları yayımlar. Salt reuse eski kuyruk setini korur. Oluşturma kuyruğunun canonical COM kimliği, ResizeBuffers1 ayrı kuyruk seti yayımlasa da eski oluşturma kuyruğuna sahip setle birlikte saklanır.
++- Eski bağlam bırakılırken sonradan AddRef alan dış bileşenin referansı kalır. Eski nesnedeki son dış Release, yeni zincirin State kaydını silmez. Host detach ayrı tutulan hook referansını salar. Restore kayıtlı yaratım kuyruklarını ve SDK tabanını doğrulanmış geri kazanılan alias'a aktarır.
++- `ResizeScope` iki FG resize gövdesinde aynı thread için tek mutex sahipliği sağlar. Native forward boyunca owner 6677/6678, wrapper owner 3, owner 7 ile engellenen senkron pencere mesajı ve mutex-kapalı yol ayrı test edildi. Yalnız paylaşımlı olarak alınan eski mutex üç noktadan kaldırıldı.
++- Altı fabrika girişi `DxgiFactory_Hooks.cpp:589,1016,1642,1972` ve `DxgiFactory_WrappedCalls.cpp:224,628` konumlarında aynı iki FG girişini çağırır. Dört DX11→DX12 köprü çağrısı da bu iki girişi kullanır. Ortak denetim `FG_Hooks.cpp:516,647`, ek FG denemesi `:558,690`. Altı dış çağrı noktasında aynı denetimi tekrarlamak gerekmiyor. Bu bağlantı kaynak incelemesidir. B2'nin native retry/çağıran davranışı kendi ayrı 68 vakasında sınandı.
++- Korunan yerel parçalar arasında görünür ikinci oyun penceresi, pencereli/HDR ve Daniel bağlama, bakım/resize-forward lifecycle grant'i, owner-queue beklemesi bulunur. B2'nin iki factory dosyası, dış wrapper ve IFG alt üretim gövdeleriyle başlangıç HEAD'i arasında diff yok. Commit diff'ine yeni HostProgress/GuideProgress sarmalayıcısı, MIT runtime veya upstream release-drain döngüsü girmedi. F5 HDR keeper, parked XeFG context, CoreWindow için FG yolu, FSR teardown değişikliği alınmadı.
++
++## TDD ve iki deneme
++
++1. Üretim değişikliği öncesi, sabit 1.1.5 kaynaklarından oluşturulan fixture başarıyla derlendi. 36 vakanın 20'si beklenen davranıştan kaldı, 16'sı geçti. Her iki API'de üst ve alt gerçek create birlikte iki caller referansı üretti. HWND/kuyruk değiştirme, başarısız reuse ardından yeni deneme, sıfır SDK tabanı ve native resize'da gereken mutex sahipliği başarısız oldu. Nested RED mevcut 1.1.5'in zaman aşımına uğraması değildi, native çağrıda doğru mutex sahibinin bulunmamasıydı. İlk derleme sırasında fixture'ın bool dönüşü düzeltildi. LeakSanitizer bu ptrace ortamında çalışmadığından `ASAN_OPTIONS=detect_leaks=0` kullanıldı. Sahiplik COM sayaçlarından ölçüldü, genel heap sızıntı testi iddia edilmiyor.
++2. İlk uygulamanın başlangıç kümesi 36/36 geçti. Kaynağa göre genişletilen dış AddRef vakasında retained işaretini yeniden refcount örnekleyerek geçersiz saymak erken reddetmeye neden oldu. Bu, güçlendirilmiş kümede 44/46 sonuç verdi. `late-external-red` kaydedilip denetleyiciye işlevsel hata bildirildikten sonra ikinci üretim düzeltmesi yapıldı.
++3. Son adayda retained işareti yalnız sağlayıcının bağlamını bırakma yetkisi olarak kullanılıyor. Son test 46/46. Aynı nihai fixture ayrıca tekrar sabit 1.1.5 ile derlendi ve 20/46 geçti, 26 beklenen RED üretti. Bu son taban tekrarı, üretimden önce alınmış ilk RED'in yerine sayılmadı. Denetleyici, 44/46 işlevsel başarısızlığı kabul denemesi 1, düzeltilmiş 46/46 adayı kabul denemesi 2 olarak kaydetti. Son aday inceleme ve 53 grup için donduruldu.
++
++## Çalıştırılan komutlar ve doğrulama
++
++Çalışma dizini `/workspace/lemmylevni-src`. Aşağıda `E=/tmp/lemmylevni116-evidence/B3` ve `export ASAN_OPTIONS=detect_leaks=0`. Odaklı test C++20/pthread ASan+UBSan ile derler ve her senaryoyu ayrı süreçte dört saniye watchdog ile çalıştırır. Tüm watchdog'lar süre içinde tamamlandı.
++
++```sh
++python tests/test_fg_retained116.py --out "$E/red" --source-ref b885f390ef6a8266ad364555c2e809855eb46ef7
++python tests/test_fg_retained116.py --out "$E/green"
++python tests/test_fg_retained116.py --out "$E/green-expanded"
++python tests/test_fg_retained116.py --out "$E/final"
++python tests/test_fg_retained116.py --out "$E/late-external-red"
++python tests/test_fg_retained116.py --out "$E/accepted-focused"
++python tests/test_fg_retained116.py --out "$E/expanded-pinned" --source-ref b885f390ef6a8266ad364555c2e809855eb46ef7
++python tests/swapchain_hooks_140.py
++python tests/test_xefg_lifecycle_failures.py --out /tmp/b3verified-lifecycle
++python tests/test_host_fg_switch.py --out /tmp/b3verified-host
++python tests/test_nonblocking_present21.py --out /tmp/b3verified-pacing
++python tests/test_swapchain_retry116.py --out /tmp/b3verified-b2
++python tests/test_fg_swapchain_reuse_157.py --out /tmp/b3verified-lower
++python tests/test_native_owner103.py --out /tmp/b3verified-owner
++python tests/test_swapchain_reentry_s5.py --out /tmp/b3verified-wrapper
++git diff --check
++git diff --exit-code HEAD -- OptiScaler/hooks/DxgiFactory_Hooks.cpp OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp OptiScaler/wrapped/wrapped_factory.cpp OptiScaler/framegen/IFGFeature_Dx12.cpp
++```
++
++Ön iterasyonlarda aynı regresyon betikleri `/tmp/b3work-*` ve `/tmp/b3final-*` altında mevcut şablonları doğrulamak için çalıştırıldı. Nihai komutların sekizi de çıkış kodu 0 verdi.
++
++| Nihai kontrol | Sonuç |
++|---|---|
++| B3 bağlı create/release/resize | 23 senaryo × 2 API = 46/46 |
++| swapchain_hooks_140 | 46 bağlı vaka ve 10 PASS grubu, iki API'nin başarısız provider cleanup, eski zincir Release ve idle gate kontrolleri dahil |
++| XeFG lifecycle | 41 senaryo, ayrıca derleme, 42/42 komut |
++| Host geçişi | JSON'da 9/9 restart politikası vakası. Günlükte 7/7 fallback pencere vakası ve iki TU hidden-window kimliği de başarılı |
++| Pacing | 86/86 |
++| B2 native retry / Daniel | 68/68 |
++| IFG alt reuse | 28/28 kontrol |
++| Native lifecycle owner | 2/2 derleme/çalıştırma, native sahibin kimliği ve iç içe forward yetkisi geçti |
++| Wrapper resize/reentry | 39/39 |
++
++## Fixture sınırları ve özdenetim
++
++Yeni test, iki üst FGHooks create gövdesini, iki gerçek IFGFeature_Dx12 alt gövdesini, SetFGSwapchain ve hkFGRelease'i, iki tam hkResizeBuffers gövdesini ve kullanılan yeni retention/resize kodunu birleştirir. Alt provider'ın caller ref üretmesini fixture taklit etmez. OwnedMutex, OwnerScopes ve MaintenanceScope/ResizeForwardScope üretim kodudur. HWND, SDK context yaratma/yok etme, DXGI/COM nesnesi ve gerçek vtable yerine hook yönlendirmesi, provider-ready, Win32 pencere mesajı, fence/queue bekleme sonucu, display/menu/NR ve native resize kontrollü CPU sınırlarıdır. Canlı SDK, Windows, donanım GPU ve oyun denenmedi.
++
++B3, `FSRFG_Dx12.cpp:1404–1408,1418` SDK DestroyContext HRESULT'ının üst sınıra taşınmaması nedeniyle gerçek FSR SDK yıkımının başarısını bağımsız doğrulayamaz. Hook mevcut ReleaseSwapchain bool ve SwapchainContext gözlemine göre ilerler. XeFG başarısız destroy mevcut gerçek yaşam döngüsü fixture'ında ayrıca sınandı. Yeni 46 vakanın FSR etiketi mock SDK sınırıdır.
++
++Eski 1.4.0 upper-only ödünç-pointer fixture'ı yeni bağlı testle değiştirildi. Referansların 3 reuse döngüsünde tam SDK tabanı + 1 olması, yalnız caller Release ile tabana dönmesi ve eski queue setinin korunması iki API'de hâlâ zorunludur. Ayrı, untracked native Release testi tam bir Release ve dead-pointer temizliği iddiasını korur. Pacing testinin artık kaldırılan mutex yorumunu arayan kesme noktası gerçek if bloğuna alındı. XeFG lifecycle ve host fixture'ları gerçek yeni yardımcı kodu derleyecek SDK yüzeyini sağlar.
++
++Tüm odaklı günlük, JSON ve değişen kaynak hash'leri `/tmp/lemmylevni116-evidence/B3` içinde. `red/results.json`, `late-external-red/results.json`, `accepted-focused/results.json`, `expanded-pinned/results.json`, `verified-*.log/json` asıl kanıtlardır. `final/` ilk uygulama sırasında kullanılan önceki test beklentisine aittir. Geçerli son durum `accepted-focused/`. 34 geçici ELF test ikilisi kaldırıldı (19.513.104 bayt, `cleanup.json`); odaklı sürücü kendi geçici ikililerini süreç sonunda kaldırır. İlk başarısız denemenin geçici derleme dizini otomatik temizlendiği için çeviri birimi `ASAN_OPTIONS=detect_leaks=0 python /tmp/b3retain-probe.py` ile yeniden üretildi. Üretimde hiçbir dosyaya dokunulmadı. Kaydedilmiş beş girdi hash'i (FG_Hooks.cpp `660746c104a835a7f3a4c82b5565bc4666913f148cf49e5d47129a2bd109a0da`) ve 46 çıkış kodu/mesaj, ilk çalışmayla birebir eşleştirildi. `late-external-red/generated-probe.cpp`, `generated.sha256` ve `replay/results.json` saklandı. Yeniden üretimdeki geçici ikili otomatik kaldırıldı. Kanıt toplamı 216334 bayt, en büyük tek dosya 61513 bayt.
++
++## Nihai dosya SHA-256 değerleri
++
++```text
++1b96d93bc547dc0155d1519f82accf11ee0e2843c5470884ea081cd80a5bd5ce  OptiScaler/hooks/FG_Hooks.cpp
++7c1ba996baa4d551a0ba7ba92f6138b8cf52da63e04ad9f55a9816e6c5b3fdd6  OptiScaler/hooks/FG_Hooks.h
++13346da7ec922829e2109d6011aec1f416e9a33911eff3144d5334784e047e09  tests/fg_retained116.cpp.in
++9f7302e063e057f637895d98080eff4534a8bc028e625323b68ed7b826a0abab  tests/host_fg_switch_boundary.cpp.in
++684916c5858f37b307f29260e016956639277e908c2ceae07dd20d421eb5d0e1  tests/swapchain_hooks_140.py
++67c174f4e0e9ef2ae6b4d7519a43c8114f92841143013309619dab264ae43606  tests/test_fg_retained116.py
++283e9b1acfcf6efb79fa55167cb95b08d4ff7f3e38964333d4c6fae110bd98ce  tests/test_host_fg_switch.py
++a222c1c3571d1ed16908a95566c8833bb3a17e7638ca09ea4a78c10c696c90f2  tests/test_nonblocking_present21.py
++054f52e74d99af4c39f5785c9719edc2eaeb15ac18dbbad15c9b3fc834ca71ac  tests/test_xefg_lifecycle_failures.py
++```
+diff --git a/docs/superpowers/evidence/2026-12-01-116/B3/targeted.json b/docs/superpowers/evidence/2026-12-01-116/B3/targeted.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..1dca402d21d8ec87aaf69aaff309d423186858d8
+--- /dev/null
++++ b/docs/superpowers/evidence/2026-12-01-116/B3/targeted.json
+@@ -0,0 +1,2911 @@
++{
++  "item": "B3",
++  "base_revision": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++  "parent_revision": "381ff1142141771ad115b4a708df674f6c9e4960",
++  "attempt": 2,
++  "canonical_cpu_pending": true,
++  "independent_review_pending": true,
++  "windows_executed": false,
++  "physical_gpu_executed": false,
++  "game_executed": false,
++  "runs": {
++    "red": {
++      "passed": false,
++      "source_ref": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++      "source_sha256": {
++        "OptiScaler/hooks/FG_Hooks.cpp": "575bcaecdd7d5f1d2b38f873a7370759e124794727f14766070abffbbb4087ae",
++        "OptiScaler/framegen/IFGFeature_Dx12.cpp": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
++        "OptiScaler/hooks/FG_Hooks.h": "505442ec6587baa26eaa221fdbce2477c40b5daefe57921f3673b95b5ad0d8dc",
++        "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
++        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
++      },
++      "command": [
++        "g++",
++        "-std=c++20",
++        "-pthread",
++        "-fsanitize=address,undefined",
++        "-no-pie",
++        "-I",
++        "/workspace/lemmylevni-src/OptiScaler",
++        "/tmp/tmpch6qvb7p/probe.cpp",
++        "-o",
++        "/tmp/tmpch6qvb7p/probe"
++      ],
++      "cases": [
++        {
++          "api": "legacy",
++          "case": "reuse",
++          "status": 1,
++          "output": "one caller ref; original queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "window",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "queue",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "retry",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "retry-fails",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "retire-fails",
++          "status": 1,
++          "output": "failed context release must block retry\n"
++        },
++        {
++          "api": "legacy",
++          "case": "context-live",
++          "status": 1,
++          "output": "failed context release must block retry\n"
++        },
++        {
++          "api": "legacy",
++          "case": "wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "live-window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "live-resize-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "other-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "preserve-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "zero-base",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "queue-alias",
++          "status": 1,
++          "output": "one caller ref; original queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "nested",
++          "status": 1,
++          "output": "wrong FG mutex owner at native forward\n"
++        },
++        {
++          "api": "legacy",
++          "case": "wrapper-lock",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "mutex-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "reuse",
++          "status": 1,
++          "output": "one caller ref; original queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "window",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "queue",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "retry",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "retry-fails",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "retire-fails",
++          "status": 1,
++          "output": "failed context release must block retry\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "context-live",
++          "status": 1,
++          "output": "failed context release must block retry\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "live-window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "live-resize-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "other-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "preserve-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "zero-base",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "queue-alias",
++          "status": 1,
++          "output": "one caller ref; original queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "nested",
++          "status": 1,
++          "output": "wrong FG mutex owner at native forward\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "wrapper-lock",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "mutex-off",
++          "status": 0,
++          "output": ""
++        }
++      ],
++      "total": 36,
++      "passed_cases": 16,
++      "failed_cases": 20
++    },
++    "late-external-red": {
++      "passed": false,
++      "source_ref": null,
++      "source_sha256": {
++        "OptiScaler/hooks/FG_Hooks.cpp": "660746c104a835a7f3a4c82b5565bc4666913f148cf49e5d47129a2bd109a0da",
++        "OptiScaler/framegen/IFGFeature_Dx12.cpp": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
++        "OptiScaler/hooks/FG_Hooks.h": "7c1ba996baa4d551a0ba7ba92f6138b8cf52da63e04ad9f55a9816e6c5b3fdd6",
++        "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
++        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
++      },
++      "command": [
++        "g++",
++        "-std=c++20",
++        "-pthread",
++        "-fsanitize=address,undefined",
++        "-no-pie",
++        "-I",
++        "/workspace/lemmylevni-src/OptiScaler",
++        "/tmp/tmp4gkija05/probe.cpp",
++        "-o",
++        "/tmp/tmp4gkija05/probe"
++      ],
++      "cases": [
++        {
++          "api": "legacy",
++          "case": "reuse",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "queue",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "retry",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "retry-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "retire-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "context-live",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "live-window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "live-resize-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "other-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "wrong-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "preserve-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "zero-base",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "queue-alias",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "late-foreign-ref",
++          "status": 1,
++          "output": "retained context must retire while preserving a later external reference\n"
++        },
++        {
++          "api": "legacy",
++          "case": "next-after-refusal",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "second-wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "mode-switch",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "nested",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "wrapper-lock",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "mutex-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "reuse",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "queue",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "retry",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "retry-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "retire-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "context-live",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "live-window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "live-resize-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "other-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "wrong-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "preserve-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "zero-base",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "queue-alias",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "late-foreign-ref",
++          "status": 1,
++          "output": "retained context must retire while preserving a later external reference\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "next-after-refusal",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "second-wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "mode-switch",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "nested",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "wrapper-lock",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "mutex-off",
++          "status": 0,
++          "output": ""
++        }
++      ],
++      "total": 46,
++      "passed_cases": 44,
++      "failed_cases": 2
++    },
++    "accepted-focused": {
++      "passed": true,
++      "source_ref": null,
++      "source_sha256": {
++        "OptiScaler/hooks/FG_Hooks.cpp": "1b96d93bc547dc0155d1519f82accf11ee0e2843c5470884ea081cd80a5bd5ce",
++        "OptiScaler/framegen/IFGFeature_Dx12.cpp": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
++        "OptiScaler/hooks/FG_Hooks.h": "7c1ba996baa4d551a0ba7ba92f6138b8cf52da63e04ad9f55a9816e6c5b3fdd6",
++        "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
++        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
++      },
++      "command": [
++        "g++",
++        "-std=c++20",
++        "-pthread",
++        "-fsanitize=address,undefined",
++        "-no-pie",
++        "-I",
++        "/workspace/lemmylevni-src/OptiScaler",
++        "/tmp/tmp034509nf/probe.cpp",
++        "-o",
++        "/tmp/tmp034509nf/probe"
++      ],
++      "cases": [
++        {
++          "api": "legacy",
++          "case": "reuse",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "queue",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "retry",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "retry-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "retire-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "context-live",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "live-window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "live-resize-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "other-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "wrong-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "preserve-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "zero-base",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "queue-alias",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "late-foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "next-after-refusal",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "second-wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "mode-switch",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "nested",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "wrapper-lock",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "mutex-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "reuse",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "queue",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "retry",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "retry-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "retire-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "context-live",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "live-window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "live-resize-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "other-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "wrong-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "preserve-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "zero-base",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "queue-alias",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "late-foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "next-after-refusal",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "second-wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "mode-switch",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "nested",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "wrapper-lock",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "mutex-off",
++          "status": 0,
++          "output": ""
++        }
++      ],
++      "total": 46,
++      "passed_cases": 46,
++      "failed_cases": 0
++    },
++    "expanded-pinned": {
++      "passed": false,
++      "source_ref": "b885f390ef6a8266ad364555c2e809855eb46ef7",
++      "source_sha256": {
++        "OptiScaler/hooks/FG_Hooks.cpp": "575bcaecdd7d5f1d2b38f873a7370759e124794727f14766070abffbbb4087ae",
++        "OptiScaler/framegen/IFGFeature_Dx12.cpp": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
++        "OptiScaler/hooks/FG_Hooks.h": "505442ec6587baa26eaa221fdbce2477c40b5daefe57921f3673b95b5ad0d8dc",
++        "OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
++        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8"
++      },
++      "command": [
++        "g++",
++        "-std=c++20",
++        "-pthread",
++        "-fsanitize=address,undefined",
++        "-no-pie",
++        "-I",
++        "/workspace/lemmylevni-src/OptiScaler",
++        "/tmp/tmpwgjaab4z/probe.cpp",
++        "-o",
++        "/tmp/tmpwgjaab4z/probe"
++      ],
++      "cases": [
++        {
++          "api": "legacy",
++          "case": "reuse",
++          "status": 1,
++          "output": "one caller ref; original queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "window",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "queue",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "retry",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "retry-fails",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "retire-fails",
++          "status": 1,
++          "output": "failed context release must block retry\n"
++        },
++        {
++          "api": "legacy",
++          "case": "context-live",
++          "status": 1,
++          "output": "failed context release must block retry\n"
++        },
++        {
++          "api": "legacy",
++          "case": "wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "live-window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "live-resize-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "other-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "wrong-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "preserve-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "zero-base",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "queue-alias",
++          "status": 1,
++          "output": "one caller ref; original queues\n"
++        },
++        {
++          "api": "legacy",
++          "case": "foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "late-foreign-ref",
++          "status": 1,
++          "output": "retained context must retire while preserving a later external reference\n"
++        },
++        {
++          "api": "legacy",
++          "case": "next-after-refusal",
++          "status": 1,
++          "output": "refused teardown lost ownership\n"
++        },
++        {
++          "api": "legacy",
++          "case": "second-wait-fails",
++          "status": 1,
++          "output": "retry after failed post-resize queue wait\n"
++        },
++        {
++          "api": "legacy",
++          "case": "mode-switch",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "nested",
++          "status": 1,
++          "output": "wrong FG mutex owner at native forward\n"
++        },
++        {
++          "api": "legacy",
++          "case": "wrapper-lock",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "legacy",
++          "case": "mutex-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "reuse",
++          "status": 1,
++          "output": "one caller ref; original queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "window",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "queue",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "retry",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "retry-fails",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "retire-fails",
++          "status": 1,
++          "output": "failed context release must block retry\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "context-live",
++          "status": 1,
++          "output": "failed context release must block retry\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "wait-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "live-window",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "live-resize-fails",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "other-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "wrong-provider",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "preserve-off",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "zero-base",
++          "status": 1,
++          "output": "one retirement and one fresh attempt using old owner queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "queue-alias",
++          "status": 1,
++          "output": "one caller ref; original queues\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "foreign-ref",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "late-foreign-ref",
++          "status": 1,
++          "output": "retained context must retire while preserving a later external reference\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "next-after-refusal",
++          "status": 1,
++          "output": "refused teardown lost ownership\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "second-wait-fails",
++          "status": 1,
++          "output": "retry after failed post-resize queue wait\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "mode-switch",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "nested",
++          "status": 1,
++          "output": "wrong FG mutex owner at native forward\n"
++        },
++        {
++          "api": "hwnd",
++          "case": "wrapper-lock",
++          "status": 0,
++          "output": ""
++        },
++        {
++          "api": "hwnd",
++          "case": "mutex-off",
++          "status": 0,
++          "output": ""
++        }
++      ],
++      "total": 46,
++      "passed_cases": 20,
++      "failed_cases": 26
++    }
++  },
++  "regressions": {
++    "verified-b2": {
++      "revision": "working tree",
++      "source_sha256": {
++        "OptiScaler/hooks/DxgiFactory_Hooks.cpp": "95f34043221b2da2acfa7ff71c3033bb4b418087bb0dc353664fd442f5bc264f",
++        "OptiScaler/hooks/DxgiFactory_WrappedCalls.cpp": "735144367021728a707e20d4c5f7e46a820c07b9a48f6852f356436f2f6d5e66",
++        "OptiScaler/wrapped/wrapped_factory.cpp": "fd8bbc9aa0ac442cf1ae754bb96501e70bcd386ea31fca3b9e35979c23e6cefc"
++      },
++      "compile": [
++        "c++",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-pie",
++        "-no-pie",
++        "/tmp/b3verified-b2/swapchain_retry116.cpp",
++        "-o",
++        "/tmp/b3verified-b2/swapchain_retry116"
++      ],
++      "compile_exit": 0,
++      "run": [
++        "/tmp/b3verified-b2/swapchain_retry116"
++      ],
++      "run_env": {
++        "ASAN_OPTIONS": "detect_leaks=0",
++        "LSAN_OPTIONS": "detect_leaks=0"
++      },
++      "run_exit": 0,
++      "cases": {
++        "PASS": 68,
++        "FAIL": 0
++      }
++    },
++    "verified-host": {
++      "cases": [
++        {
++          "case": "menu-save-once",
++          "exit_code": 0
++        },
++        {
++          "case": "menu-after-prior-save",
++          "exit_code": 0
++        },
++        {
++          "case": "xefg-to-anr",
++          "exit_code": 0
++        },
++        {
++          "case": "anr-to-xefg",
++          "exit_code": 0
++        },
++        {
++          "case": "queued",
++          "exit_code": 0
++        },
++        {
++          "case": "stale",
++          "exit_code": 0
++        },
++        {
++          "case": "save-failed",
++          "exit_code": 0
++        },
++        {
++          "case": "blocked-teardown",
++          "exit_code": 0
++        },
++        {
++          "case": "busy-queue",
++          "exit_code": 0
++        }
++      ],
++      "production_sha256": "187e6e4100716e2e9583af193dbf6475bec50be74fa0b0ebc4a0333456aa07e8",
++      "windows_executed": false,
++      "gpu_executed": false,
++      "boundaries": "Production host transition, hook detach/publication, resize queue admission, and QueueIdle; fake COM/SDK/fence/OS boundaries"
++    },
++    "verified-lifecycle": {
++      "commands": [
++        {
++          "name": "compile",
++          "exit_code": 0
++        },
++        {
++          "name": "create-failed",
++          "exit_code": 0
++        },
++        {
++          "name": "create-null",
++          "exit_code": 0
++        },
++        {
++          "name": "acquire-cleanup-failed",
++          "exit_code": 0
++        },
++        {
++          "name": "public-window-quarantined",
++          "exit_code": 0
++        },
++        {
++          "name": "public-window-inflight",
++          "exit_code": 0
++        },
++        {
++          "name": "public-preserve",
++          "exit_code": 0
++        },
++        {
++          "name": "public-native0",
++          "exit_code": 0
++        },
++        {
++          "name": "public-native1",
++          "exit_code": 0
++        },
++        {
++          "name": "public-inflight",
++          "exit_code": 0
++        },
++        {
++          "name": "restore-alias",
++          "exit_code": 0
++        },
++        {
++          "name": "destroy-during-startup",
++          "exit_code": 0
++        },
++        {
++          "name": "uncertain-direct",
++          "exit_code": 0
++        },
++        {
++          "name": "uncertain-factory0",
++          "exit_code": 0
++        },
++        {
++          "name": "uncertain-factory1",
++          "exit_code": 0
++        },
++        {
++          "name": "uncertain-binding",
++          "exit_code": 0
++        },
++        {
++          "name": "pre-destroy-rejected",
++          "exit_code": 0
++        },
++        {
++          "name": "pre-destroy-skipped",
++          "exit_code": 0
++        },
++        {
++          "name": "pre-destroy-menu",
++          "exit_code": 0
++        },
++        {
++          "name": "destroy-warning",
++          "exit_code": 0
++        },
++        {
++          "name": "destroy-error-sticky",
++          "exit_code": 0
++        },
++        {
++          "name": "status-generation-reset",
++          "exit_code": 0
++        },
++        {
++          "name": "status-generation-create",
++          "exit_code": 0
++        },
++        {
++          "name": "success0",
++          "exit_code": 0
++        },
++        {
++          "name": "success1",
++          "exit_code": 0
++        },
++        {
++          "name": "acquire0",
++          "exit_code": 0
++        },
++        {
++          "name": "acquire1",
++          "exit_code": 0
++        },
++        {
++          "name": "attach0",
++          "exit_code": 0
++        },
++        {
++          "name": "attach1",
++          "exit_code": 0
++        },
++        {
++          "name": "cleanup-fail0",
++          "exit_code": 0
++        },
++        {
++          "name": "cleanup-fail1",
++          "exit_code": 0
++        },
++        {
++          "name": "cleanup-shutdown0",
++          "exit_code": 0
++        },
++        {
++          "name": "cleanup-shutdown1",
++          "exit_code": 0
++        },
++        {
++          "name": "shutdown",
++          "exit_code": 0
++        },
++        {
++          "name": "shutdown-menu-timeout",
++          "exit_code": 0
++        },
++        {
++          "name": "shutdown-menu-device-removed",
++          "exit_code": 0
++        },
++        {
++          "name": "provider-failed",
++          "exit_code": 0
++        },
++        {
++          "name": "init-failed0",
++          "exit_code": 0
++        },
++        {
++          "name": "init-failed1",
++          "exit_code": 0
++        },
++        {
++          "name": "pointer-failed0",
++          "exit_code": 0
++        },
++        {
++          "name": "pointer-failed1",
++          "exit_code": 0
++        },
++        {
++          "name": "failure-survives-cleanup",
++          "exit_code": 0
++        }
++      ],
++      "production_bodies_sha256": "7bd829170c40397445089c5e4e6ce3a2f4fabb7d65839336636059fbc8747b14",
++      "gpu_tested": false
++    },
++    "verified-lower": {
++      "passed": true,
++      "source_sha256": "85902b84d11bf39951b0c12f3ca46e7956a9cfd1b9cbdea7be67b04fd148395a",
++      "command": [
++        "c++",
++        "-I",
++        "/workspace/lemmylevni-src/OptiScaler",
++        "-std=c++20",
++        "-g",
++        "-O1",
++        "-fsanitize=undefined",
++        "-fno-sanitize-recover=all",
++        "/tmp/b3verified-lower/reuse.cpp",
++        "-o",
++        "/tmp/b3verified-lower/reuse"
++      ],
++      "gpu_executed": false
++    },
++    "verified-owner": {
++      "passed": true,
++      "production_sha256": "743f098d4ac204674690900505c5505303f4ddd32142054af2467e1d0a5c6056",
++      "results": [
++        {
++          "command": [
++            "g++",
++            "-std=c++20",
++            "-Wall",
++            "-Wextra",
++            "-Werror",
++            "-pthread",
++            "-I/workspace/lemmylevni-src",
++            "-I/workspace/lemmylevni-src/OptiScaler",
++            "/tmp/b3verified-owner/native-owner.cpp",
++            "-o",
++            "/tmp/b3verified-owner/native-owner"
++          ],
++          "exit_code": 0
++        },
++        {
++          "command": [
++            "/tmp/b3verified-owner/native-owner"
++          ],
++          "exit_code": 0
++        }
++      ],
++      "scope": "Production C++ owner scopes; COM and Win32 identity doubles. No Windows or GPU execution."
++    },
++    "verified-pacing": {
++      "command": [
++        "g++",
++        "-std=c++20",
++        "-O1",
++        "-g",
++        "-Wall",
++        "-Wextra",
++        "-Wno-unused-parameter",
++        "-Wno-unused-variable",
++        "-Wno-missing-field-initializers",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-fno-pie",
++        "-no-pie",
++        "-pthread",
++        "/tmp/b3verified-pacing/nonblocking_present21.cpp",
++        "-o",
++        "/tmp/b3verified-pacing/nonblocking_present21"
++      ],
++      "compile_exit_code": 0,
++      "cases": [
++        {
++          "argv": [
++            "local",
++            "resize-busy-nonblocking",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-nonblocking entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-nonblocking",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-nonblocking entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-nonblocking",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-nonblocking entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-nonblocking",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-nonblocking entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local resize-busy-nonblocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-nonblocking",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-nonblocking entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-nonblocking",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-nonblocking entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-nonblocking",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-nonblocking entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-nonblocking",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-nonblocking entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-nonblocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-blocking",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-blocking entry=0 provider=XeFG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-blocking",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-blocking entry=0 provider=DLSSG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-blocking",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-blocking entry=1 provider=XeFG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-blocking",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-blocking entry=1 provider=DLSSG completed_before_release=not-checked native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-busy-blocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-blocking",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-blocking entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-blocking",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-blocking entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-blocking",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-blocking entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-blocking",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-blocking entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local resize-free-blocking\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-probe",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-probe entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-probe",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-probe entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-probe",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-probe entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-busy-probe",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-busy-probe entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-busy-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-probe",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-probe entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-probe",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-probe entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-probe",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-probe entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "resize-free-probe",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local resize-free-probe entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local resize-free-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "native-error",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local native-error entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
++        },
++        {
++          "argv": [
++            "local",
++            "native-error",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local native-error entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
++        },
++        {
++          "argv": [
++            "local",
++            "native-error",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local native-error entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
++        },
++        {
++          "argv": [
++            "local",
++            "native-error",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local native-error entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a0005\nPASS local native-error\n"
++        },
++        {
++          "argv": [
++            "local",
++            "native-busy",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local native-busy entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
++        },
++        {
++          "argv": [
++            "local",
++            "native-busy",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local native-busy entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
++        },
++        {
++          "argv": [
++            "local",
++            "native-busy",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local native-busy entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
++        },
++        {
++          "argv": [
++            "local",
++            "native-busy",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local native-busy entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=887a000a\nPASS local native-busy\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-same",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-same entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-same",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-same entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-same",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-same entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-same",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-same entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-same\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-foreign",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-foreign entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-foreign",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-foreign entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-foreign",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-foreign entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-foreign",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-foreign entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-foreign\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-probe",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-probe entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-probe",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-probe entry=0 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-probe",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-probe entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "outer-probe",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local outer-probe entry=1 provider=DLSSG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=99 result=887a000a\nPASS local outer-probe\n"
++        },
++        {
++          "argv": [
++            "local",
++            "no-host",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local no-host entry=0 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local no-host\n"
++        },
++        {
++          "argv": [
++            "local",
++            "no-host",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local no-host entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-host\n"
++        },
++        {
++          "argv": [
++            "local",
++            "no-host",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local no-host entry=1 provider=XeFG completed_before_release=yes native=0 frames=0 metadata=0 owner_on_return=0 result=887a000a\nPASS local no-host\n"
++        },
++        {
++          "argv": [
++            "local",
++            "no-host",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local no-host entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-host\n"
++        },
++        {
++          "argv": [
++            "local",
++            "no-bridge",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local no-bridge entry=0 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
++        },
++        {
++          "argv": [
++            "local",
++            "no-bridge",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local no-bridge entry=0 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
++        },
++        {
++          "argv": [
++            "local",
++            "no-bridge",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local no-bridge entry=1 provider=XeFG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
++        },
++        {
++          "argv": [
++            "local",
++            "no-bridge",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local no-bridge entry=1 provider=DLSSG completed_before_release=yes native=1 frames=1 metadata=1 owner_on_return=0 result=0\nPASS local no-bridge\n"
++        },
++        {
++          "argv": [
++            "local",
++            "shutdown",
++            "0",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local shutdown entry=0 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
++        },
++        {
++          "argv": [
++            "local",
++            "shutdown",
++            "0",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local shutdown entry=0 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
++        },
++        {
++          "argv": [
++            "local",
++            "shutdown",
++            "1",
++            "xefg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local shutdown entry=1 provider=XeFG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
++        },
++        {
++          "argv": [
++            "local",
++            "shutdown",
++            "1",
++            "dlssg"
++          ],
++          "exit_code": 0,
++          "output": "OBS local shutdown entry=1 provider=DLSSG completed_before_release=yes native=1 frames=0 metadata=0 owner_on_return=0 result=0\nPASS local shutdown\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "nonblocking-token",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail nonblocking-token entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-token\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "nonblocking-token",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail nonblocking-token entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-token\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "nonblocking-no-token",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail nonblocking-no-token entry=0 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-no-token\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "nonblocking-no-token",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail nonblocking-no-token entry=1 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail nonblocking-no-token\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "nonblocking-error",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail nonblocking-error entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a0005\nPASS tail nonblocking-error\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "nonblocking-error",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail nonblocking-error entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a0005\nPASS tail nonblocking-error\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "nonblocking-native-busy",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail nonblocking-native-busy entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a000a\nPASS tail nonblocking-native-busy\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "nonblocking-native-busy",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail nonblocking-native-busy entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=887a000a\nPASS tail nonblocking-native-busy\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "blocking-token",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail blocking-token entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-token\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "blocking-token",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail blocking-token entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-token\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "blocking-no-token",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail blocking-no-token entry=0 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-no-token\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "blocking-no-token",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail blocking-no-token entry=1 native=1 frames=1 markers=0/0 reflex_sleep=0 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail blocking-no-token\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "blocking-error",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail blocking-error entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a0005\nPASS tail blocking-error\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "blocking-error",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail blocking-error entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a0005\nPASS tail blocking-error\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "blocking-native-busy",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail blocking-native-busy entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a000a\nPASS tail blocking-native-busy\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "blocking-native-busy",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail blocking-native-busy entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=887a000a\nPASS tail blocking-native-busy\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "probe",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail probe entry=0 native=1 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=0\nPASS tail probe\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "probe",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail probe entry=1 native=1 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=0\nPASS tail probe\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "busy-555",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail busy-555 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail busy-555\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "busy-555",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail busy-555 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail busy-555\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "busy-2",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail busy-2 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail busy-2\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "busy-2",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail busy-2 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail busy-2\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "same-555",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail same-555 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail same-555\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "same-555",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail same-555 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=555 result=887a000a\nPASS tail same-555\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "same-2",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail same-2 entry=0 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail same-2\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "same-2",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail same-2 entry=1 native=0 frames=0 markers=0/0 reflex_sleep=0 wait_ns=0 owner_on_return=2 result=887a000a\nPASS tail same-2\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "no-optional-mutex",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail no-optional-mutex entry=0 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail no-optional-mutex\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "no-optional-mutex",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail no-optional-mutex entry=1 native=1 frames=1 markers=1/1 reflex_sleep=0 wait_ns=0 owner_on_return=0 result=0\nPASS tail no-optional-mutex\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "foreign-blocking",
++            "0"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail foreign-blocking entry=0 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail foreign-blocking\n"
++        },
++        {
++          "argv": [
++            "tail",
++            "foreign-blocking",
++            "1"
++          ],
++          "exit_code": 0,
++          "output": "OBS tail foreign-blocking entry=1 native=1 frames=1 markers=1/1 reflex_sleep=1 wait_ns=32332000 owner_on_return=0 result=0\nPASS tail foreign-blocking\n"
++        }
++      ],
++      "scope": "Execute production Present admission and pacing sections on CPU.\n\nThe complete wrapper entrypoints, LocalPresent's prefix (including its real\nresize gate and frame-time bookkeeping), native forwarding statements, FGPresent\nadmission/marker/lock/tail sections, OwnedMutex and FrameLimit::sleep are copied\nverbatim. Graphics preparation, SDK calls and OS sleep are controlled boundaries.\nThis is not a full LocalPresent/FGPresent, GPU or vendor-host integration test.\n\nBreaks caught: waiting for a held resize gate under DO_NOT_WAIT; preparing or\nforwarding a rejected frame; releasing a borrowed mutex; losing Present1 args or\nHRESULTs; retaining Reflex/FPS sleep under DO_NOT_WAIT; dropping normal pacing or\nthe paired PresentEnd marker. A holder release event, not an elapsed-time target,\ndefines success. The two-second watchdog only makes broken admission terminable.\n\ncompose(repo) returns standalone C++ and exact extracted sections for MSVC reuse.\n--emit-only exports the same source, case list and SHA manifest without building.\n",
++      "production_sha256": {
++        "OptiScaler/wrapped/wrapped_swapchain.cpp": "32821bf8e59800329424d3b3b7671f75c9b115533180beab9f32478710a2811e",
++        "OptiScaler/hooks/FG_Hooks.cpp": "1b96d93bc547dc0155d1519f82accf11ee0e2843c5470884ea081cd80a5bd5ce",
++        "OptiScaler/OwnedMutex.h": "902608df425cde339b3c0764a09d4606d013838ea3d9ee612fcf2ff46bd0a2d8",
++        "OptiScaler/misc/FrameLimit.cpp": "c5ff4d8b278c04f499f7dea6f4ea52ae709250e3f0741025e4809e8137520f42",
++        "OptiScaler/low_latency/ProducerFrameRole.h": "2b92ffedceaef4de76bd73da50efcb132e4eb3114679e6998e6e917e83ff030f"
++      },
++      "extracted_sha256": {
++        "observation": "50d5be67795d4136433af7c7dc2222539233c811ff2f09f610a6925757dc02cd",
++        "producer_role": "a47a062a8a20dde49f2695e3a6c2a3b504f1e026d9d99a53ef9ba48390a42e84",
++        "mutex": "bfe26ef50ee8afb2453925e3275364bd868e4af4c9bd50fb521341fbbb099273",
++        "wrapper_present": "687139971bf5750267ecb81333a73f839befe8dda7e572c074218b95c1219964",
++        "wrapper_present1": "35955b56f16ec1aa4da689f61f2c782263fbb40094314181f4f09a86c9f74db3",
++        "local_prefix": "45a0955e43b72b3eb1a6b386b67b352b628babc1cbf0a83cd2b3757a618fba41",
++        "local_forward": "8b9249e130c0462df95b8cea343d3141b6dbfb4365896369c183cc63055ce297",
++        "fg_prefix": "5063bcad07fd35fbbe8a0eeb716b17f5cfe980451529273d5c8756d818596a35",
++        "fg_bookkeeping": "b4e948886d4da20bcc74ce74b5124f88b8f8543db28db134a162d8de7790896d",
++        "fg_lock": "f18b50fa0b14d80ced4821e7c1461317a1a879be2c049ce1978963ea28704ffb",
++        "fg_markers": "296b7647847fc044a7756525db1d413bba93f83efc7207269e07a212cfd87a0f",
++        "fg_forward": "bc062c2133f686f28721dda05fcf9dc28a7e63b813a6811eacae15020a7601c9",
++        "fg_tail": "9a43f68a64445a3c7bea798c9bd5e7cd2f54e4590c4eac0befb6850b6333a453",
++        "limiter_target": "d37a0daca8d45c7f3b32328f253df899d3fd5e4f1ec82f5143f69096513e0d3e",
++        "limiter_sleep": "a4b87d48c2b160f8f4b7bd3199fcba6d28d43c18bd542d533950816256e15c20"
++      },
++      "generated_source_sha256": "3499bb02d9c7474750734ab372feb24b4c21627af71ba2c0526932183cdc4fd5",
++      "native_windows_executed": false,
++      "physical_gpu_executed": false,
++      "vendor_host_executed": false
++    },
++    "verified-wrapper": {
++      "compile_exit_code": 0,
++      "command": [
++        "g++",
++        "-std=c++20",
++        "-O1",
++        "-g",
++        "-Wall",
++        "-Wextra",
++        "-fsanitize=address,undefined",
++        "-fno-sanitize-recover=all",
++        "-no-pie",
++        "-pthread",
++        "/tmp/b3verified-wrapper/probe.cpp",
++        "-o",
++        "/tmp/b3verified-wrapper/probe"
++      ],
++      "compile_output": "/tmp/b3verified-wrapper/probe.cpp: In member function ‘HRESULT WrappedIDXGISwapChain4::ResizeBuffers(UINT, UINT, UINT, DXGI_FORMAT, UINT)’:\n/tmp/b3verified-wrapper/probe.cpp:317:31: warning: unused variable ‘skipHeapCapture’ [-Wunused-variable]\n  317 |         ScopedSkipHeapCapture skipHeapCapture {};\n      |                               ^~~~~~~~~~~~~~~\n/tmp/b3verified-wrapper/probe.cpp: In member function ‘HRESULT WrappedIDXGISwapChain4::ResizeBuffers1(UINT, UINT, UINT, DXGI_FORMAT, UINT, const UINT*, IUnknown* const*)’:\n/tmp/b3verified-wrapper/probe.cpp:547:31: warning: unused variable ‘skipHeapCapture’ [-Wunused-variable]\n  547 |         ScopedSkipHeapCapture skipHeapCapture {};\n      |                               ^~~~~~~~~~~~~~~\n/tmp/b3verified-wrapper/probe.cpp:557:14: warning: variable ‘retiredQueues’ set but not used [-Wunused-but-set-variable]\n  557 |         auto retiredQueues = std::move(_idleQueues);\n      |              ^~~~~~~~~~~~~\n",
++      "production_sha256": "717a867344fd2b1d2ab58f56a7b7c312d100d8531170728481ea1f9a58fbc99d",
++      "cases": [
++        {
++          "case": "free",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS free fullscreen\n"
++        },
++        {
++          "case": "native-error",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS native-error fullscreen\n"
++        },
++        {
++          "case": "no-provider",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS no-provider fullscreen\n"
++        },
++        {
++          "case": "mutex-disabled",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS mutex-disabled fullscreen\n"
++        },
++        {
++          "case": "same-local4",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS same-local4 fullscreen\n"
++        },
++        {
++          "case": "same-local5",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS same-local5 fullscreen\n"
++        },
++        {
++          "case": "foreign-local4",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS foreign-local4 fullscreen\n"
++        },
++        {
++          "case": "foreign-local5",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS foreign-local5 fullscreen\n"
++        },
++        {
++          "case": "same-provider",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS same-provider fullscreen\n"
++        },
++        {
++          "case": "foreign-provider",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS foreign-provider fullscreen\n"
++        },
++        {
++          "case": "via-present",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS via-present fullscreen\n"
++        },
++        {
++          "case": "via-present1",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS via-present1 fullscreen\n"
++        },
++        {
++          "case": "replace-provider",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS replace-provider fullscreen\n"
++        },
++        {
++          "case": "nested-resize",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS nested-resize fullscreen\n"
++        },
++        {
++          "case": "nested-resize1",
++          "entry": "fullscreen",
++          "exit_code": 0,
++          "output": "PASS nested-resize1 fullscreen\n"
++        },
++        {
++          "case": "free",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS free resize\n"
++        },
++        {
++          "case": "native-error",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS native-error resize\n"
++        },
++        {
++          "case": "no-provider",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS no-provider resize\n"
++        },
++        {
++          "case": "mutex-disabled",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS mutex-disabled resize\n"
++        },
++        {
++          "case": "same-local4",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS same-local4 resize\n"
++        },
++        {
++          "case": "same-local5",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS same-local5 resize\n"
++        },
++        {
++          "case": "foreign-local4",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS foreign-local4 resize\n"
++        },
++        {
++          "case": "foreign-local5",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS foreign-local5 resize\n"
++        },
++        {
++          "case": "same-provider",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS same-provider resize\n"
++        },
++        {
++          "case": "foreign-provider",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS foreign-provider resize\n"
++        },
++        {
++          "case": "via-present",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS via-present resize\n"
++        },
++        {
++          "case": "via-present1",
++          "entry": "resize",
++          "exit_code": 0,
++          "output": "PASS via-present1 resize\n"
++        },
++        {
++          "case": "free",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS free resize1\n"
++        },
++        {
++          "case": "native-error",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS native-error resize1\n"
++        },
++        {
++          "case": "no-provider",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS no-provider resize1\n"
++        },
++        {
++          "case": "mutex-disabled",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS mutex-disabled resize1\n"
++        },
++        {
++          "case": "same-local4",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS same-local4 resize1\n"
++        },
++        {
++          "case": "same-local5",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS same-local5 resize1\n"
++        },
++        {
++          "case": "foreign-local4",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS foreign-local4 resize1\n"
++        },
++        {
++          "case": "foreign-local5",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS foreign-local5 resize1\n"
++        },
++        {
++          "case": "same-provider",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS same-provider resize1\n"
++        },
++        {
++          "case": "foreign-provider",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS foreign-provider resize1\n"
++        },
++        {
++          "case": "via-present",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS via-present resize1\n"
++        },
++        {
++          "case": "via-present1",
++          "entry": "resize1",
++          "exit_code": 0,
++          "output": "PASS via-present1 resize1\n"
++        }
++      ]
++    }
++  },
++  "source_sha256": {
++    "OptiScaler/hooks/FG_Hooks.cpp": "1b96d93bc547dc0155d1519f82accf11ee0e2843c5470884ea081cd80a5bd5ce",
++    "OptiScaler/hooks/FG_Hooks.h": "7c1ba996baa4d551a0ba7ba92f6138b8cf52da63e04ad9f55a9816e6c5b3fdd6",
++    "tests/host_fg_switch_boundary.cpp.in": "9f7302e063e057f637895d98080eff4534a8bc028e625323b68ed7b826a0abab",
++    "tests/swapchain_hooks_140.py": "684916c5858f37b307f29260e016956639277e908c2ceae07dd20d421eb5d0e1",
++    "tests/test_host_fg_switch.py": "283e9b1acfcf6efb79fa55167cb95b08d4ff7f3e38964333d4c6fae110bd98ce",
++    "tests/test_nonblocking_present21.py": "a222c1c3571d1ed16908a95566c8833bb3a17e7638ca09ea4a78c10c696c90f2",
++    "tests/test_xefg_lifecycle_failures.py": "054f52e74d99af4c39f5785c9719edc2eaeb15ac18dbbad15c9b3fc834ca71ac",
++    "tests/fg_retained116.cpp.in": "13346da7ec922829e2109d6011aec1f416e9a33911eff3144d5334784e047e09",
++    "tests/test_fg_retained116.py": "67c174f4e0e9ef2ae6b4d7519a43c8114f92841143013309619dab264ae43606"
++  },
++  "raw_evidence": {
++    "root": "/tmp/lemmylevni116-evidence/B3",
++    "bytes": 216334,
++    "files": [
++      {
++        "path": "accepted-focused/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "accepted-focused/results.json",
++        "bytes": 5570,
++        "sha256": "9ef920ce94741afffd2626fe4d2c5717daa065b47ff1e7495910bee4507c7831"
++      },
++      {
++        "path": "accepted-focused.log",
++        "bytes": 15,
++        "sha256": "84337d4d5c051c0bcf5513ca24ecc605a1fe8d3c93e2ee0e772735a74dc85cf6"
++      },
++      {
++        "path": "b2.log",
++        "bytes": 49,
++        "sha256": "4ba02736208ef6e651bb2151b838de442c2ee74b2cdf927fa672e005a7d64fe9"
++      },
++      {
++        "path": "candidate-files.json",
++        "bytes": 944,
++        "sha256": "c241cdba0b0f75d680b74db4b56ee1b5d219774a0906ea579bbca64c39ed0cab"
++      },
++      {
++        "path": "cleanup.json",
++        "bytes": 2508,
++        "sha256": "7b56facbd844472ffec5dc72c1ada2082bdf2e2de667175dbf5497d592d61fa9"
++      },
++      {
++        "path": "expanded-pinned/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "expanded-pinned/results.json",
++        "bytes": 6895,
++        "sha256": "346b6f21451c46bd61d322e7bb207a90567bef1ce17a2b001f88868f88a83159"
++      },
++      {
++        "path": "expanded-pinned.log",
++        "bytes": 1723,
++        "sha256": "bcd1c8d485c423616d19662257d96a9e32a0e2ce4ae52e743ca65b6454169922"
++      },
++      {
++        "path": "final/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "final/results.json",
++        "bytes": 5570,
++        "sha256": "b9db2f88dde3069923e2d5024e05c70bc598faf3a45642b0386d18fdda1bff6d"
++      },
++      {
++        "path": "final-b2.log",
++        "bytes": 49,
++        "sha256": "4ba02736208ef6e651bb2151b838de442c2ee74b2cdf927fa672e005a7d64fe9"
++      },
++      {
++        "path": "final-host.log",
++        "bytes": 1206,
++        "sha256": "6cdac02aa629462e1032ce156ef3ec721d810c90ca5cd754d7a80c1337c0f4ae"
++      },
++      {
++        "path": "final-lifecycle.log",
++        "bytes": 781,
++        "sha256": "d4a73018f696cec9d168e6c159b7fc545d95e398b14f89bf8e670bdaee58c711"
++      },
++      {
++        "path": "final-lower.log",
++        "bytes": 57,
++        "sha256": "7019515d4f8459f2cfce925272f5abf7979c67af5fe67aced7f4f0bc8cad9658"
++      },
++      {
++        "path": "final-owner.log",
++        "bytes": 130,
++        "sha256": "10a856806c641d10bec49da71e713663ff487f8771b324a1e85436294e3d07ce"
++      },
++      {
++        "path": "final-ownership.log",
++        "bytes": 753,
++        "sha256": "68496979408126d6ee2aaacd6ca9521ca0a9bd90c4b7c773ae5cedac64b646ee"
++      },
++      {
++        "path": "final-pacing.log",
++        "bytes": 15942,
++        "sha256": "6e49ab7013b38be85f808db72ccc04f147fdf0f005946606d97a8ee214f5f87a"
++      },
++      {
++        "path": "final-wrapper.log",
++        "bytes": 1985,
++        "sha256": "3ccc450485af9d85edfd036a72555143193225ff3cd216970b52f9709b7a56c7"
++      },
++      {
++        "path": "final.log",
++        "bytes": 15,
++        "sha256": "84337d4d5c051c0bcf5513ca24ecc605a1fe8d3c93e2ee0e772735a74dc85cf6"
++      },
++      {
++        "path": "green/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "green/results.json",
++        "bytes": 4508,
++        "sha256": "1ca479ef6538662cf6e7baab8147c143245faad39ba0ccfd9975c9f112ffa22a"
++      },
++      {
++        "path": "green-expanded/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "green-expanded/results.json",
++        "bytes": 5360,
++        "sha256": "46e493e9162c5bb10b5b93847796aa1e90a6b7099ca09ffa2411f1f08f37eea4"
++      },
++      {
++        "path": "green-expanded.log",
++        "bytes": 15,
++        "sha256": "f41ba96a58148efdb82d3a9961c9241e902afefa4adde480d873c8bf4a108eff"
++      },
++      {
++        "path": "green.log",
++        "bytes": 15,
++        "sha256": "9baef34e35aecfa727258236b29a08f98cb11b2f6357e46f7efab377b143e072"
++      },
++      {
++        "path": "host.log",
++        "bytes": 1206,
++        "sha256": "6cdac02aa629462e1032ce156ef3ec721d810c90ca5cd754d7a80c1337c0f4ae"
++      },
++      {
++        "path": "late-external-red/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "late-external-red/generated-probe.cpp",
++        "bytes": 61513,
++        "sha256": "1a3c2d1ef6c534250656fbd8d9a45250409d4ad5314d63fea4b9412e5df00b4a"
++      },
++      {
++        "path": "late-external-red/generated.sha256",
++        "bytes": 86,
++        "sha256": "c849f1e55ab62d92d4d9a8e1c7f2ebe4faa278421b3754317891bf6a0707d41f"
++      },
++      {
++        "path": "late-external-red/replay/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "late-external-red/replay/results.json",
++        "bytes": 5719,
++        "sha256": "91c6c3621be0994a5d96d9b6c0abf99de026f19e15c92964aa2ed18e5bb366a0"
++      },
++      {
++        "path": "late-external-red/results.json",
++        "bytes": 5719,
++        "sha256": "0352eee07fc1d741161a48bd8e903afb2a758a5d75e53bcfa91f7288c3388970"
++      },
++      {
++        "path": "late-external-red.log",
++        "bytes": 207,
++        "sha256": "ac8a24272f20eff4ef74c3db5a4fd640d40c5e70382f680c37810be82d6f9bb9"
++      },
++      {
++        "path": "lifecycle.log",
++        "bytes": 781,
++        "sha256": "d4a73018f696cec9d168e6c159b7fc545d95e398b14f89bf8e670bdaee58c711"
++      },
++      {
++        "path": "lower.log",
++        "bytes": 57,
++        "sha256": "7019515d4f8459f2cfce925272f5abf7979c67af5fe67aced7f4f0bc8cad9658"
++      },
++      {
++        "path": "ownership.log",
++        "bytes": 753,
++        "sha256": "12111c282490ebd153ccc7885615ca11b4eca05327f8b6935d5c048155e54283"
++      },
++      {
++        "path": "pacing.log",
++        "bytes": 15942,
++        "sha256": "6e49ab7013b38be85f808db72ccc04f147fdf0f005946606d97a8ee214f5f87a"
++      },
++      {
++        "path": "red/compile.log",
++        "bytes": 0,
++        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++      },
++      {
++        "path": "red/results.json",
++        "bytes": 5533,
++        "sha256": "b95aeb230fed1d4b6930a78c5b47f2486f803dbdfc0f3a1bd62589d4499d0e7d"
++      },
++      {
++        "path": "red.log",
++        "bytes": 1285,
++        "sha256": "c5ef535b5280b3208b1a84bd73d69548e44d5deddab406a0e75bf0ad5dc135f9"
++      },
++      {
++        "path": "verified-b2.json",
++        "bytes": 921,
++        "sha256": "6a7b0d058dc616d0f892b0e705c78f06b3faae0d11714b2e60c1b869efd031c7"
++      },
++      {
++        "path": "verified-b2.log",
++        "bytes": 49,
++        "sha256": "4ba02736208ef6e651bb2151b838de442c2ee74b2cdf927fa672e005a7d64fe9"
++      },
++      {
++        "path": "verified-host.json",
++        "bytes": 882,
++        "sha256": "64d89ce71d952d7028eba38dec55c5b95f925e7b270ac4eff26a240a6ba55db9"
++      },
++      {
++        "path": "verified-host.log",
++        "bytes": 1206,
++        "sha256": "6cdac02aa629462e1032ce156ef3ec721d810c90ca5cd754d7a80c1337c0f4ae"
++      },
++      {
++        "path": "verified-lifecycle.json",
++        "bytes": 2982,
++        "sha256": "3445787c2cefb39209992f76b9b7aca027ab51c253b9dc5c5ac66695f4ab0397"
++      },
++      {
++        "path": "verified-lifecycle.log",
++        "bytes": 781,
++        "sha256": "d4a73018f696cec9d168e6c159b7fc545d95e398b14f89bf8e670bdaee58c711"
++      },
++      {
++        "path": "verified-lower.json",
++        "bytes": 401,
++        "sha256": "98a28794ce7304e0b6fc9739ea1d7d126b67e9e5cccfb3529c7c9f95551ac0fa"
++      },
++      {
++        "path": "verified-lower.log",
++        "bytes": 57,
++        "sha256": "7019515d4f8459f2cfce925272f5abf7979c67af5fe67aced7f4f0bc8cad9658"
++      },
++      {
++        "path": "verified-owner.json",
++        "bytes": 714,
++        "sha256": "6ad1de7a73badd8a2bb7586d6d3af041683abb7a94fd3f635bc96fe328edfdf4"
++      },
++      {
++        "path": "verified-owner.log",
++        "bytes": 130,
++        "sha256": "10a856806c641d10bec49da71e713663ff487f8771b324a1e85436294e3d07ce"
++      },
++      {
++        "path": "verified-ownership.log",
++        "bytes": 753,
++        "sha256": "68496979408126d6ee2aaacd6ca9521ca0a9bd90c4b7c773ae5cedac64b646ee"
++      },
++      {
++        "path": "verified-pacing.json",
++        "bytes": 29754,
++        "sha256": "7b0b9fd44c4afe68e06a87acf77793af05341d632b39e1fd00a6e5cfedcdf770"
++      },
++      {
++        "path": "verified-pacing.log",
++        "bytes": 15942,
++        "sha256": "6e49ab7013b38be85f808db72ccc04f147fdf0f005946606d97a8ee214f5f87a"
++      },
++      {
++        "path": "verified-wrapper.json",
++        "bytes": 6886,
++        "sha256": "315a947a211c288c5393a46d637f1b40dc9dc73d475acbcb848c49d4156de175"
++      },
++      {
++        "path": "verified-wrapper.log",
++        "bytes": 1985,
++        "sha256": "3ccc450485af9d85edfd036a72555143193225ff3cd216970b52f9709b7a56c7"
++      }
++    ]
++  },
++  "boundaries": [
++    "FSR SDK destruction HRESULT is discarded by existing FSRFG_Dx12::ReleaseSwapchain; this hook respects existing bool/context contract. No live SDK success claim.",
++    "Registry final COM Release/static lifetime has been raised for independent review; this is an unconfirmed concern, not a proven failure.",
++    "First failed late-external translation unit was reproduced after automatic temporary cleanup; exact five input hashes and 46 statuses/messages match, not an original preserved TU."
++  ]
++}
+diff --git a/tests/fg_retained116.cpp.in b/tests/fg_retained116.cpp.in
+new file mode 100644
+index 0000000000000000000000000000000000000000..b865709cb3ad8c7aa75d91d3cd00e790f28f32af
+--- /dev/null
++++ b/tests/fg_retained116.cpp.in
+@@ -0,0 +1,219 @@
++// The hooked public entries, lower reuse, native release and both resize bodies are injected verbatim.
++#include "framegen/lifecycle/FrameBundle.h"
++#include "framegen/StreamlineInputGeneration.h"
++#include <atomic>
++#include <cstdlib>
++#include <iostream>
++#include <memory>
++#include <optional>
++#include <shared_mutex>
++#include <string>
++#include <thread>
++#define LOG_ERROR(...)
++#define LOG_WARN(...)
++#define LOG_INFO(...)
++#define LOG_DEBUG(...)
++#define IID_PPV_ARGS(x) (x)
++#define FAILED(x) ((x)<0)
++#define SUCCEEDED(x) ((x)>=0)
++using HRESULT=int; using UINT=unsigned; using ULONG=unsigned long; using DXGI_FORMAT=int; using HWND=void*;
++constexpr int S_OK=0,E_FAIL=-1,E_NOINTERFACE=-2,E_INVALIDARG=-3,DXGI_ERROR_WAS_STILL_DRAWING=-4;
++constexpr int DXGI_SWAP_EFFECT_SEQUENTIAL=1,DXGI_SWAP_EFFECT_DISCARD=2,DXGI_SWAP_EFFECT_FLIP_DISCARD=3,
++ DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL=4,DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH=1,DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING=2;
++struct DXGI_SWAP_CHAIN_DESC { HWND OutputWindow{};struct{UINT Width=100,Height=100;int Format=1;}BufferDesc;
++ UINT BufferCount=2,Flags=0;int SwapEffect=3;bool Windowed=true; };
++struct DXGI_SWAP_CHAIN_DESC1 { UINT Width=100,Height=100,BufferCount=2,Flags=0;int Format=1,SwapEffect=3; };
++struct DXGI_SWAP_CHAIN_FULLSCREEN_DESC { bool Windowed=true; };
++struct IDXGIFactory{};struct IDXGIOutput{};
++void expect(bool ok,const char* reason){if(!ok){std::cerr<<reason<<'\n';std::exit(1);}}
++struct IUnknown {
++ ULONG refs=1; IUnknown* identity=this;
++ ULONG AddRef(){expect(refs>0,"AddRef after final release");return ++refs;}
++ virtual ULONG Release(){expect(refs>0,"release after destruction");return --refs;}
++ template<class T> HRESULT QueryInterface(T** result){*result=static_cast<T*>(this);AddRef();return S_OK;}
++};
++struct ID3D12CommandQueue:IUnknown{};
++namespace Microsoft::WRL {
++template<class T>struct ComPtr { T* p=nullptr; T* Get()const{return p;}T** operator&(){return &p;}
++ ~ComPtr(){if(p)p->Release();} };
++}
++struct ID3D12Resource:IUnknown{};
++struct CD3DX12_RESOURCE_BARRIER { static int Transition(ID3D12Resource*,int,int){return 0;} };
++constexpr int D3D12_RESOURCE_STATE_RENDER_TARGET=1,D3D12_RESOURCE_STATE_COMMON=0;
++struct IDXGISwapChain:IUnknown {
++ int resizes=0,resizeHr=S_OK; bool hooked=false;
++ ULONG Release() override;
++ HRESULT ResizeBuffers(UINT,UINT,UINT,int,UINT){++resizes;return resizeHr;}
++ HRESULT ResizeBuffers1(UINT,UINT,UINT,int,UINT,const UINT*,IUnknown* const*){return S_OK;}
++ HRESULT GetDesc(DXGI_SWAP_CHAIN_DESC*){return E_FAIL;} unsigned GetCurrentBackBufferIndex(){return 0;}
++ HRESULT GetBuffer(UINT,ID3D12Resource**){return E_FAIL;} void Present(int,int){}
++};
++using IDXGISwapChain1=IDXGISwapChain;using IDXGISwapChain3=IDXGISwapChain;
++namespace FrameLifecycle::Dx12 {
++inline auto OwnerOf(IUnknown* p){return Owners().Snapshot(reinterpret_cast<std::uintptr_t>(p));}
++// @SCOPES@
++// @MUTEX@
++enum class FGOutput{XeFG,FSRFG,DLSSG,Reprojection};enum class FGNvngxReplacement{None};
++enum class SwapchainInteropApi{None,Dx11wDx12};
++struct Option{bool value=false;bool value_or_default(){return value;}};
++struct Config{
++ Option FGPreserveSwapChain{true},FGDontUseSwapchainBuffers,FGXeFGForceBorderless,FGSkipResizeBuffers,
++ FGModifyBufferState,FGModifySCIndex,OverlayMenu,FGUseMutexForSwapchain{true};
++ static Config* Instance(){static Config c;return &c;}
++};
++struct IFGFeature_Dx12;
++struct State{
++ IDXGISwapChain *currentFGSwapchain=nullptr,*currentSwapchain=nullptr,*currentRealSwapchain=nullptr,*currentWrappedSwapchain=nullptr;
++ IFGFeature_Dx12* currentFG=nullptr; FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx{};
++ SwapchainInteropApi swapchainInteropApi{};bool isShuttingDown=false,skipHeapCapture=false,fgChanged=false,SCExclusiveFullscreen=false,SCAllowTearing=false;
++ UINT SCLastFlags=0;static State& Instance(){static State s;return s;}
++};
++static bool createOk=true,retireOk=true,clearContext=true;
++static unsigned creates=0,retires=0,sdkRefs=2;
++static IDXGISwapChain chains[4];
++struct IFGFeature_Dx12 {
++ virtual ~IFGFeature_Dx12()=default;
++ HWND _hwnd{};void* context=nullptr;OwnedMutex Mutex;StreamlineInputGeneration streamlineInputGeneration;
++ HWND Hwnd(){return _hwnd;}bool CanEnterSwapchainFactory(bool){return true;}
++ void* SwapchainContext(){return context;}
++ bool make(HWND wnd,IDXGISwapChain** out){++creates;if(!createOk)return false;
++     auto* sc=&chains[creates-1];sc->refs=1+sdkRefs;*out=sc;context=sc;_hwnd=wnd;return true;}
++ bool ReleaseSwapchain(HWND wnd){
++     expect(wnd==_hwnd && context,"retired wrong window/context");++retires;
++     if(!retireOk)return false;
++     if(clearContext){auto* sc=static_cast<IDXGISwapChain*>(context);context=nullptr;
++         State::Instance().currentFGSwapchain=nullptr;for(unsigned i=0;i<sdkRefs;++i)sc->Release();}
++     return true;
++ }
++ bool CreateSwapchainInternal(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC* d,IDXGISwapChain** o){return make(d->OutputWindow,o);}
++ bool CreateSwapchain1Internal(IDXGIFactory*,ID3D12CommandQueue*,HWND w,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1** o){return make(w,o);}
++ bool CreateSwapchain(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**,bool);
++ bool CreateSwapchain1(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**,bool);
++ bool IsActive(){return false;}void UpdateTarget(){}void Deactivate(){}
++ struct CommandList{void ResourceBarrier(int,int*){};};CommandList* GetUICommandList(){return nullptr;}
++};
++using IFGFeature=IFGFeature_Dx12;
++struct XeFG_Dx12:IFGFeature_Dx12{};struct FSRFG_Dx12:IFGFeature_Dx12{};
++struct DLSSG_Dx12:IFGFeature_Dx12{};struct Reprojection_Dx12:IFGFeature_Dx12{};
++// @LOWER@
++struct QueueIdleSet{ID3D12CommandQueue* queue=nullptr;void Add(ID3D12CommandQueue* q){queue=q;}
++ HRESULT Capture(UINT,IUnknown* const*){return S_OK;}};
++static std::shared_ptr<QueueIdleSet> fgIdleQueues;static IUnknown* fgQueueOwner=nullptr;
++static std::uintptr_t fgQueueOwnerIdentity=0;
++std::uintptr_t FGSwapchainIdentity(IUnknown* p){return p?reinterpret_cast<std::uintptr_t>(p->identity):0;}
++bool IsActiveFGSwapchain(IUnknown* p){return p==State::Instance().currentFGSwapchain;}
++bool IsWindow(HWND w){return w!=nullptr;}bool IsWindowVisible(HWND w){return w!=nullptr;}
++bool sentMessage=false;bool InSendMessage(){return sentMessage;}
++bool RegisterFGLifecycleOwner(IDXGISwapChain* sc){return FrameLifecycle::Owners().Claim(reinterpret_cast<std::uintptr_t>(sc),1,1).has_value();}
++namespace DlssNr::LegacyFrame {void ResizeColor(IUnknown*){}void CreatedColor(IUnknown*){}}
++namespace native::motion_debug {bool BeforeNativeResize103(IUnknown*){return true;}}
++namespace InputCommon{void reset_tv_cadence(){}}
++namespace Util{void InvalidateDisplayCadence(){}struct MonitorInfo{int x,y,width,height;};MonitorInfo GetMonitorInfoForWindow(HWND){return {};}}
++namespace MenuOverlayDx {HRESULT PrepareRenderTargetCleanup(bool){return S_OK;}HRESULT CleanupRenderTarget(bool,void*){return S_OK;}}
++constexpr int GWL_STYLE=0,WS_POPUP=0,WS_VISIBLE=0,GWL_EXSTYLE=0,WS_EX_APPWINDOW=0,HWND_TOP=0,SWP_FRAMECHANGED=0,SWP_SHOWWINDOW=0;
++void SetWindowLongPtr(HWND,int,int){}void SetWindowPos(HWND,int,int,int,int,int,int){}
++struct BridgeFGCreationScope{bool acquired=true;};struct ScopedSkipDxgiLoadChecks{};struct ScopedSkipSpoofingGlobal{};
++bool CheckForFGStatus(){return true;}
++int waitHr=0,waits=0;bool failSecondWait=false;ID3D12CommandQueue* lastWait=nullptr;
++HRESULT WaitForFGOwner(IUnknown* sc){expect(sc==fgQueueOwner && fgIdleQueues,"wrong wait owner");lastWait=fgIdleQueues->queue;return (++waits==2 && failSecondWait)?-72:waitHr;}
++ULONG o_FGRelease(IUnknown* p){return p->IUnknown::Release();}
++struct FGHooks {
++ static inline HWND _hwnd=nullptr,_dx12InteropPresentHwnd=nullptr;static inline IDXGISwapChain* _dx12InteropPresentSC=nullptr;
++ // @FLAGS@
++ static bool IsSecondWindow(HWND);static ULONG hkFGRelease(IUnknown*);
++ static void SetFGSwapchain(IDXGISwapChain*,HWND);
++ static void HookFGSwapchain(IDXGISwapChain* p){p->hooked=true;}static void ClearDx12InteropPresentSC(IUnknown*){}
++ static HRESULT CreateSwapChain(IDXGIFactory*,IUnknown*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**);
++ static HRESULT CreateSwapChainForHwnd(IDXGIFactory*,IUnknown*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGIOutput*,IDXGISwapChain1**);
++ static HRESULT hkResizeBuffers(IDXGISwapChain*,UINT,UINT,UINT,int,UINT);
++ static HRESULT hkResizeBuffers1(IDXGISwapChain3*,UINT,UINT,UINT,int,UINT,const UINT*,IUnknown* const*);
++};
++ULONG IDXGISwapChain::Release(){return hooked?FGHooks::hkFGRelease(this):IUnknown::Release();}
++static bool hwndApi=false;static int calls=0;static unsigned expectedOwner;
++HRESULT resize(IDXGISwapChain* p){return hwndApi?FGHooks::hkResizeBuffers1(p,2,128,128,1,0,nullptr,nullptr):FGHooks::hkResizeBuffers(p,2,128,128,1,0);}
++HRESULT nativeResize(IDXGISwapChain* p){++calls;
++ expect(State::Instance().currentFG->Mutex.getOwner()==expectedOwner,"wrong FG mutex owner at native forward");
++ if(calls==1)return resize(p);
++ expect(calls==2,"unbounded resize recursion");return -73;
++}
++HRESULT o_FGSCResizeBuffers(IDXGISwapChain* p,UINT,UINT,UINT,int,UINT){return nativeResize(p);}
++HRESULT o_FGSCResizeBuffers1(IDXGISwapChain* p,UINT,UINT,UINT,int,UINT,const UINT*,IUnknown* const*){return nativeResize(p);}
++// @RETENTION@
++// @RESIZE@
++// @HOOKS@
++int main(int argc,char** argv){
++ expect(argc==3,"arguments");hwndApi=std::string(argv[1])=="hwnd";std::string mode=argv[2];
++ XeFG_Dx12 xe;FSRFG_Dx12 fsr;DLSSG_Dx12 dlss;
++ IFGFeature_Dx12& fg=(mode=="other-provider" || mode=="wrong-provider")?static_cast<IFGFeature_Dx12&>(dlss):
++     hwndApi?static_cast<IFGFeature_Dx12&>(fsr):static_cast<IFGFeature_Dx12&>(xe);
++ auto& state=State::Instance();state.currentFG=&fg;
++ if(mode=="other-provider")state.activeFgOutput=FGOutput::DLSSG;
++ else if(hwndApi)state.activeFgOutput=FGOutput::FSRFG;
++ if(mode=="preserve-off")Config::Instance()->FGPreserveSwapChain.value=false;
++ if(mode=="zero-base")sdkRefs=0;
++ ID3D12CommandQueue q1,q2;IDXGIFactory factory;int w1,w2;
++ IDXGISwapChain* sc=nullptr;
++ auto create=[&](HWND w,ID3D12CommandQueue* q){DXGI_SWAP_CHAIN_DESC d;d.OutputWindow=w;DXGI_SWAP_CHAIN_DESC1 d1;sc=nullptr;
++   return hwndApi?FGHooks::CreateSwapChainForHwnd(&factory,q,w,&d1,nullptr,nullptr,&sc):FGHooks::CreateSwapChain(&factory,q,&d,&sc);};
++ expect(create(&w1,&q1)==S_OK && sc==&chains[0] && fgIdleQueues->queue==&q1,"initial creation failed");
++ auto* old=sc;
++ if(mode=="nested" || mode=="wrapper-lock" || mode=="mutex-off" || mode=="mode-switch"){
++    std::atomic<bool> ready=false,done=false;
++    std::thread modeSetter;
++    if(mode=="mode-switch"){
++        sentMessage=true;
++        modeSetter=std::thread([&]{fg.Mutex.lock(7);ready=true;while(!done.load())std::this_thread::yield();fg.Mutex.unlockThis(7);});
++        while(!ready.load())std::this_thread::yield();
++    }
++    if(mode=="wrapper-lock")fg.Mutex.lock(3);
++    if(mode=="mutex-off")Config::Instance()->FGUseMutexForSwapchain.value=false;
++    expectedOwner=mode=="mode-switch"?7:mode=="wrapper-lock"?3:(mode=="mutex-off"?0:(hwndApi?6678:6677));
++    expect(resize(old)==-73 && calls==2,"nested native result/count");
++    if(mode=="mode-switch"){expect(fg.Mutex.getOwner()==7,"mode owner unlocked");done=true;modeSetter.join();}
++    expect(fg.Mutex.getOwner()==(mode=="wrapper-lock"?3u:0u),"borrowed owner lost or guard leaked");
++    if(mode=="wrapper-lock")fg.Mutex.unlockThis(3);
++    return 0;
++ }
++ if(mode=="foreign-ref")old->AddRef();
++ if(mode!="live-window" && mode!="live-resize-fails")old->Release();
++ if(mode=="late-foreign-ref"){
++    old->AddRef();
++    expect(create(&w2,&q2)==S_OK && retires==1 && creates==2 && old->refs==1,
++           "retained context must retire while preserving a later external reference");
++    expect(old->Release()==0 && state.currentFGSwapchain==sc,"late external release cleared the new chain");
++    return 0;
++ }
++ if(mode=="reuse" || mode=="queue-alias"){
++    q2.identity=q1.identity;auto queues=fgIdleQueues;
++    for(int cycle=0;cycle<3;++cycle){expect(create(&w1,mode=="reuse"?&q1:&q2)==S_OK && sc==old,"reuse failed");
++        expect(sc->refs==sdkRefs+1 && fgIdleQueues==queues && creates==1 && !retires,"one caller ref; original queues");
++        expect(sc->Release()==sdkRefs,"caller release should restore provider ownership");}
++    return 0;
++ }
++ if(mode=="live-window" || mode=="other-provider" || mode=="wrong-provider" || mode=="foreign-ref" || mode=="preserve-off"){
++    expect(create(&w2,&q1)==E_NOINTERFACE && !sc && !retires && creates==1,"visible window must keep live/ineligible chain");return 0;
++ }
++ bool different=mode=="window" || mode=="queue" || mode=="zero-base" || mode=="wait-fails";
++ if(!different)old->resizeHr=E_FAIL;
++ if(mode=="retry-fails")createOk=false;
++ if(mode=="retire-fails" || mode=="next-after-refusal")retireOk=false;
++ if(mode=="second-wait-fails")failSecondWait=true;
++ if(mode=="context-live")clearContext=false;
++ if(mode=="wait-fails")waitHr=-72;
++ auto result=create((mode=="window"||mode=="zero-base")?&w2:&w1,different?&q2:&q1);
++ if(mode=="next-after-refusal"){
++    expect(FAILED(result)&&retires==1&&creates==1&&!sc&&fg.context==old,"refused teardown lost ownership");
++    retireOk=true;
++    expect(create(&w2,&q2)==S_OK && retires==2 && creates==2 && old->refs==0,"later request could not retire retained context");
++ }
++ else if(mode=="second-wait-fails")expect(FAILED(result)&&waits==2&&!retires&&creates==1&&!sc,"retry after failed post-resize queue wait");
++ else if(mode=="wait-fails")expect(result==waitHr && !retires && !sc && old->refs==sdkRefs,"failed captured wait must block retirement");
++ else if(mode=="retire-fails" || mode=="context-live")expect(FAILED(result)&&retires==1&&creates==1&&!sc&&fg.context==old&&old->refs==sdkRefs,"failed context release must block retry");
++ else if(mode=="live-resize-fails")expect(FAILED(result)&&!retires&&creates==1&&!sc,"live resize must not trigger retirement");
++ else{
++    expect(retires==1&&creates==2&&old->refs==0&&lastWait==&q1,"one retirement and one fresh attempt using old owner queues");
++    expect(old->resizes==(different?0:1),"wrong number of retained resize attempts");
++    if(mode=="retry-fails")expect(FAILED(result)&&!sc&&!state.currentFGSwapchain,"failed retry was published or retried again");
++    else expect(result==S_OK&&sc==&chains[1]&&fgIdleQueues->queue==(different?&q2:&q1),"fresh chain/queue ownership");
++ }
++}
+diff --git a/tests/host_fg_switch_boundary.cpp.in b/tests/host_fg_switch_boundary.cpp.in
+index 9f7c8233dad57feab4462ef53e8c3ca61d134ca9..83983d231168b0634d5024f7ada73aa99d0de4be 100644
+--- a/tests/host_fg_switch_boundary.cpp.in
++++ b/tests/host_fg_switch_boundary.cpp.in
+@@ -56,6 +56,7 @@ HRESULT IDXGISwapChain4::GetParent(IDXGIFactory2** p){*p=&factoryValue;return 0;
+ enum class FGInput{NoFG,Upscaler,NvngxFG,DLSSG};enum class FGOutput{NoFG,FSRFG,DLSSG,XeFG};enum class FGNvngxReplacement{None,Nukems,Arturs,FFX,Combo,Custom,Daniel};enum class SwapchainInteropApi{None,Dx11wDx12};
+ template<class T>struct Option{T value{};T value_or_default()const{return value;}Option& operator=(T v){value=v;return *this;}};
+ struct Config{
++ Option<bool> FGPreserveSwapChain{true};
+  Option<::FGInput>FGInput;Option<::FGOutput>FGOutput;Option<::FGNvngxReplacement>FGNvngxReplacement;
+  void CheckUpscalerFiles(){}
+  static Config* Instance(){static Config c;return &c;}bool SaveIni(){++Fake::saves;Fake::savedReplacement=int(FGNvngxReplacement.value_or_default());return Fake::mode!="save-failed";}
+@@ -66,8 +67,10 @@ struct IFGFeature_Dx12{
+  bool active=true;int id=0;virtual ~IFGFeature_Dx12()=default;virtual bool IsActive(){return active;}
+  void Activate(){++Fake::activations;active=Fake::mode!="failed-reactivation"&&Fake::mode!="preflight-reactivation"&&Fake::mode!="detach-reactivation";}
+  void Deactivate(){++Fake::deactivations;active=false;}
++ virtual void* SwapchainContext(){return nullptr;}
+  virtual bool ReleaseSwapchain(HWND){++Fake::retired;return Fake::mode!="unsafe-retire";}virtual bool Shutdown(){return Fake::mode!="unsafe-cleanup";}HWND Hwnd(){return 3;}ID3D12CommandQueue* GetCommandQueue(){return &queueValue;}
+ };
++struct FSRFG_Dx12:IFGFeature_Dx12{};
+ struct DLSSG_Dx12:IFGFeature_Dx12{bool SuspendForHostSwitch(){active=false;return Fake::mode!="suspend";}bool FreeForHostSwitch(){return Fake::mode!="free";}};
+ struct XeFG_Dx12:IFGFeature_Dx12{
+  IDXGISwapChain4* sdkProxy=nullptr;IDXGISwapChain4* boundProxy=nullptr;bool uncertain=false;
+@@ -97,6 +100,7 @@ struct XeFG_Dx12:IFGFeature_Dx12{
+ using xefg_swapchain_handle_t=void*;
+ struct State{
+  IFGFeature_Dx12* currentFG=nullptr;void* currentWrappedSwapchain=nullptr;void* currentSwapchain=nullptr;IDXGISwapChain4* currentRealSwapchain=nullptr;IDXGISwapChain4* currentFGSwapchain=nullptr;
++ bool isShuttingDown=false;
+  bool externalFrameGeneration=false;SwapchainInteropApi swapchainInteropApi=SwapchainInteropApi::Dx11wDx12;
+  FGInput activeFgInput=FGInput::Upscaler;FGOutput activeFgOutput=FGOutput::XeFG;FGNvngxReplacement activeFgNvngx=FGNvngxReplacement::None;
+  std::optional<std::wstring> nvngxReplacement;
+@@ -143,6 +147,8 @@ LONG DetourDetach(PVOID*,PVOID){return Fake::mode=="detach"||Fake::mode=="detach
+ static std::shared_ptr<QueueIdleSet> fgIdleQueues;
+ static IUnknown* fgQueueOwner=nullptr;
+ static uintptr_t fgQueueOwnerIdentity=0;
++using ULONG=unsigned long;
++namespace FGRetention {struct Record;}
+ // @QUEUE_WAIT@
+ struct FGHooks{
+  static void hook(){}
+@@ -161,6 +167,7 @@ struct FGHooks{
+  static HRESULT hkResizeBuffers(IDXGISwapChain*,UINT,UINT,UINT,DXGI_FORMAT,UINT);
+  static HRESULT hkResizeBuffers1(IDXGISwapChain3*,UINT,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown* const*);
+  // @HOOK_DECLARATIONS@
++ static bool IsSecondWindow(HWND){return false;}
+  static bool HasFGHooks(){return o_FGSCPresent!=nullptr;}static void ClearDx12InteropPresentSC(IDXGISwapChain4*){}
+  static void SetDx12InteropPresentSC(IDXGISwapChain4*,HWND){}
+  static void SetFGSwapchain(IDXGISwapChain*,HWND);
+diff --git a/tests/swapchain_hooks_140.py b/tests/swapchain_hooks_140.py
+index 9323c528eeb7bcf6f12fc1da1f005ec07877b54d..cc80a39a408c8e758e451d14a0ab35d8c3b05178 100644
+--- a/tests/swapchain_hooks_140.py
++++ b/tests/swapchain_hooks_140.py
+@@ -6,43 +6,14 @@ def run(source,name,sanitize=False):
+ import re
+ 
+ def preserve_reuse():
+- source=(ROOT/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
+- start=0
+- for index in range(2):
+-  start=source.index('    if (scResult)',start)
+-  end=source.index('\n    return E_INVALIDARG;',start)
+-  block=source[start:end];start=end
+-  # The overload casts the same pointer to its base, so aliases suffice here.
+-  code=r'''
+-#include <cassert>
+-#include <cstdint>
+-#include <memory>
+-using HRESULT=int;constexpr int S_OK=0;
+-struct IUnknown{int refs=1;void AddRef(){++refs;}int Release(){return --refs;}};
+-using IDXGISwapChain=IUnknown;
+-struct Desc{int OutputWindow=1;};
+-std::shared_ptr<int> fgIdleQueues;IUnknown* fgQueueOwner;
+-std::uintptr_t fgQueueOwnerIdentity=0;
+-std::uintptr_t FGSwapchainIdentity(IUnknown* owner){return reinterpret_cast<std::uintptr_t>(owner);}
+-void SetFGSwapchain(IUnknown*,int){}
+-bool reuse=true;
+-int create(IUnknown** ppSwapChain){
+- bool scResult=true;bool reuseSwapchain=reuse; auto nextQueues=std::make_unique<int>(9);auto previousSwapchain=*ppSwapChain;
+- Desc desc;auto* pDesc=&desc;int hWnd=1;
+-'''+block+r'''
+- return -1;
+-}
+-int main(){
+- IUnknown provider;auto* returned=&provider;
+- fgIdleQueues=std::make_shared<int>(7);fgQueueOwner=&provider;fgQueueOwnerIdentity=FGSwapchainIdentity(&provider);
+- for(int i=0;i<3;++i){assert(create(&returned)==0);assert(provider.refs==2);assert(*fgIdleQueues==7);assert(fgQueueOwnerIdentity==FGSwapchainIdentity(&provider));assert(returned->Release()==1);}
+- reuse=false;IUnknown replacement;returned=&replacement;
+- assert(create(&returned)==0);assert(replacement.refs==1);assert(*fgIdleQueues==9);assert(fgQueueOwner==&replacement);
+- assert(fgQueueOwnerIdentity==FGSwapchainIdentity(&replacement));
+- assert(replacement.Release()==0);assert(provider.Release()==0);fgIdleQueues.reset();
+-}
+-'''
+-  run(code,'preserved factory reference and unchanged owner overload '+str(index),True)
++ # The real IFGFeature_Dx12 methods supply the caller reference on reuse.
++ # Run through the full upper and lower methods and the actual release hook.
++ from pathlib import Path
++ from tempfile import TemporaryDirectory
++ from test_fg_retained116 import run as run_connected
++ with TemporaryDirectory() as out:
++  assert run_connected(Path(out))
++ print('PASS connected provider and factory ownership, queue lifetime and nested resize')
+ 
+ def release_once():
+  body=function('OptiScaler/hooks/FG_Hooks.cpp','ULONG FGHooks::hkFGRelease(')
+@@ -56,6 +27,12 @@ struct State{IUnknown* currentFGSwapchain=nullptr;IUnknown* currentSwapchain=nul
+ static std::shared_ptr<int> fgIdleQueues;static IUnknown* fgQueueOwner=nullptr;static std::uintptr_t fgQueueOwnerIdentity=0;
+ static unsigned released=0;
+ ULONG o_FGRelease(IUnknown* p){++released;auto result=--p->refs;if(!result)delete p;return result;}
++// Unpublished chains have no preservation record. The connected fixture above exercises tracked chains.
++namespace FGRetention {
++ struct Record{std::atomic<bool> released{false},pinned{false};unsigned sdkRefs=0;};
++ struct {std::atomic<std::shared_ptr<Record>> active;} registry;
++ auto ForRelease(IUnknown*){return registry.active.load();}
++}
+ struct FGHooks { static ULONG hkFGRelease(IUnknown*);static void ClearDx12InteropPresentSC(IUnknown*){} };
+ '''+body+r'''
+ int main(){
+diff --git a/tests/test_fg_retained116.py b/tests/test_fg_retained116.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a1ef0d4900ee09b85966555d879ead6359a79d5
+--- /dev/null
++++ b/tests/test_fg_retained116.py
+@@ -0,0 +1,82 @@
++#!/usr/bin/env python3
++"""Run connected FG create, release and resize hooks with counted SDK/DXGI boundaries."""
++import argparse
++import hashlib
++import json
++from pathlib import Path
++import subprocess
++import tempfile
++
++from test_custom_fg_runtime import block
++
++ROOT = Path(__file__).resolve().parents[1]
++CASES = ("reuse", "window", "queue", "retry", "retry-fails", "retire-fails", "context-live",
++         "wait-fails", "live-window", "live-resize-fails", "other-provider", "wrong-provider", "preserve-off",
++         "zero-base", "queue-alias", "foreign-ref", "late-foreign-ref", "next-after-refusal",
++         "second-wait-fails", "mode-switch", "nested", "wrapper-lock", "mutex-off")
++
++
++def run(out, source_ref=None, cases=CASES):
++    out.mkdir(parents=True, exist_ok=True)
++    hashes = {}
++    def read(path):
++        data = (subprocess.check_output(["git", "show", f"{source_ref}:{path}"], cwd=ROOT)
++                if source_ref else (ROOT / path).read_bytes())
++        hashes[path] = hashlib.sha256(data).hexdigest()
++        return data.decode()
++
++    hooks = read("OptiScaler/hooks/FG_Hooks.cpp")
++    lower = read("OptiScaler/framegen/IFGFeature_Dx12.cpp")
++    header = read("OptiScaler/hooks/FG_Hooks.h")
++    lifecycle = read("OptiScaler/framegen/lifecycle/FrameLifecycleDx12.h")
++    mutex = read("OptiScaler/OwnedMutex.h")
++    parts = {}
++    parts["MUTEX"] = mutex[mutex.index("class OwnedMutex"):]
++    parts["SCOPES"] = lifecycle[lifecycle.index("namespace OwnerScopes"):]
++    parts["LOWER"] = "\n".join(block(lower, f"bool IFGFeature_Dx12::{api}(")
++                              for api in ("CreateSwapchain", "CreateSwapchain1"))
++    names = ["bool FGHooks::IsSecondWindow(", "HRESULT FGHooks::CreateSwapChain(",
++             "HRESULT FGHooks::CreateSwapChainForHwnd(", "void FGHooks::SetFGSwapchain(",
++             "ULONG FGHooks::hkFGRelease(", "HRESULT FGHooks::hkResizeBuffers(", "HRESULT FGHooks::hkResizeBuffers1("]
++    parts["HOOKS"] = "\n".join(block(hooks, name) for name in names)
++    parts["FLAGS"] = "\n".join(line for line in header.splitlines() if "inline static" in line and
++                              ("_skipResize" in line or "_resizeMutex" in line))
++    parts["RETENTION"] = block(hooks, "namespace FGRetention") if "namespace FGRetention" in hooks else ""
++    parts["RESIZE"] = block(hooks, "struct ResizeScope") + ";" if "struct ResizeScope" in hooks else ""
++    code = (ROOT / "tests/fg_retained116.cpp.in").read_text()
++    for name, part in parts.items():
++        code = code.replace("// @" + name + "@", part)
++    records = []
++    with tempfile.TemporaryDirectory() as temp:
++        src = Path(temp) / "probe.cpp"
++        exe = Path(temp) / "probe"
++        src.write_text(code)
++        cmd = ["g++", "-std=c++20", "-pthread", "-fsanitize=address,undefined", "-no-pie",
++               "-I", str(ROOT / "OptiScaler"), str(src), "-o", str(exe)]
++        result = subprocess.run(cmd, capture_output=True, text=True)
++        (out / "compile.log").write_text(result.stdout + result.stderr)
++        if result.returncode == 0:
++            for api in ("legacy", "hwnd"):
++                for case in cases:
++                    try:
++                        result = subprocess.run([str(exe), api, case], capture_output=True, text=True, timeout=4)
++                        status, log = result.returncode, result.stdout + result.stderr
++                    except subprocess.TimeoutExpired:
++                        status, log = 124, "four-second watchdog expired"
++                    records.append(dict(api=api, case=case, status=status, output=log))
++    passed = bool(records) and all(row["status"] == 0 for row in records)
++    (out / "results.json").write_text(json.dumps(dict(passed=passed, source_ref=source_ref,
++        source_sha256=hashes, command=cmd, cases=records), indent=2) + "\n")
++    for row in records:
++        if row["status"]:
++            print(row["api"], row["case"], row["output"].strip())
++    print(f"{sum(r['status']==0 for r in records)} / {len(records)} passed")
++    return passed
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--out", required=True, type=Path)
++    parser.add_argument("--source-ref")
++    args = parser.parse_args()
++    raise SystemExit(0 if run(args.out, args.source_ref) else 1)
+diff --git a/tests/test_host_fg_switch.py b/tests/test_host_fg_switch.py
+index 8b28a709084f3ad8bc3c5099476672768fa0a8b0..6a658395c9dc7d3ba7b337974316d4e443af84a7 100644
+--- a/tests/test_host_fg_switch.py
++++ b/tests/test_host_fg_switch.py
+@@ -86,6 +86,8 @@ hook_header=(root/'OptiScaler/hooks/FG_Hooks.h').read_text()
+ ownership=hook_header[hook_header.index('    struct HostQueueOwnership'):hook_header.index('    static bool HasFGHooks()')]
+ wait='\n'.join(definition(hooks,signature) for signature in ['static std::uintptr_t FGSwapchainIdentity(IUnknown* swapchain)\n{', 'static bool IsFGQueueOwner(', 'static bool IsActiveFGSwapchain('])
+ hook_bodies='\n'.join(definition(hooks,signature) for signature in ['HRESULT FGHooks::WaitForFGOwner(', 'FGHooks::HostQueueOwnership FGHooks::CaptureHostFGQueueOwnership(', 'bool FGHooks::ResetHostFGHooks(', 'bool FGHooks::RestoreHostFGSwapchain(', 'void FGHooks::SetFGSwapchain('])
++if 'namespace FGRetention' in hooks:
++    hook_bodies=definition(hooks,'namespace FGRetention')+'\n'+hook_bodies
+ fixture=fixture.replace('// @HOOK_DECLARATIONS@',ownership).replace('// @QUEUE_WAIT@',wait).replace('// @HOOK_BODIES@',hook_bodies+'\n'+resize+'\n'+resize1)
+ queue_headers=a.out/'queue_headers';queue_headers.mkdir(exist_ok=True)
+ for filename in ['QueueIdle.h','GpuFence.h','GpuRetirement.h','StageTiming103.h']:
+diff --git a/tests/test_nonblocking_present21.py b/tests/test_nonblocking_present21.py
+index 80e861ad79407b53dabe1a61e76e7b90cc0f6375..471fa8bbbd2ed6c4a8003bc713cd6ac604a64be5 100644
+--- a/tests/test_nonblocking_present21.py
++++ b/tests/test_nonblocking_present21.py
+@@ -63,7 +63,7 @@ def compose(repo):
+         "local_prefix": local[:local.index("    ID3D11Device* device = nullptr;")],
+         "local_forward": "    bool nativeForwarded=false;\n" + forward,
+         "fg_prefix": fg[:fg.index("    // Capture may prepare latency")],
+-        "fg_bookkeeping": function(fg, "    if (willPresent)\n    {\n        // Let's try Dx11"),
++        "fg_bookkeeping": function(fg, "    if (willPresent)\n    {"),
+         "fg_lock": function(fg, "    if (willPresent && fg != nullptr && fg->IsActive() && !fg->IsPaused() &&\n        config->FGUseMutexForSwapchain"),
+         "fg_markers": fg[marker_start:marker_end],
+         "fg_forward": fg[native_start:native_end],
+diff --git a/tests/test_xefg_lifecycle_failures.py b/tests/test_xefg_lifecycle_failures.py
+index 0ac05e96a8f7982f2c0fe9079519d1a555f164f7..8730dd837328b33d445668f5880e0d3e1d6249ed 100644
+--- a/tests/test_xefg_lifecycle_failures.py
++++ b/tests/test_xefg_lifecycle_failures.py
+@@ -30,6 +30,8 @@ base=(a.repo/'OptiScaler/framegen/IFGFeature_Dx12.cpp').read_text()
+ hooks=(a.repo/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
+ bodies+='\n'+'\n'.join(extract('bool IFGFeature_Dx12::'+entry+'(',base).replace('IFGFeature_Dx12::','XeFG_Dx12::',1)
+                          for entry in ('CreateSwapchain','CreateSwapchain1'))
++if 'namespace FGRetention' in hooks:
++ bodies+='\n'+extract('namespace FGRetention',hooks)
+ bodies+='\n'+'\n'.join(extract('HRESULT FGHooks::'+entry+'(',hooks) for entry in ('CreateSwapChain','CreateSwapChainForHwnd'))
+ bodies+='\n'+extract('bool FGHooks::IsSecondWindow(',hooks)
+ stub='#include "'+str((a.repo/'tests/host_progress_boundary_stub.h').resolve())+'"\n'+\
+@@ -52,6 +54,8 @@ stub='#include "'+str((a.repo/'tests/host_progress_boundary_stub.h').resolve())+
+ #define LOG_WARN(...)
+ #define IID_PPV_ARGS(x) reinterpret_cast<void**>(x)
+ #define FAILED(x) ((x)<0)
++#define SUCCEEDED(x) ((x)>=0)
++using ULONG=unsigned long;
+ using HWND=void*;using UINT=unsigned;using UINT64=std::uint64_t;using HRESULT=int;
+ constexpr int BUFFER_COUNT=4;
+ constexpr int S_OK=0,E_FAIL=-1,E_NOINTERFACE=-2,E_INVALIDARG=-3,DXGI_ERROR_WAS_STILL_DRAWING=-4;
+@@ -147,11 +151,12 @@ class XeFG_Dx12{public:
+  bool CreateSwapchain1Internal(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**);
+  bool CreateSwapchain(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**,bool);
+  bool CreateSwapchain1(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**,bool);
++ void* SwapchainContext(){return _swapChainContext;}
+  HWND Hwnd() const{return _hwnd;}
+  bool ReleaseSwapchain(HWND hwnd){return hwnd==_hwnd&&Shutdown();}
+  void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();void PublishInitializedCapacity(){++published;}void DestroyFGContext(){_fgContext=nullptr;}void ReleaseObjects(){++objectsCalls;}
+ };
+-using FSRFG_Dx12=XeFG_Dx12;using DLSSG_Dx12=XeFG_Dx12;using Reprojection_Dx12=XeFG_Dx12;
++using IFGFeature_Dx12=XeFG_Dx12;using FSRFG_Dx12=XeFG_Dx12;using DLSSG_Dx12=XeFG_Dx12;using Reprojection_Dx12=XeFG_Dx12;
+ struct BridgeFGCreationScope{bool acquired=true;};struct ScopedSkipDxgiLoadChecks{};
+ int factoryWork=0,nativeWaits=0;
+ bool CheckForFGStatus(){++factoryWork;return true;}
