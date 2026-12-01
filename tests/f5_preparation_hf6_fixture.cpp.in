@@ -3,6 +3,7 @@
 #include "diagnostics/CoreGuideDetails.h"
 #include "dlssnr/amd/LegacyGuideSafety.h"
 #include "dlssnr/amd/FlowContinuity.h"
+#include "dlssnr/backend/mochizuki_runtime/MochizukiMemoryStatus.h"
 #include <atomic>
 #include <chrono>
 #include <climits>
@@ -178,8 +179,8 @@ struct Context{
     std::string status="previous status";
     void publishStatus(){
         const bool stopped=false,useF5=lastUsesF5,flowValid=lastFlowValid,sceneCut=false,
-                   danielSourceBlocked=false,danielPrepareCooldown=false,neural=false;
-        struct Backend{const char* Status()const{return "";}} *mochizuki=nullptr,*daniel=nullptr;
+                   danielSourceBlocked=false,danielPrepareCooldown=false,neural=false,waitingMochizuki=false;
+        struct Backend{const char* Status()const{return "";}std::string RuntimeStatus()const{return {};}} *mochizuki=nullptr,*daniel=nullptr,*mochiSession=nullptr;
         // @FRAME_STATUS@
     }
 #endif

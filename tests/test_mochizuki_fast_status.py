@@ -152,7 +152,7 @@ int main(){
         source = RUNTIME.read_text()
         full = function(source, 'int32_t PrepareFrameImpl(')
         prefix = full[:full.index("            // The frame's valid extent:")]
-        tail = full[full.index('    if (!checkedRecoveryFrame)'):]
+        tail = full[full.index('    s->PublishMemoryAdmissionStatus(memoryAdmissionRefused ? g_lastError : "");'):]
         production = (prefix + '            (void)prepareOnly;\n            return int32_t(LMXXF_NR_UNAVAILABLE);\n        });\n' +
                       tail + function(source, 'int32_t PrepareFrame('))
         code = COMMON + r'''
@@ -161,7 +161,8 @@ struct ID3D12Resource{D3D12_RESOURCE_DESC desc;D3D12_RESOURCE_DESC GetDesc(){ret
 struct Format{unsigned vk;};Format ColourFormat(unsigned f){return {f};}bool NeedsBlitCheck(unsigned){return false;}
 std::string DataDirectory(){return "fixture";}std::string RootUtf8(const std::string& s){return s;}
 namespace lemmy {struct Settings{nr::lemmy_fast::Settings fast;int interleaved=0,interleavedPreset=1;bool InterleavedOn()const{return false;}};struct File{void SetPath(const std::string&){}Settings Poll(){return {request()};}};File& TheFile(){static File file;return file;}}
-struct Session {Telemetry fastTelemetry;struct{bool device=true;}vk;bool failed=false;void FreeBuried(bool){}void DiscardRecoveryEvidence(){}bool Blittable(unsigned){return true;}};
+const char* g_lastError="";
+struct Session {Telemetry fastTelemetry;struct{bool device=true;}vk;bool failed=false;std::string memoryStatus;void PublishMemoryAdmissionStatus(const char* text){memoryStatus=text;}void FreeBuried(bool){}void DiscardRecoveryEvidence(){}bool Blittable(unsigned){return true;}};
 template<class Fn>int32_t Guard(Session* s,Fn&& fn){return s->failed?LMXXF_NR_UNAVAILABLE:fn();}
 ''' + production + r'''
 int main(){
