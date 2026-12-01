@@ -1,0 +1,385 @@
+{
+  "source_commit": "eef31f0fbb316cc549350d86778786f7a9a77665",
+  "source_tree": "689b2e22150a6bab81618b907c890ba86ab275a6",
+  "passed": true,
+  "passed_groups": 53,
+  "failed_groups": 0,
+  "skipped_groups": 0,
+  "source_unchanged": true,
+  "seconds": 913.81,
+  "result_sha256": "9b8b861a225d749361b3ea371bba56b2c4979826fd950c5247cc8885db541cbe",
+  "workers": 2,
+  "groups": [
+    {
+      "index": 1,
+      "name": "C++ birim testleri",
+      "exit": 0,
+      "seconds": 7.888,
+      "log_sha256": "1ce93d2f5e9a8ab53f81cae46cd430ab68d1aee8d1e0d51d6c9f1f609546ef2f"
+    },
+    {
+      "index": 2,
+      "name": "Alpha11 FG sahipliği ve Vulkan görüntü listesi regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 8.337,
+      "log_sha256": "10c1f31933edd501005296f844c8594bbe5fd7e29a20125d7cf98e186beddfbe"
+    },
+    {
+      "index": 3,
+      "name": "Python testleri",
+      "exit": 0,
+      "seconds": 10.598,
+      "log_sha256": "f8ba4ae323a4e408721cb573add3371eb088a8211ea2a9a4133c8668c113c2da"
+    },
+    {
+      "index": 4,
+      "name": "Kamera, D3D12 kaynak durumu ve kare zamanlama regresyonları",
+      "exit": 0,
+      "seconds": 28.125,
+      "log_sha256": "f23fec1ca6646fa8d740d82d76f45d44eaa73fabeb8acf997b77d7442baa9d87"
+    },
+    {
+      "index": 5,
+      "name": "Sunum sahipliği ve bloklamama regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 92.438,
+      "log_sha256": "22d4de3d464da857fbc1939cfc3cd613a2d1a9427061c6a92bec6e829ea86607"
+    },
+    {
+      "index": 6,
+      "name": "Mevcut wrapper ve ANR uyumluluk kontrolleri (CPU)",
+      "exit": 0,
+      "seconds": 27.541,
+      "log_sha256": "8f4b25dce78982bffcfa70365cb4584daa13f86716b1fd316100572f26c11094"
+    },
+    {
+      "index": 7,
+      "name": "F5 hareket, geçmiş ve gömülü shader regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 52.163,
+      "log_sha256": "c20b95e5d5ec72cff4e7643534fcc3824f901013ce5dac13ccbdac341510204c"
+    },
+    {
+      "index": 8,
+      "name": "Daniel sürüm ve başlangıç uyumluluğu (CPU)",
+      "exit": 0,
+      "seconds": 73.07,
+      "log_sha256": "ea0a3445309af10bc25f647481da1c246bc159eb17b05a1e2220b83b307e65f3"
+    },
+    {
+      "index": 9,
+      "name": "Daniel ayar, iç kilit ve kaynak bırakma regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 68.919,
+      "log_sha256": "56da22c5953f9f00f2ae7c43e91d03782ab4e1c39979324d83205ab88fb171b6"
+    },
+    {
+      "index": 10,
+      "name": "2.0 bloklamama ve NGX kapanış regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 41.455,
+      "log_sha256": "7bece5aabb237c3375775113256d1ca73d67a41ead5c1146203eb787acb28d41"
+    },
+    {
+      "index": 11,
+      "name": "2.1 Present ve kaynak çıkarma regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 7.344,
+      "log_sha256": "68604545f90b2d4944fae814cc0057b15b78ecfb4cc938fc94adbd4513cc7a8c"
+    },
+    {
+      "index": 12,
+      "name": "FPS incelemesi hareket geçerliliği ve sunum bildirimleri (CPU)",
+      "exit": 0,
+      "seconds": 16.017,
+      "log_sha256": "eb921b3e3a6c7178a5d1d8ba76e3fc66840ea1e17e608c025c4b89dc97ef8b10"
+    },
+    {
+      "index": 13,
+      "name": "2.2 NR oturumu ve kuyruk sahipliği (CPU)",
+      "exit": 0,
+      "seconds": 65.506,
+      "log_sha256": "31eb90e1a894936146cc83b1d69c7363e1e89c12b6eaf1575c4b3843f4668c72"
+    },
+    {
+      "index": 14,
+      "name": "2.2 XeSS gerçek girdiler ve yaşam döngüsü (CPU)",
+      "exit": 0,
+      "seconds": 11.545,
+      "log_sha256": "e4dae7dbf5c1b3214f0a522673d70348a17560c82719540baf6e63994fc67bd2"
+    },
+    {
+      "index": 15,
+      "name": "2.2 Türkçe Durum sekmesi ve gözlem sahipliği (CPU)",
+      "exit": 0,
+      "seconds": 7.003,
+      "log_sha256": "50132c9d7d007e4b5bf9ed4171f78d84c01a0762f59eb9e881c46563ca974ad9"
+    },
+    {
+      "index": 16,
+      "name": "2.2 kare kimliği, SDK durumu ve beklemeyen menü (CPU)",
+      "exit": 0,
+      "seconds": 29.373,
+      "log_sha256": "efd6096c0cffa6cfa3e1072cd184dee87d56cf1171b1c918c70d7473ee4aae3d"
+    },
+    {
+      "index": 17,
+      "name": "2.2 OpenGL çocuk sunumu kaynak ömrü (CPU)",
+      "exit": 0,
+      "seconds": 12.651,
+      "log_sha256": "790471e3c5002b6752d75c95f8d4de56b7ea5678ffbeab68e4fb1b17b7219612"
+    },
+    {
+      "index": 18,
+      "name": "2.2 Vulkan çocuk sunumu ve ortak kaynak ömrü (CPU)",
+      "exit": 0,
+      "seconds": 20.18,
+      "log_sha256": "34adeb992735c04eadcdcdc2be079582c4575f3cc9fadf20ee2cdcb37e7c91fb"
+    },
+    {
+      "index": 19,
+      "name": "2.2 yerel ANR Vulkan ayar reddi ve sunum kabulü (CPU)",
+      "exit": 0,
+      "seconds": 12.595,
+      "log_sha256": "ea81170fb06ee38a28ba3646805d5f4e37843eed70fbf4cc46b1179e8693adf5"
+    },
+    {
+      "index": 20,
+      "name": "2.2 XeLL başarısız kapanış sahipliği ve yeniden deneme (CPU)",
+      "exit": 0,
+      "seconds": 5.245,
+      "log_sha256": "02cf8418e2625859741e5d1968e0e26b0e8715366ce1c38f2449d026b36d2ac5"
+    },
+    {
+      "index": 21,
+      "name": "2.2 derinlik tüketicisi ve örnekleme performansı (CPU)",
+      "exit": 0,
+      "seconds": 20.574,
+      "log_sha256": "3f4d3bc8d2f379f841061e9ea90ca8aca1fca649b05bd62eb8fe6598bc19950a"
+    },
+    {
+      "index": 22,
+      "name": "2.2 Daniel boşta kapanış çağrıları (CPU)",
+      "exit": 0,
+      "seconds": 9.442,
+      "log_sha256": "58fdf017ac3a1a84c016b212674ac244abe3e150cc934a47903acc6fc2d60267"
+    },
+    {
+      "index": 23,
+      "name": "2.2 FSR özel zamanlama kapatma ve yeniden deneme (CPU)",
+      "exit": 0,
+      "seconds": 2.528,
+      "log_sha256": "cbc905e5a369121910b629f87c953b825302feeb791fa19b8b238aaf316e8281"
+    },
+    {
+      "index": 24,
+      "name": "2.0 kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 82.087,
+      "log_sha256": "396dc62cec9e1b03485c7c8e6adcfef185e0bca4b1b32065a847fdf2b1cc6283"
+    },
+    {
+      "index": 25,
+      "name": "2.3 native derinlik kayıt ve metadata sınırları (CPU)",
+      "exit": 0,
+      "seconds": 6.196,
+      "log_sha256": "08b8bfa8f48c10bfae5d1129c4e06913a0c3d05e9fd7e098f7978ca2c0b1e01f"
+    },
+    {
+      "index": 26,
+      "name": "2.3 aynı çözünürlükte F5, exposure ve OOM toparlanması (CPU)",
+      "exit": 0,
+      "seconds": 7.831,
+      "log_sha256": "eeab07715b69877d5da7d6f07936f323f4e55bba87873ee3120b645d6ccffbb1"
+    },
+    {
+      "index": 27,
+      "name": "2.3 kuyruk, sunum ve upstream hata yolları (CPU)",
+      "exit": 0,
+      "seconds": 12.29,
+      "log_sha256": "b07264764b6e37e18ab0903c729b73f6bc68e17c8b3388edb6f0e2a4ac6811b7"
+    },
+    {
+      "index": 28,
+      "name": "2.1 kurtarma sürümü kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 1.571,
+      "log_sha256": "c25f543de986b5f44eacdf9b8ef3b464a4f5eedd04768ebe10d64bb3e1f64960"
+    },
+    {
+      "index": 29,
+      "name": "2.2 kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 6.292,
+      "log_sha256": "86d9714f23ae8936125ebe9385ed5dc3ac0340db1569a22fcd7120a958f74494"
+    },
+    {
+      "index": 30,
+      "name": "2.3 kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 10.447,
+      "log_sha256": "f13abdaba6a4433f401edece42520b0040d672221229c78496a28783a872c3a1"
+    },
+    {
+      "index": 31,
+      "name": "2.3.1 kaynak ve paket sözleşmesi",
+      "exit": 0,
+      "seconds": 9.767,
+      "log_sha256": "13eb115868453ea845d695a300a960f36666de64f886e7bc3857caf90f505b08"
+    },
+    {
+      "index": 32,
+      "name": "2.3.1 yarım Vulkan kaynak kurulumunda temizlik (CPU)",
+      "exit": 0,
+      "seconds": 6.193,
+      "log_sha256": "27c7e7cfa40708f05c3ccba1c1a008543d8998bb096c806e37bfa213fd244552"
+    },
+    {
+      "index": 33,
+      "name": "2.3.6 Daniel NR, F5 ve paket sözleşmesi (CPU)",
+      "exit": 0,
+      "seconds": 108.355,
+      "log_sha256": "51089e0165964c5d049eff07af4bea4a45c3d75ae0ddb94f0c62dc2fa5b3cfb0"
+    },
+    {
+      "index": 34,
+      "name": "2.3.7 eski oyun FSR, DXVK ve tam paket regresyonları (CPU)",
+      "exit": 0,
+      "seconds": 17.329,
+      "log_sha256": "e787cc4956c358213a4a289448c069fba081d12a22ea8eae178c70924ea6109b"
+    },
+    {
+      "index": 35,
+      "name": "2.3.8 Daniel Fast Passes ve yükseltme sözleşmesi (CPU)",
+      "exit": 0,
+      "seconds": 14.286,
+      "log_sha256": "004307f4642cadd502cd4017bf643d967d81f7c3e87233bb764863e1df2b658c"
+    },
+    {
+      "index": 36,
+      "name": "2.3.6 F5 Trust shader karşılaştırması (yazılımsal Vulkan)",
+      "exit": 0,
+      "seconds": 6.677,
+      "log_sha256": "ddb1efe9684a9c94d4e3eb1ded1aff161e48ee4dd601de4c5f076ad5a69e0692"
+    },
+    {
+      "index": 37,
+      "name": "2.0 resmi kaynak uyarlamaları (CPU)",
+      "exit": 0,
+      "seconds": 87.436,
+      "log_sha256": "d78977c05533984cb757524864ecd863a24b903e4e12e22da17b365eabc52fc7"
+    },
+    {
+      "index": 38,
+      "name": "2.0 kopyalanmış DLL ve veri kökü sözleşmesi (CPU)",
+      "exit": 0,
+      "seconds": 26.85,
+      "log_sha256": "3f4a997b05f1538e7f0e30550a6f0f7ddd0bd89fecdf1196c1e6a3858ced73b0"
+    },
+    {
+      "index": 39,
+      "name": "2.0 Vulkan FFX cihaz bağlamı ve sürüm seçimi (CPU)",
+      "exit": 0,
+      "seconds": 2.474,
+      "log_sha256": "42f1a129c048d86d1419119d6bc20ac6b6f524f01d1e862b479d96cb3bbb5e0d"
+    },
+    {
+      "index": 40,
+      "name": "2.3.8.1 Daniel GPU sıralaması ve kaynak ömrü (CPU)",
+      "exit": 0,
+      "seconds": 3.929,
+      "log_sha256": "406fa8ca39edec2ac4a5d5a7096316ff4b54c5dc5771e80f97ae983b24bddee2"
+    },
+    {
+      "index": 41,
+      "name": "2.3.8.1 canlı NR geçişi, hazırlık ve görüntü boyutu (CPU ve yazılımsal Vulkan)",
+      "exit": 0,
+      "seconds": 51.343,
+      "log_sha256": "922f50ea474237ca579460f4fbcc4b2feb2ffebbdd983620950ca0f674969785"
+    },
+    {
+      "index": 42,
+      "name": "1.0 teslim, sürüm geçişi ve tarihsel sözleşmeler (CPU)",
+      "exit": 0,
+      "seconds": 49.826,
+      "log_sha256": "cdaed623c558631cabc4a70726c296713c5ceb68e75669278cde74abbd9803b0"
+    },
+    {
+      "index": 43,
+      "name": "1.02 kare sözleşmesi, kayıt, x86 süre sınırı, F5 ve tanılama",
+      "exit": 0,
+      "seconds": 26.955,
+      "log_sha256": "b4a08e393395f2cdf90c44be96a42c2c2dab32fc18d20efb315fd449edfd5cad"
+    },
+    {
+      "index": 44,
+      "name": "1.03 yaşam döngüsü, sahiplik, gerçek kayıt sınırları ve hata enjeksiyonu (CPU)",
+      "exit": 0,
+      "seconds": 147.348,
+      "log_sha256": "665f73fabfffa2da25348b26f8ac02d24a8b9ea9a529c5b2f16bdacaf63094ca"
+    },
+    {
+      "index": 45,
+      "name": "1.04 rapor düzeltmeleri, AE replay, COM ve gönderim sınırları (CPU)",
+      "exit": 0,
+      "seconds": 90.946,
+      "log_sha256": "da503b41b61600bb0d4b25065b514a8ea2465c95d77b4fc060b2de2d69c62d53"
+    },
+    {
+      "index": 46,
+      "name": "1.1 Mochi ayar geçişi, tek sahip, GPU tamamlanması ve model uyumu (CPU)",
+      "exit": 0,
+      "seconds": 271.176,
+      "log_sha256": "3f1596658329440d003662329abc616e89cb4c86158bacd10d03d317b75502e5"
+    },
+    {
+      "index": 47,
+      "name": "1.1 mevcut kare üretimi HUD ve sağlayıcı hata yolları (CPU)",
+      "exit": 0,
+      "seconds": 9.845,
+      "log_sha256": "69243161fd9491ea8ae102919388354c79caf47b0da026ea28a0ed71bf5b14fe"
+    },
+    {
+      "index": 48,
+      "name": "1.1 HF4 CoreGuides alt aşama ve durum okuyucu sürekliliği (CPU)",
+      "exit": 0,
+      "seconds": 31.626,
+      "log_sha256": "399438d2e323236d2b7579dec97f8e26b92c42a3fca32584060116eff96da364"
+    },
+    {
+      "index": 49,
+      "name": "HF7 süreç başına Daniel ayar dosyaları (CPU)",
+      "exit": 0,
+      "seconds": 6.082,
+      "log_sha256": "f7821ebd3992913c175f0c810f86745ffe1bd6fca020736c2770820ef2a4f1d0"
+    },
+    {
+      "index": 50,
+      "name": "HF7 Daniel hazırlık aşamaları (CPU)",
+      "exit": 0,
+      "seconds": 10.899,
+      "log_sha256": "cb7131f041ad9fb38cf65f242ae1d79430665d6083b7004e3d84463f97c20da7"
+    },
+    {
+      "index": 51,
+      "name": "HF7 Present kilit sahipliği (CPU)",
+      "exit": 0,
+      "seconds": 8.744,
+      "log_sha256": "6b9199229051c4982effd6838d6114e1335d6f9841cff37be180140105dea555"
+    },
+    {
+      "index": 52,
+      "name": "HF7 hazırlık ve doktor raporları (CPU)",
+      "exit": 0,
+      "seconds": 4.21,
+      "log_sha256": "460513cf6c75668289ede3045d78e5b9e96c77ca758874eb704729c1220d8a11"
+    },
+    {
+      "index": 53,
+      "name": "HF7 tam paket kimliği ve kurulum kanıtı yardımcıları (CPU)",
+      "exit": 0,
+      "seconds": 0.279,
+      "log_sha256": "4e14cfbae826853309f226786f311326a3c02d7bff5d459501e701743c1525f5"
+    }
+  ]
+}

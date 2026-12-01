@@ -63,7 +63,7 @@ def compose(repo):
         "local_prefix": local[:local.index("    ID3D11Device* device = nullptr;")],
         "local_forward": "    bool nativeForwarded=false;\n" + forward,
         "fg_prefix": fg[:fg.index("    // Capture may prepare latency")],
-        "fg_bookkeeping": function(fg, "    if (willPresent)\n    {"),
+        "fg_bookkeeping": function(fg, "    if (willPresent)\n    {\n        // Let's try Dx11"),
         "fg_lock": function(fg, "    if (willPresent && fg != nullptr && fg->IsActive() && !fg->IsPaused() &&\n        config->FGUseMutexForSwapchain"),
         "fg_markers": fg[marker_start:marker_end],
         "fg_forward": fg[native_start:native_end],

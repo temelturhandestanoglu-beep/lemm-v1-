@@ -1,0 +1,28 @@
+{
+  "head": "eef31f0fbb316cc549350d86778786f7a9a77665",
+  "capture": "Original exec_command output, merged stdout/stderr. Separate streams were not returned.",
+  "source_sha256": {
+    "focused.cpp": "2304986e5601e3e89246d8a2771d7789a24b0cc54b43bb0342ca640246fb6dff",
+    "generate.py": "5146d08d5960110dc2b59d02bf07085605255f289156203ab30d2ab1c3724e23"
+  },
+  "runs": [
+    {
+      "case": "strict-zero",
+      "command": "ASAN_OPTIONS=detect_leaks=0 timeout 4 /tmp/lemb3-readonly-review/focused legacy strict-zero",
+      "exit_code": 1,
+      "output": "destroy rejected, hook-owned refs=1\nhr=-1 retire=1 create=1 old_refs=1\n"
+    },
+    {
+      "case": "release-race",
+      "command": "ASAN_OPTIONS=detect_leaks=0 timeout 4 /tmp/lemb3-readonly-review/focused legacy release-race",
+      "exit_code": 1,
+      "output": "hr=0 retire=1 create=2 old_refs=1\n"
+    },
+    {
+      "case": "release-alias",
+      "command": "ASAN_OPTIONS=detect_leaks=0 timeout 4 /tmp/lemb3-readonly-review/focused legacy release-alias",
+      "exit_code": 1,
+      "output": "hr=-2 retire=0 create=1 old_refs=2\n"
+    }
+  ]
+}

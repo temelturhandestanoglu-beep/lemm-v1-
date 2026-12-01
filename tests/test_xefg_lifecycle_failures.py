@@ -30,8 +30,6 @@ base=(a.repo/'OptiScaler/framegen/IFGFeature_Dx12.cpp').read_text()
 hooks=(a.repo/'OptiScaler/hooks/FG_Hooks.cpp').read_text()
 bodies+='\n'+'\n'.join(extract('bool IFGFeature_Dx12::'+entry+'(',base).replace('IFGFeature_Dx12::','XeFG_Dx12::',1)
                          for entry in ('CreateSwapchain','CreateSwapchain1'))
-if 'namespace FGRetention' in hooks:
- bodies+='\n'+extract('namespace FGRetention',hooks)
 bodies+='\n'+'\n'.join(extract('HRESULT FGHooks::'+entry+'(',hooks) for entry in ('CreateSwapChain','CreateSwapChainForHwnd'))
 bodies+='\n'+extract('bool FGHooks::IsSecondWindow(',hooks)
 stub='#include "'+str((a.repo/'tests/host_progress_boundary_stub.h').resolve())+'"\n'+\
@@ -54,8 +52,6 @@ stub='#include "'+str((a.repo/'tests/host_progress_boundary_stub.h').resolve())+
 #define LOG_WARN(...)
 #define IID_PPV_ARGS(x) reinterpret_cast<void**>(x)
 #define FAILED(x) ((x)<0)
-#define SUCCEEDED(x) ((x)>=0)
-using ULONG=unsigned long;
 using HWND=void*;using UINT=unsigned;using UINT64=std::uint64_t;using HRESULT=int;
 constexpr int BUFFER_COUNT=4;
 constexpr int S_OK=0,E_FAIL=-1,E_NOINTERFACE=-2,E_INVALIDARG=-3,DXGI_ERROR_WAS_STILL_DRAWING=-4;
@@ -151,12 +147,11 @@ class XeFG_Dx12{public:
  bool CreateSwapchain1Internal(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**);
  bool CreateSwapchain(IDXGIFactory*,ID3D12CommandQueue*,DXGI_SWAP_CHAIN_DESC*,IDXGISwapChain**,bool);
  bool CreateSwapchain1(IDXGIFactory*,ID3D12CommandQueue*,HWND,DXGI_SWAP_CHAIN_DESC1*,DXGI_SWAP_CHAIN_FULLSCREEN_DESC*,IDXGISwapChain1**,bool);
- void* SwapchainContext(){return _swapChainContext;}
  HWND Hwnd() const{return _hwnd;}
  bool ReleaseSwapchain(HWND hwnd){return hwnd==_hwnd&&Shutdown();}
  void ResetPresentState();void ClearPublishedContext();void ResetPublishedState();void PublishInitializedCapacity(){++published;}void DestroyFGContext(){_fgContext=nullptr;}void ReleaseObjects(){++objectsCalls;}
 };
-using IFGFeature_Dx12=XeFG_Dx12;using FSRFG_Dx12=XeFG_Dx12;using DLSSG_Dx12=XeFG_Dx12;using Reprojection_Dx12=XeFG_Dx12;
+using FSRFG_Dx12=XeFG_Dx12;using DLSSG_Dx12=XeFG_Dx12;using Reprojection_Dx12=XeFG_Dx12;
 struct BridgeFGCreationScope{bool acquired=true;};struct ScopedSkipDxgiLoadChecks{};
 int factoryWork=0,nativeWaits=0;
 bool CheckForFGStatus(){++factoryWork;return true;}

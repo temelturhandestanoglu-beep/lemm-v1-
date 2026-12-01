@@ -1,3 +1,18 @@
+# B3 — GERİ ALINDI
+
+İki kabul denemesi sonunda B3 kabul edilmedi. `git revert --no-commit eef31f0fbb316cc549350d86778786f7a9a77665` başarıyla çalıştırıldı. Üretim, test ve paketleme dosyaları kabul edilmiş B2 commit'i `381ff1142141771ad115b4a708df674f6c9e4960` ile tekrar eşit. B3 davranışı son sürüme alınmadı. Bu dizinde yalnız deneme ve geri alma kanıtı kalır.
+
+- İlk işlevsel aday: 44/46, iki geç dış-referans hatası.
+- İkinci aday: mevcut hedefli kümede 46/46; sabit 1.1.5 nihai fixture tekrarında 20/46, beklenen 26 RED.
+- İkinci adayın genel CPU koşusu: 53/53, iki worker, 913.810 saniye, kaynak değişmedi.
+- Bağımsız inceleme: 0 Critical, 4 Important, 0 Minor. Gecikmiş son Release yeniden edinilmiş zinciri bırakıldı işaretliyor; sıfır SDK tabanında bizim pin XeFG Destroy'u engelliyor; aynı COM nesnesinin diğer arayüzündeki son Release kayboluyor; kalan pinin statik yıkımı DLL kapanışında COM çağırıyor.
+- İlk üç sorun tekil CPU karşı örneklerinde yeniden üretildi; her vaka bir kez çalıştı ve exit 1 verdi. Dördüncü bulgu kaynakta kapanış çağrı yoluyla doğrulandı. Windows çökmesi veya gerçek SDK davranışı ölçülmedi.
+- Geri alınmış son ağacın tam 53 grup sonucu, commit/ağaç kimliği ve uzak bayt doğrulaması yama dalındaki `checkpoints/B3.json` kaydına bağlanır. Bu, üçüncü üretim denemesi değildir.
+
+`review.md` incelemeyi, `review-results.json` özgün üç komut/çıkış/çıktıyı, `review-focused.cpp` üretilmiş gerçek-gövde fixture'ını korur. `review-generate.py` reddedilmiş adayın test sürücüsüyle çalışacak tarihsel üreticidir; final checkout'ta kaldırılmış B3 sürücüsünün mevcut olduğu iddia edilmez. `targeted.json` ve aşağıdaki uygulayıcı raporu reddedilmiş ikinci adaya aittir. İçlerindeki kabul bekliyor ifadeleri bu tarihsel aşamayı gösterir.
+
+## Reddedilmiş adayın özgün uygulayıcı raporu
+
 # B3 uygulama raporu
 
 **DONE_WITH_CONCERNS.** İki create girişinde gerçek IFG yeniden kullanımı, native son Release ve iç içe resize, son CPU fixture'ında 46/46 geçti. B3 için üretim adayının 53 grup kapısı, incelemesi, commit/yama yayını ve uzak geri okuması denetleyicidedir.

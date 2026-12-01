@@ -6,7 +6,6 @@
 
 #include "Hook_Utils.h"
 
-namespace FGRetention { struct Record; }
 class QueueIdleSet;
 struct ID3D12CommandQueue;
 
@@ -28,7 +27,6 @@ class FGHooks
     {
         std::shared_ptr<QueueIdleSet> queues;
         std::uintptr_t swapchainIdentity = 0;
-        std::shared_ptr<FGRetention::Record> retention;
     };
 
     static HRESULT WaitForFGOwner(IUnknown* swapchain, ID3D12CommandQueue* bridgeQueue = nullptr);
@@ -85,6 +83,7 @@ class FGHooks
     inline static thread_local bool _skipResize1 = false;
     inline static UINT _lastPresentFlags = 0;
     inline static double _lastFGFrameTime = -1.0;
+    inline static std::shared_mutex _resizeMutex;
 
     static void HookFGSwapchain(IDXGISwapChain* pSwapChain);
 
