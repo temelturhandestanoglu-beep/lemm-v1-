@@ -78,7 +78,8 @@ jobs:
           candidate="$RUNNER_TEMP/Lemmylevni-1.1.7-Tam"
           glslang="$RUNNER_TEMP/glslang"
           mkdir "$glslang"
-          curl -fsSL --retry 2             https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-16.5.0-linux-x86_64-release.tar.gz \
+          curl -fsSL --retry 2 \
+            https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-16.5.0-linux-x86_64-release.tar.gz \
             -o "$glslang/tools.tar.gz"
           printf '%s  %s\n' b9b1f96acb898a62251b171f7695efcecfc206a530299054071919b06820f657 \
             "$glslang/tools.tar.gz" | sha256sum -c -
@@ -91,6 +92,14 @@ jobs:
             --inventory "$RUNNER_TEMP/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv"
           "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
           ASAN_OPTIONS=detect_leaks=0 python3 tests/test_mochi_manifest116.py --package "$candidate" --out "$RUNNER_TEMP/mochi-manifest"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+        with:
+          name: sealed-1.1.7-installer-test-input
+          path: ${{ runner.temp }}/Lemmylevni-1.1.7-Tam/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
       - name: Taslak surume yukle (indirilebilsin diye)
         if: success() && github.ref != 'refs/heads/work/lemmylevni-1.1.7'
         env:
@@ -112,3 +121,37 @@ jobs:
             base64 -w 120 OptiScaler.dll.xz
             echo "===LMV-DLL-END==="
           fi
+
+
+  windows-installer:
+    if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sealed-1.1.7-installer-test-input
+          path: ${{ runner.temp }}/lemmylevni-installer
+      - name: Verify seal and run real Windows installer transactions
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'lemmylevni-installer'
+          $evidence = Join-Path $env:RUNNER_TEMP 'lemmylevni-installer-evidence'
+          $revision = (Get-Content (Join-Path $package 'SOURCE_REVISION.txt') -Raw).Trim()
+          if ($revision -cne $env:GITHUB_SHA) { throw 'Installer input revision differs' }
+          & ./packaging/v117/check-package.ps1 -Package $package
+          python -B tests/test_installer_windows117.py --package $package --out $evidence
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-installer-1.1.7-evidence
+          path: ${{ runner.temp }}/lemmylevni-installer-evidence/
+          if-no-files-found: ignore
