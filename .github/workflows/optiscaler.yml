@@ -33,7 +33,12 @@ jobs:
             --output "$T/windows-cross/msvc"
           rm -rf "$T/windows-cross/xwin-cache"
       - name: Derleme
-        run: python3 packaging/h025/rebuild/build-optiscaler-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/build" --tools-root "$RUNNER_TEMP/tools" --jobs 4 --shader-verify-only
+        run: |
+          extra=()
+          if [[ "$GITHUB_REF" == refs/heads/work/lemmylevni-1.1.7 ]]; then
+            extra+=(--clean)
+          fi
+          python3 packaging/h025/rebuild/build-optiscaler-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/build" --tools-root "$RUNNER_TEMP/tools" --jobs 4 --shader-verify-only "${extra[@]}"
       - name: Kimlik
         if: always()
         run: |

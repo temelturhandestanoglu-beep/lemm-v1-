@@ -30,6 +30,8 @@ $results|ConvertTo-Json
 if($results['product_version (transaction.ps1)'] -cne '1.1.7'){
  throw 'Kurucunun ürün sürümü 1.1.7 olmalı.'
 }
+. (Join-Path $Package 'installer/modern.ps1')
+. (Join-Path $Package 'installer/common.ps1')
 $probe=[IO.Path]::GetTempFileName()
 try{
  Set-Content -LiteralPath $probe -Value "[DxgiX86]`nSharedFence=true"
