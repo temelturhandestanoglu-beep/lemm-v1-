@@ -1,0 +1,11 @@
+EXE: C:\Users\runneradmin\AppData\Local\Temp\lemmylevni117-installer-h6lp_3wf\x64-dxgi\Game.exe | 64 bit | import kanıtı: D3D12 | durum: PE bilgisi okundu
+Son oturum kanıtı: İncelenen konumlarda log bulunamadı.
+Import tablosu çalışan API kanıtı değildir. Log yokluğu yükleyici hatasını kanıtlamaz. CPU gönderimi GPU/ekran doğrulaması değildir.
+Lemmylevni 1.1.7 — Mochizuki NR ve bağımsız XeMFG
+Paket bütünlüğü ve mevcut oyun dosyaları denetleniyor...
+Ortak çalışma zamanı dosyaları geçici klasörde hazırlanıyor...
+Hazırlık tamamlandı; ilk yedekler ve oyun dosyaları son kez denetleniyor...
+Lemmylevni 1.1.7 kurulumu tamamlandı. Sinir ağı motoru: Mochizuki NR.
+Daniel çalışma zamanı ve özel NR/FG model dosyaları hazır. Motoru oyun içi menüden seçebilirsiniz.
+Legacy INT4 Mixed is retired; official optimized models remain available.
+Çalışma modunu ve ayarları oyun içindeki Türkçe menüden yönetebilirsiniz.
