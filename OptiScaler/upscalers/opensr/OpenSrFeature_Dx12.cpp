@@ -13,6 +13,7 @@
 #include <format>
 #include <fstream>
 #include <mutex>
+#include <tuple>
 #include <dlssnr/amd/DepthSubmission.h>
 #include <framegen/lifecycle/FrameLifecycleDx12.h>
 #include <utility>
@@ -171,6 +172,13 @@ D3D12_RESOURCE_STATES Barrier(const CustomOptional<int32_t, NoDefault>& value, D
 }
 } // namespace
 
+static bool SupportedModelVersion(const std::wstring& path)
+{
+    version_t version {};
+    return Util::GetFileVersion(path, &version, nullptr) &&
+           std::tie(version.major, version.minor, version.patch) >= std::tuple{310u, 5u, 3u};
+}
+
 namespace OpenSr
 {
 bool Usable(LUID adapter)
@@ -210,6 +218,14 @@ bool Usable(LUID adapter)
         const wchar_t* path = candidates.empty() ? nullptr : candidates[i].second.c_str();
         if (path != nullptr)
         {
+            if (!SupportedModelVersion(path))
+            {
+                rc = OSR_INVALID_ARGUMENT;
+                if (firstReason.empty())
+                    firstReason = "OpenSR için nvngx_dlss.dll 310.5.3 veya üstü gerekiyor";
+                LOG_INFO("OpenSR: model sürümü desteklenmiyor: {}", wstring_to_string(path));
+                continue;
+            }
             const auto same =
                 std::find_if(tried.begin(), tried.end(), [&](const std::wstring& t) { return SameFile(t, path); });
             if (same != tried.end())
@@ -260,7 +276,7 @@ bool Usable(LUID adapter)
 
     if (s_dlssPath.empty())
     {
-        s_reason = "no nvngx_dlss.dll found, the weights are built from it (one of 310.5 or newer, as most recent games "
+        s_reason = "no nvngx_dlss.dll found, the weights are built from it (310.5.3 or newer, as most recent games "
                    "ship; or put one in the opensr folder)";
         LOG_INFO("OpenSR: {}", s_reason);
         return false;
