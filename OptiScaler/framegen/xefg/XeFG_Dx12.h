@@ -63,6 +63,13 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     std::atomic<int> _requestedInterpolations { 0 };
     std::atomic<int> _acceptedInterpolations { 0 };
     std::atomic<unsigned> _lastPresentedFrames { 0 };
+    std::atomic<uint64_t> _contextCreates { 0 };
+    std::atomic<uint64_t> _contextDestroys { 0 };
+    std::atomic<uint64_t> _guideFormatChanges { 0 };
+    std::atomic<uint64_t> _missingGuideFrames { 0 };
+    std::atomic<uint64_t> _presentedInterpolations { 0 };
+    std::atomic<DXGI_FORMAT> _motionFormat { DXGI_FORMAT_UNKNOWN };
+    std::atomic<DXGI_FORMAT> _depthFormat { DXGI_FORMAT_UNKNOWN };
     void ResetPresentState();
     void ClearPublishedContext();
     void ResetPublishedState();

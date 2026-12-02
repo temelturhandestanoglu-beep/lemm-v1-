@@ -203,6 +203,8 @@ bool XeFG_Dx12::CreateSwapchainContext(ID3D12Device* device)
             return false;
         }
 
+        LOG_INFO("XeFG bağlamı oluşturuldu: toplam={}, önceki yıkım={}", ++_contextCreates, _contextDestroys.load());
+
         // Publication/resize epochs may retain the SDK handle. Only actual allocation starts a new ID history.
         static std::atomic<uint64_t> nextContextGeneration{0};
         auto previous=nextContextGeneration.load(std::memory_order_relaxed);
@@ -320,6 +322,10 @@ bool XeFG_Dx12::DestroySwapchainContext()
         if (result < 0)
             return false;
 
+        LOG_INFO("XeFG bağlamı kapatıldı: toplam={}, oluşturma={}, hareket={}, derinlik={}, format değişimi={}, eksik kılavuz={}, sunulan ara kare={}",
+                 ++_contextDestroys, _contextCreates.load(), static_cast<unsigned>(_motionFormat.load()),
+                 static_cast<unsigned>(_depthFormat.load()), _guideFormatChanges.load(), _missingGuideFrames.load(),
+                 _presentedInterpolations.load());
         State::Instance().slFGInputs.modernRetireContext(this,_sdkContextGeneration);
         ClearPublishedContext();
         _swapChainContext = nullptr;
@@ -1629,6 +1635,7 @@ void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCon
             // Destroy if Swapchain has a change destroy FG Context too
             if (state.scChanged)
             {
+                LOG_INFO("XeFG bağlam yenileme nedeni: swapchain değişti");
                 DestroyFGContext();
                 // The void cleanup API retains its alias on failure. Keep the
                 // change pending instead of pretending recreation completed.
@@ -1826,6 +1833,10 @@ bool XeFG_Dx12::Present(const xefg::FrameKey& key)
     // Producers hold this same lock across validation, copy preparation and
     // publication. Revalidate after acquiring it, before any selected UI work.
     std::unique_lock<std::shared_mutex> resourceLock(_resourceMutex[fIndex]);
+    const auto& slot = _admissionSlots[fIndex];
+    constexpr auto guides = xefg::Depth | xefg::Motion;
+    if (key.epoch == _admissionEpoch && slot.key == key && (slot.staged & guides) != guides)
+        _missingGuideFrames.fetch_add(1, std::memory_order_relaxed);
     if (key.epoch!=_admissionEpoch ||
         !xefg::MandatoryReady(key,_admissionSlots[fIndex],_frameCount,BUFFER_COUNT) ||
         _admissionSlots[fIndex].attempted || WaitingExecution(fIndex) || !RearmAdmission()) return false;
@@ -2466,6 +2477,13 @@ bool XeFG_Dx12::SetResourceInternal(Dx12Resource* inputResource)
         fResource->validity = FG_ResourceValidity::UntilPresent;
     }
 
+    if (type == FG_ResourceType::Velocity || type == FG_ResourceType::Depth)
+    {
+        auto& lastFormat = type == FG_ResourceType::Velocity ? _motionFormat : _depthFormat;
+        const auto previous = lastFormat.exchange(desc.Format, std::memory_order_relaxed);
+        if (previous != DXGI_FORMAT_UNKNOWN && previous != desc.Format)
+            _guideFormatChanges.fetch_add(1, std::memory_order_relaxed);
+    }
     _frameResources[fIndex][type] = candidate;
     fResource = &_frameResources[fIndex][type];
     slot.declarations[xefg::ResourceIndex(bit)] = declaration;
@@ -2697,6 +2715,8 @@ bool XeFG_Dx12::PublishPresentStatus(const PresentTicket& ticket, HRESULT origin
     const bool observed = matches && result == XEFG_SWAPCHAIN_RESULT_SUCCESS &&
         status.frameGenResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
     _lastPresentedFrames.store(observed ? status.framesPresented : 0, std::memory_order_release);
+    if (observed && status.framesPresented > 1)
+        _presentedInterpolations.fetch_add(status.framesPresented - 1, std::memory_order_relaxed);
     if (matches) ++_successfulPresents;
     return observed;
 }
