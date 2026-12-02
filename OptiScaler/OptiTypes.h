@@ -71,7 +71,8 @@ enum class Upscaler
     DLSSD, // "dlssd", used for the DLSS-D/Ray Reconstruction upscaler+denoiser backend
 
     FSR_RR, // "fsr-rr", used for the FSR Ray Regeneration denoiser backend
-    Reset
+    Reset,
+    OpenSr // D3D12 DLSS Super Resolution on RDNA4
 };
 
 enum class ApiUpscalerInput

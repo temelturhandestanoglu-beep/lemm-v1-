@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <upscalers/opensr/OpenSrFeature_Dx12.h>
 #include "../diagnostics/FaultEvidenceOperations.h"
 #include <framegen/HostFgSwitchSettings.h>
 #include <framegen/ffx/FsrFramePacingTuning.h>
@@ -1021,6 +1022,8 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
         if (ImGui::Selectable(label.c_str(), currentUpscaler == entry.upscaler))
         {
             State::Instance().newBackend = entry.upscaler;
+            if (api == API::DX12)
+                config->Dx12Upscaler = entry.upscaler;
 
             // Switching to FFX starts with the newest one
             if (entry.ffxIndex >= 0 && currentUpscaler != entry.upscaler)
@@ -1061,7 +1064,37 @@ void MenuCommon::AddDx11Backends(Upscaler upscaler)
 void MenuCommon::AddDx12Backends(Upscaler upscaler)
 {
     RenderUpscalerCombo(API::DX12, upscaler,
-                        { Upscaler::XeSS, Upscaler::FSR21, Upscaler::FSR22, Upscaler::FFX, Upscaler::DLSS });
+                        { Upscaler::XeSS, Upscaler::FSR21, Upscaler::FSR22, Upscaler::FFX, Upscaler::DLSS, Upscaler::OpenSr });
+
+    auto* config = Config::Instance();
+    if (config->Dx12Upscaler != Upscaler::OpenSr)
+        return;
+
+    ImGui::TextUnformatted("Seçilen yükseltici: OpenSR");
+    ImGui::Text("Etkin yükseltici: %s", UpscalerDisplayName(upscaler, API::DX12).c_str());
+    const auto reason = OpenSr::Reason();
+    if (!reason.empty() && upscaler != Upscaler::OpenSr)
+        ImGui::TextWrapped("Geri dönüş nedeni: %s", reason.c_str());
+
+    const auto preset = OpenSr::PresetFromConfig();
+    const char* presets[] = { "K", "L", "M" };
+    int selected = preset == OSR_PRESET_M ? 2 : preset == OSR_PRESET_L ? 1 : 0;
+    const bool changedPreset = ImGui::Combo("OpenSR modeli", &selected, presets, IM_ARRAYSIZE(presets));
+    if (changedPreset)
+        config->OpenSrPreset = std::string(presets[selected]);
+
+    bool fast = config->OpenSrFast.value_or_default();
+    bool filter = config->OpenSrHistoryFilter.value_or_default();
+    ImGui::BeginDisabled(selected == 0);
+    const bool changedFast = ImGui::Checkbox("Fast modu", &fast);
+    const bool changedFilter = ImGui::Checkbox("Geçmiş filtresi", &filter);
+    ImGui::EndDisabled();
+    if (changedFast)
+        config->OpenSrFast = fast;
+    if (changedFilter)
+        config->OpenSrHistoryFilter = filter;
+    if ((changedPreset || changedFast || changedFilter) && upscaler == Upscaler::OpenSr)
+        State::Instance().newBackend = Upscaler::OpenSr;
 }
 
 void MenuCommon::AddVulkanBackends(Upscaler upscaler)

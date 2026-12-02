@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <upscalers/opensr/OpenSrFeature_Dx12.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include "Util.h"
 #include "Config.h"
@@ -839,6 +840,9 @@ static NVSDK_NGX_Result TryCreateOptiFeature(ID3D12GraphicsCommandList* InCmdLis
     if (InFeatureID == NVSDK_NGX_Feature_SuperSampling)
     {
         upscalerBackend = GetUpscalerBackend();
+        if (upscalerBackend == Upscaler::OpenSr &&
+            (D3D12Device == nullptr || !OpenSr::Usable(D3D12Device->GetAdapterLuid())))
+            upscalerBackend = Upscaler::FFX;
         LOG_INFO("Creating {} upscaler feature", UpscalerDisplayName(upscalerBackend));
     }
     else
@@ -933,8 +937,10 @@ static NVSDK_NGX_Result TryCreateOptiFeature(ID3D12GraphicsCommandList* InCmdLis
     else
     {
         LOG_ERROR("Feature '{}' initialization failed falling back to FSR 2.1.2", UpscalerDisplayName(upscalerBackend));
-        state.newBackend = Upscaler::FSR21;
-        Dx12Contexts[handleId].featureKey = Upscaler::FSR21;
+        if (upscalerBackend == Upscaler::OpenSr)
+            OpenSr::Block("OpenSR başlatılamadı");
+        state.newBackend = upscalerBackend == Upscaler::OpenSr ? Upscaler::FFX : Upscaler::FSR21;
+        Dx12Contexts[handleId].featureKey = state.newBackend;
         Dx12Contexts[handleId].featureID = InFeatureID;
         state.changeBackend[handleId] = true;
     }

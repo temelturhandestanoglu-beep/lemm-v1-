@@ -1,4 +1,5 @@
 #include "pch.h"
+#include <upscalers/opensr/OpenSrFeature_Dx12.h>
 #include "FeatureProvider_Dx12.h"
 
 #include "Util.h"
@@ -27,8 +28,13 @@ bool FeatureProvider_Dx12::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NG
     const bool dlssCapableForThisProcess = primaryGpu.dlssCapable;
     ScopedSkipHeapCapture skipHeapCapture {};
 
+    const bool keepOpenSrPreference = cfg.Dx12Upscaler == Upscaler::OpenSr;
     switch (upscaler)
     {
+    case Upscaler::OpenSr:
+        *feature = std::make_unique<OpenSrFeatureDx12>(handleId, parameters);
+        break;
+
     case Upscaler::XeSS:
         *feature = std::make_unique<XeSSFeatureDx12>(handleId, parameters);
         break;
@@ -107,7 +113,8 @@ bool FeatureProvider_Dx12::GetFeature(Upscaler upscaler, UINT handleId, NVSDK_NG
     if (upscaler == Upscaler::DLSSD)
         upscaler = Upscaler::DLSS;
 
-    cfg.Dx12Upscaler = upscaler;
+    if (!keepOpenSrPreference)
+        cfg.Dx12Upscaler = upscaler;
 
     return loaded;
 }
@@ -164,6 +171,10 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
             state.newBackend = contextData->featureKey;
         }
     }
+
+    if (state.newBackend == Upscaler::OpenSr &&
+        (device == nullptr || !OpenSr::Usable(device->GetAdapterLuid())))
+        state.newBackend = Upscaler::FFX;
 
     contextData->changeBackendCounter++;
 
@@ -278,7 +289,12 @@ bool FeatureProvider_Dx12::ChangeFeature(Upscaler upscaler, ID3D12Device* device
         {
             LOG_ERROR("init failed with {0} feature", UpscalerDisplayName(state.newBackend));
 
-            if (state.newBackend != Upscaler::DLSSD)
+            if (state.newBackend == Upscaler::OpenSr)
+            {
+                OpenSr::Block("OpenSR başlatılamadı");
+                state.newBackend = Upscaler::FFX;
+            }
+            else if (state.newBackend != Upscaler::DLSSD)
             {
                 if (cfg.Dx12Upscaler == Upscaler::DLSS)
                 {

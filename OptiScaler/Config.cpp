@@ -1229,6 +1229,9 @@ bool Config::Reload(std::filesystem::path iniPath)
             LoadSpecialK.set_from_config(readBool("Plugins", "LoadSpecialK"));
             LoadReShade.set_from_config(readBool("Plugins", "LoadReShade"));
             LoadCustomAmdxc64OnRdna2.set_from_config(readBool("Plugins", "LoadCustomAmdxc64OnRdna2"));
+            OpenSrPreset.set_from_config(readString("OpenSR", "Preset", true));
+            OpenSrHistoryFilter.set_from_config(readBool("OpenSR", "HistoryFilter"));
+            OpenSrFast.set_from_config(readBool("OpenSR", "Fast"));
             LoadAsiPlugins.set_from_config(readBool("Plugins", "LoadAsiPlugins"));
             LateAsiPluginsDelay.set_from_config(readInt("Plugins", "LateAsiPluginsDelay"));
         }
@@ -2538,6 +2541,9 @@ bool Config::SaveIni()
         ini.SetValue("Plugins", "LoadReShade", GetBoolValue(Instance()->LoadReShade.value_for_config()).c_str());
         ini.SetValue("Plugins", "LoadCustomAmdxc64OnRdna2",
                      GetBoolValue(Instance()->LoadCustomAmdxc64OnRdna2.value_for_config()).c_str());
+        ini.SetValue("OpenSR", "Preset", Instance()->OpenSrPreset.value_for_config().value_or("K").c_str());
+        ini.SetValue("OpenSR", "HistoryFilter", GetBoolValue(Instance()->OpenSrHistoryFilter.value_for_config()).c_str());
+        ini.SetValue("OpenSR", "Fast", GetBoolValue(Instance()->OpenSrFast.value_for_config()).c_str());
         ini.SetValue("Plugins", "LoadAsiPlugins", GetBoolValue(Instance()->LoadAsiPlugins.value_for_config()).c_str());
         ini.SetValue("Plugins", "LateAsiPluginsDelay",
                      GetIntValue(Instance()->LateAsiPluginsDelay.value_for_config()).c_str());

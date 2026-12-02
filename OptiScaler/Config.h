@@ -1296,6 +1296,10 @@ class Config
     CustomOptional<bool> LoadSpecialK { false };
     CustomOptional<bool> LoadReShade { false };
     CustomOptional<bool> LoadCustomAmdxc64OnRdna2 { false };
+    CustomOptional<std::string> OpenSrPreset { "K" };
+    CustomOptional<bool> OpenSrHistoryFilter { false };
+    CustomOptional<bool> OpenSrFast { true };
+
     CustomOptional<bool> LoadAsiPlugins { false };
     CustomOptional<int> LateAsiPluginsDelay { 30 };
 
