@@ -57,7 +57,7 @@ jobs:
             ${{ runner.temp }}/build/*.log
           if-no-files-found: warn
       - name: Verify the sealed 1.1.7 installer tree
-        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7' || github.ref == 'refs/heads/arena/74e6c666-lemm-v1'
         run: |
           set -euo pipefail
           base="$RUNNER_TEMP/lem116"
@@ -93,7 +93,7 @@ jobs:
           "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
           ASAN_OPTIONS=detect_leaks=0 python3 tests/test_mochi_manifest116.py --package "$candidate" --out "$RUNNER_TEMP/mochi-manifest"
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7' || github.ref == 'refs/heads/arena/74e6c666-lemm-v1'
         with:
           name: sealed-1.1.7-installer-test-input
           path: ${{ runner.temp }}/Lemmylevni-1.1.7-Tam/
@@ -101,7 +101,7 @@ jobs:
           include-hidden-files: true
           retention-days: 1
       - name: Taslak surume yukle (indirilebilsin diye)
-        if: success() && github.ref != 'refs/heads/work/lemmylevni-1.1.7'
+        if: success() && !contains(fromJSON('["refs/heads/work/lemmylevni-1.1.7","refs/heads/arena/74e6c666-lemm-v1"]'), github.ref)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -124,7 +124,7 @@ jobs:
 
 
   windows-installer:
-    if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+    if: github.ref == 'refs/heads/work/lemmylevni-1.1.7' || github.ref == 'refs/heads/arena/74e6c666-lemm-v1'
     needs: build
     runs-on: windows-2022
     timeout-minutes: 25
@@ -133,7 +133,7 @@ jobs:
       matrix:
         route: [x64-dxgi, x86-d3d9, x86-dxgi, x86-opengl]
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -159,3 +159,17 @@ jobs:
           name: windows-installer-1.1.7-${{ matrix.route }}-evidence
           path: ${{ runner.temp }}/lemmylevni-installer-evidence/
           if-no-files-found: ignore
+
+      - name: Save x64 diagnostic evidence to the session branch
+        if: always() && matrix.route == 'x64-dxgi'
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:GITHUB_WORKSPACE 'docs/superpowers/evidence/arena-117-debug/x64'
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Copy-Item -Path (Join-Path $env:RUNNER_TEMP 'lemmylevni-installer-evidence/*') -Destination $dest -Recurse -Force
+          git config user.name 'arena-agent'
+          git config user.email 'arena-agent@users.noreply.github.com'
+          git add -- docs/superpowers/evidence/arena-117-debug
+          git diff --cached --quiet; if ($LASTEXITCODE) { git commit -m 'CI diagnostics: RC3 installer undo inventory' }
+          for ($i = 0; $i -lt 5; $i++) { git pull --rebase origin arena/74e6c666-lemm-v1; if ($LASTEXITCODE -eq 0) { git push origin HEAD:arena/74e6c666-lemm-v1; if ($LASTEXITCODE -eq 0) { exit 0 } }; Start-Sleep -Seconds 5 }
+          exit 1

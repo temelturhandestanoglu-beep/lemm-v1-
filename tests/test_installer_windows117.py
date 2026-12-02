@@ -90,6 +90,7 @@ def main():
                     print(name, label, result.returncode, flush=True)
                     if result.returncode:
                         raise RuntimeError(f'Installer returned {result.returncode} at {label}')
+                    record.setdefault('snapshots', {})[label] = sorted(snapshot(game))
                     if label == 'fresh':
                         with settings.open('ab') as ini:
                             ini.write(b'\r\n[RC3InstallerFixture]\r\n' + marker + b'\r\n')
