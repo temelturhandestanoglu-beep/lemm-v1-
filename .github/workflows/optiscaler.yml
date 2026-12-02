@@ -2,7 +2,7 @@ name: OptiScaler.dll (Lemmylevni 1.4.6)
 on:
   push:
     branches-ignore: ['work/1.5.5-stabilite']
-    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**']
+    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -56,7 +56,7 @@ jobs:
             ${{ runner.temp }}/build/commands.json
             ${{ runner.temp }}/build/*.log
           if-no-files-found: warn
-      - name: Build and verify the 1.1.7 update candidate
+      - name: Verify the sealed 1.1.7 installer tree
         if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
         run: |
           set -euo pipefail
@@ -76,40 +76,21 @@ jobs:
           )
           bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"
           candidate="$RUNNER_TEMP/Lemmylevni-1.1.7-Tam"
-          update="$RUNNER_TEMP/Lemmylevni-1.1.7-Guncelleme.zip"
-          inventory="$RUNNER_TEMP/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv"
+          glslang="$RUNNER_TEMP/glslang"
+          mkdir "$glslang"
+          curl -fsSL --retry 2             https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-16.5.0-linux-x86_64-release.tar.gz \
+            -o "$glslang/tools.tar.gz"
+          printf '%s  %s\n' b9b1f96acb898a62251b171f7695efcecfc206a530299054071919b06820f657 \
+            "$glslang/tools.tar.gz" | sha256sum -c -
+          tar -xzf "$glslang/tools.tar.gz" -C "$glslang"
           python3 tests/test_package_inventory117.py
+          ASAN_OPTIONS=detect_leaks=0 python3 tests/test_fsr4_vk_int8_positive_infinity.py "$glslang/bin/glslangValidator"
+          bash packaging/v117/build-opensr.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/opensr" "$glslang/bin/glslangValidator"
           python3 packaging/v117/assemble.py "$base/Lemmylevni-1.1.6-Tam" "$RUNNER_TEMP/build" \
-            "$RUNNER_TEMP/bridge" "$candidate" --update-zip "$update" --inventory "$inventory"
+            "$RUNNER_TEMP/bridge" "$candidate" --opensr "$RUNNER_TEMP/opensr" \
+            --inventory "$RUNNER_TEMP/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv"
           "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
           ASAN_OPTIONS=detect_leaks=0 python3 tests/test_mochi_manifest116.py --package "$candidate" --out "$RUNNER_TEMP/mochi-manifest"
-          (cd "$RUNNER_TEMP" && sha256sum Lemmylevni-1.1.7-Guncelleme.zip \
-            Lemmylevni-1.1.7-DOSYA-LISTESI.tsv > Lemmylevni-1.1.7-SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
-        with:
-          name: Lemmylevni-1.1.7-update-${{ github.sha }}
-          if-no-files-found: error
-          path: |
-            ${{ runner.temp }}/Lemmylevni-1.1.7-Guncelleme.zip
-            ${{ runner.temp }}/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv
-            ${{ runner.temp }}/Lemmylevni-1.1.7-SHA256SUMS.txt
-      - name: Doğrulanmış 1.1.7 RC ön sürümünü yayımla
-        if: success() && github.ref == 'refs/heads/work/lemmylevni-1.1.7'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag='lemmylevni-1.1.7-rc1'
-          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "$tag zaten var; yeniden yayımlanmadı."
-            exit 0
-          fi
-          gh release create "$tag" -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
-            --title 'Lemmylevni 1.1.7 RC1' --notes-file packaging/v117/RC1.md \
-            "$RUNNER_TEMP/Lemmylevni-1.1.7-Guncelleme.zip" \
-            "$RUNNER_TEMP/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv" \
-            "$RUNNER_TEMP/Lemmylevni-1.1.7-SHA256SUMS.txt"
       - name: Taslak surume yukle (indirilebilsin diye)
         if: success() && github.ref != 'refs/heads/work/lemmylevni-1.1.7'
         env:
