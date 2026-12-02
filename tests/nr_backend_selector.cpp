@@ -17,8 +17,8 @@ int main()
     assert(ParseKind("Daniel") == Kind::Daniel);
     assert(ParseKind("DANIEL") == Kind::Daniel);
     assert(ParseKind("NeuralHub") == Kind::Daniel);
-    assert(ParseKind("lmxxf") == Kind::Off);
-    assert(ParseKind("LMXXF") == Kind::Off);
+    assert(ParseKind("lmxxf") == Kind::Mochizuki);
+    assert(ParseKind("LMXXF") == Kind::Mochizuki);
     assert(ParseKind("off") == Kind::Off);
     assert(ParseKind("Off") == Kind::Off);
     assert(ParseKind("none") == Kind::Off);

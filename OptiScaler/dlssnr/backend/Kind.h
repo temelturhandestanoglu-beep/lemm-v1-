@@ -20,7 +20,7 @@ inline Kind ParseKind(std::string_view raw)
         }
         return true;
     };
-    if (raw.empty() || equal(raw, "auto") || equal(raw, "mochizuki")) return Kind::Mochizuki;
+    if (raw.empty() || equal(raw, "auto") || equal(raw, "mochizuki") || equal(raw, "lmxxf")) return Kind::Mochizuki;
     if (equal(raw, "daniel") || equal(raw, "neuralhub")) return Kind::Daniel;
     return Kind::Off;
 }

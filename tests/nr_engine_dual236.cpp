@@ -30,9 +30,9 @@ int main(int argc,char** argv){
         Need(daniel!=B::Kind::Off&&daniel!=B::Kind::Mochizuki,"Daniel is still rejected or aliases Mochizuki");
         for(const char* value:{"daniel","DaNiEl","neuralhub","NEURALHUB"})
             Need(B::ParseKind(value)==daniel,"supported alias did not select Daniel");
-        for(const char* value:{"daniel09","lmxxf","none","off","unknown","daniel010"})
+        for(const char* value:{"daniel09","none","off","unknown","daniel010"})
             Need(B::ParseKind(value)==B::Kind::Off,"retired/unknown backend was promoted");
-        for(const char* value:{"","auto","mochizuki","MOCHIZUKI"})
+        for(const char* value:{"","auto","mochizuki","MOCHIZUKI","lmxxf","LmXxF"})
             Need(B::ParseKind(value)==B::Kind::Mochizuki,"existing Mochizuki default changed");
         Need(static_cast<int>(B::Kind::Mochizuki)==0&&static_cast<int>(B::Kind::Off)==1,"existing enum identities changed");
     }else if(name=="pending"){

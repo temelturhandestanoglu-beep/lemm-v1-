@@ -656,6 +656,11 @@ bool Config::Reload(std::filesystem::path iniPath)
             AmdGraphicsWait.set_from_config(readInt("DlssNr", "AmdGraphicsWait"));
             AmdStallStandDownMs.set_from_config(readInt("DlssNr", "AmdStallStandDownMs"));
             NrBackend.set_from_config(readString("DlssNr", "NrBackend", true));
+            if (NrBackend.value_or_default() == "lmxxf")
+            {
+                static std::once_flag migrationNotice;
+                std::call_once(migrationNotice, [] { LOG_WARN("NR-BACKEND: lmxxf artık yok; Mochizuki kullanılıyor"); });
+            }
             DanielNrModel.set_from_config(readString("DlssNr", "DanielNrModel", true));
             DanielNrFastEnabled.set_from_config(readBool("DlssNr", "DanielNrFastEnabled"));
             DanielNrFastStrength.set_from_config(ReadDanielFastStrength(readString("DlssNr", "DanielNrFastStrength")));
@@ -2013,7 +2018,8 @@ bool Config::SaveIni()
         ini.SetValue("DlssNr", "AmdGraphicsWait", GetIntValue(Instance()->AmdGraphicsWait.value_for_config()).c_str());
         ini.SetValue("DlssNr", "AmdStallStandDownMs",
                      GetIntValue(Instance()->AmdStallStandDownMs.value_for_config()).c_str());
-        ini.SetValue("DlssNr", "NrBackend", Instance()->NrBackend.value_for_config().value_or("auto").c_str());
+        const auto savedBackend = Instance()->NrBackend.value_for_config().value_or("auto");
+        ini.SetValue("DlssNr", "NrBackend", savedBackend == "lmxxf" ? "mochizuki" : savedBackend.c_str());
         ini.SetValue("DlssNr", "DanielNrModel", Instance()->DanielNrModel.value_for_config().value_or("Auto").c_str());
         ini.SetValue("DlssNr", "DanielNrFastEnabled", GetBoolValue(Instance()->DanielNrFastEnabled.value_for_config()).c_str());
         ini.SetValue("DlssNr", "DanielNrFastStrength", GetFloatValue(Instance()->DanielNrFastStrength.value_for_config()).c_str());
