@@ -540,7 +540,11 @@ FfxBoolean IsSceneChanged()
     }
     else
     {
+#if defined(LEMMYLEVNI_OPTICALFLOW_CURRENT_CUT)
+        return (LoadRwSCDOutput(SCD_OUTPUT_HISTORY_BITS_SLOT) & 1u) != 0;
+#else
         return (LoadRwSCDOutput(SCD_OUTPUT_HISTORY_BITS_SLOT) & 0xfu) != 0;
+#endif
     }
 }
 #endif

@@ -176,6 +176,7 @@ foreach ($pass in $passes) {
             '-D', 'FFX_GPU=1',
             '-D', 'FFX_IMPLICIT_SHADER_REGISTER_BINDING_HLSL=0',
             '-D', 'FFX_HLSL=1',
+            '-D', 'LEMMYLEVNI_OPTICALFLOW_CURRENT_CUT=1',
             '-D', 'FFX_OPTICALFLOW_EMBED_ROOTSIG=0',
             '-D', "FFX_OPTICALFLOW_OPTION_HDR_COLOR_INPUT=$hdr",
             '-D', 'FFX_HALF=0', '-D', 'FFX_HLSL_SM=62',
