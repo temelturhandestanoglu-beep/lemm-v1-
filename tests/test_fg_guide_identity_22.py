@@ -64,7 +64,8 @@ def main():
         source = Path(temporary) / "identity.cpp"
         source.write_text(fixture.replace("PRODUCTION_BODIES", "\n\n".join(parts)))
         binary = source.with_suffix("")
-        subprocess.run(["g++", "-std=c++20", "-O1", "-pthread", "-fsanitize=undefined",
+        subprocess.run(["g++", "-std=c++20", "-O1", "-pthread", "-fsanitize=undefined", "-include", "chrono", "-include",
+                        str(root / "OptiScaler/framegen/FgWarningLimiter.h"),
                         "-fno-sanitize-recover=all", "-I", str(root), "-I", str(Path(__file__).resolve().parents[1]), str(source), "-o", str(binary)], check=True)
         return subprocess.run([str(binary)], timeout=20).returncode
 

@@ -85,7 +85,8 @@ def main():
             .replace("// @@PRODUCTION_BRIDGE@@", bridge))
     cpp, binary = out / "bridge-admission.cpp", out / "bridge-admission"
     cpp.write_text(unit)
-    command = ["g++", "-std=c++20", "-O1", "-g", "-pthread", "-fsanitize=address,undefined",
+    command = ["g++", "-include", "chrono", "-include",
+               str(repo / "OptiScaler/framegen/FgWarningLimiter.h"), "-std=c++20", "-O1", "-g", "-pthread", "-fsanitize=address,undefined",
                "-fno-sanitize-recover=all", "-fno-pie", "-no-pie", "-I", str(repo), str(cpp), "-o", str(binary)]
     built = subprocess.run(command, text=True, capture_output=True)
     (out / "compile.log").write_text(built.stdout + built.stderr)

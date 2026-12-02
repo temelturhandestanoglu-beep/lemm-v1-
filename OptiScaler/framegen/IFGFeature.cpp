@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "IFGFeature.h"
+#include "FgWarningLimiter.h"
+#include <chrono>
 #include <low_latency/LegacyLatency.h>
 #include <Config.h>
 #include <low_latency/input/input_common.h>
@@ -43,11 +45,15 @@ UINT64 IFGFeature::StartNewFrame(bool explicitFrameIdentity)
 
     if (!explicitFrameIdentity && (_lastDispatchedFrame == 0 || (_frameCount - _lastDispatchedFrame) > 2))
     {
-        // No dispatches are expected while FG is inactive. Keep ring recovery,
-        // but do not flush a warning every other input frame in that state.
         if (_isActive)
-            LOG_WARN("Frame count jumped too much! _frameCount: {}, _lastDispatchedFrame: {}", _frameCount,
-                     _lastDispatchedFrame);
+        {
+            static thread_local Lemmylevni::FgWarningLimiter frameJumpLog;
+            const auto now = std::chrono::steady_clock::now().time_since_epoch();
+            const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
+            if (const auto count = frameJumpLog.Note(nowMs); count)
+                LOG_WARN("Frame count jumped too much! _frameCount: {}, _lastDispatchedFrame: {}, count={}",
+                         _frameCount, _lastDispatchedFrame, *count);
+        }
 
         _lastDispatchedFrame = _frameCount - 1;
     }

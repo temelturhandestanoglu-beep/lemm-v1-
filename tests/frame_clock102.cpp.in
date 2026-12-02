@@ -16,12 +16,16 @@ struct IFGFeature {
 };
 BODY
 int main(){
+ Lemmylevni::FgWarningLimiter limiter;
+ assert(limiter.Note(0) == 1);
+ assert(!limiter.Note(9999));
+ assert(limiter.Note(10000) == 2);
  IFGFeature exact;
  for(int i=0;i<7;++i)exact.StartNewFrame(true);
  assert(exact._frameCount==8 && exact._lastDispatchedFrame==1 && warnings==0 && exact.calls==7);
  IFGFeature legacy;
  for(int i=0;i<5;++i)legacy.StartNewFrame();
- assert(legacy._lastDispatchedFrame==5 && warnings==2 && legacy.calls==5);
+ assert(legacy._lastDispatchedFrame==5 && warnings==1 && legacy.calls==5);
  warnings=0;IFGFeature inactive;inactive._isActive=false;
  for(int i=0;i<5;++i)inactive.StartNewFrame();
  assert(inactive._lastDispatchedFrame==5 && warnings==0);

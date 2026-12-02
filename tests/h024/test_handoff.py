@@ -260,7 +260,7 @@ def main():
     include=[]
     for root in [a.overlay,a.support_overlay,a.repo]:
         for sub in ['OptiScaler/inputs','OptiScaler/low_latency']:include+=['-I'+str(root/sub)]
-    cmd=['g++','-std=c++20','-pthread','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all',*include,str(cpp),'-o',str(binary)]
+    cmd=['g++','-include','chrono','-include',str(HERE.parents[1]/'OptiScaler/framegen/FgWarningLimiter.h'),'-std=c++20','-pthread','-O1','-g','-fsanitize=undefined','-fno-sanitize-recover=all',*include,str(cpp),'-o',str(binary)]
     build=subprocess.run(cmd,capture_output=True,text=True);(a.out/'build.log').write_text(build.stdout+build.stderr)
     if build.returncode:print(build.stderr);return build.returncode
     results=[]

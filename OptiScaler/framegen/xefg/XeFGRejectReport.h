@@ -5,6 +5,7 @@
 // rate limiting: callers keep their Deactivate / RecoverableAdmission logic unchanged.
 #include "XeFGFinalImageRetire.h"
 #include "XeFGTagReject.h"
+#include "../FgWarningLimiter.h"
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -47,29 +48,7 @@ struct Sample
     std::uint64_t frame = 0, lastDispatched = 0;
 };
 
-class Limiter
-{
-  public:
-    static constexpr std::uint64_t IntervalMs = 10000;
-
-    // Counts one rejection. Returns the number of rejections the line covers when a line
-    // is due now, otherwise nothing.
-    std::optional<std::uint64_t> Note(std::uint64_t nowMs)
-    {
-        ++_pending;
-        if (_started && nowMs - _lastLineMs < IntervalMs)
-            return std::nullopt;
-        _started = true;
-        _lastLineMs = nowMs;
-        const auto count = _pending;
-        _pending = 0;
-        return count;
-    }
-
-  private:
-    bool _started = false;
-    std::uint64_t _lastLineMs = 0, _pending = 0;
-};
+using Limiter = FgWarningLimiter;
 
 inline std::string Format(Route route, const Sample& sample, std::uint64_t count)
 {

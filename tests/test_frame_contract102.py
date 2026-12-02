@@ -42,7 +42,7 @@ def main():
     clock_cpp=out/'frame-clock.cpp'
     clock_cpp.write_text((ROOT/'tests/frame_clock102.cpp.in').read_text().replace('BODY',clock[start:end]))
     clock_exe=out/'frame-clock'
-    subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror',str(clock_cpp),'-o',str(clock_exe)],check=True)
+    subprocess.run(['g++','-std=c++20','-O2','-Wall','-Wextra','-Werror', '-include', 'chrono', '-include', str(ROOT/'OptiScaler/framegen/FgWarningLimiter.h'), str(clock_cpp),'-o',str(clock_exe)],check=True)
     result=subprocess.run([str(clock_exe)],capture_output=True,text=True,timeout=10)
     records.append(dict(case='clock',name='production exact and legacy frame clocks',passed=result.returncode==0,exit=result.returncode))
     (out/'clock.log').write_text(result.stdout+result.stderr)
