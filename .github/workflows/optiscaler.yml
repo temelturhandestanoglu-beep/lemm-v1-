@@ -2,7 +2,7 @@ name: OptiScaler.dll (Lemmylevni 1.4.6)
 on:
   push:
     branches-ignore: ['work/1.5.5-stabilite']
-    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml']
+    paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml', 'tests/test_installer_windows117.py']
   workflow_dispatch:
 permissions:
   contents: write
@@ -127,7 +127,11 @@ jobs:
     if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
     needs: build
     runs-on: windows-2022
-    timeout-minutes: 35
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [x64-dxgi, x86-d3d9, x86-dxgi, x86-opengl]
     permissions:
       contents: read
     steps:
@@ -147,11 +151,11 @@ jobs:
           $revision = (Get-Content (Join-Path $package 'SOURCE_REVISION.txt') -Raw).Trim()
           if ($revision -cne $env:GITHUB_SHA) { throw 'Installer input revision differs' }
           & ./packaging/v117/check-package.ps1 -Package $package
-          python -B tests/test_installer_windows117.py --package $package --out $evidence
+          python -B tests/test_installer_windows117.py --package $package --out $evidence --route ${{ matrix.route }}
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-installer-1.1.7-evidence
+          name: windows-installer-1.1.7-${{ matrix.route }}-evidence
           path: ${{ runner.temp }}/lemmylevni-installer-evidence/
           if-no-files-found: ignore

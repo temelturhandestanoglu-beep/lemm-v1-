@@ -32,19 +32,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--package', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
-    args = parser.parse_args()
-    package = args.package.resolve()
-    info = json.loads((package / 'BUILD-INFO.json').read_text(encoding='utf-8-sig'))
-    installer = package / 'installer/h024/install.ps1'
-    results = []
-    args.out.mkdir(parents=True)
-
     routes = [
         ('x64-dxgi', 0x8664, ['d3d12.dll', 'dxgi.dll'], '-Entry', 'dxgi', 'dxgi.dll'),
         ('x86-d3d9', 0x14c, ['d3d9.dll'], '-X86Api', 'dx9', 'd3d9.dll'),
         ('x86-dxgi', 0x14c, ['d3d11.dll', 'dxgi.dll'], '-X86Api', 'dxgi', 'dxgi.dll'),
         ('x86-opengl', 0x14c, ['opengl32.dll'], '-X86Api', 'opengl', 'opengl32.dll'),
     ]
+    parser.add_argument('--route', choices=[row[0] for row in routes])
+    args = parser.parse_args()
+    if args.route:
+        routes = [row for row in routes if row[0] == args.route]
+    package = args.package.resolve()
+    info = json.loads((package / 'BUILD-INFO.json').read_text(encoding='utf-8-sig'))
+    installer = package / 'installer/h024/install.ps1'
+    results = []
+    args.out.mkdir(parents=True)
+
     with tempfile.TemporaryDirectory(prefix='lemmylevni117-installer-') as work:
         for name, machine, imports, flag, api, proxy in routes:
             game = Path(work) / name
@@ -62,6 +65,16 @@ def main():
                 checks[game / proxy] = package / 'opennr/x86' / proxy
                 checks[runtime / 'OptiScalerDx9Host.exe'] = package / 'opennr/x86/OptiScalerDx9Host.exe'
 
+            settings = runtime / 'OptiScaler.ini'
+            saved_paths = [
+                runtime / relative for relative in (
+                    'OptiScaler.ini', 'dlssnr-amd.ini', 'RTXMFG-Universal.json',
+                    'OptiScaler/plugins/RTXMFG-Universal.json',
+                    'OptiScaler/custom/Apex Neural Rendering FG/dlssg/nr_fg.ini',
+                )
+            ]
+            marker = b'UserFixtureSetting=preserve'
+            expected = dict(before)
             record = {'route': name, 'commands': [], 'passed': False}
             try:
                 for label, action in [('fresh', 'install'), ('repeat', 'install'), ('undo', 'undo')]:
@@ -77,12 +90,28 @@ def main():
                     print(name, label, result.returncode, flush=True)
                     if result.returncode:
                         raise RuntimeError(f'Installer returned {result.returncode} at {label}')
+                    if label == 'fresh':
+                        with settings.open('ab') as ini:
+                            ini.write(b'\r\n[RC3InstallerFixture]\r\n' + marker + b'\r\n')
+                    if label == 'repeat':
+                        if marker not in settings.read_bytes():
+                            raise RuntimeError('Repeat install changed the user setting')
+                        expected.update({path.relative_to(game).as_posix(): digest(path)
+                                         for path in saved_paths if path.is_file()})
                     if action == 'install':
                         for target, source in checks.items():
                             if not target.is_file() or digest(target) != digest(source):
                                 raise RuntimeError(f'Installed file differs: {target.relative_to(game)}')
-                if snapshot(game) != before:
-                    raise RuntimeError('Undo did not restore the original game file inventory')
+                after = snapshot(game)
+                if after != expected:
+                    differences = {
+                        'unexpected': sorted(after.keys() - expected.keys()),
+                        'missing': sorted(expected.keys() - after.keys()),
+                        'changed': sorted(path for path in after.keys() & expected.keys()
+                                          if after[path] != expected[path]),
+                    }
+                    record['undo_differences'] = differences
+                    raise RuntimeError(f'Undo inventory differs: {differences}')
                 record['passed'] = True
             except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
                 record['error'] = str(error)
