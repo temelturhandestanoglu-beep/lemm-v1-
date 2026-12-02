@@ -5,6 +5,7 @@ import csv
 import copy
 from collections import Counter
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -149,51 +150,34 @@ def assemble(base, core, bridge, output):
         stage.rename(output)
 
 
-def write_update(base, stage, archive):
-    """Write only explicitly covered project files and the installer seals."""
-    allowed = set(package.ROUTES.values()) - {package.NR_RUNTIME}
-    allowed.update({
-        '1.1.7-OKU.md', 'OKU-BENI.md', 'KULLANIM.md', 'SOURCE_REVISION.txt', 'BUILD-INFO.json', 'TEST-SONUCLARI.json',
-        'installer/components.json', 'installer/tr-TR.json', 'installer/release-manifest.json',
-        'installer/critical-files.txt', 'installer/runtime-files.txt',
-        *(f'installer/h024/{name}' for name in (
-            'payload.json', 'layout.ps1', 'transaction.ps1', 'components.ps1', 'v156-metadata.ps1', 'diagnostics.ps1')),
-    })
-    entries = []
-    for path in sorted(stage.rglob('*')):
-        if not path.is_file():
-            continue
-        key = path.relative_to(stage).as_posix()
-        prior = base / key
-        if not prior.is_file() or package.sha(prior) != package.sha(path):
-            package.require(key in allowed, 'unexpected update path: ' + key)
-            entries.append((key, path))
-    instructions = (
-        'Lemmylevni 1.1.7 deneysel güncellemesi\n\n'
-        '1. Lemmylevni 1.1.6 Tam-1 ve Tam-2-Ekler arşivlerini aynı boş klasöre çıkarın.\n'
-        '2. Bu arşivdeki Lemmylevni-1.1.6-Tam klasörünü aynı konuma çıkarıp dosyaları değiştirin.\n'
-        '3. Oyun kapalıyken güncellenen klasördeki KUR.bat dosyasını çalıştırın.\n'
-    )
-    with zipfile.ZipFile(archive, 'x', compression=zipfile.ZIP_DEFLATED) as out:
-        out.writestr('GUNCELLEME-OKU.txt', instructions)
-        for key, path in entries:
-            out.write(path, 'Lemmylevni-1.1.6-Tam/' + key)
-    with zipfile.ZipFile(archive) as out:
-        package.require(out.testzip() is None, 'update archive integrity check failed')
-        for key, path in entries:
-            package.require(package.common.sha_bytes(out.read('Lemmylevni-1.1.6-Tam/' + key)) == package.sha(path),
-                            'update ZIP member differs: ' + key)
+def write_full(stage, archive):
+    """Archive the sealed installation tree, publishing only after its CRC check."""
+    package.verify_seal(stage)
+    package.require(stage not in archive.parents, 'archive must be outside the package tree')
+    package.require((stage / 'KUR.bat').is_file(), 'KUR.bat missing')
+    sources = installer_sources(stage)
+    package.require(all((stage / source).is_file() for source in sources), 'installer source missing')
+    with tempfile.TemporaryDirectory(dir=archive.parent) as temporary:
+        pending = Path(temporary) / archive.name
+        with zipfile.ZipFile(pending, 'x', compression=zipfile.ZIP_DEFLATED) as output:
+            for path in sorted(stage.rglob('*')):
+                package.require(not path.is_symlink(), 'unexpected symlink: ' + str(path))
+                if path.is_file():
+                    output.write(path, 'Lemmylevni-1.1.7-RC2/' + path.relative_to(stage).as_posix())
+        with zipfile.ZipFile(pending) as output:
+            package.require(output.testzip() is None, 'full archive CRC check failed')
+        os.link(pending, archive)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('base', 'core', 'bridge', 'output'):
         parser.add_argument(name, type=Path)
-    parser.add_argument("--update-zip", type=Path)
+    parser.add_argument("--full-zip", type=Path)
     parser.add_argument("--inventory", type=Path)
     args = parser.parse_args()
     assemble(args.base.resolve(), args.core.resolve(), args.bridge.resolve(), args.output.resolve())
-    if args.update_zip:
-        write_update(args.base.resolve(), args.output.resolve(), args.update_zip.resolve())
+    if args.full_zip:
+        write_full(args.output.resolve(), args.full_zip.resolve())
     if args.inventory:
         print(write_inventory(args.output.resolve(), args.inventory.resolve()))
