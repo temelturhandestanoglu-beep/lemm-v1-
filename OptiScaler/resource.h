@@ -28,9 +28,9 @@
 
 // Fork display and PE versions. VER_MAJOR/MINOR/HOTFIX remain the upstream
 // base used by the update check and NGX identification; they do not label our PE files.
-#define VER_FORK_VERSION "1.1.6"
-#define VER_FORK_RELEASE_BUILD "release-1.1.6"
-#define VER_FORK_FILE_VERSION 1, 1, 6, 0
+#define VER_FORK_VERSION "1.1.7"
+#define VER_FORK_RELEASE_BUILD "release-1.1.7"
+#define VER_FORK_FILE_VERSION 1, 1, 7, 0
 #define VER_FORK_LABEL VER_FORK_VERSION
 #ifndef VER_FORK_TAG
 #define VER_FORK_TAG "-lemmylevni"
@@ -40,7 +40,7 @@
 #define VER_FILE_VERSION_STR VER_FORK_VERSION
 #define OPTI_VERSION STRINGIZE(VER_MAJOR_VERSION) "." STRINGIZE(VER_MINOR_VERSION) "." STRINGIZE(VER_HOTFIX_VERSION)
 
-// Windows fixed versions are 1.1.3.0; both visible PE version strings are 1.1.3.
+// The product and file versions follow the fork release.
 #define VER_PRODUCT_VERSION VER_FORK_FILE_VERSION
 #define VER_PRODUCT_VERSION_STR VER_FORK_VERSION
 

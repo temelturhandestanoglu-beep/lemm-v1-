@@ -34,7 +34,7 @@ def block(key, value=b'', kind=0, children=()):
     return bytes(data)
 
 
-def image(bits=64, numeric=(1, 1, 6, 0), label='1.1.6', product_label=None, with_resource=True, padding=b''):
+def image(bits=64, numeric=(1, 1, 7, 0), label='1.1.7', product_label=None, with_resource=True, padding=b''):
     """Independent minimal parser fixture, never an executable product payload."""
     major, minor, patch, build = numeric
     hi, lo = major << 16 | minor, patch << 16 | build
@@ -79,7 +79,7 @@ class VersionTests(unittest.TestCase):
 
     def test_pe32_and_pe32plus_versions(self):
         expected = self.helper.read_version(self.repo)
-        self.assertEqual(expected, {'text': '1.1.6', 'fixed': [1, 1, 6, 0]})
+        self.assertEqual(expected, {'text': '1.1.7', 'fixed': [1, 1, 7, 0]})
         for bits in (32, 64):
             record = self.helper.verify_pe(self.put(f'parser-{bits}.bin', image(bits)), expected)
             self.assertTrue(record['verified'])
@@ -91,7 +91,7 @@ class VersionTests(unittest.TestCase):
                            ('old-text', image(label='1.1')),
                            ('mixed-product', image(product_label='2.3.6')),
                            ('nonzero-padding', image(padding=b'BAD!')),
-                           ('absent-resource', image(with_resource=False) + 'FileVersion 1.1.6'.encode('utf-16le'))]:
+                           ('absent-resource', image(with_resource=False) + 'FileVersion 1.1.7'.encode('utf-16le'))]:
             with self.subTest(name=name), self.assertRaises(RuntimeError):
                 self.helper.verify_pe(self.put(name + '.bin', data), expected)
 
@@ -145,12 +145,12 @@ class VersionTests(unittest.TestCase):
         (self.out / 'display-command.json').write_text(json.dumps(command, indent=2) + '\n')
         self.assertEqual(run.returncode, 0)
         values = dict(line.split('=', 1) for line in run.stdout.splitlines())
-        self.assertEqual(values['menu'], 'Lemmylevni 1.1.6')
-        self.assertTrue(values['log'].startswith('1.1.6-lemmylevni (Debug)'))
+        self.assertEqual(values['menu'], 'Lemmylevni 1.1.7')
+        self.assertTrue(values['log'].startswith('1.1.7-lemmylevni (Debug)'))
         self.assertNotIn('base-r5-hf7', values['log'])
-        self.assertEqual(values['pe-text'], '1.1.6')
-        self.assertEqual(values['file'], '1.1.6.0')
-        self.assertEqual(values['product'], '1.1.6.0')
+        self.assertEqual(values['pe-text'], '1.1.7')
+        self.assertEqual(values['file'], '1.1.7.0')
+        self.assertEqual(values['product'], '1.1.7.0')
         self.assertEqual(values['upstream'], '10.0.0')
 
     def test_build_recipes_remain_valid_python(self):
