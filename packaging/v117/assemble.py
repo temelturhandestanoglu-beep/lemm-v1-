@@ -104,7 +104,7 @@ def assemble(base, core, bridge, output):
                  'base': '1.1.6', 'physical_gpu_executed': False, 'game_executed': False}
         catalog.update(product_version=VERSION, release_build=release, release_scope=scope)
         info.update(product='Lemmylevni ' + VERSION, product_version=VERSION, release_build=release,
-                    release_channel=release, release_title='Lemmylevni ' + VERSION + ' (deneysel)',
+                    release_channel=release, release_title='Lemmylevni ' + VERSION + ' RC2',
                     source_revision=revision, source_tree=tree, binary_source_revision=revision,
                     package_metadata_source_revision=revision, installer_source_revision=revision,
                     core_product_version=VERSION, all_owned_pe_product_version=None,
@@ -134,8 +134,8 @@ def assemble(base, core, bridge, output):
             package.write(path, info)
         package.write(catalog_path, catalog)
         (stage / 'SOURCE_REVISION.txt').write_text(revision + '\n', encoding='ascii')
-        oku = '# Lemmylevni 1.1.7\n\nDeneysel paket. Kurulum için oyun kapalıyken KUR.bat dosyasını çalıştırın.\n'
-        (stage / '1.1.7-OKU.md').write_text(oku, encoding='utf-8')
+        oku = '# Lemmylevni 1.1.7 RC2\n\nDeneysel paket. Kurulum için oyun kapalıyken KUR.bat dosyasını çalıştırın.\n'
+        (stage / '1.1.7-RC2-OKU.md').write_text(oku, encoding='utf-8')
         (stage / 'OKU-BENI.md').write_text(oku, encoding='utf-8')
         usage = stage / 'KULLANIM.md'
         text = usage.read_text(encoding='utf-8-sig')
