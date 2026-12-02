@@ -1,5 +1,6 @@
 #include "framegen/lifecycle/FrameLifecycleDx12.h"
 #include "framegen/xefg/XeFGFrameAdmission.h"
+#include "framegen/xefg/XeFG_DynamicSamples.h"
 #include <map>
 #include <string>
 #include <stdexcept>
@@ -60,7 +61,7 @@ namespace XeFGProxy {
     auto D3D12TagFrameResource(){return &Tag;}auto SetUiCompositionState(){return &Tag;}
 }
 struct XeFG_Dx12 {
-    struct PresentTicket {xefg::FrameKey frame{};std::uintptr_t sourceOwner=7;bool prepared=true;};
+    struct PresentTicket {xefg::FrameKey frame{};std::uintptr_t sourceOwner=7;bool prepared=true;xefg::PresentTicket sample{};};
     bool _admissionSuppressed=false,_admissionFailed=false,_slInputFlagsKnown=true,_interpolationFailed=false;
     bool _presentPrepared=false;
     std::uint64_t _frameCount=5;
