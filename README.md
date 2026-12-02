@@ -1,14 +1,16 @@
 # Lemmylevni — depo rehberi
 
 Lemmylevni: OptiScaler çatalı + Mochizuki NR + Daniel (NeuralHub) NR/MFG + XeMFG + ANR FG + F5 hareket motoru.
-Paketler kişisel kullanım içindir (bkz. "Dağıtım").
+Paketler kişisel kullanım içindir (bkz. "Dağıtım"). Bu dal yalnızca depo rehberidir; derlenebilir kaynak `kaynak/*` dallarındadır.
+
+**Hızlı erişim:** [Güncel kaynak](../../tree/kaynak/1.1.6) · [1.1.6 yayını](../../releases/tag/lemmylevni-1.1.6) · [Ajan çalışma rehberi](AGENTS.md) · [Dal envanteri](DAL-ENVANTERI.md)
 
 ## Güncel sürüm: 1.1.6 (deneysel ön sürüm, oyunda test edilmedi)
 
 | Ne | Nerede |
 |---|---|
 | Tam kaynak (normal git geçmişi, 1.1.5 üstüne 51 commit) | dal **`kaynak/1.1.6`** — commit `401258c262274875673f86e016c39757b64eed04` |
-| Paket | Kullanıcıya iki parça ZIP olarak teslim edildi (`Lemmylevni-1.1.6-Tam-1.zip`, `Lemmylevni-1.1.6-Tam-2-Ekler.zip`; aynı klasöre çıkarılır). Release `lemmylevni-1.1.6` kullanıcı tarafından açılacak: asistan oturumları release ve etiket oluşturamıyor (HTTP 403). |
+| Paket | [GitHub yayını](../../releases/tag/lemmylevni-1.1.6) 1 Aralık 2026 tarihinde açıldı; iki ZIP içeriyor (`Lemmylevni-1.1.6-Tam-1.zip`, `Lemmylevni-1.1.6-Tam-2-Ekler.zip`; aynı klasöre çıkarılır). GitHub ön sürüm işareti kapalı olsa da teknik durum deneysel; oyun doğrulaması yok. Yayın hedefi `ana`; kaynak kimliği için yukarıdaki sabit commit esas alınır. |
 | Çalışma dalları | `work/lemmylevni-1.1.6` (`8d38652b`, A3'e kadar), `claude/1.1.6-a4-dogrulama` (= `kaynak/1.1.6`), yedek yamalar `work/lemmylevni-1.1.6-yamalar` |
 | CI (401258c2) | 53 grup birim testi, 1.1.6 madde testleri, OptiScaler.dll derlemesi: geçti |
 
@@ -62,8 +64,8 @@ git push origin <commit>:refs/heads/<dal-adı>
 
 ### Test ortamı (CPU grupları)
 
-- Komut: `python3 packaging/v115/run_cpu.py --repo <kaynak> --out <çıktı> --workers 2 --revision <commit>`;
-  geçerli dal adı `work/lemmylevni-1.1.5` olmalı (betik bunu denetler).
+- Komut: `python3 packaging/v116/run_cpu.py --repo <kaynak> --out <yeni-çıktı> --workers 2 --revision <tam-commit>`;
+  1.1.6 doğrulaması için yerel dal adı `work/lemmylevni-1.1.6` olmalı (betik bunu denetler).
 - `--workers 2`'den fazlası bellek yetmezliğinde derleyiciyi öldürebilir (1.1.5'te bir koşu bu yüzden 52/53).
 - PowerShell 7 gerekir: kurucu testleri ve 24, 43, 44. gruplar.
 - DXC gerekir (`LEMMYLEVNI_DXC`): 36. grup. Yazılım Vulkan / lavapipe gerekir (`LEMMYLEVNI_VULKAN_ICD`): 36 ve 41.
@@ -71,10 +73,12 @@ git push origin <commit>:refs/heads/<dal-adı>
 - Root olarak çalıştırılırsa 33. gruptaki "erişim reddedildi" testi yanlış kırılır (root dosya izinlerini
   atlar); root olmayan kullanıcıyla ya da `CAP_DAC_OVERRIDE` kaldırılarak çalıştırın.
 
+Çıktı dizini kaynak ağacının dışında ve henüz mevcut olmayan bir dizin olmalıdır. `results.json` ve 53 grup kanıtı doğrulanmadan başarı raporlanmaz. 1.1.7 için ilgili sürümün iş emri ve test koşucusu esas alınır.
+
 ## Dağıtım
 
 Paketin `Ekler/` klasöründe NVIDIA'nın `nvngx_dlssnr.dll` dosyası (RTX Remix 1.6.1'den) ve Daniel'in NeuralHub
-kurucusu bulunur. Bunlar başkalarına aittir; paket herkese açık paylaşılmamalıdır.
+kurucusu bulunur. Bunlar başkalarına aittir; paket herkese açık paylaşılmamalıdır. **2 Aralık 2026 denetimi:** depo görünürlüğü public ve 1.1.6 yayını açık; eklerin dağıtım hakları ve görünürlük depo sahibi tarafından kontrol edilmelidir. Bu dokümantasyon değişikliği görünürlüğü veya yayın dosyalarını değiştirmez.
 
 ## Kayıtlar
 
