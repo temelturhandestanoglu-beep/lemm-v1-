@@ -124,8 +124,8 @@ using UINT=unsigned;struct D3D12_RANGE{unsigned a,b;};void Check(int r){assert(r
 struct Readback{UINT values[2]{};int Map(unsigned,const D3D12_RANGE*,void** p){*p=values;return 0;}void Unmap(unsigned,const D3D12_RANGE*){}};
 struct Context{bool sceneReadbackPending=true;Readback readback;Readback* flowScdReadback=&readback;
 '''+body+r'''};
-int main(){Context c;for(unsigned bits:{1u,2u,4u,8u,3u,0u}){c.readback.values[1]=bits;assert(c.ReadSceneCut(false)==(bits!=0));assert(c.ReadSceneCut(false,true)==((bits&1)!=0));assert(c.sceneReadbackPending);}c.sceneReadbackPending=false;assert(!c.ReadSceneCut(false,true));}''')
- print('PASS actual FFX reader preserves NR 0xf and separates current bit0')
+int main(){Context c;for(unsigned bits:{1u,2u,4u,8u,3u,0u}){c.readback.values[1]=bits;assert(c.ReadSceneCut(false)==((bits&1)!=0));assert(c.sceneReadbackPending);assert(c.ReadSceneCut()==((bits&1)!=0));assert(!c.sceneReadbackPending);c.sceneReadbackPending=true;}c.sceneReadbackPending=false;assert(!c.ReadSceneCut(false));}''')
+ print('PASS actual FFX reader consumes current bit only; previous bits and stale readback are ignored')
 if '--baseline' not in sys.argv:
  f5=(ROOT/'OptiScaler/dlssnr/amd/F5LegacyFlow.cpp').read_text()
  bodies='\n'.join(function(f5,n) for n in ['bool F5LegacyFlow::Submitted(', 'bool F5LegacyFlow::PollSafety(', 'bool F5LegacyFlow::CurrentSceneCut(', 'bool F5LegacyFlow::ReadSceneCut('])
