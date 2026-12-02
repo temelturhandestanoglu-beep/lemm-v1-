@@ -61,7 +61,28 @@ def write_inventory(stage, report):
             'duplicate_excess': sum(count - 1 for count in duplicate_counts.values() if count > 1)}
 
 
-def assemble(base, core, bridge, output):
+def add_opensr(runtime, stage, manifest):
+    """Install the embedded runtime and kernels beside OptiScaler."""
+    dll = runtime / 'OpenSrRuntime.dll'
+    kernels = runtime / 'opensr'
+    required = ('osr_ingest.spv', 'rrl_tlay_probe.spv', 'LICENSE.txt', 'SOURCE.txt',
+                'THIRD_PARTY.md', 'RUNTIME-THIRD-PARTY.md')
+    package.require(dll.is_file() and all((kernels / path).is_file() for path in required),
+                    'OpenSR runtime, kernels or provenance missing')
+    package.require(package.common.file_identity(dll)['architecture'] == 'x64', 'OpenSR PE architecture differs')
+    for path in [dll, *sorted(kernels.rglob('*'))]:
+        package.require(not path.is_symlink(), 'OpenSR input is a symbolic link')
+        if not path.is_file():
+            continue
+        relative = path.relative_to(runtime).as_posix()
+        source = 'runtime-opensr/' + relative
+        destination = stage / source
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, destination)
+        manifest['runtime'].append(dict(destination=relative, source=source))
+
+
+def assemble(base, core, bridge, output, opensr):
     require = package.require
     package.VERSION = VERSION
     require(package.sha(base / 'installer/release-manifest.json') == BASE_MANIFEST, '1.1.6 manifest differs')
@@ -135,7 +156,7 @@ def assemble(base, core, bridge, output):
             package.write(path, info)
         package.write(catalog_path, catalog)
         (stage / 'SOURCE_REVISION.txt').write_text(revision + '\n', encoding='ascii')
-        oku = '# Lemmylevni 1.1.7 RC2\n\nDeneysel paket. Kurulum için oyun kapalıyken KUR.bat dosyasını çalıştırın.\n'
+        oku = (ROOT / 'packaging/v117/1.1.7-RC2-OKU.md').read_text(encoding='utf-8')
         (stage / '1.1.7-RC2-OKU.md').write_text(oku, encoding='utf-8')
         (stage / 'OKU-BENI.md').write_text(oku, encoding='utf-8')
         usage = stage / 'KULLANIM.md'
@@ -145,6 +166,7 @@ def assemble(base, core, bridge, output):
         manifest = copy.deepcopy(baseline)
         manifest.update(version=VERSION, source_revision=revision, release_build=release, release_scope=scope,
                         base_release_manifest_sha256=BASE_MANIFEST)
+        add_opensr(opensr, stage, manifest)
         package.seal(stage, manifest)
         package.verify_seal(stage)
         stage.rename(output)
@@ -173,10 +195,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('base', 'core', 'bridge', 'output'):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--opensr", type=Path, required=True)
     parser.add_argument("--full-zip", type=Path)
     parser.add_argument("--inventory", type=Path)
     args = parser.parse_args()
-    assemble(args.base.resolve(), args.core.resolve(), args.bridge.resolve(), args.output.resolve())
+    assemble(args.base.resolve(), args.core.resolve(), args.bridge.resolve(), args.output.resolve(), args.opensr.resolve())
     if args.full_zip:
         write_full(args.output.resolve(), args.full_zip.resolve())
     if args.inventory:
