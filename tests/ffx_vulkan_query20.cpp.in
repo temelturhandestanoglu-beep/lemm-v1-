@@ -175,7 +175,11 @@ static ffxReturnCode_t driverCreate(ffxContext* ctx, ffxCreateContextDescHeader*
 {
     return createCommon(ctx, desc, alloc, true);
 }
-struct FfxModule { PfnFfxCreateContext CreateContext = nullptr; };
+struct FfxModule { PfnFfxCreateContext CreateContext = nullptr; void* dll = nullptr; };
+namespace FSR4Models {
+// This fixture uses synthetic provider modules without an exported model ID.
+static std::optional<int> ActiveModel(void*) { return std::nullopt; }
+}
 static FfxModule sdkModule { &sdkCreate }, driverModule { &driverCreate };
 struct FSR4DriverProviderVk
 {
@@ -239,6 +243,7 @@ public:
 };
 class FFXFeatureVk : public FFXFeature
 {
+    std::optional<int> _nativeModel;
 public:
     VkDevice Device = expectedDevice;
     VkPhysicalDevice PhysicalDevice = expectedPhysical;

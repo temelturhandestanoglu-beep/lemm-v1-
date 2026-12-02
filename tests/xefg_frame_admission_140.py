@@ -272,6 +272,7 @@ def replacement_fixture(concurrent=False, cropped=False):
     resource=function((ROOT/'OptiScaler/framegen/IFGFeature_Dx12.h').read_text(),'struct Dx12Resource')+';\n'
     prelude=r'''#include "OptiScaler/framegen/xefg/XeFGCutContinuity.h"
 #include <cassert>
+#include <atomic>
 #include <map>
 #include <compare>
 #include <memory>
@@ -300,7 +301,8 @@ struct ID3D12GraphicsCommandList{int Close(){return 0;}};using ID3D12CommandList
 struct Queue{int submits=0;void ExecuteCommandLists(int,ID3D12CommandList**) {++submits;}int Signal(void*,std::uint64_t){return 0;}};
 // Actual copy lifetime is covered by test_ifg_copy_consumers103; this fixture
 // owns source-admission transactions and uses its explicit native-copy boundary.
-struct ID3D12Resource{int image=0;struct Desc{unsigned Width=1920,Height=1080;};Desc GetDesc(){return {};}void SetName(const wchar_t*){}};
+constexpr int DXGI_FORMAT_UNKNOWN=0;
+struct ID3D12Resource{int image=0;struct Desc{unsigned Width=1920,Height=1080;int Format=DXGI_FORMAT_UNKNOWN;};Desc GetDesc(){return {};}void SetName(const wchar_t*){}};
 namespace std{template<class... T>wstring format(const wchar_t* f,T...){return f;}}
 enum class FG_ResourceType{Depth,Velocity,HudlessColor,UIColor,Distortion};
 enum class FG_ResourceValidity{ValidNow,ValidButMakeCopy,UntilPresent,UntilPresentFromDispatch};
@@ -327,6 +329,8 @@ struct HC_Dx12{HC_Dx12(const char*,void*){}bool IsInit(){return true;}void Dispa
 '''
     cls=r'''struct XeFG_Dx12{
  enum class SdkGeneration{Off,On};SdkGeneration _sdkGeneration=SdkGeneration::On;
+ std::atomic<int> _motionFormat{DXGI_FORMAT_UNKNOWN},_depthFormat{DXGI_FORMAT_UNKNOWN};
+ std::atomic<UINT64> _guideFormatChanges{},_missingGuideFrames{};
  xefg::CutContinuity _finalImageContinuity;
  bool _presentPrepared=false;xefg::FrameKey _preparedFrame{};bool _scCommandListResetted[4]{};ID3D12GraphicsCommandList list,*_scCommandList[4]{};Queue queue,*_gameCommandQueue=&queue;void* _swapChain=nullptr;int _fgFramePresentId=0;int& uiSubmissions=queue.submits;
  UINT64 _uiAllocatorFenceValues[4]{},_uiFenceValue=0;bool _uiCommandListResetted[4]{};ID3D12GraphicsCommandList* _uiCommandList[4]{&list,&list,&list,&list};void* _uiFence=this;

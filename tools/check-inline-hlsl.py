@@ -9,8 +9,11 @@ PROFILE = {"vs": "vs_6_0", "ps": "ps_6_0", "cs": "cs_6_0"}
 DXC = sys.argv[1] if len(sys.argv) > 1 else "dxc"
 
 def shaders(text):
-    for m in re.finditer(r'const char\*\s+(vs|ps|cs)\d?\s*=\s*((?:\s*"(?:[^"\\]|\\.)*")+)\s*;', text):
-        yield m.group(1), "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2)))
+    pattern = (r'const char\*\s+(vs|ps|cs)\d?\s*=\s*'
+               r'(?:R"([A-Za-z0-9_]*)\((.*?)\)\2"|((?:"(?:[^"\\]|\\.)*"\s*)+));')
+    for match in re.finditer(pattern, text, re.DOTALL):
+        kind, _, raw, literals = match.groups()
+        yield kind, raw if raw is not None else "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', literals))
 
 def main():
     failed = count = 0

@@ -33,6 +33,7 @@ def generate(repo, ref):
     legacy = ast.parse(subprocess.check_output(['git','-C',str(repo),'show',BASE+':tests/test_xefg_lifecycle_failures.py']).decode())
     expression = next(n.value for n in legacy.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='stub' for t in n.targets))
     stub = eval(compile(ast.Expression(expression),'<existing CPU boundary>','eval'), {'a':SimpleNamespace(repo=repo)})
+    stub = change(stub, 'class XeFG_Dx12{public:', 'class XeFG_Dx12{public:xefg::MemoryTelemetry _memoryTelemetry;')
     stub = change(stub, '#define LOG_WARN(...)', '#define LOG_WARN(...) RecordWarning(__VA_ARGS__)')
     stub = change(stub, '#define LOG_ERROR(...)', '#define LOG_ERROR(...) RecordError(__VA_ARGS__)')
     stub = change(stub, '#define DONT_USE_XMX', '#define DONT_USE_XMX\n#include <map>\n#include <sstream>\n#include <cstring>\n#define SUCCEEDED(x) ((x)>=0)\n#define STDMETHODCALLTYPE\n#define __stdcall\nstd::vector<std::string> warningRows;\ntemplate<class... T>void RecordWarning(const char* text,T&&... args){std::ostringstream out;out<<text;((out<<" "<<args),...);warningRows.push_back(out.str());}')
@@ -112,7 +113,8 @@ def main():
     a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False)
     unit,digest=generate(a.repo,a.ref);source=a.out/'fixture.cpp';binary=a.out/'fixture';source.write_text(unit)
     command=['c++','-std=c++20','-O0','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-pie','-no-pie']
-    for path in ('framegen/xefg/XeFGPresentObservation.h','framegen/xefg/XeFGCutContinuity.h','misc/StageTiming103.h'):
+    for path in ('framegen/xefg/XeFGMemoryTelemetry.h', 'framegen/xefg/XeFGPresentObservation.h',
+                 'framegen/xefg/XeFGCutContinuity.h', 'misc/StageTiming103.h'):
         command+=['-include',str(a.repo/'OptiScaler'/path)]
     command += [str(source),'-o',str(binary)]
     compiled=subprocess.run(command,text=True,capture_output=True);(a.out/'compile.log').write_text(compiled.stdout+compiled.stderr)

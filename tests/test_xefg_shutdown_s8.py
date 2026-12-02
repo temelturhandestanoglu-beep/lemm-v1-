@@ -107,6 +107,8 @@ class XeFG_Dx12 {public:
  bool paused=false;bool IsActive(){return _isActive||_waitingNewFrameData;}bool IsPaused(){return paused;}
  void CreateContext(ID3D12Device*,FG_Constants&){std::abort();}void Activate(){std::abort();}
  void UpdateTarget(){++targetUpdates;paused=true;}void ReleaseResourceCopies(){++copiesReleased;events.push_back("copies-release");}
+ // Adapter querying is exercised independently by the XeFG memory fixture.
+ void ObserveMemoryBudget(ID3D12Device*){}
  void EvaluateStateUnderLock(ID3D12Device*,FG_Constants&);
  int GetIndex(){return 2;}
  bool SubmitUICommandList(UINT index){if(index!=2)std::abort();++uiSubmits;events.push_back("ui-submit");return uiSucceeds;}
