@@ -1,4 +1,5 @@
 #pragma once
+#include "XeFGMemoryTelemetry.h"
 #include "XeFGInputUses103.h"
 #include <framegen/lifecycle/ProviderInput103.h>
 
@@ -71,6 +72,8 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     std::atomic<DXGI_FORMAT> _motionFormat { DXGI_FORMAT_UNKNOWN };
     std::atomic<DXGI_FORMAT> _depthFormat { DXGI_FORMAT_UNKNOWN };
     void ResetPresentState();
+    xefg::MemoryTelemetry _memoryTelemetry;
+    void ObserveMemoryBudget(ID3D12Device* device);
     void ClearPublishedContext();
     void ResetPublishedState();
     void PublishInitializedCapacity();

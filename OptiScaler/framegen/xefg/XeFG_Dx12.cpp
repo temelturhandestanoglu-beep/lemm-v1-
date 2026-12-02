@@ -322,7 +322,7 @@ bool XeFG_Dx12::DestroySwapchainContext()
         if (result < 0)
             return false;
 
-        LOG_INFO("XeFG bağlamı kapatıldı: toplam={}, oluşturma={}, hareket={}, derinlik={}, format değişimi={}, eksik kılavuz={}, sunulan ara kare={}",
+        LOG_INFO("XeFG bağlamı kapatıldı: toplam={}, oluşturma={}, hareket={}, derinlik={}, format değişimi={}, eksik kılavuz={}, SDK sunulan ara kare={}, üretilen ara kare=desteklenmiyor",
                  ++_contextDestroys, _contextCreates.load(), static_cast<unsigned>(_motionFormat.load()),
                  static_cast<unsigned>(_depthFormat.load()), _guideFormatChanges.load(), _missingGuideFrames.load(),
                  _presentedInterpolations.load());
@@ -1578,6 +1578,44 @@ void XeFG_Dx12::EvaluateState(ID3D12Device* device, FG_Constants& fgConstants)
     EvaluateStateUnderLock(device, fgConstants);
 }
 
+void XeFG_Dx12::ObserveMemoryBudget(ID3D12Device* device)
+{
+    const auto generation = _sdkContextGeneration.load(std::memory_order_acquire);
+    if (!device || !generation || !_swapChainContextReady || _swapchainDestroyUncertain)
+    {
+        _memoryTelemetry.Invalidate();
+        return;
+    }
+
+    const LUID luid = device->GetAdapterLuid();
+    const auto identity = xefg::MemoryIdentity{ std::bit_cast<uint64_t>(luid), generation };
+    const auto now = GetTickCount64();
+    bool queried = false;
+    _memoryTelemetry.Poll(identity, now, [&]() -> std::optional<xefg::MemoryUsage>
+    {
+        queried = true;
+        ScopedSkipSpoofingGlobal realAdapter;
+        Microsoft::WRL::ComPtr<IDXGIFactory4> factory;
+        Microsoft::WRL::ComPtr<IDXGIAdapter3> adapter;
+        if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) ||
+            FAILED(factory->EnumAdapterByLuid(luid, IID_PPV_ARGS(&adapter))))
+            return std::nullopt;
+
+        DXGI_QUERY_VIDEO_MEMORY_INFO info {};
+        if (FAILED(adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info)))
+            return std::nullopt;
+        return xefg::MemoryUsage{ info.Budget, info.CurrentUsage };
+    });
+    if (!queried)
+        return;
+
+    if (const auto usage = _memoryTelemetry.Read(identity, now))
+        LOG_DEBUG("XeFG VRAM LOCAL: LUID={:016X} nesil={} bütçe={} B kullanım={} B",
+                  identity.luid, generation, usage->budget, usage->usage);
+    else
+        LOG_DEBUG("XeFG VRAM LOCAL: LUID={:016X} nesil={} bütçe ve kullanım bilinmiyor", identity.luid, generation);
+}
+
 void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgConstants)
 {
 
@@ -1593,6 +1631,7 @@ void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCon
         return;
     }
 
+    ObserveMemoryBudget(device);
     _infiniteDepth = static_cast<bool>(fgConstants.flags & FG_Flags::InfiniteDepth);
 
     {
@@ -2582,6 +2621,7 @@ void XeFG_Dx12::ResetPresentState()
 
 void XeFG_Dx12::ClearPublishedContext()
 {
+    _memoryTelemetry.Invalidate();
     _initializedReversedDepth = false;
     _slInputFlagsKnown = false;
     _slInputFlags = 0;
@@ -2715,7 +2755,7 @@ bool XeFG_Dx12::PublishPresentStatus(const PresentTicket& ticket, HRESULT origin
     const bool observed = matches && result == XEFG_SWAPCHAIN_RESULT_SUCCESS &&
         status.frameGenResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
     _lastPresentedFrames.store(observed ? status.framesPresented : 0, std::memory_order_release);
-    if (observed && status.framesPresented > 1)
+    if (observed && status.isFrameGenEnabled && status.framesPresented > 1)
         _presentedInterpolations.fetch_add(status.framesPresented - 1, std::memory_order_relaxed);
     if (matches) ++_successfulPresents;
     return observed;
