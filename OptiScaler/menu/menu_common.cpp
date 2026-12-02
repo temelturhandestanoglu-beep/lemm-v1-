@@ -6314,10 +6314,25 @@ void MenuCommon::RenderFrameGenerationSelection(RenderMenuContext& ctx)
         nvngxOptions[fgNvngxComboIndex].hidden = !state.artursFgFileAvailable && picked != FGNvngxReplacement::Combo;
     }
 
-    // TODO: Automatically switch to any other option
+    const bool realAmd = primaryGpu.vendorId == VendorId::AMD;
+    if (realAmd)
+    {
+        const auto chosen = config->FGNvngxReplacement.value_as_chosen();
+        for (auto& option : nvngxOptions)
+        {
+            if (option.value <= FGNvngxReplacement::Combo)
+                option.hidden = chosen != option.value;
+        }
+    }
 
     if (!config->FGNvngxReplacement.has_value())
-        config->FGNvngxReplacement = config->FGNvngxReplacement.value_or_default(); // need to have a value before combo
+    {
+        const auto fallback = config->FGNvngxReplacement.value_or_default();
+        if (realAmd)
+            config->FGNvngxReplacement.set_volatile_value(fallback);
+        else
+            config->FGNvngxReplacement = fallback;
+    }
 
     // Folder names in FGNvngxReplacement aren't case sensitive
     auto isActiveCustomFg = [&config, &state](const std::string& name)
