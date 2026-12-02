@@ -2755,7 +2755,9 @@ bool XeFG_Dx12::PublishPresentStatus(const PresentTicket& ticket, HRESULT origin
     const bool observed = matches && result == XEFG_SWAPCHAIN_RESULT_SUCCESS &&
         status.frameGenResult == XEFG_SWAPCHAIN_RESULT_SUCCESS;
     _lastPresentedFrames.store(observed ? status.framesPresented : 0, std::memory_order_release);
-    if (observed && status.isFrameGenEnabled && status.framesPresented > 1)
+    const auto accepted = ticket.sample.acceptedInterpolations;
+    if (observed && status.isFrameGenEnabled && status.framesPresented > 1 &&
+        accepted > 0 && status.framesPresented - 1 <= static_cast<unsigned>(accepted))
         _presentedInterpolations.fetch_add(status.framesPresented - 1, std::memory_order_relaxed);
     if (matches) ++_successfulPresents;
     return observed;

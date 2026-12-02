@@ -37,6 +37,7 @@ stub='#include "'+str((a.repo/'tests/host_progress_boundary_stub.h').resolve())+
  '#include "'+str((a.repo/'OptiScaler/framegen/StreamlineInputGeneration.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/telemetry/MfgTelemetry.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFG_DynamicSamples.h').resolve())+'"\n'+\
+ '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFGMemoryTelemetry.h').resolve())+'"\n'+\
  '#include "'+str((a.repo/'OptiScaler/framegen/xefg/XeFGFrameAdmission.h').resolve())+'"\n'+r'''
 #include <atomic>
 #include <cassert>
@@ -108,6 +109,7 @@ int Enabled(void*,bool enabled){if(enabled)++enableCalls;return 0;}auto SetEnabl
 namespace InputCommon{void* acquire_xefg_xell(ID3D12Device*){++acquireCalls;return noXell?nullptr:reinterpret_cast<void*>(3);}void release_xefg_xell(){++releaseCalls;events.push_back("release-xell");}}
 namespace MenuOverlayDx{int CleanupRenderTarget(bool,void*){++menuCleanupCalls;return menuCleanupResult;}}
 class XeFG_Dx12{public:
+ xefg::MemoryTelemetry _memoryTelemetry;
  StreamlineInputGeneration streamlineInputGeneration;
  void* _swapChainContext=nullptr;void* _fgContext=nullptr;std::atomic<bool> _destroyCallInProgress{false};bool _swapchainDestroyUncertain=false;bool _swapChainContextReady=false,_xefgXellAcquired=false,_interpolationFailed=false;int _framesToInterpolate=0,_maxInterpolationCount=1;unsigned _width=0,_height=0;struct{unsigned flags=0;} _constants;
  bool _capacityReady=false;std::atomic<int> _requestedInterpolations{0},_publishedCapacity{0},_acceptedInterpolations{0};std::atomic<unsigned> _lastPresentedFrames{0};ID3D12CommandQueue* _gameCommandQueue=nullptr;void* _swapChain=nullptr;HWND _hwnd=nullptr;

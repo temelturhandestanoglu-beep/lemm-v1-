@@ -93,6 +93,7 @@ fixture = r'''
 #include "framegen/dlssg/GuideFormatState.h"
 #include "framegen/xefg/XeFG_DynamicSamples.h"
 #include "framegen/xefg/XeFGPresentObservation.h"
+#include "framegen/xefg/XeFGMemoryTelemetry.h"
 #include "framegen/xefg/XeFGFrameAdmission.h"
 constexpr int S_OK=0;
 unsigned processLookups=0;
@@ -132,6 +133,8 @@ struct XeFG_Dx12 : virtual IFGFeature_Dx12 {
     bool _swapChainContextReady = true;
     std::atomic<int> _publishedCapacity{5}, _requestedInterpolations{5}, _acceptedInterpolations{5};
     std::atomic<unsigned> _lastPresentedFrames{0};
+    std::atomic<uint64_t> _presentedInterpolations{0};
+    xefg::MemoryTelemetry _memoryTelemetry;
     xefg::DynamicSamples _dynamicSamples;
     std::atomic<uint64_t> _streamlineStatusGeneration{1};
  uint64_t _admissionEpoch=1,_suppressedThrough=0,_successfulPresents=0,_probeCompleteSerial=0;
@@ -238,6 +241,7 @@ int main(int argc, char** argv) {
         const auto before=State::Instance().xefgPresentedStampMs.load();
         const auto avg=State::Instance().xefgPresentedAvg.load();
         const auto latency=latencySamples;
+        const auto interpolations=fg._presentedInterpolations.load();
         auto ticket=fg.CapturePresentTicket({fg._presentOwnerIdentity,fg._admissionEpoch});
         Lemmylevni::Telemetry::FrameDrop::Published.SetEnabled(true);
         auto normal=[&]{
@@ -268,6 +272,7 @@ int main(int argc, char** argv) {
         const auto json=Lemmylevni::Diagnostics::FrameDropJson(trace)["son_kareler"][0];
         assert(json["sdk_sonucu"].is_null()==!valid && json["sdk_kuyruk_kare"].is_null()==!valid);
         assert(sample.fresh==valid && fg._lastPresentedFrames.load()==(valid?3:0));
+        assert(fg._presentedInterpolations.load()==interpolations+(valid?2:0));
         assert(latencySamples==latency+unsigned(valid));
         if(valid)assert(State::Instance().xefgPresentedStampMs.load()>before && sample.sdkQueuedFrames==3);
         else assert(State::Instance().xefgPresentedStampMs.load()==before && State::Instance().xefgPresentedAvg.load()==avg);
@@ -317,6 +322,7 @@ int main(int argc, char** argv) {
         if(known)assert(frame["sdk_sonucu"].get<int>()==expectedResult);
         assert(frame["sdk_kuyruk_kare"].is_null()==!countKnown);
         if(countKnown)assert(frame["sdk_kuyruk_kare"].get<int>()==6);
+        assert(fg._presentedInterpolations.load()==(countKnown?5:0));
         assert(statusQueries==(statusApiAvailable?1u:0u));
         if(!countKnown && mode!="trace-invalid-count")assert(fg._lastPresentedFrames.load()==0);
         std::cout<<"PASS "<<mode<<" exact result export="<<frame["sdk_sonucu"]
