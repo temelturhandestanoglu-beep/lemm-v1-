@@ -51,8 +51,42 @@ jobs:
             ${{ runner.temp }}/build/commands.json
             ${{ runner.temp }}/build/*.log
           if-no-files-found: warn
+      - name: Build and verify the 1.1.7 update candidate
+        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/lem116"
+          mkdir "$base"
+          release="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/lemmylevni-1.1.6"
+          curl -fsSL --retry 2 "$release/Lemmylevni-1.1.6-Tam-1.zip" -o "$base/Tam-1.zip"
+          curl -fsSL --retry 2 "$release/Lemmylevni-1.1.6-Tam-2-Ekler.zip" -o "$base/Tam-2.zip"
+          (
+            cd "$base"
+            sha256sum -c <<'SUMS'
+          59b67ffb06e653ad75cf56ef91ba87cc48d6f445876d8ba6aac652d7ecaadd86  Tam-1.zip
+          671274b9a1eb9d71feeb68d02c152ac88d7f673d6eec04518a9fb7999cc66288  Tam-2.zip
+          SUMS
+            unzip -qn Tam-1.zip
+            unzip -qn Tam-2.zip
+          )
+          bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"
+          candidate="$RUNNER_TEMP/Lemmylevni-1.1.7-Tam"
+          update="$RUNNER_TEMP/Lemmylevni-1.1.7-Guncelleme.zip"
+          python3 packaging/v117/assemble.py "$base/Lemmylevni-1.1.6-Tam" "$RUNNER_TEMP/build" \
+            "$RUNNER_TEMP/bridge" "$candidate" --update-zip "$update"
+          "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
+          ASAN_OPTIONS=detect_leaks=0 python3 tests/test_mochi_manifest116.py --package "$candidate" --out "$RUNNER_TEMP/mochi-manifest"
+          (cd "$RUNNER_TEMP" && sha256sum Lemmylevni-1.1.7-Guncelleme.zip > Lemmylevni-1.1.7-SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+        with:
+          name: Lemmylevni-1.1.7-update-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/Lemmylevni-1.1.7-Guncelleme.zip
+            ${{ runner.temp }}/Lemmylevni-1.1.7-SHA256SUMS.txt
       - name: Taslak surume yukle (indirilebilsin diye)
-        if: success()
+        if: success() && github.ref != 'refs/heads/work/lemmylevni-1.1.7'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

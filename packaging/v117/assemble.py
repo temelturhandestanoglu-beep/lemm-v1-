@@ -5,8 +5,10 @@ import copy
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
+import zipfile
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +29,8 @@ def assemble(base, core, bridge, output):
     replacements = {}
     revision = package.read(core / 'build-result.json')['source_revision']
     require(re.fullmatch('[0-9a-f]{40}', revision), 'full build revision required')
+    tree = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', revision + '^{tree}'], text=True).strip()
+    prior_files = {row['path']: row for row in baseline['files']}
     for role, folder in inputs.items():
         relative = package.ROUTES[role]
         candidate = folder / Path(relative).name
@@ -35,6 +39,8 @@ def assemble(base, core, bridge, output):
         require(report.get('passed') is True and report.get('source_revision') == revision
                 and report['sha256'] == identity['sha256'] and report['bytes'] == identity['bytes'],
                 'unverified binary or mixed build revision: ' + role)
+        require(identity['architecture'] == prior_files[relative]['architecture'],
+                'binary architecture differs: ' + role)
         require(report['pe_version']['file_version'] == [1, 1, 7, 0], 'PE version differs: ' + role)
         replacements[role] = candidate, report, identity
 
@@ -58,7 +64,7 @@ def assemble(base, core, bridge, output):
         catalog.update(product_version=VERSION, release_build=release, release_scope=scope)
         info.update(product='Lemmylevni ' + VERSION, product_version=VERSION, release_build=release,
                     release_channel=release, release_title='Lemmylevni ' + VERSION + ' (deneysel)',
-                    source_revision=revision, binary_source_revision=revision,
+                    source_revision=revision, source_tree=tree, binary_source_revision=revision,
                     package_metadata_source_revision=revision, installer_source_revision=revision,
                     core_product_version=VERSION, all_owned_pe_product_version=None,
                     owned_pe_product_versions={package.ROUTES[role]: VERSION for role in inputs},
@@ -77,6 +83,9 @@ def assemble(base, core, bridge, output):
                 data = data.replace(anchor, anchor + b",\n  @('DxgiX86','SharedFence','false')", 1)
             path.write_bytes(data)
         info['installer_user_preservation']['packaged_sha256'] = package.sha(stage / 'installer/h024/transaction.ps1')
+        tests = stage / 'TEST-SONUCLARI.json'
+        package.write(tests, dict(schema=1, version=VERSION, source_revision=revision, **scope))
+        info['test_report_sha256'] = package.sha(tests)
         labels = stage / 'installer/tr-TR.json'
         labels.write_text(labels.read_text(encoding='utf-8-sig').replace('Lemmylevni 1.1.6', 'Lemmylevni 1.1.7'),
                           encoding='utf-8')
@@ -99,9 +108,48 @@ def assemble(base, core, bridge, output):
         stage.rename(output)
 
 
+def write_update(base, stage, archive):
+    """Write only explicitly covered project files and the installer seals."""
+    allowed = set(package.ROUTES.values()) - {package.NR_RUNTIME}
+    allowed.update({
+        '1.1.7-OKU.md', 'OKU-BENI.md', 'KULLANIM.md', 'SOURCE_REVISION.txt', 'BUILD-INFO.json', 'TEST-SONUCLARI.json',
+        'installer/components.json', 'installer/tr-TR.json', 'installer/release-manifest.json',
+        'installer/critical-files.txt', 'installer/runtime-files.txt',
+        *(f'installer/h024/{name}' for name in (
+            'payload.json', 'layout.ps1', 'transaction.ps1', 'components.ps1', 'v156-metadata.ps1', 'diagnostics.ps1')),
+    })
+    entries = []
+    for path in sorted(stage.rglob('*')):
+        if not path.is_file():
+            continue
+        key = path.relative_to(stage).as_posix()
+        prior = base / key
+        if not prior.is_file() or package.sha(prior) != package.sha(path):
+            package.require(key in allowed, 'unexpected update path: ' + key)
+            entries.append((key, path))
+    instructions = (
+        'Lemmylevni 1.1.7 deneysel güncellemesi\n\n'
+        '1. Lemmylevni 1.1.6 Tam-1 ve Tam-2-Ekler arşivlerini aynı boş klasöre çıkarın.\n'
+        '2. Bu arşivdeki Lemmylevni-1.1.6-Tam klasörünü aynı konuma çıkarıp dosyaları değiştirin.\n'
+        '3. Oyun kapalıyken güncellenen klasördeki KUR.bat dosyasını çalıştırın.\n'
+    )
+    with zipfile.ZipFile(archive, 'x', compression=zipfile.ZIP_DEFLATED) as out:
+        out.writestr('GUNCELLEME-OKU.txt', instructions)
+        for key, path in entries:
+            out.write(path, 'Lemmylevni-1.1.6-Tam/' + key)
+    with zipfile.ZipFile(archive) as out:
+        package.require(out.testzip() is None, 'update archive integrity check failed')
+        for key, path in entries:
+            package.require(package.common.sha_bytes(out.read('Lemmylevni-1.1.6-Tam/' + key)) == package.sha(path),
+                            'update ZIP member differs: ' + key)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('base', 'core', 'bridge', 'output'):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--update-zip", type=Path)
     args = parser.parse_args()
     assemble(args.base.resolve(), args.core.resolve(), args.bridge.resolve(), args.output.resolve())
+    if args.update_zip:
+        write_update(args.base.resolve(), args.output.resolve(), args.update_zip.resolve())
