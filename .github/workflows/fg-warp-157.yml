@@ -1,7 +1,7 @@
 name: Lemmylevni 1.5.7 Windows FG verification
 on:
   push:
-    branches: ['ci/1.5.7-warp']
+    branches: ['ci/1.5.7-warp', 'work/lemmylevni-1.1.7']
     paths:
       - '.github/workflows/fg-warp-157.yml'
       - 'tests/fg_surface_warp157/**'
