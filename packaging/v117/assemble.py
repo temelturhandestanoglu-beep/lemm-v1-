@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Assemble a sealed 1.1.7 candidate from an unpacked, sealed 1.1.6 base."""
 import argparse
+import csv
 import copy
+from collections import Counter
 from pathlib import Path
 import re
 import shutil
@@ -17,6 +19,45 @@ import build as package
 
 VERSION = '1.1.7'
 BASE_MANIFEST = '3339385a9ff0926c9ebdc3457ad57a19f9a0ac277a290ab89cab0e2d1d931f37'
+
+
+def installer_sources(stage):
+    """Return package paths that the shipped installer can copy to a game."""
+    sources = set()
+    catalog = package.read(stage / 'installer/components.json')
+    for component in catalog['components']:
+        for row in component['files']:
+            sources.add(row['source'])
+    runtime = stage / 'installer/runtime-files.txt'
+    for line in runtime.read_text(encoding='utf-8-sig').splitlines():
+        if not line or line.startswith('#'):
+            continue
+        columns = line.split('\t')
+        package.require(len(columns) == 3, 'invalid runtime-files row: ' + line)
+        sources.add(columns[2])
+    return sources
+
+
+def write_inventory(stage, report):
+    """Write R6's full package inventory without changing package bytes."""
+    records = []
+    for path in sorted(stage.rglob('*')):
+        if path.is_file():
+            records.append((path.relative_to(stage).as_posix(), path.stat().st_size, package.sha(path)))
+    copied = installer_sources(stage)
+    package_paths = {row[0] for row in records}
+    package.require(copied <= package_paths, 'installer inventory refers to a missing package file')
+    duplicate_counts = Counter(row[2] for row in records)
+    report.parent.mkdir(parents=True, exist_ok=True)
+    with report.open('x', encoding='utf-8', newline='') as stream:
+        out = csv.writer(stream, dialect='excel-tab', lineterminator='\n')
+        out.writerow(('yol', 'boyut', 'sha256', 'kurucu_kopyalar', 'yinelenen'))
+        for path, size, digest in records:
+            out.writerow((path, size, digest, 'evet' if path in copied else 'hayir',
+                          'yinelenen' if duplicate_counts[digest] > 1 else ''))
+    return {'files': len(records), 'installer_copies': len(copied),
+            'duplicate_files': sum(count for count in duplicate_counts.values() if count > 1),
+            'duplicate_excess': sum(count - 1 for count in duplicate_counts.values() if count > 1)}
 
 
 def assemble(base, core, bridge, output):
@@ -149,7 +190,10 @@ if __name__ == '__main__':
     for name in ('base', 'core', 'bridge', 'output'):
         parser.add_argument(name, type=Path)
     parser.add_argument("--update-zip", type=Path)
+    parser.add_argument("--inventory", type=Path)
     args = parser.parse_args()
     assemble(args.base.resolve(), args.core.resolve(), args.bridge.resolve(), args.output.resolve())
     if args.update_zip:
         write_update(args.base.resolve(), args.output.resolve(), args.update_zip.resolve())
+    if args.inventory:
+        print(write_inventory(args.output.resolve(), args.inventory.resolve()))

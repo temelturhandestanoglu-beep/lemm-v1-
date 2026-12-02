@@ -77,11 +77,14 @@ jobs:
           bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"
           candidate="$RUNNER_TEMP/Lemmylevni-1.1.7-Tam"
           update="$RUNNER_TEMP/Lemmylevni-1.1.7-Guncelleme.zip"
+          inventory="$RUNNER_TEMP/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv"
+          python3 tests/test_package_inventory117.py
           python3 packaging/v117/assemble.py "$base/Lemmylevni-1.1.6-Tam" "$RUNNER_TEMP/build" \
-            "$RUNNER_TEMP/bridge" "$candidate" --update-zip "$update"
+            "$RUNNER_TEMP/bridge" "$candidate" --update-zip "$update" --inventory "$inventory"
           "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
           ASAN_OPTIONS=detect_leaks=0 python3 tests/test_mochi_manifest116.py --package "$candidate" --out "$RUNNER_TEMP/mochi-manifest"
-          (cd "$RUNNER_TEMP" && sha256sum Lemmylevni-1.1.7-Guncelleme.zip > Lemmylevni-1.1.7-SHA256SUMS.txt)
+          (cd "$RUNNER_TEMP" && sha256sum Lemmylevni-1.1.7-Guncelleme.zip \
+            Lemmylevni-1.1.7-DOSYA-LISTESI.tsv > Lemmylevni-1.1.7-SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
         with:
@@ -89,6 +92,7 @@ jobs:
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/Lemmylevni-1.1.7-Guncelleme.zip
+            ${{ runner.temp }}/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv
             ${{ runner.temp }}/Lemmylevni-1.1.7-SHA256SUMS.txt
       - name: Taslak surume yukle (indirilebilsin diye)
         if: success() && github.ref != 'refs/heads/work/lemmylevni-1.1.7'
