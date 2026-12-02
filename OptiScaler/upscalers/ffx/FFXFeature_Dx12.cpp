@@ -532,6 +532,9 @@ bool FFXFeatureDx12::EvaluateInternal(ID3D12GraphicsCommandList* InCommandList, 
     // Apply the gap only after AE consumed the game's reset flag. Its exposure
     // recurrence remains continuous while the skipped SDK history is restarted.
     params.reset = params.reset || _aeFallbackGap104;
+    if (_int8Color)
+        if (auto* sanitized = _int8Color->Dispatch(InCommandList, paramColor))
+            params.color = ffxApiGetResourceDX12(sanitized, FFX_API_RESOURCE_STATE_COMPUTE_READ);
     auto result = FfxApiProxy::D3D12_Dispatch(&_context, &params.header);
     if (probe.sampled && probe.list == InCommandList)
     {
@@ -641,6 +644,11 @@ bool FFXFeatureDx12::InitFFX(const NVSDK_NGX_Parameter* InParameters)
                 return false;
             }
         }
+
+        const auto model = FSR4Models::ActiveModel(FfxApiProxy::UpscalerModule(override.versionId));
+        if (Version().major >= 4 &&
+            (model == FSR4Model::INT8 || model == FSR4Model::INT8_2 || model == FSR4Model::INT8Lite))
+            _int8Color = std::make_unique<PositiveInfinityDx12>(Device);
 
         _name = "FSR";
     }

@@ -5,11 +5,13 @@
 #include "dx12/ffx_api_dx12.h"
 #include "proxies/FfxApi_Proxy.h"
 #include <shaders/auto_exposure/AE_Dx12.h>
+#include <shaders/color_sanitize/PositiveInfinity_Dx12.h>
 
 class FFXFeatureDx12 : public FFXFeature, public IFeature_Dx12
 {
   private:
     std::unique_ptr<AE_Dx12> _autoExposure;
+    std::unique_ptr<PositiveInfinityDx12> _int8Color;
     bool _customAutoExposure = false;
     // A skipped SDK dispatch needs its history reset; AE keeps its own recurrence.
     bool _aeFallbackGap104 = false;
