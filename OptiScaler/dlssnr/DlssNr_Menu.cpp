@@ -551,7 +551,10 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
 {
     const bool unlock = config->MochizukiRenoUnlockPasses.value_or_default();
     const auto shown = [&](std::string_view key, int group)
-    { return only.empty() ? group == wanted && key != skip : key == only; };
+    {
+        return key != "MochizukiRenoUnlockPasses" &&
+               (only.empty() ? group == wanted && key != skip : key == only);
+    };
     const auto rebuilds = [](std::string_view key)
     { return key == "MochizukiRenoResolutionScale" || key == "MochizukiRenoLinearUnitNits"; };
 #define MZR_F(name, def, lo, hi, group, label, member, help)                                                           \
@@ -566,8 +569,12 @@ static void MochizukiRenoGroup(Config* config, int wanted, std::string_view only
 #define MZR_U(name, def, lo, hi, group, label, member, help)                                                           \
     if (shown(#name, group))                                                                                           \
     {                                                                                                                  \
-        int v = int(std::min(config->name.value_or_default(), uint32_t(hi)));                                          \
-        const int top = std::string_view(#name) == "MochizukiRenoPasses" && !unlock ? 4 : hi;                          \
+        const bool passCount = std::string_view(#name) == "MochizukiRenoPasses";                                    \
+        const auto configured = config->name.value_or_default();                                                    \
+        const int top = passCount ? 4 : hi;                                                                         \
+        if (passCount && unlock && configured > 4)                                                                  \
+            ImGui::TextColored(ImVec4(1.f, 0.8f, 0.f, 1.f), "INI'de %u geçiş ayarlı", configured);                  \
+        int v = int(std::min(configured, uint32_t(top)));                                                           \
         if (RenoChoice(#name, label, &v, lo, top))                                                                     \
             config->name = uint32_t(std::clamp(v, int(lo), top));                                                      \
         HelpMarker(help);                                                                                              \
