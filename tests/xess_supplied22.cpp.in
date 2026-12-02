@@ -65,6 +65,7 @@ struct ID3D11DeviceContext:IUnknown{};
 struct ID3D11Device { ID3D11DeviceContext ctx; void GetImmediateContext(ID3D11DeviceContext** out){ctx.AddRef();*out=&ctx;} };
 struct ID3D12Device: IUnknown {
     IUnknown* canonical=this;
+    unsigned GetAdapterLuid() const { return 0; }
     int QueryInterface(IUnknown** out){*out=canonical;canonical->AddRef();return 0;}
 };
 struct ID3D12DeviceChild {
@@ -94,7 +95,8 @@ struct xess_vk_execute_params_t:xess_d3d12_execute_params_t{
 };
 using xess_d3d11_execute_params_t=xess_d3d12_execute_params_t;
 enum class ApiUpscalerInput {XeSS_DX12,XeSS_DX11,XeSS_VK,DLSS_DX12,DLSS_DX11,DLSS_VK};
-enum class Upscaler {Reset,FSR21,DLSS,DLSSD,FSR_RR};
+enum class Upscaler {Reset,FSR21,DLSS,DLSSD,FSR_RR,OpenSr,FFX};
+namespace OpenSr { bool Usable(unsigned) { return false; } void Block(const char*) {} }
 enum API {DX12}; enum class FGNvngxReplacement {None,Daniel}; enum class FGInput {Upscaler,FSRFG};
 enum class VendorId {Nvidia,Other};
 enum class GameQuirk {FSRFGHudlessMismatchFixup,CyberpunkHudlessState};

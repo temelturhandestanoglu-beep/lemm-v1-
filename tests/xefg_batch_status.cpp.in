@@ -100,6 +100,7 @@ struct XeFG_Dx12:IFGFeature_Dx12 {
     xefg::FrameKey _preparedFrame{};
     bool _presentPrepared=true,_generationOff=false,_admissionSuppressed=false,_swapChainContextReady=true;
     int accepted=2;
+    std::atomic<uint64_t> _presentedInterpolations{0};
     std::atomic<unsigned> _lastPresentedFrames=0;
     xefg::DynamicSamples _dynamicSamples;
     xefg::PresentObservation observation;

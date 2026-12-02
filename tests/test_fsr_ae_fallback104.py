@@ -26,8 +26,9 @@ unit=r'''
 #define LOG_ERROR(...) ((void)0)
 constexpr int FFX_API_RESOURCE_STATE_COMPUTE_READ=1,FFX_API_RETURN_OK=0,FFX_API_RETURN_ERROR_RUNTIME_ERROR=1,NVSDK_NGX_Parameter_Reset=0;
 int ffxApiGetResourceDX12(int resource,int){return resource;}
+int ffxApiGetResourceDX12(const int* resource,int){return *resource;}
 struct Parameters {bool reset=false;int Get(int,unsigned* value){*value=reset?1:0;return 0;}};
-struct DispatchParams {int header=0;struct {unsigned width=64,height=32;} renderSize;float preExposure=1,frameTimeDelta=16;bool reset=false;int exposure=0;};
+struct DispatchParams {int header=0;struct {unsigned width=64,height=32;} renderSize;float preExposure=1,frameTimeDelta=16;bool reset=false;int exposure=0,color=0;};
 struct Context {DispatchParams* params=nullptr;int result=FFX_API_RETURN_OK;std::vector<bool> resets;};
 namespace FfxApiProxy {int D3D12_Dispatch(Context** context,int* header){auto& c=**context;assert(header==&c.params->header);c.resets.push_back(c.params->reset);return c.result;}}
 namespace DlssNr::Backend::LmxxfProbe {struct Evidence {bool sampled=false;int list=0;};Evidence& CurrentEvidence(){static Evidence p;return p;}}
@@ -36,7 +37,8 @@ struct Helper {bool ae=false,fallback=true;int copied=0;std::vector<bool> resets
  bool Dispatch(int,int,unsigned,unsigned,float,float,bool reset){resets.push_back(reset);return ae;}
  bool Fallback(int,int,int,unsigned,unsigned){if(fallback)++copied;return fallback;}
  int Exposure(){return 7;}};
-struct Harness {Helper helper;Helper* _autoExposure=&helper;bool _customAutoExposure=true;int _frameCount=0;
+struct Int8Color { int* Dispatch(int,int) { return nullptr; } };
+struct Harness {Int8Color* _int8Color=nullptr;Helper helper;Helper* _autoExposure=&helper;bool _customAutoExposure=true;int _frameCount=0;
  @MEMBER@
  int InCommandList=1,paramColor=2,paramOutput=3,restores=0;DispatchParams params;Context context;Context* _context=&context;
  Parameters parameters;Parameters* InParameters=&parameters;struct {unsigned Id=0;} handle;auto* Handle(){return &handle;}

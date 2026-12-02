@@ -36,7 +36,7 @@ enum {XEFG_SWAPCHAIN_RV_UNTIL_NEXT_PRESENT=0,XEFG_SWAPCHAIN_RV_ONLY_NOW=1,
       XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA=1};
 using xefg_swapchain_result_t=int;
 constexpr int XEFG_SWAPCHAIN_RESULT_SUCCESS=0;
-struct xefg_swapchain_present_status_t {unsigned framesPresented=2;int frameGenResult=0;};
+struct xefg_swapchain_present_status_t {unsigned framesPresented=2;int frameGenResult=0;unsigned isFrameGenEnabled=1;};
 struct FeatureVersion {int a,b,c;auto operator<=>(const FeatureVersion&)const=default;};
 using feature_version=FeatureVersion;
 struct Setting {bool value=false;bool value_or_default()const{return value;}};
@@ -73,6 +73,7 @@ struct XeFG_Dx12 {
     std::map<FG_ResourceType,Dx12Resource> _frameResources[BUFFER_COUNT];
     std::map<FG_ResourceType,bool> _resourceReady[BUFFER_COUNT];
     bool _noUi[BUFFER_COUNT]{},_noHudless[BUFFER_COUNT]{};
+    std::atomic<uint64_t> _presentedInterpolations{0};
     std::atomic<unsigned> _lastPresentedFrames{0};
     ID3D12CommandQueue* _applicationCommandQueue103=nullptr;
     ID3D12CommandQueue* _gameCommandQueue=nullptr;

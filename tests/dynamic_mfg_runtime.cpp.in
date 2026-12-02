@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include "framegen/xefg/XeFG_DynamicSamples.h"
 #include "framegen/xefg/XeFGFrameAdmission.h"
+#include "framegen/xefg/XeFGMemoryTelemetry.h"
 #include "framegen/xefg/XeFG_DynamicCount.h"
 #include "framegen/xefg/XeFG_DynamicCap.h"
 #include "telemetry/MfgTelemetry.h"
@@ -50,6 +51,8 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12 {
     bool _capacityReady=true,_swapChainContextReady=true;
     int _framesToInterpolate=5;
     std::atomic<int> _publishedCapacity{5},_requestedInterpolations{5},_acceptedInterpolations{5};
+    xefg::MemoryTelemetry _memoryTelemetry;
+    std::atomic<uint64_t> _presentedInterpolations{0};
     std::atomic<unsigned> _lastPresentedFrames{0};
     double _dynamicLogMs=0;
     xefg::DynamicSamples _dynamicSamples;
