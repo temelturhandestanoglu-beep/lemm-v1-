@@ -3,14 +3,14 @@
 Lemmylevni: OptiScaler çatalı + Mochizuki NR + Daniel (NeuralHub) NR/MFG + XeMFG + ANR FG + F5 hareket motoru.
 Paketler kişisel kullanım içindir (bkz. "Dağıtım"). Bu dal yalnızca depo rehberidir; derlenebilir kaynak `kaynak/*` dallarındadır.
 
-**Hızlı erişim:** [Güncel kaynak](../../tree/kaynak/1.1.6) · [1.1.6 yayını](../../releases/tag/lemmylevni-1.1.6) · [Ajan çalışma rehberi](AGENTS.md) · [Dal envanteri](DAL-ENVANTERI.md)
+**Hızlı erişim:** [Güncel kaynak](https://github.com/temelturhandestanoglu-beep/lemm-v1-/tree/kaynak/1.1.6) · [1.1.6 yayını](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.6) · [Ajan çalışma rehberi](AGENTS.md) · [Dal envanteri](DAL-ENVANTERI.md)
 
 ## Güncel sürüm: 1.1.6 (deneysel ön sürüm, oyunda test edilmedi)
 
 | Ne | Nerede |
 |---|---|
 | Tam kaynak (normal git geçmişi, 1.1.5 üstüne 51 commit) | dal **`kaynak/1.1.6`** — commit `401258c262274875673f86e016c39757b64eed04` |
-| Paket | [GitHub yayını](../../releases/tag/lemmylevni-1.1.6) 1 Aralık 2026 tarihinde açıldı; iki ZIP içeriyor (`Lemmylevni-1.1.6-Tam-1.zip`, `Lemmylevni-1.1.6-Tam-2-Ekler.zip`; aynı klasöre çıkarılır). GitHub ön sürüm işareti kapalı olsa da teknik durum deneysel; oyun doğrulaması yok. Yayın hedefi `ana`; kaynak kimliği için yukarıdaki sabit commit esas alınır. |
+| Paket | [GitHub yayını](https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.6) 1 Aralık 2026 tarihinde açıldı; iki ZIP içeriyor (`Lemmylevni-1.1.6-Tam-1.zip`, `Lemmylevni-1.1.6-Tam-2-Ekler.zip`; aynı klasöre çıkarılır). GitHub ön sürüm işareti kapalı olsa da teknik durum deneysel; oyun doğrulaması yok. Yayın hedefi `ana`; kaynak kimliği için yukarıdaki sabit commit esas alınır. |
 | Çalışma dalları | `work/lemmylevni-1.1.6` (`8d38652b`, A3'e kadar), `claude/1.1.6-a4-dogrulama` (= `kaynak/1.1.6`), yedek yamalar `work/lemmylevni-1.1.6-yamalar` |
 | CI (401258c2) | 53 grup birim testi, 1.1.6 madde testleri, OptiScaler.dll derlemesi: geçti |
 
