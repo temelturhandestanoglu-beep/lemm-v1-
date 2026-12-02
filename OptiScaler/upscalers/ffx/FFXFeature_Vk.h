@@ -5,6 +5,7 @@
 #include "vk/ffx_api_vk.h"
 #include <proxies/FfxApi_Proxy.h>
 #include <shaders/velocity_convert/VC_Vk.h>
+#include "nvsdk_ngx_vk.h"
 
 class FFXFeatureVk : public FFXFeature, public IFeature_Vk
 {
@@ -16,6 +17,9 @@ class FFXFeatureVk : public FFXFeature, public IFeature_Vk
 
     // Last logged inputs of the driver provided FSR 4
     std::string _lastFsr4Inputs;
+    std::optional<FSR4Model> _nativeModel;
+    bool _int8ColorFallbackLogged = false;
+    VkImage SanitizeInt8Color(VkCommandBuffer cmd, const NVSDK_NGX_Resource_VK* color);
 
   protected:
     bool InitFFX(const NVSDK_NGX_Parameter* InParameters);

@@ -6653,7 +6653,14 @@ VkResult Vulkan_wDx12::hk_vkBeginCommandBuffer(VkCommandBuffer commandBuffer,
     LOG_DEBUG("commandBuffer: {:X}", (size_t) commandBuffer);
 #endif
 
-    return o_vkBeginCommandBuffer(commandBuffer, pBeginInfo);
+    const auto result = o_vkBeginCommandBuffer(commandBuffer, pBeginInfo);
+    if (result == VK_SUCCESS)
+    {
+        cmdBufferStateTracker.RetireNativeRecording(commandBuffer);
+        if (pBeginInfo)
+            cmdBufferStateTracker.NativeRecordingBegan(commandBuffer, pBeginInfo->flags);
+    }
+    return result;
 }
 
 VkResult Vulkan_wDx12::hk_vkEndCommandBuffer(VkCommandBuffer commandBuffer)
@@ -6688,7 +6695,10 @@ VkResult Vulkan_wDx12::hk_vkResetCommandBuffer(VkCommandBuffer commandBuffer, Vk
     if (GetVirtualCommandBuffer(commandBuffer) == VK_NULL_HANDLE)
         cmdBufferStateTracker.OnReset(commandBuffer);
 
-    return o_vkResetCommandBuffer(commandBuffer, flags);
+    const auto result = o_vkResetCommandBuffer(commandBuffer, flags);
+    if (result == VK_SUCCESS)
+        cmdBufferStateTracker.RetireNativeRecording(commandBuffer);
+    return result;
 }
 
 void Vulkan_wDx12::hk_vkFreeCommandBuffers(VkDevice device, VkCommandPool commandPool, uint32_t commandBufferCount,
@@ -6704,6 +6714,8 @@ void Vulkan_wDx12::hk_vkFreeCommandBuffers(VkDevice device, VkCommandPool comman
 
     // Call original function
     o_vkFreeCommandBuffers(device, commandPool, commandBufferCount, pCommandBuffers);
+    for (uint32_t i = 0; i < commandBufferCount; ++i)
+        cmdBufferStateTracker.RetireNativeRecording(pCommandBuffers[i]);
 }
 
 VkResult Vulkan_wDx12::hk_vkAllocateCommandBuffers(VkDevice device, const VkCommandBufferAllocateInfo* pAllocateInfo,
@@ -6749,6 +6761,7 @@ void Vulkan_wDx12::hk_vkDestroyCommandPool(VkDevice device, VkCommandPool comman
 #endif
 
     // Notify state tracker about pool destruction
+    cmdBufferStateTracker.RetireNativePool(commandPool);
     cmdBufferStateTracker.OnDestroyPool(commandPool);
 
     {
@@ -6769,7 +6782,10 @@ VkResult Vulkan_wDx12::hk_vkResetCommandPool(VkDevice device, VkCommandPool comm
     cmdBufferStateTracker.OnResetPool(commandPool);
 
     // Call original function
-    return o_vkResetCommandPool(device, commandPool, flags);
+    const auto result = o_vkResetCommandPool(device, commandPool, flags);
+    if (result == VK_SUCCESS)
+        cmdBufferStateTracker.RetireNativePool(commandPool);
+    return result;
 }
 
 // vulkan-1.dll exports Hook detours to the same hooks GetAddress hands out

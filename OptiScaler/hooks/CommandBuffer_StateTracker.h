@@ -1103,6 +1103,72 @@ class CommandBufferStateTracker
         _hasCachedFns = true;
     }
 
+    // A recording may retain a private native FFX resource until Vulkan
+    // confirms that the command buffer can no longer be submitted.
+    void NativeRecordingBegan(VkCommandBuffer cmd, VkCommandBufferUsageFlags flags)
+    {
+        std::unique_lock lock(_statesMapMutex);
+        if (_cmdBufferToPool.contains(cmd))
+            _nativeRecordingFlags[cmd] = flags;
+    }
+
+    bool RetainNativeRecording(VkCommandBuffer cmd, const std::shared_ptr<void>& resource)
+    {
+        std::unique_lock lock(_statesMapMutex, std::try_to_lock);
+        if (!lock)
+            return false;
+        const auto flags = _nativeRecordingFlags.find(cmd);
+        const auto pool = _cmdBufferToPool.find(cmd);
+        const auto level = _cmdBufferLevels.find(cmd);
+        if (flags == _nativeRecordingFlags.end() || pool == _cmdBufferToPool.end() ||
+            level == _cmdBufferLevels.end() || level->second != VK_COMMAND_BUFFER_LEVEL_PRIMARY ||
+            (flags->second & VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT))
+            return false;
+
+        NativeRecording* available = nullptr;
+        for (auto& use : _nativeRecordings)
+        {
+            if (use.command == cmd)
+                return false;
+            if (!use.resource && !available)
+                available = &use;
+        }
+        if (!available)
+            return false;
+        *available = { cmd, pool->second, resource };
+        return true;
+    }
+
+    void RetireNativeRecording(VkCommandBuffer cmd)
+    {
+        std::shared_ptr<void> retired;
+        {
+            std::unique_lock lock(_statesMapMutex);
+            _nativeRecordingFlags.erase(cmd);
+            for (auto& use : _nativeRecordings)
+                if (use.command == cmd)
+                {
+                    retired = std::move(use.resource);
+                    use = {};
+                    break;
+                }
+        }
+    }
+
+    void RetireNativePool(VkCommandPool pool)
+    {
+        std::array<NativeRecording, 8> retired;
+        {
+            std::unique_lock lock(_statesMapMutex);
+            for (const auto& [cmd, owner] : _cmdBufferToPool)
+                if (owner == pool)
+                    _nativeRecordingFlags.erase(cmd);
+            for (size_t i = 0; i < _nativeRecordings.size(); ++i)
+                if (_nativeRecordings[i].pool == pool)
+                    retired[i] = std::exchange(_nativeRecordings[i], {});
+        }
+    }
+
     std::optional<uint32_t> GetCommandBufferQueueFamily(VkCommandBuffer cmd) const
     {
         // Phase 1: Get pool handle (only _statesMapMutex)
@@ -1805,6 +1871,15 @@ class CommandBufferStateTracker
     // Per-pool epoch tracking for accurate invalidation
     std::unordered_map<VkCommandBuffer, VkCommandPool> _cmdBufferToPool;
     std::unordered_map<VkCommandBuffer, VkCommandBufferLevel> _cmdBufferLevels;
+    struct NativeRecording
+    {
+        VkCommandBuffer command = VK_NULL_HANDLE;
+        VkCommandPool pool = VK_NULL_HANDLE;
+        std::shared_ptr<void> resource;
+    };
+    std::array<NativeRecording, 8> _nativeRecordings;
+    std::unordered_map<VkCommandBuffer, VkCommandBufferUsageFlags> _nativeRecordingFlags;
+
     std::unordered_map<VkCommandPool, uint32_t> _poolToQueueFamily;
     std::unordered_map<VkCommandPool, std::shared_ptr<std::atomic<uint64_t>>> _poolEpochs;
     std::atomic<uint64_t> _globalEpochCounter { 1 };

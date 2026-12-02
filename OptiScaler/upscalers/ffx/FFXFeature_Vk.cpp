@@ -1,4 +1,7 @@
 #include <pch.h>
+#include <shaders/color_sanitize/PositiveInfinity_Vk.h>
+#include <hooks/VulkanwDx12_Hooks.h>
+#include <pch.h>
 #include <Config.h>
 #include <Util.h>
 #include <proxies/FfxApi_Proxy.h>
@@ -258,6 +261,9 @@ bool FFXFeatureVk::InitFFX(const NVSDK_NGX_Parameter* InParameters)
     _name = "FSR";
     parse_version(version);
 
+    _nativeModel.reset();
+    if (FSR4DriverProviderVk::IsAvailable() && _ffx == FSR4DriverProviderVk::Module())
+        _nativeModel = FSR4Models::ActiveModel(_ffx->dll);
     SetInit(true);
 
     return true;
@@ -271,6 +277,37 @@ bool FFXFeatureVk::InitInternal(VkCommandBuffer InCmdList, NVSDK_NGX_Parameter* 
         return true;
 
     return InitFFX(InParameters);
+}
+
+VkImage FFXFeatureVk::SanitizeInt8Color(VkCommandBuffer cmd, const NVSDK_NGX_Resource_VK* color)
+{
+    if (!_nativeModel || (*_nativeModel != FSR4Model::INT8 && *_nativeModel != FSR4Model::INT8_2 &&
+                         *_nativeModel != FSR4Model::INT8Lite))
+        return VK_NULL_HANDLE;
+
+    const auto& view = color->Resource.ImageViewInfo;
+    const auto& range = view.SubresourceRange;
+    // Keep original view/layout semantics. The native FFX sampled route
+    // already requires shader-read layout and a compatible sampled view.
+    if (Device && PhysicalDevice && cmd && color->Type == NVSDK_NGX_RESOURCE_VK_TYPE_VK_IMAGEVIEW &&
+        !color->ReadWrite && view.ImageView && view.Width && view.Height &&
+        range.aspectMask == VK_IMAGE_ASPECT_COLOR_BIT && range.baseMipLevel == 0 && range.baseArrayLayer == 0 &&
+        range.levelCount == 1 && range.layerCount == 1 &&
+        (view.Format == VK_FORMAT_R16G16B16A16_SFLOAT || view.Format == VK_FORMAT_R32G32B32A32_SFLOAT))
+    {
+        auto& tracker = Vulkan_wDx12::cmdBufferStateTracker;
+        auto retained = std::make_shared<PositiveInfinityVk>(Device, PhysicalDevice);
+        if (tracker.RetainNativeRecording(cmd, retained) &&
+            retained->Record(cmd, view.ImageView, view.Format, {view.Width, view.Height}))
+            return retained->GetImage();
+    }
+
+    if (!_int8ColorFallbackLogged)
+    {
+        _int8ColorFallbackLogged = true;
+        LOG_WARN("Vulkan FSR4 INT8: renk temizliği için biçim veya kayıt sahipliği doğrulanamadı");
+    }
+    return VK_NULL_HANDLE;
 }
 
 bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Parameter* InParameters)
@@ -650,6 +687,9 @@ bool FFXFeatureVk::EvaluateInternal(VkCommandBuffer InCmdBuffer, NVSDK_NGX_Param
     }
 
     LOG_DEBUG("Dispatch!!");
+    if (const auto sanitized = SanitizeInt8Color(InCmdBuffer, paramColor))
+        params.color = ffxApiGetResourceVK(sanitized, ffxApiGetImageResourceDescriptionVKLocal(paramColor),
+                                           FFX_API_RESOURCE_STATE_COMPUTE_READ);
     auto result = _ffx->Dispatch(&_context, &params.header);
 
     if (result != FFX_API_RETURN_OK)

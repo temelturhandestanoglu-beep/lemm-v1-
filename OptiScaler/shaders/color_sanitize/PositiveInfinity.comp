@@ -1,0 +1,21 @@
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(set=0, binding=0) uniform texture2D inputColor;
+#if OUTPUT_BITS == 16
+layout(rgba16f, set=0, binding=1) uniform writeonly image2D outputColor;
+#else
+layout(rgba32f, set=0, binding=1) uniform writeonly image2D outputColor;
+#endif
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, imageSize(outputColor))))
+        return;
+    vec4 color = texelFetch(inputColor, pixel, 0);
+    for (int channel = 0; channel < 4; ++channel)
+        if (floatBitsToUint(color[channel]) == 0x7f800000u)
+            color[channel] = 65504.0;
+    imageStore(outputColor, pixel, color);
+}
