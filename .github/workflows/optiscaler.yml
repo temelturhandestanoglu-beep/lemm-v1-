@@ -105,17 +105,8 @@ jobs:
             echo "$tag zaten var; yeniden yayımlanmadı."
             exit 0
           fi
-          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
-          Lemmylevni 1.1.7 RC1, 1.1.6 tam paketinin üzerine uygulanan deneysel güncellemedir.
-
-          - Kaynak, çekirdek ve x86/x64 köprüler aynı committen temiz derlendi.
-          - Mühür, bileşen kataloğu, kurucu ön denetimi ve Mochizuki manifest kontrolleri geçti.
-          - R6 dosya listesi bütün paket yollarını, boyutları, SHA-256 değerlerini, kurucu kapsamını ve yinelenen içerikleri gösterir.
-          - Fiziksel RX 9070 XT ve gerçek oyun kabulü yapılmadı; bu nedenle kararlı sürüm değildir.
-          - Arşiv kapalı üçüncü taraf eklerini içermez. Kurulum için 1.1.6 Tam-1 ve Tam-2-Ekler gerekir.
-          EOF
           gh release create "$tag" -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
-            --title 'Lemmylevni 1.1.7 RC1' --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --title 'Lemmylevni 1.1.7 RC1' --notes-file packaging/v117/RC1.md \
             "$RUNNER_TEMP/Lemmylevni-1.1.7-Guncelleme.zip" \
             "$RUNNER_TEMP/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv" \
             "$RUNNER_TEMP/Lemmylevni-1.1.7-SHA256SUMS.txt"
