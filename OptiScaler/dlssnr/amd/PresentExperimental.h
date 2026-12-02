@@ -1220,7 +1220,7 @@ struct Context
                    D3D12_RESOURCE_STATE_COMMON);
         return valid;
     }
-    bool ReadSceneCut(bool consume = true, bool currentOnly = false)
+    bool ReadSceneCut(bool consume = true)
     {
         GuideProgress::Scope progress(GuideDetail::FfxReadback);
         if (!sceneReadbackPending)
@@ -1236,7 +1236,7 @@ struct Context
         flowScdReadback->Unmap(0, &written);
         // FidelityFX IsSceneChanged suppresses motion for the low four history bits
         // in slot 1, including the three frames after the score in slot 0 falls.
-        return currentOnly ? xefg::CurrentFfxCut(scd[1]) : (scd[1] & 0xfu) != 0;
+        return xefg::CurrentFfxCut(scd[1]);
     }
     void QueueSceneCut()
     {
@@ -2723,7 +2723,7 @@ struct Context
             f5Observed.producer={guideCompletion.fence,guideCompletion.value};
             if (motionSubmissionProven && !stopped && f5Observed.producer.Reached(serial))
             {
-                const bool freshCut = !usingNative && (useF5 ? GuideProgress::Call(GuideDetail::F5Readback, [&] { return f5Flow->CurrentSceneCut(lastGuideFrame,&f5Observed.producer); }) : ReadSceneCut(false,true));
+                const bool freshCut = !usingNative && (useF5 ? GuideProgress::Call(GuideDetail::F5Readback, [&] { return f5Flow->CurrentSceneCut(lastGuideFrame,&f5Observed.producer); }) : ReadSceneCut(false));
                 currentSceneCut=freshCut;
                 if(freshCut && LegacyGuideSafety::Valid(submittedGuideFrame) && submittedGuideFrame.serial==serial)
                     currentCut={submittedGuideFrame.source,submittedGuideFrame.epoch,submittedGuideFrame.serial};
