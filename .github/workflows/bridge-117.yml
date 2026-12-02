@@ -1,0 +1,51 @@
+name: Lemmylevni 1.1.7 bridge
+on:
+  push:
+    branches: [work/lemmylevni-1.1.7]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: ${{ runner.temp }}/tools
+          key: lemmylevni-tools-${{ hashFiles('packaging/toolchain/locks/**') }}-v1
+      - name: Restore pinned Windows toolchain
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          tools="$RUNNER_TEMP/tools"
+          python3 packaging/toolchain/bootstrap-pinned.py --out "$tools"
+          "$tools/windows-cross/xwin-0.10.0-x86_64-unknown-linux-musl/xwin" \
+            --accept-license --arch x86,x86_64 \
+            --manifest "$tools/bootstrap-evidence/vs-manifest-17.14.44.json" \
+            --cache-dir "$RUNNER_TEMP/xwin-cache" --http-retry 2 --timeout 120s splat \
+            --output "$tools/windows-cross/msvc"
+      - name: Run focused CPU regressions
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          python3 tests/test_game_fence115.py --out "$RUNNER_TEMP/fence"
+          python3 tests/test_amd_replacements117.py
+          python3 tests/test_backend_migration117.py
+      - name: Build bridge
+        run: |
+          bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"
+          cd "$RUNNER_TEMP/bridge"
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lemmylevni-1.1.7-bridge-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/bridge/SHA256SUMS
+            ${{ runner.temp }}/bridge/*/*.dll
+            ${{ runner.temp }}/bridge/host/OptiScalerDx9Host.exe
+            ${{ runner.temp }}/bridge/*/build-result.json

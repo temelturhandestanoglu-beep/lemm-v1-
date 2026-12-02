@@ -247,10 +247,11 @@ def stage_anr_assets(tree, catalog, lock, assets):
     section['version'] = lock['artifact']['version']
 
 
-def replace_binaries(tree, catalog, info, replacements, revision):
-    require(set(replacements) == set(ROUTES), 'all six rebuilt binary roles are required')
+def replace_binaries(tree, catalog, info, replacements, revision, *, keep_nr_runtime=False):
+    routes = {role: path for role, path in ROUTES.items() if not (keep_nr_runtime and role == 'nr-runtime')}
+    require(set(replacements) == set(routes), 'rebuilt binary role inventory differs')
     rows = {}
-    for role, relative in ROUTES.items():
+    for role, relative in routes.items():
         found = [(component, row) for component in catalog['components'] for row in component['files']
                  if row['source'] == relative]
         require(len(found) == 1, 'rebuilt catalog role missing or duplicated: ' + role)
@@ -266,7 +267,7 @@ def replace_binaries(tree, catalog, info, replacements, revision):
     refresh_proxy_pins(tree / 'installer/h024/layout.ps1',
                        {kind: rows[kind][1]['sha256'] for kind in PROXIES},
                        {kind: replacements[kind][2]['sha256'] for kind in PROXIES})
-    for role, relative in ROUTES.items():
+    for role, relative in routes.items():
         candidate, report, identity = replacements[role]
         component, row = rows[role]
         shutil.copyfile(candidate, tree / relative)
