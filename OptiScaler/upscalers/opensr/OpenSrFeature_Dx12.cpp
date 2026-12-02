@@ -108,6 +108,8 @@ std::vector<std::pair<const char*, std::wstring>> DlssCandidates()
     std::vector<std::pair<const char*, std::wstring>> found;
     const auto add = [&found](const char* source, const std::wstring& path)
     {
+        if (_wcsicmp(std::filesystem::path(path).filename().c_str(), L"nvngx_dlss.dll") != 0)
+            return;
         for (const auto& [_, seen] : found)
             if (_wcsicmp(seen.c_str(), path.c_str()) == 0)
                 return;
@@ -118,10 +120,7 @@ std::vector<std::pair<const char*, std::wstring>> DlssCandidates()
     for (const auto& entry :
          std::filesystem::directory_iterator(Util::DllPath().parent_path() / L"opensr", ec))
     {
-        const auto name = entry.path().filename().wstring();
-        if (entry.is_regular_file(ec) && _wcsnicmp(name.c_str(), L"nvngx_dlss", 10) == 0 &&
-            _wcsicmp(entry.path().extension().c_str(), L".dll") == 0 && _wcsnicmp(name.c_str(), L"nvngx_dlssd", 11) != 0 &&
-            _wcsnicmp(name.c_str(), L"nvngx_dlssg", 11) != 0)
+        if (entry.is_regular_file(ec))
             add("opensr folder", entry.path().wstring());
     }
 

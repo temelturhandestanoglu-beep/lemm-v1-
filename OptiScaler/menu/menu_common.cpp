@@ -1022,7 +1022,8 @@ void MenuCommon::RenderUpscalerCombo(const API api, Upscaler currentUpscaler, co
         if (ImGui::Selectable(label.c_str(), currentUpscaler == entry.upscaler))
         {
             State::Instance().newBackend = entry.upscaler;
-            if (api == API::DX12)
+            if (api == API::DX12 &&
+                (entry.upscaler == Upscaler::OpenSr || config->Dx12Upscaler == Upscaler::OpenSr))
                 config->Dx12Upscaler = entry.upscaler;
 
             // Switching to FFX starts with the newest one
