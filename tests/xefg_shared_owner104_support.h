@@ -87,7 +87,7 @@ struct DLSSG_Dx12:IFGFeature_Dx12 {
 template<class T>struct Setting {T stored{};T value_or_default()const{return stored;}};
 struct Config {
  Setting<bool> FGUseMutexForSwapchain{false},FGDLSSGUseGamesReflexMarkers{false},SimulateWaitableObject{false},
- DlssNrPresent{false},ForceXeLL{false},FGXeFGDynamicMFG{false},ShowFps{false};
+ DlssNrPresent{false},ForceXeLL{false},FGXeFGDynamicMFG{false},ShowFps{false},NrDx12OrderedGuides{false};
  std::optional<bool> ForceVsync;Setting<unsigned> VsyncInterval{1};Setting<float> FramerateLimit{0};
  static Config* Instance(){static Config c;return &c;}
 };
@@ -133,6 +133,7 @@ namespace MenuOverlayDx {
  void DiscardFrameGenerationTiming(){}void FinalImageFrameGen(IDXGISwapChain*,IFGFeature*){}
  void FrameGenerationPresent(){}
 }
+namespace AmdPresentExperimental {struct FinalImageGuideReadScope{explicit FinalImageGuideReadScope(bool){}};}
 namespace DlssNr::Backend {inline bool PresentWorkRequested(){return false;}}
 namespace DlssNr::LegacyFrame {
  struct SourceStamp {std::uintptr_t identity=0;bool operator==(const SourceStamp&)const=default;};
