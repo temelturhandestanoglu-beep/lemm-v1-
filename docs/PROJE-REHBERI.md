@@ -155,7 +155,18 @@ Bu yollar testsiz değiştirilmez:
 ## 13. Güncel kaynak
 
 - Sabit dal: `kaynak/1.1.7`.
-- Commit ve tree SHA'sı: release notunda ve paketteki `SOURCE_REVISION.txt` dosyasında. Paket `BUILD-INFO.json` dosyası `source_tree` alanını da içerir.
+- Commit: `cc654188094b8a3e995bb6cb77f25e6bbf8b73cd`.
+- Tree: `89a3448fdac9dba99a05fe056f77f7797884b811`.
+- Paket SHA-256 değerleri (bağımsız olarak indirildi, `sha256sum -c` ile doğrulandı):
+
+| Dosya | SHA-256 |
+|---|---|
+| `Lemmylevni-1.1.7-Tam.zip` | `f26fb7ce7a43b3c1b470e7ce2e53d607650bb9af56cee0a8236eb9e632eb7ec8` |
+| `Lemmylevni-1.1.7-Kaynak.zip` | `bea5308bfbc7b8ae32a374a8273f0c5f3eade7d89a7bb9a9229710ed89364912` |
+| `1.1.7-OKU.md` | `0c93b75626a989e2aed65b171b2d1016f421b432ad045eeb8bbfb0f169bd4632` |
+| `Lemmylevni-1.1.7-DOSYA-LISTESI.tsv` | `3e8d12100925f280b905a46198c003ad831250ed786492b0f20a7c7639073504` |
+
+- CI kanıtı: run `47011881119`. Tüm işler geçti: derleme, mühür, 4 Windows kurucu yolu, model sahipliği testinin RED/GREEN aşamaları ve taslak release.
 
 ## 14. Sürüm geçmişi
 
