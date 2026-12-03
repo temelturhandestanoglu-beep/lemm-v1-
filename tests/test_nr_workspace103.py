@@ -15,6 +15,7 @@ def workspace_unit():
     for marker, signature in {
         'CURRENT': 'Slot* Current()', 'CONSTCURRENT': 'const Slot* Current()',
         'LIVEJOBS': 'unsigned LiveJobs()', 'HASWORK': 'bool HasWork()',
+        'HANDOVER': 'DlssNr::Backend::Handover::State HandoverState()',
         'TAKE': 'WorkspaceBank TakeWorkspaces()', 'RESTORE': 'void RestoreWorkspaces(',
         'BYTES': 'std::uint64_t WorkspaceBytes()', 'REQUIRED': 'std::uint64_t RequiredBytes(',
         'DESTROY': 'bool DestroyContext(', 'CONTEXT': 'bool EnsureContext(', 'FIT': 'bool Fit(',

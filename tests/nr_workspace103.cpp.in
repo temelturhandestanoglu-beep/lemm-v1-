@@ -1,5 +1,6 @@
 #include "dlssnr/backend/DanielPreparationEvidence.h"
 #include "dlssnr/backend/NrLiveSwitch.h"
+#include "dlssnr/backend/NrHandover.h"
 #include "dlssnr/backend/NrWorkspaceCache.h"
 #include "framegen/lifecycle/FrameBundle.h"
 #include "dlssnr/backend/NrFrameReceipt.h"
@@ -158,7 +159,7 @@ namespace DlssNr::Backend{
 std::atomic<void*> contextOwner{nullptr};
 struct DanielNrBackend{
     struct Impl{
-        bool stopped=false,broken=false,exiting=false,recreate=false;
+        bool stopped=false,broken=false,exiting=false,recreate=false,deviceLost=false;
         bool retired=true,active=false,reset=true,destroyFailed=false,contextDispatchObserved=false;
         PfnFfxCreateContext create=nullptr;PfnFfxDestroyContext destroy=nullptr;PfnFfxDispatch dispatch=nullptr;
         LemmyFfxCopyBindFn bind=nullptr;LemmyFfxCopyObserveFn observe=nullptr;LemmyFfxCopyRetainSourceFn retainSource=nullptr;
@@ -191,6 +192,7 @@ struct DanielNrBackend{
         @CONSTCURRENT@
         @LIVEJOBS@
         @HASWORK@
+        @HANDOVER@
         @TAKE@
         @RESTORE@
         // Fence completion is the controlled boundary. The production readiness
