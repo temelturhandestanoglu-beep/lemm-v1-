@@ -84,8 +84,15 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     paths = {name: (repo / name).read_bytes() for name in PATHS}
     present = paths["OptiScaler/dlssnr/amd/PresentExperimental.h"].decode()
-    cut_start = present.index("        bool currentCutReady=false;")
-    _, cut_end = block_end(present, "        if(orderedFg && useF5 && motionSubmissionProven) {")
+    ordered_block = "        if(orderedFg && useF5 && motionSubmissionProven) {"
+    if ordered_block not in present:
+        # 1.1.7.3: currentCutReady is declared before the completion wait; the DX12 ordered
+        # path reads its cut there, so this F5 cut block excludes it. Same counting body.
+        ordered_block = "        if(orderedFg && useF5 && motionSubmissionProven && !dx12OrderedGuides) {"
+        cut_start = present.index("        // An older completed sample retains its own identity")
+    else:
+        cut_start = present.index("        bool currentCutReady=false;")
+    _, cut_end = block_end(present, ordered_block)
     if cut_end <= cut_start:
         raise ValueError("Cut-admission anchors are out of order")
     cut = present[cut_start:cut_end]

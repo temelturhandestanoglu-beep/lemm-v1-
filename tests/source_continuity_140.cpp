@@ -1,5 +1,6 @@
 #include "FoveationMath.h"
 #include "GuideReadLease.h"
+#include "FinalImageGuideReadScope.h"
 #if __has_include("DanielOutputPolicy.h")
 #include "DanielOutputPolicy.h"
 #endif

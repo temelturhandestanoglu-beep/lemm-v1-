@@ -136,6 +136,8 @@ template<class... Args> static void CutLog(const char*,const Args&...) {++cutLog
 #define LOG_INFO(...) CutLog(__VA_ARGS__)
 struct CutRig {
     bool orderedFg=true,useF5=true,motionSubmissionProven=true,submitCut=true,currentSceneCut=false;
+    bool currentCutReady=false; // 1.1.7.3: declared before the completion wait in production
+    static constexpr bool dx12OrderedGuides=false;
     std::uint64_t serial=9;
     G::FrameStamp lastGuideFrame{{1,2},3,9,1920,1080,{1,9,9,1,0}};
     G::FrameStamp submittedGuideFrame=lastGuideFrame,currentCut{};
