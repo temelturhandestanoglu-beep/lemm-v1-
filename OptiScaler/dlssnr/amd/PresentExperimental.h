@@ -1751,10 +1751,12 @@ struct Context
                         LOG_INFO("NR-CONTINUITY ctx={} source={}/{} size={}x{} format={} calls={} real={} zeroPass={} unknown={} off={} skipped={} maxSkip={} reason={} guideReset={} sourceReset={} foveationReset={} nrOnReset={} sceneCut={} flow={} lastProblemAt={} lastProblem={}",
                             v.context,v.source,v.generation,v.width,v.height,v.format,v.frames,v.real,v.bypass,v.unknown,v.off,v.skipped,v.maxSkipStreak,
                             static_cast<unsigned>(v.outcome),v.guideResets,v.sourceResets,v.foveationResets,v.nrOnResets,v.sceneCuts,v.flowValid,v.lastProblemAt,v.lastProblem.data());
-                        LOG_INFO("NR-TIMING-135 ctx={} cpuUs={} waitUs={} guideUs={} recordUs={} submitUs={} intervalN={} intervalP50Ms={:.3f} intervalP95Ms={:.3f} intervalMaxMs={:.3f} inputAgeKnown={} inputAgeMs={} runtimeFrame={} lastReset={} resetAt={} logDropped={} stageSamples={} cpuMaxUs={} waitMaxUs={} guideMaxUs={} recordMaxUs={} submitMaxUs={} completionWaitUs={} completionWaitMaxUs={} completionWaited={} evidence=CPU-and-fence-wait-not-GPU-duration",
+                        LOG_INFO("NR-TIMING-135 ctx={} cpuUs={} waitUs={} guideUs={} recordUs={} submitUs={} intervalN={} intervalP50Ms={:.3f} intervalP95Ms={:.3f} intervalMaxMs={:.3f} inputAgeKnown={} inputAgeMs={} runtimeFrame={} lastReset={} resetAt={} logDropped={} stageSamples={} cpuMaxUs={} waitMaxUs={} guideMaxUs={} recordMaxUs={} submitMaxUs={} completionWaitUs={} completionWaitMaxUs={} completionWaited={} provider={} guideBudgetMs={} cutDeadline={} evidence=CPU-and-fence-wait-not-GPU-duration",
                             v.context,v.cpuTotalUs,v.waitUs,v.guideUs,v.recordUs,v.submitUs,v.intervalCount,
                             v.intervalP50Ms,v.intervalP95Ms,v.intervalMaxMs,v.resultAgeKnown,v.resultAgeMs,v.resultFrame,
-                            v.lastResetFlags,v.lastResetAt,DroppedLogMessages(),v.stageSamples,v.cpuMaxUs,v.waitMaxUs,v.guideMaxUs,v.recordMaxUs,v.submitMaxUs,v.completionWaitUs,v.completionWaitMaxUs,v.completionWaited);
+                            v.lastResetFlags,v.lastResetAt,DroppedLogMessages(),v.stageSamples,v.cpuMaxUs,v.waitMaxUs,v.guideMaxUs,v.recordMaxUs,v.submitMaxUs,v.completionWaitUs,v.completionWaitMaxUs,v.completionWaited,
+                            owner.usingNative?"native":owner.lastUsesF5?"f5":owner.lastFlowValid?"ffx":"none",
+                            owner.liveGuideBudget,owner.cutDeadline);
                         // FinishExport runs after this guard, so the retained export can
                         // be from an earlier input. Its own identity/time stay explicit.
                         const auto& producer=guideSafetyReport;
