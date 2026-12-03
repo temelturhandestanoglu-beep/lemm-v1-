@@ -82,6 +82,25 @@ def add_opensr(runtime, stage, manifest):
         manifest['runtime'].append(dict(destination=relative, source=source))
 
 
+MODEL_OWNERSHIP = Path(__file__).resolve().parent / 'model-ownership.ps1'
+OWNERSHIP_ANCHOR = b" function Add-H200PrivateTree([string]$Relative){\n"
+OWNERSHIP_STATE = b"function H200-PreserveUserFiles($Snapshot,$Stage,$Layout,$Game,$Map,[string[]]$Roots,$InstalledState=$null){"
+
+
+def add_model_ownership(data):
+    """Let undo drop unchanged installer-generated models; keep every other model."""
+    package.require(data.count(OWNERSHIP_STATE) == 1, 'installed-state preservation signature differs')
+    package.require(data.count(OWNERSHIP_ANCHOR) == 1, 'private-tree preservation anchor differs')
+    package.require(b'model-ownership 1.1.7' not in data, 'model ownership already applied')
+    block = MODEL_OWNERSHIP.read_bytes().replace(b'\r\n', b'\n')
+    package.require(not block.startswith(b'\xef\xbb\xbf') and block.endswith(b'\n'), 'model ownership fragment differs')
+    block = b' # model-ownership 1.1.7\n' + block
+    start = data.index(OWNERSHIP_STATE)
+    anchor = data.index(OWNERSHIP_ANCHOR)
+    package.require(start < anchor, 'private-tree anchor is outside the preservation function')
+    return data[:anchor] + block + data[anchor:]
+
+
 def assemble(base, core, bridge, output, opensr):
     require = package.require
     package.VERSION = VERSION
@@ -144,6 +163,7 @@ def assemble(base, core, bridge, output, opensr):
                 anchor = b"  @('DlssNr','GlFgInputWaitMs','0')"
                 require(data.count(anchor) == 1, 'absent-only defaults anchor differs')
                 data = data.replace(anchor, anchor + b",\n  @('DxgiX86','SharedFence','false')", 1)
+                data = add_model_ownership(data)
             path.write_bytes(data)
         info['installer_user_preservation']['packaged_sha256'] = package.sha(stage / 'installer/h024/transaction.ps1')
         tests = stage / 'TEST-SONUCLARI.json'

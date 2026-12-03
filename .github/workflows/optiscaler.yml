@@ -91,6 +91,15 @@ jobs:
             "$RUNNER_TEMP/bridge" "$candidate" --opensr "$RUNNER_TEMP/opensr" \
             --inventory "$RUNNER_TEMP/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv"
           "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
+          pwsh="$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh"
+          # RED: the unchanged 1.1.6 installer keeps generated models after undo.
+          "$pwsh" -NoProfile -File tests/installer_model_ownership117.ps1 \
+            -Package "$base/Lemmylevni-1.1.6-Tam" -Output "$RUNNER_TEMP/ownership-red" || true
+          python3 -B tests/check_model_ownership117.py red "$RUNNER_TEMP/ownership-red/model-ownership117.json"
+          # GREEN: the assembled 1.1.7 installer.
+          "$pwsh" -NoProfile -File tests/installer_model_ownership117.ps1 \
+            -Package "$candidate" -Output "$RUNNER_TEMP/ownership-green"
+          python3 -B tests/check_model_ownership117.py green "$RUNNER_TEMP/ownership-green/model-ownership117.json"
           ASAN_OPTIONS=detect_leaks=0 python3 tests/test_mochi_manifest116.py --package "$candidate" --out "$RUNNER_TEMP/mochi-manifest"
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
@@ -151,6 +160,10 @@ jobs:
           $revision = (Get-Content (Join-Path $package 'SOURCE_REVISION.txt') -Raw).Trim()
           if ($revision -cne $env:GITHUB_SHA) { throw 'Installer input revision differs' }
           & ./packaging/v117/check-package.ps1 -Package $package
+          & ./tests/installer_model_ownership117.ps1 -Package $package -Output (Join-Path $evidence 'model-ownership')
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tests/check_model_ownership117.py green (Join-Path $evidence 'model-ownership/model-ownership117.json')
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B tests/test_installer_windows117.py --package $package --out $evidence --route ${{ matrix.route }}
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
