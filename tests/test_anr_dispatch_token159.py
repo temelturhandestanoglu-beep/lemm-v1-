@@ -65,6 +65,7 @@ struct DLSSG_Vk{
  OwnedMutex Mutex;unsigned _fgFramePresentId=0,_lastFGFramePresentId=0;bool _waitingNewFrameData=false;
  sl::FrameToken* _frameToken=nullptr; int _viewport{};
  bool _guideHolding=false,_guideRetiring=false,_guideOffConfirmed=false;
+ struct { void reset(){} } _guideRetireIdle;
  GUIDE_PUBLICATION
  GuideFormatState _guideFormat;std::atomic<bool> _danielOffConfirmed{};
  // Token handoff observes this independent D3D12 input-book boundary. Its

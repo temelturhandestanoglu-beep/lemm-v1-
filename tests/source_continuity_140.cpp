@@ -1,4 +1,5 @@
 #include "FoveationMath.h"
+#include "GuideReadLease.h"
 #if __has_include("DanielOutputPolicy.h")
 #include "DanielOutputPolicy.h"
 #endif
@@ -244,7 +245,7 @@ void FinalImageFrameGen(Swap*,Feature* = nullptr);
 void Present(Swap*, UINT, UINT, void*, int, int, bool, Swap*, Resource* = nullptr) {}
 }
 struct ConfigOption { bool value; bool value_or_default() const { return value; } };
-struct Config { ConfigOption DlssNrPresent{true}, FGEnabled{false}; static Config* Instance() { static Config c; return &c; } };
+struct Config { ConfigOption DlssNrPresent{true}, FGEnabled{false}, NrDx12OrderedGuides{false}; static Config* Instance() { static Config c; return &c; } };
 namespace Util { struct Path { int parent_path() { return 0; } }; Path DllPath() { return {}; } }
 constexpr UINT DXGI_PRESENT_TEST = 1;
 
