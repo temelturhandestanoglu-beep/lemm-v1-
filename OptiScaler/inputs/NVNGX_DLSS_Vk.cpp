@@ -903,10 +903,9 @@ NVSDK_NGX_API NVSDK_NGX_Result NVSDK_NGX_VULKAN_CreateFeature1(VkDevice InDevice
     State::Instance().api = Vulkan;
     auto deviceContext = VkContexts[handleId].feature.get();
 
-    if (*OutHandle == nullptr)
-        *OutHandle = new NVSDK_NGX_Handle { handleId };
-    else
-        (*OutHandle)->Id = handleId;
+    // 1.1.7.1 (upstream 03ef7fe8): *OutHandle is output-only; never write through a
+    // caller value that may point to an already released handle.
+    *OutHandle = new NVSDK_NGX_Handle { handleId };
 
     State::Instance().autoExposure.reset();
 

@@ -907,18 +907,13 @@ static NVSDK_NGX_Result TryCreateOptiFeature(ID3D12GraphicsCommandList* InCmdLis
         return NVSDK_NGX_Result_Fail;
     }
 
-    // Caller-supplied storage remains borrowed. Only this allocation belongs to the
-    // context and survives an internal backend switch until a successful release.
-    if (*OutHandle == nullptr)
+    // 1.1.7.1 (upstream 03ef7fe8): *OutHandle is output-only. A game may pass a
+    // variable that still points to a handle it already released, so writing
+    // through it is a use-after-free. The context always owns a fresh handle.
     {
         auto& owner = Dx12Contexts.at(handleId).ownedPublicHandle;
         owner = std::make_unique<NVSDK_NGX_Handle>(NVSDK_NGX_Handle { handleId });
         *OutHandle = owner.get();
-    }
-    else
-    {
-        Dx12Contexts.at(handleId).borrowedPublicHandle = *OutHandle;
-        (*OutHandle)->Id = handleId;
     }
 
     state.autoExposure.reset();
