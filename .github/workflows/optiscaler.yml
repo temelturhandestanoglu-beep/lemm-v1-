@@ -197,6 +197,25 @@ jobs:
         with:
           name: sealed-installer-test-input
           path: ${{ runner.temp }}/Lemmylevni-1.1.7.2
+      - name: Ayni commit icin CPU ve kopru kabulunu dogrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for workflow in birim-testleri.yml birim-testleri-116.yml bridge-117.yml; do
+            result=''
+            for attempt in {1..15}; do
+              result="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&per_page=1" \
+                --jq '.workflow_runs[0] | .conclusion // empty')"
+              [[ -z "$result" ]] || break
+              sleep 20
+            done
+            if [[ "$result" != success ]]; then
+              echo "$workflow: ${result:-tamamlanmadi}"
+              exit 1
+            fi
+            echo "$workflow: $result"
+          done
       - name: 1.1.7.2 taslak surumunu hazirla (yayimlamaz)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -247,3 +266,22 @@ jobs:
             "$out/Lemmylevni-1.1.7.2-Tam.zip" "$out/Lemmylevni-1.1.7.2-Kaynak.zip" "$out/1.1.7.2-OKU.md" \
             "$out/Lemmylevni-1.1.7.2-DOSYA-LISTESI.tsv" "$out/SHA256SUMS.txt"
           echo "TASLAK HAZIR: $tag"
+      - name: Taslak dosyalarini GitHub REST uzerinden indir ve dogrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=lemmylevni-1.1.7.2
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq ".[] | select(.tag_name==\"$tag\" and .draft and .prerelease and .target_commitish==\"$GITHUB_SHA\") | .id")"
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          downloaded="$RUNNER_TEMP/downloaded-draft"
+          mkdir "$downloaded"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" \
+            --jq '.[] | [.id,.name] | @tsv' > "$RUNNER_TEMP/assets.tsv"
+          while IFS=$'\t' read -r id name; do
+            [[ "$id" =~ ^[0-9]+$ && "$name" =~ ^[A-Za-z0-9_.-]+$ ]]
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$downloaded/$name"
+          done < "$RUNNER_TEMP/assets.tsv"
+          python3 -B packaging/v117/verify-draft.py "$downloaded" "$GITHUB_SHA"
+          echo "Taslak: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/$release_id"

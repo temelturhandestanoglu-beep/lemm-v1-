@@ -4,7 +4,7 @@ name: Birim testleri 1.1.6 (Lemmylevni)
 on:
   push:
     branches: ['work/**']
-    paths: ['OptiScaler/**', 'tools/dx9-x86/**', 'tests/**', '.github/workflows/birim-testleri-116.yml']
+    paths: ['OptiScaler/**', 'tools/dx9-x86/**', 'tests/**', '.github/workflows/optiscaler.yml', '.github/workflows/birim-testleri-116.yml']
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
