@@ -1,8 +1,6 @@
 name: MFG Unlocker resmi surumunu al
 on:
   workflow_dispatch:
-  push:
-    paths: ['.github/workflows/mfg-fetch.yml']
 permissions:
   contents: write
 jobs:

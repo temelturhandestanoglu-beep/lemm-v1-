@@ -1,7 +1,7 @@
 name: Lemmylevni 1.1.7 bridge
 on:
   push:
-    branches: [work/lemmylevni-1.1.7]
+    branches: [work/lemmylevni-1.1.7.1]
   workflow_dispatch:
 permissions:
   contents: read

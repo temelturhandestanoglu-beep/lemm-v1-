@@ -27,6 +27,7 @@ jobs:
           ls -l out/dxgi.dll && sha256sum out/dxgi.dll
           i686-w64-mingw32-objdump -p out/dxgi.dll | grep -E "DLL Name|^\s+\[ *[0-9]+\] [A-Za-z]" | head -40
       - name: Draft release
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

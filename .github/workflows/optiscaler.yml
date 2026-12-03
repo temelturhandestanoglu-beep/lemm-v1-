@@ -1,11 +1,11 @@
-name: OptiScaler.dll (Lemmylevni 1.4.6)
+name: Lemmylevni cekirdek, paket ve kurucu
 on:
   push:
-    branches-ignore: ['work/1.5.5-stabilite']
+    branches: ['work/**']
     paths: ['OptiScaler/**', 'external/**', 'third_party/**', 'tools/**', 'packaging/**', '.github/workflows/optiscaler.yml', 'tests/test_installer_windows117.py', 'tests/installer_model_ownership117.ps1', 'tests/check_model_ownership117.py']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
   actions: read
 jobs:
   build:
@@ -35,7 +35,7 @@ jobs:
       - name: Derleme
         run: |
           extra=()
-          if [[ "$GITHUB_REF" == refs/heads/work/lemmylevni-1.1.7 ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/work/lemmylevni-1.1.7.1 ]]; then
             extra+=(--clean)
           fi
           python3 packaging/h025/rebuild/build-optiscaler-cross.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/build" --tools-root "$RUNNER_TEMP/tools" --jobs 4 --shader-verify-only "${extra[@]}"
@@ -57,7 +57,7 @@ jobs:
             ${{ runner.temp }}/build/*.log
           if-no-files-found: warn
       - name: Verify the sealed 1.1.7 installer tree
-        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7.1'
         run: |
           set -euo pipefail
           base="$RUNNER_TEMP/lem116"
@@ -75,7 +75,7 @@ jobs:
             unzip -qn Tam-2.zip
           )
           bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"
-          candidate="$RUNNER_TEMP/Lemmylevni-1.1.7-Tam"
+          candidate="$RUNNER_TEMP/Lemmylevni-1.1.7.1-Tam"
           glslang="$RUNNER_TEMP/glslang"
           mkdir "$glslang"
           curl -fsSL --retry 2 \
@@ -89,7 +89,7 @@ jobs:
           bash packaging/v117/build-opensr.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/opensr" "$glslang/bin/glslangValidator"
           python3 packaging/v117/assemble.py "$base/Lemmylevni-1.1.6-Tam" "$RUNNER_TEMP/build" \
             "$RUNNER_TEMP/bridge" "$candidate" --opensr "$RUNNER_TEMP/opensr" \
-            --inventory "$RUNNER_TEMP/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv"
+            --inventory "$RUNNER_TEMP/Lemmylevni-1.1.7.1-DOSYA-LISTESI.tsv"
           "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
           pwsh="$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh"
           # RED: the unchanged 1.1.6 installer keeps generated models after undo.
@@ -102,38 +102,17 @@ jobs:
           python3 -B tests/check_model_ownership117.py green "$RUNNER_TEMP/ownership-green/model-ownership117.json"
           ASAN_OPTIONS=detect_leaks=0 python3 tests/test_mochi_manifest116.py --package "$candidate" --out "$RUNNER_TEMP/mochi-manifest"
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+        if: github.ref == 'refs/heads/work/lemmylevni-1.1.7.1'
         with:
-          name: sealed-1.1.7-installer-test-input
-          path: ${{ runner.temp }}/Lemmylevni-1.1.7-Tam/
+          name: sealed-installer-test-input
+          path: ${{ runner.temp }}/Lemmylevni-1.1.7.1-Tam/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 1
-      - name: Taslak surume yukle (indirilebilsin diye)
-        if: success() && github.ref != 'refs/heads/work/lemmylevni-1.1.7'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd "$RUNNER_TEMP/build"
-          gzip -9 -k OptiScaler.map
-          tag="derleme-${GITHUB_RUN_ID}"
-          if ! gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
-            --title "OptiScaler.dll derleme ${GITHUB_RUN_ID}" --notes "$(sha256sum OptiScaler.dll)" \
-            OptiScaler.dll OptiScaler.map.gz build-result.json; then
-            # Release creation refused (token without contents:write). The DLL goes into the log instead
-            # (xz + base64), so the build can still be fetched where artifact storage is not reachable.
-            echo "release refused; OptiScaler.dll follows in the log"
-            sha256sum OptiScaler.dll
-            xz -9e -T0 -c OptiScaler.dll > OptiScaler.dll.xz
-            sha256sum OptiScaler.dll.xz
-            echo "===LMV-DLL-BEGIN==="
-            base64 -w 120 OptiScaler.dll.xz
-            echo "===LMV-DLL-END==="
-          fi
 
 
   windows-installer:
-    if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+    if: github.ref == 'refs/heads/work/lemmylevni-1.1.7.1'
     needs: build
     runs-on: windows-2022
     timeout-minutes: 25
@@ -150,7 +129,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: sealed-1.1.7-installer-test-input
+          name: sealed-installer-test-input
           path: ${{ runner.temp }}/lemmylevni-installer
       - name: Verify seal and run real Windows installer transactions
         shell: pwsh
@@ -169,17 +148,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-installer-1.1.7-${{ matrix.route }}-evidence
+          name: windows-installer-${{ matrix.route }}-evidence
           path: |
             ${{ runner.temp }}/lemmylevni-installer-evidence/
             ${{ runner.temp }}/lemmylevni-ownership-evidence/
           if-no-files-found: ignore
 
-  release-draft-117:
+  release-draft:
     # Prepares a DRAFT release only after every Windows installer route passed.
     # Publishing is a manual step on GitHub. A published release, or a draft this
     # job did not create, is never changed.
-    if: github.ref == 'refs/heads/work/lemmylevni-1.1.7'
+    if: github.ref == 'refs/heads/work/lemmylevni-1.1.7.1'
     needs: [build, windows-installer]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -190,14 +169,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: sealed-1.1.7-installer-test-input
-          path: ${{ runner.temp }}/Lemmylevni-1.1.7
-      - name: 1.1.7 taslak surumunu hazirla (yayimlamaz)
+          name: sealed-installer-test-input
+          path: ${{ runner.temp }}/Lemmylevni-1.1.7.1
+      - name: 1.1.7.1 taslak surumunu hazirla (yayimlamaz)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          stage="$RUNNER_TEMP/Lemmylevni-1.1.7"
+          stage="$RUNNER_TEMP/Lemmylevni-1.1.7.1"
           out="$RUNNER_TEMP/out"
           mkdir "$out"
           test "$(tr -d '\r\n' < "$stage/SOURCE_REVISION.txt")" = "$GITHUB_SHA"
@@ -207,19 +186,19 @@ jobs:
           sys.path.insert(0, 'packaging/v117')
           import assemble
           stage, out = Path(sys.argv[1]), Path(sys.argv[2])
-          assemble.write_full(stage, out / 'Lemmylevni-1.1.7-Tam.zip')
-          print(assemble.write_inventory(stage, out / 'Lemmylevni-1.1.7-DOSYA-LISTESI.tsv'))
+          assemble.write_full(stage, out / 'Lemmylevni-1.1.7.1-Tam.zip')
+          print(assemble.write_inventory(stage, out / 'Lemmylevni-1.1.7.1-DOSYA-LISTESI.tsv'))
           PY
-          git archive --format=zip --prefix=Lemmylevni-1.1.7-Kaynak/ -o "$out/Lemmylevni-1.1.7-Kaynak.zip" "$GITHUB_SHA"
-          cp packaging/v117/1.1.7-OKU.md "$out/1.1.7-OKU.md"
+          git archive --format=zip --prefix=Lemmylevni-1.1.7.1-Kaynak/ -o "$out/Lemmylevni-1.1.7.1-Kaynak.zip" "$GITHUB_SHA"
+          cp packaging/v117/1.1.7.1-OKU.md "$out/1.1.7.1-OKU.md"
           (
             cd "$out"
-            sha256sum Lemmylevni-1.1.7-Tam.zip Lemmylevni-1.1.7-Kaynak.zip 1.1.7-OKU.md \
-              Lemmylevni-1.1.7-DOSYA-LISTESI.tsv > SHA256SUMS.txt
+            sha256sum Lemmylevni-1.1.7.1-Tam.zip Lemmylevni-1.1.7.1-Kaynak.zip 1.1.7.1-OKU.md \
+              Lemmylevni-1.1.7.1-DOSYA-LISTESI.tsv > SHA256SUMS.txt
             cat SHA256SUMS.txt
             ls -l
           )
-          tag=lemmylevni-1.1.7
+          tag=lemmylevni-1.1.7.1
           marker='<!-- lemmylevni-ci-draft -->'
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
             --jq ".[]|select(.tag_name==\"$tag\")|[.id,.draft,((.body//\"\")|contains(\"$marker\"))]|@tsv" > "$RUNNER_TEMP/existing.tsv"
@@ -234,11 +213,11 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done < "$RUNNER_TEMP/existing.tsv"
           {
-            cat packaging/v117/1.1.7-OKU.md
+            cat packaging/v117/1.1.7.1-OKU.md
             printf '\nKaynak commit: `%s`\n\n%s\n' "$GITHUB_SHA" "$marker"
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
-            --title 'Lemmylevni 1.1.7' --notes-file "$RUNNER_TEMP/notes.md" \
-            "$out/Lemmylevni-1.1.7-Tam.zip" "$out/Lemmylevni-1.1.7-Kaynak.zip" "$out/1.1.7-OKU.md" \
-            "$out/Lemmylevni-1.1.7-DOSYA-LISTESI.tsv" "$out/SHA256SUMS.txt"
+            --title 'Lemmylevni 1.1.7.1' --notes-file "$RUNNER_TEMP/notes.md" \
+            "$out/Lemmylevni-1.1.7.1-Tam.zip" "$out/Lemmylevni-1.1.7.1-Kaynak.zip" "$out/1.1.7.1-OKU.md" \
+            "$out/Lemmylevni-1.1.7.1-DOSYA-LISTESI.tsv" "$out/SHA256SUMS.txt"
           echo "TASLAK HAZIR: $tag"

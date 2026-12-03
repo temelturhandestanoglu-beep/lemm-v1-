@@ -1,6 +1,7 @@
 name: Birim testleri (Lemmylevni)
 on:
   push:
+    branches: ['work/**']
     paths: ['OptiScaler/**', 'third_party/mochizuki/**', 'tests/**', 'packaging/v20/**', 'packaging/v21/**', 'packaging/v22/**', 'packaging/v23/**', 'packaging/v231/**', 'packaging/v236/**', 'packaging/v237/**', 'packaging/v238/**', 'packaging/v2381/**', 'packaging/v2382/**', 'packaging/v2383/**', 'packaging/v100/**', 'packaging/v102/**', 'packaging/v103/**', 'packaging/v104/**', 'packaging/v110/**', 'docs/releases/2.3/**', 'docs/releases/2.3.1/**', 'docs/releases/2.3.6/**', 'docs/releases/2.3.7/**', 'docs/releases/2.3.8/**', 'docs/releases/2.3.8.1/**', 'docs/releases/2.3.8.2/**', 'docs/releases/2.3.8.3/**', 'docs/releases/1.0/**', 'docs/releases/1.02/**', 'docs/releases/1.03/**', 'docs/releases/1.04/**', 'docs/releases/1.1/**', 'tools/read-fault-evidence.py', 'tools/fault-evidence-schema-v1.json', 'tools/capture-stability103.ps1', 'tools/analyze-stability103.py', 'tools/stability103/**', 'tools/capture-stability102.ps1', 'tools/analyze-stability102.py', '.github/workflows/birim-testleri.yml']
   workflow_dispatch:
 jobs:

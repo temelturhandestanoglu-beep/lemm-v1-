@@ -3,6 +3,7 @@ name: Birim testleri 1.1.6 (Lemmylevni)
 # (packaging/v116/cpu_group_ids.json) stay unchanged.
 on:
   push:
+    branches: ['work/**']
     paths: ['OptiScaler/**', 'tools/dx9-x86/**', 'tests/**', '.github/workflows/birim-testleri-116.yml']
   workflow_dispatch:
 jobs:

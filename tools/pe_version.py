@@ -27,13 +27,14 @@ def sha(path):
 
 def read_version(repo):
     text = (Path(repo) / HEADER).read_text(encoding='utf-8')
-    labels = re.findall(r'^#define VER_FORK_VERSION "([0-9]+\.[0-9]+\.[0-9]+)"$', text, re.M)
+    labels = re.findall(r'^#define VER_FORK_VERSION "([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)"$', text, re.M)
     fixed = re.findall(r'^#define VER_FORK_FILE_VERSION ([0-9]+),\s*([0-9]+),\s*([0-9]+),\s*([0-9]+)$', text, re.M)
     require(len(labels) == len(fixed) == 1, 'Missing or ambiguous fork version')
     numbers = [int(value) for value in fixed[0]]
     require(all(0 <= value <= 65535 for value in numbers)
-            and numbers[:3] == [int(value) for value in labels[0].split('.')]
-            and numbers[3] == 0, 'Fork text and fixed PE version disagree')
+            and (numbers == [int(value) for value in labels[0].split('.')]
+                 or (labels[0].count('.') == 2 and numbers[:3] == [int(value) for value in labels[0].split('.')]
+                     and numbers[3] == 0)), 'Fork text and fixed PE version disagree')
     return {'text': labels[0], 'fixed': numbers}
 
 

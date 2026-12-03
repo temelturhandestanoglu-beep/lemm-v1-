@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble a sealed 1.1.7 candidate from an unpacked, sealed 1.1.6 base."""
+"""Assemble a sealed 1.1.7.x package from an unpacked, sealed 1.1.6 base."""
 import argparse
 import csv
 import copy
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'packaging/v164'))
 import build as package
 
-VERSION = '1.1.7'
+VERSION = '1.1.7.1'
 BASE_MANIFEST = '3339385a9ff0926c9ebdc3457ad57a19f9a0ac277a290ab89cab0e2d1d931f37'
 
 
@@ -123,7 +123,7 @@ def assemble(base, core, bridge, output, opensr):
                 'unverified binary or mixed build revision: ' + role)
         require(identity['architecture'] == prior_files[relative]['architecture'],
                 'binary architecture differs: ' + role)
-        require(report['pe_version']['file_version'] == [1, 1, 7, 0], 'PE version differs: ' + role)
+        require(report['pe_version']['file_version'] == [int(part) for part in VERSION.split('.')], 'PE version differs: ' + role)
         replacements[role] = candidate, report, identity
 
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
@@ -158,7 +158,7 @@ def assemble(base, core, bridge, output, opensr):
             path = stage / 'installer/h024' / (name + '.ps1')
             data = path.read_bytes()
             require(data.count(b"'1.1.6'") == 1, 'version anchor differs: ' + name)
-            data = data.replace(b"'1.1.6'", b"'1.1.7'", 1)
+            data = data.replace(b"'1.1.6'", ("'" + VERSION + "'").encode(), 1)
             if name == 'transaction':
                 anchor = b"  @('DlssNr','GlFgInputWaitMs','0')"
                 require(data.count(anchor) == 1, 'absent-only defaults anchor differs')
@@ -170,14 +170,14 @@ def assemble(base, core, bridge, output, opensr):
         package.write(tests, dict(schema=1, version=VERSION, source_revision=revision, **scope))
         info['test_report_sha256'] = package.sha(tests)
         labels = stage / 'installer/tr-TR.json'
-        labels.write_text(labels.read_text(encoding='utf-8-sig').replace('Lemmylevni 1.1.6', 'Lemmylevni 1.1.7'),
+        labels.write_text(labels.read_text(encoding='utf-8-sig').replace('Lemmylevni 1.1.6', 'Lemmylevni ' + VERSION),
                           encoding='utf-8')
         for path in (payload, info_path):
             package.write(path, info)
         package.write(catalog_path, catalog)
         (stage / 'SOURCE_REVISION.txt').write_text(revision + '\n', encoding='ascii')
-        oku = (ROOT / 'packaging/v117/1.1.7-OKU.md').read_text(encoding='utf-8')
-        (stage / '1.1.7-OKU.md').write_text(oku, encoding='utf-8')
+        oku = (ROOT / 'packaging/v117' / (VERSION + '-OKU.md')).read_text(encoding='utf-8')
+        (stage / (VERSION + '-OKU.md')).write_text(oku, encoding='utf-8')
         (stage / 'OKU-BENI.md').write_text(oku, encoding='utf-8')
         usage = stage / 'KULLANIM.md'
         text = usage.read_text(encoding='utf-8-sig')
