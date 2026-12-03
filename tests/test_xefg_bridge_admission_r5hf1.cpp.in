@@ -196,7 +196,7 @@ public:
     bool TryDeactivate();void Deactivate()override;void Activate();
     UINT64 StartNewFrame(bool explicitFrameIdentity=false)override;void NewFrame();
     xefg_swapchain_result_t SetSdkEnabled(bool,bool* deferred=nullptr);
-    bool PresentSafe(bool)const;bool OpenAdmissionSlot(int);bool SuppressAdmission();bool RearmAdmission();
+    bool PresentSafe(bool)const;bool OpenAdmissionSlot(int);bool SuppressAdmission();bool RearmAdmission();void NoteAdmissionFailure(int,const char*){}bool TryRecoverAdmission(){return false;}
     bool SetResourceInternal(Dx12Resource*);bool SetResource(Dx12Resource*)override;
     bool SetResourceForFrame(const xefg::FrameKey&,Dx12Resource*);
     std::optional<xefg::FrameKey> BindSourceFrame(std::uint64_t,std::uint32_t);

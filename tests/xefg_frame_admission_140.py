@@ -101,7 +101,7 @@ class XeFG_Dx12{public:
  enum class SdkGeneration { Off, On, LatencyOnly, Uncertain }; std::atomic<SdkGeneration> _sdkGeneration{SdkGeneration::Off};
     xefg::CutContinuity _finalImageContinuity;
     xefg::GenerationAccess _generationAccess; xefg_swapchain_result_t SetSdkEnabled(bool, bool* deferred=nullptr);
- bool OpenAdmissionSlot(int);bool SuppressAdmission();bool RearmAdmission();bool SetResourceInternal(Dx12Resource*);
+ bool OpenAdmissionSlot(int);bool SuppressAdmission();bool RearmAdmission();void NoteAdmissionFailure(int,const char*){}bool SetResourceInternal(Dx12Resource*);
  bool SetResource(Dx12Resource* r){return SetResourceInternal(r);}
  bool SetResourceForFrame(const xefg::FrameKey&,Dx12Resource*);
  std::optional<xefg::FrameKey> BindSourceFrame(std::uint64_t,std::uint32_t);
@@ -340,7 +340,7 @@ struct HC_Dx12{HC_Dx12(const char*,void*){}bool IsInit(){return true;}void Dispa
  std::unique_ptr<RUI_Dx12> _renderUI;std::unique_ptr<HC_Dx12> _hudlessCompare;
  bool _slInputFlagsKnown=true;unsigned _slInputFlags=XEFG_SWAPCHAIN_INIT_FLAG_UITEXTURE_NOT_PREMUL_ALPHA;
  xefg::ColorRect DisplayRegion() const;xefg::ColorRect ColorRegion(unsigned index) const;
- ID3D12GraphicsCommandList* GetSCCommandList(unsigned){return &list;}bool SubmitUICommandList(unsigned);bool RearmAdmission(){return true;}
+ ID3D12GraphicsCommandList* GetSCCommandList(unsigned){return &list;}bool SubmitUICommandList(unsigned);bool RearmAdmission(){return true;}void NoteAdmissionFailure(int,const char*){}
  PresentDrawResources retained[4]{{0},{1},{2},{3}};
  struct SCRecording{XeFG_Dx12& f;unsigned preferred;PresentDrawResources& Resources(){return f.retained[(preferred+1)%4];}ID3D12GraphicsCommandList* Get(unsigned* slot=nullptr){if(slot)*slot=(preferred+1)%4;return &f.list;}bool Submit(){return true;}void CancelEmpty(){}};
  bool Present(const xefg::FrameKey&);

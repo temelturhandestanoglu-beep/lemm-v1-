@@ -116,6 +116,7 @@ struct XeFG_Dx12:IFGFeature {
     bool PresentSafe(bool) const; xefg::PresentObservation observation; auto Observation(){return &observation;}
     void SetGenerationOff(bool);bool RearmAdmission();
     bool SuppressAdmission();void SkipPresentAdmission();
+    void NoteAdmissionFailure(int,const char*){} // 1.1.7.2 recovery record (tested by test_xefg_admission_recovery1172)
 };
 namespace XeFGProxy {
     XeFG_Dx12* observed=nullptr;unsigned calls=0;bool heldByCaller=false;int sdkResult=0;

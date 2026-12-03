@@ -17,6 +17,7 @@
 #include "XeFGCutContinuity.h"
 #include "XeFGPresentObservation.h"
 #include "XeFGTagReject.h"
+#include "XeFGAdmissionRecovery.h"
 #include <atomic>
 
 #include <xell.h>
@@ -117,6 +118,10 @@ class XeFG_Dx12 : public virtual IFGFeature_Dx12
     bool _presentPrepared=false, _admissionSuppressed=false, _admissionFailed=false;
     std::uint64_t _suppressedThrough=0, _successfulPresents=0, _probeCompleteSerial=0;
     bool _admissionRejected=false;
+    // 1.1.7.2: a failed SetEnabled on the admission path (see XeFGAdmissionRecovery.h).
+    xefg::AdmissionRecovery::Tracker _admissionRecovery;
+    void NoteAdmissionFailure(int result, const char* where);
+    bool TryRecoverAdmission();
     xefg::TagRejectLog _tagRejects;
     xefg::CutContinuity _finalImageContinuity;
     bool SetResourceInternal(Dx12Resource* resource);

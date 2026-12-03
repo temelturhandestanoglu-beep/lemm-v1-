@@ -8,6 +8,7 @@
 #include <misc/StageTiming103.h>
 #include <misc/GpuCopyRetirement103.h>
 #include <diagnostics/HostProgress.h>
+#include <telemetry/LemmylevniMeasure.h>
 #include <climits>
 
 #include <hudfix/Hudfix_Dx11.h>
@@ -1531,6 +1532,7 @@ void XeFG_Dx12::SetGenerationOff(bool off)
     {
         _admissionFailed = _interpolationFailed = true;
         State::Instance().fgChanged = true;
+        NoteAdmissionFailure(result, off ? "Dynamic MFG 1X off" : "Dynamic MFG 1X on");
     }
 
     LOG_INFO("Dinamik MFG 1X: kare üretimi {}, sonuç: {} ({})", off ? "kapalı" : "açık", magic_enum::enum_name(result),
@@ -1650,6 +1652,7 @@ void XeFG_Dx12::EvaluateStateUnderLock(ID3D12Device* device, FG_Constants& fgCon
     // If FG Enabled from menu
     if (Config::Instance()->IsFGEnabled())
     {
+        TryRecoverAdmission();
         // If FG context is nullptr
         if (_fgContext == nullptr)
         {
@@ -2039,12 +2042,13 @@ bool XeFG_Dx12::SuppressAdmission()
         return true;
     if (_admissionSuppressed && _sdkGeneration == SdkGeneration::Off) return true;
     bool deferred = false;
-    if (SetSdkEnabled(false, &deferred) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    if (const auto result = SetSdkEnabled(false, &deferred); result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
         if (deferred) return false;
         _admissionFailed = true;
         _interpolationFailed = true;
         State::Instance().fgChanged = true;
+        NoteAdmissionFailure(result, "suppress (frame without guides)");
         return false;
     }
     _admissionSuppressed = true;
@@ -2068,17 +2072,82 @@ bool XeFG_Dx12::RearmAdmission()
     if (!_admissionSuppressed) return true;
     if (!_probeCompleteSerial || _frameCount <= _probeCompleteSerial || _frameCount <= _suppressedThrough) return false;
     bool deferred = false;
-    if (SetSdkEnabled(!_generationOff, &deferred) != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    if (const auto result = SetSdkEnabled(!_generationOff, &deferred); result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
     {
         if (deferred) return false;
         _admissionFailed = true;
         _interpolationFailed = true;
         State::Instance().fgChanged = true;
+        NoteAdmissionFailure(result, "rearm (guides back)");
         return false;
     }
     _admissionSuppressed = false;
     _admissionRejected = false;
     _probeCompleteSerial = 0;
+    return true;
+}
+
+void XeFG_Dx12::NoteAdmissionFailure(int result, const char* where)
+{
+    namespace R = xefg::AdmissionRecovery;
+    auto& r = _admissionRecovery;
+    r.Follow(_sdkContextGeneration.load());
+    r.Failed(result, _frameCount);
+    Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::XefgAdmissionFailed);
+    if (r.Retryable())
+        LOG_WARN("XeMFG kare üretimi durdu: SetEnabled başarısız ({}) [{}], kare {}. Yeniden deneme {} kare sonra "
+                 "(deneme {}/{}).", result, where, _frameCount, R::Backoff(r.attempts), r.attempts + 1, R::MaxAttempts);
+    else
+        LOG_ERROR("XeMFG kare üretimi durdu: SetEnabled başarısız ({}) [{}], kare {}. Bu hata kendiliğinden düzelmez; "
+                  "swapchain yeniden oluşturulunca (Alt+Enter, çözünürlük değişimi) yeniden denenir.", result, where,
+                  _frameCount);
+}
+
+bool XeFG_Dx12::TryRecoverAdmission()
+{
+    auto& r = _admissionRecovery;
+    r.Follow(_sdkContextGeneration.load());
+    // A failed count change sets only _interpolationFailed: the SDK contract requires a new swapchain.
+    if (_interpolationFailed && !_admissionFailed)
+        r.BlockCountChange();
+    if (!_admissionFailed || _swapChainContext == nullptr || _swapchainDestroyUncertain ||
+        _destroyCallInProgress.load() || State::Instance().isShuttingDown || !r.Due(_frameCount))
+        return false;
+    // Only an acknowledged Off re-establishes safe real-only forwarding. Never
+    // re-enable from the uncertain state the failure left behind.
+    bool deferred = false;
+    const auto result = SetSdkEnabled(false, &deferred);
+    if (deferred)
+        return false;
+    r.Attempted();
+    if (result != XEFG_SWAPCHAIN_RESULT_SUCCESS)
+    {
+        NoteAdmissionFailure(result, "recovery Off");
+        return false;
+    }
+    _admissionFailed = false;
+    _interpolationFailed = false;
+    _admissionSuppressed = false;
+    _admissionRejected = false;
+    _presentPrepared = false;
+    _probeCompleteSerial = 0;
+    _suppressedThrough = std::max(_suppressedThrough, _frameCount);
+    for (unsigned index = 0; index < BUFFER_COUNT; ++index)
+    {
+        auto& slot = _admissionSlots[index];
+        _suppressedThrough = std::max(_suppressedThrough, slot.key.sourceSerial);
+        slot = {};
+        _resourceReady[index].clear();
+        _noUi[index] = _noHudless[index] = true;
+    }
+    _lastPresentedFrames.store(0, std::memory_order_release);
+    // The SDK is Off. The ordinary FG-change path pauses for a few frames and activates again.
+    _isActive = false;
+    _waitingNewFrameData = false;
+    State::Instance().fgChanged = true;
+    UpdateTarget();
+    Lemmylevni::Measure::Count(Lemmylevni::Measure::Counter::XefgAdmissionRecovered);
+    LOG_INFO("XeMFG kurtarıldı: SetEnabled(false) onaylandı (deneme {}), kare üretimi yeniden başlatılıyor.", r.attempts);
     return true;
 }
 
