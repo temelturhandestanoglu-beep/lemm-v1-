@@ -4,6 +4,7 @@
 #include <framegen/xefg/XeFG_Dx12.h>
 #include <framegen/xefg/XeFGRejectReport.h>
 #include <dlssnr/amd/PresentExperimental.h>
+#include <dlssnr/amd/FinalImageGuideReadScope.h>
 #include <dlssnr/amd/Dx12SceneDepth.h>
 #include <dlssnr/amd/AmdBridge.h>
 #include <dlssnr/backend/Selector.h>

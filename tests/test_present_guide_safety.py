@@ -69,7 +69,8 @@ def sections(text):
         'reset': block(text, '    void ResetGuideHistory('),
         'copy_snapshots': block(text,'    void CopyGuideSnapshot(') + '\n' + block(text,'    bool RecordGuideSnapshots('),
         'last_export': block(text,'inline Guides LastGuides()'),
-        'estimate': block(text,'    void PublishGuideEstimate('),
+        'estimate': block(text,'    void PublishGuideEstimate(') +
+                    ('\n' + block(text,'    bool PreviewDx12OrderedFrame(') if '    bool PreviewDx12OrderedFrame(' in text else ''),
         'layout': block(text, '    bool ObserveGuideLayout('),
         'advance': block(text, '    void AdvanceSourceEpoch()'),
         'neural_reset': block(text, '    void InvalidateNeuralHistory()'),

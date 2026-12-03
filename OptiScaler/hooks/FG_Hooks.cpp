@@ -2,7 +2,7 @@
 #include <low_latency/LegacyLatency.h>
 #include "FG_Hooks.h"
 #include "PresentRecursion.h"
-#include <dlssnr/amd/GuideReadLease.h>
+#include <dlssnr/amd/FinalImageGuideReadScope.h>
 #include <telemetry/FrameDropTrace.h>
 #include <diagnostics/FrameLifecycle103.h>
 #include <diagnostics/HostProgress.h>

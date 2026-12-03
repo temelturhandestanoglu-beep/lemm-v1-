@@ -296,7 +296,8 @@ struct Context{
  struct F5{bool ReadSceneCut(bool){return true;}bool CurrentSceneCut(const LegacyGuideSafety::FrameStamp&,const LegacyGuideSafety::Completion* =nullptr){return true;}}f5Object;F5* f5Flow=&f5Object;
  uint64_t ObserveSnapshotCompletion(uint64_t,bool&){throw "unexpected snapshot wait on no-snapshot route";}
  void ReleaseBackBuffer(){++existingWaits;}bool ReadSceneCut(bool,bool=false){++reads;return true;}
- void Run(){auto* guideFence=fence;auto* guideList=this;const auto guideEpoch=lastGuideFrame.epoch;const bool motionSubmissionProven=guideSubmissionProven;
+ bool dx12OrderedFrame=false;template<class... A> bool PreviewDx12OrderedFrame(A&&...){throw "1.1.7.3 DX12 preview must not run when the option is off";}
+ void Run(){const bool dx12OrderedGuides=false,submitCut=false;auto* guideFence=fence;auto* guideList=this;const auto guideEpoch=lastGuideFrame.epoch;const bool motionSubmissionProven=guideSubmissionProven;
 '''+completion+r'''lastReset=currentSceneCut;} };
 int main(){for(unsigned mode=0;mode<7;++mode){Context c;
  if(mode==1)c.pipelined=true;if(mode==2)c.guideSubmissionProven=false;if(mode==3)c.stopped=true;

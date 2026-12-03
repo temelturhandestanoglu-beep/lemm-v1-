@@ -72,6 +72,8 @@ struct Context {bool pipelined=false,guides=false,snapshotRecorded=false,ordered
  unsigned frameGrant(){return 0;}bool WaitForFrame(unsigned){++waits;return true;}
  void ReleaseBackBuffer(){++waits;clockNs+=18000000;}
  void Run(){
+ // 1.1.7.3: the skip decision precedes this block. Outside the DX12 ordered option it is the 1.1.7.2 rule.
+ const bool skipGuideCompletion=orderedFg && useF5;
 ''' + text[start:end] + r'''
  }} };
 int main(){Context c;c.Run();

@@ -127,6 +127,8 @@ bool SubmitNativeDx12(IDXGISwapChain* fgSwapChain, ID3D12CommandQueue* queue) {
     bool wantGuides = true, neural = true, ready = false;
     LayerInput layer;
     Dx12SceneDepth::GuideLease sceneDepth;
+    // 1.1.7.3 ordered DX12 guides: option off in this resource fixture (no reader, no lease).
+    const bool ordered = false; ID3D12CommandQueue* fgReadQueue = nullptr; GuideReadLease* finalImageLease = nullptr;
     // @@NATIVE_CALL@@
     return ready;
 }

@@ -26,7 +26,7 @@ driver = r'''
 #include <cstring>
 #include <filesystem>
 #include <string_view>
-#include "dlssnr/amd/GuideReadLease.h"
+#include "dlssnr/amd/FinalImageGuideReadScope.h"
 struct ID3D12CommandQueue {} game, foreign;
 struct Provider { virtual ~Provider()=default; };
 struct XeFG_Dx12: Provider {

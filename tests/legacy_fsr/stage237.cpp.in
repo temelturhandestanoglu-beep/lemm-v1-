@@ -224,6 +224,7 @@ struct Context {
     };
     void BypassSource(int){}
     bool WaitForFrame(unsigned)const {return mainFence.completed>=serial;}
+    bool dx12OrderedFrame=false; // 1.1.7.3 DX12 ordered guides (not used by this legacy-FSR stage)
     void TimedOut(const char*){throw std::runtime_error("unexpected hard timeout");}
     bool EnterFrame(const Inputs& in){
         // @frame_entry@

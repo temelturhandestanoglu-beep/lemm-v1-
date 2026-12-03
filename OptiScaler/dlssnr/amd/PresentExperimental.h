@@ -1595,6 +1595,25 @@ struct Context
         if(in.cut && !useF5)Transition(cmd.Get(),in.cut,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COMMON);
         return preview;
     }
+    // 1.1.7.3 DX12 ordered guides: UpdateGuideSafety has not run yet. Preview the same prior
+    // F5 sample against the exact submitted frame, queue, list and fence before deciding whether
+    // this Present can avoid the full completion wait. Kept out of Frame()'s completion region.
+    bool PreviewDx12OrderedFrame(ID3D12Fence* guideFence,ID3D12GraphicsCommandList* guideList,bool submitCut,
+                                 bool& currentCutReady,bool& currentSceneCut,LegacyGuideSafety::DecisionFences& f5Observed) {
+        if(!f5Flow || !lastFlowValid || stopped)return false;
+        const LegacyGuideSafety::Completion producerRead{
+            reinterpret_cast<std::uintptr_t>(guideFence),guideFence->GetCompletedValue()};
+        if(producerRead.Reached(serial) || !producerRead.Reached(previousGuideInput.serial))return false;
+        const auto candidate=f5Flow->Safety(lastGuideFrame,&producerRead);
+        if(!candidate.counters.pixels || !LegacyGuideSafety::AcceptPrevious(candidate,lastGuideFrame,
+                previousGuideInput,{producerRead.fence,serial,reinterpret_cast<std::uintptr_t>(queue.Get()),
+                    reinterpret_cast<std::uintptr_t>(guideList)},producerRead.value))return false;
+        f5Observed.cut=submitCut ? cutPrefix.Observe(queue.Get(),lastGuideFrame,[&]{return RemainingGuideBudget();}) :
+            producerRead;
+        if(f5Observed.cut.Reached(serial))
+            currentCutReady=f5Flow->ReadCurrentCut(lastGuideFrame,currentSceneCut);
+        return currentCutReady && !currentSceneCut;
+    }
     void PublishGuideEstimate(bool proven,ID3D12GraphicsCommandList* list,bool useF5,bool currentCutFlag) {
         GuideProgress::Scope progress(GuideDetail::GuideProof);
         using namespace FrameLifecycle;
@@ -2731,26 +2750,8 @@ struct Context
         bool currentSceneCut=false;
         LegacyGuideSafety::DecisionFences f5Observed{};
         bool currentCutReady=false;
-        bool delayedDx12Ready=false;
-        if(dx12OrderedGuides && orderedFg && useF5 && f5Flow && motionSubmissionProven && lastFlowValid && !stopped) {
-            // UpdateGuideSafety has not run yet. Preview the same prior sample
-            // against the exact submitted frame, queue, list and fence before
-            // deciding whether this Present can avoid the full completion wait.
-            const LegacyGuideSafety::Completion producerRead{
-                reinterpret_cast<std::uintptr_t>(guideFence),guideFence->GetCompletedValue()};
-            if(!producerRead.Reached(serial) && producerRead.Reached(previousGuideInput.serial)) {
-                const auto candidate=f5Flow->Safety(lastGuideFrame,&producerRead);
-                if(candidate.counters.pixels && LegacyGuideSafety::AcceptPrevious(candidate,lastGuideFrame,
-                        previousGuideInput,{producerRead.fence,serial,reinterpret_cast<std::uintptr_t>(queue.Get()),
-                            reinterpret_cast<std::uintptr_t>(guideList)},producerRead.value)) {
-                    f5Observed.cut=submitCut ? cutPrefix.Observe(queue.Get(),lastGuideFrame,[&]{return RemainingGuideBudget();}) :
-                        producerRead;
-                    if(f5Observed.cut.Reached(serial))
-                        currentCutReady=f5Flow->ReadCurrentCut(lastGuideFrame,currentSceneCut);
-                    delayedDx12Ready=currentCutReady && !currentSceneCut;
-                }
-            }
-        }
+        const bool delayedDx12Ready=dx12OrderedGuides && orderedFg && useF5 && motionSubmissionProven &&
+            PreviewDx12OrderedFrame(guideFence,guideList,submitCut,currentCutReady,currentSceneCut,f5Observed);
         const bool skipGuideCompletion=orderedFg && useF5 && (!dx12OrderedGuides || delayedDx12Ready);
         dx12OrderedFrame=dx12OrderedGuides && delayedDx12Ready;
         if (!pipelined || guides)
@@ -3340,7 +3341,10 @@ inline bool Render(IDXGISwapChain* sc, ID3D12CommandQueue* queue, const std::fil
                ld.Format==bd.Format && ld.SampleDesc.Count==1 && ld.MipLevels==bd.MipLevels && ld.DepthOrArraySize==1 &&
                layer->texture.Get()!=b.Get() && Lemmylevni::NrLayers::Matches(layer->stamp,layer->expected))acceptedLayer=layer;
         }
-        context->pipelined = !acceptedLayer && pipelined && (!dx12OrderedGuides || context->F5Requested()); // borrowed layer is valid only through this Present.
+        // DX12 ordered guides pipeline only an F5 engine selection; Frame() drops back to the waited
+        // path once PrepareGuides shows the frame did not use F5 (automatic FFX, native motion).
+        const bool f5EngineSelected=Config::Instance()->LegacyFlowEngine.value_or_default()==1;
+        context->pipelined = !acceptedLayer && pipelined && (!dx12OrderedGuides || f5EngineSelected); // borrowed layer is valid only through this Present.
         attempt.entered = true;
         // NR before the upscale: the frame NR works on is the swapchain owner's render-size texture, not the buffer.
         const auto pending=LegacyFsr::PendingSource;
