@@ -141,11 +141,11 @@ def assemble(base, core, bridge, output, opensr):
                                                inherited_pinned_binary=False, build=report)
             info['builds'][role] = report
         release = 'release-' + VERSION
-        scope = {'status': 'CANDIDATE', 'rebuilt_binaries': [package.ROUTES[role] for role in inputs],
+        scope = {'status': 'RELEASE', 'game_acceptance': 'PENDING_USER', 'rebuilt_binaries': [package.ROUTES[role] for role in inputs],
                  'base': '1.1.6', 'physical_gpu_executed': False, 'game_executed': False}
         catalog.update(product_version=VERSION, release_build=release, release_scope=scope)
         info.update(product='Lemmylevni ' + VERSION, product_version=VERSION, release_build=release,
-                    release_channel=release, release_title='Lemmylevni ' + VERSION + ' RC2',
+                    release_channel=release, release_title='Lemmylevni ' + VERSION,
                     source_revision=revision, source_tree=tree, binary_source_revision=revision,
                     package_metadata_source_revision=revision, installer_source_revision=revision,
                     core_product_version=VERSION, all_owned_pe_product_version=None,
@@ -176,8 +176,8 @@ def assemble(base, core, bridge, output, opensr):
             package.write(path, info)
         package.write(catalog_path, catalog)
         (stage / 'SOURCE_REVISION.txt').write_text(revision + '\n', encoding='ascii')
-        oku = (ROOT / 'packaging/v117/1.1.7-RC2-OKU.md').read_text(encoding='utf-8')
-        (stage / '1.1.7-RC2-OKU.md').write_text(oku, encoding='utf-8')
+        oku = (ROOT / 'packaging/v117/1.1.7-OKU.md').read_text(encoding='utf-8')
+        (stage / '1.1.7-OKU.md').write_text(oku, encoding='utf-8')
         (stage / 'OKU-BENI.md').write_text(oku, encoding='utf-8')
         usage = stage / 'KULLANIM.md'
         text = usage.read_text(encoding='utf-8-sig')
@@ -205,7 +205,7 @@ def write_full(stage, archive):
             for path in sorted(stage.rglob('*')):
                 package.require(not path.is_symlink(), 'unexpected symlink: ' + str(path))
                 if path.is_file():
-                    output.write(path, 'Lemmylevni-1.1.7-RC2/' + path.relative_to(stage).as_posix())
+                    output.write(path, 'Lemmylevni-' + VERSION + '/' + path.relative_to(stage).as_posix())
         with zipfile.ZipFile(pending) as output:
             package.require(output.testzip() is None, 'full archive CRC check failed')
         os.link(pending, archive)
