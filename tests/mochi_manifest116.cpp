@@ -20,7 +20,9 @@ int main(int argc, char** argv)
         else if (mode == "versions") {
             const std::pair<const char*,bool> cases[] = {{"1.1",true},{"1.1.2",true},{"1.1.5",true},
                 {"1.1.6",true},{"1.1.10",true},{"",false},{"1.6.4",false},{"1.10",false},
-                {"1.1.",false},{"1.1.x",false},{"1.1.5a",false},{"1.1.123456",false}};
+                {"1.1.",false},{"1.1.x",false},{"1.1.5a",false},{"1.1.123456",false},
+                {"1.1.7.1",true},{"1.1.7.10",true},{"1.1.7.",false},{"1.1..1",false},{"1.1.7.1.2",false},
+                {"1.1.7.x",false},{"1.1.7.12345",false}};
             result["checks"] = nlohmann::json::array();
             for (const auto& [value, expected] : cases) {
                 const bool actual = Assets::ProductVersionAccepted(value);

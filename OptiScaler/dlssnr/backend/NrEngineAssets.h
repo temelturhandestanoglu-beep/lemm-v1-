@@ -63,12 +63,19 @@ inline nlohmann::json Read(const std::filesystem::path& file)
     if (!stream.read(text.data(), static_cast<std::streamsize>(bytes))) throw std::runtime_error("asset manifest read failed");
     return nlohmann::json::parse(text);
 }
-// "1.1" (H024 schema owner) or a 1.1.x product release written by the installer.
+// "1.1" (H024 schema owner) or a 1.1.x / 1.1.x.y product release written by the
+// installer (1.1.7.1 added the fourth part). Each number has 1-4 digits.
 inline bool ProductVersionAccepted(const std::string& v)
 {
     if (v == "1.1") return true;
-    if (v.size() < 5 || v.size() > 8 || v.compare(0, 4, "1.1.") != 0) return false;
-    return std::all_of(v.begin() + 4, v.end(), [](unsigned char c) { return c >= '0' && c <= '9'; });
+    if (v.size() < 5 || v.compare(0, 4, "1.1.") != 0) return false;
+    const auto number = [](std::string_view part) {
+        return !part.empty() && part.size() <= 4 &&
+               std::all_of(part.begin(), part.end(), [](unsigned char c) { return c >= '0' && c <= '9'; });
+    };
+    const std::string_view rest = std::string_view(v).substr(4);
+    const auto dot = rest.find('.');
+    return dot == std::string_view::npos ? number(rest) : number(rest.substr(0, dot)) && number(rest.substr(dot + 1));
 }
 // Inline storage is shared by all callers/TUs, including different verifier template types.
 enum class MochiReject { Schema, Release, ProductVersion, Roots, Manifest, Selection, Runtime, Model, Shader, Count };
