@@ -1,0 +1,49 @@
+name: Depo temizligi (elle calistirilir)
+# Yalniz depo sahibi Actions sekmesinden "Run workflow" ile calistirir.
+# Silinecekler docs/arsiv/*.tsv listelerindedir. Her oge silinmeden once
+# yeniden dogrulanir: dal ucu listedeki SHA olmali ve korundugu dalda
+# bulunmali; release hala taslak olmali ve etiketi listedekiyle ayni olmali.
+on:
+  workflow_dispatch:
+    inputs:
+      onay:
+        description: 'Silmek icin SIL yazin'
+        required: true
+        default: ''
+permissions:
+  contents: write
+jobs:
+  temizle:
+    if: github.event.inputs.onay == 'SIL'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dallar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          tail -n +2 docs/arsiv/silinecek-dallar-20261203.tsv | while IFS=$'\t' read -r dal sha base; do
+            cur=$(gh api "repos/$R/branches/$dal" --jq .commit.sha 2>/dev/null || true)
+            if [ -z "$cur" ]; then echo "YOK $dal"; continue; fi
+            if [ "$cur" != "$sha" ]; then echo "ATLANDI $dal: uc degismis ($cur)"; continue; fi
+            ahead=$(gh api "repos/$R/compare/$base...$sha" --jq .ahead_by)
+            if [ "$ahead" != 0 ]; then echo "ATLANDI $dal: $base icinde degil"; continue; fi
+            gh api -X DELETE "repos/$R/git/refs/heads/$dal" && echo "SILINDI $dal $sha"
+          done
+      - name: Otomatik derleme taslaklari
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          n=0
+          while IFS=$'\t' read -r id tag target; do
+            info=$(gh api "repos/$R/releases/$id" --jq '"\(.draft) \(.tag_name)"' 2>/dev/null || true)
+            if [ -z "$info" ]; then echo "YOK $tag"; continue; fi
+            if [ "$info" != "true $tag" ]; then echo "ATLANDI $tag: $info"; continue; fi
+            gh api -X DELETE "repos/$R/releases/$id" && n=$((n+1)) && echo "SILINDI $tag"
+          done < docs/arsiv/silinecek-taslaklar-20261203.tsv
+          echo "Silinen taslak: $n"
