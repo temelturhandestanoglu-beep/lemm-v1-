@@ -3,6 +3,7 @@
 #include <numeric>
 
 #include "Util.h"
+#include "misc/OverlaySwapchain.h"
 #include "Config.h"
 #include <framegen/nvngx/DanielRuntime.h>
 #include <wrl/client.h>
@@ -1296,4 +1297,22 @@ void Util::SetFlagEnvVar(const wchar_t* name, bool enabled)
         if (auto ucrtPutenv = reinterpret_cast<decltype(&_wputenv_s)>(GetProcAddress(ucrt, "_wputenv_s")))
             ucrtPutenv(name, crtValue);
     }
+}
+
+bool Util::IsOverlaySwapchain(HWND hwnd, UINT width, UINT height)
+{
+    RECT rect {};
+    bool windowSize = false;
+    if ((width == 0 || height == 0) && hwnd != nullptr && GetClientRect(hwnd, &rect))
+    {
+        windowSize = true;
+        if (width == 0)
+            width = static_cast<UINT>(rect.right - rect.left);
+        if (height == 0)
+            height = static_cast<UINT>(rect.bottom - rect.top);
+    }
+    const bool overlay = Lemmylevni::Overlay::TinySwapchain(width, height);
+    if (overlay && windowSize)
+        LOG_INFO("0 sized swapchain uses window size {}x{}, treating it as overlay", width, height);
+    return overlay;
 }

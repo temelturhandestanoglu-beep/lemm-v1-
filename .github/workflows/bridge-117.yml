@@ -45,6 +45,8 @@ jobs:
           python3 tests/test_nr_profile135.py
           python3 tests/test_ngx_outhandle1171.py --baseline cc654188094b8a3e995bb6cb77f25e6bbf8b73cd
           python3 tests/test_ngx_outhandle1171.py
+          python3 tests/test_overlay_swapchain1171.py --baseline
+          python3 tests/test_overlay_swapchain1171.py
           g++ -std=c++20 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
             tests/dynamic_mfg_invariants1171.cpp -o "$RUNNER_TEMP/dynamic_mfg_invariants" && "$RUNNER_TEMP/dynamic_mfg_invariants"
       - name: Build bridge

@@ -9,6 +9,8 @@
 
 namespace Util
 {
+// Overlay swapchains are tiny; a 0 side takes the window's client size first.
+bool IsOverlaySwapchain(HWND hwnd, UINT width, UINT height);
 struct MonitorInfo
 {
     HMONITOR handle;
