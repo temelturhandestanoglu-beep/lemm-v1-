@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "../../diagnostics/FaultEvidenceOperations.h"
 #include "DanielNrBackend.h"
+#include "NrHandover.h"
 #include "DanielFastDx12.h"
 #include "DanielPreparationEvidence.h"
 #include "NrWorkspaceCache.h"
@@ -117,6 +118,7 @@ struct DanielNrBackend::Impl
     std::uint64_t contextId = 0, nextFence = 0;
     NrFrameReceipt last;
     bool broken = false, reset = true, stopped = false, destroyFailed = false, recreate = false;
+    bool deviceLost = false; // 1.1.7.1: device removal keeps every handover gate closed.
     std::atomic<bool> active{false};
     bool recordDeferred=false;
     bool contextDispatchObserved=false;
@@ -149,6 +151,9 @@ struct DanielNrBackend::Impl
         return count;
     }
     bool HasWork() const { return LiveJobs()!=0; }
+    DlssNr::Backend::Handover::State HandoverState() const {
+        return {broken, HasWork(), exiting, deviceLost, retired, context!=nullptr};
+    }
     WorkspaceBank TakeWorkspaces() {
         WorkspaceBank bank;
         for(unsigned i=0;i<SlotCount;++i)bank[i]=std::move(slots[i].work);
@@ -362,7 +367,7 @@ struct DanielNrBackend::Impl
         const auto completed = fence->GetCompletedValue();
         if (completed == UINT64_MAX)
         {
-            broken = true;
+            broken = true; deviceLost = true;
             status = "Daniel NR: GPU cihazı kaybedildi; kaynaklar tutuluyor";
             return;
         }
@@ -587,6 +592,9 @@ bool DanielNrBackend::RetireGeneration()
     auto& s=*impl;std::unique_lock lock(s.mutex,std::try_to_lock);
     if(!lock || s.background)return false;
     s.Poll();
+    // 1.1.7.1: a parked backend (broken, no tracked work) is retired as-is;
+    // its remaining resources are kept, never destroyed a second time.
+    if(DlssNr::Backend::Handover::Parked(s.HandoverState()))return true;
     if(s.HasWork() || s.broken || s.exiting)return false;
     if(s.retired && !s.context)return true;
     s.Schedule({&s,nullptr,{},true,DXGI_FORMAT_UNKNOWN,false,false,false});
@@ -595,7 +603,7 @@ bool DanielNrBackend::RetireGeneration()
 bool DanielNrBackend::Quiescent()
 {
     std::unique_lock lock(impl->mutex,std::try_to_lock);if(!lock || impl->background)return false;impl->Poll();
-    return !impl->HasWork() && !impl->broken && !impl->exiting;
+    return DlssNr::Backend::Handover::Quiescent(impl->HandoverState());
 }
 void DanielNrBackend::SetActive(bool active)
 {

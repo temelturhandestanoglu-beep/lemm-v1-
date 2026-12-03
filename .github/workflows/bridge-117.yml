@@ -37,6 +37,8 @@ jobs:
           python3 tests/test_backend_migration117.py
           python3 tests/test_reno_pass_menu117.py
           python3 tests/test_fg_tag_reject_log116.py
+          python3 tests/test_nr_handover1171.py --out "$RUNNER_TEMP/nr-handover" --mode red
+          python3 tests/test_nr_handover1171.py --out "$RUNNER_TEMP/nr-handover" --mode green
       - name: Build bridge
         run: |
           bash packaging/v117/build-bridge.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/bridge"

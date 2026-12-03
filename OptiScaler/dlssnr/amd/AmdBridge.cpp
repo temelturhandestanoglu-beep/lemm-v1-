@@ -1275,6 +1275,20 @@ static bool Run(ID3D12GraphicsCommandList* cmd, NVSDK_NGX_Parameter* params, ID3
         (!poolForSwitch || poolForSwitch->Quiescent()) &&
         (active!=DlssNr::Backend::Kind::Mochizuki || (mochi && mochi->Quiescent())) &&
         (active!=DlssNr::Backend::Kind::Daniel || (daniel && daniel->Quiescent()));
+    {
+        // 1.1.7.1: a handover that cannot finish is reported once, with the
+        // gate that holds it. Nothing is released or forced here.
+        static std::atomic<long long> drainSince{0};static std::atomic<bool> drainReported{false};
+        const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        if(!nrOwner.Draining()){drainSince.store(0);drainReported.store(false);}
+        else if(long long since=0;drainSince.compare_exchange_strong(since,now)){}
+        else if(now-since>5000 && !drainReported.exchange(true))
+            LOG_WARN("NR handover waiting >5s: phase={} active={} requested={} nativeDrained={} pool={} mochi={} daniel={}",
+                static_cast<int>(nrOwner.CurrentPhase()),static_cast<int>(active),static_cast<int>(requested.kind),
+                DlssNr::Backend::MochizukiNativeDrained(),!poolForSwitch||poolForSwitch->Quiescent(),
+                !mochi||mochi->Quiescent(),!daniel||daniel->Quiescent());
+    }
     if(auto pool=preSrSubmissions.load(std::memory_order_acquire)){
         const auto epoch=pool->TakeSubmittedModelEpoch();
         if(epoch && nrOwner.SubmittedOutput(epoch,requested))nrFirstFramePending=false;
