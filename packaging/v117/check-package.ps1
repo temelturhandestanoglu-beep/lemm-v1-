@@ -27,8 +27,8 @@ $results['product_version (transaction.ps1)']=([regex]::Match((Get-Content -Raw 
 $results['ui.b8b619770630b731']=(L11-T 'ui.b8b619770630b731')
 $results|ConvertTo-Json
 
-if($results['product_version (transaction.ps1)'] -cne '1.1.7.2'){
- throw 'Kurucunun ürün sürümü 1.1.7.2 olmalı.'
+if($results['product_version (transaction.ps1)'] -cne '1.1.7.3'){
+ throw 'Kurucunun ürün sürümü 1.1.7.3 olmalı.'
 }
 . (Join-Path $Package 'installer/modern.ps1')
 . (Join-Path $Package 'installer/common.ps1')
