@@ -725,6 +725,52 @@ std::optional<std::filesystem::path> Util::FindFilePath(const std::filesystem::p
         cnt++;
     }
 
+    // 4) 1.1.7.1 (upstream ba1815fa, Phantom Blade Zero): for quirked games only, look under the
+    // nearest Plugins folders of up to four ancestor directories, at most five levels deep.
+    if (State::Instance().gameQuirks & GameQuirk::ExtendedSearch)
+    {
+        std::filesystem::path ancestor = startDir;
+        for (uint32_t level = 0; level < 4 && !ancestor.empty(); ++level)
+        {
+            std::vector<std::filesystem::path> pluginRoots;
+            std::error_code ec;
+            if (std::filesystem::is_directory(ancestor, ec) && !ec)
+            {
+                std::filesystem::recursive_directory_iterator it(
+                    ancestor, std::filesystem::directory_options::skip_permission_denied, ec);
+                const std::filesystem::recursive_directory_iterator end;
+                while (!ec && it != end)
+                {
+                    if (it.depth() >= 5)
+                        it.disable_recursion_pending();
+                    std::error_code entryEc;
+                    if (it->is_directory(entryEc) && !entryEc && it->path().filename() == L"Plugins")
+                    {
+                        pluginRoots.push_back(it->path());
+                        it.disable_recursion_pending();
+                    }
+                    it.increment(ec);
+                }
+            }
+            for (const auto& pluginRoot : pluginRoots)
+            {
+                LOG_INFO(L"Extended search: searching at {}", pluginRoot.wstring());
+                if (auto foundPath = SearchDirectoryBFS(pluginRoot))
+                {
+                    LOG_INFO(L"{} found by extended search at {}", fileName.wstring(), foundPath.value().wstring());
+                    return foundPath;
+                }
+            }
+
+            if (!pluginRoots.empty())
+                break;
+            const auto parentPath = ancestor.parent_path();
+            if (parentPath == ancestor)
+                break;
+            ancestor = parentPath;
+        }
+    }
+
     // Not found anywhere
     return std::nullopt;
 }

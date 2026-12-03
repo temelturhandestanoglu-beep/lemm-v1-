@@ -568,6 +568,20 @@ const std::vector<GameConfig> gameConfigs = {
         .defaults = { DxgiSpoofing = false },
     },
 
+    // Phantom Blade Zero
+    // Its upscaler DLLs live under a Plugins folder the normal lookup does not reach (upstream ba1815fa)
+    {
+        .exes = { "pbz.exe" },
+        .quirks = { ExtendedSearch },
+    },
+
+    // Clive Barker's Hellraiser: Revival
+    // Capture the game's FSR-FG swapchain (upstream 0.9.5 quirk 156f7797)
+    {
+        .ueExes = { "hellraiser" },
+        .defaults = { FGAlwaysCaptureFSRFGSwapchain = true },
+    },
+
     // Crimson Desert
     // Spoofing disabled due to "unsupported GPU" error
     {
