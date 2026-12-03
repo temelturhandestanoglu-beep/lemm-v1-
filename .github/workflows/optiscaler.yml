@@ -90,8 +90,15 @@ jobs:
           python3 tests/test_package_inventory117.py
           ASAN_OPTIONS=detect_leaks=0 python3 tests/test_fsr4_vk_int8_positive_infinity.py "$glslang/bin/glslangValidator"
           bash packaging/v117/build-opensr.sh "$RUNNER_TEMP/tools" "$RUNNER_TEMP/opensr" "$glslang/bin/glslangValidator"
+          mfg="$RUNNER_TEMP/mfg173"
+          mkdir "$mfg"
+          curl -fsSL --retry 2 https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip \
+            -o "$mfg/MFGUnlocker-v1.7.3.zip"
+          printf '%s  %s\n' 004a22747fd00aa0ea906b5d9a6f2f7ef35578631b7f3849da73cba811cd1222 \
+            "$mfg/MFGUnlocker-v1.7.3.zip" | sha256sum -c -
+          (cd packaging/v117 && LEMMYLEVNI_MFG173="$mfg/MFGUnlocker-v1.7.3.zip" python3 -B -m unittest -v test_mfg173)
           python3 packaging/v117/assemble.py "$base/Lemmylevni-1.1.6-Tam" "$RUNNER_TEMP/build" \
-            "$RUNNER_TEMP/bridge" "$candidate" --opensr "$RUNNER_TEMP/opensr" \
+            "$RUNNER_TEMP/bridge" "$candidate" --opensr "$RUNNER_TEMP/opensr" --mfg "$mfg/MFGUnlocker-v1.7.3.zip" \
             --inventory "$RUNNER_TEMP/Lemmylevni-1.1.7.1-DOSYA-LISTESI.tsv"
           "$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh" -NoProfile -File packaging/v117/check-package.ps1 -Package "$candidate"
           pwsh="$RUNNER_TEMP/tools/pwsh-7.4.6/pwsh"
