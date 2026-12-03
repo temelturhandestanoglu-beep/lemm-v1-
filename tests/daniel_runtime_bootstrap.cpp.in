@@ -4,8 +4,11 @@
 // @PRODUCTION@
 #include <queue>
 enum class FGOutput {XeFG, DLSSG};
+enum class GameQuirk {ExtendedSearch};
+struct GameQuirks { bool operator&(GameQuirk) const { return false; } };
 struct State {
     FGOutput activeFgOutput = FGOutput::XeFG;
+    GameQuirks gameQuirks;
     static State& Instance() { static State state; return state; }
 };
 namespace Util {

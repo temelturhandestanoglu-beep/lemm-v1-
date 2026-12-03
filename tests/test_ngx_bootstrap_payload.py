@@ -74,7 +74,8 @@ constexpr DWORD FILE_ATTRIBUTE_ARCHIVE=32;
 enum class FGOutput {DLSSG, XeFG};
 std::filesystem::path fixture;
 template<class T>struct Setting {T v;T value()const{return v;}T value_or_default()const{return v;}};
-struct State {bool nvngxExists=false;std::optional<std::wstring>nvngxReplacement;FGOutput activeFgOutput=FGOutput::DLSSG;static State&Instance(){static State s;return s;}};
+enum class GameQuirk{ExtendedSearch};struct GameQuirks{bool operator&(GameQuirk)const{return false;}};
+struct State {bool nvngxExists=false;std::optional<std::wstring>nvngxReplacement;FGOutput activeFgOutput=FGOutput::DLSSG;GameQuirks gameQuirks;static State&Instance(){static State s;return s;}};
 struct Config {Setting<std::wstring>MainDllPath;Setting<bool>DxgiSpoofing{true},StreamlineSpoofing{true},EnableDlssInputs{true},HookOriginalNvngxOnly{false};static Config*Instance(){static Config c;return &c;}};
 std::string wstring_to_string(const std::wstring& s){return {s.begin(),s.end()};}
 // @NARROW_LOWER@
