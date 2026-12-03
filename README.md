@@ -10,29 +10,30 @@ Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rend
 
 Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
 
-## Güncel sürüm: 1.1.7
+## Güncel sürüm: 1.1.7.1 (taslak ön sürüm)
 
 | Ne | Nerede |
 |---|---|
-| Tam paket, kaynak ZIP, OKU, SHA256SUMS | Release **`lemmylevni-1.1.7`**: https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.7 |
-| Kaynak (git) | Dal **`kaynak/1.1.7`**. Commit ve tree kimliği release notunda ve `docs/PROJE-REHBERI.md` içinde yazılıdır |
-| Geliştirme dalı | `work/lemmylevni-1.1.7` (1.1.7 sonrası iş için yeni dal açılır, bkz. `AGENTS.md`) |
-| Test durumu | CI derlemesi ve paket mührü geçti. Gerçek Windows kurucu işlemleri 4 yolda geçti (x64 DXGI, x86 D3D9/DXGI/OpenGL). Kurucu model sahipliği 22/22 geçti. **Fiziksel GPU ve oyun testi yapılmadı.** |
+| Tam paket, kaynak ZIP, OKU, dosya listesi, SHA256SUMS | Release **`lemmylevni-1.1.7.1`** (taslak, prerelease; yayımlamayı depo sahibi yapar): https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.7.1 |
+| Kaynak (git) | Dal **`kaynak/1.1.7.1`** = commit `a3f52507fe59c2525579ab1c5d38b19e4163c910`, tree `3bcaca85ceef48cd9ed0a44c542c0db24b536964` |
+| Geliştirme dalı | `work/lemmylevni-1.1.7.1` (sonraki sürüm `kaynak/1.1.7.1`'den yeni `work/` dalıyla açılır, bkz. `AGENTS.md`) |
+| Test durumu | CI derlemesi, paket mührü, 4 Windows kurucu yolu (kur, tekrar kur, geri al), model sahipliği 22/22, kurucu kesinti/kurtarma 16/16, birim testleri ve köprü regresyonları geçti. **Fiziksel GPU ve oyun testi yapılmadı.** |
 
-1.1.7 ile gelenler:
-- OpenSR: isteğe bağlı, varsayılan kapalı.
-- XeFG tanılama ve bellek ölçümü.
-- Optik akışta sahne kesimi düzeltmesi.
-- FSR4 INT8 girdisinde sonsuz değer temizliği.
-- Menü sadeleştirmeleri.
-- Kurucuda "geri alma sonrası model dosyaları kalıyor" hatasının düzeltmesi.
+1.1.7.1 ile gelenler (1.1.7'ye göre):
+- NR motor geçişi: kalıcı hata almış Daniel arka ucu artık Mochizuki'ye geçişi, NR'yi kapatmayı ve NR talebini bırakmayı engellemiyor.
+- MFG Unlocker 1.7.2 → 1.7.3 (XeMFG'nin 2x'te takılması düzeltildi).
+- FSR Frame Generation 4.0.1 → 4.0.2 ve FidelityFX yükleyici 2.3.0.4555 (AMD FidelityFX SDK 2.4.0).
+- Upstream OptiScaler düzeltmeleri: NGX tutamak use-after-free, 0x0 swapchain, Vulkan DLSSG kuyrukları; Phantom Blade Zero, Hellraiser: Revival ve Metro Redux oyun ayarları.
+- F5/NR zamanlama kaydına kılavuz kaynağı ve Present bekleme bütçesi eklendi (davranış değişmedi).
+- Sürüm kimliği 1.1.7.1 (dört parçalı sürümü runtime da kabul ediyor).
 
-Ayrıntı: release içindeki `1.1.7-OKU.md`.
+Ayrıntı: release içindeki `1.1.7.1-OKU.md`.
 
 ## Önceki sürümler
 
 | Sürüm | Kaynak dalı | Release | Not |
 |---|---|---|---|
+| 1.1.7 | `kaynak/1.1.7` (`cc654188`) | `lemmylevni-1.1.7` | Release taslak durumda; yayımlanmadı |
 | 1.1.6 | `kaynak/1.1.6` (`401258c2`) | `lemmylevni-1.1.6` | Etiket yanlışlıkla `ana` commit'ine (`eca534c7`) bağlı; kaynak için dalı kullanın |
 | 1.1.5 | `kaynak/1.1.5` (`b885f390`) | `lemmylevni-1.1.5` | Etiket doğru commit'te |
 | 1.1.4 | `kaynak/1.1.4` (`e5013a88`) | `lemmylevni-1.1.4` | Etiket yama dalının ucunda (`51b85523`) |

@@ -15,7 +15,8 @@ Depoda üç ayrı geçmiş var:
 | `ana` | `eca534c7` | ortak ata yok | Depo rehberi | Koru |
 | `kaynak/1.1.7` | 1.1.7 release commit'i | 0/0 | Sabit 1.1.7 kaynağı | Koru |
 | `work/lemmylevni-1.1.7` | `cc654188` | 0/0 | 1.1.7 geliştirme dalı (kapandı) | Koru |
-| `work/lemmylevni-1.1.7.1` | | 1.1.7'nin üstünde | **Etkin geliştirme dalı** | Koru |
+| `kaynak/1.1.7.1` | `a3f52507` | 23 önde | Sabit 1.1.7.1 kaynağı (taslak release `lemmylevni-1.1.7.1` bu commit'i hedefler) | Koru |
+| `work/lemmylevni-1.1.7.1` | `a3f52507` | 23 önde | 1.1.7.1 geliştirme dalı (kapandı; `kaynak/1.1.7.1` ile aynı commit) | Koru |
 | `kaynak/1.1.6` | `401258c2` | 0/39 (atası) | Sabit kaynak | Koru |
 | `kaynak/1.1.5` | `b885f390` | 0/90 (atası) | Sabit kaynak | Koru |
 | `kaynak/1.1.4` | `e5013a88` | 0/103 (atası) | Sabit kaynak | Koru |

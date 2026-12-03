@@ -1,6 +1,6 @@
 # Lemmylevni — proje rehberi
 
-Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. Güncel tarih: 3 Aralık 2026. Güncel sürüm 1.1.7'dir.
+Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. Güncel tarih: 3 Aralık 2026. Güncel sürüm 1.1.7.1'dir (taslak ön sürüm; 1.1.7 de taslakta).
 
 İçerikteki bilgilerin kaynakları:
 - doğrudan kaynak koddan okunanlar,
@@ -60,9 +60,12 @@ Kod hattı `work/*` ve `kaynak/*` dallarındadır. Başlıca dizinler:
 - `tests/`: Python, PowerShell ve C++ testleri. Kurucu ve paket testleri `*117*` adlıdır.
 - `docs/`, `evidence/`, `provenance/`: tarihsel tasarım notları ve kanıtlar.
 
-## 4. Bileşenler ve sürümleri (1.1.7)
+## 4. Bileşenler ve sürümleri (1.1.7.1)
 
-- **Çekirdek ve köprüler:** OptiScaler.dll, `opennr/x86/{d3d9,dxgi,opengl32}.dll` ve `OptiScalerDx9Host.exe`. Hepsi 1.1.7 commit'inden yeniden derlendi; PE sürümü 1.1.7.0.
+- **Çekirdek ve köprüler:** OptiScaler.dll, `opennr/x86/{d3d9,dxgi,opengl32}.dll` ve `OptiScalerDx9Host.exe`. Hepsi 1.1.7.1 commit'inden yeniden derlendi; PE sürümü 1.1.7.1. Dört parçalı sürüm için `tools/pe_version.py` ve runtime `ProductVersionAccepted` (`NrEngineAssets.h`) 1.1.N.M kabul eder.
+- **MFG Unlocker:** 1.7.3 (DLL 1.7.3.5, SHA-256 `ae31d1d4…`, kaynak commit `75395377`). Pin ve değiştirme: `packaging/v117/mfg173.py`. 1.1.7'de 1.7.2.19 vardı.
+- **FSR Frame Generation:** `amd_fidelityfx_framegeneration_dx12.dll` 4.0.2.4555 ve `amd_fidelityfx_loader_dx12.dll` 2.3.0.4555 (AMD FidelityFX SDK v2.4.0, commit `7539ae8b`, `Kits/FidelityFX/signedbin`). Pin ve değiştirme: `packaging/v117/ffx240.py`. FSR 4 yükseltici 4.1.2.4555 ve Vulkan FFX dosyaları değişmedi.
+- **XeSS/XeFG/XeLL:** libxess_fg 1.3.1.78, XeLL 1.3.2.10 (1.1.6'dan devralındı).
 - **Devralınan ikililer:** MochizukiNrRuntime.dll ve Mochi 1.1.0 model araçları 1.1.6'dan sabit SHA-256 ile devralındı, yeniden derlenmedi. Tam liste: paketteki `BUILD-INFO.json` (`payload_roles`) ve release'teki `DOSYA-LISTESI.tsv`.
 - **Mochi modelleri:** Kurulum sırasında `nvngx_dlssnr.dll` içinden çıkarılır, delta ve INT4 araçlarıyla üretilir. Sabit SHA-256 değerleri `installer/h024/mochi110-assets.ps1` içindeki `Get-Mochi110Pins` fonksiyonundadır.
 
@@ -80,6 +83,7 @@ Kod hattı `work/*` ve `kaynak/*` dallarındadır. Başlıca dizinler:
 
   Seçim tek başına modelin hazır olduğu anlamına gelmez. Model varlığı `OptiScaler/h024-assets.json` makbuzundan okunur (`NrEngineAssets.h`).
 - **Mochizuki:** Modeller oyun klasöründeki `dlssnr-amd/` altındadır: Silver/Small, FP8, Optimized ve INT4 türleri.
+- **Motor geçişi (`AmdBridge.cpp`, `Live::Owner`):** Yeni motor, eskisi `Quiescent` olunca devralır. 1.1.7.1'den beri kalıcı hata almış, işi olmayan, kapanmayan ve cihazı kaybolmamış Daniel arka ucu "park edilmiş" sayılır ve geçişi engellemez (`dlssnr/backend/NrHandover.h`). Cihaz kaybı ya da durumu bilinmeyen GPU işi varsa güvenli tarafta beklenir. 5 sn'yi aşan bekleme bir kez `NR handover waiting >5s` ile loglanır.
 - **Daniel:** NeuralHub runtime'ını kullanıcının kendi kurulumundan yükler. `DanielMFG` için `RuntimePath` ve `DataPath` mutlak yol olmalıdır.
 - **G1 komut listesi bölme (`dlssnr/submission`):** NR işinin oyunun komut listesi içinde doğru noktaya yerleştirilmesi için listeleri bölüp sürdürür. Güvenli olmayan bir durumda bölme reddedilir ve sıradan SR yoluna dönülür (fail-closed).
 - **F5:** Oyunun hareket vektörü veya derinlik verisi zayıf ya da yoksa (eski oyunlar) optik akış, sahne kesimi ve güven maskesi üretir. Çıktısı NR ve FG için kılavuz (guide) verisidir. F5'in kendi NVIDIA FG çıktısı ve doğal girdi kancaları alınmamıştır (`legacy_motion/NOTICE.txt`).
@@ -88,7 +92,8 @@ Kod hattı `work/*` ve `kaynak/*` dallarındadır. Başlıca dizinler:
 - **FSR-FG:** `framegen/ffx`.
 - **DLSSG yolu:** Oyunun Streamline/DLSSG çağrıları yakalanır (`framegen/dlssg`). Arka uç XeFG/XeMFG olabilir (2x–6x, MFG Unlocker), ANR FG olabilir (`custom/Apex…/dlssg/nvngx_dlssg.dll`) ya da Daniel MFG olabilir.
 - **Legacy ve modern XeMFG profilleri:** Farklı tempolama ve girdi bekleme davranışına sahiptir (`low_latency/Legacy*`, `proxies/XeFGPacing.h`).
-- **Dinamik MFG ve gecikme ölçümü:** Bilinmiyor. Ayrıntılı denetim 1.1.8 araştırmasında yer alacak.
+- **Dinamik MFG:** `framegen/xefg/XeFG_Dynamic*.h`. 1.1.7.1'de modellenmiş yüklerle CPU değişmezlik testi eklendi (`tests/dynamic_mfg_invariants1171.cpp`); hata bulunmadı. Gecikme ölçümü oyunda doğrulanmadı.
+- **NGX tutamakları:** `CreateFeature` çağıranın verdiği `*OutHandle` değerini okumaz ve ayırmaz; tutamak bağlama aittir ve yalnız başarıda yayımlanır (`tests/xess_supplied22.cpp.in`, `tests/test_ngx_outhandle1171.py`).
 
 ## 6. Grafik API destek matrisi
 
@@ -110,9 +115,9 @@ Kodda yolun var olduğu = ✓. Oyun testiyle doğrulanmış satır yok.
 
 ## 8. Paketleme
 
-- `packaging/v117/assemble.py` şu girdilerle çalışır: mühürlü 1.1.6 tam paketi, yeni çekirdek, köprüler ve OpenSR. Bunlardan 1.1.7 ağacını kurar, kurucu betiklerine 1.1.7 yamalarını çapa denetimiyle uygular ve paketi mühürler (`release-manifest.json`).
+- `packaging/v117/assemble.py` şu girdilerle çalışır: mühürlü 1.1.6 tam paketi, yeni çekirdek, köprüler, OpenSR, resmî MFG Unlocker 1.7.3 arşivi (`--mfg`) ve FidelityFX SDK `signedbin` klasörü (`--ffx`). Sürüm tek yerde: `VERSION`. Bunlardan 1.1.7 ağacını kurar, kurucu betiklerine 1.1.7 yamalarını çapa denetimiyle uygular ve paketi mühürler (`release-manifest.json`).
 - `check-package.ps1` ve `test_mochi_manifest116.py` paket bütünlüğünü denetler.
-- `release-draft-117` CI işi şunları üretir: `Lemmylevni-1.1.7-Tam.zip`, `-Kaynak.zip` (git archive), `1.1.7-OKU.md`, `DOSYA-LISTESI.tsv`, `SHA256SUMS.txt`. Bunlarla **taslak** release oluşturur.
+- `release-draft` CI işi şunları üretir: `Lemmylevni-1.1.7.1-Tam.zip`, `-Kaynak.zip` (git archive), `1.1.7.1-OKU.md`, `DOSYA-LISTESI.tsv`, `SHA256SUMS.txt`. Bunlarla **taslak** prerelease oluşturur. Yalnız kendi işaretli taslağını (`<!-- lemmylevni-ci-draft -->`) siler; yayımlanmış ya da elle açılmış release'e dokunmaz.
 
 ## 9. Test protokolü
 
@@ -121,7 +126,8 @@ Kodda yolun var olduğu = ✓. Oyun testiyle doğrulanmış satır yok.
 | Birim testleri (53 grup) | `birim-testleri*.yml`, `packaging/v116/run_cpu.py` | Saf C++ ve Python mantığı, CPU üzerinde |
 | Shader ve WARP | `fg-warp-157.yml`, `hlsl-check.yml`, FSR4 INT8 testi | Shader derlemesi ve WARP üzerinde çalıştırma (fiziksel GPU yok) |
 | Paket | `check-package.ps1`, `test_package_inventory117.py` | Mühür, katalog, envanter |
-| Kurucu | `test_installer_windows117.py` (4 yol), `installer_model_ownership117.ps1` (22 durum) | Gerçek Windows'ta kurma, tekrar kurma, geri alma ve kullanıcı dosyası koruma |
+| Kurucu | `test_installer_windows117.py` (4 yol), `installer_model_ownership117.ps1` (22 durum), `test_installer_recovery1171.py` (4 kesinti noktası × kur/geri al × 2 yol = 16) | Gerçek Windows'ta kurma, tekrar kurma, geri alma, kullanıcı dosyası koruma ve süreç öldürüldükten sonra kurtarma |
+| Odaklı regresyon | `bridge-117.yml`: NR geçişi 9 senaryo (RED/GREEN), NGX OutHandle (ASan), 0x0 swapchain, oyun ayarları, Dynamic MFG, `nr-profile-135` | CPU, ASan/UBSan |
 | Oyun ve GPU | Depo sahibi | Kabul matrisi: Claude projesi `claude/lemmylevni-1.1.7-teslim.md` |
 
 ## 10. Geçmişte yaşanan önemli hatalar
@@ -133,6 +139,10 @@ Kodda yolun var olduğu = ✓. Oyun testiyle doğrulanmış satır yok.
 | 1.1.6 | A4 kaynakta vardı ama paketteki x86 ikilileri 1.1.5'tendi (etkisiz) | 1.1.7'de x86 köprüleri aynı commit'ten derlendi |
 | 1.1.6 | Release etiketi `ana` commit'ine bağlandı | `DAL-ENVANTERI.md`'de belgelendi |
 | 1.1.7 RC | Kurucu geri almadan sonra üretilen `CC_*.bin` modelleri kalıyordu ("Undo inventory differs") | Makbuz ve hash'e bağlı model sahipliği (`packaging/v117/model-ownership.ps1`) |
+| 1.1.7.1 | Kalıcı hata almış Daniel arka ucu NR motor geçişini oyun kapanana kadar kilitliyordu | `NrHandover.h` park durumu |
+| 1.1.7.1 | NGX `CreateFeature` çağıranın serbest bıraktığı tutamağa yazıyordu (use-after-free) | Upstream `03ef7fe8` + çağıran adresinin ayrılmaması |
+| 1.1.7.1 | Runtime "1.1.7.1" gibi dört parçalı sürümü reddederdi (Mochi kullanılamaz olurdu); CI yakaladı | `ProductVersionAccepted` |
+| 1.1.7 | `BUILD-INFO.json` `binary_source_revision_scope` 1.1.6 metnini taşıyordu (yalnız meta veri) | 1.1.7.1'de düzeltildi |
 | 1.1.x | Unity (DX11) oyunlarında sorun, CoH3 çökmesi | Kullanıcı raporu; kök neden doğrulanmadı |
 
 ## 11. Dokunulmaması gereken kritik kod yolları
@@ -154,19 +164,26 @@ Bu yollar testsiz değiştirilmez:
 
 ## 13. Güncel kaynak
 
-- Sabit dal: `kaynak/1.1.7`.
-- Commit: `cc654188094b8a3e995bb6cb77f25e6bbf8b73cd`.
-- Tree: `89a3448fdac9dba99a05fe056f77f7797884b811`.
-- Paket SHA-256 değerleri (bağımsız olarak indirildi, `sha256sum -c` ile doğrulandı):
+- Sabit dal: `kaynak/1.1.7.1`.
+- Commit: `a3f52507fe59c2525579ab1c5d38b19e4163c910`.
+- Tree: `3bcaca85ceef48cd9ed0a44c542c0db24b536964`.
+- Taban: `kaynak/1.1.7` (`cc654188`), üstüne 23 commit.
+- Paket SHA-256 değerleri (taslak release'ten indirildi, `sha256sum -c` ve dosya düzeyinde denetim ile doğrulandı):
 
 | Dosya | SHA-256 |
 |---|---|
-| `Lemmylevni-1.1.7-Tam.zip` | `f26fb7ce7a43b3c1b470e7ce2e53d607650bb9af56cee0a8236eb9e632eb7ec8` |
-| `Lemmylevni-1.1.7-Kaynak.zip` | `bea5308bfbc7b8ae32a374a8273f0c5f3eade7d89a7bb9a9229710ed89364912` |
-| `1.1.7-OKU.md` | `0c93b75626a989e2aed65b171b2d1016f421b432ad045eeb8bbfb0f169bd4632` |
-| `Lemmylevni-1.1.7-DOSYA-LISTESI.tsv` | `3e8d12100925f280b905a46198c003ad831250ed786492b0f20a7c7639073504` |
+| `Lemmylevni-1.1.7.1-Tam.zip` | `c3c220dd6182010248ad126725a8d6ce796eeb6d468e011205a4923fe88388a6` |
+| `Lemmylevni-1.1.7.1-Kaynak.zip` | `20e4b8cff1e30854756327a22f3b9ff69b8aa2e48e51c1e4d3800c83bd039af6` |
+| `1.1.7.1-OKU.md` | `f1783863248487e068db60cfbe4c6435ce06b100fd40dbbac0d151f5624788e6` |
+| `Lemmylevni-1.1.7.1-DOSYA-LISTESI.tsv` | `334be39f1305d3dce5d14662f20eef9f4db12cc1fdaf4edb53427d3885fb10cf` |
 
-- CI kanıtı: run `47011881119`. Tüm işler geçti: derleme, mühür, 4 Windows kurucu yolu, model sahipliği testinin RED/GREEN aşamaları ve taslak release.
+- Etiket: `lemmylevni-1.1.7.1` henüz yok. Bu oturumdan etiket push'u reddedildi; taslak release `a3f52507`'yi hedefler, depo sahibi yayımlayınca GitHub etiketi o commit'te oluşturur.
+- CI kanıtı (hepsi bu commit'te): ana boru hattı `47144226866` (derleme, mühür, 4 Windows yolu, model sahipliği, kesinti/kurtarma, taslak release), köprü ve regresyonlar `47144226758`, birim testleri `47146492229` ve `47146500704`.
+
+### 1.1.7 (önceki)
+
+- Dal `kaynak/1.1.7`, commit `cc654188094b8a3e995bb6cb77f25e6bbf8b73cd`, tree `89a3448fdac9dba99a05fe056f77f7797884b811`, CI run `47011881119`.
+- `Lemmylevni-1.1.7-Tam.zip` `f26fb7ce7a43b3c1b470e7ce2e53d607650bb9af56cee0a8236eb9e632eb7ec8`, `-Kaynak.zip` `bea5308bfbc7b8ae32a374a8273f0c5f3eade7d89a7bb9a9229710ed89364912`.
 
 ## 14. Sürüm geçmişi
 
@@ -180,6 +197,7 @@ Bu yollar testsiz değiştirilmez:
 | 1.1.6 | 1 Ara 2026 | Stabilite ve performans |
 | 1.1.7 RC1/RC2 | 2 Ara 2026 | Adaylar |
 | 1.1.7 | 3 Ara 2026 | OpenSR, XeFG tanılama, optik akış ve FSR4 düzeltmeleri, kurucu geri alma düzeltmesi |
+| 1.1.7.1 | 3 Ara 2026 | NR geçiş kilidi, NGX use-after-free, MFG Unlocker 1.7.3, FSR-FG 4.0.2, upstream oyun ve Vulkan düzeltmeleri, kurucu kurtarma testi |
 
 ## 15. Gelecekteki ajanların kuralları
 
