@@ -14,7 +14,8 @@ Depoda üç ayrı geçmiş var:
 |---|---|---|---|---|
 | `ana` | `eca534c7` | ortak ata yok | Depo rehberi | Koru |
 | `kaynak/1.1.7` | 1.1.7 release commit'i | 0/0 | Sabit 1.1.7 kaynağı | Koru |
-| `work/lemmylevni-1.1.7` | | 0/0 | 1.1.7 geliştirme dalı | Koru (1.1.8 için yeni dal açılır) |
+| `work/lemmylevni-1.1.7` | `cc654188` | 0/0 | 1.1.7 geliştirme dalı (kapandı) | Koru |
+| `work/lemmylevni-1.1.7.1` | | 1.1.7'nin üstünde | **Etkin geliştirme dalı** | Koru |
 | `kaynak/1.1.6` | `401258c2` | 0/39 (atası) | Sabit kaynak | Koru |
 | `kaynak/1.1.5` | `b885f390` | 0/90 (atası) | Sabit kaynak | Koru |
 | `kaynak/1.1.4` | `e5013a88` | 0/103 (atası) | Sabit kaynak | Koru |
@@ -31,7 +32,25 @@ Depoda üç ayrı geçmiş var:
 | `work/lemmylevni-1.1.6` | `8d38652b` | 0/67 | `kaynak/1.1.6`'nın atası; benzersiz commit yok | Silinmesi önerilir |
 | `arena/74e6c666-lemm-v1` | `c946e051` | 2/5 | Arena'nın 2 CI tanılama commit'i (kurucu geri alma envanteri) | Silinmesi önerilir. Kök neden 1.1.7'de düzeltildi; iki commit yalnız tanılama çıktısı |
 
-### Silme önerisi (onay bekliyor)
+### Silme durumu (3 Aralık 2026, öğleden sonra)
+
+- **Onay:** Depo sahibi 5 dalın ve otomatik taslakların silinmesini onayladı.
+- **Korunma:** Arena ve PR #10 dallarının uçları silmeden önce `arsiv/tum-dallar-20261130` dalına alındı (ours-merge `24a7f84a`; arşivin dosyaları değişmedi). Diğer üç dal tamamen `kaynak/*` dallarının içinde.
+- **PR #10:** Açıklama yazılarak kapatıldı.
+- **Engel:** Bu oturum dal ve release silemiyor; platform her iki yolu da reddetti. Silme işlemini depo sahibi yapar:
+  1. Actions > "Depo temizligi (elle calistirilir)" > Run workflow
+  2. `onay` alanına `SIL` yazılır.
+
+  İş akışı her öğeyi silmeden önce yeniden doğrular:
+  - dal ucu listedeki SHA olmalı ve korunduğu dalın içinde bulunmalı,
+  - release hâlâ taslak olmalı ve etiketi listedekiyle aynı olmalı.
+- **Listeler:**
+  - `docs/arsiv/silinecek-dallar-20261203.tsv`
+  - `docs/arsiv/silinecek-taslaklar-20261203.tsv`: 72 otomatik derleme taslağı. Bunların 61'inin hedef commit'i korunan dallarda bulunuyor.
+  - `docs/arsiv/release-envanteri-20261203.tsv`: bütün release'ler, dosya adları, boyutları ve SHA-256 değerleri.
+- **Korunanlar:** `lemmylevni-1.1.7` ve `lemmylevni-1.1.7.1` taslakları, 1.0/1.1/1.1.2 tarihsel paket taslakları ve yayımlanmış tüm sürümler.
+
+### Silme önerisi (ilk liste)
 
 Aşağıdaki dalların tamamı başka bir dalda bulunuyor ya da yalnız tanılama içeriyor. Uç SHA'ları kayıtlıdır; gerekirse `git push origin <sha>:refs/heads/<dal>` ile geri getirilebilir.
 
@@ -77,6 +96,16 @@ Etiketi taşımak, yayımlanmış bir referansı değiştirmek demektir. Önerim
 - 1.1.7-rc1 ve rc2 için öneri: final 1.1.7 yayımlandıktan sonra ön sürüm olarak kalsınlar ya da silinsinler; karar depo sahibinin.
 
 ## GitHub Actions
+
+**1.1.7.1'de uygulananlar** (`work/lemmylevni-1.1.7.1` dalında):
+- 8 ölü iş akışı kaldırıldı.
+- `optiscaler.yml` yalnız `work/**` dallarında çalışıyor; workflow token'ı salt okunur. Yazma yetkisi yalnız taslak release işinde var. Her push'ta oluşan `derleme-*` taslakları kaldırıldı.
+- mochi/x86 taslakları yalnız elle çalıştırmada oluşuyor. `mfg-fetch` yalnız elle çalışıyor.
+- Birim testleri yalnız `work/**` dallarında çalışıyor.
+- Aynı dalda yeni push eski çalışmayı iptal ediyor.
+- Taslak release yalnız bütün Windows kurucu yolları ve kesinti testleri geçince oluşuyor.
+
+Aşağıdaki tablo ilk denetimdir.
 
 | İş akışı | Durum | Öneri |
 |---|---|---|

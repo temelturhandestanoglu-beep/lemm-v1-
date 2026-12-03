@@ -43,6 +43,22 @@ Bu depoda birden fazla yapay zekâ ajanı çalıştı. Birbirinin işini ezen pu
 - Oyunda denenmeyen bir şey "çalışıyor" diye işaretlenmez. Oyun kabul matrisini depo sahibi doldurur.
 - Bir test geçmezse sürüm üretilmez.
 
+## 4b. Hangi dal, hangi test, hangi paket (güncel)
+- **Etkin dal:** `work/lemmylevni-1.1.7.1`. Sonraki sürüm, yayımlanan son `kaynak/<sürüm>` dalından yeni bir `work/<sürüm>` dalı olarak açılır.
+- **CI:** `.github/workflows/optiscaler.yml`, yalnız `work/**` dallarında çalışır. Sırasıyla:
+  1. derleme
+  2. paket mührü
+  3. model sahipliği (RED/GREEN)
+  4. 4 Windows kurucu yolu
+  5. kesinti ve kurtarma testi
+  6. her şey geçerse taslak release
+
+  Ek iş akışları:
+  - `bridge-117.yml`: x86 köprüleri ve odaklı CPU regresyonları (NR geçişi, Dynamic MFG, zamanlama özeti).
+  - `birim-testleri*.yml`: geniş CPU testleri.
+- **Sürüm numarası:** `OptiScaler/resource.h` (`VER_FORK_*`) ve `packaging/v117/assemble.py` (`VERSION`) birlikte değişir. Dört parçalı sürüm kullanılırsa runtime'ın `ProductVersionAccepted` fonksiyonu da onu kabul etmelidir (`tests/mochi_manifest116.cpp`).
+- **Bir push yeni CI başlatır;** aynı dalda eski çalışma iptal edilir (concurrency). Gereksiz push yapma.
+
 ## 5. Sürüm akışı
 1. Geliştirme `work/<sürüm>` dalında yapılır. CI bu dalda derler, paketi mühürler ve Windows kurucu yollarını çalıştırır.
 2. Bütün işler geçince CI **taslak** release oluşturur. Yayımlamayı depo sahibi elle yapar.
