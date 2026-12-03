@@ -1,83 +1,55 @@
 # Lemmylevni — depo rehberi
 
-Lemmylevni: OptiScaler çatalı + Mochizuki NR + Daniel (NeuralHub) NR/MFG + XeMFG + ANR FG + F5 hareket motoru.
-Paketler kişisel kullanım içindir (bkz. "Dağıtım").
+Lemmylevni, AMD ekran kartlarında (öncelik RX 9000 / RDNA4) DLSS 5 Neural Rendering ve kare üretimi kullanmak için yapılmış bir OptiScaler çatalıdır. Bileşenleri:
 
-## Güncel sürüm: 1.1.6 (deneysel ön sürüm, oyunda test edilmedi)
+- Mochizuki NR ve Daniel (NeuralHub) NR/MFG
+- XeFG/XeMFG ve ANR FG
+- F5 hareket motoru
+- OpenSR
+- x86 köprüleri
+
+Bu dal (`ana`) yalnız belgelerden oluşur; derlenebilir kaynak değildir.
+
+## Güncel sürüm: 1.1.7
 
 | Ne | Nerede |
 |---|---|
-| Tam kaynak (normal git geçmişi, 1.1.5 üstüne 51 commit) | dal **`kaynak/1.1.6`** — commit `401258c262274875673f86e016c39757b64eed04` |
-| Paket | Kullanıcıya iki parça ZIP olarak teslim edildi (`Lemmylevni-1.1.6-Tam-1.zip`, `Lemmylevni-1.1.6-Tam-2-Ekler.zip`; aynı klasöre çıkarılır). Release `lemmylevni-1.1.6` kullanıcı tarafından açılacak: asistan oturumları release ve etiket oluşturamıyor (HTTP 403). |
-| Çalışma dalları | `work/lemmylevni-1.1.6` (`8d38652b`, A3'e kadar), `claude/1.1.6-a4-dogrulama` (= `kaynak/1.1.6`), yedek yamalar `work/lemmylevni-1.1.6-yamalar` |
-| CI (401258c2) | 53 grup birim testi, 1.1.6 madde testleri, OptiScaler.dll derlemesi: geçti |
+| Tam paket, kaynak ZIP, OKU, SHA256SUMS | Release **`lemmylevni-1.1.7`**: https://github.com/temelturhandestanoglu-beep/lemm-v1-/releases/tag/lemmylevni-1.1.7 |
+| Kaynak (git) | Dal **`kaynak/1.1.7`**. Commit ve tree kimliği release notunda ve `docs/PROJE-REHBERI.md` içinde yazılıdır |
+| Geliştirme dalı | `work/lemmylevni-1.1.7` (1.1.7 sonrası iş için yeni dal açılır, bkz. `AGENTS.md`) |
+| Test durumu | CI derlemesi ve paket mührü geçti. Gerçek Windows kurucu işlemleri 4 yolda geçti (x64 DXGI, x86 D3D9/DXGI/OpenGL). Kurucu model sahipliği 22/22 geçti. **Fiziksel GPU ve oyun testi yapılmadı.** |
 
-1.1.6 madde durumu (yeni ayarların hepsi varsayılan kapalı; varsayılan görüntü 1.1.5 ile aynı):
-- Tamam: K0, A1–A9, B1, B2, B4, F1, F2, G1–G5, H1–H3, H5, H6. A4 kaynakta; paketteki x86 ikilileri 1.1.5'ten aynen
-  alındığı için pakette etkisiz.
-- Zaten doğruydu: C1, F4. Kullanıcı yolunda etkisiz, eklenmedi: C2. Geri alındı: B3. Altyapı yok: B5.
-- 1.1.7'ye kaldı: F3, H4, S1–S3 (NR ayar kaynağı göstergesi), G4 yığın dökümü, temizlik (R1–R8), x86 ikililerinin
-  1.1.6 kaynağından yeniden derlenmesi, tam kurulum senaryoları.
+1.1.7 ile gelenler:
+- OpenSR: isteğe bağlı, varsayılan kapalı.
+- XeFG tanılama ve bellek ölçümü.
+- Optik akışta sahne kesimi düzeltmesi.
+- FSR4 INT8 girdisinde sonsuz değer temizliği.
+- Menü sadeleştirmeleri.
+- Kurucuda "geri alma sonrası model dosyaları kalıyor" hatasının düzeltmesi.
 
-Teslim kaydı: Claude projesi `claude/lemmylevni-1.1.6-teslim.md`. Windows, GPU ve oyun testi yapılmadı.
-
-Sıradaki iş: **1.1.7** (adaylar: `claude/lemmylevni-1.1.7-adaylar.md`).
+Ayrıntı: release içindeki `1.1.7-OKU.md`.
 
 ## Önceki sürümler
 
-| Sürüm | Kaynak dalı | Release |
-|---|---|---|
-| 1.1.5 | `kaynak/1.1.5` (`b885f390`) | `lemmylevni-1.1.5` — paket SHA-256 `9c03026c5e1d12ca66af2606b6f3b449c10f72097a4b8247fab918624ed601cf`; yamalar `work/lemmylevni-1.1.5-yamalar`. E5 (x86 paylaşılan fence) geri alınmıştı; 1.1.6'da A4 olarak döndü. |
-| 1.1.4 | `kaynak/1.1.4` (`e5013a88`) | `lemmylevni-1.1.4` — paket SHA-256 `1cf57a85f5168b40b9937cd7f83d452c1c15798589ad6f986f4c4e23bf95faab`; yamalar `work/lemmylevni-1.1.4-yamalar`. Bilinen sorun: varsayılan menü modunda 60 saniyelik ölçüm başlar ama bitmez (1.1.5'te düzeltildi). |
-| 1.1.3 | `kaynak/1.1.3` (`89d2bd93`) | `lemmylevni-1.1.3` — paket SHA-256 `f6863aa078399ecebcbd6e2dafb28c314266ad01173439abbc2a79a8a2ebdf7f` |
+| Sürüm | Kaynak dalı | Release | Not |
+|---|---|---|---|
+| 1.1.6 | `kaynak/1.1.6` (`401258c2`) | `lemmylevni-1.1.6` | Etiket yanlışlıkla `ana` commit'ine (`eca534c7`) bağlı; kaynak için dalı kullanın |
+| 1.1.5 | `kaynak/1.1.5` (`b885f390`) | `lemmylevni-1.1.5` | Etiket doğru commit'te |
+| 1.1.4 | `kaynak/1.1.4` (`e5013a88`) | `lemmylevni-1.1.4` | Etiket yama dalının ucunda (`51b85523`) |
+| 1.1.3 | `kaynak/1.1.3` (`89d2bd93`) | `lemmylevni-1.1.3` | Etiket yama dalının ucunda (`6ed5ff95`) |
+| 1.5, 1.5.6 | arşiv | `v1.5`, `v1.5.6` | Eski numaralandırma. 1.1.x serisi bunlardan **yenidir** |
 
-## Çalışma kuralları (asistanlar dahil)
+## Belgeler
 
-1. Yeni iş en son `kaynak/<sürüm>` dalından açılan bir dalda yapılır (`work/<sürüm>-<konu>`); bitince
-   `kaynak/<yeni sürüm>` dalı olarak normal git geçmişiyle itilir. Bundle/base64 ile kaynak taşınmaz.
-2. Yalnız bu dallar kalıcıdır: `ana`, `kaynak/*`, `arsiv/tum-dallar-20261130`, `paket-test-data`, aktif `work/*`.
-   `audit/`, `checkpoint/`, `build/`, `ci/` dalı açılmaz; kanıtlar release dosyası ya da Notion kaydı olur.
-3. Test edilmeyen şey "doğrulandı" yazılmaz; oyun/GPU testi ayrı belirtilir.
-4. `ana`ya ve başkasının dalına force-push yapılmaz.
-5. İş bölümü: Claude analiz eder, iş emrini yazar ve doğrular; ChatGPT uygular. ChatGPT `kaynak/*` dalı açmaz ve
-   `ana`ya dokunmaz; sürüm sonunda bunları Claude yapar.
+- `docs/PROJE-REHBERI.md` — mimari, bileşenler, NR/FG mantığı, API matrisi, derleme, paketleme, test, bilinen sorunlar, sürüm geçmişi. Yeni bir ajan buradan başlar.
+- `AGENTS.md` — ajanların uyması gereken çalışma protokolü.
+- `DAL-ENVANTERI.md` — dalların rolleri, ilişkileri ve temizlik önerileri.
+- `ESKI-DALLAR.md` — 30 Kasım 2026 öncesindeki 153 dalın listesi (`arsiv/tum-dallar-20261130` dalında korunur).
 
-## Eski dallar
+## Dağıtım ve lisans
 
-30 Kasım 2026 temizliği öncesindeki 153 dalın hepsi **`arsiv/tum-dallar-20261130`** dalının geçmişinde
-korunur (her dalın son commit'i bir üst commit olarak bağlıdır). Liste ve commit kimlikleri: o daldaki
-`DALLAR.md` (kopyası bu dalda: `ESKI-DALLAR.md`). Silinmiş bir dalı geri getirmek için:
+- OptiScaler tabanı GPL-3.0, Mochizuki NR kodu MIT'tir.
+- Paket ayrıca NVIDIA (`nvngx_dlss`, `nvngx_dlssg`, `nvngx_dlssnr`), Daniel NeuralHub ve Apex Neural Rendering FG dosyalarını içerir. Bunlar sahiplerinin lisanslarına tabidir; depo sahibinin kararıyla pakette tutulur.
+- Bu dosyalar git deposunda bulunmaz.
 
-```sh
-git push origin <commit>:refs/heads/<dal-adı>
-```
-
-## Derleme
-
-- Windows çapraz derleme: `packaging/toolchain/README.md` (sabit LLVM/xwin/SDK tarifi) ve
-  `packaging/h025/rebuild/build-*-cross.py`.
-- GitHub Actions 1 Aralık 2026'da yeniden çalıştı (1.1.6 iş akışları geçti).
-- Kaynağı sabit bir klasör yolunda derleyin (ör. `/workspace/lemmylevni-src`): klasör yolu ve `NR_BUILD_STAMP`
-  PE baytlarını değiştirir (1.1.5 V1 bulgusu).
-
-### Test ortamı (CPU grupları)
-
-- Komut: `python3 packaging/v115/run_cpu.py --repo <kaynak> --out <çıktı> --workers 2 --revision <commit>`;
-  geçerli dal adı `work/lemmylevni-1.1.5` olmalı (betik bunu denetler).
-- `--workers 2`'den fazlası bellek yetmezliğinde derleyiciyi öldürebilir (1.1.5'te bir koşu bu yüzden 52/53).
-- PowerShell 7 gerekir: kurucu testleri ve 24, 43, 44. gruplar.
-- DXC gerekir (`LEMMYLEVNI_DXC`): 36. grup. Yazılım Vulkan / lavapipe gerekir (`LEMMYLEVNI_VULKAN_ICD`): 36 ve 41.
-  gruplar.
-- Root olarak çalıştırılırsa 33. gruptaki "erişim reddedildi" testi yanlış kırılır (root dosya izinlerini
-  atlar); root olmayan kullanıcıyla ya da `CAP_DAC_OVERRIDE` kaldırılarak çalıştırın.
-
-## Dağıtım
-
-Paketin `Ekler/` klasöründe NVIDIA'nın `nvngx_dlssnr.dll` dosyası (RTX Remix 1.6.1'den) ve Daniel'in NeuralHub
-kurucusu bulunur. Bunlar başkalarına aittir; paket herkese açık paylaşılmamalıdır.
-
-## Kayıtlar
-
-Proje hafızası Notion'da. Yeni bir asistan önce "BAŞLANGIÇ — Lemmylevni güncel durum (önce burayı oku)"
-sayfasını okur. Ayrıntılı kayıtlar: "Lemmylevni — Proje hafızası ve ana arşiv", "Agent Operating Guide",
-"Lemmylevni — GENEL PROJE HAFIZASI".
+Çevrim içi veya hile korumalı oyunlarda kullanmayın.

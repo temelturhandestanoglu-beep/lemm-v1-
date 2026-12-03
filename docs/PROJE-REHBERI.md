@@ -1,0 +1,185 @@
+# Lemmylevni — proje rehberi
+
+Bu belge, projeyi devralan her ajan ya da geliştiricinin önce okuması içindir. Güncel tarih: 3 Aralık 2026. Güncel sürüm 1.1.7'dir.
+
+İçerikteki bilgilerin kaynakları:
+- doğrudan kaynak koddan okunanlar,
+- CI kayıtlarıyla doğrulananlar,
+- "bilinmiyor" ya da "doğrulanmadı" diye işaretlenenler.
+
+## 1. Amaç
+
+Hedef: AMD ekran kartlarında, özellikle RX 9070 XT / RDNA4 ve 1440p çözünürlükte, aşağıdakileri tek kurucuyla ve geri alınabilir biçimde sunmak.
+- NVIDIA DLSS 5 Neural Rendering (NR) modelini çalıştırmak
+- Çok kareli kare üretimi (MFG)
+- Modern yükselticiler
+
+Bu amaç hem modern DX12 oyunları hem de eski DX9, DX11 ve OpenGL oyunlarını (x86 dahil) kapsar.
+
+Taban: OptiScaler (GPL-3.0). Lemmylevni üstüne şunları ekler:
+
+| Bileşen | Kaynak | Lisans | Konum |
+|---|---|---|---|
+| Mochizuki NR (DLSSNR-AMD) | mochi, `third_party/mochizuki` | MIT | Ayrı DLL: `MochizukiNrRuntime.dll` |
+| Daniel NR/MFG | NeuralHub (Danielblnc) | Kapalı, ücretli | Kullanıcı kurar; paket kurucuyu `Ekler/` altında taşır. Daniel kodu değiştirilmez |
+| XeFG / XeMFG | Intel XeSS FG SDK, MFG Unlocker | MIT (Intel veri dosyaları hariç) | `OptiScaler/framegen/xefg`, `framegen/dlssg/MfgUnlock.*` |
+| ANR FG | Apex Neural Rendering | Kapalı ikili | Paket `bundled/OptiScaler/custom/Apex Neural Rendering FG` |
+| F5 hareket motoru | janblade/OptiScaler-F5-DLSSNR-Multipass `4d72d53` | GPL-3.0 | `OptiScaler/legacy_motion`, adaptör `dlssnr/amd/F5*` |
+| OpenSR | OpenSR 0.1.0 | Bkz. `runtime-opensr/` | `OptiScaler/upscalers/opensr`, `OpenSrRuntime.dll` |
+| FSR4 sürücü sağlayıcısı | AMD | | `OptiScaler/fsr4` |
+
+## 2. Mimari şeması
+
+```
+Oyun (DX12 / DX11 / Vulkan / DX9-x86 / OpenGL-x86)
+  │  proxy DLL (dxgi/version/winmm… x64; d3d9/dxgi/opengl32 x86)
+  ▼
+OptiScaler.dll (x64)                      x86 oyunlar: x86 proxy ──IPC──► OptiScalerDx9Host.exe (x64)
+  ├─ hooks/ (D3D11, D3D12, DXGI, Vulkan, Streamline, NVNGX, FFX)          ve OptiScaler64/ altındaki x64 çalışma kökü
+  ├─ inputs/ (oyunun DLSS/FSR/XeSS çağrılarını yakalar)
+  ├─ upscalers/ (FSR2/3.1/4, XeSS, DLSS, OpenSR; Dx11wDx12 ve VkwDx12 köprüleri)
+  ├─ dlssnr/ ── NR geçişi (yükseltmeden sonra)
+  │     ├─ backend Mochizuki ─► MochizukiNrRuntime.dll + dlssnr-amd/CC_*.bin modelleri
+  │     ├─ backend Daniel ────► NeuralHub runtime (kullanıcının kurulumu)
+  │     ├─ amd/AmdBridge, submission/ (komut listesi bölme, G1)
+  │     └─ amd/F5* ──► legacy_motion (optik akış, sahne kesimi, güven maskesi)
+  ├─ framegen/ (FSR-FG ffx, DLSSG/Streamline → XeFG/XeMFG, ANR, Daniel MFG)
+  ├─ low_latency/, gpu_time/, diagnostics/
+  └─ menu/ (Insert menüsü; Türkçe metinler)
+Kurucu: KUR.bat → installer/h024/*.ps1 (işlem, geri alma, model hazırlama)
+```
+
+## 3. Kaynak kodu organizasyonu
+
+Kod hattı `work/*` ve `kaynak/*` dallarındadır. Başlıca dizinler:
+- `OptiScaler/`: çekirdek DLL. NR modülü `dlssnr/` altında (bkz. `OptiScaler/dlssnr/README.md`). Kaldırma prosedürü ve çağrı noktaları o dosyada.
+- `third_party/mochizuki`: Mochizuki NR runtime (MIT).
+- `third_party/lmxxf`: emekli NR arka ucunun kalıntıları. Seçim artık Mochizuki'ye taşınıyor (`backend/Kind.h`).
+- `third_party/minhook`, `third_party/onnxruntime`, `external/`: SDK'lar ve bağımlılıklar.
+- `packaging/`: her sürümün paketleme betikleri, sürüm başına bir klasör (`v117` güncel). `h024` kurucu katmanıdır, `toolchain` sabit derleyici tarifidir.
+- `tests/`: Python, PowerShell ve C++ testleri. Kurucu ve paket testleri `*117*` adlıdır.
+- `docs/`, `evidence/`, `provenance/`: tarihsel tasarım notları ve kanıtlar.
+
+## 4. Bileşenler ve sürümleri (1.1.7)
+
+- **Çekirdek ve köprüler:** OptiScaler.dll, `opennr/x86/{d3d9,dxgi,opengl32}.dll` ve `OptiScalerDx9Host.exe`. Hepsi 1.1.7 commit'inden yeniden derlendi; PE sürümü 1.1.7.0.
+- **Devralınan ikililer:** MochizukiNrRuntime.dll ve Mochi 1.1.0 model araçları 1.1.6'dan sabit SHA-256 ile devralındı, yeniden derlenmedi. Tam liste: paketteki `BUILD-INFO.json` (`payload_roles`) ve release'teki `DOSYA-LISTESI.tsv`.
+- **Mochi modelleri:** Kurulum sırasında `nvngx_dlssnr.dll` içinden çıkarılır, delta ve INT4 araçlarıyla üretilir. Sabit SHA-256 değerleri `installer/h024/mochi110-assets.ps1` içindeki `Get-Mochi110Pins` fonksiyonundadır.
+
+## 5. NR ve FG motorlarının çalışma mantığı
+
+### NR (Neural Rendering)
+- **Sıra:** NR geçişi yükseltmeden **sonra** çalışır. Çağrı noktaları:
+  - `inputs/NVNGX_DLSS_Dx12.cpp`
+  - `upscalers/IFeature_Dx11wDx12.cpp`
+  - `upscalers/IFeature_VkwDx12.cpp`
+- **Arka uç seçimi:** `[DlssNr] NrBackend`. Değerler:
+  - `auto`, `mochizuki` ve eski `lmxxf` → Mochizuki
+  - `daniel` ve `neuralhub` → Daniel
+  - bilinmeyen değer → Off (kapalı)
+
+  Seçim tek başına modelin hazır olduğu anlamına gelmez. Model varlığı `OptiScaler/h024-assets.json` makbuzundan okunur (`NrEngineAssets.h`).
+- **Mochizuki:** Modeller oyun klasöründeki `dlssnr-amd/` altındadır: Silver/Small, FP8, Optimized ve INT4 türleri.
+- **Daniel:** NeuralHub runtime'ını kullanıcının kendi kurulumundan yükler. `DanielMFG` için `RuntimePath` ve `DataPath` mutlak yol olmalıdır.
+- **G1 komut listesi bölme (`dlssnr/submission`):** NR işinin oyunun komut listesi içinde doğru noktaya yerleştirilmesi için listeleri bölüp sürdürür. Güvenli olmayan bir durumda bölme reddedilir ve sıradan SR yoluna dönülür (fail-closed).
+- **F5:** Oyunun hareket vektörü veya derinlik verisi zayıf ya da yoksa (eski oyunlar) optik akış, sahne kesimi ve güven maskesi üretir. Çıktısı NR ve FG için kılavuz (guide) verisidir. F5'in kendi NVIDIA FG çıktısı ve doğal girdi kancaları alınmamıştır (`legacy_motion/NOTICE.txt`).
+
+### FG (Frame Generation)
+- **FSR-FG:** `framegen/ffx`.
+- **DLSSG yolu:** Oyunun Streamline/DLSSG çağrıları yakalanır (`framegen/dlssg`). Arka uç XeFG/XeMFG olabilir (2x–6x, MFG Unlocker), ANR FG olabilir (`custom/Apex…/dlssg/nvngx_dlssg.dll`) ya da Daniel MFG olabilir.
+- **Legacy ve modern XeMFG profilleri:** Farklı tempolama ve girdi bekleme davranışına sahiptir (`low_latency/Legacy*`, `proxies/XeFGPacing.h`).
+- **Dinamik MFG ve gecikme ölçümü:** Bilinmiyor. Ayrıntılı denetim 1.1.8 araştırmasında yer alacak.
+
+## 6. Grafik API destek matrisi
+
+Kodda yolun var olduğu = ✓. Oyun testiyle doğrulanmış satır yok.
+
+| API | Mimari | Yükseltici | NR | FG | Not |
+|---|---|---|---|---|---|
+| DX12 | x64 | ✓ | ✓ doğrudan | ✓ | Ana yol |
+| DX11 | x64 | ✓ | ✓ Dx11wDx12 köprüsü | kısmi | Unity oyunlarında sorun raporu var |
+| Vulkan | x64 | ✓ | ✓ VkwDx12 köprüsü / Vk | kısmi | FSR4 INT8 Vulkan yolu var |
+| DX9 | x86 | — | x64 host üzerinden | Legacy XeMFG | `d3d9.dll` proxy, `OptiScalerDx9Host.exe` |
+| DXGI (DX10/11) | x86 | — | x64 host üzerinden | Legacy | `dxgi.dll` proxy; `DxgiX86 SharedFence` varsayılanı false |
+| OpenGL | x86 | — | x64 host üzerinden | deneysel | `opengl32.dll` proxy, `GLPresentExperimental` |
+
+## 7. Derleme
+
+- **CI:** `.github/workflows/optiscaler.yml`. Ubuntu üzerinde sabit LLVM, clang-cl ve xwin ile Windows'a çapraz derleme yapılır (`packaging/toolchain/bootstrap-pinned.py`, `build-optiscaler-cross.py --shader-verify-only`). x86 köprüler `bridge-117.yml` ve `packaging/v117/build-bridge.sh` ile derlenir.
+- **Yerel derleme:** `packaging/toolchain/README.md` dosyasını izleyin. Kaynağı sabit bir klasör yolunda derleyin, çünkü yol ve `NR_BUILD_STAMP` PE baytlarını değiştirir.
+
+## 8. Paketleme
+
+- `packaging/v117/assemble.py` şu girdilerle çalışır: mühürlü 1.1.6 tam paketi, yeni çekirdek, köprüler ve OpenSR. Bunlardan 1.1.7 ağacını kurar, kurucu betiklerine 1.1.7 yamalarını çapa denetimiyle uygular ve paketi mühürler (`release-manifest.json`).
+- `check-package.ps1` ve `test_mochi_manifest116.py` paket bütünlüğünü denetler.
+- `release-draft-117` CI işi şunları üretir: `Lemmylevni-1.1.7-Tam.zip`, `-Kaynak.zip` (git archive), `1.1.7-OKU.md`, `DOSYA-LISTESI.tsv`, `SHA256SUMS.txt`. Bunlarla **taslak** release oluşturur.
+
+## 9. Test protokolü
+
+| Katman | Nerede | Ne kanıtlar |
+|---|---|---|
+| Birim testleri (53 grup) | `birim-testleri*.yml`, `packaging/v116/run_cpu.py` | Saf C++ ve Python mantığı, CPU üzerinde |
+| Shader ve WARP | `fg-warp-157.yml`, `hlsl-check.yml`, FSR4 INT8 testi | Shader derlemesi ve WARP üzerinde çalıştırma (fiziksel GPU yok) |
+| Paket | `check-package.ps1`, `test_package_inventory117.py` | Mühür, katalog, envanter |
+| Kurucu | `test_installer_windows117.py` (4 yol), `installer_model_ownership117.ps1` (22 durum) | Gerçek Windows'ta kurma, tekrar kurma, geri alma ve kullanıcı dosyası koruma |
+| Oyun ve GPU | Depo sahibi | Kabul matrisi: Claude projesi `claude/lemmylevni-1.1.7-teslim.md` |
+
+## 10. Geçmişte yaşanan önemli hatalar
+
+| Sürüm | Hata | Çözüm |
+|---|---|---|
+| 1.1.4 | Varsayılan menü modunda 60 saniyelik ölçüm başlıyor, bitmiyor | 1.1.5'te düzeltildi |
+| 1.1.5 | E5 (x86 paylaşılan fence) iki denemede reddedildi | Geri alındı; 1.1.6'da A4 olarak döndü. 1.1.7'de x86 `SharedFence` varsayılanı false |
+| 1.1.6 | A4 kaynakta vardı ama paketteki x86 ikilileri 1.1.5'tendi (etkisiz) | 1.1.7'de x86 köprüleri aynı commit'ten derlendi |
+| 1.1.6 | Release etiketi `ana` commit'ine bağlandı | `DAL-ENVANTERI.md`'de belgelendi |
+| 1.1.7 RC | Kurucu geri almadan sonra üretilen `CC_*.bin` modelleri kalıyordu ("Undo inventory differs") | Makbuz ve hash'e bağlı model sahipliği (`packaging/v117/model-ownership.ps1`) |
+| 1.1.x | Unity (DX11) oyunlarında sorun, CoH3 çökmesi | Kullanıcı raporu; kök neden doğrulanmadı |
+
+## 11. Dokunulmaması gereken kritik kod yolları
+
+Bu yollar testsiz değiştirilmez:
+- **`installer/h024/transaction.ps1`:** Snapshot, rollback, generation ve `H200-PreserveUserFiles` burada. Hata, kullanıcının oyun dosyalarını bozar. Her değişiklik için 4 Windows yolu ve model sahipliği testleri zorunludur.
+- **`mochi110-assets.ps1` pin listesi:** Model SHA-256 değerleri runtime'ın beklentisiyle eşleşmelidir.
+- **`dlssnr/submission/*` ve `dlssnr/amd/AmdBridge.*`:** Komut listesi bölme ve kaynak durumu takibi. Hata oyun çökmesi ya da GPU askıda kalması (TDR) olarak görünür.
+- **x86 host IPC ve paylaşılan fence:** `proxies/D3D9_Proxy.*`, `opennr/x86`.
+- **`dlssnr/backend/Kind.h`:** Bilinmeyen değerin Off'a düşmesi (fail-closed) davranışı korunmalıdır.
+- **NR çağrı noktaları:** Yükseltme sonrası sıra değişmemelidir.
+
+## 12. Bilinen sınırlamalar
+
+- Hiçbir sürüm fiziksel GPU ve oyun testinden geçmiş olarak CI'da kayıtlı değildir. Oyun sonuçları yalnız kullanıcı raporlarıdır.
+- Daniel NR, NeuralHub 0.10.0-pre.1 gerektirir; 0.9.0-pre3 yalnız FG destekler.
+- OpenSR yalnız DX12 ve RDNA4'te çalışır ve `nvngx_dlss.dll` 310.5.3 veya üstü gerekir.
+- Çevrim içi ve hile korumalı oyunlar desteklenmez.
+
+## 13. Güncel kaynak
+
+- Sabit dal: `kaynak/1.1.7`.
+- Commit ve tree SHA'sı: release notunda ve paketteki `SOURCE_REVISION.txt` dosyasında. Paket `BUILD-INFO.json` dosyası `source_tree` alanını da içerir.
+
+## 14. Sürüm geçmişi
+
+| Sürüm | Tarih | Özet |
+|---|---|---|
+| 1.5 / 1.5.6 | Kasım 2026 ortası | Eski numaralandırma (`v1.5*`) |
+| 1.1.2 | | Taslak |
+| 1.1.3 | 30 Kas 2026 | Tam paket ve kaynak (kısmi kapsam) |
+| 1.1.4 | 30 Kas 2026 | NR bekleme sınırı, ölçüm, renk sadakati |
+| 1.1.5 | 30 Kas 2026 | Deneysel; 102 kurucu işlemi kabulü |
+| 1.1.6 | 1 Ara 2026 | Stabilite ve performans |
+| 1.1.7 RC1/RC2 | 2 Ara 2026 | Adaylar |
+| 1.1.7 | 3 Ara 2026 | OpenSR, XeFG tanılama, optik akış ve FSR4 düzeltmeleri, kurucu geri alma düzeltmesi |
+
+## 15. Gelecekteki ajanların kuralları
+
+`AGENTS.md` dosyasına bakın. Özet:
+- Tek dal, tek ajan.
+- Force-push ve onaysız silme yok.
+- Önce RED, sonra GREEN.
+- CPU testi GPU testi sayılmaz.
+- Özellik kaldırmak ve yeni sürüm yayımlamak depo sahibinin onayına bağlıdır.
+
+## 16. Hafıza kaynakları ve çelişkiler
+
+- Claude projesi "Mochi İyileştirme": `claude/*.md` teslim ve iş emri belgeleri.
+- Notion: "BAŞLANGIÇ — Lemmylevni güncel durum", "Agent Operating Guide". Notion 1.1.6 durumunda kalmış olabilir. Çelişki varsa öncelik sırası: bu dosya ve git dalları, sonra release notları.
